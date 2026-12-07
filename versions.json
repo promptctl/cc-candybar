@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1042",
+      "ref": "refs/pull/1042/merge",
+      "sha": "949f003719bb82f42c014257fed733a80d7d980f",
+      "timestamp": "2026-12-07T19:48:45.589Z",
+      "commits": [
+        {
+          "sha": "949f003719bb82f42c014257fed733a80d7d980f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T12:36:31-07:00",
+          "message": "Merge 409934d37ced0d33a6ce0960e1616b416bb25a6a into e07d34d562978221361952f23e16969981a7751b\n"
+        },
+        {
+          "sha": "409934d37ced0d33a6ce0960e1616b416bb25a6a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T12:35:54-07:00",
+          "message": "fix(undo): a step keeps one reversible change list, and undo writes its inverse\n"
+        },
+        {
+          "sha": "bd9f4aede7547e7b5c53f1d05791c8caa5e2b21e",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T12:04:14-07:00",
+          "message": "feat(undo): an undo step holds the change a click made, not the file\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "e07d34d562978221361952f23e16969981a7751b",
