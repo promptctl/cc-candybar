@@ -41,8 +41,11 @@ final class WindowObserver {
     private var ax: AXObserver?
     private var axApp: AXUIElement?
     private var pid: pid_t?
-    private var identity: Result<TerminalLocation, Error>?
+    // The last answer to which tab holds the tty, and the question it answers.
+    private var identity: (answer: Result<TerminalLocation, Error>, asked: UInt64)?
     private var preferred: CGWindowID?
+    // Counts the events that may have moved the tab. An answer to an earlier
+    // count is out of date.
     private var generation: UInt64 = 0
     private var looking = false
     private var remeasurementStarted: TimeInterval?
@@ -135,7 +138,9 @@ final class WindowObserver {
         ax = nil
         axApp = nil
         pid = nil
-        invalidateIdentity()
+        // Another process answers nothing about this one's tabs.
+        generation &+= 1
+        identity = nil
         preferred = nil
     }
 
@@ -192,11 +197,6 @@ final class WindowObserver {
         return scrollBar != nil
     }
 
-    private func invalidateIdentity() {
-        generation &+= 1
-        identity = nil
-    }
-
     private func lookup(pid: pid_t) {
         guard !looking else { return }
         looking = true
@@ -211,9 +211,10 @@ final class WindowObserver {
                 guard let self else { return }
                 self.looking = false
                 // [LAW:no-ambient-temporal-coupling] A tab may change during
-                // discovery. A stale answer cannot show the previous tab.
+                // discovery. An answer to an earlier question is dropped, and
+                // the next sample asks again.
                 if self.generation == revision, self.pid == pid {
-                    self.identity = result
+                    self.identity = (result, revision)
                     if case .failure = result { self.nextPoll = ProcessInfo.processInfo.systemUptime + 5 }
                     else { self.nextPoll = 0 }
                     self.preferred = (try? result.get())?.windowID
@@ -233,14 +234,21 @@ final class WindowObserver {
             throw LocationFailure("\(terminal.name) is not running")
         }
         try observe(app)
-        if change == .session { invalidateIdentity() }
+        // [LAW:one-source-of-truth] An app switch, a focus change and a tab
+        // switch all arrive as session events, and only the terminal's answer
+        // says whether the tab moved, so the last answer stands until a newer
+        // one lands. Re-locating from nothing on each event would hide the
+        // bar and hand it back to Claude's statusline, laying the screen out
+        // again for a tab that never moved.
+        if change == .session { generation &+= 1 }
         guard let identity else {
             try client.verify()
             lookup(pid: app.processIdentifier)
             return .locating
         }
+        if identity.asked != generation { lookup(pid: app.processIdentifier) }
         let session: TerminalSession
-        switch try identity.get() {
+        switch try identity.answer.get() {
         case let .window(located): session = located
         case let .hidden(reason): return .hidden(reason)
         case .missing: throw LocationFailure("\(terminal.name) has no local window for \(tty)")
