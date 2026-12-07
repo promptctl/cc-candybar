@@ -510,6 +510,9 @@ const menuControl = (name: SettingName): MenuControl => {
       {
         label: row.label,
         domain: settingControlDomain(row.configKey),
+        ...(row.unavailable === undefined
+          ? {}
+          : { unavailable: controlUnavailable(name) }),
       },
       row.sessionKey,
       row.effectiveVar,
@@ -1080,10 +1083,8 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
   // renderer, "" when it can: the picker lists every renderer and reads each
   // one's reason here (globals-fields.ts `rendererUnavailableVar`).
   for (const name of RENDERER_NAMES)
-    artifacts.variables[rendererUnavailableVar(name)] = {
-      kind: "template",
-      template: RENDERERS[name].unavailable,
-    };
+    artifacts.variables[rendererUnavailableVar(name)] =
+      RENDERERS[name].unavailable;
   artifacts.variables[THEME_DEFAULT_DIFFERS] = {
     kind: "input",
     path: "themeDefault.differs",
@@ -1166,25 +1167,17 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
 function declareSettingControls(artifacts: MenuArtifacts): void {
   for (const c of CONTROLS) {
     // [LAW:dataflow-not-control-flow] A control that cannot act in some
-    // sessions names its reason on every action that writes its setting (its
-    // picks and its ↺), so each is drawn without a link there, as any action
-    // that cannot act is. Opening its list still shows what it holds; the
-    // picker's toggles and page cursor are the accordion's, shared by every
-    // control on it, and write no setting.
+    // sessions names its reason on every action that writes its setting: its
+    // picks (settingControl) and its ↺, so each is drawn without a link
+    // there, as any action that cannot act is. Opening its list still shows
+    // what it holds.
     const why =
       c.unavailable === undefined
         ? {}
         : { unavailable: controlUnavailable(c.name) };
     if (c.unavailable !== undefined)
-      artifacts.variables[controlUnavailable(c.name)] = {
-        kind: "template",
-        template: c.unavailable,
-      };
-    for (const [name, action] of Object.entries(c.control.actions))
-      artifacts.actions[name] =
-        "set" in action && action.set === c.sessionKey
-          ? { ...action, ...why }
-          : action;
+      artifacts.variables[controlUnavailable(c.name)] = c.unavailable;
+    Object.assign(artifacts.actions, c.control.actions);
     const reset = controlReset(c.name);
     artifacts.actions[reset] = { reset: c.configKey, ...why };
     // The ↺ shows only while its reset would change something — a draft, or

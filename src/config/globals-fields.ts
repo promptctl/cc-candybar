@@ -74,7 +74,7 @@ import type {
 } from "./option-domain.js";
 import { SETTINGS_NS } from "./reserved-names.js";
 import type { ControlDomain } from "./setting-control.js";
-import type { SettingRange } from "./dsl-types.js";
+import type { SettingRange, TemplateVarDecl } from "./dsl-types.js";
 import { MENU_TIMEOUT_DEFAULT, MENU_TIMEOUT_RANGE } from "./menu-timeout.js";
 import type { Place, PreviewName } from "./menu-places.js";
 
@@ -91,12 +91,12 @@ export interface Control {
   // vertically draws each line as a row; one laid across runs them together.
   readonly line: number;
   readonly previews: readonly PreviewName[];
-  // A template saying why the session the menu draws for cannot act on the
-  // control, rendering "" where it can; absent for a control every session
-  // may turn. [LAW:dataflow-not-control-flow] A control is drawn either way:
+  // The template variable saying why the session the menu draws for cannot
+  // act on the control, rendering "" where it can; absent for a control every
+  // session may turn. The menu declares it, and the control's actions name it. [LAW:dataflow-not-control-flow] A control is drawn either way:
   // one that cannot act draws its clicks without links and says why, so a
   // reader learns what it needs instead of finding it gone.
-  readonly unavailable?: string;
+  readonly unavailable?: TemplateVarDecl;
 }
 
 // The values a session-resolved field ranges, one arm per primitive: a flag, a
@@ -604,7 +604,10 @@ export const GLOBAL_FIELDS = {
     DEFAULT_WINDOW_PLACEMENT,
     control("window placement", "look", {
       line: 3,
-      unavailable: `{{ if ne .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))} }}needs ${RENDERER_LABEL} set to ${RENDERERS[rendererOf("window")].label}{{ end }}`,
+      unavailable: {
+        kind: "template",
+        template: `{{ if ne .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))} }}needs ${RENDERER_LABEL} set to ${RENDERERS[rendererOf("window")].label}{{ end }}`,
+      },
     }),
   ),
   // The color depth rich-js downsamples output to (the legacy

@@ -1033,7 +1033,7 @@ function landRing(
     unavailableRaw === undefined
   )
     throw new BadVerbArgs(
-      `${verb}: a ring step is <step>/<centre>/<unavailable>[/<pageKey>/<pageLayout>]`,
+      `${verb}: a ring step is <step>/<ruled>/<unavailable>[/<pageKey>/<pageLayout>]`,
     );
   const ring = ringOf(verb, ctx, name, twin);
   const turn = turnOf(verb, turnRaw, ring.options);

@@ -43,7 +43,9 @@ export function commandTray(prefix: string): {
         (line) => `{{ action "${commandAction(line)}" "${line}" }} `,
       ).join("") +
       clear.template +
-      `{{ with unavailable "${typeClear}" }} {{ . }}{{ end }}`,
+      // Every button types through the one verb, so the verb's need is the
+      // tray's.
+      `{{ with .${SLASH_UNAVAILABLE} }} {{ . }}{{ end }}`,
     actions: {
       ...Object.fromEntries(
         COMMANDS.map((line) => [

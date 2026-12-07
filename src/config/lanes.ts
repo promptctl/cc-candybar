@@ -4,6 +4,7 @@ import {
   SAYS_WHERE_POINTER_ACTS,
   type FeedEncoding,
 } from "../render/encodings.js";
+import type { TemplateVarDecl } from "./dsl-types.js";
 
 // [LAW:one-source-of-truth] The one spelling of "this session runs in a tmux
 // pane", as a template expression over the client's tmux hint: the pane a
@@ -69,8 +70,9 @@ export const SLASH_UNAVAILABLE = "slash.unavailable";
 // (globals.renderer). Each names the pushed lane it draws through (`native`
 // is Claude Code polling its statusline, which needs no lane), the long name
 // the menu shows, what it is, what it `needs` of any session ("" for
-// nothing), and `unavailable`: a template over the session's facts saying
-// what it needs before it can be chosen, empty when it can. The setting's row, the picker's described rows, `--help`, the feed's
+// nothing), and `unavailable`: the variable declaration, a template over the
+// session's facts, saying what it needs before it can be chosen, empty when it
+// can. The setting's row, the picker's described rows, `--help`, the feed's
 // gate and its refusal all read this table.
 // [LAW:one-type-per-behavior] A renderer is a value of this table, never a
 // switch of its own: one setting holds exactly one, so two displays switched
@@ -81,7 +83,7 @@ export const RENDERERS = {
     label: "native statusline",
     about: "Claude Code polls the bar and draws it in its statusline",
     needs: "",
-    unavailable: "",
+    unavailable: { kind: "template", template: "" },
   },
   juiced: {
     lane: "statusline",
@@ -89,14 +91,17 @@ export const RENDERERS = {
     about:
       "animates the statusline itself, through the attach launcher shipped with cc-candybar",
     needs: ATTACHED,
-    unavailable: `{{ if not .displays.attached }}needs ${ATTACHED}{{ end }}`,
+    unavailable: {
+      kind: "template",
+      template: `{{ if not .displays.attached }}needs ${ATTACHED}{{ end }}`,
+    },
   },
   tmux: {
     lane: "pane",
     label: "tmux pane",
     about: "animates the bar in a tmux pane split under this session's pane",
     needs: IN_A_TMUX_PANE,
-    unavailable: NEEDS_TMUX,
+    unavailable: { kind: "template", template: NEEDS_TMUX },
   },
   web: {
     lane: "window",
@@ -105,7 +110,10 @@ export const RENDERERS = {
       "animates the bar in a window over this session's statusline, which Claude Code still draws beneath it",
     needs: IN_A_TMUX_PANE,
     // The window helper's own reason, once it has tried and cannot.
-    unavailable: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.windowIssue }}{{ end }}`,
+    unavailable: {
+      kind: "template",
+      template: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.windowIssue }}{{ end }}`,
+    },
   },
 } as const satisfies Readonly<
   Record<
@@ -115,7 +123,7 @@ export const RENDERERS = {
       readonly label: string;
       readonly about: string;
       readonly needs: string;
-      readonly unavailable: string;
+      readonly unavailable: TemplateVarDecl;
     }
   >
 >;

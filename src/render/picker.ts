@@ -42,7 +42,7 @@ import {
   ruledName,
   renderBinding,
   renderLook,
-  unavailable,
+  memberReasons,
   type ActionRuntime,
   type CompiledActionDecl,
 } from "./action.js";
@@ -470,8 +470,8 @@ export function renderPicker(
   // [LAW:single-enforcer] Why the session cannot pick each member, "" when it
   // can, asked of the action the click realizes: a member withheld is still
   // drawn, without a click.
-  const whyNot = (i: number): string =>
-    unavailable(declared, apply.options[i]!, store);
+  const reasons = memberReasons(declared, apply.options, store);
+  const whyNot = (i: number): string => reasons[i]!;
   const optionCell = (face: RichText, i: number, why: string): RichText =>
     linkOver(face, why === "" ? optionTarget(apply.options[i]!) : undefined);
   // [LAW:dataflow-not-control-flow] A led picker is closed by the body's ✕.

@@ -190,7 +190,7 @@ describe("a swatches row's ◀ ▶ ? land one step per click", () => {
     rt.dispose();
   });
 
-  test("a ring link missing its centre or unavailable slot, or with a malformed one, is refused, not stepped from the first option", () => {
+  test("a ring link missing its ruled or unavailable slot, or with a malformed one, is refused, not stepped from the first option", () => {
     const rt = rigOf(SWATCHES);
     rt.draw();
     expect(() =>
@@ -198,7 +198,7 @@ describe("a swatches row's ◀ ▶ ? land one step per click", () => {
         encodeSegments([SID, "applyTheme", "1"]),
         rt.ctx,
       ),
-    ).toThrow(/a ring step is <step>\/<centre>\/<unavailable>/);
+    ).toThrow(/a ring step is <step>\/<ruled>\/<unavailable>/);
     // The members the draw withheld are a list of the ring's own members, or
     // the link is malformed.
     expect(() =>
@@ -218,7 +218,7 @@ describe("a swatches row's ◀ ▶ ? land one step per click", () => {
         encodeSegments([SID, "applyTheme", "1", ""]),
         rt.ctx,
       ),
-    ).toThrow(/a ring step is <step>\/<centre>\/<unavailable>/);
+    ).toThrow(/a ring step is <step>\/<ruled>\/<unavailable>/);
     expect(() =>
       CLICK_VERBS.get("turn-page")!(
         encodeSegments([SID, "applyTheme", "themes-page", "1", "0.1"]),

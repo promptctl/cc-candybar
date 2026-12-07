@@ -518,17 +518,50 @@ export function compileActions(
       ...compiled,
       on: action.on ?? {},
       bindsTemplateValue: bindsTemplateValue(actions, action),
-      // [LAW:single-enforcer] A slash click's need is its verb's, so every
-      // slash action carries it, the user's own included, and none gates
-      // itself on tmux.
       unavailable: [
         ...(action.unavailable === undefined ? [] : [action.unavailable]),
-        ...(compiled.kind === "slash" ? [SLASH_UNAVAILABLE] : []),
+        ...VERB_NEEDS[compiled.kind],
       ],
     });
   }
   return out;
 }
+
+// [LAW:single-enforcer] What each kind of click needs of the session by its
+// verb alone, as the variables saying why it cannot act: a slash types into
+// the session's tmux pane, so every slash action carries that need, the
+// user's own included, and none gates itself on tmux. Total over the kinds,
+// so a new verb states its need here.
+const VERB_NEEDS: Readonly<
+  Record<CompiledActionShape["kind"], readonly string[]>
+> = {
+  back: [],
+  copy: [],
+  do: [],
+  "layout-op-option": [],
+  "layout-op": [],
+  open: [],
+  "persist-bounded": [],
+  "persist-cycle": [],
+  "persist-literal": [],
+  "persist-option": [],
+  "preset-delete": [],
+  "preset-save": [],
+  redo: [],
+  reset: [],
+  rewind: [],
+  run: [],
+  save: [],
+  "set-bounded": [],
+  "set-cycle": [],
+  "set-int": [],
+  "set-literal": [],
+  "set-option": [],
+  slash: [SLASH_UNAVAILABLE],
+  "theme-default-save": [],
+  "toggle-member": [],
+  undo: [],
+};
 
 // [LAW:dataflow-not-control-flow] One total fold maps each ActionDecl to its
 // compiled shape — the discriminator is which key is present (set's value SOURCE
@@ -793,55 +826,76 @@ export function unavailable(
   member: string | undefined,
   store: VariableStore,
 ): string {
+  return member === undefined
+    ? ownReason(c, store)
+    : memberReasons(c, [member], store)[0]!;
+}
+
+// [LAW:one-source-of-truth] THE availability rule, over the members a draw
+// lays at once (a picker's rows, a ring): why each cannot be picked, "" where
+// it can. A reason the action itself names withholds every member;
+// otherwise a catalogue member's own does. Read once per draw.
+export function memberReasons(
+  c: CompiledActionDecl,
+  members: readonly string[],
+  store: VariableStore,
+): readonly string[] {
   const own = ownReason(c, store);
   const catalogue = catalogueOf(c);
-  return own !== "" || member === undefined || catalogue === undefined
-    ? own
-    : memberReason(catalogue, member, store);
+  return members.map((m) =>
+    own !== "" || catalogue === undefined
+      ? own
+      : memberReason(catalogue, m, store),
+  );
 }
 
 // The members of a ring over `c` that a draw withholds, for a ring step's
-// link to carry: the click lands on none of them. Read once per draw.
+// link to carry: the click lands on none of them.
 export function unavailableMembers(
   c: CompiledActionDecl,
   members: readonly string[],
   store: VariableStore,
 ): readonly string[] {
-  if (ownReason(c, store) !== "") return members;
-  const catalogue = catalogueOf(c);
-  return catalogue === undefined
-    ? []
-    : members.filter((m) => memberReason(catalogue, m, store) !== "");
+  const reasons = memberReasons(c, members, store);
+  return members.filter((_, i) => reasons[i] !== "");
 }
 
 // [LAW:single-enforcer] What a ring step over an option action offers, for
 // every draw of its steps (a carousel's arrows, a swatches row's ◀ ? ▶): the
-// members the draw withholds, which each step's link carries, and whether a
-// step leads anywhere but the member in force.
+// member in force (none in an empty domain), the members the draw withholds,
+// which each step's link carries, and whether a step leads anywhere but the
+// member in force.
 export function ringOffer(
   declared: CompiledActionDecl,
   apply: RingAction,
   store: VariableStore,
-): { readonly unavailable: readonly string[]; readonly moves: boolean } {
+): {
+  readonly centre: string | undefined;
+  readonly unavailable: readonly string[];
+  readonly moves: boolean;
+} {
   const { options } = apply;
   const unavailable = unavailableMembers(declared, options, store);
-  const centre = options[centreOf(options, readVar(store, apply.stateVar))]!;
+  const centre: string | undefined =
+    options[centreOf(options, readVar(store, apply.stateVar))];
   return {
+    centre,
     unavailable,
-    moves: availableRing(options, unavailable, centre).length > 1,
+    moves:
+      centre !== undefined &&
+      availableRing(options, unavailable, centre).length > 1,
   };
 }
 
 // Why `c` cannot act whatever it is bound to: the first reason any action the
-// click realizes names.
+// click realizes names, read no further than the first that answers.
 function ownReason(c: CompiledActionDecl, store: VariableStore): string {
   const realized = c.kind === "do" ? [c, c.head, ...c.rest] : [c];
-  return (
-    realized
-      .flatMap((a) => a.unavailable)
-      .map((name) => reasonOf(store, name))
-      .find((why) => why !== "") ?? ""
-  );
+  for (const name of realized.flatMap((a) => a.unavailable)) {
+    const why = reasonOf(store, name);
+    if (why !== "") return why;
+  }
+  return "";
 }
 
 interface Catalogue {

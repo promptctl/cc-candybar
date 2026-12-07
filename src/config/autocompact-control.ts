@@ -6,6 +6,7 @@
 // and ↺ hands the window back to `auto`.
 
 import type { ActionDecl } from "./action.js";
+import { SLASH_UNAVAILABLE } from "./lanes.js";
 import { AUTOCOMPACT_WINDOWS } from "../segments/autocompact.js";
 import { slashLine } from "../claude-input/slash-line.js";
 
@@ -32,8 +33,8 @@ export function autocompactControl(
   readonly actions: Readonly<Record<string, ActionDecl>>;
 } {
   // The window reads anywhere. Its controls are slash clicks, drawn without
-  // a link where none can type (`unavailable`, src/render/action.ts), and
-  // every one types the same way, so one names what they all need.
+  // a link where none can type (`unavailable`, src/render/action.ts), so the
+  // verb's need is theirs.
   const controls =
     `{{ if gt .autocompact.lower 0 }} {{ action (printf "${prefix}%d" .autocompact.lower) "−" }}{{ end }}` +
     `{{ if gt .autocompact.higher 0 }} {{ action (printf "${prefix}%d" .autocompact.higher) "+" }}{{ end }}` +
@@ -43,7 +44,7 @@ export function autocompactControl(
       '{{ if ne .autocompact.error "" }}⇲ ⚠ {{ .autocompact.error }}{{ else }}' +
       "⇲ {{ if eq .autocompact.window 0 }}auto{{ else }}" +
       `${formatCount(".autocompact.applied")}{{ end }}` +
-      after(controls, `(unavailable "${prefix}auto")`) +
+      after(controls, `.${SLASH_UNAVAILABLE}`) +
       "{{ end }}",
     // [LAW:no-silent-failure] An unreadable settings file paints `error`.
     bg: '{{ if ne .autocompact.error "" }}{{ color "error" }}{{ else }}{{ tint }}{{ end }}',

@@ -29,7 +29,6 @@ import {
   linkFragment,
   linkOver,
   clickSession,
-  readVar,
   realize,
   realizeRing,
   renderBinding,
@@ -38,7 +37,7 @@ import {
   type ActionRuntime,
 } from "./action.js";
 import { labelPaint } from "./option-paint.js";
-import { centreOf, stepOffset } from "./option-ring.js";
+import { stepOffset } from "./option-ring.js";
 import { assemble, requireOptionKind, type OptionAction } from "./picker.js";
 
 export const CAROUSEL_PREV = "◀";
@@ -70,16 +69,18 @@ export function renderCarousel(
   }
   const declared = runtime.compiled.get(applyName)!;
   const sessionId = clickSession(runtime, "carousel");
-  const { options } = apply;
-  // [LAW:dataflow-not-control-flow] An empty domain holds nothing to step to
-  // or show, so the ring is empty, as a grid over it has no cells.
-  if (options.length === 0) return assemble([]);
-  const shown = options[centreOf(options, readVar(store, apply.stateVar))]!;
   // [LAW:single-enforcer] The arrows step over what the draw offers (the
   // ring step carries the members it withholds), and an arrow with nowhere to
   // go but the member in force is drawn without a link, as every withheld
   // click is: a link there would write the value over itself and say nothing.
-  const { unavailable, moves } = ringOffer(declared, apply, store);
+  const {
+    centre: shown,
+    unavailable,
+    moves,
+  } = ringOffer(declared, apply, store);
+  // [LAW:dataflow-not-control-flow] An empty domain holds nothing to step to
+  // or show, so the ring is empty, as a grid over it has no cells.
+  if (shown === undefined) return assemble([]);
   const arrow = (glyph: string, by: number): RichText =>
     linkFragment(
       glyph,

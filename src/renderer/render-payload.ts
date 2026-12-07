@@ -173,9 +173,9 @@ export interface RenderPayloadOf<P>
 
   readonly git?: GitPayloadOf<P> | P;
   // [LAW:one-source-of-truth] The tmux pane this session's CLIENT reported
-  // (ClientHints.tmux) — the same hint a `slash` click types into, so a
-  // control gated on `tmux.pane` shows exactly where its click has a pane to
-  // reach. Missing when the client reported "not in tmux" or is too old to
+  // (ClientHints.tmux) — the same hint a `slash` click types into, so
+  // `slash.unavailable`, derived from it, withholds a slash click exactly
+  // where it has no pane to reach. Missing when the client reported "not in tmux" or is too old to
   // say; the detached daemon's own environment is never consulted.
   // `session` is that pane's session name.
   readonly tmux?: { readonly pane: string; readonly session?: string | P };
