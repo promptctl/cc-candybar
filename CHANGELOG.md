@@ -1,3 +1,9 @@
+## [1.258.0](https://github.com/promptctl/cc-candybar/compare/v1.257.1...v1.258.0) (2026-12-07)
+
+### Features
+
+* **undo:** an undo step holds the change a click made, not the file ([#1042](https://github.com/promptctl/cc-candybar/issues/1042)) ([caf46bf](https://github.com/promptctl/cc-candybar/commit/caf46bf57e856f89cf7841fd5a602a022382c945))
+
 ## [1.257.1](https://github.com/promptctl/cc-candybar/compare/v1.257.0...v1.257.1) (2026-12-07)
 
 ### Bug Fixes
