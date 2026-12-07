@@ -1,3 +1,9 @@
+## [1.261.0](https://github.com/promptctl/cc-candybar/compare/v1.260.0...v1.261.0) (2026-12-07)
+
+### Features
+
+* bar animations paint in the order they were picked ([#1045](https://github.com/promptctl/cc-candybar/issues/1045)) ([53e65c5](https://github.com/promptctl/cc-candybar/commit/53e65c5a9252cd9cd26ee369c99efd8130ff94d8))
+
 ## [1.260.0](https://github.com/promptctl/cc-candybar/compare/v1.259.0...v1.260.0) (2026-12-07)
 
 ### Features
