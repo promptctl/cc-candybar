@@ -609,8 +609,8 @@ export function pickerFuncs(
             `memberChecks "${name}": invalid selection "${worn}"`,
           );
         const members = domain.membersOf(selection);
-        // [LAW:one-source-of-truth] One checkbox spelling: a box, then what
-        // it checks.
+        // [LAW:one-source-of-truth] One checkbox spelling across this menu: a
+        // box, then what it checks.
         const label = (value: string, mark: string) => `${mark} ${value}`;
         const box = (checked: boolean) => (checked ? "☑" : "☐");
         // [LAW:nothing-unseen] A selection paints in its written order, so each

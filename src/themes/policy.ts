@@ -488,7 +488,8 @@ export function ruleFloorMessage(
 }
 
 // [LAW:one-source-of-truth] Rich-js's catalogue supplies the members the
-// loader and controls admit; its keys are asserted to be rich-js's LoopName.
+// loader and controls admit; its keys are cast back to rich-js's LoopName,
+// the key type Object.keys drops.
 // [LAW:dataflow-not-control-flow] No loop is ordered by its name: a selection
 // composes in the order it was written.
 export const LOOP_NAMES: readonly LoopName[] = Object.freeze(
