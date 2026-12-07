@@ -137,10 +137,7 @@ export function durableConfig(prefix = "cc-candybar-durable-"): DurableConfig {
         kind: "layer",
         role: "user",
         digest: digestOf(configPath),
-        toward: {
-          before: diffChanges(after, before),
-          after: diffChanges(before, after),
-        },
+        changes: diffChanges(before, after),
       },
     ],
     historyFor: (sessionState) => {

@@ -15,7 +15,7 @@ import {
   openFields,
   number,
   optional,
-  WireUnread,
+  readOr,
   type Read,
 } from "../../renderer-interface/wire-read.js";
 import { ABSENT, failed, ok, type Outcome } from "../../utils/outcome.js";
@@ -103,13 +103,14 @@ const readRateWindow: Read<HookRateWindow> = (value) => {
 // documents is a `parse` failure naming the field and what was there, never
 // read as absent.
 function readingOf<T>(hook: unknown, read: Read<T | null>): Outcome<T> {
-  try {
-    const value = read(hook);
-    return value === null ? ABSENT : ok(value);
-  } catch (thrown) {
-    if (!(thrown instanceof WireUnread)) throw thrown;
-    return failed(`Claude Code's hook data: ${thrown.message}`, "parse");
-  }
+  return readOr(
+    (value) => {
+      const section = read(value);
+      return section === null ? ABSENT : ok(section);
+    },
+    hook,
+    (unread) => failed(`Claude Code's hook data: ${unread.message}`, "parse"),
+  );
 }
 
 // [LAW:single-enforcer] The one parse of the sections, from the hook as its

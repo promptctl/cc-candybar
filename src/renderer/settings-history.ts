@@ -34,6 +34,7 @@ import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import { type SessionId } from "../daemon/foundations/session-id";
 import {
   type Change,
+  type LayerTarget,
   type Step,
   type SessionHistory,
   holdsNothing,
@@ -44,6 +45,8 @@ import {
   addressText,
   applyChanges,
   diffChanges,
+  invertChanges,
+  type Change as ConfigChange,
 } from "../config/config-changes.js";
 import { requireLayerText, type ConfigWrites } from "./config-writes.js";
 import { contentOfText, type LayerContent } from "../config/config-snapshot.js";
@@ -69,10 +72,13 @@ export const EMPTY_HISTORY_DEPTH: HistoryDepth = {
   sinceEdit: 0,
 };
 
-// [LAW:carrying-cost] A step holds what its click changed, so a session's
-// history is bounded in steps alone. [LAW:single-enforcer] Each session's on
-// its own: which sessions there are is the host's to decide, and a bound
-// across sessions would remove one session's history for another's.
+// [LAW:carrying-cost] A step holds what its click changed: a setting's text
+// each way for most clicks, the file's for a click whose diff is the whole
+// document (see `Change` in history-storage.ts), which is no more than the
+// click itself wrote. So a session's history is bounded in steps.
+// [LAW:single-enforcer] Each session's on its own: which sessions there are
+// is the host's to decide, and a bound across sessions would remove one
+// session's history for another's.
 const MAX_STEPS = 50;
 
 const EMPTY: SessionHistory = { past: [], future: [] };
@@ -128,7 +134,7 @@ export type ClickWrites = ReadonlyMap<
 // (`recorded`) once the click is over.
 type Noted =
   | Extract<Change, { kind: "session" }>
-  | (Omit<Extract<Change, { kind: "layer" }>, "toward"> & {
+  | (LayerTarget & {
       readonly before: string | null;
       readonly after: string | null;
     });
@@ -142,20 +148,12 @@ const identity = (c: Change | Noted): string =>
   c.kind === "session" ? `session:${c.key}` : `layer:${c.role}:${c.digest}`;
 
 // [LAW:one-source-of-truth] A layer's change, as the step keeps it: the diff
-// each way between the click's two texts, the same diff an undo of the texts
-// would take, so a step holds only what the click changed.
-const recorded = (noted: Noted): Change =>
-  noted.kind === "session"
-    ? noted
-    : {
-        kind: "layer",
-        role: noted.role,
-        digest: noted.digest,
-        toward: {
-          before: diffChanges(noted.after, noted.before),
-          after: diffChanges(noted.before, noted.after),
-        },
-      };
+// between the click's two texts, so a step holds only what the click changed.
+const recorded = (noted: Noted): Change => {
+  if (noted.kind === "session") return noted;
+  const { before, after, ...target } = noted;
+  return { ...target, changes: diffChanges(before, after) };
+};
 
 export class SettingsHistory {
   // [LAW:no-ambient-temporal-coupling] Observable, so a view's payload over a
@@ -176,14 +174,21 @@ export class SettingsHistory {
 
   private readonly moved = new StoredMoves();
 
-  // `loaded` is what the profile holds, as the host handed it in.
+  // `loaded` is what the profile holds, as the host handed it in, held to the
+  // bounds every step is. What they change is told to the host.
   constructor(
     private readonly sessionState: SessionStateRW,
     loaded: StoredState["history"] = {},
   ) {
-    this.state = new Map(
-      Object.entries(loaded) as Array<[SessionId, SessionHistory]>,
-    );
+    const held = new Map<SessionId, SessionHistory>();
+    for (const [sessionId, history] of Object.entries(loaded) as Array<
+      [SessionId, SessionHistory]
+    >) {
+      const kept = bounded(history);
+      if (kept !== history || holdsNothing(kept)) this.moved.put(sessionId);
+      if (!holdsNothing(kept)) held.set(sessionId, kept);
+    }
+    this.state = held;
   }
 
   // What the host has not yet been told: each session whose history moved, as
@@ -256,7 +261,7 @@ export class SettingsHistory {
           .map(recorded);
         if (changes.length > 0)
           click.move(sessionId, {
-            past: capped([...click.historyOf(sessionId).past, changes]),
+            past: [...click.historyOf(sessionId).past, changes],
             future: [],
           });
       }
@@ -317,10 +322,8 @@ export class SettingsHistory {
     if (step === undefined) {
       throw new BadVerbArgs("redo: nothing to redo");
     }
-    const all = [...past, step];
-    const kept = capped(all);
     this.apply(click, sessionId, step, "after", "redo", {
-      past: kept,
+      past: [...past, step],
       future: future.slice(0, -1),
     });
     return step;
@@ -330,8 +333,8 @@ export class SettingsHistory {
   // has moved, a session pick or a setting of a file: what moved is named,
   // and the target's now-unreachable changes leave both stacks (see the
   // header). Otherwise each pick is written through the click, and each file
-  // is written as the changes between the texts the step recorded, applied
-  // over the file as the click reads it, so a write to another setting of the
+  // is written as the step's changes, or their inverse, applied over the
+  // file as the click reads it, so a write to another setting of the
   // file never stops it. [LAW:single-enforcer] That text has not been loaded
   // by anyone, so it passes the gate every click's write passes before it
   // lands.
@@ -403,21 +406,27 @@ export class SettingsHistory {
 
   private put(sessionId: SessionId, history: SessionHistory): void {
     const next = new Map(this.state);
-    if (holdsNothing(history)) next.delete(sessionId);
-    else next.set(sessionId, history);
+    const kept = bounded(history);
+    if (holdsNothing(kept)) next.delete(sessionId);
+    else next.set(sessionId, kept);
     this.moved.put(sessionId);
     this.state = next;
   }
 }
 
-function capped(steps: readonly Step[]): readonly Step[] {
-  return steps.slice(-MAX_STEPS);
+// [LAW:single-enforcer] A session's history within its bound: at most
+// MAX_STEPS each way, its oldest dropped. The same history when it is.
+function bounded(history: SessionHistory): SessionHistory {
+  const { past, future } = history;
+  return past.length <= MAX_STEPS && future.length <= MAX_STEPS
+    ? history
+    : { past: past.slice(-MAX_STEPS), future: future.slice(-MAX_STEPS) };
 }
 
 function afterUndo(history: SessionHistory, step: Step): SessionHistory {
   return {
     past: history.past.slice(0, -1),
-    future: capped([...history.future, step]),
+    future: [...history.future, step],
   };
 }
 
@@ -448,10 +457,19 @@ interface Click {
   readonly move: (sessionId: SessionId, history: SessionHistory) => void;
 }
 
+// [LAW:dataflow-not-control-flow] A layer's changes stepped each way: redo
+// makes them again, undo makes their inverse.
+const TOWARD: Readonly<
+  Record<
+    "before" | "after",
+    (changes: readonly ConfigChange[]) => readonly ConfigChange[]
+  >
+> = { before: invertChanges, after: (changes) => changes };
+
 // What a change stepped to `to` writes, read in the click: a session pick's
-// value, or the file's text with the step's changes toward `to` applied over
-// it; or, when the pick or a setting of the file no longer holds what the step
-// stepped from, what moved.
+// value, or the file's text with the step's changes stepped toward `to`
+// applied over it; or, when the pick or a setting of the file no longer holds
+// what the step stepped from, what moved.
 type Stepped =
   | {
       readonly kind: "session";
@@ -492,7 +510,7 @@ function stepOf(
     };
   const applied = applyChanges(
     requireLayerText(file, click.files.read(file)),
-    change.toward[to],
+    TOWARD[to](change.changes),
   );
   return applied.kind === "applied"
     ? { kind: "file", file, text: applied.text }

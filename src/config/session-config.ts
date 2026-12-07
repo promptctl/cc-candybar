@@ -17,6 +17,7 @@ import {
   type ControlledField,
 } from "./globals-fields.js";
 import {
+  followingKey,
   JSON5_DIALECT,
   json5Text,
   nodeAt,
@@ -223,6 +224,7 @@ export function sessionConfigWith(
     );
   if (config.text === null)
     return settings.size === 0 ? null : `${json5Text({ globals: whole() })}\n`;
+  // A readable layer's `globals` is an object, or absent.
   const globals = nodeAt(parseDocument(config.text), ["globals"]);
   // What the document holds at a setting, whether or not it read as a pick:
   // a member the layer could not read is replaced by the pick written over it.
@@ -233,7 +235,7 @@ export function sessionConfigWith(
       : { kind: "value" as const, text: textOf(config.text!, node) };
   };
   const changes: Change[] =
-    globals === undefined
+    globals?.kind !== "object"
       ? [
           {
             op: "insert",
@@ -248,6 +250,7 @@ export function sessionConfigWith(
               op: "remove",
               at: ["globals", fieldOf(key)],
               read: read(key)!,
+              precedes: followingKey(globals, fieldOf(key)),
             }),
           ),
           ...set.map((key): Change => {

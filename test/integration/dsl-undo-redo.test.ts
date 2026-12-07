@@ -620,24 +620,14 @@ describe("settings history: a step lands whole, and records only what landed", (
         kind: "layer",
         role: "user",
         digest: expect.any(String),
-        toward: {
-          before: [
-            {
-              op: "replace",
-              at: ["globals", "theme"],
-              text: '"nord"',
-              read: { kind: "value", text: '"dusk"' },
-            },
-          ],
-          after: [
-            {
-              op: "replace",
-              at: ["globals", "theme"],
-              text: '"dusk"',
-              read: { kind: "value", text: '"nord"' },
-            },
-          ],
-        },
+        changes: [
+          {
+            op: "replace",
+            at: ["globals", "theme"],
+            text: '"dusk"',
+            read: { kind: "value", text: '"nord"' },
+          },
+        ],
       },
     ]);
   });

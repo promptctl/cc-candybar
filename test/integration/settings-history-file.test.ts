@@ -50,10 +50,7 @@ test("retired setting keys leave committed history, and every other change stays
     kind: "layer",
     role: "user",
     digest: "c",
-    toward: {
-      before: diffChanges("{ a: 2 }", "{ a: 1 }"),
-      after: diffChanges("{ a: 1 }", "{ a: 2 }"),
-    },
+    changes: diffChanges("{ a: 1 }", "{ a: 2 }"),
   };
   writtenByHand(SID, {
     past: [[change("look")], [change("style"), change("progression")], [file]],
@@ -76,6 +73,60 @@ test("retired setting keys leave committed history, and every other change stays
       { session: SID, part: "progression", why },
     ],
   });
+});
+
+// Undo compares a step's setting texts as values, so one that does not
+// decode is refused where the file is read, never thrown out of a click.
+test("a history file holding a setting that is not JSON5 is refused, and says where", () => {
+  const [change] = diffChanges("{ a: 1 }", "{ a: 2 }");
+  writtenByHand(SID, {
+    past: [
+      [
+        {
+          kind: "layer",
+          role: "user",
+          digest: "c",
+          changes: [{ ...change, read: { kind: "value", text: '"nord' } }],
+        },
+      ],
+    ],
+    future: [],
+  });
+  const { sessions, found } = historyStorage().observe();
+  expect(sessions.size).toBe(0);
+  expect(found).toEqual({
+    kind: "read",
+    dropped: [
+      {
+        session: SID,
+        part: null,
+        why: `history.json past[0][0].changes[0] holds a setting that is not JSON5: "\\"nord"`,
+      },
+    ],
+  });
+});
+
+// [LAW:single-enforcer] A history handed in is held to the bound every step
+// is, and what the bound dropped is told to the host to write.
+test("a history handed in over the step bound keeps its newest steps, and the host is told", () => {
+  const step = (n: number) => [
+    { kind: "session" as const, key: "padding", before: null, after: `${n}` },
+  ];
+  const past = Array.from({ length: 60 }, (_, n) => step(n));
+  const history = new SettingsHistory(new SessionState(), {
+    [SID]: { past, future: [] },
+    [sessionIdOf("empty")]: { past: [], future: [] },
+  });
+  expect(history.history(SID)).toEqual({ past: past.slice(-50), future: [] });
+  expect(history.drain()).toEqual([
+    {
+      kind: "put",
+      store: "settings-history",
+      key: SID,
+      value: { past: past.slice(-50), future: [] },
+    },
+    { kind: "put", store: "settings-history", key: "empty", value: null },
+  ]);
 });
 
 // One build runs: a history this build has no shape for (a step that held

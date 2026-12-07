@@ -4,24 +4,25 @@
 
 import { type SessionId } from "../daemon/foundations/session-id";
 import type { LayerRole } from "../config/layer-role";
-import type { Change as ConfigChange } from "../config/config-changes";
+import {
+  undecodedTexts,
+  type Change as ConfigChange,
+} from "../config/config-changes";
 import type { Asked } from "../utils/outcome";
 import { isSettingKey } from "../config/session-key";
 import { kept, type Kept } from "../daemon/foundations/stored-file";
 
 // [LAW:types-are-the-program] What a change touched and how to step it each
 // way. A session pick holds its two values, `null` for an unset key: undo
-// writes `before`, redo writes `after`. A config layer holds the changes that
-// take the file back to how the click read it and on to how the click left
-// it, each at a setting's address with its text and what was read there
-// (src/config/config-changes.ts), so a step costs what the click changed,
-// never the file. [LAW:one-source-of-truth] Both are the diff of the click's
-// two texts, taken as the click records the step, in the one patch type every
-// config write already lands as, so undo is an ordinary guarded write.
-// [LAW:single-enforcer] A config layer is named by its role in the session's
-// chain and a digest of the file that role resolved to, never by its path
-// (spec I-10): a step reaches only a file the chain still names, and only the
-// one it was made on.
+// writes `before`, redo writes `after`. A config layer holds the changes the
+// click made to the file, each at a setting's address with its text and what
+// was read there (src/config/config-changes.ts): redo applies them, undo
+// their inverse. [LAW:one-source-of-truth] One list, the diff of the click's
+// two texts taken as the click records the step, in the one patch type every
+// config write already lands as, so undo is an ordinary guarded write. A
+// change is as narrow as the diff can make it, so a step holds a whole file
+// only where the diff is the whole document: a file created or deleted, one
+// that does not parse, or one whose members do not rebuild it.
 export type Change =
   | {
       readonly kind: "session";
@@ -29,19 +30,21 @@ export type Change =
       readonly before: string | null;
       readonly after: string | null;
     }
-  | {
-      readonly kind: "layer";
-      readonly role: LayerRole;
-      readonly digest: string;
-      readonly toward: Toward;
-    };
+  | (LayerTarget & { readonly changes: readonly ConfigChange[] });
 
-// The changes that step a layer to the file as the click read it, and to the
-// file as the click left it.
-export interface Toward {
-  readonly before: readonly ConfigChange[];
-  readonly after: readonly ConfigChange[];
+// [LAW:single-enforcer] A config layer is named by its role in the session's
+// chain and a digest of the file that role resolved to, never by its path
+// (spec I-10): a step reaches only a file the chain still names, and only the
+// one it was made on.
+export interface LayerTarget {
+  readonly kind: "layer";
+  readonly role: LayerRole;
+  readonly digest: string;
 }
+
+// The config changes a step's change makes: a layer's, or none.
+export const configChangesOf = (change: Change): readonly ConfigChange[] =>
+  change.kind === "layer" ? change.changes : [];
 
 export type Step = readonly Change[];
 
@@ -91,6 +94,27 @@ export function withoutRetiredChanges(
     stripped,
     [...retired].map((key) => ({ part: key, why })),
   );
+}
+
+// [LAW:parse-dont-validate] A history as a load keeps it from its file: every
+// setting text its layer steps carry decodes, since undo compares each as a
+// value, and a file holding one that does not is refused, naming where. Then
+// what outlives the renderer (`withoutRetiredChanges`).
+export function storedHistory(
+  history: SessionHistory,
+): Asked<Kept<SessionHistory>> {
+  for (const list of ["past", "future"] as const)
+    for (const [i, step] of history[list].entries())
+      for (const [j, change] of step.entries())
+        for (const [k, configChange] of configChangesOf(change).entries()) {
+          const [text] = undecodedTexts(configChange);
+          if (text !== undefined)
+            return {
+              kind: "failed",
+              reason: `${list}[${i}][${j}].changes[${k}] holds a setting that is not JSON5: ${JSON.stringify(text).slice(0, 80)}`,
+            };
+        }
+  return withoutRetiredChanges(history);
 }
 
 const quoted = (keys: Iterable<string>): string =>

@@ -212,7 +212,8 @@ export interface RendererHost {
   // [LAW:nothing-unseen] The input in the renderer's turn now, and how many
   // wait behind it.
   stats(): MailboxStats;
-  // What the renderer's boot wrote, written as its turns' lines are.
+  // What an answer taken outside the mailbox wrote (an in-process
+  // renderer's teardown), written as its turns' lines are.
   wrote(diagnostics: readonly Diagnostic[]): void;
 }
 

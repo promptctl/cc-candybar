@@ -373,6 +373,12 @@ test("action overlays are refused before raw layer, plugin or retained config by
   };
   for (const event of [
     input({ kind: "config", origin, config: snapshot(ACTION_CONFIG) }),
+    // An environment is in the source whether or not its action runs.
+    input({
+      kind: "config",
+      origin,
+      config: snapshot(ACTION_CONFIG.replace(`run: ["echo"], `, "")),
+    }),
     input({
       kind: "click",
       placementSeed: placementSeedOf("test-click"),
@@ -404,7 +410,7 @@ test("action overlays are refused before raw layer, plugin or retained config by
     }),
   ]) {
     const problem = recordingInputProblem(event);
-    expect(problem).toMatch(/run action supplies environment/);
+    expect(problem).toMatch(/an action supplies environment/);
     expect(problem).not.toContain(ACTION_SECRET);
   }
   expect(
@@ -438,7 +444,7 @@ test("the output check sees the evaluated run environment in ordinary and pane f
   expect(textOf(parseFrame(present.frame))).toContain("run");
   expect(JSON.stringify(output)).toContain(ACTION_SECRET);
   expect(recordingOutputProblem(output)).toMatch(
-    /run action supplies environment/,
+    /an action supplies environment/,
   );
   const pane = {
     session: SESSION,
@@ -459,7 +465,7 @@ test("the output check sees the evaluated run environment in ordinary and pane f
       effects: [],
       frames: [pushed],
     });
-    expect(problem).toMatch(/run action supplies environment/);
+    expect(problem).toMatch(/an action supplies environment/);
     expect(problem).not.toContain(ACTION_SECRET);
   }
 });
@@ -657,15 +663,16 @@ test("boot preserves built-in state and layer history and refuses unsupported hi
       },
     }),
   });
-  expect(oldLayer).toMatch(/run action supplies environment/);
+  expect(oldLayer).toMatch(/an action supplies environment/);
   expect(oldLayer).not.toContain(ACTION_SECRET);
   // A step that changed only the environment holds no word of the action's
-  // run, and is refused as one whose action runs.
+  // run, and is refused: an action's environment is refused whether or not
+  // it runs.
   const envOnly = layerChange(
     ACTION_CONFIG,
     ACTION_CONFIG.replace(ACTION_SECRET, "another-private-value"),
   );
-  expect(envOnly.toward.after.map(({ at }) => at)).toEqual([
+  expect(envOnly.changes.map(({ at }) => at)).toEqual([
     ["actions", "task", "env", "EXAMPLE"],
   ]);
   const changedEnv = recordingBootProblem({
@@ -674,7 +681,7 @@ test("boot preserves built-in state and layer history and refuses unsupported hi
       history: { [SESSION]: { past: [[envOnly]], future: [] } },
     }),
   });
-  expect(changedEnv).toMatch(/run action supplies environment/);
+  expect(changedEnv).toMatch(/an action supplies environment/);
   expect(changedEnv).not.toContain(ACTION_SECRET);
 });
 
@@ -684,9 +691,6 @@ function layerChange(before: string, after: string) {
     kind: "layer" as const,
     role: "user" as const,
     digest: "same-layer",
-    toward: {
-      before: diffChanges(after, before),
-      after: diffChanges(before, after),
-    },
+    changes: diffChanges(before, after),
   };
 }

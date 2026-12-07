@@ -131,7 +131,8 @@ export interface LinkOwner {
   readonly start: () => Promise<void>;
   readonly ended: (event: HeldEvent) => void;
   // [LAW:single-enforcer] The host's one writer of what a renderer wrote,
-  // which writes its boot's lines as it writes its turns'.
+  // which writes the lines of an answer taken outside its mailbox (an
+  // in-process renderer's teardown) as it writes its turns'.
   readonly wrote: (diagnostics: readonly Diagnostic[]) => void;
 }
 
