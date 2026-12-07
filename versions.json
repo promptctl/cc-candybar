@@ -4,15 +4,22 @@
     {
       "version": "pr-1035",
       "ref": "refs/pull/1035/merge",
-      "sha": "e50a791113f2b7e9dcff8b877198055075c41b39",
-      "timestamp": "2026-12-07T12:44:21.951Z",
+      "sha": "d92ec5d1ba920372e69e6ede1b92bce631dceaf2",
+      "timestamp": "2026-12-07T12:53:05.454Z",
       "commits": [
         {
-          "sha": "e50a791113f2b7e9dcff8b877198055075c41b39",
+          "sha": "d92ec5d1ba920372e69e6ede1b92bce631dceaf2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T05:43:09-07:00",
-          "message": "Merge 7334601521562b2b8011a94009f61b760ec1dbad into fb8f2dadf195576e92a78dadae5d98d7c50ac323\n"
+          "timestamp": "2026-12-07T12:51:54Z",
+          "message": "Merge c121b0b98a8dc44935efb7fd3187a35d57923488 into fb8f2dadf195576e92a78dadae5d98d7c50ac323\n"
+        },
+        {
+          "sha": "c121b0b98a8dc44935efb7fd3187a35d57923488",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T05:51:37-07:00",
+          "message": "fix(bar-window): every tab answer lands, so events cannot starve it\n\nThe tab question is a value type: an event moves it, one lookup runs at a\ntime, and the answer to the question in flight always lands, asked again if\nit ran behind. Dropping overtaken answers let events faster than a lookup keep\nthe bar on an old answer. Polls recheck only when nothing is in flight.\n"
         },
         {
           "sha": "7334601521562b2b8011a94009f61b760ec1dbad",
