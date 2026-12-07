@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1041",
-      "ref": "refs/pull/1041/merge",
-      "sha": "3b1384f2e73c0b375a85b155e381239c59c551db",
-      "timestamp": "2026-12-07T18:54:32.724Z",
-      "commits": [
-        {
-          "sha": "3b1384f2e73c0b375a85b155e381239c59c551db",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T18:53:15Z",
-          "message": "Merge 66e9b2c48c116ba7146dfd06bbc51322e1d91d3f into 98d95cce69c1d5d534f8eaa441182eaa31a93f00\n"
-        },
-        {
-          "sha": "66e9b2c48c116ba7146dfd06bbc51322e1d91d3f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:48:55-07:00",
-          "message": "test(renderer): the boot retention check runs in the integration tier\n\nIt forces a collection and waits for the next task to end the job that\nholds a WeakRef's target, which the unit tier refuses as a clock.\n\nTicket: brandon-stored-state-qm7o.dhc\n"
-        },
-        {
-          "sha": "1d97c76f947824a285968ae33c61be29c02c5c6f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:46:15-07:00",
-          "message": "test(renderer): the budget follows the boot's limit, and renderers close at test end\n\nThe render cache's budget is a ByteCount end to end. A test proves the\nbudget a renderer reports is the share of the limit it was booted with.\nThe retention test watches every container the stores copy from, and draws\nthrough the shared opened-session helper the other renderer tests now use.\nRenderers the helper builds close at the end of the test that built them,\nand the gc helper owns the heap reading.\n\nTicket: brandon-stored-state-qm7o.dhc\n"
-        },
-        {
-          "sha": "7e7cc6cca8e3b3c31686d6fb06a139a78e0fb7da",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:36:59-07:00",
-          "message": "fix(renderer): build takes what it keeps of the boot, never the boot\n\nThe render cache's budget is a number, so no closure reads it off the boot.\nmainRendererOf turns the boot into what the renderer keeps (its stores,\nplaces, region, budget and unknowns report) and build is handed only that,\nso no closure it makes can name the boot. The retention test watches the\nboot's stored state, keeps a control the renderer must hold, and draws\nafter the collection; one test helper forces collections.\n\nTicket: brandon-stored-state-qm7o.dhc\n"
-        },
-        {
-          "sha": "df9225d6335ac6585e65f088e62bf58afbdc0cd0",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:27:09-07:00",
-          "message": "fix(renderer): a built renderer lets go of its boot\n\nThe render cache's budget closure read memoryLimitBytes off the whole boot,\nso every session's stored state as the host handed it in stayed reachable\nfor the renderer's life, beside the stores built from it. The closure now\nnames only the number it reads, and a test proves the boot is collectable\nonce the renderer is built.\n\nTicket: brandon-stored-state-qm7o.dhc\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "98d95cce69c1d5d534f8eaa441182eaa31a93f00",
-      "timestamp": "2026-12-07T18:49:08.902Z",
+      "sha": "146f28177f98f60ca304b68cc7376e733f07b52e",
+      "timestamp": "2026-12-07T19:00:58.392Z",
       "commits": [
         {
-          "sha": "98d95cce69c1d5d534f8eaa441182eaa31a93f00",
+          "sha": "146f28177f98f60ca304b68cc7376e733f07b52e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T11:47:29-07:00",
-          "message": "refactor(daemon): stop reading the single state files that held every session (#1040)\n\n* refactor(daemon): stop reading the single state files that held every session\n\nOne build runs, and the live bar has started on the directory layout, so the\ncarry from session-state.json, settings-history.json and session-book.json\ninto each session's directory has no reader. The store's directory read is\nnow the whole load: the former-file read, the rename after the last session\nlanded, its log lines, and the keyed-record parse only that file used are\ngone, with their tests. A renderer's profile is a function of its name alone.\n\nThe end-to-end tests that seeded the former file seed each session's own file\ninstead, and the unread-file test checks what the bar says for one session's\nfile that does not read.\n\n* refactor(daemon): refuse an unlisted session root by type, and say what a root of refused directories dropped\n\nA per-session store's load now returns its sessions and what it found: none,\na read (with what it dropped), or a root that could not be listed, refused.\nNothing sets a per-session store aside whole, so the set-aside step leaves the\nstorage interface and the holder's load. A root whose only directories are\nrefused reads as read, so what it dropped reaches the log and the bar.\n\nThe per-session parse (text, JSON, the store's parse) is one function the\nload and the recording-privacy test share. A renderer's file prefix is\nderived in the file storage from its name; the one-field ProfilePaths goes.\nTest seeds and the p7 probe derive session paths from SessionDirs and the\npath functions. Stale comments about profiles and the former single files\nare corrected.\n\n* refactor(daemon): one parse for every stored document, and the per-session load's types below its readers\n\nA stored document's text is parsed by one function that both the state files\nand the per-session load use, so \"is not JSON\" and a refused value read the\nsame everywhere, each after the name of its file. The per-session file kind\nand its load result live in the stored-file foundations, so the session\ndirectories no longer import from the store built on them. The holder counts\nthe sessions it holds rather than taking a count beside the map. A load's\ndropped line says what it could not read, which covers a damaged file as\nwell as a part this build has no reader for.\n\nMemory and comments that still described a single session-state file or an\n`<id>.json` name now describe the session directories.\n\n* fix(daemon): keep the stored-document parse free of node-only imports, since the portable renderer imports it\n\n* chore(lint): the paths a daemon is handed name the sessions root, not the retired single files\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "timestamp": "2026-12-07T11:59:45-07:00",
+          "message": "fix(renderer): a built renderer lets go of its boot (#1041)\n\n* fix(renderer): a built renderer lets go of its boot\n\nThe render cache's budget closure read memoryLimitBytes off the whole boot,\nso every session's stored state as the host handed it in stayed reachable\nfor the renderer's life, beside the stores built from it. The closure now\nnames only the number it reads, and a test proves the boot is collectable\nonce the renderer is built.\n\nTicket: brandon-stored-state-qm7o.dhc\n\n* fix(renderer): build takes what it keeps of the boot, never the boot\n\nThe render cache's budget is a number, so no closure reads it off the boot.\nmainRendererOf turns the boot into what the renderer keeps (its stores,\nplaces, region, budget and unknowns report) and build is handed only that,\nso no closure it makes can name the boot. The retention test watches the\nboot's stored state, keeps a control the renderer must hold, and draws\nafter the collection; one test helper forces collections.\n\nTicket: brandon-stored-state-qm7o.dhc\n\n* test(renderer): the budget follows the boot's limit, and renderers close at test end\n\nThe render cache's budget is a ByteCount end to end. A test proves the\nbudget a renderer reports is the share of the limit it was booted with.\nThe retention test watches every container the stores copy from, and draws\nthrough the shared opened-session helper the other renderer tests now use.\nRenderers the helper builds close at the end of the test that built them,\nand the gc helper owns the heap reading.\n\nTicket: brandon-stored-state-qm7o.dhc\n\n* test(renderer): the boot retention check runs in the integration tier\n\nIt forces a collection and waits for the next task to end the job that\nholds a WeakRef's target, which the unit tier refuses as a clock.\n\nTicket: brandon-stored-state-qm7o.dhc\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },

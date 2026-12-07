@@ -94539,11 +94539,13 @@ var COMPILE_BYTES = 12 * 1024 * 1024;
 var VIEW_BYTES = 2.5 * 1024 * 1024;
 var RENDER_CACHE_RESERVE_BYTES = 96 * 1024 * 1024;
 function renderCacheBudget(memoryLimitBytes2) {
-  return Math.floor(
-    Math.max(
-      memoryLimitBytes2 / 4,
-      // [LAW:single-enforcer] The near line is the one a reading is judged by.
-      nearAtOf(memoryLimitBytes2) - RENDER_CACHE_RESERVE_BYTES
+  return byteCountOf(
+    Math.floor(
+      Math.max(
+        memoryLimitBytes2 / 4,
+        // [LAW:single-enforcer] The near line is the one a reading is judged by.
+        nearAtOf(memoryLimitBytes2) - RENDER_CACHE_RESERVE_BYTES
+      )
     )
   );
 }
@@ -94930,7 +94932,8 @@ var RenderCache = class {
   compiles = /* @__PURE__ */ new Map();
   deps;
   log;
-  // Read when an eviction is decided: the budget is a boot-time fact.
+  // [LAW:types-are-the-program] The budget is a boot-time fact, so it is a
+  // number: nothing here can hold more than the value it reads.
   budgetBytes;
   maxEntries;
   observers;
@@ -95055,7 +95058,7 @@ var RenderCache = class {
       () => this.fit(entry),
       () => this.log(
         "info",
-        `render-cache entry projectDir=${projectDir} cwd=${cwd2} compile=${entry.state.compileKey.slice(0, 12)} entries=${this.entries.size} compiles=${this.compiles.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes())}MB`
+        `render-cache entry projectDir=${projectDir} cwd=${cwd2} compile=${entry.state.compileKey.slice(0, 12)} entries=${this.entries.size} compiles=${this.compiles.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes)}MB`
       ),
       // An entry just created was drawn by no session.
       () => this.observers.onReload?.(entry, [], { kind: "open" }, loaded.kind)
@@ -95458,7 +95461,7 @@ var RenderCache = class {
       retiredViews,
       passages: this.presentations.stats().passages,
       accountedBytes: this.accountedBytes(),
-      budgetBytes: this.budgetBytes()
+      budgetBytes: this.budgetBytes
     };
   }
   // [LAW:single-enforcer] The one place the cache's bounds are enforced — its
@@ -95467,7 +95470,7 @@ var RenderCache = class {
   // — never `served`, the entry the change was for, which a render is about
   // to draw.
   fit(served) {
-    const fits2 = () => this.entries.size <= this.maxEntries && this.accountedBytes() <= this.budgetBytes();
+    const fits2 = () => this.entries.size <= this.maxEntries && this.accountedBytes() <= this.budgetBytes;
     const pinned = new Set(
       [...this.pins.keys()].flatMap((sessionId2) => {
         const state = this.views.get(sessionId2)?.state ?? this.openFailures.get(sessionId2)?.entry.state;
@@ -95482,7 +95485,7 @@ var RenderCache = class {
     if (!fits2())
       this.log(
         "warn",
-        `render-cache over budget entries=${this.entries.size} views=${this.views.size} pinned=${pinned.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes())}MB`
+        `render-cache over budget entries=${this.entries.size} views=${this.views.size} pinned=${pinned.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes)}MB`
       );
   }
   // [LAW:single-enforcer] `selectState`, entered: a state the selection built
@@ -102088,29 +102091,39 @@ function closeIdleMenus2(parts, effects, busy) {
     }
   }
 }
-function mainRendererOf(inputs) {
+function mainRendererOf(boot) {
   const turnLog = new TurnLog();
   return turnLog.during(() => {
     try {
-      return { kind: "built", renderer: build(inputs, turnLog) };
+      return {
+        kind: "built",
+        renderer: build(bootedOf(boot, turnLog.add), turnLog)
+      };
     } catch (thrown2) {
       return { kind: "refused", failure: rendererFailureOf(thrown2) };
     }
   });
 }
-function build(inputs, turnLog) {
+function bootedOf(boot, log) {
+  const store = new SessionState(boot.stored.sessions, boot.stored.configs);
+  return {
+    store,
+    settingsHistory: new SettingsHistory(store, log, boot.stored.history),
+    locations: boot.locations,
+    region: boot.region,
+    budgetBytes: renderCacheBudget(boot.memoryLimitBytes),
+    // Each at its place in the line that carried the boot.
+    unknownBoot: unknownsIn({ boot })
+  };
+}
+function build(booted, turnLog) {
+  const { store, settingsHistory } = booted;
   const gates = createGates();
   const time = new TurnTime();
   const now3 = () => time.at;
   const log = turnLog.add;
-  const store = new SessionState(inputs.stored.sessions, inputs.stored.configs);
   const edits = new EditTransactions(store, log);
   const sessionState = edits.view;
-  const settingsHistory = new SettingsHistory(
-    store,
-    log,
-    inputs.stored.history
-  );
   let minted2 = 0;
   const mint = () => ++minted2;
   const configWrites = new ConfigWrites(mint);
@@ -102121,8 +102134,8 @@ function build(inputs, turnLog) {
   const renderCache = new RenderCache(
     {
       clock: time.clock,
-      locations: inputs.locations,
-      region: inputs.region,
+      locations: booted.locations,
+      region: booted.region,
       sessionState: edits.view,
       editRevision: (origin, sid) => edits.revision(origin, sid),
       currentRequest: (session) => worldStates.requestOf(session),
@@ -102134,7 +102147,7 @@ function build(inputs, turnLog) {
       source: sessionSource({
         sessionState: edits.view,
         worldStates,
-        home: inputs.locations.home,
+        home: booted.locations.home,
         history: (sessionId2) => edits.depth(sessionId2, settingsHistory),
         // Measured against the gate of the config the view draws with.
         navigation: (sessionId2, config) => (edits.draft(sessionId2)?.navigation ?? navigationHistory).depth(
@@ -102147,7 +102160,7 @@ function build(inputs, turnLog) {
       })
     },
     {
-      budgetBytes: () => renderCacheBudget(inputs.memoryLimitBytes),
+      budgetBytes: booted.budgetBytes,
       observers: {
         // [LAW:no-silent-failure] Every config (re)load's outcome lands in
         // daemon.log with its cause — the operator's only record of why a load
@@ -102200,8 +102213,7 @@ function build(inputs, turnLog) {
     renderCache,
     worldStates,
     feeds,
-    // Each at its place in the line that carried the boot.
-    unknownBoot: unknownsIn({ boot: inputs }),
+    unknownBoot: booted.unknownBoot,
     sessionConfigProblems: (session) => store.configProblems(session)
   };
   const verbCtx = {
@@ -102209,7 +102221,7 @@ function build(inputs, turnLog) {
     gates,
     sessionState,
     snapshotFor: (origin) => renderCache.snapshotFor(origin),
-    locations: inputs.locations,
+    locations: booted.locations,
     configWrites,
     clickLanded: (sessionId2) => menuIdle.clicked(sessionId2, time.tick),
     log,
