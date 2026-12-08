@@ -35,6 +35,7 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
   const entry = path.join(root, "worktree.mjs");
   const definition = path.join(root, "p", "plugin.json5");
   const folder = path.join(root, "p", "session");
+  const readiness = path.join(folder, ".watch-ready");
   const primary = "managed-main";
   const worktree = "managed-worktree";
   const ioLog = path.join(root, "reads.jsonl");
@@ -102,6 +103,7 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     );
     for (const session of [primary, worktree]) configure(session, true);
     readProbe(probe, ioLog, {
+      [readiness]: ["watch"],
       [definition]: ["payload"],
       [config(primary)]: ["payload"],
       [config(worktree)]: ["payload"],
@@ -171,22 +173,19 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     };
     const mainFeed = follow(primary);
     const namedFeed = follow(worktree);
-    // The folder's watch has no ready signal, and a write landing before it
-    // is live is never reported, so the first values are written again until
-    // both feeds show them. From then on one write is heard.
+    // Exercise this native directory watch with an unreferenced file. Retries
+    // cannot schedule reads of either managed session file. Once the daemon
+    // hears the probe, each data write below is published exactly once.
     await untilWritten(
-      [primary, worktree].map((session) => document(session, `initial ${session}`)),
-      () => {
-        const initial = log();
-        return (
-          mainFeed(`initial ${primary}`) &&
-          namedFeed(`initial ${worktree}`) &&
-          [primary, worktree].every(
-            (session) => reads(initial, session).length > 0,
-          )
-        );
-      },
-      "both feeds reading managed sources",
+      { path: readiness, text: "ready", method: "replace" },
+      () => readsOf(ioLog).some(({ file, operation, pid }) =>
+        file === readiness && operation === "watch" && pid === daemon.child.pid),
+      "the host to receive a native event in the provisioned directory",
+    );
+    for (const session of [primary, worktree]) write(session, `initial ${session}`);
+    await feeds.waitFor(
+      () => mainFeed(`initial ${primary}`) && namedFeed(`initial ${worktree}`),
+      "both feeds to draw their first managed document",
     );
     if (configAtRestart === "invalid") {
       const since = log().length;

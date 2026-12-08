@@ -21,8 +21,26 @@ export function readProbe(
     const { syncBuiltinESMExports } = require("node:module");
     const wanted = ${JSON.stringify(selected)};
     const append = fs.appendFileSync;
+    const path = require("node:path");
+    const watchFiles = Object.keys(wanted).filter(file => wanted[file].includes("watch"));
+    const watchedDirectories = new Set(watchFiles.map(file => path.dirname(file)));
+    const unheard = new Set(watchFiles);
     const tracked = new Map();
     const record = (file, operation) => append(${JSON.stringify(output)}, JSON.stringify({file,pid:process.pid,operation}) + "\\n");
+    if (watchFiles.length) {
+      const watch = fs.watch;
+      fs.watch = function (directory, ...args) {
+        const handle = watch.call(this, directory, ...args);
+        if (watchedDirectories.has(directory)) {
+          handle.on("change", (_event, name) => {
+            if (name === null) return;
+            const file = path.join(directory, name.toString());
+            if (unheard.delete(file)) record(file, "watch");
+          });
+        }
+        return handle;
+      };
+    }
     for (const [api, name] of [[fs,"openSync"], [fsp,"open"], [fsp,"readFile"]]) {
       const original = api[name];
       api[name] = function (file, ...rest) {
