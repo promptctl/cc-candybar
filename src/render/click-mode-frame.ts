@@ -9,7 +9,7 @@
 import { MODE_GESTURE, type ClickMode } from "../config/click-mode.js";
 import type { DrawnAction, DrawnEffect } from "./drawn-link.js";
 import { actionTarget } from "./drawn-link.js";
-import type { Frame, Run } from "./frame.js";
+import type { Frame, Row, Run } from "./frame.js";
 
 type Region = NonNullable<DrawnAction["region"]>;
 
@@ -57,14 +57,28 @@ function runIn(run: Run, mode: ClickMode): Run {
   };
 }
 
+// [LAW:no-ambient-temporal-coupling] A fitted row is immutable. Its three
+// possible sets of links live only as long as someone holds that row.
+const projectedRows = new WeakMap<Row, Partial<Record<ClickMode, Row>>>();
+
+function rowInMode(row: Row, mode: ClickMode): Row {
+  const modes = projectedRows.get(row);
+  const known = modes?.[mode];
+  if (known) return known;
+  const runs = row.runs.map((run) => runIn(run, mode));
+  const projected = runs.every((run, i) => run === row.runs[i])
+    ? row
+    : { ...row, runs };
+  if (modes) modes[mode] = projected;
+  else projectedRows.set(row, { [mode]: projected });
+  return projected;
+}
+
 export function rowsInClickMode(
   rows: Frame["rows"],
   mode: ClickMode,
 ): Frame["rows"] {
-  return rows.map((row) => ({
-    ...row,
-    runs: row.runs.map((run) => runIn(run, mode)),
-  }));
+  return rows.map((row) => rowInMode(row, mode));
 }
 
 export function inClickMode(frame: Frame, mode: ClickMode): Frame {
