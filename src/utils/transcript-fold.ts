@@ -20,13 +20,9 @@
 // missed copy would cause; an immutable state deletes the hazard rather than
 // guarding it.
 
-import {
-  foldAppended,
-  longLineLog,
-  type Folded,
-  type ParsedEntry,
-} from "./claude";
-import { statStamp } from "./transcript-fs";
+import { foldAppended, longLineLog, type Folded } from "./claude";
+import type { ParsedEntry } from "./transcript-line";
+import { statStamp, type TranscriptWindows } from "./transcript-fs";
 import { quietLogger, type DaemonLogger } from "./logger";
 import {
   pendingOf,
@@ -70,6 +66,8 @@ export class TranscriptFold<S> {
   private readonly sessions: ObservableLru<string, Session<S>>;
 
   constructor(
+    // The daemon's forward reads, shared with every other fold of the file.
+    private readonly windows: TranscriptWindows,
     private readonly empty: S,
     private readonly step: (state: S, entry: ParsedEntry) => S,
     // The projection's source: a session's fold, refreshed by its
@@ -109,6 +107,7 @@ export class TranscriptFold<S> {
 
     const startedAt = this.clock.monotonic();
     const read = await foldAppended(
+      this.windows,
       transcriptPath,
       prior,
       this.empty,

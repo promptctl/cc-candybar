@@ -27,7 +27,8 @@ import { ActivityProvider, type ActivityInfo } from "../../src/segments/activity
 import { type EffectiveGlobals } from "../../src/config/effective-globals";
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { ABSENT, ok } from "../../src/utils/outcome";
-import { lineOf, type ClaudeHookData } from "../../src/utils/claude";
+import type { ClaudeHookData } from "../../src/utils/claude";
+import { lineOf } from "../../src/utils/transcript-line";
 import type { EntryActivity } from "../../src/utils/transcript-activity";
 import {
   RAW_DEFAULT_DSL_CONFIG,
@@ -55,6 +56,7 @@ import {
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
+import { transcriptWindows } from "../helpers/transcript-windows";
 
 // ─── fixtures ────────────────────────────────────────────────────────────────
 
@@ -154,7 +156,7 @@ function hook(path: string, session: string): ClaudeHookData {
 
 async function activityOf(...lines: string[]) {
   const { path, session } = transcript(...lines);
-  const outcome = await new ActivityProvider({
+  const outcome = await new ActivityProvider({ windows: transcriptWindows(),
     ledger: new RefreshLedger(),
     clock: systemTimekeeper,
   }).refresh(session, path, "change");
@@ -477,7 +479,7 @@ describe("the fold reports what is happening now", () => {
       toolUse({ id: "a", name: "Bash" }),
     );
     const ledger = new RefreshLedger();
-    const provider = new ActivityProvider({ ledger, clock: systemTimekeeper });
+    const provider = new ActivityProvider({ windows: transcriptWindows(), ledger, clock: systemTimekeeper });
     const first = await provider.refresh(session, path, "change");
     expect(first.kind === "ok" && first.value.running).toEqual([
       { name: "Bash", count: 1 },
@@ -500,7 +502,7 @@ describe("the fold reports what is happening now", () => {
       done: [{ name: "Bash", count: 1 }],
     });
 
-    const whole = await new ActivityProvider({
+    const whole = await new ActivityProvider({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       clock: systemTimekeeper,
     }).refresh(session, path, "change");
@@ -511,7 +513,7 @@ describe("the fold reports what is happening now", () => {
 
   test("a session with no transcript yet is an empty record, not a failure", async () => {
     const session = sessionIdOf("missing");
-    const outcome = await new ActivityProvider({
+    const outcome = await new ActivityProvider({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       clock: systemTimekeeper,
     }).refresh(session, join(dir, "nope.jsonl"), "change");

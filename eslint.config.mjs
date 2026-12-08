@@ -123,6 +123,16 @@ export const moduleOwnership = {
       "Launch through a Launcher from src/proc/launch instead. [LAW:single-enforcer] (kz8.2)",
     ),
     owned(
+      ["node:worker_threads"],
+      null,
+      except(
+        inApp,
+        "src/daemon/parse-worker.ts",
+        "src/transcript-parse-worker.ts",
+      ),
+      "Parse off the host's loop through the daemon's transcript parser (src/daemon/parse-worker.ts). [LAW:single-enforcer]",
+    ),
+    owned(
       ["node:timers", "node:timers/promises", "node:perf_hooks"],
       null,
       except(inApp, CLOCK_FILE),
@@ -266,6 +276,7 @@ const REFUSAL = {
   renderer: "The renderer is reached only through its start (src/renderer/main.ts).",
   start: "Renderer construction is the host's and the renderer process's: shared code loads in both and imports neither side.",
   "renderer-process": "The renderer process is an entry of its own, which only the CLI starts.",
+  "parse-worker": "The parse worker is a thread of its own, which the daemon loads by path and never imports.",
   rest: "Host code stays out of the renderer and shared code, which consume the shared contract.",
   root: "The CLI's entry dispatches to every process, and nothing imports it.",
   lib: "scripts/lib is what the tools and the tests share, and the app imports nothing from it.",
@@ -895,8 +906,9 @@ export default [
         ...globals.node,
         NodeJS: "readonly",
         BufferEncoding: "readonly",
-        // The build stamp tsdown bakes (src/build-stamps.d.ts).
+        // The build stamps tsdown bakes (src/build-stamps.d.ts).
         __SOURCE_DIGEST__: "readonly",
+        __PARSE_WORKER__: "readonly",
       },
     },
     plugins: {

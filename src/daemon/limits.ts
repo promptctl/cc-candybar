@@ -126,6 +126,14 @@ export function heapCapMb(env: NodeJS.ProcessEnv): number {
   return memoryLimitMb(env) * HEAP_CAP_OVER_RSS;
 }
 
+// The cap on the parse worker's old generation: a quarter of the limit, under
+// it rather than over it as the process's own cap is, because a worker that
+// runs out ends alone and loudly (its parses fail, and the next starts
+// another), while the process it runs in is charged for whatever it holds.
+export function parseWorkerHeapMb(env: NodeJS.ProcessEnv): number {
+  return Math.floor(memoryLimitMb(env) / 4);
+}
+
 // The budget in bytes, the unit every MemoryCharge is read in.
 export function memoryLimitBytes(env: NodeJS.ProcessEnv): ByteCount {
   return byteCountOf(memoryLimitMb(env) * BYTES_PER_MB);

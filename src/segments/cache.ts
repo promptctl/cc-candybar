@@ -37,7 +37,7 @@ import type {
 import type { SourceStats } from "../utils/keyed-source.js";
 import { valueOf } from "../utils/logfmt.js";
 import { readTailText, statStamp } from "../utils/transcript-fs.js";
-import { lineOf } from "../utils/claude.js";
+import { lineOf } from "../utils/transcript-line.js";
 import { elapsedMs, type Timekeeper } from "../time.js";
 
 // Anthropic prompt cache TTL. A const, not a knob: it is a property of the

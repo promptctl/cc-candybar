@@ -34,6 +34,8 @@ import { ManagedStorage } from "./cache/managed-storage.js";
 import type { SourceRuns } from "./source-runs.js";
 import type { TeardownStep } from "../utils/teardown.js";
 import { TranscriptLanes, type LaneOwners } from "./cache/transcript-lanes.js";
+import { TranscriptWindows } from "../utils/transcript-fs.js";
+import type { TranscriptParser } from "../utils/transcript-parser.js";
 
 // [LAW:single-enforcer] Every provider records its refreshes in the caller's
 // one ledger, so its stats read every source in one place.
@@ -46,6 +48,8 @@ export function createPayloadProviders(opts: {
   // What the usage store prices an entry without a cost by: the caller's,
   // which it closes.
   readonly prices: Prices;
+  // What every transcript window is parsed by: the caller's, which it closes.
+  readonly parser: TranscriptParser;
   readonly watchers: WatcherRegistry;
   // Whether the OS is delivering file events: the caller's one owner, which
   // only the daemon starts.
@@ -60,10 +64,14 @@ export function createPayloadProviders(opts: {
   readonly sourceRuns: SourceRuns;
 }) {
   const { launcher, clock, logger, ledger } = opts;
+  // [LAW:one-source-of-truth] One set of forward reads for every transcript
+  // fold, so the folds of one file share each window's read and parse.
+  const windows = new TranscriptWindows(opts.parser);
   // [LAW:one-source-of-truth] The owners the transcript lanes refresh are the
   // ones the payload reads.
   const lanes = {
     usageStore: new SessionUsageStore({
+      windows,
       timeZone: opts.timeZone,
       host: opts.host,
       prices: opts.prices,
@@ -71,9 +79,9 @@ export function createPayloadProviders(opts: {
       logger,
       ledger,
     }),
-    contextProvider: new ContextProvider({ clock, logger, ledger }),
-    metricsProvider: new MetricsProvider({ clock, logger, ledger }),
-    activityProvider: new ActivityProvider({ clock, logger, ledger }),
+    contextProvider: new ContextProvider({ windows, clock, logger, ledger }),
+    metricsProvider: new MetricsProvider({ windows, clock, logger, ledger }),
+    activityProvider: new ActivityProvider({ windows, clock, logger, ledger }),
     autoCompact: new AutoCompactProvider(clock, ledger),
     cacheExpiry: new CacheExpiryProvider(clock, ledger),
     faults: new RefreshFaults(),

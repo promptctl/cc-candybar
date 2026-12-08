@@ -106,6 +106,7 @@ import type { RequestFacts } from "../../src/daemon/foundations/request-event";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
+import { inProcessParser } from "../../src/utils/transcript-parser";
 
 const S1 = sessionIdOf("s1");
 
@@ -231,7 +232,7 @@ function rig(): Rig {
   const providers = withTranscriptLanes({
     ledger,
     environment: TEST_ENVIRONMENT,
-    ...createPayloadProviders({
+    ...createPayloadProviders({ parser: inProcessParser(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,

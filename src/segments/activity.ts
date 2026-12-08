@@ -11,16 +11,13 @@
 // fold's step function and its report projection — the activity-specific part
 // and nothing else.
 //
-// On the ticket's open question — whether this rides the usage store's read or
-// re-reads the appended range: neither, exactly. The metrics provider ALREADY
-// keeps a second independent cursor over these same bytes, so an independent
-// fold is the existing pattern rather than new coupling, and the store's atomic
-// cursor+fold pair (the thing not to break) stays untouched. What made
-// independence expensive was a second copy of the reset/LRU/mtime policy; that
-// is now shared, so independence costs one more bounded, gated tail read of
-// O(bytes appended since the last render).
+// The fold keeps its own cursor over the session's transcript, beside the
+// usage store's and the metrics fold's, so the store's cursor and sums still
+// change together. Independence costs only the step: the daemon's forward
+// reads read and parse each window once for every fold of it.
 
-import type { ParsedEntry } from "../utils/claude";
+import type { ParsedEntry } from "../utils/transcript-line";
+import type { TranscriptWindows } from "../utils/transcript-fs";
 import type { ToolCall, TodoItem } from "../utils/transcript-activity";
 import { TranscriptFold, type FoldOutcome } from "../utils/transcript-fold";
 import { quietLogger, type DaemonLogger } from "../utils/logger";
@@ -151,12 +148,14 @@ export class ActivityProvider {
   private readonly fold: TranscriptFold<ActivityState>;
 
   constructor(opts: {
+    readonly windows: TranscriptWindows;
     readonly clock: Pick<Timekeeper, "monotonic">;
     readonly logger?: DaemonLogger;
     readonly ledger: RefreshLedger;
   }) {
     const logger = opts.logger ?? quietLogger;
     this.fold = new TranscriptFold<ActivityState>(
+      opts.windows,
       EMPTY,
       step,
       opts.ledger.declare<RefreshTrigger>({

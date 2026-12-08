@@ -86,6 +86,7 @@ import {
   loadDiscovered,
   originOf,
 } from "../helpers/config-host";
+import { inProcessParser } from "../../src/utils/transcript-parser";
 
 const S2 = sessionIdOf("s2");
 const S9 = sessionIdOf("s9");
@@ -227,7 +228,7 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
     logger: log,
   });
   const ledger = new RefreshLedger(log);
-  const providers = createPayloadProviders({
+  const providers = createPayloadProviders({ parser: inProcessParser(),
     timeZone: SAMPLE_REGION.timeZone,
     prices: settledPrices,
     clock: systemTimekeeper,

@@ -116,6 +116,7 @@ import type {
   Viewers,
 } from "../renderer-interface/interface.js";
 import type { RendererLink, RendererPort } from "./renderer-process.js";
+import type { TranscriptParserPort } from "../utils/transcript-parser.js";
 import {
   variableOf,
   type SessionEnvironment,
@@ -219,6 +220,9 @@ export interface DaemonInputs extends DaemonAdapters {
   readonly region: RendererBoot["region"];
   // The composition root selects the renderer transport.
   readonly renderer: RendererPort;
+  // [LAW:one-type-per-behavior] And the transcript parse: a worker thread in
+  // the daemon's process, in place in a test's or the browser's.
+  readonly transcriptParser: TranscriptParserPort;
   readonly bundle: RunningBundle;
   // The name of the renderer it starts with.
   readonly rendererName: RendererName;
@@ -696,11 +700,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // shared across every render in this daemon. The render cache owns
   // DSL-state-per-config; these serve the augmented payload that flows through
   // every render.
+  const transcriptParser = inputs.transcriptParser({ log });
   const payloadProviders = createPayloadProviders({
     timeZone: inputs.region.timeZone,
     launcher,
     host,
     prices: pricing,
+    parser: transcriptParser,
     watchers: watcherRegistry,
     fileEvents,
     clock,
@@ -1565,6 +1571,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       // Settles once its load in flight has ended, so a fold waiting on it
       // goes on before the stores close.
       ["pricing close", () => pricing.close()],
+      // Fails the parses in flight, so a fold waiting on one ends before the
+      // stores close, and no worker outlives the daemon.
+      ["transcript parser close", () => transcriptParser.close()],
       ...payloadProviders.closes,
       ["runs close", () => runs.close()],
       // After the collector, which references every session's runs: its close

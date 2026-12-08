@@ -1,0 +1,108 @@
+// The parse worker: a real worker thread parses as the line parse does in
+// place, a worker that dies fails the parses it held and the next parse
+// starts another, and a closed parser starts nothing.
+
+import path from "node:path";
+import { workerParserPort } from "../../src/daemon/parse-worker";
+import { parseWorkerScript } from "../../src/daemon/parse-worker-script";
+import type { TranscriptParser } from "../../src/utils/transcript-parser";
+import { parseLines } from "../../src/utils/transcript-window";
+import { REPO } from "../../scripts/lib/repo.cjs";
+import { mainChain } from "../helpers/transcript-records";
+import { atTestEnd } from "../helpers/test-end";
+
+const at = new Date("2026-12-07T10:00:00.000Z");
+const records = mainChain;
+const text =
+  records.user({ at, content: "go" }) +
+  "not json\n" +
+  records.assistant({
+    at,
+    id: "m-1",
+    requestId: "r-1",
+    model: "claude-opus-5-5",
+    usage: { input_tokens: 3, output_tokens: 5 },
+    stopReason: "end_turn",
+    content: [{ type: "text", text: "done ✓" }],
+  });
+const bytesOf = (s: string) => new TextEncoder().encode(s);
+
+function parserOver(script: string): {
+  readonly parser: TranscriptParser;
+  readonly logged: string[];
+} {
+  const logged: string[] = [];
+  const parser = workerParserPort({ script, heapMb: 64 })({
+    log: (level, message) => logged.push(`${level} ${message}`),
+  });
+  atTestEnd("the parse worker", () => parser.close());
+  return { parser, logged };
+}
+
+// A worker that answers every window as parsed empty, and exits with code 7
+// on a window that starts with `!`.
+const EXITS_ON_MARK = `
+  const { parentPort } = require("node:worker_threads");
+  parentPort.on("message", ({ id, bytes }) => {
+    if (bytes[0] === 0x21) process.exit(7);
+    parentPort.postMessage({
+      id,
+      kind: "parsed",
+      parsed: { entries: [], lines: 0, dropped: null, head: { kind: "none" } },
+    });
+  });
+`;
+
+describe("workerParserPort — the transcript parse on a thread of its own", () => {
+  test("a daemon run from source has its worker parse as parseLines does", async () => {
+    const { parser } = parserOver(
+      parseWorkerScript(path.join(REPO, "src", "index.ts")),
+    );
+    const parsed = await parser.parse(bytesOf(text));
+    expect(parsed).toEqual({ kind: "ok", value: parseLines(bytesOf(text)) });
+  });
+
+  test("a worker that dies fails every parse it held, and the next parse starts another", async () => {
+    const { parser, logged } = parserOver(EXITS_ON_MARK);
+    const [marked, behind] = await Promise.all([
+      parser.parse(bytesOf("!\n")),
+      parser.parse(bytesOf("{}\n")),
+    ]);
+    const died = {
+      kind: "failed",
+      failedAt: "parse",
+      reason: "transcript parse worker exited with code 7",
+    };
+    expect([marked, behind]).toEqual([died, died]);
+    expect(logged).toContain(
+      "warn transcript parse worker exited with code 7; parses failed=2",
+    );
+
+    const next = await parser.parse(bytesOf("{}\n"));
+    expect(next.kind).toBe("ok");
+    expect(
+      logged.filter((line) => line.startsWith("info transcript parse worker started")),
+    ).toHaveLength(2);
+  });
+
+  test("a close fails the parses in flight and refuses every later one", async () => {
+    // A worker that never answers, so a parse is in flight at the close.
+    const { parser, logged } = parserOver(
+      `require("node:worker_threads").parentPort.on("message", () => {});`,
+    );
+    const inFlight = parser.parse(bytesOf("{}\n"));
+    await parser.close();
+    const closed = {
+      kind: "failed",
+      failedAt: "parse",
+      reason: "transcript parse: the daemon has closed",
+    };
+    expect(await inFlight).toEqual(closed);
+    expect(await parser.parse(bytesOf("{}\n"))).toEqual(closed);
+    // One worker started, and its end was the close's alone.
+    expect(logged).toEqual([
+      "info transcript parse worker started heapMb=64",
+      "info transcript parse: the daemon has closed; parses failed=1",
+    ]);
+  });
+});

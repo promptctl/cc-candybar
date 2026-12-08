@@ -13,7 +13,7 @@
 // its list (bounded by the list), and a slash command keeps its name. The
 // content arrays stay unreachable from here on, as before.
 
-import type { MessageKind } from "./claude";
+import type { MessageKind } from "./transcript-line";
 
 // One tool call, as the transcript names it. The id is retained for exactly one
 // reason: it is the only thing that pairs a `tool_result` back to the call it

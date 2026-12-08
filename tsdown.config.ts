@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'tsdown';
 import { portableRenderer } from './scripts/lib/portable-renderer.ts';
+import { parseWorker } from './scripts/lib/parse-worker-bundle.ts';
 import { mayImport, mayLoadRendererModule, zoneOf } from './scripts/import-zones.mjs';
 import pkg from './package.json' with { type: 'json' };
 import { sourceDigest } from './src/source-digest.ts';
@@ -49,7 +50,7 @@ export default defineConfig([{
 	// URL handler copy can run without node_modules.
 	noExternal: [/./],
 	define,
-	plugins: [sourceDigestPlugin(), portableRenderer(ROOT), {
+	plugins: [sourceDigestPlugin(), portableRenderer(ROOT), parseWorker(ROOT), {
 		name: 'cc-candybar:renderer-boundary',
 		// [LAW:effects-at-boundaries] Only the renderer's graph is bounded in
 		// this shared CLI bundle. Follow packages and dynamic imports as well.

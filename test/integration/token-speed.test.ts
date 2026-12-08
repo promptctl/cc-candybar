@@ -33,7 +33,7 @@ import {
   lineOf,
   turnOpenAfter,
   type ParsedEntry,
-} from "../../src/utils/claude";
+} from "../../src/utils/transcript-line";
 import { mainChain } from "../helpers/transcript-records";
 import type { SpeedSample } from "../../src/facts/world-state";
 import { validateConfig } from "../../scripts/lib/draw-fixtures/parse-and-validate";
@@ -47,6 +47,7 @@ import { SessionState } from "../../src/renderer/session-state";
 import { instantOf } from "../../src/utils/instant";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { transcriptWindows } from "../helpers/transcript-windows";
 
 const S_2 = sessionIdOf("S");
 const C_2 = sessionIdOf("C");
@@ -142,7 +143,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
     const t = join(dir, "S.jsonl");
     writeFileSync(t, usageLine("a", 10, 5, "end_turn"));
     utimesSync(t, new Date(1000), new Date(1000));
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -176,7 +177,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
   // transcript itself, so the rate ends at the write that ends the turn.
   test("a sample says whether its turn is open: a prompt opens it, a tool call keeps it, a final message closes it", async () => {
     const t = join(dir, "T.jsonl");
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -212,7 +213,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
     const t = join(dir, "U.jsonl");
     writeFileSync(t, usageLine("a", 10, 5, "end_turn"));
     utimesSync(t, new Date(1000), new Date(1000));
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -235,7 +236,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
     const t = join(dir, "C.jsonl");
     writeFileSync(t, usageLine("a", 10, 5, "end_turn"));
     utimesSync(t, new Date(1000), new Date(1000));
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -269,7 +270,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
 
   test("the ring accumulates recent samples oldest→newest", async () => {
     const t = join(dir, "R.jsonl");
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -309,7 +310,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
     // and the ring must still come back sorted oldest→newest by atMs, not by the
     // order the samples were inserted.
     const t = join(dir, "O.jsonl");
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,

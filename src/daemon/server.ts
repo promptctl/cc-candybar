@@ -40,7 +40,9 @@ import { DEFAULT_RENDERER_NAME } from "./foundations/renderer-name.js";
 import { productionAdapters } from "./production-adapters.js";
 import { handleConnection } from "./connection.js";
 import { PROTOCOL_VERSION } from "./foundations/protocol";
-import { heapCapMb, memoryLimitBytes } from "./limits";
+import { heapCapMb, memoryLimitBytes, parseWorkerHeapMb } from "./limits";
+import { workerParserPort } from "./parse-worker";
+import { parseWorkerScript } from "./parse-worker-script";
 import { processPort } from "./renderer-process.js";
 import { mb } from "./foundations/memory-limit";
 import { armParentWatchdog, anchorFromEnv } from "./parent-watchdog";
@@ -217,6 +219,12 @@ async function boot(): Promise<void> {
       launcher: world.launcher,
       cwd: paths.state,
       heapCapMb: heapCapMb(host.env),
+    }),
+    // And the transcript parse runs on a worker thread of its own, off the
+    // host's event loop.
+    transcriptParser: workerParserPort({
+      script: parseWorkerScript(processEntry()),
+      heapMb: parseWorkerHeapMb(host.env),
     }),
     bundle: runningBundle(world.host),
     host,

@@ -1,6 +1,7 @@
 import type { SessionId } from "../foundations/session-id.js";
 import type { Timekeeper } from "../../time.js";
-import type { ParsedEntry } from "../../utils/claude.js";
+import type { ParsedEntry } from "../../utils/transcript-line.js";
+import type { TranscriptWindows } from "../../utils/transcript-fs.js";
 import { debug, quietLogger, type DaemonLogger } from "../../utils/logger.js";
 import {
   ABSENT,
@@ -41,12 +42,14 @@ export class ContextProvider {
   private readonly fold: TranscriptFold<ContextState>;
 
   constructor(opts: {
+    readonly windows: TranscriptWindows;
     readonly clock: Pick<Timekeeper, "monotonic">;
     readonly logger?: DaemonLogger;
     readonly ledger: RefreshLedger;
   }) {
     const logger = opts.logger ?? quietLogger;
     this.fold = new TranscriptFold<ContextState>(
+      opts.windows,
       undefined,
       step,
       opts.ledger.declare<RefreshTrigger>({

@@ -23,10 +23,11 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { TranscriptFold } from "../../src/utils/transcript-fold";
-import type { ParsedEntry } from "../../src/utils/claude";
+import type { ParsedEntry } from "../../src/utils/transcript-line";
 import { FOLD_WINDOW_BYTES } from "../../src/utils/transcript-fs";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { mainChain } from "../helpers/transcript-records";
+import { transcriptWindows } from "../helpers/transcript-windows";
 
 let dir: string;
 let tick = 0;
@@ -47,7 +48,7 @@ const REFRESHES = new RefreshLedger().declare({
 // Every fold here counts entries: the smallest projection that makes "how much
 // was folded, and from where" visible without reading any internal state.
 const counting = (max?: number) =>
-  new TranscriptFold<number>(
+  new TranscriptFold<number>(transcriptWindows(), 
     0,
     (n: number, _e: ParsedEntry) => n + 1,
     REFRESHES,
@@ -139,7 +140,7 @@ test(
     // A re-fold from zero would count 1 again, so the step itself is counted:
     // that is what "nothing re-folded" means.
     let steps = 0;
-    const warm = new TranscriptFold<number>(
+    const warm = new TranscriptFold<number>(transcriptWindows(), 
       0,
       (n: number) => {
         steps++;
@@ -207,7 +208,7 @@ test("a multi-window transcript folds every entry, and a long line is logged", a
   lines.splice(1500, 0, line("y".repeat(Math.floor(FOLD_WINDOW_BYTES * 2.5))));
   write(path, ...lines);
   const logged: string[] = [];
-  const fold = new TranscriptFold<number>(
+  const fold = new TranscriptFold<number>(transcriptWindows(), 
     0,
     (n: number, _e: ParsedEntry) => n + 1,
     REFRESHES,

@@ -11,6 +11,8 @@ import { SAMPLE_REGION } from "../../lib/draw-fixtures/sample-region.js";
 import path from "node:path";
 
 import { SessionUsageStore } from "../../../src/daemon/cache/session-usage-store.js";
+import { TranscriptWindows } from "../../../src/utils/transcript-fs.js";
+import { inProcessParser } from "../../../src/utils/transcript-parser.js";
 import {
   bundledTable,
   type Prices,
@@ -127,6 +129,7 @@ const coldFold = ([
       const { world } = plan;
       const ms = await repeat(plan.samples, async () => {
         const store = new SessionUsageStore({
+          windows: new TranscriptWindows(inProcessParser()),
           ledger: new RefreshLedger(),
           timeZone: SAMPLE_REGION.timeZone,
           host: world.host,
@@ -165,6 +168,7 @@ const warmFold = (
       writeTranscript(transcript, SESSION, root, WARM_TURNS);
       const { world } = plan;
       const store = new SessionUsageStore({
+        windows: new TranscriptWindows(inProcessParser()),
         ledger: new RefreshLedger(),
         timeZone: SAMPLE_REGION.timeZone,
         host: world.host,

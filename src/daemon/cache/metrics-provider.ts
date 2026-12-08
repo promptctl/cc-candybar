@@ -1,7 +1,8 @@
 import type { SessionId } from "../foundations/session-id.js";
 import type { MetricsFold } from "../../segments/metrics.js";
 import type { Timekeeper } from "../../time.js";
-import type { MessageKind, ParsedEntry } from "../../utils/claude.js";
+import type { MessageKind, ParsedEntry } from "../../utils/transcript-line.js";
+import type { TranscriptWindows } from "../../utils/transcript-fs.js";
 import { debug, quietLogger, type DaemonLogger } from "../../utils/logger.js";
 import { failed, ok, type Outcome, type Reading } from "../../utils/outcome.js";
 import type {
@@ -77,12 +78,14 @@ export class MetricsProvider {
   private readonly fold: TranscriptFold<MetricsState>;
 
   constructor(opts: {
+    readonly windows: TranscriptWindows;
     readonly clock: Pick<Timekeeper, "monotonic">;
     readonly logger?: DaemonLogger;
     readonly ledger: RefreshLedger;
   }) {
     const logger = opts.logger ?? quietLogger;
     this.fold = new TranscriptFold<MetricsState>(
+      opts.windows,
       EMPTY,
       step,
       opts.ledger.declare<RefreshTrigger>({
