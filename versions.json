@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1058",
+      "ref": "refs/pull/1058/merge",
+      "sha": "dd91314ce2e61b7ce9d445d7c10a36fe8a048b48",
+      "timestamp": "2026-12-08T07:38:44.630Z",
+      "commits": [
+        {
+          "sha": "dd91314ce2e61b7ce9d445d7c10a36fe8a048b48",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:37:34-07:00",
+          "message": "Merge 97f6b60f753550a969288764cab182647f5153a5 into 4451c6c200d614579880c663eee41ee3bb9dea6b\n"
+        },
+        {
+          "sha": "97f6b60f753550a969288764cab182647f5153a5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:27:25-07:00",
+          "message": "refactor: statusline clients and the host speak only the environment snapshot\n\nA render carries its session's environment and the key it is named by,\nand the host derives every environmental hint from it. Both clients stop\nresending to a host that refuses the session render kind, which no host\nat this protocol version does, and stop reading a missing daemon version\nas 0. The host stops reading hints off a request without an environment.\n\nA session's ssh, tmux and terminal hints are now always known, so the\ntypes say so: the \"client too old to report\" states are gone from the\nhints, the payload's host.ssh and the tmux pane reading. The request\ncarries only what the live client observes (terminal size, parent pid,\nthe client itself), parsed at the one checkpoint.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1057",
       "ref": "refs/pull/1057/merge",
       "sha": "2d695cd6f35b2d5c087c330dd21a573e437901b3",
