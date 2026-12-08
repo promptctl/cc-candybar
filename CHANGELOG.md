@@ -1,3 +1,9 @@
+## [1.265.0](https://github.com/promptctl/cc-candybar/compare/v1.264.0...v1.265.0) (2026-12-08)
+
+### Features
+
+* a config loads once for every directory, and a `file` variable can read a path inside the session's checkout ([#1049](https://github.com/promptctl/cc-candybar/issues/1049)) ([15571a8](https://github.com/promptctl/cc-candybar/commit/15571a8c7bad2d0a5616baf9de89d3ef0d8a0fd7))
+
 ## [1.264.0](https://github.com/promptctl/cc-candybar/compare/v1.263.0...v1.264.0) (2026-12-08)
 
 ### Features
