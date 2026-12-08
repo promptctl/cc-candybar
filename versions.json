@@ -4,15 +4,22 @@
     {
       "version": "pr-1050",
       "ref": "refs/pull/1050/merge",
-      "sha": "fa946bb0f09907f5979b9d4562d5c123fad8681a",
-      "timestamp": "2026-12-08T02:17:26.993Z",
+      "sha": "86a4e18247c1974674bce24d09db1bda163b62b3",
+      "timestamp": "2026-12-08T02:27:28.934Z",
       "commits": [
         {
-          "sha": "fa946bb0f09907f5979b9d4562d5c123fad8681a",
+          "sha": "86a4e18247c1974674bce24d09db1bda163b62b3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T02:16:04Z",
-          "message": "Merge be80a350cc28e061c33d0b7b96b4312291c53724 into 822fa923deaaac22b0918c6955ad5045abeb4baf\n"
+          "timestamp": "2026-12-08T02:26:03Z",
+          "message": "Merge 0b1a32a536eabdd6da9c893fc23351c1fdb4c7d2 into 822fa923deaaac22b0918c6955ad5045abeb4baf\n"
+        },
+        {
+          "sha": "0b1a32a536eabdd6da9c893fc23351c1fdb4c7d2",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:25:48-07:00",
+          "message": "fix: one put for a session's config layer, shared by the host and cndy <renderer>\n\nReview pass 2 on #1050: the command still kept its own copy of the layer's\nfile layout and write, and writeAtomic made the session directory the\ncommand claimed never to make. The layout and the put (no directory made,\nthrough the link, the file's own mode) are now one rule in the session config\nstore. The command's one probe is that put: a missing directory is the\nwrite's own ENOENT, and every failure is said by the command naming its file.\n"
         },
         {
           "sha": "be80a350cc28e061c33d0b7b96b4312291c53724",
