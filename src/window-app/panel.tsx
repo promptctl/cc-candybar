@@ -3,8 +3,13 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import type { PanelEvent, PanelFrame } from "../bar-window/panel-protocol.js";
+import {
+  windowMessageOf,
+  type PanelEvent,
+  type PanelFrame,
+} from "../bar-window/panel-protocol.js";
 import "./prism-wake.js";
+import { RendererBridge } from "./renderer-bridge.js";
 
 const bar = document.querySelector("main");
 if (!bar) throw new Error("Missing main element in the bar window");
@@ -100,6 +105,20 @@ window.present = (next) => flushSync(() => runInAction(() => frame.set(next)));
 window.metrics = (height, width) => {
   bar.style.lineHeight = height + "px";
   bar.style.fontSize = width / 0.60205 + "px";
+};
+const peer = new RendererBridge();
+Object.defineProperty(window, "rendererIsBound", { get: () => peer.bound });
+window.bindRenderer = (renderer) => peer.bind(renderer);
+window.receiveWindow = (value) => {
+  const message = windowMessageOf(
+    value,
+    ["frame", "metrics", "rendererLine", "attachPanel", "detachPanel"],
+    "page command",
+  );
+  if (message.kind === "frame") window.present(message);
+  else if (message.kind === "metrics")
+    window.metrics(message.height, message.width);
+  else peer.receive(message);
 };
 bar.addEventListener("mousemove", (event) => {
   pointer = { x: event.clientX, y: event.clientY };

@@ -22,15 +22,26 @@ func writeObservation(_ observation: TerminalObservation) {
 }
 
 let args = CommandLine.arguments
+if args.count == 5, args[1] == "renderer" {
+    do {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let peer = try RendererPeer(page: URL(fileURLWithPath: args[2]), path: args[3], generation: args[4])
+        withExtendedLifetime(peer) { app.run() }
+    } catch {
+        writeWindow(.unavailable(WindowUnavailable(reason: error.localizedDescription)))
+        exit(EXIT_FAILURE)
+    }
+}
 if args.count == 4, args[1] == "panel" {
     do {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let panel = try WindowPanel(page: URL(fileURLWithPath: args[2]), lockPath: args[3])
-        panel.followInput(panel.receive)
+        panel.followCommands()
         withExtendedLifetime(panel) { app.run() }
     } catch {
-        writeMessage(["kind": "unavailable", "reason": error.localizedDescription])
+        writeWindow(.unavailable(WindowUnavailable(reason: error.localizedDescription)))
         exit(EXIT_FAILURE)
     }
 }

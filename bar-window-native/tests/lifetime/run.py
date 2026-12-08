@@ -62,7 +62,10 @@ class Peer:
         self.record(time.monotonic_ns() / 1e6, request=request)
         self.process.stdin.write(json.dumps(request) + '\n')
         self.process.stdin.flush()
-        answer = self.receive(lambda e: e.get('id') == self.sequence, timeout)
+        try:
+            answer = self.receive(lambda e: e.get('id') == self.sequence, timeout)
+        except TimeoutError as error:
+            raise TimeoutError(f'{op} request {self.sequence} exceeded {timeout}s') from error
         if 'error' in answer:
             raise RuntimeError(f"{op}: {answer['error']}")
         return answer['value']
@@ -120,7 +123,7 @@ def run_case(executable, scratch, result, dwell, detached, trace):
         separate = peer.ask('separate')
         require(separate == {'opener': False, 'store': 'undefined'}, 'an independent WKWebView unexpectedly shared the global')
         def attach_child():
-            opened = peer.ask('child')
+            opened = peer.ask('child', timeout=12)
             require(opened['related'], 'related panel could not reference its owner store')
             state['revision'] += 1
             peer.ask('start', state=state)

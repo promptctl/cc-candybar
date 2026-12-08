@@ -279,10 +279,12 @@ test.each(["shared", "independent"] as const)(
         );
         for (const reply of warm.filter((r) => !r.fresh)) {
           expect(reply.output).not.toMatch(/nonce-\d+-end/);
-          expect(
-            reply.output.includes(RENDER_TIMED_OUT) ||
-              /renderer main (?:is down|ended)/.test(reply.output),
-          ).toBe(true);
+          // A request already inside the child at SIGKILL receives the
+          // supervisor's exact exit reason. A later one sees the down phase.
+          if (!reply.output.includes(RENDER_TIMED_OUT))
+            expect(reply.output).toMatch(
+              /renderer main (?:is down|ended|killed by SIGKILL)/,
+            );
         }
       }
     } finally {

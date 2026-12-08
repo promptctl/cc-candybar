@@ -1,12 +1,29 @@
-import type { PanelEvent, PanelFrame } from "../bar-window/panel-protocol.js";
+import type {
+  PageCommand,
+  PanelEvent,
+  PanelFrame,
+  PeerEvent,
+} from "../bar-window/panel-protocol.js";
+
+import type { RendererPage } from "./renderer-bridge.js";
 
 declare global {
   interface Window {
     readonly webkit: {
       readonly messageHandlers: {
+        readonly renderer: {
+          postMessage(
+            message:
+              | PanelEvent
+              | Extract<PageCommand, { kind: "rendererLine" }>
+              | Extract<PeerEvent, { kind: "contentHeight" }>,
+          ): void;
+        };
         readonly panel: { postMessage(message: PanelEvent): void };
       };
     };
+    bindRenderer(renderer: RendererPage): (line: string) => void;
+    receiveWindow(message: unknown): void;
     present(frame: PanelFrame): void;
     metrics(height: number, width: number): void;
   }
