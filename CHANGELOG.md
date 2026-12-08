@@ -1,3 +1,9 @@
+## [1.269.0](https://github.com/promptctl/cc-candybar/compare/v1.268.0...v1.269.0) (2026-12-08)
+
+### Features
+
+* the settings menu's tabs share one line, and the look tab puts what the bar looks like on one row ([#1057](https://github.com/promptctl/cc-candybar/issues/1057)) ([eda9782](https://github.com/promptctl/cc-candybar/commit/eda9782c7368fd7f216872fa5106e8c76455e40e))
+
 ## [1.268.0](https://github.com/promptctl/cc-candybar/compare/v1.267.1...v1.268.0) (2026-12-08)
 
 ### Features
