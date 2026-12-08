@@ -104357,31 +104357,37 @@ init_globals();
 // src/daemon/saturation.ts
 init_globals();
 var SATURATION_WINDOW = 20;
-var SATURATION_LINE = 10;
+var SATURATION_THRESHOLD = 10;
+var SATURATION_SPAN_MS = 3e4;
 var Saturation = class {
-  // `saturated` hears every render heard while the line is crossed: its
+  // `saturated` hears every request heard while the threshold is crossed: its
   // owner holds one warning and counts the rest.
   constructor(saturated) {
     this.saturated = saturated;
   }
   saturated;
-  // A ring of the last renders: the next one heard replaces the oldest.
-  last = [];
-  next = 0;
-  // [LAW:single-enforcer] Each render, once its reply's fate is known.
-  heard(timing) {
-    this.last[this.next] = timing;
-    this.next = (this.next + 1) % SATURATION_WINDOW;
-    const late = this.last.filter((t2) => t2.arrivedLate).length;
-    if (late < SATURATION_LINE) return;
+  // The recent requests, oldest first: within the span, and the last
+  // `SATURATION_WINDOW` of them.
+  recent = [];
+  // [LAW:single-enforcer] Each statusline request, once its reply's fate is
+  // known. One whose deadline was never read is no sample of the machine's
+  // timing, so it takes no place in the window.
+  heard(at, lateness, hungUp) {
+    if (lateness === "unknown") return;
+    this.recent = [
+      ...this.recent.filter((r) => at - r.at < SATURATION_SPAN_MS),
+      { at, late: lateness === "late", hungUp }
+    ].slice(-SATURATION_WINDOW);
+    const late = this.recent.filter((r) => r.late).length;
+    if (late < SATURATION_THRESHOLD) return;
     this.saturated({
-      renders: this.last.length,
+      requests: this.recent.length,
       late,
-      hungUp: this.last.filter((t2) => t2.hungUp).length
+      hungUp: this.recent.filter((r) => r.hungUp).length
     });
   }
 };
-var saturatedText = ({ renders, late, hungUp }, more) => `Too busy to answer the bar in time${recurrence(more)}: ${late} of the last ${renders} statusline requests reached the daemon after their client had stopped waiting, and ${hungUp} ${hungUp === 1 ? "answer went to a client that had" : "answers went to clients that had"} already hung up. This machine is too busy to run the daemon promptly, so until the load eases the bar shows pending values or its last frame, and clicks may be lost.`;
+var saturatedText = ({ requests, late, hungUp }, more) => `Statusline requests read too late${recurrence(more)}: ${late} of the last ${requests} reached the daemon after their client had stopped waiting, and ${hungUp} ${hungUp === 1 ? "answer went to a client that had" : "answers went to clients that had"} already hung up. They were held up before the daemon began on them: by a machine too busy to run the daemon promptly, or by the daemon's own work. Until requests are read in time, the bar shows pending values or its last frame, and clicks may be lost.`;
 
 // src/daemon/session-book.ts
 init_globals();
@@ -106538,8 +106544,9 @@ function parseClientDeadline(raw) {
     problem: `request 'deadline' is not epoch milliseconds: ${JSON.stringify(raw)}`
   };
 }
+var clientEndOf = (deadline, arrival) => deadline.kind === "stated" ? arrival.monoMs + (deadline.at - arrival.epochMs) : null;
 function renderDeadlines(deadline, acceptedMonoMs, arrival) {
-  const clientEndsAt = deadline.kind === "stated" ? arrival.monoMs + (deadline.at - arrival.epochMs) : null;
+  const clientEndsAt = clientEndOf(deadline, arrival);
   const sourceEnd = Math.min(
     acceptedMonoMs + REQUEST_TIMEOUT_MS,
     clientEndsAt ?? acceptedMonoMs + TOTAL_BUDGET_MS - CONNECT_TIMEOUT_MS
@@ -106547,7 +106554,10 @@ function renderDeadlines(deadline, acceptedMonoMs, arrival) {
   const waitEndsAt = arrival.monoMs + Math.round(sourceEnd - DRAW_RESERVE_MS - arrival.monoMs);
   return { waitEndsAt, clientEndsAt };
 }
-var arrivedPast = (deadline, arrivalEpochMs) => deadline.kind === "stated" && deadline.at <= arrivalEpochMs;
+function latenessOf(deadline, arrival) {
+  const clientEndsAt = clientEndOf(deadline, arrival);
+  return clientEndsAt === null ? "unknown" : clientEndsAt <= arrival.monoMs ? "late" : "in-time";
+}
 
 // src/daemon/statusline-answer.ts
 var NOTHING_TO_SETTLE = (_delivery) => {
@@ -106827,7 +106837,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
       stated: { session, checkoutError, trouble: presented.trouble },
       settled: (delivery) => done(
         presented,
-        delivery.taken ? null : `the client did not take the answer: ${delivery.lost}`
+        delivery.kind === "taken" ? null : `the client did not take the answer: ${delivery.lost}`
       )
     };
   }
@@ -106835,11 +106845,10 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
 
 // src/daemon/foundations/delivery.ts
 init_globals();
-var TAKEN = { taken: true };
-var lostBecause = (why, hungUp) => ({
-  taken: false,
-  lost: why,
-  hungUp
+var TAKEN = { kind: "taken" };
+var failedBecause = (why) => ({
+  kind: "failed",
+  lost: why
 });
 
 // src/daemon/render-checkpoint.ts
@@ -107104,7 +107113,7 @@ function checkRenderRequest(req, stats, log, home, lookup) {
   let env2;
   if (presented.kind === "reference") {
     const previous2 = lookup?.reportedFor(sessionId2.id, presented.key);
-    if (!previous2) return { need: ENVIRONMENT_NEEDED };
+    if (!previous2) return { need: ENVIRONMENT_NEEDED, deadline };
     env2 = {
       kind: "reported",
       env: previous2.reported,
@@ -107734,12 +107743,13 @@ function renderRecord(rendered) {
     stated: rendered.stated
   };
 }
-function timed2(parts, timing) {
-  parts.stats.rendersArrivedLate += Number(timing.arrivedLate);
-  parts.stats.answersHungUpOn += Number(timing.hungUp);
-  parts.saturation.heard(timing);
+function timed2(parts, lateness, delivery) {
+  const hungUp = delivery.kind === "hung-up";
+  if (lateness === "late") parts.stats.requestsArrivedLate++;
+  if (hungUp) parts.stats.requestsHungUpOn++;
+  parts.saturation.heard(parts.clock.monotonic(), lateness, hungUp);
 }
-function endedRender(parts, accepted, fate, facts, rendered, took, arrivedLate) {
+function endedRender(parts, accepted, fate, facts, rendered, took, lateness) {
   const { stats } = parts;
   const { reply } = rendered;
   if (rendered.outcome.kind !== "ok") stats.requestsErrored++;
@@ -107749,18 +107759,18 @@ function endedRender(parts, accepted, fate, facts, rendered, took, arrivedLate) 
     ...reply,
     settled: (delivery) => {
       reply.settled(delivery);
-      timed2(parts, {
-        arrivedLate,
-        hungUp: !delivery.taken && delivery.hungUp
-      });
+      timed2(parts, lateness, delivery);
       noteFacts(facts, {
         timedOut: fate.timedOut() ? "Y" : "N",
-        clientLeft: fate.clientLeft() ? "Y" : "N",
-        arrivedLate: arrivedLate ? "Y" : "N",
-        delivered: delivery.taken ? "Y" : "N",
-        ...delivery.taken ? {} : { undelivered: delivery.lost }
+        clientLeft: delivery.kind === "hung-up" ? "Y" : "N",
+        late: lateness,
+        delivered: delivery.kind === "taken" ? "Y" : "N",
+        ...delivery.kind === "taken" ? {} : { undelivered: delivery.lost }
       });
-      const verdict = parts.statedTroubles.judge(rendered, delivery.taken);
+      const verdict = parts.statedTroubles.judge(
+        rendered,
+        delivery.kind === "taken"
+      );
       if (verdict.kind === "plain") {
         stats.judged("plain");
         return;
@@ -107803,7 +107813,7 @@ async function refuseClosingReply(parts, rawKind, accepted, fate) {
     { reply, outcome: failure2, clean: false, stated: null },
     elapsedMs(parts.clock, accepted.at),
     // Its deadline was never read.
-    false
+    "unknown"
   );
 }
 async function refuseClosingInbound(parts, inbound, accepted, fate) {
@@ -108042,6 +108052,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
     const started2 = new Date(clock.now());
     const at = instantOf(started2);
     const t0 = clock.monotonic();
+    const arrival = { epochMs: started2.getTime(), monoMs: t0 };
     const queuedMs = spanMs(accepted.at, t0);
     const facts = [];
     const order3 = accepted.id;
@@ -108062,7 +108073,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
       at,
       order3
     );
-    const recorded3 = (rendered, arrivedLate) => {
+    const recorded3 = (rendered, lateness2) => {
       noteFacts(facts, { queued: `${queuedMs}ms` });
       return endedRender(
         parts,
@@ -108071,7 +108082,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
         facts,
         rendered,
         elapsedMs(clock, t0),
-        arrivedLate
+        lateness2
       );
     };
     const failedDraw = (error, stated) => {
@@ -108092,11 +108103,16 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
       });
     } catch (error) {
       stats.requestsTotal++;
-      return recorded3(failedDraw(error, null), false);
+      return recorded3(failedDraw(error, null), "unknown");
     }
+    const lateness = "need" in checked ? latenessOf(checked.deadline, arrival) : checked.ok ? latenessOf(checked.req.deadline, arrival) : "unknown";
     if ("need" in checked) {
       stats.environmentMisses++;
-      return stay({ ok: true, need: ENVIRONMENT_NEEDED });
+      return replyOf(
+        { ok: true, need: ENVIRONMENT_NEEDED },
+        null,
+        (delivery) => timed2(parts, lateness, delivery)
+      );
     }
     stats.requestsTotal++;
     const draw3 = async () => {
@@ -108139,7 +108155,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
         const { waitEndsAt, clientEndsAt } = renderDeadlines(
           checked.req.deadline,
           accepted.at,
-          { epochMs: started2.getTime(), monoMs: t0 }
+          arrival
         );
         answered = await answerStatusline(
           renderer2,
@@ -108172,18 +108188,14 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
         return rendered;
       } catch (error) {
         answered?.settled(
-          lostBecause(
-            `its reply was never made: ${failureOf(error).message}`,
-            false
+          failedBecause(
+            `its reply was never made: ${failureOf(error).message}`
           )
         );
         return failedDraw(error, answered?.stated ?? null);
       }
     };
-    return recorded3(
-      await draw3(),
-      checked.ok && arrivedPast(checked.req.deadline, started2.getTime())
-    );
+    return recorded3(await draw3(), lateness);
   }
   if (req.kind === "click") {
     const { outcome } = await clickEvent(
@@ -108405,7 +108417,7 @@ function landedReply(parts, { desktop, outcome }) {
         ...desktop.length > 0 ? [`${desktop.length} copy or open act(s)`] : [],
         ...outcome.kind === "ok" ? [] : ["the click's failure"]
       ];
-      if (!delivery.taken && lost.length > 0)
+      if (delivery.kind !== "taken" && lost.length > 0)
         parts.log(
           "warn",
           `${lost.join(" and ")} for the machine the URL handler runs on did not reach it: the verdict that carries them was lost: ${delivery.lost}`
@@ -112685,12 +112697,12 @@ var RuntimeStats = class {
   requestsPlain = 0;
   requestsWritten = 0;
   requestsTimedOut = 0;
-  // [LAW:nothing-unseen] Renders whose request reached the daemon after its
-  // client's deadline, and renders whose client hung up before taking the
-  // answer: what a machine too busy to answer the bar does
+  // [LAW:nothing-unseen] Statusline requests read after their client's
+  // deadline, and those whose client hung up before taking the answer: what
+  // requests held up before the daemon begins on them come to
   // (src/daemon/saturation.ts).
-  rendersArrivedLate = 0;
-  answersHungUpOn = 0;
+  requestsArrivedLate = 0;
+  requestsHungUpOn = 0;
   inFlight = 0;
   // Every throw the daemon's tasks reported, recurrences included.
   tasksThrew = 0;
@@ -112880,8 +112892,8 @@ var RuntimeStats = class {
         plain: this.requestsPlain,
         written: this.requestsWritten,
         timedOut: this.requestsTimedOut,
-        arrivedLate: this.rendersArrivedLate,
-        hungUpOn: this.answersHungUpOn,
+        arrivedLate: this.requestsArrivedLate,
+        hungUpOn: this.requestsHungUpOn,
         inFlight: this.inFlight,
         took: durationsOf(this.took)
       },

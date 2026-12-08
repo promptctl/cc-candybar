@@ -4,18 +4,25 @@
     {
       "version": "pr-1048",
       "ref": "refs/pull/1048/merge",
-      "sha": "518351f7998e403f5bdb919da067701e5d916f37",
-      "timestamp": "2026-12-08T00:07:19.714Z",
+      "sha": "60526994079c905fab25c697ba0835f6de44df31",
+      "timestamp": "2026-12-08T00:22:55.371Z",
       "commits": [
         {
-          "sha": "518351f7998e403f5bdb919da067701e5d916f37",
+          "sha": "60526994079c905fab25c697ba0835f6de44df31",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T17:06:02-07:00",
-          "message": "Merge c10f1bd06cd8eac0e7d5643a26e78bc20cba1eb8 into 10895573f7afaa51e03666c10aaaaa77ef283fc3\n"
+          "timestamp": "2026-12-08T00:21:37Z",
+          "message": "Merge 4934eb3c0572ee891dc946c1e1aee3daca67b5e2 into 10895573f7afaa51e03666c10aaaaa77ef283fc3\n"
         },
         {
-          "sha": "c10f1bd06cd8eac0e7d5643a26e78bc20cba1eb8",
+          "sha": "4934eb3c0572ee891dc946c1e1aee3daca67b5e2",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T17:21:10-07:00",
+          "message": "fix(daemon): one verdict for a lost reply, lateness judged once over a window that ages, and a warning that states what it saw\n"
+        },
+        {
+          "sha": "635e854f2310cb45a9e7ab424934f43a0e4e211e",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T17:03:43-07:00",
