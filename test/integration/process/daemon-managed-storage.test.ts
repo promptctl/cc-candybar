@@ -19,7 +19,7 @@ import {
   testDir,
 } from "../../helpers/test-end";
 import { readProbe, readsOf } from "../../helpers/daemon-read-probe";
-import { applyWatchWrite, untilWritten, type WatchWrite } from "../../helpers/reload-signal";
+import { applyWatchWrite, type WatchWrite } from "../../helpers/reload-signal";
 
 test.each(["valid", "invalid"] as const)(
   "two renderers keep one managed watch across a restart with %s config input",
@@ -35,7 +35,6 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
   const entry = path.join(root, "worktree.mjs");
   const definition = path.join(root, "p", "plugin.json5");
   const folder = path.join(root, "p", "session");
-  const readiness = path.join(folder, ".watch-ready");
   const primary = "managed-main";
   const worktree = "managed-worktree";
   const ioLog = path.join(root, "reads.jsonl");
@@ -101,9 +100,14 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     segments: { marker: { template: "{{ .plugins.p.status.marker }}" } }
   }`,
     );
-    for (const session of [primary, worktree]) configure(session, true);
+    // Seed both files before the daemon owns a watch. Every subsequent write
+    // is a single publication with a distinct marker and an observable read.
+    fs.mkdirSync(folder);
+    for (const session of [primary, worktree]) {
+      configure(session, true);
+      write(session, `initial ${session}`);
+    }
     readProbe(probe, ioLog, {
-      [readiness]: ["watch"],
       [definition]: ["payload"],
       [config(primary)]: ["payload"],
       [config(worktree)]: ["payload"],
@@ -134,10 +138,6 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
         }),
       };
       await frameRequest(isolated.sockPath, request);
-      await eventually(
-        () => fs.existsSync(folder),
-        "the host to provision plugin storage",
-      );
     }
 
     // From here on both views are driven by real subscriptions and writes.
@@ -173,20 +173,13 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     };
     const mainFeed = follow(primary);
     const namedFeed = follow(worktree);
-    // Exercise this native directory watch with an unreferenced file. Retries
-    // cannot schedule reads of either managed session file. Once the daemon
-    // hears the probe, each data write below is published exactly once.
-    await untilWritten(
-      { path: readiness, text: "ready", method: "replace" },
-      () => readsOf(ioLog).some(({ file, operation, pid }) =>
-        file === readiness && operation === "watch" && pid === daemon.child.pid),
-      "the host to receive a native event in the provisioned directory",
-    );
-    for (const session of [primary, worktree]) write(session, `initial ${session}`);
-    await feeds.waitFor(
-      () => mainFeed(`initial ${primary}`) && namedFeed(`initial ${worktree}`),
-      "both feeds to draw their first managed document",
-    );
+    const refreshed = (lines: readonly string[], session: string, trigger: "first" | "change") =>
+      reads(lines, session).some(line => fieldOf(line, "by") === trigger && fieldOf(line, "outcome") === "ok");
+    await eventually(() => {
+      const initial = log();
+      return mainFeed(`initial ${primary}`) && namedFeed(`initial ${worktree}`) &&
+        [primary, worktree].every(session => refreshed(initial, session, "first"));
+    }, "both feeds and refresh logs to acknowledge their pre-existing documents");
     if (configAtRestart === "invalid") {
       const since = log().length;
       fs.writeFileSync(config(worktree), "{ invalid:");
@@ -203,9 +196,9 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
         "the live worktree to report its invalid config",
       );
       write(worktree, "last good before restart");
-      await feeds.waitFor(
-        () => namedFeed("last good before restart"),
-        "the retained plugin to draw after the load error",
+      await eventually(
+        () => namedFeed("last good before restart") && refreshed(log().slice(since), worktree, "change"),
+        "the retained plugin to read and draw after the load error",
       );
     }
     const before = log();
@@ -319,6 +312,16 @@ async function sharedStorageAcrossRestart(configAtRestart: "valid" | "invalid") 
     expect(
       reads(final.slice(before.length, remaining.length), worktree),
     ).toHaveLength(1);
+
+    // A subsequent declaration must also work from an empty storage root.
+    // Moving the released fixture preserves its previous contents and leaves
+    // creation of the new session directory entirely to the real host.
+    fs.renameSync(folder, path.join(root, "released-session-storage"));
+    configure(primary, true);
+    await eventually(
+      () => fs.existsSync(folder) && watches(log().slice(final.length), "opened").length === 1,
+      "the host to provision and watch the missing plugin storage directory",
+    );
   } finally {
     for (const stop of stopFeeds) stop();
   }
