@@ -61,8 +61,10 @@ export function rendererParts({
     turnLog: new TurnLog(),
     configWrites: { close: () => {} },
     stored: {
-      handed: (session, { picks, config }) =>
-        sessionState.take(session, picks, config),
+      handed: (session, { picks, config }) => {
+        sessionState.take(session, picks, config);
+        return "picks";
+      },
       configured: (session, text) => sessionState.configured(session, text),
       released: (session) => sessionState.release(session),
     },

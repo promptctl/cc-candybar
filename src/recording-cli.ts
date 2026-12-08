@@ -9,7 +9,7 @@ import {
   type RoundTripBudgets,
 } from "./daemon/client-transport.js";
 import {
-  MAIN_RENDERER,
+  DEFAULT_RENDERER_NAME,
   rendererNameOf,
 } from "./daemon/foundations/renderer-name.js";
 import type { RecordingCommand } from "./daemon/foundations/recording-command.js";
@@ -78,7 +78,7 @@ export async function recordPlan(
     command = recordCommand(
       args,
       cwd,
-      world.host.env.CC_CANDYBAR_NAME ?? MAIN_RENDERER,
+      world.host.env.CC_CANDYBAR_NAME ?? DEFAULT_RENDERER_NAME,
     );
   } catch (error) {
     return failed("record", `${messageOf(error)}\n${RECORD_USAGE}`, 2);

@@ -103,6 +103,14 @@ export function withoutRetiredChanges(
 export function storedHistory(
   history: SessionHistory,
 ): Asked<Kept<SessionHistory>> {
+  const decoded = decodedHistory(history);
+  return decoded.kind === "ok" ? withoutRetiredChanges(decoded.value) : decoded;
+}
+
+// [LAW:parse-dont-validate] Every setting text a history's layer steps
+// carry decodes, since undo compares each as a value: an open edit's
+// history, whose steps can be a draft's own, is held to this alone.
+export function decodedHistory(history: SessionHistory): Asked<SessionHistory> {
   for (const list of ["past", "future"] as const)
     for (const [i, step] of history[list].entries())
       for (const [j, change] of step.entries())
@@ -114,7 +122,7 @@ export function storedHistory(
               reason: `${list}[${i}][${j}].changes[${k}] holds a setting that is not JSON5: ${JSON.stringify(text).slice(0, 80)}`,
             };
         }
-  return withoutRetiredChanges(history);
+  return { kind: "ok", value: history };
 }
 
 const quoted = (keys: Iterable<string>): string =>

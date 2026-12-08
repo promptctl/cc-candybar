@@ -1,4 +1,5 @@
 import { placementSeedOf, placementSuffixes } from "../../src/config/layout-ops";
+import { StoredMoves } from "../../src/renderer/stored-moves";
 import { configQuery } from "../../src/config/loader/chain-places.js";
 import { EditTransactions } from "../../src/renderer/edit-transaction.js";
 // Test helpers for the click wire. A rendered click URL is `dispatch/does=…&e=…`
@@ -320,7 +321,7 @@ export function testVerbContext(
     history,
     edits,
     editViewChanged: () => {},
-    navigation: new NavigationHistory(),
+    navigation: new NavigationHistory(new StoredMoves()),
     context: null,
     clickLanded: () => {},
     log: () => {},

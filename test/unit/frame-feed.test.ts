@@ -30,7 +30,7 @@ import type {
   Viewers,
 } from "../../src/renderer-interface/interface";
 import {
-  MAIN_RENDERER,
+  DEFAULT_RENDERER_NAME,
   rendererNameOf,
 } from "../../src/daemon/foundations/renderer-name";
 import { followingOf } from "../../src/renderer-interface/interface";
@@ -76,7 +76,7 @@ function rig(
   };
   const feeds = new FrameFeeds<Req>(deps);
   const settled: [PushedFrame, boolean][] = [];
-  const took = (frames: readonly PushedFrame[], renderer = MAIN_RENDERER) =>
+  const took = (frames: readonly PushedFrame[], renderer = DEFAULT_RENDERER_NAME) =>
     feeds.took(renderer, frames, (pushed, delivered) =>
       settled.push([pushed, delivered]),
     );

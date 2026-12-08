@@ -1,7 +1,8 @@
-// A renderer's stored state (docs/design/host-and-renderer.md §7): what its
-// profile keeps of each session across its restarts, which the host reads
-// from the session's files as it hands the session to the renderer, and
-// which changes only by the writes the renderer's turns return.
+// A session's stored state (docs/design/host-and-renderer.md §7): what the
+// host keeps of each session across renderer and daemon restarts, which it
+// reads from the session's files as it hands the session to whichever
+// renderer draws it, and which changes only by the writes the renderer's
+// turns return.
 
 import type { SessionId } from "../daemon/foundations/session-id";
 import { isPlainObject } from "../config/loader/validate-core";
@@ -13,6 +14,8 @@ import { CLICK_ERROR_KEY, isMenuStateKey } from "../config/reserved-names";
 import { isClickErrorRecord } from "../daemon/foundations/click-error";
 import { isRetiredSwitch } from "../config/loader/retired-renderer";
 import type { SessionHistory } from "./history-storage";
+import type { StoredNavigation } from "./navigation-storage";
+import type { StoredEdit } from "./edit-storage";
 
 // [LAW:one-source-of-truth] One session's stored state as its files hold it:
 // each store's value, null for a store that holds nothing of it.
@@ -26,6 +29,10 @@ export interface StoredSession {
   // are what else it holds.
   readonly config: string | null;
   readonly history: SessionHistory | null;
+  // Its menu visits outside an edit, which Back steps through.
+  readonly navigation: StoredNavigation | null;
+  // Its open edit, with the unsaved changes and the steps it holds.
+  readonly edit: StoredEdit | null;
 }
 
 // [LAW:one-source-of-truth] A session the host hands a renderer with an
@@ -61,13 +68,14 @@ export function parseSessionPicks(value: unknown): Asked<SessionPicks> {
 
 // Why this build reads nothing of a stored pick, or undefined for one a
 // render can read. A key no current spelling mints is never read again and
-// never cleared, so it would sit in the profile for good; a click error that
+// never cleared, so it would sit in the session's file for good; a click error that
 // does not parse would throw in every render of its session.
 function retiredBecause(key: string, value: string): string | undefined {
-  if (isEditModeKey(key)) return "no edit outlives the renderer";
+  if (isEditModeKey(key))
+    return "edit mode's keys are an open edit's, never the session's picks";
   // [LAW:one-source-of-truth] Keep the key/value pairs the old releases saved.
   // Both keys still serve other members. Changing today's shared-menu key
-  // encoder cannot change the spelling on an old profile's disk.
+  // encoder cannot change the spelling on an old session file.
   if (
     (key === "candybar.tab" && value === "layout") ||
     (key === "menus._candybarZ00002epickers" &&
@@ -109,7 +117,8 @@ export function withoutRetiredKeys(
 }
 
 // [LAW:types-are-the-program] One entry of one store as a turn left it: a
-// session's picks or history written, which null drops.
+// session's picks, history, menu visits or open edit written, which null
+// drops.
 export type StoreWrite =
   | {
       readonly kind: "put";
@@ -122,6 +131,18 @@ export type StoreWrite =
       readonly store: "settings-history";
       readonly key: SessionId;
       readonly value: SessionHistory | null;
+    }
+  | {
+      readonly kind: "put";
+      readonly store: "navigation";
+      readonly key: SessionId;
+      readonly value: StoredNavigation | null;
+    }
+  | {
+      readonly kind: "put";
+      readonly store: "edit";
+      readonly key: SessionId;
+      readonly value: StoredEdit | null;
     }
   | {
       // [LAW:one-source-of-truth] A session's config layer rewritten: the

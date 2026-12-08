@@ -173,7 +173,7 @@ test("failed action stderr is refused live, after persistence, and after a rende
   await host.refused(
     name,
     loaded,
-    /saved renderer state contains values of unknown origin/,
+    /saved state contains values of unknown origin/,
   );
 
   const fifo = path.join(host.dir, "let-action-finish");

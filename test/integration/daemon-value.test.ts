@@ -39,7 +39,7 @@ import {
   type RendererPort,
 } from "../../src/daemon/renderer-process";
 import {
-  MAIN_RENDERER,
+  DEFAULT_RENDERER_NAME,
   rendererNameOf,
   type RendererName,
 } from "../../src/daemon/foundations/renderer-name";
@@ -176,14 +176,14 @@ describe("the daemon is a value", () => {
       clock?: ReportingClock;
       checkout?: string;
       digest?: string;
-      profile?: () => never;
+      sessionStorage?: () => never;
       renderer?: RendererPort;
       claudeInput?: () => ClaudeInputEdge;
       fetchPricing?: FetchPricing;
       launcher?: DaemonInputs["launcher"];
     } = {},
   ): ServedDaemon => {
-    const { profile } = inputs;
+    const { sessionStorage } = inputs;
     const { daemon, daemonLog } = buildDaemon({
       host: hostNow(),
       paths: daemonPaths(hostNow()),
@@ -192,7 +192,7 @@ describe("the daemon is a value", () => {
         inputs.digest,
       ),
       ...(inputs.clock && { clock: inputs.clock }),
-      ...(profile && { profile }),
+      ...(sessionStorage && { sessionStorage }),
       ...(inputs.renderer && { renderer: inputs.renderer }),
       ...(inputs.claudeInput && { claudeInput: inputs.claudeInput }),
       ...(inputs.fetchPricing && { fetchPricing: inputs.fetchPricing }),
@@ -360,7 +360,7 @@ describe("the daemon is a value", () => {
   });
 
   test("shutdown closes a primary still booting without requesting its journal or views", async () => {
-    const renderer = waitingRenderer(MAIN_RENDERER);
+    const renderer = waitingRenderer(DEFAULT_RENDERER_NAME);
     const daemon = construct({ renderer: renderer.port });
     daemon.arm();
     expect(renderer.launches).toHaveLength(1);
@@ -368,7 +368,7 @@ describe("the daemon is a value", () => {
     await close(daemon);
 
     expect(renderer.commands).toEqual([]);
-    expect(renderer.closed).toEqual([MAIN_RENDERER]);
+    expect(renderer.closed).toEqual([DEFAULT_RENDERER_NAME]);
     await Promise.all(openLogs.map((log) => log.drained()));
     const log = readFileSync(daemonPaths(hostNow()).log, "utf8");
     expect(log).toContain("renderer main[1] exited in the daemon's close");
@@ -413,10 +413,10 @@ describe("the daemon is a value", () => {
     await clock.settle(60_000);
 
     expect(renderer.commands).toEqual([
-      [MAIN_RENDERER, "close-journal"],
-      [MAIN_RENDERER, "close-views"],
+      [DEFAULT_RENDERER_NAME, "close-journal"],
+      [DEFAULT_RENDERER_NAME, "close-views"],
     ]);
-    expect(renderer.closed).toEqual([MAIN_RENDERER, WORKTREE]);
+    expect(renderer.closed).toEqual([DEFAULT_RENDERER_NAME, WORKTREE]);
     expect(renderer.launches).toHaveLength(1);
     await Promise.all(openLogs.map((log) => log.drained()));
     const log = readFileSync(daemonPaths(hostNow()).log, "utf8");
@@ -684,7 +684,7 @@ describe("the daemon is a value", () => {
   test("a build that throws stands in the way of no next build", async () => {
     writeConfig(PADDED);
     const unreadable = (): never => {
-      throw new Error("the profile cannot be opened");
+      throw new Error("the session storage cannot be opened");
     };
     const live = new Set<number>();
     const resources = createHook({
@@ -694,8 +694,8 @@ describe("the daemon is a value", () => {
       destroy(id) { live.delete(id); },
     }).enable();
     try {
-      expect(() => construct({ profile: unreadable })).toThrow(
-        "the profile cannot be opened",
+      expect(() => construct({ sessionStorage: unreadable })).toThrow(
+        "the session storage cannot be opened",
       );
       expect([...live]).toEqual([]);
     } finally {

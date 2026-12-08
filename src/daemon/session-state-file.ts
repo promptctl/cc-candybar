@@ -22,7 +22,7 @@ export type { SessionPicks } from "../renderer-interface/stored-state";
 
 // [LAW:locality-or-seam] Where one per-session file's sessions are kept: its
 // file, or nowhere. Its holders (the session book, src/daemon/held-file.ts,
-// and a renderer's stores, src/daemon/profile-stores.ts) decide what a read
+// and a renderer's stores, src/daemon/session-stores.ts) decide what a read
 // means; persistence is the storage's.
 export interface SessionFileStorage<V> {
   // Where it is kept, as the bar names it.
@@ -88,8 +88,8 @@ function readThrough<V>(
     : NOTHING_READ;
 }
 
-// The session picks' file uses the same value shape as a renderer profile,
-// less the picks nothing reads now.
+// The session picks' file holds the picks a renderer hands the host, less
+// the picks nothing reads now.
 export const SESSION_STATE_FILE: SessionFileKind<SessionPicks> = {
   name: "session-state",
   file: SESSION_FILES.state,

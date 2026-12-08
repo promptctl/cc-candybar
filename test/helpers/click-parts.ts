@@ -13,7 +13,7 @@ import {
   NO_CONFIGS,
   NO_STORES,
 } from "./renderers";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { minter, noFeeds } from "./renderer-parts";
 import { TEST_SIGNER } from "./link-signer";
 import type { Collector } from "../../src/daemon/collector";
@@ -148,7 +148,7 @@ export function clickParts(
   } as unknown as MainRendererParts;
   const held = holdable(mainRenderer(parts, NOTHING_STORED));
   const renderer = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER_NAME,
     clock,
     hostHeld(held.renderer, clock.monotonic),
     verbCtx.log,

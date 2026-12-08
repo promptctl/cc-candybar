@@ -2,6 +2,7 @@
 // host's stores, their parsers and the repository gate.
 import type { Asked } from "../../utils/outcome.js";
 import type { SessionId } from "./session-id.js";
+import { readOr, type Read } from "../../renderer-interface/wire-read.js";
 
 // [LAW:one-source-of-truth] How every stored file that did not read is said:
 // what could not be read and why, then where its bytes are now and what that
@@ -105,6 +106,30 @@ export interface SessionFileKind<V> {
   readonly file: string;
   readonly record: (value: V) => unknown;
   readonly parse: (value: unknown) => Asked<Kept<V>>;
+}
+
+// [LAW:one-type-per-behavior] A kind whose file holds one value of a wire
+// type: read by the parse the wire reads it with, then held to what the
+// shape cannot say by `checked`. [LAW:single-enforcer] A value this build
+// cannot read refuses the file, which is dropped as every unreadable session
+// file is.
+export function wireKind<V>(
+  name: string,
+  file: string,
+  read: Read<V>,
+  checked: (value: V) => Asked<Kept<V>>,
+): SessionFileKind<V> {
+  return {
+    name,
+    file,
+    record: (value) => value,
+    parse: (value) =>
+      readOr(
+        (raw) => checked(read(raw)),
+        value,
+        (unread) => ({ kind: "failed", reason: unread.message }),
+      ),
+  };
 }
 
 // [LAW:types-are-the-program] What a per-session file's load holds: its

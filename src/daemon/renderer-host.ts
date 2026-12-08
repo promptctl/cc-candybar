@@ -148,7 +148,7 @@ export type Made<E = BeforeDiscovery> = MadeEvent<E> | Failure;
 type MadeClick = Made<Extract<Notification, { kind: "click" }>>;
 
 // [LAW:locality-or-seam] The renderer's stores as its mailbox moves them
-// (src/daemon/profile-stores.ts): each input's move is made in the ledger as
+// (src/daemon/session-stores.ts): each input's move is made in the ledger as
 // it is stamped, and a hand-off whose input was never answered is let go of.
 export interface SlotStores {
   take(writes: readonly StoreWrite[]): void;

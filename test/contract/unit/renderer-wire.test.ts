@@ -402,6 +402,11 @@ describe("a session handed with an input", () => {
     picks: { pick: "blue" },
     config: "{ globals: {} }",
     history: { past: [], future: [] },
+    navigation: {
+      visits: [{ from: [], to: [{ key: "menus.m", value: "open" }] }],
+      cursor: 1,
+    },
+    edit: null,
   };
   const inputWith = (handed: unknown) =>
     JSON.stringify({

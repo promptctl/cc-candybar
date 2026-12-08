@@ -43,7 +43,7 @@ import {
   repoConfigsPath,
 } from "../../../src/daemon/config-discovery/repo-configs";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv, spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
-import { MAIN_RENDERER } from "../../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME } from "../../../src/daemon/foundations/renderer-name";
 import { mainChain } from "../../helpers/transcript-records";
 
 const BUNDLE = path.resolve("dist/index.mjs");
@@ -689,7 +689,7 @@ test("a delivered pane frame settles in the subprocess that drew it", async () =
         });
         if (!response.ok || !("stats" in response))
           throw new Error(`no daemon stats: ${JSON.stringify(response)}`);
-        const main = rendererStatsOf(response.stats, MAIN_RENDERER);
+        const main = rendererStatsOf(response.stats, DEFAULT_RENDERER_NAME);
         pending = main.rendererTurns.presents;
         return main.framesDrawn > 0 && pending === 0;
       },

@@ -10,4 +10,8 @@ export const SESSION_FILES = {
   state: "state.json",
   // Its undo and redo steps.
   history: "history.json",
+  // Its menu visits, which Back steps through.
+  navigation: "navigation.json",
+  // Its open edit.
+  edit: "edit.json",
 } as const;

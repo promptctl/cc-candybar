@@ -7,7 +7,7 @@
 
 import { placementSeedOf } from "../../src/config/layout-ops";
 import fs from "node:fs";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import os from "node:os";
 import path from "node:path";
 import { rendererHost, type HostWorld } from "../../src/daemon/renderer-host";
@@ -143,7 +143,7 @@ function hostOver(
     ...over,
   };
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER_NAME,
     clock,
     hostHeld(
       eventRenderer(async (input) => {

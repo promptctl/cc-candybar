@@ -12,7 +12,7 @@ import { textOf, type Frame } from "../../src/render/frame";
 import { effectsUrl, VERB_SET_STATE } from "../../src/click/wire";
 import { sessionsDir } from "../../src/daemon/paths";
 import { fileStorage } from "../../src/daemon/file-storage";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { SESSION_BOOK_FILE } from "../../src/daemon/session-book";
 import { SessionDirs } from "../../src/daemon/session-dirs";
 import { SessionFile } from "../../src/daemon/session-state-file";
@@ -45,13 +45,12 @@ const start = (): InWorkerDaemon =>
   });
 
 // A daemon whose one root of session directories holds at most `bound`, the
-// profile's stores and the session book sharing it as a process's do.
+// session stores and the session book sharing it as a process's do.
 const startBounded = (bound: number): InWorkerDaemon => {
   const dirs = new SessionDirs(sessions, systemTimekeeper, undefined, bound);
   return startDaemon(env, {
     watchClock: poll,
-    profile: (log) =>
-      fileStorage(MAIN_RENDERER, log, systemTimekeeper, dirs),
+    sessionStorage: (log) => fileStorage(log, systemTimekeeper, dirs),
     sessionBook: (log) =>
       new SessionFile(
         SESSION_BOOK_FILE.name,

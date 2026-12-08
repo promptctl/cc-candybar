@@ -65,11 +65,11 @@ export type MainRendererParts = RendererParts & {
   readonly configWrites: Pick<ConfigWrites, "close">;
   readonly sessionStats: () => RendererStats["sessionState"];
   // What the host says of a session's stored state outside this renderer's
-  // own writes: a session handed in with an input, its config layer as the
-  // file stands (false for a session not held), and that the renderer lets
-  // go of it.
+  // own writes: a session handed in with an input (answered with what it
+  // took, for the turn's record), its config layer as the file stands (false
+  // for a session not held), and that the renderer lets go of it.
   readonly stored: {
-    handed(session: SessionId, stored: StoredSession): void;
+    handed(session: SessionId, stored: StoredSession): string;
     configured(session: SessionId, text: string | null): boolean;
     released(session: SessionId): void;
   };

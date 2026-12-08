@@ -4,6 +4,7 @@
 // itself a step.
 
 import { SessionState } from "../../src/renderer/session-state";
+import { StoredMoves } from "../../src/renderer/stored-moves";
 import { BadVerbArgs } from "../../src/renderer/verbs";
 import { stateGate } from "../helpers/gates";
 import {
@@ -25,6 +26,7 @@ import { EMPTY_DEFAULT } from "../../scripts/lib/draw-fixtures/parse-and-validat
 import type { DslConfig } from "../../src/config/dsl-types";
 import { NavigationHistory } from "../../src/renderer/navigation-history";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { readStoredNavigation } from "../../src/renderer-interface/wire-parse.generated";
 
 const S1 = sessionIdOf("s1");
 
@@ -82,6 +84,35 @@ function setup() {
 }
 
 describe("back", () => {
+  // [LAW:one-source-of-truth] A session's visits are state the host keeps:
+  // what one renderer drains, crossing as the wire and the session's file
+  // carry it, is what Back steps through in a renderer that takes it up.
+  test("a renderer that takes the session up steps Back through the same visits", async () => {
+    const { sessionState, ctx, set } = setup();
+    await set(MENU, "open");
+    await set(TAB, "b");
+    const drained = ctx.navigation.drain();
+    expect(drained).toHaveLength(1);
+    const [write] = drained;
+    if (write?.store !== "navigation" || write.value === null)
+      throw new Error("the visits were not drained");
+    const taken = new NavigationHistory(new StoredMoves());
+    taken.take(
+      S1,
+      readStoredNavigation(JSON.parse(JSON.stringify(write.value))),
+    );
+    const after = verbContextWith(ctx, { navigation: taken });
+    const back = async (): Promise<void> =>
+      await CLICK_VERBS.get(VERB_BACK)!(encodeSegments(["s1"]), after);
+    await back();
+    expect(sessionState.get(S1, TAB)).toBeNull();
+    expect(sessionState.get(S1, MENU)).toBe("open");
+    await back();
+    expect(sessionState.get(S1, MENU)).toBeNull();
+    // Each Back moved the visits, which the host is told of.
+    expect(taken.drain().map(({ store }) => store)).toEqual(["navigation"]);
+  });
+
   test("a decision is never navigation: an armed confirm stays as it is", async () => {
     const { sessionState, depth, set, back } = setup();
     await set(ARMED, "armed");
@@ -131,7 +162,7 @@ describe("back", () => {
   test("a key one click writes twice goes back to its value before the click, unset included", () => {
     const store = new SessionState();
     store.take(S1, null, null);
-    const history = new NavigationHistory();
+    const history = new NavigationHistory(new StoredMoves());
     const config = configWithTabs("a", "b");
     const context = { gate: stateGate(config) };
     const choose = store.setBatch.bind(store);

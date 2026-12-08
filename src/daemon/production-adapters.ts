@@ -40,7 +40,7 @@ export function productionAdapters(
 ): DaemonAdapters {
   let accountHome: string | undefined;
   // [LAW:single-enforcer] One holder of the root of session directories,
-  // whichever stores keep files there: every profile's and the session
+  // whichever stores keep files there: the session stores and the session
   // book's, so one bound removes a session's directory whole.
   let held: SessionDirs | undefined;
   const dirs = (log: DaemonLogger): SessionDirs =>
@@ -52,7 +52,7 @@ export function productionAdapters(
     accountHome: () => (accountHome ??= userInfo().homedir),
     daemonLog,
     launcher: (own) => systemLauncher(own, machine),
-    profile: (name, log) => fileStorage(name, log, machine, dirs(log)),
+    sessionStorage: (log) => fileStorage(log, machine, dirs(log)),
     claudeProcessStart: (configDir, pid) =>
       claudeProcessStart(configDir, pid, daemonLog.log),
     sessionBook: (log) =>

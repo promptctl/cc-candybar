@@ -32,7 +32,7 @@ export type Continuity =
 // could not be read stands on every bar by its name.
 export type Continued =
   | "copied"
-  | "source-not-held"
+  | "source-empty"
   | "source-unreadable"
   | "not-new";
 

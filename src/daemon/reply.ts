@@ -808,7 +808,6 @@ export async function replyTo(
         const continued =
           continuity?.kind === "continues"
             ? parts.continueSession(
-                renderer.name,
                 continuity.session,
                 checked.req.hookData.session_id,
               )
@@ -1283,6 +1282,10 @@ function routeClick(
 
   const { source } = read;
   if (source === undefined) return { ...read, target: parts.renderer, actsOn };
+  // [LAW:single-enforcer] A link goes to the renderer that drew it, even
+  // after its session moved: only that renderer holds what the link
+  // captured. Whether what its click writes lands is the session's hold,
+  // decided where the write is taken (src/daemon/session-stores.ts).
   const target = parts.rendererForClick(source.renderer);
   return target === undefined
     ? {

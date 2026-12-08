@@ -59,7 +59,7 @@ import {
 import { hearingEvents, holdable } from "../helpers/renderers";
 import { fakeLauncher } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { eventually, testChanges } from "../helpers/test-end";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { rendererPanelOf } from "../../src/daemon/foundations/stats-snapshot";
 import { hungUpBefore, failedBecause, TAKEN } from "../../src/daemon/foundations/delivery";
 import { mainChain } from "../helpers/transcript-records";
@@ -715,7 +715,7 @@ describe("a connection to a daemon built in this worker", () => {
         stats: {
           renderers: [
             {
-              name: MAIN_RENDERER,
+              name: DEFAULT_RENDERER_NAME,
               stats: { kind: "ok", value: { renderCache: { referenced: 0 } } },
             },
           ],
@@ -848,7 +848,7 @@ describe("a connection to a daemon built in this worker", () => {
         });
         expect(drawn(await answered(fresh))).toContain("a drawn mark 11");
         expect(
-          rendererPanelOf(await queuedDraw, MAIN_RENDERER).mailbox.queued,
+          rendererPanelOf(await queuedDraw, DEFAULT_RENDERER_NAME).mailbox.queued,
         ).toBeGreaterThan(0);
         await clock.settle(0);
         await showing(pane, "a drawn mark 97");

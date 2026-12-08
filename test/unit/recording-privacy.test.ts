@@ -1,4 +1,9 @@
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
+import {
+  EDIT_MODE_KEY,
+  PLACEMENT_DRAFT_NS,
+} from "../../src/config/reserved-names";
+import { EDIT_MODE_ARRANGE } from "../../src/config/loader/edit-mode";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import type {
@@ -591,7 +596,7 @@ test("recording can start from picks saved under menu keys since retired, and to
     { preset: SECRET },
   ]) {
     expect(fromDisk({ ...old, private: privatePick }).problem).toMatch(
-      /saved renderer state contains values of unknown origin/,
+      /saved state contains values of unknown origin/,
     );
   }
   expect(
@@ -605,7 +610,7 @@ test("recording can start from picks saved under menu keys since retired, and to
         },
       },
     }),
-  ).toMatch(/saved renderer state contains values of unknown origin/);
+  ).toMatch(/saved state contains values of unknown origin/);
 });
 
 test("a hand-off admits the click mode and refuses a hovered region's name", () => {
@@ -617,7 +622,7 @@ test("a hand-off admits the click mode and refuses a hovered region's name", () 
   // A region's name is config text, which a recording must not carry.
   expect(
     handedProblem({ [SESSION]: { picks: { [HOVER_KEY]: SECRET } } }),
-  ).toMatch(/saved renderer state contains values of unknown origin/);
+  ).toMatch(/saved state contains values of unknown origin/);
 });
 
 test("a hand-off preserves built-in state and layer history and refuses unsupported historical text", () => {
@@ -635,7 +640,7 @@ test("a hand-off preserves built-in state and layer history and refuses unsuppor
     handedProblem({
       [SESSION]: { ...stated, picks: { "click.error": SECRET } },
     }),
-  ).toMatch(/saved renderer state contains values of unknown origin/);
+  ).toMatch(/saved state contains values of unknown origin/);
   const oldLayer = handedProblem({
     [SESSION]: {
       history: { past: [], future: [[layerChange(ACTION_CONFIG, "{}")]] },
@@ -670,6 +675,92 @@ test("a hand-off's config layer is refused as config text is", () => {
   const layer = handedProblem({ [SESSION]: { config: ACTION_CONFIG } });
   expect(layer).toMatch(/an action supplies environment/);
   expect(layer).not.toContain(ACTION_SECRET);
+});
+
+// [LAW:single-enforcer] What a session has open crosses with its hand-off
+// too, and each value in it is held to the one rule its kind has: a menu
+// value's as a pick's, a pinned config's and a file's as config text's.
+test("a hand-off's menu visits and open edit are refused as their values are", () => {
+  const visitTo = (value: string) => ({
+    visits: [{ from: [], to: [{ key: SETTINGS_ANCHOR, value }] }],
+    cursor: 1,
+  });
+  expect(
+    handedProblem({ [SESSION]: { navigation: visitTo(DISCLOSURE_OPEN) } }),
+  ).toBeNull();
+  expect(
+    handedProblem({ [SESSION]: { navigation: visitTo(SECRET) } }),
+  ).toMatch(/saved state contains values of unknown origin/);
+
+  const base = (text: string) => ({
+    chain: [
+      {
+        role: "user" as const,
+        path: "/home/config.json5",
+        content: { kind: "text" as const, text },
+        listed: {},
+      },
+    ],
+    repo: null,
+    plugins: [],
+    strays: [],
+    checkout: null,
+    notices: [],
+    watch: null,
+  });
+  const edit = {
+    origin: { projectDir: "/p", cwd: "/p", target: { source: "search" as const } },
+    base: base("{}"),
+    // As the click that opens an edit hands it its first writes: edit
+    // mode's own keys, then what the session wrote inside it.
+    writes: [
+      { key: EDIT_MODE_KEY, value: EDIT_MODE_ARRANGE },
+      { key: "padding", value: "2" },
+    ],
+    files: [{ path: "/home/config.json5", text: "{ globals: { padding: 2 } }" }],
+    history: { past: [], future: [] },
+    navigation: visitTo(DISCLOSURE_OPEN),
+  };
+  expect(handedProblem({ [SESSION]: { edit } })).toBeNull();
+  const refusals: ReadonlyArray<readonly [string, typeof edit, RegExp]> = [
+    [
+      "a pinned config",
+      { ...edit, base: base(ACTION_CONFIG) },
+      /an action supplies environment/,
+    ],
+    [
+      "a file it wrote",
+      { ...edit, files: [{ path: "/home/config.json5", text: ACTION_CONFIG }] },
+      /an action supplies environment/,
+    ],
+    [
+      "a key it wrote",
+      { ...edit, writes: [{ key: HOVER_KEY, value: SECRET }] },
+      /saved state contains values of unknown origin/,
+    ],
+    [
+      "its own Back steps",
+      { ...edit, navigation: visitTo(SECRET) },
+      /saved state contains values of unknown origin/,
+    ],
+    // A draft's value comes from the session's own config.
+    [
+      "a placement's draft",
+      {
+        ...edit,
+        writes: [
+          ...edit.writes,
+          { key: `${PLACEMENT_DRAFT_NS}default.clock.clock.label`, value: SECRET },
+        ],
+      },
+      /saved state contains values of unknown origin/,
+    ],
+  ];
+  for (const [what, held, refusal] of refusals) {
+    const problem = handedProblem({ [SESSION]: { edit: held } });
+    expect([what, problem]).toEqual([what, expect.stringMatching(refusal)]);
+    expect(problem).not.toContain(ACTION_SECRET);
+  }
 });
 
 // A step's change to the user's file, as the history records it.

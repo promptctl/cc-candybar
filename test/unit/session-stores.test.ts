@@ -1,13 +1,17 @@
-// The host's stores of one renderer: a session is read from its files as it
+// The host's stores of a renderer: a session is read from its files as it
 // is handed, its writes are taken only while the renderer holds it, and a
-// write a file refuses is told by its storage and still answers the next read.
+// write a file refuses is told by its storage and still answers the next
+// read. Every renderer's stores read and write one set of files.
 
 import {
-  ProfileStores,
-  ephemeralProfile,
-  type ProfileStorage,
+  RendererStores,
+  SessionStores,
+  ephemeralSessionStorage,
+  type SessionStorage,
+  type RendererHearing,
   type StoreHearing,
-} from "../../src/daemon/profile-stores";
+} from "../../src/daemon/session-stores";
+import { rendererNameOf } from "../../src/daemon/foundations/renderer-name";
 import { commandTray } from "../../src/config/command-tray";
 import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/door";
 import { EDIT_MODE_KEY } from "../../src/config/reserved-names";
@@ -50,17 +54,39 @@ const stepOf = (key: SessionId): StoreWrite => ({
 
 // The hand-off an input naming `session` makes, or null for one the renderer
 // holds.
-const handOff = (profile: ProfileStores, session: SessionId) =>
-  profile.moved({ kind: "names", session }).handed[0] ?? null;
+const handOff = (renderer: RendererStores, session: SessionId) =>
+  renderer.moved({ kind: "names", session }).handed[0] ?? null;
+
+// The sessions' one set of files, over `storage`.
+// Every session's requests go to `main` unless `ownerOf` routes them.
+function files(
+  storage: Partial<SessionStorage> = {},
+  hearing: Partial<StoreHearing> = {},
+  ownerOf: (session: SessionId) => string = () => "main",
+): SessionStores {
+  return new SessionStores(
+    { ...ephemeralSessionStorage(), ...storage },
+    { ...NOT_HEARD, ...hearing },
+    (session) => rendererNameOf(ownerOf(session)),
+  );
+}
+
+// A renderer's stores over `shared`.
+const rendererOver = (
+  shared: SessionStores,
+  hearing: Partial<RendererHearing> = {},
+  name = "main",
+): RendererStores =>
+  new RendererStores(rendererNameOf(name), shared, {
+    ...NOT_HEARD,
+    ...hearing,
+  });
 
 function stores(
-  storage: Partial<ProfileStorage> = {},
-  hearing: Partial<StoreHearing> = {},
-): ProfileStores {
-  return new ProfileStores(
-    { ...ephemeralProfile(), ...storage },
-    { ...NOT_HEARD, ...hearing },
-  );
+  storage: Partial<SessionStorage> = {},
+  hearing: Partial<StoreHearing & RendererHearing> = {},
+): RendererStores {
+  return rendererOver(files(storage, hearing), hearing);
 }
 
 test("a session is handed once, read from its files, and again only once it is let go of", () => {
@@ -69,36 +95,42 @@ test("a session is handed once, read from its files, and again only once it is l
     sessions: new Map([[S1, picksOf({ pick: "a" })]]),
   });
   const handed: SessionId[] = [];
-  const profile = stores(
+  const renderer = stores(
     { session: session.storage },
     { handed: (s) => handed.push(s) },
   );
-  expect(handOff(profile, S1)).toEqual({
+  expect(handOff(renderer, S1)).toEqual({
     session: S1,
-    stored: { picks: picksOf({ pick: "a" }), config: null, history: null },
+    stored: {
+      picks: picksOf({ pick: "a" }),
+      config: null,
+      history: null,
+      navigation: null,
+      edit: null,
+    },
   });
-  expect(handOff(profile, S1)).toBeNull();
-  expect(profile.holds(S1)).toBe(true);
-  profile.released(S1);
-  expect(profile.holds(S1)).toBe(false);
-  expect(handOff(profile, S1)?.stored.picks).toEqual(picksOf({ pick: "a" }));
+  expect(handOff(renderer, S1)).toBeNull();
+  expect(renderer.holds(S1)).toBe(true);
+  renderer.released(S1);
+  expect(renderer.holds(S1)).toBe(false);
+  expect(handOff(renderer, S1)?.stored.picks).toEqual(picksOf({ pick: "a" }));
   // Every hand-off is one the collector's sweep will let go of.
   expect(handed).toEqual([S1, S1]);
 });
 
 test("a renderer built again restores a committed menu and confirmation without restoring edit-mode keys", () => {
-  const profile = stores();
+  const renderer = stores();
   const first = new SessionState();
-  const { stored } = handOff(profile, S1)!;
+  const { stored } = handOff(renderer, S1)!;
   first.take(S1, stored.picks, stored.config);
   first.set(S1, SETTINGS_ANCHOR, SETTINGS_OPEN);
   const arm = commandTray("commands.").actions["commands.clear.arm"]!;
   if (!("set" in arm && "to" in arm)) throw new Error("Expected a set action");
   first.set(S1, arm.set, arm.to);
   first.set(S1, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
-  profile.take(first.drain());
+  renderer.take(first.drain());
 
-  const [again] = profile.moved({ kind: "restart", sessions: [S1] }).handed;
+  const [again] = renderer.moved({ kind: "restart", sessions: [S1] }).handed;
   const replacement = new SessionState();
   replacement.take(S1, again!.stored.picks, again!.stored.config);
   expect(replacement.get(S1, SETTINGS_ANCHOR)).toBe(SETTINGS_OPEN);
@@ -110,27 +142,129 @@ test("a renderer built again restores a committed menu and confirmation without 
 // lets go of every other: a session the renderer held before its restart is
 // handed again by the next input that names it.
 test("a start lets go of every session held before it, and hands the sessions it opens", () => {
-  const profile = stores();
-  handOff(profile, S1);
-  const moved = profile.moved({ kind: "restart", sessions: [S2] });
+  const renderer = stores();
+  handOff(renderer, S1);
+  const moved = renderer.moved({ kind: "restart", sessions: [S2] });
   expect(moved.released).toEqual([S1]);
   expect(moved.handed.map(({ session }) => session)).toEqual([S2]);
-  expect(profile.holds(S1)).toBe(false);
-  expect(profile.holds(S2)).toBe(true);
+  expect(renderer.holds(S1)).toBe(false);
+  expect(renderer.holds(S2)).toBe(true);
 });
 
 test("an input that ends a session lets go of it, and one that names none hands nothing", () => {
-  const profile = stores();
-  handOff(profile, S1);
-  expect(profile.moved({ kind: "names", session: null })).toEqual({
+  const renderer = stores();
+  handOff(renderer, S1);
+  expect(renderer.moved({ kind: "names", session: null })).toEqual({
     released: [],
     handed: [],
   });
-  expect(profile.moved({ kind: "ends", session: S1 })).toEqual({
+  expect(renderer.moved({ kind: "ends", session: S1 })).toEqual({
     released: [S1],
     handed: [],
   });
-  expect(profile.holds(S1)).toBe(false);
+  expect(renderer.holds(S1)).toBe(false);
+});
+
+// [LAW:single-enforcer] One renderer holds a session at a time: the one its
+// requests go to. Another an input names it to is handed its files to answer
+// from, and none of that one's writes lands over what the holder writes.
+describe("a session two renderers are handed", () => {
+  const rig = () => {
+    const session = heldStorage<SessionPicks>({
+      kind: "ok",
+      sessions: new Map([[S1, picksOf({ pick: "a" })]]),
+    });
+    const logged: string[] = [];
+    const lost: string[] = [];
+    const log = (_level: unknown, text: string) => void logged.push(text);
+    const hearing = { log, lost: (text: string) => void lost.push(text) };
+    let route = "main";
+    const shared = files({ session: session.storage }, { log }, () => route);
+    return {
+      session,
+      logged,
+      lost,
+      routeTo: (name: string) => (route = name),
+      main: rendererOver(shared, hearing, "main"),
+      juiced: rendererOver(shared, hearing, "juiced"),
+    };
+  };
+
+  test("lands only the writes of the renderer its requests go to", () => {
+    const { session, logged, lost, routeTo, main, juiced } = rig();
+    handOff(main, S1);
+    routeTo("juiced");
+    expect(handOff(juiced, S1)?.stored.picks).toEqual(picksOf({ pick: "a" }));
+    main.take([pickOf(S1, "stale")]);
+    juiced.take([pickOf(S1, "b")]);
+    expect(session.puts.map(({ value }) => value)).toEqual([
+      picksOf({ pick: "b" }),
+    ]);
+    expect(logged).toEqual(['session "s1" moved from renderer main to juiced']);
+    // The person's change that did not land is said on the bar.
+    expect(lost).toEqual([
+      expect.stringMatching(
+        /^renderer main's session-state write of session "s1" was not taken: the session's requests go to renderer juiced/,
+      ),
+    ]);
+  });
+
+  // An input that names the session to the renderer it moved from (a click
+  // on a link that renderer drew) is answered from the files as they stand,
+  // and takes nothing from the holder.
+  test("hands the renderer it moved from the files as they stand, and keeps the hold where its requests go", () => {
+    const { session, main, juiced, routeTo } = rig();
+    handOff(main, S1);
+    routeTo("juiced");
+    handOff(juiced, S1);
+    juiced.take([pickOf(S1, "b")]);
+    expect(main.moved({ kind: "names", session: S1 })).toEqual({
+      released: [S1],
+      handed: [
+        {
+          session: S1,
+          stored: expect.objectContaining({ picks: picksOf({ pick: "b" }) }),
+        },
+      ],
+    });
+    main.take([pickOf(S1, "stale")]);
+    expect(handOff(juiced, S1)).toBeNull();
+    juiced.take([pickOf(S1, "c")]);
+    expect(session.puts.map(({ value }) => value)).toEqual([
+      picksOf({ pick: "b" }),
+      picksOf({ pick: "c" }),
+    ]);
+  });
+
+  test("goes back to the renderer it left when its requests go there again", () => {
+    const { session, main, juiced, routeTo } = rig();
+    handOff(main, S1);
+    routeTo("juiced");
+    handOff(juiced, S1);
+    juiced.take([pickOf(S1, "b")]);
+    routeTo("main");
+    expect(handOff(main, S1)?.stored.picks).toEqual(picksOf({ pick: "b" }));
+    juiced.take([pickOf(S1, "stale")]);
+    main.take([pickOf(S1, "c")]);
+    expect(session.puts.map(({ value }) => value)).toEqual([
+      picksOf({ pick: "b" }),
+      picksOf({ pick: "c" }),
+    ]);
+  });
+
+  test("keeps the holder's hold when the renderer it moved from lets go", () => {
+    const { session, main, juiced, routeTo } = rig();
+    handOff(main, S1);
+    routeTo("juiced");
+    handOff(juiced, S1);
+    main.moved({ kind: "ends", session: S1 });
+    expect(main.holds(S1)).toBe(false);
+    expect(handOff(juiced, S1)).toBeNull();
+    juiced.take([pickOf(S1, "b")]);
+    expect(session.puts.map(({ value }) => value)).toEqual([
+      picksOf({ pick: "b" }),
+    ]);
+  });
 });
 
 test("what a hand-off's read could not use reaches the bar, and a clean read says nothing", () => {
@@ -143,13 +277,13 @@ test("what a hand-off's read could not use reaches the bar, and a clean read say
     },
     { file: "/state/sessions/*/state.json" },
   );
-  const profile = stores(
+  const renderer = stores(
     { session: session.storage },
     { reported: (reports) => reported.push(...reports) },
   );
-  handOff(profile, S2);
+  handOff(renderer, S2);
   expect(reported).toEqual([]);
-  expect(handOff(profile, S1)?.stored.picks).toBeNull();
+  expect(handOff(renderer, S1)?.stored.picks).toBeNull();
   expect(reported).toEqual([
     {
       store: "Session picks",
@@ -173,20 +307,22 @@ test("a history its file refuses is told, and the step is still what a hand-off 
     file: "/state/history.json",
     put: () => history.land({ ok: false, error }),
   });
-  const profile = stores(
+  const renderer = stores(
     { history: history.storage },
     { told: (standing) => told.push(standing) },
   );
-  handOff(profile, S1);
-  profile.take([stepOf(S1), pickOf(S1, "a")]);
+  handOff(renderer, S1);
+  renderer.take([stepOf(S1), pickOf(S1, "a")]);
   expect(told).toEqual([
     { store: "Settings history", file: "/state/history.json", behind: error },
   ]);
-  profile.released(S1);
-  expect(handOff(profile, S1)?.stored).toEqual({
+  renderer.released(S1);
+  expect(handOff(renderer, S1)?.stored).toEqual({
     picks: picksOf({ pick: "a" }),
     config: null,
     history: STEP,
+    navigation: null,
+    edit: null,
   });
 });
 
@@ -195,7 +331,7 @@ test("a history its file refuses is told, and the step is still what a hand-off 
 // threw.
 test("a write whose taking throws leaves the other writes their share", () => {
   const history = heldStorage<SessionHistory>();
-  const profile = stores({
+  const renderer = stores({
     session: heldStorage<SessionPicks>(undefined, {
       put: () => {
         throw new Error("a put that throws");
@@ -203,8 +339,8 @@ test("a write whose taking throws leaves the other writes their share", () => {
     }).storage,
     history: history.storage,
   });
-  handOff(profile, S1);
-  expect(() => profile.take([pickOf(S1, "a"), stepOf(S1)])).toThrow(
+  handOff(renderer, S1);
+  expect(() => renderer.take([pickOf(S1, "a"), stepOf(S1)])).toThrow(
     "a put that throws",
   );
   expect(history.puts).toEqual([{ session: S1, value: STEP }]);
@@ -215,43 +351,43 @@ test("a close whose flush the file refuses rejects with the file's error", async
   const refused = Object.assign(new Error("ENOSPC: no space"), {
     code: "ENOSPC",
   });
-  const profile = stores({
+  const shared = files({
     session: heldStorage<SessionPicks>(undefined, {
       flush: () => Promise.reject(refused),
     }).storage,
   });
-  await expect(profile.close()).rejects.toBe(refused);
+  await expect(shared.close()).rejects.toBe(refused);
 });
 
 test("a config write taken after the close reaches no file, and the log says whose", async () => {
   const config = ephemeralSessionConfigs();
   const logged: string[] = [];
-  const profile = stores({ config }, { log: (_level, line) => logged.push(line) });
-  handOff(profile, S1);
-  await profile.close();
-  profile.take([
+  const renderer = stores({ config }, { log: (_level, line) => logged.push(line) });
+  handOff(renderer, S1);
+  renderer.close();
+  renderer.take([
     { kind: "put", store: "session-config", key: S1, value: NORD, was: null },
   ]);
   expect(config.read(S1)).toBeNull();
   expect(logged).toEqual([
-    `a session-config write of session "s1" was not taken: it was written after the daemon's close, so it reached no file`,
+    `renderer main's session-config write of session "s1" was not taken: it was written after the daemon's close, so it reached no file`,
   ]);
 });
 
 test("a write taken after the close reaches no file, and the log says whose", async () => {
   const history = heldStorage<SessionHistory>();
   const logged: string[] = [];
-  const profile = stores(
+  const renderer = stores(
     { history: history.storage },
     { log: (_level, line) => logged.push(line) },
   );
-  handOff(profile, S1);
-  await profile.close();
-  profile.take([stepOf(S1)]);
+  handOff(renderer, S1);
+  renderer.close();
+  renderer.take([stepOf(S1)]);
   expect(history.puts).toHaveLength(0);
   expect(logged).toEqual([
     expect.stringMatching(
-      /a settings-history write of session "s1" was not taken: it was written after the daemon's close/,
+      /renderer main's settings-history write of session "s1" was not taken: it was written after the daemon's close/,
     ),
   ]);
 });
@@ -259,10 +395,10 @@ test("a write taken after the close reaches no file, and the log says whose", as
 test("each store hears only its own writes, in the order the turn made them", () => {
   const session = heldStorage<SessionPicks>();
   const history = heldStorage<SessionHistory>();
-  const profile = stores({ session: session.storage, history: history.storage });
-  handOff(profile, S1);
-  handOff(profile, S2);
-  profile.take([stepOf(S2), pickOf(S2, "c"), pickOf(S1, "a")]);
+  const renderer = stores({ session: session.storage, history: history.storage });
+  handOff(renderer, S1);
+  handOff(renderer, S2);
+  renderer.take([stepOf(S2), pickOf(S2, "c"), pickOf(S1, "a")]);
   expect(session.puts).toEqual([
     { session: S2, value: picksOf({ pick: "c" }) },
     { session: S1, value: picksOf({ pick: "a" }) },
@@ -275,16 +411,16 @@ test("each store hears only its own writes, in the order the turn made them", ()
 test("a write of a session the renderer was never handed is not taken, and is an error", () => {
   const session = heldStorage<SessionPicks>();
   const logged: Array<[string, string]> = [];
-  const profile = stores(
+  const renderer = stores(
     { session: session.storage },
     { log: (level, line) => logged.push([level, line]) },
   );
-  profile.take([pickOf(S1, "a")]);
+  renderer.take([pickOf(S1, "a")]);
   expect(session.puts).toEqual([]);
   expect(logged).toEqual([
     [
       "error",
-      `a session-state write of session "s1" was not taken: the renderer was never handed it`,
+      `renderer main's session-state write of session "s1" was not taken: the renderer was never handed it`,
     ],
   ]);
 });
@@ -293,7 +429,7 @@ test("a write of a session the renderer was never handed is not taken, and is an
 // and whatever a sibling write's taking throws.
 test("a refused write is said whatever its value, and whatever a sibling write throws", () => {
   const logged: string[] = [];
-  const profile = stores(
+  const renderer = stores(
     {
       session: heldStorage<SessionPicks>(undefined, {
         put: () => {
@@ -303,15 +439,15 @@ test("a refused write is said whatever its value, and whatever a sibling write t
     },
     { log: (_level, line) => logged.push(line) },
   );
-  handOff(profile, S1);
+  handOff(renderer, S1);
   expect(() =>
-    profile.take([
+    renderer.take([
       { kind: "put", store: "session-state", key: S2, value: null },
       pickOf(S1, "a"),
     ]),
   ).toThrow("a put that throws");
   expect(logged).toEqual([
-    `a session-state write of session "s2" was not taken: the renderer was never handed it`,
+    `renderer main's session-state write of session "s2" was not taken: the renderer was never handed it`,
   ]);
 });
 
@@ -322,7 +458,7 @@ test("a write of a session the storage removed is not taken until it is handed a
   const session = heldStorage<SessionPicks>();
   const logged: string[] = [];
   let remove: (session: SessionId) => void = () => {};
-  const profile = stores(
+  const renderer = stores(
     {
       session: session.storage,
       removed: (listener) => (remove = listener),
@@ -330,30 +466,30 @@ test("a write of a session the storage removed is not taken until it is handed a
     { log: (_level, line) => logged.push(line) },
   );
   const told: SessionId[] = [];
-  profile.connect({
+  renderer.connect({
     configured: () => {},
     removed: (removed) => void told.push(removed),
   });
-  handOff(profile, S1);
-  handOff(profile, S2);
+  handOff(renderer, S1);
+  handOff(renderer, S2);
 
   remove(S1);
   // A session the renderer does not hold is nobody's to tell.
   remove(sessionIdOf("s3"));
   expect(told).toEqual([S1]);
-  profile.take([pickOf(S1, "a"), pickOf(S2, "b")]);
+  renderer.take([pickOf(S1, "a"), pickOf(S2, "b")]);
   expect(session.puts.map(({ session: s }) => s)).toEqual([S2]);
   expect(logged).toEqual([
     expect.stringMatching(
-      /a session-state write of session "s1" was not taken: its directory was removed/,
+      /renderer main's session-state write of session "s1" was not taken: its directory was removed/,
     ),
   ]);
   // Still held until the renderer's turn for the removal lets go of it.
-  expect(handOff(profile, S1)).toBeNull();
+  expect(handOff(renderer, S1)).toBeNull();
 
-  profile.released(S1);
-  expect(handOff(profile, S1)).not.toBeNull();
-  profile.take([pickOf(S1, "a")]);
+  renderer.released(S1);
+  expect(handOff(renderer, S1)).not.toBeNull();
+  renderer.take([pickOf(S1, "a")]);
   expect(session.puts.map(({ session: s }) => s)).toEqual([S2, S1]);
 });
 
@@ -372,63 +508,75 @@ describe("a continued session", () => {
     });
     const config = ephemeralSessionConfigs();
     config.write(S1, NORD);
-    const profile = stores({
+    const shared = files({
       session: session.storage,
       history: history.storage,
       config,
     });
-    return { profile, config };
+    return { renderer: rendererOver(shared), config, shared };
   };
 
   test("starts from a copy of every store its source keeps, which its hand-off reads", () => {
-    const { profile } = rig();
-    expect(profile.continued(profile, S1, S2)).toBe("copied");
-    expect(handOff(profile, S2)?.stored).toEqual({
+    const { renderer: renderer, shared } = rig();
+    expect(shared.continued(S1, S2)).toBe("copied");
+    expect(handOff(renderer, S2)?.stored).toEqual({
       picks: picksOf({ pick: "a" }),
       config: NORD,
       history: STEP,
+      navigation: null,
+      edit: null,
     });
   });
 
   test("keeps its own when any store holds anything of it", () => {
-    const { profile, config } = rig();
+    const { renderer: renderer, config, shared } = rig();
     config.write(S2, "{}\n");
-    expect(profile.continued(profile, S1, S2)).toBe("not-new");
-    expect(handOff(profile, S2)?.stored).toEqual({
+    expect(shared.continued(S1, S2)).toBe("not-new");
+    expect(handOff(renderer, S2)?.stored).toEqual({
       picks: null,
       config: "{}\n",
       history: null,
+      navigation: null,
+      edit: null,
     });
   });
 
   test("copies nothing from a source no store holds anything of", () => {
-    const { profile } = rig();
-    expect(profile.continued(profile, S3, S2)).toBe("source-not-held");
-    expect(handOff(profile, S2)?.stored).toEqual({
+    const { renderer: renderer, shared } = rig();
+    expect(shared.continued(S3, S2)).toBe("source-empty");
+    expect(handOff(renderer, S2)?.stored).toEqual({
       picks: null,
       config: null,
       history: null,
+      navigation: null,
+      edit: null,
     });
   });
 
   // [LAW:single-enforcer] A session a renderer holds is served already, so it
   // is not new, whatever its files hold.
   test("keeps its own when a renderer already holds it", () => {
-    const { profile } = rig();
-    handOff(profile, S2);
-    expect(profile.continued(profile, S1, S2)).toBe("not-new");
-    profile.released(S2);
-    expect(handOff(profile, S2)?.stored.picks).toBeNull();
+    const { renderer: renderer, shared } = rig();
+    handOff(renderer, S2);
+    expect(shared.continued(S1, S2)).toBe("not-new");
+    renderer.released(S2);
+    expect(handOff(renderer, S2)?.stored.picks).toBeNull();
   });
 
-  test("copies from the profile that served its source", () => {
-    const { profile: source } = rig();
-    const target = stores();
-    expect(target.continued(source, S1, S2)).toBe("copied");
+  // [LAW:one-source-of-truth] A session's files are the session's, so the
+  // renderer the new session is routed to copies what another renderer's
+  // session left.
+  test("copies its source's files whichever renderer served the source", () => {
+    const { renderer: source, shared } = rig();
+    handOff(source, S1);
+    const target = rendererOver(shared);
+    expect(shared.continued(S1, S2)).toBe("copied");
     expect(handOff(target, S2)?.stored).toEqual({
       picks: picksOf({ pick: "a" }),
       config: NORD,
       history: STEP,
+      navigation: null,
+      edit: null,
     });
   });
 
@@ -437,7 +585,7 @@ describe("a continued session", () => {
   test("says a source it could not read, and the file stands on the bar", () => {
     const reported: StoreReport[] = [];
     const unread = { session: S1, part: null, why: "state.json is not JSON" };
-    const source = stores(
+    const shared = files(
       {
         session: heldStorage<SessionPicks>(
           { kind: "ok", sessions: new Map(), dropped: [unread] },
@@ -446,13 +594,7 @@ describe("a continued session", () => {
       },
       { reported: (reports) => reported.push(...reports) },
     );
-    // Another renderer's profile names its picks' file by its own name.
-    const target = stores({
-      session: heldStorage<SessionPicks>(undefined, {
-        file: "/state/sessions/*/other.state.json",
-      }).storage,
-    });
-    expect(target.continued(source, S1, S2)).toBe("source-unreadable");
+    expect(shared.continued(S1, S2)).toBe("source-unreadable");
     expect(reported).toEqual([
       {
         store: "Session picks",
@@ -467,19 +609,20 @@ describe("a continued session", () => {
   test("says a source config layer it could not read, by the source's file", () => {
     const told: StoreStanding[] = [];
     const refused = new Error("EACCES: permission denied");
-    const source = stores(
+    const shared = files(
       {
         config: {
           ...ephemeralSessionConfigs(),
           fileOf: (session) => `/state/sessions/${session}/config.json5`,
-          read: () => {
-            throw refused;
+          read: (session) => {
+            if (session === S1) throw refused;
+            return null;
           },
         },
       },
       { told: (standing) => told.push(standing) },
     );
-    expect(stores().continued(source, S1, S2)).toBe("source-unreadable");
+    expect(shared.continued(S1, S2)).toBe("source-unreadable");
     expect(told).toEqual([
       {
         store: "Session config",
@@ -493,22 +636,32 @@ describe("a continued session", () => {
   // file's failure, standing on the bar by its name; the source was read, so
   // the copy is what the outcome says.
   test("a copy the target's config file refuses stands on the bar by the target's file", () => {
-    const { profile: source } = rig();
     const told: StoreStanding[] = [];
     const full = new Error("ENOSPC: no space left");
-    const target = stores(
+    const configs = ephemeralSessionConfigs();
+    configs.write(S1, NORD);
+    const shared = files(
       {
+        session: heldStorage<SessionPicks>({
+          kind: "ok",
+          sessions: new Map([[S1, picksOf({ pick: "a" })]]),
+        }).storage,
+        history: heldStorage<SessionHistory>({
+          kind: "ok",
+          sessions: new Map([[S1, STEP]]),
+        }).storage,
         config: {
-          ...ephemeralSessionConfigs(),
+          ...configs,
           fileOf: (session) => `/state/sessions/${session}/config.json5`,
-          write: () => {
-            throw full;
+          write: (session, text) => {
+            if (session === S2) throw full;
+            configs.write(session, text);
           },
         },
       },
       { told: (standing) => told.push(standing) },
     );
-    expect(target.continued(source, S1, S2)).toBe("copied");
+    expect(shared.continued(S1, S2)).toBe("copied");
     expect(told).toEqual([
       {
         store: "Session config",
@@ -516,21 +669,23 @@ describe("a continued session", () => {
         behind: full,
       },
     ]);
-    expect(handOff(target, S2)?.stored).toEqual({
+    expect(handOff(rendererOver(shared), S2)?.stored).toEqual({
       picks: picksOf({ pick: "a" }),
       config: null,
       history: STEP,
+      navigation: null,
+      edit: null,
     });
   });
 
   test("keeps its own when its own file cannot be read", () => {
-    const profile = stores({
+    const shared = files({
       session: heldStorage<SessionPicks>({
         kind: "ok",
         sessions: new Map([[S1, picksOf({ pick: "a" })]]),
         dropped: [{ session: S2, part: null, why: "state.json is not JSON" }],
       }).storage,
     });
-    expect(profile.continued(profile, S1, S2)).toBe("not-new");
+    expect(shared.continued(S1, S2)).toBe("not-new");
   });
 });

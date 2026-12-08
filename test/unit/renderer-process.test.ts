@@ -40,7 +40,7 @@ import type { WireFrame } from "../../src/render/frame";
 import type { HeldEvent } from "../../src/utils/event-hold";
 import type { Instant, Tick } from "../../src/utils/instant";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import {
   DaemonClosing,
   RendererDown,
@@ -148,7 +148,7 @@ function rig(start: () => Promise<void> = async () => {}) {
     entry: "/app/index.mjs",
     cwd: "/state",
     heapCapMb: 512,
-    name: MAIN_RENDERER,
+    name: DEFAULT_RENDERER_NAME,
     boot: () => RENDERER_BOOT,
   });
   // The inputs the host sent the child, in order.
@@ -449,7 +449,7 @@ describe("a renderer process's start", () => {
     expect(link.process()).toMatchObject({
       kind: "spawned",
       process: {
-        name: MAIN_RENDERER,
+        name: DEFAULT_RENDERER_NAME,
         generation: 1,
         pid: 9001,
         usage: { kind: "unread", why: "no ping has answered yet" },

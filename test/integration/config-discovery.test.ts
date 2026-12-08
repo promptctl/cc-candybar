@@ -34,7 +34,7 @@ import {
   type RendererConfigs,
 } from "../../src/daemon/config-discovery/config-discovery";
 import {
-  MAIN_RENDERER,
+  DEFAULT_RENDERER_NAME,
   rendererNameOf,
   type RendererName,
 } from "../../src/daemon/foundations/renderer-name";
@@ -128,7 +128,7 @@ function discoveryRig(files = diskFiles, clock = systemTimekeeper, state = state
   });
   cleanups.push(() => watchers.closeAll());
   cleanups.push(() => service.close());
-  const discovery = service.forRenderer(MAIN_RENDERER);
+  const discovery = service.forRenderer(DEFAULT_RENDERER_NAME);
   return { service, discovery, watchers, counters, moved, logged, delivered };
 }
 
@@ -272,7 +272,7 @@ test.each(["landed", "polled"] as const)(
     } else {
       clock.advance(POLL_MS + DEBOUNCE_MS);
       expect(delivered).toEqual([
-        [MAIN_RENDERER, originKey(main)],
+        [DEFAULT_RENDERER_NAME, originKey(main)],
         [name, originKey(other)],
       ]);
     }
@@ -450,7 +450,7 @@ test("two named renderers share one read and watch until the last releases", () 
   fs.writeFileSync(file, "{ globals: { n: 1 } }");
   clock.advance(POLL_MS + DEBOUNCE_MS);
   expect(delivered.slice(0, 2)).toEqual([
-    [MAIN_RENDERER, key],
+    [DEFAULT_RENDERER_NAME, key],
     [name, key],
   ]);
   expect(second.snapshotOf(origin)).toBe(first.snapshotOf(origin));
@@ -581,7 +581,7 @@ test("a shared file's watch window reads it once for different held origins and 
   clock.advance(POLL_MS + DEBOUNCE_MS);
   expect(reads).toBe(1);
   expect(delivered).toEqual([
-    [MAIN_RENDERER, originKey(origin)],
+    [DEFAULT_RENDERER_NAME, originKey(origin)],
     [name, originKey(other)],
   ]);
   expect(textOfLayer(discovery, origin, file)).toBe(next);
@@ -641,7 +641,7 @@ test("one failed rediscovery leaves the writer and another holder the successful
   service.again("events-resumed");
   expect(delivered).toEqual([
     [name, originKey(a.origin)],
-    [MAIN_RENDERER, originKey(b.origin)],
+    [DEFAULT_RENDERER_NAME, originKey(b.origin)],
     [name, originKey(b.origin)],
   ]);
   expect(textOfLayer(second, b.origin, b.file)).toBe(next);
@@ -891,13 +891,13 @@ test("managed folders are admitted by each renderer's own discoveries and remain
     reloaded: (observed) => reloaded.push(observed),
   });
   const sibling = rendererNameOf("sibling");
-  const main = service.forRenderer(MAIN_RENDERER);
+  const main = service.forRenderer(DEFAULT_RENDERER_NAME);
   main.follow([a.origin]);
   service.forRenderer(sibling).follow([b.origin]);
 
   const readCount = reads.length;
   const mainFolders = service.admitManagedFolders(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER_NAME,
     wanted,
     undefined,
   );
@@ -906,7 +906,7 @@ test("managed folders are admitted by each renderer's own discoveries and remain
     new Set([bFolder]),
   );
   expect(
-    service.admitManagedFolders(MAIN_RENDERER, [aFolder], mainFolders),
+    service.admitManagedFolders(DEFAULT_RENDERER_NAME, [aFolder], mainFolders),
   ).toBe(mainFolders);
   expect(reads).toHaveLength(readCount);
 
@@ -928,21 +928,21 @@ test("managed folders are admitted by each renderer's own discoveries and remain
   fs.writeFileSync(a.file, "{ broken");
   service.again("bad edit");
   expect(
-    service.admitManagedFolders(MAIN_RENDERER, [aFolder], undefined),
+    service.admitManagedFolders(DEFAULT_RENDERER_NAME, [aFolder], undefined),
   ).toEqual(new Set([aFolder]));
 
   // While an in-flight render retains its state, it can keep a legitimate
   // folder even after the origin has gone. Its sibling cannot inherit it.
   main.follow([]);
   expect(
-    service.admitManagedFolders(MAIN_RENDERER, [aFolder], mainFolders),
+    service.admitManagedFolders(DEFAULT_RENDERER_NAME, [aFolder], mainFolders),
   ).toBe(mainFolders);
   expect(service.admitManagedFolders(sibling, [aFolder], undefined)).toEqual(
     new Set(),
   );
-  const released = service.admitManagedFolders(MAIN_RENDERER, [], mainFolders);
+  const released = service.admitManagedFolders(DEFAULT_RENDERER_NAME, [], mainFolders);
   expect(
-    service.admitManagedFolders(MAIN_RENDERER, [aFolder], released),
+    service.admitManagedFolders(DEFAULT_RENDERER_NAME, [aFolder], released),
   ).toEqual(new Set());
 });
 
@@ -969,7 +969,7 @@ test("two renderers read the winning plugin and promote its shadowed copy when t
     clock,
     opens,
   });
-  const main = service.forRenderer(MAIN_RENDERER);
+  const main = service.forRenderer(DEFAULT_RENDERER_NAME);
   const other = service.forRenderer(rendererNameOf("worktree"));
   const { origin } = named("main-session");
   const second = { ...origin, cwd: project("second-session") };
@@ -1028,7 +1028,7 @@ test("the two renderers and an answer written through the host read each book re
   const reads: string[] = [];
   const opens: string[] = [];
   const service = physicalDiscovery(project("data"), reads, { opens, state });
-  const main = service.forRenderer(MAIN_RENDERER);
+  const main = service.forRenderer(DEFAULT_RENDERER_NAME);
   const worker = service.forRenderer(rendererNameOf("worktree"));
   main.follow([only]);
   expect(opens).not.toContain(book);
@@ -1161,7 +1161,7 @@ test("a created config reaches an alias whose parent was missing when followed",
   const writer = service.forRenderer(rendererNameOf("writer"));
   writeConfigFile(created, "{}");
   expect(writer.landed([created])).toEqual([]);
-  expect(delivered).toEqual([[MAIN_RENDERER, originKey(origin)]]);
+  expect(delivered).toEqual([[DEFAULT_RENDERER_NAME, originKey(origin)]]);
   expect(textOfLayer(discovery, origin, observed)).toBe("{}");
 });
 
@@ -1176,7 +1176,7 @@ test.each([
     const reads: string[] = [];
     const opens: string[] = [];
     const service = physicalDiscovery(project("empty-data"), reads, { opens });
-    const first = service.forRenderer(MAIN_RENDERER);
+    const first = service.forRenderer(DEFAULT_RENDERER_NAME);
     const second = service.forRenderer(rendererNameOf("worktree"));
     first.follow([origin]);
     second.follow([origin]);
@@ -1209,7 +1209,7 @@ test("a dangling plugin definition stays quiet until its target appears", () => 
   const clock = heldClock(new Date());
   const opens: string[] = [];
   const service = physicalDiscovery(data, [], { clock, opens });
-  const renderer = service.forRenderer(MAIN_RENDERER);
+  const renderer = service.forRenderer(DEFAULT_RENDERER_NAME);
   renderer.follow([origin]);
   const definition = () => renderer.snapshotOf(origin)?.plugins.find((p) => p.path === plugin)?.definition;
   expect(definition()?.kind).toBe("unreadable");
@@ -1225,7 +1225,7 @@ test("a held layer replaced by a directory cannot be overwritten by an edit", ()
   const { origin, file } = named("directory-after-discovery", initial);
   const reads: string[] = [];
   const service = physicalDiscovery(project("empty-data"), reads);
-  const renderer = service.forRenderer(MAIN_RENDERER);
+  const renderer = service.forRenderer(DEFAULT_RENDERER_NAME);
   renderer.follow([origin]);
   fs.unlinkSync(file);
   fs.mkdirSync(file);
@@ -1263,7 +1263,7 @@ test("physical config and plugin text are shared across separate renderer discov
 
   const reads: string[] = [];
   const service = physicalDiscovery(path.join(root, "data"), reads);
-  const first = service.forRenderer(MAIN_RENDERER);
+  const first = service.forRenderer(DEFAULT_RENDERER_NAME);
   const next = service.forRenderer(rendererNameOf("other"));
   const a = originOf(left, left, config);
   const b = originOf(right, right, alias);
@@ -1367,7 +1367,7 @@ test("a plugin installed, renamed and removed in the shared root reaches each or
     },
   });
   const otherName = rendererNameOf("other");
-  const main = service.forRenderer(MAIN_RENDERER);
+  const main = service.forRenderer(DEFAULT_RENDERER_NAME);
   const other = service.forRenderer(otherName);
   const a = originOf(approved.dir, approved.dir);
   const b = originOf(awaiting.dir, awaiting.dir);
@@ -1375,7 +1375,7 @@ test("a plugin installed, renamed and removed in the shared root reaches each or
   other.follow([b]);
   const plugins = (snapshot: ConfigSnapshot | null) =>
     snapshot?.plugins.map((p) => path.basename(path.dirname(p.path))).sort();
-  const own = [`${MAIN_RENDERER} ${originKey(a)}`, `${otherName} ${originKey(b)}`].sort();
+  const own = [`${DEFAULT_RENDERER_NAME} ${originKey(a)}`, `${otherName} ${originKey(b)}`].sort();
   // The shared root's plugins reach both origins, each in its own delivery,
   // and only the approved origin adds its repository's plugin.
   const reached = async (change: () => Promise<void> | void, shared: string[]) => {
@@ -1441,7 +1441,7 @@ test("a project cannot inherit another origin's approval through the same physic
   writeStatePlan(repoConfigs(path.join(root, "state")).plan(() => ({ [approved]: "approved" })));
   const reads: string[] = [];
   const service = physicalDiscovery(project("empty-data"), reads);
-  const first = service.forRenderer(MAIN_RENDERER);
+  const first = service.forRenderer(DEFAULT_RENDERER_NAME);
   const second = service.forRenderer(rendererNameOf("other"));
   const a = originOf(approved, approved);
   const b = originOf(other, other);
@@ -1506,7 +1506,7 @@ test("a deleted layer heard through its descriptor revision retires on the first
     () => watchers.closeAll(),
     () => service.close(),
   );
-  const renderer = service.forRenderer(MAIN_RENDERER);
+  const renderer = service.forRenderer(DEFAULT_RENDERER_NAME);
   const content = () => renderer.snapshotOf(origin)?.chain[0]?.content.kind;
   renderer.follow([origin]);
   expect(content()).toBe("text");

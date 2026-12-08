@@ -5,7 +5,7 @@ import type {
 } from "../../src/daemon/foundations/stats-snapshot";
 import { EMPTY_RENDERER_STATS, emptyStats } from "../helpers/empty-stats";
 import {
-  MAIN_RENDERER,
+  DEFAULT_RENDERER_NAME,
   rendererNameOf,
 } from "../../src/daemon/foundations/renderer-name";
 
@@ -164,7 +164,7 @@ const EXTRAS: Parameters<RuntimeStats["snapshot"]>[0] = {
   host: { pid: 1234, memory: { kind: "unmeasured" }, limit: 1, nearAt: 0 },
   renderers: [
     {
-      name: MAIN_RENDERER,
+      name: DEFAULT_RENDERER_NAME,
       process: { kind: "in-host" },
       mailbox: { holder: null, heldMs: 0, queued: 0 },
       stats: {
@@ -375,7 +375,7 @@ describe("a stats reply", () => {
   };
   const sizes = { rss: 1, heapTotal: 1 };
   const panel = (fields: object) => ({
-    name: MAIN_RENDERER,
+    name: DEFAULT_RENDERER_NAME,
     process: { kind: "in-host" },
     mailbox: { holder: "render", heldMs: 3, queued: 1 },
     stats: { kind: "ok", value: EMPTY_RENDERER_STATS },
@@ -652,7 +652,7 @@ describe("formatStats", () => {
       },
       renderers: [
         {
-          name: MAIN_RENDERER,
+          name: DEFAULT_RENDERER_NAME,
           process: {
             kind: "process",
             memory: {
@@ -843,7 +843,7 @@ describe("formatStats", () => {
       ...snap,
       renderers: [
         {
-          name: MAIN_RENDERER,
+          name: DEFAULT_RENDERER_NAME,
           process: {
             kind: "process",
             memory: {

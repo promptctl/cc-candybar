@@ -9,7 +9,7 @@ import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/director
 
 import fs from "node:fs";
 import {
-  MAIN_RENDERER,
+  DEFAULT_RENDERER_NAME,
   rendererNameOf,
   type RendererName,
 } from "../../src/daemon/foundations/renderer-name";
@@ -129,7 +129,7 @@ function hostOver(
     readText: readTextIfPresent,
   };
   const host = rendererHost(
-    bound?.name ?? MAIN_RENDERER,
+    bound?.name ?? DEFAULT_RENDERER_NAME,
     clock,
     hostHeld(
       eventRenderer(async ({ event }: EventInput) => {
@@ -299,7 +299,7 @@ test.each(["unreadable", "restored", "unrestored"] as const)(
       (event) => output(event.kind === "due" ? changes : [], [ORIGIN]),
       undefined,
       {
-        name: MAIN_RENDERER,
+        name: DEFAULT_RENDERER_NAME,
         configs: {
           ...NO_ACTS.configs,
           follow: () => {},
@@ -408,7 +408,7 @@ test("a write through a config symlink reloads the remaining holder after the wr
           ? output(event.kind === "due" ? [change] : [], [])
           : output([], [origin]),
       undefined,
-      { name: MAIN_RENDERER, configs: discovery.forRenderer(MAIN_RENDERER) },
+      { name: DEFAULT_RENDERER_NAME, configs: discovery.forRenderer(DEFAULT_RENDERER_NAME) },
     );
     const other = hostOver(() => output([], [origin]), undefined, {
       name: secondary,

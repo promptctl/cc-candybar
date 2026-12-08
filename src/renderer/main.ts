@@ -40,13 +40,17 @@ import {
   type DaemonVerbContext,
   type MainRendererParts,
 } from "./verbs/port.js";
-import type { StoreWrite } from "../renderer-interface/stored-state.js";
+import type {
+  StoreWrite,
+  StoredSession,
+} from "../renderer-interface/stored-state.js";
 import {
   unknownsIn,
   type UnknownAt,
 } from "../renderer-interface/unknowns-in.js";
 import { createGates } from "../daemon/foundations/gates.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
+import type { ConfigSnapshot } from "../config/config-snapshot.js";
 import type {
   DebugSnapshot,
   DebugWhat,
@@ -93,6 +97,7 @@ import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 import { Kept } from "../var-system/store.js";
 import { compareStructural, computed, reaction, runInAction } from "mobx";
 import type { SessionId } from "../daemon/foundations/session-id.js";
+import { StoredMoves } from "./stored-moves.js";
 
 // How a turn ended, apart from what it returned.
 type Ended<T> = { readonly kind: "answered"; readonly value: T } | TurnFailure;
@@ -103,8 +108,9 @@ type CommandByKind = {
 };
 type ReplyByKind = { [K in CommandKind]: ReplyTo<K> };
 
-// [LAW:one-type-per-behavior] Each store the profile holds, as a turn reaches
-// it: the turn's writes are what moved since the last drain.
+// [LAW:one-type-per-behavior] Each store of a session's state the renderer
+// holds, as a turn reaches it: the turn's writes are what moved since the
+// last drain.
 interface HeldStore {
   drain(): readonly StoreWrite[];
 }
@@ -185,6 +191,21 @@ export function mainRenderer(
     event: CommandByKind[K] & { readonly kind: K },
   ): ReplyByKind[K] => commands[event.kind](event);
 
+  // [LAW:single-enforcer] Where a config the host offers lands: in the
+  // render cache, and in every open edit of its origin, which previews over
+  // the latest offer whether the edit opened in this renderer or was handed
+  // to it.
+  const configured = (origin: RenderOrigin, config: ConfigSnapshot): void =>
+    runEach([
+      () => parts.renderCache.configure(origin, config),
+      () =>
+        runEach(
+          parts.edits
+            .configured(origin, config)
+            .map((sid) => () => parts.renderCache.refreshEditedView(sid)),
+        ),
+    ]);
+
   // [LAW:single-enforcer] A turn's effects go to the sink its input holds,
   // so a turn that throws still hands on what it did before the throw: a
   // click's changes are owed their `effect-done` however its handler ended.
@@ -220,7 +241,7 @@ export function mainRenderer(
               parts.renderCache.configure(origin, retained);
               parts.renderCache.getOrCreate(origin);
             },
-            () => parts.renderCache.configure(origin, config),
+            () => configured(origin, config),
           ]);
         };
         // The feeds first: a watched session's feed pins its view before
@@ -290,13 +311,7 @@ export function mainRenderer(
             originKey(parts.worldStates.requestOf(session).requested) === key,
         );
         runEach([
-          () => parts.renderCache.configure(event.origin, event.config),
-          () =>
-            runEach(
-              parts.edits
-                .configured(event.origin, event.config)
-                .map((sid) => () => parts.renderCache.refreshEditedView(sid)),
-            ),
+          () => configured(event.origin, event.config),
           ...sessions.map(openWaiting),
         ]);
         return;
@@ -354,7 +369,6 @@ export function mainRenderer(
         return;
       case "retire":
         opening.delete(event.session);
-        parts.edits.retire(event.session);
         parts.menuIdle.retire(event.session);
         retireSession(parts, event.session);
         return;
@@ -409,16 +423,23 @@ export function mainRenderer(
           // verdict. A click can never resume in another writer's turn.
           if (event.coldConfig !== undefined) {
             const offered = event.context?.durable.origin;
+            // [LAW:single-enforcer] A cold click's config lands where every
+            // offer does, so an open edit of its origin previews over it.
             if (
               offered !== undefined &&
               originKey(offered) === originKey(origin)
             )
-              parts.renderCache.configure(origin, event.coldConfig);
+              configured(origin, event.coldConfig);
           }
           if (!parts.renderCache.holdsConfig(origin))
             throw new Error(
               `no configuration for this click's origin ${originKey(origin)}`,
             );
+          // [LAW:one-source-of-truth] An open edit is of the origin its
+          // session renders, wherever the renderer learns that origin: an
+          // edit handed in for another is discarded, as a context's would.
+          if (parts.edits.moved(context.session, origin))
+            parts.renderCache.retireSession(context.session);
         }
         const prior =
           click.scope === "session"
@@ -634,6 +655,11 @@ export function mainRenderer(
           const record: RequestFacts = [];
           const effects: Effect[] = [];
           const frames: PushedFrame[] = [];
+          // [LAW:nothing-unseen] What each hand-off brought, so a session
+          // whose edit or Back steps did not come back reads apart from one
+          // whose files held none. Said after what the turn records, whose
+          // event a reader finds by its first field.
+          const handed: RequestFacts = [];
           const { event } = input;
           const { outcome, ...declaration } = ending(event, () => {
             // [LAW:one-source-of-truth] The input's move is made before
@@ -643,7 +669,10 @@ export function mainRenderer(
             for (const session of input.released)
               parts.stored.released(session);
             for (const { session, stored } of input.handed)
-              parts.stored.handed(session, stored);
+              handed.push([
+                "handedState",
+                `${session}:${parts.stored.handed(session, stored)}`,
+              ]);
             return isCommand(event)
               ? command(event)
               : notify(event, record, effects, frames);
@@ -658,7 +687,7 @@ export function mainRenderer(
                 }
               : outcome),
             effects,
-            record,
+            record: [...record, ...handed],
             frames,
             ...declaration,
           };
@@ -705,9 +734,9 @@ export function mainRendererOf(boot: RendererBoot): RendererConstruction {
   }
 }
 
-// What a renderer keeps of its boot: the stores built from the profile it
-// carried, the boot's places, region and render budget, and what in it this
-// build has no form for.
+// What a renderer keeps of its boot: the stores it builds, empty until the
+// host hands each session in, the boot's places, region and render budget,
+// and what in it this build has no form for.
 interface Booted {
   readonly store: SessionState;
   readonly settingsHistory: SettingsHistory;
@@ -756,7 +785,7 @@ function build(booted: Booted): Renderer {
   const actFailed = (session: SessionId, reason: string): void =>
     holdClickError(sessionState, session, reason, now());
   const acts = new ActsOnTheirWay(mint, actFailed);
-  const navigationHistory = new NavigationHistory();
+  const navigationHistory = new NavigationHistory(new StoredMoves());
   const worldStates = new WorldStates();
   const renderCache = new RenderCache<SessionSource, TakenRequest>(
     {
@@ -891,14 +920,49 @@ function build(booted: Booted): Renderer {
       configWrites,
       sessionStats: () => store.stats(),
       stored: {
-        handed: (session, { picks, config, history }) => {
+        // [LAW:one-source-of-truth] Everything the session holds comes from
+        // the host as it is handed, so a renderer that starts, or takes the
+        // session over, draws what the last one left.
+        handed: (session, stored) => {
+          const { picks, config, history, navigation, edit } = stored;
           store.take(session, picks, config);
           settingsHistory.take(session, history);
+          navigationHistory.take(session, navigation);
+          const offered =
+            edit !== null && renderCache.holdsConfig(edit.origin)
+              ? renderCache.snapshotFor(edit.origin)
+              : null;
+          edits.take(session, edit, offered);
+          // [LAW:types-are-the-program] One word for every stored part, so a
+          // part added to the session fails to compile until it is said.
+          const said: {
+            readonly [K in keyof StoredSession]: (
+              held: NonNullable<StoredSession[K]>,
+            ) => string;
+          } = {
+            picks: () => "picks",
+            config: () => "config",
+            history: () => "history",
+            navigation: ({ visits }) => `visits=${visits.length}`,
+            edit: () =>
+              offered === null ? "edit-over-pinned" : "edit-over-offer",
+          };
+          const took = (
+            Object.keys(said) as Array<keyof StoredSession>
+          ).flatMap(<K extends keyof StoredSession>(part: K) => {
+            const held = stored[part];
+            return held === null
+              ? []
+              : [said[part](held as NonNullable<StoredSession[K]>)];
+          });
+          return took.length === 0 ? "nothing" : took.join(",");
         },
         configured: (session, text) => store.configured(session, text),
         released: (session) => {
           store.release(session);
           settingsHistory.release(session);
+          navigationHistory.release(session);
+          edits.release(session);
         },
       },
     },
@@ -907,6 +971,8 @@ function build(booted: Booted): Renderer {
       // Its writes are made by the picks' drain, so it is drained after it.
       "session-config": { drain: () => store.drainConfigs() },
       "settings-history": settingsHistory,
+      navigation: navigationHistory,
+      edit: edits,
     },
   );
 }
