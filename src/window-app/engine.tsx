@@ -213,14 +213,28 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       // Semantic state must still update a hidden child's content height.
       // WebKit suspends requestAnimationFrame on a hidden child.
       const tasks = new MessageChannel();
-      tasks.port1.onmessage = () => {
+      let semanticFrame: number | undefined;
+      const present = () => {
+        if (!pending) return;
         pending = false;
         refresh();
       };
+      tasks.port1.onmessage = () => {
+        if (!visible) present();
+      };
       const schedule = () => {
-        if (pending) return;
+        if (pending && (semanticFrame !== undefined || !visible)) return;
         pending = true;
-        tasks.port2.postMessage(null);
+        if (!visible) {
+          tasks.port2.postMessage(null);
+        } else if (semanticFrame === undefined) {
+          // Context, world state and a terminal request can arrive together.
+          // Fit the visible panel once for the display that will show them.
+          semanticFrame = child.requestAnimationFrame(() => {
+            semanticFrame = undefined;
+            present();
+          });
+        }
       };
       const sessionViews = views.get(source.session) ?? new Set<() => void>();
       sessionViews.add(schedule);
@@ -235,7 +249,13 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             if (visible === ready) return;
             visible = ready;
             if (visible) schedule();
-            else cancelAnimation();
+            else {
+              cancelAnimation();
+              if (semanticFrame !== undefined)
+                child.cancelAnimationFrame(semanticFrame);
+              semanticFrame = undefined;
+              if (pending) tasks.port2.postMessage(null);
+            }
           } else if (event.action !== hover) {
             hover = event.action;
             schedule();
@@ -244,6 +264,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         dispose() {
           visible = false;
           cancelAnimation();
+          if (semanticFrame !== undefined)
+            child.cancelAnimationFrame(semanticFrame);
           tasks.port1.close();
           tasks.port2.close();
           stopWake();

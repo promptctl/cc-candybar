@@ -83,7 +83,7 @@ export async function verifyGlyphPaint(
       next = draw(to);
     await probe(
       marker,
-      `window.glyphScene=opener.CandybarGlyphFixture.mount(document,${JSON.stringify(initial)}); return true;`,
+      `window.glyphScene=await opener.CandybarGlyphFixture.mount(document,${JSON.stringify(initial)}); return true;`,
     );
     try {
       const result = (await probe(
@@ -143,7 +143,7 @@ export async function verifyGlyphPaint(
   ]) {
     await probe(
       marker,
-      `window.glyphScene=opener.CandybarGlyphFixture.mount(document,${JSON.stringify(first)});return true`,
+      `window.glyphScene=await opener.CandybarGlyphFixture.mount(document,${JSON.stringify(first)});return true`,
     );
     try {
       const result = await probe(

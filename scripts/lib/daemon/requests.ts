@@ -4,6 +4,8 @@
 // and the dev tools (`pnpm bar`) send through these, so the contract is
 // spelled once.
 
+import { REQUEST_TIMEOUT_MS } from "../../../src/daemon/foundations/request-deadline";
+import { fieldsOf } from "../../../src/utils/logfmt";
 import { interpretResponse } from "../../../src/daemon/client-transport";
 import {
   PROTOCOL_VERSION,
@@ -24,6 +26,7 @@ import {
   drewPending,
   owedLandings,
   retriedRender,
+  renderEventsOf,
 } from "./log";
 import {
   endpointOf,
@@ -165,7 +168,28 @@ async function askForFrame(
     const resp = await sendRender(target, request, "frame", replyBudgetMs, end);
     end.throwIfAborted();
     if (!resp.ok) {
-      if (askAgain("render", resp)) continue;
+      if (askAgain("render", resp)) {
+        if (resp.code === "TIMEOUT") {
+          // A timeout ends the client's wait while its render can still be in
+          // the mailbox. Wait for this attempt's settlement before retrying.
+          // A backstop can also fire before a complete request was read. If
+          // there is no render event, retry with a bounded backoff.
+          const delay = Math.min(
+            replyBudgetMs,
+            REQUEST_TIMEOUT_MS * 2 ** (attempt - 1),
+          );
+          const nextTick = performance.now() + delay;
+          await waitForLog(
+            () =>
+              performance.now() >= nextTick ||
+              renderEventsOf(logLines(log).slice(linesBefore), sessionId).some(
+                (line) => fieldsOf(line).get("req") === String(resp.request),
+              ),
+            `render ${resp.request} to settle or the next retry tick`,
+          );
+        }
+        continue;
+      }
       // [LAW:nothing-unseen] What the daemon logged across every attempt,
       // so a runner that failed says where its turns' time went.
       throw new Error(

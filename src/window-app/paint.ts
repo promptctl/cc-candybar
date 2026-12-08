@@ -39,6 +39,8 @@ type CanvasDocument = Document & {
 };
 
 interface PlacedRun {
+  readonly top: number;
+  readonly bottom: number;
   readonly until: number;
   readonly run: Run;
 }
@@ -115,6 +117,7 @@ function measure(
   const base = bar.getBoundingClientRect();
   const placed: PlacedRow[] = [];
   const range = doc.createRange();
+  const positions: Array<{ element: HTMLElement; x: number; y: number }> = [];
   const offsets: Array<{
     element: HTMLElement;
     x: number;
@@ -126,6 +129,11 @@ function measure(
     const line = bar.children[y];
     if (!line || line.children.length !== row.runs.length) return;
     const rect = line.getBoundingClientRect();
+    positions.push({
+      element: line as HTMLElement,
+      x: base.left - rect.left,
+      y: base.top - rect.top,
+    });
     const edges: number[] = [];
     const columns = new Map<number, number>([[0, 0]]);
     const slots: GlyphSlot[] = [];
@@ -169,7 +177,12 @@ function measure(
           until: column,
         });
       }
-      runs.push({ until: column, run });
+      runs.push({
+        until: column,
+        run,
+        top: box.top - base.top,
+        bottom: box.bottom - base.top,
+      });
     }
     placed.push({
       text,
@@ -180,6 +193,10 @@ function measure(
       top: rect.top - base.top,
       bottom: rect.bottom - base.top,
     });
+  }
+  for (const { element, x, y } of positions) {
+    element.style.setProperty("--row-x", x + "px");
+    element.style.setProperty("--row-y", y + "px");
   }
   for (const { element, x, y, width } of offsets) {
     element.style.setProperty("--palette-width", width + "px");
@@ -270,6 +287,10 @@ export function preparePalette(
           right = position.edges[to]!;
         while (position.runs[index] && position.runs[index]!.until <= from)
           index++;
+        const { color, backgroundColor } = runColors(run);
+        if (backgroundColor !== "transparent")
+          paper.fillStyle = resolve(backgroundColor);
+        let paperFrom = from;
         for (let i = index; i < position.runs.length; i++) {
           const placed = position.runs[i]!;
           if (!sameGlyphStyle(run, placed.run)) return false;
@@ -283,15 +304,22 @@ export function preparePalette(
             runColors(run).color !== runColors(placed.run).color
           )
             return false;
+          const paperTo = Math.min(placed.until, to);
+          if (backgroundColor !== "transparent") {
+            const x = snap(position.edges[paperFrom]!);
+            const y = snap(Math.max(placed.top, position.top));
+            paper.fillRect(
+              x,
+              y,
+              snap(position.edges[paperTo]!) - x,
+              snap(Math.min(placed.bottom, position.bottom)) - y,
+            );
+          }
+          paperFrom = paperTo;
           if (placed.until >= to) break;
         }
-        const { color, backgroundColor } = runColors(run);
         const x = snap(left),
           w = snap(right) - x;
-        if (backgroundColor !== "transparent") {
-          paper.fillStyle = resolve(backgroundColor);
-          paper.fillRect(x, top, w, height);
-        }
         ink.fillStyle = resolve(color);
         ink.fillRect(x, top, w, height);
         offset = end;

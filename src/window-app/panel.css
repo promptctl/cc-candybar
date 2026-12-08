@@ -51,3 +51,17 @@ main {
 }
 .painted .paint-emoji { -webkit-text-fill-color: initial; }
 .painted .conceal .paint-ink { visibility: hidden; }
+
+/* Each ordinary row clips the two completed images once. Runs whose own
+ * opacity or visibility affects their paint keep their individual images. */
+.painted .row:not(:has(.dim,.blink,.blink2,.conceal)) {
+  background-image: -webkit-canvas(candybar-ink), -webkit-canvas(candybar-paper);
+  background-position: var(--row-x) var(--row-y);
+  background-size: var(--palette-size);
+  background-repeat: no-repeat;
+  -webkit-background-clip: text, border-box;
+  background-clip: text, border-box;
+}
+.painted .row:not(:has(.dim,.blink,.blink2,.conceal)) :is([data-run], .paint-ink) {
+  background-image: none;
+}

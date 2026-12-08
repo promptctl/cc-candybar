@@ -6,10 +6,51 @@ import { FrameRows } from "../../src/window-app/rows";
 import { preparePalette } from "../../src/window-app/paint";
 import type { PanelPaint } from "../../src/bar-window/page-engine";
 
-export function mount(doc: Document, initial: PanelPaint) {
+export async function mount(panel: Document, initial: PanelPaint) {
+  // Named CSS canvases belong to a document. A second painter in the live
+  // panel's document would overwrite its images while either bar animates.
+  const fixture = panel.createElement("iframe");
+  Object.assign(fixture.style, {
+    position: "fixed",
+    inset: "0",
+    width: "100%",
+    height: "100%",
+    border: "0",
+  });
+  panel.body.append(fixture);
+  const doc = fixture.contentDocument!;
+  const style = panel.defaultView!.getComputedStyle(
+    panel.querySelector("main")!,
+  );
+  const sourceSheet = panel.querySelector<HTMLLinkElement>(
+    'link[rel="stylesheet"]',
+  )!;
+  const sheet = doc.createElement("link");
+  sheet.rel = "stylesheet";
+  sheet.href = sourceSheet.href;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      sheet.onload = () => resolve();
+      sheet.onerror = () =>
+        reject(Error("Glyph fixture could not load the panel stylesheet"));
+      doc.head.append(sheet);
+    });
+    await doc.fonts.load(style.fontSize + " Candybar Powerline", "\uE0B0");
+    await doc.fonts.ready;
+    return mountRows(doc, initial, style, () => fixture.remove());
+  } catch (error) {
+    fixture.remove();
+    throw error;
+  }
+}
+
+function mountRows(
+  doc: Document,
+  initial: PanelPaint,
+  style: CSSStyleDeclaration,
+  remove: () => void,
+) {
   const bar = doc.createElement("main");
-  const source = doc.querySelector("main")!;
-  const style = doc.defaultView!.getComputedStyle(source);
   Object.assign(bar.style, {
     position: "fixed",
     inset: "0",
@@ -69,7 +110,7 @@ export function mount(doc: Document, initial: PanelPaint) {
     },
     close() {
       root.unmount();
-      bar.remove();
+      remove();
     },
   };
 }

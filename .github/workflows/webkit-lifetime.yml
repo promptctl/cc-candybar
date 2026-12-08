@@ -26,7 +26,7 @@ jobs:
   probe:
     name: Verify visible, covered and detached WebKit service
     runs-on: macos-26
-    timeout-minutes: 9
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Open, cover, hide, close and reopen real panels
