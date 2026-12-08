@@ -4,32 +4,32 @@
     {
       "version": "pr-1056",
       "ref": "refs/pull/1056/merge",
-      "sha": "9ccd4d7dd88f75055d8616b845e3a530507f275b",
-      "timestamp": "2026-12-08T07:57:17.761Z",
+      "sha": "c41bf9720cb4c03d07268587fcec49544359a909",
+      "timestamp": "2026-12-08T07:58:50.524Z",
       "commits": [
         {
-          "sha": "9ccd4d7dd88f75055d8616b845e3a530507f275b",
+          "sha": "c41bf9720cb4c03d07268587fcec49544359a909",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T07:55:34Z",
-          "message": "Merge 9b7e59e5b1c143612c5a693a7cb161a977fc5e89 into 34a120f695161a56c0c4419b2cf0113a2544777d\n"
+          "timestamp": "2026-12-08T07:56:45Z",
+          "message": "Merge 3edd0e74e4337464780d630d73e85306cba371b5 into 34a120f695161a56c0c4419b2cf0113a2544777d\n"
         },
         {
-          "sha": "9b7e59e5b1c143612c5a693a7cb161a977fc5e89",
+          "sha": "3edd0e74e4337464780d630d73e85306cba371b5",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T00:55:19-07:00",
           "message": "refactor: one projection each for what a frame hands the motion and whether a client draws the bar itself\n\nReview pass 2 on #1056.\n"
         },
         {
-          "sha": "b7ae18b3dcfe6b503b150f80a558f1f420342f50",
+          "sha": "73db560845cb67a2f161842e53fdf7ddb8f63fa8",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T00:46:34-07:00",
           "message": "refactor: the draw decides once whether a render runs the session's effects\n\nReview pass 1 on #1056. drawRender decides from the request's client and\nthe renderer drawing the session, and hands the walk the session's effects\nor that memory run without them, so drawDsl carries no mode. The session's\nmotion is ordered among the frames that ran it, so a statusline frame\nconfirmed before a lane frame drawn earlier no longer drops the lane's\nmotion. A frame drawn without effects records its placements with nothing\nin flight, so the next frame that runs them compares against it.\n"
         },
         {
-          "sha": "4f0904571a1627ef21e21c63f8f188b627b9fad6",
+          "sha": "421016b8403a23948c66d351b5ae7323bf347b7d",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T00:10:31-07:00",
