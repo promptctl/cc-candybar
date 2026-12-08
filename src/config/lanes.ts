@@ -212,10 +212,21 @@ export type LaneFeeds = Readonly<Record<Lane, LaneFeed>>;
 // pushed to every lane's subscribers — with that feed's ceiling, the most
 // frames a second it draws the bar at, which only a fed bar has. Set beside the payload as
 // `drawing`, read through `drawing.by` and `drawing.fps`.
+// [LAW:types-are-the-program] Only a request can be drawn still: a statusline
+// request whose bar a lane draws (src/renderer/draw-bar.ts, answerRequest). A
+// feed's frames are what its lane shows moving, so its arm has no motion.
 export type Drawing =
-  | { readonly by: "request" }
+  | { readonly by: "request"; readonly motion: RequestMotion }
   | { readonly by: "feed"; readonly fps: number };
-export const ANSWERING: Drawing = { by: "request" };
+export type RequestMotion = "live" | "still";
+export const answering = (motion: RequestMotion): Drawing => ({
+  by: "request",
+  motion,
+});
+// Whether a render drawn for `drawing` runs the session's effects: a feed's
+// frame always does.
+export const motionOf = (drawing: Drawing): RequestMotion =>
+  drawing.by === "request" ? drawing.motion : "live";
 export const DRAWING_VAR = "drawing";
 export const drawingVar = (field: "by" | "fps"): `drawing.${typeof field}` =>
   `${DRAWING_VAR}.${field}`;

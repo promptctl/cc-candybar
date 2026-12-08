@@ -100,10 +100,47 @@ export interface FrameMotion<Line> {
   // the passages in flight, which go with the surface's record of the frame
   // (`FrameRecord.passages`).
   readonly memory: () => {
-    readonly motion: SessionMotion;
+    readonly motion: MotionLeft;
     readonly passages: ReadonlyMap<string, Passage> | null;
   };
 }
+
+// [LAW:types-are-the-program] What a frame leaves the session's one motion: the
+// motion it ran forward, or none — a still frame ran no effect, so the motion
+// the session holds stays as the last moving frame left it. A still frame that
+// handed back the motion it read would rewind a lane's loops whenever it was
+// kept after a moving frame drawn since.
+export type MotionLeft =
+  | { readonly kind: "advanced"; readonly motion: SessionMotion }
+  | { readonly kind: "kept"; readonly frame: EffectFrame };
+
+// The session's motion once a frame that left `left` is kept over `held`.
+export const motionAfter = <Held extends SessionMotion | undefined>(
+  left: MotionLeft,
+  held: Held,
+): SessionMotion | Held => (left.kind === "advanced" ? left.motion : held);
+
+// [LAW:nothing-unseen] What a frame that left `left` wore, for its render's
+// event.
+export const wornBy = (left: MotionLeft): EffectFrame =>
+  left.kind === "advanced" ? left.motion.frame : left.frame;
+
+// [LAW:dataflow-not-control-flow] A frame drawn still: each placement draws
+// what it returned, no row moves, nothing fades, dissolves or flashes, and it
+// leaves the session's motion as it found it. A request whose bar a lane draws
+// is drawn this way (src/renderer/draw-bar.ts, answerRequest). It wore no
+// effect, at the clock's `speed`, from the session state at `revision`.
+export const stillMotion = <Line>(
+  speed: number,
+  revision: number,
+): FrameMotion<Line> => ({
+  placed: (_id, lines) => lines,
+  row: () => STILL,
+  memory: () => ({
+    motion: { kind: "kept", frame: { ...NO_MOTION.frame, speed, revision } },
+    passages: null,
+  }),
+});
 
 // [LAW:types-are-the-program] What one row is drawn under: nothing, or an
 // effect made for the row and the frame's instant on the host clock, which
@@ -463,8 +500,8 @@ export class SessionEffects<Line> {
 
   // [LAW:single-enforcer] The one writer: the turn that drew a frame keeps
   // the motion it returned.
-  keep(motion: SessionMotion): void {
-    this.kept = motion;
+  keep(left: MotionLeft): void {
+    this.kept = motionAfter(left, this.kept);
   }
 
   /**
@@ -821,7 +858,10 @@ export class SessionEffects<Line> {
       placed: basis === "off" ? (_id, lines) => lines : reached,
       row,
       memory: () => ({
-        motion: { anchor: clock.timeline, inForce, placements, made, frame },
+        motion: {
+          kind: "advanced",
+          motion: { anchor: clock.timeline, inForce, placements, made, frame },
+        },
         // A frame drawn with transitions off is kept as no frame at all:
         // nothing can be compared against it.
         passages: basis === "off" ? null : passages,

@@ -2,7 +2,11 @@ import type { Drawing } from "../config/lanes.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { RenderedLine } from "../dsl/node-registry.js";
 import type { DrawnFrame } from "../dsl/render.js";
-import { SessionEffects } from "../render/effect.js";
+import {
+  motionAfter,
+  SessionEffects,
+  type SessionMotion,
+} from "../render/effect.js";
 import type { RichText } from "@promptctl/rich-js";
 import type { EffectId } from "../renderer-interface/interface.js";
 import { faultsNote, KEPT_FAULTS } from "../renderer-interface/noted-faults.js";
@@ -55,7 +59,7 @@ interface AcceptedFrame extends Omit<
 
 interface SessionFrames {
   readonly surfaces: Partial<Record<DrawSurface, AcceptedFrame>>;
-  readonly motion?: FrameObservation["motion"];
+  readonly motion?: SessionMotion;
   readonly idle?: Idle;
 }
 
@@ -144,7 +148,8 @@ export class PresentedFrames {
       surfaces: { ...prior.surfaces, [by]: next },
       // [LAW:one-source-of-truth] Keep one motion cache, even when both
       // surfaces retain their layout. An older receipt cannot rewind it.
-      motion: newer ? motion : prior.motion,
+      // A still frame ran no effect and leaves the motion as it stands.
+      motion: newer ? motionAfter(motion, prior.motion) : prior.motion,
       idle: newer ? idleAfterDraw(prior.idle, menu) : prior.idle,
     });
     return { faults: faults === KEPT_FAULTS ? null : faults };

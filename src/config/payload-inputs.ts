@@ -10,13 +10,13 @@
 import type { VariableDecl } from "./dsl-types.js";
 import type { DiagnosticsProjection } from "../render/diagnostics.js";
 import {
-  ANSWERING,
   drawingVar,
   LANE_NAMES,
   laneFeedVar,
   NEEDS_TMUX,
   SLASH_UNAVAILABLE,
   UNFOLLOWED,
+  type Drawing,
   type LaneFeed,
 } from "./lanes.js";
 import { CONFIG_KEY_TO_EFFECTIVE_VAR } from "./setting-projections.js";
@@ -137,7 +137,7 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   [drawingVar("by")]: {
     kind: "input",
     path: drawingVar("by"),
-    default: ANSWERING.by,
+    default: "request" satisfies Drawing["by"],
   },
   [drawingVar("fps")]: {
     kind: "input",

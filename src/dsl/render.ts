@@ -67,12 +67,14 @@ import {
 } from "../render/strip.js";
 import { fitRow } from "../render/fill.js";
 import type { Frame } from "../render/frame.js";
-import type {
-  MenuFlash,
-  RowKind,
-  SessionEffects,
-  SessionMotion,
+import {
+  stillMotion,
+  type MenuFlash,
+  type MotionLeft,
+  type RowKind,
+  type SessionEffects,
 } from "../render/effect.js";
+import type { RequestMotion } from "../config/lanes.js";
 import {
   beginRecord,
   recordFrom,
@@ -1209,7 +1211,7 @@ export interface DrawnFrame {
   // A caller drawing one frame keeps neither.
   readonly memory: {
     readonly record: LayoutRecord;
-    readonly motion: SessionMotion;
+    readonly motion: MotionLeft;
   };
   // [LAW:no-silent-failure] What the render had to settle for itself and
   // could not honour (`RenderWarning`). The render goes on — a throw would
@@ -1315,6 +1317,10 @@ export type DrawSelection = Pick<
   // menus wear before they close counts from. A caller with no such clock
   // never flashes.
   readonly idleSince?: Instant;
+  // Whether the render runs the session's effects or draws still: a request
+  // whose bar a lane draws is drawn still (src/renderer/draw-bar.ts,
+  // answerRequest). An omitting caller draws live.
+  readonly motion?: RequestMotion;
 };
 
 export function drawDsl(
@@ -1466,18 +1472,24 @@ export function drawDsl(
           fill: flashFill,
           text: textOn(palette, flashFill, registry.drawnAt()),
         };
-  const motion = effects.motion(
-    effect.value,
-    clock,
-    {
-      transitions,
-      source,
-      last,
-      returned: returnedBy,
-      hold: heldLine,
-    },
-    flash,
-  );
+  // [LAW:dataflow-not-control-flow] The walk draws whatever motion it is
+  // handed: the session's, run at this instant, or a still one that runs no
+  // effect and leaves the session's motion where it was.
+  const motion =
+    selection.motion === "still"
+      ? stillMotion<RenderedLine>(clock.timeline.rate, source.revision)
+      : effects.motion(
+          effect.value,
+          clock,
+          {
+            transitions,
+            source,
+            last,
+            returned: returnedBy,
+            hold: heldLine,
+          },
+          flash,
+        );
 
   // [LAW:no-defensive-null-guards] A segment node names one declared segment
   // (the loader validates it); a miss is a caller bug the segment render
@@ -1631,8 +1643,11 @@ export function drawDsl(
   // frame is the first to draw, whose idle period — and the flash before it
   // closes on its own — begins with it, an effect rule, fades, or a placement
   // of this preset — hidden by its `when` or a closed body right now — wearing
-  // an effect of its own. Asked only of a frame nothing on which will change.
+  // an effect of its own, or the bar's effect a still draw did not run, which
+  // moves the next request once no lane draws the bar. Asked only of a frame
+  // nothing on which will change.
   const armed = (): boolean =>
+    (selection.motion === "still" && effect.name !== EFFECT_FLOOR) ||
     rendered.some((row) => row.kind === "menu") ||
     parts.selections().effect.kind === "expression" ||
     transitions ||

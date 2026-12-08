@@ -56,11 +56,13 @@ import {
   declaredLane,
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
-import type { PassageFrame } from "../render/effect.js";
+import { wornBy, type PassageFrame } from "../render/effect.js";
 import {
   drawingRenderer,
   feedsFact,
-  ANSWERING,
+  answering,
+  motionOf,
+  RENDERERS,
   type Drawing,
   type Lane,
   type LaneFeeds,
@@ -763,6 +765,7 @@ export function drawRender(
         effects,
         record: presentations.layout(sessionId, drawing.by, target)?.record,
         idleSince: idleSince ?? undefined,
+        motion: motionOf(drawing),
       },
     );
   // [LAW:one-source-of-truth] Template term.cols and the physical strip use
@@ -824,7 +827,7 @@ export function drawRender(
       readings,
     );
   const body = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
-  const fx = memory.motion.frame;
+  const fx = wornBy(memory.motion);
   // Each named selection lists its loop times in the same order as its
   // plus-joined names. A still selection has no loop clock.
   const loopTimes = (times: readonly number[]): string =>
@@ -1150,20 +1153,32 @@ export function answerRequest(
     facts,
     presentation,
   );
+  // A `frames` display draws the bar itself; Claude Code's statusline hands
+  // it to the lanes drawing it elsewhere.
+  const toStatusline = roleOf(presentation.client ?? null) === "statusline";
   const following = feeds.following(sessionId);
+  // [LAW:dataflow-not-control-flow] While a lane draws the session's bar, the
+  // lane is where it moves: Claude Code's statusline shows the request's bar
+  // as a still copy beside the window, puts the handoff row in its place under
+  // the pane, or shows the juiced launcher's pushed frames instead. So the
+  // request runs no effect.
+  // [LAW:one-source-of-truth] The lane of the renderer drawing the session
+  // (`drawingRenderer`), the one the draw's speed and the handoff read.
+  const drawnBy = toStatusline
+    ? RENDERERS[
+        drawingRenderer(declaredLane(setup.view.source.effective()), following)
+      ].lane
+    : null;
   const { drawn, clickShown, eventsShown, declared, candidate, trouble } =
     drawRender(
       parts,
       setup,
-      ANSWERING,
+      answering(drawnBy === null ? "live" : "still"),
       following,
       feeds.feedsOf(sessionId, time.tick),
       null,
     );
   const elsewhere = handedOffTo(declared, following);
-  // A `frames` display draws the bar itself; Claude Code's statusline hands
-  // it to the lanes drawing it elsewhere.
-  const toStatusline = roleOf(presentation.client ?? null) === "statusline";
   const { frame, waited } = toStatusline
     ? statuslineOf(setup, parts.sessionState, drawn, elsewhere)
     : { frame: drawn.body, waited: drawn.waited };
@@ -1171,6 +1186,8 @@ export function answerRequest(
   // long the turn took is the host's `drew=`, timed around the turn.
   noteFacts(facts, {
     handoff: (toStatusline ? elsewhere : null) ?? "-",
+    // The lane that drew the bar while this request drew it still.
+    drewStill: drawnBy ?? "-",
   });
   const awaiting = awaitingOf(waited, drawn.document);
   // [LAW:nothing-unseen] What the frame owes, by name; `-` for nothing.
