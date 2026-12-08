@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Candybar · Endcap studies</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f4f0e6;color:#242424;font:17px/1.5 system-ui}main{max-width:1000px;margin:auto;padding:36px clamp(16px,5vw,64px) 72px}header{border-top:5px solid;padding:20px 0}h1,h2{font-family:Georgia,serif;letter-spacing:-.045em;line-height:1.03;margin:.35em 0}h1{font-size:clamp(3rem,8vw,6rem)}h2{font-size:clamp(2rem,5vw,3.6rem)}section{margin-top:52px}p{max-width:64ch}button,select{font:inherit;color:inherit;background:#fffdf6;border:1px solid #938e81;padding:.45em .8em;border-radius:5px;cursor:pointer}button:disabled{opacity:.45}button:focus-visible,select:focus-visible{outline:3px solid #6751ba}button.primary{background:#282930;color:white}.screen{background:#22252b;color:white;padding:clamp(12px,4vw,36px);border-radius:10px;margin:16px 0}.bar{display:flex;align-items:center;min-height:76px;overflow:auto}.piece{color:#14191d;flex:1;min-width:7ch;text-align:center;font:bold clamp(11px,2vw,20px)/2.8 monospace;clip-path:var(--outline);background:var(--ink)}.controls{display:flex;align-items:center;gap:.7em;flex-wrap:wrap}.samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}.sample{background:#23262a;color:#ebe7dc;padding:20px;border-radius:8px}.tile{display:flex;align-items:center;margin:20px 0;background:#e7b76d;height:56px}.body{height:100%;background:#709d95;width:38%}.band{width:14%;height:100%;background:var(--tone);margin-left:-1px;clip-path:polygon(0 0,66% 0,100% 50%,66% 100%,0 100%);position:relative}.band+.band{margin-left:-5%}.slash .band{clip-path:polygon(0 0,100% 0,44% 100%,0 100%)}.round .band{border-radius:0 60% 60% 0;clip-path:none}.moving .band:nth-child(3){animation:breathe 4s ease-in-out infinite alternate}@keyframes breathe{to{filter:brightness(1.13)}}@media(prefers-reduced-motion:reduce){.moving .band{animation:none}}output{display:block;min-height:1.6em;margin-top:.7em}small{font:13px monospace}footer{margin-top:48px;border-top:1px solid;padding-top:12px}
+*{box-sizing:border-box}body{margin:0;background:#f4f0e6;color:#242424;font:17px/1.5 system-ui}main{max-width:1000px;margin:auto;padding:36px clamp(16px,5vw,64px) 72px}header{border-top:5px solid;padding:20px 0}h1,h2{font-family:Georgia,serif;letter-spacing:-.045em;line-height:1.03;margin:.35em 0}h1{font-size:clamp(3rem,8vw,6rem)}h2{font-size:clamp(2rem,5vw,3.6rem)}section{margin-top:52px}p{max-width:64ch}button,select{font:inherit;color:inherit;background:#fffdf6;border:1px solid #938e81;padding:.45em .8em;border-radius:5px;cursor:pointer}button:disabled{opacity:.45}button:focus-visible,select:focus-visible{outline:3px solid #6751ba}button.primary{background:#282930;color:white}.screen{background:#22252b;color:white;padding:clamp(12px,4vw,36px);border-radius:10px;margin:16px 0}.bar{display:flex;align-items:center;min-height:76px;overflow:auto}.piece{color:#14191d;flex:1;min-width:7ch;text-align:center;font:bold clamp(11px,2vw,20px)/2.8 monospace;clip-path:var(--outline);background:var(--ink)}.controls{display:flex;align-items:center;gap:.7em;flex-wrap:wrap}.samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}.sample{background:#23262a;color:#ebe7dc;padding:20px;border-radius:8px}.sample > svg{display:block;width:100%;height:auto;margin:1em 0 .3em}output{display:block;min-height:1.6em;margin-top:.7em}small{font:13px monospace}footer{margin-top:48px;border-top:1px solid;padding-top:12px}
 .screen{padding:24px}.screen small{color:#ccc9c1}.bar{min-height:58px;padding:2px 0 10px}.piece{min-width:0;line-height:2.9;position:relative}.piece.changed::after{content:"";position:absolute;bottom:4px;left:40%;width:20%;height:2px;background:currentColor}.piece{border-radius:var(--left-radius) var(--right-radius) var(--right-radius) var(--left-radius)}#upcoming{display:block;color:#4a4743}output{font-weight:600}
 </style><main><header><small>CANDYBAR / DESIGN STUDY</small><h1>A little less jumbled.</h1><p>Keep a deal you like. Give it some order, one click at a time.</p></header>
 <section><h2>Settle this deal.</h2><p>One click shares a setting across a group. Watch the marked segments, then try the next step.</p>
@@ -8,7 +8,7 @@
 <div class="controls"><button class="primary" id="step"></button><button id="undo">Undo step</button><button id="restart">Try another deal</button></div>
 <output aria-live="polite" id="result"></output><small id="upcoming"></small>
 <p>A deal gets three to five moves. Each shares a different setting. A common theme or shade range still gives neighbouring positions different colours.</p></section>
-<section><h2>Three bands, three outlines.</h2><p>Prism steps through both neighbours’ colours in thirds. Try that spacing on a diagonal or a round edge.</p><div class="samples" id="samples"></div><p><button id="motion" aria-pressed="false">Preview subtle motion</button></p><p>Only the middle band brightens. Its width stays fixed. In the terminal, try four brightness levels on the existing renderer clock and honour reduced motion. Static is the starting point.</p></section>
+<section><h2>One glyph, three cells.</h2><p>Follow the blue edge into the gold. Prism repeats a Powerline arrow. The two studies use the same colour steps with a slant or a half-circle.</p><div class="samples" id="samples"></div></section>
 <footer><small>Interactive sketches · terminal glyphs and colour depth vary.</small></footer></main>
 <script>
 // [LAW:one-source-of-truth] These truecolour swatches were sampled with
@@ -41,7 +41,24 @@ function draw(){
 el('step').onclick=()=>{turn++;draw()};
 el('undo').onclick=()=>{turn--;draw()};
 el('restart').onclick=()=>{dealIndex=(dealIndex+1)%deals.length;turn=0;draw()};
-for(const [label,kind] of [['Prism','arrow'],['Slant × 3','slash'],['Bubble × 3','round']]){const box=document.createElement('div');box.className='sample '+kind;box.innerHTML='<b>'+label+'</b><div class="tile"><i class="body"></i>'+['#709d95','#99a686','#bfaf79'].map(c=>'<i class="band" style="--tone:'+c+'"></i>').join('')+'</div>';el('samples').append(box)}
-el('motion').onclick=()=>{const on=el('samples').classList.toggle('moving');el('motion').setAttribute('aria-pressed',String(on));el('motion').textContent=on?'Pause motion':'Preview subtle motion'};
+// Outlines from the named Powerline glyphs in JetBrainsMono Nerd Font Mono.
+const specimens = [
+  ['Prism', 'E0B0', 'M-36 1026H6L599 360L6 -306H-36Z'],
+  ['Slant × 3', 'E0BC', 'M10 1027H-30V-307H10L599 1027Z'],
+  ['Bubble × 3', 'E0B4', 'M-36 1027V-307H6Q151 -307 302 -209Q600 -20 600 359Q600 741 302 932Q153 1027 6 1027Z'],
+];
+// [LAW:one-source-of-truth] Foreground/background pairs sampled from
+// drawStripCells with prism at truecolour. Each glyph occupies its own
+// 600-unit advance; the nested viewport clips the font's edge overhang.
+const grounds = ['#3c7890', '#758d84', '#aea279', '#e7b76d'];
+for (const [label,point,path] of specimens) {
+  const box = document.createElement('div');
+  box.className = 'sample';
+  const cells = grounds.slice(0,3).map((ink,i) =>
+    `<svg x="${900+600*i}" width="600" height="1334" viewBox="0 0 600 1334" overflow="hidden"><rect width="600" height="1334" fill="${grounds[i+1]}"/><path transform="translate(0 1027) scale(1 -1)" d="${path}" fill="${ink}"/></svg>`
+  ).join('');
+  box.innerHTML = `<b>${label}</b><svg role="img" aria-label="${label}, three successive U+${point} glyphs" viewBox="0 0 3600 1334"><rect width="3600" height="1334" fill="${grounds[3]}"/><rect width="900" height="1334" fill="${grounds[0]}"/>${cells}</svg>`;
+  el('samples').append(box);
+}
 draw();
 </script></html>
