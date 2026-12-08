@@ -1,0 +1,402 @@
+import fs from "node:fs";
+import { createInterface } from "node:readline";
+import { SESSION_FILES } from "../../../src/daemon/foundations/session-files.js";
+import {
+  picksOf,
+  readSessionConfig,
+} from "../../../src/config/session-config.js";
+import { execFileSync, spawn } from "node:child_process";
+import path from "node:path";
+import { daemonArgs } from "../../../src/daemon/acquire";
+import { TEST_ENV, tmuxReport } from "../../helpers/session-environment";
+import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
+import { endpointOf } from "../../../scripts/lib/daemon/wire";
+import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
+import { sendDaemonRequest } from "../../helpers/daemon-request";
+import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
+import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
+import { stagePanel } from "../../helpers/packaged-webkit";
+
+(process.platform === "darwin" ? test : test.skip)(
+  "the visible WebKit wheel paints between host inputs and accepts a speed click",
+  async () => {
+    const root = testDir("ccb-wheel-");
+    const { bundle, assets, probe } = stagePanel(
+      root,
+      fs.readFileSync("test/fixtures/webkit-wheel-probe.js", "utf8"),
+    );
+    fs.writeFileSync(
+      path.join(assets, "fixture-terminal"),
+      "146 columns, 36 rows",
+    );
+    const config = path.join(root, "wheel.json");
+    const marker = "wheel-visible-fixture";
+    fs.writeFileSync(
+      config,
+      JSON.stringify({
+        globals: {
+          renderer: "web",
+          webSpeed: "5x",
+          transitions: false,
+          menuTimeout: 120,
+        },
+        segments: { mark: { template: marker } },
+        root: { h: ["mark"] },
+      }),
+    );
+    const socket = path.join(root, "tty");
+    const tty = (...args: string[]) =>
+      execFileSync("tmux", ["-S", socket, ...args], {
+        encoding: "utf8",
+      }).trim();
+    const info = tty(
+      "-f",
+      "/dev/null",
+      "new-session",
+      "-d",
+      "-s",
+      "wheel",
+      "-x",
+      "146",
+      "-y",
+      "36",
+      "-P",
+      "-F",
+      "#{pid} #{pane_id}",
+      "sleep 900",
+    );
+    atTestEnd("the private wheel terminal", () =>
+      tty("kill-session", "-t", "=wheel"),
+    );
+    const match = /^(\d+) (%\d+)$/.exec(info);
+    if (!match) throw new Error("invalid private tmux session: " + info);
+    const client = spawn(
+      "python3",
+      ["test/fixtures/attached-terminal.py", socket, "wheel"],
+      { stdio: ["ignore", "ignore", "pipe"] },
+    );
+    let terminalError = "";
+    client.stderr.on("data", (chunk) => (terminalError += chunk));
+    atTestEnd("the private attached terminal client", () => client.kill());
+    await eventually(
+      () => {
+        if (client.exitCode !== null)
+          throw new Error("private terminal exited: " + terminalError);
+        return (
+          tty("list-clients", "-F", "#{client_width} #{client_height}") ===
+          "146 36"
+        );
+      },
+      () => "private terminal attachment",
+    );
+    const daemon = await spawnIsolatedDaemon("wh", (env) => ({
+      bin: process.execPath,
+      args: daemonArgs(path.resolve("dist/index.mjs"), env),
+    }));
+    const body = {
+      ...renderBody(marker, root, { termCols: 146, termRows: 36 }, [
+        "cc-candybar",
+        "--config",
+        config,
+      ]),
+      ...tmuxReport(
+        { socket, server: Number(match[1]), pane: match[2]!, truecolor: "1" },
+        { ...TEST_ENV, CC_CANDYBAR_NAME: "wheel" },
+      ),
+    };
+    const show = (script: string) => probe(marker, script);
+    const stats = () => show("return opener.wheelStats");
+    const click = async (text: string) => {
+      await eventually(
+        async () =>
+          (await show(
+            `const el=Array.from(document.querySelectorAll('[role=button]')).find(e=>e.textContent.trim()===${JSON.stringify(text)});if(!el)return false;el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
+          )) === true,
+        () => "clickable " + text,
+      );
+    };
+    const trace = process.env.CANDYBAR_WHEEL_TRACE_DIR;
+    try {
+      await frameRequest(daemon.sockPath, {
+        ...body,
+        client: { kind: "node", bundle, source: null },
+      });
+      await eventually(
+        async () =>
+          ((await probe(marker, "", "geometry")) as { visible: boolean })
+            .visible,
+        () => "the live wheel panel to order above its reserved terminal cells",
+      );
+      for (const label of ["🍫", "🎨 look •", "✨ effect", "☐ wheel"])
+        await click(label);
+      await eventually(
+        async () =>
+          (await show(
+            "return document.querySelector('main').textContent.includes('☑ 1 wheel')",
+          )) === true,
+        () => "the host's accepted wheel selection",
+      );
+      await click("✨ effect");
+      await eventually(
+        async () =>
+          (await show("return !!document.querySelector('main.painted')")) ===
+          true,
+        () => "the local color paints",
+      );
+      // Closing the picker resizes the native panel. Start the steady-state
+      // interval only after WebKit paints frames at the settled height.
+      const initialSamples = ((await stats()) as WheelStats).samples;
+      await eventually(
+        async () =>
+          (await show(
+            "return !!document.querySelector('main.painted') && !document.querySelector('main').textContent.includes('☑ 1 wheel')",
+          )) === true &&
+          ((await stats()) as WheelStats).samples >= initialSamples + 3,
+        () => "the closed effect picker and three painted wheel samples",
+      );
+      const engines = async () => {
+        const response = await sendDaemonRequest(daemon.sockPath, {
+          v: PROTOCOL_VERSION,
+          kind: "stats",
+        });
+        if (!response.ok || !("stats" in response))
+          throw Error(JSON.stringify(response));
+        return {
+          pushed: response.stats.frameFeeds.pushed,
+          feeds: response.stats.frameFeeds.subscribers,
+          drawn: Object.fromEntries(
+            response.stats.renderers.map((renderer) => {
+              if (renderer.process.kind === "not-running")
+                return [renderer.name, "stopped"];
+              if (renderer.stats.kind === "failed")
+                throw Error(renderer.name + ": " + renderer.stats.reason);
+              return [renderer.name, renderer.stats.value.framesDrawn];
+            }),
+          ),
+        };
+      };
+      const enginesBefore = await engines();
+      const observed = (await show(`
+        const main=document.querySelector("main"), children=[...main.querySelectorAll("[data-run]")];
+        const mutations=[];const watch=new MutationObserver(records=>mutations.push(...records));
+        watch.observe(main,{childList:true,attributes:true,characterData:true,subtree:true});
+        const start=structuredClone(opener.wheelStats);
+        await new Promise(resolve=>setTimeout(resolve,350));
+        watch.disconnect();
+        return {start,end:structuredClone(opener.wheelStats),added:mutations.reduce((n,r)=>n+r.addedNodes.length,0),
+          attributes:mutations.filter(r=>r.type==="attributes").length,
+          retained:children.every(node=>node.isConnected), view:main.className};`)) as {
+        start: WheelStats;
+        end: WheelStats;
+        added: number;
+        attributes: number;
+        retained: boolean;
+        view: string;
+      };
+      const enginesAfter = await engines();
+      expect(enginesBefore.drawn["wheel~webkit"]).toEqual(expect.any(Number));
+      expect(enginesBefore.feeds).toBe(0);
+      expect(enginesAfter).toEqual(enginesBefore);
+      const windowInfo = (await probe(marker, "", "geometry")) as {
+        number: number;
+        visible: boolean;
+        width: number;
+      };
+      expect(windowInfo.visible).toBe(true);
+      if (trace) {
+        const capture = spawn(
+          path.join(root, "bin/cc-candybar-window"),
+          ["capture", String(windowInfo.number)],
+          { stdio: "pipe" },
+        );
+        atTestEnd("the compositor observer", () => capture.stdin.end());
+        const finished = new Promise<void>((resolve, reject) =>
+          capture.once("close", (code) =>
+            code === 0
+              ? resolve()
+              : reject(new Error("capture exited " + code)),
+          ),
+        );
+        void finished.catch(() => {});
+        const hashes = new Set<number>();
+        const lines: string[] = [];
+        let failure = "";
+        const input = createInterface({ input: capture.stdout });
+        input.on("line", (line) => {
+          const event = JSON.parse(line);
+          lines.push(line);
+          if (typeof event.colorHash === "number") hashes.add(event.colorHash);
+          if (event.kind === "captureUnavailable") failure = event.reason;
+        });
+        capture.stderr.on("data", (chunk) => (failure += chunk));
+        try {
+          await eventually(
+            () => {
+              if (failure || capture.exitCode !== null)
+                throw new Error("compositor trace: " + failure);
+              return hashes.size >= 8;
+            },
+            () => "eight distinct visible color samples from the wheel",
+          );
+        } finally {
+          capture.stdin.end();
+          await finished;
+          fs.writeFileSync(
+            path.join(trace, "visible.jsonl"),
+            lines.join("\n") + "\n",
+          );
+        }
+      }
+      let pixelError: number;
+      await show("opener.wheelFreeze.active=true; return true");
+      try {
+        await probe(marker, "", "painted");
+        await show(`const bar=document.querySelector("main"), ref=bar.cloneNode(false);
+            ref.className=""; ref.id="reference";ref.style.position="absolute";ref.style.inset="0";ref.style.zIndex="10";
+            for(const row of opener.wheelFreeze.rows){
+              const line=document.createElement("div");line.className="row";
+              for(const run of row.runs){
+                const span=document.createElement("span");span.textContent=run.text;
+                const attrs=run.attrs??[], reverse=attrs.includes("reverse");
+                span.className=attrs.join(" ");span.style.color=reverse?(run.bg??"Canvas"):(run.fg??"CanvasText");
+                span.style.backgroundColor=reverse?(run.fg??"CanvasText"):(run.bg??"transparent");
+                span.style.textDecorationLine=[run.underline&&"underline",attrs.includes("strike")&&"line-through",attrs.includes("overline")&&"overline"].filter(Boolean).join(" ");
+                if(run.underline) {span.style.textDecorationStyle=({single:"solid",curly:"wavy"})[run.underline]??run.underline;span.style.textDecorationColor=run.underlineColor??"";}
+                line.append(span);
+              }
+              ref.append(line);
+            }
+            document.body.append(ref);return !!ref.clientHeight;`);
+        pixelError = (await probe(marker, "", "reference")) as number;
+        expect(pixelError).toBeLessThan(0.01);
+        if (trace)
+          for (const name of ["painted", "reference"])
+            fs.copyFileSync(
+              path.join(assets, name + ".png"),
+              path.join(trace, name + ".png"),
+            );
+      } finally {
+        await show(
+          "document.querySelector('#reference')?.remove();opener.wheelFreeze.active=false;return true",
+        );
+      }
+      expect(observed.end.samples - observed.start.samples).toBeGreaterThan(2);
+      expect(observed.end.changed - observed.start.changed).toBeGreaterThan(0);
+      expect(observed).toMatchObject({
+        added: 0,
+        attributes: 0,
+        retained: true,
+      });
+      expect(observed.end.views - observed.start.views).toBe(0);
+      expect(observed.end.frames - observed.start.frames).toBe(0);
+      expect(observed.end.frameBytes - observed.start.frameBytes).toBe(0);
+      const activations = ((await stats()) as WheelStats).activations;
+      const stepped =
+        await show(`const row=[...document.querySelectorAll('.row')].find(r=>r.textContent.includes('WebKit window speed'));
+        const items=[...row.children], label=items.findIndex(el=>el.textContent.includes("WebKit window speed"));
+        const step=items.slice(label+1).find(el=>el.matches('[role=button]')&&el.textContent.includes('▶'));
+        if (!step) throw Error(row.textContent);step.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`);
+      expect(stepped).toBe(true);
+      await eventually(
+        async () =>
+          ((await stats()) as WheelStats).activations === activations + 1,
+        () => "one accepted speed click",
+      );
+      const configFile = path.join(
+        daemon.stateDir,
+        "sessions",
+        marker,
+        SESSION_FILES.config,
+      );
+      const speed = () =>
+        picksOf(
+          readSessionConfig(
+            fs.existsSync(configFile)
+              ? fs.readFileSync(configFile, "utf8")
+              : null,
+          ),
+        ).get("webSpeed");
+      await eventually(
+        () => speed() === "10x",
+        () => "the host to persist the single 5x to 10x step",
+      );
+      const afterSpeed = ((await stats()) as WheelStats).samples;
+      await eventually(
+        async () => ((await stats()) as WheelStats).samples > afterSpeed + 2,
+        () => "the moving wheel after the speed change",
+      );
+      tty("split-window", "-d", "-h", "-l", "62", "-t", match[2]!, "sleep 900");
+      const columns = Number(
+        tty("display-message", "-p", "-t", match[2]!, "#{pane_width}"),
+      );
+      expect(columns).toBeGreaterThan(0);
+      expect(columns).toBeLessThan(146);
+      await frameRequest(daemon.sockPath, {
+        ...body,
+        termCols: columns,
+        client: { kind: "node", bundle, source: null },
+      });
+      await eventually(
+        async () =>
+          ((await probe(marker, "", "geometry")) as { width: number }).width <
+          windowInfo.width,
+        () => "resized window after splitting the source terminal",
+      );
+      tty("new-window", "-n", "cover", "-t", "=wheel", "sleep 900");
+      await eventually(
+        async () =>
+          !((await probe(marker, "", "geometry")) as { visible: boolean })
+            .visible,
+        () => "hidden panel",
+      );
+      const hidden = await show(
+        "const a=opener.wheelStats.samples;await new Promise(r=>setTimeout(r,180));return opener.wheelStats.samples-a;",
+      );
+      expect(hidden).toBe(0);
+      tty("select-window", "-t", match[2]!);
+      await eventually(
+        async () =>
+          ((await probe(marker, "", "geometry")) as { visible: boolean })
+            .visible,
+        () => "the uncovered WebKit window",
+      );
+      const resumed = ((await stats()) as WheelStats).samples;
+      await eventually(
+        async () => ((await stats()) as WheelStats).samples > resumed + 1,
+        () => "wheel paint after resuming",
+      );
+      if (trace)
+        fs.writeFileSync(
+          path.join(trace, "wheel.json"),
+          JSON.stringify(
+            {
+              observed,
+              window: windowInfo,
+              meanRgbError: pixelError,
+              engines: enginesAfter,
+              speed: speed(),
+              resizedColumns: columns,
+              hiddenSamples: hidden,
+              resumed: await stats(),
+            },
+            null,
+            2,
+          ),
+        );
+    } catch (error) {
+      const log = fs
+        .readFileSync(endpointOf(daemon.sockPath).log, "utf8")
+        .slice(-4500);
+      throw new Error(String(error) + "\n" + log, { cause: error });
+    }
+  },
+);
+
+interface WheelStats {
+  readonly views: number;
+  readonly samples: number;
+  readonly changed: number;
+  readonly activations: number;
+  readonly frames: number;
+  readonly frameBytes: number;
+}

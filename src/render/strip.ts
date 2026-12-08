@@ -37,6 +37,8 @@ const ROW_HOST = {};
 export interface DrawnRow {
   readonly lines: ReadonlyArray<readonly Run[]>;
   readonly nextChange: number;
+  readonly layoutUntil?: () => number;
+  readonly resample?: (at: number) => DrawnRow;
 }
 
 // [LAW:single-enforcer] Every renderable this module serializes is drawn here,
@@ -49,14 +51,13 @@ export interface DrawnRow {
 // [LAW:one-source-of-truth] rich-js's hold of a frame is its cells' holds and
 // the holds it was told that no cell carries (`RenderOptions.onValidity`), so the
 // row's next change is the soonest of both.
-function draw(
-  renderable: Renderable,
-  options: {
-    readonly colorSystem: ColorCompatibility | null;
-    readonly width?: number;
-    readonly time?: number;
-  },
-): DrawnRow {
+interface StripRenderOptions {
+  readonly colorSystem: ColorCompatibility | null;
+  readonly width?: number;
+  readonly time?: number;
+}
+
+function drawSegments(renderable: Renderable, options: StripRenderOptions) {
   const destination = explicitOutputTarget(options.colorSystem);
   const { time } = options;
   let told = Infinity;
@@ -80,9 +81,18 @@ function draw(
     }),
   ];
   return {
-    lines: runLines(segments, destination.colorSystem),
+    segments,
+    colorSystem: destination.colorSystem,
     nextChange: Math.min(Segment.validUntil(segments), told),
   };
+}
+
+function draw(renderable: Renderable, options: StripRenderOptions): DrawnRow {
+  const { segments, nextChange, colorSystem } = drawSegments(
+    renderable,
+    options,
+  );
+  return { lines: runLines(segments, colorSystem), nextChange };
 }
 
 // [LAW:one-source-of-truth] `Endcaps`/`ColorCompatibility` and their value lists live
@@ -289,6 +299,7 @@ export function drawPreparedStrip(
   strip: Renderable | null,
   options: BuildLineOptions,
   motion: RowMotion,
+  retain = false,
 ): DrawnRow {
   if (!strip) return { lines: [[]], nextChange: Infinity };
   const drawn = {
@@ -298,10 +309,11 @@ export function drawPreparedStrip(
   // [LAW:single-enforcer] An effect wraps the whole composed strip, here, so a
   // powerline seam's ink — its left cell's fill — moves with that cell. The
   // effect reads the row's width off the frame it draws.
+  const placed = motion.kind === "moving" ? motion.wrap(strip) : strip;
   const row =
-    motion.kind === "still"
-      ? draw(strip, drawn)
-      : draw(motion.wrap(strip), { ...drawn, time: motion.time });
+    motion.kind === "moving"
+      ? draw(placed, { ...drawn, time: motion.time })
+      : draw(placed, drawn);
   // [LAW:single-enforcer] Strip and FlexStrip each end their own last line (a
   // block renderable's contract in rich-js), which `runLines` reads as that
   // line's end, so a row is its lines' content and no more. A strip that drew
@@ -309,6 +321,15 @@ export function drawPreparedStrip(
   if (row.lines.length === 0) {
     throw new Error("drawStripCells: rich-js strip drew no line");
   }
+  if (retain && motion.kind === "moving")
+    return {
+      ...row,
+      // The underlying strip also carries holds from template fragments.
+      // Its validity excludes the continuous effect placed around the strip.
+      layoutUntil: () =>
+        drawSegments(strip, { ...drawn, time: motion.time }).nextChange,
+      resample: (at) => draw(placed, { ...drawn, time: at }),
+    };
   return row;
 }
 

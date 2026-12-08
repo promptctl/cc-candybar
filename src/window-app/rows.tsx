@@ -1,19 +1,17 @@
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import { runColors, glyphs, type Run } from "./paint.js";
 import type { PanelFrame } from "../bar-window/panel-protocol.js";
-
-type Run = PanelFrame["rows"][number]["runs"][number];
 
 function styleOf(run: Run): CSSProperties {
   const attrs = run.attrs ?? [];
-  const reverse = attrs.includes("reverse");
+
   const lines = [
     run.underline && "underline",
     attrs.includes("strike") && "line-through",
     attrs.includes("overline") && "overline",
   ].filter(Boolean);
   return {
-    color: reverse ? run.bg || "Canvas" : run.fg || "CanvasText",
-    backgroundColor: reverse ? run.fg || "CanvasText" : run.bg || "transparent",
+    ...runColors(run),
     textDecorationLine: lines.join(" "),
     textDecorationStyle:
       run.underline === "single"
@@ -61,7 +59,15 @@ function useKeys(signatures: string[]): readonly number[] {
 function runIdentity(run: Run): string {
   return run.action ? "action/" + run.action : "text/" + run.text;
 }
-function Row({ row, y }: { row: PanelFrame["rows"][number]; y: number }) {
+function Row({
+  row,
+  y,
+  paintable,
+}: {
+  row: PanelFrame["rows"][number];
+  y: number;
+  paintable: boolean;
+}) {
   const keys = useKeys(row.runs.map(runIdentity));
   return (
     <div className="row" data-row={y}>
@@ -74,14 +80,31 @@ function Row({ row, y }: { row: PanelFrame["rows"][number]; y: number }) {
           className={run.attrs?.join(" ")}
           style={styleOf(run)}
         >
-          {run.text}
+          {paintable ? (
+            <span className="paint-ink">
+              {glyphs(run.text).map(({ text, emoji, offset }) =>
+                emoji ? (
+                  <span className="paint-emoji" key={offset}>
+                    {text}
+                  </span>
+                ) : (
+                  text
+                ),
+              )}
+            </span>
+          ) : (
+            run.text
+          )}
         </span>
       ))}
     </div>
   );
 }
 
-export function FrameRows({ rows }: Pick<PanelFrame, "rows">) {
+export function FrameRows({
+  rows,
+  paintable = false,
+}: Pick<PanelFrame, "rows"> & { paintable?: boolean }) {
   const keys = useKeys(
     rows.map((row) => {
       if (row.role === "bar") return "bar";
@@ -91,5 +114,7 @@ export function FrameRows({ rows }: Pick<PanelFrame, "rows">) {
       return (row.role ?? "row") + "/" + (anchor ? runIdentity(anchor) : "");
     }),
   );
-  return rows.map((row, y) => <Row key={keys[y]} row={row} y={y} />);
+  return rows.map((row, y) => (
+    <Row key={keys[y]} row={row} y={y} paintable={paintable} />
+  ));
 }

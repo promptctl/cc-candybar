@@ -18,6 +18,7 @@ test("one panel follows a visible attachment and retires only its unusable reser
   let writes = 0;
   let reservedRows = 0;
   let clamp = false;
+  let textColumns = 80;
   let source: "live" | "dead" | "gone" = "live";
   const layout = new WindowLayout(
     {
@@ -58,13 +59,16 @@ test("one panel follows a visible attachment and retires only its unusable reser
               "list-panes",
               "-a",
               "-F",
-              paneColumns + "|#{m:/bin/sh -c * " + reservation.title + " *,#{pane_start_command}}",
+              paneColumns + "|#{m:/bin/sh -c * " + reservation.title + " *,#{pane_start_command}}|#{?#{==:#{pane_id},%0},#{window_layout},}",
             ]);
             const height = reservedRows ? 23 - reservedRows : 24;
+            const tiles = reservedRows
+              ? `80x24,0,0[80x${height},0,0,0,80x${reservedRows},0,${height + 1},2]`
+              : "80x24,0,0,0";
             const rows = ["%8|$1|@1|0|0|80|24|0|1|1|0"];
             if (source !== "gone")
               rows.push(
-                `%0|$0|@0|0|0|80|${height}|0|1|${Number(source === "live")}|0`,
+                `%0|$0|@0|0|0|${textColumns}|${height}|0|1|${Number(source === "live")}|0|1234,${tiles}`,
               );
             if (reservedRows)
               rows.push(`%2|$0|@0|0|${height + 1}|80|${reservedRows}|0|0|1|1`);
@@ -181,8 +185,10 @@ test("one panel follows a visible attachment and retires only its unusable reser
   attached = [b];
   expect((await locate(b, 50)).layout).toMatchObject({placement:"inset", height:11});
   const before = writes;
+  textColumns = 79; // A modal scrollbar occupies a text column inside the same tile.
   expect((await locate(b, 50)).layout.height).toBe(11);
   expect(writes).toBe(before);
+  textColumns = 80;
   observations.set(clientKey(b), {
     kind: "availability",
     ...b,

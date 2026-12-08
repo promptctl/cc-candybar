@@ -12,7 +12,7 @@ function color(
 }
 
 export function panelRows<Link>(
-  frame: WireFrame<Link>,
+  frame: Pick<WireFrame<Link>, "rows">,
   actionOf?: (link: Link) => string | undefined,
 ): PanelFrame["rows"] {
   return frame.rows.map((row) => ({

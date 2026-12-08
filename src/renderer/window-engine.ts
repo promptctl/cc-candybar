@@ -9,10 +9,16 @@ import {
   gestureName,
   PLAIN_CLICK,
 } from "../click/gesture.js";
+import type { DrawnLink } from "../render/drawn-link.js";
 import { actionTarget } from "../render/drawn-link.js";
 import { originKey } from "../config-hint.js";
 import { sessionOfEvent } from "../renderer-interface/interface.js";
 import { mainRendererOf, type WindowReader } from "./main.js";
+
+const actionOf = (link: DrawnLink) =>
+  typeof link === "object" && link.kind === "action"
+    ? link.region?.name
+    : undefined;
 
 export const windowEngineOf: WindowEngineFactory = (ports) => {
   const origins = new Map<string, string>();
@@ -106,20 +112,31 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
         tick: (last.tick + elapsed) as Tick,
       };
       const draw = readings && read?.(sessionIdOf(session), readings, pointer);
+      const sample = draw?.sample;
+      const anchor = last;
       const frame = draw?.frame;
       return {
         nextChangeMs:
           frame && readings
             ? Math.max(0, (frame.nextChange - readings.at) * 1000)
             : Infinity,
+        sample:
+          sample && anchor
+            ? () => {
+                const at = (anchor.at +
+                  Math.max(0, ports.monotonic() - anchor.local) /
+                    1000) as Instant;
+                const painted = sample(at);
+                return (
+                  painted && {
+                    rows: panelRows(painted, actionOf),
+                    nextChangeMs: Math.max(0, (painted.nextChange - at) * 1000),
+                  }
+                );
+              }
+            : undefined,
         commit: () => draw?.commit(),
-        rows: frame
-          ? panelRows(frame, (link) =>
-              typeof link === "object" && link.kind === "action"
-                ? link.region?.name
-                : undefined,
-            )
-          : [],
+        rows: frame ? panelRows(frame, actionOf) : [],
         target(press) {
           const link = frame?.rows[press.at.row]?.runs[press.at.run]?.link;
           const button = BUTTONS[press.button];

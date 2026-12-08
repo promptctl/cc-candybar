@@ -36,7 +36,28 @@ const closed: LayoutResult = {
 
 // The split embeds its unique owner in the pane's immutable start command.
 // A title set later could race the first read or change during a user's session.
-const panesFormat = (mine: string) => `${PANE_LAYOUT}|${mine}`;
+const panesFormat = (mine: string, source: string) =>
+  `${PANE_LAYOUT}|${mine}|#{?#{==:#{pane_id},${source}},#{window_layout},}`;
+
+// tmux's layout leaves give the allocated tile, including any copy-mode scrollbar.
+function tilesBelow(layout: string, pane: string): Set<string> {
+  const tiles = [
+    ...layout.matchAll(/(?:^|[,[{])(\d+)x(\d+),(\d+),(\d+),(\d+)(?=[,\]}]|$)/g),
+  ];
+  const source = tiles.find((tile) => "%" + tile[5] === pane);
+  if (!source) throw new Error("tmux layout is missing the source pane");
+  const below = Number(source[4]) + Number(source[2]) + 1;
+  return new Set(
+    tiles
+      .filter(
+        (tile) =>
+          tile[1] === source[1] &&
+          tile[3] === source[3] &&
+          Number(tile[4]) === below,
+      )
+      .map((tile) => "%" + tile[5]),
+  );
+}
 // A client's activity only orders clients. It moves on every keystroke, which
 // tmux reports no event for, so nothing wakes a follower when it alone moves.
 const CLIENTS = `${CLIENT_LAYOUT}|#{client_activity}`;
@@ -83,7 +104,12 @@ export class WindowLayout {
 
   private async panes(): Promise<string[][]> {
     return fields(
-      await this.tmux(["list-panes", "-a", "-F", panesFormat(this.predicate)]),
+      await this.tmux([
+        "list-panes",
+        "-a",
+        "-F",
+        panesFormat(this.predicate, this.target.pane),
+      ]),
     );
   }
   private mine(row: string[]): boolean {
@@ -228,8 +254,17 @@ export class WindowLayout {
     );
     const clients = attached.map((a) => a.client);
     const original = source[0];
-    const reservation = owned.find((row) => row[2] === original[2]);
     const zoomed = original[7] === "1";
+    // [LAW:one-source-of-truth] The reserved strip follows the source pane's
+    // columns. A user split can leave the old strip under two neighbours.
+    // Zoom temporarily hides the real tiled geometry until the pane unzooms.
+    const below =
+      owned.length && !zoomed
+        ? tilesBelow(original[11]!, this.target.pane)
+        : undefined;
+    const reservation = owned.find(
+      (row) => row[2] === original[2] && (zoomed || below?.has(row[0]!)),
+    );
     const sourceVisible = !zoomed || original[8] === "1";
     let keep = reservation;
     await this.remove(owned.filter((row) => !keep || row[0] !== keep[0]));

@@ -1200,7 +1200,12 @@ type LayoutRecord = FrameRecord<RenderedLine> & {
  */
 // [LAW:types-are-the-program] A draw: the frame it drew, the memory it made,
 // and what the walk that drew it reports of itself.
+// A local color sample borrows an immutable fitted layout. Template deadlines
+// and transitioning placements send the next display back through the full draw.
+export type PaintSample = Pick<Frame, "rows" | "nextChange">;
+export type SceneSample = (at: Instant) => PaintSample | undefined;
 export interface DrawnFrame {
+  readonly sample?: SceneSample;
   readonly frame: Frame;
   // What each variable the frame drew as not answered yet is pending for
   // (`frame.pending` names them): what the renderer says the frame still owes
@@ -1305,6 +1310,7 @@ export type DrawSelection = Pick<
   // The renderer drawing the session (`drawingRenderer`,
   // src/config/lanes.ts), whose speed the session's animation clock runs at.
   // It is the chosen renderer only while that renderer's lane draws.
+  readonly retainScene?: boolean;
   readonly drawingRenderer: Renderer;
   // What the render draws its motion from: the session's effect memory, which
   // says when its effect came into force (the effect's own t = 0) and the
@@ -1610,7 +1616,10 @@ export function drawDsl(
         `(have: ${[...compiled.roots.keys()].join(", ")})`,
     );
   }
-  const rendered = renderNode(root, SHOWN, barRoot(decor))
+  const lines = renderNode(root, SHOWN, barRoot(decor));
+  const templateUntil = drawClock.layoutUntil();
+  const retain = selection.retainScene === true && templateUntil > at;
+  const rendered = lines
     // A row fits its width here and nowhere else: this is the one place a
     // composed row and that width are both in hand (brandon-layout-0c2).
     // [LAW:one-source-of-truth] A row's motion follows the row, not its line
@@ -1645,10 +1654,39 @@ export function drawDsl(
           row.strip,
           drawOpts,
           motion.row(line.row, kind, items),
+          retain,
         ),
       };
     });
   const left = motion.memory();
+  // [LAW:no-ambient-temporal-coupling] An effect may outlive the text
+  // it was placed on. Re-enter the template walk when that text expires.
+  const until =
+    retain && !left.passages?.size && rendered.some((row) => row.resample)
+      ? Math.min(
+          templateUntil,
+          ...rendered.map((row) => row.layoutUntil?.() ?? row.nextChange),
+        )
+      : at;
+  const sample: SceneSample | undefined =
+    until > at
+      ? (instant) => {
+          if (instant >= until) return undefined;
+          const sampled = rendered.map((row) => ({
+            kind: row.kind,
+            drawn: row.resample?.(instant) ?? row,
+          }));
+          return {
+            rows: sampled.flatMap(({ kind, drawn }) =>
+              drawn.lines.map((runs) => ({ kind, runs })),
+            ),
+            nextChange: Math.min(
+              until,
+              ...sampled.map(({ drawn }) => drawn.nextChange),
+            ),
+          };
+        }
+      : undefined;
   const memory = {
     record: {
       ...record.record(left.passages),
@@ -1742,6 +1780,7 @@ export function drawDsl(
     .map(([variable, why]) => ({ variable, why }))
     .sort((a, b) => (a.variable < b.variable ? -1 : 1));
   return {
+    sample,
     frame: {
       depth: drawOpts.colorCompatibility,
       rows: rendered.flatMap(({ kind, lines }) =>

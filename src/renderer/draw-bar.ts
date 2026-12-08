@@ -9,6 +9,7 @@ import { noFormFor } from "../renderer-interface/unknown.js";
 import {
   DAEMON_EVENT_HOLD_S,
   eventHoldAt,
+  eventExpiresAt,
   type DaemonEvent,
   type DaemonEventKind,
   type EventHold,
@@ -34,7 +35,11 @@ import {
 } from "./render-cache";
 import { DRAWS_BAR_ITSELF, roleOf } from "../daemon/foundations/sighting-roles";
 import { partsOf } from "../dsl/parts.js";
-import { drawDsl, type RenderWarning } from "../dsl/render.js";
+import {
+  drawDsl,
+  type SceneSample,
+  type RenderWarning,
+} from "../dsl/render.js";
 import { standIn, type Frame } from "../render/frame.js";
 import {
   renderOptionsOf,
@@ -72,7 +77,7 @@ import { SESSION_FILES } from "../daemon/foundations/session-files.js";
 import type { Trouble } from "../renderer-interface/trouble.js";
 import type { Pointer } from "../click/gesture.js";
 import { pointerFacts, surfaceOf } from "../render/pointer-facts.js";
-import { inClickMode } from "../render/click-mode-frame.js";
+import { inClickMode, rowsInClickMode } from "../render/click-mode-frame.js";
 import {
   CLICK_MODE_KEY,
   HOVER_KEY,
@@ -82,6 +87,7 @@ import {
 import type { FeedDraw, Feeds } from "./feeds.js";
 import type { TurnTime } from "./turn-time.js";
 import {
+  CLICK_ERROR_HOLD_S,
   answeredClickError,
   clickErrorAt,
   type ClickErrorRecord,
@@ -163,7 +169,7 @@ export function windowFrame(
   session: SessionId,
   readings: Readings,
   pointer: Pointer,
-): { frame: Frame; commit(): void } | null {
+): { frame: Frame; sample?: SceneSample; commit(): void } | null {
   // [LAW:one-source-of-truth] Reference the same live session that terminal
   // turns draw. An attached WebKit view owns neither a copy nor a feed.
   return parts.time.during(readings, () => {
@@ -172,17 +178,19 @@ export function windowFrame(
     const following = new Set(parts.feeds.following(session));
     following.add("window");
     const lanes = parts.feeds.feedsOf(session, readings.tick);
-    const { drawn, candidate } = drawRender(
+    const { drawn, candidate, sample } = drawRender(
       parts,
       setup,
       { by: "feed", fps: MOVING_FPS },
       following,
       lanes,
       pointer,
+      true,
     );
     const order = parts.renderCache.presentations.nextOrder();
     return {
       frame: drawn.body,
+      sample,
       commit: () => {
         parts.renderCache.acceptFrame(order, candidate);
       },
@@ -478,7 +486,9 @@ export function drawRender(
   // The pointer of the follower that owns the session's, which only a fed bar has:
   // the request path draws for no pointer of its own.
   pointer: Pointer | null,
+  retainScene = false,
 ): {
+  sample?: SceneSample;
   drawn: DrawnBar;
   evaluated: number;
   cellBreaks: number;
@@ -801,6 +811,7 @@ export function drawRender(
       // fields read.
       {
         ...effective,
+        retainScene,
         drawingRenderer: drawnBy,
         effects,
         record: presentations.layout(sessionId, drawing.by, target)?.record,
@@ -811,6 +822,7 @@ export function drawRender(
   // the same width, including a client whose request waited through a resize.
   const {
     frame: drawnFrame,
+    sample,
     waited,
     memory,
     warnings: drawnWarnings,
@@ -961,7 +973,38 @@ export function drawRender(
         ? "-"
         : `${viewing.index}/${diagnostics.length}@${panel!.top.line + 1}+${panel!.top.offset}`,
   });
+  // Some values age outside the template clock. Reproject them at the same
+  // boundaries as a full draw, even when no host input arrives.
+  const projectedUntil =
+    sample && !panel
+      ? Math.min(
+          clickHold.kind === "held"
+            ? eventExpiresAt(clickHold.error, CLICK_ERROR_HOLD_S)
+            : Infinity,
+          ...daemonEvents.map(({ shown, hold }) =>
+            hold === "held"
+              ? eventExpiresAt(shown.event, DAEMON_EVENT_HOLD_S)
+              : Infinity,
+          ),
+          document.builtins.today.kind === "ok"
+            ? view.registry.calendar.nextMidnight(at * 1000) / 1000
+            : Infinity,
+        )
+      : at;
   return {
+    sample:
+      sample && projectedUntil > at
+        ? (instant) => {
+            if (instant < at || instant >= projectedUntil) return undefined;
+            const next = sample(instant);
+            return (
+              next && {
+                nextChange: Math.min(next.nextChange, projectedUntil),
+                rows: rowsInClickMode(next.rows, mode),
+              }
+            );
+          }
+        : undefined,
     drawn: {
       body,
       // What the body drew as not answered yet, and the document it drew

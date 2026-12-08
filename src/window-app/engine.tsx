@@ -6,6 +6,7 @@ import { useLayoutEffect } from "react";
 import { ALL_GESTURES, HOVER } from "../click/gesture.js";
 import type { PanelView } from "../bar-window/page-engine.js";
 import { mountPrismWake } from "./prism-wake.js";
+import { preparePalette } from "./paint.js";
 import { FrameRows } from "./rows.js";
 import type { RendererBridge } from "./renderer-bridge.js";
 
@@ -57,6 +58,15 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       };
       const model = observable.box(sample(), { deep: false });
       let visible = false;
+      let pending = false;
+      let paint: ReturnType<typeof preparePalette>;
+      function installPalette() {
+        bar.classList.remove("painted");
+        paint =
+          visible && displayed?.sample
+            ? preparePalette(bar, displayed, child.devicePixelRatio)
+            : undefined;
+      }
       let animation: number | undefined;
       let timer: number | undefined;
       function cancelAnimation() {
@@ -68,14 +78,17 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         const next = sample();
         flushSync(() => runInAction(() => model.set(next)));
       }
-      function animate() {
+      function animate(delay: number) {
         cancelAnimation();
-        if (!visible || !displayed) return;
-        displayed.commit();
-        const delay = displayed.nextChangeMs;
-        if (!Number.isFinite(delay)) return;
+        if (!visible || !Number.isFinite(delay)) return;
+        const tick = () => {
+          if (pending) return;
+          const frame = paint && displayed?.sample?.();
+          if (frame && paint?.(frame)) animate(frame.nextChangeMs);
+          else refresh();
+        };
         const onDisplay = () => {
-          animation = child.requestAnimationFrame(refresh);
+          animation = child.requestAnimationFrame(tick);
         };
         if (delay <= 16) onDisplay();
         else timer = child.setTimeout(onDisplay, Math.min(delay, 2147483647));
@@ -108,20 +121,37 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             tell({ ...source, kind: "contentHeight", rows });
             fit();
           }
+          installPalette();
           reportPointer();
-          animate();
+          if (visible && displayed) {
+            displayed.commit();
+            animate(displayed.nextChangeMs);
+          }
         }, [result]);
         return result.view ? (
-          <FrameRows rows={result.view.rows} />
+          <FrameRows
+            rows={result.view.rows}
+            paintable={Boolean(result.view.sample)}
+          />
         ) : (
           <div role="alert">{result.error}</div>
         );
       });
       flushSync(() => root.render(<Bar />));
-      const resize = new ResizeObserver(fit);
+      const remeasure = () => {
+        fit();
+        installPalette();
+      };
+      const resize = new ResizeObserver(remeasure);
       resize.observe(bar);
       const events = new AbortController();
       const on = { signal: events.signal };
+      doc.fonts.addEventListener("loadingdone", remeasure, on);
+      sheet.addEventListener("load", remeasure, on);
+      child.addEventListener("resize", remeasure, on);
+      child
+        .matchMedia("(prefers-color-scheme: dark)")
+        .addEventListener("change", remeasure, on);
       bar.addEventListener(
         "pointermove",
         (event) => {
@@ -180,7 +210,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       // Semantic state must still update a hidden child's content height.
       // WebKit suspends requestAnimationFrame on a hidden child.
       const tasks = new MessageChannel();
-      let pending = false;
       tasks.port1.onmessage = () => {
         pending = false;
         refresh();
@@ -197,7 +226,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         update(event) {
           if (event.kind === "panelMetrics") {
             metrics = event.metrics;
-            fit();
+            remeasure();
           } else if (event.kind === "panelState") {
             const ready = event.state === "ready";
             if (visible === ready) return;
@@ -219,6 +248,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           resize.disconnect();
           sessionViews.delete(schedule);
           if (!sessionViews.size) views.delete(source.session);
+          paint = undefined;
           root.unmount();
         },
       };
