@@ -192,14 +192,20 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
         const main=document.querySelector("main"), children=[...main.querySelectorAll("[data-run]")];
         const mutations=[];const watch=new MutationObserver(records=>mutations.push(...records));
         watch.observe(main,{childList:true,attributes:true,characterData:true,subtree:true});
-        const start=structuredClone(opener.wheelStats);
+        const start=structuredClone(opener.wheelStats), began=performance.now();
         await new Promise(resolve=>setTimeout(resolve,350));
+        const fixedWindow={ms:performance.now()-began,samples:opener.wheelStats.samples-start.samples};
+        while (opener.wheelStats.samples - start.samples < 3)
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+        const elapsedMs=performance.now()-began;
         watch.disconnect();
-        return {start,end:structuredClone(opener.wheelStats),added:mutations.reduce((n,r)=>n+r.addedNodes.length,0),
+        return {start,end:structuredClone(opener.wheelStats),fixedWindow,elapsedMs,added:mutations.reduce((n,r)=>n+r.addedNodes.length,0),
           attributes:mutations.filter(r=>r.type==="attributes").length,
           retained:children.every(node=>node.isConnected), view:main.className};`)) as {
       start: WheelStats;
       end: WheelStats;
+      fixedWindow: { ms: number; samples: number };
+      elapsedMs: number;
       added: number;
       attributes: number;
       retained: boolean;
