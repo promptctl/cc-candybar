@@ -51,6 +51,11 @@ test("the pricing tool, standalone statusline and native page receive their own 
     ]);
 });
 
+test("the Node CLI cannot load a DOM entry", () => {
+  const result = messages({ cli: { file: "src/index.ts", code: 'import "./window-app/panel.js";' } }, "eslint.config.mjs");
+  expect(result.cli).toEqual([expect.stringContaining("imports window-app")]);
+});
+
 test("audit and test JavaScript and shared libraries retain suite effect restrictions", () => {
   const write = 'process.env.MUTATED = "1";\n';
   const found = messages(

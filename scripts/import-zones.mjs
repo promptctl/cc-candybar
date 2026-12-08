@@ -77,8 +77,7 @@ const ZONE_ROWS = {
 const rendererDependencies = ["renderer", "start", "shared"];
 // Every zone of the app in src, which its root and everything outside src may
 // import.
-const APP = [
-  "window-app",
+const NODE_APP = [
   "renderer",
   "start",
   "shared",
@@ -87,6 +86,7 @@ const APP = [
   "renderer-process",
   "parse-worker",
 ];
+const APP = [...NODE_APP, "window-app"];
 export const ZONE_IMPORTS = {
   "window-app": ["window-app", "shared", "start"],
   renderer: rendererDependencies,
@@ -95,7 +95,7 @@ export const ZONE_IMPORTS = {
   rest: ["rest", "start", "shared"],
   "renderer-process": rendererDependencies,
   "parse-worker": ["shared"],
-  root: APP,
+  root: NODE_APP,
   lib: [...APP, "lib"],
   tools: [...APP, "lib", "tools"],
   test: [...APP, "lib", "tools", "test"],

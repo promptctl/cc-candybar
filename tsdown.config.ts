@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'tsdown';
+import { defineConfig, type TsdownPlugin } from 'tsdown';
 import { portableRenderer } from './scripts/lib/portable-renderer.ts';
 import { parseWorker } from './scripts/lib/parse-worker-bundle.ts';
 import { mayImport, mayLoadRendererModule, zoneOf } from './scripts/import-zones.mjs';
@@ -19,22 +19,27 @@ const STAMPED_MODULE = path.join(SRC, 'daemon', 'build-currency.ts');
 // [LAW:one-source-of-truth] Bake the digest of the source tree being bundled
 // into the bundle, so the daemon can ask "was I built from the source beside
 // me?" by comparing digests (src/daemon/build-currency.ts) rather than
-// mtimes. Computed in buildStart — once per build, so a `--watch` rebuild
-// re-stamps — and substituted textually into the one module that names the
-// token. A static `define` would be evaluated once per watch session and
+// mtimes. The stamp depends on the whole source tree, including files
+// bundled by the browser entry. A static `define` would be evaluated once per watch session and
 // stamp every rebuild with the first build's digest.
-function sourceDigestPlugin() {
-	let digest = '';
-	return {
-		name: 'cc-candybar:source-digest',
-		buildStart() {
-			digest = sourceDigest(SRC);
-		},
-		transform(code: string, id: string) {
-			if (id !== STAMPED_MODULE) return null;
-			return code.replaceAll('__SOURCE_DIGEST__', JSON.stringify(digest));
-		},
-	};
+function sourceDigestPlugin(): TsdownPlugin {
+    const marker = '__CANDYBAR_SOURCE_TREE_DIGEST__';
+    let digest = '';
+    return {
+        name: 'cc-candybar:source-digest',
+        buildStart() {
+            digest = sourceDigest(SRC, file => this.addWatchFile(file));
+        },
+        transform(code, id) {
+            if (id !== STAMPED_MODULE) return null;
+            return code.replaceAll('__SOURCE_DIGEST__', JSON.stringify(marker));
+        },
+        // A page rebuild can reuse the CLI modules from Rolldown's cache.
+        // Stamp the emitted chunk so this build always publishes its own digest.
+        renderChunk(code) {
+            return code.replaceAll(marker, digest);
+        },
+    };
 }
 
 export default defineConfig([{
