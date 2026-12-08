@@ -644,6 +644,49 @@ available inside a segment's `template`, `bg:` and `fg:`. In a variable
 declaration or a layout `when` there is no segment, and the call fails
 (Mistakes, below).
 
+### Harmony hues: more colours from the same theme
+
+A theme names three decorative hues. When a segment needs another that still
+belongs to the theme, name a **harmony hue**: one of the theme's hues turned
+round the colour wheel (OKLCH), its lightness and chroma kept, chroma reduced
+only where the screen cannot show the turned hue that vivid. `<hue>` is the role
+it is built from: `primary`, `secondary`, `accent`, `success`, `warning` or
+`error`.
+
+- `<hue>-complement`: the hue opposite it.
+- `<hue>-split-1`, `<hue>-split-2`: the two hues 30° either side of the
+  complement.
+- `<hue>-fan-<spread>-<count>-<n>`: `<count>` hues spaced evenly across
+  `<spread>` degrees, centred on the complement, `<n>` counting from 1. Write
+  the numbers plainly: `primary-fan-120-4-2`, not `primary-fan-120-04-2`.
+  A fan of two or more hues takes a spread above 0 and below 360, because at
+  0 or 360 two of its hues fall on the same angle. For `<count>` hues evenly
+  round the whole wheel, the spread is `360 × (count − 1) ÷ count`, which is a
+  whole number only when `<count>` divides 360: `primary-fan-288-5-n` gives
+  five hues 72° apart, but seven even hues have no name.
+
+Every harmony hue takes the suffixes a theme hue takes: `-darken-1` to
+`-darken-3`, `-lighten-1` to `-lighten-3`, `-muted`, and the `text-` prefix
+for text that reads on it (`primary-split-1-lighten-2`,
+`secondary-complement-muted`, `text-primary-fan-120-4-2`). They are palette
+names like any other, so they work in `bg:`, `fg:`, `ramp` and `color`, and
+they follow a theme click or a style pick:
+
+```json5 check:pass
+{
+  segments: {
+    model: { template: "{{ .model.display_name }}", bg: "primary-split-1" },
+    ctx: {
+      template: "{{ .context.contextLeft }}% left",
+      bg: '{{ ramp .context.contextLeft "linear" 0 "primary-complement" 100 "primary-fan-120-4-2-lighten-1" }}',
+    },
+  },
+  root: { rows: { status: { h: ["model", "ctx"] } } },
+}
+```
+
+A theme hue that is grey has no hue to turn, so its harmony hues are that grey.
+
 ## Reshaping a bundled segment: git
 
 The bundled git segment is built from the same parts a config can declare,
@@ -1660,6 +1703,26 @@ ramp's last stop (position 80) has no color — stops are <position> <color> pai
 
 An easing other than `"linear"`/`"step"` fails the same way, naming both; a
 misspelled palette name fails with `color reference "eror" did not resolve`.
+
+### A harmony hue past the end of its fan
+
+A fan of four has hues 1 to 4, and the split complements are `split-1` and
+`split-2`. A harmony name that breaks one of these rules fails as any unknown
+palette name does, and the message ends with the rule it broke:
+
+```json5 check:fail
+{
+  globals: { palette: "nord" },
+  segments: {
+    model: { template: "{{ .model.display_name }}", bg: "primary-fan-120-4-5" },
+  },
+  root: { rows: { status: { h: ["model"] } } },
+}
+```
+
+```error
+color reference "primary-fan-120-4-5" did not resolve — no such variable in palette "nord" — as a harmony name: a fan is fan-<spread>-<count>-<n> and n runs from 1 to count
+```
 
 ### A `ramp` outside a segment
 

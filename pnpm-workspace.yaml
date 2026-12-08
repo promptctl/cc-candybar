@@ -18,11 +18,15 @@ allowBuilds:
 # [LAW:no-silent-failure]
 strictPeerDependencies: true
 
-# rich-js 0.30 declares its optional template-bindings peer at 0.12. Its
+# rich-js 0.33 declares its optional template-bindings peer at 0.12. Its
 # marking and function interfaces are shared with Candybar's 0.14 evaluator.
+# [LAW:no-silent-failure] exception: the declared range is stale upstream
+# (rich-js ticket rich-unfiled-791c.w697), and the template engine runs
+# rich-js's bindings on 0.14 in every test tier, so a broken interface fails a
+# test, not a render. Delete this rule when a rich-js release admits 0.14.
 peerDependencyRules:
   allowedVersions:
-    '@promptctl/rich-js@0.30.0>@promptctl/go-template-js': '0.14.0'
+    '@promptctl/rich-js@0.33.0>@promptctl/go-template-js': '0.14.0'
 
 # Our own packages are trusted at publish time — exempt them from the
 # supply-chain release-age delay so a fresh release installs immediately.
@@ -33,12 +37,12 @@ minimumReleaseAgeExclude:
 patchedDependencies:
   '@formatjs/intl-datetimeformat@8.2.2': patches/@formatjs__intl-datetimeformat@8.2.2.patch
   '@promptctl/go-template-js@0.14.0': patches/@promptctl__go-template-js@0.14.0.patch
-  '@promptctl/rich-js@0.30.0': patches/@promptctl__rich-js@0.30.0.patch
+  '@promptctl/rich-js@0.33.0': patches/@promptctl__rich-js@0.33.0.patch
   hdr-histogram-js@3.0.1: patches/hdr-histogram-js@3.0.1.patch
   path-browserify@1.0.1: patches/path-browserify@1.0.1.patch
 
 # The patched Rich cell-width code owns the versioned grapheme rules.
 packageExtensions:
-  '@promptctl/rich-js@0.30.0':
+  '@promptctl/rich-js@0.33.0':
     dependencies:
       unicode-segmenter: 0.17.3
