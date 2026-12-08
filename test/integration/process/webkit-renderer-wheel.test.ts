@@ -1,3 +1,5 @@
+import { LOOP_NAMES } from "../../../src/themes";
+import { processes } from "../../../scripts/bench/visible-window/resources";
 import fs from "node:fs";
 import { createInterface } from "node:readline";
 import { SESSION_FILES } from "../../../src/daemon/foundations/session-files.js";
@@ -13,15 +15,20 @@ import { endpointOf } from "../../../scripts/lib/daemon/wire";
 import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
+import { glyphProbe, verifyGlyphPaint } from "../../helpers/webkit-glyph-paint";
 import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
 
 (process.platform === "darwin" ? test : test.skip)(
   "the visible WebKit wheel paints between host inputs and accepts a speed click",
   async () => {
+    const metrics = process.env.CANDYBAR_WINDOW_METRICS_DIR;
     const root = testDir("ccb-wheel-");
     const { bundle, assets, probe } = stagePanel(
       root,
-      fs.readFileSync("test/fixtures/webkit-wheel-probe.js", "utf8"),
+      [
+        fs.readFileSync("test/fixtures/webkit-wheel-probe.js", "utf8"),
+        glyphProbe(),
+      ].join("\n"),
     );
     fs.writeFileSync(
       path.join(assets, "fixture-terminal"),
@@ -108,7 +115,7 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
       await eventually(
         async () =>
           (await show(
-            `const el=Array.from(document.querySelectorAll('[role=button]')).find(e=>e.textContent.trim()===${JSON.stringify(text)});if(!el)return false;el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
+            `const el=opener.wheelButton(document,${JSON.stringify(text)});if(!el)return false;el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
           )) === true,
         () => "clickable " + text,
       );
@@ -144,8 +151,29 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
         ((await probe(marker, "", "geometry")) as { visible: boolean }).visible,
       () => "the live wheel panel to order above its reserved terminal cells",
     );
-    for (const label of ["🍫", "🎨 look •", "✨ effect", "☐ wheel"])
-      await click(label);
+    for (const label of ["🍫", "🎨 look •"]) await click(label);
+    await eventually(
+      async () =>
+        (await show(
+          "const bar=document.querySelector('main');return bar.textContent.includes('✨ effect') && bar.children.length >= 3 && parseFloat(getComputedStyle(bar).lineHeight) === 16 && bar.clientHeight >= bar.children.length * 16",
+        )) === true,
+      () =>
+        "a menu viewport tall enough to capture all three glyph fixture rows",
+    );
+    await show(
+      "await document.fonts.load(getComputedStyle(document.querySelector('main')).fontSize + ' Candybar Powerline', '\uE0B0'); await document.fonts.ready; return true",
+    );
+    const glyphs = await verifyGlyphPaint(
+      probe,
+      marker,
+      metrics ? { source: assets, destination: metrics } : undefined,
+    );
+    if (trace)
+      fs.writeFileSync(
+        path.join(trace, "glyphs.json"),
+        JSON.stringify(glyphs, null, 2),
+      );
+    for (const label of ["✨ effect", "☐ wheel"]) await click(label);
     await eventually(
       async () =>
         (await show(
@@ -171,46 +199,73 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
         ((await stats()) as WheelStats).samples >= initialSamples + 3,
       () => "the closed effect picker and three painted wheel samples",
     );
+    const lateCounters: { n: number; drawn: number }[] = [];
     const engines = async () => {
-      const snapshot = await windowStats(daemon.sockPath);
+      // The host reports a missed 100 ms public stats deadline. The same
+      // numbered renderer answer can still reach the relay after that.
+      const previous = Number(
+        await show("return opener.wheelCounterReply?.n ?? -1"),
+      );
+      let late: { n: number; drawn: number } | undefined;
+      const snapshot = await windowStats(daemon.sockPath, async (name) => {
+        if (name !== "wheel~webkit") return false;
+        const reply = (await show(
+          "return opener.wheelCounterReply ?? null",
+        )) as typeof late | null;
+        if (!reply || reply.n <= previous) return false;
+        late = reply;
+        lateCounters.push(reply);
+        return true;
+      });
       return {
+        rendererPids: snapshot.renderers.flatMap((renderer) =>
+          renderer.process.kind === "process"
+            ? [renderer.process.memory.pid]
+            : [],
+        ),
         pushed: snapshot.frameFeeds.pushed,
         feeds: snapshot.frameFeeds.subscribers,
         drawn: Object.fromEntries(
           snapshot.renderers.map((renderer) => {
             if (renderer.process.kind === "not-running")
               return [renderer.name, "stopped"];
-            if (renderer.stats.kind === "failed")
+            if (renderer.stats.kind === "failed") {
+              if (renderer.name === "wheel~webkit" && late)
+                return [renderer.name, late.drawn];
               throw Error(renderer.name + ": " + renderer.stats.reason);
+            }
             return [renderer.name, renderer.stats.value.framesDrawn];
           }),
         ),
       };
     };
-    const enginesBefore = await engines();
-    const observed = (await show(`
+    const observePaint = async (ms: number) =>
+      (await show(`
         const main=document.querySelector("main"), children=[...main.querySelectorAll("[data-run]")];
         const mutations=[];const watch=new MutationObserver(records=>mutations.push(...records));
         watch.observe(main,{childList:true,attributes:true,characterData:true,subtree:true});
-        const start=structuredClone(opener.wheelStats), began=performance.now();
-        await new Promise(resolve=>setTimeout(resolve,350));
-        const fixedWindow={ms:performance.now()-began,samples:opener.wheelStats.samples-start.samples};
+        const start=structuredClone(opener.wheelStats);
+        const t=performance.now();
+        await new Promise(resolve=>setTimeout(resolve,${ms}));
+        const fixedWindow={ms:performance.now()-t,samples:opener.wheelStats.samples-start.samples};
         while (opener.wheelStats.samples - start.samples < 3)
           await new Promise(resolve=>requestAnimationFrame(resolve));
-        const elapsedMs=performance.now()-began;
+        const durationMs=performance.now()-t;
         watch.disconnect();
-        return {start,end:structuredClone(opener.wheelStats),fixedWindow,elapsedMs,added:mutations.reduce((n,r)=>n+r.addedNodes.length,0),
+        return {start,end:structuredClone(opener.wheelStats),fixedWindow,durationMs,added:mutations.reduce((n,r)=>n+r.addedNodes.length,0),
           attributes:mutations.filter(r=>r.type==="attributes").length,
           retained:children.every(node=>node.isConnected), view:main.className};`)) as {
-      start: WheelStats;
-      end: WheelStats;
-      fixedWindow: { ms: number; samples: number };
-      elapsedMs: number;
-      added: number;
-      attributes: number;
-      retained: boolean;
-      view: string;
-    };
+        start: WheelStats;
+        end: WheelStats;
+        durationMs: number;
+        fixedWindow: { ms: number; samples: number };
+        added: number;
+        attributes: number;
+        retained: boolean;
+        view: string;
+      };
+    const enginesBefore = await engines();
+    const observed = await observePaint(350);
     const enginesAfter = await engines();
     expect(enginesBefore.drawn["wheel~webkit"]).toEqual(expect.any(Number));
     expect(enginesBefore.feeds).toBe(0);
@@ -221,7 +276,8 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
       width: number;
     };
     expect(windowInfo.visible).toBe(true);
-    if (trace) {
+    const recordVisibleFrames = async (file: string) => {
+      if (!trace) return;
       const capture = spawn(
         path.join(root, "bin/cc-candybar-window"),
         ["capture", String(windowInfo.number)],
@@ -252,48 +308,42 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
               throw new Error("compositor trace: " + failure);
             return hashes.size >= 8;
           },
-          () => "eight distinct visible color samples from the wheel",
+          () => `eight distinct visible color samples for ${file}`,
         );
       } finally {
         capture.stdin.end();
         await finished;
-        fs.writeFileSync(
-          path.join(trace, "visible.jsonl"),
-          lines.join("\n") + "\n",
-        );
+        fs.writeFileSync(path.join(trace, file), lines.join("\n") + "\n");
       }
-    }
+    };
+    await recordVisibleFrames("visible.jsonl");
     let pixelError: number;
-    await show("opener.wheelFreeze.active=true; return true");
+    await show(
+      "opener.wheelFreeze.active=true; await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))); return true",
+    );
     try {
       await probe(marker, "", "painted");
-      await show(`const bar=document.querySelector("main"), ref=bar.cloneNode(false);
-            ref.className=""; ref.id="reference";ref.style.position="absolute";ref.style.inset="0";ref.style.zIndex="10";
-            for(const row of opener.wheelFreeze.rows){
-              const line=document.createElement("div");line.className="row";
-              for(const run of row.runs){
-                const span=document.createElement("span");span.textContent=run.text;
-                const attrs=run.attrs??[], reverse=attrs.includes("reverse");
-                span.className=attrs.join(" ");span.style.color=reverse?(run.bg??"Canvas"):(run.fg??"CanvasText");
-                span.style.backgroundColor=reverse?(run.fg??"CanvasText"):(run.bg??"transparent");
-                span.style.textDecorationLine=[run.underline&&"underline",attrs.includes("strike")&&"line-through",attrs.includes("overline")&&"overline"].filter(Boolean).join(" ");
-                if(run.underline) {span.style.textDecorationStyle=({single:"solid",curly:"wavy"})[run.underline]??run.underline;span.style.textDecorationColor=run.underlineColor??"";}
-                line.append(span);
-              }
-              ref.append(line);
-            }
-            document.body.append(ref);return !!ref.clientHeight;`);
+      const observedRows = await show(
+        `window.wheelReference=opener.CandybarGlyphFixture.reference(document.querySelector("main"),opener.wheelFreeze.rows);return wheelReference.observed`,
+      );
       pixelError = (await probe(marker, "", "reference")) as number;
-      expect(pixelError).toBeLessThan(0.01);
-      if (trace)
+      for (const destination of [trace, metrics]) {
+        if (!destination) continue;
+        fs.mkdirSync(destination, { recursive: true });
+        fs.writeFileSync(
+          path.join(destination, "wheel-reference.json"),
+          JSON.stringify({ meanRgbError: pixelError, rows: observedRows }),
+        );
         for (const name of ["painted", "reference"])
           fs.copyFileSync(
             path.join(assets, name + ".png"),
-            path.join(trace, name + ".png"),
+            path.join(destination, name + ".png"),
           );
+      }
+      expect(pixelError).toBeLessThan(0.01);
     } finally {
       await show(
-        "document.querySelector('#reference')?.remove();opener.wheelFreeze.active=false;return true",
+        "window.wheelReference?.close();opener.wheelFreeze.active=false;return true",
       );
     }
     expect(observed.end.samples - observed.start.samples).toBeGreaterThan(2);
@@ -303,6 +353,9 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
       attributes: 0,
       retained: true,
     });
+    expect(observed.end.paletteWrites - observed.start.paletteWrites).toBe(
+      2 * (observed.end.samples - observed.start.samples),
+    );
     expect(observed.end.views - observed.start.views).toBe(0);
     expect(observed.end.frames - observed.start.frames).toBe(0);
     expect(observed.end.frameBytes - observed.start.frameBytes).toBe(0);
@@ -341,6 +394,108 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
       async () => ((await stats()) as WheelStats).samples > afterSpeed + 2,
       () => "the moving wheel after the speed change",
     );
+    // Each picker press must preserve authored order in the accepted host
+    // setting. Close the picker before sampling the fully stacked Look menu.
+    const ordered = ["wheel"];
+    await click("✨ effect");
+    // The speed press already committed. A release (and its compatibility
+    // click) landing on a newly exposed loop cannot activate that target.
+    const afterOpening = ((await stats()) as WheelStats).activations;
+    await eventually(
+      async () =>
+        (await show(`
+      const next=opener.wheelButton(document,"☐ sparkle");
+      if(!next)return false;
+      next.dispatchEvent(new PointerEvent("pointerup",{bubbles:true,button:0}));
+      next.dispatchEvent(new MouseEvent("click",{bubbles:true,button:0})); return true;`)) ===
+        true,
+      () => "a release on a different control after revision",
+    );
+    expect(((await stats()) as WheelStats).activations).toBe(afterOpening);
+    for (const loop of LOOP_NAMES.filter((name) => name !== "wheel")) {
+      await click("☐ " + loop);
+      ordered.push(loop);
+      const selected = "☑ " + ordered.length + " " + loop;
+      await eventually(
+        async () =>
+          (await show(
+            `return Boolean(opener.wheelButton(document,${JSON.stringify(selected)}))`,
+          )) === true,
+        () => "accepted " + selected,
+      );
+    }
+    const stack = () =>
+      picksOf(readSessionConfig(fs.readFileSync(configFile, "utf8"))).get(
+        "effect",
+      );
+    await eventually(
+      () => stack() === ordered.join("+"),
+      () => "the persisted seven-loop stack in authored order",
+    );
+    await click("✨ effect");
+    const stackStart = ((await stats()) as WheelStats).samples;
+    await eventually(
+      async () =>
+        (await show(
+          "return !!document.querySelector('main.painted') && !document.body.textContent.includes('☑ 1 wheel') && document.body.textContent.includes('local display')",
+        )) === true && ((await stats()) as WheelStats).samples > stackStart + 2,
+      () => "the local spinner and seven painted loops",
+    );
+    const stackHost = await engines();
+    const hostProcesses = [daemon.child.pid!, ...stackHost.rendererPids];
+    const services = metrics
+      ? ((await probe(marker, "", "processes")) as Partial<
+          Record<"content" | "gpu" | "network", number>
+        >)
+      : {};
+    const measured = [
+      ...new Set([...hostProcesses, ...Object.values(services)]),
+    ];
+    const usage = async () =>
+      (await processes(measured)).filter(
+        (row) => measured.includes(row.pid) || row.name === "WindowServer",
+      );
+    const beforeCpu = metrics ? await usage() : undefined;
+    const all = await observePaint(metrics ? 2000 : 350);
+    const afterCpu = metrics ? await usage() : undefined;
+    expect(await engines()).toEqual(stackHost);
+    expect(all).toMatchObject({ added: 0, attributes: 0, retained: true });
+    expect(all.end.paletteWrites - all.start.paletteWrites).toBe(
+      2 * (all.end.samples - all.start.samples),
+    );
+    expect(all.end.samples - all.start.samples).toBeGreaterThan(2);
+    expect(all.end.changed - all.start.changed).toBeGreaterThan(0);
+    expect(all.end.views - all.start.views).toBe(0);
+    expect(all.end.frames - all.start.frames).toBe(0);
+    expect(all.end.frameBytes - all.start.frameBytes).toBe(0);
+    if (metrics) {
+      fs.mkdirSync(metrics, { recursive: true });
+      fs.writeFileSync(
+        path.join(metrics, "catalogue.json"),
+        JSON.stringify(
+          {
+            ordered,
+            hostProcesses,
+            webKitServices: services,
+            sharedServices: ["gpu", "network", "WindowServer"],
+            unobservedServices: ["content", "gpu", "network"].filter(
+              (key) => !(key in services),
+            ),
+            beforeCpu,
+            afterCpu,
+            sample: all,
+            engines: stackHost,
+            lateCounters,
+            glyphs,
+            sampleClock: "WebKit local paint",
+            cpuClock: "process accumulators in milliseconds",
+          },
+          null,
+          2,
+        ),
+      );
+    }
+    await recordVisibleFrames("stack-visible.jsonl");
     tty("split-window", "-d", "-h", "-l", "62", "-t", match[2]!, "sleep 900");
     const columns = Number(
       tty("display-message", "-p", "-t", match[2]!, "#{pane_width}"),
@@ -398,6 +553,22 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
           2,
         ),
       );
+    const attachment = () =>
+      show(
+        `return opener.testAttachments.get(${JSON.stringify(marker)}).attachment`,
+      );
+    const beforeLoss = await attachment();
+    expect(await probe(marker, "", "close")).toBe(true);
+    await eventually(
+      async () => (await attachment()) !== beforeLoss,
+      () => "a fresh window attachment with the seven-loop selection",
+    );
+    expect(stack()).toBe(ordered.join("+"));
+    const beforeRecovery = ((await stats()) as WheelStats).samples;
+    await eventually(
+      async () => ((await stats()) as WheelStats).samples > beforeRecovery + 2,
+      () => "local paints in the replacement window",
+    );
     completed = true;
   },
   120000,
@@ -406,6 +577,7 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
 interface WheelStats {
   readonly views: number;
   readonly samples: number;
+  paletteWrites: number;
   readonly changed: number;
   readonly activations: number;
   readonly frames: number;

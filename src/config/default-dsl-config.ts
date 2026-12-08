@@ -37,6 +37,11 @@ import { BUNDLED_THEME_DEFAULTS } from "./bundled-theme-defaults.js";
 import { quickActions } from "./quick-actions.js";
 import { commandTray } from "./command-tray.js";
 import { autocompactControl } from "./autocompact-control.js";
+import {
+  commitSeconds,
+  commitAgeLabel,
+  formatCommitAge,
+} from "./commit-age.js";
 import { formatTokenCount } from "./format-token-count.js";
 // [LAW:one-source-of-truth] The contrast floor coloured text is held to is the
 // same one the renderer holds chosen text to (textOn).
@@ -339,8 +344,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     "git.timeSinceCommit": {
       kind: "template",
       type: "number",
-      template:
-        "{{ if gt .git.committedAt 0 }}{{ sub (int (unixEpoch now)) .git.committedAt }}{{ else }}0{{ end }}",
+      template: commitSeconds,
     },
     // The palette role each git fact is painted in — data a user overrides one
     // fact at a time (`"git.color.behind": { kind: "literal", value: "error" }`).
@@ -1535,8 +1539,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       '{{ if and .settings.upstream (ne .git.upstream "") }} [{{ .git.upstream }}{{ template "gitAheadBehind" . }}]{{ end }}',
     gitStash:
       '{{ if and .settings.stash (gt .git.stash 0) }} {{ template "gitPaint" (dict "color" .git.color.stash "text" (printf "(%v stashed)" .git.stash)) }}{{ end }}',
-    gitAge:
-      '{{ $age := .git.timeSinceCommit }}{{ if and .settings.age (gt $age 0) }} ◷ {{ template "formatTimeSince" $age }}{{ end }}',
+    gitAge: commitAgeLabel,
 
     // Cost: under a cent reads "<$0.01"; otherwise "$" + two decimals. (Null is
     // unrepresentable through the var-system — type:number with a numeric default
@@ -1613,12 +1616,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     // Compact "since" stamp: <1m → "Ns"; then floored m/h/d/w. `div` truncates
     // exactly like Math.floor here (seconds ≥ 0). Used by the git segment's
     // time-since-commit affordance — verbatim seconds under a minute.
-    formatTimeSince:
-      "{{ if lt . 60 }}{{ . }}s" +
-      "{{ else if lt . 3600 }}{{ div . 60 }}m" +
-      "{{ else if lt . 86400 }}{{ div . 3600 }}h" +
-      "{{ else if lt . 604800 }}{{ div . 86400 }}d" +
-      "{{ else }}{{ div . 604800 }}w{{ end }}",
+    formatTimeSince: formatCommitAge,
     // Elapsed duration: <1m toFixed(0)+s; <1h (/60).toFixed(0)+m; <1d
     // (/3600).toFixed(1)+h; else (/86400).toFixed(1)+d. printf rounds (not
     // truncates), reproducing toFixed.

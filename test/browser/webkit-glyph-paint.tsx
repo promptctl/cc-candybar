@@ -1,0 +1,143 @@
+// Test entry bundled into the private WebKit fixture. Exercise the same React
+// rows and measured painter as the visible panel at controlled effect instants.
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { FrameRows } from "../../src/window-app/rows";
+import { preparePalette } from "../../src/window-app/paint";
+import type { PanelPaint } from "../../src/bar-window/page-engine";
+
+export async function mount(panel: Document, initial: PanelPaint) {
+  // Named CSS canvases belong to a document. A second painter in the live
+  // panel's document would overwrite its images while either bar animates.
+  const fixture = panel.createElement("iframe");
+  Object.assign(fixture.style, {
+    position: "fixed",
+    inset: "0",
+    width: "100%",
+    height: "100%",
+    border: "0",
+  });
+  panel.body.append(fixture);
+  const doc = fixture.contentDocument!;
+  const style = panel.defaultView!.getComputedStyle(
+    panel.querySelector("main")!,
+  );
+  const sourceSheet = panel.querySelector<HTMLLinkElement>(
+    'link[rel="stylesheet"]',
+  )!;
+  const sheet = doc.createElement("link");
+  sheet.rel = "stylesheet";
+  sheet.href = sourceSheet.href;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      sheet.onload = () => resolve();
+      sheet.onerror = () =>
+        reject(Error("Glyph fixture could not load the panel stylesheet"));
+      doc.head.append(sheet);
+    });
+    await doc.fonts.load(style.fontSize + " Candybar Powerline", "\uE0B0");
+    await doc.fonts.ready;
+    return mountRows(doc, initial, style, () => fixture.remove());
+  } catch (error) {
+    fixture.remove();
+    throw error;
+  }
+}
+
+function mountRows(
+  doc: Document,
+  initial: PanelPaint,
+  style: CSSStyleDeclaration,
+  remove: () => void,
+) {
+  const bar = doc.createElement("main");
+  Object.assign(bar.style, {
+    position: "fixed",
+    inset: "0",
+    fontSize: style.fontSize,
+    lineHeight: style.lineHeight,
+  });
+  doc.body.append(bar);
+  const root = createRoot(bar);
+  const render = (view: PanelPaint, paintable: boolean) =>
+    flushSync(() =>
+      root.render(<FrameRows rows={view.rows} paintable={paintable} />),
+    );
+  render(initial, true);
+  const viewport = bar.getBoundingClientRect();
+  const lastRow = bar.lastElementChild?.getBoundingClientRect();
+  if (!lastRow || lastRow.height <= 0 || lastRow.bottom > viewport.bottom + 0.5)
+    throw Error("Glyph fixture rows extend outside the visible panel");
+  const palette = preparePalette(
+    bar,
+    initial,
+    doc.defaultView!.devicePixelRatio,
+  );
+  if (!palette) throw Error("Glyph fixture did not measure its initial rows");
+  const buttons = Array.from(
+    bar.querySelectorAll<HTMLElement>("[role=button]"),
+  );
+  const targets = () =>
+    buttons.map((el) => {
+      const rect = el.getBoundingClientRect();
+      return [el.dataset.action, rect.x, rect.width];
+    });
+  const before = targets();
+  return {
+    paint(next: PanelPaint) {
+      const observer = new MutationObserver(() => {});
+      observer.observe(bar, { childList: true, subtree: true });
+      try {
+        const painted = palette.paint(next);
+        const added = observer
+          .takeRecords()
+          .reduce((sum, record) => sum + record.addedNodes.length, 0);
+        return {
+          painted,
+          added,
+          retained: buttons.length > 0 && buttons.every((el) => el.isConnected),
+          before,
+          after: targets(),
+          text: bar.textContent,
+        };
+      } finally {
+        observer.disconnect();
+      }
+    },
+    reference(next: PanelPaint) {
+      palette.restore();
+      render(next, false);
+    },
+    close() {
+      root.unmount();
+      remove();
+    },
+  };
+}
+
+// [LAW:one-source-of-truth] Compare a frozen paint to the production styled
+// rows at that same instant, in the same document and measured font.
+export function reference(source: HTMLElement, rows: PanelPaint["rows"]) {
+  const copy = source.cloneNode(false) as HTMLElement;
+  copy.className = "";
+  Object.assign(copy.style, { position: "absolute", inset: "0", zIndex: "10" });
+  source.ownerDocument.body.append(copy);
+  const root = createRoot(copy);
+  flushSync(() => root.render(<FrameRows rows={rows} />));
+  const geometry = (bar: HTMLElement) =>
+    [...bar.children].map((row) => ({
+      height: row.getBoundingClientRect().height,
+      runs: [...row.children].map((run) => ({
+        text: run.textContent,
+        x: run.getBoundingClientRect().x,
+        width: run.getBoundingClientRect().width,
+      })),
+    }));
+  return {
+    observed: { painted: geometry(source), reference: geometry(copy) },
+    close() {
+      root.unmount();
+      copy.remove();
+    },
+  };
+}

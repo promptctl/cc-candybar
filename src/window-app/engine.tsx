@@ -61,7 +61,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let pending = false;
       let paint: ReturnType<typeof preparePalette>;
       function installPalette() {
-        bar.classList.remove("painted");
+        paint?.restore();
+        paint = undefined;
         paint =
           visible && displayed?.sample
             ? preparePalette(bar, displayed, child.devicePixelRatio)
@@ -75,6 +76,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         animation = timer = undefined;
       }
       function refresh() {
+        paint?.restore();
+        paint = undefined;
         const next = sample();
         flushSync(() => runInAction(() => model.set(next)));
       }
@@ -84,7 +87,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         const tick = () => {
           if (pending) return;
           const frame = paint && displayed?.sample?.();
-          if (frame && paint?.(frame)) animate(frame.nextChangeMs);
+          if (frame && paint?.paint(frame)) animate(frame.nextChangeMs);
           else refresh();
         };
         const onDisplay = () => {

@@ -1,3 +1,4 @@
+import { cellLen } from "@promptctl/rich-js";
 import type { PanelPaint } from "../bar-window/page-engine.js";
 
 export type Run = PanelPaint["rows"][number]["runs"][number];
@@ -18,14 +19,14 @@ const nativeEmoji = /[\p{Emoji_Presentation}\uFE0F\u20E3]/u;
 // Leave multi-code-point emoji to the font rasterizer. Clipping a single
 // foreground paint to the entire glyph would flatten its original colors.
 export function glyphs(value: string) {
-  const pieces: Array<{ text: string; emoji: boolean; offset: number }> = [];
-  for (const { segment, index } of clusters.segment(value)) {
-    const emoji = nativeEmoji.test(segment) && !segment.includes("\uFE0E");
-    const last = pieces.at(-1);
-    if (last && last.emoji === emoji) last.text += segment;
-    else pieces.push({ text: segment, emoji, offset: index });
-  }
-  return pieces;
+  return Array.from(
+    clusters.segment(value),
+    ({ segment: text, index: offset }) => ({
+      text,
+      offset,
+      emoji: nativeEmoji.test(text) && !text.includes("\uFE0E"),
+    }),
+  );
 }
 
 type CanvasDocument = Document & {
@@ -38,15 +39,74 @@ type CanvasDocument = Document & {
 };
 
 interface PlacedRun {
+  readonly top: number;
+  readonly bottom: number;
   readonly until: number;
   readonly run: Run;
 }
 interface PlacedRow {
-  readonly text: string;
-  readonly boundaries: ReadonlyMap<number, number>;
+  text: string;
+  columns: ReadonlyMap<number, number>;
+  readonly edges: number[];
+  readonly slots: readonly GlyphSlot[];
   readonly runs: readonly PlacedRun[];
   readonly top: number;
   readonly bottom: number;
+}
+
+interface GlyphSlot {
+  readonly node: Text;
+  readonly element: HTMLElement;
+  readonly original: string;
+  readonly until: number;
+  readonly emoji: boolean;
+}
+
+// A changed glyph in these Unicode blocks can change the visual order of its
+// neighbours. Let WebKit lay that line out again before retaining coordinates.
+// The block ranges are deliberately conservative for historical RTL scripts.
+const mayReorder =
+  /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff\u{10800}-\u{10fff}\u{1e800}-\u{1efff}\p{Bidi_Control}]/u;
+
+// [LAW:one-source-of-truth] Glyph effects preserve terminal columns. UTF-16
+// offsets can change when one wide glyph is replaced by two ASCII glyphs.
+function updateText(row: PlacedRow, text: string): boolean {
+  if (row.text === text) return true;
+  if (mayReorder.test(text)) return false;
+  const next = glyphs(text);
+  const columns = new Map<number, number>([[0, 0]]);
+  const values = row.slots.map(() => ({ text: "", emoji: false }));
+  let column = 0,
+    index = 0,
+    runIndex = 0;
+  for (const glyph of next) {
+    while (index < row.slots.length && row.slots[index]!.until <= column)
+      index++;
+    const slot = values[index];
+    if (!slot) return false;
+    if (slot.text && slot.emoji !== glyph.emoji) return false;
+    slot.text += glyph.text;
+    slot.emoji = glyph.emoji;
+    while (row.runs[runIndex] && row.runs[runIndex]!.until <= column)
+      runIndex++;
+    column += cellLen(glyph.text);
+    // A wide glyph spanning two separate DOM runs cannot keep both their
+    // backgrounds and the font's native advance. Reconcile their new runs.
+    const run = row.runs[runIndex];
+    if (!run || column > run.until) return false;
+    columns.set(glyph.offset + glyph.text.length, column);
+  }
+  if (column !== row.edges.length - 1) return false;
+  for (const [i, value] of values.entries()) {
+    const slot = row.slots[i]!;
+    if (slot.node.data === value.text) continue;
+    slot.node.data = value.text;
+    if (slot.element.classList.contains("paint-emoji") !== value.emoji)
+      slot.element.classList.toggle("paint-emoji", value.emoji);
+  }
+  row.text = text;
+  row.columns = columns;
+  return true;
 }
 
 function measure(
@@ -57,48 +117,89 @@ function measure(
   const base = bar.getBoundingClientRect();
   const placed: PlacedRow[] = [];
   const range = doc.createRange();
-  const offsets: Array<{ element: HTMLElement; x: number; y: number }> = [];
+  const positions: Array<{ element: HTMLElement; x: number; y: number }> = [];
+  const offsets: Array<{
+    element: HTMLElement;
+    x: number;
+    y: number;
+    width: number;
+  }> = [];
   for (const [y, row] of source.entries()) {
+    if (row.runs.some((run) => mayReorder.test(run.text))) return;
     const line = bar.children[y];
     if (!line || line.children.length !== row.runs.length) return;
     const rect = line.getBoundingClientRect();
-    const boundaries = new Map<number, number>();
+    positions.push({
+      element: line as HTMLElement,
+      x: base.left - rect.left,
+      y: base.top - rect.top,
+    });
+    const edges: number[] = [];
+    const columns = new Map<number, number>([[0, 0]]);
+    const slots: GlyphSlot[] = [];
+    let column = 0;
     const runs: PlacedRun[] = [];
     let text = "";
     for (const [x, run] of row.runs.entries()) {
       const element = line.children[x] as HTMLElement;
       const box = element.getBoundingClientRect();
-      offsets.push({ element, x: base.left - box.left, y: base.top - box.top });
-      const nodes = doc.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      let node: Node | null;
-      while ((node = nodes.nextNode())) {
-        const content = node.textContent ?? "";
-        for (const { segment, index } of clusters.segment(content)) {
-          range.setStart(node, index);
-          range.setEnd(node, index + segment.length);
-          const cell = range.getBoundingClientRect();
-          const start = text.length + index;
-          const left = cell.left - base.left;
-          const prior = boundaries.get(start);
-          // Bidirectional text can put adjacent logical cells far apart.
-          // The normal WebKit text draw handles that geometry.
-          if (prior !== undefined && Math.abs(prior - left) > 1) return;
-          boundaries.set(start, left);
-          boundaries.set(start + segment.length, cell.right - base.left);
-        }
-        text += content;
+      offsets.push({
+        element,
+        x: base.left - box.left,
+        y: base.top - box.top,
+        width: box.width,
+      });
+      for (const slot of element.querySelectorAll<HTMLElement>(
+        ".paint-glyph",
+      )) {
+        const node = slot.firstChild as Text | null;
+        if (!node || node.nodeType !== Node.TEXT_NODE) return;
+        const original = node.data;
+        const width = cellLen(original);
+        if (width < 1) return;
+        range.selectNodeContents(slot);
+        const cell = range.getBoundingClientRect();
+        const left = cell.left - base.left,
+          right = cell.right - base.left;
+        const prior = edges[column];
+        if (prior !== undefined && Math.abs(prior - left) > 1) return;
+        // The continuation of a wide character can show two narrow glyphs.
+        for (let n = 0; n <= width; n++)
+          edges[column + n] = left + ((right - left) * n) / width;
+        column += width;
+        text += original;
+        columns.set(text.length, column);
+        slots.push({
+          node,
+          element: slot,
+          original,
+          emoji: slot.classList.contains("paint-emoji"),
+          until: column,
+        });
       }
-      runs.push({ until: text.length, run });
+      runs.push({
+        until: column,
+        run,
+        top: box.top - base.top,
+        bottom: box.bottom - base.top,
+      });
     }
     placed.push({
       text,
       runs,
-      boundaries,
+      columns,
+      edges,
+      slots,
       top: rect.top - base.top,
       bottom: rect.bottom - base.top,
     });
   }
-  for (const { element, x, y } of offsets) {
+  for (const { element, x, y } of positions) {
+    element.style.setProperty("--row-x", x + "px");
+    element.style.setProperty("--row-y", y + "px");
+  }
+  for (const { element, x, y, width } of offsets) {
+    element.style.setProperty("--palette-width", width + "px");
     element.style.setProperty("--palette-x", x + "px");
     element.style.setProperty("--palette-y", y + "px");
   }
@@ -126,18 +227,31 @@ export function preparePalette(
   if (!doc.getCSSCanvasContext || !width || !height) return;
   const rows = measure(bar, view.rows);
   if (!rows) return;
-  const canvas = (name: string) =>
-    doc.getCSSCanvasContext!(
+  const pixelsWide = Math.ceil(width * scale),
+    pixelsHigh = Math.ceil(height * scale);
+  function layer(name: string) {
+    const canvas = doc.createElement("canvas");
+    canvas.width = pixelsWide;
+    canvas.height = pixelsHigh;
+    const ink = canvas.getContext("2d");
+    const displayed = doc.getCSSCanvasContext!(
       "2d",
       name,
-      Math.ceil(width * scale),
-      Math.ceil(height * scale),
+      pixelsWide,
+      pixelsHigh,
     );
-  const ink = canvas("candybar-ink");
-  const paper = canvas("candybar-paper");
-  if (!ink || !paper) return;
-  ink.setTransform(scale, 0, 0, scale, 0, 0);
-  paper.setTransform(scale, 0, 0, scale, 0, 0);
+    if (!ink || !displayed) return;
+    ink.setTransform(scale, 0, 0, scale, 0, 0);
+    displayed.globalCompositeOperation = "copy";
+    return { ink, publish: () => displayed.drawImage(canvas, 0, 0) };
+  }
+  // A write to a named CSS canvas invalidates the elements using its image.
+  // Build the complete palette offscreen before publishing it to those runs.
+  const foreground = layer("candybar-ink"),
+    background = layer("candybar-paper");
+  if (!foreground || !background) return;
+  const ink = foreground.ink,
+    paper = background.ink;
   bar.style.setProperty("--palette-size", width + "px " + height + "px");
   const defaults = bar.ownerDocument.defaultView!.getComputedStyle(bar);
   const defaultInk = defaults.color,
@@ -157,6 +271,8 @@ export function preparePalette(
     ink.clearRect(0, 0, width, height);
     for (const [y, row] of next.rows.entries()) {
       const position = rows[y]!;
+      if (!updateText(position, row.runs.map((run) => run.text).join("")))
+        return false;
       let offset = 0,
         index = 0;
       const top = snap(position.top),
@@ -164,16 +280,17 @@ export function preparePalette(
       for (const run of row.runs) {
         if (!run.text) continue;
         const end = offset + run.text.length;
-        const left = position.boundaries.get(offset),
-          right = position.boundaries.get(end);
-        if (
-          left === undefined ||
-          right === undefined ||
-          !position.text.startsWith(run.text, offset)
-        )
-          return false;
-        while (position.runs[index] && position.runs[index]!.until <= offset)
+        const from = position.columns.get(offset),
+          to = position.columns.get(end);
+        if (from === undefined || to === undefined) return false;
+        const left = position.edges[from]!,
+          right = position.edges[to]!;
+        while (position.runs[index] && position.runs[index]!.until <= from)
           index++;
+        const { color, backgroundColor } = runColors(run);
+        if (backgroundColor !== "transparent")
+          paper.fillStyle = resolve(backgroundColor);
+        let paperFrom = from;
         for (let i = index; i < position.runs.length; i++) {
           const placed = position.runs[i]!;
           if (!sameGlyphStyle(run, placed.run)) return false;
@@ -187,24 +304,47 @@ export function preparePalette(
             runColors(run).color !== runColors(placed.run).color
           )
             return false;
-          if (placed.until >= end) break;
+          const paperTo = Math.min(placed.until, to);
+          if (backgroundColor !== "transparent") {
+            const x = snap(position.edges[paperFrom]!);
+            const y = snap(Math.max(placed.top, position.top));
+            paper.fillRect(
+              x,
+              y,
+              snap(position.edges[paperTo]!) - x,
+              snap(Math.min(placed.bottom, position.bottom)) - y,
+            );
+          }
+          paperFrom = paperTo;
+          if (placed.until >= to) break;
         }
-        const { color, backgroundColor } = runColors(run);
         const x = snap(left),
           w = snap(right) - x;
-        if (backgroundColor !== "transparent") {
-          paper.fillStyle = resolve(backgroundColor);
-          paper.fillRect(x, top, w, height);
-        }
         ink.fillStyle = resolve(color);
         ink.fillRect(x, top, w, height);
         offset = end;
       }
       if (offset !== position.text.length) return false;
     }
+    background.publish();
+    foreground.publish();
     return true;
   };
   if (!paint(view)) return;
   bar.classList.add("painted");
-  return paint;
+  return {
+    paint,
+    restore() {
+      // React owns the semantic tree. Give it its last committed text before
+      // reconciliation or measurement, including glyphs whose strings it will reuse.
+      for (const row of rows)
+        for (const slot of row.slots) {
+          if (slot.node.data === slot.original) continue;
+          slot.node.data = slot.original;
+          if (slot.element.classList.contains("paint-emoji") !== slot.emoji)
+            slot.element.classList.toggle("paint-emoji", slot.emoji);
+        }
+      bar.classList.remove("painted");
+    },
+  };
 }

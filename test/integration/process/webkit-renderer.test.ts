@@ -99,7 +99,23 @@ import { eventually, testDir } from "../../helpers/test-end";
       }
     };
     const parity = async (sid: string) => {
-      const expected = await reference(sid);
+      const frame = await reference(sid);
+      // The subscription draws its capped frame rate. The direct panel reports
+      // its local display clock at the same spot, in the same style.
+      let badges = 0;
+      const expected = frame.map((row) => ({
+        ...row,
+        runs: row.runs.flatMap((run, index, runs) => {
+          if (/^≤\d+$/.test(run.text) && runs[index + 1]?.text === " fps") {
+            badges++;
+            return [{ ...run, text: "display" }];
+          }
+          if (run.text === " fps" && /^≤\d+$/.test(runs[index - 1]?.text ?? ""))
+            return [];
+          return [run];
+        }),
+      }));
+      expect(badges).toBe(1);
       // Normalize CSS colours with the same WebKit CSSOM that reads both
       // sides. Compare every projected glyph, action, style and attribute.
       const old = await probe(

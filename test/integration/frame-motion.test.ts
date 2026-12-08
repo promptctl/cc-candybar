@@ -118,6 +118,15 @@ describe("a drawn frame says when it next changes, on the wall clock", () => {
     expect(nextOf("still")).toBe(Infinity);
   });
 
+  test("countdown, age and ETA schedule their next displayed number on wall time", () => {
+    expect(nextOf(`{{ minutesUntilReset ${AT + 30} }}`)).toBeCloseTo(AT + 0.001, 6);
+    expect(nextOf(`{{ minutesUntilReset ${AT + 29} }}`)).toBe(Infinity);
+    expect(nextOf(`{{ elapsedSeconds ${AT - 90} }}`)).toBe(AT + 1);
+    expect(nextOf(`{{ etaMinutes 50 ${AT + 290 * 60} 300 }}`)).toBe(AT + 30);
+    expect(nextOf(`{{ etaMinutes 50 ${AT + 299 * 60} 300 }}`)).toBe(AT + 4 * 60);
+    expect(nextOf(`{{ etaMinutes 0 ${AT + 290 * 60} 300 }}`)).toBe(Infinity);
+  });
+
   test("a template's frames turn at their beat, and at the session's speed", () => {
     expect(nextOf('{{ frames 1 "a" 1 "b" }}')).toBe(AT + 1);
     expect(

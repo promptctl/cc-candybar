@@ -8,9 +8,12 @@ const tally = {
   frames: 0,
   frameBytes: 0,
   activations: 0,
+  paletteWrites: 0,
   commands: {},
 };
 Object.defineProperty(window, "wheelStats", { value: tally });
+let counterReply;
+Object.defineProperty(window, "wheelCounterReply", { get: () => counterReply });
 let retainedPaint;
 const freeze = {
   active: false,
@@ -19,6 +22,29 @@ const freeze = {
   },
 };
 Object.defineProperty(window, "wheelFreeze", { value: freeze });
+const createPanel = window.open.bind(window);
+window.open = (...args) => {
+  const panel = createPanel(...args);
+  if (!panel) return panel;
+  const doc = panel.document;
+  const getCanvas = doc.getCSSCanvasContext.bind(doc);
+  const observed = new WeakSet();
+  doc.getCSSCanvasContext = (...args) => {
+    const context = getCanvas(...args);
+    if (context && !observed.has(context)) {
+      observed.add(context);
+      for (const method of ["fillRect", "clearRect", "drawImage"]) {
+        const write = context[method].bind(context);
+        context[method] = (...args) => {
+          tally.paletteWrites++;
+          return write(...args);
+        };
+      }
+    }
+    return context;
+  };
+  return panel;
+};
 const original = window.CandybarRenderer;
 window.CandybarRenderer = {
   ...original,
@@ -27,6 +53,12 @@ window.CandybarRenderer = {
       ...ports,
       send(line) {
         const message = JSON.parse(line);
+        const reply = message.output?.reply;
+        if (reply?.kind === "stats")
+          counterReply = {
+            n: message.n,
+            drawn: reply.stats.framesDrawn,
+          };
         for (const frame of message.output?.frames ?? []) {
           tally.frames++;
           tally.frameBytes += new TextEncoder().encode(
@@ -80,4 +112,20 @@ window.receiveWindow = (message) => {
     ).length;
   }
   return pageInput(message);
+};
+
+// A single clickable label can cross many differently colored rich runs.
+// Locate the visible label in its row and press the run under its middle.
+window.wheelButton = (doc, label) => {
+  for (const row of doc.querySelectorAll("main .row")) {
+    const start = row.textContent.indexOf(label);
+    if (start < 0) continue;
+    const at = start + Math.floor(label.length / 2);
+    let end = 0;
+    for (const run of row.children) {
+      end += run.textContent.length;
+      if (end > at) return run.matches('[role="button"]') ? run : null;
+    }
+  }
+  return null;
 };

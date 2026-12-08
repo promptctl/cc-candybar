@@ -9,7 +9,12 @@ import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js"
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { textOf } from "../../src/render/frame";
-import { DEFAULT_TERMINAL_THEME, RichText } from "@promptctl/rich-js";
+import {
+  FlexStrip, DEFAULT_TERMINAL_THEME, RichText, Style, cellLen, type Renderable,
+  EASES, EFFECT_CATALOGUE, GlyphEffected, Effected, typewriter, scramble,
+} from "@promptctl/rich-js";
+import { drawPreparedStrip, prepareStrip, type BuildLineOptions } from "../../src/render/strip";
+import { spinnerText } from "../../src/render/spinner";
 
 import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import { SessionState } from "../../src/renderer/session-state";
@@ -21,6 +26,8 @@ import { SessionEffects, type RowItem } from "../../src/render/effect";
 import { framed, surfaceRecord, type SurfaceRecord } from "../helpers/frames";
 import { segmentRow, type RenderedLine } from "../../src/dsl/node-registry";
 import {
+  COLOR_COMPATIBILITIES,
+  LOOP_NAMES,
   ANIMATION_SPEED_NAMES,
   ANIMATION_SPEEDS,
   type AnimationSpeedName,
@@ -281,34 +288,92 @@ describe("a template's frames run at the session's animation speed; realtimeFram
   );
 });
 
-describe("a fitted window row sampled between semantic draws", () => {
-  test.each(["wheel", "wheel+sparkle"] as const)("%s agrees with full terminal draws across a speed change", effect => {
-    const config = parseAndValidate("<wheel>", JSON.stringify({
-      globals:{effect,transitions:false},
-      segments:{painted:{template:'{{ action "choose" "paint 🟢" }}'},clockGlyph:{template:'{{ realtimeFrames 1 "A" 1 "B" }}'}},
-      actions:{choose:{set:"picked",to:"chosen"}},
-      root:{h:["painted","clockGlyph"]},
+describe.each(COLOR_COMPATIBILITIES)("retained window paint at %s depth", depth => {
+  const stacks = [...LOOP_NAMES, "wheel+sparkle", "sparkle+wheel", LOOP_NAMES.join("+"), [...LOOP_NAMES].reverse().join("+")];
+  test.each(stacks)("%s agrees with terminal draws at speed and content boundaries", effect => {
+    const config = parseAndValidate("<effects>", JSON.stringify({
+      globals: { effect, transitions: false },
+      segments: {
+        painted: { template: '{{ action "choose" "abc  界 👩‍💻 é paint 🟢" }}' },
+        clockGlyph: { template: '{{ realtimeFrames 1 "A" 1 "B" }}' },
+      },
+      actions: { choose: { set: "picked", to: "chosen" } },
+      root: { h: ["painted", "clockGlyph"] },
     }), undefined, DEFAULT_DSL_CONFIG);
-    const store=new VariableStore(systemTimekeeper);
-    const registry=new SourceRegistry(store,SAMPLE_REGION,"",new SessionState());
-    const compiled=registerDslConfig(config,registry,withoutCheckout("/tmp"));
-    const effects=new SessionEffects<RenderedLine>("s");
-    const draw=(seconds:number, speed:AnimationSpeedName, retainScene:boolean)=>
-      drawPayload(config,compiled,store,registry,{},at(seconds),{
-        width:80,wrap:true,endcaps:"powerline",padding:1,colorCompatibility:"truecolor",
-      },selectionFor(config,{renderer:"web",drawingRenderer:"web",webSpeed:speed,effects,retainScene}));
+    const store = new VariableStore(systemTimekeeper);
+    const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+    const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
+    const effects = new SessionEffects<RenderedLine>("s");
+    const draw = (seconds: number, speed: AnimationSpeedName, retainScene: boolean) =>
+      drawPayload(config, compiled, store, registry, {}, at(seconds), {
+        width: 80, wrap: true, endcaps: "powerline", padding: 1, colorCompatibility: depth,
+      }, selectionFor(config, { renderer: "web", drawingRenderer: "web", webSpeed: speed, effects, retainScene }));
     try {
-      const first=draw(0,"1x",true);
-      const sample=first.sample?.(at(0.25));
-      expect(sample).toBeDefined();
-      expect(sample?.rows).toEqual(draw(0.25,"1x",false).frame.rows);
-      const faster=draw(0.25,"20x",true);
-      expect(faster.frame.rows).toEqual(sample?.rows);
-      const moving = faster.sample?.(at(0.9))?.rows;
-      expect(moving).toEqual(draw(0.9,"20x",false).frame.rows);
-      expect(moving).not.toEqual(faster.frame.rows);
-      expect(faster.sample?.(at(1))).toBeUndefined();
-      expect(textOf(draw(1,"20x",true).frame)).toContain("B");
-    } finally { registry.dispose(); }
+      const first = draw(0, "1x", true);
+      expect(first.sample).toBeDefined();
+      const before = first.sample!(at(0.25))!.rows;
+      expect(before).toEqual(draw(0.25, "1x", false).frame.rows);
+      const faster = draw(0.25, "20x", true);
+      expect(faster.frame.rows).toEqual(before);
+      for (const time of [0.36, 0.56, 0.9]) {
+        expect(faster.sample!(at(time))?.rows).toEqual(draw(time, "20x", false).frame.rows);
+      }
+      if (depth === "truecolor" && effect === "wheel")
+        expect(faster.sample!(at(0.9))!.rows).not.toEqual(faster.frame.rows);
+      expect(faster.sample!(at(1))).toBeUndefined();
+      expect(textOf(draw(1, "20x", true).frame)).toContain("B");
+    } finally {
+      registry.dispose();
+    }
+  });
+});
+
+describe.each(COLOR_COMPATIBILITIES)("retained glyphs at %s depth", colorCompatibility => {
+  const options: BuildLineOptions = { colorCompatibility, endcaps: "powerline", padding: 1, width: 30, wrap: true };
+  const cells = [
+    new RichText("a 界 👩‍💻 é", {style: Style.parse("white on blue").withLink("https://example.org/choice")}),
+    new RichText(" 🟢  second", {style: "white on red"}),
+  ];
+  test.each(["typewriter", "scramble"] as const)("%s over a wheel preserves fitted columns and link targets", name => {
+    const timing = {seconds: 2, ease: EASES.linear};
+    const effect = name === "typewriter" ? typewriter(timing) : scramble(timing, 13);
+    const wrap = (row: Renderable) => new Effected(
+      new GlyphEffected(row, effect.effect, {key: "menu-row"}),
+      EFFECT_CATALOGUE.loops.wheel({z: 7}), {key: "menu-row"},
+    );
+    const draw = (time: number, retain = false) =>
+      drawPreparedStrip(prepareStrip(cells, options), options, {kind: "moving", time, wrap}, retain);
+    const scene = draw(0, true);
+    const text = (lines: typeof scene.lines) => lines.map(row => row.map(run => run.text).join(""));
+    const end = text(draw(2).lines);
+    expect(end.join("")).toContain("👩‍💻");
+    expect(text(scene.lines)).not.toEqual(end);
+    for (const time of [0, 0.125, 0.75, 1.375, 2]) {
+      const sample = scene.resample!(time);
+      expect(sample.lines).toEqual(draw(time).lines);
+      expect(text(sample.lines).map(line => cellLen(line))).toEqual(end.map(line => cellLen(line)));
+      expect(sample.lines.flat().some(run => run.link)).toBe(true);
+    }
+  });
+
+  test("a spinner in an otherwise still strip changes only its marked glyph on the wall clock", () => {
+    const label = new RichText("⠋ choice ", {style: Style.parse("bold").withLink("https://example.org/choice")});
+    const strip = prepareStrip([label.append(spinnerText())], options);
+    const scene = drawPreparedStrip(strip, options, {kind:"still"}, true, 0);
+    expect(scene.layoutUntil!()).toBe(Infinity);
+    const fit = jest.spyOn(FlexStrip.prototype, "render");
+    let after: ReturnType<typeof drawPreparedStrip>;
+    try {
+      after = scene.resample!(0.04);
+      scene.resample!(0.05);
+      scene.resample!(0.08);
+      expect(fit).not.toHaveBeenCalled();
+    } finally { fit.mockRestore(); }
+    const fresh = drawPreparedStrip(strip, options, {kind:"still"}, false, 0.04);
+    expect(after.lines).toEqual(fresh.lines);
+    const content = (lines: typeof scene.lines) => lines.flat().map(run => run.text).join("");
+    expect(content(scene.lines)).toContain("⠋ choice ⠋");
+    expect(content(after.lines)).toContain("⠋ choice ⠙");
+    expect(after.nextChange).toBeCloseTo(2/30);
   });
 });
