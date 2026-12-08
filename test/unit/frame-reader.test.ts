@@ -39,6 +39,24 @@ test("a reader that asks for more reads every frame", () => {
   });
 });
 
+test("a frame reports its actual header and UTF-8 bytes across chunk boundaries", () => {
+  const first = encodeFrame("🍫");
+  const second = encodeFrame({ label: "wheel" });
+  const sizes: number[] = [];
+  const read = makeFrameReader(
+    (_, bytes) => {
+      sizes.push(bytes);
+      return "more";
+    },
+    (error) => {
+      throw error;
+    },
+  );
+  read(first.subarray(0, first.length - 1));
+  read(Buffer.concat([first.subarray(-1), second]));
+  expect(sizes).toEqual([first.length, second.length]);
+});
+
 test("a reader that is done reads nothing after, in its chunk or later", () => {
   const r = reading(() => "done");
   r.feed(TWO);

@@ -5,6 +5,7 @@ import v8 from "node:v8";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { inspect } from "node:util";
+import { channel } from "node:diagnostics_channel";
 import {
   daemonPaths,
   ensureSocketParentSafe,
@@ -208,6 +209,7 @@ async function boot(): Promise<void> {
 
   // Prepare before binding. The socket winner loads prior state in onListening.
   const daemon = createDaemon({
+    turnTrace: channel("cc-candybar.renderer.turn"),
     region: systemRegion(),
     rendererName: DEFAULT_RENDERER_NAME,
     rendererEntry: processEntry(),

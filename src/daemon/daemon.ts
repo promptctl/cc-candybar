@@ -82,7 +82,11 @@ import { authorizeRun } from "./foundations/run-authorization.js";
 import { publishingFrames } from "./foundations/frame-publication.js";
 import type { Asked } from "../utils/outcome.js";
 import { instantAt, type Instant } from "../utils/instant.js";
-import { rendererHost, type RendererHost } from "./renderer-host.js";
+import {
+  rendererHost,
+  type RendererHost,
+  type TurnTrace,
+} from "./renderer-host.js";
 import {
   RendererStores,
   SessionStores,
@@ -217,6 +221,7 @@ export interface DaemonAdapters {
 // What a daemon takes from the process that runs it: where its files are, what
 // it does to the machine, and the numbers it runs by.
 export interface DaemonInputs extends DaemonAdapters {
+  readonly turnTrace?: TurnTrace;
   readonly region: RendererBoot["region"];
   // The composition root selects the renderer transport.
   readonly renderer: RendererPort;
@@ -1176,6 +1181,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         recorded: () => {},
       },
       {
+        turnTrace: inputs.turnTrace,
         authorizeRun: (request, captures) =>
           authorizeRun(linkSigner, request, captures),
         perform: (act, actsOn) => acts.perform(act, actsOn),
