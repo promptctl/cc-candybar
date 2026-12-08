@@ -3,7 +3,9 @@ set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-swiftc -typecheck "$here"/*.swift
+swiftc -target "$(uname -m)-apple-macos12.0" -typecheck "$here"/*.swift
+swiftc -o "$work/wire" "$here/WindowWire.generated.swift" "$here/tests/window-wire/main.swift"
+"$work/wire"
 swiftc -o "$work/expectations" "$here/Geometry.swift" "$here/AdapterGeometry.swift" "$here/PanelOrder.swift" "$here/TabQuestion.swift" "$here/tests/main.swift"
 "$work/expectations"
 

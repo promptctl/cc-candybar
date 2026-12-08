@@ -107,6 +107,7 @@ window.metrics = (height, width) => {
   bar.style.fontSize = width / 0.60205 + "px";
 };
 const peer = new RendererBridge();
+Object.defineProperty(window, "rendererIsBound", { get: () => peer.bound });
 window.bindRenderer = (renderer) => peer.bind(renderer);
 window.receiveWindow = (value) => {
   const message = windowMessageOf(

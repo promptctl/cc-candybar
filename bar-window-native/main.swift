@@ -38,7 +38,7 @@ if args.count == 4, args[1] == "panel" {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let panel = try WindowPanel(page: URL(fileURLWithPath: args[2]), lockPath: args[3])
-        panel.followInput(panel.receive)
+        panel.followCommands()
         withExtendedLifetime(panel) { app.run() }
     } catch {
         writeWindow(.unavailable(WindowUnavailable(reason: error.localizedDescription)))

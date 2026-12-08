@@ -91,6 +91,7 @@ export const windowMessages = {
   press: "Press",
   attachPanel: "AttachPanel",
   detachPanel: "DetachPanel",
+  panelDetached: "DetachPanel",
   attachedPress: "AttachedPress",
   attachedHover: "AttachedHover",
   attachedPresented: "AttachedPresented",

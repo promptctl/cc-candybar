@@ -25,6 +25,10 @@ export class RendererBridge {
     { source: Attach; dispose: () => void }
   >();
 
+  get bound(): boolean {
+    return this.renderer !== undefined;
+  }
+
   bind(renderer: RendererPage): (line: string) => void {
     if (this.renderer) throw new Error("This page already owns a renderer");
     this.renderer = renderer;

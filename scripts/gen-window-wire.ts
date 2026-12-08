@@ -22,21 +22,33 @@ interface RecordShape {
 const records: Readonly<Record<string, RecordShape>> = windowRecords;
 const declarations: string[] = [];
 const upper = (name: string) => name[0]!.toUpperCase() + name.slice(1);
-function swift(field: Field, name: string): string {
+function swift(field: Field, name: string, declare = true): string {
   if (field.enum) {
-    declarations.push(
-      `enum ${name}: String, Codable { case ${field.enum.join(", ")} }`,
-    );
+    if (declare)
+      declarations.push(
+        `enum ${name}: String, Codable { case ${field.enum.join(", ")} }`,
+      );
     return name;
   }
   if (field.ref) return "Window" + field.ref;
-  if (field.elements) return "[" + swift(field.elements, name) + "]";
+  if (field.elements) return "[" + swift(field.elements, name, declare) + "]";
   if (field.type === "boolean") return "Bool";
   if (field.type === "string") return "String";
   if (field.type === "float64")
     return field.metadata?.integer ? "Int" : "Double";
   throw new Error("Cannot represent window wire field " + name);
 }
+function webValue(field: Field, expression: string): string {
+  if (field.ref) return expression + ".webFields";
+  if (field.enum) return expression + ".rawValue";
+  if (
+    field.elements &&
+    (field.elements.ref || field.elements.enum || field.elements.elements)
+  )
+    return expression + ".map { " + webValue(field.elements, "$0") + " }";
+  return expression;
+}
+
 for (const [name, record] of Object.entries(records)) {
   const fields = Object.entries({
     ...record.properties,
@@ -45,43 +57,89 @@ for (const [name, record] of Object.entries(records)) {
     const optional = field.nullable || key in (record.optionalProperties ?? {});
     return `    let ${key}: ${swift(field, "Window" + name + upper(key))}${optional ? "?" : ""}`;
   });
-  // Swift synthesizes decodeIfPresent for Optional, including a required
-  // nullable value. Supply explicit coding for JTD's required nullable arm.
-  const requiredNullable = Object.entries(record.properties).filter(
-    ([, field]) => field.nullable,
-  );
-  if (requiredNullable.length) {
+  const optional = Object.entries(record.optionalProperties ?? {});
+  const members = Object.entries({
+    ...record.properties,
+    ...record.optionalProperties,
+  });
+  const coding: string[] = [];
+  if (members.length) {
     fields.push(
       "    enum CodingKeys: String, CodingKey { case " +
-        Object.keys(record.properties).join(", ") +
+        members.map(([key]) => key).join(", ") +
         " }",
     );
-    fields.push(
+    // An extension preserves Swift's typed memberwise initializer. Missing and
+    // null are distinct on this wire, including a required nullable hover.
+    coding.push(
       "    init(from decoder: Decoder) throws {",
       "        let fields = try decoder.container(keyedBy: CodingKeys.self)",
     );
-    for (const [key, field] of Object.entries(record.properties)) {
-      fields.push(
-        `        ${key} = try fields.decode(${swift(field, name + upper(key))}${field.nullable ? "?" : ""}.self, forKey: .${key})`,
-      );
+    for (const [key, field] of members) {
+      const type =
+        swift(field, "Window" + name + upper(key), false) +
+        (field.nullable ? "?" : "");
+      const read = field.metadata?.integer
+        ? `fields.windowInteger(forKey: .${key})`
+        : `fields.decode(${type}.self, forKey: .${key})`;
+      const expression =
+        key in (record.optionalProperties ?? {})
+          ? `fields.contains(.${key}) ? try ${read} : nil`
+          : "try " + read;
+      coding.push(`        ${key} = ${expression}`);
     }
-    fields.push(
-      "    }",
-      "    func encode(to encoder: Encoder) throws {",
-      "        var fields = encoder.container(keyedBy: CodingKeys.self)",
-    );
-    for (const key of Object.keys(record.properties))
-      fields.push(`        try fields.encode(${key}, forKey: .${key})`);
-    fields.push("    }");
+    coding.push("    }");
+    if (members.some(([, field]) => field.nullable)) {
+      coding.push(
+        "    func encode(to encoder: Encoder) throws {",
+        "        var fields = encoder.container(keyedBy: CodingKeys.self)",
+      );
+      for (const [key] of members) {
+        const method =
+          key in (record.optionalProperties ?? {})
+            ? "encodeIfPresent"
+            : "encode";
+        coding.push(`        try fields.${method}(${key}, forKey: .${key})`);
+      }
+      coding.push("    }");
+    }
   }
+  const required = Object.entries(record.properties).map(([key, field]) => {
+    const value = field.nullable
+      ? `${key}.map { ${webValue(field, "$0")} as Any } ?? NSNull()`
+      : webValue(field, key);
+    return `"${key}": ${value}`;
+  });
+  const dictionary = required.length ? "[" + required.join(", ") + "]" : "[:]";
+  fields.push("    var webFields: [String: Any] {");
+  if (optional.length) {
+    fields.push("        var fields: [String: Any] = " + dictionary);
+    for (const [key, field] of optional)
+      fields.push(
+        `        if let ${key} { fields["${key}"] = ${webValue(field, key)} }`,
+      );
+    fields.push("        return fields");
+  } else fields.push("        " + dictionary);
+  fields.push("    }");
   declarations.push(
     `struct Window${name}: Codable, Equatable {\n${fields.join("\n")}\n}`,
   );
+  if (coding.length)
+    declarations.push(`extension Window${name} {\n${coding.join("\n")}\n}`);
 }
 const messages = Object.entries(windowMessages);
 const result = [
   "// Generated by pnpm gen:window-wire. Edit src/bar-window/window-schema.ts.",
   "import Foundation",
+  "private extension KeyedDecodingContainer {",
+  "    func windowInteger(forKey key: Key) throws -> Int {",
+  "        let value = try decode(Int.self, forKey: key)",
+  "        guard (-9007199254740991...9007199254740991).contains(value) else {",
+  '            throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "Expected a safe integer")',
+  "        }",
+  "        return value",
+  "    }",
+  "}",
   ...declarations,
   "enum WindowWire: Codable {",
   ...messages.map(([kind, record]) => `    case ${kind}(Window${record})`),
@@ -89,6 +147,18 @@ const result = [
     messages.map(([kind]) => kind).join(", ") +
     " }",
   "    private enum Keys: String, CodingKey { case kind }",
+  "    var webObject: [String: Any] {",
+  "        let kind: Tag",
+  "        var fields: [String: Any]",
+  "        switch self {",
+  ...messages.map(
+    ([kind]) =>
+      `        case .${kind}(let value): kind = .${kind}; fields = value.webFields`,
+  ),
+  "        }",
+  '        fields["kind"] = kind.rawValue',
+  "        return fields",
+  "    }",
   "    init(from decoder: Decoder) throws {",
   "        let fields = try decoder.container(keyedBy: Keys.self)",
   "        switch try fields.decode(Tag.self, forKey: .kind) {",

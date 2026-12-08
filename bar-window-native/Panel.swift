@@ -245,7 +245,11 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
 
     func receive(_ command: [String: Any]) throws {
-        switch try WindowWire(object: command) {
+        try receive(WindowWire(object: command))
+    }
+
+    func receive(_ command: WindowWire) throws {
+        switch command {
         case let .clients(value):
             try observe(value.clients.map { try Viewer(pid: $0.pid, tty: $0.tty) })
         case let .layout(value):
@@ -273,13 +277,24 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
 
     func followInput(_ receive: @escaping ([String: Any]) throws -> Void, ended: @escaping () -> Void = { exit(EXIT_SUCCESS) }) {
+        followLines({ line in
+            guard let command = try JSONSerialization.jsonObject(with: line) as? [String: Any] else {
+                throw LocationFailure("Invalid window command")
+            }
+            try receive(command)
+        }, ended: ended)
+    }
+
+    func followCommands() {
+        followLines({ line in try self.receive(JSONDecoder().decode(WindowWire.self, from: line)) },
+                    ended: { exit(EXIT_SUCCESS) })
+    }
+
+    private func followLines(_ receive: @escaping (Data) throws -> Void, ended: @escaping () -> Void) {
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             do {
                 try readWindowLines(STDIN_FILENO) { line in
-                    guard let command = try JSONSerialization.jsonObject(with: line) as? [String: Any] else {
-                        throw LocationFailure("Invalid window command")
-                    }
-                    try DispatchQueue.main.sync { try receive(command) }
+                    try DispatchQueue.main.sync { try receive(line) }
                 }
                 DispatchQueue.main.async { ended() }
             } catch {

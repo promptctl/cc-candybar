@@ -47,7 +47,9 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     private var panels = [String: RelatedPanel]()
     private let writes = DispatchQueue(label: "cc-candybar.renderer-writes")
     private var pendingWriteBytes = 0
+    private let control = WindowControlOutput()
     private var started = false
+    private var ending = false
 
     init(page: URL, path: String, generation: String) throws {
         guard !generation.isEmpty, FileManager.default.isReadableFile(atPath: page.path) else {
@@ -67,9 +69,12 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         web.loadFileURL(self.page, allowingReadAccessTo: self.page.deletingLastPathComponent())
     }
 
-    private func fail(_ reason: String) -> Never {
-        writeWindow(.unavailable(WindowUnavailable(reason: reason)))
-        exit(EXIT_FAILURE)
+    private func fail(_ reason: String) {
+        guard !ending else { return }
+        ending = true
+        control.send(.unavailable(WindowUnavailable(reason: reason))) { exit(EXIT_FAILURE) }
+        // EOF retires the owner even if the controller never drains stdout.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { exit(EXIT_FAILURE) }
     }
 
     func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -97,9 +102,19 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
         guard view === web, !started else { return }
         started = true
-        writeWindow(.engineReady(WindowEngineReady(generation: generation)))
+        web.evaluateJavaScript("window.rendererIsBound === true") { result, error in
+            guard error == nil, result as? Bool == true else {
+                self.fail(error?.localizedDescription ?? "Window page has no renderer engine"); return
+            }
+            self.serve()
+        }
+    }
+
+    private func serve() {
+        control.send(.engineReady(WindowEngineReady(generation: generation)))
         follow(socket.fileDescriptor) { bytes, done in
-            guard let line = String(data: bytes, encoding: .utf8) else { throw LocationFailure("Invalid UTF-8 renderer line") }
+            let line = String(decoding: bytes, as: UTF8.self)
+            guard line.utf8.elementsEqual(bytes) else { throw LocationFailure("Invalid UTF-8 renderer line") }
             self.deliver(.rendererLine(WindowRendererLine(line: line)), done)
         }
         follow(STDIN_FILENO) { bytes, done in
@@ -113,14 +128,18 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                 self.opening = source
                 self.deliver(command) {
                     self.opening = nil
-                    guard self.panels[source.attachment] != nil else { self.fail("WebKit did not create the requested panel") }
+                    guard self.panels[source.attachment] != nil else { self.fail("WebKit did not create the requested panel"); return }
                     done()
                 }
             case let .detachPanel(source):
                 guard source.generation == self.generation, let panel = self.panels[source.attachment],
                       panel.source.session == source.session else { done(); return }
                 self.panels.removeValue(forKey: source.attachment)
-                self.deliver(command) { panel.close(); done() }
+                self.deliver(command) {
+                    panel.close()
+                    self.control.send(.panelDetached(source))
+                    done()
+                }
             default: throw LocationFailure("Unexpected renderer control command")
             }
         }
@@ -128,7 +147,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
 
     private func deliver(_ message: WindowWire, _ done: @escaping () -> Void) {
         message.deliver(to: web) { result in
-            if case let .failure(error) = result { self.fail(error.localizedDescription) }
+            if case let .failure(error) = result { self.fail(error.localizedDescription); return }
             done()
         }
     }
@@ -176,17 +195,17 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                 let source = panel.source
                 switch event {
                 case let .press(press):
-                    writeWindow(.attachedPress(WindowAttachedPress(generation: generation, attachment: source.attachment, session: source.session, press: press)))
+                    control.send(.attachedPress(WindowAttachedPress(generation: generation, attachment: source.attachment, session: source.session, press: press)))
                 case let .hover(hover):
-                    writeWindow(.attachedHover(WindowAttachedHover(generation: generation, attachment: source.attachment, session: source.session, hover: hover)))
+                    control.send(.attachedHover(WindowAttachedHover(generation: generation, attachment: source.attachment, session: source.session, hover: hover)))
                 case let .presented(presented):
-                    writeWindow(.attachedPresented(WindowAttachedPresented(generation: generation, attachment: source.attachment, session: source.session, presented: presented)))
+                    control.send(.attachedPresented(WindowAttachedPresented(generation: generation, attachment: source.attachment, session: source.session, presented: presented)))
                 case let .contentHeight(height):
                     guard height.rows >= 0, height.generation == generation,
                           height.attachment == source.attachment, height.session == source.session else {
                         throw LocationFailure("Unexpected content height source")
                     }
-                    writeWindow(event)
+                    control.send(event)
                 default: throw LocationFailure("Unexpected event from attached panel")
                 }
             }

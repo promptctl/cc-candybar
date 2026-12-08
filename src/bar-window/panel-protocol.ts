@@ -23,6 +23,7 @@ export type PageCommand = Tagged<
 >;
 export type PeerEvent = Tagged<
   | "engineReady"
+  | "panelDetached"
   | "contentHeight"
   | "attachedPress"
   | "attachedHover"
@@ -79,11 +80,13 @@ function accepts(schema: Schema, value: unknown): boolean {
   return (
     Object.entries(schema.properties).every(
       ([key, field]) =>
-        Object.hasOwn(fields, key) && accepts(field, fields[key]),
+        Object.prototype.hasOwnProperty.call(fields, key) &&
+        accepts(field, fields[key]),
     ) &&
     Object.entries(schema.optionalProperties ?? {}).every(
       ([key, field]) =>
-        !Object.hasOwn(fields, key) || accepts(field, fields[key]),
+        !Object.prototype.hasOwnProperty.call(fields, key) ||
+        accepts(field, fields[key]),
     )
   );
 }

@@ -35,6 +35,7 @@ def check_generation(listener, generation, page):
                 conn.settimeout(10)
                 assert event(peer) == dict(kind="engineReady", generation=generation)
                 line = '   { "n":99, "text":"🧁界 e\u0301  \\"x\\"" }  '.encode()
+                line = b"\xef\xbb\xbf" + line
                 split = line.index("🧁".encode()) + 1
                 conn.sendall(line[:split])
                 conn.sendall(line[split:] + b"\n\t{ }  \n")
@@ -47,14 +48,29 @@ def check_generation(listener, generation, page):
                     press = dict(revision=3, at=dict(row=0, run=1), button=0, alt=False, shift=False, ctrl=True)
                     assert event(peer) == dict(kind="attachedPress", **source, press=press)
                 alpha = dict(generation=generation, attachment="alpha-1", session="alpha")
+                # More than a pipe buffer of control events, intentionally
+                # unread until both independent socket records have returned.
+                conn.sendall(b"burst\nterminal during backpressure\n")
+                assert stream.readline() == b"burst\n"
+                assert stream.readline() == b"terminal during backpressure\n"
+                for _ in range(1200):
+                    assert event(peer) == dict(kind="attachedPress", **alpha, press=press)
+                beta = dict(generation=generation, attachment="beta-1", session="beta")
                 command(peer, "detachPanel", dict(alpha, generation="retired"))
+                command(peer, "detachPanel", beta)
+                # Acknowledgement on the ordered control stream is a barrier
+                # after the stale command. Alpha must still originate a click.
+                assert event(peer) == dict(kind="panelDetached", **beta)
+                conn.sendall(b"press alpha-1\n")
+                assert event(peer) == dict(kind="attachedPress", **alpha, press=press)
+                assert stream.readline() == b"press alpha-1\n"
                 command(peer, "detachPanel", alpha)
-                # stdin is ordered. Reusing the ID proves detachment completed.
+                assert event(peer) == dict(kind="panelDetached", **alpha)
                 command(peer, "attachPanel", alpha)
                 assert event(peer) == dict(kind="contentHeight", **alpha, rows=1)
-                assert event(peer)["kind"] == "attachedPress"
-                for name in ("alpha", "beta"):
-                    command(peer, "detachPanel", dict(generation=generation, attachment=name + "-1", session=name))
+                assert event(peer) == dict(kind="attachedPress", **alpha, press=press)
+                command(peer, "detachPanel", alpha)
+                assert event(peer) == dict(kind="panelDetached", **alpha)
                 conn.sendall(b'{ "kind": "terminal", "n": 100 }\n')
                 assert stream.readline() == b'{ "kind": "terminal", "n": 100 }\n'
                 conn.shutdown(socket.SHUT_RDWR)
