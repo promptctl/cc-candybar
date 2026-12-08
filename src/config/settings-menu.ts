@@ -332,20 +332,25 @@ const DRIFT_MARK = " •";
 // would own that subtree.
 const controlUnavailable = (name: string): string =>
   `${SETTINGS_NS}unavailable.control.${name}`;
-// A template expression, true while the session can act on the control: what
-// its reset and the counts that point at it go by. A control that can always
-// act holds no gate, since each gate doubles the confirms `⟲` draws from.
-const availableWhen = (c: Pick<MenuControl, "name" | "unavailable">): string =>
-  c.unavailable === undefined
-    ? "true"
-    : `(eq .${controlUnavailable(c.name)} "")`;
+// A template expression, true while the session can act on the control — it is
+// drawn, and nothing it needs is missing: what its reset and the counts that
+// point at it go by. A control that can always act holds no gate, since each
+// gate doubles the confirms `⟲` draws from.
+type Gated = Pick<MenuControl, "name" | "unavailable" | "when">;
+const availableWhen = (c: Gated): string => {
+  const gates = [
+    ...(c.when === undefined ? [] : [c.when]),
+    ...(c.unavailable === undefined
+      ? []
+      : [`(eq .${controlUnavailable(c.name)} "")`]),
+  ];
+  return gates.length === 0 ? "true" : `(and ${gates.join(" ")})`;
+};
 // A boolean `or` over the controls' resettable flags, each only while its
 // control is offered to the session — `false` over none, so a tab holding no
 // control is never marked, and a mark never points at a control that cannot
 // act there.
-const anyResettable = (
-  controls: ReadonlyArray<Pick<MenuControl, "name" | "unavailable">>,
-): string =>
+const anyResettable = (controls: readonly Gated[]): string =>
   controls.length === 0
     ? "false"
     : `(or ${controls.map((c) => `(and ${availableWhen(c)} .${controlResettable(c.name)})`).join(" ")})`;
@@ -1198,6 +1203,7 @@ function declareSettingControls(artifacts: MenuArtifacts): void {
     artifacts.segments[controlSeg(c.name)] = {
       ...MENU_CONTROL_STYLE,
       template: `${c.control.template}${TRAIL[c.name] ?? ""}${resetCell}${whyCell}`,
+      ...(c.when === undefined ? {} : { when: `{{ ${c.when} }}` }),
     };
     if (c.control.kind === "picker") {
       [

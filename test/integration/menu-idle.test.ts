@@ -391,7 +391,7 @@ describe("the flash on the bar", () => {
   test("the flash begins and turns at the same host instant at every animation speed", async () => {
     for (const speed of ANIMATION_SPEED_NAMES) {
       const rt = idleBar(
-        `{ globals: { animationSpeed: "${speed}" }, root: { h: ['directory', 'model'] } }`,
+        `{ globals: { nativeSpeed: "${speed}" }, root: { h: ['directory', 'model'] } }`,
       );
       await rt.clickWriting(SETTINGS_ANCHOR, SETTINGS_OPEN);
       expect([speed, rt.draw(BEFORE, SINCE).nextChange]).toEqual([
@@ -408,7 +408,7 @@ describe("the flash on the bar", () => {
   test("over running loops, the flash still lights and darkens at its host instants", async () => {
     for (const speed of ["1x", "20x"]) {
       const rt = idleBar(
-        `{ globals: { effect: "shimmer+wheel", animationSpeed: "${speed}" }, root: { h: ['directory', 'model'] } }`,
+        `{ globals: { effect: "shimmer+wheel", nativeSpeed: "${speed}" }, root: { h: ['directory', 'model'] } }`,
       );
       await rt.clickWriting(SETTINGS_ANCHOR, SETTINGS_OPEN);
       const calm = rt.draw(LIT);

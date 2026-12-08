@@ -1615,8 +1615,9 @@ theme's `⚙` is open:
 ✖ ◁ ▾ 🎨 look •   📚 saves & presets   ✎ arrange   💾 save 2 ↶ ⟲
 ✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
-  ✨ effect   ◀ speed ▶
+  ✨ effect
   ☐ fade in/out
+  ◀ 📺 renderer ▶  (?)  ◀ speed ▶  ◀ window placement ▶ needs 📺 renderer set to WebKit window
   ⚡ session   ⚙ config
 polled   host   directory   gitaculous    ← the bar, less the door
 ```
@@ -1649,10 +1650,14 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   setting holds a draft or your config file holds a value for it.
 - **`🎨 look`** holds, row by row, the theme picker with its `⚙` (style,
   variation, shade, and `⤓ default for <theme>` while the look differs from
-  the theme's default) and the endcaps; then the effect and the animation
-  speed; then fade in/out; then `📺 renderer`, how the bar is drawn
-  (`globals.renderer`: `native`, `juiced`, `tmux` or `web`), with the
-  window placement beside it while the WebKit window is chosen.
+  the theme's default) and the endcaps; then the effect; then fade in/out;
+  then `📺 renderer`, how the bar is drawn (`globals.renderer`: `native`,
+  `juiced`, `tmux` or `web`), with the animation speed of the renderer in
+  force beside it, and the window placement, which acts only while the
+  WebKit window is chosen. Each renderer keeps its own speed
+  (`globals.nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`: `1x`,
+  `5x`, `10x` or `20x`), and the bar animates at the speed of the renderer
+  drawing it.
 - **`📚 saves & presets`** holds the preset switcher and `+ preset`, which
   keeps the bar as a new preset and switches to it. Under the preset control,
   `🚮 delete <name>` removes the preset you are in when you made it (see
@@ -2634,7 +2639,8 @@ Give the second its own id and each copy's menu opens on its own:
 
 A `set` on a setting's key (`theme`, `style`, `effect`, `preset`, `endcaps`,
 `variation`, `shade`, `autoWrap`, `padding`, `menuTimeout`,
-`transitions`, `animationSpeed`, `renderer`, `windowPlacement`) may only write members of
+`transitions`, `renderer`, `nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`,
+`windowPlacement`) may only write members of
 that setting's domain. Anything else would load, be admitted by the click
 gate, and change nothing. The check covers a `to`, a `cycle`'s members, a
 `from`'s options and a stepper's ends, and refuses an `int` cursor, which

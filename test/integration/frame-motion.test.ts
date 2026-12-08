@@ -121,18 +121,18 @@ describe("a drawn frame says when it next changes, on the wall clock", () => {
   test("a template's frames turn at their beat, and at the session's speed", () => {
     expect(nextOf('{{ frames 1 "a" 1 "b" }}')).toBe(AT + 1);
     expect(
-      nextOf('{{ frames 1 "a" 1 "b" }}', '{ animationSpeed: "5x" }'),
+      nextOf('{{ frames 1 "a" 1 "b" }}', '{ nativeSpeed: "5x" }'),
     ).toBeCloseTo(AT + 0.2, 6);
   });
 
   test("a readout of real time turns on the wall clock at any speed", () => {
     expect(
-      nextOf('{{ realtimeFrames 1 "a" 1 "b" }}', '{ animationSpeed: "5x" }'),
+      nextOf('{{ realtimeFrames 1 "a" 1 "b" }}', '{ nativeSpeed: "5x" }'),
     ).toBe(AT + 1);
   });
 
   const step = '0.25 (color "primary") 0.25 (color "secondary")';
-  const fast = '{ animationSpeed: "20x" }';
+  const fast = '{ nativeSpeed: "20x" }';
 
   test.each(["stepped", "realtimeStepped"])("an unused %s value leaves the frame still", (func) => {
     const template = `{{ $unused := ${func} ${step} }}plain`;

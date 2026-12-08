@@ -141,6 +141,23 @@ test.each(["updateNotice", "experimentalBand", "experimentalTmuxStatus"])(
   },
 );
 
+// Speed is each renderer's own: the one session-wide speed sets none of them.
+test("the retired session-wide animationSpeed sets no renderer's speed, and is a ⚠ naming each renderer's", () => {
+  const { file, config, warnings } = load(
+    "animation-speed.json5",
+    `{ globals: { animationSpeed: "10x" } }`,
+  );
+  expect(config.globals).not.toHaveProperty("animationSpeed");
+  expect(config.globals).not.toHaveProperty("nativeSpeed");
+  expect(warnings).toEqual([
+    retired(
+      file,
+      "globals.animationSpeed",
+      `${file}:1: globals.animationSpeed is no longer read — set the speed of each renderer it should apply to instead: nativeSpeed, juicedSpeed, tmuxSpeed, webSpeed`,
+    ),
+  ]);
+});
+
 test("a preset's globals are read the same way", () => {
   const { file, warnings } = load(
     "preset.json5",

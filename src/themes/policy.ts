@@ -516,10 +516,10 @@ export type EffectName = MemberSelection<LoopName, typeof EFFECT_FLOOR>;
 export const effectLoops = EFFECT_DOMAIN.global.membersOf;
 
 // [LAW:one-source-of-truth] How fast the bar's animations run
-// (brandon-menus-sjhy.nt2), by name: the keys are the `globals.animationSpeed`
-// domain the loader, the settings control and the session gate admit, and each
-// value is the rate the session's animation clock advances at against the wall
-// clock.
+// (brandon-menus-sjhy.nt2), by name: the keys are the domain of each
+// renderer's speed setting that the loader, the settings control and the
+// session gate admit, and each value is the rate the session's animation clock
+// advances at against the wall clock.
 export const ANIMATION_SPEEDS = Object.freeze({
   "1x": 1,
   "5x": 5,

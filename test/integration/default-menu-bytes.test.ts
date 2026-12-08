@@ -65,6 +65,7 @@ const PAYLOAD = {
   colorCompatibility: { effective: "truecolor" },
   autoWrap: { effective: true },
   padding: { effective: 1 },
+  renderer: { effective: "native" },
 };
 
 // [LAW:dataflow-not-control-flow] A menu's trigger identifies itself in its own

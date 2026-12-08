@@ -69,6 +69,7 @@ import {
   type LaneFeeds,
 } from "../../src/config/lanes";
 import { RENDERER_HELP } from "../../src/help-text";
+import { speedSettingOf } from "../../src/config/globals-fields";
 import { settingMenuPath } from "../../src/config/menu-places";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { layerFlags } from "../../src/config/layer-role";
@@ -490,9 +491,9 @@ describe("the config menu, reached from a user config whose root is one row", ()
   });
 
   // 🎨 look and 📚 saves & presets lead the first line, before ✎ arrange;
-  // look opens onto theme, its gear and the endcaps, then the effect and its
-  // speed, then the rest; saves & presets holds the preset; wrap and padding
-  // are in ⚙ config.
+  // look opens onto theme, its gear and the endcaps, then the effect, then
+  // the rest, the renderer with its speed; saves & presets holds the preset;
+  // wrap and padding are in ⚙ config.
   test("look and saves & presets lead the first line; each holds its own controls", async () => {
     const lines = (): string[] => textOf(r.render()).split("\n");
     // The cells of `line`, left to right, are `cells` in that order.
@@ -508,8 +509,9 @@ describe("the config menu, reached from a user config whose root is one row", ()
     await showTab(r, "look");
     const look = lines();
     inOrder(look[1], ["🎨 theme ▀▀▀", "⚙", "◀ ✦ endcaps ▶"]);
-    inOrder(look[2], ["✨ effect", "◀ speed ▶"]);
+    expect(look[2]).toContain("✨ effect");
     expect(look[3]).toContain("☐ fade in/out");
+    inOrder(look[4], ["📺 renderer", "◀ speed ▶"]);
     expect(look.join("\n")).not.toMatch(/▦ preset|wrap|padding/);
     await showTab(r, "presets");
     const presets = lines();
@@ -935,6 +937,19 @@ describe("reset returns settings to the bundled default", () => {
       expect(r.sessionState.get(SID, "windowPlacement")).toBe(after);
     },
   );
+
+  // A reset all resets the speed it shows: a speed of a renderer not drawing
+  // the session is not one the session acts on.
+  test("under the tmux renderer, reset all resets the tmux pane's speed alone", async () => {
+    r.sessionState.set(SID, "renderer", "tmux");
+    for (const renderer of RENDERER_NAMES)
+      r.sessionState.set(SID, speedSettingOf(renderer), "10x");
+    await r.click(labelled("⟲")!);
+    await r.click(labelled("⟲ reset all?")!);
+    expect(
+      RENDERER_NAMES.map((n) => r.sessionState.get(SID, speedSettingOf(n))),
+    ).toEqual(RENDERER_NAMES.map((n) => (n === "tmux" ? null : "10x")));
+  });
 
   test("the armed reset all offers a ✕ that disarms it without resetting", async () => {
     const before = durable.text();
@@ -1945,6 +1960,44 @@ describe("the renderer", () => {
             e.verb === "ring-state" && e.args[1]!.includes("windowPlacement"),
         ),
     );
+  // A speed's ◀ ▶: the step links of the apply action writing one renderer's
+  // speed.
+  const speedSteps = (frame: Frame, renderer: Renderer) =>
+    linksOf(frame).filter(
+      (l) =>
+        (l.text === "◀" || l.text === "▶") &&
+        effectsOf(l.url).some(
+          (e) =>
+            e.verb === "ring-state" &&
+            e.args[1]!.includes(speedSettingOf(renderer)),
+        ),
+    );
+  test("beside the renderer is one speed, the renderer in force's, and its arrows step that renderer's speed alone", async () => {
+    const { r } = await openRenderer(EVERYWHERE);
+    try {
+      for (const name of RENDERER_NAMES) {
+        await r.click(linkOf(r.render(), name)!.url);
+        const frame = r.render();
+        expect({
+          name,
+          speeds: textOf(frame).split("◀ speed ▶").length - 1,
+          steps: RENDERER_NAMES.map((n) => speedSteps(frame, n).length),
+        }).toEqual({
+          name,
+          speeds: 1,
+          steps: RENDERER_NAMES.map((n) => (n === name ? 2 : 0)),
+        });
+        await r.click(speedSteps(frame, name).find((l) => l.text === "▶")!.url);
+      }
+      // Each renderer stepped its own speed once, from 1x, and kept it.
+      expect(
+        RENDERER_NAMES.map((n) => r.sessionState.get(SID, speedSettingOf(n))),
+      ).toEqual(RENDERER_NAMES.map(() => "5x"));
+    } finally {
+      r.dispose();
+    }
+  });
+
   test("window placement is always drawn, and its arrows step only while the WebKit window is chosen", async () => {
     const { r } = await openRenderer(EVERYWHERE);
     try {

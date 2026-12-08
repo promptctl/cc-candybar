@@ -112,7 +112,11 @@ import {
   type PlacementRow,
 } from "../config/setting-table.js";
 import { SETTING_NAMES } from "../config/setting-projections.js";
-import type { SettingName, ValuedField } from "../config/globals-fields.js";
+import {
+  speedSettingOf,
+  type SettingName,
+  type ValuedField,
+} from "../config/globals-fields.js";
 import {
   staleWarnings,
   type StalePick,
@@ -1332,9 +1336,13 @@ export function drawDsl(
   const segments = new Map<string, readonly RichText[]>();
   // [LAW:one-source-of-truth] The session's animation clock, read once at the
   // render's instant: its templates' `frames` run through this timeline, and
-  // the effects below through the same one (brandon-menus-sjhy.nt2).
+  // the effects below through the same one (brandon-menus-sjhy.nt2). It runs
+  // at the speed of the renderer drawing the session.
   const effects = selection.effects ?? new SessionEffects<RenderedLine>("");
-  const clock = effects.clockAt(at, ANIMATION_SPEEDS[selection.animationSpeed]);
+  const clock = effects.clockAt(
+    at,
+    ANIMATION_SPEEDS[selection[speedSettingOf(selection.renderer)]],
+  );
   // [LAW:one-source-of-truth] The instant this render draws at, bound to the
   // engines' one clock for the walk and unbound on every exit: every time read
   // below — a template's `now`, a `time` variable — reads the one instant,
