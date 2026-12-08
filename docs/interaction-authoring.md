@@ -1656,7 +1656,9 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   `juiced`, `tmux` or `web`), with the window placement beside it, which
   acts only while the WebKit window is chosen; then each renderer's
   animation speed (`globals.nativeSpeed`, `juicedSpeed`, `tmuxSpeed`,
-  `webSpeed`: `1x`, `5x`, `10x` or `20x`). The bar animates at the speed of
+  `webSpeed`: `1x`, `5x`, `10x` or `20x`; the bundled default draws the
+  native statusline at `1x`, which its slow polling draws smoothly, and the
+  renderers that push their own frames at `5x`). The bar animates at the speed of
   the renderer drawing it, and a renderer not drawing it keeps its speed for
   when it does. A renderer chosen whose lane is not drawing the session (a
   tmux pane outside tmux, or one still starting) leaves the bar to the native

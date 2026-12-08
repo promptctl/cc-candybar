@@ -179,6 +179,12 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     // warmer bases (gruvbox, dracula) drifted toward mud and the pastel
     // ones (rose-pine, atom-one) washed out at this contrast.
     palette: "tokyo-night",
+    // Claude Code polls the native statusline slowly, so its animations read
+    // smooth at 1x; the renderers that push their own frames draw often
+    // enough to run them faster.
+    juicedSpeed: "5x",
+    tmuxSpeed: "5x",
+    webSpeed: "5x",
   },
 
   // ─── Variables ─────────────────────────────────────────────────────────────

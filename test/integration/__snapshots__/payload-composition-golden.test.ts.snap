@@ -89,7 +89,7 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
       "user": "tester",
     },
     "juicedSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "layers": {
       "local": true,
@@ -184,7 +184,7 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
       "session": "work",
     },
     "tmuxSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "transitions": {
@@ -196,7 +196,7 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
     },
     "version": "1.15.0",
     "webSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "weekly": {
       "percentage": 21,
@@ -308,7 +308,7 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
       "user": "tester",
     },
     "juicedSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "layers": {
       "local": true,
@@ -403,7 +403,7 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
       "session": "work",
     },
     "tmuxSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "transitions": {
@@ -415,7 +415,7 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
     },
     "version": "1.15.0",
     "webSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "weekly": {
       "percentage": 21,
@@ -527,7 +527,7 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
       "user": "tester",
     },
     "juicedSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "layers": {
       "local": true,
@@ -622,7 +622,7 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
       "session": "work",
     },
     "tmuxSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "transitions": {
@@ -634,7 +634,7 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
     },
     "version": "1.15.0",
     "webSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "weekly": {
       "percentage": 21,
@@ -746,7 +746,7 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
       "user": "tester",
     },
     "juicedSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "layers": {
       "local": true,
@@ -841,7 +841,7 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
       "session": "work",
     },
     "tmuxSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "transitions": {
@@ -853,7 +853,7 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
     },
     "version": "1.15.0",
     "webSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "weekly": {
       "percentage": 21,
@@ -965,7 +965,7 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
       "user": "tester",
     },
     "juicedSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "layers": {
       "local": true,
@@ -1060,7 +1060,7 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
       "session": "work",
     },
     "tmuxSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "transitions": {
@@ -1072,7 +1072,7 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
     },
     "version": "1.15.0",
     "webSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "weekly": {
       "percentage": 21,
@@ -1184,7 +1184,7 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
       "user": "tester",
     },
     "juicedSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "layers": {
       "local": true,
@@ -1279,7 +1279,7 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
       "session": "work",
     },
     "tmuxSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "transitions": {
@@ -1291,7 +1291,7 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
     },
     "version": "1.15.0",
     "webSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "weekly": {
       "percentage": 21,
@@ -1403,7 +1403,7 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
       "user": "tester",
     },
     "juicedSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "layers": {
       "local": true,
@@ -1498,7 +1498,7 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
       "session": "work",
     },
     "tmuxSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "transitions": {
@@ -1510,7 +1510,7 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
     },
     "version": "1.15.0",
     "webSpeed": {
-      "effective": "1x",
+      "effective": "5x",
     },
     "weekly": {
       "percentage": 21,
@@ -1623,7 +1623,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "user": "tester",
   },
   "juicedSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "layers": {
     "local": false,
@@ -1713,7 +1713,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "session": "work",
   },
   "tmuxSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "transitions": {
@@ -1725,7 +1725,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
   },
   "version": "1.15.0",
   "webSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "weekly": {
     "percentage": 21,
@@ -1835,7 +1835,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "user": "tester",
   },
   "juicedSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "layers": {
     "local": false,
@@ -1925,7 +1925,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "session": "work",
   },
   "tmuxSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "transitions": {
@@ -1937,7 +1937,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
   },
   "version": "1.15.0",
   "webSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "weekly": {
     "percentage": 21,
@@ -2047,7 +2047,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "user": "tester",
   },
   "juicedSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "layers": {
     "local": false,
@@ -2137,7 +2137,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "session": "work",
   },
   "tmuxSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "transitions": {
@@ -2149,7 +2149,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
   },
   "version": "1.15.0",
   "webSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "weekly": {
     "percentage": 21,
@@ -2259,7 +2259,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "user": "tester",
   },
   "juicedSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "layers": {
     "local": false,
@@ -2349,7 +2349,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "session": "work",
   },
   "tmuxSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "transitions": {
@@ -2361,7 +2361,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
   },
   "version": "1.15.0",
   "webSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "weekly": {
     "percentage": 21,
@@ -2471,7 +2471,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "user": "tester",
   },
   "juicedSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "layers": {
     "local": false,
@@ -2561,7 +2561,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "session": "work",
   },
   "tmuxSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "transitions": {
@@ -2573,7 +2573,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
   },
   "version": "1.15.0",
   "webSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "weekly": {
     "percentage": 21,
@@ -2684,7 +2684,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "user": "tester",
   },
   "juicedSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "layers": {
     "local": false,
@@ -2774,7 +2774,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "session": "work",
   },
   "tmuxSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "transitions": {
@@ -2786,7 +2786,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
   },
   "version": "1.15.0",
   "webSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "weekly": {
     "percentage": 21,
@@ -2898,7 +2898,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "user": "tester",
   },
   "juicedSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "layers": {
     "local": false,
@@ -2988,7 +2988,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "session": "work",
   },
   "tmuxSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "transitions": {
@@ -3000,7 +3000,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
   },
   "version": "1.15.0",
   "webSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "weekly": {
     "percentage": 21,
@@ -3107,7 +3107,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "user": "tester",
   },
   "juicedSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "layers": {
     "local": false,
@@ -3197,7 +3197,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "session": "work",
   },
   "tmuxSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "transitions": {
@@ -3209,7 +3209,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
   },
   "version": "1.15.0",
   "webSpeed": {
-    "effective": "1x",
+    "effective": "5x",
   },
   "weekly": {
     "percentage": 21,

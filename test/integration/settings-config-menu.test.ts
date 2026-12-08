@@ -70,6 +70,8 @@ import {
 } from "../../src/config/lanes";
 import { RENDERER_HELP } from "../../src/help-text";
 import { speedSettingOf } from "../../src/config/globals-fields";
+import { ANIMATION_SPEED_NAMES } from "../../src/themes/policy";
+import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { settingMenuPath } from "../../src/config/menu-places";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { layerFlags } from "../../src/config/layer-role";
@@ -1968,6 +1970,14 @@ describe("the renderer", () => {
     );
   test("under every renderer each renderer's speed is drawn, and its arrows step that renderer's speed alone", async () => {
     const { r } = await openRenderer(EVERYWHERE);
+    // Each renderer's speed one step past the one the config starts it at.
+    const started = globalsFor(r.config);
+    const stepped = RENDERER_NAMES.map(
+      (n) =>
+        ANIMATION_SPEED_NAMES[
+          ANIMATION_SPEED_NAMES.indexOf(started[speedSettingOf(n)]) + 1
+        ],
+    );
     try {
       for (const [i, name] of RENDERER_NAMES.entries()) {
         await r.click(linkOf(r.render(), name)!.url);
@@ -1976,7 +1986,7 @@ describe("the renderer", () => {
           stepsWriting(frame, speedSettingOf(name)).find((l) => l.text === "▶")!
             .url,
         );
-        // Each renderer, once in force, stepped its own speed from 1x: the
+        // Each renderer, once in force, stepped its own speed one step: the
         // speeds of the renderers not yet chosen are untouched.
         expect({
           name,
@@ -1993,7 +2003,7 @@ describe("the renderer", () => {
           name,
           speeds: RENDERER_NAMES.map(() => true),
           steps: RENDERER_NAMES.map(() => 2),
-          picked: RENDERER_NAMES.map((_, j) => (j <= i ? "5x" : null)),
+          picked: stepped.map((speed, j) => (j <= i ? speed : null)),
         });
       }
     } finally {
