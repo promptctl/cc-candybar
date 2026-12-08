@@ -272,6 +272,30 @@ describe("a frame evaluates the parts whose inputs moved", () => {
     } finally { view.registry.dispose(); }
   });
 
+  test("a kept selection rule cannot change a file subscription from a draw input", () => {
+    const config = parseAndValidate("<draw input behind kept rule>", `{
+      variables: {
+        by: {kind: "input", path: "drawing.by"},
+        chosen: {kind: "input", path: "effect.effective"},
+        sample: {kind: "file", path: "/tmp/subscription-key", cache: {key: "{{ .chosen }}"}},
+      },
+      globals: {effect: '{{ if eq (index . "by") "feed" }}pulse{{ else }}sparkle{{ end }}'},
+      segments: {label: {template: "label={{ .chosen }}"}}, root: {h: ["label"]},
+    }`);
+    const view = viewOf(config);
+    try {
+      const request = view.draw({drawing: {by: "request"}}, A);
+      const keys = view.registry.subscriptions();
+      expect(request.warnings).toEqual(expect.arrayContaining([
+        expect.objectContaining({kind: "rule", message: expect.stringContaining("draw input drawing.by")}),
+      ]));
+      for (const by of ["feed", "request"]) {
+        view.draw({drawing: {by}}, A);
+        expect(view.registry.subscriptions()).toEqual(keys);
+      }
+    } finally { view.registry.dispose(); }
+  });
+
   test("a wider strip, every part that fits a row to it", () => {
     const view = viewOf(CONFIG);
     view.draw({ x: "1" }, A);

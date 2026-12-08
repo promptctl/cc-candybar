@@ -45,7 +45,12 @@ class ZonedCalendar {
     at: number,
     changesText?: (boundary: number) => boolean,
   ): number {
-    if (changesText) return nextZoneChange(this.shortName, at, changesText);
+    if (changesText) {
+      const transition = nextZoneChange(this.shortName, at, changesText);
+      // The bundled formatter also enables localized zone names at the Unix
+      // epoch. Honolulu changes from GMT-10 to HST without moving its clocks.
+      return at < 0 && transition > 0 && changesText(0) ? 0 : transition;
+    }
     if (
       !this.transition ||
       at < this.transition.from ||

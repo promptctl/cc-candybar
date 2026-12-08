@@ -10,11 +10,15 @@ The daemon samples each render's instant once and binds it to the template engin
 
 Variables that read time project it into their caller. A part records the clock reads made by the branch it evaluated. Raw `now` holds only for the same instant. A displayed age, civil time or stepped animation holds until its next visible change. Session animation also depends on its speed and playhead. Each part that reads a cached answer passes its time bounds to the enclosing draw, so the feed can schedule the next change even when no template ran.
 
+Configured clocks publish the plain text of their Go layout. Their deadlines use the same conversion from fractional epoch seconds to a JavaScript date as the formatter. A zone label can change even if the UTC offset stays fixed.
+
 The payload stores instants (epoch seconds), never values relative to now. Ages and ETAs are projections over those instants. If a shell or file source's cache key reads a projection, the load refuses it: a cache policy reruns its source when a stored value changes, and the instant is not a stored value. The compiler works out which templates read the instant, including indirect reads. A template that reaches the clock through a name it doesn't spell out (an index lookup, say) is refused when it draws.
 
 ## Parts
 
 Every template a draw evaluates is a derived part of the view's store. MobX tracks its data inputs. The view expires any recorded clock reads when the draw leaves their time bounds or changes their timeline. A branch that did not read a clock has no deadline. Rebinding a view with the same session and publishing the same draw facts leaves their readers asleep.
+
+A picker can read a timed selection while drawing. A globals rule that supplies a source key must use stored inputs. If a kept rule reaches a draw-only field indirectly, it reports a rule warning and uses its fallback.
 
 ## A draw writes no input
 

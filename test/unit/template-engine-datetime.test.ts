@@ -128,6 +128,37 @@ test("a literal and a fixed-zone name have no future text change", () => {
   expect(sampleAt("Z07:00", "UTC", start)).toEqual({ text: "Z", next: Infinity });
 });
 
+test("the zone label and submillisecond text change when Date first reaches the epoch", () => {
+  const sample = (time: number, layout: string) => {
+    using draw = bindClock(time as ReturnType<typeof instantOf>, Timeline.play(0));
+    return { text: drawTimeVariable(layout, regionFor("en-US", "Pacific/Honolulu")), next: draw.heard() };
+  };
+  const before = sample(-0.001, "MST");
+  expect(before.text).toBe("GMT-10");
+  expect(before.next).toBeGreaterThan(-0.001);
+  expect(before.next).toBeLessThan(-0.0005);
+  expect(sample(before.next, "MST")).toEqual({text: "HST", next: Infinity});
+  expect(sample(-0.001, "05.000")).toEqual({text: "59.999", next: before.next});
+  expect(sample(-0.0005, "05.000")).toEqual({text: "00.000", next: 0.001});
+});
+
+test("a formatted clock publishes the same plain scalar as its template", () => {
+  using _draw = drawingAt(new Date("2024-06-04T12:00:00Z"));
+  const layout = "\x1b[m15:04";
+  const region = regionFor("en-US", "America/New_York");
+  const label = engine.parse("{{ date .layout now }}").evaluate({layout}).map((part) => part.plain).join("");
+  expect(label).toBe("08:00");
+  expect(drawTimeVariable(layout, region)).toBe(label);
+});
+
+test("Sprig ago and the configured clock see the same exact millisecond", () => {
+  const at = Date.parse("2004-02-01T00:00:00.001Z");
+  using draw = bindClock(instantOf(new Date(at)), Timeline.play(0));
+  const label = engine.parse('{{ ago "2004-01-31T23:59:59.501Z" }}').evaluate({}).map((part) => part.plain).join("");
+  expect(label).toBe("1s");
+  expect(draw.heard()).toBe(instantOf(new Date(at + 1000)));
+});
+
 test("ago holds to the half-second boundary measured from its resolved timestamp", () => {
   const source = engine.parse('{{ ago "2024-06-04T08:15:00.250Z" }}');
   const sample = (ms: number) => {

@@ -324,7 +324,7 @@ export class ViewParts {
       ruled: (slot) =>
         slotSelections(this.selections())[slot].kind !== "decided",
     };
-    this.layout = this.derive("layout", source.layoutReadsInstant, () => {
+    this.layout = this.drawPart("layout", source.layoutReadsInstant, () => {
       // [LAW:no-defensive-null-guards] The draw resolves the preset to a
       // compiled one before it publishes it, and publishes its look before
       // the walk, the one place outside a rule the layout is read.
@@ -543,7 +543,7 @@ export class ViewParts {
     if (when === undefined) return gateOf(when, this.scope);
     let part = this.gates.get(node);
     if (part === undefined) {
-      part = this.derive("when", this.readsInstant(when), () =>
+      part = this.drawPart("when", this.readsInstant(when), () =>
         outsideSegments(this.source.activeSegment, () =>
           gateOf(when, this.scope),
         ),
@@ -619,15 +619,27 @@ export class ViewParts {
   // [LAW:single-enforcer] MobX tracks every part’s data. A part that can
   // read the clock also tracks the time and timeline its executed branch
   // used. Cached children contribute those observations to their caller.
-  derive<T>(name: string, readsInstant: boolean, deriver: () => T): Derived<T> {
+  drawPart<T>(
+    name: string,
+    readsInstant: boolean,
+    deriver: () => T,
+  ): Derived<T> {
+    return this.derive(name, readsInstant, () => withDrawInputs(deriver));
+  }
+
+  // A globals rule also serves source keys outside a draw. Only a declared
+  // per-draw rule may observe draw inputs, through its tracked clock reader.
+  private derive<T>(
+    name: string,
+    readsInstant: boolean,
+    deriver: () => T,
+  ): Derived<T> {
     const counted = (): T => {
       this.evaluated++;
       return deriver();
     };
     if (!readsInstant)
-      return this.store.derive(`part ${name}`, "computed", () =>
-        withDrawInputs(counted),
-      );
+      return this.store.derive(`part ${name}`, "computed", counted);
     const version = observable.box(0);
     let generation = 0;
     const expire = () => version.set(++generation);
@@ -817,7 +829,7 @@ class Placement implements PlacementParts {
     this.ownGate =
       when === undefined
         ? always<Gate>(SHOWN)
-        : view.derive(
+        : view.drawPart(
             `${node.placement.id} when`,
             view.readsInstant(when),
             () => outsideSegments(ref, () => gateOf(when, scope)),
@@ -825,12 +837,12 @@ class Placement implements PlacementParts {
     this.open =
       opens === undefined
         ? always<Gate>(HIDDEN)
-        : view.derive(
+        : view.drawPart(
             `${node.placement.id} body gate`,
             view.readsInstant(opens),
             () => outsideSegments(ref, () => gateOf(opens, view.scope)),
           );
-    this.colours = view.derive(
+    this.colours = view.drawPart(
       `${node.placement.id} colours`,
       view.readsInstant(bg, fg),
       () => {
@@ -847,7 +859,7 @@ class Placement implements PlacementParts {
         );
       },
     );
-    this.body = view.derive(
+    this.body = view.drawPart(
       `${node.placement.id} body`,
       view.readsInstant(template),
       () => {
@@ -858,7 +870,7 @@ class Placement implements PlacementParts {
     this.affixes =
       lead === undefined && trail === undefined
         ? always(NO_AFFIXES)
-        : view.derive(
+        : view.drawPart(
             `${node.placement.id} affixes`,
             view.readsInstant(lead, trail),
             () => {

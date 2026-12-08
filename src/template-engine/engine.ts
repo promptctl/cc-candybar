@@ -263,7 +263,7 @@ export function drawTimeVariable(
   layout: string,
   region: RegionalSettings,
 ): string {
-  return clockText(layout, region.timeZone, CLOCK);
+  return inputText(clockText(layout, region.timeZone, CLOCK)).plain;
 }
 
 const textConfig: EngineConfig<RichText> = {

@@ -1,4 +1,4 @@
-import { dateOf, type Instant } from "../utils/instant.js";
+import { dateBoundary, dateOf, type Instant } from "../utils/instant.js";
 import type { Clock } from "./clock.js";
 import { calendarIn, type ZonedCalendar } from "../utils/calendar.js";
 import {
@@ -337,7 +337,10 @@ export function clockText(
       fields = calendar.partsAt(new Date(+at));
     }
   }
-  frame.onValidity?.({ validFrom: frame.time, validUntil: until / SECOND });
+  frame.onValidity?.({
+    validFrom: frame.time,
+    validUntil: dateBoundary(until),
+  });
   return text;
 }
 
@@ -361,14 +364,17 @@ export function dateFunctions(timeZone: string, clock: Clock): FuncMap {
     return previous.calendar;
   };
   const sprig = sprigDatetimeIn(
-    () => new Date(clock.frame().time * SECOND),
+    () => dateOf(clock.frame().time as Instant),
     () => timeZone,
     (date, zone) => forZone(zone).partsAt(date),
     (text) => dateInput(text, calendar),
     (from, until) =>
       clock
         .frame()
-        .onValidity?.({ validFrom: from / SECOND, validUntil: until / SECOND }),
+        .onValidity?.({
+          validFrom: dateBoundary(from),
+          validUntil: dateBoundary(until),
+        }),
   );
   const describe = (date: Date): string => {
     const zone = calendar.nameAt(date, "long");
