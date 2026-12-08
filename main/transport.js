@@ -22807,7 +22807,7 @@ var require_cp = __commonJS({
     var copyFileCore = (core, src, dest, flags) => {
       let srcFd = -1;
       let destFd = -1;
-      let copied2 = false;
+      let copied3 = false;
       try {
         srcFd = core.open(src, O_RDONLY, 0);
         const srcNode = core.getFileByFdOrThrow(srcFd, "copyfile").node;
@@ -22817,7 +22817,7 @@ var require_cp = __commonJS({
         const destNode = core.getFileByFdOrThrow(destFd, "copyfile").node;
         if (!excl) {
           if (destNode === srcNode) {
-            copied2 = true;
+            copied3 = true;
             return;
           }
           core.ftruncate(destFd, 0);
@@ -22830,7 +22830,7 @@ var require_cp = __commonJS({
         const size = srcNode.getSize();
         if (size > 0)
           core.write(destFd, srcNode.getBuffer(), 0, size, 0);
-        copied2 = true;
+        copied3 = true;
       } catch (error) {
         throw asCopyfileError(error, src, dest);
       } finally {
@@ -22838,7 +22838,7 @@ var require_cp = __commonJS({
           core.close(srcFd);
         if (destFd >= 0) {
           core.close(destFd);
-          if (!copied2)
+          if (!copied3)
             try {
               core.unlink(dest);
             } catch {
@@ -28304,10 +28304,10 @@ var require_volume = __commonJS({
       }
     };
     exports.StatWatcher = StatWatcher;
-    var pool;
+    var pool2;
     function allocNewPool(poolSize) {
-      pool = (0, buffer_1.bufferAllocUnsafe)(poolSize);
-      pool.used = 0;
+      pool2 = (0, buffer_1.bufferAllocUnsafe)(poolSize);
+      pool2.used = 0;
     }
     (0, util_1.inherits)(FsReadStream, stream_1.Readable);
     exports.ReadStream = FsReadStream;
@@ -28376,21 +28376,21 @@ var require_volume = __commonJS({
       }
       if (this.destroyed)
         return;
-      if (!pool || pool.length - pool.used < kMinPoolSpace) {
+      if (!pool2 || pool2.length - pool2.used < kMinPoolSpace) {
         allocNewPool(this._readableState.highWaterMark);
       }
-      var thisPool = pool;
-      var toRead = Math.min(pool.length - pool.used, n);
-      var start = pool.used;
+      var thisPool = pool2;
+      var toRead = Math.min(pool2.length - pool2.used, n);
+      var start = pool2.used;
       if (this.pos !== void 0)
         toRead = Math.min(this.end - this.pos + 1, toRead);
       if (toRead <= 0)
         return this.push(null);
       var self2 = this;
-      this._vol.read(this.fd, pool, pool.used, toRead, this.pos, onread);
+      this._vol.read(this.fd, pool2, pool2.used, toRead, this.pos, onread);
       if (this.pos !== void 0)
         this.pos += toRead;
-      pool.used += toRead;
+      pool2.used += toRead;
       function onread(er, bytesRead) {
         if (er) {
           if (self2.autoClose && self2.destroy) {
@@ -39695,6 +39695,303 @@ function systemRegion() {
   );
 }
 
+// src/utils/transcript-parser.ts
+init_globals();
+
+// src/utils/outcome.ts
+init_globals();
+function ok(value) {
+  return { kind: "ok", value };
+}
+var ABSENT = { kind: "absent" };
+function failed(reason, failedAt) {
+  return { kind: "failed", reason, failedAt };
+}
+function orElse(outcome, fallback) {
+  return outcome?.kind === "ok" ? outcome.value : fallback;
+}
+var PENDINGS = {
+  unread: Object.freeze({ kind: "pending", why: "unread" }),
+  superseded: Object.freeze({ kind: "pending", why: "superseded" }),
+  deferred: Object.freeze({ kind: "pending", why: "deferred" })
+};
+function pendingOf(why) {
+  return PENDINGS[why];
+}
+function isPending(value) {
+  return typeof value === "object" && value !== null && value.kind === "pending";
+}
+
+// src/utils/transcript-window.ts
+init_globals();
+
+// src/utils/transcript-line.ts
+init_globals();
+
+// src/utils/transcript-activity.ts
+init_globals();
+var COMMAND_NAME = /<command-name>\s*([^<\s][^<]*?)\s*<\/command-name>/;
+function slashCommand(text6) {
+  if (typeof text6 !== "string") return void 0;
+  return COMMAND_NAME.exec(text6)?.[1];
+}
+function todoItems(input) {
+  const todos2 = input?.todos;
+  if (!Array.isArray(todos2)) return void 0;
+  const items2 = [];
+  for (const raw of todos2) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const { content, activeForm, status } = raw;
+    const active2 = status === "in_progress";
+    const text6 = active2 && typeof activeForm === "string" ? activeForm : content;
+    if (typeof text6 !== "string") continue;
+    items2.push({ text: text6, active: active2, done: status === "completed" });
+  }
+  return items2;
+}
+function turnText(content) {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  const block = content.find(
+    (b) => typeof b === "object" && b !== null && b.type === "text" && typeof b.text === "string"
+  );
+  return block?.text ?? "";
+}
+function entryActivity(msg, kind) {
+  const content = msg.content;
+  const started2 = [];
+  const finished = [];
+  let todos2;
+  if (Array.isArray(content)) {
+    for (const block of content) {
+      if (typeof block !== "object" || block === null) continue;
+      const b = block;
+      switch (b.type) {
+        case "tool_use": {
+          const { id: id2, name } = b;
+          if (typeof id2 !== "string" || typeof name !== "string") break;
+          started2.push({ id: id2, name });
+          if (name === "TodoWrite") todos2 = todoItems(b.input) ?? todos2;
+          break;
+        }
+        case "tool_result": {
+          const id2 = b.tool_use_id;
+          if (typeof id2 === "string") finished.push(id2);
+          break;
+        }
+        default:
+          break;
+      }
+    }
+  }
+  const command2 = kind === "prompt" ? slashCommand(turnText(content)) : void 0;
+  if (started2.length === 0 && finished.length === 0 && todos2 === void 0 && command2 === void 0) {
+    return void 0;
+  }
+  return {
+    ...started2.length > 0 && { started: started2 },
+    ...finished.length > 0 && { finished },
+    ...todos2 !== void 0 && { todos: todos2 },
+    ...command2 !== void 0 && { command: command2 }
+  };
+}
+
+// src/utils/transcript-line.ts
+function messageKindOf(type3, parsed2, msg) {
+  if (type3 === "assistant") return "response";
+  if (firstBlockType(msg) === "tool_result") return "tool-result";
+  const origin = typeof parsed2.origin === "object" && parsed2.origin !== null ? parsed2.origin.kind : void 0;
+  if (origin !== void 0 && origin !== "human") return "turn";
+  const text6 = turnText(msg.content).trimStart();
+  if (text6.startsWith("[Request interrupted by user")) return "interrupt";
+  return parsed2.isMeta === true || parsed2.isCompactSummary === true || CLAUDE_CODE_TEXT.test(text6) ? "claude-code" : "prompt";
+}
+var TURN_GOES_ON = /* @__PURE__ */ new Set([
+  void 0,
+  "tool_use",
+  "pause_turn"
+]);
+function turnOpenAfter(open2, entry) {
+  if (entry.isSidechain) return open2;
+  switch (entry.kind) {
+    case "prompt":
+    case "turn":
+      return true;
+    case "interrupt":
+      return false;
+    case "tool-result":
+    case "claude-code":
+      return open2;
+    case "response":
+      return TURN_GOES_ON.has(entry.message.stopReason);
+  }
+}
+var CLAUDE_CODE_TEXT = /^<(?:command-name|local-command-std(?:out|err)|bash-(?:input|stdout|stderr))>/;
+function firstBlockType(msg) {
+  const content = msg.content;
+  return Array.isArray(content) && typeof content[0] === "object" && content[0] ? content[0].type : void 0;
+}
+var NO_ENTRY = { kind: "none" };
+var dropped = (reason) => ({ kind: "dropped", reason });
+var USAGE_COUNTS = [
+  "input_tokens",
+  "output_tokens",
+  "cache_creation_input_tokens",
+  "cache_read_input_tokens"
+];
+var NO_USAGE = { kind: "none" };
+function usageOf(usage) {
+  if (usage === void 0 || usage === null) return NO_USAGE;
+  if (typeof usage !== "object" || Array.isArray(usage))
+    return { kind: "malformed" };
+  const given2 = usage;
+  const counts = {};
+  for (const key of USAGE_COUNTS) {
+    const count = given2[key];
+    if (count === void 0 || count === null) continue;
+    if (typeof count !== "number" || !Number.isFinite(count))
+      return { kind: "malformed" };
+    counts[key] = count;
+  }
+  return Object.keys(counts).length === 0 ? NO_USAGE : { kind: "counts", counts };
+}
+function entryOf(parsed2) {
+  const type3 = parsed2.type;
+  if (typeof type3 !== "string") return dropped("names no record type");
+  if (type3 !== "user" && type3 !== "assistant") return NO_ENTRY;
+  const message = parsed2.message;
+  if (typeof message !== "object" || message === null || Array.isArray(message))
+    return dropped("has no message");
+  const msg = message;
+  const read3 = usageOf(msg.usage);
+  if (read3.kind === "malformed")
+    return dropped("has usage whose counts are not numbers");
+  const usage = read3.kind === "counts" ? read3.counts : void 0;
+  if (parsed2.timestamp === void 0 || parsed2.timestamp === null)
+    return dropped("is a message with no timestamp");
+  const timestampMs = typeof parsed2.timestamp === "string" ? Date.parse(parsed2.timestamp) : NaN;
+  if (Number.isNaN(timestampMs))
+    return dropped("has a timestamp that is not a date");
+  const kind = messageKindOf(type3, parsed2, msg);
+  const id2 = typeof msg.id === "string" ? msg.id : void 0;
+  const model = typeof msg.model === "string" ? msg.model : void 0;
+  return {
+    kind: "entry",
+    entry: {
+      timestampMs,
+      kind,
+      message: {
+        id: id2,
+        model,
+        usage,
+        stopReason: typeof msg.stop_reason === "string" ? msg.stop_reason : void 0
+      },
+      costUSD: typeof parsed2.costUSD === "number" ? parsed2.costUSD : void 0,
+      isSidechain: parsed2.isSidechain === true,
+      activity: entryActivity(msg, kind),
+      requestId: typeof parsed2.requestId === "string" ? parsed2.requestId : void 0
+    }
+  };
+}
+function jsonLine(line) {
+  const trimmed2 = line.trim();
+  if (!trimmed2) return { kind: "blank" };
+  try {
+    const value = JSON.parse(trimmed2);
+    return typeof value === "object" && value !== null && !Array.isArray(value) ? { kind: "object", value } : { kind: "unparsed", reason: "is not a JSON object" };
+  } catch (parseError) {
+    return {
+      kind: "unparsed",
+      reason: `is not JSON (${parseError instanceof Error ? parseError.message : String(parseError)})`
+    };
+  }
+}
+function lineOf(line) {
+  return lineReadOf(jsonLine(line));
+}
+function lineReadOf(read3) {
+  switch (read3.kind) {
+    case "blank":
+      return NO_ENTRY;
+    case "unparsed":
+      return dropped(read3.reason);
+    case "object":
+      return entryOf(read3.value);
+  }
+}
+
+// src/utils/transcript-window.ts
+var UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
+var NO_LINE = { kind: "none" };
+function firstLineOf(read3) {
+  switch (read3.kind) {
+    case "blank":
+      return { kind: "blank" };
+    case "unparsed":
+      return { kind: "unparsed", reason: read3.reason };
+    case "object": {
+      const owner2 = read3.value.sessionId;
+      return {
+        kind: "object",
+        sessionId: typeof owner2 === "string" ? owner2 : null
+      };
+    }
+  }
+}
+function parseLines(bytes) {
+  const entries2 = [];
+  const pieces = UTF8.decode(bytes).split("\n");
+  pieces.pop();
+  let first2 = null;
+  let droppedLines = 0;
+  let firstLine2 = NO_LINE;
+  for (const [index, piece] of pieces.entries()) {
+    const json2 = jsonLine(piece);
+    if (index === 0) firstLine2 = firstLineOf(json2);
+    const read3 = lineReadOf(json2);
+    switch (read3.kind) {
+      case "entry":
+        entries2.push(read3.entry);
+        break;
+      case "dropped":
+        first2 ??= { index, reason: read3.reason };
+        droppedLines++;
+        break;
+      case "none":
+        break;
+    }
+  }
+  const dropped2 = first2 === null ? null : { lines: droppedLines, firstIndex: first2.index, reason: first2.reason };
+  return { entries: entries2, lines: pieces.length, dropped: dropped2, firstLine: firstLine2 };
+}
+function droppedThrough(prior, after, window2) {
+  if (window2 === null) return prior;
+  return prior === null ? {
+    lines: window2.lines,
+    firstLine: after + window2.firstIndex + 1,
+    reason: window2.reason
+  } : { ...prior, lines: prior.lines + window2.lines };
+}
+
+// src/utils/transcript-parser.ts
+function inProcessParser() {
+  return {
+    parse: (bytes) => {
+      try {
+        return Promise.resolve(ok(parseLines(new Uint8Array(bytes))));
+      } catch (thrown2) {
+        return Promise.resolve(
+          failed(
+            `transcript parse threw: ${thrown2 instanceof Error ? thrown2.message : String(thrown2)}`,
+            "parse"
+          )
+        );
+      }
+    },
+    close: () => Promise.resolve()
+  };
+}
+
 // src/in-process-renderer.ts
 init_globals();
 
@@ -43309,18 +43606,18 @@ function heldTo(palette, intent, ground, fit, drawnAt) {
   const { tint, shades } = miss();
   return fit({ candidate: drawn, ground, floor: floor3, drawnAt, tint, shades: shades.map((s) => s.compositeOver(ground)) });
 }
-var nearestOf = (pool, color) => pool.reduce((best, s) => best === void 0 || roundingDistance(s[1], color) < roundingDistance(best[1], color) ? s : best, void 0);
+var nearestOf = (pool2, color) => pool2.reduce((best, s) => best === void 0 || roundingDistance(s[1], color) < roundingDistance(best[1], color) ? s : best, void 0);
 function slotted(palette, text6, ground, fit, drawnAt, terminal, table) {
   const [groundSpec, groundShown] = nearestOf(table, ground);
   const contrast = ([, shown]) => contrastRatio(shown, groundShown);
   const stated = (intent) => heldTo(palette, intent, ground, asIs, DRAWN_AT_TRUECOLOR);
-  const write = (intent, statedColor, pool, candidate2) => {
+  const write = (intent, statedColor, pool2, candidate2) => {
     const floor3 = textFloor(intent);
     if (contrast(candidate2) >= floor3)
       return candidate2;
-    const shades = [...pool].sort((a, b) => roundingDistance(a[1], statedColor) - roundingDistance(b[1], statedColor)).map(([, shown]) => shown);
+    const shades = [...pool2].sort((a, b) => roundingDistance(a[1], statedColor) - roundingDistance(b[1], statedColor)).map(([, shown]) => shown);
     const picked = fit({ candidate: candidate2[1], ground: groundShown, floor: floor3, drawnAt: DRAWN_AT_TRUECOLOR, tint: textTint(palette, intent, ground), shades });
-    return picked === candidate2[1] ? candidate2 : nearestOf(pool.filter((s) => contrast(s) >= floor3), picked);
+    return picked === candidate2[1] ? candidate2 : nearestOf(pool2.filter((s) => contrast(s) >= floor3), picked);
   };
   const named3 = drawnAt.terminal === void 0 ? [] : [[ColorSpec.default(), terminal.foregroundColor]];
   const visible = [...named3, ...table].filter(([, shown]) => shown.hex !== groundShown.hex);
@@ -50126,10 +50423,10 @@ function anchored(timeline, host, time, rate) {
 }
 function played(animation2, { origin, time, rate }) {
   const mapped = (host) => time + rate * (host - origin);
-  const forward3 = rate > 0;
-  const ahead = forward3 ? (t2, moves) => animation2.validUntil(t2, moves) : (t2, moves) => animation2.validFrom(t2, moves);
-  const behind2 = forward3 ? (t2, moves) => animation2.validFrom(t2, moves) : (t2, moves) => animation2.validUntil(t2, moves);
-  const past = forward3 ? (t2, edge) => t2 >= edge : (t2, edge) => t2 < edge;
+  const forward2 = rate > 0;
+  const ahead = forward2 ? (t2, moves) => animation2.validUntil(t2, moves) : (t2, moves) => animation2.validFrom(t2, moves);
+  const behind2 = forward2 ? (t2, moves) => animation2.validFrom(t2, moves) : (t2, moves) => animation2.validUntil(t2, moves);
+  const past = forward2 ? (t2, edge) => t2 >= edge : (t2, edge) => t2 < edge;
   const hostOf = (edge) => {
     const sum = origin + (edge - time) / rate;
     return Number.isFinite(sum) ? firstReaching(sum, (host) => past(mapped(host), edge)) : sum;
@@ -54026,7 +54323,7 @@ function parsePaint(raw, absent2, refuse4) {
   return refuse4(`has a color that is not a Paint: ${JSON.stringify(raw)}`);
 }
 var parseColor = (raw, absent2, refuse4) => raw === "ground" ? raw : parsePaint(raw, absent2, refuse4);
-var ABSENT = { seam: void 0, lead: "left", tail: "right" };
+var ABSENT2 = { seam: void 0, lead: "left", tail: "right" };
 var AUTHORED_IN = { seam: "seam", lead: "caps", tail: "caps" };
 function parseCell(cell3, form, part, refuse4) {
   const glyph = cell3.glyph;
@@ -54045,8 +54342,8 @@ function parseCell(cell3, form, part, refuse4) {
     refuse4("is not ASCII");
   return Object.freeze({
     glyph: typeof cell3.glyph === "string" ? cell3.glyph : Object.freeze({ oneOf: Object.freeze([...glyphs]) }),
-    fg: parseColor(cell3.fg, ABSENT[part], refuse4),
-    bg: parseColor(cell3.bg, ABSENT[part], refuse4)
+    fg: parseColor(cell3.fg, ABSENT2[part], refuse4),
+    bg: parseColor(cell3.bg, ABSENT2[part], refuse4)
   });
 }
 function parseCells(raw, form, part, parseOne) {
@@ -57188,13 +57485,13 @@ var DISTRIBUTIONS = {
 };
 var DEFAULT_DISTRIBUTION = "van-der-corput";
 var placedBy = (name) => DISTRIBUTIONS[name ?? DEFAULT_DISTRIBUTION];
-function entryOf(step4, size) {
+function entryOf2(step4, size) {
   if (step4 === void 0) return 0;
   const { place, quantize } = step4.distribution;
   return quantize(place(step4.index, step4.count), size);
 }
 function vocabularySelect(vocabulary, step4) {
-  const entry = vocabulary[entryOf(step4, vocabulary.length)];
+  const entry = vocabulary[entryOf2(step4, vocabulary.length)];
   if (entry === void 0)
     throw new Error("vocabularySelect: empty vocabulary");
   return entry;
@@ -57205,7 +57502,7 @@ function rowAndCell(address) {
   const rows = at === -1 ? address : address.slice(0, at);
   return { row: rows.at(-1), cell: address.findLast(isCell) };
 }
-var rowStart = (variation, row) => entryOf(row, variation.hues.length);
+var rowStart = (variation, row) => entryOf2(row, variation.hues.length);
 function decorEntryFor(palette, decor, address, drawnAt) {
   const { row, cell: cell3 } = rowAndCell(address);
   if (cell3 === void 0) return dealtAt(palette, decor, row, cell3, drawnAt);
@@ -58126,7 +58423,7 @@ function parseDocument(text6) {
   if (s.pos !== text6.length) s.fail("trailing content after the document");
   return root;
 }
-function entryOf2(node, key) {
+function entryOf3(node, key) {
   return node.kind === "object" ? node.entries.find((e) => e.key === key) : void 0;
 }
 function followingKey(node, key) {
@@ -58138,7 +58435,7 @@ function followingKey(node, key) {
 function nodeAt(root, path36) {
   let node = root;
   for (const key of path36) {
-    node = node === void 0 ? void 0 : entryOf2(node, key)?.value;
+    node = node === void 0 ? void 0 : entryOf3(node, key)?.value;
   }
   return node;
 }
@@ -58327,7 +58624,7 @@ function insertValue(text6, path36, valueText, dialect, precedes) {
       `cannot insert ${path36.join(".")}: its parent is not an object`,
       parent?.span.start ?? 0
     );
-  if (entryOf2(parent, leaf2) !== void 0)
+  if (entryOf3(parent, leaf2) !== void 0)
     throw new Json5EditError(
       `cannot insert ${path36.join(".")}: it is already there`,
       parent.span.start
@@ -58356,7 +58653,7 @@ function setBelow(text6, start, path36, valueText, dialect) {
         node.span.start
       );
     }
-    const entry = entryOf2(node, path36[i]);
+    const entry = entryOf3(node, path36[i]);
     if (entry === void 0) {
       return appendMember(
         text6,
@@ -58384,7 +58681,7 @@ function deleteValue(text6, path36, keep2 = 0) {
   }
   const parentPath = path36.slice(0, -1);
   const parent = nodeAt(parseDocument(text6), parentPath);
-  const entry = parent === void 0 ? void 0 : entryOf2(parent, path36[path36.length - 1]);
+  const entry = parent === void 0 ? void 0 : entryOf3(parent, path36[path36.length - 1]);
   if (entry === void 0 || parent?.kind !== "object") return text6;
   const pruned = removeMember(text6, entry.span);
   return parentPath.length > keep2 && parent.entries.length === 1 ? deleteValue(pruned, parentPath, keep2) : pruned;
@@ -58393,22 +58690,22 @@ var CHILD_KEYS = ["h", "v", "children"];
 function placementIdOf(node) {
   if (node.kind === "string") return node.value;
   if (node.kind !== "object") return void 0;
-  const seg2 = entryOf2(node, "seg")?.value;
-  const kind = entryOf2(node, "kind")?.value;
-  const name = entryOf2(node, "name")?.value;
+  const seg2 = entryOf3(node, "seg")?.value;
+  const kind = entryOf3(node, "kind")?.value;
+  const name = entryOf3(node, "name")?.value;
   const segName = seg2?.kind === "string" ? seg2.value : kind?.kind === "string" && kind.value === "segment" && name?.kind === "string" ? name.value : void 0;
   if (segName === void 0) return void 0;
-  const id2 = entryOf2(node, "id")?.value;
+  const id2 = entryOf3(node, "id")?.value;
   return id2?.kind === "string" ? id2.value : segName;
 }
 function childArraysOf(node) {
   if (node.kind !== "object") return [];
-  return CHILD_KEYS.map((k) => entryOf2(node, k)?.value).filter(
+  return CHILD_KEYS.map((k) => entryOf3(node, k)?.value).filter(
     (v) => v?.kind === "array"
   );
 }
 function rowEntriesOf(node) {
-  const rows = entryOf2(node, "rows")?.value;
+  const rows = entryOf3(node, "rows")?.value;
   return rows?.kind === "object" ? rows.entries : null;
 }
 function restagesFragment(node) {
@@ -58486,7 +58783,7 @@ function setPlacementSetting(text6, rootPath, id2, setting, valueText) {
       `{ seg: ${JSON.stringify(ref.value)}, settings: ${settings} }`
     );
   }
-  return entryOf2(ref, "settings") === void 0 ? setBelow(src, ref, ["settings"], settings, JSON5_DIALECT) : setBelow(src, ref, ["settings", setting], valueText, JSON5_DIALECT);
+  return entryOf3(ref, "settings") === void 0 ? setBelow(src, ref, ["settings"], settings, JSON5_DIALECT) : setBelow(src, ref, ["settings", setting], valueText, JSON5_DIALECT);
 }
 
 // src/config/loader/diagnostics.ts
@@ -58581,7 +58878,7 @@ function elementPathLine(source, document, pathParts) {
   let indexed = false;
   for (const part of pathParts) {
     const element = node.kind === "array" && /^\d+$/.test(part);
-    const next3 = node.kind === "array" ? element ? node.elements[Number(part)] : void 0 : entryOf2(node, part)?.value;
+    const next3 = node.kind === "array" ? element ? node.elements[Number(part)] : void 0 : entryOf3(node, part)?.value;
     if (next3 === void 0) break;
     indexed ||= element;
     node = next3;
@@ -59180,7 +59477,7 @@ var jsonOf = (text6) => {
     return unread(`is not JSON: ${text6.slice(0, 80)}`);
   }
 };
-var lineOf = (read3) => (text6) => read3(jsonOf(text6));
+var lineOf2 = (read3) => (text6) => read3(jsonOf(text6));
 var string = (value) => typeof value === "string" ? value : unread(`expected a string, found ${found(value)}`);
 var number = (value) => typeof value === "number" && Number.isFinite(value) ? value : unread(`expected a finite number, found ${found(value)}`);
 var boolean = (value) => typeof value === "boolean" ? value : unread(`expected true or false, found ${found(value)}`);
@@ -66123,32 +66420,6 @@ function sanitizeClient(v) {
 
 // src/daemon/foundations/hook-sections.ts
 init_globals();
-
-// src/utils/outcome.ts
-init_globals();
-function ok(value) {
-  return { kind: "ok", value };
-}
-var ABSENT2 = { kind: "absent" };
-function failed(reason, failedAt) {
-  return { kind: "failed", reason, failedAt };
-}
-function orElse(outcome, fallback) {
-  return outcome?.kind === "ok" ? outcome.value : fallback;
-}
-var PENDINGS = {
-  unread: Object.freeze({ kind: "pending", why: "unread" }),
-  superseded: Object.freeze({ kind: "pending", why: "superseded" }),
-  deferred: Object.freeze({ kind: "pending", why: "deferred" })
-};
-function pendingOf(why) {
-  return PENDINGS[why];
-}
-function isPending(value) {
-  return typeof value === "object" && value !== null && value.kind === "pending";
-}
-
-// src/daemon/foundations/hook-sections.ts
 var orNull = (read3) => (value) => value === null ? null : read3(value);
 var within2 = (key, read3) => (value) => {
   const section = openFields(value);
@@ -66196,7 +66467,7 @@ function readingOf(hook, read3) {
   return readOr(
     (value) => {
       const section = read3(value);
-      return section === null ? ABSENT2 : ok(section);
+      return section === null ? ABSENT : ok(section);
     },
     hook,
     (unread3) => failed(`Claude Code's hook data: ${unread3.message}`, "parse")
@@ -66244,9 +66515,9 @@ var roleOf = (client) => client?.kind === "frames" ? "frames" : "statusline";
 // src/daemon/foundations/sightings.ts
 var SIGHTINGS_KEPT = 64;
 function rateLimitsSeen(sections) {
-  const windows2 = [sections.fiveHour, sections.sevenDay];
-  if (windows2.some((window2) => window2.kind === "failed")) return "failed";
-  if (windows2.some((window2) => window2.kind === "ok")) return "carried";
+  const windows = [sections.fiveHour, sections.sevenDay];
+  if (windows.some((window2) => window2.kind === "failed")) return "failed";
+  if (windows.some((window2) => window2.kind === "ok")) return "carried";
   return answeredOf(sections.contextWindow) === "no" ? "unanswered" : "missing";
 }
 var transcriptSaid = (path36, sections) => ({
@@ -66482,8 +66753,8 @@ var SAYS = {
     )
   ],
   [VERB_COPY]: ([text6]) => {
-    const copied2 = saidCopy(text6);
-    return [said(`copy ${copied2}`, copied2)];
+    const copied3 = saidCopy(text6);
+    return [said(`copy ${copied3}`, copied3)];
   },
   [VERB_OPEN_VSCODE]: ([target]) => [said(`open ${target} in vs code`, target)],
   // A config write says the layer of the session's chain it writes.
@@ -66935,7 +67206,7 @@ function textPanel(content, o) {
   });
   const rows = [];
   windowAt2(top, toolAt(top), rows);
-  const forward3 = ordered2(top, end) < 0 ? relativePage(1) : null;
+  const forward2 = ordered2(top, end) < 0 ? relativePage(1) : null;
   const back3 = atTop(top) ? null : relativePage(-1);
   if (gutterWidth) {
     const gutter = (glyph, to2) => o.button(
@@ -66944,9 +67215,9 @@ function textPanel(content, o) {
       "scroll text"
     );
     rows.forEach((row, i) => {
-      if (i === 0 && (rows.length > 1 || forward3 === null))
+      if (i === 0 && (rows.length > 1 || forward2 === null))
         row.append(gutter("\u25B2", back3));
-      else if (i === rows.length - 1) row.append(gutter("\u25BC", forward3));
+      else if (i === rows.length - 1) row.append(gutter("\u25BC", forward2));
       else {
         const track2 = rows.length - 2;
         const fraction = track2 === 1 ? 0.5 : (i - 1) / (track2 - 1);
@@ -66958,7 +67229,7 @@ function textPanel(content, o) {
   return {
     rows,
     top,
-    nextIn: since === null || !forward3 ? Infinity : speed2 - elapsed % speed2
+    nextIn: since === null || !forward2 ? Infinity : speed2 - elapsed % speed2
   };
 }
 
@@ -96397,9 +96668,9 @@ function gitInfoFailures(info) {
 }
 function classify(label2, result, nonZero) {
   if (result.ok) return ok(result.stdout);
-  if (result.reason === "non-zero" && nonZero === "absent") return ABSENT2;
+  if (result.reason === "non-zero" && nonZero === "absent") return ABSENT;
   if (result.reason === "non-zero" && nonZero === result.exitCode)
-    return ABSENT2;
+    return ABSENT;
   return failed(launchFailure(label2, result), "read");
 }
 function launchFailure(label2, result) {
@@ -96510,9 +96781,9 @@ function repoWebUrl(remotes) {
 }
 function classifyForgePr(label2, result, noPrPattern, parse3) {
   if (result.ok) return parse3(result.stdout);
-  if (isMissingCommand(result)) return ABSENT2;
+  if (isMissingCommand(result)) return ABSENT;
   if (result.reason === "non-zero" && noPrPattern.test(result.stderr))
-    return ABSENT2;
+    return ABSENT;
   return failed(launchFailure(label2, result), "read");
 }
 function isRecord(v) {
@@ -96520,9 +96791,9 @@ function isRecord(v) {
 }
 function parseStatusV2(stdout2) {
   let branch = "detached";
-  let oid = ABSENT2;
-  let upstream = ABSENT2;
-  let aheadBehind = ABSENT2;
+  let oid = ABSENT;
+  let upstream = ABSENT;
+  let aheadBehind = ABSENT;
   let staged = 0;
   let unstaged = 0;
   let untracked2 = 0;
@@ -96533,7 +96804,7 @@ function parseStatusV2(stdout2) {
       const rest3 = line.slice(2);
       if (rest3.startsWith("branch.oid ")) {
         const v = rest3.slice("branch.oid ".length).trim();
-        oid = v === "(initial)" ? ABSENT2 : ok(v);
+        oid = v === "(initial)" ? ABSENT : ok(v);
       } else if (rest3.startsWith("branch.head ")) {
         const v = rest3.slice("branch.head ".length).trim();
         branch = v === "(detached)" ? "detached" : v;
@@ -96635,7 +96906,7 @@ function projectToday(facts, at, calendar) {
   const today = calendar.dayKey(dateOf(at));
   const inSet = facts.sums[today];
   const own2 = facts.own[today];
-  if (inSet === void 0 && own2 === void 0) return ABSENT2;
+  if (inSet === void 0 && own2 === void 0) return ABSENT;
   const total = { ...EMPTY_DAY };
   if (inSet !== void 0) addDay(total, inSet);
   if (own2 !== void 0) addDay(total, own2);
@@ -96924,7 +97195,7 @@ var unstamped = (fact) => {
     case "pending":
       return fact;
     case "absent":
-      return ABSENT2;
+      return ABSENT;
     case "ok":
       return ok(fact.value);
     case "failed":
@@ -98631,10 +98902,10 @@ function diffChanges(before, after) {
   return reversibly(before, members) === after ? members : whole2;
 }
 function reversibly(text6, changes) {
-  const forward3 = applyChanges(text6, changes);
-  if (forward3.kind !== "applied" || forward3.text === null) return null;
-  const back3 = applyChanges(forward3.text, invertChanges(changes));
-  return back3.kind === "applied" && back3.text === text6 ? forward3.text : null;
+  const forward2 = applyChanges(text6, changes);
+  if (forward2.kind !== "applied" || forward2.text === null) return null;
+  const back3 = applyChanges(forward2.text, invertChanges(changes));
+  return back3.kind === "applied" && back3.text === text6 ? forward2.text : null;
 }
 function diffNode(at, beforeText, was, afterText, will) {
   const written2 = textOf(afterText, will);
@@ -101006,7 +101277,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
   const name = freePresetName(doc, under2, into);
   const own2 = ["presets", name];
   const staged = writtenOnly(into, () => presetLayer(doc, under2, from));
-  const copied2 = [
+  const copied3 = [
     ...staged === null ? [] : [
       [
         [...own2, "root"],
@@ -101022,7 +101293,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
       persistValueText(key, raw)
     ];
   });
-  const after = [...copied2, ...pinned].reduce(
+  const after = [...copied3, ...pinned].reduce(
     (text7, [at, value]) => setValue(text7, at, value, JSON5_DIALECT),
     setValue(text6, own2, "{}", JSON5_DIALECT)
   );
@@ -103313,7 +103584,7 @@ function plainEnvironment(env2) {
 }
 function variableOf(env2, name) {
   const value = ownValue(env2, name);
-  return value === void 0 ? ABSENT2 : ok(value);
+  return value === void 0 ? ABSENT : ok(value);
 }
 var NOT_HEARD = {
   kind: "failed",
@@ -107004,7 +107275,7 @@ function declareLanes(owners, references, facts, sources) {
       "git",
       () => owners.gitProvider.declare(references, ...gitAt(facts))
     ),
-    tmux: pane === null ? settledLane(ABSENT2) : declare("tmux", () => owners.tmuxService.declare(references, pane)),
+    tmux: pane === null ? settledLane(ABSENT) : declare("tmux", () => owners.tmuxService.declare(references, pane)),
     hostName: declare(
       "host.name",
       () => owners.hostService.declareName(references)
@@ -108094,13 +108365,13 @@ var totals = { reads: 0, bytes: 0, longLines: 0, largestLine: 0 };
 function transcriptReads() {
   return { ...totals };
 }
-var windows = [];
+var pool = [];
 function giveBack(window2) {
-  if (windows.length < TRANSCRIPT_FS_CONCURRENCY) windows.push(window2);
+  if (pool.length < TRANSCRIPT_FS_CONCURRENCY) pool.push(window2);
 }
 async function readAppended(path36, prior, until2) {
   return gate.run(async () => {
-    const window2 = windows.pop() ?? import_buffer.Buffer.allocUnsafe(FOLD_WINDOW_BYTES);
+    const window2 = pool.pop() ?? import_buffer.Buffer.allocUnsafe(FOLD_WINDOW_BYTES);
     const read3 = await readWholeLines(path36, prior, until2, window2);
     if (read3.kind !== "ok") {
       giveBack(window2);
@@ -108116,11 +108387,11 @@ async function readAppended(path36, prior, until2) {
     });
   });
 }
+var OBSERVATIONS_KEPT = 8;
 var Observations = class {
   pending = new SingleFlight();
   recent = /* @__PURE__ */ new Map();
-  async read(path36, range, read3) {
-    const stamp = statStamp(path36);
+  async read(path36, stamp, range, read3) {
     if (stamp === "") return observedValue(await read3());
     const key = `${stamp}|${range}`;
     const recent = this.recent.get(key);
@@ -108132,7 +108403,7 @@ var Observations = class {
       const observed3 = await read3();
       if (observed3.kind === "ok" && observed3.value.stamp === stamp && observed3.value.bytes <= FOLD_WINDOW_BYTES) {
         putNewest(this.recent, key, observed3.value.value);
-        evictedPast(this.recent, TRANSCRIPT_FS_CONCURRENCY);
+        evictedPast(this.recent, OBSERVATIONS_KEPT);
       }
       return { observed: observed3, originalPath: path36 };
     });
@@ -108144,32 +108415,82 @@ var Observations = class {
 function observedValue(found3) {
   return found3.kind === "ok" ? ok(found3.value.value) : found3;
 }
-var forward2 = new Observations();
 var tails = new Observations();
-function readAppendedText(path36, prior, until2) {
-  const range = JSON.stringify([prior?.offset, prior?.ino, until2]);
-  return forward2.read(path36, range, async () => {
-    var _stack = [];
-    try {
-      const read3 = await readAppended(path36, prior, until2);
-      if (read3.kind !== "ok") return read3;
-      const lent = __using(_stack, read3.value);
-      const { lines: lines2, [Symbol.dispose]: _dispose, ...info } = lent;
-      const bytes = lines2.length;
-      return ok({
-        stamp: info.stamp,
-        bytes,
-        value: { ...info, bytes, text: lines2.toString("utf8") }
-      });
-    } catch (_) {
-      var _error = _, _hasError = true;
-    } finally {
-      __callDispose(_stack, _error, _hasError);
-    }
-  });
+var PARSES_IN_FLIGHT = 4;
+var TranscriptWindows = class {
+  constructor(parser) {
+    this.parser = parser;
+  }
+  parser;
+  observed = new Observations();
+  parses = new Limiter(PARSES_IN_FLIGHT);
+  counts = {
+    reads: 0,
+    own: 0,
+    parsed: 0,
+    unread: 0,
+    parseFailed: 0,
+    waiting: 0
+  };
+  stats() {
+    const { own: own2, ...counts } = this.counts;
+    return { ...counts, shared: counts.reads - own2 };
+  }
+  // The whole lines from `from.offset` (the start when `from` is undefined)
+  // up to `end.size` (the end of the file when `end` is undefined), as
+  // readAppended reads them, parsed.
+  read(path36, from, end) {
+    this.counts.reads++;
+    return this.observed.read(
+      path36,
+      end?.stamp ?? statStamp(path36),
+      JSON.stringify(from),
+      async () => {
+        const read3 = await this.parsed(path36, from, end?.size);
+        if (read3.kind !== "ok") return read3;
+        const window2 = read3.value;
+        const stamp = end === void 0 || window2.reset ? window2.stamp : end.stamp;
+        return ok({ value: window2, stamp, bytes: window2.bytes });
+      }
+    );
+  }
+  parsed(path36, from, until2) {
+    this.counts.own++;
+    this.counts.waiting++;
+    return this.parses.run(async () => {
+      const read3 = await readAppended(path36, from, until2);
+      if (read3.kind !== "ok") {
+        this.counts.unread++;
+        return read3;
+      }
+      const { info, bytes } = copied(read3.value);
+      const size = bytes.byteLength;
+      this.counts.parsed++;
+      const parsed2 = await this.parser.parse(bytes);
+      if (parsed2.kind !== "ok") {
+        this.counts.parseFailed++;
+        return parsed2;
+      }
+      return ok({ ...info, bytes: size, ...parsed2.value });
+    }).finally(() => {
+      this.counts.waiting--;
+    });
+  }
+};
+function copied(lent) {
+  var _stack = [];
+  try {
+    const loan = __using(_stack, lent);
+    const { lines: lines2, [Symbol.dispose]: _dispose, ...info } = loan;
+    return { info, bytes: new Uint8Array(lines2).buffer };
+  } catch (_) {
+    var _error = _, _hasError = true;
+  } finally {
+    __callDispose(_stack, _error, _hasError);
+  }
 }
 function readTailText(path36, maxBytes) {
-  return tails.read(path36, String(maxBytes), async () => {
+  return tails.read(path36, statStamp(path36), String(maxBytes), async () => {
     const read3 = await readTail(path36, maxBytes);
     if (read3.kind !== "ok") return read3;
     const { stamp, fromStart, buf } = read3.value;
@@ -108233,7 +108554,7 @@ async function readWholeLines(path36, prior, until2, window2) {
       longLine
     });
   } catch (e) {
-    if (e.code === "ENOENT") return ABSENT2;
+    if (e.code === "ENOENT") return ABSENT;
     return failed(
       `readAppended ${path36}: ${e instanceof Error ? e.message : String(e)}`,
       "read"
@@ -108276,7 +108597,7 @@ async function readTail(path36, maxBytes) {
         stamp: transcriptVersion(stat3)
       });
     } catch (e) {
-      if (e.code === "ENOENT") return ABSENT2;
+      if (e.code === "ENOENT") return ABSENT;
       return failed(
         `readTail ${path36}: ${e instanceof Error ? e.message : String(e)}`,
         "read"
@@ -108586,7 +108907,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
     clock,
     frameFeeds,
     renderer,
-    payloadProviders: { gitProvider, usageStore },
+    payloadProviders: { gitProvider, usageStore, windows },
     fileEvents,
     runs,
     sourceRuns,
@@ -108663,6 +108984,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
         sourceRuns: sourceRuns.stats(),
         runs: runs.stats(),
         transcriptReads: transcriptReads(),
+        transcriptParses: windows.stats(),
         collector: parts.collector.stats(),
         frameFeeds: frameFeeds.getStats(),
         watchersActive: watcherRegistry.size(),
@@ -109177,7 +109499,7 @@ function mtimeOf(path36, stat3) {
     return ok(stat3(path36).mtimeMs);
   } catch (e) {
     const code = e.code;
-    return code === "ENOENT" || code === "ENOTDIR" ? ABSENT2 : failed(e.message, "read");
+    return code === "ENOENT" || code === "ENOTDIR" ? ABSENT : failed(e.message, "read");
   }
 }
 function sameStamp(a, b) {
@@ -109343,7 +109665,7 @@ function unkeyedPr(pr, failures) {
   if (pr.missed && pr.reading.get().kind === "pending") {
     settle2(
       pr,
-      failures.size > 0 ? failed([...failures].join("; "), "read") : ABSENT2
+      failures.size > 0 ? failed([...failures].join("; "), "read") : ABSENT
     );
   }
   return "unkeyed";
@@ -109521,7 +109843,7 @@ var GitDataProvider = class {
       // Its key is the first pass's to set.
       missed: true,
       key: "",
-      remote: ABSENT2,
+      remote: ABSENT,
       reading: unread2(),
       inFlight: null
     };
@@ -109712,7 +110034,7 @@ var GitDataProvider = class {
     const lookup = remote.kind === "ok" ? this.forgeLookups.run(() => {
       startedAt = this.clock.monotonic();
       return this.inner.resolvePullRequest(state.root, remote.value);
-    }).catch(threw("PR lookup")) : Promise.resolve(remote.kind === "failed" ? remote : ABSENT2);
+    }).catch(threw("PR lookup")) : Promise.resolve(remote.kind === "failed" ? remote : ABSENT);
     const done = lookup.then((outcome) => {
       if (pr.inFlight === key) pr.inFlight = null;
       if (this.repos.get(state.root) !== state) return;
@@ -110134,76 +110456,6 @@ var Pricing = class {
 // src/utils/claude.ts
 init_globals();
 var import_node_path11 = __toESM(require_path_browserify(), 1);
-
-// src/utils/transcript-activity.ts
-init_globals();
-var COMMAND_NAME = /<command-name>\s*([^<\s][^<]*?)\s*<\/command-name>/;
-function slashCommand(text6) {
-  if (typeof text6 !== "string") return void 0;
-  return COMMAND_NAME.exec(text6)?.[1];
-}
-function todoItems(input) {
-  const todos2 = input?.todos;
-  if (!Array.isArray(todos2)) return void 0;
-  const items2 = [];
-  for (const raw of todos2) {
-    if (typeof raw !== "object" || raw === null) continue;
-    const { content, activeForm, status } = raw;
-    const active2 = status === "in_progress";
-    const text6 = active2 && typeof activeForm === "string" ? activeForm : content;
-    if (typeof text6 !== "string") continue;
-    items2.push({ text: text6, active: active2, done: status === "completed" });
-  }
-  return items2;
-}
-function turnText(content) {
-  if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
-  const block = content.find(
-    (b) => typeof b === "object" && b !== null && b.type === "text" && typeof b.text === "string"
-  );
-  return block?.text ?? "";
-}
-function entryActivity(msg, kind) {
-  const content = msg.content;
-  const started2 = [];
-  const finished = [];
-  let todos2;
-  if (Array.isArray(content)) {
-    for (const block of content) {
-      if (typeof block !== "object" || block === null) continue;
-      const b = block;
-      switch (b.type) {
-        case "tool_use": {
-          const { id: id2, name } = b;
-          if (typeof id2 !== "string" || typeof name !== "string") break;
-          started2.push({ id: id2, name });
-          if (name === "TodoWrite") todos2 = todoItems(b.input) ?? todos2;
-          break;
-        }
-        case "tool_result": {
-          const id2 = b.tool_use_id;
-          if (typeof id2 === "string") finished.push(id2);
-          break;
-        }
-        default:
-          break;
-      }
-    }
-  }
-  const command2 = kind === "prompt" ? slashCommand(turnText(content)) : void 0;
-  if (started2.length === 0 && finished.length === 0 && todos2 === void 0 && command2 === void 0) {
-    return void 0;
-  }
-  return {
-    ...started2.length > 0 && { started: started2 },
-    ...finished.length > 0 && { finished },
-    ...todos2 !== void 0 && { todos: todos2 },
-    ...command2 !== void 0 && { command: command2 }
-  };
-}
-
-// src/utils/claude.ts
 function getClaudePaths(detected, homeDir) {
   if (detected !== void 0) return [detected];
   return [(0, import_node_path11.join)(homeDir, ".config", "claude"), (0, import_node_path11.join)(homeDir, ".claude")].filter(
@@ -110231,7 +110483,7 @@ async function unlessGone(read3) {
     throw e;
   }
 }
-async function findAgentTranscripts(sessionId2, projectPath, verified) {
+async function findAgentTranscripts(windows, sessionId2, projectPath, verified) {
   const paths2 = [];
   const unowned = [];
   let longLines = [];
@@ -110254,11 +110506,11 @@ async function findAgentTranscripts(sessionId2, projectPath, verified) {
       paths2.push(filePath2);
       continue;
     }
-    const read3 = await readAppendedText(filePath2, void 0, void 0);
+    const read3 = await windows.read(filePath2, void 0, void 0);
     if (read3.kind === "absent") continue;
     if (read3.kind === "failed") return read3;
     longLines = longLinesWith(longLines, filePath2, read3.value);
-    const owner2 = sidechainOwnerOf(read3.value.text, sessionId2);
+    const owner2 = sidechainOwnerOf(read3.value.firstLine, sessionId2);
     switch (owner2.kind) {
       case "this-session":
         paths2.push(filePath2);
@@ -110278,161 +110530,19 @@ async function findAgentTranscripts(sessionId2, projectPath, verified) {
   }
   return ok({ paths: paths2, longLines, unowned });
 }
-function sidechainOwnerOf(text6, sessionId2) {
-  const end = text6.indexOf("\n");
-  if (end < 0) return { kind: "unwritten" };
-  const line = jsonLine(text6.slice(0, end));
-  switch (line.kind) {
+function sidechainOwnerOf(head2, sessionId2) {
+  switch (head2.kind) {
+    case "none":
+      return { kind: "unwritten" };
     case "blank":
       return { kind: "unknown", reason: "is blank" };
     case "unparsed":
-      return { kind: "unknown", reason: line.reason };
-    case "object": {
-      const owner2 = line.value.sessionId;
-      if (typeof owner2 !== "string")
-        return { kind: "unknown", reason: "names no session" };
-      return owner2 === sessionId2 ? { kind: "this-session" } : { kind: "another-session" };
-    }
-  }
-}
-function messageKindOf(type3, parsed2, msg) {
-  if (type3 === "assistant") return "response";
-  if (firstBlockType(msg) === "tool_result") return "tool-result";
-  const origin = typeof parsed2.origin === "object" && parsed2.origin !== null ? parsed2.origin.kind : void 0;
-  if (origin !== void 0 && origin !== "human") return "turn";
-  const text6 = turnText(msg.content).trimStart();
-  if (text6.startsWith("[Request interrupted by user")) return "interrupt";
-  return parsed2.isMeta === true || parsed2.isCompactSummary === true || CLAUDE_CODE_TEXT.test(text6) ? "claude-code" : "prompt";
-}
-var TURN_GOES_ON = /* @__PURE__ */ new Set([
-  void 0,
-  "tool_use",
-  "pause_turn"
-]);
-function turnOpenAfter(open2, entry) {
-  if (entry.isSidechain) return open2;
-  switch (entry.kind) {
-    case "prompt":
-    case "turn":
-      return true;
-    case "interrupt":
-      return false;
-    case "tool-result":
-    case "claude-code":
-      return open2;
-    case "response":
-      return TURN_GOES_ON.has(entry.message.stopReason);
-  }
-}
-var CLAUDE_CODE_TEXT = /^<(?:command-name|local-command-std(?:out|err)|bash-(?:input|stdout|stderr))>/;
-function firstBlockType(msg) {
-  const content = msg?.content;
-  return Array.isArray(content) && typeof content[0] === "object" && content[0] ? content[0].type : void 0;
-}
-var NO_ENTRY = { kind: "none" };
-var dropped = (reason) => ({ kind: "dropped", reason });
-var USAGE_COUNTS = [
-  "input_tokens",
-  "output_tokens",
-  "cache_creation_input_tokens",
-  "cache_read_input_tokens"
-];
-var NO_USAGE = { kind: "none" };
-function usageOf(usage) {
-  if (usage === void 0 || usage === null) return NO_USAGE;
-  if (typeof usage !== "object" || Array.isArray(usage))
-    return { kind: "malformed" };
-  const given2 = usage;
-  const counts = {};
-  for (const key of USAGE_COUNTS) {
-    const count = given2[key];
-    if (count === void 0 || count === null) continue;
-    if (typeof count !== "number" || !Number.isFinite(count))
-      return { kind: "malformed" };
-    counts[key] = count;
-  }
-  return Object.keys(counts).length === 0 ? NO_USAGE : { kind: "counts", counts };
-}
-function entryOf3(parsed2) {
-  const type3 = parsed2.type;
-  if (typeof type3 !== "string") return dropped("names no record type");
-  if (type3 !== "user" && type3 !== "assistant") return NO_ENTRY;
-  const message = parsed2.message;
-  if (typeof message !== "object" || message === null || Array.isArray(message))
-    return dropped("has no message");
-  const msg = message;
-  const read3 = usageOf(msg.usage);
-  if (read3.kind === "malformed")
-    return dropped("has usage whose counts are not numbers");
-  const usage = read3.kind === "counts" ? read3.counts : void 0;
-  if (parsed2.timestamp === void 0 || parsed2.timestamp === null)
-    return dropped("is a message with no timestamp");
-  const timestamp = typeof parsed2.timestamp === "string" ? new Date(parsed2.timestamp) : void 0;
-  if (timestamp === void 0 || Number.isNaN(timestamp.getTime()))
-    return dropped("has a timestamp that is not a date");
-  const kind = messageKindOf(type3, parsed2, msg);
-  const id2 = typeof msg.id === "string" ? msg.id : void 0;
-  const model = typeof msg.model === "string" ? msg.model : void 0;
-  return {
-    kind: "entry",
-    entry: {
-      timestamp,
-      kind,
-      message: {
-        id: id2,
-        model,
-        usage,
-        stopReason: typeof msg.stop_reason === "string" ? msg.stop_reason : void 0
-      },
-      costUSD: typeof parsed2.costUSD === "number" ? parsed2.costUSD : void 0,
-      isSidechain: parsed2.isSidechain === true,
-      activity: entryActivity(msg, kind),
-      requestId: typeof parsed2.requestId === "string" ? parsed2.requestId : void 0
-    }
-  };
-}
-function jsonLine(line) {
-  const trimmed2 = line.trim();
-  if (!trimmed2) return { kind: "blank" };
-  try {
-    const value = JSON.parse(trimmed2);
-    return typeof value === "object" && value !== null && !Array.isArray(value) ? { kind: "object", value } : { kind: "unparsed", reason: "is not a JSON object" };
-  } catch (parseError) {
-    return {
-      kind: "unparsed",
-      reason: `is not JSON (${parseError instanceof Error ? parseError.message : String(parseError)})`
-    };
-  }
-}
-function lineOf2(line) {
-  const read3 = jsonLine(line);
-  switch (read3.kind) {
-    case "blank":
-      return NO_ENTRY;
-    case "unparsed":
-      return dropped(read3.reason);
+      return { kind: "unknown", reason: head2.reason };
     case "object":
-      return entryOf3(read3.value);
+      if (head2.sessionId === null)
+        return { kind: "unknown", reason: "names no session" };
+      return head2.sessionId === sessionId2 ? { kind: "this-session" } : { kind: "another-session" };
   }
-}
-function parseJsonlLines(text6, after, dropped2) {
-  const entries2 = [];
-  const lines2 = text6.split("\n");
-  let lost = dropped2;
-  for (const [index, line] of lines2.entries()) {
-    const read3 = lineOf2(line);
-    switch (read3.kind) {
-      case "entry":
-        entries2.push(read3.entry);
-        break;
-      case "dropped":
-        lost = lost === null ? { lines: 1, firstLine: after + index + 1, reason: read3.reason } : { ...lost, lines: lost.lines + 1 };
-        break;
-      case "none":
-        break;
-    }
-  }
-  return { entries: entries2, lines: lines2.length - 1, dropped: lost };
 }
 function longLinesWith(longLines, path36, read3) {
   return read3.longLine === 0 ? longLines : [...longLines, { path: path36, offset: read3.start, bytes: read3.longLine }];
@@ -110442,18 +110552,18 @@ function longLineLog(longLines) {
     (l) => `transcript long line path=${JSON.stringify(l.path)} offset=${l.offset} bytes=${l.bytes}`
   );
 }
-async function foldAppended(filePath2, prior, empty2, step4) {
+async function foldAppended(windows, filePath2, prior, empty2, step4) {
   let longLines = [];
   let folded2 = prior;
   let end;
   for (; ; ) {
-    const read3 = await readAppendedText(
+    const read3 = await windows.read(
       filePath2,
       folded2 === void 0 ? void 0 : { offset: folded2.cursor.offset, ino: folded2.cursor.ino },
-      end?.size
+      end
     );
     if (read3.kind !== "ok") return read3;
-    const window2 = read3.value;
+    const { entries: entries2, ...window2 } = read3.value;
     const from = window2.reset || folded2 === void 0 ? { line: 0, value: empty2, dropped: null } : {
       line: folded2.cursor.line,
       value: folded2.value,
@@ -110463,20 +110573,15 @@ async function foldAppended(filePath2, prior, empty2, step4) {
     if (end === void 0 || window2.reset) {
       end = { size: window2.size, stamp: window2.stamp };
     }
-    const { entries: entries2, lines: lines2, dropped: dropped2 } = parseJsonlLines(
-      window2.text,
-      from.line,
-      from.dropped
-    );
     folded2 = {
       cursor: {
         offset: window2.start + window2.bytes,
-        line: from.line + lines2,
+        line: from.line + window2.lines,
         stamp: end.stamp,
         ino: window2.ino
       },
       value: await step4(from.value, entries2),
-      dropped: dropped2
+      dropped: droppedThrough(from.dropped, from.line, window2.dropped)
     };
     if (window2.atEnd) return ok({ folded: folded2, longLines });
   }
@@ -110601,7 +110706,7 @@ async function foldFile(state, entries2, prices, keep2, calendar) {
     breakdown.output += u.output_tokens || 0;
     breakdown.cacheCreation += u.cache_creation_input_tokens || 0;
     breakdown.cacheRead += u.cache_read_input_tokens || 0;
-    const key = calendar.dayKey(new Date(entry.timestamp));
+    const key = calendar.dayKey(new Date(entry.timestampMs));
     if (key < keep2) continue;
     days.record(key, response, {
       cost: priced,
@@ -110732,9 +110837,11 @@ var SessionUsageStore = class {
   stopSweep = null;
   closed = false;
   clock;
+  windows;
   constructor(opts) {
     this.calendar = calendarIn(opts.timeZone);
     this.host = opts.host;
+    this.windows = opts.windows;
     this.prices = opts.prices;
     this.clock = opts.clock;
     this.log = opts.logger ?? quietLogger;
@@ -110884,12 +110991,12 @@ var SessionUsageStore = class {
   // silently missing the session's own work.
   daysOutside(sessionId2, roots) {
     const slot = this.sessions.get(sessionId2);
-    if (slot === void 0) return ABSENT2;
+    if (slot === void 0) return ABSENT;
     const failure2 = slot.failure.get();
     if (failure2 !== null) return failed(failure2, "read");
     const record3 = slot.record;
     if (record3 === void 0 || under(record3.transcriptPath, roots)) {
-      return ABSENT2;
+      return ABSENT;
     }
     return ok(dayTotals([record3.days]));
   }
@@ -110943,7 +111050,7 @@ var SessionUsageStore = class {
       tally.hits++;
       return ok(existing);
     }
-    if (!transcriptPath) return existing ? ok(existing) : ABSENT2;
+    if (!transcriptPath) return existing ? ok(existing) : ABSENT;
     tally.misses++;
     let refolded;
     try {
@@ -111034,32 +111141,46 @@ var SessionUsageStore = class {
   // fold (the boundary logs it), so nothing short is stored and the next
   // render retries.
   async refold(sessionId2, transcriptPath, prior) {
-    const found3 = await findAgentTranscripts(
-      sessionId2,
-      (0, import_node_path12.dirname)(transcriptPath),
-      prior === void 0 ? void 0 : new Set(prior.files.keys())
-    );
-    if (found3.kind === "failed") return found3;
-    const agents = found3.value;
-    for (const line of longLineLog(agents.longLines)) this.log("info", line);
     let table;
     const prices = () => table ??= this.prices.table();
     const keep2 = this.calendar.dayKey(
       new Date(this.calendar.previousMidnight(this.clock.now()))
     );
+    const foldOf2 = (filePath2) => foldAppended(
+      this.windows,
+      filePath2,
+      prior?.files.get(filePath2),
+      EMPTY_FILE_FOLD,
+      (state, entries2) => foldFile(state, entries2, prices, keep2, this.calendar)
+    );
+    const [main, found3] = await Promise.all([
+      foldOf2(transcriptPath),
+      findAgentTranscripts(
+        this.windows,
+        sessionId2,
+        (0, import_node_path12.dirname)(transcriptPath),
+        prior === void 0 ? void 0 : new Set(prior.files.keys())
+      )
+    ]);
+    if (found3.kind === "failed") return found3;
+    const agents = found3.value;
+    for (const line of longLineLog(agents.longLines)) this.log("info", line);
     const newFiles = /* @__PURE__ */ new Map();
     let mainStamp = "";
     const files = [
-      { path: transcriptPath, keptIfAbsent: prior?.files.get(transcriptPath) },
-      ...agents.paths.map((path36) => ({ path: path36, keptIfAbsent: void 0 }))
+      {
+        path: transcriptPath,
+        keptIfAbsent: prior?.files.get(transcriptPath),
+        folded: () => Promise.resolve(main)
+      },
+      ...agents.paths.map((path36) => ({
+        path: path36,
+        keptIfAbsent: void 0,
+        folded: () => foldOf2(path36)
+      }))
     ];
-    for (const { path: filePath2, keptIfAbsent } of files) {
-      const read3 = await foldAppended(
-        filePath2,
-        prior?.files.get(filePath2),
-        EMPTY_FILE_FOLD,
-        (state, entries2) => foldFile(state, entries2, prices, keep2, this.calendar)
-      );
+    for (const { path: filePath2, keptIfAbsent, folded: folding } of files) {
+      const read3 = await folding();
       if (read3.kind === "failed") return read3;
       if (read3.kind === "absent") {
         if (keptIfAbsent) newFiles.set(filePath2, keptIfAbsent);
@@ -111239,7 +111360,7 @@ function checkoutAt(start, files) {
     if (found3.kind === "ok") return ok({ root: dir, entry: found3.value });
     if (found3.kind === "failed") return found3;
     const parent = import_node_path13.default.dirname(dir);
-    if (parent === dir) return ABSENT2;
+    if (parent === dir) return ABSENT;
     dir = parent;
   }
 }
@@ -111264,10 +111385,10 @@ function checkoutOf(cwd2, files = checkoutFiles) {
 function probe(file, read3) {
   try {
     const value = read3();
-    return value === void 0 ? ABSENT2 : ok(value);
+    return value === void 0 ? ABSENT : ok(value);
   } catch (error) {
     const native2 = types.isNativeError(error);
-    if (native2 && "code" in error && error.code === "ENOENT") return ABSENT2;
+    if (native2 && "code" in error && error.code === "ENOENT") return ABSENT;
     const detail = native2 ? error.message : String(error);
     const named3 = native2 && "path" in error && error.path === file;
     return failed(named3 ? detail : `${file}: ${detail}`, "read");
@@ -111389,12 +111510,12 @@ function checkoutLocation(dir, files = checkoutFiles) {
 function derived2(from, project) {
   if (from.kind !== "ok") return from;
   const value = project(from.value);
-  return value === null ? ABSENT2 : ok(value);
+  return value === null ? ABSENT : ok(value);
 }
 function nonEmpty(o) {
   if (o.kind !== "ok") return o;
   const v = o.value.trim();
-  return v ? ok(v) : ABSENT2;
+  return v ? ok(v) : ABSENT;
 }
 var COMMIT_TIME_CACHE_MAX = 256;
 var REMOTES_CACHE_MAX = 256;
@@ -111567,7 +111688,7 @@ var GitService = class {
       if (fs_default.existsSync(import_node_path14.default.join(gitDir, "BISECT_LOG"))) return ok("BISECT");
       if (fs_default.existsSync(import_node_path14.default.join(gitDir, "rebase-merge")) || fs_default.existsSync(import_node_path14.default.join(gitDir, "rebase-apply")))
         return ok("REBASE");
-      return ABSENT2;
+      return ABSENT;
     } catch (e) {
       return failed(
         `git operation probe: ${e instanceof Error ? e.message : String(e)}`,
@@ -111826,7 +111947,7 @@ var GitService = class {
     const remotes = await this.getRemotesAsync(workingDir);
     if (remotes.kind !== "ok") return remotes;
     const url = forgeRemoteUrl(remotes.value);
-    return url === null ? ABSENT2 : ok(url);
+    return url === null ? ABSENT : ok(url);
   }
   // [LAW:single-enforcer] One boundary for forge-CLI spawns. Mirrors
   // execGitAsync but carries the "forge" launch category and a longer timeout
@@ -111879,7 +112000,7 @@ var GitService = class {
         parseGitlabMr
       );
     }
-    return ABSENT2;
+    return ABSENT;
   }
   // [LAW:single-enforcer] The one core git read. `git status --porcelain=v2
   // --branch` reports branch, short SHA, upstream, ahead/behind, and worktree
@@ -111945,7 +112066,8 @@ var ObservableLru = class {
 // src/utils/transcript-fold.ts
 var MAX_SESSIONS2 = 256;
 var TranscriptFold = class {
-  constructor(empty2, step4, refreshes, clock, log = quietLogger, maxSessions = MAX_SESSIONS2) {
+  constructor(windows, empty2, step4, refreshes, clock, log = quietLogger, maxSessions = MAX_SESSIONS2) {
+    this.windows = windows;
     this.empty = empty2;
     this.step = step4;
     this.refreshes = refreshes;
@@ -111953,6 +112075,7 @@ var TranscriptFold = class {
     this.log = log;
     this.sessions = new ObservableLru(maxSessions);
   }
+  windows;
   empty;
   step;
   refreshes;
@@ -111978,6 +112101,7 @@ var TranscriptFold = class {
     }
     const startedAt = this.clock.monotonic();
     const read3 = await foldAppended(
+      this.windows,
       transcriptPath,
       prior,
       this.empty,
@@ -112025,6 +112149,7 @@ var ContextProvider = class {
   constructor(opts) {
     const logger = opts.logger ?? quietLogger;
     this.fold = new TranscriptFold(
+      opts.windows,
       void 0,
       step,
       opts.ledger.declare({
@@ -112056,7 +112181,7 @@ function tokensFrom(read3) {
   }
   if (read3.value === void 0) {
     debug("No main chain entries with usage data found");
-    return ABSENT2;
+    return ABSENT;
   }
   return ok(read3.value);
 }
@@ -112084,13 +112209,13 @@ function step2(state, entry) {
   };
 }
 function lastResponseTime(entries2) {
-  let lastUserTime = null;
+  let lastUserMs = null;
   let best = null;
   for (const entry of entries2) {
     if (entry.kind === "prompt" || entry.kind === "turn") {
-      lastUserTime = entry.timestamp;
-    } else if (entry.kind === "response" && lastUserTime) {
-      const elapsed = (entry.timestamp.getTime() - lastUserTime.getTime()) / 1e3;
+      lastUserMs = entry.timestampMs;
+    } else if (entry.kind === "response" && lastUserMs !== null) {
+      const elapsed = (entry.timestampMs - lastUserMs) / 1e3;
       if (elapsed > 0.1 && elapsed < 300) best = elapsed;
     }
   }
@@ -112101,6 +112226,7 @@ var MetricsProvider = class {
   constructor(opts) {
     const logger = opts.logger ?? quietLogger;
     this.fold = new TranscriptFold(
+      opts.windows,
       EMPTY3,
       step2,
       opts.ledger.declare({
@@ -112212,6 +112338,7 @@ var ActivityProvider = class {
   constructor(opts) {
     const logger = opts.logger ?? quietLogger;
     this.fold = new TranscriptFold(
+      opts.windows,
       EMPTY4,
       step3,
       opts.ledger.declare({
@@ -112376,7 +112503,7 @@ async function askSessionName(launcher, hint) {
   ]);
   if (run2.kind !== "ok") return failed(run2.reason, "read");
   const name = run2.stdout.trim();
-  return name ? ok(name) : ABSENT2;
+  return name ? ok(name) : ABSENT;
 }
 
 // src/daemon/cache/host-identity.ts
@@ -112395,7 +112522,7 @@ var MACHINE_HOST_READS = {
 function syscall(field2, read3) {
   try {
     const value = read3();
-    return Promise.resolve(value === "" ? ABSENT2 : ok(value));
+    return Promise.resolve(value === "" ? ABSENT : ok(value));
   } catch (e) {
     return Promise.resolve(failed(`host.${field2}: ${String(e)}`, "read"));
   }
@@ -112555,11 +112682,11 @@ var TAIL_CHUNK = 64 * 1024;
 var TAIL_MAX = 1 * 1024 * 1024;
 var CACHE_HIT_RE = /"(?:cache_read_input_tokens|cache_creation_input_tokens)":[1-9]/;
 function cacheActivityTs(line) {
-  const read3 = lineOf2(line);
+  const read3 = lineOf(line);
   if (read3.kind !== "entry") return null;
   const usage = read3.entry.message.usage;
   const positive2 = (usage?.cache_read_input_tokens ?? 0) > 0 || (usage?.cache_creation_input_tokens ?? 0) > 0;
-  return positive2 ? read3.entry.timestamp.getTime() : null;
+  return positive2 ? read3.entry.timestampMs : null;
 }
 var MAX_SESSIONS3 = 256;
 var CacheExpiryProvider = class {
@@ -112622,9 +112749,9 @@ async function findLastCacheActivityTs(transcriptPath) {
     if (tail.kind !== "ok") return tail;
     const ts = scanLastCacheTs(tail.value.text, tail.value.fromStart);
     if (ts != null) return ok(ts);
-    if (tail.value.fromStart) return ABSENT2;
+    if (tail.value.fromStart) return ABSENT;
   }
-  return ABSENT2;
+  return ABSENT;
 }
 function scanLastCacheTs(text6, fromStart) {
   const lines2 = text6.split("\n");
@@ -112683,7 +112810,7 @@ var jsonParser = (text6) => {
     return failed(`JSON parse failed: ${e.message}`, "parse");
   }
 };
-var jsonDocumentParser = (text6) => text6.trim() === "" ? ABSENT2 : jsonParser(text6);
+var jsonDocumentParser = (text6) => text6.trim() === "" ? ABSENT : jsonParser(text6);
 
 // src/daemon/cache/managed-storage.ts
 var DAY_MS3 = 24 * 60 * 60 * 1e3;
@@ -113088,13 +113215,13 @@ var ManagedStorage = class {
   }
   async read(f, signal) {
     const state = this.folders.get(f.folder);
-    if (state === void 0) return ABSENT2;
+    if (state === void 0) return ABSENT;
     const fault = this.standing(f.folder, state);
     if (fault !== null) return failed(fault, "read");
     const file = fileOf(f);
     const read3 = await this.files.read(file, signal);
     if (read3.kind === "error")
-      return read3.code === "ENOENT" ? ABSENT2 : failed(`${file}: ${read3.message}`, "read");
+      return read3.code === "ENOENT" ? ABSENT : failed(`${file}: ${read3.message}`, "read");
     const parsed2 = jsonDocumentParser(read3.text);
     return parsed2.kind === "failed" ? failed(`${file}: ${parsed2.reason}`, parsed2.failedAt) : parsed2;
   }
@@ -113225,8 +113352,10 @@ var TranscriptLanes = class {
 // src/daemon/payload-providers.ts
 function createPayloadProviders(opts) {
   const { launcher, clock, logger, ledger } = opts;
+  const windows = new TranscriptWindows(opts.parser);
   const lanes = {
     usageStore: new SessionUsageStore({
+      windows,
       timeZone: opts.timeZone,
       host: opts.host,
       prices: opts.prices,
@@ -113234,9 +113363,9 @@ function createPayloadProviders(opts) {
       logger,
       ledger
     }),
-    contextProvider: new ContextProvider({ clock, logger, ledger }),
-    metricsProvider: new MetricsProvider({ clock, logger, ledger }),
-    activityProvider: new ActivityProvider({ clock, logger, ledger }),
+    contextProvider: new ContextProvider({ windows, clock, logger, ledger }),
+    metricsProvider: new MetricsProvider({ windows, clock, logger, ledger }),
+    activityProvider: new ActivityProvider({ windows, clock, logger, ledger }),
     autoCompact: new AutoCompactProvider(clock, ledger),
     cacheExpiry: new CacheExpiryProvider(clock, ledger),
     faults: new RefreshFaults()
@@ -113274,6 +113403,7 @@ function createPayloadProviders(opts) {
   return {
     ...lanes,
     ...owners,
+    windows,
     home: opts.host.home,
     sourceRuns: opts.sourceRuns,
     log: opts.logger,
@@ -113533,6 +113663,7 @@ var RuntimeStats = class {
       fileEvents: extras.fileEvents,
       sourceRuns: extras.sourceRuns,
       transcriptReads: extras.transcriptReads,
+      transcriptParses: extras.transcriptParses,
       collector: extras.collector,
       runs: extras.runs,
       frameFeeds: extras.frameFeeds,
@@ -113974,8 +114105,8 @@ function breachedOf(identity4) {
 function evicted(postMortems, keep2) {
   const seen = { host: 0, other: 0 };
   return postMortems.filter(({ process }) => {
-    const pool = process.kind === "host" ? "host" : "other";
-    return seen[pool]++ >= keep2;
+    const pool2 = process.kind === "host" ? "host" : "other";
+    return seen[pool2]++ >= keep2;
   });
 }
 async function attempt3(log, what, body) {
@@ -114218,7 +114349,7 @@ function prOf(git) {
     case "failed":
       return git;
     case "absent":
-      return ABSENT2;
+      return ABSENT;
     case "ok":
       return git.value.pullRequest;
   }
@@ -116496,8 +116627,8 @@ var SOURCE_PANE_CLOSED = 66;
 
 // src/renderer-interface/wire.ts
 init_globals();
-var hostLineOf = lineOf(readHostLine);
-var rendererLineOf = lineOf(readRendererLine);
+var hostLineOf = lineOf2(readHostLine);
+var rendererLineOf = lineOf2(readRendererLine);
 function lineSplitter(heard) {
   let rest3 = "";
   return {
@@ -116874,19 +117005,19 @@ var DeclaredSurfaces = class {
     this.reported();
   }
   reported() {
-    const windows2 = /* @__PURE__ */ new Map();
+    const windows = /* @__PURE__ */ new Map();
     for (const [sid, declared] of Object.entries(this.lanes)) {
       if (declared.lane !== "window") continue;
       const reported2 = this.deps.paneOf(sid);
       const target = reported2.kind === "pane" && sighting(this.views.get(reported2.hint.socket), reported2.hint).kind === "replaced" ? { kind: "refused", reason: WINDOW_SERVER_REPLACED } : reported2;
       const owner2 = target.kind === "pane" && this.sources.get(paneKey(target.hint))?.session;
       if (!owner2 || owner2 === sid)
-        windows2.set(sid, {
+        windows.set(sid, {
           target,
           placement: declared.windowPlacement
         });
     }
-    this.deps.windows(windows2);
+    this.deps.windows(windows);
   }
   legacySubscribed(sid) {
     for (const s of this.sources.values()) {
@@ -117687,7 +117818,7 @@ function excludeRewrite(file, rewrites, readText, entryOf4) {
   const was = prior === void 0 ? readText(exclude) : prior.was;
   const text6 = prior === void 0 ? was ?? "" : prior.will ?? "";
   const entry = `/${import_node_path22.default.relative(root, file).split(import_node_path22.default.sep).join("/").replace(/[\\*?[]/g, "\\$&")}`;
-  if (text6.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT2;
+  if (text6.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT;
   const lead = text6 === "" || text6.endsWith("\n") ? "" : "\n";
   return ok({
     file: prior?.file ?? exclude,
@@ -119261,7 +119392,7 @@ var SessionStores = class {
     ];
     if (this.holds.has(to2) || stores.some((store) => standingOf(store.read(to2)) !== "absent"))
       return "not-new";
-    const sources = stores.map((store) => copied(store, from, to2));
+    const sources = stores.map((store) => copied2(store, from, to2));
     return sources.includes("present") ? "copied" : sources.includes("unreadable") ? "source-unreadable" : "source-empty";
   }
   // [LAW:no-ambient-temporal-coupling] The daemon's close, once every
@@ -119462,7 +119593,7 @@ var RendererStores = class {
     }
   }
 };
-function copied(store, from, to2) {
+function copied2(store, from, to2) {
   const read3 = store.read(from);
   if (read3.value !== null) store.put(to2, read3.value);
   return standingOf(read3);
@@ -119510,10 +119641,10 @@ function contextProblem(request2) {
 }
 function configTextProblem(text6) {
   try {
-    const actions = entryOf2(parseDocument(text6), "actions")?.value;
+    const actions = entryOf3(parseDocument(text6), "actions")?.value;
     if (actions?.kind !== "object") return null;
     for (const { value } of actions.entries) {
-      const env2 = entryOf2(value, "env")?.value;
+      const env2 = entryOf3(value, "env")?.value;
       if (env2 !== void 0 && env2.kind !== "null" && (env2.kind !== "object" || env2.entries.length > 0))
         return ACTION_ENVIRONMENT;
     }
@@ -121245,11 +121376,13 @@ function createDaemon(inputs) {
     ledger: refreshLedger,
     logger: log
   });
+  const transcriptParser = inputs.transcriptParser({ log });
   const payloadProviders = createPayloadProviders({
     timeZone: inputs.region.timeZone,
     launcher,
     host,
     prices: pricing,
+    parser: transcriptParser,
     watchers: watcherRegistry,
     fileEvents,
     clock,
@@ -121954,6 +122087,9 @@ function createDaemon(inputs) {
       // Settles once its load in flight has ended, so a fold waiting on it
       // goes on before the stores close.
       ["pricing close", () => pricing.close()],
+      // Fails the parses in flight, so a fold waiting on one ends before the
+      // stores close, and no worker outlives the daemon.
+      ["transcript parser close", () => transcriptParser.close()],
       ...payloadProviders.closes,
       ["runs close", () => runs.close()],
       // After the collector, which references every session's runs: its close
@@ -124211,6 +124347,7 @@ var pageDaemon = createDaemon({
   region: systemRegion(),
   ...adapters,
   renderer: inProcessRenderer(),
+  transcriptParser: () => inProcessParser(),
   paths,
   host: HOST,
   bundle: {

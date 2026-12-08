@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1054",
-      "ref": "refs/pull/1054/merge",
-      "sha": "e595da9e68e46ab1b0d57a0fc64e2c91fc71f6f4",
-      "timestamp": "2026-12-08T05:02:06.331Z",
-      "commits": [
-        {
-          "sha": "e595da9e68e46ab1b0d57a0fc64e2c91fc71f6f4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:00:55Z",
-          "message": "Merge fbb19032e1c572ad00feccb228a2833dbff3b397 into 7aef137a618ee043fdf43aaac1a02eb9734077ab\n"
-        },
-        {
-          "sha": "fbb19032e1c572ad00feccb228a2833dbff3b397",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:56:06-07:00",
-          "message": "fix: the parse worker's code is baked in without replacement patterns, and its failure notes say it fails only the window it died on\n"
-        },
-        {
-          "sha": "fe25c34f90b78ff2ab73d7fd3aa86d375fb44fbe",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:47:12-07:00",
-          "message": "fix: a fold's windows are named by the file version it reads, and a dying parse worker fails only its own window\n\nA fold's first read is named by a stat of the file; every later read stops at\nthe size that first read saw, so it is named by that version and needs no\nstat. Folds that start together share every window however the file grows,\nand a read that found no whole line can no longer answer a later version.\nOne pool of observations serves tails and windows.\n\nThe worker answers in order, so a worker that ends on a failure fails only\nthe oldest unanswered parse; the windows behind it go to the next worker,\nwhich is why the host now keeps each window until its parse is answered.\ndaemon-stats counts reads shared, parsed and unread.\n"
-        },
-        {
-          "sha": "fa438b96b1086b7b971598d3e8357fa56c663d1e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:29:21-07:00",
-          "message": "fix: folds of a growing transcript share its windows' parses, and daemon-stats counts the parses\n\nA window is named by its file's device and inode and the range it reads, so\nfolds whose first reads saw a live transcript at two sizes share every whole\nwindow instead of parsing each once per fold. Each caller records its own\nstat, never an older read's.\n\nThe parse port takes an owned ArrayBuffer and answers a worker that cannot\nstart or a window it cannot post as a failed parse. A worker's end has a\ntyped cause. A throw in the worker ends it, failing the parses it held, so\nthe reply has one shape. The worker's heap cap has a floor an isolate can\nstart in. Entries carry their timestamp as epoch milliseconds, so a fold\ncannot change one another fold shares.\n"
-        },
-        {
-          "sha": "3fb37311f86402d9152ae792fdf21c7e33f3e7d1",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:01:56-07:00",
-          "message": "fix: after a daemon restart, bars answer in budget once the renderer is up, because transcripts parse once and off the host's loop\n\nThe host hands a renderer one input at a time, so every input costs at least\none turn of the host's event loop. After a restart with ~20 sessions open,\nthat loop was parsing transcripts: each session's transcript four times (the\nusage store and the context, metrics and activity folds) plus the today seed,\ninline. Inputs queued behind the parses, the mailbox wait reached seconds,\nclients hung up after their 150 ms budget, and bars showed the timeout mark\nfor several seconds after the renderer was up.\n\nA transcript window is now read and parsed once for every fold of it (the\nshared observation the forward reads already had, now carrying the parse),\nand the parse runs on a worker thread. The worker loads only the line parse,\nembedded in the bundle at build time; a run from source has it load the\nsource under tsx. Its heap is capped, and a worker that dies fails the parses\nit held, loudly, and the next parse starts another. Tests and the site parse\nin process through the same port.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7aef137a618ee043fdf43aaac1a02eb9734077ab",
-      "timestamp": "2026-12-08T04:41:44.351Z",
+      "sha": "202f4d502e73fb1fe94ab4073f257ce82e7a0cd9",
+      "timestamp": "2026-12-08T05:06:05.929Z",
       "commits": [
         {
-          "sha": "7aef137a618ee043fdf43aaac1a02eb9734077ab",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-08T04:39:54Z",
-          "message": "chore(release): set `package.json` to 1.267.0\n\n## [1.267.0](https://github.com/promptctl/cc-candybar/compare/v1.266.0...v1.267.0) (2026-12-08)\n\n### Features\n\n* a session's state is the host's, so any renderer that starts is handed it ([#1052](https://github.com/promptctl/cc-candybar/issues/1052)) ([fea06b4](https://github.com/promptctl/cc-candybar/commit/fea06b44eaec89c7d7f2e106209416944042e14a))\n"
+          "sha": "202f4d502e73fb1fe94ab4073f257ce82e7a0cd9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:05:04-07:00",
+          "message": "fix: after a daemon restart, bars answer in budget once the renderer is up, because transcripts parse once and off the host's loop (#1054)\n\n* fix: after a daemon restart, bars answer in budget once the renderer is up, because transcripts parse once and off the host's loop\n\nThe host hands a renderer one input at a time, so every input costs at least\none turn of the host's event loop. After a restart with ~20 sessions open,\nthat loop was parsing transcripts: each session's transcript four times (the\nusage store and the context, metrics and activity folds) plus the today seed,\ninline. Inputs queued behind the parses, the mailbox wait reached seconds,\nclients hung up after their 150 ms budget, and bars showed the timeout mark\nfor several seconds after the renderer was up.\n\nA transcript window is now read and parsed once for every fold of it (the\nshared observation the forward reads already had, now carrying the parse),\nand the parse runs on a worker thread. The worker loads only the line parse,\nembedded in the bundle at build time; a run from source has it load the\nsource under tsx. Its heap is capped, and a worker that dies fails the parses\nit held, loudly, and the next parse starts another. Tests and the site parse\nin process through the same port.\n\n* fix: folds of a growing transcript share its windows' parses, and daemon-stats counts the parses\n\nA window is named by its file's device and inode and the range it reads, so\nfolds whose first reads saw a live transcript at two sizes share every whole\nwindow instead of parsing each once per fold. Each caller records its own\nstat, never an older read's.\n\nThe parse port takes an owned ArrayBuffer and answers a worker that cannot\nstart or a window it cannot post as a failed parse. A worker's end has a\ntyped cause. A throw in the worker ends it, failing the parses it held, so\nthe reply has one shape. The worker's heap cap has a floor an isolate can\nstart in. Entries carry their timestamp as epoch milliseconds, so a fold\ncannot change one another fold shares.\n\n* fix: a fold's windows are named by the file version it reads, and a dying parse worker fails only its own window\n\nA fold's first read is named by a stat of the file; every later read stops at\nthe size that first read saw, so it is named by that version and needs no\nstat. Folds that start together share every window however the file grows,\nand a read that found no whole line can no longer answer a later version.\nOne pool of observations serves tails and windows.\n\nThe worker answers in order, so a worker that ends on a failure fails only\nthe oldest unanswered parse; the windows behind it go to the next worker,\nwhich is why the host now keeps each window until its parse is answered.\ndaemon-stats counts reads shared, parsed and unread.\n\n* fix: the parse worker's code is baked in without replacement patterns, and its failure notes say it fails only the window it died on\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     }
