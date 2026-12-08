@@ -16,6 +16,25 @@ A terminal draw arrives through the host and native message boundary. It must wo
 
 WebKit exposes inactiveSchedulingPolicy from macOS 14. Its default is suspend when idle and detached. The probe compares that default with throttle and none. The existing app targets macOS 12, where the optional API is unavailable. Keep host turns event-driven and bounded by the transport deadline across all supported versions. Use measurements before spending battery on an activity assertion or relying on a background timer. [WKPreferences documentation](https://developer.apple.com/documentation/webkit/wkpreferences/inactiveschedulingpolicy-swift.property)
 
+## Observations
+
+On an M2 Max running macOS 26.3 and SDK 26.5, on battery with the desktop locked, each condition left the retained owner detached for 120 seconds. The first terminal request after that interval had a one-second deadline. All six first requests returned their own nonce and current state. The table reports one cold observation per condition. The timer requested a callback every 100 ms. Counts exclude callbacks executed at or after the wake request.
+
+| Inactive policy | GUI activity assertion | First terminal reply | Idle timer callbacks | Idle animation callbacks |
+| --- | --- | ---: | ---: | ---: |
+| Default | Off | 1.95 ms | 3 | 0 |
+| Default | On | 3.29 ms | 4 | 0 |
+| Throttle | Off | 1.40 ms | 120 | 0 |
+| Throttle | On | 148.45 ms | 119 | 0 |
+| None | Off | 1.11 ms | 120 | 0 |
+| None | On | 0.99 ms | 120 | 0 |
+
+The native GUI's process-suppression flag was clear before each cold read. This run observed WebKit background throttling without observing App Nap in that process. Across all phases, all 90 post-idle requests arrived within their deadline. Each replacement restored the host revision and each detached owner remained available after its auxiliary panel closed.
+
+The unlocked macOS 26.7.2 CI desktop provided the visibility control. Each policy/activity pair registered page animation callbacks with the owner presented, zero during full occlusion and callbacks again after reopening. The first CI pass also caught an asynchronous AppKit occlusion notification. The driver waits for WindowServer and AppKit to confirm ordering before starting each sample. CI retains its report and event trace alongside the check. [Initial visibility experiment](https://github.com/promptctl/cc-candybar/actions/runs/48102885738)
+
+Use the default scheduling policy and a host-driven request while the owner is detached. These measurements support that choice on the measured releases. Keep the one-second probe deadline visible, recheck on the oldest supported OS, and drive visible animation from the visible child's clock. The assert-on, throttle case illustrates how much a single wake can vary even when it succeeds.
+
 ## Reproduce
 
 On a logged-in Mac with an unlocked display, run the following command with a fresh output directory.
