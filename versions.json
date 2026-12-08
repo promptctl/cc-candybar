@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1067",
+      "ref": "refs/pull/1067/merge",
+      "sha": "c0c8a93e00888b9fb98273b788306d7dcb541ea5",
+      "timestamp": "2026-12-08T17:34:37.716Z",
+      "commits": [
+        {
+          "sha": "c0c8a93e00888b9fb98273b788306d7dcb541ea5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T10:33:12-07:00",
+          "message": "Merge fff246f6bce285afbd81dd1e6e36913c4332de9d into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+        },
+        {
+          "sha": "fff246f6bce285afbd81dd1e6e36913c4332de9d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T10:32:43-07:00",
+          "message": "feat: serve configured sessions in the packaged WebKit engine (#1066)\n\n* feat(renderer): serve configured sessions in the packaged WebKit engine\n\n* fix: isolate WebKit panel paints and engine outage recovery\n\n* test: exercise real WebKit panel attach and detach in a named bundle\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "7dc391f092eacde4658cc26178287b9b7dde038b",
