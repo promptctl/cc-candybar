@@ -60080,7 +60080,7 @@ var SPEED_FIELDS = Object.fromEntries(
     enumSetting(
       ANIMATION_SPEED_NAMES,
       "1x",
-      control(`${RENDERERS[renderer].label} speed`, "look", { line: 4 })
+      control(`${RENDERERS[renderer].label} speed`, "look", { line: 2 })
     )
   ])
   // [LAW:types-are-the-program] exception: `Object.fromEntries` cannot carry a
@@ -60120,14 +60120,6 @@ var GLOBAL_FIELDS = {
     control("\u25D0 style", "gear", { previews: ["palette"] }),
     { themeDefault: true }
   ),
-  // The looping EFFECT the whole bar wears (brandon-effects-2gka.d2i): `none`
-  // or a selection of rich-js catalogue loops, or a rule rendering one.
-  effect: selection(
-    "effect",
-    effectOrRuleSpec,
-    { multiple: EFFECT_DOMAIN.global },
-    control("\u2728 effect", "look", { line: 1 })
-  ),
   // The powerline cap/separator SHAPE — one of rich-js's bundled joiners.
   endcaps: enumSetting(
     ENDCAPS_SHAPES,
@@ -60136,6 +60128,14 @@ var GLOBAL_FIELDS = {
     {
       optionDomain: "endcaps"
     }
+  ),
+  // The looping EFFECT the whole bar wears (brandon-effects-2gka.d2i): `none`
+  // or a selection of rich-js catalogue loops, or a rule rendering one.
+  effect: selection(
+    "effect",
+    effectOrRuleSpec,
+    { multiple: EFFECT_DOMAIN.global },
+    control("\u2728 effect", "look")
   ),
   // Which theme role each ROW of the closed bar wears, in order — a named
   // entry of VARIATIONS (src/themes/decor.ts): rows in `secondary`, then
@@ -60172,7 +60172,7 @@ var GLOBAL_FIELDS = {
   // Whether a placement that appears mid-session fades in over 20 s
   // (brandon-effects-2gka.631) and one that leaves dissolves out over 30 s
   // (brandon-effects-2gka.3vt). Off: a bloom is a look somebody chooses.
-  transitions: boolSetting(false, control("fade in/out", "look", { line: 2 })),
+  transitions: boolSetting(false, control("fade in/out", "look")),
   // Whether a root row that exceeds the usable width soft-wraps, between
   // cells and through a cell wider than a line (the legacy display.autoWrap).
   // False renders each row as one unbounded line, overflow off-screen.
@@ -60201,7 +60201,7 @@ var GLOBAL_FIELDS = {
   renderer: enumSetting(
     RENDERER_NAMES,
     DEFAULT_RENDERER,
-    control(RENDERER_LABEL, "look", { line: 3 }),
+    control(RENDERER_LABEL, "look", { line: 1 }),
     {
       optionDomain: "renderers",
       labelOf: (option) => RENDERERS[option].label,
@@ -60222,7 +60222,7 @@ var GLOBAL_FIELDS = {
     WINDOW_PLACEMENTS,
     DEFAULT_WINDOW_PLACEMENT,
     control("window placement", "look", {
-      line: 3,
+      line: 1,
       unavailable: {
         kind: "template",
         template: `{{ if ne .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))} }}needs ${RENDERER_LABEL} set to ${RENDERERS[rendererOf("window")].label}{{ end }}`
@@ -61875,8 +61875,8 @@ var C274 = /* @__PURE__ */ new Set([
   "palette",
   "preset",
   "style",
-  "effect",
   "endcaps",
+  "effect",
   "variation",
   "shade",
   "transitions",
@@ -64746,8 +64746,8 @@ function read_GlobalsOf_readonly_windowPlacement_Sessi(v) {
     ...optional(o, "palette", string),
     ...optional(o, "preset", string),
     ...optional(o, "style", string),
-    ...optional(o, "effect", string),
     ...optional(o, "endcaps", C277),
+    ...optional(o, "effect", string),
     ...optional(o, "variation", C278),
     ...optional(o, "shade", C279),
     ...optional(o, "transitions", boolean),
@@ -65561,8 +65561,8 @@ function read_Partial_GlobalsOf_readonly_windowPlaceme(v) {
     ...optional(o, "palette", string),
     ...optional(o, "preset", string),
     ...optional(o, "style", string),
-    ...optional(o, "effect", string),
     ...optional(o, "endcaps", C277),
+    ...optional(o, "effect", string),
     ...optional(o, "variation", C278),
     ...optional(o, "shade", C279),
     ...optional(o, "transitions", boolean),
@@ -66206,7 +66206,7 @@ var paneIn = (view, hint) => {
   return seen.kind === "current" ? seen.view.panes.get(hint.pane) : void 0;
 };
 var isMalformedTmux = (state) => state !== null && "malformed" in state;
-var paneHint = (state) => state === null || state === void 0 || isMalformedTmux(state) ? null : state;
+var paneHint = (state) => state === null || isMalformedTmux(state) ? null : state;
 var malformedTmuxError = (tmux2) => `tmux: $TMUX ${JSON.stringify(tmux2)} does not name a tmux server (it should read socket,server-pid,session-id), so this session's tmux facts are not used`;
 function tmuxPaneOf(tmux2) {
   if (tmux2 === null)
@@ -66303,7 +66303,7 @@ function refusedHintsError(refused2) {
     ...unaccepted.length === 0 ? [] : [
       `Client hints refused: ${unaccepted.map(({ hint, sent }) => `${hint}=${JSON.stringify(sent)}`).join(
         ", "
-      )} \u2014 is the statusline client older than the daemon? Reinstall it (\`cc-candybar install\`, or \`just install-rust\` in a checkout).`
+      )} \u2014 the statusline client sent values the daemon does not accept, so the bar is drawn without them.`
     ],
     ...refused2.flatMap(
       (r) => r.why === "malformed-tmux" ? [malformedTmuxError(r.sent)] : []
@@ -81364,12 +81364,11 @@ var formatTokenCount = (n) => `{{ if ge ${n} 1000000 }}{{ printf "%.1f" (divf ${
 // src/config/menu-places.ts
 init_globals();
 var TABS = [
-  { member: "look", label: "\u{1F3A8} look", line: "first" },
-  { member: "presets", label: "\u{1F4DA} saves & presets", line: "first" },
-  { member: "session", label: "\u26A1 session", line: "strip" },
-  { member: "config", label: "\u2699 config", line: "strip" }
+  { member: "look", label: "\u{1F3A8} look" },
+  { member: "presets", label: "\u{1F4DA} saves & presets" },
+  { member: "session", label: "\u26A1 session" },
+  { member: "config", label: "\u2699 config" }
 ];
-var tabsOnLine = (line) => TABS.filter((tab) => tab.line === line);
 var TAB_LABEL = Object.fromEntries(
   TABS.map((t2) => [t2.member, t2.label])
 );
@@ -81461,7 +81460,7 @@ var NODE_FLAGS = {
 
 // src/help-text.ts
 var RENDERER_PLACE = `${settingMenuPath(RENDERER_SETTING)} \u203A ${SETTINGS[RENDERER_SETTING].label}`;
-var tabsOn = (line) => tabsOnLine(line).map((t2) => t2.label).join(", ");
+var TAB_LABELS = TABS.map((t2) => t2.label).join(", ");
 var FIELD_COLUMN = Math.max(...Object.values(SETTINGS).map((s) => s.configKey.length)) + 2;
 var EDIT_MODE_HELP = [
   `${ADD_GLYPH} inserts`,
@@ -81501,10 +81500,9 @@ Configuration:
   Every bar carries a settings menu, whatever your config says \u2014 no config
   needed, and writing your own \`root\` cannot delete it. Click
   it on the bar (${DOOR_GLYPH} by default; globals.menuGlyph changes it). Beside
-  the settings listed below, its first line holds \u25C1 back, the tabs
-  ${tabsOn("first")}, \u270E arrange (edit mode) and \u{1F4BE} save, which appears while
-  you have unsaved changes and writes them to your config file. Under it are
-  the tabs ${tabsOn("strip")};
+  the settings listed below, its one line holds \u25C1 back, the tabs
+  ${TAB_LABELS}, \u270E arrange (edit mode) and \u{1F4BE} save, which appears while
+  you have unsaved changes and writes them to your config file;
   ${TAB_LABEL.session} holds quick actions and commands, ${TAB_LABEL.presets} the preset and a new preset.
   A change applies to this session at once.
   Where each setting is in the menu: the globals field that sets it in a
@@ -81922,8 +81920,7 @@ var PLACE_BODY = {
     ],
     after: []
   },
-  // The theme with its gear and the endcaps, then what moves — the effect and
-  // its speed — then the rest, each on its own row.
+  // One row per control `line`, each in declaration order.
   look: { direction: "vertical", content: [], after: [] },
   // The preset, then the cell that saves the bar as a new one.
   presets: { direction: "horizontal", content: [], after: [seg(PRESET_SAVE)] },
@@ -81970,25 +81967,22 @@ function expandAnchor(node) {
   }
   return expandContainer(node);
 }
-var tabsOn2 = (line) => tabsOnLine(line).map(
-  ({ member }) => disclosureNode(tabSeg(member), tabRef(member), placeBody(member), "drop")
-);
 function doorBody() {
   return {
     kind: "container",
-    direction: "vertical",
+    direction: "horizontal",
     children: [
-      {
-        kind: "container",
-        direction: "horizontal",
-        children: [
-          seg(BACK_SEG),
-          ...tabsOn2("first"),
-          seg(EDIT_SEG),
-          seg(SAVE_SEG)
-        ]
-      },
-      { kind: "container", direction: "horizontal", children: tabsOn2("strip") }
+      seg(BACK_SEG),
+      ...TABS.map(
+        ({ member }) => disclosureNode(
+          tabSeg(member),
+          tabRef(member),
+          placeBody(member),
+          "drop"
+        )
+      ),
+      seg(EDIT_SEG),
+      seg(SAVE_SEG)
     ]
   };
 }
@@ -87359,12 +87353,7 @@ var RAW_DEFAULT_DSL_CONFIG = {
     // `last_error` so `cc-candybar vars` can still tell the two apart.
     "host.name": { kind: "input", path: "host.name", default: "" },
     "host.user": { kind: "input", path: "host.user", default: "" },
-    "host.ssh": {
-      kind: "input",
-      path: "host.ssh",
-      type: "boolean",
-      default: false
-    },
+    "host.ssh": { kind: "input", path: "host.ssh", type: "boolean" },
     // Git — every field flows from the daemon's projected GitInfo payload.
     "git.repoName": {
       kind: "input",
@@ -103552,6 +103541,10 @@ function environmentKey(env2) {
   entries2.sort((a, b) => a.name.compare(b.name));
   return digestOf(entries2.map(({ pair }) => pair));
 }
+var keyedEnvironment = (env2) => ({
+  env: env2,
+  envKey: environmentKey(env2)
+});
 function plainEnvironment(env2) {
   return Object.fromEntries(
     Object.entries(env2).flatMap(
@@ -107751,12 +107744,6 @@ var detectAttachPid = (env2) => positiveU32(env2[ATTACHED_PID_VARIABLE]);
 
 // src/term-extent.ts
 init_globals();
-function detectTermExtent(envValue, ttyExtent) {
-  const fromEnv = positiveU32(envValue);
-  if (fromEnv !== void 0) return fromEnv;
-  if (ttyExtent && ttyExtent > 0) return ttyExtent;
-  return void 0;
-}
 
 // src/terminal-hint.ts
 init_globals();
@@ -107787,16 +107774,9 @@ var SSH_ENV_VARS = [
   "SSH_CLIENT",
   "SSH_TTY"
 ];
-function terminalObservation(env2, tty) {
-  return {
-    termCols: detectTermExtent(env2.COLUMNS, tty.columns),
-    termRows: detectTermExtent(env2.LINES, tty.rows)
-  };
-}
 function environmentHints(host, cwd2) {
   const { env: env2 } = host;
   return {
-    ...terminalObservation(env2, {}),
     // Stamped here and nowhere else: the environment is the only place a
     // session's tmux server is named.
     tmux: readTmux(env2),
@@ -107804,7 +107784,7 @@ function environmentHints(host, cwd2) {
     // name is a data edit. TOTAL, unlike the extents: "no SSH var set" is the
     // affirmative answer "local".
     ssh: SSH_ENV_VARS.some((name) => (env2[name] ?? "") !== ""),
-    // Conditional like termCols: absent IS "no override", so the daemon
+    // Conditional: absent IS "no override", so the daemon
     // resolves the precedence chain.
     configEnv: detectConfigEnv(host, cwd2),
     // Conditional too: absent is the default directory. The daemon reads
@@ -107961,7 +107941,7 @@ function parseRenderEncoding(raw) {
   };
 }
 var deadlineRead = (checked) => "need" in checked ? checked.deadline : checked.ok ? checked.req.deadline : checked.deadline;
-function checkRenderRequest(req, stats, log, home, lookup) {
+function checkRenderRequest(req, stats, log, lookup) {
   const { report: report2 } = validateHookData(req.hookData);
   const wireProblems = [];
   for (const path36 of report2.missingRequired) {
@@ -108013,7 +107993,7 @@ function checkRenderRequest(req, stats, log, home, lookup) {
     return { ok: false, problems: wireProblems, deadline };
   let env2;
   if (presented.kind === "reference") {
-    const previous2 = lookup?.reportedFor(sessionId2.id, presented.key);
+    const previous2 = lookup.reportedFor(sessionId2.id, presented.key);
     if (!previous2) return { need: ENVIRONMENT_NEEDED, deadline };
     env2 = {
       kind: "reported",
@@ -108025,7 +108005,7 @@ function checkRenderRequest(req, stats, log, home, lookup) {
     env2 = presented;
   }
   const { HOME: HOME2 } = env2.env;
-  const clientHome = () => HOME2 ? (0, import_node_path7.resolve)(req.cwd, HOME2) : lookup?.accountHome() ?? home;
+  const clientHome = () => HOME2 ? (0, import_node_path7.resolve)(req.cwd, HOME2) : lookup.accountHome();
   const hints = {
     ...environmentHints({ env: env2.env, home: clientHome }, req.cwd),
     ...parseObservedHints(req)
@@ -109026,7 +109006,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
     };
     let checked;
     try {
-      checked = checkRenderRequest(req, stats, parts.log, parts.home, {
+      checked = checkRenderRequest(req, stats, parts.log, {
         reportedFor: (session, key) => parts.sessionBook.reportedFor(session, key),
         accountHome: parts.accountHome
       });
@@ -113412,7 +113392,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.268.0";
+var PACKAGE_VERSION = "1.269.0";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -121453,7 +121433,7 @@ function createDaemon(inputs) {
     requestChanged: (session) => {
       declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
-      const pane = paneHint(req?.hints.tmux);
+      const pane = req ? paneHint(req.hints.tmux) : null;
       if (pane) windowFollowers.heardFrom(session, pane);
       reconcileTmux(pane?.socket, req ?? void 0);
     },
@@ -121534,7 +121514,8 @@ function createDaemon(inputs) {
     const sources = /* @__PURE__ */ new Map();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
     for (const sid of enabledPanes) {
-      const pane = paneHint(frameFeeds.latest(sid)?.hints.tmux);
+      const latest = frameFeeds.latest(sid);
+      const pane = latest ? paneHint(latest.hints.tmux) : null;
       if (pane) sources.set(paneKey(pane), pane);
     }
     const previous2 = interestedSources;
@@ -121563,7 +121544,7 @@ function createDaemon(inputs) {
         if (pane && !previous2.has(paneKey(pane))) reportSource(req);
       }
     }
-    const changedPane = paneHint(changed?.hints.tmux);
+    const changedPane = changed ? paneHint(changed.hints.tmux) : null;
     if (changed && changedPane && previous2.has(paneKey(changedPane)))
       reportSource(changed, true);
   }
@@ -124506,8 +124487,7 @@ async function frame(size) {
     v: PROTOCOL_VERSION,
     kind: "render",
     encoding: "frame",
-    env: SESSION_ENV,
-    envKey: environmentKey(SESSION_ENV),
+    ...keyedEnvironment(SESSION_ENV),
     hookData: hookData(),
     args: ["cc-candybar"],
     cwd: REPO,

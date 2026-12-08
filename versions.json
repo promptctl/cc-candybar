@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1058",
+      "ref": "refs/pull/1058/merge",
+      "sha": "1cd48745f4fdc9d6ccb57246474b21834d0728de",
+      "timestamp": "2026-12-08T07:59:00.707Z",
+      "commits": [
+        {
+          "sha": "1cd48745f4fdc9d6ccb57246474b21834d0728de",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T07:57:02Z",
+          "message": "Merge 402a2fb9c3c648a5909d141474881278dc1a4869 into 34a120f695161a56c0c4419b2cf0113a2544777d\n"
+        },
+        {
+          "sha": "402a2fb9c3c648a5909d141474881278dc1a4869",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:56:47-07:00",
+          "message": "refactor: environment and observed hints partition a session's hints; every reader parses daemonV once\n"
+        },
+        {
+          "sha": "97f6b60f753550a969288764cab182647f5153a5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:27:25-07:00",
+          "message": "refactor: statusline clients and the host speak only the environment snapshot\n\nA render carries its session's environment and the key it is named by,\nand the host derives every environmental hint from it. Both clients stop\nresending to a host that refuses the session render kind, which no host\nat this protocol version does, and stop reading a missing daemon version\nas 0. The host stops reading hints off a request without an environment.\n\nA session's ssh, tmux and terminal hints are now always known, so the\ntypes say so: the \"client too old to report\" states are gone from the\nhints, the payload's host.ssh and the tmux pane reading. The request\ncarries only what the live client observes (terminal size, parent pid,\nthe client itself), parsed at the one checkpoint.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1056",
       "ref": "refs/pull/1056/merge",
       "sha": "c41bf9720cb4c03d07268587fcec49544359a909",
@@ -49,28 +78,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-08T07:54:52Z",
           "message": "chore(release): set `package.json` to 1.269.0\n\n## [1.269.0](https://github.com/promptctl/cc-candybar/compare/v1.268.0...v1.269.0) (2026-12-08)\n\n### Features\n\n* the settings menu's tabs share one line, and the look tab puts what the bar looks like on one row ([#1057](https://github.com/promptctl/cc-candybar/issues/1057)) ([eda9782](https://github.com/promptctl/cc-candybar/commit/eda9782c7368fd7f216872fa5106e8c76455e40e))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1058",
-      "ref": "refs/pull/1058/merge",
-      "sha": "dd91314ce2e61b7ce9d445d7c10a36fe8a048b48",
-      "timestamp": "2026-12-08T07:38:44.630Z",
-      "commits": [
-        {
-          "sha": "dd91314ce2e61b7ce9d445d7c10a36fe8a048b48",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:37:34-07:00",
-          "message": "Merge 97f6b60f753550a969288764cab182647f5153a5 into 4451c6c200d614579880c663eee41ee3bb9dea6b\n"
-        },
-        {
-          "sha": "97f6b60f753550a969288764cab182647f5153a5",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:27:25-07:00",
-          "message": "refactor: statusline clients and the host speak only the environment snapshot\n\nA render carries its session's environment and the key it is named by,\nand the host derives every environmental hint from it. Both clients stop\nresending to a host that refuses the session render kind, which no host\nat this protocol version does, and stop reading a missing daemon version\nas 0. The host stops reading hints off a request without an environment.\n\nA session's ssh, tmux and terminal hints are now always known, so the\ntypes say so: the \"client too old to report\" states are gone from the\nhints, the payload's host.ssh and the tmux pane reading. The request\ncarries only what the live client observes (terminal size, parent pid,\nthe client itself), parsed at the one checkpoint.\n"
         }
       ]
     }
