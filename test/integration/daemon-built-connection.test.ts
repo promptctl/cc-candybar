@@ -61,7 +61,7 @@ import { fakeLauncher } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { eventually, testChanges } from "../helpers/test-end";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { rendererPanelOf } from "../../src/daemon/foundations/stats-snapshot";
-import { lostBecause, TAKEN } from "../../src/daemon/foundations/delivery";
+import { hungUpBefore, failedBecause, TAKEN } from "../../src/daemon/foundations/delivery";
 import { mainChain } from "../helpers/transcript-records";
 
 jest.setTimeout(30_000);
@@ -308,7 +308,7 @@ describe("a connection to a daemon built in this worker", () => {
     };
     const held = async () => {
       const check = await reply("observe");
-      check.settled(lostBecause("the client left", true));
+      check.settled(hungUpBefore("the client left"));
       return observed;
     };
     return {
@@ -333,7 +333,7 @@ describe("a connection to a daemon built in this worker", () => {
 
     report();
     const dropped = await reply();
-    dropped.settled(lostBecause("the client left", true));
+    dropped.settled(hungUpBefore("the client left"));
     expect(await held()).toMatchObject({ revision: 2, answered: false });
     const older = await reply();
     report();
@@ -358,7 +358,7 @@ describe("a connection to a daemon built in this worker", () => {
       const sid = "pane-warning";
       if (order === "before subscription") report();
       const initial = await reply(sid);
-      initial.settled(lostBecause("setup did not display the reply", false));
+      initial.settled(failedBecause("setup did not display the reply"));
       const { daemonEnd, client } = memoryConnection();
       const feed = openedOn(client);
       const changes = testChanges();
@@ -618,7 +618,7 @@ describe("a connection to a daemon built in this worker", () => {
       running.daemon.stats.accept(),
       () => clientLeft,
     );
-    settled(clientLeft ? lostBecause("the client left", true) : TAKEN);
+    settled(clientLeft ? hungUpBefore("the client left") : TAKEN);
     return resp;
   };
 

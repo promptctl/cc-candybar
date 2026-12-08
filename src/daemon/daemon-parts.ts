@@ -58,8 +58,9 @@ export interface DaemonParts {
     to: SessionId,
   ) => Continued;
   readonly stats: RuntimeStats;
-  // [LAW:single-enforcer] The one judge of whether this machine is too busy
-  // for the bar to be answered in time, which every render's end tells.
+  // [LAW:single-enforcer] The one judge of whether statusline requests are
+  // read too late for the bar to be answered in time, which every statusline
+  // request's end tells.
   readonly saturation: Saturation;
   // What every click is opened with before any renderer sees it.
   readonly linkSigner: LinkSigner;

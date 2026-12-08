@@ -1,53 +1,64 @@
-// Whether this machine is too busy for the bar to be answered in time, judged
-// from the renders the daemon answers.
+// Whether statusline requests are being read too late for the bar to be
+// answered in time, judged from the requests the daemon reads.
 //
-// Only the daemon can see it: a request that reaches it after its client's
-// deadline was delayed before the daemon did any work on it. A hang-up alone
-// does not say so, since a slow daemon (a renderer warming up after a restart)
-// makes clients hang up on requests it read in time. So the line is judged on
-// late arrivals, and hang-ups are reported beside them.
+// Only the daemon can see it: a request read after its client's deadline was
+// delayed before the daemon did any work on it, by the machine's scheduling or
+// the daemon's own loop, and the reading cannot tell those apart. A hang-up
+// alone does not say so, since a slow render (a renderer warming up after a
+// restart) makes clients hang up on requests read in time. So the threshold is
+// judged on late requests, and hang-ups are reported beside them.
 
 import { recurrence } from "../utils/event-hold.js";
+import type { Lateness } from "./foundations/request-deadline.js";
 
-// How one render's request and answer fared against its client's wait.
-export interface RenderTiming {
-  readonly arrivedLate: boolean;
-  readonly hungUp: boolean;
-}
-
-// What the last renders said when enough of them arrived late.
+// What the recent requests said when enough of them were read late.
 export interface Saturated {
-  readonly renders: number;
+  readonly requests: number;
   readonly late: number;
   readonly hungUp: number;
 }
 
-// [LAW:carrying-cost] The renders judged, across every session, since the
-// machine is one, and how many of them must have arrived late: a lone late
-// tick (a pause, a wake from sleep) raises nothing, and a stretch in which
-// half the bar's requests come too late to be answered does.
+// The requests judged, across every session, since the machine is one, and how
+// many of them must have been read late: a lone late tick (a pause, a wake
+// from sleep) raises nothing, and a stretch in which half the bar's requests
+// come too late to be answered does. A request older than the span is about a
+// stretch that has passed, so a bar idle since a busy minute is not judged on
+// it.
 export const SATURATION_WINDOW = 20;
-export const SATURATION_LINE = 10;
+export const SATURATION_THRESHOLD = 10;
+export const SATURATION_SPAN_MS = 30_000;
+
+interface Judged {
+  // When it was heard, on the monotonic clock.
+  readonly at: number;
+  readonly late: boolean;
+  readonly hungUp: boolean;
+}
 
 export class Saturation {
-  // A ring of the last renders: the next one heard replaces the oldest.
-  private readonly last: RenderTiming[] = [];
-  private next = 0;
+  // The recent requests, oldest first: within the span, and the last
+  // `SATURATION_WINDOW` of them.
+  private recent: readonly Judged[] = [];
 
-  // `saturated` hears every render heard while the line is crossed: its
+  // `saturated` hears every request heard while the threshold is crossed: its
   // owner holds one warning and counts the rest.
   constructor(private readonly saturated: (reading: Saturated) => void) {}
 
-  // [LAW:single-enforcer] Each render, once its reply's fate is known.
-  heard(timing: RenderTiming): void {
-    this.last[this.next] = timing;
-    this.next = (this.next + 1) % SATURATION_WINDOW;
-    const late = this.last.filter((t) => t.arrivedLate).length;
-    if (late < SATURATION_LINE) return;
+  // [LAW:single-enforcer] Each statusline request, once its reply's fate is
+  // known. One whose deadline was never read is no sample of the machine's
+  // timing, so it takes no place in the window.
+  heard(at: number, lateness: Lateness, hungUp: boolean): void {
+    if (lateness === "unknown") return;
+    this.recent = [
+      ...this.recent.filter((r) => at - r.at < SATURATION_SPAN_MS),
+      { at, late: lateness === "late", hungUp },
+    ].slice(-SATURATION_WINDOW);
+    const late = this.recent.filter((r) => r.late).length;
+    if (late < SATURATION_THRESHOLD) return;
     this.saturated({
-      renders: this.last.length,
+      requests: this.recent.length,
       late,
-      hungUp: this.last.filter((t) => t.hungUp).length,
+      hungUp: this.recent.filter((r) => r.hungUp).length,
     });
   }
 }
@@ -55,7 +66,7 @@ export class Saturation {
 // The warning, `more` times since it was last shown. It says what was
 // observed, and what it means for the bar.
 export const saturatedText = (
-  { renders, late, hungUp }: Saturated,
+  { requests, late, hungUp }: Saturated,
   more: number,
 ): string =>
-  `Too busy to answer the bar in time${recurrence(more)}: ${late} of the last ${renders} statusline requests reached the daemon after their client had stopped waiting, and ${hungUp} ${hungUp === 1 ? "answer went to a client that had" : "answers went to clients that had"} already hung up. This machine is too busy to run the daemon promptly, so until the load eases the bar shows pending values or its last frame, and clicks may be lost.`;
+  `Statusline requests read too late${recurrence(more)}: ${late} of the last ${requests} reached the daemon after their client had stopped waiting, and ${hungUp} ${hungUp === 1 ? "answer went to a client that had" : "answers went to clients that had"} already hung up. They were held up before the daemon began on them: by a machine too busy to run the daemon promptly, or by the daemon's own work. Until requests are read in time, the bar shows pending values or its last frame, and clicks may be lost.`;

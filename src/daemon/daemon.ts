@@ -403,10 +403,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ),
     restateOnceBuilt,
   );
-  // [LAW:no-silent-failure] A machine too busy for the bar to be answered in
-  // time, warned on every bar, which the renders that land in time carry. It
-  // is said in the log each time it is shown: one line for a stretch of
-  // renders, however many came late.
+  // [LAW:no-silent-failure] Statusline requests read too late for the bar to
+  // be answered in time, warned on every bar, which the renders that land in
+  // time carry. It is said in the log each time it is shown: one line for a
+  // stretch of requests, however many came late.
   const saturated = new RecurringEvents<Saturated>(
     clock,
     "saturated",

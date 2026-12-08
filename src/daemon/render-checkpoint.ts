@@ -33,7 +33,10 @@ import type {
 } from "../renderer-interface/request-context.js";
 import type { JsonValue } from "../var-system/types";
 import type { RenderHookData } from "../utils/claude";
-import { parseClientDeadline } from "./foundations/request-deadline.js";
+import {
+  parseClientDeadline,
+  type ClientDeadline,
+} from "./foundations/request-deadline.js";
 import {
   sessionEnvironment,
   environmentKey,
@@ -155,6 +158,7 @@ interface EnvironmentLookup {
 }
 interface EnvironmentChallenge {
   readonly need: typeof ENVIRONMENT_NEEDED;
+  readonly deadline: ClientDeadline;
 }
 
 // A full render always has a final verdict. A reference can ask for a snapshot
@@ -259,7 +263,7 @@ export function checkRenderRequest(
   let env: Exclude<PresentedEnvironment, { kind: "refused" }>;
   if (presented.kind === "reference") {
     const previous = lookup?.reportedFor(sessionId.id, presented.key);
-    if (!previous) return { need: ENVIRONMENT_NEEDED };
+    if (!previous) return { need: ENVIRONMENT_NEEDED, deadline };
     env = {
       kind: "reported",
       env: previous.reported,

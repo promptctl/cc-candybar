@@ -113,8 +113,8 @@ export interface StatsSnapshot {
     plain: number;
     written: number;
     timedOut: number;
-    // Renders whose request reached the daemon after its client's deadline,
-    // and renders whose client hung up before taking the answer.
+    // Statusline requests read after their client's deadline, and those whose
+    // client hung up before taking the answer.
     arrivedLate: number;
     hungUpOn: number;
     inFlight: number;

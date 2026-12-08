@@ -52,7 +52,7 @@ import type { WorldState } from "../../src/facts/world-state";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
 import { clockOver } from "../../src/time";
 import { ABSENT, failed } from "../../src/utils/outcome";
-import { lostBecause, TAKEN } from "../../src/daemon/foundations/delivery";
+import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
 
 const SESSION = sessionIdOf("a-session");
 const REQUEST = 3 as RequestId;
@@ -302,7 +302,7 @@ test("the client's sighting is the presented frame's motion: a handoff line's, n
 test("a present its client never took settles failed", async () => {
   const { renderer, heard } = scripted(output([present(1)]));
   const { answered } = await answer(renderer);
-  answered.settled(lostBecause("the client left", true));
+  answered.settled(hungUpBefore("the client left"));
   await drained();
   expect(heard).toMatchObject([
     {

@@ -1,100 +1,137 @@
 // [LAW:behavior-not-structure] The saturation judge, by what it raises for a
-// run of renders: whether the line is crossed, and the counts it says.
+// run of statusline requests: whether the threshold is crossed, and the counts
+// it says.
 
 import {
   Saturation,
-  SATURATION_LINE,
+  SATURATION_SPAN_MS,
+  SATURATION_THRESHOLD,
   SATURATION_WINDOW,
   saturatedText,
-  type RenderTiming,
   type Saturated,
 } from "../../src/daemon/saturation";
+import type { Lateness } from "../../src/daemon/foundations/request-deadline";
 
-const LATE: RenderTiming = { arrivedLate: true, hungUp: true };
-const IN_TIME: RenderTiming = { arrivedLate: false, hungUp: false };
-const HUNG_UP: RenderTiming = { arrivedLate: false, hungUp: true };
+type Sample = readonly [Lateness, hungUp: boolean];
+const LATE: Sample = ["late", true];
+const IN_TIME: Sample = ["in-time", false];
+const HUNG_UP: Sample = ["in-time", true];
+const UNREAD: Sample = ["unknown", true];
 
 function judge(): {
-  hear: (...renders: RenderTiming[]) => void;
+  // Each request heard at `at` on the monotonic clock.
+  hear: (at: number, ...samples: Sample[]) => void;
   raised: Saturated[];
 } {
   const raised: Saturated[] = [];
   const saturation = new Saturation((reading) => raised.push(reading));
   return {
-    hear: (...renders) => renders.forEach((r) => saturation.heard(r)),
+    hear: (at, ...samples) =>
+      samples.forEach(([lateness, hungUp]) =>
+        saturation.heard(at, lateness, hungUp),
+      ),
     raised,
   };
 }
 
-const times = (n: number, render: RenderTiming): RenderTiming[] =>
-  Array.from({ length: n }, () => render);
+const times = (n: number, sample: Sample): Sample[] =>
+  Array.from({ length: n }, () => sample);
 
-describe("whether this machine is too busy to answer the bar", () => {
-  test("late arrivals short of the line raise nothing", () => {
+describe("whether statusline requests are read too late to answer the bar", () => {
+  test("late requests short of the threshold raise nothing", () => {
     const { hear, raised } = judge();
-    hear(...times(SATURATION_LINE - 1, LATE), ...times(5, IN_TIME));
+    hear(0, ...times(SATURATION_THRESHOLD - 1, LATE), ...times(5, IN_TIME));
     expect(raised).toEqual([]);
   });
 
-  test("the render that brings late arrivals to the line raises it, with what the window holds", () => {
+  test("the request that brings late ones to the threshold raises it, with what the window holds", () => {
     const { hear, raised } = judge();
-    hear(...times(3, HUNG_UP), ...times(SATURATION_LINE, LATE));
+    hear(0, ...times(3, HUNG_UP), ...times(SATURATION_THRESHOLD, LATE));
     expect(raised).toEqual([
       {
-        renders: 3 + SATURATION_LINE,
-        late: SATURATION_LINE,
-        hungUp: 3 + SATURATION_LINE,
+        requests: 3 + SATURATION_THRESHOLD,
+        late: SATURATION_THRESHOLD,
+        hungUp: 3 + SATURATION_THRESHOLD,
       },
     ]);
   });
 
-  test("every render heard while over the line raises it again", () => {
+  test("every request heard while over the threshold raises it again", () => {
     const { hear, raised } = judge();
-    hear(...times(SATURATION_LINE, LATE), IN_TIME, IN_TIME);
+    hear(0, ...times(SATURATION_THRESHOLD, LATE), IN_TIME, IN_TIME);
     expect(raised).toHaveLength(3);
   });
 
-  // A slow daemon (a renderer warming up after a restart) makes clients hang
-  // up on requests it read in time: that is no busy machine.
-  test("hang-ups on requests that arrived in time never raise it", () => {
+  // A slow render (a renderer warming up after a restart) makes clients hang
+  // up on requests read in time: that is no request held up before the daemon
+  // began on it.
+  test("hang-ups on requests read in time never raise it", () => {
     const { hear, raised } = judge();
-    hear(...times(SATURATION_WINDOW * 2, HUNG_UP));
+    hear(0, ...times(SATURATION_WINDOW * 2, HUNG_UP));
     expect(raised).toEqual([]);
   });
 
-  test("late arrivals the window has moved past no longer count", () => {
+  test("late requests the window has moved past no longer count", () => {
     const { hear, raised } = judge();
-    hear(...times(SATURATION_LINE, LATE));
+    hear(0, ...times(SATURATION_THRESHOLD, LATE));
     raised.length = 0;
-    // The window fills with renders in time, and each pushes out a late one.
-    hear(...times(SATURATION_WINDOW - SATURATION_LINE, IN_TIME));
-    expect(raised).toHaveLength(SATURATION_WINDOW - SATURATION_LINE);
+    // The window fills with requests in time, and each pushes out a late one.
+    hear(0, ...times(SATURATION_WINDOW - SATURATION_THRESHOLD, IN_TIME));
+    expect(raised).toHaveLength(SATURATION_WINDOW - SATURATION_THRESHOLD);
     raised.length = 0;
-    hear(IN_TIME, ...times(SATURATION_WINDOW, IN_TIME));
+    hear(0, IN_TIME, ...times(SATURATION_WINDOW, IN_TIME));
     expect(raised).toEqual([]);
   });
 
-  test("late arrivals spread wider than the window never raise it", () => {
+  test("late requests spread wider than the window never raise it", () => {
     const { hear, raised } = judge();
     const spread = [
-      ...times(SATURATION_LINE - 1, LATE),
-      ...times(SATURATION_WINDOW - SATURATION_LINE + 1, IN_TIME),
+      ...times(SATURATION_THRESHOLD - 1, LATE),
+      ...times(SATURATION_WINDOW - SATURATION_THRESHOLD + 1, IN_TIME),
     ];
-    hear(...spread, ...spread, ...spread);
+    hear(0, ...spread, ...spread, ...spread);
     expect(raised).toEqual([]);
+  });
+
+  test("a bar idle since a busy stretch is not judged on it", () => {
+    const { hear, raised } = judge();
+    hear(0, ...times(SATURATION_THRESHOLD, LATE));
+    raised.length = 0;
+    hear(SATURATION_SPAN_MS - 1, IN_TIME);
+    expect(raised).toHaveLength(1);
+    raised.length = 0;
+    hear(SATURATION_SPAN_MS, IN_TIME);
+    expect(raised).toEqual([]);
+  });
+
+  test("a request whose deadline was never read takes no place in the window", () => {
+    const { hear, raised } = judge();
+    hear(
+      0,
+      ...times(SATURATION_THRESHOLD - 1, LATE),
+      ...times(SATURATION_WINDOW, UNREAD),
+      LATE,
+    );
+    expect(raised).toEqual([
+      {
+        requests: SATURATION_THRESHOLD,
+        late: SATURATION_THRESHOLD,
+        hungUp: SATURATION_THRESHOLD,
+      },
+    ]);
   });
 
   test("the warning says what was observed and what it means for the bar", () => {
-    const text = saturatedText({ renders: 20, late: 14, hungUp: 1 }, 0);
+    const text = saturatedText({ requests: 20, late: 14, hungUp: 1 }, 0);
     expect(text).toContain(
-      "14 of the last 20 statusline requests reached the daemon after their client had stopped waiting",
+      "14 of the last 20 reached the daemon after their client had stopped waiting",
     );
     expect(text).toContain(
       "1 answer went to a client that had already hung up",
     );
-    expect(text).toContain("too busy");
-    expect(saturatedText({ renders: 20, late: 14, hungUp: 9 }, 3)).toContain(
-      "in time 3 more times: ",
+    expect(text).toContain("or by the daemon's own work");
+    expect(saturatedText({ requests: 20, late: 14, hungUp: 9 }, 3)).toContain(
+      "read too late 3 more times: ",
     );
   });
 });
