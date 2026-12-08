@@ -59775,6 +59775,19 @@ var SAYS_WHERE_POINTER_ACTS = {
   frame: true
 };
 
+// src/daemon/foundations/sighting-roles.ts
+init_globals();
+function answeredOf(window2) {
+  if (window2.kind !== "ok") return "unknown";
+  const usage = window2.value.current_usage;
+  return usage === null ? "no" : usage === void 0 ? "unknown" : "yes";
+}
+var roleOf = (client) => client?.kind === "frames" ? "frames" : "statusline";
+var DRAWS_BAR_ITSELF = {
+  statusline: false,
+  frames: true
+};
+
 // src/config/lanes.ts
 var IN_TMUX = 'ne .tmux.pane ""';
 var LANES = {
@@ -59855,7 +59868,7 @@ var WINDOW_PLACEMENTS = ["docked", "inset"];
 var DEFAULT_WINDOW_PLACEMENT = "inset";
 var ownsPointer = (lane) => SAYS_WHERE_POINTER_ACTS[LANES[lane].encoding];
 var MOVING_FPS = 30;
-var runsEffects = (drawing2, drawnBy2) => drawing2.by === "feed" || drawing2.client === "frames" || RENDERERS[drawnBy2].lane === null;
+var runsEffects = (drawing2, drawnBy2) => drawing2.by === "feed" || DRAWS_BAR_ITSELF[drawing2.client] || RENDERERS[drawnBy2].lane === null;
 var DRAWING_VAR = "drawing";
 var drawingVar = (field2) => `${DRAWING_VAR}.${field2}`;
 var UNFOLLOWED = { subscribers: 0, fps: 0, shown: true };
@@ -60080,7 +60093,7 @@ var SPEED_FIELDS = Object.fromEntries(
     enumSetting(
       ANIMATION_SPEED_NAMES,
       "1x",
-      control(`${RENDERERS[renderer].label} speed`, "look", { line: 4 })
+      control(`${RENDERERS[renderer].label} speed`, "look", { line: 2 })
     )
   ])
   // [LAW:types-are-the-program] exception: `Object.fromEntries` cannot carry a
@@ -60120,14 +60133,6 @@ var GLOBAL_FIELDS = {
     control("\u25D0 style", "gear", { previews: ["palette"] }),
     { themeDefault: true }
   ),
-  // The looping EFFECT the whole bar wears (brandon-effects-2gka.d2i): `none`
-  // or a selection of rich-js catalogue loops, or a rule rendering one.
-  effect: selection(
-    "effect",
-    effectOrRuleSpec,
-    { multiple: EFFECT_DOMAIN.global },
-    control("\u2728 effect", "look", { line: 1 })
-  ),
   // The powerline cap/separator SHAPE — one of rich-js's bundled joiners.
   endcaps: enumSetting(
     ENDCAPS_SHAPES,
@@ -60136,6 +60141,14 @@ var GLOBAL_FIELDS = {
     {
       optionDomain: "endcaps"
     }
+  ),
+  // The looping EFFECT the whole bar wears (brandon-effects-2gka.d2i): `none`
+  // or a selection of rich-js catalogue loops, or a rule rendering one.
+  effect: selection(
+    "effect",
+    effectOrRuleSpec,
+    { multiple: EFFECT_DOMAIN.global },
+    control("\u2728 effect", "look")
   ),
   // Which theme role each ROW of the closed bar wears, in order — a named
   // entry of VARIATIONS (src/themes/decor.ts): rows in `secondary`, then
@@ -60172,7 +60185,7 @@ var GLOBAL_FIELDS = {
   // Whether a placement that appears mid-session fades in over 20 s
   // (brandon-effects-2gka.631) and one that leaves dissolves out over 30 s
   // (brandon-effects-2gka.3vt). Off: a bloom is a look somebody chooses.
-  transitions: boolSetting(false, control("fade in/out", "look", { line: 2 })),
+  transitions: boolSetting(false, control("fade in/out", "look")),
   // Whether a root row that exceeds the usable width soft-wraps, between
   // cells and through a cell wider than a line (the legacy display.autoWrap).
   // False renders each row as one unbounded line, overflow off-screen.
@@ -60201,7 +60214,7 @@ var GLOBAL_FIELDS = {
   renderer: enumSetting(
     RENDERER_NAMES,
     DEFAULT_RENDERER,
-    control(RENDERER_LABEL, "look", { line: 3 }),
+    control(RENDERER_LABEL, "look", { line: 1 }),
     {
       optionDomain: "renderers",
       labelOf: (option) => RENDERERS[option].label,
@@ -60222,7 +60235,7 @@ var GLOBAL_FIELDS = {
     WINDOW_PLACEMENTS,
     DEFAULT_WINDOW_PLACEMENT,
     control("window placement", "look", {
-      line: 3,
+      line: 1,
       unavailable: {
         kind: "template",
         template: `{{ if ne .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))} }}needs ${RENDERER_LABEL} set to ${RENDERERS[rendererOf("window")].label}{{ end }}`
@@ -61886,8 +61899,8 @@ var C274 = /* @__PURE__ */ new Set([
   "palette",
   "preset",
   "style",
-  "effect",
   "endcaps",
+  "effect",
   "variation",
   "shade",
   "transitions",
@@ -64757,8 +64770,8 @@ function read_GlobalsOf_readonly_windowPlacement_Sessi(v) {
     ...optional(o, "palette", string),
     ...optional(o, "preset", string),
     ...optional(o, "style", string),
-    ...optional(o, "effect", string),
     ...optional(o, "endcaps", C277),
+    ...optional(o, "effect", string),
     ...optional(o, "variation", C278),
     ...optional(o, "shade", C279),
     ...optional(o, "transitions", boolean),
@@ -65572,8 +65585,8 @@ function read_Partial_GlobalsOf_readonly_windowPlaceme(v) {
     ...optional(o, "palette", string),
     ...optional(o, "preset", string),
     ...optional(o, "style", string),
-    ...optional(o, "effect", string),
     ...optional(o, "endcaps", C277),
+    ...optional(o, "effect", string),
     ...optional(o, "variation", C278),
     ...optional(o, "shade", C279),
     ...optional(o, "transitions", boolean),
@@ -66528,15 +66541,6 @@ init_globals();
 init_globals();
 var DRAWN_MOTIONS = ["moves", "can-move", "still"];
 
-// src/daemon/foundations/sighting-roles.ts
-init_globals();
-function answeredOf(window2) {
-  if (window2.kind !== "ok") return "unknown";
-  const usage = window2.value.current_usage;
-  return usage === null ? "no" : usage === void 0 ? "unknown" : "yes";
-}
-var roleOf = (client) => client?.kind === "frames" ? "frames" : "statusline";
-
 // src/daemon/foundations/sightings.ts
 var SIGHTINGS_KEPT = 64;
 function rateLimitsSeen(sections) {
@@ -67470,6 +67474,7 @@ function resolvedStyle(style) {
 
 // src/render/effect.ts
 init_globals();
+var handedMotion = (left) => left.kind === "ran" ? left.motion : null;
 var wornBy = (left) => left.kind === "ran" ? left.motion.frame : left.worn;
 var withoutEffects = (effects) => ({
   clockAt: (at, speed2) => effects.clockAt(at, speed2),
@@ -67590,7 +67595,7 @@ var SessionEffects = class {
   }
   // What a caller holding this memory across frames keeps of each one drawn.
   keep(left) {
-    this.kept = left.kind === "ran" ? left.motion : this.kept;
+    this.kept = handedMotion(left) ?? this.kept;
   }
   /**
    * The session's animation clock read at the wall instant `at`, running at
@@ -81452,12 +81457,11 @@ var formatTokenCount = (n) => `{{ if ge ${n} 1000000 }}{{ printf "%.1f" (divf ${
 // src/config/menu-places.ts
 init_globals();
 var TABS = [
-  { member: "look", label: "\u{1F3A8} look", line: "first" },
-  { member: "presets", label: "\u{1F4DA} saves & presets", line: "first" },
-  { member: "session", label: "\u26A1 session", line: "strip" },
-  { member: "config", label: "\u2699 config", line: "strip" }
+  { member: "look", label: "\u{1F3A8} look" },
+  { member: "presets", label: "\u{1F4DA} saves & presets" },
+  { member: "session", label: "\u26A1 session" },
+  { member: "config", label: "\u2699 config" }
 ];
-var tabsOnLine = (line) => TABS.filter((tab) => tab.line === line);
 var TAB_LABEL = Object.fromEntries(
   TABS.map((t2) => [t2.member, t2.label])
 );
@@ -81549,7 +81553,7 @@ var NODE_FLAGS = {
 
 // src/help-text.ts
 var RENDERER_PLACE = `${settingMenuPath(RENDERER_SETTING)} \u203A ${SETTINGS[RENDERER_SETTING].label}`;
-var tabsOn = (line) => tabsOnLine(line).map((t2) => t2.label).join(", ");
+var TAB_LABELS = TABS.map((t2) => t2.label).join(", ");
 var FIELD_COLUMN = Math.max(...Object.values(SETTINGS).map((s) => s.configKey.length)) + 2;
 var EDIT_MODE_HELP = [
   `${ADD_GLYPH} inserts`,
@@ -81589,10 +81593,9 @@ Configuration:
   Every bar carries a settings menu, whatever your config says \u2014 no config
   needed, and writing your own \`root\` cannot delete it. Click
   it on the bar (${DOOR_GLYPH} by default; globals.menuGlyph changes it). Beside
-  the settings listed below, its first line holds \u25C1 back, the tabs
-  ${tabsOn("first")}, \u270E arrange (edit mode) and \u{1F4BE} save, which appears while
-  you have unsaved changes and writes them to your config file. Under it are
-  the tabs ${tabsOn("strip")};
+  the settings listed below, its one line holds \u25C1 back, the tabs
+  ${TAB_LABELS}, \u270E arrange (edit mode) and \u{1F4BE} save, which appears while
+  you have unsaved changes and writes them to your config file;
   ${TAB_LABEL.session} holds quick actions and commands, ${TAB_LABEL.presets} the preset and a new preset.
   A change applies to this session at once.
   Where each setting is in the menu: the globals field that sets it in a
@@ -82010,8 +82013,7 @@ var PLACE_BODY = {
     ],
     after: []
   },
-  // The theme with its gear and the endcaps, then what moves — the effect and
-  // its speed — then the rest, each on its own row.
+  // One row per control `line`, each in declaration order.
   look: { direction: "vertical", content: [], after: [] },
   // The preset, then the cell that saves the bar as a new one.
   presets: { direction: "horizontal", content: [], after: [seg(PRESET_SAVE)] },
@@ -82058,25 +82060,22 @@ function expandAnchor(node) {
   }
   return expandContainer(node);
 }
-var tabsOn2 = (line) => tabsOnLine(line).map(
-  ({ member }) => disclosureNode(tabSeg(member), tabRef(member), placeBody(member), "drop")
-);
 function doorBody() {
   return {
     kind: "container",
-    direction: "vertical",
+    direction: "horizontal",
     children: [
-      {
-        kind: "container",
-        direction: "horizontal",
-        children: [
-          seg(BACK_SEG),
-          ...tabsOn2("first"),
-          seg(EDIT_SEG),
-          seg(SAVE_SEG)
-        ]
-      },
-      { kind: "container", direction: "horizontal", children: tabsOn2("strip") }
+      seg(BACK_SEG),
+      ...TABS.map(
+        ({ member }) => disclosureNode(
+          tabSeg(member),
+          tabRef(member),
+          placeBody(member),
+          "drop"
+        )
+      ),
+      seg(EDIT_SEG),
+      seg(SAVE_SEG)
     ]
   };
 }
@@ -89319,6 +89318,7 @@ var PresentedFrames = class {
     if (previous2 !== void 0 && id2 <= previous2.id) return null;
     const latest = latestOf(prior.surfaces);
     const { motion: left, menu, ...surface } = frame2;
+    const handed = handedMotion(left);
     const held = prior.motion;
     const next3 = { ...surface, id: id2, target };
     const newer = latest === void 0 || id2 > latest.id;
@@ -89334,7 +89334,7 @@ var PresentedFrames = class {
       // an older receipt cannot rewind it, and a frame that ran no effect
       // neither replaces it nor counts as newer, so a lane frame drawn before
       // it and accepted after it still lands.
-      motion: left.kind === "ran" && (held === void 0 || id2 > held.id) ? { id: id2, motion: left.motion } : held,
+      motion: handed !== null && (held === void 0 || id2 > held.id) ? { id: id2, motion: handed } : held,
       idle: newer ? idleAfterDraw(prior.idle, menu) : prior.idle
     });
     return { faults: faults === KEPT_FAULTS ? null : faults };
@@ -98259,7 +98259,7 @@ function answerRequest(parts, req, presentation, facts) {
       presentation
     ));
     const client = roleOf(presentation.client ?? null);
-    const toStatusline = client === "statusline";
+    const toStatusline = !DRAWS_BAR_ITSELF[client];
     const following = feeds.following(sessionId2);
     const { drawn, clickShown, eventsShown, declared, candidate, trouble } = drawRender(
       parts,
@@ -113511,7 +113511,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.268.0";
+var PACKAGE_VERSION = "1.269.0";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
