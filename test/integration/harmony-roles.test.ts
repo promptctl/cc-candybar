@@ -134,22 +134,27 @@ describe("a harmony hue is drawn as the session's palette answers it", () => {
     }
   });
 
-  test("a harmony name rich-js refuses is the segment's warning, with the rule it broke", () => {
+  test("a harmony name rich-js refuses is each segment's warning, with the rule it broke", () => {
     const { draw, dispose } = harmonyBar("primary-split-3");
     try {
       const { frame, warnings } = draw();
-      expect(plainOf(frame.rows.flatMap(({ runs }) => runs))).not.toContain(
-        "◆ named",
+      const drawn = plainOf(frame.rows.flatMap(({ runs }) => runs));
+      const refusal = expect.stringMatching(
+        /color reference "primary-split-3" did not resolve.*as a harmony name: "split-3" is not a harmony hue/,
       );
-      expect(warnings).toContainEqual(
-        expect.objectContaining({
-          kind: "segment",
-          placement: "named",
-          message: expect.stringMatching(
-            /color reference "primary-split-3" did not resolve.*as a harmony name: "split-3" is not a harmony hue/,
-          ),
-        }),
-      );
+      for (const [placement, marker] of [
+        ["named", "◆ named"],
+        ["computed", "◇ computed"],
+      ] as const) {
+        expect(drawn).not.toContain(marker);
+        expect(warnings).toContainEqual(
+          expect.objectContaining({
+            kind: "segment",
+            placement,
+            message: refusal,
+          }),
+        );
+      }
     } finally {
       dispose();
     }

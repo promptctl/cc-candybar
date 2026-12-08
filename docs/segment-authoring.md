@@ -661,8 +661,9 @@ it is built from: `primary`, `secondary`, `accent`, `success`, `warning` or
   the numbers plainly: `primary-fan-120-4-2`, not `primary-fan-120-04-2`.
   A fan of two or more hues takes a spread above 0 and below 360, because at
   0 or 360 two of its hues fall on the same angle. For `<count>` hues evenly
-  round the whole wheel, use `360 × (count − 1) ÷ count`: `primary-fan-288-5-n`
-  gives five hues 72° apart.
+  round the whole wheel, the spread is `360 × (count − 1) ÷ count`, which is a
+  whole number only when `<count>` divides 360: `primary-fan-288-5-n` gives
+  five hues 72° apart, but seven even hues have no name.
 
 Every harmony hue takes the suffixes a theme hue takes: `-darken-1` to
 `-darken-3`, `-lighten-1` to `-lighten-3`, `-muted`, and the `text-` prefix

@@ -20,6 +20,10 @@ strictPeerDependencies: true
 
 # rich-js 0.33 declares its optional template-bindings peer at 0.12. Its
 # marking and function interfaces are shared with Candybar's 0.14 evaluator.
+# [LAW:no-silent-failure] exception: the declared range is stale upstream
+# (rich-js ticket rich-unfiled-791c.w697), and the template engine runs
+# rich-js's bindings on 0.14 in every test tier, so a broken interface fails a
+# test, not a render. Delete this rule when a rich-js release admits 0.14.
 peerDependencyRules:
   allowedVersions:
     '@promptctl/rich-js@0.33.0>@promptctl/go-template-js': '0.14.0'

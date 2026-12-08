@@ -1169,8 +1169,9 @@ const PLANE_ROLE = "surface";
  * the role at that shade, byte for byte. [LAW:one-source-of-truth] The one
  * place an entry becomes a colour — `decorFor` renders a closed cell through
  * it and `bandFor` a menu's items. [LAW:types-are-the-program] `Palette.get`
- * answers a `PaletteRole` with a colour on every palette and any other name
- * with `undefined`, which no reader of a role here compiles against.
+ * answers a `PaletteRole` with a colour on every palette, and `shadeRole`
+ * builds only roles of that type, so the `undefined` it can answer for other names
+ * (an unknown name, or a refused harmony name) never reaches a reader here.
  */
 export const decorEntryColour = (
   palette: Palette,

@@ -48,7 +48,7 @@ Prefer quiet by default. Give a segment a computed quiet `fg:` and let only the 
 
 A colour passes through templates as a `#RRGGBB` string, so it can be stored in a variable and composed by nesting. The simple form is a literal prefix of the composed one, so you add an adjustment by wrapping working code, not by rewriting it.
 
-There's no colour-spec mini-language. A themed palette has about 150 variables, and few of them are legal template identifiers, so a family of names could never cover its own domain. Composition inside a string would also need a new grammar production for every operation.
+There's no colour-spec mini-language in cc-candybar. A themed palette has about 150 variables, and few of them are legal template identifiers, so a family of template functions could never cover its own domain. Composition inside a string would also need a new grammar production for every operation. The one name grammar is rich-js's palette (role suffixes, harmony hues), whose resolver every colour path crosses, so a parser in front of it here would answer `bg:` while rich-js's template colour functions refused the same name.
 
 Colour math takes hex only. Symbolic colours like "red" go only to the fg and bg sinks, where the terminal decides what they look like.
 
