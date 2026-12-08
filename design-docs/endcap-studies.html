@@ -7,94 +7,71 @@
 <div class="screen"><small>WORK</small><div class="bar" id="work"></div><small>USAGE</small><div class="bar" id="usage"></div></div>
 <div class="controls"><button class="primary" id="step"></button><button id="undo">Undo step</button><button id="restart">Try another deal</button></div>
 <output aria-live="polite" id="result"></output><small id="upcoming"></small><p id="matches"></p>
-<p>Keep clicking to try another alignment. Occasionally one more join follows its neighbours. Undo and replay to compare.</p></section>
+<p>Every click gives a patch of one row a shared setting. A change that brings neighbours into agreement has better odds. Even a matched join can come apart again.</p></section>
 <section><h2>One glyph, three cells.</h2><p>Follow the blue edge into the gold. Prism repeats a Powerline arrow. The two studies use the same colour steps with a slant or a half-circle.</p><div class="samples" id="samples"></div></section>
 <footer><small>Interactive sketches · terminal glyphs and colour depth vary.</small></footer></main>
 <script>
 // [LAW:one-source-of-truth] These truecolour swatches were sampled with
 // decorationFor at each placement's row and column under its current settings.
-const names=["model", "repo", "branch", "edits", "tests", "diff", "context", "cache", "input", "output", "budget", "cost"], steps=[{"ids": [0, 1, 3, 4], "field": "theme", "value": "nord", "label": "Bring four work cells into Nord"}, {"ids": [0, 2, 4, 6, 8, 10], "field": "left", "value": "slant", "label": "Align alternate left endcaps"}, {"ids": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], "field": "shade", "value": "middle", "label": "Share one brightness range"}, {"ids": [6, 7, 8, 9], "field": "variation", "value": "duo", "label": "Give four usage cells a colour pattern"}, {"ids": [4, 5], "field": "right", "value": "capsule", "label": "Round two outgoing ends"}], deals=[{"plan":[0,1,2],"initial":[{"theme":"dracula","variation":"accent","shade":"brightest","left":"powerline","right":"slant"},{"theme":"dracula","variation":"mono","shade":"brighter","left":"capsule","right":"plain"},{"theme":"dracula","variation":"mono","shade":"brightest","left":"plain","right":"slant"},{"theme":"dracula","variation":"mono","shade":"brightest","left":"plain","right":"powerline"},{"theme":"gruvbox","variation":"mono","shade":"deeper","left":"plain","right":"powerline"},{"theme":"gruvbox","variation":"accent","shade":"brightest","left":"powerline","right":"plain"},{"theme":"gruvbox","variation":"accent","shade":"deeper","left":"plain","right":"powerline"},{"theme":"dracula","variation":"accent","shade":"deeper","left":"powerline","right":"slant"},{"theme":"nord","variation":"accent","shade":"deeper","left":"powerline","right":"plain"},{"theme":"nord","variation":"accent","shade":"brighter","left":"capsule","right":"plain"},{"theme":"dracula","variation":"accent","shade":"brightest","left":"powerline","right":"powerline"},{"theme":"dracula","variation":"accent","shade":"brightest","left":"plain","right":"plain"}],"colours":[[["#7584b8","#1d1e2a"],["#d2a7ff","#282a36"],["#fed0ff","#282a36"],["#e8bbff","#282a36"],["#5f7d71","#050505"],["#d1c2ac","#282828"],["#cb9400","#282828"],["#e864b1","#282a36"],["#b48ead","#2d323e"],["#c8a1c1","#2e3440"],["#ff8dda","#282a36"],["#ffa3f0","#282a36"]],[["#95b5d5","#2e3440"],["#9cd4e5","#2e3440"],["#fed0ff","#282a36"],["#b1eafa","#2e3440"],["#5f97a6","#232834"],["#d1c2ac","#282828"],["#cb9400","#282828"],["#e864b1","#282a36"],["#b48ead","#2d323e"],["#c8a1c1","#2e3440"],["#ff8dda","#282a36"],["#ffa3f0","#282a36"]],[["#95b5d5","#2e3440"],["#9cd4e5","#2e3440"],["#fed0ff","#282a36"],["#b1eafa","#2e3440"],["#5f97a6","#232834"],["#d1c2ac","#282828"],["#cb9400","#282828"],["#e864b1","#282a36"],["#b48ead","#2d323e"],["#c8a1c1","#2e3440"],["#ff8dda","#282a36"],["#ffa3f0","#282a36"]],[["#6d8dac","#1e232f"],["#88c0d0","#2e3440"],["#d2a7ff","#282a36"],["#88c0d0","#2e3440"],["#73abbb","#2e3440"],["#a89a85","#282828"],["#e2a811","#282828"],["#ff79c6","#282a36"],["#c8a1c1","#2e3440"],["#b48ead","#2d323e"],["#e864b1","#282a36"],["#ff79c6","#282a36"]]]},{"plan":[3,1,0,2],"initial":[{"theme":"gruvbox","variation":"mono","shade":"brightest","left":"powerline","right":"powerline"},{"theme":"dracula","variation":"accent","shade":"brightest","left":"plain","right":"powerline"},{"theme":"gruvbox","variation":"mono","shade":"deeper","left":"plain","right":"powerline"},{"theme":"dracula","variation":"mono","shade":"brightest","left":"powerline","right":"powerline"},{"theme":"dracula","variation":"accent","shade":"deeper","left":"powerline","right":"plain"},{"theme":"gruvbox","variation":"mono","shade":"deeper","left":"powerline","right":"slant"},{"theme":"dracula","variation":"mono","shade":"brighter","left":"powerline","right":"slant"},{"theme":"dracula","variation":"accent","shade":"brightest","left":"plain","right":"powerline"},{"theme":"gruvbox","variation":"mono","shade":"brightest","left":"powerline","right":"powerline"},{"theme":"nord","variation":"accent","shade":"brighter","left":"powerline","right":"powerline"},{"theme":"gruvbox","variation":"accent","shade":"deeper","left":"plain","right":"plain"},{"theme":"nord","variation":"accent","shade":"brighter","left":"plain","right":"powerline"}],"colours":[[["#98b9ab","#282828"],["#8998cd","#282a36"],["#85a598","#282828"],["#e8bbff","#282a36"],["#3b4d7c","#f8f8f2"],["#719184","#232323"],["#bd93f9","#282a36"],["#ffa3f0","#282a36"],["#c1e3d5","#282828"],["#c8a1c1","#2e3440"],["#cb9400","#282828"],["#c8a1c1","#2e3440"]],[["#98b9ab","#282828"],["#8998cd","#282a36"],["#85a598","#282828"],["#e8bbff","#282a36"],["#3b4d7c","#f8f8f2"],["#719184","#232323"],["#6272a4","#fafbf4"],["#8998cd","#282a36"],["#e6d7c1","#282828"],["#95b5d5","#2e3440"],["#cb9400","#282828"],["#c8a1c1","#2e3440"]],[["#98b9ab","#282828"],["#8998cd","#282a36"],["#85a598","#282828"],["#e8bbff","#282a36"],["#3b4d7c","#f8f8f2"],["#719184","#232323"],["#6272a4","#fafbf4"],["#8998cd","#282a36"],["#e6d7c1","#282828"],["#95b5d5","#2e3440"],["#cb9400","#282828"],["#c8a1c1","#2e3440"]],[["#9cd4e5","#2e3440"],["#a9c9eb","#2e3440"],["#85a598","#282828"],["#b1eafa","#2e3440"],["#597a98","#03050e"],["#719184","#232323"],["#6272a4","#fafbf4"],["#8998cd","#282a36"],["#e6d7c1","#282828"],["#95b5d5","#2e3440"],["#cb9400","#282828"],["#c8a1c1","#2e3440"]],[["#73abbb","#2e3440"],["#81a1c1","#2e3440"],["#98b9ab","#282828"],["#88c0d0","#2e3440"],["#6d8dac","#1e232f"],["#85a598","#282828"],["#4e5f90","#f8f8f2"],["#6272a4","#fafbf4"],["#bcae98","#282828"],["#81a1c1","#2e3440"],["#e2a811","#282828"],["#b48ead","#2d323e"]]]},{"plan":[1,3,4,2,0],"initial":[{"theme":"dracula","variation":"accent","shade":"deeper","left":"powerline","right":"plain"},{"theme":"gruvbox","variation":"mono","shade":"deeper","left":"powerline","right":"powerline"},{"theme":"dracula","variation":"mono","shade":"deeper","left":"powerline","right":"powerline"},{"theme":"gruvbox","variation":"mono","shade":"brightest","left":"capsule","right":"slant"},{"theme":"gruvbox","variation":"mono","shade":"deeper","left":"powerline","right":"slant"},{"theme":"dracula","variation":"accent","shade":"deeper","left":"capsule","right":"slant"},{"theme":"dracula","variation":"accent","shade":"brightest","left":"plain","right":"slant"},{"theme":"gruvbox","variation":"mono","shade":"brightest","left":"capsule","right":"slant"},{"theme":"gruvbox","variation":"mono","shade":"deeper","left":"powerline","right":"slant"},{"theme":"dracula","variation":"mono","shade":"brighter","left":"capsule","right":"powerline"},{"theme":"dracula","variation":"mono","shade":"deeper","left":"capsule","right":"slant"},{"theme":"dracula","variation":"accent","shade":"brighter","left":"powerline","right":"powerline"}],"colours":[[["#3b4d7c","#f8f8f2"],["#719184","#232323"],["#bd93f9","#282a36"],["#accec0","#282828"],["#5f7d71","#050505"],["#4e5f90","#f8f8f2"],["#ff8dda","#282a36"],["#accec0","#282828"],["#85a598","#282828"],["#d2a7ff","#282a36"],["#936cce","#151622"],["#ff8dda","#282a36"]],[["#3b4d7c","#f8f8f2"],["#719184","#232323"],["#bd93f9","#282a36"],["#accec0","#282828"],["#5f7d71","#050505"],["#4e5f90","#f8f8f2"],["#ff8dda","#282a36"],["#accec0","#282828"],["#85a598","#282828"],["#d2a7ff","#282a36"],["#936cce","#151622"],["#ff8dda","#282a36"]],[["#3b4d7c","#f8f8f2"],["#719184","#232323"],["#bd93f9","#282a36"],["#accec0","#282828"],["#5f7d71","#050505"],["#4e5f90","#f8f8f2"],["#7584b8","#1d1e2a"],["#d1c2ac","#282828"],["#a89a85","#282828"],["#7584b8","#1d1e2a"],["#936cce","#151622"],["#ff8dda","#282a36"]],[["#3b4d7c","#f8f8f2"],["#719184","#232323"],["#bd93f9","#282a36"],["#accec0","#282828"],["#5f7d71","#050505"],["#4e5f90","#f8f8f2"],["#7584b8","#1d1e2a"],["#d1c2ac","#282828"],["#a89a85","#282828"],["#7584b8","#1d1e2a"],["#936cce","#151622"],["#ff8dda","#282a36"]],[["#4e5f90","#f8f8f2"],["#85a598","#282828"],["#d2a7ff","#282a36"],["#85a598","#282828"],["#719184","#232323"],["#6272a4","#fafbf4"],["#4e5f90","#f8f8f2"],["#a89a85","#282828"],["#bcae98","#282828"],["#6272a4","#fafbf4"],["#a77fe3","#282a36"],["#ff79c6","#282a36"]],[["#6d8dac","#1e232f"],["#88c0d0","#2e3440"],["#d2a7ff","#282a36"],["#88c0d0","#2e3440"],["#73abbb","#2e3440"],["#6272a4","#fafbf4"],["#4e5f90","#f8f8f2"],["#a89a85","#282828"],["#bcae98","#282828"],["#6272a4","#fafbf4"],["#a77fe3","#282a36"],["#ff79c6","#282a36"]]]}];
+const names=["model", "repo", "branch", "edits", "tests", "diff", "context", "cache", "input", "output", "budget", "cost"], deals=[[{"theme":"dracula","variation":"accent","shade":"brightest","left":"powerline","right":"slant"},{"theme":"dracula","variation":"mono","shade":"brighter","left":"capsule","right":"plain"},{"theme":"dracula","variation":"mono","shade":"brightest","left":"plain","right":"slant"},{"theme":"dracula","variation":"mono","shade":"brightest","left":"plain","right":"powerline"},{"theme":"gruvbox","variation":"mono","shade":"deeper","left":"plain","right":"powerline"},{"theme":"gruvbox","variation":"accent","shade":"brightest","left":"powerline","right":"plain"},{"theme":"gruvbox","variation":"accent","shade":"deeper","left":"plain","right":"powerline"},{"theme":"dracula","variation":"accent","shade":"deeper","left":"powerline","right":"slant"},{"theme":"nord","variation":"accent","shade":"deeper","left":"powerline","right":"plain"},{"theme":"nord","variation":"accent","shade":"brighter","left":"capsule","right":"plain"},{"theme":"dracula","variation":"accent","shade":"brightest","left":"powerline","right":"powerline"},{"theme":"dracula","variation":"accent","shade":"brightest","left":"plain","right":"plain"}],[{"theme":"gruvbox","variation":"mono","shade":"brightest","left":"powerline","right":"powerline"},{"theme":"dracula","variation":"accent","shade":"brightest","left":"plain","right":"powerline"},{"theme":"gruvbox","variation":"mono","shade":"deeper","left":"plain","right":"powerline"},{"theme":"dracula","variation":"mono","shade":"brightest","left":"powerline","right":"powerline"},{"theme":"dracula","variation":"accent","shade":"deeper","left":"powerline","right":"plain"},{"theme":"gruvbox","variation":"mono","shade":"deeper","left":"powerline","right":"slant"},{"theme":"dracula","variation":"mono","shade":"brighter","left":"powerline","right":"slant"},{"theme":"dracula","variation":"accent","shade":"brightest","left":"plain","right":"powerline"},{"theme":"gruvbox","variation":"mono","shade":"brightest","left":"powerline","right":"powerline"},{"theme":"nord","variation":"accent","shade":"brighter","left":"powerline","right":"powerline"},{"theme":"gruvbox","variation":"accent","shade":"deeper","left":"plain","right":"plain"},{"theme":"nord","variation":"accent","shade":"brighter","left":"plain","right":"powerline"}],[{"theme":"dracula","variation":"accent","shade":"deeper","left":"powerline","right":"plain"},{"theme":"gruvbox","variation":"mono","shade":"deeper","left":"powerline","right":"powerline"},{"theme":"dracula","variation":"mono","shade":"deeper","left":"powerline","right":"powerline"},{"theme":"gruvbox","variation":"mono","shade":"brightest","left":"capsule","right":"slant"},{"theme":"gruvbox","variation":"mono","shade":"deeper","left":"powerline","right":"slant"},{"theme":"dracula","variation":"accent","shade":"deeper","left":"capsule","right":"slant"},{"theme":"dracula","variation":"accent","shade":"brightest","left":"plain","right":"slant"},{"theme":"gruvbox","variation":"mono","shade":"brightest","left":"capsule","right":"slant"},{"theme":"gruvbox","variation":"mono","shade":"deeper","left":"powerline","right":"slant"},{"theme":"dracula","variation":"mono","shade":"brighter","left":"capsule","right":"powerline"},{"theme":"dracula","variation":"mono","shade":"deeper","left":"capsule","right":"slant"},{"theme":"dracula","variation":"accent","shade":"brighter","left":"powerline","right":"powerline"}]];
+const swatches={"nord/accent/deeper":[["#597a98","#03050e"],["#6d8dac","#1e232f"],["#81a1c1","#2e3440"],["#6d8dac","#1e232f"],["#597a98","#03050e"],["#6d8dac","#1e232f"],["#8b6785","#f4f8ff"],["#9f7a98","#191e2a"],["#b48ead","#2d323e"],["#9f7a98","#191e2a"],["#8b6785","#f4f8ff"],["#9f7a98","#191e2a"]],"nord/accent/brighter":[["#81a1c1","#2e3440"],["#95b5d5","#2e3440"],["#a9c9eb","#2e3440"],["#95b5d5","#2e3440"],["#81a1c1","#2e3440"],["#95b5d5","#2e3440"],["#b48ead","#2d323e"],["#c8a1c1","#2e3440"],["#ddb6d6","#2e3440"],["#c8a1c1","#2e3440"],["#b48ead","#2d323e"],["#c8a1c1","#2e3440"]],"nord/accent/brightest":[["#95b5d5","#2e3440"],["#a9c9eb","#2e3440"],["#bedeff","#2e3440"],["#a9c9eb","#2e3440"],["#95b5d5","#2e3440"],["#a9c9eb","#2e3440"],["#c8a1c1","#2e3440"],["#ddb6d6","#2e3440"],["#f3caeb","#2e3440"],["#ddb6d6","#2e3440"],["#c8a1c1","#2e3440"],["#ddb6d6","#2e3440"]],"nord/accent/middle":[["#6d8dac","#1e232f"],["#81a1c1","#2e3440"],["#95b5d5","#2e3440"],["#81a1c1","#2e3440"],["#6d8dac","#1e232f"],["#81a1c1","#2e3440"],["#9f7a98","#191e2a"],["#b48ead","#2d323e"],["#c8a1c1","#2e3440"],["#b48ead","#2d323e"],["#9f7a98","#191e2a"],["#b48ead","#2d323e"]],"nord/mono/deeper":[["#5f97a6","#232834"],["#73abbb","#2e3440"],["#88c0d0","#2e3440"],["#73abbb","#2e3440"],["#5f97a6","#232834"],["#73abbb","#2e3440"],["#5f97a6","#232834"],["#73abbb","#2e3440"],["#88c0d0","#2e3440"],["#73abbb","#2e3440"],["#5f97a6","#232834"],["#73abbb","#2e3440"]],"nord/mono/brighter":[["#88c0d0","#2e3440"],["#9cd4e5","#2e3440"],["#b1eafa","#2e3440"],["#9cd4e5","#2e3440"],["#88c0d0","#2e3440"],["#9cd4e5","#2e3440"],["#88c0d0","#2e3440"],["#9cd4e5","#2e3440"],["#b1eafa","#2e3440"],["#9cd4e5","#2e3440"],["#88c0d0","#2e3440"],["#9cd4e5","#2e3440"]],"nord/mono/brightest":[["#9cd4e5","#2e3440"],["#b1eafa","#2e3440"],["#c6ffff","#2e3440"],["#b1eafa","#2e3440"],["#9cd4e5","#2e3440"],["#b1eafa","#2e3440"],["#9cd4e5","#2e3440"],["#b1eafa","#2e3440"],["#c6ffff","#2e3440"],["#b1eafa","#2e3440"],["#9cd4e5","#2e3440"],["#b1eafa","#2e3440"]],"nord/mono/middle":[["#73abbb","#2e3440"],["#88c0d0","#2e3440"],["#9cd4e5","#2e3440"],["#88c0d0","#2e3440"],["#73abbb","#2e3440"],["#88c0d0","#2e3440"],["#73abbb","#2e3440"],["#88c0d0","#2e3440"],["#9cd4e5","#2e3440"],["#88c0d0","#2e3440"],["#73abbb","#2e3440"],["#88c0d0","#2e3440"]],"nord/duo/deeper":[["#5f97a6","#232834"],["#73abbb","#2e3440"],["#88c0d0","#2e3440"],["#73abbb","#2e3440"],["#5f97a6","#232834"],["#73abbb","#2e3440"],["#597a98","#03050e"],["#6d8dac","#1e232f"],["#81a1c1","#2e3440"],["#6d8dac","#1e232f"],["#597a98","#03050e"],["#6d8dac","#1e232f"]],"nord/duo/brighter":[["#88c0d0","#2e3440"],["#9cd4e5","#2e3440"],["#b1eafa","#2e3440"],["#9cd4e5","#2e3440"],["#88c0d0","#2e3440"],["#9cd4e5","#2e3440"],["#81a1c1","#2e3440"],["#95b5d5","#2e3440"],["#a9c9eb","#2e3440"],["#95b5d5","#2e3440"],["#81a1c1","#2e3440"],["#95b5d5","#2e3440"]],"nord/duo/brightest":[["#9cd4e5","#2e3440"],["#b1eafa","#2e3440"],["#c6ffff","#2e3440"],["#b1eafa","#2e3440"],["#9cd4e5","#2e3440"],["#b1eafa","#2e3440"],["#95b5d5","#2e3440"],["#a9c9eb","#2e3440"],["#bedeff","#2e3440"],["#a9c9eb","#2e3440"],["#95b5d5","#2e3440"],["#a9c9eb","#2e3440"]],"nord/duo/middle":[["#73abbb","#2e3440"],["#88c0d0","#2e3440"],["#9cd4e5","#2e3440"],["#88c0d0","#2e3440"],["#73abbb","#2e3440"],["#88c0d0","#2e3440"],["#6d8dac","#1e232f"],["#81a1c1","#2e3440"],["#95b5d5","#2e3440"],["#81a1c1","#2e3440"],["#6d8dac","#1e232f"],["#81a1c1","#2e3440"]],"dracula/accent/deeper":[["#3b4d7c","#f8f8f2"],["#4e5f90","#f8f8f2"],["#6272a4","#fafbf4"],["#4e5f90","#f8f8f2"],["#3b4d7c","#f8f8f2"],["#4e5f90","#f8f8f2"],["#d24f9d","#161723"],["#e864b1","#282a36"],["#ff79c6","#282a36"],["#e864b1","#282a36"],["#d24f9d","#161723"],["#e864b1","#282a36"]],"dracula/accent/brighter":[["#6272a4","#fafbf4"],["#7584b8","#1d1e2a"],["#8998cd","#282a36"],["#7584b8","#1d1e2a"],["#6272a4","#fafbf4"],["#7584b8","#1d1e2a"],["#ff79c6","#282a36"],["#ff8dda","#282a36"],["#ffa3f0","#282a36"],["#ff8dda","#282a36"],["#ff79c6","#282a36"],["#ff8dda","#282a36"]],"dracula/accent/brightest":[["#7584b8","#1d1e2a"],["#8998cd","#282a36"],["#9dace2","#282a36"],["#8998cd","#282a36"],["#7584b8","#1d1e2a"],["#8998cd","#282a36"],["#ff8dda","#282a36"],["#ffa3f0","#282a36"],["#ffb8ff","#282a36"],["#ffa3f0","#282a36"],["#ff8dda","#282a36"],["#ffa3f0","#282a36"]],"dracula/accent/middle":[["#4e5f90","#f8f8f2"],["#6272a4","#fafbf4"],["#7584b8","#1d1e2a"],["#6272a4","#fafbf4"],["#4e5f90","#f8f8f2"],["#6272a4","#fafbf4"],["#e864b1","#282a36"],["#ff79c6","#282a36"],["#ff8dda","#282a36"],["#ff79c6","#282a36"],["#e864b1","#282a36"],["#ff79c6","#282a36"]],"dracula/mono/deeper":[["#936cce","#151622"],["#a77fe3","#282a36"],["#bd93f9","#282a36"],["#a77fe3","#282a36"],["#936cce","#151622"],["#a77fe3","#282a36"],["#936cce","#151622"],["#a77fe3","#282a36"],["#bd93f9","#282a36"],["#a77fe3","#282a36"],["#936cce","#151622"],["#a77fe3","#282a36"]],"dracula/mono/brighter":[["#bd93f9","#282a36"],["#d2a7ff","#282a36"],["#e8bbff","#282a36"],["#d2a7ff","#282a36"],["#bd93f9","#282a36"],["#d2a7ff","#282a36"],["#bd93f9","#282a36"],["#d2a7ff","#282a36"],["#e8bbff","#282a36"],["#d2a7ff","#282a36"],["#bd93f9","#282a36"],["#d2a7ff","#282a36"]],"dracula/mono/brightest":[["#d2a7ff","#282a36"],["#e8bbff","#282a36"],["#fed0ff","#282a36"],["#e8bbff","#282a36"],["#d2a7ff","#282a36"],["#e8bbff","#282a36"],["#d2a7ff","#282a36"],["#e8bbff","#282a36"],["#fed0ff","#282a36"],["#e8bbff","#282a36"],["#d2a7ff","#282a36"],["#e8bbff","#282a36"]],"dracula/mono/middle":[["#a77fe3","#282a36"],["#bd93f9","#282a36"],["#d2a7ff","#282a36"],["#bd93f9","#282a36"],["#a77fe3","#282a36"],["#bd93f9","#282a36"],["#a77fe3","#282a36"],["#bd93f9","#282a36"],["#d2a7ff","#282a36"],["#bd93f9","#282a36"],["#a77fe3","#282a36"],["#bd93f9","#282a36"]],"dracula/duo/deeper":[["#936cce","#151622"],["#a77fe3","#282a36"],["#bd93f9","#282a36"],["#a77fe3","#282a36"],["#936cce","#151622"],["#a77fe3","#282a36"],["#3b4d7c","#f8f8f2"],["#4e5f90","#f8f8f2"],["#6272a4","#fafbf4"],["#4e5f90","#f8f8f2"],["#3b4d7c","#f8f8f2"],["#4e5f90","#f8f8f2"]],"dracula/duo/brighter":[["#bd93f9","#282a36"],["#d2a7ff","#282a36"],["#e8bbff","#282a36"],["#d2a7ff","#282a36"],["#bd93f9","#282a36"],["#d2a7ff","#282a36"],["#6272a4","#fafbf4"],["#7584b8","#1d1e2a"],["#8998cd","#282a36"],["#7584b8","#1d1e2a"],["#6272a4","#fafbf4"],["#7584b8","#1d1e2a"]],"dracula/duo/brightest":[["#d2a7ff","#282a36"],["#e8bbff","#282a36"],["#fed0ff","#282a36"],["#e8bbff","#282a36"],["#d2a7ff","#282a36"],["#e8bbff","#282a36"],["#7584b8","#1d1e2a"],["#8998cd","#282a36"],["#9dace2","#282a36"],["#8998cd","#282a36"],["#7584b8","#1d1e2a"],["#8998cd","#282a36"]],"dracula/duo/middle":[["#a77fe3","#282a36"],["#bd93f9","#282a36"],["#d2a7ff","#282a36"],["#bd93f9","#282a36"],["#a77fe3","#282a36"],["#bd93f9","#282a36"],["#4e5f90","#f8f8f2"],["#6272a4","#fafbf4"],["#7584b8","#1d1e2a"],["#6272a4","#fafbf4"],["#4e5f90","#f8f8f2"],["#6272a4","#fafbf4"]],"gruvbox/accent/deeper":[["#80735f","#fffcee"],["#938671","#212121"],["#a89a85","#282828"],["#938671","#212121"],["#80735f","#fffcee"],["#938671","#212121"],["#cb9400","#282828"],["#e2a811","#282828"],["#f9bd2f","#282828"],["#e2a811","#282828"],["#cb9400","#282828"],["#e2a811","#282828"]],"gruvbox/accent/brighter":[["#a89a85","#282828"],["#bcae98","#282828"],["#d1c2ac","#282828"],["#bcae98","#282828"],["#a89a85","#282828"],["#bcae98","#282828"],["#f9bd2f","#282828"],["#ffd146","#282828"],["#ffe65b","#282828"],["#ffd146","#282828"],["#f9bd2f","#282828"],["#ffd146","#282828"]],"gruvbox/accent/brightest":[["#bcae98","#282828"],["#d1c2ac","#282828"],["#e6d7c1","#282828"],["#d1c2ac","#282828"],["#bcae98","#282828"],["#d1c2ac","#282828"],["#ffd146","#282828"],["#ffe65b","#282828"],["#fffc70","#282828"],["#ffe65b","#282828"],["#ffd146","#282828"],["#ffe65b","#282828"]],"gruvbox/accent/middle":[["#938671","#212121"],["#a89a85","#282828"],["#bcae98","#282828"],["#a89a85","#282828"],["#938671","#212121"],["#a89a85","#282828"],["#e2a811","#282828"],["#f9bd2f","#282828"],["#ffd146","#282828"],["#f9bd2f","#282828"],["#e2a811","#282828"],["#f9bd2f","#282828"]],"gruvbox/mono/deeper":[["#5f7d71","#050505"],["#719184","#232323"],["#85a598","#282828"],["#719184","#232323"],["#5f7d71","#050505"],["#719184","#232323"],["#5f7d71","#050505"],["#719184","#232323"],["#85a598","#282828"],["#719184","#232323"],["#5f7d71","#050505"],["#719184","#232323"]],"gruvbox/mono/brighter":[["#85a598","#282828"],["#98b9ab","#282828"],["#accec0","#282828"],["#98b9ab","#282828"],["#85a598","#282828"],["#98b9ab","#282828"],["#85a598","#282828"],["#98b9ab","#282828"],["#accec0","#282828"],["#98b9ab","#282828"],["#85a598","#282828"],["#98b9ab","#282828"]],"gruvbox/mono/brightest":[["#98b9ab","#282828"],["#accec0","#282828"],["#c1e3d5","#282828"],["#accec0","#282828"],["#98b9ab","#282828"],["#accec0","#282828"],["#98b9ab","#282828"],["#accec0","#282828"],["#c1e3d5","#282828"],["#accec0","#282828"],["#98b9ab","#282828"],["#accec0","#282828"]],"gruvbox/mono/middle":[["#719184","#232323"],["#85a598","#282828"],["#98b9ab","#282828"],["#85a598","#282828"],["#719184","#232323"],["#85a598","#282828"],["#719184","#232323"],["#85a598","#282828"],["#98b9ab","#282828"],["#85a598","#282828"],["#719184","#232323"],["#85a598","#282828"]],"gruvbox/duo/deeper":[["#5f7d71","#050505"],["#719184","#232323"],["#85a598","#282828"],["#719184","#232323"],["#5f7d71","#050505"],["#719184","#232323"],["#80735f","#fffcee"],["#938671","#212121"],["#a89a85","#282828"],["#938671","#212121"],["#80735f","#fffcee"],["#938671","#212121"]],"gruvbox/duo/brighter":[["#85a598","#282828"],["#98b9ab","#282828"],["#accec0","#282828"],["#98b9ab","#282828"],["#85a598","#282828"],["#98b9ab","#282828"],["#a89a85","#282828"],["#bcae98","#282828"],["#d1c2ac","#282828"],["#bcae98","#282828"],["#a89a85","#282828"],["#bcae98","#282828"]],"gruvbox/duo/brightest":[["#98b9ab","#282828"],["#accec0","#282828"],["#c1e3d5","#282828"],["#accec0","#282828"],["#98b9ab","#282828"],["#accec0","#282828"],["#bcae98","#282828"],["#d1c2ac","#282828"],["#e6d7c1","#282828"],["#d1c2ac","#282828"],["#bcae98","#282828"],["#d1c2ac","#282828"]],"gruvbox/duo/middle":[["#719184","#232323"],["#85a598","#282828"],["#98b9ab","#282828"],["#85a598","#282828"],["#719184","#232323"],["#85a598","#282828"],["#938671","#212121"],["#a89a85","#282828"],["#bcae98","#282828"],["#a89a85","#282828"],["#938671","#212121"],["#a89a85","#282828"]]};
 const el=id=>document.getElementById(id);
 const leftShape={plain:"0 0,0 100%",capsule:"0 0,0 100%",slant:"14% 0,0 100%",powerline:"0 0,10% 50%,0 100%"};
 const rightShape={plain:"100% 100%,100% 0",capsule:"100% 100%,100% 0",slant:"86% 100%,100% 0",powerline:"90% 100%,100% 50%,90% 0"};
-// [LAW:types-are-the-program] A join number here identifies an adjacent
-// pair in this fixed two-row specimen. Only the two placement settings are written.
-const joinStarts = [0,1,2,3,4,6,7,8,9,10];
-const groupings = [
-  [[0,2,4], [5,6], [1,3], [7,8,9]],
-  [[0,1,2], [3,4,5,6], [7,9], [8]],
-];
-// A possible transfer is [join, receiving group]. All moves cross a
-// neighbouring boundary within one row and leave the donor group nonempty.
-const transfers = [
-  [[1,0], [3,0], [4,2], [7,1], [6,3]],
-  [[2,1], [3,0], [6,2], [7,3], [9,3]],
-];
-function seedForDeal(){
-  return crypto.getRandomValues(new Uint32Array(1))[0];
+const joinStarts=[0,1,2,3,4,6,7,8,9,10];
+const domain={endcap:Object.keys(leftShape),theme:['nord','dracula','gruvbox'],variation:['accent','mono','duo'],shade:['deeper','brighter','brightest','middle']};
+const colour=(v,i)=>swatches[[v.theme,v.variation,v.shade].join('/')][i];
+const matches=cells=>joinStarts.filter(i=>cells[i].right===cells[i+1].left).length;
+
+// [LAW:one-source-of-truth] Score only what the chosen setting can change.
+// Facing ends carry more weight than adjacent colour settings.
+function agreement(cells,field){
+ if(field==='endcap')return 0.8*matches(cells);
+ return 0.5*joinStarts.filter(i=>cells[i][field]===cells[i+1][field]).length;
 }
-// [LAW:effects-at-boundaries] Sample once per deal. Deriving the small
-// variation from its round keeps preview, replay, and Undo in agreement.
-function roundDraw(seed,round){
-  let word=seed+Math.imul(round+1,0x9e3779b9);
-  word=Math.imul(word^(word>>>16),0x21f0aaad);
-  word=Math.imul(word^(word>>>15),0x735a2d97);
-  return (word^(word>>>15))>>>0;
+// A patch covers a few consecutive slots on a row. A patch of ends can begin
+// or finish halfway through a pair, so a tidy bar can loosen up again.
+const patches=Object.entries(domain).flatMap(([field,values])=>[0,6].flatMap(start=>{
+ const places=Array.from({length:6},(_,k)=>start+k);
+ const slots=field==='endcap'?places.flatMap(i=>[[i,'left'],[i,'right']]):places.map(i=>[i,field]);
+ return slots.flatMap((_,offset)=>[2,3,4,5].filter(size=>offset+size<=slots.length).map(size=>({field,values,slots:slots.slice(offset,offset+size)})));
+}));
+
+function seeded(seed){
+ return ()=>{seed=(seed+0x6d2b79f5)>>>0;let v=Math.imul(seed^(seed>>>15),seed|1);v^=v+Math.imul(v^(v>>>7),v|61);return ((v^(v>>>14))>>>0)/4294967296};
 }
-function joinsFor(group,round,seed){
-  const layout=round%groupings.length;
-  const base=groupings[layout][group];
-  const draw=roundDraw(seed,round);
-  if(draw%2===0)return base;
-  const options=transfers[layout];
-  const [join,recipient]=options[(draw>>>1)%options.length];
-  return group===recipient ? [...base,join].sort((a,b)=>a-b) : base.filter(j=>j!==join);
-}
-const patterns = [
-  ['powerline','slant','slant','powerline'],
-  ['capsule','plain','capsule','plain'],
-  ['slant','powerline','powerline','slant'],
-  ['plain','capsule','plain','capsule'],
-];
-const movesPerRound=groupings[0].length;
-let dealIndex=0, turn=0, dealSeed=seedForDeal();
-function alignmentMove(t) {
- const round = Math.floor(t / movesPerRound);
- const group = t % movesPerRound;
- const shape = patterns[(dealIndex + round) % patterns.length][group];
- const joins = joinsFor(group,round,dealSeed);
- const label = "Joins after " + joins.map(j=>names[joinStarts[j]]).join(", ");
- return {label:label+' · '+shape, writes:joins.flatMap(j=>{
-   const id=joinStarts[j];
-   return [{id,field:'right',value:shape},{id:id+1,field:'left',value:shape}];
- })};
-}
-function moveAt(t,deal){
- if(t>=deal.plan.length)return alignmentMove(t-deal.plan.length);
- const {ids,field,value,label}=steps[deal.plan[t]];
- return {label,writes:ids.map(id=>({id,field,value}))};
-}
-function apply(cells,move){
- const changed=new Set();
- for(const {id,field,value} of move.writes){
-   if(cells[id][field]!==value)changed.add(id);
-   cells[id][field]=value;
+// [LAW:effects-at-boundaries] The same weighted draw on every click. Every
+// legal proposal has positive weight, including one that loses a match.
+function propose(cells,random){
+ let chosen,total=0;
+ for(const {field,values,slots} of patches){
+  const before=agreement(cells,field);
+  for(const value of values){
+   const changed=new Set(slots.filter(([i,k])=>cells[i][k]!==value).map(([i])=>i));
+   if(!changed.size)continue;
+   const next=cells.slice();
+   for(const [i,k] of slots)next[i]={...next[i],[k]:value};
+   if(field!=='endcap' && (new Set(next.map(v=>v.theme)).size<2 || joinStarts.some(i=>colour(next[i],i)[0]===colour(next[i+1],i+1)[0])))continue;
+   const weight=Math.exp(agreement(next,field)-before);
+   total+=weight;
+   if(random()*total<weight)chosen={cells:next,changed,label:(field==='endcap'?'Endcaps':field)+' · '+value};
+  }
  }
- return changed;
+ return chosen;
+}
+
+let dealIndex=0,turn=0,seed=0,frames=[];
+function startDeal(){
+ seed=crypto.getRandomValues(new Uint32Array(1))[0];
+ turn=0;
+ frames=[{cells:deals[dealIndex],changed:new Set(),label:'Starting deal'}];
+ draw();
 }
 function draw(){
- const deal=deals[dealIndex],cells=structuredClone(deal.initial);
- const opening=Math.min(turn,deal.plan.length);
- let changed=new Set();
- for(let t=0;t<opening;t++)changed=apply(cells,moveAt(t,deal));
- // [LAW:one-source-of-truth] Each full round writes all ten joins.
- // Replaying the preceding round is enough to recover this round's starting
- // layout and the last click's marks, even when the groups change membership.
- const roundStart=deal.plan.length + movesPerRound*Math.floor(Math.max(0,turn-deal.plan.length-1)/movesPerRound);
- for(let t=Math.max(opening,roundStart-movesPerRound);t<turn;t++)changed=apply(cells,moveAt(t,deal));
- const next=moveAt(turn,deal);
+ const {cells,changed,label}=frames[turn];
+ const next=frames[turn+1]??=propose(cells,seeded(seed+turn));
  const pieces=cells.map((v,i)=>{
-  const span=document.createElement('span'), [bg,fg]=deal.colours[opening][i];
+  const span=document.createElement('span'), [bg,fg]=colour(v,i);
   span.className='piece'+(changed.has(i)?' changed':'');
   span.style.setProperty('--ink',bg);span.style.color=fg;
   span.style.setProperty('--outline','polygon('+leftShape[v.left]+','+rightShape[v.right]+')');
@@ -105,15 +82,14 @@ function draw(){
  });
  el('work').replaceChildren(...pieces.slice(0,6));el('usage').replaceChildren(...pieces.slice(6));
  el('step').textContent='Settle one step →';el('undo').disabled=turn===0;
- el('result').textContent=turn?'Step '+turn+' · '+moveAt(turn-1,deal).label+' · '+changed.size+' segments changed':'Starting deal';
+ el('result').textContent=turn?'Step '+turn+' · '+label+' · '+changed.size+' segments changed':'Starting deal';
  el('upcoming').textContent='Next · '+next.label;
- const matches=joinStarts.filter(id=>cells[id].right===cells[id+1].left).length;
- el('matches').textContent=matches+' of '+joinStarts.length+' facing endcaps match';
+ el('matches').textContent=matches(cells)+' of '+joinStarts.length+' facing endcaps match';
 
 }
 el('step').onclick=()=>{turn++;draw()};
 el('undo').onclick=()=>{turn--;draw()};
-el('restart').onclick=()=>{dealIndex=(dealIndex+1)%deals.length;turn=0;dealSeed=seedForDeal();draw()};
+el('restart').onclick=()=>{dealIndex=(dealIndex+1)%deals.length;startDeal()};
 // Outlines from the named Powerline glyphs in JetBrainsMono Nerd Font Mono.
 const specimens = [
   ['Prism', 'E0B0', 'M-36 1026H6L599 360L6 -306H-36Z'],
@@ -133,5 +109,5 @@ for (const [label,point,path] of specimens) {
   box.innerHTML = `<b>${label}</b><svg role="img" aria-label="${label}, three successive U+${point} glyphs" viewBox="0 0 3600 1334"><rect width="3600" height="1334" fill="${grounds[3]}"/><rect width="900" height="1334" fill="${grounds[0]}"/>${cells}</svg>`;
   el('samples').append(box);
 }
-draw();
+startDeal();
 </script></html>
