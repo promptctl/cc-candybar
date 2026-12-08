@@ -1,3 +1,9 @@
+## [1.269.1](https://github.com/promptctl/cc-candybar/compare/v1.269.0...v1.269.1) (2026-12-08)
+
+### Performance Improvements
+
+* a statusline request for a bar a lane draws runs no effects ([#1056](https://github.com/promptctl/cc-candybar/issues/1056)) ([9cc9469](https://github.com/promptctl/cc-candybar/commit/9cc94691e85c2af99d9c544e9f373920d6d3c024))
+
 ## [1.269.0](https://github.com/promptctl/cc-candybar/compare/v1.268.0...v1.269.0) (2026-12-08)
 
 ### Features
