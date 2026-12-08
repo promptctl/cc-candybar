@@ -1,3 +1,9 @@
+## [1.267.1](https://github.com/promptctl/cc-candybar/compare/v1.267.0...v1.267.1) (2026-12-08)
+
+### Bug Fixes
+
+* after a daemon restart, bars answer in budget once the renderer is up, because transcripts parse once and off the host's loop ([#1054](https://github.com/promptctl/cc-candybar/issues/1054)) ([202f4d5](https://github.com/promptctl/cc-candybar/commit/202f4d502e73fb1fe94ab4073f257ce82e7a0cd9))
+
 ## [1.267.0](https://github.com/promptctl/cc-candybar/compare/v1.266.0...v1.267.0) (2026-12-08)
 
 ### Features
