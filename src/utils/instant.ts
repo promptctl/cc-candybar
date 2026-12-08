@@ -11,7 +11,14 @@ export type Instant = number & { readonly __instant: unique symbol };
 export const instantOf = (date: Date): Instant =>
   (date.getTime() / 1000) as Instant;
 
-export const dateOf = (at: Instant): Date => new Date(at * 1000);
+export const dateOf = (at: Instant): Date => {
+  const milliseconds = at * 1000;
+  const rounded = Math.round(milliseconds);
+  // Recover exact input milliseconds lost in the division into epoch seconds.
+  // A genuine fractional millisecond keeps the normal ECMAScript TimeClip.
+  const epoch = rounded / 1000 === at ? rounded : milliseconds;
+  return new Date(+epoch);
+};
 
 // [LAW:single-enforcer] The clock's wall reading (epoch milliseconds) as the
 // instant a stamp carries (epoch seconds): the one conversion, so a stamp is

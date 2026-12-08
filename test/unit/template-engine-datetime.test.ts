@@ -106,6 +106,22 @@ test.each([
   expect(sampleAt(layout, zone, edge).text).toBe(after);
 });
 
+test("millisecond layouts preserve exact wall instants and leave genuine fractions unrounded", () => {
+  const ms = Date.parse("2004-02-01T00:00:00.001Z");
+  const at = instantOf(new Date(ms));
+  for (const [time, text, next] of [[at, "00.001", ms + 1], [at - 0.0001, "00.000", ms]] as const) {
+    using draw = bindClock(time as typeof at, Timeline.play(0));
+    expect(drawTimeVariable("05.000", regionFor("en-US", "UTC"))).toBe(text);
+    expect(draw.heard()).toBe(instantOf(new Date(next)));
+  }
+});
+
+test("the first representable instant in a westward zone still expires at its next civil boundary", () => {
+  const ms = -8.64e15;
+  expect(sampleAt("Jan", "-05:00", ms)).toEqual({text: "Apr", next: Date.parse("-271821-05-01T05:00:00Z")});
+  expect(sampleAt("2006", "-05:00", ms).next).toBe(Date.parse("-271820-01-01T05:00:00Z"));
+});
+
 test("a literal and a fixed-zone name have no future text change", () => {
   const start = Date.parse("2024-06-04T12:00:00Z");
   expect(sampleAt("ready", "America/New_York", start)).toEqual({ text: "ready", next: Infinity });

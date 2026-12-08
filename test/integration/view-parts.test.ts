@@ -213,6 +213,26 @@ describe("a frame evaluates the parts whose inputs moved", () => {
     } finally { view.registry.dispose(); }
   });
 
+  test("a file cache key cannot subscribe to a timed effective selection", () => {
+    const config = parseAndValidate("<indirect timed selection>", `{
+      variables: {
+        second: {kind: "time", layout: "05"},
+        chosen: {kind: "input", path: "effect.effective"},
+        sample: {kind: "file", path: "/tmp/never-subscribed", cache: {key: '{{ index . "chosen" }}'}},
+      },
+      globals: { effect: '{{ if eq .second "00" }}pulse{{ else }}sparkle{{ end }}' },
+      segments: { label: { template: 'selected={{ .chosen }}' } }, root: { h: ["label"] },
+    }`);
+    const view = viewOf(config);
+    try {
+      for (const [second, expected] of [[0, "pulse"], [1, "sparkle"], [0, "pulse"]] as const) {
+        const at = instantOf(new Date(Date.UTC(2026, 11, 8, 0, 0, second)));
+        expect(textOf(view.draw({}, at).frame)).toContain("selected=" + expected);
+        expect(view.registry.subscriptions()).toHaveLength(0);
+      }
+    } finally { view.registry.dispose(); }
+  });
+
   test("an unchanged playing timeline keeps a sixty-second template step", () => {
     const config = parseAndValidate("<long step>", `{
       segments: { step: { template: '{{ frames 60 "alive" 60 "gone" }}' } },

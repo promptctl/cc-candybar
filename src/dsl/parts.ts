@@ -526,9 +526,9 @@ export class ViewParts {
   // per-draw rule last settled on.
   slotName(slot: ExpressionSlot): string {
     const state = this.slot(slot);
-    return state.kind === "per-draw"
-      ? this.slots[slot].worn(state.rule).decided.name
-      : state.settled.decided.name;
+    if (state.kind !== "per-draw") return state.settled.decided.name;
+    requireDrawInput(slot + ".effective");
+    return this.slots[slot].worn(state.rule).decided.name;
   }
 
   // The look the draw resolved, before its walk.

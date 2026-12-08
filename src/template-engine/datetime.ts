@@ -1,3 +1,4 @@
+import { dateOf, type Instant } from "../utils/instant.js";
 import type { Clock } from "./clock.js";
 import { calendarIn, type ZonedCalendar } from "../utils/calendar.js";
 import {
@@ -277,15 +278,21 @@ function tokenUnit(token: string): number {
   }
 }
 
-function nextCivil(at: number, offsetSeconds: number, unit: number): number {
-  const offset = offsetSeconds * SECOND;
+function nextCivil(
+  at: number,
+  fields: ReturnType<ZonedCalendar["partsAt"]>,
+  unit: number,
+): number {
+  const offset = fields.offsetSeconds * SECOND;
   const local = at + offset;
   if (unit < MONTH) return (Math.floor(local / unit) + 1) * unit - offset;
-  const date = new Date(+local);
-  date.setUTCHours(0, 0, 0, 0);
-  if (unit === MONTH) date.setUTCMonth(date.getUTCMonth() + 1, 1);
-  else date.setUTCFullYear(date.getUTCFullYear() + 1, 0, 1);
-  const next = date.getTime() - offset;
+  // A valid instant's shifted local timestamp can be outside Date's range.
+  // Construct the next boundary directly from the recorded Gregorian fields.
+  const date = new Date(0);
+  const next =
+    (unit === MONTH
+      ? date.setUTCFullYear(fields.year, fields.month, 1)
+      : date.setUTCFullYear(fields.year + 1, 0, 1)) - offset;
   return Number.isFinite(next) ? next : Infinity;
 }
 
@@ -296,7 +303,7 @@ export function clockText(
 ): string {
   const calendar = calendarIn(timeZone);
   const frame = clock.frame();
-  const start = new Date(frame.time * SECOND).getTime();
+  const start = dateOf(frame.time as Instant).getTime();
   let at = start;
   let fields = calendar.partsAt(new Date(+at));
   let unit = Infinity;
@@ -318,7 +325,7 @@ export function clockText(
     // a boundary at which the formatted answer stays the same.
     for (;;) {
       until = Math.min(
-        nextCivil(at, fields.offsetSeconds, unit),
+        nextCivil(at, fields, unit),
         calendar.nextTransition(at, usesZoneName ? () => true : undefined),
       );
       if (until > 8.64e15) {
