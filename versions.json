@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e493c0ed457c1452a8455d624091a2896ad3a272",
-      "timestamp": "2026-12-08T08:08:18.306Z",
-      "commits": [
-        {
-          "sha": "e493c0ed457c1452a8455d624091a2896ad3a272",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-08T08:06:43Z",
-          "message": "chore(release): set `package.json` to 1.269.1\n\n## [1.269.1](https://github.com/promptctl/cc-candybar/compare/v1.269.0...v1.269.1) (2026-12-08)\n\n### Performance Improvements\n\n* a statusline request for a bar a lane draws runs no effects ([#1056](https://github.com/promptctl/cc-candybar/issues/1056)) ([9cc9469](https://github.com/promptctl/cc-candybar/commit/9cc94691e85c2af99d9c544e9f373920d6d3c024))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1058",
       "ref": "refs/pull/1058/merge",
-      "sha": "1cd48745f4fdc9d6ccb57246474b21834d0728de",
-      "timestamp": "2026-12-08T07:59:00.707Z",
+      "sha": "45f6f9b7a737e317c04ecba684e6fdae07b0d2ff",
+      "timestamp": "2026-12-08T08:28:30.026Z",
       "commits": [
         {
-          "sha": "1cd48745f4fdc9d6ccb57246474b21834d0728de",
+          "sha": "45f6f9b7a737e317c04ecba684e6fdae07b0d2ff",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T07:57:02Z",
-          "message": "Merge 402a2fb9c3c648a5909d141474881278dc1a4869 into 34a120f695161a56c0c4419b2cf0113a2544777d\n"
+          "timestamp": "2026-12-08T08:27:13Z",
+          "message": "Merge 85f0ebb266dc3f908a8421a3afac2c44e6b6118a into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+        },
+        {
+          "sha": "85f0ebb266dc3f908a8421a3afac2c44e6b6118a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T01:26:55-07:00",
+          "message": "wip: law-review pass 2 fixes (unverified)\n"
         },
         {
           "sha": "402a2fb9c3c648a5909d141474881278dc1a4869",
@@ -42,6 +34,21 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T00:27:25-07:00",
           "message": "refactor: statusline clients and the host speak only the environment snapshot\n\nA render carries its session's environment and the key it is named by,\nand the host derives every environmental hint from it. Both clients stop\nresending to a host that refuses the session render kind, which no host\nat this protocol version does, and stop reading a missing daemon version\nas 0. The host stops reading hints off a request without an environment.\n\nA session's ssh, tmux and terminal hints are now always known, so the\ntypes say so: the \"client too old to report\" states are gone from the\nhints, the payload's host.ssh and the tmux pane reading. The request\ncarries only what the live client observes (terminal size, parent pid,\nthe client itself), parsed at the one checkpoint.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e493c0ed457c1452a8455d624091a2896ad3a272",
+      "timestamp": "2026-12-08T08:08:18.306Z",
+      "commits": [
+        {
+          "sha": "e493c0ed457c1452a8455d624091a2896ad3a272",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-08T08:06:43Z",
+          "message": "chore(release): set `package.json` to 1.269.1\n\n## [1.269.1](https://github.com/promptctl/cc-candybar/compare/v1.269.0...v1.269.1) (2026-12-08)\n\n### Performance Improvements\n\n* a statusline request for a bar a lane draws runs no effects ([#1056](https://github.com/promptctl/cc-candybar/issues/1056)) ([9cc9469](https://github.com/promptctl/cc-candybar/commit/9cc94691e85c2af99d9c544e9f373920d6d3c024))\n"
         }
       ]
     }
