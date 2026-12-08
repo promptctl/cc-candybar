@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2d9f8e08ec4a349a129f774e27067faf79af9415",
+      "timestamp": "2026-12-08T04:27:30.416Z",
+      "commits": [
+        {
+          "sha": "2d9f8e08ec4a349a129f774e27067faf79af9415",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-08T04:24:56Z",
+          "message": "chore(release): set `package.json` to 1.266.0\n\n## [1.266.0](https://github.com/promptctl/cc-candybar/compare/v1.265.0...v1.266.0) (2026-12-08)\n\n### Features\n\n* harmony hues of any theme hue are palette names a segment can use ([#1053](https://github.com/promptctl/cc-candybar/issues/1053)) ([4e0a6fc](https://github.com/promptctl/cc-candybar/commit/4e0a6fc5a107f5b674b78a421312d02951088285))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1052",
       "ref": "refs/pull/1052/merge",
       "sha": "61e334519f470ced5573bd0c7bdcaf60c8133d9f",
@@ -48,21 +63,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T20:03:35-07:00",
           "message": "feat: a session's state is the host's, so any renderer that starts is handed it\n\nEvery renderer reads and writes one set of files per session: the\nper-name profile files are gone, and the default renderer name differs in\nnothing but being the default. A session's menu visits (Back) and its open\nedit, with its unsaved changes and its own undo and Back steps, are now\nstored state the host keeps in the session's directory, handed in with the\nsession and drained back by each turn, so a renderer restart, a switch of\nengine or a daemon restart draws what the person had. A continued session\ncopies every store. The recording privacy check holds both to the rules\ntheir values have.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "4e0a6fc5a107f5b674b78a421312d02951088285",
-      "timestamp": "2026-12-08T04:22:17.447Z",
-      "commits": [
-        {
-          "sha": "4e0a6fc5a107f5b674b78a421312d02951088285",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:21:05-07:00",
-          "message": "feat: harmony hues of any theme hue are palette names a segment can use (#1053)\n\n* build: rich-js 0.32.0, carrying the portable build's grapheme, output-target and wrap patch\n\nThe patch applies to 0.32.0's dist unchanged; the unit and worker tiers pass on it.\n\n* feat: harmony hues of any theme hue are palette names a segment can use\n\nrich-js 0.33.0 answers <hue>-complement, <hue>-split-1|2 and <hue>-fan-<spread>-<count>-<n> (with the usual -darken/-lighten/-muted suffixes and text- prefix) from any palette, styled ones included. The bar resolves bg:, fg: and template colours through that one palette, so this moves the pins and the portable build's patch to 0.33.0, documents the names, and tests that bg: and {{ color }} draw the session's own theme and style.\n\n* build: write the lockfile with pnpm 10, the version CI installs with\n\n* test: a theme click and a style pick move a harmony hue as rich-js answers it, and a refused name warns with its rule\n\n* docs: harmony fans name a whole wheel only where the count divides 360, and colour memory names rich-js as the one name grammar\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
