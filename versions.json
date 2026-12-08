@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1059",
+      "ref": "refs/pull/1059/merge",
+      "sha": "29d17cb20b9b68d9a45fb7001214c1c56075bb7f",
+      "timestamp": "2026-12-08T09:27:49.475Z",
+      "commits": [
+        {
+          "sha": "29d17cb20b9b68d9a45fb7001214c1c56075bb7f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:26:33-07:00",
+          "message": "Merge f3ab257678f86c76b426fec1a8fb8dd5e6828025 into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+        },
+        {
+          "sha": "f3ab257678f86c76b426fec1a8fb8dd5e6828025",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:26:07-07:00",
+          "message": "feat: configure the left and right endcap of each placement independently\n"
+        },
+        {
+          "sha": "1c6c50d2aca420578fd7e85d6f00929ab04c6ae7",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T01:27:31-07:00",
+          "message": "feat: a placement's variation, shade and the seams it leads are settings, so any look a deal leaves saves and undoes like a hand-picked one\n\nEvery placement gains implied variation and shade settings (bar, or one of the bar's own names) and a seams map keyed by its right neighbour's placement id, never by row position. The row joiner draws each seam in its own shape by rich-js's join index, and fitRow budgets the widest caps a row can break a line in.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1058",
       "ref": "refs/pull/1058/merge",
       "sha": "45f6f9b7a737e317c04ecba684e6fdae07b0d2ff",
