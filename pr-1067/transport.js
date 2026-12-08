@@ -123127,7 +123127,7 @@ function createDaemon(inputs) {
     log
   );
   const physical = /* @__PURE__ */ new Map();
-  let enabledPanes = /* @__PURE__ */ new Set();
+  let sessionsUsingTerminalPanes = /* @__PURE__ */ new Set();
   const confirmedLocations = /* @__PURE__ */ new Map();
   let interestedSources = /* @__PURE__ */ new Map();
   const declaredSurfaces = new DeclaredSurfaces({
@@ -123154,7 +123154,14 @@ function createDaemon(inputs) {
     },
     subscribe: (session, subscriber, replaces) => frameFeeds.subscribe(session, subscriber, replaces),
     announce: () => frameFeeds.announce(),
-    windows: (desired) => windowFollowers.declare(desired),
+    windows: (desired) => {
+      windowFollowers.declare(desired);
+      for (const [name, runtime] of renderers)
+        if (runtime.engine === "webkit")
+          runtime.link.panels?.(
+            [...desired.keys()].filter((id2) => nameOf4(id2) === name)
+          );
+    },
     clock,
     log
   });
@@ -123260,7 +123267,7 @@ function createDaemon(inputs) {
     if (!serving()) return;
     const sources = /* @__PURE__ */ new Map();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
-    for (const sid of enabledPanes) {
+    for (const sid of sessionsUsingTerminalPanes) {
       const pane = paneHint(frameFeeds.latest(sid)?.hints.tmux);
       if (pane) sources.set(paneKey(pane), pane);
     }
@@ -123271,7 +123278,7 @@ function createDaemon(inputs) {
           pane,
           paneVisibility.unavailable(pane.socket)
         )
-      ].some((sid) => enabledPanes.has(sid)))
+      ].some((sid) => sessionsUsingTerminalPanes.has(sid)))
         sources.set(key, pane);
     }
     interestedSources = sources;
@@ -123361,18 +123368,11 @@ function createDaemon(inputs) {
     }
     managedStorage.follow(folders);
     collector.subscribed({ sources });
-    enabledPanes = new Set(
+    sessionsUsingTerminalPanes = new Set(
       Object.keys(lanes).filter(
-        (sid) => lanes[sid]?.lane === "pane"
+        (sid) => lanes[sid]?.lane === "pane" || lanes[sid]?.lane === "window"
       )
     );
-    for (const [name, runtime] of renderers)
-      if (runtime.engine === "webkit") {
-        const sessions = Object.keys(lanes).filter(
-          (id2) => nameOf4(id2) === name && lanes[id2]?.lane === "window"
-        );
-        runtime.link.panels?.(sessions);
-      }
     declaredSurfaces.declare(lanes);
     frameFeeds.switched(lanes);
     reconcileTmux();

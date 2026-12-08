@@ -4,15 +4,22 @@
     {
       "version": "pr-1067",
       "ref": "refs/pull/1067/merge",
-      "sha": "49663380a6259797de56d2300e4cd4b069dd0c0c",
-      "timestamp": "2026-12-08T22:03:36.004Z",
+      "sha": "52202e3a084b98050d1a9328b8c327f4b3c703ca",
+      "timestamp": "2026-12-08T22:55:54.037Z",
       "commits": [
         {
-          "sha": "49663380a6259797de56d2300e4cd4b069dd0c0c",
+          "sha": "52202e3a084b98050d1a9328b8c327f4b3c703ca",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T22:02:13Z",
-          "message": "Merge 152fc78a9641fea4ebbe26fcba0bb046625f6b62 into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+          "timestamp": "2026-12-08T22:54:31Z",
+          "message": "Merge ccd9e68c54a312801dedb64d98f6e24e53113069 into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+        },
+        {
+          "sha": "ccd9e68c54a312801dedb64d98f6e24e53113069",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T15:54:26-07:00",
+          "message": "Keep one fitted WebKit panel through terminal and renderer changes (#1072)\n\n* Follow the elected terminal window across clear and renderer recovery\n\n* Verify real PTY resize, normal cover order and recovered placement\n\n* Wait for native watch delivery before measuring renderer recovery\n\n* Isolate restart read counts from storage initialization\n\n* Verify native delivery before enrolling the measured sessions\n\n* Build the native panel fixture before timing its interactions in CI\n\n* Apply fixture type and formatting checks\n\n* Snapshot the recording before WebKit serializes it for replay\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         },
         {
           "sha": "152fc78a9641fea4ebbe26fcba0bb046625f6b62",
