@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "5d5c69a80ee2be53817aac7bc82ffbe90671d39d",
-      "timestamp": "2026-12-08T16:34:37.182Z",
-      "commits": [
-        {
-          "sha": "5d5c69a80ee2be53817aac7bc82ffbe90671d39d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:33:18-07:00",
-          "message": "refactor: build the WebKit window as a typed React application (#1064)\n\n* refactor: build the WebKit window as a typed React application\n\n* fix: keep the window build and CLI source stamp synchronized\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        }
-      ]
-    },
-    {
       "version": "pr-1063",
       "ref": "refs/pull/1063/merge",
-      "sha": "e1980b4dddb2f0806c22d74685116a6e4343338b",
-      "timestamp": "2026-12-08T16:27:17.301Z",
+      "sha": "22bd786c17df9d85d4c78bdfeca6ba82746db356",
+      "timestamp": "2026-12-08T16:41:27.215Z",
       "commits": [
         {
-          "sha": "e1980b4dddb2f0806c22d74685116a6e4343338b",
+          "sha": "22bd786c17df9d85d4c78bdfeca6ba82746db356",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T16:25:59Z",
-          "message": "Merge 5e8d45f9c74678ba6edcbb786989457c27422ae8 into fee994ac968ce76b15b08d992bc01e930e7b40f9\n"
+          "timestamp": "2026-12-08T09:40:05-07:00",
+          "message": "Merge 7b0eb7c7e42e6335583f3bd2d9f83ec63c6e82f2 into 5d5c69a80ee2be53817aac7bc82ffbe90671d39d\n"
+        },
+        {
+          "sha": "7b0eb7c7e42e6335583f3bd2d9f83ec63c6e82f2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:40:02-07:00",
+          "message": "Merge branch 'main' into codex/webkit-lifetime-probe"
         },
         {
           "sha": "5e8d45f9c74678ba6edcbb786989457c27422ae8",
@@ -56,6 +48,21 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T09:08:09-07:00",
           "message": "test: probe WebKit renderer ownership across panel closure\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "5d5c69a80ee2be53817aac7bc82ffbe90671d39d",
+      "timestamp": "2026-12-08T16:34:37.182Z",
+      "commits": [
+        {
+          "sha": "5d5c69a80ee2be53817aac7bc82ffbe90671d39d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:33:18-07:00",
+          "message": "refactor: build the WebKit window as a typed React application (#1064)\n\n* refactor: build the WebKit window as a typed React application\n\n* fix: keep the window build and CLI source stamp synchronized\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
