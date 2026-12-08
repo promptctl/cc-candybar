@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1051",
+      "ref": "refs/pull/1051/merge",
+      "sha": "68a6ef76aa4a5366b461e6b370a2173586bc5dbf",
+      "timestamp": "2026-12-08T02:14:27.931Z",
+      "commits": [
+        {
+          "sha": "68a6ef76aa4a5366b461e6b370a2173586bc5dbf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:13:15-07:00",
+          "message": "Merge 7b74b73859af9508f5ef8a9d2d5fe1a136146e0f into 822fa923deaaac22b0918c6955ad5045abeb4baf\n"
+        },
+        {
+          "sha": "7b74b73859af9508f5ef8a9d2d5fe1a136146e0f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:12:54-07:00",
+          "message": "refactor(daemon): read the repository trust book from its folder only\n\nThe trust book is read only from its own folder. The file kept directly in\nthe state directory before the book had a folder is no longer read,\npromoted into the folder, or renamed aside at the next decision. A state\nfile now has one path, so planning a write to it cannot fail: the only\nfailure was inspecting the older file.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1049",
       "ref": "refs/pull/1049/merge",
       "sha": "4e6bc024b1a54818fe9291f91792370ff8e44158",
