@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1057",
+      "ref": "refs/pull/1057/merge",
+      "sha": "2d695cd6f35b2d5c087c330dd21a573e437901b3",
+      "timestamp": "2026-12-08T07:36:52.434Z",
+      "commits": [
+        {
+          "sha": "2d695cd6f35b2d5c087c330dd21a573e437901b3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T07:35:38Z",
+          "message": "Merge 82e83e07d365b36f1eababa932336497c72b8683 into 4451c6c200d614579880c663eee41ee3bb9dea6b\n"
+        },
+        {
+          "sha": "82e83e07d365b36f1eababa932336497c72b8683",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:29:58-07:00",
+          "message": "feat: the settings menu's tabs share one line, and the look tab puts what the bar looks like on one row\n\nThe door's tabs (look, saves & presets, session, config), arrange and save\nnow sit on one line above the bar, which soft-wraps like any row when the bar\nis too narrow; an open tab's body drops below the whole line. The look tab\ndraws theme, its gear, endcaps, effect and fade in/out on one row, renderer\nwith window placement on the next, and each renderer's speed under them.\n\nThe click-does walk now walks the door's line and then each tab's body in\nturn, so what it reaches no longer depends on the order the draw puts the\ntabs and bodies in.\n\nTicket: brandon-menus-sjhy.65d\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1056",
       "ref": "refs/pull/1056/merge",
       "sha": "ad973c250035550ac32f6c3a523f564ea083b633",
