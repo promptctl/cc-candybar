@@ -66,7 +66,8 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
                       height: NSLayoutManager().defaultLineHeight(for: font))
     }()
 
-    init(page: URL, lockPath: String, observeTerminal: @escaping ObserveTerminal = { pid, tty, report in
+    init(page: URL, lockPath: String, configuration: WKWebViewConfiguration = WKWebViewConfiguration(),
+         observeTerminal: @escaping ObserveTerminal = { pid, tty, report in
         try WindowObserver(client: AttachedClient(pid: pid, tty: tty), report: report)
     }) throws {
         self.observeTerminal = observeTerminal
@@ -78,9 +79,8 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         // to the handoff, or present. A dead helper drops its kernel lock.
         lock = open(lockPath, O_RDWR | O_CREAT | O_EXLOCK | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard lock >= 0 else { throw LocationFailure("Cannot own session window: \(String(cString: strerror(errno)))") }
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        web = WKWebView(frame: .zero, configuration: config)
+        configuration.websiteDataStore = .nonPersistent()
+        web = WKWebView(frame: .zero, configuration: configuration)
         panel = BarPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                          backing: .buffered, defer: false)
         super.init()
@@ -91,7 +91,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
         panel.contentView = web
         web.navigationDelegate = self
-        config.userContentController.add(self, name: "panel")
+        configuration.userContentController.add(self, name: "panel")
         web.loadFileURL(self.page, allowingReadAccessTo: self.page.deletingLastPathComponent())
         writeWindow(.owned(WindowOwned()))
     }
