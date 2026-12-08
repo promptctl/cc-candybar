@@ -30,3 +30,18 @@ just install-bar-window
 pnpm exec tsx -e 'import {SAMPLE_REGION} from "./scripts/lib/draw-fixtures/sample-region"; console.log(JSON.stringify({locations:{home:"/fixture",configHome:"/fixture/config",dataHome:"/fixture/data",dataDirs:[]},region:SAMPLE_REGION,memoryLimitBytes:268435456}))' |
   swift scripts/bench/visible-window/check-page.swift dist/bar-window/index.html
 ```
+
+
+## Trace the production wheel
+
+On a Mac with tmux, an unlocked display and screen-recording access, run the following commands from the checkout.
+
+```sh
+pnpm build
+trace_dir=$(mktemp -d /tmp/candybar-wheel.XXXXXX)
+CANDYBAR_WHEEL_TRACE_DIR="$trace_dir" pnpm test:process --runInBand --testPathPatterns=webkit-renderer-wheel
+```
+
+The fixture attaches a real PTY to a private tmux server and supplies a known terminal window and grid to native discovery. The packaged JavaScript, host, follower, reservation, click dispatch and WebKit child execute their production code. The test opens Look, selects wheel, advances its speed, splits the source pane, hides the panel and shows it again.
+
+`wheel.json` records the renderers' draw counters, host publications, page samples, DOM mutations and input counts. A separate observer samples an 84 × 4 point strip of the window through ScreenCaptureKit. `visible.jsonl` records its pixel hashes and WindowServer timestamps. The two PNGs compare the same effect sample painted onto retained glyphs and freshly styled spans. The capture demonstrates visible color changes. The all-effects release benchmark measures sustained cadence and aggregate CPU.

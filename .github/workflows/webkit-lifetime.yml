@@ -7,7 +7,11 @@ on:
       - 'src/window-app/**'
       - 'src/daemon/webkit-channel.ts'
       - 'src/renderer/window-engine.ts'
-      - 'test/integration/process/webkit-renderer.test.ts'
+      - 'test/integration/process/webkit-renderer*.test.ts'
+      - 'test/helpers/packaged-webkit.ts'
+      - 'test/fixtures/webkit-wheel-probe.js'
+      - 'test/fixtures/attached-terminal.py'
+      - 'scripts/bench/visible-window/native/**'
       - 'src/bar-window/**'
       - 'scripts/bar-web/bench/relay.js'
       - 'scripts/gen-window-wire.ts'
@@ -20,7 +24,7 @@ jobs:
   probe:
     name: Verify visible, covered and detached WebKit service
     runs-on: macos-26
-    timeout-minutes: 6
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@v4
       - name: Open, cover, hide, close and reopen real panels
@@ -41,5 +45,6 @@ jobs:
           bar-window-native/check.sh --relay dist/bar-window
       - name: Serve terminals through the staged WKWebView and recover its process
         run: |
+          command -v tmux >/dev/null || brew install tmux
           bar-window-native/build.sh bin/cc-candybar-window
           pnpm test:process --runInBand --testPathPatterns=webkit-renderer

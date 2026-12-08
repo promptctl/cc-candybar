@@ -10,10 +10,13 @@ export interface WindowEnginePorts {
   ended(reason: string): void;
   changed(session: string): void;
 }
-export interface PanelView {
-  readonly nextChangeMs: number;
-  commit(): void;
+export interface PanelPaint {
   readonly rows: PanelFrame["rows"];
+  readonly nextChangeMs: number;
+}
+export interface PanelView extends PanelPaint {
+  readonly sample?: () => PanelPaint | undefined;
+  commit(): void;
   target(press: Extract<PanelEvent, { kind: "press" }>): string | undefined;
 }
 export interface WindowEngine {

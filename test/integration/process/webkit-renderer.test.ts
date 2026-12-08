@@ -4,11 +4,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { daemonArgs } from "../../../src/daemon/acquire";
 import { TEST_ENV } from "../../helpers/session-environment";
-import {
-  manifestOf,
-  rendererAssetName,
-  RUNTIME_MANIFEST,
-} from "../../../src/install/renderer-asset";
+import { stagePanel, stageBundle } from "../../helpers/packaged-webkit";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { ALL_GESTURES, HOVER } from "../../../src/click/gesture.js";
 import { openFrameStream } from "../../../src/daemon/client-frames.js";
@@ -27,59 +23,11 @@ import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 
-function stageBundle(root: string): string {
-  const bundle = path.join(root, "dist", "index.mjs");
-  const manifest = manifestOf(
-    fs.readFileSync(path.resolve("dist", RUNTIME_MANIFEST), "utf8"),
-  );
-  if (!manifest) throw new Error("incomplete test bundle");
-  fs.mkdirSync(path.dirname(bundle));
-  for (const name of [
-    "index.mjs",
-    rendererAssetName(manifest.renderer),
-    RUNTIME_MANIFEST,
-  ])
-    fs.copyFileSync(path.resolve("dist", name), path.join(root, "dist", name));
-  return bundle;
-}
-
 (process.platform === "darwin" ? test : test.skip)(
   "direct WebKit panels capture the displayed link and update the right session",
   async () => {
     const root = testDir("ccb-direct-panel-");
-    const bundle = stageBundle(root);
-    const assets = path.join(root, "dist/bar-window");
-    fs.cpSync(path.resolve("dist/bar-window"), assets, { recursive: true });
-    const html = path.join(assets, "index.html");
-    fs.writeFileSync(
-      path.join(assets, "probe-scope.js"),
-      `const receive = window.receiveWindow;
-      window.testAttachments = new Map();
-      window.receiveWindow = command => {
-        if (command.kind === 'attachPanel') window.testAttachments.set(command.session, command);
-        return receive(command);
-      };`,
-    );
-    fs.writeFileSync(
-      html,
-      fs
-        .readFileSync(html, "utf8")
-        .replace(
-          "</head>",
-          '<script defer src="probe-scope.js"></script></head>',
-        ),
-    );
-    const bin = path.join(root, "bin", "cc-candybar-window");
-    fs.mkdirSync(path.dirname(bin));
-    const swift = fs
-      .readdirSync("bar-window-native")
-      .filter((name) => name.endsWith(".swift") && name !== "main.swift");
-    execFileSync("swiftc", [
-      "-o",
-      bin,
-      ...swift.map((name) => path.join("bar-window-native", name)),
-      "bar-window-native/tests/direct-panel/main.swift",
-    ]);
+    const { bundle, probe } = stagePanel(root);
     const config = path.join(root, "panel.json");
     fs.writeFileSync(
       config,
@@ -122,35 +70,6 @@ function stageBundle(root: string): string {
           model: { id: "test", display_name: sid },
         },
       });
-    };
-    const probe = async (
-      marker: string,
-      script: string,
-      lose = false,
-    ): Promise<unknown> => {
-      let value: unknown;
-      await eventually(
-        async () => {
-          const request = path.join(assets, "probe.json"),
-            reply = path.join(assets, "reply.json");
-          fs.writeFileSync(
-            request + ".new",
-            JSON.stringify({ marker, script, lose }),
-          );
-          fs.renameSync(request + ".new", request);
-          await eventually(
-            () => fs.existsSync(reply),
-            () => "the WebKit fixture to answer " + marker,
-          );
-          const result = JSON.parse(fs.readFileSync(reply, "utf8"));
-          fs.unlinkSync(reply);
-          if (result.error) throw new Error(result.error);
-          value = result.value;
-          return result.missing !== true;
-        },
-        () => "a child WebKit view containing " + marker,
-      );
-      return value;
     };
     const a = "alpha-private-bar",
       b = "beta-private-bar";
@@ -257,7 +176,7 @@ function stageBundle(root: string): string {
         b,
         "window.originalBar=document.querySelector('main');return true",
       );
-      expect(await probe(a, "", true)).toBe(true);
+      expect(await probe(a, "", "close")).toBe(true);
       await eventually(
         async () => (await probe(a, scope(a))) !== previousA,
         () => "a new attachment after child failure",

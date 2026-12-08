@@ -3,14 +3,16 @@
 import AppKit
 import WebKit
 
+private enum Operation: String, Decodable { case painted, reference, close, geometry }
 private struct Probe: Decodable {
     let marker: String
-    let lose: Bool?
+    let operation: Operation?
     let script: String
 }
 private final class Driver {
     let folder: URL
     var busy = false
+    private var painted: CGImage?
     let lose: (WKWebView) -> Void
     init(_ folder: URL, lose: @escaping (WKWebView) -> Void) { self.folder = folder; self.lose = lose }
 
@@ -34,7 +36,29 @@ private final class Driver {
                 self.inspect(views.dropFirst(), probe)
                 return
             }
-            if probe.lose == true { self.lose(view); self.finish(["value": true]); return }
+            if let picture = probe.operation, picture == .painted || picture == .reference {
+                view.takeSnapshot(with:nil) { image,error in
+                    guard let data=image?.tiffRepresentation, let bitmap=NSBitmapImageRep(data:data),
+                          let png=bitmap.representation(using:.png,properties:[:]) else {
+                        self.finish(["error": error?.localizedDescription ?? "Missing pixels in WebKit snapshot"]); return
+                    }
+                    do {
+                        try png.write(to:self.folder.appendingPathComponent(picture.rawValue+".png"),options:.atomic)
+                        guard let cg = bitmap.cgImage else { throw LocationFailure("Missing pixel buffer") }
+                        if picture == .painted { self.painted = cg; self.finish(["value":true]) }
+                        else if let painted = self.painted {
+                            self.finish(["value": try Self.pixelError(painted,cg)])
+                        } else { throw LocationFailure("Missing painted reference") }
+                    } catch { self.finish(["error":error.localizedDescription]) }
+                }
+                return
+            }
+            if probe.operation == .geometry, let window = view.window {
+                self.finish(["value": ["number": window.windowNumber, "visible": window.isVisible,
+                                        "width": window.frame.width, "height": window.frame.height]])
+                return
+            }
+            if probe.operation == .close { self.lose(view); self.finish(["value": true]); return }
             view.callAsyncJavaScript(probe.script, arguments: [:], in: nil, in: .page) { result in
                 switch result {
                 case let .success(value): self.finish(["value": value])
@@ -43,6 +67,28 @@ private final class Driver {
                 }
             }
         }
+    }
+    private static func pixelError(_ first: CGImage, _ second: CGImage) throws -> Double {
+        guard first.width == second.width, first.height == second.height else {
+            throw LocationFailure("Snapshot dimensions differ")
+        }
+        func bytes(_ image: CGImage) throws -> [UInt8] {
+            let count = image.width * image.height * 4
+            var pixels = [UInt8](repeating:0,count:count)
+            try pixels.withUnsafeMutableBytes { storage in
+                guard let context = CGContext(data:storage.baseAddress, width:image.width, height:image.height,
+                    bitsPerComponent:8, bytesPerRow:4*image.width, space:CGColorSpace(name:CGColorSpace.sRGB)!,
+                    bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else {
+                    throw LocationFailure("Could not compare WebKit snapshots")
+                }
+                context.draw(image,in:CGRect(x:0,y:0,width:image.width,height:image.height))
+            }
+            return pixels
+        }
+        let a = try bytes(first), b = try bytes(second)
+        var error = 0
+        for i in a.indices where i % 4 != 3 { error += abs(Int(a[i])-Int(b[i])) }
+        return Double(error) / Double(first.width * first.height * 3 * 255)
     }
     private func finish(_ payload: [String: Any]) {
         do {
@@ -53,13 +99,31 @@ private final class Driver {
     }
 }
 let args = CommandLine.arguments
+if args.count == 3, args[1] == "capture", let id = CGWindowID(args[2]) {
+    observeWindow(id, sampleColors:true)
+    exit(EXIT_SUCCESS)
+}
 guard args.count == 5, args[1] == "renderer" else { exit(EX_USAGE) }
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let page = URL(fileURLWithPath: args[2])
 do {
-    let peer = try RendererPeer(page: page, path: args[3], generation: args[4])
+    let peer: RendererPeer
+    var terminal: NSPanel?
+    if FileManager.default.fileExists(atPath: page.deletingLastPathComponent().appendingPathComponent("fixture-terminal").path) {
+        guard let screen = NSScreen.screens.first else { throw LocationFailure("no test display") }
+        let target = NSPanel(contentRect: NSRect(x: screen.frame.minX+8, y:screen.frame.maxY-620, width:1168, height:576),
+                             styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+        target.hidesOnDeactivate = false
+        target.orderFrontRegardless()
+        terminal = target
+        peer = try RendererPeer(page: page, path:args[3], generation:args[4]) { _,_,report in
+            FixtureTerminal(target,rows:36,report)
+        }
+    } else {
+        peer = try RendererPeer(page: page, path: args[3], generation: args[4])
+    }
     let driver = Driver(page.deletingLastPathComponent(), lose: peer.webViewWebContentProcessDidTerminate)
     let timer = Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { _ in driver.poll() }
-    withExtendedLifetime((peer,driver,timer)) { app.run() }
+    withExtendedLifetime((peer,driver,timer,terminal)) { app.run() }
 } catch { fputs("direct panel fixture: " + error.localizedDescription + "\n", stderr); exit(1) }

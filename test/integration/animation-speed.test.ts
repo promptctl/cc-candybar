@@ -280,3 +280,35 @@ describe("a template's frames run at the session's animation speed; realtimeFram
     },
   );
 });
+
+describe("a fitted window row sampled between semantic draws", () => {
+  test.each(["wheel", "wheel+sparkle"] as const)("%s agrees with full terminal draws across a speed change", effect => {
+    const config = parseAndValidate("<wheel>", JSON.stringify({
+      globals:{effect,transitions:false},
+      segments:{painted:{template:'{{ action "choose" "paint 🟢" }}'},clockGlyph:{template:'{{ realtimeFrames 1 "A" 1 "B" }}'}},
+      actions:{choose:{set:"picked",to:"chosen"}},
+      root:{h:["painted","clockGlyph"]},
+    }), undefined, DEFAULT_DSL_CONFIG);
+    const store=new VariableStore(systemTimekeeper);
+    const registry=new SourceRegistry(store,SAMPLE_REGION,"",new SessionState());
+    const compiled=registerDslConfig(config,registry,withoutCheckout("/tmp"));
+    const effects=new SessionEffects<RenderedLine>("s");
+    const draw=(seconds:number, speed:AnimationSpeedName, retainScene:boolean)=>
+      drawPayload(config,compiled,store,registry,{},at(seconds),{
+        width:80,wrap:true,endcaps:"powerline",padding:1,colorCompatibility:"truecolor",
+      },selectionFor(config,{renderer:"web",drawingRenderer:"web",webSpeed:speed,effects,retainScene}));
+    try {
+      const first=draw(0,"1x",true);
+      const sample=first.sample?.(at(0.25));
+      expect(sample).toBeDefined();
+      expect(sample?.rows).toEqual(draw(0.25,"1x",false).frame.rows);
+      const faster=draw(0.25,"20x",true);
+      expect(faster.frame.rows).toEqual(sample?.rows);
+      const moving = faster.sample?.(at(0.9))?.rows;
+      expect(moving).toEqual(draw(0.9,"20x",false).frame.rows);
+      expect(moving).not.toEqual(faster.frame.rows);
+      expect(faster.sample?.(at(1))).toBeUndefined();
+      expect(textOf(draw(1,"20x",true).frame)).toContain("B");
+    } finally { registry.dispose(); }
+  });
+});

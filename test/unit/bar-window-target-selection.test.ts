@@ -9,7 +9,9 @@ const reservation = {
   holder: "/fixture/holder",
 };
 
-test("one panel follows a visible attachment and retires only its unusable reservation", async () => {
+test.each(["compact", "JSON"])("one panel follows a visible attachment and retires only its unusable reservation using %s layouts", async (format) => {
+  let floatingSource = false;
+  let floatBorder = "";
   const a = { tty: "/dev/ttys001", pid: 1001 },
     b = { tty: "/dev/ttys002", pid: 1002 };
   const observations = new Map<string, Availability>();
@@ -18,6 +20,7 @@ test("one panel follows a visible attachment and retires only its unusable reser
   let writes = 0;
   let reservedRows = 0;
   let clamp = false;
+  let textColumns = 80;
   let source: "live" | "dead" | "gone" = "live";
   const layout = new WindowLayout(
     {
@@ -58,16 +61,27 @@ test("one panel follows a visible attachment and retires only its unusable reser
               "list-panes",
               "-a",
               "-F",
-              paneColumns + "|#{m:/bin/sh -c * " + reservation.title + " *,#{pane_start_command}}",
+              paneColumns + "|#{m:/bin/sh -c * " + reservation.title + " *,#{pane_start_command}}|#{?#{==:#{pane_id},%0},#{window_layout},}",
             ]);
             const height = reservedRows ? 23 - reservedRows : 24;
-            const rows = ["%8|$1|@1|0|0|80|24|0|1|1|0"];
+            const compact = reservedRows
+              ? `80x24,0,0[80x${height},0,0,0,80x${reservedRows},0,${height + 1},2]`
+              : "80x24,0,0,0";
+            const tile = (I: string, i: number, y: number, h: number) => ({
+              t: "p", I, i, x: 0, y, w: 80, h,
+            });
+            const original = tile("%0", 1, 0, height);
+            const layout = format === "compact" ? "1234," + compact : JSON.stringify({
+              V: 2, L: reservedRows ? {t: "v", c: [original, tile("%2", 0, height + 1, reservedRows), ...(floatBorder ? [{...tile("%3", 3, height - 1, 2), w: 8, z: 0}] : [])]} : original,
+            });
+            const rows = ["%8|$1|@1|0|0|80|24|0|1|1||0"];
             if (source !== "gone")
               rows.push(
-                `%0|$0|@0|0|0|80|${height}|0|1|${Number(source === "live")}|0`,
+                `%0|$0|@0|0|0|${textColumns}|${height}|0|1|${Number(source === "live")}|${floatingSource ? "single" : ""}|0|${layout}`,
               );
             if (reservedRows)
-              rows.push(`%2|$0|@0|0|${height + 1}|80|${reservedRows}|0|0|1|1`);
+              rows.push(`%2|$0|@0|0|${height + 1}|80|${reservedRows}|0|0|1||1`);
+            if (floatBorder) rows.push(`%3|$0|@0|0|${height - 1}|8|2|0|1|1|${floatBorder}|0|`);
             stdout = rows.join("\n");
             break;
           }
@@ -148,6 +162,21 @@ test("one panel follows a visible attachment and retires only its unusable reser
     height: 2,
   });
   expect(reservedRows).toBe(2);
+  if (format === "JSON") {
+    const beforeCover = writes;
+    floatBorder = "single";
+    expect((await locate()).layout.placement).toBe("hidden");
+    expect(writes).toBe(beforeCover);
+    floatBorder = "none";
+    expect((await locate()).layout.placement).toBe("inset");
+    expect(writes).toBe(beforeCover);
+    floatBorder = "";
+    floatingSource = true;
+    expect((await locate()).issue).toMatch(/tiled tmux pane/);
+    expect(reservedRows).toBe(0);
+    floatingSource = false;
+    expect((await locate()).layout.placement).toBe("inset");
+  }
   // The counter sees the split that reserved those rows.
   expect(writes).toBeGreaterThan(0);
   observations.set(clientKey(a), {
@@ -181,8 +210,10 @@ test("one panel follows a visible attachment and retires only its unusable reser
   attached = [b];
   expect((await locate(b, 50)).layout).toMatchObject({placement:"inset", height:11});
   const before = writes;
+  textColumns = 79; // A modal scrollbar occupies a text column inside the same tile.
   expect((await locate(b, 50)).layout.height).toBe(11);
   expect(writes).toBe(before);
+  textColumns = 80;
   observations.set(clientKey(b), {
     kind: "availability",
     ...b,

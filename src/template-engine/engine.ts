@@ -90,6 +90,7 @@ interface Drawing {
   // The soonest moment, on the host clock, at which a hold an animation
   // function told the frame ends.
   soonest: number;
+  readWall: boolean;
 }
 let drawing: Drawing | null = null;
 
@@ -97,6 +98,7 @@ let drawing: Drawing | null = null;
 // is done, the soonest moment a hold told to it ends — Infinity when none was.
 export interface BoundClock extends Disposable {
   heard(): number;
+  layoutUntil(): number;
 }
 
 // [LAW:no-ambient-temporal-coupling] The instant and the session's animation
@@ -120,10 +122,12 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
       },
     },
     soonest: Infinity,
+    readWall: false,
   };
   drawing = bound;
   return {
     heard: () => bound.soonest,
+    layoutUntil: () => (bound.readWall ? bound.at : bound.soonest),
     [disposeSymbol]: () => {
       drawing = null;
     },
@@ -156,7 +160,11 @@ function drawInProgress(read: string): Drawing {
 // reads it only by being built by a ClockFactory the engine invokes, so a
 // function passed in `extraFuncs` cannot capture a clock — none is in reach.
 const CLOCK: Clock = {
-  now: () => dateOf(drawInProgress("now").at),
+  now: () => {
+    const bound = drawInProgress("now");
+    bound.readWall = true;
+    return dateOf(bound.at);
+  },
   frame: () => drawInProgress("frame").frame,
   timeline: () => drawInProgress("timeline").timeline,
 };

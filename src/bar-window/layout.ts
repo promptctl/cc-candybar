@@ -1,3 +1,4 @@
+import { isPlainObject } from "../config/loader/validate-core.js";
 import {
   reservationCommand,
   reservationPredicate,
@@ -36,7 +37,83 @@ const closed: LayoutResult = {
 
 // The split embeds its unique owner in the pane's immutable start command.
 // A title set later could race the first read or change during a user's session.
-const panesFormat = (mine: string) => `${PANE_LAYOUT}|${mine}`;
+const panesFormat = (mine: string, source: string) =>
+  `${PANE_LAYOUT}|${mine}|#{?#{==:#{pane_id},${source}},#{window_layout},}`;
+
+// tmux's layout leaves give the allocated tile, including a modal scrollbar.
+// A 3.8 session reports a versioned JSON tree. Older servers and legacy
+// control clients use the checksummed compact geometry.
+interface Tile {
+  pane: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+function integer(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value);
+}
+
+function jsonTiles(node: unknown): Tile[] {
+  if (isPlainObject(node)) {
+    if (Array.isArray(node.c)) return node.c.flatMap(jsonTiles);
+    if (
+      node.t === "p" &&
+      typeof node.I === "string" &&
+      /^%\d+$/.test(node.I) &&
+      integer(node.x) &&
+      integer(node.y) &&
+      integer(node.w) &&
+      integer(node.h)
+    )
+      return [
+        {
+          pane: node.I,
+          left: node.x,
+          top: node.y,
+          width: node.w,
+          height: node.h,
+        },
+      ];
+  }
+  throw new Error("tmux returned an invalid layout tile");
+}
+
+function layoutTiles(layout: string): Tile[] {
+  if (layout.startsWith("{")) {
+    const root: unknown = JSON.parse(layout);
+    if (!isPlainObject(root) || root.V !== 2)
+      throw new Error("tmux returned an unknown window layout version");
+    return jsonTiles(root.L);
+  }
+  return Array.from(
+    layout.matchAll(/(?:^|[,[{])(\d+)x(\d+),(\d+),(\d+),(\d+)(?=[,\]}]|$)/g),
+    ([, width, height, left, top, id]) => ({
+      pane: "%" + id,
+      width: Number(width),
+      height: Number(height),
+      left: Number(left),
+      top: Number(top),
+    }),
+  );
+}
+
+function tilesBelow(tiles: Tile[], pane: string): Set<string> {
+  const source = tiles.find((tile) => tile.pane === pane);
+  if (!source) throw new Error("tmux layout is missing the source pane");
+  const below = source.top + source.height + 1;
+  return new Set(
+    tiles
+      .filter(
+        (tile) =>
+          tile.width === source.width &&
+          tile.left === source.left &&
+          tile.top === below,
+      )
+      .map((tile) => tile.pane),
+  );
+}
 // A client's activity only orders clients. It moves on every keystroke, which
 // tmux reports no event for, so nothing wakes a follower when it alone moves.
 const CLIENTS = `${CLIENT_LAYOUT}|#{client_activity}`;
@@ -83,11 +160,16 @@ export class WindowLayout {
 
   private async panes(): Promise<string[][]> {
     return fields(
-      await this.tmux(["list-panes", "-a", "-F", panesFormat(this.predicate)]),
+      await this.tmux([
+        "list-panes",
+        "-a",
+        "-F",
+        panesFormat(this.predicate, this.target.pane),
+      ]),
     );
   }
   private mine(row: string[]): boolean {
-    return row[10] === "1";
+    return row[11] === "1";
   }
 
   private async changeReservation(
@@ -228,8 +310,34 @@ export class WindowLayout {
     );
     const clients = attached.map((a) => a.client);
     const original = source[0];
-    const reservation = owned.find((row) => row[2] === original[2]);
     const zoomed = original[7] === "1";
+    // [LAW:one-source-of-truth] The reserved strip follows the source pane's
+    // columns. A user split can leave the old strip under two neighbours.
+    // Zoom temporarily hides the real tiled geometry until the pane unzooms.
+    // A split of a floating pane makes another independently positioned
+    // floating pane. It cannot reserve rows in the terminal's tiled layout.
+    if (original[10]) {
+      await this.remove(owned);
+      return {
+        clients,
+        layout: hidden,
+        issue: "The window inset needs a tiled tmux pane",
+      };
+    }
+    const floating = new Map(
+      panes
+        .filter((row) => row[2] === original[2] && row[10])
+        .map((row) => [row[0]!, row[10] === "none" ? 0 : 1] as const),
+    );
+    const tiles =
+      !zoomed && (owned.length || floating.size)
+        ? layoutTiles(original[12]!)
+        : [];
+    const below =
+      owned.length && !zoomed ? tilesBelow(tiles, this.target.pane) : undefined;
+    const reservation = owned.find(
+      (row) => row[2] === original[2] && (zoomed || below?.has(row[0]!)),
+    );
     const sourceVisible = !zoomed || original[8] === "1";
     let keep = reservation;
     await this.remove(owned.filter((row) => !keep || row[0] !== keep[0]));
@@ -284,6 +392,21 @@ export class WindowLayout {
         issue ??= "Reserved pane is outside the terminal viewport";
         continue;
       }
+      // A native panel floats above the entire terminal window. Its inset
+      // must yield even when only the border of a floating tmux pane covers it.
+      const covered = tiles.some((tile) => {
+        const border = floating.get(tile.pane);
+        if (border === undefined) return false;
+        const left = prospective.column + xOffset,
+          top = prospective.row + yOffset;
+        return (
+          left < tile.left + tile.width + border &&
+          tile.left - border < left + prospective.width &&
+          top < tile.top + tile.height + border &&
+          tile.top - border < top + prospective.height
+        );
+      });
+      if (covered) return { clients, selected: client, layout: hidden };
       let actual: string[];
       try {
         actual = await this.reserve(keep, reserved, original);

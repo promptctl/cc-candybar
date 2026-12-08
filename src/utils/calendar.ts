@@ -83,9 +83,17 @@ class ZonedCalendar {
     return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
 
-  previousMidnight(now: number): number {
+  private midnight(now: number, daysFromToday: number): number {
     const wallDay = Math.floor((now + this.offsetAt(now)) / DAY_MS);
-    return this.instantOfWallTime((wallDay - 1) * DAY_MS);
+    return this.instantOfWallTime((wallDay + daysFromToday) * DAY_MS);
+  }
+
+  previousMidnight(now: number): number {
+    return this.midnight(now, -1);
+  }
+
+  nextMidnight(now: number): number {
+    return this.midnight(now, 1);
   }
 }
 

@@ -3,11 +3,13 @@ import ScreenCaptureKit
 import CoreMedia
 import QuartzCore
 
+@available(macOS 14.0, *)
 final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
+    private let sampleColors: Bool
+    init(sampleColors: Bool) { self.sampleColors = sampleColors }
     private var stream: SCStream?
     private var displayLink: CADisplayLink?
     private var refreshes = [Double]()
-    @available(macOS 14.0, *)
     @objc private func refreshed(_ link: CADisplayLink) {
         refreshes.append(link.timestamp * 1000)
         if refreshes.count >= 24 {
@@ -46,13 +48,11 @@ final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         let capture = SCStream(filter: filter, configuration: config, delegate: self)
         try capture.addStreamOutput(self, type: .screen, sampleHandlerQueue: DispatchQueue(label: "benchmark.marker"))
         stream = capture
-        if #available(macOS 14.0, *) {
-            let link = screen.displayLink(target: self, selector: #selector(refreshed(_:)))
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: Float(1), maximum: Float(screen.maximumFramesPerSecond),
-                                                            preferred: Float(screen.maximumFramesPerSecond))
-            displayLink = link
-            link.add(to: .main, forMode: .common)
-        }
+        let link = screen.displayLink(target: self, selector: #selector(refreshed(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: Float(1), maximum: Float(screen.maximumFramesPerSecond),
+                                        preferred: Float(screen.maximumFramesPerSecond))
+        displayLink = link
+        link.add(to: .main, forMode: .common)
         writeMessage(["kind": "captureStarted", "pid": ProcessInfo.processInfo.processIdentifier])
         try await capture.startCapture()
     }
@@ -79,6 +79,13 @@ final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
             defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
             if let base = CVPixelBufferGetBaseAddress(pixels) {
                 let line = (base + 2 * CVPixelBufferGetBytesPerRow(pixels)).assumingMemoryBound(to: UInt8.self)
+                if sampleColors {
+                    // Sum a rolling hash of the visible strip's BGRA samples.
+                    // This reports changes in the real window without a DOM marker.
+                    var hash: UInt32 = 2166136261
+                    for i in 0..<(84 * 4) { hash = (hash ^ UInt32(line[i])) &* 16777619 }
+                    event["colorHash"] = hash
+                }
                 var code = 0
                 for bit in 0..<28 { code = (code << 1) | (line[(3 * bit + 1) * 4] > 127 ? 1 : 0) }
                 if code >> 24 == 0b1010 { event["revision"] = code & 0xffffff }
@@ -86,4 +93,29 @@ final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         writeMessage(event)
     }
+}
+
+func observeWindow(_ id: CGWindowID, sampleColors: Bool = false) {
+    guard #available(macOS 14.0, *) else {
+        writeMessage(["kind":"captureUnavailable","reason":"Display-link capture requires macOS 14"])
+        return
+    }
+    let capture = MarkerCapture(sampleColors: sampleColors)
+    DispatchQueue.global().async {
+        _ = FileHandle.standardInput.readDataToEndOfFile()
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+            capture.finish()
+            _exit(EXIT_SUCCESS)
+        }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
+    }
+    Task { @MainActor in
+        do {
+            guard let screen = NSScreen.screens.first else { throw LocationFailure("no visible display") }
+            try await capture.start(window: id, screen: screen)
+        } catch {
+            writeMessage(["kind": "captureUnavailable", "reason": error.localizedDescription])
+        }
+    }
+    withExtendedLifetime(capture) { RunLoop.main.run() }
 }

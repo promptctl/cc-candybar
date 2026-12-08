@@ -2,26 +2,6 @@ import AppKit
 import ScreenCaptureKit
 import WebKit
 
-// Only terminal discovery is supplied by the fixture. Stacking, JS evaluation,
-// acknowledgements and row projection still pass through the production panel.
-private final class FixtureTerminal: TerminalObservationSource {
-    let window: NSPanel
-    let report: (TerminalObservation) -> Void
-
-    init(_ window: NSPanel, _ report: @escaping (TerminalObservation) -> Void) {
-        self.window = window
-        self.report = report
-    }
-
-    func start(onClientExit: @escaping () -> Void) {
-        let screen = NSScreen.screens[0]
-        let frame = window.frame
-        let box = CGRect(x: frame.minX, y: screen.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
-        let grid = CellGrid(firstCell: CGRect(origin: box.origin, size: CGSize(width: 8, height: 16)), columns: 146, rows: 8)
-        report(.visible(window: CGWindowID(window.windowNumber), frame: box, grid: .measured(grid)))
-    }
-}
-
 private func fail(_ error: Error) -> Never {
     fputs("visible-window: \(error.localizedDescription)\n", stderr)
     exit(EXIT_FAILURE)
@@ -95,24 +75,7 @@ private final class PageClock: NSObject, WKScriptMessageHandler {
 
 if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "capture",
    let id = CGWindowID(CommandLine.arguments[2]) {
-    let capture = MarkerCapture()
-    DispatchQueue.global().async {
-        _ = FileHandle.standardInput.readDataToEndOfFile()
-        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
-            capture.finish()
-            _exit(EXIT_SUCCESS)
-        }
-        CFRunLoopWakeUp(CFRunLoopGetMain())
-    }
-    Task { @MainActor in
-        do {
-            guard let screen = NSScreen.screens.first else { throw LocationFailure("no visible display") }
-            try await capture.start(window: id, screen: screen)
-        } catch {
-            writeMessage(["kind": "captureUnavailable", "reason": error.localizedDescription])
-        }
-    }
-    withExtendedLifetime(capture) { RunLoop.main.run() }
+    observeWindow(id)
 } else {
     do { try run() } catch { fail(error) }
 }

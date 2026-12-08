@@ -27,3 +27,23 @@ main {
 .blink2 { animation: blink .6s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .blink, .blink2 { animation: none; } }
+
+/* The child document owns both named canvases. Their CSS size and each
+ * span's origin align the same image under every piece of the fitted row. */
+.painted [data-run], .painted .paint-ink {
+  background-repeat: no-repeat;
+  background-position: var(--palette-x) var(--palette-y);
+  background-size: var(--palette-size);
+}
+.painted [data-run] {
+  background-color: transparent !important;
+  background-image: -webkit-canvas(candybar-paper);
+}
+.painted .paint-ink {
+  background-image: -webkit-canvas(candybar-ink);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.painted .paint-emoji { -webkit-text-fill-color: initial; }
+.painted .conceal .paint-ink { visibility: hidden; }

@@ -41,6 +41,7 @@ import { mainRenderer } from "../../src/renderer/main";
 import { takenRequestOf } from "../../src/renderer/world-states";
 import {
   drawRender,
+  windowFrame,
   renderFrame,
   setUpRender,
   type Delivery,
@@ -57,6 +58,7 @@ import {
   type Lane,
 } from "../../src/config/lanes";
 import { nodeClientHint } from "../../src/client-hint";
+import { holdClickError, CLICK_ERROR_HOLD_S } from "../../src/daemon/foundations/click-error";
 import { CLICK_MODE_KEY } from "../../src/config/click-mode";
 import { NO_VERBS, rendererParts } from "../helpers/renderer-parts";
 import {
@@ -1240,6 +1242,36 @@ describe("a statusline request for a bar a lane draws", () => {
     at: (READ.at + elapsed) as Instant,
     tick: (READ.tick + elapsed) as Tick,
   });
+  test.each(["click", "daemon"] as const)(
+    "a retained wheel releases the frame at its %s error deadline",
+    async (source) => {
+      const event = joinedEvent(null, "fixture error", READ.at);
+      const t = renderer(undefined, () => ({
+        ...daemonFactsOf(),
+        held: source === "daemon" ? [{ kind: "task-threw", about: "fixture", event }] : [],
+      }));
+      const context = wheeling("web", { transitions: false });
+      answered(await request(t, READ, context));
+      if (source === "click") holdClickError(t.rig.sessionState, SESSION, event.text, READ.at);
+      const pointer = { gestures: [], hover: null };
+      const initial = windowFrame(t.parts, SESSION, READ, pointer);
+      const expires = source === "click" ? CLICK_ERROR_HOLD_S : DAEMON_EVENT_HOLD_S;
+      expect(initial?.sample?.(at(expires - 0.1).at)).toBeDefined();
+      expect(initial?.sample?.(at(expires).at)).toBeUndefined();
+      expect(windowFrame(t.parts, SESSION, at(expires), pointer)?.sample?.(at(expires + 1).at)).toBeDefined();
+    },
+  );
+
+  test("a retained wheel reprojects today at host midnight", async () => {
+    const t = renderer();
+    const context = wheeling("web", { transitions: false });
+    answered(await request(t, READ, context));
+    const midnight = Date.parse("2023-11-15T00:00:00Z") / 1000;
+    const initial = windowFrame(t.parts, SESSION, READ, { gestures: [], hover: null });
+    expect(initial?.sample?.((midnight - 1) as Instant)).toBeDefined();
+    expect(initial?.sample?.(midnight as Instant)).toBeUndefined();
+  });
+
   // A request's present and its turn's facts.
   const answeredAt = async (
     t: { r: Renderer; rig: SessionRig },
