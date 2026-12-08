@@ -39467,9 +39467,15 @@ var ZonedCalendar = class {
     );
     return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
-  previousMidnight(now3) {
+  midnight(now3, daysFromToday) {
     const wallDay = Math.floor((now3 + this.offsetAt(now3)) / DAY_MS);
-    return this.instantOfWallTime((wallDay - 1) * DAY_MS);
+    return this.instantOfWallTime((wallDay + daysFromToday) * DAY_MS);
+  }
+  previousMidnight(now3) {
+    return this.midnight(now3, -1);
+  }
+  nextMidnight(now3) {
+    return this.midnight(now3, 1);
   }
 };
 var calendars = /* @__PURE__ */ new Map();
@@ -61338,8 +61344,9 @@ init_globals();
 var DAEMON_EVENT_HOLD_S = 60;
 var sameDaemonEvent = (a, b) => a.kind === b.kind && a.about === b.about && sameOccurrence(a.event, b.event);
 var recurrence = (more) => more === 0 ? "" : more === 1 ? " again" : ` ${more} more times`;
+var eventExpiresAt = (event, holdS) => event.at + holdS;
 function eventHoldAt(event, holdS, at, render4) {
-  if (at < event.at + holdS) return "held";
+  if (at < eventExpiresAt(event, holdS)) return "held";
   return render4 === "request" && !event.answered ? "owed" : "over";
 }
 var TEXT_LIMIT = 2048;
@@ -72960,7 +72967,7 @@ function plainOf(runs) {
 // src/render/strip.ts
 var UNBOUNDED_DRAW_WIDTH = 80;
 var ROW_HOST = {};
-function draw2(renderable, options) {
+function drawSegments(renderable, options) {
   const destination = explicitOutputTarget(options.colorSystem);
   const { time } = options;
   let told = Infinity;
@@ -72984,9 +72991,17 @@ function draw2(renderable, options) {
     })
   ];
   return {
-    lines: runLines(segments, destination.colorSystem),
+    segments,
+    colorSystem: destination.colorSystem,
     nextChange: Math.min(Segment.validUntil(segments), told)
   };
+}
+function draw2(renderable, options) {
+  const { segments, nextChange, colorSystem } = drawSegments(
+    renderable,
+    options
+  );
+  return { lines: runLines(segments, colorSystem), nextChange };
 }
 var DEFAULT_TERMINAL_WIDTH = 120;
 var separatorJoiners = /* @__PURE__ */ new Map();
@@ -73054,16 +73069,25 @@ function prepareStrip(cells, options) {
   const joiner = pickJoiner(options.endcaps, options.separator);
   return Number.isFinite(lineWidth(options)) ? new FlexStrip([...cells], { separator: joiner }) : new Strip([...cells], joiner);
 }
-function drawPreparedStrip(strip2, options, motion) {
+function drawPreparedStrip(strip2, options, motion, retain = false) {
   if (!strip2) return { lines: [[]], nextChange: Infinity };
   const drawn = {
     colorSystem: options.colorCompatibility,
     ...Number.isFinite(lineWidth(options)) ? { width: options.width } : {}
   };
-  const row = motion.kind === "still" ? draw2(strip2, drawn) : draw2(motion.wrap(strip2), { ...drawn, time: motion.time });
+  const placed3 = motion.kind === "moving" ? motion.wrap(strip2) : strip2;
+  const row = motion.kind === "moving" ? draw2(placed3, { ...drawn, time: motion.time }) : draw2(placed3, drawn);
   if (row.lines.length === 0) {
     throw new Error("drawStripCells: rich-js strip drew no line");
   }
+  if (retain && motion.kind === "moving")
+    return {
+      ...row,
+      // The underlying strip also carries holds from template fragments.
+      // Its validity excludes the continuous effect placed around the strip.
+      layoutUntil: () => drawSegments(strip2, { ...drawn, time: motion.time }).nextChange,
+      resample: (at) => draw2(placed3, { ...drawn, time: at })
+    };
   return row;
 }
 function renderStripCells(cells, options) {
@@ -85425,11 +85449,13 @@ function bindClock(at, timeline) {
         bound.soonest = Math.min(bound.soonest, validUntil);
       }
     },
-    soonest: Infinity
+    soonest: Infinity,
+    readWall: false
   };
   drawing = bound;
   return {
     heard: () => bound.soonest,
+    layoutUntil: () => bound.readWall ? bound.at : bound.soonest,
     [disposeSymbol]: () => {
       drawing = null;
     }
@@ -85447,7 +85473,11 @@ function drawInProgress(read3) {
   return drawing;
 }
 var CLOCK = {
-  now: () => dateOf(drawInProgress("now").at),
+  now: () => {
+    const bound = drawInProgress("now");
+    bound.readWall = true;
+    return dateOf(bound.at);
+  },
   frame: () => drawInProgress("frame").frame,
   timeline: () => drawInProgress("timeline").timeline
 };
@@ -95642,10 +95672,10 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         // [LAW:one-source-of-truth] The row ✕ names the session every other
         // affordance's URL does.
         closeDisclosure: (key) => disclosureCloseFragment(registry2.session(), key),
-        placed: (node2, lines2) => {
-          if (lines2.length > 0) drawnSlots.push(...node2.slots);
+        placed: (node2, lines3) => {
+          if (lines3.length > 0) drawnSlots.push(...node2.slots);
           const { id: id2 } = node2.placement;
-          return record3.placed(id2, motion.placed(id2, lines2));
+          return record3.placed(id2, motion.placed(id2, lines3));
         },
         lastDrawn: (id2) => {
           if (last2) return last2.placements.get(id2);
@@ -95674,7 +95704,10 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         `Preset "${preset}" has no compiled layout \u2014 the config compiler builds one per declared preset and effectivePresetName collapses unknown names to "${PRESET_FLOOR}"; a miss here is merge/policy drift (have: ${[...compiled.roots.keys()].join(", ")})`
       );
     }
-    const rendered = renderNode(root, SHOWN, barRoot(decor)).map((line) => {
+    const lines2 = renderNode(root, SHOWN, barRoot(decor));
+    const templateUntil = drawClock.layoutUntil();
+    const retain = selection2.retainScene === true && templateUntil > at;
+    const rendered = lines2.map((line) => {
       const row = fittedRow(
         line.cells,
         drawOpts,
@@ -95698,11 +95731,32 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         ...drawPreparedStrip(
           row.strip,
           drawOpts,
-          motion.row(line.row, kind, items2)
+          motion.row(line.row, kind, items2),
+          retain
         )
       };
     });
     const left = motion.memory();
+    const until2 = retain && !left.passages?.size && rendered.some((row) => row.resample) ? Math.min(
+      templateUntil,
+      ...rendered.map((row) => row.layoutUntil?.() ?? row.nextChange)
+    ) : at;
+    const sample = until2 > at ? (instant) => {
+      if (instant >= until2) return void 0;
+      const sampled = rendered.map((row) => ({
+        kind: row.kind,
+        drawn: row.resample?.(instant) ?? row
+      }));
+      return {
+        rows: sampled.flatMap(
+          ({ kind, drawn }) => drawn.lines.map((runs) => ({ kind, runs }))
+        ),
+        nextChange: Math.min(
+          until2,
+          ...sampled.map(({ drawn }) => drawn.nextChange)
+        )
+      };
+    } : void 0;
     const memory = {
       record: {
         ...record3.record(left.passages),
@@ -95763,10 +95817,11 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       });
     const pendingReads = [...waited].map(([variable, why]) => ({ variable, why })).sort((a, b) => a.variable < b.variable ? -1 : 1);
     return {
+      sample,
       frame: {
         depth: drawOpts.colorCompatibility,
         rows: rendered.flatMap(
-          ({ kind, lines: lines2 }) => lines2.map((runs) => ({ kind, runs }))
+          ({ kind, lines: lines3 }) => lines3.map((runs) => ({ kind, runs }))
         ),
         nextChange,
         motion: frameMotion,
@@ -98481,14 +98536,14 @@ function runIn2(run2, mode) {
     })
   };
 }
+function rowsInClickMode(rows, mode) {
+  return rows.map((row) => ({
+    ...row,
+    runs: row.runs.map((run2) => runIn2(run2, mode))
+  }));
+}
 function inClickMode(frame2, mode) {
-  return {
-    ...frame2,
-    rows: frame2.rows.map((row) => ({
-      ...row,
-      runs: row.runs.map((run2) => runIn2(run2, mode))
-    }))
-  };
+  return { ...frame2, rows: rowsInClickMode(frame2.rows, mode) };
 }
 
 // src/daemon/foundations/request-event.ts
@@ -98547,17 +98602,19 @@ function windowFrame(parts, session, readings, pointer) {
       const following = new Set(parts.feeds.following(session));
       following.add("window");
       const lanes = parts.feeds.feedsOf(session, readings.tick);
-      const { drawn, candidate } = drawRender(
+      const { drawn, candidate, sample } = drawRender(
         parts,
         setup,
         { by: "feed", fps: MOVING_FPS },
         following,
         lanes,
-        pointer
+        pointer,
+        true
       );
       const order3 = parts.renderCache.presentations.nextOrder();
       return {
         frame: drawn.body,
+        sample,
         commit: () => {
           parts.renderCache.acceptFrame(order3, candidate);
         }
@@ -98725,7 +98782,7 @@ function setUpDraw(parts, reference, req, hintsError, readings, facts, terminal)
     throw e;
   }
 }
-function drawRender(parts, setup, drawing2, following, feeds, pointer) {
+function drawRender(parts, setup, drawing2, following, feeds, pointer, retainScene = false) {
   const {
     sessionState,
     renderCache: { presentations }
@@ -98951,6 +99008,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
     // fields read.
     {
       ...effective,
+      retainScene,
       drawingRenderer: drawnBy2,
       effects,
       record: presentations.layout(sessionId2, drawing2.by, target)?.record,
@@ -98959,6 +99017,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
   );
   const {
     frame: drawnFrame,
+    sample,
     waited,
     memory,
     warnings: drawnWarnings,
@@ -99058,7 +99117,22 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
     // The message the viewer showed in the body's place, `-` while closed.
     viewer: viewing === null ? "-" : `${viewing.index}/${diagnostics.length}@${panel.top.line + 1}+${panel.top.offset}`
   });
+  const projectedUntil = sample && !panel ? Math.min(
+    clickHold.kind === "held" ? eventExpiresAt(clickHold.error, CLICK_ERROR_HOLD_S) : Infinity,
+    ...daemonEvents.map(
+      ({ shown, hold: hold2 }) => hold2 === "held" ? eventExpiresAt(shown.event, DAEMON_EVENT_HOLD_S) : Infinity
+    ),
+    document.builtins.today.kind === "ok" ? view.registry.calendar.nextMidnight(at * 1e3) / 1e3 : Infinity
+  ) : at;
   return {
+    sample: sample && projectedUntil > at ? (instant) => {
+      if (instant < at || instant >= projectedUntil) return void 0;
+      const next3 = sample(instant);
+      return next3 && {
+        nextChange: Math.min(next3.nextChange, projectedUntil),
+        rows: rowsInClickMode(next3.rows, mode)
+      };
+    } : void 0,
     drawn: {
       body,
       // What the body drew as not answered yet, and the document it drew
@@ -124866,7 +124940,7 @@ init_globals();
 
 // src/bar-window/layout-facts.ts
 init_globals();
-var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}";
+var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}|#{?pane_floating_flag,#{pane-border-lines},}";
 var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
 
 // src/daemon/tmux-observer-hooks.ts

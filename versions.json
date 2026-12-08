@@ -4,15 +4,22 @@
     {
       "version": "pr-1067",
       "ref": "refs/pull/1067/merge",
-      "sha": "7d608e042db0beba575ff2721c8e2904aa061212",
-      "timestamp": "2026-12-08T18:12:53.975Z",
+      "sha": "e61446536a3d3f03441360376e6572411a597e50",
+      "timestamp": "2026-12-08T20:28:59.630Z",
       "commits": [
         {
-          "sha": "7d608e042db0beba575ff2721c8e2904aa061212",
+          "sha": "e61446536a3d3f03441360376e6572411a597e50",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T18:11:29Z",
-          "message": "Merge 0c4770d80e773bf1a6a09ce519aad31a09068fbf into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+          "timestamp": "2026-12-08T20:27:45Z",
+          "message": "Merge cbf41fe777731c8670e7e56a5c4ad34bd00b4972 into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+        },
+        {
+          "sha": "cbf41fe777731c8670e7e56a5c4ad34bd00b4972",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T13:27:40-07:00",
+          "message": "Paint a live WebKit wheel without delivering animation frames (#1069)\n\n* Paint the live WebKit wheel on retained glyphs and hit targets\n\n* Preserve real panel and tmux observations when the wheel fixture times out\n\n* Follow reserved window tiles in both tmux layout formats\n\n* Yield the native panel to floating tmux panes covering its inset\n\n* Wait for complete renderer counters around the wheel measurement\n\n* Observe three actual wheel paints and retain the fixed-window cadence\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         },
         {
           "sha": "0c4770d80e773bf1a6a09ce519aad31a09068fbf",
