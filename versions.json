@@ -4,15 +4,22 @@
     {
       "version": "pr-1054",
       "ref": "refs/pull/1054/merge",
-      "sha": "fb64cb6c06cf1eb179ee325c20f20547a0d76e42",
-      "timestamp": "2026-12-08T04:48:34.574Z",
+      "sha": "c381b77fc58d636c9ab0378e98693ed7bf898140",
+      "timestamp": "2026-12-08T04:57:34.083Z",
       "commits": [
         {
-          "sha": "fb64cb6c06cf1eb179ee325c20f20547a0d76e42",
+          "sha": "c381b77fc58d636c9ab0378e98693ed7bf898140",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T04:47:26Z",
-          "message": "Merge c1926c747671699ddf9d864f927a19c84b8da47f into 7aef137a618ee043fdf43aaac1a02eb9734077ab\n"
+          "timestamp": "2026-12-08T04:56:18Z",
+          "message": "Merge 3d94ed18e9628587bcb991a6e77075ece1ed259b into 7aef137a618ee043fdf43aaac1a02eb9734077ab\n"
+        },
+        {
+          "sha": "3d94ed18e9628587bcb991a6e77075ece1ed259b",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:56:06-07:00",
+          "message": "fix: the parse worker's code is baked in without replacement patterns, and its failure notes say it fails only the window it died on\n"
         },
         {
           "sha": "c1926c747671699ddf9d864f927a19c84b8da47f",
