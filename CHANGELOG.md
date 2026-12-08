@@ -1,3 +1,9 @@
+## [1.267.0](https://github.com/promptctl/cc-candybar/compare/v1.266.0...v1.267.0) (2026-12-08)
+
+### Features
+
+* a session's state is the host's, so any renderer that starts is handed it ([#1052](https://github.com/promptctl/cc-candybar/issues/1052)) ([fea06b4](https://github.com/promptctl/cc-candybar/commit/fea06b44eaec89c7d7f2e106209416944042e14a))
+
 ## [1.266.0](https://github.com/promptctl/cc-candybar/compare/v1.265.0...v1.266.0) (2026-12-08)
 
 ### Features
