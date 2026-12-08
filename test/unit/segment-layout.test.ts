@@ -372,12 +372,12 @@ describe("baseStyle on the merged cell", () => {
 
 describe("truncation preserves per-character styling through the cut", () => {
   function heterogeneousCell(): RichText {
-    const r = new RichText("hello world", {
+    let r = new RichText("hello world", {
       style: new Style({ bgcolor: "blue", color: "white" }),
       end: "",
       overflow: "ignore",
     });
-    r.stylize("red", 6, 11); // "world" is red
+    r = r.stylize("red", 6, 11); // "world" is red
     return r;
   }
 

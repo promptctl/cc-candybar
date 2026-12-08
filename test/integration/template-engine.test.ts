@@ -611,9 +611,9 @@ describe("native rich includes", () => {
   });
 
   test("nested transforms retain original UTF-16 ranges, directional controls and paint", () => {
-    const piece = new RichText("[[\u2067אבג\u2069 🌙]]");
+    let piece = new RichText("[[\u2067אבג\u2069 🌙]]");
     const look = Style.parse("not bold #ff000080 link https://example.org/");
-    piece.stylize(look, 4, 5);
+    piece = piece.stylize(look, 4, 5);
     const template = createCcCandybarEngine(TEST_ENGINE).parse(
       '{{ define "inner" }}{{ .piece }}{{ end }}{{ define "outer" }}{{ include "inner" . }}{{ end }}' +
       '{{ $value := include "outer" . | trimPrefix "[[" | trimSuffix "]]" }}{{ $value }}',

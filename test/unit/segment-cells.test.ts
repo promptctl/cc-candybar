@@ -212,6 +212,13 @@ describe("fragmentsToCells — direct fragment input", () => {
     expect(style.bold).toBe(true);
   });
 
+  test("fractional ASCII span boundaries style the complete cell between them", () => {
+    const text = new RichText("abc", { end: "" }).stylize("red", 0.5, 1.5);
+    const runs = renderCells([text]);
+    expect(plainOf(runs)).toBe("abc");
+    expect(plainOf(runs.filter(run => run.fg === "color(1)"))).toBe("b");
+  });
+
   test("plain run preserves a styled fragment's fg in rendered output", () => {
     const cells = fragmentsToCells([
       new RichText("status: "),
@@ -257,8 +264,8 @@ describe("fragmentsToCells — direct fragment input", () => {
     // Build a RichText carrying a link (so it becomes a cell) with a span
     // that has both fg (red) and bgcolor (blue). The StripCell must be
     // constructed without throwing — i.e., we strip bgcolor from part styles.
-    const rt = new RichText("hello", { style: "link http://x" });
-    rt.stylize("red on blue"); // stylize(style, start?, end?)
+    let rt = new RichText("hello", { style: "link http://x" });
+    rt = rt.stylize("red on blue"); // stylize(style, start?, end?)
     const cells = fragmentsToCells([rt]);
     expect(cells).toHaveLength(1);
     expect(resolvedStyle(cells[0]!.style).link).toBe("http://x");

@@ -300,7 +300,7 @@ export interface NodeRenderCtx {
   readonly region: Region;
   // Each rendered segment's cells, by placement id, as the draw returns them
   // (`DrawnFrame.segments`).
-  readonly segments: Map<string, readonly RichText[]>;
+  readonly segments: Map<string, readonly LaidCell[]>;
   // [LAW:no-silent-failure] A placement that could not draw: its ⚠ cell shows
   // one line of the message, and this reports the whole of it as the draw's
   // `segment` warning in the bar's diagnostics.
@@ -355,6 +355,7 @@ export interface NodeRenderCtx {
   // A source whose value this frame drew as not answered yet, and what it is
   // pending for.
   waited(read: PendingRead): void;
+  fittedText(cell: LaidCell): RichText;
   wrappedWidths(cell: LaidCell): readonly number[] | undefined;
   // The styles the placement's region deals it in `palette`, its authored
   // colours unread.
@@ -387,8 +388,16 @@ export function returnedBy(
 
 // One row a placement leaving the bar replays of what it last drew: each cell
 // as it was drawn, with nothing to click (`heldCell`).
-export function heldLine(line: RenderedLine): RenderedLine {
-  return { ...line, cells: line.cells.map(heldCell) };
+export function heldLine(
+  line: RenderedLine,
+  sizes?: ReadonlyMap<LaidCell, RichText>,
+): RenderedLine {
+  return {
+    ...line,
+    cells: line.cells.map((cell) =>
+      heldCell({ ...cell, text: sizes?.get(cell) ?? cell.text }),
+    ),
+  };
 }
 
 // [LAW:types-are-the-program] Every Style a segment can wear, resolved at
@@ -961,13 +970,10 @@ function drawSegment(
     // the body it led (none when the body laid no row) — a risen trigger's
     // row among them. A disclosure body's cells belong to the
     // segments in it, each of which sinks its own.
-    ctx.segments.set(
-      node.placement.id,
-      [
-        ...laidLines.flatMap((line) => line.cells),
-        ...bodyLines.flatMap(leadOf),
-      ].flatMap(cellParts),
-    );
+    ctx.segments.set(node.placement.id, [
+      ...laidLines.flatMap((line) => line.cells),
+      ...bodyLines.flatMap(leadOf),
+    ]);
     // Below row 0 every line is a drop: menu bands first (template order),
     // then the disclosure body, in the order they hang under the trigger.
     return [...laidLines, ...ledBody];
@@ -1113,8 +1119,7 @@ function waitingRows(
     style,
   );
   // [LAW:one-source-of-truth] The shape it drew, cell for cell: each laid
-  // cell's content — padding included, fill grown in place, measured once its
-  // row serialized — is the width `applySegmentLayout` sizes content to, beside
+  // cell's fitted content, including padding and its share of the row, is the width `applySegmentLayout` sizes content to, beside
   // the lead and trail it lays around it. One that drew no row of its own — a
   // trigger whose row rose to lead the body it opens `above` — stands as one
   // cell, as in a cold view, so it still leads that body.
@@ -1128,7 +1133,11 @@ function waitingRows(
       cells: cells.flatMap((previous, i) => {
         const first = nth === 0 && i === 0;
         const widths = previous && ctx.wrappedWidths(previous);
-        const width = widths ? "auto" : (previous?.text.cellLength ?? "auto");
+        const width = widths
+          ? "auto"
+          : previous
+            ? ctx.fittedText(previous).cellLength
+            : "auto";
         const laid = applySegmentLayout(
           fragmentsToCells([new RichText(first ? LOADING_GLYPH : " ")], style),
           {

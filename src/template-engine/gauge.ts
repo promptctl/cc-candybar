@@ -52,9 +52,7 @@ export function renderGauge(spec: GaugeSpec): RichText {
     );
   }
   const gauge = RichText.fromFragments(cells);
-  gauge.end = "";
-  gauge.overflow = "ignore";
-  return gauge;
+  return gauge.withFormat({ overflow: "ignore", end: "" });
 }
 
 // [LAW:no-silent-failure] A non-finite or non-positive maximum has no gauge to

@@ -23,7 +23,12 @@
 import { disposeSymbol } from "../utils/dispose-symbol.js";
 import type { PlacedSegment } from "../dsl/node-registry.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
-import { RichText, Style, type Palette } from "@promptctl/rich-js";
+import {
+  RichText,
+  RichTextBuilder,
+  Style,
+  type Palette,
+} from "@promptctl/rich-js";
 import type { FuncMap, Template } from "@promptctl/go-template-js";
 import type { VariableStore } from "../var-system/store.js";
 import type { SourceRegistry } from "../var-system/sources.js";
@@ -970,9 +975,7 @@ export function linkFragment(
   const rt = new RichText(text, {
     style: Style.combine([base, markStyle(active, link)]),
   });
-  rt.overflow = "ignore";
-  rt.end = "";
-  return rt;
+  return rt.withFormat({ overflow: "ignore", end: "" });
 }
 
 // [LAW:one-source-of-truth] The same link, laid into a cell already drawn:
@@ -986,7 +989,9 @@ export function linkOver(
   current = false,
 ): RichText {
   const link = markStyle(current ? true : undefined, target);
-  const linked = new RichText(cell.plain, {
+  const linked = new RichTextBuilder(cell.plain, {
+    end: "",
+    overflow: "ignore",
     style: Style.combine([resolvedStyle(cell.style), link]),
   });
   for (const span of cell.spans) {
@@ -996,9 +1001,7 @@ export function linkOver(
       span.end,
     );
   }
-  linked.overflow = "ignore";
-  linked.end = "";
-  return linked;
+  return linked.finish();
 }
 
 // [LAW:one-source-of-truth] THE "unknown current counts as the first member"

@@ -18,7 +18,7 @@ import {
 // the input values (kind discriminators, layout length, palette presence)
 // govern output, not whether operations run.
 
-import type { LaidCell } from "../template-engine/layout.js";
+import { cellParts, type LaidCell } from "../template-engine/layout.js";
 import { type RegionalSettings } from "../utils/region.js";
 import { sha256Text } from "../utils/sha256.js";
 import type { ColorDepth, RichText } from "@promptctl/rich-js";
@@ -61,11 +61,11 @@ import type { JsonValue, PendingRead } from "../var-system/types.js";
 import type { PendingWhy } from "../utils/outcome.js";
 import {
   type BuildLineOptions,
-  drawStripCells,
+  drawPreparedStrip,
   stripChromeCols,
   stripSeamCols,
 } from "../render/strip.js";
-import { fitRow } from "../render/fill.js";
+import { fittedRow, type FittedRow } from "../render/fill.js";
 import type { Frame } from "../render/frame.js";
 import {
   wornBy,
@@ -1170,6 +1170,8 @@ function segmentsUnder(node: CompiledNode): CompiledSegmentNode[] {
 
 type LayoutRecord = FrameRecord<RenderedLine> & {
   readonly strip: BuildLineOptions;
+  readonly fitted: ReadonlyMap<string, FittedRow>;
+  readonly sizes: ReadonlyMap<LaidCell, RichText>;
   readonly wrapped: ReadonlyMap<LaidCell, readonly number[]>;
 };
 
@@ -1341,7 +1343,7 @@ export function drawDsl(
   const warn = (warning: RenderWarning): void => void warnings.push(warning);
   // The settings of each placement the walk draws.
   const drawnSlots: PlacementRow[] = [];
-  const segments = new Map<string, readonly RichText[]>();
+  const segmentCells = new Map<string, readonly LaidCell[]>();
   // [LAW:one-source-of-truth] The session's animation clock, read once at the
   // render's instant: its templates' `frames` run through this timeline, and
   // the effects below through the same one (brandon-menus-sjhy.nt2). It runs
@@ -1403,6 +1405,8 @@ export function drawDsl(
   const previous = selection.record;
   const last = recordFrom(previous ?? null, source);
   const wrapped = new Map<LaidCell, readonly number[]>();
+  const fitted = new Map<string, FittedRow>();
+  const sizes = new Map<LaidCell, RichText>();
   // Only fitted geometry can survive a state write. Hidden placements and
   // transitions still follow the revision that produced them.
   const priorLayout =
@@ -1478,7 +1482,7 @@ export function drawDsl(
       source,
       last,
       returned: returnedBy,
-      hold: heldLine,
+      hold: (line) => heldLine(line, previous?.sizes),
     },
     flash,
   );
@@ -1526,7 +1530,7 @@ export function drawDsl(
       gate,
       padding: drawOpts.padding,
       region,
-      segments,
+      segments: segmentCells,
       brokenPlacement: (placement, message) =>
         warn({
           kind: "segment",
@@ -1573,6 +1577,7 @@ export function drawDsl(
           : undefined;
       },
       wrappedWidths: (cell) => priorLayout?.wrapped.get(cell),
+      fittedText: (cell) => priorLayout?.sizes.get(cell) ?? cell.text,
       waited: ({ variable, why }) => waited.set(variable, why),
       decorations: (node, palette) =>
         decoratedStyles(
@@ -1613,14 +1618,31 @@ export function drawDsl(
     // Its items are what the strip stamps their cells with, each beside the
     // effect its cell demands.
     .map((line) => {
-      const items = fitRow(line.cells, drawOpts, wrapped);
+      const row = fittedRow(
+        line.cells,
+        drawOpts,
+        priorLayout?.strip.colorCompatibility === drawOpts.colorCompatibility
+          ? priorLayout.fitted.get(line.row)
+          : undefined,
+      );
+      fitted.set(line.row, row);
+      row.cells.forEach((cell, i) => {
+        const size = row.sized.get(cell);
+        if (size) sizes.set(line.cells[i]!, size);
+        const widths = row.wrapped.get(cell);
+        if (widths) wrapped.set(line.cells[i]!, widths);
+      });
+      const items = row.owners.map((owner, i) => ({
+        owner,
+        placement: line.cells[row.origins[i]!]!.placement,
+      }));
       // At the root, a `deeper` line is one an open menu added.
       const kind: RowKind = line.band === "deeper" ? "menu" : "bar";
       return {
         kind,
         cellBreaks: items.length - line.cells.length,
-        ...drawStripCells(
-          items.map((item) => item.owner),
+        ...drawPreparedStrip(
+          row.strip,
           drawOpts,
           motion.row(line.row, kind, items),
         ),
@@ -1628,7 +1650,13 @@ export function drawDsl(
     });
   const left = motion.memory();
   const memory = {
-    record: { ...record.record(left.passages), strip: drawOpts, wrapped },
+    record: {
+      ...record.record(left.passages),
+      strip: drawOpts,
+      wrapped,
+      fitted,
+      sizes,
+    },
     motion: left.motion,
   };
   // What the frame arms under the settings in force, drawn or not: a menu this
@@ -1726,7 +1754,14 @@ export function drawDsl(
     waited: pendingReads,
     memory,
     warnings,
-    segments,
+    segments: new Map(
+      Array.from(segmentCells, ([id, cells]) => [
+        id,
+        cells.flatMap((cell) =>
+          cellParts({ ...cell, text: sizes.get(cell) ?? cell.text }),
+        ),
+      ]),
+    ),
     evaluated: parts.evaluated - evaluatedBefore,
     cellBreaks: rendered.reduce((sum, row) => sum + row.cellBreaks, 0),
     rules,

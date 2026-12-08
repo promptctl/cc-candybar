@@ -2190,9 +2190,11 @@ rule there could never be evaluated.
 `globals.effect` selects the loops that colour the whole bar. Join loop names
 with `+` to run them together. They paint in the order written, each over the
 ones before it. For example, `wheel+shimmer` turns each segment's hue at a
-pace set by its position while a band of light crosses the row. The other
-loops are `pulse` (a slow breath) and `sparkle` (short lit strokes). The
-default, `none`, leaves the bar still.
+pace set by its position while a band of light crosses the row. `pulse` makes
+the row breathe and `sparkle` adds short lit strokes. `tide` sends a wave of
+light in from the edge, `ember` moves a hot spot across a low glow, and
+`dapple` drifts soft pools of light along the row. The default, `none`,
+leaves the bar still.
 
 Open `✨ effect` under `🎨 look` to see which loops are on, each numbered by
 the order it paints in. Click a loop to switch it on or off. A loop switched
@@ -2223,7 +2225,7 @@ An unknown loop in a literal selection is a load error.
 ```
 
 ```error
-globals.effect must be "none" or distinct loop names joined by "+", applied in the order written (loop names: shimmer, pulse, sparkle, wheel) or a template, got "wheel+glitter"
+globals.effect must be "none" or distinct loop names joined by "+", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple) or a template, got "wheel+glitter"
 ```
 
 The effects are slow by design, tuned for Claude Code's fastest statusline

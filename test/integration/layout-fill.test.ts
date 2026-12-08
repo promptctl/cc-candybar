@@ -30,7 +30,7 @@ import {
   Style,
 } from "@promptctl/rich-js";
 
-import { fitRow } from "../../src/render/fill";
+import { fitRow, fittedRow } from "../../src/render/fill";
 import { drawStripCells } from "../../src/render/strip";
 import type { CellSizing, LaidCell } from "../../src/template-engine/layout";
 import type { BuildLineOptions } from "../../src/render/strip";
@@ -107,12 +107,14 @@ describe("a fill segment absorbs the row's leftover width", () => {
   test("the fill cell grows, and every other cell keeps its natural width", () => {
     const before = [fixed("left"), fill("mid"), fixed("right")];
     const natural = before.map((c) => c.text.cellLength);
+    const items = fitRow(before, opts({width: 40}));
     const lines = serialize(before, opts({ width: 40 }));
     expect(lines).toHaveLength(1);
     // The fixed cells are untouched; only the marked one moved.
     expect(before[0]!.text.cellLength).toBe(natural[0]);
     expect(before[2]!.text.cellLength).toBe(natural[2]);
-    expect(before[1]!.text.cellLength).toBeGreaterThan(natural[1]!);
+    expect(items[1]!.owner.cellLength).toBeGreaterThan(natural[1]!);
+    expect(before[1]!.text.cellLength).toBe(natural[1]);
   });
 
   // Two fills split the remainder, and the row still lands exactly — the
@@ -122,10 +124,10 @@ describe("a fill segment absorbs the row's leftover width", () => {
       const cells = [fixed("a"), fill("x"), fixed("b"), fill("y")];
       const lines = serialize(cells, opts({ width }));
       expect(cellLen(lines[0]!)).toBe(width);
-      const [, first, , second] = cells;
+      const [, first, , second] = fitRow(cells, opts({ width }));
       // Split evenly to within the one-column remainder.
       expect(
-        Math.abs(first!.text.cellLength - second!.text.cellLength),
+        Math.abs(first!.owner.cellLength - second!.owner.cellLength),
       ).toBeLessThanOrEqual(1);
     }
   });
@@ -181,6 +183,18 @@ describe("a fill segment absorbs the row's leftover width", () => {
     expect(cell.text.cellLength).toBe(natural);
   });
 
+  test("reuses a fitted strip and its owners across frames and replaces them on a style or text edit", () => {
+    const options = opts();
+    const original = fittedRow([fixed("left"), fill("middle")], options);
+    const same = fittedRow([fixed("left"), fill("middle")], options, original);
+    expect(same.strip).toBe(original.strip);
+    expect(same.owners[1]).toBe(original.owners[1]);
+    const changed = fixed("left");
+    const styled = { ...changed, text: changed.text.stylize("red") };
+    expect(fittedRow([styled, fill("middle")], options, same).strip).not.toBe(same.strip);
+    expect(fittedRow([fixed("new"), fill("middle")], options, same).strip).not.toBe(same.strip);
+  });
+
   test("a row with no fill serializes its cells untouched", () => {
     const cells = [fixed("left"), fixed("right")];
     const out = fitRow(cells, opts());
@@ -231,19 +245,19 @@ describe("a cell wider than a line wraps across lines", () => {
   });
 
   test("a soft hyphen taken at a break is the styled glyph rich-js drew", () => {
-    const cell = painted("aaaa\u00adbbbb cccc");
+    const base = painted("aaaa\u00adbbbb cccc");
     const link = new Style({ link: "cc-candybar://word" });
-    cell.text.stylize(link, 0, 9);
+    const cell = { ...base, text: base.text.stylize(link, 0, 9) };
     const pieces = fitRow([cell], opts({ width: 8 }));
     expect(pieces[0]!.owner.plain).toBe("aaaa-");
     expect(pieces[1]!.owner.spans.some(({ style }) => style === link)).toBe(true);
   });
 
   test("a control's link stays on the control, and every piece keeps the cell's ground", () => {
-    const cell = painted(SENTENCE);
+    const base = painted(SENTENCE);
     const at = SENTENCE.indexOf("▸");
     const link = new Style({ link: "cc-candybar://arrow" });
-    cell.text.stylize(link, at, at + 1);
+    const cell = { ...base, text: base.text.stylize(link, at, at + 1) };
     const items = fitRow([cell], opts({ width: 30 }));
     const holding = items.filter(({ owner }) =>
       owner.spans.some(({ style }) => style === link),
@@ -339,9 +353,9 @@ describe("a cell wider than a line wraps across lines", () => {
   });
 
   test("a pending continuation keeps its current control link on its last piece", () => {
-    const trail = new RichText("✕ ");
+    let trail = new RichText("✕ ");
     const link = new Style({ link: "cc-candybar://remove" });
-    trail.stylize(link, 0, 1);
+    trail = trail.stylize(link, 0, 1);
     const pending = { ...painted(" … "), trail, pendingWidths: [6, 7] };
     const pieces = fitRow([pending], opts({ width: 10 }));
     expect(pieces.map(({ owner }) => owner.plain)).toEqual([" …    ", "     ✕ "]);
@@ -350,9 +364,9 @@ describe("a cell wider than a line wraps across lines", () => {
   });
 
   test("a wide clickable suffix fits from the trailing edge of its pending footprint", () => {
-    const trail = new RichText("界界X");
+    let trail = new RichText("界界X");
     const link = new Style({ link: "cc-candybar://last" });
-    trail.stylize(link, 2, 3);
+    trail = trail.stylize(link, 2, 3);
     const options = opts({ width: 6, padding: 1 });
     const ready = fitRow([{ ...painted("aaaaaaaa"), trail }], options);
     const widths = ready.map(({ owner }) => owner.cellLength);
@@ -363,9 +377,9 @@ describe("a cell wider than a line wraps across lines", () => {
   });
 
   test("current controls can outgrow the held widths without losing a hit target", () => {
-    const trail = new RichText("new control");
+    let trail = new RichText("new control");
     const link = new Style({ link: "cc-candybar://new" });
-    trail.stylize(link, 4, 11);
+    trail = trail.stylize(link, 4, 11);
     const pieces = fitRow([{ ...painted("…"), trail, pendingWidths: [3, 3] }], opts({ width: 10 }));
     expect(pieces.map(({ owner }) => owner.plain).join("").replace(/ /g, "")).toBe("…newcontrol");
     expect(pieces.some(({ owner }) => owner.spans.some(({ style }) => style === link))).toBe(true);
@@ -387,8 +401,8 @@ describe("a cell wider than a line wraps across lines", () => {
   });
 
   test("a cell painted only at its head keeps the line it fits", () => {
-    const cell = fixed(`z yyyyyyy ${"x".repeat(19)}`);
-    cell.text.stylize(new Style({ bgcolor: "#445566" }), 0, 1);
+    const base = fixed(`z yyyyyyy ${"x".repeat(19)}`);
+    const cell = { ...base, text: base.text.stylize(new Style({ bgcolor: "#445566" }), 0, 1) };
     const [only, ...rest] = fitRow([cell], opts({ width: 30 }));
     expect(only!.owner).toBe(cell.text);
     expect(rest).toEqual([]);
@@ -397,8 +411,8 @@ describe("a cell wider than a line wraps across lines", () => {
   test.each([["right"], ["center"]] as const)(
     "padding %s of a cell spends no row on itself",
     (justify) => {
-      const cell = painted("abc");
-      cell.text.align(justify, 100);
+      const base = painted("abc");
+      const cell = { ...base, text: base.text.align(justify, 100) };
       const lines = serialize([cell], opts({ width: 30 }));
       expect(lines.map(squeezed)).toEqual(["abc"]);
     },
@@ -456,7 +470,7 @@ describe("a fill segment fills wherever the walk places it", () => {
       new SessionState(),
     );
     const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
-    const { frame: out, warnings } = drawPayload(
+    const { frame: out, warnings, segments } = drawPayload(
       config,
       compiled,
       store,
@@ -467,7 +481,12 @@ describe("a fill segment fills wherever the walk places it", () => {
     );
     registry.dispose();
     expect(segmentErrorsOf(warnings)).toEqual([]);
-    return textOf(out).split("\n");
+    const debug = segments.get("wide")!.map(part => part.plain).join("");
+    const lines = textOf(out).split("\n");
+    expect(debug.trim()).toBe("fill");
+    expect(debug.length).toBeGreaterThan(" fill ".length);
+    expect(lines.find(line => line.includes("fill"))).toContain(debug);
+    return lines;
   };
   const filled = (lines: string[]) =>
     lines

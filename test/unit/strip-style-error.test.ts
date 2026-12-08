@@ -6,8 +6,8 @@ import { renderStripCells } from "../../src/render/strip";
 // inner span fails as loudly as a fragment's own style does in the splitter.
 describe("strip draw: an unresolvable style is loud", () => {
   it("throws on a span styled with a name the theme lacks", () => {
-    const cell = new RichText("ab");
-    cell.stylize("no-such-theme-style", 0, 1);
+    let cell = new RichText("ab");
+    cell = cell.stylize("no-such-theme-style", 0, 1);
     expect(() =>
       renderStripCells([cell], {
         endcaps: "plain",

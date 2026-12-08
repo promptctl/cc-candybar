@@ -271,16 +271,30 @@ export function drawStripCells(
   options: BuildLineOptions,
   motion: RowMotion = STILL,
 ): DrawnRow {
-  if (cells.length === 0) return { lines: [[]], nextChange: Infinity };
+  return drawPreparedStrip(prepareStrip(cells, options), options, motion);
+}
+
+export function prepareStrip(
+  cells: readonly RichText[],
+  options: BuildLineOptions,
+): Renderable | null {
+  if (cells.length === 0) return null;
   const joiner = pickJoiner(options.endcaps, options.separator);
-  const flex = Number.isFinite(lineWidth(options));
-  const drawn = {
-    colorSystem: options.colorCompatibility,
-    ...(flex ? { width: options.width } : {}),
-  };
-  const strip = flex
+  return Number.isFinite(lineWidth(options))
     ? new FlexStrip([...cells], { separator: joiner })
     : new Strip([...cells], joiner);
+}
+
+export function drawPreparedStrip(
+  strip: Renderable | null,
+  options: BuildLineOptions,
+  motion: RowMotion,
+): DrawnRow {
+  if (!strip) return { lines: [[]], nextChange: Infinity };
+  const drawn = {
+    colorSystem: options.colorCompatibility,
+    ...(Number.isFinite(lineWidth(options)) ? { width: options.width } : {}),
+  };
   // [LAW:single-enforcer] An effect wraps the whole composed strip, here, so a
   // powerline seam's ink — its left cell's fill — moves with that cell. The
   // effect reads the row's width off the frame it draws.

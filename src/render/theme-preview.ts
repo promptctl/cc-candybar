@@ -143,9 +143,7 @@ export function renderThemePreview(
   const preview = RichText.fromFragments(
     rows.flatMap((row, i) => (i === 0 ? row : [new RichText("\n"), ...row])),
   );
-  preview.overflow = "ignore";
-  preview.end = "";
-  return preview;
+  return preview.withFormat({ overflow: "ignore", end: "" });
 }
 
 export function themePreviewFuncs(
