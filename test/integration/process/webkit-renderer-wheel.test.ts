@@ -299,36 +299,32 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
     };
     await recordVisibleFrames("visible.jsonl");
     let pixelError: number;
-    await show("opener.wheelFreeze.active=true; return true");
+    await show(
+      "opener.wheelFreeze.active=true; await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))); return true",
+    );
     try {
       await probe(marker, "", "painted");
-      await show(`const bar=document.querySelector("main"), ref=bar.cloneNode(false);
-            ref.className=""; ref.id="reference";ref.style.position="absolute";ref.style.inset="0";ref.style.zIndex="10";
-            for(const row of opener.wheelFreeze.rows){
-              const line=document.createElement("div");line.className="row";
-              for(const run of row.runs){
-                const span=document.createElement("span");span.textContent=run.text;
-                const attrs=run.attrs??[], reverse=attrs.includes("reverse");
-                span.className=attrs.join(" ");span.style.color=reverse?(run.bg??"Canvas"):(run.fg??"CanvasText");
-                span.style.backgroundColor=reverse?(run.fg??"CanvasText"):(run.bg??"transparent");
-                span.style.textDecorationLine=[run.underline&&"underline",attrs.includes("strike")&&"line-through",attrs.includes("overline")&&"overline"].filter(Boolean).join(" ");
-                if(run.underline) {span.style.textDecorationStyle=({single:"solid",curly:"wavy"})[run.underline]??run.underline;span.style.textDecorationColor=run.underlineColor??"";}
-                line.append(span);
-              }
-              ref.append(line);
-            }
-            document.body.append(ref);return !!ref.clientHeight;`);
+      const observedRows = await show(
+        `window.wheelReference=opener.CandybarGlyphFixture.reference(document.querySelector("main"),opener.wheelFreeze.rows);return wheelReference.observed`,
+      );
       pixelError = (await probe(marker, "", "reference")) as number;
-      expect(pixelError).toBeLessThan(0.01);
-      if (trace)
+      for (const destination of [trace, metrics]) {
+        if (!destination) continue;
+        fs.mkdirSync(destination, { recursive: true });
+        fs.writeFileSync(
+          path.join(destination, "wheel-reference.json"),
+          JSON.stringify({ meanRgbError: pixelError, rows: observedRows }),
+        );
         for (const name of ["painted", "reference"])
           fs.copyFileSync(
             path.join(assets, name + ".png"),
-            path.join(trace, name + ".png"),
+            path.join(destination, name + ".png"),
           );
+      }
+      expect(pixelError).toBeLessThan(0.01);
     } finally {
       await show(
-        "document.querySelector('#reference')?.remove();opener.wheelFreeze.active=false;return true",
+        "window.wheelReference?.close();opener.wheelFreeze.active=false;return true",
       );
     }
     expect(observed.end.samples - observed.start.samples).toBeGreaterThan(2);

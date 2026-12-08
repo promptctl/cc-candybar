@@ -36,12 +36,14 @@ main {
   background-size: var(--palette-size);
 }
 .painted [data-run] {
-  display: inline-block;
-  width: var(--palette-width);
   background-color: transparent !important;
   background-image: -webkit-canvas(candybar-paper);
 }
+/* Reserve the measured advance inside the run. Its inline background keeps
+ * the font's text box, including the normal gap between rows. */
 .painted .paint-ink {
+  display: inline-block;
+  width: var(--palette-width);
   background-image: -webkit-canvas(candybar-ink);
   -webkit-background-clip: text;
   background-clip: text;

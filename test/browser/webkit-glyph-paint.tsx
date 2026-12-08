@@ -73,3 +73,30 @@ export function mount(doc: Document, initial: PanelPaint) {
     },
   };
 }
+
+// [LAW:one-source-of-truth] Compare a frozen paint to the production styled
+// rows at that same instant, in the same document and measured font.
+export function reference(source: HTMLElement, rows: PanelPaint["rows"]) {
+  const copy = source.cloneNode(false) as HTMLElement;
+  copy.className = "";
+  Object.assign(copy.style, { position: "absolute", inset: "0", zIndex: "10" });
+  source.ownerDocument.body.append(copy);
+  const root = createRoot(copy);
+  flushSync(() => root.render(<FrameRows rows={rows} />));
+  const geometry = (bar: HTMLElement) =>
+    [...bar.children].map((row) => ({
+      height: row.getBoundingClientRect().height,
+      runs: [...row.children].map((run) => ({
+        text: run.textContent,
+        x: run.getBoundingClientRect().x,
+        width: run.getBoundingClientRect().width,
+      })),
+    }));
+  return {
+    observed: { painted: geometry(source), reference: geometry(copy) },
+    close() {
+      root.unmount();
+      copy.remove();
+    },
+  };
+}
