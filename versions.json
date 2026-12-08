@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1053",
+      "ref": "refs/pull/1053/merge",
+      "sha": "25562baa069f438f5431b8b11b62204394293d9e",
+      "timestamp": "2026-12-08T04:19:12.221Z",
+      "commits": [
+        {
+          "sha": "25562baa069f438f5431b8b11b62204394293d9e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T04:17:49Z",
+          "message": "Merge 2081d873cc13f0f984b8866608dbb44574e14c86 into be595ba6e243c8bd849300f1bb88e93974ab766b\n"
+        },
+        {
+          "sha": "2081d873cc13f0f984b8866608dbb44574e14c86",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:17:37-07:00",
+          "message": "docs: harmony fans name a whole wheel only where the count divides 360, and colour memory names rich-js as the one name grammar\n"
+        },
+        {
+          "sha": "290c3c108871482d444530febad4e42a2e8364d5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:09:35-07:00",
+          "message": "test: a theme click and a style pick move a harmony hue as rich-js answers it, and a refused name warns with its rule\n"
+        },
+        {
+          "sha": "6c8423be1cb6262f5786fb60e83652f2671dfe08",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:02:26-07:00",
+          "message": "build: write the lockfile with pnpm 10, the version CI installs with\n"
+        },
+        {
+          "sha": "1c04233a8d6aa8c1d2fdaca7c6f0764a1da725d2",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:54:52-07:00",
+          "message": "feat: harmony hues of any theme hue are palette names a segment can use\n\nrich-js 0.33.0 answers <hue>-complement, <hue>-split-1|2 and <hue>-fan-<spread>-<count>-<n> (with the usual -darken/-lighten/-muted suffixes and text- prefix) from any palette, styled ones included. The bar resolves bg:, fg: and template colours through that one palette, so this moves the pins and the portable build's patch to 0.33.0, documents the names, and tests that bg: and {{ color }} draw the session's own theme and style.\n"
+        },
+        {
+          "sha": "656c64bd0b52a398ff66c8e5af477f034c1a5140",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:20:32-07:00",
+          "message": "build: rich-js 0.32.0, carrying the portable build's grapheme, output-target and wrap patch\n\nThe patch applies to 0.32.0's dist unchanged; the unit and worker tiers pass on it.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1052",
       "ref": "refs/pull/1052/merge",
       "sha": "0f484d914c934329809634da3276cab498aecf5a",
@@ -41,49 +91,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T20:03:35-07:00",
           "message": "feat: a session's state is the host's, so any renderer that starts is handed it\n\nEvery renderer reads and writes one set of files per session: the\nper-name profile files are gone, and the default renderer name differs in\nnothing but being the default. A session's menu visits (Back) and its open\nedit, with its unsaved changes and its own undo and Back steps, are now\nstored state the host keeps in the session's directory, handed in with the\nsession and drained back by each turn, so a renderer restart, a switch of\nengine or a daemon restart draws what the person had. A continued session\ncopies every store. The recording privacy check holds both to the rules\ntheir values have.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1053",
-      "ref": "refs/pull/1053/merge",
-      "sha": "ad51960d5c7a8ecc539bcfb42ca8adf814770a82",
-      "timestamp": "2026-12-08T04:11:22.157Z",
-      "commits": [
-        {
-          "sha": "ad51960d5c7a8ecc539bcfb42ca8adf814770a82",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T04:09:49Z",
-          "message": "Merge 290c3c108871482d444530febad4e42a2e8364d5 into be595ba6e243c8bd849300f1bb88e93974ab766b\n"
-        },
-        {
-          "sha": "290c3c108871482d444530febad4e42a2e8364d5",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:09:35-07:00",
-          "message": "test: a theme click and a style pick move a harmony hue as rich-js answers it, and a refused name warns with its rule\n"
-        },
-        {
-          "sha": "6c8423be1cb6262f5786fb60e83652f2671dfe08",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:02:26-07:00",
-          "message": "build: write the lockfile with pnpm 10, the version CI installs with\n"
-        },
-        {
-          "sha": "1c04233a8d6aa8c1d2fdaca7c6f0764a1da725d2",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:54:52-07:00",
-          "message": "feat: harmony hues of any theme hue are palette names a segment can use\n\nrich-js 0.33.0 answers <hue>-complement, <hue>-split-1|2 and <hue>-fan-<spread>-<count>-<n> (with the usual -darken/-lighten/-muted suffixes and text- prefix) from any palette, styled ones included. The bar resolves bg:, fg: and template colours through that one palette, so this moves the pins and the portable build's patch to 0.33.0, documents the names, and tests that bg: and {{ color }} draw the session's own theme and style.\n"
-        },
-        {
-          "sha": "656c64bd0b52a398ff66c8e5af477f034c1a5140",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:20:32-07:00",
-          "message": "build: rich-js 0.32.0, carrying the portable build's grapheme, output-target and wrap patch\n\nThe patch applies to 0.32.0's dist unchanged; the unit and worker tiers pass on it.\n"
         }
       ]
     },
