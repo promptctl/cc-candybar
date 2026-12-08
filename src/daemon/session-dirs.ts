@@ -40,6 +40,11 @@ export interface Wrote {
   readonly bytes: number;
 }
 
+// [LAW:one-source-of-truth] The layout of a root of session directories: a
+// session's directory is named by its id, directly under the root.
+export const sessionDirOf = (root: string, session: SessionId): string =>
+  path.join(root, session);
+
 // [LAW:locality-or-seam] One store's file across every session directory, as
 // its writer sees it: the read of every session (the session book's) or of
 // one, and the write of what changed, on the thread pool or before it
@@ -122,11 +127,11 @@ export class SessionDirs {
   ) {}
 
   dirOf(session: SessionId): string {
-    return path.join(this.root, session);
+    return sessionDirOf(this.root, session);
   }
 
   fileOf(session: SessionId, name: string): string {
-    return path.join(this.root, session, name);
+    return path.join(this.dirOf(session), name);
   }
 
   // [LAW:single-enforcer] The one way a session comes to be held, and the one

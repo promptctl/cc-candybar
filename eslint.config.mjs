@@ -217,11 +217,20 @@ export const moduleOwnership = {
         "stateDir",
         "cacheDir",
         "logPath",
-        "sessionsDir",
         "daemonRegistryDir",
         "watchProbeDir",
       ],
       "A daemon is handed its paths: take the value you are given.",
+    ),
+    // [LAW:single-enforcer] exception: a command run at a session's prompt
+    // asks the daemon nothing, so it finds the sessions' directory from its
+    // own shell (src/renderer-cli.ts). It puts the layer only into a session
+    // directory a daemon made there, and names the file it wrote.
+    named(
+      paths,
+      ["sessionsDir"],
+      "A daemon is handed its paths: take the value you are given. Only a command run in a Claude Code session reads the sessions' directory from its own environment.",
+      "src/renderer-cli.ts",
     ),
     named(
       paths,

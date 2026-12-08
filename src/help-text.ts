@@ -116,8 +116,9 @@ ${settingsByPlace()
   Anywhere the bar shows ${HELP_GLYPH_CLOSED}, clicking it reveals these same instructions
   in place. In edit mode: ${EDIT_MODE_HELP.join(", ")}.
 
-Renderers (one is chosen in the settings menu's ${RENDERER_PLACE}, or by
-globals.${RENDERER_SETTING} in a config file):
+Renderers (one is chosen in the settings menu's ${RENDERER_PLACE}, by
+\`cc-candybar NAME\` in a Claude Code session, or by globals.${RENDERER_SETTING}
+in a config file):
 ${RENDERER_NAMES.map((name) => `  ${name.padEnd(8)}${rendererLine(name)}`).join("\n")}
   ${ATTACH_LINE}, printed below.
   A choice the session cannot use yet is listed with what it needs:
@@ -126,6 +127,12 @@ ${RENDERER_NAMES.filter((name) => RENDERERS[name].needs !== "")
   .join("\n")}
 
 Subcommands:
+  ${RENDERER_NAMES.join("|").padEnd(25)}Set the renderer of the Claude Code session this
+                           runs in (\`! cndy web\` at its prompt), by writing
+                           globals.${RENDERER_SETTING} into that session's own
+                           config file, which its bar reads. Works over SSH,
+                           where the bar cannot be clicked, and with no
+                           daemon running.
   install [--force]        One-shot setup: stages the runtime (native render
                            binary + dist bundle) at a stable path, creates the
                            URL handler app + cc-candybar:// scheme (macOS), and

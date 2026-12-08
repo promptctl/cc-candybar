@@ -55,6 +55,7 @@ import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { writeAtomic } from "../../src/utils/atomic-write";
 import { valueOf } from "../../src/utils/logfmt";
 import { eventually, testChanges } from "../helpers/test-end";
+import { rendererPlan, sessionConfigFileOn } from "../../src/renderer-cli";
 
 jest.setTimeout(30_000);
 
@@ -322,6 +323,47 @@ describe("tmux panes follow effective display settings", () => {
       () => source.instance === null,
       "the next session's disabled bar pane setting",
     );
+  });
+
+  // `! cndy tmux` at a session's prompt: the command writes the session's own
+  // config layer and asks the daemon nothing, so what switches the bar is the
+  // daemon hearing that file.
+  test("cc-candybar tmux, then native, switches only the session it runs in", async () => {
+    const sid = "renderer-command";
+    const other = "renderer-command-other";
+    await renderIn(sid);
+    await renderIn(other);
+    const files = sessionConfigFileOn(hostOf(env));
+    // The command writes only into a directory the daemon made for the
+    // session, which its first draw's context write makes.
+    await eventually(
+      async () => existsSync(path.join(sessionsDir(hostOf(env)), sid)),
+      "the session's directory, made by its first draw",
+    );
+    const run = (renderer: Renderer) =>
+      rendererPlan(renderer, [], sid, files);
+    const heard = (what: string, held: () => boolean) =>
+      eventually(async () => {
+        poll.sweep();
+        await renderIn(sid);
+        await renderIn(other);
+        return held();
+      }, what);
+
+    expect(run("tmux").code).toBe(0);
+    await heard(
+      "the session's tmux pane, opened from its config file",
+      () => server(sid).instance !== null,
+    );
+    expect(server(sid).opened).toBe(1);
+    expect(server(other).opened).toBe(0);
+
+    expect(run("native").code).toBe(0);
+    await heard(
+      "the session's tmux pane, closed from its config file",
+      () => server(sid).instance === null,
+    );
+    expect(server(other).opened).toBe(0);
   });
 
   test("a hidden pane keeps its handoff and shows the cleared session on return", async () => {

@@ -106,15 +106,21 @@ function nativeNamesNodeLacks() {
   )();
   const node = memberSet(
     TS_ENTRY,
-    /const SUBCOMMANDS: [^=]+= \{[\s\S]*?\n\};/,
-    /^ {2}"?([a-z][a-z-]*)"?: async/gm,
+    /const SUBCOMMANDS = commandTable\(\n {2}\{[\s\S]*?\n {2}\},/,
+    /^ {4}"?([a-z][a-z-]*)"?: async/gm,
   )();
   const debug = memberSet(
     TS_DEBUG_TYPES,
     /export const DEBUG_WHATS = \[[^\]]+\]/,
     /"([a-z]+)"/g,
   )();
-  return reads.without(native, node, debug);
+  // Each renderer's name is a Node subcommand too, spread from its table.
+  const renderers = memberSet(
+    TS_LANES,
+    /export const RENDERERS = \{[\s\S]*?\n\} as const/,
+    /^ {2}([a-z]+): \{/gm,
+  )();
+  return reads.without(native, node, debug, renderers);
 }
 
 // A code is any upper-case literal in the block, on either side. A narrower

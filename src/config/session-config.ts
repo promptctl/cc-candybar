@@ -272,6 +272,33 @@ export function sessionConfigWith(
     : applied.text;
 }
 
+// [LAW:single-enforcer] The one edit of a layer by a writer of picks (a bar's
+// click, a command at the session's prompt): its text once it holds
+// `settings` over the picks it has, or why it cannot, for a layer that did
+// not read or a pick that is no value of its setting. Taking nothing is never
+// refused.
+export function sessionConfigTaking(
+  config: SessionConfig,
+  settings: ReadonlyArray<readonly [string, string]>,
+): { readonly text: string | null } | { readonly refused: string } {
+  if (settings.length === 0) return { text: config.text };
+  const refusal = refusalOf(config);
+  if (refusal !== null)
+    return {
+      refused: `this session's config cannot take a setting until it reads: ${refusal}`,
+    };
+  for (const [key, pick] of settings) {
+    const refused = refusedPick(key, pick);
+    if (refused !== null) return { refused };
+  }
+  return {
+    text: sessionConfigWith(
+      config,
+      settingPicksOf([...picksOf(config), ...settings]),
+    ),
+  };
+}
+
 // [LAW:single-enforcer] A bar's write of a layer, landed on the layer's file
 // as it stands: the settings the write moved, from the text it was written
 // from to the text it wrote, are put into the file's own, so a setting
