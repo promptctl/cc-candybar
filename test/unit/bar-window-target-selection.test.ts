@@ -17,6 +17,7 @@ test("one panel follows a visible attachment and retires only its unusable reser
   // Every tmux command the layout runs but its two reads changes the server.
   let writes = 0;
   let reservedRows = 0;
+  let clamp = false;
   let source: "live" | "dead" | "gone" = "live";
   const layout = new WindowLayout(
     {
@@ -57,7 +58,7 @@ test("one panel follows a visible attachment and retires only its unusable reser
               "list-panes",
               "-a",
               "-F",
-              paneColumns + "|#{==:#{pane_title}," + reservation.title + "}",
+              paneColumns + "|#{m:/bin/sh -c * " + reservation.title + " *,#{pane_start_command}}",
             ]);
             const height = reservedRows ? 23 - reservedRows : 24;
             const rows = ["%8|$1|@1|0|0|80|24|0|1|1|0"];
@@ -71,21 +72,19 @@ test("one panel follows a visible attachment and retires only its unusable reser
             break;
           }
           case "split-window":
-            expect(cmd!.slice(0, 12)).toEqual([
+            expect(cmd!.slice(0, 10)).toEqual([
               "split-window",
               "-d",
               "-v",
               "-l",
-              "2",
-              "-T",
-              reservation.title,
+              expect.stringMatching(/^(2|11)$/),
               "-t",
               "%0",
               "-P",
               "-F",
               "#{pane_id}",
             ]);
-            reservedRows = 2;
+            reservedRows = Number(cmd![4]);
             stdout = "%2\n";
             writes++;
             break;
@@ -95,12 +94,12 @@ test("one panel follows a visible attachment and retires only its unusable reser
               "-F",
               "-t",
               "%2",
-              `#{==:#{pane_title},${reservation.title}}`,
+              `#{m:/bin/sh -c * ${reservation.title} *,#{pane_start_command}}`,
             ]);
             if (cmd![5] === "kill-pane -t %2") reservedRows = 0;
             else {
-              expect(cmd![5]).toBe("resize-pane -y 23 -t %2");
-              reservedRows = 22; // The divider and source still occupy one row each.
+              expect(cmd![5]).toBe("resize-pane -y 11 -t %2");
+              reservedRows = clamp ? 10 : 11;
             }
             writes++;
             break;
@@ -131,18 +130,18 @@ test("one panel follows a visible attachment and retires only its unusable reser
     });
   visible(a);
   visible(b);
-  const locate = (placement: "inset" | "docked", preferred = a, rows = 2) =>
-    layout.locate(placement, rows, preferred, observations);
-  expect((await locate("docked")).selected).toEqual(a);
+  const locate = (preferred = a, rows = 2) =>
+    layout.locate(rows, preferred, observations);
+  expect((await locate()).selected).toEqual(a);
   hidden(a);
-  expect((await locate("docked")).selected).toEqual(b);
+  expect((await locate()).selected).toEqual(b);
   hidden(b);
-  const neither = await locate("docked", b);
+  const neither = await locate(b);
   expect(neither.selected).toBeUndefined();
   expect(neither.clients).toHaveLength(2);
   visible(a);
-  expect((await locate("docked", b)).selected).toEqual(a);
-  expect((await locate("inset")).layout).toMatchObject({
+  expect((await locate(b)).selected).toEqual(a);
+  expect((await locate()).layout).toMatchObject({
     placement: "inset",
     pid: a.pid,
     width: 80,
@@ -156,14 +155,14 @@ test("one panel follows a visible attachment and retires only its unusable reser
     ...a,
     state: "locating",
   });
-  expect((await locate("inset")).layout.placement).toBe("hidden");
+  expect((await locate()).layout.placement).toBe("hidden");
   expect(reservedRows).toBe(2);
   observations.set(clientKey(a), {
     kind: "availability",
     ...a,
     state: "remeasuring",
   });
-  expect((await locate("inset")).layout.placement).toBe("hidden");
+  expect((await locate()).layout.placement).toBe("hidden");
   expect(reservedRows).toBe(2);
   observations.set(clientKey(a), {
     kind: "availability",
@@ -171,21 +170,18 @@ test("one panel follows a visible attachment and retires only its unusable reser
     state: "visible",
     reason: "No measured grid",
   });
-  expect((await locate("inset")).issue).toBe("No measured grid");
+  expect((await locate()).issue).toBe("No measured grid");
   expect(reservedRows).toBe(0);
   visible(b);
-  expect((await locate("inset")).selected).toEqual(b);
+  expect((await locate()).selected).toEqual(b);
   expect(reservedRows).toBe(2);
   attached = [];
-  expect((await locate("inset", b)).selected).toBeUndefined();
+  expect((await locate(b)).selected).toBeUndefined();
   expect(reservedRows).toBe(0);
   attached = [b];
-  expect(await locate("inset", b, 50)).toMatchObject({
-    issue: expect.stringMatching(/too small/),
-    measureHeight: true,
-  });
+  expect((await locate(b, 50)).layout).toMatchObject({placement:"inset", height:11});
   const before = writes;
-  expect((await locate("inset", b, 50)).measureHeight).toBe(true);
+  expect((await locate(b, 50)).layout.height).toBe(11);
   expect(writes).toBe(before);
   observations.set(clientKey(b), {
     kind: "availability",
@@ -194,24 +190,25 @@ test("one panel follows a visible attachment and retires only its unusable reser
     columns: 79,
     rows: 24,
   });
-  expect((await locate("inset", b, 50)).measureHeight).toBe(false);
+  expect((await locate(b, 50)).layout.placement).toBe("hidden");
   hidden(b);
-  expect((await locate("inset", b, 50)).measureHeight).toBe(false);
+  expect((await locate(b, 50)).layout.placement).toBe("hidden");
   visible(b);
   expect(reservedRows).toBe(0);
-  expect((await locate("inset", b)).selected).toEqual(b);
+  expect((await locate(b)).selected).toEqual(b);
   // With 24 source rows, the divider and Claude each need one row.
   // A resize clamped by the server releases its old reservation.
-  expect((await locate("inset", b, 23)).measureHeight).toBe(true);
+  clamp = true;
+  expect((await locate(b, 23)).issue).toMatch(/could not reserve/);
   expect(reservedRows).toBe(0);
-  expect((await locate("inset", b)).selected).toEqual(b);
+  expect((await locate(b)).selected).toEqual(b);
   source = "dead";
-  expect((await locate("inset", b)).closed).toBe(true);
+  expect((await locate(b)).closed).toBe(true);
   source = "gone";
-  expect((await locate("inset", b)).closed).toBe(true);
+  expect((await locate(b)).closed).toBe(true);
 });
 
-test("closing the last docked source retires the follower when the tmux server exits", async () => {
+test("closing the last source retires the follower when the tmux server exits", async () => {
   const layout = new WindowLayout(
     {
       launch: async () => ({
@@ -227,7 +224,7 @@ test("closing the last docked source retires the follower when the tmux server e
     reservation,
     "/fixture/tmux",
   );
-  expect(await layout.locate("docked", 2, undefined, new Map())).toEqual({
+  expect(await layout.locate(2, undefined, new Map())).toEqual({
     clients: [],
     layout: { kind: "layout", placement: "hidden" },
     closed: true,

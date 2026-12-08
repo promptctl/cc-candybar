@@ -400,7 +400,7 @@ export function mainRenderer(
           );
         deliveries.delete(event.of);
         if (event.outcome.kind === "ok") {
-          const accepted = deliver(parts, event.of, delivery);
+          const accepted = deliver(parts, delivery);
           if (
             delivery.candidate.by === "feed" &&
             accepted !== null &&
@@ -730,6 +730,7 @@ function closeIdleMenus(
 export type WindowReader = (
   session: Parameters<typeof windowFrame>[1],
   readings: Parameters<typeof windowFrame>[2],
+  pointer: Parameters<typeof windowFrame>[3],
 ) => ReturnType<typeof windowFrame>;
 export function mainRendererOf(
   boot: RendererBoot,
@@ -893,7 +894,9 @@ function build(
     unknownBoot: booted.unknownBoot,
     sessionConfigProblems: (session) => store.configProblems(session),
   };
-  attached?.((session, readings) => windowFrame(parts, session, readings));
+  attached?.((session, readings, pointer) =>
+    windowFrame(parts, session, readings, pointer),
+  );
   const verbCtx: DaemonVerbContext = {
     tick: () => time.tick,
     gates,

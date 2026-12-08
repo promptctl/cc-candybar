@@ -5,8 +5,9 @@ import {
   encodeHostCommand,
   readFollowerStatus,
   type FollowerStatus,
+  type GeometryCommand,
 } from "../bar-window/wire.js";
-import type { WindowPlacement } from "../config/lanes.js";
+import type { PanelGeometry } from "../bar-window/panel-protocol.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import {
   OWNER_CONTEXT,
@@ -33,7 +34,6 @@ export const WINDOW_SERVER_REPLACED = `The window surface's tmux pane is gone: $
 
 export interface WindowDemand {
   readonly target: SessionPane;
-  readonly placement: WindowPlacement;
 }
 
 // [LAW:single-enforcer] A demand is read once: followed on its pane, or
@@ -43,7 +43,6 @@ type Resolved =
   | {
       readonly kind: "follow";
       readonly pane: TmuxHint;
-      readonly placement: WindowPlacement;
     }
   | { readonly kind: "refuse"; readonly reason: string };
 
@@ -71,7 +70,6 @@ interface Following {
   readonly ended: number;
   found: boolean;
   readonly gone: Promise<void>;
-  placement: WindowPlacement;
   stop: () => void;
   stopping: boolean;
 }
@@ -85,8 +83,14 @@ export class WindowFollowers {
   );
   // What each session's follower last said, or the host's account of how it
   // ended, until the next one speaks.
+  private readonly inputIssues = observable.map<SessionId, string>();
   private readonly said = observable.map<SessionId, string>();
   private readonly active = new Map<SessionId, Following>();
+  private readonly height = new Map<
+    SessionId,
+    Extract<PanelGeometry, { kind: "contentHeight" }>
+  >();
+  readonly visible = observable.set<SessionId>();
   private readonly waiting = new Map<SessionId, Waiting>();
   private readonly stopLogging: () => void;
   private closing = false;
@@ -100,6 +104,10 @@ export class WindowFollowers {
     // The host's one observer of each tmux server: why it cannot hear one,
     // and the panes it last read there.
     private readonly servers: Pick<PaneVisibility, "loss" | "view">,
+    private readonly configure: (
+      session: SessionId,
+      command: GeometryCommand,
+    ) => void,
   ) {
     // [LAW:nothing-unseen] A session's window issue is logged as it changes.
     this.stopLogging = reaction(
@@ -128,7 +136,43 @@ export class WindowFollowers {
     const lost = this.servers.loss(want.pane.socket);
     if (lost !== undefined)
       return `The host cannot observe this tmux server: ${lost}`;
-    return this.said.get(session) ?? "";
+    return this.inputIssues.get(session) || this.said.get(session) || "";
+  }
+
+  clickIssue(session: SessionId, reason: string) {
+    runInAction(() =>
+      reason
+        ? this.inputIssues.set(session, reason)
+        : this.inputIssues.delete(session),
+    );
+  }
+
+  reset(session: SessionId): void {
+    this.clickIssue(session, "");
+    this.height.delete(session);
+    runInAction(() => this.visible.delete(session));
+    const follower = this.active.get(session);
+    if (follower && this.live(session, follower))
+      follower.channel.write(encodeHostCommand({ kind: "reset" }));
+  }
+
+  geometry(session: SessionId, event: PanelGeometry): void {
+    if (event.kind === "contentHeight") this.height.set(session, event);
+    const follower = this.active.get(session);
+    if (!follower || !this.live(session, follower)) return;
+    if (event.kind === "panelState")
+      runInAction(() =>
+        event.state === "ready"
+          ? this.visible.add(session)
+          : this.visible.delete(session),
+      );
+    follower.channel.write(encodeHostCommand(event));
+  }
+
+  private hide(session: SessionId) {
+    runInAction(() => this.visible.delete(session));
+    this.configure(session, { kind: "layout", placement: "hidden" });
+    this.configure(session, { kind: "clients", clients: [] });
   }
 
   private report(session: SessionId, reason: string) {
@@ -211,7 +255,6 @@ export class WindowFollowers {
     return {
       kind: "follow",
       pane: want.target.hint,
-      placement: want.placement,
     };
   }
 
@@ -253,11 +296,6 @@ export class WindowFollowers {
         paneKey(want.pane) !== paneKey(follower.pane)
       ) {
         follower.stop();
-      } else if (!follower.stopping && want.placement !== follower.placement) {
-        follower.placement = want.placement;
-        follower.channel.write(
-          encodeHostCommand({ kind: "placement", value: want.placement }),
-        );
       }
       if (follower.stopping) retiring.add(paneKey(follower.pane));
     }
@@ -270,17 +308,12 @@ export class WindowFollowers {
         !retiring.has(paneKey(want.pane))
       ) {
         this.waiting.delete(sid);
-        this.start(sid, want.pane, want.placement, wait?.ended ?? 0);
+        this.start(sid, want.pane, wait?.ended ?? 0);
       }
     }
   }
 
-  private start(
-    sid: SessionId,
-    pane: TmuxHint,
-    placement: WindowPlacement,
-    ended: number,
-  ) {
+  private start(sid: SessionId, pane: TmuxHint, ended: number) {
     let reason = "";
     const heard = (message: string) => {
       reason = message;
@@ -296,6 +329,11 @@ export class WindowFollowers {
       }
       // [LAW:dataflow-not-control-flow] A window that follows again has no
       // issue: the reason it gave before it recovered is no longer true.
+      if (!this.live(sid, follower)) return;
+      if (status.kind === "clients" || status.kind === "layout") {
+        this.configure(sid, status);
+        return;
+      }
       if (status.kind === "following") follower.found = true;
       heard(status.kind === "following" ? "" : status.reason);
     });
@@ -314,7 +352,7 @@ export class WindowFollowers {
         ...this.host.node.slice(1),
         this.host.bundle,
         "bar-window",
-        ...barWindowArgv(sid, pane, placement),
+        ...barWindowArgv(sid, pane),
       ],
       envOverlay: { CC_CANDYBAR_SOCKET: this.host.socket },
       category: "bar-window.follower",
@@ -327,11 +365,11 @@ export class WindowFollowers {
       ended,
       found: false,
       gone: gone.promise,
-      placement,
       stopping: false,
       stop: () => {
         if (follower.stopping) return;
         follower.stopping = true;
+        this.hide(sid);
         channel.end();
         cancelDeadline = this.clock.after(
           "window follower shutdown " + sid,
@@ -342,12 +380,15 @@ export class WindowFollowers {
       },
     };
     this.active.set(sid, follower);
+    const height = this.height.get(sid);
+    if (height) channel.write(encodeHostCommand(height));
     this.clock.detach(`window follower ${sid}`, async () => {
       try {
         const result = await channel.ended;
         cancelDeadline?.();
         stdout.end();
         stderr.end();
+        if (!follower.stopping) this.hide(sid);
         this.active.delete(sid);
         if (this.closing) return;
         if (!follower.stopping && this.desired.get(sid)?.kind === "follow") {

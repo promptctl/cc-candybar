@@ -7,6 +7,9 @@ import {
   encodeWindow,
   windowMessageOf,
   type PanelAttachment,
+  type PanelControl,
+  type PanelInput,
+  type PanelGeometry,
 } from "../bar-window/panel-protocol.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import {
@@ -17,16 +20,27 @@ import {
   type Launcher,
 } from "../proc/launcher.js";
 
+import { backedOffMs } from "../utils/period.js";
+import type { Timekeeper } from "../time.js";
+import type { GeometryCommand } from "../bar-window/wire.js";
+export interface PanelPorts {
+  reset(session: string): void;
+  geometry(event: PanelGeometry): void;
+  input(event: PanelInput, current: () => boolean): void;
+}
 export interface WindowChannel extends Channel {
+  configure(session: string, command: GeometryCommand): void;
   panels(sessions: readonly string[]): void;
 }
 interface LaunchPeer {
+  clock: Pick<Timekeeper, "after">;
   launcher: Pick<Launcher, "launchChannel">;
   entry: string;
   cwd: string;
   signal: AbortSignal;
   heard: ChannelOpts["heard"];
   observed(message: string): void;
+  panel?: PanelPorts;
 }
 const failure = (error: unknown): LaunchResult => ({
   ok: false,
@@ -57,12 +71,22 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   let outgoing = "";
   let desired: readonly string[] = [];
   const attachments = new Map<string, string>();
+  const sequences = new Map<string, number>();
   const heights = new Map<string, number>();
+  const retries = new Map<string, () => void>();
+  const failures = new Map<string, number>();
+  function cancelRetries() {
+    for (const cancel of retries.values()) cancel();
+    retries.clear();
+  }
   let why: LaunchResult | undefined;
 
   function finish(result: LaunchResult) {
     if (finished) return;
     finished = true;
+    cancelRetries();
+    for (const session of attachments.keys()) options.panel?.reset(session);
+    attachments.clear();
     options.signal.removeEventListener("abort", abort);
     connection?.destroy();
     const remove = () => {
@@ -74,6 +98,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   }
   function stop() {
     closing = true;
+    cancelRetries();
     // The EOF retires this generation's panels and owner. The supervisor's
     // launch signal also reaches a peer that will not respond to its stdin.
     peer?.end();
@@ -89,22 +114,33 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     why = failure(error);
     abort();
   }
-  const control = (message: PanelAttachment) =>
+  const control = (message: PanelAttachment | PanelControl) =>
     peer?.write(encodeWindow(message));
   function reconcile() {
     if (!ready || closing) return;
     const selected = new Set(desired);
+    for (const [session, cancel] of retries) {
+      if (!selected.has(session)) {
+        cancel();
+        retries.delete(session);
+      }
+    }
+    for (const session of failures.keys())
+      if (!selected.has(session)) failures.delete(session);
     for (const [session, attachment] of attachments) {
       if (selected.has(session)) continue;
       attachments.delete(session);
       heights.delete(session);
+      sequences.delete(session);
+      options.panel?.reset(session);
       control({ kind: "detachPanel", generation, session, attachment });
     }
     for (const session of selected) {
-      if (attachments.has(session)) continue;
+      if (attachments.has(session) || retries.has(session)) continue;
       const attachment = randomUUID();
       attachments.set(session, attachment);
       control({ kind: "attachPanel", generation, session, attachment });
+      options.panel?.reset(session);
     }
   }
   const events = lineSplitter((line) => {
@@ -115,9 +151,14 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
           "engineReady",
           "unavailable",
           "contentHeight",
+          "panelAvailability",
+          "panelState",
+          "panelActivate",
+          "panelPointer",
           "attachedPress",
           "attachedHover",
           "attachedPresented",
+          "panelLost",
           "panelDetached",
         ],
         "WebKit control event",
@@ -130,17 +171,74 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       if (event.kind === "engineReady") {
         ready = true;
         reconcile();
-      } else if (
-        event.kind === "contentHeight" &&
-        attachments.get(event.session) === event.attachment &&
-        heights.get(event.session) !== event.rows
-      ) {
-        heights.set(event.session, event.rows);
-        options.observed(
-          `panel sid=${JSON.stringify(event.session)} content rows=${event.rows}`,
-        );
       } else if (event.kind === "panelDetached") {
         options.observed(`panel sid=${JSON.stringify(event.session)} detached`);
+      } else {
+        const current = () =>
+          !finished &&
+          !closing &&
+          attachments.get(event.session) === event.attachment;
+        if (!current()) return;
+        switch (event.kind) {
+          case "panelLost": {
+            const { session, attachment, reason } = event;
+            attachments.delete(session);
+            heights.delete(session);
+            sequences.delete(session);
+            options.panel?.reset(session);
+            options.panel?.geometry({
+              ...event,
+              kind: "panelState",
+              state: "unavailable",
+            });
+            options.observed(
+              `panel sid=${JSON.stringify(session)} lost: ${reason}`,
+            );
+            control({ kind: "detachPanel", generation, session, attachment });
+            const count = (failures.get(session) ?? 0) + 1;
+            failures.set(session, count);
+            retries.set(
+              session,
+              options.clock.after(
+                "WebKit panel retry " + session,
+                backedOffMs({ okMs: 0, failedMs: 250 }, count, 5000),
+                () => {
+                  retries.delete(session);
+                  reconcile();
+                },
+                { unref: true },
+              ),
+            );
+            break;
+          }
+          case "contentHeight":
+            if (event.rows < 0 || heights.get(event.session) === event.rows)
+              return;
+            heights.set(event.session, event.rows);
+            options.observed(
+              `panel sid=${JSON.stringify(event.session)} content rows=${event.rows}`,
+            );
+            options.panel?.geometry(event);
+            break;
+          case "panelAvailability":
+          case "panelState":
+            if (event.kind === "panelState" && event.state === "ready")
+              failures.delete(event.session);
+            options.panel?.geometry(event);
+            break;
+          case "panelActivate":
+            if (
+              event.revision < 1 ||
+              event.sequence <= (sequences.get(event.session) ?? 0)
+            )
+              return;
+            sequences.set(event.session, event.sequence);
+            options.panel?.input(event, current);
+            break;
+          case "panelPointer":
+            control(event);
+            break;
+        }
       }
     } catch (error) {
       fail(error);
@@ -222,6 +320,16 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     panels(sessions) {
       desired = sessions;
       reconcile();
+    },
+    configure(session, command) {
+      const attachment = attachments.get(session);
+      if (!attachment || closing || finished) return;
+      const source = { generation, session, attachment };
+      control(
+        command.kind === "clients"
+          ? { ...source, kind: "panelClients", clients: command.clients }
+          : { ...source, kind: "panelLayout", layout: command },
+      );
     },
     end: stop,
   };

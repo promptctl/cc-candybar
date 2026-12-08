@@ -2,7 +2,14 @@ import type { WindowEngineFactory } from "../bar-window/page-engine.js";
 import { sessionIdOf } from "../daemon/foundations/session-id.js";
 import { rendererPeer } from "../renderer-interface/line-peer.js";
 import { panelRows } from "../bar-window/panel-rows.js";
-import type { Readings } from "../utils/instant.js";
+import { type Instant, type Tick, type Readings } from "../utils/instant.js";
+import {
+  BUTTONS,
+  MODIFIERS,
+  gestureName,
+  PLAIN_CLICK,
+} from "../click/gesture.js";
+import { actionTarget } from "../render/drawn-link.js";
 import { originKey } from "../config-hint.js";
 import { sessionOfEvent } from "../renderer-interface/interface.js";
 import { mainRendererOf, type WindowReader } from "./main.js";
@@ -10,7 +17,7 @@ import { mainRendererOf, type WindowReader } from "./main.js";
 export const windowEngineOf: WindowEngineFactory = (ports) => {
   const origins = new Map<string, string>();
   let read: WindowReader | undefined;
-  let last: Readings | undefined;
+  let last: (Readings & { local: number }) | undefined;
   const receive = rendererPeer({
     ...ports,
     build: (boot) => {
@@ -22,8 +29,9 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
         kind: "built",
         renderer: {
           answer: async (input) => {
+            const local = ports.monotonic();
             const result = await built.renderer.answer(input);
-            last = { at: input.at, tick: input.tick };
+            last = { at: input.at, tick: input.tick, local };
             const { event } = input;
             const affected = new Set<string>(
               result.stored.map((write) => write.key),
@@ -59,6 +67,7 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
                 affected.add(event.session);
                 break;
               case "world-state":
+              case "effect-done":
               case "session-config":
               case "click": {
                 const session = sessionOfEvent(event);
@@ -88,9 +97,50 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
   });
   return {
     receive,
-    rows(session) {
-      const frame = last && read?.(sessionIdOf(session), last);
-      return frame ? panelRows(frame) : [];
+    view(session, pointer) {
+      const elapsed = last
+        ? Math.max(0, ports.monotonic() - last.local) / 1000
+        : 0;
+      const readings = last && {
+        at: (last.at + elapsed) as Instant,
+        tick: (last.tick + elapsed) as Tick,
+      };
+      const draw = readings && read?.(sessionIdOf(session), readings, pointer);
+      const frame = draw?.frame;
+      return {
+        nextChangeMs:
+          frame && readings
+            ? Math.max(0, (frame.nextChange - readings.at) * 1000)
+            : Infinity,
+        commit: () => draw?.commit(),
+        rows: frame
+          ? panelRows(frame, (link) =>
+              typeof link === "object" && link.kind === "action"
+                ? link.region?.name
+                : undefined,
+            )
+          : [],
+        target(press) {
+          const link = frame?.rows[press.at.row]?.runs[press.at.run]?.link;
+          const button = BUTTONS[press.button];
+          if (link === undefined || button === undefined) return undefined;
+          const gesture = gestureName({
+            button,
+            modifiers: new Set(MODIFIERS.filter((key) => press[key])),
+          });
+          const effects =
+            typeof link === "object" && link.kind === "action"
+              ? link.region?.gestures[gesture]
+              : undefined;
+          return JSON.stringify(
+            effects
+              ? actionTarget(effects)
+              : gesture === PLAIN_CLICK
+                ? link
+                : undefined,
+          );
+        },
+      };
     },
   };
 };

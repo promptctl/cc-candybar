@@ -59,6 +59,7 @@ import {
 import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
 import {
   drawingRenderer,
+  MOVING_FPS,
   feedsFact,
   runsEffects,
   type Drawing,
@@ -161,7 +162,8 @@ export function windowFrame(
   parts: RendererParts,
   session: SessionId,
   readings: Readings,
-): Frame | null {
+  pointer: Pointer,
+): { frame: Frame; commit(): void } | null {
   // [LAW:one-source-of-truth] Reference the same live session that terminal
   // turns draw. An attached WebKit view owns neither a copy nor a feed.
   return parts.time.during(readings, () => {
@@ -170,14 +172,21 @@ export function windowFrame(
     const following = new Set(parts.feeds.following(session));
     following.add("window");
     const lanes = parts.feeds.feedsOf(session, readings.tick);
-    return drawRender(
+    const { drawn, candidate } = drawRender(
       parts,
       setup,
-      { by: "feed", fps: lanes.window.fps },
+      { by: "feed", fps: MOVING_FPS },
       following,
       lanes,
-      null,
-    ).drawn.body;
+      pointer,
+    );
+    const order = parts.renderCache.presentations.nextOrder();
+    return {
+      frame: drawn.body,
+      commit: () => {
+        parts.renderCache.acceptFrame(order, candidate);
+      },
+    };
   });
 }
 
@@ -199,6 +208,8 @@ export function renderFrame(
   try {
     using setup = setUpFrame(parts, sessionId, readings, facts);
     if (setup === null) return null;
+    if (setup.view.source.facts().displays.windowShown)
+      following = new Set([...following, "window" as const]);
     const { drawn, evaluated, cellBreaks, declared, candidate, eventsShown } =
       drawRender(parts, setup, { by: "feed", fps }, following, feeds, pointer);
     const bar = drawn.body;
@@ -210,6 +221,7 @@ export function renderFrame(
     );
     const handoff = statusline === bar ? null : statusline;
     const receipt = prepare({
+      order: parts.renderCache.presentations.nextOrder(),
       candidate,
       clickShown: null,
     });
@@ -1182,7 +1194,8 @@ export function answerRequest(
   );
   const client = roleOf(presentation.client ?? null);
   const toStatusline = !DRAWS_BAR_ITSELF[client];
-  const following = feeds.following(sessionId);
+  const following = new Set(feeds.following(sessionId));
+  if (setup.view.source.facts().displays.windowShown) following.add("window");
   const { drawn, clickShown, eventsShown, declared, candidate, trouble } =
     drawRender(
       parts,
@@ -1212,6 +1225,7 @@ export function answerRequest(
     awaiting,
     trouble,
     delivery: {
+      order: parts.renderCache.presentations.nextOrder(),
       candidate,
       clickShown,
     },
@@ -1221,6 +1235,7 @@ export function answerRequest(
 // What a frame that reached its client showed, which its delivery records:
 // what its copy clicks copy and the session's click error.
 export interface Delivery {
+  readonly order: number;
   readonly candidate: FrameCandidate;
   readonly clickShown: ClickErrorRecord | null;
 }
@@ -1231,11 +1246,10 @@ export type PrepareDelivery = (delivery: Delivery) => EffectId;
 // commit the renderer's layout or answer its session's click error.
 export function deliver(
   parts: RendererParts,
-  id: EffectId,
   delivery: Delivery,
 ): Acceptance | null {
   const { candidate, clickShown } = delivery;
-  const accepted = parts.renderCache.acceptFrame(id, candidate);
+  const accepted = parts.renderCache.acceptFrame(delivery.order, candidate);
   if (accepted === null) return null;
   if (clickShown !== null)
     answeredClickError(parts.sessionState, candidate.session, clickShown);

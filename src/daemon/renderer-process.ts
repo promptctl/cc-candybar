@@ -10,7 +10,11 @@
 // live → down → starting …`, and every input asks the state where it goes.
 
 import type { RendererEngine } from "../config/lanes.js";
-import { webkitChannel, type WindowChannel } from "./webkit-channel.js";
+import {
+  webkitChannel,
+  type WindowChannel,
+  type PanelPorts,
+} from "./webkit-channel.js";
 import { channel as diagnosticChannel } from "node:diagnostics_channel";
 import { backedOffMs } from "../utils/period.js";
 import { streamedToFile } from "./streamed-file.js";
@@ -72,6 +76,7 @@ export interface RendererLink {
   close(): Promise<void>;
   // The renderer's own process as the memory backstop and the stats see it.
   process(): RendererProcessState;
+  configure?: WindowChannel["configure"];
   panels?(sessions: readonly string[]): void;
 }
 
@@ -143,6 +148,7 @@ export function processPort(
 // renderer spawns, so it is sent ahead of every input after it: each of those
 // follows it as a change, and none can repeat or contradict it.
 export interface LinkOwner {
+  readonly panel?: PanelPorts;
   readonly log: DaemonLogger;
   readonly clock: Timekeeper;
   readonly start: () => Promise<void>;
@@ -361,11 +367,13 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     const channel =
       own.engine === "webkit"
         ? (windowPeer = webkitChannel({
+            clock: own.clock,
             launcher: own.launcher,
             entry: own.entry,
             cwd: own.cwd,
             signal: kill.signal,
             heard: { stdout: stdout.push, stderr: stderr.push },
+            panel: own.panel,
             observed: (message) =>
               log("info", `renderer ${name}[${generationOf}] ${message}`),
           }))
@@ -914,6 +922,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       stopPings();
       await ended;
     },
+    configure: (session, command) => windowPeer?.configure(session, command),
     panels: (sessions) => {
       windowSessions = sessions;
       windowPeer?.panels(sessions);

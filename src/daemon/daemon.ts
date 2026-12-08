@@ -68,6 +68,7 @@ import { runTmuxAtSocket } from "../proc/tmux.js";
 import { RetiredTmuxStatus } from "./retired-tmux-status.js";
 import {
   type Launcher,
+  whyFailed,
   launcherIn,
   OWNER_CONTEXT,
   type ContextualLauncher,
@@ -80,7 +81,15 @@ import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
 import { linkSignerOver } from "../click/link-signer.js";
 import { authorizeRun } from "./foundations/run-authorization.js";
-import { publishingFrames } from "./foundations/frame-publication.js";
+import { tryClickViaDaemon } from "./client.js";
+import { describeFailure } from "./client-transport.js";
+import { isBarLink } from "../click/wire.js";
+import { readDrawnLink } from "../renderer-interface/wire-parse.generated.js";
+import { lineOf } from "../renderer-interface/wire-read.js";
+import {
+  publishLink,
+  publishingFrames,
+} from "./foundations/frame-publication.js";
 import type { Asked } from "../utils/outcome.js";
 import { instantAt, type Instant } from "../utils/instant.js";
 import {
@@ -114,7 +123,7 @@ import {
   rendererNameOf,
   type RendererName,
 } from "./foundations/renderer-name.js";
-import type { SessionId } from "./foundations/session-id.js";
+import { sessionIdOf, type SessionId } from "./foundations/session-id.js";
 import type {
   RendererBoot,
   RequestId,
@@ -883,6 +892,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     log,
     inputs.nativeWindowSupported,
     paneVisibility,
+    (session, command) =>
+      renderers.get(nameOf(session))?.link.configure?.(session, command),
   );
   // [LAW:single-enforcer] A window follower hears its tmux server only
   // through this host's one observer of it, so the servers followers lay out
@@ -982,10 +993,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // after a request, so the parts exist by then.
   const collector = new Collector<CheckedRenderRequest>({
     owners: payloadProviders,
-    displays: (session) => ({ windowIssue: windowFollowers.issue(session) }),
+    displays: (session) => ({
+      windowIssue: windowFollowers.issue(session),
+      ...(windowFollowers.visible.has(session) && { windowShown: true }),
+    }),
     daemon: () => daemonFaults.get(),
     clock,
-    watched: (sessionId) => frameFeeds.isWatched(sessionId),
+    watched: (sessionId) =>
+      windowFollowers.visible.has(sessionId) || frameFeeds.isWatched(sessionId),
     deliver: (event) => {
       const session =
         event.kind === "retire" ? event.session : event.worldState.session;
@@ -1138,7 +1153,63 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     stores,
     prepared,
   }: ReturnType<typeof prepareRenderer>): RendererRuntime => {
+    const clicks = new Map<string, Promise<void>>();
     const link = prepared.start({
+      panel: {
+        reset(id) {
+          const session = sessionIdOf(id);
+          if (nameOf(session) === name) windowFollowers.reset(session);
+        },
+        geometry(event) {
+          const session = sessionIdOf(event.session);
+          if (nameOf(session) === name)
+            windowFollowers.geometry(session, event);
+        },
+        input(event, current) {
+          if (event.kind !== "panelActivate") return;
+          const session = sessionIdOf(event.session);
+          const previous = clicks.get(event.attachment) ?? Promise.resolve();
+          const done = previous
+            .then(async () => {
+              if (!current() || nameOf(session) !== name) return;
+              const target = lineOf(readDrawnLink)(event.target);
+              const href = publishLink(target, linkSigner, {
+                session,
+                renderer: name,
+              });
+              if (isBarLink(href)) {
+                const result = await tryClickViaDaemon({ host, clock }, href);
+                if (result.kind !== "ok")
+                  throw new Error(describeFailure(result));
+              } else {
+                const url = new URL(href);
+                const result = await launcher.launch({
+                  ...OWNER_CONTEXT,
+                  bin: "/usr/bin/open",
+                  args: ["-u", url.href],
+                  category: "click.open",
+                  timeoutMs: 2000,
+                });
+                if (!result.ok && result.reason !== "rate-limited")
+                  throw new Error(whyFailed(result));
+              }
+              if (current()) windowFollowers.clickIssue(session, "");
+            })
+            .catch((error) => {
+              if (current()) windowFollowers.clickIssue(session, String(error));
+              log(
+                "warn",
+                `window sid=${JSON.stringify(session)} click failed: ${String(error)}`,
+              );
+            });
+          clicks.set(event.attachment, done);
+          clock.detach("window click " + session, async () => {
+            await done;
+            if (clicks.get(event.attachment) === done)
+              clicks.delete(event.attachment);
+          });
+        },
+      },
       log,
       clock,
       // [LAW:no-ambient-temporal-coupling] Start heads this renderer's

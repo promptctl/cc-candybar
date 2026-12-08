@@ -1,23 +1,24 @@
-export {};
-
 // [LAW:locality-or-seam] The panel owns pixel motion. Its transparent canvas
 // survives frame replacement while the runs underneath own every click.
-function mountPrismWake(
-  canvas: HTMLCanvasElement,
-  ink: CanvasRenderingContext2D,
-) {
+export function mountPrismWake(window: Window, canvas: HTMLCanvasElement) {
+  const document = canvas.ownerDocument;
+  const ink = canvas.getContext("2d");
+  if (!ink) return () => {};
+  const context = ink;
+  const lifetimeEvents = new AbortController();
+  const on = { signal: lifetimeEvents.signal };
   const lifetime = 580;
   const colors = ["#35e9ff", "#ff64d8", "#ffc96a"];
-  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const trail: Array<{ x: number; y: number; time: number; distance: number }> =
     [];
   let frame = 0;
 
   function clear() {
-    cancelAnimationFrame(frame);
+    window.cancelAnimationFrame(frame);
     frame = 0;
     trail.length = 0;
-    ink.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    context.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
   }
 
   // [LAW:no-ambient-temporal-coupling] Sample age drives both the braid and
@@ -34,17 +35,17 @@ function mountPrismWake(
       canvas.width = Math.round(width * scale);
       canvas.height = Math.round(height * scale);
     }
-    ink.setTransform(scale, 0, 0, scale, 0, 0);
-    ink.clearRect(0, 0, width, height);
+    context.setTransform(scale, 0, 0, scale, 0, 0);
+    context.clearRect(0, 0, width, height);
     while (trail[0] && now - trail[0].time >= lifetime) trail.shift();
     const tip = trail[trail.length - 1];
     const tail = trail[0];
     if (!tip || !tail || tip === tail) return;
     const fade = 1 - Math.max(0, now - tip.time) / lifetime;
-    ink.lineCap = "round";
-    ink.lineJoin = "round";
+    context.lineCap = "round";
+    context.lineJoin = "round";
     colors.forEach((color, strand) => {
-      ink.beginPath();
+      context.beginPath();
       trail.forEach((point, i) => {
         const before = trail[i - 1] ?? point;
         const after = trail[i + 1] ?? point;
@@ -60,10 +61,10 @@ function mountPrismWake(
           );
         const x = point.x - (wave * dy) / length;
         const y = point.y + (wave * dx) / length;
-        if (i === 0) ink.moveTo(x, y);
-        else ink.lineTo(x, y);
+        if (i === 0) context.moveTo(x, y);
+        else context.lineTo(x, y);
       });
-      const light = ink.createRadialGradient(
+      const light = context.createRadialGradient(
         tip.x,
         tip.y,
         0,
@@ -75,55 +76,55 @@ function mountPrismWake(
       light.addColorStop(0.08, color);
       light.addColorStop(0.55, color + "c0");
       light.addColorStop(1, color + "00");
-      ink.strokeStyle = light;
-      ink.lineWidth = 4;
-      ink.globalAlpha = 0.17 * fade;
-      ink.stroke();
-      ink.lineWidth = 1.25;
-      ink.globalAlpha = 0.95 * fade;
-      ink.stroke();
+      context.strokeStyle = light;
+      context.lineWidth = 4;
+      context.globalAlpha = 0.17 * fade;
+      context.stroke();
+      context.lineWidth = 1.25;
+      context.globalAlpha = 0.95 * fade;
+      context.stroke();
     });
-    ink.globalAlpha = 1;
-    frame = requestAnimationFrame(paint);
+    context.globalAlpha = 1;
+    frame = window.requestAnimationFrame(paint);
   }
 
-  document.documentElement.addEventListener("pointerenter", clear);
-  document.addEventListener("visibilitychange", clear);
-  motion.addEventListener("change", clear);
-  document.addEventListener("pointermove", (event) => {
-    if (motion.matches || document.hidden) return;
-    const x = event.clientX;
-    const y = event.clientY;
-    const now = event.timeStamp;
-    const last = trail[trail.length - 1];
-    if (!last || now - last.time >= lifetime) {
-      trail.length = 0;
-      trail.push({ x, y, time: now, distance: 0 });
-      return;
-    }
-    const dx = x - last.x;
-    const dy = y - last.y;
-    const distance = Math.hypot(dx, dy);
-    if (distance < 2) return;
-    // Interpolate a fast sweep so the strands still curve between OS events.
-    const steps = Math.ceil(distance / 6);
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps;
-      trail.push({
-        x: last.x + dx * t,
-        y: last.y + dy * t,
-        time: last.time + (now - last.time) * t,
-        distance: last.distance + distance * t,
-      });
-    }
-    if (!frame) frame = requestAnimationFrame(paint);
-  });
-}
-
-{
-  const canvas = document.getElementById("prism-wake");
-  if (!(canvas instanceof HTMLCanvasElement))
-    throw new Error("Missing prism wake canvas");
-  const ink = canvas.getContext("2d");
-  if (ink) mountPrismWake(canvas, ink);
+  document.documentElement.addEventListener("pointerenter", clear, on);
+  document.addEventListener("visibilitychange", clear, on);
+  motion.addEventListener("change", clear, on);
+  document.addEventListener(
+    "pointermove",
+    (event) => {
+      if (motion.matches || document.hidden) return;
+      const x = event.clientX;
+      const y = event.clientY;
+      const now = event.timeStamp;
+      const last = trail[trail.length - 1];
+      if (!last || now - last.time >= lifetime) {
+        trail.length = 0;
+        trail.push({ x, y, time: now, distance: 0 });
+        return;
+      }
+      const dx = x - last.x;
+      const dy = y - last.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance < 2) return;
+      // Interpolate a fast sweep so the strands still curve between OS events.
+      const steps = Math.ceil(distance / 6);
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        trail.push({
+          x: last.x + dx * t,
+          y: last.y + dy * t,
+          time: last.time + (now - last.time) * t,
+          distance: last.distance + distance * t,
+        });
+      }
+      if (!frame) frame = window.requestAnimationFrame(paint);
+    },
+    on,
+  );
+  return () => {
+    lifetimeEvents.abort();
+    clear();
+  };
 }

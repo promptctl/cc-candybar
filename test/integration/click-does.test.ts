@@ -93,8 +93,9 @@ const LEAVES_A_TAB = new RegExp(
   ].join("|"),
 );
 // The clicks a part of the walk may spend before it is a failure: a part ends
-// only when it has nothing left to click.
-const CLICKS_PER_PART = 50;
+// only when it has nothing left to click. Look exposes each renderer’s speed
+// controls and its engine options in the same part of the walk.
+const CLICKS_PER_PART = 96;
 
 // Every frame a walk of the bar draws. It walks the open door's line and the
 // bar, then each tab's body in turn, so what it reaches is every part of the

@@ -206,7 +206,7 @@ const SUBCOMMANDS = commandTable(
     },
     // Runs until the pane closes.
     "bar-window": async (args) => {
-      process.exit(await runBarWindow(args, RUNNING_BUNDLE, commandWorld()));
+      process.exit(await runBarWindow(args, commandWorld()));
     },
     "tmux-observer": async (args) => {
       await runTmuxObserver(commandWorld().launcher, args);

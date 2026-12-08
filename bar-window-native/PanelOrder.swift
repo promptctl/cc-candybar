@@ -34,6 +34,7 @@ final class PanelStacking {
     private var timer: Timer?
     private var target: CGWindowID?
     private var presented = false
+    private var contentReady = false
 
     init(_ panel: NSPanel, report: @escaping (String, String) -> Void) {
         self.panel = panel
@@ -47,7 +48,8 @@ final class PanelStacking {
         refresh()
     }
 
-    func attach(to terminal: CGWindowID) {
+    func attach(to terminal: CGWindowID, contentReady: Bool = false) {
+        self.contentReady = contentReady
         guard target != terminal else { return }
         target = terminal
         refresh()
@@ -64,6 +66,7 @@ final class PanelStacking {
         timer?.invalidate()
         timer = nil
         target = nil
+        contentReady = false
         presented = false
         if panel.isVisible { panel.orderOut(nil) }
     }
@@ -78,12 +81,12 @@ final class PanelStacking {
         }
         switch order {
         case .floating:
-            if presented && (panel.level != .floating || !panel.isVisible) {
+            if (presented || contentReady) && (panel.level != .floating || !panel.isVisible) {
                 panel.level = .floating
                 panel.orderFrontRegardless()
             }
         case let .relative(alreadyPlaced):
-            if presented && (panel.level != .normal || !alreadyPlaced || !panel.isVisible) {
+            if (presented || contentReady) && (panel.level != .normal || !alreadyPlaced || !panel.isVisible) {
                 panel.level = .normal
                 panel.order(.above, relativeTo: Int(target))
             }

@@ -20,7 +20,7 @@ Run still/closed, still/open, wheel, wheel+sparkle, the storyboard’s four loop
 
 ## Check the packaged page
 
-`pnpm build` produces the TypeScript client in `dist/bar-window`. The native helper loads its local HTML. The first script contains the same audited renderer module that the CLI imports, wrapped as a classic script for local WebKit. React 19 and its MobX observer consume the renderer's exported MobX bindings. The page keeps the native frame, metrics and gesture interface while the host uses the legacy follower.
+`pnpm build` produces the TypeScript client in `dist/bar-window`. The native helper loads its local HTML. The first script contains the same audited renderer module that the CLI imports, wrapped as a classic script for local WebKit. React 19 and its MobX observer consume the renderer's exported MobX bindings. The baseline fixture uses the legacy frame, metrics and gesture interface. Product windows draw from the WebKit renderer and send scoped input to the host.
 
 On macOS, the following smoke check boots that renderer with fixed regional settings, loads the bundled powerline font, paints two frames, checks reversed colours and curly underline, and sends a modified press to the second run. It also runs with the screen locked.
 

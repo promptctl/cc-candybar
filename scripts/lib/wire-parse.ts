@@ -35,6 +35,7 @@ export interface WireRoot {
 // files, each holding a type the wire also carries: the roots the parse is generated from, each with the
 // name its reader is exported under.
 const ROOTS: readonly WireRoot[] = [
+  { file: "src/render/drawn-link.ts", type: "DrawnLink" },
   { file: "src/renderer-interface/wire.ts", type: "HostLine" },
   { file: "src/renderer-interface/wire.ts", type: "RendererLine" },
   { file: "src/renderer-interface/recording.ts", type: "RecordingEntry" },

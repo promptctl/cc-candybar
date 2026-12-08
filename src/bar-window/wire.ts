@@ -1,5 +1,10 @@
-import { WINDOW_PLACEMENTS, type WindowPlacement } from "../config/lanes.js";
+import {
+  windowMessageOf,
+  type NativeCommand,
+  type PanelGeometry,
+} from "./panel-protocol.js";
 import { readMessage } from "./presentation.js";
+export type GeometryCommand = Exclude<NativeCommand, { kind: "frame" }>;
 
 // [LAW:parse-dont-validate] The pipe between the host and a window follower:
 // in each direction one encoder writes a line and one parser admits it.
@@ -7,12 +12,12 @@ import { readMessage } from "./presentation.js";
 // What the host tells a follower over its stdin.
 export type HostCommand =
   // What the follower lays out from may have moved on its tmux server.
-  | { readonly kind: "tmux" }
-  | { readonly kind: "placement"; readonly value: WindowPlacement };
+  { readonly kind: "tmux" } | { readonly kind: "reset" } | PanelGeometry;
 
 // What a follower tells the host over its stdout: that it found Claude's
 // pane, or the window's issue, "" for none.
 export type FollowerStatus =
+  | GeometryCommand
   | { readonly kind: "following" }
   | { readonly kind: "issue"; readonly reason: string };
 
@@ -20,20 +25,21 @@ export function encodeHostCommand(command: HostCommand): string {
   return JSON.stringify(command) + "\n";
 }
 
-export function readPlacement(value: unknown): WindowPlacement {
-  const placement = WINDOW_PLACEMENTS.find((known) => known === value);
-  if (placement === undefined)
-    throw new Error(`Invalid window placement: ${String(value)}`);
-  return placement;
-}
-
 export function readHostCommand(line: string): HostCommand {
   const message = readMessage(line);
   switch (message.kind) {
     case "tmux":
       return { kind: "tmux" };
-    case "placement":
-      return { kind: "placement", value: readPlacement(message.value) };
+    case "reset":
+      return { kind: "reset" };
+    case "contentHeight":
+    case "panelState":
+    case "panelAvailability":
+      return windowMessageOf(
+        message,
+        ["contentHeight", "panelState", "panelAvailability"],
+        "panel geometry",
+      );
     default:
       throw new Error("Unknown host window command");
   }
@@ -45,6 +51,8 @@ export function encodeFollowerStatus(status: FollowerStatus): string {
 
 export function readFollowerStatus(line: string): FollowerStatus {
   const message = readMessage(line);
+  if (message.kind === "clients" || message.kind === "layout")
+    return windowMessageOf(message, ["clients", "layout"], "window geometry");
   if (message.kind === "following") return { kind: "following" };
   if (message.kind !== "issue" || typeof message.reason !== "string")
     throw new Error("Invalid window follower status");

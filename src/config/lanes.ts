@@ -33,8 +33,8 @@ export const LANES = {
     encoding: "hit-mapped",
     called: "the pane",
   },
-  // The native window the bar floats in over the session's terminal. It lies
-  // over the statusline Claude Code still draws, so it hands off nowhere.
+  // The window occupies reserved tmux rows. Claude Code keeps its own
+  // interactive statusline in the source pane.
   window: {
     handsOff: false,
     encoding: "frame",
@@ -113,7 +113,7 @@ export const RENDERERS = {
     lane: "window",
     label: "WebKit window",
     about:
-      "animates the bar in a window over this session's statusline, which Claude Code still draws beneath it",
+      "animates the bar in reserved rows below this session and follows its terminal window",
     needs: IN_A_TMUX_PANE,
     // The window helper's own reason, once it has tried and cannot.
     unavailable: {
@@ -178,13 +178,6 @@ export const drawingRenderer = (
 ): Renderer =>
   lane !== null && following.has(lane) ? rendererOf(lane) : LANELESS;
 
-export const WINDOW_PLACEMENTS = ["docked", "inset"] as const;
-export type WindowPlacement = (typeof WINDOW_PLACEMENTS)[number];
-export const DEFAULT_WINDOW_PLACEMENT = "inset" satisfies WindowPlacement;
-
-// [LAW:types-are-the-program] The lane a session's renderer selects, as the
-// renderer declares it to the host: none for the native statusline, and the
-// window's placement only beside the window, the one lane that has one.
 export type DeclaredLane =
   | {
       readonly lane: Exclude<Lane, "window"> | null;
@@ -192,7 +185,8 @@ export type DeclaredLane =
     }
   | {
       readonly lane: "window";
-      readonly windowPlacement: WindowPlacement;
+      // Prior renderer builds require the placement on the wire. The host derives geometry.
+      readonly windowPlacement?: "inset" | "docked";
       readonly engine?: "webkit";
     };
 

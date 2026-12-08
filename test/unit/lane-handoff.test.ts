@@ -27,20 +27,19 @@ const effective = (
 ): EffectiveGlobals =>
   ({
     renderer: "native",
-    windowPlacement: "inset",
     ...globals,
   }) as unknown as EffectiveGlobals;
 
 // [LAW:behavior-not-structure] What each renderer asks the host for: the one
-// lane that draws it, with the window's placement beside the window alone.
+// lane that draws it, with WebKit selected for the window.
 test.each([
   ["native", { lane: null }],
   ["juiced", { lane: "statusline" }],
   ["tmux", { lane: "pane" }],
-  ["web", { lane: "window", windowPlacement: "docked", engine: "webkit" }],
+  ["web", { lane: "window", engine: "webkit", windowPlacement:"inset" }],
 ])("the %s renderer declares exactly its own lane", (renderer, declared) => {
   expect(
-    declaredLane(effective({ renderer, windowPlacement: "docked" })),
+    declaredLane(effective({ renderer })),
   ).toEqual(declared);
 });
 

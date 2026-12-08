@@ -1,4 +1,5 @@
-import type { PanelFrame } from "./panel-protocol.js";
+import type { Pointer } from "../click/gesture.js";
+import type { PanelEvent, PanelFrame } from "./panel-protocol.js";
 
 // This is the browser-visible API of the closed renderer asset. The page
 // supplies clock and IO, and borrows rows derived from its owner's live heap.
@@ -9,8 +10,14 @@ export interface WindowEnginePorts {
   ended(reason: string): void;
   changed(session: string): void;
 }
+export interface PanelView {
+  readonly nextChangeMs: number;
+  commit(): void;
+  readonly rows: PanelFrame["rows"];
+  target(press: Extract<PanelEvent, { kind: "press" }>): string | undefined;
+}
 export interface WindowEngine {
   receive(line: string): void;
-  rows(session: string): PanelFrame["rows"];
+  view(session: string, pointer: Pointer): PanelView;
 }
 export type WindowEngineFactory = (ports: WindowEnginePorts) => WindowEngine;
