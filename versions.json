@@ -2,31 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1060",
-      "ref": "refs/pull/1060/merge",
-      "sha": "82ae6f4e3a7b344494881ebfd1b2336d80b7f235",
-      "timestamp": "2026-12-08T13:16:01.292Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "5445f26c871f7c6a3cd61bead7d5d13fe2239de7",
+      "timestamp": "2026-12-08T13:19:54.439Z",
       "commits": [
         {
-          "sha": "82ae6f4e3a7b344494881ebfd1b2336d80b7f235",
+          "sha": "5445f26c871f7c6a3cd61bead7d5d13fe2239de7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T13:14:49Z",
-          "message": "Merge 2bf22c2a2c1d90c55acbdafa221053e8eec50bfb into e493c0ed457c1452a8455d624091a2896ad3a272\n"
-        },
-        {
-          "sha": "2bf22c2a2c1d90c55acbdafa221053e8eec50bfb",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:14:35-07:00",
-          "message": "test: pin the fading wheel at a cross-runtime stable colour\n"
-        },
-        {
-          "sha": "6b8612f3bdb273d8b0e4aa61975ebf5aa7f4db56",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:07:31-07:00",
-          "message": "perf: reuse fitted statusline rows with immutable rich-js text\n"
+          "timestamp": "2026-12-08T06:18:29-07:00",
+          "message": "perf: reuse fitted statusline rows with immutable rich-js text (#1060)\n\n* perf: reuse fitted statusline rows with immutable rich-js text\n\n* test: pin the fading wheel at a cross-runtime stable colour\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
@@ -127,21 +113,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T00:27:25-07:00",
           "message": "refactor: statusline clients and the host speak only the environment snapshot\n\nA render carries its session's environment and the key it is named by,\nand the host derives every environmental hint from it. Both clients stop\nresending to a host that refuses the session render kind, which no host\nat this protocol version does, and stop reading a missing daemon version\nas 0. The host stops reading hints off a request without an environment.\n\nA session's ssh, tmux and terminal hints are now always known, so the\ntypes say so: the \"client too old to report\" states are gone from the\nhints, the payload's host.ssh and the tmux pane reading. The request\ncarries only what the live client observes (terminal size, parent pid,\nthe client itself), parsed at the one checkpoint.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e493c0ed457c1452a8455d624091a2896ad3a272",
-      "timestamp": "2026-12-08T08:08:18.306Z",
-      "commits": [
-        {
-          "sha": "e493c0ed457c1452a8455d624091a2896ad3a272",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-08T08:06:43Z",
-          "message": "chore(release): set `package.json` to 1.269.1\n\n## [1.269.1](https://github.com/promptctl/cc-candybar/compare/v1.269.0...v1.269.1) (2026-12-08)\n\n### Performance Improvements\n\n* a statusline request for a bar a lane draws runs no effects ([#1056](https://github.com/promptctl/cc-candybar/issues/1056)) ([9cc9469](https://github.com/promptctl/cc-candybar/commit/9cc94691e85c2af99d9c544e9f373920d6d3c024))\n"
         }
       ]
     }

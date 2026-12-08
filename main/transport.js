@@ -26991,8 +26991,8 @@ var require_Dir = __commonJS({
         if (handle === null || handle === void 0)
           throw (0, argErrors_1.withCode)(new TypeError('The "handle" argument must be specified'), "ERR_MISSING_ARGS");
         const type3 = typeof options;
-        const given2 = options === null || options === void 0 || type3 === "function" ? DEFAULT_ENCODING : type3 === "string" ? { encoding: options } : options;
-        const opts = { bufferSize: 32, ...given2 };
+        const given = options === null || options === void 0 || type3 === "function" ? DEFAULT_ENCODING : type3 === "string" ? { encoding: options } : options;
+        const opts = { bufferSize: 32, ...given };
         (0, validators_1.validateUint32)(opts.bufferSize, "options.bufferSize", true);
         this.options = opts;
         this._path = path36;
@@ -33342,22 +33342,22 @@ function expandIntervalFormatTemplates(data, templates) {
 var patternFields = /* @__PURE__ */ new WeakMap();
 var readPatternFields = patternFields.get.bind(patternFields);
 var writePatternFields = patternFields.set.bind(patternFields);
-function setDateTimePatternFields(format, fields3) {
-  writePatternFields(format, fields3);
+function setDateTimePatternFields(format, fields4) {
+  writePatternFields(format, fields4);
 }
 function getDateTimePatternFields(format) {
   const cached = readPatternFields(format);
   if (cached) return cached;
-  const fields3 = skeletonCreate(null);
-  processDateTimePattern(format.rawPattern, fields3);
-  writePatternFields(format, fields3);
-  return fields3;
+  const fields4 = skeletonCreate(null);
+  processDateTimePattern(format.rawPattern, fields4);
+  writePatternFields(format, fields4);
+  return fields4;
 }
 function availableFormatHourCycle(options, formats) {
   const hour12 = options.hour === void 0 ? void 0 : options.hour12;
   if (hour12 !== void 0 && arraySome(formats, (format) => {
-    const fields3 = getDateTimePatternFields(format);
-    return fields3.hour !== void 0 && fields3.hour12 === true === hour12;
+    const fields4 = getDateTimePatternFields(format);
+    return fields4.hour !== void 0 && fields4.hour12 === true === hour12;
   })) return hour12;
 }
 function matchSkeletonPattern(match, result) {
@@ -33584,17 +33584,17 @@ function parseDateTimeSkeleton(skeleton, rawPattern = skeleton, rangePatterns, i
     rangePatterns12: skeletonCreate(null)
   };
   replaceDateTimeTokens(skeleton, result);
-  const fields3 = skeletonCreate(null);
-  const processedPattern = processDateTimePattern(rawPattern, fields3);
+  const fields4 = skeletonCreate(null);
+  const processedPattern = processDateTimePattern(rawPattern, fields4);
   const pattern2 = processedPattern[0];
   const pattern12 = processedPattern[1];
-  writePatternFields(result, fields3);
+  writePatternFields(result, fields4);
   result.pattern = pattern2;
   result.pattern12 = pattern12;
   const standaloneFields = ["monthStandalone", "weekdayStandalone"];
   for (let index = 0; index < standaloneFields.length; index++) {
     const field2 = standaloneFields[index];
-    if (fields3[field2] !== void 0) result[field2] = fields3[field2];
+    if (fields4[field2] !== void 0) result[field2] = fields4[field2];
   }
   function initializeRanges() {
     const descriptors = {
@@ -33669,12 +33669,12 @@ function parseDateTimeSkeleton(skeleton, rawPattern = skeleton, rangePatterns, i
       const patternParts = splitFallbackRangePattern(intervalFormatFallback);
       result.rangePatterns.default = {
         __proto__: null,
-        ...fields3,
+        ...fields4,
         patternParts
       };
       result.rangePatterns12.default = {
         __proto__: null,
-        ...fields3,
+        ...fields4,
         patternParts
       };
     }
@@ -33772,7 +33772,7 @@ function expandFallbackRangePattern(parts, endpoint) {
   return result;
 }
 function splitRangePattern(pattern2) {
-  const fields3 = new SkeletonMap();
+  const fields4 = new SkeletonMap();
   let startBegin = pattern2.length;
   let startEnd = 0;
   let endBegin = pattern2.length;
@@ -33781,14 +33781,14 @@ function splitRangePattern(pattern2) {
     const close = skeletonIndexOf(pattern2, "}", index + 1);
     if (close < 0) break;
     const key = skeletonSlice(pattern2, index + 1, close);
-    const first2 = skeletonApply(skeletonMapGet, fields3, [key]);
+    const first2 = skeletonApply(skeletonMapGet, fields4, [key]);
     const end = close + 1;
     if (first2) {
       startBegin = mathMin(startBegin, first2.start);
       startEnd = mathMax(startEnd, first2.end);
       endBegin = mathMin(endBegin, index);
       endEnd = mathMax(endEnd, end);
-    } else skeletonApply(skeletonMapSet, fields3, [key, {
+    } else skeletonApply(skeletonMapSet, fields4, [key, {
       start: index,
       end
     }]);
@@ -34029,13 +34029,13 @@ function BasicFormatMatcher(options, formats, supplementalFormat) {
   const count = formats.length + (supplementalFormat ? 1 : 0);
   for (let formatIndex = 0; formatIndex < count; formatIndex++) {
     const format = formatIndex < formats.length ? formats[formatIndex] : supplementalFormat;
-    const fields3 = getDateTimePatternFields(format);
-    if (hour12 !== void 0 && fields3.hour !== void 0 && fields3.hour12 === true !== hour12) continue;
+    const fields4 = getDateTimePatternFields(format);
+    if (hour12 !== void 0 && fields4.hour !== void 0 && fields4.hour12 === true !== hour12) continue;
     let score = 0;
     for (let propIndex = 0; propIndex < DATE_TIME_PROPS.length; propIndex++) {
       const prop = DATE_TIME_PROPS[propIndex];
       const optionsProp = options[prop];
-      const formatProp = prop === "fractionalSecondDigits" && fields3.second !== void 0 ? fields3.fractionalSecondDigits ?? optionsProp : fields3[prop];
+      const formatProp = prop === "fractionalSecondDigits" && fields4.second !== void 0 ? fields4.fractionalSecondDigits ?? optionsProp : fields4[prop];
       if (optionsProp === void 0 && formatProp !== void 0) score -= 20;
       else if (optionsProp !== void 0 && formatProp === void 0) score -= 120;
       else if (prop === "timeZoneName") {
@@ -34141,8 +34141,8 @@ function BestFitFormatMatcher(options, formats, supplementalFormat) {
   for (let formatIndex = 0; formatIndex < count; formatIndex++) {
     const format = formatIndex < formats.length ? formats[formatIndex] : supplementalFormat;
     if (hour12 !== void 0) {
-      const fields3 = getDateTimePatternFields(format);
-      if (fields3.hour !== void 0 && fields3.hour12 === true !== hour12) continue;
+      const fields4 = getDateTimePatternFields(format);
+      if (fields4.hour !== void 0 && fields4.hour12 === true !== hour12) continue;
     }
     const score = bestFitFormatMatcherScore(options, format);
     if (score > bestScore || score === bestScore && options.month !== void 0 && format.month === options.month && bestFormat.month !== options.month) {
@@ -34204,12 +34204,12 @@ function DateWithTimeZoneFormat(date, timeZoneName, data) {
 }
 function combineStyleRanges(date, ranges, connector, timePattern, fallbackConnector) {
   const result = { __proto__: null };
-  const fields3 = { __proto__: null };
-  fields3.monthStandalone = date.monthStandalone;
-  fields3.weekdayStandalone = date.weekdayStandalone;
+  const fields4 = { __proto__: null };
+  fields4.monthStandalone = date.monthStandalone;
+  fields4.weekdayStandalone = date.weekdayStandalone;
   for (let index = 0; index < DATE_TIME_PROPS.length; index++) {
     const field2 = DATE_TIME_PROPS[index];
-    if (date[field2] !== void 0) fields3[field2] = date[field2];
+    if (date[field2] !== void 0) fields4[field2] = date[field2];
   }
   const keys3 = styleRangeKeys(ranges);
   for (let index = 0; index < keys3.length; index++) {
@@ -34242,7 +34242,7 @@ function combineStyleRanges(date, ranges, connector, timePattern, fallbackConnec
     }
     result[field2] = {
       __proto__: null,
-      ...fields3,
+      ...fields4,
       ...range,
       patternParts
     };
@@ -34325,9 +34325,9 @@ function matchRangeWidths(ranges, format, options) {
   if (format.era === "narrow") widths.era = "narrow";
   if (!objectKeys$1(widths).length && format.timeZoneName === void 0 && options.dayPeriod === void 0 && options.fractionalSecondDigits === void 0) return ranges;
   const result = { __proto__: null };
-  const fields3 = objectKeys$1(ranges);
-  for (let index = 0; index < fields3.length; index++) {
-    const field2 = fields3[index];
+  const fields4 = objectKeys$1(ranges);
+  for (let index = 0; index < fields4.length; index++) {
+    const field2 = fields4[index];
     const range = ranges[field2];
     const zoneWidth = range.timeZoneName != null && temporalFormatApply(rangePatternStartsWith, range.timeZoneName, ["long"]) ? "long" : "short";
     const timeZoneName = arrayIncludes2([
@@ -35315,9 +35315,9 @@ var intervalMapSet = Map.prototype.set;
 var intervalIndexOf = String.prototype.indexOf;
 var intervalSlice = String.prototype.slice;
 function intervalSignature(format) {
-  let fields3 = 0;
-  for (let index = 0; index < DATE_TIME_PROPS.length; index++) if (format[DATE_TIME_PROPS[index]] !== void 0) fields3 |= 1 << index;
-  return fields3 | (format.hour12 ? 1 << DATE_TIME_PROPS.length : 0) | (format.month === "numeric" || format.month === "2-digit" ? 1 << DATE_TIME_PROPS.length + 1 : 0);
+  let fields4 = 0;
+  for (let index = 0; index < DATE_TIME_PROPS.length; index++) if (format[DATE_TIME_PROPS[index]] !== void 0) fields4 |= 1 << index;
+  return fields4 | (format.hour12 ? 1 << DATE_TIME_PROPS.length : 0) | (format.month === "numeric" || format.month === "2-digit" ? 1 << DATE_TIME_PROPS.length + 1 : 0);
 }
 function findIntervalFormat(skeleton, intervalFormats, rawPattern = skeleton) {
   const commaIdx = reflectApply(intervalIndexOf, skeleton, [", "]);
@@ -35343,9 +35343,9 @@ function findIntervalFormat(skeleton, intervalFormats, rawPattern = skeleton) {
       const key = keys3[index];
       const ranges = intervalFormats[key];
       if (typeof ranges !== "object") continue;
-      const fields3 = objectKeys(ranges);
-      if (!fields3.length) continue;
-      const format = parseDateTimeSkeleton(key, getRangePatternInfo(ranges[fields3[0]]).pattern);
+      const fields4 = objectKeys(ranges);
+      if (!fields4.length) continue;
+      const format = parseDateTimeSkeleton(key, getRangePatternInfo(ranges[fields4[0]]).pattern);
       const signature = intervalSignature(format);
       let group2 = reflectApply(intervalMapGet, candidates, [signature]);
       if (!group2) {
@@ -35470,13 +35470,13 @@ function prepareLocaleData(entry, patches) {
   d.intervalFormats = expandIntervalFormatTemplates(d.intervalFormats, d.intervalFormatTemplates);
   delete d.intervalFormatTemplates;
   for (const calendar of Object.keys(d.calendarData)) {
-    const fields3 = {
+    const fields4 = {
       __proto__: null,
       ...d.calendarData[calendar]
     };
-    fields3.intervalFormats = expandIntervalFormatTemplates(fields3.intervalFormats, fields3.intervalFormatTemplates);
-    delete fields3.intervalFormatTemplates;
-    d.calendarData[calendar] = fields3;
+    fields4.intervalFormats = expandIntervalFormatTemplates(fields4.intervalFormats, fields4.intervalFormatTemplates);
+    delete fields4.intervalFormatTemplates;
+    d.calendarData[calendar] = fields4;
   }
   const { dateFormat, timeFormat, dateTimeFormat, dateTimeFormatAtTime, formats, intervalFormats, calendarData, ...rawData } = d;
   const processedData = {
@@ -35521,8 +35521,8 @@ function prepareLocaleData(entry, patches) {
     const processedCalendars = {};
     setDataProperty2(processedData, "calendarData", processedCalendars);
     for (const calendar of Object.keys(calendarData)) {
-      const fields3 = calendarData[calendar];
-      const { intervalFormats: calendarIntervals, ...calendarFields } = fields3;
+      const fields4 = calendarData[calendar];
+      const { intervalFormats: calendarIntervals, ...calendarFields } = fields4;
       let parsed2;
       Object.defineProperty(processedCalendars, calendar, {
         enumerable: true,
@@ -35530,9 +35530,9 @@ function prepareLocaleData(entry, patches) {
           return parsed2 ??= {
             ...processedData,
             ...calendarFields,
-            monthStandalone: fields3.monthStandalone,
-            yearNames: fields3.yearNames,
-            leapMonthPatterns: fields3.leapMonthPatterns,
+            monthStandalone: fields4.monthStandalone,
+            yearNames: fields4.yearNames,
+            leapMonthPatterns: fields4.leapMonthPatterns,
             formats: processedData.formats,
             ...parseDateTimeStyles({
               ...calendarFields,
@@ -39444,10 +39444,10 @@ var ZonedCalendar = class {
     return name;
   }
   partsAt(date) {
-    const fields3 = gregorianFields(this.shortName, date.getTime());
+    const fields4 = gregorianFields(this.shortName, date.getTime());
     return {
-      ...fields3,
-      hour12: fields3.hour % 12 || 12,
+      ...fields4,
+      hour12: fields4.hour % 12 || 12,
       tzAbbr: this.nameAt(date, "short")
     };
   }
@@ -39576,36 +39576,36 @@ function describeValue(value, crossed) {
       ];
       return "/" + read3("source") + "/" + flags.filter(([key]) => read3(key)).map(([, flag2]) => flag2).join("");
     }
-    const fields3 = [];
+    const fields4 = [];
     if (item2 instanceof Map || item2 instanceof Set) {
       const map = item2 instanceof Map;
       if (map) {
         for (const [key, value2] of Map.prototype.entries.call(item2)) {
           if (remaining <= 0) {
-            fields3.push("\u2026");
+            fields4.push("\u2026");
             break;
           }
-          fields3.push(describe3(key) + " => " + describe3(value2));
+          fields4.push(describe3(key) + " => " + describe3(value2));
         }
       } else {
         for (const entry of Set.prototype.values.call(item2)) {
           if (remaining <= 0) {
-            fields3.push("\u2026");
+            fields4.push("\u2026");
             break;
           }
-          fields3.push(describe3(entry));
+          fields4.push(describe3(entry));
         }
       }
-      return (map ? "Map" : "Set") + " { " + fields3.join(", ") + " }";
+      return (map ? "Map" : "Set") + " { " + fields4.join(", ") + " }";
     }
     const array = Array.isArray(item2);
     let next3 = 0;
     const holes = (end) => {
-      if (end > next3) fields3.push(`<${end - next3} empty>`);
+      if (end > next3) fields4.push(`<${end - next3} empty>`);
     };
     for (const key of Reflect.ownKeys(item2)) {
       if (remaining-- <= 0) {
-        fields3.push("\u2026");
+        fields4.push("\u2026");
         break;
       }
       const field2 = Object.getOwnPropertyDescriptor(item2, key);
@@ -39613,12 +39613,12 @@ function describeValue(value, crossed) {
       if (array && typeof key === "string" && String(Number(key)) === key && Number.isInteger(Number(key)) && Number(key) >= 0 && Number(key) < item2.length) {
         holes(Number(key));
         next3 = Number(key) + 1;
-        fields3.push(descriptorText(field2));
-      } else fields3.push(String(key) + ": " + descriptorText(field2));
+        fields4.push(descriptorText(field2));
+      } else fields4.push(String(key) + ": " + descriptorText(field2));
     }
     if (array && remaining > 0) holes(item2.length);
-    if (!fields3.length) return array ? "[]" : "{}";
-    return (array ? "[ " : "{ ") + fields3.join(", ") + (array ? " ]" : " }");
+    if (!fields4.length) return array ? "[]" : "{}";
+    return (array ? "[ " : "{ ") + fields4.join(", ") + (array ? " ]" : " }");
   }
   return describe3(value);
 }
@@ -39844,10 +39844,10 @@ function usageOf(usage) {
   if (usage === void 0 || usage === null) return NO_USAGE;
   if (typeof usage !== "object" || Array.isArray(usage))
     return { kind: "malformed" };
-  const given2 = usage;
+  const given = usage;
   const counts = {};
   for (const key of USAGE_COUNTS) {
-    const count = given2[key];
+    const count = given[key];
     if (count === void 0 || count === null) continue;
     if (typeof count !== "number" || !Number.isFinite(count))
       return { kind: "malformed" };
@@ -40597,10 +40597,10 @@ function memberDomain(options) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/cells.js
 init_globals();
 
 // node_modules/.pnpm/unicode-segmenter@0.17.3/node_modules/unicode-segmenter/grapheme.js
@@ -40765,7 +40765,7 @@ function* graphemeSegments(input) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
 init_globals();
 var RANGES = [
   [0, 31, 0],
@@ -41468,7 +41468,7 @@ function widensToEmoji(codePoint) {
   return NARROW_TO_WIDE.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/control-codes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/control-codes.js
 init_globals();
 var strip = (first2, last2) => ({ first: first2, last: last2, disposition: "strip" });
 var keep = (first2, last2) => ({ first: first2, last: last2, disposition: "keep" });
@@ -41591,7 +41591,7 @@ function rowOf(codePoint) {
   return void 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
 init_globals();
 var PREPEND = /* @__PURE__ */ new Set([
   1536,
@@ -41627,11 +41627,17 @@ function isPrependCodePoint(codePoint) {
   return PREPEND.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/memo.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/memo.js
 init_globals();
 var MEMO_MAX = 4096;
 var Memo = class {
+  capacity;
   entries = /* @__PURE__ */ new Map();
+  constructor(capacity = MEMO_MAX) {
+    this.capacity = capacity;
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > MEMO_MAX)
+      throw new RangeError(`memo capacity must be 1..${MEMO_MAX}, got ${capacity}`);
+  }
   get size() {
     return this.entries.size;
   }
@@ -41640,7 +41646,7 @@ var Memo = class {
     if (remembered !== void 0)
       return remembered;
     const value = compute(key);
-    if (this.entries.size >= MEMO_MAX)
+    if (this.entries.size >= this.capacity)
       this.entries.clear();
     this.entries.set(key, value);
     return value;
@@ -41648,9 +41654,9 @@ var Memo = class {
 };
 var WeakMemo = class {
   entries = /* @__PURE__ */ new WeakMap();
-  get(key, compute) {
+  get(key, compute, answers) {
     const remembered = this.entries.get(key);
-    if (remembered !== void 0)
+    if (remembered !== void 0 && (answers === void 0 || answers(remembered)))
       return remembered;
     const value = compute(key);
     this.entries.set(key, value);
@@ -41658,7 +41664,7 @@ var WeakMemo = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/pattern.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/pattern.js
 init_globals();
 function pattern(re) {
   if (re.global || re.sticky) {
@@ -41667,7 +41673,7 @@ function pattern(re) {
   return re;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/cells.js
 var cellLenMemo = new Memo();
 var ZWJ = 8205;
 var ZWJ_CHARACTER = String.fromCodePoint(ZWJ);
@@ -41675,6 +41681,7 @@ var VS16 = 65039;
 var EXTENDER = `[\\p{Grapheme_Extend}\\p{Emoji_Modifier}${ZWJ_CHARACTER}]`;
 var SEPARATOR_STYLES = pattern(/[\u200d\ufe0f]/);
 var PRINTABLE_ASCII = pattern(/^[ -~]*$/);
+var isPrintableAscii = (text6) => PRINTABLE_ASCII.test(text6);
 var WORD_JOINER = "\u2060";
 function isPrepend(character) {
   return isPrependCodePoint(character.codePointAt(0));
@@ -41721,7 +41728,7 @@ function indexedClusters(text6) {
   };
 }
 function endedPrepends(text6, after) {
-  if (PRINTABLE_ASCII.test(text6))
+  if (isPrintableAscii(text6))
     return text6;
   let any2 = false;
   for (const character of text6)
@@ -41823,7 +41830,7 @@ function richCells(text6) {
   return cells;
 }
 function measure(text6) {
-  if (PRINTABLE_ASCII.test(text6))
+  if (isPrintableAscii(text6))
     return text6.length;
   const drawn = wireText(text6);
   if (!SEPARATOR_STYLES.test(drawn))
@@ -41910,17 +41917,32 @@ function* cellRows(text6, capOf) {
     yield { start: asCodePoint(start), end: asCodePoint(at) };
 }
 function graphemes(text6) {
-  if (PRINTABLE_ASCII.test(text6))
+  if (isPrintableAscii(text6))
     return text6.split("");
   return Array.from(clustersFrom(text6, asCodePoint(0)));
 }
 function* clustersFrom(text6, start) {
+  if (Number.isInteger(start) && start >= 0 && isPrintableAscii(text6)) {
+    for (let i = start; i < text6.length; i++)
+      yield text6[i];
+    return;
+  }
+  if (start === 0) {
+    for (const cluster of clustersOf(text6))
+      yield cluster.segment;
+    return;
+  }
   for (const { index, segment } of clustersOf(text6)) {
     const end = index + segment.length;
     if (end > start) yield text6.slice(Math.max(start, index), end);
   }
 }
 function* clustersBefore(text6, end) {
+  if (Number.isInteger(end) && end <= text6.length && isPrintableAscii(text6)) {
+    for (let i = end; i > 0; i--)
+      yield text6[i - 1];
+    return;
+  }
   const clusters = [];
   for (const cluster of clustersOf(text6)) {
     if (cluster.index >= end) break;
@@ -41953,15 +41975,16 @@ function cellFitFrom(text6, startCU, cap) {
   return asCodePoint(startCU + fitLength(clustersFrom(text6, startCU), cap));
 }
 function clusterStart(s, cu) {
+  if (isPrintableAscii(s)) return asCodePoint(cu >= 0 && cu < s.length ? Math.floor(cu) : cu);
   const cluster = indexedClusters(s)(cu);
   return asCodePoint(cluster === void 0 ? cu : cluster.index);
 }
 function graphemeBoundaries(s) {
-  const ascii2 = PRINTABLE_ASCII.test(s);
+  if (isPrintableAscii(s)) {
+    return (cu) => asCodePoint(cu < 0 ? cu : Math.min(Math.ceil(cu), s.length));
+  }
   const containing = indexedClusters(s);
   return (cu) => {
-    if (ascii2 && Number.isInteger(cu))
-      return asCodePoint(Math.min(cu, s.length));
     const at = Math.min(cu, s.length);
     const cluster = containing(at);
     return asCodePoint(cluster === void 0 || cluster.index === at ? at : cluster.index + cluster.segment.length);
@@ -42012,19 +42035,21 @@ function expandTabs(text6, tabSize) {
   return { text: expanded, offsetOf };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/color.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/color.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/text-order.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/text-order.js
 init_globals();
 function laidOutVisually(order3) {
   return order3 === "visual" || order3 === "words";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/color.js
-function hex2(byte) {
-  return byte.toString(16).padStart(2, "0");
-}
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/color.js
+var HEX_BYTES = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"));
+var hex2 = (byte) => HEX_BYTES[byte];
+var hexOf = new WeakMemo();
+var truecolorMoves = new Memo();
+var movesMemo = new WeakMemo();
 function isByte(v) {
   return Number.isInteger(v) && v >= 0 && v <= 255;
 }
@@ -42052,8 +42077,10 @@ var ColorRgba = class _ColorRgba {
   }
   /** 6-char `#RRGGBB` when fully opaque, 8-char `#RRGGBBAA` otherwise. */
   get hex() {
-    const rgb = "#" + hex2(this.red) + hex2(this.green) + hex2(this.blue);
-    return this.alpha === 1 ? rgb : rgb + hex2(Math.round(this.alpha * 255));
+    return hexOf.get(this, ({ red, green, blue, alpha }) => {
+      const rgb = "#" + hex2(red) + hex2(green) + hex2(blue);
+      return alpha === 1 ? rgb : rgb + hex2(Math.round(alpha * 255));
+    });
   }
   /** `rgb(r,g,b)` when fully opaque, `rgba(r,g,b,a)` otherwise. */
   get rgb() {
@@ -42080,12 +42107,15 @@ var ColorRgba = class _ColorRgba {
 };
 var SURFACE_BLACK = new ColorRgba(0, 0, 0);
 function relativeLuminance(c) {
-  const ch = (v) => {
-    const x = v / 255;
-    return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue);
+  return linearLuminance(CHANNEL_LUMINANCE[c.red], CHANNEL_LUMINANCE[c.green], CHANNEL_LUMINANCE[c.blue]);
 }
+function linearLuminance(r, g, b) {
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+var CHANNEL_LUMINANCE = Object.freeze(Array.from({ length: 256 }, (_, v) => {
+  const x = v / 255;
+  return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+}));
 function contrastRatio(a, b) {
   return luminanceRatio(relativeLuminance(a), relativeLuminance(b));
 }
@@ -42496,8 +42526,20 @@ var ColorSpec = class _ColorSpec {
    * the cube — keeps the spec it was written in.
    */
   static matchMove(was, now3, depth, theme24, foreground) {
-    const match = _ColorSpec.matchOn(now3, depth, theme24, foreground);
-    return roundingDistance(was, now3) <= roundingDistance(match.getTruecolor(theme24, foreground), now3) ? void 0 : match;
+    if (was === now3 && now3.alpha === 1)
+      return void 0;
+    if (depth === ColorDepth.TRUECOLOR && now3.alpha === 1) {
+      if (was.red === now3.red && was.green === now3.green && was.blue === now3.blue)
+        return void 0;
+      const rgb = now3.red << 16 | now3.green << 8 | now3.blue;
+      return truecolorMoves.get(rgb, () => _ColorSpec.fromRgba(now3));
+    }
+    const bySlot = movesMemo.get(theme24, () => new Memo());
+    const byWas = bySlot.get(2 * depth + (foreground ? 1 : 0), () => new WeakMemo());
+    return byWas.get(was, () => new WeakMemo()).get(now3, () => {
+      const match = _ColorSpec.matchOn(now3, depth, theme24, foreground);
+      return { spec: roundingDistance(was, now3) <= roundingDistance(match.getTruecolor(theme24, foreground), now3) ? void 0 : match };
+    }).spec;
   }
   /**
    * Parse a color string. Memoized (`Memo`): a string parsed again while
@@ -43052,7 +43094,7 @@ var ANSI_COLOR_NAMES = withGrayAliases({
 });
 var COLOR_NAMES = ["default", ...Object.keys(ANSI_COLOR_NAMES)];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/oklch.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/oklch.js
 init_globals();
 var _a;
 var OKLCH_AXES = ["l", "c", "h", "alpha"];
@@ -43117,12 +43159,14 @@ var Oklch = class {
     }
     this.#lab = labOf(c, h);
   }
-  /** sRGB → linear → OKLab → polar. Pure; no I/O, no allocation beyond the result. */
+  /** The polar coordinates of an immutable sRGB colour, shared by every turn of that colour. */
   static fromRgba(color) {
-    const [r, g, b, a] = color.normalized;
-    const lr = srgbToLinear(r);
-    const lg = srgbToLinear(g);
-    const lb = srgbToLinear(b);
+    return coordinates.get(color, _a.convert);
+  }
+  static convert(color) {
+    const lr = CHANNEL_LUMINANCE[color.red];
+    const lg = CHANNEL_LUMINANCE[color.green];
+    const lb = CHANNEL_LUMINANCE[color.blue];
     const lLong = 0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb;
     const mLong = 0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb;
     const sLong = 0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb;
@@ -43134,7 +43178,7 @@ var Oklch = class {
     const bLab = 0.0259040371 * lCube + 0.7827717662 * mCube - 0.808675766 * sCube;
     const C = Math.sqrt(aLab * aLab + bLab * bLab);
     const H = wrapHue(Math.atan2(bLab, aLab) * (180 / Math.PI));
-    return new _a(L, C, hueOf(C, H), a);
+    return new _a(L, C, hueOf(C, H), color.alpha);
   }
   /**
    * Polar → OKLab → linear → sRGB (with chroma-bisection gamut clamping).
@@ -43144,14 +43188,41 @@ var Oklch = class {
    * `ColorRgba` or a thrown error.
    */
   toRgba() {
-    const l = clamp01(this.l);
-    const c = Math.max(0, this.c);
-    const cInGamut = this.findInGamutChroma(l, c, this.h);
-    const { r, g, b } = this.toLinearRgb(l, cInGamut, this.h);
-    const sR = Math.round(clamp01(linearToSrgb(r)) * 255);
-    const sG = Math.round(clamp01(linearToSrgb(g)) * 255);
-    const sB = Math.round(clamp01(linearToSrgb(b)) * 255);
-    return new ColorRgba(sR, sG, sB, this.alpha);
+    return lineOf2(this.c, this.h, this.alpha)(this.l);
+  }
+  /** Rotate hue at the source lightness, project onto the requested luminance
+   * plane and contract towards grey where a channel falls outside sRGB.
+   * Return the nearest byte colours on either side of that luminance. */
+  static bracketLuminance(color, luminance, hueShift = 0) {
+    if (!Number.isFinite(luminance) || !Number.isFinite(hueShift))
+      throw new RangeError("luminance and hue shift must be finite");
+    const from = _a.fromRgba(color);
+    const [cos, sin] = labOf(1, from.h + hueShift);
+    const raw = linearRgb(from.l, from.c, cos, sin);
+    const y = clamp01(luminance);
+    const rawY = linearLuminance(raw.r, raw.g, raw.b);
+    const gain = rawY > 0 ? y / rawY : 0;
+    const r = (raw.r - rawY) * gain, g = (raw.g - rawY) * gain, b = (raw.b - rawY) * gain;
+    const low = Math.min(r, g, b), high = Math.max(r, g, b);
+    const scale = Math.min(1, low < -y ? -y / low : 1, high > 1 - y ? (1 - y) / high : 1);
+    const red = byteOf(y + scale * r), green = byteOf(y + scale * g), blue = byteOf(y + scale * b);
+    const neighbour = (byte, linear2) => linear2 >= CHANNEL_LUMINANCE[byte] ? Math.min(255, byte + 1) : Math.max(0, byte - 1);
+    const rr = neighbour(red, y + scale * r), gg = neighbour(green, y + scale * g), bb = neighbour(blue, y + scale * b);
+    let dim = 0, bright = 0;
+    let lower2 = -Infinity, upper2 = Infinity;
+    for (let i = 0; i < 8; i++) {
+      const light2 = linearLuminance(CHANNEL_LUMINANCE[i & 1 ? rr : red], CHANNEL_LUMINANCE[i & 2 ? gg : green], CHANNEL_LUMINANCE[i & 4 ? bb : blue]);
+      if (light2 <= y && light2 > lower2) {
+        lower2 = light2;
+        dim = i;
+      }
+      if (light2 >= y && light2 < upper2) {
+        upper2 = light2;
+        bright = i;
+      }
+    }
+    const corner = (i) => new ColorRgba(i & 1 ? rr : red, i & 2 ? gg : green, i & 4 ? bb : blue, color.alpha);
+    return [corner(dim), corner(bright)];
   }
   /**
    * Apply a `ColorAdjustment`. Returns a new `Oklch`; pure.
@@ -43253,56 +43324,87 @@ var Oklch = class {
    * rather than once a comparison.
    */
   #lab;
-  /** Linear-sRGB coordinates for an explicit (l, C, h). Pure; `toRgba` passes
-   * already-normalized values so this never sees out-of-range inputs. */
-  toLinearRgb(l, C, h) {
-    const [aLab, bLab] = labOf(C, h);
-    const lCube = l + 0.3963377774 * aLab + 0.2158037573 * bLab;
-    const mCube = l - 0.1055613458 * aLab - 0.0638541728 * bLab;
-    const sCube = l - 0.0894841775 * aLab - 1.291485548 * bLab;
-    const lLong = lCube * lCube * lCube;
-    const mLong = mCube * mCube * mCube;
-    const sLong = sCube * sCube * sCube;
-    return {
-      r: 4.0767416621 * lLong - 3.3077115913 * mLong + 0.2309699292 * sLong,
-      g: -1.2684380046 * lLong + 2.6097574011 * mLong - 0.3413193965 * sLong,
-      b: -0.0041960863 * lLong - 0.7034186147 * mLong + 1.707614701 * sLong
-    };
-  }
-  /**
-   * Largest chroma ≤ `c` whose (l, h) projection lies in sRGB.
-   * Standard chroma-reduction-by-bisection: 24 iterations gives ~1e-7
-   * precision, more than enough since the next step quantizes to 1/255.
-   */
-  findInGamutChroma(l, c, h) {
-    const direct = this.toLinearRgb(l, c, h);
-    if (inGamut(direct.r, direct.g, direct.b))
-      return c;
-    let lo = 0;
-    let hi = c;
-    for (let i = 0; i < 24; i++) {
-      const mid = (lo + hi) / 2;
-      const probe2 = this.toLinearRgb(l, mid, h);
-      if (inGamut(probe2.r, probe2.g, probe2.b))
-        lo = mid;
-      else
-        hi = mid;
-    }
-    return lo;
-  }
 };
 _a = Oklch;
+var coordinates = new WeakMemo();
+var LAB_TO_LMS = [
+  [0.3963377774, 0.2158037573],
+  [-0.1055613458, -0.0638541728],
+  [-0.0894841775, -1.291485548]
+];
+var LMS_TO_RGB = [
+  [4.0767416621, -3.3077115913, 0.2309699292],
+  [-1.2684380046, 2.6097574011, -0.3413193965],
+  [-0.0041960863, -0.7034186147, 1.707614701]
+];
+function linearRgb(l, C, cos, sin) {
+  const aLab = C * cos;
+  const bLab = C * sin;
+  const lCube = l + LAB_TO_LMS[0][0] * aLab + LAB_TO_LMS[0][1] * bLab;
+  const mCube = l + LAB_TO_LMS[1][0] * aLab + LAB_TO_LMS[1][1] * bLab;
+  const sCube = l + LAB_TO_LMS[2][0] * aLab + LAB_TO_LMS[2][1] * bLab;
+  const lLong = lCube * lCube * lCube;
+  const mLong = mCube * mCube * mCube;
+  const sLong = sCube * sCube * sCube;
+  return {
+    r: LMS_TO_RGB[0][0] * lLong + LMS_TO_RGB[0][1] * mLong + LMS_TO_RGB[0][2] * sLong,
+    g: LMS_TO_RGB[1][0] * lLong + LMS_TO_RGB[1][1] * mLong + LMS_TO_RGB[1][2] * sLong,
+    b: LMS_TO_RGB[2][0] * lLong + LMS_TO_RGB[2][1] * mLong + LMS_TO_RGB[2][2] * sLong
+  };
+}
+function inGamutChroma(l, c, cos, sin) {
+  const direct = linearRgb(l, c, cos, sin);
+  if (inGamut(direct.r, direct.g, direct.b))
+    return c;
+  let lo = 0;
+  let hi = c;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    const probe2 = linearRgb(l, mid, cos, sin);
+    if (inGamut(probe2.r, probe2.g, probe2.b))
+      lo = mid;
+    else
+      hi = mid;
+  }
+  return lo;
+}
+function lineOf2(c, h, alpha) {
+  const hRad = h * (Math.PI / 180);
+  const cos = Math.cos(hRad);
+  const sin = Math.sin(hRad);
+  return (lightness2) => {
+    const l = clamp01(lightness2);
+    const { r, g, b } = linearRgb(l, inGamutChroma(l, Math.max(0, c), cos, sin), cos, sin);
+    const sR = Math.round(clamp01(linearToSrgb(r)) * 255);
+    const sG = Math.round(clamp01(linearToSrgb(g)) * 255);
+    const sB = Math.round(clamp01(linearToSrgb(b)) * 255);
+    return new ColorRgba(sR, sG, sB, alpha);
+  };
+}
+var RGB_EDGES = Array.from({ length: 255 }, (_, i) => srgbToLinear((i + 0.5) / 255));
+var BYTE_BINS = 4096;
+var BYTE_AT_BIN = Object.freeze(Array.from({ length: BYTE_BINS + 1 }, (_, i) => Math.round(255 * linearToSrgb(i / BYTE_BINS))));
+function byteOf(linear2) {
+  const v = clamp01(linear2);
+  const byte = BYTE_AT_BIN[Math.floor(v * BYTE_BINS)];
+  const edge = RGB_EDGES[byte];
+  if (edge === void 0)
+    return byte;
+  if (Math.abs(v - edge) < 1e-14)
+    return Math.round(255 * linearToSrgb(v));
+  return v < edge ? byte : byte + 1;
+}
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/palette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/palette.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/harmony.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/harmony.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
 init_globals();
 var LEVEL_STEP = 0.1;
 function rgbToHsl(c) {
@@ -43463,7 +43565,7 @@ function ensureContrastToward(fg, bg, minRatio, toward) {
   return new Oklch(pass, lab.c, lab.h, lab.alpha).toRgba();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/text-on.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/text-on.js
 init_globals();
 var DRAWN_AT_TRUECOLOR = { depth: ColorDepth.TRUECOLOR };
 function readsOn(fg, ground, floor3, drawnAt = DRAWN_AT_TRUECOLOR) {
@@ -43652,7 +43754,7 @@ function slotted(palette, text6, ground, fit, drawnAt, terminal, table) {
   return chosen === void 0 ? { color: over2[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
 var ACCENT_KEYS = ["primary", "secondary", "accent", "success", "warning", "error"];
 var MUTED_BLEND = 0.7;
 var TEXT_ALPHA = 0.66;
@@ -43680,7 +43782,7 @@ function heldAccentText(at, accent2) {
   return heldOn(at(`text-${accent2}`), [...textGrounds(at), muted], () => textFloor(`text-${accent2}`), contrastFor(at("background")));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/harmony.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/harmony.js
 var NAMED = {
   complement: { spread: 0, count: 1, n: 1 },
   "split-1": { spread: 60, count: 2, n: 1 },
@@ -43743,7 +43845,7 @@ function harmonyColor(palette, { hue, turn, member }) {
   return member === `text-${hue}` ? heldAccentText(at, hue) : at(member);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/palette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/palette.js
 var Palette = class {
   name;
   dark;
@@ -43775,7 +43877,7 @@ function drawnOn(name, background) {
   return (color) => color.alpha === 0 ? color : color.compositeOver(background);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
 init_globals();
 var ColorRefError = class extends Error {
   ref;
@@ -43810,7 +43912,7 @@ function suggest(palette, miss) {
   return near.length === 0 ? "" : `; did you mean: ${near.join(", ")}`;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
 init_globals();
 var SURFACE_LIFT = 0.05;
 var SURFACE_ACTIVE_LIFT = 0.06;
@@ -43921,12 +44023,12 @@ var RULES = {
 var BASE_KEYS = [...ACCENT_KEYS, "background", "foreground"];
 var PALETTE_ROLES = [...BASE_KEYS, ...Object.keys(RULES)];
 var ROLE_NAMES = new Set(PALETTE_ROLES);
-function buildPalette(name, dark, given2) {
-  const stated = statedRoles(name, given2);
+function buildPalette(name, dark, given) {
+  const stated = statedRoles(name, given);
   const known = /* @__PURE__ */ new Map();
-  const drawn = drawnOn(name, given2.background);
+  const drawn = drawnOn(name, given.background);
   for (const key of BASE_KEYS)
-    known.set(key, drawn(given2[key]));
+    known.set(key, drawn(given[key]));
   const at = (role) => {
     const color = known.get(role) ?? drawnOnGround(role, stated.get(role), at) ?? RULES[role](at, dark);
     known.set(role, color);
@@ -43954,14 +44056,14 @@ function drawnOnGround(role, color, at) {
     return color;
   return color.compositeOver(drawnAs(GROUND[role] ?? "background", at));
 }
-function statedRoles(name, given2) {
-  const stated = Object.entries(given2).flatMap(([role, color]) => {
+function statedRoles(name, given) {
+  const stated = Object.entries(given).flatMap(([role, color]) => {
     if (!ROLE_NAMES.has(role))
       throw new RangeError(`palette ${JSON.stringify(name)}: ${JSON.stringify(role)} is not a role${groundRelativeHint(role)}`);
     return color === void 0 ? [] : [[role, color]];
   });
   for (const key of BASE_KEYS) {
-    const color = given2[key];
+    const color = given[key];
     if (color.alpha === 0) {
       throw new RangeError(`palette ${JSON.stringify(name)}: ${key} is fully transparent (${color.hex}), so there is no color to derive the palette from`);
     }
@@ -43969,16 +44071,16 @@ function statedRoles(name, given2) {
   return new Map(stated);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/registry.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
 init_globals();
 var theme = {
   name: "atom-one-dark",
@@ -44157,7 +44259,7 @@ var theme = {
 };
 var atom_one_dark_default = theme;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
 init_globals();
 var theme2 = {
   name: "atom-one-light",
@@ -44336,7 +44438,7 @@ var theme2 = {
 };
 var atom_one_light_default = theme2;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
 init_globals();
 var theme3 = {
   name: "catppuccin-frappe",
@@ -44515,7 +44617,7 @@ var theme3 = {
 };
 var catppuccin_frappe_default = theme3;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
 init_globals();
 var theme4 = {
   name: "catppuccin-latte",
@@ -44694,7 +44796,7 @@ var theme4 = {
 };
 var catppuccin_latte_default = theme4;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
 init_globals();
 var theme5 = {
   name: "catppuccin-macchiato",
@@ -44873,7 +44975,7 @@ var theme5 = {
 };
 var catppuccin_macchiato_default = theme5;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
 init_globals();
 var theme6 = {
   name: "catppuccin-mocha",
@@ -45052,13 +45154,13 @@ var theme6 = {
 };
 var catppuccin_mocha_default = theme6;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/types.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/types.js
 init_globals();
 var ANSI_SLOTS = [
   "black",
@@ -45079,7 +45181,7 @@ var ANSI_SLOTS = [
   "brightWhite"
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 var VGA_ANSI = Object.fromEntries(ANSI_SLOTS.map((slot, n) => [slot, STANDARD_TABLE.get(n).hex]));
 var TEXTUAL_DARK_ANSI = {
   black: "#1A1A1A",
@@ -45118,7 +45220,7 @@ var TEXTUAL_LIGHT_ANSI = {
   brightWhite: "#F7F7F7"
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 var theme7 = {
   name: "cyberpunk",
   dark: true,
@@ -45297,7 +45399,7 @@ var theme7 = {
 };
 var cyberpunk_default = theme7;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/default.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/default.js
 init_globals();
 var theme8 = {
   name: "default",
@@ -45458,7 +45560,7 @@ var theme8 = {
 };
 var default_default = theme8;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
 init_globals();
 var theme9 = {
   name: "dracula",
@@ -45637,7 +45739,7 @@ var theme9 = {
 };
 var dracula_default = theme9;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
 init_globals();
 var theme10 = {
   name: "flexoki",
@@ -45816,7 +45918,7 @@ var theme10 = {
 };
 var flexoki_default = theme10;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
 init_globals();
 var theme11 = {
   name: "gruvbox",
@@ -45995,7 +46097,7 @@ var theme11 = {
 };
 var gruvbox_default = theme11;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
 init_globals();
 var theme12 = {
   name: "monokai",
@@ -46174,7 +46276,7 @@ var theme12 = {
 };
 var monokai_default = theme12;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
 init_globals();
 var theme13 = {
   name: "nord",
@@ -46353,7 +46455,7 @@ var theme13 = {
 };
 var nord_default = theme13;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
 init_globals();
 var theme14 = {
   name: "rose-pine",
@@ -46532,7 +46634,7 @@ var theme14 = {
 };
 var rose_pine_default = theme14;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
 init_globals();
 var theme15 = {
   name: "rose-pine-dawn",
@@ -46711,7 +46813,7 @@ var theme15 = {
 };
 var rose_pine_dawn_default = theme15;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
 init_globals();
 var theme16 = {
   name: "rose-pine-moon",
@@ -46890,7 +46992,7 @@ var theme16 = {
 };
 var rose_pine_moon_default = theme16;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
 init_globals();
 var theme17 = {
   name: "solarized-dark",
@@ -47069,7 +47171,7 @@ var theme17 = {
 };
 var solarized_dark_default = theme17;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
 init_globals();
 var theme18 = {
   name: "solarized-light",
@@ -47248,7 +47350,7 @@ var theme18 = {
 };
 var solarized_light_default = theme18;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
 init_globals();
 var theme19 = {
   name: "svg-export",
@@ -47427,7 +47529,7 @@ var theme19 = {
 };
 var svg_export_default = theme19;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
 init_globals();
 var theme20 = {
   name: "textual-ansi",
@@ -47448,7 +47550,7 @@ var theme20 = {
 };
 var textual_ansi_default = theme20;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
 init_globals();
 var theme21 = {
   name: "textual-dark",
@@ -47609,7 +47711,7 @@ var theme21 = {
 };
 var textual_dark_default = theme21;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
 init_globals();
 var theme22 = {
   name: "textual-light",
@@ -47770,7 +47872,7 @@ var theme22 = {
 };
 var textual_light_default = theme22;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
 init_globals();
 var theme23 = {
   name: "tokyo-night",
@@ -47949,7 +48051,7 @@ var theme23 = {
 };
 var tokyo_night_default = theme23;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 var THEMES = {
   "atom-one-dark": atom_one_dark_default,
   "atom-one-light": atom_one_light_default,
@@ -47976,7 +48078,7 @@ var THEMES = {
   "tokyo-night": tokyo_night_default
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/registry.js
 var THEME_NAMES = Object.freeze(Object.keys(THEMES).sort());
 var cache = new Memo();
 function listThemePalettes() {
@@ -48031,7 +48133,7 @@ function parseOpaqueHex(value, theme24, key) {
   return color;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 function defineTheme(name) {
   const palette = getThemePalette(name);
   const { ansi, ansiMuted } = getThemeBaseColors(name);
@@ -48061,7 +48163,7 @@ var TEXTUAL_DARK = defineTheme("textual-dark");
 var TEXTUAL_LIGHT = defineTheme("textual-light");
 var TEXTUAL_ANSI = defineTheme("textual-ansi");
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/adjust.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/adjust.js
 init_globals();
 var HUE_LOCKED_ROOTS = /* @__PURE__ */ new Set([
   "error",
@@ -48087,13 +48189,13 @@ function adjustPalette(palette, key, name) {
   return new Palette(name ?? palette.name, newDark, next3);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/animation.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/easing.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/easing.js
 init_globals();
 function cubicBezier(x1, y1, x2, y2) {
   for (const [name, v] of [["x1", x1], ["y1", y1], ["x2", x2], ["y2", y2]]) {
@@ -48400,16 +48502,16 @@ var WrapMode = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/measure.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/protocol.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/style.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/anchor.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/anchor.js
 init_globals();
 function shiftAnchor(anchor, cells) {
   return {
@@ -48429,7 +48531,7 @@ function levelOf(anchor, owner2) {
   return level;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/style.js
 var ATTRIBUTE_NAMES = [
   "bold",
   "dim",
@@ -48582,7 +48684,9 @@ var Style = class _Style {
    * holds the composed frame reads it off (`Segment.validUntil`, and
    * `Segment.validFrom` for a host running its timeline backwards), so a
    * host knows when to draw again without asking each container. Two styles
-   * laid together are in the intersection of their validity intervals.
+   * laid together are in the intersection of their validity intervals. A crop
+   * drops it with the cells, so a change to which cells exist is told to the
+   * frame as well (`RenderOptions.onValidity`; `Reads`, `./animation.ts`).
    */
   validity;
   constructor(options = {}) {
@@ -49243,7 +49347,7 @@ function anchorsEqual(a, b) {
   return a.owner === b.owner && a.row === b.row && a.col === b.col && anchorsEqual(a.inner, b.inner);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/protocol.js
 var isAscii = (text6) => /^[\x00-\x7F]*$/.test(text6);
 function drawable(options, chosen, ascii2, glyphs = String) {
   return options.asciiOnly === true && !isAscii(glyphs(chosen)) ? ascii2 : chosen;
@@ -49324,6 +49428,16 @@ function render(renderable, options) {
   }
   return opens ? withinPass(phase, drawn) : drawn;
 }
+function captureRender(element, options) {
+  const opens = active === void 0;
+  const phase = phaseHere();
+  const before = phase.effects.length;
+  const segments = runIn(phase, () => [...render(element, options)]);
+  const committed = phase.effects.length !== before;
+  if (opens)
+    commit(phase);
+  return { segments, committed };
+}
 function hiding(options) {
   const { onVisibility, onReads } = options;
   return {
@@ -49359,7 +49473,7 @@ function isMeasurable(obj) {
   return typeof obj === "object" && obj !== null && "measure" in obj && typeof obj.measure === "function";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/measure.js
 var Measurement = class _Measurement {
   minimum;
   maximum;
@@ -49412,7 +49526,7 @@ var Measurement = class _Measurement {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/segment.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/segment.js
 init_globals();
 var ControlType;
 (function(ControlType2) {
@@ -50000,7 +50114,9 @@ function rowClusters(pieces) {
   return out;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/animation.js
+var PAINT = /* @__PURE__ */ Symbol("paint");
+var LAYOUT = () => NEVER_CHANGES;
 function shownAt(animation2, t2, motion) {
   const reduced = motion.reducedMotion === true;
   const drawn = reduced ? animation2.reduced() : animation2;
@@ -50027,15 +50143,16 @@ function* placed(animation2, options, draw3) {
   const t2 = frameTimeOf(options);
   const shown = shownAt(animation2, t2, options);
   const said3 = /* @__PURE__ */ new Map();
-  const part = (at, key) => `${at} ${key}`;
   const onReads = (at, key, validity) => {
-    const known = said3.get(part(at, key));
-    said3.set(part(at, key), known === void 0 ? validity : intersection(known, validity));
+    const atTime = said3.get(at) ?? /* @__PURE__ */ new Map();
+    said3.set(at, atTime);
+    const known = atTime.get(key);
+    atTime.set(key, known === void 0 ? validity : intersection(known, validity));
     options.onReads?.(at, key, validity);
   };
   const segments = [...draw3(shown.value, { ...options, onReads })];
-  options.onValidity?.(validityOf(shown, t2, UNLAID));
-  yield* stampValidityFrame(segments, validityOf(shown, t2, (at, key) => said3.get(part(at, key))));
+  options.onValidity?.(validityOf(shown, t2, LAYOUT));
+  yield* stampValidityFrame(segments, validityOf(shown, t2, (at, key) => said3.get(at)?.get(key)));
 }
 function placedRender(animation2, options) {
   return placed(animation2, options, (value, drawing2) => render(drawable2(value), drawing2));
@@ -50043,10 +50160,9 @@ function placedRender(animation2, options) {
 function placedMeasure(animation2, options) {
   const t2 = frameTimeOf(options);
   const shown = shownAt(animation2, t2, options);
-  options.onValidity?.(validityOf(shown, t2, UNLAID));
+  options.onValidity?.(validityOf(shown, t2, LAYOUT));
   return Measurement.get(options, drawable2(shown.value));
 }
-var UNLAID = () => NEVER_CHANGES;
 function membersOf(source) {
   const copy2 = {};
   for (let layer = source; layer !== null && layer !== Object.prototype; layer = Object.getPrototypeOf(layer)) {
@@ -50136,6 +50252,26 @@ var Animation = {
       validUntil: (t2, moves) => animation2.validUntil(t2, moves),
       validFrom: (t2, moves) => animation2.validFrom(t2, moves),
       reduced: () => Animation.map(animation2.reduced(), f)
+    });
+  },
+  /**
+   * `animation`, declared paint-only: every value it takes draws the same
+   * cells in the same places — a sequence of frames padded to one width, a
+   * caret's blink, a tween mapped to the color of one fixed text — so a
+   * change of it is a paint change (`Reads`): in view it changes exactly when
+   * `animation` does, and out of view it wakes no host. Undeclared, a change
+   * is taken to be a layout change, early and never late.
+   * [LAW:types-are-the-program] The declaration is a value, read under
+   * `PAINT`, so it holds wherever the animation is placed, on its own or as a
+   * part of any combinator. A declaration that is false, values that draw
+   * different cells, leaves a layout change out of view unseen.
+   */
+  paintOnly(animation2) {
+    return Animation.of({
+      at: (t2) => animation2.at(t2),
+      validUntil: (t2, moves) => moves?.(t2, PAINT)?.validUntil ?? animation2.validUntil(t2, moves),
+      validFrom: (t2, moves) => moves?.(t2, PAINT)?.validFrom ?? animation2.validFrom(t2, moves),
+      reduced: () => Animation.paintOnly(animation2.reduced())
     });
   },
   /**
@@ -50259,7 +50395,7 @@ var Animation = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/tween.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/tween.js
 init_globals();
 function tween(from, to2, timing) {
   for (const [name, v] of [["from", from], ["to", to2]]) {
@@ -50285,7 +50421,7 @@ function tween(from, to2, timing) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 var ColorRamp = class _ColorRamp {
   ease;
   stops;
@@ -50404,7 +50540,7 @@ function turnOf2(what, v) {
   return into < 1 ? into : 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/timeline.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/timeline.js
 init_globals();
 function finiteSeconds(what, seconds) {
   if (!Number.isFinite(seconds))
@@ -50513,13 +50649,13 @@ var Timeline = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/text.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/bidi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/bidi.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
 init_globals();
 var BIDI_CLASSES = ["R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON", "LRE", "LRO", "RLE", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"];
 var JOINING_TYPES = ["R", "L", "D", "C", "T"];
@@ -52394,7 +52530,7 @@ var PRESENTATION_FORMS = [
   [1747, 64432, 64433, 0, 0]
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/bidi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/bidi.js
 var REMOVED = -1;
 var MAX_DEPTH = 125;
 var MAX_OPEN_BRACKETS = 63;
@@ -52908,7 +53044,7 @@ function shaped(clusters) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/orient.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/orient.js
 init_globals();
 var TRAILING_WHITESPACE_RE = pattern(/\s+$/);
 var THROUGH_CONTENT = pattern(/^[^]*[^\s\p{Cf}]/u);
@@ -53076,7 +53212,7 @@ function ordered(text6, direction) {
   return visualOrder(lineLevels(text6, levels, level));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/wrap.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/wrap.js
 init_globals();
 var SOFT_HYPHEN = "\xAD";
 var ZWSP = "\u200B";
@@ -53163,21 +53299,35 @@ function divideLine(text6, width, options) {
   return breaks;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/osc8.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
 init_globals();
+var FNV1A_START = 2166136261;
 var utf8 = new TextEncoder();
-function fnv1a(text6) {
-  let hash2 = 2166136261;
-  for (const byte of utf8.encode(text6)) {
-    hash2 = Math.imul(hash2 ^ byte, 16777619);
+var withByte = (hash2, byte) => Math.imul(hash2 ^ byte, 16777619);
+function fnv1aAfter(text6, from = FNV1A_START) {
+  let hash2 = from;
+  for (let i = 0; i < text6.length; i++) {
+    const code = text6.charCodeAt(i);
+    if (code > 127) {
+      for (const byte of utf8.encode(text6.slice(i)))
+        hash2 = withByte(hash2, byte);
+      break;
+    }
+    hash2 = withByte(hash2, code);
   }
-  return (hash2 >>> 0).toString(16).padStart(8, "0");
+  return hash2;
+}
+function fnv1a(text6) {
+  return (fnv1aAfter(text6) >>> 0).toString(16).padStart(8, "0");
+}
+function fnv1aUnit(text6, from = FNV1A_START) {
+  return (fnv1aAfter(text6, from) >>> 0) / 4294967296;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/osc8.js
 var ABORTS = "\\x18\\x1a";
 var STRING_STOPS = `\\x1b\\x07${ABORTS}\\x80-\\x9f`;
 function stripOscControls(text6) {
@@ -53198,7 +53348,7 @@ function osc8Sequences(text6) {
   }));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/state.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/state.js
 init_globals();
 var RenderWriteError = class extends Error {
   constructor() {
@@ -53232,7 +53382,15 @@ var ListState = class {
   // One item, not a rest parameter: a caller spreading a long list into one overflows the call stack.
   push(item2) {
     refuseRenderWrite(this.#owner);
+    if (Object.isFrozen(this.#items))
+      this.#items = [...this.#items];
     this.#items.push(item2);
+  }
+  /** Share the current list as an immutable snapshot. Either owner detaches on its next append. */
+  shareFrom(source) {
+    refuseRenderWrite(this.#owner);
+    Object.freeze(source.#items);
+    this.#items = source.#items;
   }
   set(items2) {
     refuseRenderWrite(this.#owner);
@@ -53245,7 +53403,7 @@ function refuseRenderWrite(owner2) {
     throw new RenderWriteError();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/text.js
 var STRIPPED = pattern(new RegExp(controlClass((disposition) => disposition === "strip"), "u"));
 var STOOD_IN_FOR = pattern(new RegExp(controlClass((disposition) => disposition === "line-break" || disposition === "pictured"), "u"));
 function standIn(character) {
@@ -53273,7 +53431,7 @@ function admitStyle(style) {
     return style;
   if (style instanceof Style)
     return admitDefined(style);
-  return { under: style.under, over: admitDefined(style.over) };
+  return Object.freeze({ under: style.under, over: admitDefined(style.over) });
 }
 function admitDefined(style) {
   return sanitizeStyleLink(style.anchor ? style.withAnchor(void 0) : style);
@@ -53303,6 +53461,7 @@ var Span = class _Span {
     this.start = start;
     this.end = end;
     this.style = style;
+    Object.freeze(this);
   }
   get hasLength() {
     return this.end > this.start;
@@ -53332,17 +53491,12 @@ var Span = class _Span {
 };
 var LEVEL_OF = { ltr: 0, rtl: 1 };
 var DIRECTION_OF = ["ltr", "rtl"];
-var RichText = class _RichText {
-  // Rich's `Text` is changed in place — appended to, stylized, padded — so its
-  // characters, spans and format are state, and a write to one while
-  // something is drawn throws. Four holders rather than one per field: a
-  // `RichText` is the most-made object in the library.
+var TextContent = class {
   _text;
   _spans = new ListState();
-  // What `append` has added to `text` since it last closed it, so closing reads
-  // no more than that. Any other write leaves `text` naming an older string, and
-  // the whole is read instead.
-  _closure = new State({ text: "", tail: "" });
+  // Only the suffix appended since the last closed fragment can need bidi
+  // controls. Undefined means the whole current text. No previous text is held.
+  _tail = new State(void 0);
   _format;
   _tabSize;
   constructor(text6, options) {
@@ -53361,9 +53515,11 @@ var RichText = class _RichText {
   }
   /** The part of the text whose direction state nothing has closed. */
   _unclosed() {
-    const text6 = this._text.get();
-    const closure = this._closure.get();
-    return closure.text === text6 ? closure.tail : text6;
+    return this._tail.get() ?? this.plain;
+  }
+  _replaceText(text6, tail) {
+    this._text.set(text6);
+    this._tail.set(tail);
   }
   /** The paragraph level this text states, if it states one. */
   _level() {
@@ -53377,9 +53533,12 @@ var RichText = class _RichText {
   get plain() {
     return this._text.get();
   }
-  set plain(value) {
+  _setPlain(value) {
     const clean2 = sanitized(value);
-    this._text.set(clean2);
+    const previousLength = this.length;
+    this._replaceText(clean2);
+    if (clean2.length >= previousLength)
+      return;
     const len2 = clean2.length;
     this._spans.set(this._spans.get().map((s) => s.end > len2 ? new Span(s.start, Math.min(s.end, len2), s.style) : s).filter((s) => s.start < len2));
   }
@@ -53397,6 +53556,9 @@ var RichText = class _RichText {
   get cellLength() {
     return cellLen(expandTabs(this._text.get(), this._tabSize).text);
   }
+  get tabSize() {
+    return this._tabSize;
+  }
   get hasContent() {
     return this._text.get().length > 0;
   }
@@ -53404,38 +53566,20 @@ var RichText = class _RichText {
   get style() {
     return this._format.get().style;
   }
-  set style(value) {
-    this._reformat({ style: admitStyle(value) });
-  }
   get justify() {
     return this._format.get().justify;
-  }
-  set justify(value) {
-    this._reformat({ justify: value });
   }
   get overflow() {
     return this._format.get().overflow;
   }
-  set overflow(value) {
-    this._reformat({ overflow: value });
-  }
   get end() {
     return this._format.get().end;
-  }
-  set end(value) {
-    this._reformat({ end: value });
   }
   get noWrap() {
     return this._format.get().noWrap;
   }
-  set noWrap(value) {
-    this._reformat({ noWrap: value });
-  }
   get direction() {
     return this._format.get().direction;
-  }
-  set direction(value) {
-    this._reformat({ direction: value });
   }
   get spans() {
     return this._spans.get();
@@ -53484,16 +53628,15 @@ var RichText = class _RichText {
     return result;
   }
   // --- Content Operations ---
-  append(content, style) {
-    if (content instanceof _RichText) {
+  _append(content, style) {
+    if (content instanceof RichText) {
       if (style !== void 0) {
         throw new Error("Style argument must not be provided when appending RichText");
       }
       const own2 = this._text.get() + closing(this._unclosed());
       const offset = own2.length;
       const moved2 = content._spans.get().map((span) => span.move(offset));
-      this._text.set(own2 + closed(content._text.get()));
-      this._closure.set({ text: this._text.get(), tail: "" });
+      this._replaceText(own2 + closed(content._text.get()), "");
       this._addSpan(offset, this._text.get().length, content._format.get().style);
       for (const span of moved2)
         this._spans.push(span);
@@ -53501,21 +53644,20 @@ var RichText = class _RichText {
     }
     const clean2 = sanitized(content);
     const start = this._text.get().length;
-    const tail = this._unclosed() + clean2;
-    this._text.set(this._text.get() + clean2);
-    this._closure.set({ text: this._text.get(), tail });
+    const tail = this._tail.get();
+    this._replaceText(this.plain + clean2, tail === void 0 ? void 0 : tail + clean2);
     this._addSpan(start, this._text.get().length, style ?? "");
     return this;
   }
   contains(needle) {
-    const searchText = needle instanceof _RichText ? needle._text.get() : needle;
+    const searchText = needle instanceof RichText ? needle._text.get() : needle;
     return this._text.get().includes(searchText);
   }
   at(index) {
     const resolved = index < 0 ? this._text.get().length + index : index;
     const char = this._text.get()[resolved];
     if (char === void 0)
-      return new _RichText("");
+      return new RichText("");
     return this.slice(resolved, resolved + 1);
   }
   slice(start, end) {
@@ -53551,7 +53693,7 @@ var RichText = class _RichText {
       return;
     this._spans.push(new Span(start, end, admitted));
   }
-  stylize(style, start, end) {
+  _stylize(style, start, end) {
     const len2 = this._text.get().length;
     const s = start !== void 0 ? start < 0 ? len2 + start : start : 0;
     const e = end !== void 0 ? end < 0 ? len2 + end : end : len2;
@@ -53562,7 +53704,7 @@ var RichText = class _RichText {
     this._addSpan(clampedStart, clampedEnd, style);
     return this;
   }
-  highlightRegex(pattern2, style) {
+  _highlightRegex(pattern2, style) {
     const text6 = this._text.get();
     let count = 0;
     const flags = pattern2.flags.includes("g") ? pattern2.flags : pattern2.flags + "g";
@@ -53593,7 +53735,7 @@ var RichText = class _RichText {
     }
     return count;
   }
-  highlightWords(words3, style, options) {
+  _highlightWords(words3, style, options) {
     const caseSensitive = options?.caseSensitive !== false;
     let count = 0;
     for (const word of words3) {
@@ -53611,13 +53753,21 @@ var RichText = class _RichText {
     return count;
   }
   // --- Copy Operations ---
-  copy() {
-    const result = this.blankCopy(this._text.get());
-    result._spans.set(this._spans.get());
+  /** A new owner of these spans. The spans themselves are immutable. */
+  _copyInto(result) {
+    result._replaceText(this.plain, this._tail.get());
+    result._format.set(this._format.get());
+    result._spans.shareFrom(this._spans);
     return result;
   }
+  copy() {
+    return this._copyInto(new RichText("", { tabSize: this._tabSize }));
+  }
+  toBuilder() {
+    return this._copyInto(new RichTextBuilder("", { tabSize: this._tabSize }));
+  }
   blankCopy(text6) {
-    return new _RichText(text6 ?? "", { ...this._format.get(), tabSize: this._tabSize });
+    return new RichText(text6 ?? "", { ...this._format.get(), tabSize: this._tabSize });
   }
   // --- Splitting ---
   split(separator) {
@@ -53649,17 +53799,17 @@ var RichText = class _RichText {
     return parts;
   }
   // --- Whitespace Operations ---
-  rstrip() {
+  _rstrip() {
     const trimmed2 = this._text.get().replace(/\s+$/, "");
     if (trimmed2.length < this._text.get().length) {
-      this.plain = trimmed2;
+      this._setPlain(trimmed2);
     }
     return this;
   }
-  pad(count, char) {
+  _pad(count, char) {
     const padding = sanitized(char ?? " ").repeat(count);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
-    this._text.set(padding + this._text.get() + padding);
+    this._replaceText(padding + this._text.get() + padding);
     return this;
   }
   /**
@@ -53667,33 +53817,33 @@ var RichText = class _RichText {
    * `Text.expand_tabs` widens it: spans move with the characters they style, so
    * the text measures what it will draw.
    */
-  expandTabs() {
+  _expandTabs() {
     const expanded = expandTabs(this._text.get(), this._tabSize);
     this._spans.set(this._spans.get().map((s) => new Span(expanded.offsetOf(s.start), expanded.offsetOf(s.end), s.style)));
-    this._text.set(expanded.text);
+    this._replaceText(expanded.text);
     return this;
   }
-  padLeft(count, char) {
+  _padLeft(count, char) {
     const padding = sanitized(char ?? " ").repeat(count);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
-    this._text.set(padding + this._text.get());
+    this._replaceText(padding + this._text.get());
     return this;
   }
-  padRight(count, char) {
-    this._text.set(this._text.get() + sanitized(char ?? " ").repeat(count));
+  _padRight(count, char) {
+    this._replaceText(this._text.get() + sanitized(char ?? " ").repeat(count));
     return this;
   }
-  setLength(length) {
+  _setLength(length) {
     if (this._text.get().length < length) {
-      this._text.set(this._text.get() + " ".repeat(length - this._text.get().length));
+      this._replaceText(this._text.get() + " ".repeat(length - this._text.get().length));
     } else if (this._text.get().length > length) {
-      this.plain = this._text.get().slice(0, length);
+      this._setPlain(this._text.get().slice(0, length));
     }
     return this;
   }
-  extendStyle(count) {
+  _extendStyle(count) {
     const oldLen = this._text.get().length;
-    this._text.set(this._text.get() + " ".repeat(count));
+    this._replaceText(this._text.get() + " ".repeat(count));
     this._spans.set(this._spans.get().map((s) => s.end === oldLen ? s.extend(count) : s));
     return this;
   }
@@ -53726,10 +53876,10 @@ var RichText = class _RichText {
    * the walk is the same shape regardless. No "if truncated then rebuild"
    * branch \u2014 the unchanged path just early-returns when content fits.
    */
-  truncate(width, options) {
+  _truncate(width, options) {
     if (this.cellLength <= width)
       return this;
-    this.expandTabs();
+    this._expandTabs();
     const mode = options?.mode ?? "right";
     const cells = cellCount(width);
     const marker2 = cellFit(sanitized(options?.marker ?? "\u2026"), cells);
@@ -53737,14 +53887,14 @@ var RichText = class _RichText {
     if (mode === "right") {
       this._cropRightTo(budget);
       if (marker2)
-        this._text.set(this._text.get() + marker2);
+        this._replaceText(this._text.get() + marker2);
       return this;
     }
     if (mode === "left") {
       this._cropLeftTo(budget);
       if (marker2) {
         this._spans.set(this._spans.get().map((s) => s.move(marker2.length)));
-        this._text.set(marker2 + this._text.get());
+        this._replaceText(marker2 + this._text.get());
       }
       return this;
     }
@@ -53772,12 +53922,12 @@ var RichText = class _RichText {
         }
       }
     }
-    this._text.set(leftText + marker2 + rightText);
+    this._replaceText(leftText + marker2 + rightText);
     this._spans.set(newSpans);
     return this;
   }
   _cropRightTo(targetWidth) {
-    this.plain = cellFit(this._text.get(), targetWidth);
+    this._setPlain(cellFit(this._text.get(), targetWidth));
   }
   _cropLeftTo(targetWidth) {
     const charIdx = this._text.get().length - cellFitEnd(this._text.get(), targetWidth).length;
@@ -53789,62 +53939,62 @@ var RichText = class _RichText {
       const newEnd = s.end + shift;
       return new Span(newStart, newEnd, s.style);
     }).filter((s) => s !== void 0));
-    this._text.set(this._text.get().slice(charIdx));
+    this._replaceText(this._text.get().slice(charIdx));
   }
   // --- Alignment ---
-  align(justify, width) {
+  _align(justify, width) {
     const currentWidth = this.cellLength;
     if (currentWidth >= width)
       return this;
-    this.expandTabs();
+    this._expandTabs();
     const gap = width - currentWidth;
     switch (justify) {
       case "left":
-        this.padRight(gap);
+        this._padRight(gap);
         break;
       case "right":
-        this.padLeft(gap);
+        this._padLeft(gap);
         break;
       case "center": {
         const leftPad = Math.floor(gap / 2);
         const rightPad = gap - leftPad;
-        this.padLeft(leftPad);
-        this.padRight(rightPad);
+        this._padLeft(leftPad);
+        this._padRight(rightPad);
         break;
       }
     }
     return this;
   }
   // --- Suffix Removal ---
-  removeSuffix(suffix) {
+  _removeSuffix(suffix) {
     if (this._text.get().endsWith(suffix)) {
-      this.plain = this._text.get().slice(0, -suffix.length);
+      this._setPlain(this._text.get().slice(0, -suffix.length));
     }
     return this;
   }
   // --- Token Appending ---
-  appendTokens(tokens) {
+  _appendTokens(tokens) {
     for (const [text6, style] of tokens) {
-      this.append(new _RichText(text6, { style }));
+      this._append(new RichText(text6, { style }));
     }
     return this;
   }
   // --- Static Factories ---
   static assemble(parts, options) {
-    const result = new _RichText("", { style: options?.style });
+    const result = new RichText("", { style: options?.style });
     for (const part of parts) {
-      if (part instanceof _RichText)
-        result.append(part);
+      if (part instanceof RichText)
+        result._append(part);
       else if (typeof part === "string")
-        result.append(new _RichText(part));
+        result._append(new RichText(part));
       else
-        result.append(new _RichText(part[0], { style: part[1] }));
+        result._append(new RichText(part[0], { style: part[1] }));
     }
     return result;
   }
   static styled(text6, style) {
-    const result = new _RichText(text6);
-    result.stylize(style);
+    const result = new RichText(text6);
+    result._stylize(style);
     return result;
   }
   /**
@@ -53864,11 +54014,13 @@ var RichText = class _RichText {
    * trailing newline added by the container).
    */
   static fromFragments(fragments, options) {
-    const result = new _RichText("", { end: options?.end ?? "" });
+    const result = new RichText("", { end: options?.end ?? "" });
     for (const frag of fragments)
-      result.append(frag);
+      result._append(frag);
     return result;
   }
+};
+var RichText = class _RichText extends TextContent {
   // --- Wrapping ---
   /**
    * The rows this text wraps into, each a `RichText` holding the spans of the
@@ -53982,6 +54134,106 @@ var RichText = class _RichText {
     }
     return { rows, maxWidth, edge, base, justify };
   }
+  layoutSnapshot() {
+    return this.constructor === _RichText ? stableText : void 0;
+  }
+  get spans() {
+    return Object.freeze(super.spans);
+  }
+  withPlain(plain) {
+    if (plain === this.plain)
+      return this;
+    const result = this.copy();
+    result._setPlain(plain);
+    return result;
+  }
+  withFormat(format) {
+    const result = this.copy();
+    result._reformat({
+      ...format,
+      ..."style" in format && { style: admitStyle(format.style ?? NULL_STYLE) },
+      ..."end" in format && { end: format.end ?? "\n" },
+      ..."noWrap" in format && { noWrap: format.noWrap ?? false }
+    });
+    return result;
+  }
+  append(content, style) {
+    return this.copy()._append(content, style);
+  }
+  stylize(style, start, end) {
+    return this.copy()._stylize(style, start, end);
+  }
+  rstrip() {
+    return this.copy()._rstrip();
+  }
+  pad(count, char) {
+    return this.copy()._pad(count, char);
+  }
+  expandTabs() {
+    if (!this.plain.includes("	"))
+      return this;
+    return this.copy()._expandTabs();
+  }
+  padLeft(count, char) {
+    if (count === 0)
+      return this;
+    return this.copy()._padLeft(count, char);
+  }
+  padRight(count, char) {
+    if (count === 0)
+      return this;
+    return this.copy()._padRight(count, char);
+  }
+  setLength(length) {
+    return this.copy()._setLength(length);
+  }
+  extendStyle(count) {
+    return this.copy()._extendStyle(count);
+  }
+  truncate(width, options) {
+    if (this.cellLength <= width)
+      return this;
+    return this.copy()._truncate(width, options);
+  }
+  align(justify, width) {
+    if (this.cellLength >= width)
+      return this;
+    return this.copy()._align(justify, width);
+  }
+  removeSuffix(suffix) {
+    return this.copy()._removeSuffix(suffix);
+  }
+  appendTokens(tokens) {
+    return this.copy()._appendTokens(tokens);
+  }
+  highlightRegex(pattern2, style) {
+    const text6 = this.copy();
+    text6._highlightRegex(pattern2, style);
+    return text6;
+  }
+  highlightWords(words3, style, options) {
+    const text6 = this.copy();
+    text6._highlightWords(words3, style, options);
+    return text6;
+  }
+};
+var stableText = () => true;
+var RichTextBuilder = class extends TextContent {
+  finish() {
+    return this.copy();
+  }
+  append(content, style) {
+    return this._append(content, style);
+  }
+  stylize(style, start, end) {
+    return this._stylize(style, start, end);
+  }
+  highlightRegex(pattern2, style) {
+    return this._highlightRegex(pattern2, style);
+  }
+  highlightWords(words3, style, options) {
+    return this._highlightWords(words3, style, options);
+  }
 };
 var NEVER_FREE = () => false;
 function* placed2({ segments: line, free, orient }, maxWidth, style, justify) {
@@ -54091,21 +54343,21 @@ function lineRanges(text6) {
   return ranges;
 }
 function rowRanges(text6, breaks) {
-  const bounds = [0];
+  const bounds2 = [0];
   let unit = 0;
   let cell3 = 0;
   let next3 = 0;
   for (const cluster of graphemes(text6)) {
     const width = cellLen(cluster);
     for (; next3 < breaks.length && cell3 + width > breaks[next3].cell; next3 += 1)
-      bounds.push(unit);
+      bounds2.push(unit);
     unit += cluster.length;
     cell3 += width;
   }
   for (; next3 < breaks.length; next3 += 1)
-    bounds.push(text6.length);
-  bounds.push(text6.length);
-  return bounds.slice(0, -1).map((start, index) => [start, bounds[index + 1]]);
+    bounds2.push(text6.length);
+  bounds2.push(text6.length);
+  return bounds2.slice(0, -1).map((start, index) => [start, bounds2[index + 1]]);
 }
 function divided(draft, ranges) {
   const spans = ranges.map(() => []);
@@ -54243,7 +54495,7 @@ function clustered(draft) {
   return { text: text6, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/strip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/strip.js
 init_globals();
 var JOIN = Object.freeze({ name: "join" });
 function drawJoin(separator, left, right, context) {
@@ -54253,12 +54505,15 @@ function drawJoin(separator, left, right, context) {
 function drawItem(item2) {
   return { render: (options) => Segment.anchorLines([[...render(item2, options)]], item2)[0] };
 }
-var Strip = class {
+var Strip = class _Strip {
   items;
   separator;
   constructor(items2, separator) {
     this.items = items2;
     this.separator = separator;
+  }
+  layoutSnapshot() {
+    return this.constructor === _Strip ? stripSnapshot(this.items, this.separator) : void 0;
   }
   *render(options) {
     const items2 = this.items;
@@ -54288,6 +54543,18 @@ var Strip = class {
     return { minimum: width, maximum: width };
   }
 };
+function stripSnapshot(items2, separator) {
+  if (separator !== void 0 && separator.constructor !== CellSeparator)
+    return void 0;
+  const deps = [];
+  for (const item2 of items2) {
+    const current = item2.layoutSnapshot?.();
+    if (!current)
+      return void 0;
+    deps.push({ item: item2, current });
+  }
+  return () => items2.length === deps.length && deps.every(({ item: item2, current }, i) => items2[i] === item2 && current());
+}
 var PARTS = ["seam", "lead", "tail"];
 var SEAM_MIN_DELTA_E = 0.04;
 function* paintsIn(paint) {
@@ -54300,7 +54567,7 @@ function* paintsIn(paint) {
 var glyphsOf = (cell3) => typeof cell3.glyph === "string" ? [cell3.glyph] : cell3.glyph.oneOf;
 var pickGlyph = (cell3, part, index, at) => {
   const glyphs = glyphsOf(cell3);
-  return glyphs[Math.floor(parseInt(fnv1a(`${part}:${index}:${at}`), 16) / 2 ** 32 * glyphs.length)];
+  return glyphs[Math.floor(fnv1aUnit(`${part}:${index}:${at}`) * glyphs.length)];
 };
 var cellWidth = (cell3) => cellLen(glyphsOf(cell3)[0] ?? "");
 function parsePaint(raw, absent2, refuse4) {
@@ -54631,10 +54898,10 @@ var SEPARATOR_STYLES2 = Object.freeze({
   plain: new CellSeparator(SEPARATORS.plain, END_CAPS.flat)
 });
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/render.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/seal.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/seal.js
 init_globals();
 var LRI = "\u2066";
 var RLI = "\u2067";
@@ -54858,7 +55125,7 @@ function* contained(segments, order3) {
   yield* flush();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/render.js
 function shownOn(segment, destination) {
   const style = destination.reducedMotion ? segment.style?.reduced() : segment.style;
   return style === segment.style ? segment : new Segment(segment.text, style, segment.control);
@@ -54881,7 +55148,7 @@ function segmentsToString(segments, destination) {
   return parts.join("");
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/ansi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/ansi.js
 init_globals();
 var BOLD = new Style({ bold: true });
 var UNDERLINED = new Style({ underline: true });
@@ -54977,10 +55244,10 @@ function completed(introducer, csi, collected, final) {
       return { kind: "break", end: escape, relocates: false };
     return { kind: "escape", escape, intermediates: collected, final };
   }
-  const fields3 = CSI_FIELDS.exec(collected)?.groups;
-  if (fields3 === void 0)
+  const fields4 = CSI_FIELDS.exec(collected)?.groups;
+  if (fields4 === void 0)
     return { kind: "undrawn", escape };
-  const { params = "", intermediates = "" } = fields3;
+  const { params = "", intermediates = "" } = fields4;
   const count = final === "E" && intermediates === "" ? countOf(params) : void 0;
   if (count !== void 0)
     return { kind: "break", end: escape, relocates: count > 1 };
@@ -55490,19 +55757,131 @@ function assembled(cells) {
   return RichText.assemble(runs);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/embed.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/embed.js
 init_globals();
 function setIntoLine(text6) {
-  text6.end = "";
-  text6.plain = text6.plain.replaceAll("\n", " ");
-  return text6.expandTabs();
+  return text6.withFormat({ end: "" }).withPlain(text6.plain.replaceAll("\n", " ")).expandTabs();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/effect.js
 init_globals();
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/retained-layout.js
+init_globals();
+var layoutOptions = {
+  maxWidth: true,
+  minWidth: true,
+  height: true,
+  isTerminal: true,
+  asciiOnly: true,
+  justify: true,
+  overflow: true,
+  noWrap: true,
+  markup: true,
+  highlight: true,
+  highlighter: true,
+  colorSystem: true,
+  textOrder: true,
+  terminal: true,
+  theme: true,
+  reducedMotion: true,
+  caret: true
+};
+var fields2 = Object.keys(layoutOptions);
+function replay(report2, options) {
+  switch (report2.kind) {
+    case "visibility":
+      options.onVisibility?.(report2.subject, report2.shown);
+      break;
+    case "validity":
+      options.onValidity?.(report2.interval);
+      break;
+    case "reads":
+      options.onReads?.(report2.at, report2.key, report2.interval);
+      break;
+  }
+}
+function weakInput(value) {
+  return value !== null && (typeof value === "object" || typeof value === "function") ? new WeakRef(value) : value;
+}
+var layouts = new WeakMemo();
+function retainedLayout(element, options) {
+  if (!element.layoutSnapshot)
+    return [...render(element, options)];
+  const time = frameTimeOf(options);
+  const inputs = fields2.map((name) => options[name]);
+  inputs.push(options.frame?.host, !!options.onVisibility, !!options.onStyleError, !!options.declare);
+  let hit = true;
+  const drawing2 = layouts.get(element, () => {
+    hit = false;
+    const current = element.layoutSnapshot();
+    if (!current)
+      return { segments: [...render(element, options)], current, inputs: [], validity: NEVER_CHANGES, time, reports: [] };
+    let validity = NEVER_CHANGES;
+    let localReads = false;
+    let live = false;
+    const reports = [];
+    const { segments, committed } = captureRender(element, {
+      ...options,
+      onVisibility: options.onVisibility && ((subject, shown) => {
+        reports.push({ kind: "visibility", subject, shown });
+        options.onVisibility?.(subject, shown);
+      }),
+      onValidity: (interval) => {
+        validity = intersection(validity, interval);
+        reports.push({ kind: "validity", interval });
+        options.onValidity?.(interval);
+      },
+      onReads: (at, key, interval) => {
+        localReads = true;
+        reports.push({ kind: "reads", at, key, interval });
+        options.onReads?.(at, key, interval);
+      },
+      declare: options.declare && ((declaration) => {
+        live = true;
+        options.declare?.(declaration);
+      }),
+      onStyleError: options.onStyleError && ((error, style) => {
+        live = true;
+        options.onStyleError?.(error, style);
+      })
+    });
+    const cells = { validFrom: Segment.validFrom(segments), validUntil: Segment.validUntil(segments) };
+    return {
+      segments,
+      inputs: inputs.map(weakInput),
+      time,
+      reports,
+      current: committed || live ? void 0 : current,
+      validity: localReads ? { validFrom: time, validUntil: time } : intersection(validity, cells)
+    };
+  }, (old) => old.current !== void 0 && inputs.every((value, i) => {
+    const previous2 = old.inputs[i];
+    return previous2 instanceof WeakRef ? value !== void 0 && previous2.deref() === value : previous2 === value;
+  }) && (time === old.time || time >= old.validity.validFrom && time < old.validity.validUntil) && old.current());
+  if (hit)
+    for (const report2 of drawing2.reports)
+      replay(report2, options);
+  return drawing2.segments;
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/drawing-memo.js
+init_globals();
+var DrawingMemo = class {
+  elements = new WeakMemo();
+  get(element, effect, segments, inputs, prepare2) {
+    return this.elements.get(element, () => new WeakMemo()).get(effect, () => ({ segments, inputs, prepared: prepare2() }), (entry) => entry.inputs.length === inputs.length && inputs.every((value, i) => value === entry.inputs[i]) && (entry.segments === segments || entry.segments.length === segments.length && segments.every((segment, i) => {
+      const previous2 = entry.segments[i];
+      return segment === previous2 || segment.text === previous2.text && segment.style === previous2.style && segment.control === previous2.control;
+    }))).prepared;
+  }
+};
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/effect.js
 function validityOver(anyCell, shown, t2) {
   return anyCell ? validityOf(shown, t2) : NEVER_CHANGES;
 }
+var colorDrawings = new WeakMemo();
 var Recolored = class {
   renderable;
   effect;
@@ -55515,37 +55894,51 @@ var Recolored = class {
     this.key = options.key;
   }
   render(options) {
-    const segments = render(this.renderable, options);
+    const segments = retainedLayout(this.renderable, options);
     if (options.colorSystem === null) {
       options.onReads?.(this._t, this.key, NEVER_CHANGES);
       return segments;
     }
     const depth = options.colorSystem ?? ColorDepth.TRUECOLOR;
     const terminal = resolveTerminal(options.terminal, depth);
-    const looked = looks(segments, depth, terminal);
-    const walked = walk(looked);
-    const drawn = measured2(looked, () => walked, depth, terminal);
-    const shown = shownAt(this.effect(drawn), this._t, options);
-    options.onReads?.(this._t, this.key, validityOver(walked.some(({ glyphs }) => glyphs.some(({ cell: cell3 }) => cell3 !== void 0)), shown, this._t));
-    return this._recolored(walked, shown.value, drawn);
+    const current = segments;
+    const prepared = colorDrawings.get(terminal, () => new DrawingMemo()).get(this.renderable, this.effect, current, [depth, this.key], () => {
+      const looked = looks(current, depth, terminal);
+      const walked = walk(looked);
+      const neighbours = neighboursOf(walked, depth, terminal);
+      const drawn = measured2(looked, () => ({ walked, neighbours }), depth, terminal, this.key);
+      const anyCell = walked.some(({ glyphs }) => glyphs.some(({ cell: cell3 }) => cell3 !== void 0));
+      const handedCells = walked.map(({ glyphs, look }) => glyphs.map(({ cell: cell3, width }) => cell3 && look ? handed(listedCell(cell3, width, look.pair, look.seam), this.key) : void 0));
+      return { walked, neighbours, drawn, anyCell, handedCells };
+    });
+    const shown = shownAt(this.effect(prepared.drawn), this._t, options);
+    options.onReads?.(this._t, this.key, validityOver(prepared.anyCell, shown, this._t));
+    return this._recolored(current, prepared, shown.value);
   }
-  *_recolored(walked, frame2, drawn) {
-    const drawings = walked.map(({ look, glyphs }) => {
+  *_recolored(current, { walked, neighbours, drawn, handedCells }, frame2) {
+    const drawings = walked.map(({ look }, i) => {
       if (look === void 0)
         return void 0;
       const joined2 = joinedCell(look.style.anchor);
       if (joined2?.follows === true)
         return { joined: joined2 };
       const from = { fg: look.pair.fg, bg: look.pair.bg, attributes: look.attributes };
-      return { painted: glyphs.map(({ cell: cell3 }) => cell3 === void 0 ? from : returned(frame2(from, { ...cell3, seed: cellSeed(this.key, cell3.row, cell3.col), pair: look.pair }))) };
+      return { painted: handedCells[i].map((cell3) => cell3 === void 0 ? from : returned(frame2(from, cell3))) };
     });
-    const beside2 = edgesBeside(walked, drawings);
-    for (const [i, { segment, look, glyphs }] of walked.entries()) {
+    const painted = ({ look, segment, glyph }) => {
+      const drawing2 = drawings[segment];
+      if (drawing2 === void 0 || !("painted" in drawing2))
+        throw new Error(`a join cell's neighbour at segment ${segment} was read as painted, and is not`);
+      return onScreen(drawing2.painted[glyph], look.pair.reverse);
+    };
+    for (const [i, { look, glyphs }] of walked.entries()) {
+      const segment = current[i];
       const drawing2 = drawings[i];
+      const sides = neighbours.get(i);
       if (look === void 0 || drawing2 === void 0)
         yield segment;
       else if ("joined" in drawing2)
-        yield this._rejoined(segment, look, drawing2.joined, glyphs, beside2, frame2, drawn);
+        yield sides === void 0 ? segment : this._rejoined(segment, look, drawing2.joined, sides, painted, frame2, drawn);
       else
         yield* this._repainted(segment, look, glyphs, drawing2.painted, drawn);
     }
@@ -55554,17 +55947,17 @@ var Recolored = class {
   *_repainted(segment, look, glyphs, moved2, drawn) {
     const { style: base, wire, slots, pair, attributes } = look;
     const runs = [];
-    for (const [k, { glyph }] of glyphs.entries()) {
+    for (const [k, { glyph, width }] of glyphs.entries()) {
       const now3 = moved2[k];
       const colors = onScreen(now3, pair.reverse);
       const last2 = runs[runs.length - 1];
       const writes2 = last2 !== void 0 && sameColors(last2.colors, colors) ? last2.drawn : this.respec(wire, slots, colors, drawn);
       if (last2 !== void 0 && writesAlike(last2.drawn, writes2) && sameAttributes(last2.attributes, now3.attributes)) {
         last2.text += glyph;
-        last2.cells += cellLen(glyph);
+        last2.cells += width;
         last2.colors = colors;
       } else {
-        runs.push({ text: glyph, cells: cellLen(glyph), colors, attributes: now3.attributes, drawn: writes2 });
+        runs.push({ text: glyph, cells: width, colors, attributes: now3.attributes, drawn: writes2 });
       }
     }
     if (runs.every((run2) => writesAlike(run2.drawn, wire) && sameAttributes(run2.attributes, attributes))) {
@@ -55587,12 +55980,8 @@ var Recolored = class {
    * nothing of keeps the edge the cell was drawn from, so with neither moved
    * the cell is as it was drawn.
    */
-  _rejoined(segment, look, joined2, glyphs, beside2, frame2, measure3) {
+  _rejoined(segment, look, joined2, sides, painted, frame2, measure3) {
     const { depth, terminal } = measure3;
-    const cells = glyphs.flatMap(({ cell: cell3 }) => cell3 === void 0 ? [] : [cell3]);
-    const [at] = cells;
-    if (at === void 0)
-      return segment;
     const terminals = /* @__PURE__ */ new Set();
     const edgeOf2 = (spec, foreground) => {
       if (!spec?.isDefault)
@@ -55605,18 +55994,15 @@ var Recolored = class {
       const specs = movedSpecs(from, to2, depth, terminal);
       return specs.fg === void 0 && specs.bg === void 0 ? void 0 : { color: edgeOf2(specs.fg, true), bgcolor: edgeOf2(specs.bg, false) };
     };
-    const unseen = (edge) => {
-      const wire2 = edge.drawnColors(depth);
-      const slots2 = { fg: (wire2.color ?? DEFAULT).getTruecolor(terminal, true), bg: (wire2.bgcolor ?? DEFAULT).getTruecolor(terminal, false) };
-      const own2 = { fg: wire2.color?.isDefault ?? true, bg: wire2.bgcolor?.isDefault ?? true };
-      return moved2(slots2, returned(frame2({ ...slots2, attributes: cellAttributes(edge) }, { ...at, seed: cellSeed(this.key, at.row, at.col), pair: { ...slots2, terminal: own2, reverse: false } })));
-    };
     const moveOf = (side) => {
-      const read3 = joined2.reads[side];
-      if (read3 === null)
+      const neighbour = sides[side];
+      if (neighbour === null)
         return void 0;
-      const cell3 = beside2(cells, side, read3.owner);
-      return cell3 === void 0 ? unseen(read3.edge) : moved2(cell3.look.slots, onScreen(cell3.moved, cell3.look.pair.reverse));
+      if ("seen" in neighbour)
+        return moved2(neighbour.seen.look.slots, painted(neighbour.seen));
+      const { cell: cell3, attributes } = neighbour.unseen;
+      const from = { fg: cell3.pair.fg, bg: cell3.pair.bg };
+      return moved2(from, returned(frame2({ ...from, attributes }, handed(cell3, this.key))));
     };
     const rederived = joined2.rederived({ left: moveOf("left"), right: moveOf("right") }, look.style, depth);
     if (rederived === void 0)
@@ -55691,13 +56077,26 @@ var Effected = class _Effected {
    * moved slot is written with.
    */
   static shows(pair, to2, depth, terminal) {
+    if (depth === ColorDepth.TRUECOLOR && to2.fg.alpha === 1 && to2.bg.alpha === 1 && pair.fg.alpha === 1 && pair.bg.alpha === 1)
+      return to2;
     const from = onScreen(pair, pair.reverse);
     const moved2 = movedSpecs(from, onScreen(to2, pair.reverse), depth, terminal);
     return onScreen({ fg: moved2.fg?.getTruecolor(terminal, true) ?? from.fg, bg: moved2.bg?.getTruecolor(terminal, false) ?? from.bg }, pair.reverse);
   }
 };
 function cellSeed(key, row, col) {
-  return Number.parseInt(fnv1a(`${key}:${row}:${col}`), 16) / 4294967296;
+  return seedOf(key, [row, col]);
+}
+function seedOf(key, place) {
+  const rest3 = place.length === 2 ? `${Number.isFinite(place[0]) ? place[0] : "null"},${Number.isFinite(place[1]) ? place[1] : "null"}]` : `${JSON.stringify(place[0])}]`;
+  return fnv1aUnit(rest3, keyPrefixes.get(key, (named3) => fnv1aAfter(`[${JSON.stringify(named3)},`)));
+}
+var keyPrefixes = new Memo();
+function listedCell(cell3, width, pair, seam) {
+  return { ...cell3, width, pair, seam };
+}
+function handed(cell3, key) {
+  return { ...cell3, seed: cellSeed(key, cell3.row, cell3.col) };
 }
 var DEFAULT = ColorSpec.default();
 function looks(segments, depth, terminal) {
@@ -55721,7 +56120,7 @@ function walkGlyphs(segments) {
     const anchor = segment.style?.anchor;
     const boxFrame = segment.style?.boxFrame;
     let into = 0;
-    return [...graphemes(segment.text)].map((glyph) => {
+    return graphemes(segment.text).map((glyph) => {
       const cell3 = glyph === "\n" ? void 0 : { row, col, anchor: anchor && shiftAnchor(anchor, into), boxFrame };
       const width = cellLen(glyph);
       [row, col] = glyph === "\n" ? [row + 1, 0] : [row, col + width];
@@ -55737,51 +56136,78 @@ function walk(looked) {
   const placed3 = walkGlyphs(looked.map(({ segment }) => segment));
   return looked.map((item2, i) => ({ ...item2, glyphs: placed3[i] }));
 }
-function edgesBeside(walked, drawings) {
+function neighboursOf(walked, depth, terminal) {
   let rows;
   const index = () => {
     const byRow = /* @__PURE__ */ new Map();
-    walked.forEach(({ look, glyphs }, i) => {
-      const drawing2 = drawings[i];
-      if (look === void 0 || drawing2 === void 0 || !("painted" in drawing2))
+    walked.forEach(({ look, glyphs }, segment) => {
+      if (look === void 0 || joinedCell(look.style.anchor)?.follows === true)
         return;
-      const moved2 = drawing2.painted;
-      glyphs.forEach(({ cell: cell3 }, k) => {
+      glyphs.forEach(({ cell: cell3 }, glyph) => {
         if (cell3 === void 0)
           return;
         const row = byRow.get(cell3.row) ?? [];
-        row.push({ col: cell3.col, anchor: cell3.anchor, look, moved: moved2[k] });
+        row.push({ col: cell3.col, anchor: cell3.anchor, seen: { look, segment, glyph } });
         byRow.set(cell3.row, row);
       });
     });
     return byRow;
   };
-  return (cells, side, owner2) => {
+  const beside2 = (cells, side, owner2) => {
     const row = (rows ??= index()).get(cells[0].row) ?? [];
     const first2 = cells[0].col;
     const last2 = cells[cells.length - 1].col;
-    if (side === "right")
-      return row.find((cell3) => cell3.col > last2 && drawnBy(cell3.anchor, owner2));
-    for (let k = row.length - 1; k >= 0; k--) {
-      const cell3 = row[k];
-      if (cell3.col < first2 && drawnBy(cell3.anchor, owner2))
-        return cell3;
-    }
-    return void 0;
+    const found3 = side === "right" ? row.find((cell3) => cell3.col > last2 && drawnBy(cell3.anchor, owner2)) : row.filter((cell3) => cell3.col < first2 && drawnBy(cell3.anchor, owner2)).at(-1);
+    return found3?.seen;
   };
+  const neighbours = /* @__PURE__ */ new Map();
+  walked.forEach(({ look, glyphs }, segment) => {
+    const joined2 = look === void 0 ? void 0 : joinedCell(look.style.anchor);
+    if (look === void 0 || joined2?.follows !== true)
+      return;
+    const placed3 = glyphs.flatMap(({ cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: cell3, width }]);
+    const first2 = placed3[0];
+    if (first2 === void 0)
+      return;
+    const cells = placed3.map(({ cell: cell3 }) => cell3);
+    const read3 = (side) => {
+      const reads = joined2.reads[side];
+      if (reads === null)
+        return null;
+      const seen = beside2(cells, side, reads.owner);
+      if (seen !== void 0)
+        return { seen };
+      const wire = reads.edge.drawnColors(depth);
+      const pair = {
+        fg: (wire.color ?? DEFAULT).getTruecolor(terminal, true),
+        bg: (wire.bgcolor ?? DEFAULT).getTruecolor(terminal, false),
+        terminal: { fg: wire.color?.isDefault ?? true, bg: wire.bgcolor?.isDefault ?? true },
+        reverse: false
+      };
+      return { unseen: { cell: listedCell(first2.cell, first2.width, pair, look.seam), attributes: cellAttributes(reads.edge) } };
+    };
+    neighbours.set(segment, { left: read3("left"), right: read3("right") });
+  });
+  return neighbours;
 }
 function drawsLines(style) {
   return Boolean(style.underline) || [style.strike, style.overline, style.frame, style.encircle].some((on2) => on2 === true);
 }
-function measured2(looked, walked, depth, terminal) {
+function measured2(looked, frame2, depth, terminal, key) {
   const ground = terminal.backgroundColor.hex;
   let everything;
-  const list3 = () => walked().flatMap(({ look, glyphs }) => {
-    if (look === void 0)
-      return [];
-    const blankShows = look.pair.bg.hex !== ground || drawsLines(look.style);
-    return glyphs.flatMap(({ glyph, cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: { ...cell3, width, pair: look.pair, seam: look.seam }, shows: inked(glyph) || blankShows }]);
-  });
+  const list3 = () => {
+    const { walked, neighbours } = frame2();
+    return walked.flatMap(({ look, glyphs }, segment) => {
+      if (look === void 0)
+        return [];
+      const blankShows = look.pair.bg.hex !== ground || drawsLines(look.style);
+      const own3 = glyphs.flatMap(({ glyph, cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: listedCell(cell3, width, look.pair, look.seam), shows: inked(glyph) || blankShows }]);
+      const sides = neighbours.get(segment);
+      const unseen = sides === void 0 ? [] : [sides.left, sides.right].flatMap((side) => side !== null && "unseen" in side ? [{ cell: side.unseen.cell, shows: false }] : []);
+      return [...own3, ...unseen];
+    });
+  };
   const listed = () => everything ??= list3();
   let all2;
   let shown;
@@ -55795,7 +56221,8 @@ function measured2(looked, walked, depth, terminal) {
     colors: /* @__PURE__ */ new Set([...own2("fg"), ...own2("bg")]),
     fills: new Set(own2("bg")),
     depth,
-    terminal
+    terminal,
+    seed: (name) => seedOf(key, [name])
   };
 }
 function confined(effect, ...owners) {
@@ -55831,7 +56258,15 @@ function writesAlike(a, b) {
   return slotWritesAlike(a.color, b.color, true) && slotWritesAlike(a.bgcolor, b.bgcolor, false);
 }
 function slotWritesAlike(a, b, foreground) {
-  return a === b || written(a, foreground) === written(b, foreground);
+  if (a === b)
+    return true;
+  if (a === void 0 || b === void 0)
+    return false;
+  if (a.type === ColorDepth.TRUECOLOR && b.type === ColorDepth.TRUECOLOR) {
+    const x = a.value, y = b.value;
+    return x.red === y.red && x.green === y.green && x.blue === y.blue;
+  }
+  return written(a, foreground) === written(b, foreground);
 }
 function written(spec, foreground) {
   return spec?.getAnsiCodes(foreground).join(";") ?? "";
@@ -55862,272 +56297,271 @@ function sameColor(a, b) {
   return a.red === b.red && a.green === b.green && a.blue === b.blue && a.alpha === b.alpha;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/noise.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/noise.js
 init_globals();
-var P = (() => {
-  const base = [
-    151,
-    160,
-    137,
-    91,
-    90,
-    15,
-    131,
-    13,
-    201,
-    95,
-    96,
-    53,
-    194,
-    233,
-    7,
-    225,
-    140,
-    36,
-    103,
-    30,
-    69,
-    142,
-    8,
-    99,
-    37,
-    240,
-    21,
-    10,
-    23,
-    190,
-    6,
-    148,
-    247,
-    120,
-    234,
-    75,
-    0,
-    26,
-    197,
-    62,
-    94,
-    252,
-    219,
-    203,
-    117,
-    35,
-    11,
-    32,
-    57,
-    177,
-    33,
-    88,
-    237,
-    149,
-    56,
-    87,
-    174,
-    20,
-    125,
-    136,
-    171,
-    168,
-    68,
-    175,
-    74,
-    165,
-    71,
-    134,
-    139,
-    48,
-    27,
-    166,
-    77,
-    146,
-    158,
-    231,
-    83,
-    111,
-    229,
-    122,
-    60,
-    211,
-    133,
-    230,
-    220,
-    105,
-    92,
-    41,
-    55,
-    46,
-    245,
-    40,
-    244,
-    102,
-    143,
-    54,
-    65,
-    25,
-    63,
-    161,
-    1,
-    216,
-    80,
-    73,
-    209,
-    76,
-    132,
-    187,
-    208,
-    89,
-    18,
-    169,
-    200,
-    196,
-    135,
-    130,
-    116,
-    188,
-    159,
-    86,
-    164,
-    100,
-    109,
-    198,
-    173,
-    186,
-    3,
-    64,
-    52,
-    217,
-    226,
-    250,
-    124,
-    123,
-    5,
-    202,
-    38,
-    147,
-    118,
-    126,
-    255,
-    82,
-    85,
-    212,
-    207,
-    206,
-    59,
-    227,
-    47,
-    16,
-    58,
-    17,
-    182,
-    189,
-    28,
-    42,
-    223,
-    183,
-    170,
-    213,
-    119,
-    248,
-    152,
-    2,
-    44,
-    154,
-    163,
-    70,
-    221,
-    153,
-    101,
-    155,
-    167,
-    43,
-    172,
-    9,
-    129,
-    22,
-    39,
-    253,
-    19,
-    98,
-    108,
-    110,
-    79,
-    113,
-    224,
-    232,
-    178,
-    185,
-    112,
-    104,
-    218,
-    246,
-    97,
-    228,
-    251,
-    34,
-    242,
-    193,
-    238,
-    210,
-    144,
-    12,
-    191,
-    179,
-    162,
-    241,
-    81,
-    51,
-    145,
-    235,
-    249,
-    14,
-    239,
-    107,
-    49,
-    192,
-    214,
-    31,
-    181,
-    199,
-    106,
-    157,
-    184,
-    84,
-    204,
-    176,
-    115,
-    121,
-    50,
-    45,
-    127,
-    4,
-    150,
-    254,
-    138,
-    236,
-    205,
-    93,
-    222,
-    114,
-    67,
-    29,
-    24,
-    72,
-    243,
-    141,
-    128,
-    195,
-    78,
-    66,
-    215,
-    61,
-    156,
-    180
-  ];
-  return [...base, ...base];
-})();
+var PERMUTATION = [
+  151,
+  160,
+  137,
+  91,
+  90,
+  15,
+  131,
+  13,
+  201,
+  95,
+  96,
+  53,
+  194,
+  233,
+  7,
+  225,
+  140,
+  36,
+  103,
+  30,
+  69,
+  142,
+  8,
+  99,
+  37,
+  240,
+  21,
+  10,
+  23,
+  190,
+  6,
+  148,
+  247,
+  120,
+  234,
+  75,
+  0,
+  26,
+  197,
+  62,
+  94,
+  252,
+  219,
+  203,
+  117,
+  35,
+  11,
+  32,
+  57,
+  177,
+  33,
+  88,
+  237,
+  149,
+  56,
+  87,
+  174,
+  20,
+  125,
+  136,
+  171,
+  168,
+  68,
+  175,
+  74,
+  165,
+  71,
+  134,
+  139,
+  48,
+  27,
+  166,
+  77,
+  146,
+  158,
+  231,
+  83,
+  111,
+  229,
+  122,
+  60,
+  211,
+  133,
+  230,
+  220,
+  105,
+  92,
+  41,
+  55,
+  46,
+  245,
+  40,
+  244,
+  102,
+  143,
+  54,
+  65,
+  25,
+  63,
+  161,
+  1,
+  216,
+  80,
+  73,
+  209,
+  76,
+  132,
+  187,
+  208,
+  89,
+  18,
+  169,
+  200,
+  196,
+  135,
+  130,
+  116,
+  188,
+  159,
+  86,
+  164,
+  100,
+  109,
+  198,
+  173,
+  186,
+  3,
+  64,
+  52,
+  217,
+  226,
+  250,
+  124,
+  123,
+  5,
+  202,
+  38,
+  147,
+  118,
+  126,
+  255,
+  82,
+  85,
+  212,
+  207,
+  206,
+  59,
+  227,
+  47,
+  16,
+  58,
+  17,
+  182,
+  189,
+  28,
+  42,
+  223,
+  183,
+  170,
+  213,
+  119,
+  248,
+  152,
+  2,
+  44,
+  154,
+  163,
+  70,
+  221,
+  153,
+  101,
+  155,
+  167,
+  43,
+  172,
+  9,
+  129,
+  22,
+  39,
+  253,
+  19,
+  98,
+  108,
+  110,
+  79,
+  113,
+  224,
+  232,
+  178,
+  185,
+  112,
+  104,
+  218,
+  246,
+  97,
+  228,
+  251,
+  34,
+  242,
+  193,
+  238,
+  210,
+  144,
+  12,
+  191,
+  179,
+  162,
+  241,
+  81,
+  51,
+  145,
+  235,
+  249,
+  14,
+  239,
+  107,
+  49,
+  192,
+  214,
+  31,
+  181,
+  199,
+  106,
+  157,
+  184,
+  84,
+  204,
+  176,
+  115,
+  121,
+  50,
+  45,
+  127,
+  4,
+  150,
+  254,
+  138,
+  236,
+  205,
+  93,
+  222,
+  114,
+  67,
+  29,
+  24,
+  72,
+  243,
+  141,
+  128,
+  195,
+  78,
+  66,
+  215,
+  61,
+  156,
+  180
+];
+var NOISE_PERIOD = PERMUTATION.length;
+var P = [...PERMUTATION, ...PERMUTATION];
 var fade = (t2) => t2 * t2 * t2 * (t2 * (t2 * 6 - 15) + 10);
 var lerp2 = (a, b, t2) => a + t2 * (b - a);
 function grad(hash2, x, y, z) {
@@ -56140,9 +56574,9 @@ function noise(x, y, z) {
   const fx = Math.floor(x);
   const fy = Math.floor(y);
   const fz = Math.floor(z);
-  const X = fx & 255;
-  const Y = fy & 255;
-  const Z = fz & 255;
+  const X = fx & NOISE_PERIOD - 1;
+  const Y = fy & NOISE_PERIOD - 1;
+  const Z = fz & NOISE_PERIOD - 1;
   x -= fx;
   y -= fy;
   z -= fz;
@@ -56169,22 +56603,26 @@ function fbm(x, y, z, octaves) {
   }
   return sum / total;
 }
+function sineHash(x) {
+  const y = Math.sin(x) * 43758.5453;
+  return y - Math.floor(y);
+}
 function hash(n, z) {
-  const x = Math.sin(n * 12.9898 + z * 78.233) * 43758.5453;
-  return x - Math.floor(x);
+  return sineHash(n * 12.9898 + sineHash(z * 78.233) * 4096);
 }
 function smoothstep(a, b, x) {
   const t2 = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t2 * t2 * (3 - 2 * t2);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 var LEGIBLE = 4.5;
 var LEVELS = 96;
 var STRENGTHS = Array.from({ length: LEVELS }, (_, i) => (i + 1) / LEVELS);
 var strengthOf = (field2) => Math.round(clamp013(field2) * LEVELS) / LEVELS;
 function drawnColor(touch, color, field2, share) {
-  return touchedAt(touch, color, share * strengthOf(field2));
+  const weight = share * strengthOf(field2);
+  return weight === 0 ? color : touch(color, weight);
 }
 var ROUNDING = 0.01;
 function floorOf(pair, depth) {
@@ -56230,16 +56668,17 @@ function onColors(loop, colors) {
   const settle3 = (drawn) => {
     const lit = litIn(drawn);
     const key = [drawnKey(drawn), "|", ...lit].join(" ");
-    return settled.get(drawn.terminal, () => new Memo()).get(key, () => shares(drawn, lit, loop.touch));
+    return settled.get(drawn.terminal, () => new Memo(1)).get(key, () => shares(drawn, lit, loop.touch));
   };
   return staticWhereUnchanged(SIDES, litIn, atShares(loop, settle3));
 }
 function drawnKey({ depth, pairs: pairs2 }) {
   return [depth, ...pairs2.map(pairKey)].join(" ");
 }
-function pairKey({ fg, bg, terminal, reverse: reverse3 }) {
-  return `${fg.hex}/${bg.hex}/${terminal.fg}/${terminal.bg}/${reverse3}`;
+function pairKey(pair) {
+  return pairKeys.get(pair, ({ fg, bg, terminal, reverse: reverse3 }) => `${fg.hex}/${bg.hex}/${terminal.fg}/${terminal.bg}/${reverse3}`);
 }
+var pairKeys = new WeakMemo();
 function atShares(loop, share) {
   return (drawn) => {
     const shared = share(drawn);
@@ -56247,6 +56686,8 @@ function atShares(loop, share) {
       const field2 = loop.field(t2, drawn);
       return (look, cell3) => {
         const value = field2(cell3);
+        if (value === 0)
+          return look;
         const moved2 = (side) => drawnColor(loop.touch, look[side], value, cell3.pair.terminal[side] ? 0 : shared.get(cell3.pair[side].hex) ?? 0);
         return { ...look, fg: moved2("fg"), bg: moved2("bg") };
       };
@@ -56271,8 +56712,8 @@ function onlySlots(depth) {
       return false;
   }
 }
-function touchedAt(touch, color, w) {
-  return w === 0 ? color : touch(color, w);
+function colorKey({ red, green, blue, alpha }) {
+  return alpha === 1 ? red << 16 | green << 8 | blue : `${red},${green},${blue},${alpha}`;
 }
 function requireCurve(curve) {
   if (!(Number.isFinite(curve.seconds) && curve.seconds > 0))
@@ -56289,12 +56730,26 @@ var EFFECT_CURVES = {
   pulse: { seconds: 53, ease: EASES.linear, swing: 0.85 },
   sparkle: { seconds: 163, ease: EASES.linear, swing: 0.95 },
   wheel: { seconds: 907, ease: EASES.linear, swing: 1 },
+  tide: { seconds: 307, ease: EASES.linear, swing: 0.85 },
+  ember: { seconds: 83, ease: EASES.linear, swing: 0.9 },
+  dapple: { seconds: 131, ease: EASES.linear, swing: 0.85 },
   fade: { seconds: 20, ease: EASES["ease-in-out"], swing: 1 },
   dissolve: { seconds: 30, ease: EASES["ease-in-out"], swing: 1 }
 };
 var EFFECT_LIGHTS = {
   sun: new ColorRgba(255, 228, 176),
-  firefly: new ColorRgba(222, 245, 140)
+  firefly: new ColorRgba(222, 245, 140),
+  moon: new ColorRgba(196, 214, 255),
+  ember: new ColorRgba(255, 140, 70),
+  leaf: new ColorRgba(160, 232, 170)
+};
+var LOOP_LIGHTS = {
+  shimmer: "sun",
+  pulse: "sun",
+  sparkle: "firefly",
+  tide: "moon",
+  ember: "ember",
+  dapple: "leaf"
 };
 var SHIMMER_WIDTH = 24;
 var clamp013 = (x) => Math.min(1, Math.max(0, x));
@@ -56308,141 +56763,260 @@ function blend(from, to2, w) {
 }
 function light(glow) {
   const to2 = Oklch.fromRgba(glow);
-  return (color, w) => {
+  const colors = new WeakMemo();
+  return (color, w) => colors.get(color, () => new Memo()).get(w, () => {
     const from = Oklch.fromRgba(color);
     return blend(from, new Oklch(Math.max(from.l, to2.l), to2.c, to2.h, to2.alpha), w).toRgba();
-  };
+  });
 }
 var lasts = (shape, k) => k * shape[shape.length - 1][0];
 function swell(shape, s, k) {
   const p2 = s / k;
-  const to2 = shape.findIndex(([turn]) => p2 < turn);
-  if (!(p2 > 0) || to2 < 0)
+  if (!(p2 > 0 && p2 < shape[shape.length - 1][0]))
     return 0;
+  let to2 = 0;
+  while (p2 >= shape[to2][0])
+    to2++;
   const [t0, l0] = to2 === 0 ? [0, 0] : shape[to2 - 1];
   const [t1, l1] = shape[to2];
   return k * (l0 + (l1 - l0) * (1 - Math.cos(Math.PI * (p2 - t0) / (t1 - t0))) / 2);
 }
-function given(shape, s, k) {
-  const whole2 = lasts(shape, k);
-  const area = (to2) => {
-    let sum = 0;
-    for (let i = 0; i < 24; i++)
-      sum += swell(shape, (i + 0.5) / 24 * to2, k);
-    return sum * to2;
+function integratedSwell(shape) {
+  let total = 0;
+  let start = 0;
+  let level = 0;
+  const pieces = shape.map(([end, next3]) => {
+    const width = end - start;
+    const mean = (level + next3) / 2;
+    const scale = (next3 - level) / 2 * width / Math.PI;
+    const piece = { start, end, mean, scale, frequency: Math.PI / width, area: total };
+    total += mean * width;
+    start = end;
+    level = next3;
+    return piece;
+  });
+  return (phase) => {
+    if (phase <= 0)
+      return 0;
+    for (const piece of pieces) {
+      if (phase >= piece.end)
+        continue;
+      const x = phase - piece.start;
+      return (piece.area + piece.mean * x - piece.scale * Math.sin(piece.frequency * x)) / total;
+    }
+    return 1;
   };
-  return area(Math.min(Math.max(s, 0), whole2)) / area(whole2);
 }
-var FLASH = [[0.24, 1], [0.6, 0]];
-function pulse(curve, glow, z) {
+function lightLoop(what, curve, glow, z, level) {
   requireCurve(curve);
-  requireZ("pulse", z);
-  const rate = 0.9 + 0.2 * hash(z, 3.1);
-  const WANDER = 0.1;
-  const wander = (t2) => WANDER * noise(t2 / (3 * curve.seconds), 0.5, 0.5 + z);
-  const start = wander(0);
-  const field2 = (t2) => {
-    const beats = rate * t2 / curve.seconds + wander(t2) - start;
-    const n = Math.floor(beats);
-    const depth = 0.7 + 0.3 * smoothstep(-0.5, 0.5, noise(n * 0.37, 2.1, z));
-    const phase = 0.5 - 0.5 * Math.cos(2 * Math.PI * (beats - n));
-    const level = curve.swing * curve.ease(depth * phase);
-    return () => level;
+  requireZ(what, z);
+  const falls = level();
+  const field2 = (t2, drawn) => {
+    const at = falls(t2, drawn);
+    return (cell3) => curve.swing * curve.ease(at(cell3));
   };
   return { touch: light(glow), field: field2 };
+}
+function bounds(drawn) {
+  return extents.get(drawn, (drawing2) => {
+    const cells = drawing2.cells();
+    const [left, right] = extent(cells.map((cell3) => cell3.col));
+    const [top, bottom] = extent(cells.map((cell3) => cell3.row));
+    return { left, top, width: right - left + 1, height: bottom - top + 1 };
+  });
+}
+var extents = new WeakMemo();
+function eventsOut(t2, slot, longest, event) {
+  const last2 = Math.floor(t2 / slot);
+  const first2 = Math.max(0, Math.ceil(last2 - longest));
+  return Array.from({ length: last2 - first2 + 1 }, (_, i) => event(first2 + i));
+}
+function capGaps(drew, longest) {
+  return (j) => {
+    if (drew(j))
+      return true;
+    let gap = 1;
+    while (j - gap >= 0 && !drew(j - gap))
+      gap++;
+    return gap % (longest + 1) === 0;
+  };
+}
+var DRAWS = 8;
+var draws = (n, key) => (k) => hash(n * DRAWS + k, key);
+var FLASH = [[0.24, 1], [0.6, 0]];
+function pulse(curve, glow, z) {
+  return lightLoop("pulse", curve, glow, z, () => {
+    const rate = 0.9 + 0.2 * hash(z, 3.1);
+    const WANDER = 0.1;
+    const wander = (t2) => WANDER * noise(t2 / (3 * curve.seconds), 0.5, 0.5 + z);
+    const start = wander(0);
+    return (t2) => {
+      const beats = rate * t2 / curve.seconds + wander(t2) - start;
+      const n = Math.floor(beats);
+      const depth = 0.7 + 0.3 * smoothstep(-0.5, 0.5, noise(n * 0.37, 2.1, z));
+      const phase = 0.5 - 0.5 * Math.cos(2 * Math.PI * (beats - n));
+      const level = depth * phase;
+      return () => level;
+    };
+  });
 }
 var STRIDE = 80;
 var bump = (d) => Math.abs(d) >= 1 ? 0 : (1 - d * d) ** 3;
 function shimmer(curve, width, glow, z) {
-  requireCurve(curve);
-  requireZ("shimmer", z);
-  const P2 = curve.seconds;
-  const SLOT = P2 / 2;
-  const sky = (j) => smoothstep(-0.4, 0.4, noise(j / 7, 3.3, 5.5 + z));
-  const SETS_OFF = 0.7;
-  const LEAST2 = 0.51;
-  const SPREAD = 0.4;
-  const pass = (j, t2, across) => {
-    const clear = sky(j);
-    const present = hash(j, 7.5 + z) < 0.35 + 0.6 * clear ? 1 : 0;
-    const strength = present * (0.3 + 0.7 * clear * (0.6 + 0.4 * hash(j, 8.5 + z)));
-    const crossing2 = P2 * across / STRIDE * (LEAST2 + SPREAD * hash(j, 5.5 + z));
-    const q = clamp013((t2 - (j + SETS_OFF * hash(j, 6.5 + z)) * SLOT) / crossing2);
-    const centre = q * across - width + 0.06 * across * Math.sin(Math.PI * q) * noise(q, 2.7, j + z);
-    return { strength, centre };
-  };
-  const passing = (t2, across) => {
-    const up = SETS_OFF + (LEAST2 + SPREAD) * P2 * across / STRIDE / SLOT;
-    const last2 = Math.floor(t2 / SLOT);
-    const passes = [];
-    for (let j = Math.max(0, Math.ceil(last2 - up)); j <= last2; j++)
-      passes.push(pass(j, t2, across));
-    return passes;
-  };
-  const ripple = (a, b, c) => Math.exp(-((noise(a, b, c) / 0.8) ** 2));
-  const field2 = (t2, drawn) => {
-    const [left, right] = extent(drawn.cells().map((cell3) => cell3.col));
-    const passes = passing(t2, right - left + 1 + 2 * width);
-    return (cell3) => {
-      let lit = 0;
-      for (const { strength, centre } of passes)
-        lit = Math.max(lit, strength * bump((cell3.col - left - centre) / width));
-      const row = cell3.row + z;
-      const current = 0.8 * noise(cell3.col * 0.05, row * 0.3 + 1.3, t2 * 0.02);
-      const caustic = (ripple(cell3.col * 0.21 + current, row * 0.9, t2 * 0.022) * ripple(cell3.col * 0.33 + 9.1 - current, row * 0.7, t2 * 0.018 + 4.2)) ** 2;
-      return curve.swing * curve.ease(lit * (0.1 + 0.6 * caustic));
+  return lightLoop("shimmer", curve, glow, z, () => {
+    const P2 = curve.seconds;
+    const SLOT = P2 / 2;
+    const sky = (j) => smoothstep(-0.4, 0.4, noise(j / 7, 3.3, 5.5 + z));
+    const SETS_OFF = 0.7;
+    const LEAST2 = 0.51;
+    const SPREAD = 0.4;
+    const crossing2 = (across, spread) => P2 * across / STRIDE * (LEAST2 + SPREAD * spread);
+    const DRIEST = 4;
+    const present = capGaps((j) => draws(j, z)(0) < 0.35 + 0.6 * sky(j), DRIEST);
+    const pass = (j, t2, across) => {
+      const clear = sky(j);
+      const draw3 = draws(j, z);
+      const strength = (present(j) ? 1 : 0) * (0.3 + 0.7 * clear * (0.6 + 0.4 * draw3(1)));
+      const q = clamp013((t2 - (j + SETS_OFF * draw3(3)) * SLOT) / crossing2(across, draw3(2)));
+      const centre = q * across - width + 0.06 * across * Math.sin(Math.PI * q) * noise(q, 2.7, j + z);
+      return { strength, centre };
     };
-  };
-  return { touch: light(glow), field: field2 };
+    const ripple = (a, b, c) => Math.exp(-((noise(a, b, c) / 0.8) ** 2));
+    return (t2, drawn) => {
+      const { left, top, width: wide } = bounds(drawn);
+      const across = wide + 2 * width;
+      const passes = eventsOut(t2, SLOT, SETS_OFF + crossing2(across, 1) / SLOT, (j) => pass(j, t2, across));
+      return (cell3) => {
+        const col = cell3.col - left;
+        let lit = 0;
+        for (const { strength, centre } of passes)
+          lit = Math.max(lit, strength * bump((col - centre) / width));
+        if (lit === 0)
+          return 0;
+        const row = cell3.row - top + z;
+        const current = 0.8 * noise(col * 0.05, row * 0.3 + 1.3, t2 * 0.02);
+        const caustic = (ripple(col * 0.21 + current, row * 0.9, t2 * 0.022) * ripple(col * 0.33 + 9.1 - current, row * 0.7, t2 * 0.018 + 4.2)) ** 2;
+        return lit * (0.1 + 0.6 * caustic);
+      };
+    };
+  });
 }
 function sparkle(curve, glow, z) {
-  requireCurve(curve);
-  requireZ("sparkle", z);
-  const PER = 8;
-  const ROWS2 = 3;
-  const HALO = 5;
-  const HOP = 5;
-  const GLIDE = 5;
-  const TURN = curve.seconds;
-  const REACH = 0.7 * PER + HOP + GLIDE + 1.5 + HALO;
-  const REACH_ROWS = 0.6 + HALO / 2;
-  const firefly = (i, k, t2, left, top) => {
-    const id2 = i * 4.9 + k * 31.7 + 0.3 + z;
-    const home = i + 0.5 + 0.7 * noise(i * 1.7 + 0.2, 0.3 + k * 2.9, 0.5 + z);
-    const u = t2 + hash(i + k * 1013, 0.7 + z) * TURN;
-    const n = Math.floor(u / TURN);
-    const lit = hash(n, id2 + 1) < 0.15 ? 0 : 1;
-    const strength = 0.5 + 0.5 * hash(n, id2 + 2);
-    const at = hash(n, id2 + 3) * (1 - lasts(FLASH, strength));
-    const s = u / TURN - n - at;
-    return {
-      x: left + home * PER + HOP * (2 * hash(n, id2 + 4) - 1) + GLIDE * strength * (2 * hash(n, id2 + 5) - 1) * given(FLASH, s, strength) + 1.5 * noise(id2, 0.1, t2 * 0.035),
-      y: top + k * ROWS2 + 0.6 * noise(id2, 2.2, t2 * 0.035),
-      glow: lit * swell(FLASH, s, strength)
+  return lightLoop("sparkle", curve, glow, z, () => {
+    const PER = 8;
+    const ROWS2 = 3;
+    const HALO = 5;
+    const HOP = 5;
+    const GLIDE = 4;
+    const TURN = curve.seconds;
+    const glide = integratedSwell(FLASH);
+    const REACH = 0.7 * PER + HOP + GLIDE + 1.5 + HALO;
+    const REACH_ROWS = 0.6 + HALO / 2;
+    const firefly = (i, k, t2, left, top) => {
+      const id2 = i * 4.9 + k * 31.7 + 0.3 + z;
+      const u = t2 + hash(i + k * 1013, 0.7 + z) * TURN;
+      const n = Math.floor(u / TURN);
+      const draw3 = draws(n, id2);
+      if (draw3(0) < 0.15)
+        return void 0;
+      const strength = 0.5 + 0.5 * draw3(1);
+      const at = draw3(2) * (1 - lasts(FLASH, strength));
+      const s = u / TURN - n - at;
+      const glow2 = swell(FLASH, s, strength);
+      if (glow2 === 0)
+        return void 0;
+      const home = i + 0.5 + 0.7 * noise(i * 1.7 + 0.2, 0.3 + k * 2.9, 0.5 + z);
+      return {
+        x: left + home * PER + HOP * (2 * draw3(3) - 1) + GLIDE * strength * (2 * draw3(4) - 1) * glide(s / strength) + 1.5 * noise(id2, 0.1, t2 * 0.035),
+        y: top + k * ROWS2 + 0.6 * noise(id2, 2.2, t2 * 0.035),
+        glow: glow2
+      };
     };
-  };
-  const field2 = (t2, drawn) => {
-    const cells = drawn.cells();
-    const [left, right] = extent(cells.map((cell3) => cell3.col));
-    const [top, bottom] = extent(cells.map((cell3) => cell3.row));
-    const slot = (col) => (col - left) / PER - 0.5;
-    const band = (row) => (row - top) / ROWS2;
-    const [i0, i1] = [Math.ceil(slot(left - REACH)), Math.floor(slot(right + REACH))];
-    const [k0, k1] = [Math.ceil(band(top - REACH_ROWS)), Math.floor(band(bottom + REACH_ROWS))];
-    const flies = Array.from({ length: k1 - k0 + 1 }, (_, k) => Array.from({ length: i1 - i0 + 1 }, (_2, i) => firefly(i0 + i, k0 + k, t2, left, top)));
-    return (cell3) => {
-      let shine = 0;
-      const [ia, ib] = [Math.max(i0, Math.ceil(slot(cell3.col - REACH))), Math.min(i1, Math.floor(slot(cell3.col + REACH)))];
-      const [ka, kb] = [Math.max(k0, Math.ceil(band(cell3.row - REACH_ROWS))), Math.min(k1, Math.floor(band(cell3.row + REACH_ROWS)))];
-      for (let k = ka; k <= kb; k++)
-        for (let i = ia; i <= ib; i++) {
-          const fly = flies[k - k0][i - i0];
-          shine = Math.max(shine, fly.glow * bump(Math.hypot(cell3.col - fly.x, 2 * (cell3.row - fly.y)) / HALO));
-        }
-      return curve.swing * curve.ease(shine);
+    return (t2, drawn) => {
+      const { left, top, width, height } = bounds(drawn);
+      const [right, bottom] = [left + width - 1, top + height - 1];
+      const slot = (col) => (col - left) / PER - 0.5;
+      const band = (row) => (row - top) / ROWS2;
+      const [i0, i1] = [Math.ceil(slot(left - REACH)), Math.floor(slot(right + REACH))];
+      const [k0, k1] = [Math.ceil(band(top - REACH_ROWS)), Math.floor(band(bottom + REACH_ROWS))];
+      const flies = Array.from({ length: k1 - k0 + 1 }, (_, k) => Array.from({ length: i1 - i0 + 1 }, (_2, i) => firefly(i0 + i, k0 + k, t2, left, top)));
+      return (cell3) => {
+        let shine = 0;
+        const [ia, ib] = [Math.max(i0, Math.ceil(slot(cell3.col - REACH))), Math.min(i1, Math.floor(slot(cell3.col + REACH)))];
+        const [ka, kb] = [Math.max(k0, Math.ceil(band(cell3.row - REACH_ROWS))), Math.min(k1, Math.floor(band(cell3.row + REACH_ROWS)))];
+        for (let k = ka; k <= kb; k++)
+          for (let i = ia; i <= ib; i++) {
+            const fly = flies[k - k0][i - i0];
+            if (fly === void 0)
+              continue;
+            shine = Math.max(shine, fly.glow * bump(Math.hypot(cell3.col - fly.x, 2 * (cell3.row - fly.y)) / HALO));
+          }
+        return shine;
+      };
     };
-  };
-  return { touch: light(glow), field: field2 };
+  });
+}
+var SHORE_RAMP = 16;
+var SHORE_SHARE = 0.5;
+function tide(curve, glow, z) {
+  return lightLoop("tide", curve, glow, z, () => {
+    const P2 = curve.seconds;
+    const SLOT = P2 / 2;
+    const SETS_OFF = 0.6;
+    const [NEAREST, FURTHEST] = [0.33, 0.95];
+    const ramp = (reach) => Math.min(SHORE_RAMP, SHORE_SHARE * reach);
+    const life = (reach) => P2 * reach / STRIDE * (SHORE_RAMP / ramp(reach));
+    const wave = (j, t2, width) => {
+      const draw3 = draws(j, z);
+      const reach = width * (NEAREST + (FURTHEST - NEAREST) * draw3(0));
+      const strength = 0.55 + 0.45 * draw3(1);
+      const s = clamp013((t2 - (j + SETS_OFF * draw3(2)) * SLOT) / life(reach));
+      return { strength, reach, edge: ramp(reach), front: reach * (0.5 - 0.5 * Math.cos(2 * Math.PI * s)) };
+    };
+    return (t2, drawn) => {
+      const { left, width } = bounds(drawn);
+      const waves = eventsOut(t2, SLOT, SETS_OFF + life(FURTHEST * width) / SLOT, (j) => wave(j, t2, width));
+      return (cell3) => {
+        const x = cell3.col - left + 0.5;
+        let lit = 0;
+        for (const { strength, reach, edge, front } of waves)
+          lit = Math.max(lit, strength * (1 - 0.5 * x / reach) * smoothstep(0, edge, front - x));
+        return lit;
+      };
+    };
+  });
+}
+function ember(curve, glow, z) {
+  return lightLoop("ember", curve, glow, z, () => {
+    const P2 = curve.seconds;
+    const [LOW, HOT] = [0.45, 0.55];
+    return (t2, drawn) => {
+      const { left, top, width } = bounds(drawn);
+      const kindled = smoothstep(0, P2, t2);
+      const reach = Math.max(4, 0.15 * width);
+      const centre = (width - 1) * clamp013(0.5 + 0.8 * noise(t2 / (2 * P2), 4.1, 0.5 + z));
+      return (cell3) => {
+        const col = cell3.col - left;
+        const coals = LOW * (0.55 + 0.45 * noise(col * 0.15, (cell3.row - top) * 0.6 + 7.3 + z, t2 / P2));
+        const hot = HOT * bump((col + 0.5 - centre) / reach);
+        return kindled * clamp013(coals + hot);
+      };
+    };
+  });
+}
+var DAPPLE_DRIFT = 4;
+function dapple(curve, glow, z) {
+  return lightLoop("dapple", curve, glow, z, () => {
+    const P2 = curve.seconds;
+    const SCALE = 0.14;
+    return (t2, drawn) => {
+      const { left, top } = bounds(drawn);
+      const risen = smoothstep(0, P2, t2);
+      const drift = DAPPLE_DRIFT * t2 / P2;
+      const sway = t2 / P2;
+      return (cell3) => risen * smoothstep(-0.05, 0.55, noise((cell3.col - left - drift) * SCALE, (cell3.row - top) * 0.5 + 2.3 + z, sway));
+    };
+  });
 }
 function mask(visibility, swing) {
   return (drawn) => {
@@ -56482,9 +57056,11 @@ function transition(seconds, effect) {
     const moving = effect(drawn);
     return Animation.of({
       at: (t2) => moving.at(t2),
-      validUntil: (t2) => ran.done(t2) ? Number.POSITIVE_INFINITY : moving.validUntil(t2),
-      // Done, the frame settled when the transition did; until then it is the effect's.
-      validFrom: (t2) => ran.done(t2) ? schedule.validFrom(t2) : moving.validFrom(t2),
+      validUntil: (t2, moves) => ran.done(t2) ? Number.POSITIVE_INFINITY : moving.validUntil(t2, moves),
+      // Done, the frame settled when the transition did, a switch of the transition's own and no part's, so
+      // `moves` has no part to read; until then it is the effect's. A transition whose settling is a paint
+      // change says so around it (`Animation.paintOnly`, `./change.ts`).
+      validFrom: (t2, moves) => ran.done(t2) ? schedule.validFrom(t2) : moving.validFrom(t2, moves),
       // A one-shot, reduced, cuts from its start to its end, whatever the effect it runs would hold as a loop.
       reduced: () => Animation.cut(moving.at(0), moving.at(seconds))
     });
@@ -56541,32 +57117,38 @@ function dissolveOut(curve, z) {
 }
 var STRAY_PERIODS = [211, 337];
 var STRAY = 180;
-var STRAY_SPREAD = 24;
-var ownPlace = (cell3, width) => ({ row: cell3.row, centre: cell3.col + width / 2 });
+var ownColor = (colors, pair, side) => !pair.terminal[side] && colors.has(pair[side].hex) ? pair[side].hex : void 0;
 function segmentsOf(drawn) {
   const { colors } = drawn;
   const at = (row, col) => `${row}:${col}`;
-  const listed = /* @__PURE__ */ new Map();
-  const seams = /* @__PURE__ */ new Set();
-  const regionColor = (cell3) => {
-    if (cell3.seam)
-      return void 0;
-    const own2 = (terminal, hex3) => !terminal && colors.has(hex3) ? hex3 : void 0;
-    return own2(cell3.pair.terminal.bg, cell3.pair.bg.hex) ?? own2(cell3.pair.terminal.fg, cell3.pair.fg.hex);
-  };
+  const listed = drawn.all();
   const covered = [];
   const index = /* @__PURE__ */ new Map();
-  for (const cell3 of drawn.all()) {
-    listed.set(at(cell3.row, cell3.col), cell3);
-    const hex3 = regionColor(cell3);
-    for (let col = cell3.col; col < cell3.col + cell3.width; col++) {
-      if (cell3.seam)
-        seams.add(at(cell3.row, col));
-      if (hex3 === void 0)
-        continue;
-      index.set(at(cell3.row, col), covered.length);
-      covered.push({ row: cell3.row, col, hex: hex3 });
+  const cover = ({ row, col, width }, hex3) => {
+    const first2 = covered.length;
+    for (let c = col; c < col + width; c++) {
+      index.set(`${at(row, c)} ${hex3}`, covered.length);
+      covered.push({ row, col: c, hex: hex3 });
     }
+    return first2;
+  };
+  const seats = /* @__PURE__ */ new Map();
+  for (const cell3 of listed.filter(({ seam }) => !seam)) {
+    const hex3 = ownColor(colors, cell3.pair, "bg") ?? ownColor(colors, cell3.pair, "fg");
+    if (hex3 !== void 0)
+      seats.set(at(cell3.row, cell3.col), cover(cell3, hex3));
+  }
+  const seams = new Set(listed.filter(({ seam }) => seam).flatMap(({ row, col, width }) => Array.from({ length: width }, (_, i) => at(row, col + i))));
+  const pastSeam = (row, col, step4) => {
+    let past = col;
+    while (seams.has(at(row, past)))
+      past += step4;
+    return past;
+  };
+  const seamColors = new Map(listed.filter(({ seam }) => seam).flatMap((cell3) => SIDES.flatMap((side) => ownColor(colors, cell3.pair, side) ?? []).map((hex3) => [`${at(cell3.row, cell3.col)} ${hex3}`, { cell: cell3, hex: hex3 }])));
+  for (const [seat, { cell: cell3, hex: hex3 }] of seamColors) {
+    const beside2 = [pastSeam(cell3.row, cell3.col - 1, -1), pastSeam(cell3.row, cell3.col + cell3.width, 1)].map((col) => index.get(`${at(cell3.row, col)} ${hex3}`)).find((i) => i !== void 0);
+    seats.set(seat, beside2 ?? cover(cell3, hex3));
   }
   const parent = covered.map((_, i) => i);
   const find3 = (i) => {
@@ -56576,107 +57158,142 @@ function segmentsOf(drawn) {
     }
     return i;
   };
-  const joinWith = (i, row, col) => {
-    const j = index.get(at(row, col));
-    if (j !== void 0 && covered[j].hex === covered[i].hex)
-      parent[find3(i)] = find3(j);
-  };
-  covered.forEach(({ row, col }, i) => {
-    joinWith(i, row, col - 1);
-    joinWith(i, row - 1, col);
-  });
-  const regions = /* @__PURE__ */ new Map();
   covered.forEach(({ row, col, hex: hex3 }, i) => {
-    const root = find3(i);
-    const region = regions.get(root);
-    if (region === void 0)
-      regions.set(root, { hex: hex3, top: row, bottom: row, left: col, right: col });
-    else
-      [region.top, region.bottom, region.left, region.right] = [Math.min(region.top, row), Math.max(region.bottom, row), Math.min(region.left, col), Math.max(region.right, col)];
+    for (const j of [index.get(`${at(row, col - 1)} ${hex3}`), index.get(`${at(row - 1, col)} ${hex3}`)]) {
+      if (j !== void 0)
+        parent[find3(i)] = find3(j);
+    }
   });
-  const regionAt = (row, col) => {
-    const i = index.get(at(row, col));
-    return i === void 0 ? void 0 : regions.get(find3(i));
+  const before = /* @__PURE__ */ new Map();
+  const seeds = /* @__PURE__ */ new Map();
+  covered.forEach(({ hex: hex3 }, i) => {
+    const root = find3(i);
+    if (seeds.has(root))
+      return;
+    const nth = before.get(hex3) ?? 0;
+    before.set(hex3, nth + 1);
+    seeds.set(root, drawn.seed(`${hex3}:${nth}`));
+  });
+  const located2 = new WeakMemo();
+  const seedFor = (seat, cell3, hex3) => {
+    if (seat === void 0)
+      throw new Error(`wheel: the cell at row ${cell3.row}, column ${cell3.col} was handed in ${hex3}, but Drawn.all lists no such cell`);
+    return seeds.get(find3(seat));
   };
-  const placeOf2 = (region) => ({ row: (region.top + region.bottom) / 2, centre: (region.left + region.right + 1) / 2 });
-  const pastSeam = (row, col, step4) => {
-    let past = col;
-    while (seams.has(at(row, past)))
-      past += step4;
-    return regionAt(row, past);
-  };
-  return (cell3, hex3) => {
-    const own2 = listed.get(at(cell3.row, cell3.col));
-    const width = own2?.width ?? 1;
-    const beside2 = (own2?.seam === true ? [pastSeam(cell3.row, cell3.col - 1, -1), pastSeam(cell3.row, cell3.col + width, 1)] : []).find((region2) => region2?.hex === hex3);
-    const region = beside2 ?? regionAt(cell3.row, cell3.col);
-    return region === void 0 ? ownPlace(cell3, width) : placeOf2(region);
-  };
+  return (cell3, hex3) => cell3.seam ? seedFor(seats.get(`${at(cell3.row, cell3.col)} ${hex3}`), cell3, hex3) : located2.get(cell3, () => seedFor(seats.get(at(cell3.row, cell3.col)), cell3, hex3));
 }
 function wheel(curve, z) {
   requireCurve(curve);
   requireZ("wheel", z);
   const P2 = curve.seconds;
-  const stray = ({ row, centre }, t2) => noise(t2 / STRAY_PERIODS[0], centre / STRAY_SPREAD + 5.9, z + row / STRAY_SPREAD + 2.3) + 0.5 * noise(t2 / STRAY_PERIODS[1], centre / STRAY_SPREAD + 97.3, z + row / STRAY_SPREAD + 7.1);
-  const turned = (place, t2) => 360 * t2 / P2 + curve.swing * STRAY * ((stray(place, t2) - stray(place, 0)) / 1.5);
+  const stray = (seed, t2) => {
+    const y = seed * NOISE_PERIOD;
+    const w = z + y * NOISE_PERIOD % NOISE_PERIOD;
+    return noise(t2 / STRAY_PERIODS[0], y, w) + 0.5 * noise(t2 / STRAY_PERIODS[1], y + NOISE_PERIOD / 2, w);
+  };
+  const turned = (seed, t2) => 360 * t2 / P2 + curve.swing * STRAY * ((stray(seed, t2) - stray(seed, 0)) / 1.5);
   const settled = new WeakMemo();
+  const regions = new WeakMemo();
+  const palette = new Memo();
   return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
     const { colors, fills, depth, terminal } = drawn;
-    const own2 = (supplied, color) => !supplied && colors.has(color.hex);
+    const own2 = (pair, side) => ownColor(colors, pair, side) !== void 0;
     const boundWith = (color, other, theirs) => fills.has(color.hex) || !theirs ? color.hex : other.hex;
-    const keyOf = (color, bound) => `${color.hex} ${bound}`;
-    const bounds = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, (pair, side) => {
+    const boundsKey = (pair, side) => {
       const other = side === "fg" ? "bg" : "fg";
-      return own2(pair.terminal[side], pair[side]) ? keyOf(pair[side], boundWith(pair[side], pair[other], own2(pair.terminal[other], pair[other]))) : void 0;
-    }));
+      return own2(pair, side) ? `${pair[side].hex} ${boundWith(pair[side], pair[other], own2(pair, other))}` : void 0;
+    };
+    const bounds2 = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, boundsKey));
+    const keys3 = new WeakMemo();
     const indexed = measuredIndexed(depth, terminal);
-    const placeOf2 = segmentsOf(drawn);
+    const seedAt = regions.get(drawn, segmentsOf);
+    const choose = (color, rested, key, degrees) => {
+      const bound = bounds2.get(key) ?? UNBOUNDED;
+      if (bound === STILL2 || degrees % 360 === 0)
+        return color;
+      const angle = (degrees % 360 + 360) % 360;
+      const bin = Math.floor(angle);
+      const fraction = angle - bin;
+      const rgb = colorKey(color);
+      const sample = (index) => {
+        const compute = () => index === 0 ? [color, color] : Oklch.bracketLuminance(color, relativeLuminance(color), index);
+        return typeof rgb === "number" ? palette.get(index * 16777216 + rgb, compute) : compute();
+      };
+      const [d0, b0] = sample(bin);
+      const [d1, b1] = fraction === 0 ? [d0, b0] : sample((bin + 1) % 360);
+      const between = (a, b) => {
+        const r = Math.round(a.red + fraction * (b.red - a.red));
+        const g = Math.round(a.green + fraction * (b.green - a.green));
+        const blue = Math.round(a.blue + fraction * (b.blue - a.blue));
+        if (r === a.red && g === a.green && blue === a.blue)
+          return a;
+        if (r === b.red && g === b.green && blue === b.blue)
+          return b;
+        return new ColorRgba(r, g, blue, a.alpha);
+      };
+      const bright = between(b0, b1);
+      const lit = stop(color) - stop(rested);
+      const lo = bound.lo + lit;
+      const hi = bound.hi + lit;
+      if (depth === ColorDepth.TRUECOLOR) {
+        const light2 = stop(bright);
+        if (light2 >= lo && light2 <= hi)
+          return bright;
+        const dim = between(d0, d1);
+        const dark = stop(dim);
+        if (dark >= lo && dark <= hi)
+          return dim;
+        const exact = Oklch.bracketLuminance(color, relativeLuminance(color), angle);
+        for (const candidate of [exact[1], exact[0]]) {
+          const at = stop(candidate);
+          if (at >= lo && at <= hi)
+            return candidate;
+        }
+        return color;
+      }
+      return nearestWithin(bright, color, indexed, { lo, hi });
+    };
     return Animation.continuous((t2) => {
-      const written2 = /* @__PURE__ */ new Map();
-      const choose = (color, rested, bound, place) => {
-        const turn = hueTurned(color, turned(place, t2));
-        const { lo, hi } = bounds.get(keyOf(rested, bound)) ?? UNBOUNDED;
-        const lit = stop(color) - stop(rested);
-        return nearestWithin(turn.looks, color, depth === ColorDepth.TRUECOLOR ? turn.either.map(measured3) : indexed, { lo: lo + lit, hi: hi + lit });
-      };
-      const write = (color, rested, bound, place) => {
-        const key = `${color.hex} ${keyOf(rested, bound)} ${place.row}:${place.centre}`;
-        const found3 = written2.get(key) ?? choose(color, rested, bound, place);
-        written2.set(key, found3);
-        return found3;
-      };
+      const regionsAtTime = /* @__PURE__ */ new Map();
       return (shown, cell3) => {
         const { pair } = cell3;
-        const mine = { fg: own2(pair.terminal.fg, pair.fg), bg: own2(pair.terminal.bg, pair.bg) };
-        const turn = (side, other) => mine[side] ? write(shown[side], pair[side], boundWith(pair[side], pair[other], mine[other]), placeOf2(cell3, pair[side].hex)) : shown[side];
-        return { ...shown, fg: turn("fg", "bg"), bg: turn("bg", "fg") };
+        const key = keys3.get(pair, () => ({ fg: boundsKey(pair, "fg"), bg: boundsKey(pair, "bg") }));
+        const turn = (side) => {
+          const bound = key[side];
+          if (bound === void 0)
+            return shown[side];
+          const seed = seedAt(cell3, pair[side].hex);
+          let region = regionsAtTime.get(seed);
+          if (!region) {
+            region = { degrees: turned(seed, t2), turns: /* @__PURE__ */ new Map() };
+            regionsAtTime.set(seed, region);
+          }
+          let turns = region.turns.get(bound);
+          if (!turns)
+            region.turns.set(bound, turns = /* @__PURE__ */ new Map());
+          const rgb = colorKey(shown[side]);
+          const found3 = turns.get(rgb);
+          if (found3)
+            return found3;
+          const result = choose(shown[side], pair[side], bound, region.degrees);
+          turns.set(rgb, result);
+          return result;
+        };
+        return { ...shown, fg: turn("fg"), bg: turn("bg") };
       };
     });
   });
-}
-function hueTurned(color, degrees) {
-  return degrees === 0 ? { looks: color, either: [color] } : atLuminance(color, degrees, relativeLuminance(color));
 }
 function greyOf(color) {
   const { l, h, alpha } = Oklch.fromRgba(color);
   return new Oklch(l, 0, h, alpha).toRgba();
 }
-function atLuminance(color, degrees, luminance) {
-  const from = Oklch.fromRgba(color);
-  const at = (l) => new Oklch(l, from.c, from.h + degrees, from.alpha).toRgba();
-  let [dim, bright] = [0, 1];
-  for (let i = 0; i < 24; i++) {
-    const mid = (dim + bright) / 2;
-    [dim, bright] = relativeLuminance(at(mid)) < luminance ? [mid, bright] : [dim, mid];
-  }
-  return { looks: at(bright), either: [at(dim), at(bright)] };
-}
-var stop = (color) => Math.log(contrastRatio(color, new ColorRgba(0, 0, 0)));
+var stop = (color) => Math.log((relativeLuminance(color) + 0.05) / 0.05);
 var UNBOUNDED = { lo: -Infinity, hi: Infinity };
 var STILL2 = { lo: Infinity, hi: -Infinity };
 var ROUNDING_GAP = Math.log(1.031);
 function turnedBounds(pairs2, depth, turnedAs) {
-  const bounds = /* @__PURE__ */ new Map();
+  const bounds2 = /* @__PURE__ */ new Map();
   for (const pair of pairs2.filter((pair2) => floorOf(pair2, depth) > 1)) {
     const spare = Math.log(contrastRatio(pair.fg, pair.bg)) - Math.log(floorOf(pair, depth));
     const share = spare / SIDES.filter((side) => turnedAs(pair, side) !== void 0).length;
@@ -56685,11 +57302,11 @@ function turnedBounds(pairs2, depth, turnedAs) {
       if (key === void 0)
         continue;
       const [mine, theirs] = [stop(pair[side]), stop(pair[side === "fg" ? "bg" : "fg"])];
-      const { lo, hi } = bounds.get(key) ?? UNBOUNDED;
-      bounds.set(key, mine >= theirs ? { lo: Math.max(lo, mine - share), hi } : { lo, hi: Math.min(hi, mine + share) });
+      const { lo, hi } = bounds2.get(key) ?? UNBOUNDED;
+      bounds2.set(key, mine >= theirs ? { lo: Math.max(lo, mine - share), hi } : { lo, hi: Math.min(hi, mine + share) });
     }
   }
-  return new Map([...bounds].map(([key, { lo, hi }]) => [key, hi - lo < ROUNDING_GAP ? STILL2 : { lo, hi }]));
+  return new Map([...bounds2].map(([key, { lo, hi }]) => [key, hi - lo < ROUNDING_GAP ? STILL2 : { lo, hi }]));
 }
 var measured3 = (color) => ({ color, looks: Oklch.fromRgba(color), stop: stop(color) });
 var measuredMemo = new WeakMemo();
@@ -56715,54 +57332,62 @@ function reachOf(depth, terminal) {
 }
 function groundBounds(pairs2, depth, terminal) {
   const [bottom, top] = reachOf(depth, terminal);
-  const bounds = /* @__PURE__ */ new Map();
+  const bounds2 = /* @__PURE__ */ new Map();
   for (const pair of pairs2) {
     const [gap, rests] = [Math.log(floorOf(pair, depth)), stop(pair.bg)];
-    const { lo, hi } = bounds.get(pair.bg.hex) ?? UNBOUNDED;
-    bounds.set(pair.bg.hex, stop(pair.fg) >= rests ? { lo, hi: Math.min(hi, Math.max(rests, top - gap)) } : { lo: Math.max(lo, Math.min(rests, bottom + gap)), hi });
+    const { lo, hi } = bounds2.get(pair.bg.hex) ?? UNBOUNDED;
+    bounds2.set(pair.bg.hex, stop(pair.fg) >= rests ? { lo, hi: Math.min(hi, Math.max(rests, top - gap)) } : { lo: Math.max(lo, Math.min(rests, bottom + gap)), hi });
   }
-  return bounds;
+  return bounds2;
 }
 function layered(...effects) {
   const settled = new WeakMemo();
   return (drawn) => {
     const { depth, terminal } = drawn;
-    const grounds = settled.get(terminal, () => new Memo()).get(drawnKey(drawn), () => groundBounds(drawn.pairs, depth, terminal));
+    const { grounds, landed } = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => ({ grounds: groundBounds(drawn.pairs, depth, terminal), landed: new Memo() }));
     const words3 = new Set(drawn.pairs.map(pairKey));
+    const limits = new WeakMemo();
+    const limitsOf = (pair) => limits.get(pair, () => ({
+      ground: grounds.get(pair.bg.hex) ?? UNBOUNDED,
+      floor: words3.has(pairKey(pair)) ? floorOf(pair, depth) : 0
+    }));
     const offered = depth === ColorDepth.TRUECOLOR ? void 0 : measuredIndexed(depth, terminal);
-    const landing2 = (color, rested, ...bounds) => {
+    const landing2 = (color, rested, ...bounds2) => {
       const at = stop(color);
-      for (const { lo, hi } of bounds) {
+      for (const { lo, hi } of bounds2) {
         const inside = (stop2) => stop2 >= lo - MEASURE && stop2 <= hi + MEASURE;
         if (inside(at))
           return color;
         const aim = 0.05 * Math.exp(Math.min(hi, Math.max(lo, at))) - 0.05;
-        const found3 = nearestOf2(color, [measured3(rested), ...offered ?? [color, greyOf(color)].flatMap((from) => atLuminance(from, 0, aim).either.map(measured3))].filter(({ stop: stop2 }) => inside(stop2)));
+        const found3 = nearestOf2(color, [measured3(rested), ...offered ?? [color, greyOf(color)].flatMap((from) => Oklch.bracketLuminance(from, aim).map(measured3))].filter(({ stop: stop2 }) => inside(stop2)));
         if (found3 !== void 0)
           return found3.color;
       }
       return color;
     };
     const floored = (pair, moved2) => {
-      const ground = landing2(Effected.shows(pair, moved2, depth, terminal).bg, pair.bg, grounds.get(pair.bg.hex) ?? UNBOUNDED);
+      const limit = limitsOf(pair);
+      const ground = landing2(Effected.shows(pair, moved2, depth, terminal).bg, pair.bg, limit.ground);
       const { fg } = Effected.shows(pair, { fg: moved2.fg, bg: ground }, depth, terminal);
-      const floor3 = floorOf(pair, depth);
-      if (!words3.has(pairKey(pair)) || contrastRatio(fg, ground) >= floor3)
+      const floor3 = limit.floor;
+      if (contrastRatio(fg, ground) >= floor3)
         return { fg, bg: ground };
       const gap = Math.log(floor3);
       const [above, below2] = [{ lo: stop(ground) + gap, hi: Infinity }, { lo: -Infinity, hi: stop(ground) - gap }];
       const [near, far] = stop(fg) >= stop(ground) ? [above, below2] : [below2, above];
       return { fg: landing2(fg, pair.fg, near, far), bg: ground };
     };
-    return Animation.map(Animation.all(effects.map((effect) => effect(drawn))), (frames) => {
-      const landed = /* @__PURE__ */ new Map();
-      return (look, cell3) => {
-        const moved2 = frames.reduce((under2, frame2) => frame2(under2, cell3), look);
-        const key = `${pairKey(cell3.pair)} ${moved2.fg.hex} ${moved2.bg.hex}`;
-        const colors = landed.get(key) ?? floored(cell3.pair, moved2);
-        landed.set(key, colors);
-        return { ...moved2, ...colors };
-      };
+    return Animation.map(Animation.all(effects.map((effect) => effect(drawn))), (frames) => (look, cell3) => {
+      const moved2 = frames.reduce((under2, frame2) => frame2(under2, cell3), look);
+      if (depth === ColorDepth.TRUECOLOR && moved2.fg.alpha === 1 && moved2.bg.alpha === 1 && cell3.pair.fg.alpha === 1 && cell3.pair.bg.alpha === 1) {
+        const { ground, floor: floor3 } = limitsOf(cell3.pair);
+        const at = stop(moved2.bg);
+        if (at >= ground.lo - MEASURE && at <= ground.hi + MEASURE && contrastRatio(moved2.fg, moved2.bg) >= floor3)
+          return moved2;
+      }
+      const key = `${pairKey(cell3.pair)}:${colorKey(moved2.fg)}:${colorKey(moved2.bg)}`;
+      const colors = landed.get(key, () => floored(cell3.pair, moved2));
+      return { ...moved2, ...colors };
     });
   };
 }
@@ -56780,10 +57405,13 @@ var ATTRIBUTE_DEFAULTS = {
 };
 var EFFECT_CATALOGUE = {
   loops: {
-    shimmer: (element, curve = EFFECT_CURVES.shimmer) => onColors(shimmer(curve, SHIMMER_WIDTH, EFFECT_LIGHTS.sun, element.z)),
-    pulse: (element, curve = EFFECT_CURVES.pulse) => onColors(pulse(curve, EFFECT_LIGHTS.sun, element.z)),
-    sparkle: (element, curve = EFFECT_CURVES.sparkle) => onColors(sparkle(curve, EFFECT_LIGHTS.firefly, element.z)),
-    wheel: (element, curve = EFFECT_CURVES.wheel) => wheel(curve, element.z)
+    shimmer: (element, curve = EFFECT_CURVES.shimmer) => onColors(shimmer(curve, SHIMMER_WIDTH, EFFECT_LIGHTS[LOOP_LIGHTS.shimmer], element.z)),
+    pulse: (element, curve = EFFECT_CURVES.pulse) => onColors(pulse(curve, EFFECT_LIGHTS[LOOP_LIGHTS.pulse], element.z)),
+    sparkle: (element, curve = EFFECT_CURVES.sparkle) => onColors(sparkle(curve, EFFECT_LIGHTS[LOOP_LIGHTS.sparkle], element.z)),
+    wheel: (element, curve = EFFECT_CURVES.wheel) => wheel(curve, element.z),
+    tide: (element, curve = EFFECT_CURVES.tide) => onColors(tide(curve, EFFECT_LIGHTS[LOOP_LIGHTS.tide], element.z)),
+    ember: (element, curve = EFFECT_CURVES.ember) => onColors(ember(curve, EFFECT_LIGHTS[LOOP_LIGHTS.ember], element.z)),
+    dapple: (element, curve = EFFECT_CURVES.dapple) => onColors(dapple(curve, EFFECT_LIGHTS[LOOP_LIGHTS.dapple], element.z))
   },
   transitions: {
     fade: (element, curve = EFFECT_CURVES.fade) => fadeIn(curve, element.z),
@@ -56795,25 +57423,29 @@ var EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
 init_globals();
+var glyphDrawings = new DrawingMemo();
 function placeGlyphs(segments, key) {
   let index = 0;
   const placed3 = walkGlyphs(segments).map((glyphs) => glyphs.map(({ glyph, cell: cell3 }) => ({ glyph, cell: cell3 && { ...cell3, glyph, index: index++, seed: cellSeed(key, cell3.row, cell3.col) } })));
   return { placed: placed3, cells: placed3.flatMap((glyphs) => glyphs.flatMap(({ cell: cell3 }) => cell3 === void 0 ? [] : [cell3])) };
 }
-function showGlyphs(placed3, frame2) {
+function showGlyphs(placed3, frame2, effect) {
   const shown = placed3.map((glyphs) => glyphs.map(({ glyph, cell: cell3 }) => cell3 === void 0 ? glyph : shows(frame2, cell3)));
-  standsApart(placed3.flat(), shown.flat());
+  standsApart(placed3.flat(), shown.flat(), seamCounts.get(effect, () => new Memo()));
   return shown;
 }
 function reglyphText(text6, effect, options) {
   const { placed: placed3, cells } = placeGlyphs([new Segment(text6.plain)], options.key);
-  return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame2) => rewritten2(text6, placed3[0], showGlyphs(placed3, frame2)[0]));
+  return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame2) => rewritten2(text6, placed3[0], showGlyphs(placed3, frame2, effect)[0]));
 }
 function rewritten2(text6, glyphs, shown) {
   if (shown.every((s, i) => s === glyphs[i].glyph))
     return text6;
+  const plain = shown.join("");
+  if (shown.every((s, i) => s.length === glyphs[i].glyph.length))
+    return text6.withPlain(plain);
   const from = [0];
   const to2 = [0];
   glyphs.forEach(({ glyph }, i) => {
@@ -56821,31 +57453,41 @@ function rewritten2(text6, glyphs, shown) {
     to2.push(to2[i] + shown[i].length);
   });
   const moved2 = (offset) => {
-    let i = 0;
-    while (i + 1 < from.length && from[i + 1] <= offset)
-      i++;
+    let i = 0, end = from.length;
+    while (i + 1 < end) {
+      const mid = Math.floor((i + end) / 2);
+      if (from[mid] <= offset)
+        i = mid;
+      else
+        end = mid;
+    }
     return i === glyphs.length ? to2[i] : to2[i] + Math.min(offset - from[i], shown[i].length);
   };
-  const result = text6.blankCopy(shown.join(""));
+  const result = text6.blankCopy(plain).toBuilder();
   for (const span of text6.spans)
     result.stylize(span.style, moved2(span.start), moved2(span.end));
-  return result;
+  return result.finish();
 }
 var BREAKS = pattern(/[\n\t]/);
 function shows(frame2, cell3) {
   const text6 = frame2(cell3);
   if (text6 === cell3.glyph)
     return text6;
-  if (cellLen(text6) !== cellLen(cell3.glyph) || BREAKS.test(text6) || sanitized(text6) !== text6) {
+  const valid = isPrintableAscii(text6) ? text6.length === cellLen(cell3.glyph) : cellLen(text6) === cellLen(cell3.glyph) && !BREAKS.test(text6) && sanitized(text6) === text6;
+  if (!valid) {
     throw new RangeError(`a glyph effect turned ${JSON.stringify(cell3.glyph)} at row ${cell3.row}, column ${cell3.col} into ${JSON.stringify(text6)}: it must be ${cellLen(cell3.glyph)} cell(s) wide, with no line break or control character`);
   }
   return text6;
 }
-function standsApart(placed3, shown) {
-  const fuse = (left, right) => graphemes(left + right).length < graphemes(left).length + graphemes(right).length;
+var seamCounts = new WeakMemo();
+function standsApart(placed3, shown, counts) {
+  const count = (text6) => counts.get(text6, (value) => graphemes(value).length);
+  const fuse = (left, right) => count(left + right) < count(left) + count(right);
   const seams = (texts, i) => {
     const beside2 = (j) => placed3[j]?.cell === void 0 ? "" : texts(j);
     const [before, text6, after] = [beside2(i - 1), texts(i), beside2(i + 1)];
+    if (isPrintableAscii(before) && isPrintableAscii(text6) && isPrintableAscii(after))
+      return [false, false];
     return [fuse(before, text6 + after), fuse(before + text6, after)];
   };
   shown.forEach((text6, i) => {
@@ -56858,7 +57500,7 @@ function standsApart(placed3, shown) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
 init_globals();
 function blank(glyph) {
   return " ".repeat(cellLen(glyph));
@@ -57033,25 +57675,26 @@ var GLYPH_EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/frames.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/frames.js
 init_globals();
-var FrameSequence = class {
+var FrameSequence = class _FrameSequence {
   /** Which frame is in progress when: the steps are the frames' seconds, in order. */
   stepSequence;
   /** The width every frame draws at: the widest frame's, in cells. */
   width;
   // Each frame as it draws: a line fragment padded to `width`, made once.
   _shown;
+  // Which frame is shown when, each turn a paint change since every frame is `width` cells: what the sequence answers from.
+  _turns;
   constructor(frames) {
     this.stepSequence = stepSequence(frames.map((frame2) => frame2.seconds));
-    const texts = frames.map((frame2) => setIntoLine(frame2.text.copy()));
+    const texts = frames.map((frame2) => setIntoLine(frame2.text));
     const widths = texts.map((text6) => text6.cellLength);
     this.width = Math.max(...widths);
     this._shown = texts.map((text6, i) => {
-      text6.noWrap = true;
-      text6.overflow = "crop";
-      return text6.padRight(this.width - widths[i]);
+      return text6.withFormat({ noWrap: true, overflow: "crop" }).padRight(this.width - widths[i]);
     });
+    this._turns = Animation.paintOnly(this.stepSequence);
   }
   /**
    * The frame in progress at `t`, at `width` cells, ending no line: a copy,
@@ -57060,19 +57703,22 @@ var FrameSequence = class {
    * refuses a `t` that is not finite.
    */
   at(t2) {
-    return this._shown[this.stepSequence.at(t2)].copy();
+    return this._shown[this._turns.at(t2)];
   }
   /** When the frame in progress at `t` gives way to the next: the step sequence's answer, its steps being the frames'. */
-  validUntil(t2) {
-    return this.stepSequence.validUntil(t2);
+  validUntil(t2, moves) {
+    return this._turns.validUntil(t2, moves);
   }
   /** When the frame in progress at `t` began: the step sequence's answer. */
-  validFrom(t2) {
-    return this.stepSequence.validFrom(t2);
+  validFrom(t2, moves) {
+    return this._turns.validFrom(t2, moves);
   }
   /** The frames with their motion taken out: the step sequence's first frame, held, a copy as `at`'s is. */
   reduced() {
-    return Animation.map(this.stepSequence.reduced(), (i) => this._shown[i].copy());
+    return Animation.map(this._turns.reduced(), (i) => this._shown[i]);
+  }
+  layoutSnapshot() {
+    return this.constructor === _FrameSequence ? () => true : void 0;
   }
   render(options) {
     return placedRender(this, options);
@@ -57087,7 +57733,7 @@ var FrameSequence = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
 init_globals();
 function renderToBlock(r, options) {
   const segments = [...Segment.settled(render(r, { ...options, justify: void 0 }))];
@@ -57114,7 +57760,7 @@ function computeSlotFills(align, isFinalLine, spare, itemCount) {
   const extra = totalFill - base * slots;
   return Array.from({ length: slots }, (_, k) => base + (k < extra ? 1 : 0));
 }
-var FlexStrip = class {
+var FlexStrip = class _FlexStrip {
   items;
   separator;
   gap;
@@ -57124,6 +57770,9 @@ var FlexStrip = class {
     this.separator = options?.separator;
     this.gap = options?.gap ?? 0;
     this.align = options?.align ?? "left";
+  }
+  layoutSnapshot() {
+    return this.constructor === _FlexStrip ? stripSnapshot(this.items, this.separator) : void 0;
   }
   *render(options) {
     const items2 = this.items;
@@ -57263,9 +57912,9 @@ function memoPerPalette() {
 // src/utils/same.ts
 init_globals();
 var is = (a, b) => a === b;
-function sameBy(fields3) {
-  const keys3 = Object.keys(fields3);
-  return (a, b) => keys3.every((key) => fields3[key](a[key], b[key]));
+function sameBy(fields4) {
+  const keys3 = Object.keys(fields4);
+  return (a, b) => keys3.every((key) => fields4[key](a[key], b[key]));
 }
 var sameEach = (same2) => (a, b) => a.length === b.length && a.every((item2, i) => same2(item2, b[i]));
 
@@ -59027,7 +59676,7 @@ function record(ctx, schema, path36, raw) {
     new Set(Object.keys(schema.fields)),
     refuseRemoved(ctx, schema.removed ?? {}, path36, raw)
   );
-  return fields2(ctx, schema.fields, path36, raw);
+  return fields3(ctx, schema.fields, path36, raw);
 }
 function refuseRemoved(ctx, removed, path36, raw) {
   const present = Object.entries(removed).filter(
@@ -59045,7 +59694,7 @@ function noteRetired(ctx, path36, field2, fix) {
     line: findKeyLine(ctx.source, [...path36.split("."), field2])
   });
 }
-function fields2(ctx, fieldMap, path36, raw) {
+function fields3(ctx, fieldMap, path36, raw) {
   const specs = fieldMap;
   const out = {};
   let ok3 = true;
@@ -59219,8 +59868,8 @@ function optionalBooleanSpec() {
     }
   };
 }
-function optionalIntSpec(bounds) {
-  const { min: min2, max: max2 } = bounds;
+function optionalIntSpec(bounds2) {
+  const { min: min2, max: max2 } = bounds2;
   return {
     required: false,
     json: { type: "integer", minimum: min2, maximum: max2 },
@@ -59239,8 +59888,8 @@ function optionalIntSpec(bounds) {
     }
   };
 }
-function optionalNumberSpec(bounds = {}) {
-  const { min: min2 } = bounds;
+function optionalNumberSpec(bounds2 = {}) {
+  const { min: min2 } = bounds2;
   return {
     required: false,
     json: { type: "number", ...min2 !== void 0 && { minimum: min2 } },
@@ -59477,7 +60126,7 @@ var jsonOf = (text6) => {
     return unread(`is not JSON: ${text6.slice(0, 80)}`);
   }
 };
-var lineOf2 = (read3) => (text6) => read3(jsonOf(text6));
+var lineOf3 = (read3) => (text6) => read3(jsonOf(text6));
 var string = (value) => typeof value === "string" ? value : unread(`expected a string, found ${found(value)}`);
 var number = (value) => typeof value === "number" && Number.isFinite(value) ? value : unread(`expected a finite number, found ${found(value)}`);
 var boolean = (value) => typeof value === "boolean" ? value : unread(`expected true or false, found ${found(value)}`);
@@ -67072,8 +67721,8 @@ function toolbar(o, top, width) {
   }
   const full = make(false).reduce(
     (row, c) => row.append(" ").append(c),
-    o.background.blankCopy()
-  );
+    o.background.blankCopy().toBuilder()
+  ).finish();
   if (full.cellLength <= width) return full;
   const compact2 = make(true);
   const checkbox = ordered2(top, TEXT_START) === 0 ? 0 : 1;
@@ -67086,7 +67735,7 @@ function toolbar(o, top, width) {
       room -= c.cellLength;
     }
   }
-  return compact2.filter((c) => kept3.has(c)).reduce((row, c) => row.append(c), o.background.blankCopy());
+  return compact2.filter((c) => kept3.has(c)).reduce((row, c) => row.append(c), o.background.blankCopy().toBuilder()).finish();
 }
 function takeRow(text6, start, room, nextRoom = room) {
   const rest3 = text6.plain.slice(start.offset);
@@ -67152,12 +67801,12 @@ function textPanel(content, o) {
       if (clipped2) next3 = pastGrapheme(line, from);
       if (ordered2(nextLine, start) === 0) nextLine = next3;
       if (paint) {
-        const row = o.background.blankCopy(" ".repeat(inset));
-        if (i === 0 && prefix2) row.append(prefix2);
-        if (clipped2) row.append("\u2026");
-        else if (read3) row.append(line.slice(from.offset, read3.end));
-        row.padRight(Math.max(0, inset + lead + room - row.cellLength));
-        if (last2) row.append(footer);
+        let row = o.background.blankCopy(" ".repeat(inset));
+        if (i === 0 && prefix2) row = row.append(prefix2);
+        if (clipped2) row = row.append("\u2026");
+        else if (read3) row = row.append(line.slice(from.offset, read3.end));
+        row = row.padRight(Math.max(0, inset + lead + room - row.cellLength));
+        if (last2) row = row.append(footer);
         paint.push(row);
       }
       if (last2) break;
@@ -67245,13 +67894,14 @@ function textPanel(content, o) {
     );
     rows.forEach((row, i) => {
       if (i === 0 && (rows.length > 1 || forward2 === null))
-        row.append(gutter("\u25B2", back3));
-      else if (i === rows.length - 1) row.append(gutter("\u25BC", forward2));
+        rows[i] = row.append(gutter("\u25B2", back3));
+      else if (i === rows.length - 1)
+        rows[i] = row.append(gutter("\u25BC", forward2));
       else {
         const track2 = rows.length - 2;
         const fraction = track2 === 1 ? 0.5 : (i - 1) / (track2 - 1);
         const to2 = fraction === 1 ? end : starts[Math.round(fraction * rowOf3(end))];
-        row.append(gutter("\u2502", atTop(end) ? null : atText(to2)));
+        rows[i] = row.append(gutter("\u2502", atTop(end) ? null : atText(to2)));
       }
     });
   }
@@ -67438,7 +68088,9 @@ function authoredLinks(funcs) {
     const url = base.link;
     if (url?.startsWith(MARKER)) {
       const quoted2 = styleWithLink(base, { kind: "href", url });
-      result.style = layered2 instanceof Style ? quoted2 : { ...layered2, over: quoted2 };
+      return result.withFormat({
+        style: layered2 instanceof Style ? quoted2 : { ...layered2, over: quoted2 }
+      });
     }
     return result;
   };
@@ -67478,13 +68130,13 @@ var handedMotion = (left) => left.kind === "ran" ? left.motion : null;
 var wornBy = (left) => left.kind === "ran" ? left.motion.frame : left.worn;
 var withoutEffects = (effects) => ({
   clockAt: (at, speed2) => effects.clockAt(at, speed2),
-  motion: (_name, clock, given2) => ({
+  motion: (_name, clock, given) => ({
     placed: (_id, lines2) => lines2,
     row: () => STILL3,
     memory: () => ({
       motion: {
         kind: "none",
-        worn: effectlessFrame(clock.timeline.rate, given2.source.revision)
+        worn: effectlessFrame(clock.timeline.rate, given.source.revision)
       },
       passages: /* @__PURE__ */ new Map()
     })
@@ -67620,7 +68272,7 @@ var SessionEffects = class {
    * out each one the last frame drew and this one does not. All of it comes
    * back as the frame's `memory`, which the turn that drew it keeps.
    */
-  motion(name, clock, given2, flash = null) {
+  motion(name, clock, given, flash = null) {
     const at = animationAt(clock);
     const onSession = (t2) => Timeline.seek(clock.timeline, clock.wall, t2);
     const { kept: kept3 } = this;
@@ -67631,9 +68283,9 @@ var SessionEffects = class {
     const known = kept3.made;
     const made = /* @__PURE__ */ new Map();
     const own2 = [];
-    const { last: last2 } = given2;
+    const { last: last2 } = given;
     const inFlight = last2?.passages ?? null;
-    const basis = !given2.transitions ? "off" : inFlight !== null && last2 !== null ? "compared" : "fresh";
+    const basis = !given.transitions ? "off" : inFlight !== null && last2 !== null ? "compared" : "fresh";
     const before = basis === "compared" ? (id2) => {
       const record3 = last2.placements.get(id2);
       return record3?.kind === "drew" ? {
@@ -67652,7 +68304,7 @@ var SessionEffects = class {
       reused: 0,
       own: own2,
       basis,
-      revision: given2.source.revision,
+      revision: given.source.revision,
       fades: fading,
       leaves: leaving
     };
@@ -67677,7 +68329,7 @@ var SessionEffects = class {
         return void 0;
       if (last3.passage?.name === "dissolve")
         return over2(last3.passage) ? void 0 : last3;
-      const held = { ...last3.drawing, own: last3.drawing.own.map(given2.hold) };
+      const held = { ...last3.drawing, own: last3.drawing.own.map(given.hold) };
       return { drawing: held, passage: begin("dissolve", id2, held) };
     };
     const reached = (id2, lines2) => {
@@ -67685,7 +68337,7 @@ var SessionEffects = class {
         throw new Error(`placement "${id2}" was reached twice in one frame`);
       reachedIds.add(id2);
       const last3 = before?.(id2);
-      const { drawing: drawing2, deeper } = given2.returned(id2, lines2);
+      const { drawing: drawing2, deeper } = given.returned(id2, lines2);
       const now3 = drawing2 === null ? gone(id2, last3) : shown(id2, drawing2, last3);
       if (now3 === void 0) return lines2;
       if (now3.passage !== null) {
@@ -72264,14 +72916,19 @@ function lineWidth(options) {
   return options.wrap ? options.width : Infinity;
 }
 function drawStripCells(cells, options, motion = STILL3) {
-  if (cells.length === 0) return { lines: [[]], nextChange: Infinity };
+  return drawPreparedStrip(prepareStrip(cells, options), options, motion);
+}
+function prepareStrip(cells, options) {
+  if (cells.length === 0) return null;
   const joiner = pickJoiner(options.endcaps, options.separator);
-  const flex = Number.isFinite(lineWidth(options));
+  return Number.isFinite(lineWidth(options)) ? new FlexStrip([...cells], { separator: joiner }) : new Strip([...cells], joiner);
+}
+function drawPreparedStrip(strip2, options, motion) {
+  if (!strip2) return { lines: [[]], nextChange: Infinity };
   const drawn = {
     colorSystem: options.colorCompatibility,
-    ...flex ? { width: options.width } : {}
+    ...Number.isFinite(lineWidth(options)) ? { width: options.width } : {}
   };
-  const strip2 = flex ? new FlexStrip([...cells], { separator: joiner }) : new Strip([...cells], joiner);
   const row = motion.kind === "still" ? draw2(strip2, drawn) : draw2(motion.wrap(strip2), { ...drawn, time: motion.time });
   if (row.lines.length === 0) {
     throw new Error("drawStripCells: rich-js strip drew no line");
@@ -72463,12 +73120,12 @@ function diagnosticPanel(list3, at, sessionId2, by, geometry, time) {
     says
   );
   const content = shown.lines.map((line) => {
-    const row = text6("");
+    const row = text6("").toBuilder();
     line.forEach((span, j) => {
       if (j) row.append(" ");
       row.append(text6(span.text, span.link));
     });
-    return row;
+    return row.finish();
   });
   const panel = textPanel(content, {
     background: text6(""),
@@ -74036,7 +74693,7 @@ function arm(kind, fieldMap, removed = {}) {
     ...armFacets(VARIABLE_TAG, kind, fieldMap),
     parse: (ctx, path36, raw) => {
       refuseRemoved(ctx, removed, path36, raw);
-      const body = fields2(ctx, fieldMap, path36, raw);
+      const body = fields3(ctx, fieldMap, path36, raw);
       return body === null ? null : { kind, ...body };
     }
   };
@@ -75005,9 +75662,9 @@ function pluginScopeCollisions(ctx, out, inherited) {
 }
 var PAYLOAD_OWNED = "supplied by the daemon's payload to every config";
 function payloadDeclarationNotices(filePath2, source, declared) {
-  const lineOf3 = keyLocator(source);
+  const lineOf4 = keyLocator(source);
   return declared.filter(isPayloadInput).map((name) => {
-    const line = lineOf3(["variables", name]);
+    const line = lineOf4(["variables", name]);
     const at = line === void 0 ? filePath2 : `${filePath2}:${line}`;
     return advisory(
       ["payload-declaration", filePath2, name],
@@ -76543,19 +77200,19 @@ var Parser = class {
   parseChainOrPipe(startPos) {
     const inner = this.parsePipeline("parenthesized pipeline");
     const rparen = this.expect("RightParen", "`)`");
-    const fields3 = [];
+    const fields4 = [];
     const expectedNextOffset = rparen.pos.offset + 1;
     const t2 = this.peek();
     if (t2.type === "Field" && t2.pos.offset === expectedNextOffset) {
       this.next();
-      fields3.push(...t2.value.slice(1).split("."));
+      fields4.push(...t2.value.slice(1).split("."));
     }
-    if (fields3.length === 0) return inner;
+    if (fields4.length === 0) return inner;
     return {
       type: "Chain",
       pos: startPos,
       node: inner,
-      fields: fields3
+      fields: fields4
     };
   }
 };
@@ -77076,15 +77733,15 @@ function goSlice(collection, indices) {
   if (indices.length > 3) throw new Error(`too many slice indexes: ${indices.length}`);
   if (typeof collection === "string" && indices.length > 2) throw new Error("cannot 3-index slice a string");
   const cap = collection.length;
-  const bounds = [
+  const bounds2 = [
     0,
     cap,
     cap
   ];
   indices.forEach((ix, n) => {
-    bounds[n] = indexArg(ix, cap);
+    bounds2[n] = indexArg(ix, cap);
   });
-  const [i, j, k] = bounds;
+  const [i, j, k] = bounds2;
   if (i > j) throw new Error(`invalid slice index: ${i} > ${j}`);
   if (j > k) throw new Error(`invalid slice index: ${j} > ${k}`);
   return collection.slice(i, j);
@@ -80827,13 +81484,13 @@ function fileWantsEditMode(out) {
     return true;
   }
   for (const seg2 of Object.values(out.segments ?? {})) {
-    const fields3 = [
+    const fields4 = [
       seg2.template,
       seg2.bg,
       seg2.fg,
       ...Object.values(seg2.partials ?? {})
     ];
-    for (const field2 of fields3) {
+    for (const field2 of fields4) {
       if (typeof field2 === "string" && referencesEditToggle(field2)) {
         return true;
       }
@@ -83671,21 +84328,19 @@ function unwrapDocument(name, doc) {
   }
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
 init_globals();
 function applyStyleToFragment(child, style) {
   return styleOver(asFragment(child), style);
 }
 function styleOver(fragment, style) {
-  const result = fragment.copy();
-  result.style = layerStyle(fragment.style, style);
-  return result;
+  return fragment.withFormat({ style: layerStyle(fragment.style, style) });
 }
 function asFragment(child) {
   if (!(child instanceof RichText)) {
@@ -83694,7 +84349,7 @@ function asFragment(child) {
   return child;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 function attrFunc(style) {
   return {
     fn: ((child) => applyStyleToFragment(child, style)),
@@ -83758,7 +84413,7 @@ function richTextStyleFuncs() {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
 init_globals();
 function asColor(value, func) {
   let color;
@@ -83834,7 +84489,7 @@ function colorFuncs(drawnAt = () => DRAWN_AT_TRUECOLOR) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
 init_globals();
 function colorStops(tail, palette) {
   if (tail.length % 2 !== 0) {
@@ -83877,7 +84532,7 @@ function paletteFuncs(getPalette, place = {}) {
   return { color: colorFunc2, ramp: rampFunc, textOn: textOnFunc };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
 init_globals();
 var ValidityMark = class {
   validity;
@@ -83983,7 +84638,10 @@ function withAnimation(config, frame2, options = {}) {
   return {
     ...config,
     funcs: { ...config.funcs, ...funcs },
-    emitted: (fragment, marks) => stamped(emitted2(fragment, marks), marks),
+    emitted: (fragment, marks) => {
+      told(marks);
+      return stamped(emitted2(fragment, marks), marks);
+    },
     // `finally`: a consumer hook that throws still leaves the frame told its validity intervals.
     decided: (marks) => {
       try {
@@ -83995,7 +84653,7 @@ function withAnimation(config, frame2, options = {}) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 function richTextFuncs(drawnAt) {
   return { ...richTextStyleFuncs(), ...colorFuncs(drawnAt) };
 }
@@ -84460,15 +85118,15 @@ function legacyInstant(source, calendar) {
   const clock = /[,\s]+(\d{1,2}):(\d{0,2})(?::(\d{1,2})(?:\.(\d+))?)?(?:\s*([AP]M))?$/i.exec(
     text6
   );
-  const fields3 = legacyFields(clock ? text6.slice(0, clock.index) : text6);
-  if (!fields3) return NaN;
+  const fields4 = legacyFields(clock ? text6.slice(0, clock.index) : text6);
+  if (!fields4) return NaN;
   let hour = Number(clock?.[1] ?? 0);
   if (clock?.[5]) {
     if (hour < 1 || hour > 12) return NaN;
     hour = hour % 12 + (clock[5].toUpperCase() === "PM" ? 12 : 0);
   }
   const wall = calendarStamp(
-    ...fields3,
+    ...fields4,
     hour,
     Number(clock?.[2] ?? 0),
     Number(clock?.[3] ?? 0),
@@ -84600,7 +85258,7 @@ var formatting = new RegExp(OSC8.source + "|\\x1b\\[[0-9;:]*m", "g");
 function inputText(source) {
   if (!source.includes("\x1B") && !source.includes("\x9D"))
     return new RichText(source);
-  const text6 = new RichText("");
+  const text6 = new RichTextBuilder();
   const decoder = new AnsiDecoder();
   let style;
   let start = 0;
@@ -84614,7 +85272,7 @@ function inputText(source) {
   const [span] = text6.spans;
   if (text6.spans.length === 1 && span?.start === 0 && span.end === text6.plain.length)
     return new RichText(text6.plain, { style: span.style });
-  return text6;
+  return text6.finish();
 }
 
 // src/template-engine/engine.ts
@@ -85680,13 +86338,13 @@ var UNREAD_DISTRIBUTION = {
   band: (nodePath3) => `${nodePath3} sets "distribution" on a vertical container in a disclosure body \u2014 a body's items are placed along their rows, never by which row they sit on, so it would place nothing. Set it on the row whose children are the items (the horizontal container), or give a group \`direction: 'horizontal'\`.`
 };
 function authoredPlacement(raw, name) {
-  const layouts = [
+  const layouts2 = [
     ["root", raw.root],
     ...Object.entries(raw.presets ?? {}).map(
       ([preset, p2]) => [`presets.${preset}.root`, p2.root]
     )
   ];
-  for (const [layoutKey, fragment] of layouts) {
+  for (const [layoutKey, fragment] of layouts2) {
     if (fragment === void 0) continue;
     for (const [node, path36] of fragmentNodePaths(fragment, layoutKey)) {
       if (node.kind === "segment" && node.name === name)
@@ -87113,7 +87771,7 @@ function layerInserts(top, beneath, presence2) {
     },
     // One locator per layer, so its source is parsed at most once.
     dropped: layers.flatMap((layer) => {
-      const lineOf3 = keyLocator(layer.source);
+      const lineOf4 = keyLocator(layer.source);
       return (layer.raw.insert ?? []).filter(broken).map((cell3) => ({
         file: layer.path,
         issue: {
@@ -87124,7 +87782,7 @@ function layerInserts(top, beneath, presence2) {
             top.config.segments,
             presence2(cell3.seg)
           ),
-          line: lineOf3(cell3.by.entry.split("."))
+          line: lineOf4(cell3.by.entry.split("."))
         }
       }));
     })
@@ -89318,7 +89976,7 @@ var PresentedFrames = class {
     if (previous2 !== void 0 && id2 <= previous2.id) return null;
     const latest = latestOf(prior.surfaces);
     const { motion: left, menu, ...surface } = frame2;
-    const handed = handedMotion(left);
+    const handed2 = handedMotion(left);
     const held = prior.motion;
     const next3 = { ...surface, id: id2, target };
     const newer = latest === void 0 || id2 > latest.id;
@@ -89334,7 +89992,7 @@ var PresentedFrames = class {
       // an older receipt cannot rewind it, and a frame that ran no effect
       // neither replaces it nor counts as newer, so a lane frame drawn before
       // it and accepted after it still lands.
-      motion: handed !== null && (held === void 0 || id2 > held.id) ? { id: id2, motion: handed } : held,
+      motion: handed2 !== null && (held === void 0 || id2 > held.id) ? { id: id2, motion: handed2 } : held,
       idle: newer ? idleAfterDraw(prior.idle, menu) : prior.idle
     });
     return { faults: faults === KEPT_FAULTS ? null : faults };
@@ -89484,6 +90142,97 @@ function parseInScope(engine, src, scope) {
     }
   }
   return parsed2;
+}
+
+// src/template-engine/layout.ts
+init_globals();
+function evaluateWhen(template, scope) {
+  if (template === void 0) return true;
+  const fragments = template.evaluate(scope);
+  return fragments.map((f) => f.plain).join("") !== "false";
+}
+var HIDDEN = { kind: "hidden" };
+var SHOWN = { kind: "shown" };
+function gateOf2(template, scope) {
+  try {
+    return evaluateWhen(template, scope) ? SHOWN : HIDDEN;
+  } catch (e) {
+    const pending2 = readPending(e);
+    return pending2 !== void 0 ? { kind: "pending", variable: pending2.variable, why: pending2.why } : {
+      kind: "failed",
+      message: e instanceof Error ? e.message : String(e)
+    };
+  }
+}
+function collapseToCell(cells, baseStyle) {
+  return RichText.fromFragments(cells).withFormat({
+    overflow: "ignore",
+    ...baseStyle !== void 0 && !baseStyle.isNull && { style: baseStyle }
+  });
+}
+function sizeCell(cell3, width, how) {
+  if (cell3.cellLength > width) {
+    return cell3.truncate(width, { mode: how.truncate, marker: "\u2026" });
+  } else if (cell3.cellLength < width) {
+    return cell3.align(how.justify, width);
+  }
+  return cell3;
+}
+function cellParts({ lead, text: text6, trail }) {
+  return [
+    ...lead === void 0 ? [] : [lead],
+    text6,
+    ...trail === void 0 ? [] : [trail]
+  ];
+}
+function heldCell({ text: text6, placement, lead, trail }) {
+  return {
+    text: unlinked(text6),
+    placement,
+    ...lead !== void 0 && { lead: unlinked(lead) },
+    ...trail !== void 0 && { trail: unlinked(trail) }
+  };
+}
+function unlinked(text6) {
+  const copy2 = text6.blankCopy(text6.plain).withFormat({ style: resolvedStyle(text6.style).clearMetaAndLinks() }).toBuilder();
+  for (const { start, end, style } of text6.spans)
+    copy2.stylize(resolvedStyle(style).clearMetaAndLinks(), start, end);
+  return copy2.finish();
+}
+function stripItem(cell3) {
+  const parts = cellParts(cell3);
+  if (parts.length === 1) return cell3.text;
+  let joined2 = collapseToCell(parts);
+  joined2 = joined2.withFormat({ style: cell3.text.style });
+  return joined2;
+}
+function applySegmentLayout(cells, options) {
+  const {
+    width,
+    justify,
+    truncate,
+    baseStyle,
+    padding,
+    placement,
+    lead = [],
+    trail = []
+  } = options;
+  if (cells.length === 0) return [];
+  const cell3 = collapseToCell(cells, baseStyle).pad(padding);
+  const pad = new RichText(" ".repeat(padding));
+  const tail = {
+    placement,
+    ...lead.length > 0 && {
+      lead: collapseToCell([pad, ...lead], baseStyle)
+    },
+    ...trail.length > 0 && {
+      trail: collapseToCell([...trail, pad], baseStyle)
+    }
+  };
+  if (width === "auto") return [{ text: cell3, ...tail }];
+  const how = { justify, truncate };
+  if (width === "fill") return [{ text: cell3, fill: how, ...tail }];
+  return [{ text: sizeCell(cell3, width, how), ...tail }];
 }
 
 // src/config/shell-env.ts
@@ -90813,101 +91562,6 @@ var SourceRegistry = class _SourceRegistry {
 
 // src/render/fill.ts
 init_globals();
-
-// src/template-engine/layout.ts
-init_globals();
-function evaluateWhen(template, scope) {
-  if (template === void 0) return true;
-  const fragments = template.evaluate(scope);
-  return fragments.map((f) => f.plain).join("") !== "false";
-}
-var HIDDEN = { kind: "hidden" };
-var SHOWN = { kind: "shown" };
-function gateOf2(template, scope) {
-  try {
-    return evaluateWhen(template, scope) ? SHOWN : HIDDEN;
-  } catch (e) {
-    const pending2 = readPending(e);
-    return pending2 !== void 0 ? { kind: "pending", variable: pending2.variable, why: pending2.why } : {
-      kind: "failed",
-      message: e instanceof Error ? e.message : String(e)
-    };
-  }
-}
-function collapseToCell(cells, baseStyle) {
-  const merged = RichText.fromFragments(cells);
-  merged.end = "";
-  merged.overflow = "ignore";
-  if (baseStyle !== void 0 && !baseStyle.isNull) merged.style = baseStyle;
-  return merged;
-}
-function sizeCell(cell3, width, how) {
-  if (cell3.cellLength > width) {
-    cell3.truncate(width, { mode: how.truncate, marker: "\u2026" });
-  } else if (cell3.cellLength < width) {
-    cell3.align(how.justify, width);
-  }
-}
-function cellParts({ lead, text: text6, trail }) {
-  return [
-    ...lead === void 0 ? [] : [lead],
-    text6,
-    ...trail === void 0 ? [] : [trail]
-  ];
-}
-function heldCell({ text: text6, placement, lead, trail }) {
-  return {
-    text: unlinked(text6),
-    placement,
-    ...lead !== void 0 && { lead: unlinked(lead) },
-    ...trail !== void 0 && { trail: unlinked(trail) }
-  };
-}
-function unlinked(text6) {
-  const copy2 = text6.blankCopy(text6.plain);
-  copy2.style = resolvedStyle(text6.style).clearMetaAndLinks();
-  for (const { start, end, style } of text6.spans)
-    copy2.stylize(resolvedStyle(style).clearMetaAndLinks(), start, end);
-  return copy2;
-}
-function stripItem(cell3) {
-  const parts = cellParts(cell3);
-  if (parts.length === 1) return cell3.text;
-  const joined2 = collapseToCell(parts);
-  joined2.style = cell3.text.style;
-  return joined2;
-}
-function applySegmentLayout(cells, options) {
-  const {
-    width,
-    justify,
-    truncate,
-    baseStyle,
-    padding,
-    placement,
-    lead = [],
-    trail = []
-  } = options;
-  if (cells.length === 0) return [];
-  const cell3 = collapseToCell(cells, baseStyle).pad(padding);
-  const pad = new RichText(" ".repeat(padding));
-  const tail = {
-    placement,
-    ...lead.length > 0 && {
-      lead: collapseToCell([pad, ...lead], baseStyle)
-    },
-    ...trail.length > 0 && {
-      trail: collapseToCell([...trail, pad], baseStyle)
-    }
-  };
-  if (width === "auto") return [{ text: cell3, ...tail }];
-  const how = { justify, truncate };
-  if (width === "fill") return [{ text: cell3, fill: how, ...tail }];
-  sizeCell(cell3, width, how);
-  return [{ text: cell3, ...tail }];
-}
-
-// src/render/fill.ts
 function takenOnLine(before, options) {
   if (before.length === 0) return 0;
   const { lines: lines2 } = drawStripCells(
@@ -90924,11 +91578,10 @@ function fits(cell3, line, options) {
 }
 function dividedToLine(item2, line, before, options) {
   if (fits(item2.owner, line, options)) return [item2];
-  const text6 = item2.owner.copy().expandTabs();
+  let text6 = item2.owner.expandTabs();
   const indent2 = text6.plain.trim() === "" ? 0 : Math.min(takenOnLine(before, options), line);
-  if (indent2 > 0) text6.padLeft(1).padLeft(indent2 - 1, "x");
-  text6.noWrap = false;
-  text6.overflow = "fold";
+  if (indent2 > 0) text6 = text6.padLeft(1).padLeft(indent2 - 1, "x");
+  text6 = text6.withFormat({ noWrap: false, overflow: "fold" });
   const pieces = text6.wrap({ maxWidth: line });
   return pieces.flatMap((wrapped2, i) => {
     const piece = i === 0 && indent2 > 0 ? wrapped2.slice(indent2) : wrapped2;
@@ -90938,33 +91591,33 @@ function dividedToLine(item2, line, before, options) {
 }
 function placeholderPieces(cell3, widths) {
   const { text: text6, placement, lead } = cell3;
-  let trail = cell3.trail?.copy().expandTabs();
+  let trail = cell3.trail?.expandTabs();
   const tails2 = widths.map(() => text6.blankCopy());
   for (let i = widths.length - 1; i >= 0 && trail?.plain; --i) {
-    const tail = trail.copy().truncate(widths[i], { mode: "left", marker: "" });
+    const tail = trail.truncate(widths[i], { mode: "left", marker: "" });
     tails2[i] = tail;
     trail = trail.slice(0, trail.plain.length - tail.plain.length);
   }
-  const head2 = stripItem({ text: text6, placement, lead }).copy().expandTabs();
+  const head2 = stripItem({ text: text6, placement, lead }).expandTabs();
   let at = 0;
   const pieces = widths.map((width, i) => {
     const tail = tails2[i];
     const room = width - tail.cellLength;
     const end = at + cellFit(head2.plain.slice(at), asCellCol(room)).length;
-    const owner2 = text6.blankCopy().append(head2.slice(at, end));
-    owner2.padRight(room - owner2.cellLength).append(tail);
+    let owner2 = text6.blankCopy().append(head2.slice(at, end));
+    owner2 = owner2.padRight(room - owner2.cellLength).append(tail);
     at = end;
     return { owner: owner2, placement };
   });
   return !trail?.plain && at === head2.plain.length ? pieces : void 0;
 }
-function fitRow(row, options, wrapped2) {
+function fitRow(row, options, wrapped2, sizes, origins) {
   const line = Math.max(
     WIDEST_GLYPH_COLS,
     lineWidth(options) - stripChromeCols(options) - options.padding
   );
   const fitted2 = [];
-  filled2(row, options).forEach((item2, i) => {
+  filled2(row, options, sizes).forEach((item2, i) => {
     const cell3 = row[i];
     const held = cell3.pendingWidths && placeholderPieces(cell3, cell3.pendingWidths);
     const pieces = held ?? dividedToLine(item2, line, fitted2, options);
@@ -90974,10 +91627,12 @@ function fitRow(row, options, wrapped2) {
         pieces.map(({ owner: owner2 }) => owner2.cellLength)
       );
     fitted2.push(...pieces);
+    if (origins)
+      for (let piece = 0; piece < pieces.length; piece++) origins.push(i);
   });
   return fitted2;
 }
-function filled2(row, options) {
+function filled2(row, options, sizes) {
   const items2 = () => row.map((cell3) => ({ owner: stripItem(cell3), placement: cell3.placement }));
   const demands = [];
   row.forEach(({ fill }, at) => {
@@ -90990,12 +91645,54 @@ function filled2(row, options) {
   const deficit = Math.max(0, options.width - cellLen(plainOf(natural.flat())));
   const share = Math.floor(deficit / demands.length);
   const remainder = deficit - share * demands.length;
+  const sized = [...row];
   demands.forEach(({ at, how }, i) => {
     const grow = share + (i === demands.length - 1 ? remainder : 0);
     const { text: text6 } = row[at];
-    sizeCell(text6, text6.cellLength + grow, how);
+    if (grow === 0) return;
+    const value = sizeCell(text6, text6.cellLength + grow, how);
+    sized[at] = { ...row[at], text: value };
+    sizes?.set(row[at], value);
   });
-  return items2();
+  return sized.map((cell3) => ({
+    owner: stripItem(cell3),
+    placement: cell3.placement
+  }));
+}
+function sameStyle(a, b) {
+  if (a === b) return true;
+  if (typeof a === "string" || typeof b === "string") return false;
+  if (!(a instanceof Style) || !(b instanceof Style))
+    return !(a instanceof Style) && !(b instanceof Style) && a.under === b.under && sameStyle(a.over, b.over);
+  return a.equals(b) && (a.meta === b.meta || typeof linkFromStyle(a) === "object" && typeof linkFromStyle(b) === "object");
+}
+function sameText(a, b) {
+  if (a === b) return true;
+  return !!a && !!b && a.constructor === RichText && b.constructor === RichText && a.plain === b.plain && a.end === b.end && a.tabSize === b.tabSize && a.justify === b.justify && a.overflow === b.overflow && a.noWrap === b.noWrap && a.direction === b.direction && sameStyle(a.style, b.style) && a.spans.length === b.spans.length && a.spans.every((s, i) => {
+    const other = b.spans[i];
+    return s === other || s.start === other.start && s.end === other.end && sameStyle(s.style, other.style);
+  });
+}
+function sameCell(a, b) {
+  return a.fill?.justify === b.fill?.justify && a.fill?.truncate === b.fill?.truncate && (a.pendingWidths === b.pendingWidths || !!a.pendingWidths && !!b.pendingWidths && a.pendingWidths.length === b.pendingWidths.length && a.pendingWidths.every((w, i) => w === b.pendingWidths[i])) && sameText(a.text, b.text) && sameText(a.lead, b.lead) && sameText(a.trail, b.trail);
+}
+function fittedRow(cells, options, previous2) {
+  if (previous2 && previous2.cells.length === cells.length && cells.every((cell3, i) => sameCell(cell3, previous2.cells[i])))
+    return previous2;
+  const sized = /* @__PURE__ */ new Map();
+  const wrapped2 = /* @__PURE__ */ new Map();
+  const origins = [];
+  const owners = fitRow(cells, options, wrapped2, sized, origins).map(
+    (item2) => item2.owner
+  );
+  return {
+    cells,
+    owners,
+    origins,
+    sized,
+    wrapped: wrapped2,
+    strip: prepareStrip(owners, options)
+  };
 }
 
 // src/render/frame-memory.ts
@@ -91055,22 +91752,12 @@ function fragmentsToCells(fragments, baseStyle) {
 function buildCell(items2, baseStyle) {
   const base = baseStyle !== void 0 && !baseStyle.isNull ? baseStyle : void 0;
   const layered2 = items2.map(
-    (item2) => withStyle(item2.frag, base ? base.add(item2.style) : item2.style)
+    (item2) => item2.frag.withFormat({ style: base ? base.add(item2.style) : item2.style })
   );
-  const cell3 = RichText.fromFragments(layered2);
-  cell3.end = "";
-  cell3.overflow = "ignore";
-  if (layered2.length === 1) {
-    cell3.style = layered2[0].style;
-  } else if (base !== void 0) {
-    cell3.style = base;
-  }
-  return cell3;
-}
-function withStyle(frag, style) {
-  const copy2 = frag.copy();
-  copy2.style = style;
-  return copy2;
+  return RichText.fromFragments(layered2).withFormat({
+    overflow: "ignore",
+    style: layered2.length === 1 ? layered2[0].style : base
+  });
 }
 
 // src/render/action.ts
@@ -91427,13 +92114,13 @@ function linkFragment(text6, link, active2, base) {
   const rt = new RichText(text6, {
     style: Style.combine([base, markStyle(active2, link)])
   });
-  rt.overflow = "ignore";
-  rt.end = "";
-  return rt;
+  return rt.withFormat({ overflow: "ignore", end: "" });
 }
 function linkOver(cell3, target, current = false) {
   const link = markStyle(current ? true : void 0, target);
-  const linked = new RichText(cell3.plain, {
+  const linked = new RichTextBuilder(cell3.plain, {
+    end: "",
+    overflow: "ignore",
     style: Style.combine([resolvedStyle(cell3.style), link])
   });
   for (const span of cell3.spans) {
@@ -91443,9 +92130,7 @@ function linkOver(cell3, target, current = false) {
       span.end
     );
   }
-  linked.overflow = "ignore";
-  linked.end = "";
-  return linked;
+  return linked.finish();
 }
 function cycleIndex(c, store) {
   return centreOf(c.members, readVar(store, c.stateVar));
@@ -92066,17 +92751,13 @@ function swatch(palette) {
       })
     )
   );
-  drawn.overflow = "ignore";
-  drawn.end = "";
-  return drawn;
+  return drawn.withFormat({ overflow: "ignore", end: "" });
 }
 
 // src/render/option-paint.ts
 var cell2 = (text6, style) => {
   const drawn = typeof text6 === "string" ? new RichText(text6, { style }) : text6;
-  drawn.overflow = "ignore";
-  drawn.end = "";
-  return drawn;
+  return drawn.withFormat({ overflow: "ignore", end: "" });
 };
 var currentMark = (current) => new Style({ bold: current });
 function optionPaint(active2, distribution, render4, paletteOf, drawnAt, ground) {
@@ -92264,9 +92945,7 @@ function assemble3(frags) {
     spaced.push(frag);
   }
   const assembled2 = RichText.fromFragments(spaced);
-  assembled2.overflow = "ignore";
-  assembled2.end = "";
-  return assembled2;
+  return assembled2.withFormat({ overflow: "ignore", end: "" });
 }
 function requireKind(runtime, name, kind, shape, helper) {
   const action2 = runtime.compiled.get(name);
@@ -92801,9 +93480,7 @@ function renderThemePreview(palette, decor, opens, drawnAt, available) {
   const preview = RichText.fromFragments(
     rows.flatMap((row, i) => i === 0 ? row : [new RichText("\n"), ...row])
   );
-  preview.overflow = "ignore";
-  preview.end = "";
-  return preview;
+  return preview.withFormat({ overflow: "ignore", end: "" });
 }
 function themePreviewFuncs(runtime, activeSegment) {
   return {
@@ -92845,8 +93522,8 @@ function themePreviewFuncs(runtime, activeSegment) {
 init_globals();
 var blockLabel = (name) => name.slice(name.lastIndexOf(".") + 1);
 var clippedLabel = (name, most) => {
-  const label2 = new RichText(blockLabel(name));
-  label2.truncate(most, { marker: "\u2026" });
+  let label2 = new RichText(blockLabel(name));
+  label2 = label2.truncate(most, { marker: "\u2026" });
   return label2.plain;
 };
 function labelBudget(rows, available) {
@@ -92882,9 +93559,7 @@ function renderLayoutPreview(rows, decor, drawnAt, available) {
       (blocks, i) => i === 0 ? blocks : [new RichText("\n"), ...blocks]
     )
   );
-  preview.overflow = "ignore";
-  preview.end = "";
-  return preview;
+  return preview.withFormat({ overflow: "ignore", end: "" });
 }
 var LAYOUT_PREVIEW = "layoutPreview";
 function layoutPreviewFuncs(runtime, activeSegment) {
@@ -93026,9 +93701,7 @@ function renderGauge(spec) {
     );
   }
   const gauge = RichText.fromFragments(cells);
-  gauge.end = "";
-  gauge.overflow = "ignore";
-  return gauge;
+  return gauge.withFormat({ overflow: "ignore", end: "" });
 }
 function litCells(value, max2, width) {
   if (!Number.isFinite(value) || !Number.isFinite(max2) || max2 <= 0) return 0;
@@ -93225,8 +93898,13 @@ function returnedBy(id2, lines2) {
     deeper
   };
 }
-function heldLine(line) {
-  return { ...line, cells: line.cells.map(heldCell) };
+function heldLine(line, sizes) {
+  return {
+    ...line,
+    cells: line.cells.map(
+      (cell3) => heldCell({ ...cell3, text: sizes?.get(cell3) ?? cell3.text })
+    )
+  };
 }
 function composeBlocks(container, blocks) {
   const above = blocks.flatMap((b) => b.filter((l) => l.place === "above"));
@@ -93470,13 +94148,10 @@ function drawSegment(node, ctx) {
       row: line.row
     }));
     const laidLines = [...stays, ...dropLines];
-    ctx.segments.set(
-      node.placement.id,
-      [
-        ...laidLines.flatMap((line) => line.cells),
-        ...bodyLines.flatMap(leadOf2)
-      ].flatMap(cellParts)
-    );
+    ctx.segments.set(node.placement.id, [
+      ...laidLines.flatMap((line) => line.cells),
+      ...bodyLines.flatMap(leadOf2)
+    ]);
     return [...laidLines, ...ledBody];
   } catch (err) {
     return brokenSegment(
@@ -93554,7 +94229,7 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
       cells: cells.flatMap((previous2, i) => {
         const first2 = nth === 0 && i === 0;
         const widths = previous2 && ctx.wrappedWidths(previous2);
-        const width = widths ? "auto" : previous2?.text.cellLength ?? "auto";
+        const width = widths ? "auto" : previous2 ? ctx.fittedText(previous2).cellLength : "auto";
         const laid = applySegmentLayout(
           fragmentsToCells([new RichText(first2 ? LOADING_GLYPH : " ")], style),
           {
@@ -94700,7 +95375,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
     const warnings = [];
     const warn = (warning) => void warnings.push(warning);
     const drawnSlots = [];
-    const segments = /* @__PURE__ */ new Map();
+    const segmentCells = /* @__PURE__ */ new Map();
     const { effects } = selection2;
     const clock = effects.clockAt(
       at,
@@ -94739,6 +95414,8 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
     const previous2 = selection2.record;
     const last2 = recordFrom(previous2 ?? null, source);
     const wrapped2 = /* @__PURE__ */ new Map();
+    const fitted2 = /* @__PURE__ */ new Map();
+    const sizes = /* @__PURE__ */ new Map();
     const priorLayout2 = previous2 && sameLayoutSource(previous2.source, source) && previous2.strip.wrap === drawOpts.wrap && previous2.strip.padding === drawOpts.padding && previous2.strip.endcaps === drawOpts.endcaps && previous2.strip.separator === drawOpts.separator ? previous2 : void 0;
     const waited = /* @__PURE__ */ new Map();
     const rules = /* @__PURE__ */ new Map();
@@ -94773,7 +95450,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         source,
         last: last2,
         returned: returnedBy,
-        hold: heldLine
+        hold: (line) => heldLine(line, previous2?.sizes)
       },
       flash
     );
@@ -94798,7 +95475,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         gate: gate2,
         padding: drawOpts.padding,
         region,
-        segments,
+        segments: segmentCells,
         brokenPlacement: (placement, message) => warn({
           kind: "segment",
           placement,
@@ -94838,6 +95515,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
           ) ? prior : void 0;
         },
         wrappedWidths: (cell3) => priorLayout2?.wrapped.get(cell3),
+        fittedText: (cell3) => priorLayout2?.sizes.get(cell3) ?? cell3.text,
         waited: ({ variable, why }) => waited.set(variable, why),
         decorations: (node2, palette2) => decoratedStyles(
           compiled.activeSegment,
@@ -94856,13 +95534,28 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       );
     }
     const rendered = renderNode(root, SHOWN, barRoot(decor)).map((line) => {
-      const items2 = fitRow(line.cells, drawOpts, wrapped2);
+      const row = fittedRow(
+        line.cells,
+        drawOpts,
+        priorLayout2?.strip.colorCompatibility === drawOpts.colorCompatibility ? priorLayout2.fitted.get(line.row) : void 0
+      );
+      fitted2.set(line.row, row);
+      row.cells.forEach((cell3, i) => {
+        const size = row.sized.get(cell3);
+        if (size) sizes.set(line.cells[i], size);
+        const widths = row.wrapped.get(cell3);
+        if (widths) wrapped2.set(line.cells[i], widths);
+      });
+      const items2 = row.owners.map((owner2, i) => ({
+        owner: owner2,
+        placement: line.cells[row.origins[i]].placement
+      }));
       const kind = line.band === "deeper" ? "menu" : "bar";
       return {
         kind,
         cellBreaks: items2.length - line.cells.length,
-        ...drawStripCells(
-          items2.map((item2) => item2.owner),
+        ...drawPreparedStrip(
+          row.strip,
           drawOpts,
           motion.row(line.row, kind, items2)
         )
@@ -94870,7 +95563,13 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
     });
     const left = motion.memory();
     const memory = {
-      record: { ...record3.record(left.passages), strip: drawOpts, wrapped: wrapped2 },
+      record: {
+        ...record3.record(left.passages),
+        strip: drawOpts,
+        wrapped: wrapped2,
+        fitted: fitted2,
+        sizes
+      },
       motion: left.motion
     };
     const armed = () => wornBy(left.motion).effect !== effect.value || rendered.some((row) => row.kind === "menu") || parts.selections().effect.kind === "expression" || transitions || segmentsUnder(root).some(
@@ -94935,7 +95634,14 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       waited: pendingReads,
       memory,
       warnings,
-      segments,
+      segments: new Map(
+        Array.from(segmentCells, ([id2, cells]) => [
+          id2,
+          cells.flatMap(
+            (cell3) => cellParts({ ...cell3, text: sizes.get(cell3) ?? cell3.text })
+          )
+        ])
+      ),
       evaluated: parts.evaluated - evaluatedBefore,
       cellBreaks: rendered.reduce((sum, row) => sum + row.cellBreaks, 0),
       rules
@@ -95390,7 +96096,7 @@ var quietLogger = (_level, message) => debug(message);
 init_globals();
 var BARE = /^[^\s"=\\]+$/;
 var valueOf = (value) => BARE.test(value) ? value : JSON.stringify(value);
-var eventLine = (kind, fields3) => `${kind}${fields3.map(([key, value]) => ` ${key}=${valueOf(value)}`).join("")}`;
+var eventLine = (kind, fields4) => `${kind}${fields4.map(([key, value]) => ` ${key}=${valueOf(value)}`).join("")}`;
 
 // src/utils/run-each.ts
 init_globals();
@@ -97679,14 +98385,14 @@ function requestEvent(kind, facts, outcome, tookMs) {
   return drawEvent(kind, [...facts, ["took", `${tookMs}ms`]], outcome);
 }
 function drawEvent(kind, facts, outcome) {
-  const fields3 = [
+  const fields4 = [
     ...facts,
     ["outcome", outcome.kind],
     ...detailOf(outcome)
   ];
   return {
     level: LEVEL[outcome.kind],
-    line: eventLine(kind, fields3)
+    line: eventLine(kind, fields4)
   };
 }
 
@@ -103258,13 +103964,13 @@ function mainRenderer(parts, stores) {
         const record3 = [];
         const effects = [];
         const frames = [];
-        const handed = [];
+        const handed2 = [];
         const { event } = input;
         const { outcome, ...declaration2 } = ending(event, () => {
           for (const session of input.released)
             parts.stored.released(session);
           for (const { session, stored } of input.handed)
-            handed.push([
+            handed2.push([
               "handedState",
               `${session}:${parts.stored.handed(session, stored)}`
             ]);
@@ -103276,7 +103982,7 @@ function mainRenderer(parts, stores) {
             ...outcome.value === void 0 ? {} : { reply: outcome.value }
           } : outcome,
           effects,
-          record: [...record3, ...handed],
+          record: [...record3, ...handed2],
           frames,
           ...declaration2
         };
@@ -105218,13 +105924,13 @@ function openLinkWith(key, own2, signed) {
     };
   }
 }
-function digest(key, fields3) {
+function digest(key, fields4) {
   return createHmac("sha256", key).update(
     JSON.stringify([
-      fields3.sessionId,
-      fields3.action,
-      fields3.declaration,
-      fields3.evaluated
+      fields4.sessionId,
+      fields4.action,
+      fields4.declaration,
+      fields4.evaluated
     ])
   ).digest();
 }
@@ -105236,10 +105942,10 @@ function linkSigner(key) {
   const id2 = linkKeyId(key);
   return {
     keyId: () => ({ kind: "ok", value: id2 }),
-    sign: (fields3) => digest(key, fields3).toString("hex"),
-    verify: (fields3, mac) => {
+    sign: (fields4) => digest(key, fields4).toString("hex"),
+    verify: (fields4, mac) => {
       if (!MAC_SPELLING.test(mac)) return false;
-      return timingSafeEqual(import_buffer.Buffer.from(mac, "hex"), digest(key, fields3));
+      return timingSafeEqual(import_buffer.Buffer.from(mac, "hex"), digest(key, fields4));
     },
     signLink: (link, source) => {
       const cacheKey = source === void 0 ? `legacy:${link}` : `frame:${source.renderer}\0${source.session}\0${link}`;
@@ -105271,8 +105977,8 @@ function linkSignerOver(key) {
       const asked = loaded();
       return asked.kind === "ok" ? asked.value.keyId() : asked;
     },
-    sign: (fields3) => held().sign(fields3),
-    verify: (fields3, mac) => held().verify(fields3, mac),
+    sign: (fields4) => held().sign(fields4),
+    verify: (fields4, mac) => held().verify(fields4, mac),
     signLink: (link, source) => held().signLink(link, source),
     openLink: (signed) => {
       const asked = loaded();
@@ -106977,7 +107683,7 @@ var Refreshes = class {
     return { ...this.tally, refreshes: { ...this.tally.refreshes } };
   }
   // `fields` is the refreshed entry's logfmt identity.
-  recorded(fields3, by, outcome, ms) {
+  recorded(fields4, by, outcome, ms) {
     this.tally.refreshes[by] = (this.tally.refreshes[by] ?? 0) + 1;
     this.tally.lastMs = ms;
     if (outcome.kind === "failed") this.tally.failures++;
@@ -106986,17 +107692,17 @@ var Refreshes = class {
     const why = failure2 ? ` reason=${JSON.stringify(outcome.reason)}` : "";
     this.logger(
       failure2 ? "warn" : "info",
-      `${this.tally.name} refresh ${fields3} by=${by} outcome=${outcome.kind}${why} took=${ms}ms`
+      `${this.tally.name} refresh ${fields4} by=${by} outcome=${outcome.kind}${why} took=${ms}ms`
     );
   }
   // [LAW:nothing-unseen] A read the owner abandoned is its own event and its
   // own count: a key that moves on every tick aborts a read on every tick,
   // which no refresh or failure tally would show.
-  abandoned(fields3, by, ms) {
+  abandoned(fields4, by, ms) {
     this.tally.abandoned++;
     this.logger(
       "info",
-      `${this.tally.name} refresh ${fields3} by=${by} abandoned took=${ms}ms`
+      `${this.tally.name} refresh ${fields4} by=${by} abandoned took=${ms}ms`
     );
   }
 };
@@ -107628,7 +108334,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
     };
     const drawnUntilEnded = async () => {
       const draw3 = unlessClosing({ kind: "request", id: id2, context: req });
-      let draws = 0;
+      let draws2 = 0;
       let waited = 0;
       let waitedFor = [];
       let drewSeq = -1;
@@ -107636,12 +108342,12 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
         const turn = await host.answer(
           () => abandoned() ? DRAW_ABANDONED : draw3()
         );
-        draws++;
+        draws2++;
         const drawn = drawnBy2(turn);
         if (drawn !== null) made = { present: drawn, turn };
         const ended = (ending2) => ({
           ending: ending2,
-          draws,
+          draws: draws2,
           waited,
           waitedFor
         });
@@ -107662,7 +108368,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
         const { awaiting } = answer2;
         if (awaiting.kind === "settled")
           return ended({ kind: "settled", turn, answer: answer2 });
-        if (draws === 1) waitedFor = awaiting.names;
+        if (draws2 === 1) waitedFor = awaiting.names;
         if (awaiting.seq <= drewSeq)
           return ended({
             kind: "stale",
@@ -110201,13 +110907,13 @@ var entries = (key, of) => ({
     ...of.misses(v, below(at, k))
   ]) : [at]
 });
-function fieldMisses(fields3, value, at) {
-  return Object.entries(fields3).flatMap(
+function fieldMisses(fields4, value, at) {
+  return Object.entries(fields4).flatMap(
     ([key, shape]) => shape.misses(value[key], below(at, key))
   );
 }
-var object = (fields3) => ({
-  misses: (value, at) => isRecord2(value) ? fieldMisses(fields3, value, at) : [at]
+var object = (fields4) => ({
+  misses: (value, at) => isRecord2(value) ? fieldMisses(fields4, value, at) : [at]
 });
 
 // src/daemon/cache/pricing.ts
@@ -115772,10 +116478,10 @@ function identity3(member) {
     const ns = readlinkSync(`/proc/${member.pid}/ns/pid`);
     if (ns !== readlinkSync("/proc/self/ns/pid")) return null;
     const stat3 = readFileSync(`/proc/${member.pid}/stat`, "utf8");
-    const fields3 = stat3.slice(stat3.lastIndexOf(")") + 2).trim().split(/\s+/);
-    if (Number(fields3[1]) !== member.parent || Number(fields3[2]) !== member.group || Number(fields3[5]) !== member.foreground || !/^\d+$/.test(fields3[19] ?? ""))
+    const fields4 = stat3.slice(stat3.lastIndexOf(")") + 2).trim().split(/\s+/);
+    if (Number(fields4[1]) !== member.parent || Number(fields4[2]) !== member.group || Number(fields4[5]) !== member.foreground || !/^\d+$/.test(fields4[19] ?? ""))
       return null;
-    return { domain: `linux::${ns}`, start: fields3[19] };
+    return { domain: `linux::${ns}`, start: fields4[19] };
   } catch (err) {
     if (err.code === "ENOENT") return null;
     throw err;
@@ -116705,8 +117411,8 @@ var SOURCE_PANE_CLOSED = 66;
 
 // src/renderer-interface/wire.ts
 init_globals();
-var hostLineOf = lineOf2(readHostLine);
-var rendererLineOf = lineOf2(readRendererLine);
+var hostLineOf = lineOf3(readHostLine);
+var rendererLineOf = lineOf3(readRendererLine);
 function lineSplitter(heard) {
   let rest3 = "";
   return {
@@ -118030,10 +118736,10 @@ var heardLine = (diagnostic) => {
       level: "warn",
       unread: noFormFor("daemon", "level", diagnostic.named)
     };
-  const fields3 = diagnostic[UNKNOWN_FIELDS];
+  const fields4 = diagnostic[UNKNOWN_FIELDS];
   return {
     level: diagnostic.level,
-    unread: fields3 === void 0 ? null : fields3.map((field2) => noFormFor("daemon", "diagnostic field", field2)).join(", ")
+    unread: fields4 === void 0 ? null : fields4.map((field2) => noFormFor("daemon", "diagnostic field", field2)).join(", ")
   };
 };
 var THREW_AS = {
@@ -118168,8 +118874,8 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       output = await renderer.answer(input);
     } catch (thrown2) {
       recordTaken("session release", release3);
-      for (const { session: handed } of input.handed)
-        recordTaken("undo hand-off", () => collector.stores.released(handed));
+      for (const { session: handed2 } of input.handed)
+        recordTaken("undo hand-off", () => collector.stores.released(handed2));
       const failure2 = failureOf(thrown2);
       if (input.event.kind === "start") endedStart({ kind: "threw", failure: failure2 });
       return unanswered(failure2, queuedMs);
@@ -118741,13 +119447,13 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     if (!made) throw until2?.reason;
     if (turn.kind === "threw") {
       const label2 = commandLabel(event);
-      const fields3 = finalizationFields(turn) ?? [];
-      if (turn.turnMs !== null) fields3.unshift(["took", `${turn.turnMs}ms`]);
-      fields3.push(["error", turn.failure.detail]);
+      const fields4 = finalizationFields(turn) ?? [];
+      if (turn.turnMs !== null) fields4.unshift(["took", `${turn.turnMs}ms`]);
+      fields4.push(["error", turn.failure.detail]);
       throw new CrossedFailure({
         ...turn.failure,
         message: `${label2} threw: ${turn.failure.message}`,
-        detail: eventLine(`${label2} threw`, fields3)
+        detail: eventLine(`${label2} threw`, fields4)
       });
     }
     return turn.reply;
@@ -118813,9 +119519,9 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     wrote: recordDiagnostics
   };
 }
-var movedFacts = ({ released, handed }) => [
+var movedFacts = ({ released, handed: handed2 }) => [
   ...released.length === 0 ? [] : [["released", released.join(",")]],
-  ...handed.length === 0 ? [] : [["handed", handed.map(({ session }) => session).join(",")]]
+  ...handed2.length === 0 ? [] : [["handed", handed2.map(({ session }) => session).join(",")]]
 ];
 var stampedOf = (clock, stores) => (made) => ({
   kind: "event",
@@ -119761,9 +120467,9 @@ function configProblem({ chain, plugins: plugins2 }) {
 }
 function recordingInputProblem({
   event,
-  handed
+  handed: handed2
 }) {
-  for (const { stored } of handed) {
+  for (const { stored } of handed2) {
     const problem = storedProblem(stored);
     if (problem !== null) return problem;
   }
