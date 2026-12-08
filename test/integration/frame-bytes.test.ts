@@ -79,8 +79,7 @@ function rig(
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp/proj",
-  });
+    cwd: "/tmp/proj", checkout: null });
   const effects = new SessionEffects<RenderedLine>(SID);
   return {
     effects,

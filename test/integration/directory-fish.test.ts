@@ -85,8 +85,7 @@ function renderDirRaw(paths: DirPaths): Frame {
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   try {
     const compiled = registerDslConfig(parsed, registry, {
-      cwd: paths.current_dir,
-    });
+      cwd: paths.current_dir, checkout: null });
     const basePalette = getThemePalette("textual-dark"!);
     const payload = {
       hook_event_name: "Status",
@@ -236,8 +235,7 @@ describe("configurability seam: user template override restores full path", () =
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
     try {
       const compiled = registerDslConfig(overridden, registry, {
-        cwd: "/Users/bmf/code/cc-candybar",
-      });
+        cwd: "/Users/bmf/code/cc-candybar", checkout: null });
       const basePalette = getThemePalette("textual-dark"!);
       const line = textOf(drawPayload(
         overridden,

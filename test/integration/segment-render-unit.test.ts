@@ -61,8 +61,7 @@ function draw(src: string, hookData: Record<string, unknown>) {
   );
   try {
     const compiled = registerDslConfig(config, registry, {
-      cwd: process.cwd(),
-    });
+      cwd: process.cwd(), checkout: null });
     return drawPayload(
       config,
       compiled,

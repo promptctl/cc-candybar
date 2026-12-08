@@ -66,7 +66,7 @@ function renderGitPr(git: Record<string, unknown>): Frame {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   try {
-    const compiled = registerDslConfig(parsed, registry, { cwd: "/tmp" });
+    const compiled = registerDslConfig(parsed, registry, { cwd: "/tmp", checkout: null });
     const payload = {
       hook_event_name: "Status",
       session_id: "deadbeef-1234-5678-9abc-def012345678",

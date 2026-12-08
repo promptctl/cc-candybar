@@ -50,7 +50,7 @@ function runtime(source: string) {
   const config = parseAndValidate("<rule-throws>", source, ALLOWED);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  const compiled = registerDslConfig(config, registry, { cwd: process.cwd() });
+  const compiled = registerDslConfig(config, registry, { cwd: process.cwd(), checkout: null });
   const warnings: RenderWarning[] = [];
   const render = (pct: number): string => {
     const drawn = drawPayload(

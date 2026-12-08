@@ -107,8 +107,7 @@ async function bar(
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp",
-  });
+    cwd: "/tmp", checkout: null });
   const render = (): Frame =>
     drawPayload(
       config,

@@ -69,8 +69,7 @@ describe("shipped examples load and render through the real cascade", () => {
     spawner.program(() => true, hangs());
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
     const compiled = registerDslConfig(config, registry, {
-      cwd: process.cwd(),
-    });
+      cwd: process.cwd(), checkout: null });
     // [LAW:no-silent-failure] A variable that fails to declare is collected, not
     // thrown — surface it here so a broken example var fails the test loudly.
     expect(compiled.loadWarnings).toEqual([]);

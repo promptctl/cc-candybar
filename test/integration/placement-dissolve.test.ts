@@ -78,7 +78,7 @@ function renderer(cfg: ValidatedConfig, session = new SessionState()) {
   handedIn(session, S_ID);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
-  const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp" });
+  const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp", checkout: null });
   const opts = {
     endcaps: "powerline" as const,
     colorCompatibility: "truecolor" as const,

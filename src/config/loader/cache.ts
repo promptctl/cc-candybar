@@ -10,6 +10,7 @@ import {
   type VariableDeclWithCache,
 } from "../dsl-types.js";
 import { findKeyLine } from "./diagnostics.js";
+import { parseSourcePath, SOURCE_PATH_JSON } from "./source-path.js";
 import {
   describeValue,
   oneOfPresent,
@@ -81,15 +82,11 @@ const CACHE_SCHEMA: OneOfPresentSchema<CacheDecl> = {
             ),
     },
     watch_file: {
-      json: { type: "string" },
-      parse: (ctx, path, value) =>
-        typeof value === "string"
-          ? { watch_file: value }
-          : reject(
-              ctx,
-              path,
-              `cache.watch_file must be a path string, got ${describeValue(value)}`,
-            ),
+      json: SOURCE_PATH_JSON,
+      parse: (ctx, path, value) => {
+        const watched = parseSourcePath(ctx, path, "cache.watch_file", value);
+        return watched === null ? null : { watch_file: watched };
+      },
     },
     depends_on: {
       json: { type: "array", items: { type: "string" } },

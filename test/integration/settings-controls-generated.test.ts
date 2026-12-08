@@ -249,7 +249,7 @@ describe("a global the menu has never seen gets its control from the generator",
     const sessionState = new SessionState();
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-    const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj" });
+    const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj", checkout: null });
     const render = () =>
       drawPayload(config, compiled, store, registry, PAYLOAD, instantOf(new Date()), OPTS).frame;
     const gate = stateGate(config);

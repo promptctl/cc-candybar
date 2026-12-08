@@ -55,7 +55,7 @@ import {
 import type { Every } from "../../utils/period";
 import { elapsedMs, type Timekeeper } from "../../time";
 import { Kept } from "../../var-system/store";
-import { ZonedCalendar } from "../../utils/calendar.js";
+import { calendarIn, type ZonedCalendar } from "../../utils/calendar.js";
 import {
   dayTotals,
   DayLedgersDraft,
@@ -534,7 +534,7 @@ export class SessionUsageStore {
     logger?: DaemonLogger;
     ledger: RefreshLedger;
   }) {
-    this.calendar = new ZonedCalendar(opts.timeZone);
+    this.calendar = calendarIn(opts.timeZone);
     this.host = opts.host;
     this.prices = opts.prices;
     this.clock = opts.clock;

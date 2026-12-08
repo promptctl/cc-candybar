@@ -65,7 +65,7 @@ function renderedEntry(
   );
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj" });
+  const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj", checkout: null });
   if (drawn) {
     drawPayload(
       config,
@@ -147,7 +147,7 @@ describe("VariableStore.dispose releases every computed's subscriptions", () => 
         DEFAULT_DSL_CONFIG,
       ),
       registry,
-      { cwd: "/tmp/proj" },
+      { cwd: "/tmp/proj", checkout: null },
     );
     expect(sessionState.observers()).toBe(0);
     registry.dispose();

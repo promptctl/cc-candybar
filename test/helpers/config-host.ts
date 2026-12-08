@@ -21,7 +21,10 @@ import type { ManagedStorage } from "../../src/daemon/cache/managed-storage";
 import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import type { WatcherRegistry } from "../../src/daemon/cache/watchers";
 import type { Locations } from "../../src/config/loader/chain-places";
-import type { ConfigSnapshot } from "../../src/config/config-snapshot";
+import {
+  revisionOf,
+  type ConfigSnapshot,
+} from "../../src/config/config-snapshot";
 import type { DaemonLogger } from "../../src/utils/logger";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -140,7 +143,7 @@ export function loadDiscovered(
     },
     readShared({ locations: deps.locations, stateDir }),
   );
-  return { ...loadOrigin(cwd, snapshot, deps), snapshot };
+  return { ...loadOrigin(cwd, revisionOf(snapshot), deps), snapshot };
 }
 
 // [LAW:locality-or-seam] A render cache whose every origin is followed by a

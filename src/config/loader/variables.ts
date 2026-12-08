@@ -2,6 +2,7 @@
 // fields by its kind. For an input or template, typedDefaultSpec checks the
 // default against the type declared on the same variable.
 
+import { requireSourcePathSpec } from "./source-path.js";
 import {
   type ParseDecl,
   type SourceDefault,
@@ -355,7 +356,7 @@ const ENV_FIELDS: FieldSpecMap<Omit<EnvVarDecl, "kind">> = {
   default: optionalStringSpec(),
 };
 const FILE_FIELDS: FieldSpecMap<Omit<FileVarDecl, "kind">> = {
-  path: requireStringSpec(),
+  path: requireSourcePathSpec(),
   readMode: optionalEnumSpec(["whole", "first-line"] as const),
   parse: parseSpec(),
   cache: requireCacheSpec("file"),

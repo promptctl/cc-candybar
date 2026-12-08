@@ -75,7 +75,7 @@ function rig(width: number, userSegments = "") {
   sessionState.take(SID, null, null);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj" });
+  const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj", checkout: null });
   sessionState.set(SID, EDIT_MODE_KEY, "arrange");
   const render = (): Frame =>
     drawPayload(config, compiled, store, registry, PAYLOAD, instantOf(new Date()), {

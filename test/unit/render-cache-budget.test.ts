@@ -1,6 +1,7 @@
 import {
   COMPILE_BYTES,
   ENTRY_BYTES,
+  LOAD_BYTES,
   renderCacheBudget,
   SESSIONS_AT_DEFAULT_LIMIT,
   VIEW_BYTES,
@@ -9,8 +10,10 @@ import { memoryLimitBytes } from "../../src/daemon/limits";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 
 const MB = 1024 * 1024;
-// What n sessions on one compile are charged: an entry and a view each.
-const sessions = (n: number) => n * (ENTRY_BYTES + VIEW_BYTES) + COMPILE_BYTES;
+// What n sessions on one load and one compile are charged: an entry and a
+// view each.
+const sessions = (n: number) =>
+  n * (ENTRY_BYTES + VIEW_BYTES) + LOAD_BYTES + COMPILE_BYTES;
 
 describe("the render cache's share of the memory limit", () => {
   // A small limit's share is the quarter it has always had.

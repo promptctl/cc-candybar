@@ -683,6 +683,7 @@ describe("formatStats", () => {
                 referenced: 0,
                 retired: 1,
                 compiles: 2,
+                loads: 1,
                 views: 0,
                 pinned: 0,
                 retiredViews: 0,
@@ -788,6 +789,7 @@ describe("formatStats", () => {
     expect(out).toContain("observers     11");
     expect(out).toContain("revision      7");
     expect(out).toContain("compiles      2");
+    expect(out).toContain("loads         1");
     expect(out).toContain("accounted     32.0MB / 128.0MB");
   });
 

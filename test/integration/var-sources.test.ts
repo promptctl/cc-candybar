@@ -360,7 +360,7 @@ describe("SourceRegistry — env", () => {
       root: "sample",
     }`,
       );
-      const compiled = registerDslConfig(config, registry, { cwd: "/tmp" });
+      const compiled = registerDslConfig(config, registry, { cwd: "/tmp", checkout: null });
       const at = instantOf(new Date(0));
       const draw = (observation: Reading<string>) =>
         drawPayload(

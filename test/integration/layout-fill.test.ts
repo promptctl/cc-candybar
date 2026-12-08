@@ -454,7 +454,7 @@ describe("a fill segment fills wherever the walk places it", () => {
       "",
       new SessionState(),
     );
-    const compiled = registerDslConfig(config, registry, { cwd: "/tmp" });
+    const compiled = registerDslConfig(config, registry, { cwd: "/tmp", checkout: null });
     const { frame: out, warnings } = drawPayload(
       config,
       compiled,

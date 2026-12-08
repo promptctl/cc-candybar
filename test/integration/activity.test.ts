@@ -631,8 +631,7 @@ describe("the bundled activity segment renders the payload", () => {
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
     try {
       const compiled = registerDslConfig(narrowed, registry, {
-        cwd: process.cwd(),
-      });
+        cwd: process.cwd(), checkout: null });
       return drawPayload(
         narrowed,
         compiled,

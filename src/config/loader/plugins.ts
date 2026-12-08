@@ -25,6 +25,7 @@ import {
   type DslConfig,
   type RawDslConfig,
   type RawSegmentDecl,
+  type SourcePath,
   type SourceVarDecl,
   type VariableDecl,
 } from "../dsl-types.js";
@@ -43,8 +44,8 @@ import {
 } from "./diagnostics.js";
 import { refuseMintedKeys } from "./authored-keys.js";
 import { checkMenuDecls } from "./menu-synth.js";
-import { resolveFrom, resolveUserPath } from "../../utils/user-path.js";
-import type { Checkout } from "../../utils/git-root.js";
+import { resolveUserPath } from "../../utils/user-path.js";
+import { checkoutPathProblem } from "./source-path.js";
 import type { PluginFile } from "../config-snapshot.js";
 import {
   isPlainObject,
@@ -113,9 +114,6 @@ export interface DropCause {
 
 // What a definition's paths resolve against beyond its own directory.
 export interface PluginContext {
-  // The checkout the session works in, for a `data: { checkout }` path; null
-  // where no session is known.
-  readonly checkout: Checkout | null;
   // The user's home, which a `~` in a listed or data path expands to.
   readonly home: string;
 }
@@ -666,7 +664,7 @@ function fragmentOf(
   { dir, storage }: Extract<PluginFile["definition"], { kind: "text" }>,
   id: PluginId,
   { source, json }: { readonly source: string; readonly json: unknown },
-  { checkout, home }: PluginContext,
+  { home }: PluginContext,
 ): RawDslConfig {
   const ns = pluginNs(id);
   const issues: ConfigIssue[] = [];
@@ -696,7 +694,7 @@ function fragmentOf(
   const dataPath =
     json.data === undefined
       ? undefined
-      : dataPathOf(json.data, file, checkout, home, issues);
+      : dataPathOf(json.data, file, home, issues);
   const sources =
     json.sources === undefined ? {} : sourcesOf(json.sources, storage, issues);
   if (issues.length > 0) return fail();
@@ -1191,14 +1189,16 @@ function unbuilt(
 // `<checkout>/.lit/statusline.json`). A linked worktree is its own checkout,
 // so a worktree session reads the worktree's file, not the main repo's: the
 // session's project is the repo it was opened in, which for a worktree is the
-// main checkout. A working directory in no checkout is its own root.
+// main checkout. A working directory in no checkout is its own root. The
+// checkout-relative form stays relative here and is joined to a directory's
+// checkout when the data variable is declared there, so the definition loads
+// alike for every directory.
 function dataPathOf(
   data: unknown,
   file: string,
-  checkout: Checkout | null,
   home: string,
   issues: ConfigIssue[],
-): string | undefined {
+): SourcePath | undefined {
   if (typeof data === "string" && data !== "") {
     return resolveUserPath(path.dirname(file), data, home);
   }
@@ -1208,28 +1208,16 @@ function dataPathOf(
     typeof data.checkout === "string" &&
     data.checkout !== ""
   ) {
-    // Inside the checkout, always: one installed definition reads every
-    // checkout's own file, never a path that leaves it.
     const rel = data.checkout;
-    if (
-      path.isAbsolute(rel) ||
-      rel.startsWith("~") ||
-      path.normalize(rel).split(path.sep)[0] === ".."
-    ) {
+    const problem = checkoutPathProblem(rel);
+    if (problem !== null) {
       issues.push({
         path: "data.checkout",
-        message: `data.checkout "${rel}" must be a path inside the checkout, relative to its root (like ".lit/statusline.json"): no absolute path, "~" or ".."`,
+        message: `data.checkout "${rel}" ${problem}`,
       });
       return undefined;
     }
-    if (checkout === null) {
-      issues.push({
-        path: "data.checkout",
-        message: `data is read from the session's checkout, and this load has no usable checkout root`,
-      });
-      return undefined;
-    }
-    return resolveFrom(checkout.root, rel);
+    return { checkout: rel };
   }
   // [LAW:no-silent-failure] `{ project }` was this field's spelling until
   // `{ checkout }` replaced it (brandon-plugins-ktag.d6f).

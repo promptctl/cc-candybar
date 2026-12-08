@@ -74,7 +74,7 @@ function draw(held: Held, surface = "left"): readonly Run[] {
   sessionState.take(S1, null, null);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp/proj" });
+  const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp/proj", checkout: null });
   recordRender(sessionState, S1);
   if (held.mode !== undefined) sessionState.set(S1, CLICK_MODE_KEY, held.mode);
   if (held.hover !== undefined) sessionState.set(S1, HOVER_KEY, held.hover);

@@ -264,7 +264,7 @@ function cellBg(source: string): { daemon: string; compileOnly: string } {
   const config = load(source);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp" });
+  const compiled = registerDslConfig(config, registry, { cwd: "/tmp", checkout: null });
   const bg = (segments: ReadonlyMap<string, readonly RichText[]>): string => {
     const cells = segments.get("cell");
     if (cells === undefined) throw new Error(`segment "cell" did not render`);

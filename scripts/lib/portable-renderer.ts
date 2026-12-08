@@ -18,7 +18,7 @@ import {
 // boundary. Their source imports keep the same direction in host and peer.
 const runtimeModules = {
   "src/renderer/main.ts": "mainRendererOf",
-  "src/utils/calendar.ts": "ZonedCalendar",
+  "src/utils/calendar.ts": "calendarIn",
 };
 
 export async function bundleRenderer(root: string) {

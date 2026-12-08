@@ -17,6 +17,7 @@ import {
   COMPILE_BYTES,
   SOURCES_NOTHING,
   ENTRY_BYTES,
+  LOAD_BYTES,
   openView,
   RenderCache,
   VIEW_BYTES,
@@ -149,7 +150,7 @@ const drawnBytes = (view: SessionView): Frame =>
 const render = (
   state: ReturnType<RenderCache["getOrCreate"]>["state"],
 ): Frame => {
-  const view = openView(state, dir, viewFacts(dir, "s"), {
+  const view = openView(state, viewFacts(dir, "s"), {
     source: SOURCES_NOTHING,
     changed: () => {},
     log: () => {},
@@ -171,7 +172,7 @@ class ProbeStore extends VariableStore {}
 const drawAlone = (config: ValidatedConfig, compiled: CompiledConfig): ProbeStore => {
   const store = new ProbeStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  declareDslVariables(config, registry, dir, EVERY_SCOPE);
+  declareDslVariables(config, registry, { cwd: dir, checkout: null }, EVERY_SCOPE);
   drawPayload(
     config,
     compiled,
@@ -224,7 +225,7 @@ const carouselConfig = (reader: string, value: string): string =>
   });
 
 describe("entries share a compile exactly when their configs compile alike", () => {
-  test("one config in many directories: one compile, a further entry costs ENTRY_BYTES", () => {
+  test("one config in many directories: one load and one compile, a further entry costs ENTRY_BYTES", () => {
     const { cache, originAt, lines } = makeCache(64 * COMPILE_BYTES);
     const cfg = file("config.json5", carouselConfig("mode", "alpha"));
     const states = ["a", "b", "c"].map((d) => {
@@ -236,7 +237,8 @@ describe("entries share a compile exactly when their configs compile alike", () 
     expect(cache.stats).toMatchObject({
       size: 3,
       compiles: 1,
-      accountedBytes: 3 * ENTRY_BYTES + COMPILE_BYTES,
+      loads: 1,
+      accountedBytes: 3 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES,
     });
     // [LAW:verifiable-goals] The cache says what it built and what it shared.
     expect(
@@ -302,8 +304,9 @@ test("a load that fails after compiling leaves no compile behind", () => {
   );
   const entry = cache.getOrCreate(originAt(dir, dir, clash));
   expect(entry.lastError).toMatch(/key "k" is an integer spec/);
-  // The entry draws the bundled default: its compile is the only one held.
-  expect(cache.stats).toMatchObject({ size: 1, compiles: 1 });
+  // The entry draws the bundled default: its compile and load are the only
+  // ones held.
+  expect(cache.stats).toMatchObject({ size: 1, compiles: 1, loads: 1 });
 });
 
 test("a load reports an action that claims a daemon-held key before its first click", () => {
@@ -326,7 +329,7 @@ test("a load reports an action that claims a daemon-held key before its first cl
 describe("the cache is bounded by bytes", () => {
   test("past the budget the least recently used entry leaves, never the newest", () => {
     const { cache, originAt, lines } = makeCache(
-      2 * ENTRY_BYTES + COMPILE_BYTES,
+      2 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES,
     );
     const cfg = file("config.json5", carouselConfig("mode", "alpha"));
     const at = (d: string) =>
@@ -379,7 +382,7 @@ describe("the cache is bounded by bytes", () => {
   // carries, which charges a compile as surely as a new entry does.
   test("a reload onto a compile of its own is held to the budget", () => {
     const { cache, originAt, configs, lines } = makeCache(
-      2 * ENTRY_BYTES + COMPILE_BYTES,
+      2 * (ENTRY_BYTES + LOAD_BYTES) + COMPILE_BYTES,
     );
     const a = path.join(dir, "a");
     const b = path.join(dir, "b");
@@ -403,23 +406,36 @@ describe("the cache is bounded by bytes", () => {
     expect(nextOf(cache.getOrCreate(originAt(b, b, cfgB)).state)).toBe("alpha");
   });
 
-  test("a compile leaves with the last state carrying it, with or without a live reference", () => {
-    const { cache, originAt } = makeCache(ENTRY_BYTES + COMPILE_BYTES);
+  test("a compile and a load leave with the last state carrying them, with or without a live reference", () => {
+    const { cache, originAt } = makeCache(
+      ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES,
+    );
     const one = file("one.json5", carouselConfig("mode", "alpha"));
     const two = file("two.json5", carouselConfig("other", "beta"));
     const three = file("three.json5", carouselConfig("third", "alpha"));
     cache.getOrCreate(originAt(dir, dir, one));
     cache.getOrCreate(originAt(dir, dir, two));
-    // `one`'s entry was evicted with zero references: its compile left with it.
-    expect(cache.stats).toMatchObject({ size: 1, compiles: 1 });
+    // `one`'s entry was evicted with zero references: its compile and its
+    // load left with it.
+    expect(cache.stats).toMatchObject({ size: 1, compiles: 1, loads: 1 });
     {
       using reference = cache.reference(originAt(dir, dir, two));
       cache.getOrCreate(originAt(dir, dir, three));
       // `two`'s state is retired but a render draws with it: its compile stays.
-      expect(cache.stats).toMatchObject({ size: 1, compiles: 2, retired: 1 });
+      expect(cache.stats).toMatchObject({
+        size: 1,
+        compiles: 2,
+        loads: 2,
+        retired: 1,
+      });
       expect(nextOf(reference.state)).toBe("alpha");
     }
-    expect(cache.stats).toMatchObject({ size: 1, compiles: 1, retired: 0 });
+    expect(cache.stats).toMatchObject({
+      size: 1,
+      compiles: 1,
+      loads: 1,
+      retired: 0,
+    });
   });
 });
 
@@ -504,10 +520,10 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   // Measure an entry after a session drew it and retired its view. The
   // renderer receives the host's snapshot; the host's discovery watches
   // live in another process and are outside the renderer's memory budget.
-  const entry = (i: number) => {
-    const origin = origins[i]!;
+  const entry = (i: number) => drawnOnce(origins[i]!, `e${i}`);
+  const drawnOnce = (origin: (typeof origins)[number], sid: string) => {
     cache.configure(origin, discovery.snapshotOf(origin));
-    const session = sessionIdOf(`e${i}`);
+    const session = sessionIdOf(sid);
     {
       using reference = cache.referenceSession(origin, viewFacts(origin.cwd, session));
       drawn(reference.view);
@@ -518,7 +534,12 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   const before = heapUsed();
   for (let i = 1; i <= N; i++) entry(i);
   const perEntry = (heapUsed() - before) / N;
-  expect(cache.stats).toMatchObject({ size: N + 1, compiles: 1, views: 0 });
+  expect(cache.stats).toMatchObject({
+    size: N + 1,
+    compiles: 1,
+    loads: 1,
+    views: 0,
+  });
   expect(perEntry).toBeLessThan(ENTRY_BYTES);
 
   // A further session in a directory already rendered from costs its view.
@@ -553,6 +574,21 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   for (let i = 1; i <= N; i++) views.push(await walked(i));
   const perWalked = (heapUsed() - beforeWalked) / N;
   expect(perWalked).toBeLessThan(VIEW_BYTES);
+
+  // An entry drawn from config files no other entry reads costs its load
+  // beside its own heap. Each file differs from the others by a comment
+  // alone: a load of its own each, and the one compile.
+  const loadedAlone = (i: number) => {
+    const cwd = path.join(dir, `l${i}`);
+    fs.mkdirSync(cwd);
+    drawnOnce(originOf(cwd, cwd, file(`l${i}.json5`, `// ${i}\n{}`)), `l${i}`);
+  };
+  loadedAlone(0);
+  const beforeLoads = heapUsed();
+  for (let i = 1; i <= N; i++) loadedAlone(i);
+  const perLoad = (heapUsed() - beforeLoads) / N - perEntry;
+  expect(cache.stats).toMatchObject({ compiles: 1, loads: N + 2 });
+  expect(perLoad).toBeLessThan(LOAD_BYTES);
 });
 
 // A session clicks through MENU_WALK on its view, drawing after each click as

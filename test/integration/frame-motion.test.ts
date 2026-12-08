@@ -38,8 +38,7 @@ function frameOf(
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp",
-  });
+    cwd: "/tmp", checkout: null });
   try {
     return drawPayload(
       config,

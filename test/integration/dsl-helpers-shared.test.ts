@@ -33,8 +33,7 @@ function registerStdlib() {
   return {
     registry,
     compiled: registerDslConfig(config, registry, {
-      cwd: "/tmp",
-    }),
+      cwd: "/tmp", checkout: null }),
   };
 }
 

@@ -664,9 +664,16 @@ export interface EnvVarDecl {
   readonly default?: string;
 }
 
+// [LAW:types-are-the-program] Where a file source reads or watches: an
+// absolute path, or `{ checkout }`, a path relative to the root of the checkout
+// the session works in. The config is the same for every directory; the
+// checkout-relative form is joined to a directory's checkout when its variable
+// is declared, so one load serves every directory a config is drawn in.
+export type SourcePath = string | { readonly checkout: string };
+
 export interface FileVarDecl {
   readonly kind: "file";
-  readonly path: string;
+  readonly path: SourcePath;
   // What text the file yields to the parser — the whole file (default) or
   // its first line. A READER fact, orthogonal to `parse`: a regex or json
   // parse applies to whichever text readMode selected.
@@ -766,7 +773,7 @@ export interface StateVarDecl {
 // runtime invariant (one and only one); the type then carries it forward.
 export type CacheDecl =
   | TtlCacheDecl
-  | { readonly watch_file: string }
+  | { readonly watch_file: SourcePath }
   | { readonly depends_on: readonly string[] }
   | { readonly key: string }
   | { readonly never: true };

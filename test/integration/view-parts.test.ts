@@ -47,8 +47,7 @@ function viewOf(config: ValidatedConfig, sessionState = new SessionState()) {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp",
-  });
+    cwd: "/tmp", checkout: null });
   const errors: string[] = [];
   const warnings: RenderWarning[] = [];
   const draw = (

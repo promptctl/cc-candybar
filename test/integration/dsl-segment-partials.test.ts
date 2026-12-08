@@ -51,8 +51,7 @@ function build(source: string, dflt: DslConfig = EMPTY_DEFAULT) {
     new SessionState(),
   );
   const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp",
-  });
+    cwd: "/tmp", checkout: null });
   return { config, compiled, store, registry };
 }
 

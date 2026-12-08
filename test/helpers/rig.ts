@@ -27,6 +27,7 @@ import { SessionState } from "../../src/renderer/session-state";
 import { handedIn } from "./stored-state";
 import {
   compileDslConfig,
+  compileIdentityOf,
   registerCompiled,
   EVERY_SCOPE,
   type CompiledConfig,
@@ -237,7 +238,8 @@ export function buildRig(init: RigInit = {}): Rig {
   const registered = registerCompiled(
     drawn,
     registry,
-    cwd,
+    { cwd, checkout: null },
+    compileIdentityOf(drawn, SAMPLE_REGION),
     sharedCompile,
     EVERY_SCOPE,
   );

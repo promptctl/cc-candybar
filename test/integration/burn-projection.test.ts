@@ -189,8 +189,7 @@ function renderBurnrate(
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   try {
     const compiled = registerDslConfig(cfg, registry, {
-      cwd: "/tmp",
-    });
+      cwd: "/tmp", checkout: null });
     return drawPayload(
       cfg,
       compiled,

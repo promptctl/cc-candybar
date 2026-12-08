@@ -137,8 +137,7 @@ function rig(
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
     const compiled = registerDslConfig(config, registry, {
-      cwd: "/tmp",
-    });
+      cwd: "/tmp", checkout: null });
     // What the render cache reads off the file's raw parse (render.ts).
     const fileHeld = fileHeldSettings(
       loadConfigSource("<user>", text, DEFAULT_DSL_CONFIG, NO_PROJECT, ALLOWED)

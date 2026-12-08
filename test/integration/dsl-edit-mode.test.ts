@@ -193,8 +193,7 @@ function buildEditRuntime(src: string, sessionId = S1) {
   let authored = config;
   let registry = new SourceRegistry(store, SAMPLE_REGION, "", base.edits.view);
   let compiled = registerDslConfig(config, registry, {
-    cwd: process.cwd(),
-  });
+    cwd: process.cwd(), checkout: null });
   const effective = () => {
     const draft = draftText();
     const text = draft?.kind === "text" ? draft.text : durable.text() ?? "{}";
@@ -205,8 +204,7 @@ function buildEditRuntime(src: string, sessionId = S1) {
       store = new VariableStore(systemTimekeeper);
       registry = new SourceRegistry(store, SAMPLE_REGION, "", base.edits.view);
       compiled = registerDslConfig(authored, registry, {
-        cwd: process.cwd(),
-      });
+        cwd: process.cwd(), checkout: null });
     }
     return authored;
   };
@@ -980,8 +978,7 @@ describe("edit chrome is ordinary segment data — no special-cased render path"
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
     const compiled = registerDslConfig(config, registry, {
-      cwd: process.cwd(),
-    });
+      cwd: process.cwd(), checkout: null });
     const basePalette = getThemePalette("textual-dark"!);
     sessionState.set(S1, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
     const renderWith = (padding: number): Frame =>

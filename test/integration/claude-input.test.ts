@@ -238,8 +238,7 @@ function runtime(tmux: TmuxHint | null, drawnIn: TmuxHint | null = tmux) {
   const store = new VariableStore(clock);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp/proj",
-  });
+    cwd: "/tmp/proj", checkout: null });
   const raw = drawPayload(
     config,
     compiled,
@@ -414,8 +413,7 @@ function tray(tmux: TmuxHint | null, drawnIn: TmuxHint | null = tmux) {
   const store = new VariableStore(clock);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp/proj",
-  });
+    cwd: "/tmp/proj", checkout: null });
   const ctx = testVerbContext(sessionState, undefined, config);
   // What the daemon's payload carries for that hint (RenderPayload.tmux).
   const payload = {

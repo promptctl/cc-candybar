@@ -49,7 +49,7 @@ function draw(src: string): readonly Run[] {
   const sessionState = new SessionState();
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp/proj" });
+  const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp/proj", checkout: null });
   recordRender(sessionState, S1);
   const { frame } = drawPayload(
     cfg,

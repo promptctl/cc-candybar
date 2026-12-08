@@ -87,3 +87,19 @@ export class ZonedCalendar {
     return this.instantOfWallTime((wallDay - 1) * DAY_MS);
   }
 }
+
+// [LAW:no-shared-mutable-globals] One calendar per time zone for the process:
+// a calendar is a pure function of its zone (its one lazy formatter is made
+// alike whoever makes it), and building one builds a formatter, which every
+// registry and template engine would otherwise repeat for the same zone. A
+// zone the runtime refuses throws here, as the constructor does, and is not
+// kept.
+const calendars = new Map<string, ZonedCalendar>();
+
+export function calendarIn(timeZone: string): ZonedCalendar {
+  const known = calendars.get(timeZone);
+  if (known !== undefined) return known;
+  const calendar = new ZonedCalendar(timeZone);
+  calendars.set(timeZone, calendar);
+  return calendar;
+}

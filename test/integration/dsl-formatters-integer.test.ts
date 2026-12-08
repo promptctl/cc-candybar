@@ -63,7 +63,7 @@ function render(n: number): string {
   ) as ValidatedConfig;
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp" });
+  const compiled = registerDslConfig(config, registry, { cwd: "/tmp", checkout: null });
   const out = drawPayload(
     config,
     compiled,

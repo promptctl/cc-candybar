@@ -1,0 +1,79 @@
+// [LAW:types-are-the-program] Where a file source reads or watches, as
+// authored: an absolute path string, or `{ checkout }`, a path relative to the
+// root of the checkout the session works in. One parser for every field that
+// takes one (a `file` variable's `path`, a `watch_file` policy), and one rule
+// for what a checkout-relative path may name.
+
+import path from "path-browserify";
+
+import type { SourcePath } from "../dsl-types.js";
+import {
+  describeValue,
+  isPlainObject,
+  reject,
+  type FieldSpec,
+  type JsonNode,
+  type ValidateCtx,
+} from "./validate-core.js";
+
+// [LAW:single-enforcer] Inside the checkout, always: one definition or config
+// reads every checkout's own file, never a path that leaves it. A plugin's
+// `data.checkout` and a source path's `checkout` are both held to it.
+export function checkoutPathProblem(rel: string): string | null {
+  return rel === "" ||
+    path.isAbsolute(rel) ||
+    rel.startsWith("~") ||
+    path.normalize(rel).split("/")[0] === ".."
+    ? `must be a path inside the checkout, relative to its root (like ".lit/statusline.json"): no absolute path, "~" or ".."`
+    : null;
+}
+
+// [LAW:one-source-of-truth] The schema of every field `parseSourcePath` reads.
+export const SOURCE_PATH_JSON: JsonNode = {
+  oneOf: [
+    { type: "string" },
+    {
+      type: "object",
+      properties: { checkout: { type: "string" } },
+      required: ["checkout"],
+      additionalProperties: false,
+    },
+  ],
+};
+
+// `label` is the field as its messages name it; `at` is where it sits, for the
+// line.
+export function parseSourcePath(
+  ctx: ValidateCtx,
+  at: string,
+  label: string,
+  value: unknown,
+): SourcePath | null {
+  if (typeof value === "string") return value;
+  if (
+    isPlainObject(value) &&
+    Object.keys(value).length === 1 &&
+    typeof value.checkout === "string"
+  ) {
+    const rel = value.checkout;
+    const problem = checkoutPathProblem(rel);
+    return problem === null
+      ? { checkout: rel }
+      : reject(ctx, `${at}.checkout`, `${label}.checkout "${rel}" ${problem}`);
+  }
+  return reject(
+    ctx,
+    at,
+    `${label} must be a path string, or { checkout: "<path>" } relative to the root of the session's checkout; got ${describeValue(value)}`,
+  );
+}
+
+export function requireSourcePathSpec(): FieldSpec<SourcePath> {
+  return {
+    required: true,
+    json: SOURCE_PATH_JSON,
+    parse: (ctx, at, field, raw) =>
+      parseSourcePath(ctx, `${at}.${field}`, `${at}.${field}`, raw[field]) ??
+      undefined,
+  };
+}

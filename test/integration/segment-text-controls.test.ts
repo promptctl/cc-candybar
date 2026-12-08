@@ -42,7 +42,7 @@ function render(s: string): Frame {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   try {
-    const compiled = registerDslConfig(CONFIG, registry, { cwd: "/tmp" });
+    const compiled = registerDslConfig(CONFIG, registry, { cwd: "/tmp", checkout: null });
     return drawPayload(CONFIG, compiled, store, registry, { s }, instantOf(new Date()), OPTS).frame;
   } finally {
     registry.dispose();

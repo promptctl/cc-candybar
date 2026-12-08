@@ -72,8 +72,7 @@ function runtime(read: Outcome<AutoCompactWindow>, contextWindow = 1_000_000) {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp/proj",
-  });
+    cwd: "/tmp/proj", checkout: null });
   const payload = {
     session_id: "s1",
     // The session is in a pane (RenderPayload.tmux), so the controls are drawn;

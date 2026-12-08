@@ -137,8 +137,7 @@ function build(src: string, withDefault: boolean) {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp/proj",
-  });
+    cwd: "/tmp/proj", checkout: null });
   recordRender(sessionState, SID);
   const ctx: VerbContext = testVerbContext(sessionState, undefined, config);
   // The cells of the latest draw, read through `segments` after a render.

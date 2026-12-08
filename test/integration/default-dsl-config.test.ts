@@ -219,8 +219,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
     try {
       const compiled = registerDslConfig(parsed, registry, {
-        cwd: process.cwd(),
-      });
+        cwd: process.cwd(), checkout: null });
       const basePalette = getThemePalette(
         parsed.globals.palette ?? "textual-dark",
       )!;
@@ -296,8 +295,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
       const store = new VariableStore(systemTimekeeper);
       const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
       const compiled = registerDslConfig(config, registry, {
-        cwd: process.cwd(),
-      });
+        cwd: process.cwd(), checkout: null });
       const row = (
         effort: { level: string } | undefined,
         when: Instant = at,
@@ -520,7 +518,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
     const sessionState = new SessionState();
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-    const compiled = registerDslConfig(parsed, registry, { cwd: "/tmp" });
+    const compiled = registerDslConfig(parsed, registry, { cwd: "/tmp", checkout: null });
     // A click is gated by the config its session renders: record the render
     // and hand the click that config, so the clicks below pass through the
     // same validator applyTheme/applyStyle would in production.
@@ -666,7 +664,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
       const store = new VariableStore(systemTimekeeper);
       const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
       try {
-        const compiled = registerDslConfig(parsed, registry, { cwd: "/tmp" });
+        const compiled = registerDslConfig(parsed, registry, { cwd: "/tmp", checkout: null });
         const bp = getThemePalette("textual-dark"!)!;
         return textOf(
           drawPayload(
@@ -736,7 +734,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
       const store = new VariableStore(systemTimekeeper);
       const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
       try {
-        const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp" });
+        const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp", checkout: null });
         const bp = getThemePalette(cfg.globals.palette ?? "textual-dark"!)!;
         return drawPayload(
           cfg,
@@ -798,7 +796,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
       const store = new VariableStore(systemTimekeeper);
       const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
       try {
-        const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp" });
+        const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp", checkout: null });
         const bp = getThemePalette("textual-dark"!)!;
         return drawPayload(
           cfg,
@@ -833,8 +831,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
       const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
       try {
         const compiled = registerDslConfig(toolbarOnly, registry, {
-          cwd: process.cwd(),
-        });
+          cwd: process.cwd(), checkout: null });
         const basePalette = getThemePalette(
           toolbarOnly.globals.palette ?? "textual-dark",
         )!;
@@ -937,8 +934,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
       const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
       try {
         const compiled = registerDslConfig(dirOnly, registry, {
-          cwd: process.cwd(),
-        });
+          cwd: process.cwd(), checkout: null });
         const basePalette = getThemePalette(
           dirOnly.globals.palette ?? "textual-dark",
         )!;
@@ -1398,8 +1394,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
       const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
       try {
         const compiled = registerDslConfig(metricsOnly, registry, {
-          cwd: process.cwd(),
-        });
+          cwd: process.cwd(), checkout: null });
         const basePalette = getThemePalette(
           metricsOnly.globals.palette ?? "textual-dark",
         )!;
@@ -1482,8 +1477,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
         const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
         try {
           const compiled = registerDslConfig(blockOnly, registry, {
-            cwd: process.cwd(),
-          });
+            cwd: process.cwd(), checkout: null });
           const basePalette = getThemePalette(
             blockOnly.globals.palette ?? "textual-dark",
           )!;
@@ -1564,8 +1558,7 @@ describe("DEFAULT_DSL_CONFIG", () => {
       const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
       try {
         const compiled = registerDslConfig(sessionOnly, registry, {
-          cwd: process.cwd(),
-        });
+          cwd: process.cwd(), checkout: null });
         const basePalette = getThemePalette(
           sessionOnly.globals.palette ?? "textual-dark",
         )!;
@@ -1702,8 +1695,7 @@ describe("bundled preset library renders clean at every width — brandon-preset
     });
     try {
       const compiled = registerDslConfig(VALIDATED, registry, {
-        cwd: "/tmp",
-      });
+        cwd: "/tmp", checkout: null });
       const drawnAt = instantOf(new Date());
       const { frame: rendered, warnings } = drawPayload(
         VALIDATED,

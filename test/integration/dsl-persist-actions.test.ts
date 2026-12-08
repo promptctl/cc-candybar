@@ -415,8 +415,7 @@ function buildPersistRuntime(
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, {
-    cwd: process.cwd(),
-  });
+    cwd: process.cwd(), checkout: null });
   const basePalette = getThemePalette("textual-dark"!);
   const render = (width = Number.POSITIVE_INFINITY): Frame =>
     drawPayload(
@@ -617,8 +616,7 @@ describe("persist action click → the config file", () => {
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
     const compiled = registerDslConfig(config, registry, {
-      cwd: process.cwd(),
-    });
+      cwd: process.cwd(), checkout: null });
     const basePalette = getThemePalette("textual-dark"!);
     const render = (): Frame =>
       drawPayload(

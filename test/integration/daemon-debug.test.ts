@@ -93,8 +93,7 @@ function buildPopulatedState(): DaemonDslState {
     new SessionState(),
   );
   const compiled = registerDslConfig(config, registry, {
-    cwd: process.cwd(),
-  });
+    cwd: process.cwd(), checkout: null });
   // Apply a known payload so the 'session.id' input has a value.
   feedInputs(
     registry,

@@ -84,7 +84,7 @@ function renderer(
   session.take(S, null, null);
   for (const [key, value] of Object.entries(state)) session.set(S, key, value);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp" });
+  const compiled = registerDslConfig(config, registry, { cwd: "/tmp", checkout: null });
   const opts = {
     endcaps: "powerline" as const,
     colorCompatibility: "truecolor" as const,

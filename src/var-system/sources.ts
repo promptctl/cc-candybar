@@ -13,7 +13,7 @@ import {
   parseInScope,
   type HelperScope,
 } from "../config/loader/template-scope.js";
-import { ZonedCalendar } from "../utils/calendar.js";
+import { calendarIn, type ZonedCalendar } from "../utils/calendar.js";
 import { type RegionalSettings } from "../utils/region.js";
 import {
   compareStructural,
@@ -501,7 +501,7 @@ export class SourceRegistry {
     // The directory home a session's view reads through to (`view()`).
     private readonly parent: SourceRegistry | null = null,
   ) {
-    this.calendar = parent?.calendar ?? new ZonedCalendar(region.timeZone);
+    this.calendar = calendarIn(region.timeZone);
     this.engine = createCcCandybarEngine({ drawnAt: this.drawnAt, region });
     this.sessionState = sessionState;
     this.cleanups.push(observe(this.subscriptionsNow, () => {}));

@@ -221,7 +221,7 @@ function renderOne(
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   try {
-    const compiled = registerDslConfig(one, registry, { cwd: process.cwd() });
+    const compiled = registerDslConfig(one, registry, { cwd: process.cwd(), checkout: null });
     return drawPayload(
       one,
       compiled,

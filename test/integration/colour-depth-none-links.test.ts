@@ -55,7 +55,7 @@ test("colour depth none keeps every link the bar draws in colour", async () => {
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   recordRender(sessionState, S1);
   try {
-    const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj" });
+    const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj", checkout: null });
     const ctx = testVerbContext(sessionState, undefined, config);
     // [LAW:one-source-of-truth] The daemon's own resolution: session picks fold
     // into the effective globals, which feed both the payload's `.effective`

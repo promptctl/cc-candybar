@@ -414,10 +414,30 @@ describe("loadDslConfig — variable source kinds", () => {
     });
   });
 
+  // [LAW:one-type-per-behavior] One rule for a path inside the checkout,
+  // whoever writes it: a plugin's `data.checkout` and a user's file path.
+  test("file: a { checkout } path is relative to the session's checkout, and stays inside it", () => {
+    const file = (p: string) =>
+      `{ variables: { x: { kind: "file", path: ${p}, cache: { never: true } } } }`;
+    expect(
+      parseAndValidate(FILE, file(`{ checkout: ".lit/state.json" }`)).variables
+        .x,
+    ).toMatchObject({ path: { checkout: ".lit/state.json" } });
+    for (const outside of ["../x", "/etc/x", "~/x", "a/../../x", ""])
+      expectIssue(file(`{ checkout: ${JSON.stringify(outside)} }`), {
+        path: "variables.x.path.checkout",
+        message: "must be a path inside the checkout",
+      });
+    expectIssue(file(`{ checkout: "x", extra: 1 }`), {
+      path: "variables.x.path",
+      message: "variables.x.path must be a path string, or { checkout",
+    });
+  });
+
   test("file: requires path + cache; readMode optional", () => {
     expectIssue(`{ variables: { x: { kind: "file" } } }`, {
       path: "variables.x.path",
-      message: "variables.x.path must be a string",
+      message: "variables.x.path must be a path string",
     });
     // The loader parses a path and does not judge it: the host refuses a
     // relative one where the run is subscribed.
@@ -1054,6 +1074,17 @@ describe("loadDslConfig — cache policies", () => {
       parseAndValidate(FILE, base(`{ watch_file: "~/.cache/b.json" }`))
         .variables.x,
     ).toMatchObject({ cache: { watch_file: "~/.cache/b.json" } });
+  });
+
+  test("watch_file: { checkout } names a path inside the session's checkout", () => {
+    expect(
+      parseAndValidate(FILE, base(`{ watch_file: { checkout: ".lit/s.json" } }`))
+        .variables.x,
+    ).toMatchObject({ cache: { watch_file: { checkout: ".lit/s.json" } } });
+    expectIssue(base(`{ watch_file: { checkout: "../s.json" } }`), {
+      path: "variables.x.cache.watch_file.checkout",
+      message: `cache.watch_file.checkout "../s.json" must be a path inside the checkout`,
+    });
   });
 
   test("depends_on: array of strings", () => {

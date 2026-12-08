@@ -92,7 +92,7 @@ function renderer(
   handedIn(session, SID_S);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
-  declareDslVariables(cfg, registry, "/tmp", EVERY_SCOPE);
+  declareDslVariables(cfg, registry, { cwd: "/tmp", checkout: null }, EVERY_SCOPE);
   const opts = {
     endcaps: "powerline" as const,
     colorCompatibility: "truecolor" as const,

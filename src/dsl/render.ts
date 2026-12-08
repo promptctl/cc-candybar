@@ -34,6 +34,7 @@ import {
   type SegmentNode,
   type SettingValue,
   type SourceDefault,
+  type SourcePath,
   parseArm,
   settingSpelling,
   type DraftSlot,
@@ -42,6 +43,8 @@ import {
   stateVarDecls,
 } from "../config/dsl-types.js";
 import type { EffectiveGlobals } from "../config/effective-globals.js";
+import type { Checkout } from "../utils/git-root.js";
+import { resolveFrom } from "../utils/user-path.js";
 import { PRESET_FLOOR, presetNames, presetRoot } from "../config/presets.js";
 import { configOptionDomains } from "../config/edit-chrome.js";
 import { isEditNamespaced } from "../config/reserved-names.js";
@@ -258,16 +261,55 @@ export interface CompiledConfig {
   readonly views: WeakMap<VariableStore, ViewParts>;
 }
 
+// ─── Where variables are declared ────────────────────────────────────────────
+
+// [LAW:types-are-the-program] The directory a session works in and the
+// checkout it sits in: what a declaration takes from the place it is made,
+// beside the config. `shell` sources run in `cwd`; a `{ checkout }` source
+// path is joined to `checkout`. Null where discovery could not read the
+// checkout (its notice is on the bar).
+export interface WorkingDirectory {
+  readonly cwd: string;
+  readonly checkout: Checkout | null;
+}
+
+// [LAW:single-enforcer] The one join of an authored source path to a
+// checkout: the path it names there, or null where it is checkout-relative and
+// there is no checkout root.
+export function joinedSourcePath(
+  source: SourcePath,
+  checkout: Checkout | null,
+): string | null {
+  if (typeof source === "string") return source;
+  return checkout === null ? null : resolveFrom(checkout.root, source.checkout);
+}
+
+// The host reads only absolute paths, so a checkout-relative path with no
+// checkout root fails its declaration, naming why, and no other file is read
+// in its place.
+function sourcePathAt(source: SourcePath, at: WorkingDirectory): string {
+  const joined = joinedSourcePath(source, at.checkout);
+  if (joined === null)
+    throw new Error(
+      `${JSON.stringify(source)} is read from the session's checkout, and ${at.cwd} has no usable checkout root`,
+    );
+  return joined;
+}
+
 // ─── CacheDecl → CachePolicy ─────────────────────────────────────────────────
 
 // [LAW:dataflow-not-control-flow] One arm per CacheDecl variant; the in-check
 // is the discriminator, not control flow. Adding a new variant requires one
 // new arm here and a matching CacheDecl arm in dsl-types.
-function toCachePolicy(cache: CacheDecl, helpers: HelperScope): CachePolicy {
+function toCachePolicy(
+  cache: CacheDecl,
+  helpers: HelperScope,
+  at: WorkingDirectory,
+): CachePolicy {
   if ("ttl" in cache)
     return { kind: "ttl", durationMs: parseDuration(cache.ttl) };
   if ("watch_file" in cache)
-    return { kind: "watch_file", path: cache.watch_file };
+    return { kind: "watch_file", path: sourcePathAt(cache.watch_file, at) };
   if ("depends_on" in cache)
     return { kind: "depends_on", varNames: cache.depends_on };
   if ("key" in cache) return { kind: "key", template: cache.key, helpers };
@@ -310,7 +352,7 @@ function declareOne(
   registry: SourceRegistry,
   name: string,
   decl: ResolvedVariableDecl,
-  cwd: string,
+  at: WorkingDirectory,
   derivation: Derivation,
   helpers: HelperScope,
 ): void {
@@ -345,18 +387,18 @@ function declareOne(
       break;
 
     case "file":
-      registry.declareFile(name, decl.path, {
+      registry.declareFile(name, sourcePathAt(decl.path, at), {
         readMode: decl.readMode,
-        cache: toCachePolicy(decl.cache, helpers),
+        cache: toCachePolicy(decl.cache, helpers, at),
         parse: toSourceParse(decl.parse, decl.default),
       });
       break;
 
     case "shell":
       registry.declareShell(name, decl.command, {
-        cwd,
+        cwd: at.cwd,
         env: shellEnvOf(decl.env),
-        cache: toCachePolicy(decl.cache, helpers),
+        cache: toCachePolicy(decl.cache, helpers, at),
         parse: toSourceParse(decl.parse, decl.default),
       });
       break;
@@ -439,15 +481,17 @@ function declareOne(
 export function registerDslConfig(
   config: ValidatedConfig,
   registry: SourceRegistry,
-  // [LAW:no-silent-failure] `cwd` is required: it is the directory `shell`
-  // sources run in, and the daemon's own process.cwd() is
-  // whichever shell spawned it — a default here would be that wrong answer.
-  opts: { cwd: string },
+  // [LAW:no-silent-failure] Required: `cwd` is the directory `shell` sources
+  // run in, and the daemon's own process.cwd() is whichever shell spawned it,
+  // so a default here would be that wrong answer; the checkout is the
+  // directory's, which only discovery can read.
+  at: WorkingDirectory,
 ): RegisteredConfig {
   const { compiled, loadWarnings } = registerCompiled(
     config,
     registry,
-    opts.cwd,
+    at,
+    compileIdentityOf(config, registry.region),
     compileAlone,
     EVERY_SCOPE,
   );
@@ -473,24 +517,40 @@ export interface Registration {
   readonly loadWarnings: readonly Advisory[];
 }
 
+// What a config compiles from, and that input's identity: a fact of the config
+// and the region alone, so a render cache derives it once per load and every
+// directory drawn under that load registers with it.
+export interface CompileIdentity {
+  readonly key: string;
+  readonly input: CompileInput;
+}
+
+export function compileIdentityOf(
+  config: ValidatedConfig,
+  region: RegionalSettings,
+): CompileIdentity {
+  const input = compileInputOf(config, region);
+  return { key: compileKey(input), input };
+}
+
 // [LAW:single-enforcer] The one composition of a config into a registry, which
-// uses the compile `compile` hands back for the config's key — a render
+// uses the compile `compile` hands back for the config's identity — a render
 // cache's shared one, or one of its own — then the variables of `scopes`
-// declared into the registry: both for a one-shot render, the directory's
-// alone for a render cache entry, whose sessions each declare a view.
+// declared into the registry at `at`: both for a one-shot render, the
+// directory's alone for a render cache entry, whose sessions each declare a
+// view.
 export function registerCompiled(
   config: ValidatedConfig,
   registry: SourceRegistry,
-  cwd: string,
+  at: WorkingDirectory,
+  identity: CompileIdentity,
   compile: CompileProvider,
   scopes: ReadonlySet<VarScope> = EVERY_SCOPE,
 ): Registration {
-  const input = compileInputOf(config, registry.region);
-  const key = compileKey(input);
   return {
-    compiled: compile(key, input),
-    compileKey: key,
-    loadWarnings: declareDslVariables(config, registry, cwd, scopes),
+    compiled: compile(identity.key, identity.input),
+    compileKey: identity.key,
+    loadWarnings: declareDslVariables(config, registry, at, scopes),
   };
 }
 
@@ -507,10 +567,10 @@ export interface RegisteredConfig extends CompiledConfig {
 
 // [LAW:decomposition] What a compile reads — the declarations its templates
 // are made of, the authored rules of the globals, and the one fact it derives
-// from the variables: which variable reads back each session key. A variable's SOURCE is the store's business (declareDslVariables):
-// a plugin's `{ checkout }` data path is resolved per checkout into
-// `config.variables`, so a compile that could read it would differ per
-// worktree. Plain JSON data by type — `stateReads` is entries sorted by key,
+// from the variables: which variable reads back each session key. A
+// variable's SOURCE is the store's business (declareDslVariables): its paths
+// and directory are joined where it is declared, and a compile captures
+// nothing that differs per directory. Plain JSON data by type — `stateReads` is entries sorted by key,
 // never a Map, which JSON.stringify writes as `{}` — so its serialization is
 // the identity of every compile it can produce (brandon-unfiled-3248.8yp).
 export interface CompileInput {
@@ -604,7 +664,7 @@ export function compileKey(input: CompileInput): string {
 export function declareDslVariables(
   config: ValidatedConfig,
   registry: SourceRegistry,
-  cwd: string,
+  at: WorkingDirectory,
   scopes: ReadonlySet<VarScope>,
 ): readonly Advisory[] {
   const scopeOf = variableScopes(config);
@@ -623,7 +683,7 @@ export function declareDslVariables(
         registry,
         name,
         decl,
-        cwd,
+        at,
         projections.has(name) ? "projection" : "computed",
         helpers,
       );

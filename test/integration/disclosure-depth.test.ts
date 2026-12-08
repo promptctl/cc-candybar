@@ -219,8 +219,7 @@ function build(src: string, withDefault = false) {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp/proj",
-  });
+    cwd: "/tmp/proj", checkout: null });
   const palette = getThemePalette(THEME);
   // The cells of the latest draw, which cellsOf reads after a render.
   let latest: ReadonlyMap<string, readonly RichText[]> = new Map();

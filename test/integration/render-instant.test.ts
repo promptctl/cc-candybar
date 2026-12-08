@@ -53,7 +53,7 @@ function renderer(): {
 } {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  const compiled = registerDslConfig(CONFIG, registry, { cwd: "/tmp" });
+  const compiled = registerDslConfig(CONFIG, registry, { cwd: "/tmp", checkout: null });
   return {
     render: (at) =>
       drawPayload(CONFIG, compiled, store, registry, {}, at, OPTS).frame,
@@ -133,7 +133,7 @@ describe("a stored instant is read against the frame's instant", () => {
       new SessionState(),
     );
     try {
-      const compiled = registerDslConfig(BUNDLED, registry, { cwd: "/tmp" });
+      const compiled = registerDslConfig(BUNDLED, registry, { cwd: "/tmp", checkout: null });
       const draw = (sec: number): string =>
         textOf(
           drawPayload(
@@ -162,7 +162,7 @@ describe("a stored instant is read against the frame's instant", () => {
       new SessionState(),
     );
     try {
-      const compiled = registerDslConfig(BUNDLED, registry, { cwd: "/tmp" });
+      const compiled = registerDslConfig(BUNDLED, registry, { cwd: "/tmp", checkout: null });
       expect(
         textOf(
           drawPayload(

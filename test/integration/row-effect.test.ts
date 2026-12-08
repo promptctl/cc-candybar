@@ -90,7 +90,7 @@ function renderer(
 } {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp" });
+  const compiled = registerDslConfig(config, registry, { cwd: "/tmp", checkout: null });
   const opts = {
     endcaps: "powerline" as const,
     colorCompatibility,

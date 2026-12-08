@@ -223,8 +223,7 @@ describe("the bundled host segment", () => {
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
     try {
       const compiled = registerDslConfig(CONFIG, registry, {
-        cwd: "/tmp",
-      });
+        cwd: "/tmp", checkout: null });
       return drawPayload(
         CONFIG,
         compiled,

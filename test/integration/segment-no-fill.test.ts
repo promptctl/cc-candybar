@@ -43,7 +43,7 @@ function render() {
   );
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  const compiled = registerDslConfig(config, registry, { cwd: process.cwd() });
+  const compiled = registerDslConfig(config, registry, { cwd: process.cwd(), checkout: null });
   const drawn = drawPayload(
     config,
     compiled,

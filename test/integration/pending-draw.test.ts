@@ -89,7 +89,7 @@ function renderer(cfg: ValidatedConfig) {
   const session = new SessionState();
   session.take(S, null, null);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
-  declareDslVariables(cfg, registry, "/tmp", EVERY_SCOPE);
+  declareDslVariables(cfg, registry, { cwd: "/tmp", checkout: null }, EVERY_SCOPE);
   // The runs its sources name, held as the host holds a session's.
   const ledger = new RefreshLedger();
   const sourceRuns = new SourceRuns({

@@ -59,7 +59,7 @@ function rig(template: string) {
   );
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj" });
+  const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj", checkout: null });
   const drawn = drawPayload(
     config,
     compiled,

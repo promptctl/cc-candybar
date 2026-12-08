@@ -55,8 +55,7 @@ function viewOver(
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   const compiled = registerDslConfig(config, registry, {
-    cwd: os.tmpdir(),
-  });
+    cwd: os.tmpdir(), checkout: null });
   const answer = observable.box(payload, { deep: false });
   const ledger = new RefreshLedger();
   const sourceRuns = new SourceRuns({

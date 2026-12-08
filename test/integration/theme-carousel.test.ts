@@ -112,8 +112,7 @@ function rig(
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp",
-  });
+    cwd: "/tmp", checkout: null });
   recordRender(sessionState, SID);
   const ctx = testVerbContext(sessionState, undefined, config);
   // The cells of the latest draw, read through `segments` after a render.
@@ -835,8 +834,7 @@ describe("the preset control's list carries the layout beneath it", () => {
       "",
     );
     const compiled = registerDslConfig(config, registry, {
-      cwd: "/tmp",
-    });
+      cwd: "/tmp", checkout: null });
     // Every segment but edit mode's chrome, which edit mode alone shows.
     const content = (node: CompiledNode): boolean =>
       node.kind === "container" || !node.name.startsWith(EDIT_NS);

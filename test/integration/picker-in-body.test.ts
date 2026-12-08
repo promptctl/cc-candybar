@@ -56,7 +56,7 @@ function renderOf(
   );
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj" });
+  const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj", checkout: null });
   return drawPayload(config, compiled, store, registry, PAYLOAD, instantOf(new Date()), {
     ...OPTS,
     width,
@@ -150,8 +150,7 @@ describe("{{ picker }} over a catalogue", () => {
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
     const compiled = registerDslConfig(config, registry, {
-      cwd: "/tmp/proj",
-    });
+      cwd: "/tmp/proj", checkout: null });
     const out = drawPayload(
       config,
       compiled,

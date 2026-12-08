@@ -192,8 +192,7 @@ describe("a template's frames run at the session's animation speed; realtimeFram
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
     const compiled = registerDslConfig(CONFIG, registry, {
-      cwd: "/tmp",
-    });
+      cwd: "/tmp", checkout: null });
     const effects = new SessionEffects<RenderedLine>("s");
     try {
       return seconds

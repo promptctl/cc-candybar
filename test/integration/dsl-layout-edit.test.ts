@@ -562,8 +562,7 @@ function buildLayoutRuntime(src: string, sessionId = S1) {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, {
-    cwd: process.cwd(),
-  });
+    cwd: process.cwd(), checkout: null });
   const basePalette = getThemePalette("textual-dark"!);
   const render = (): Frame =>
     drawPayload(
@@ -900,8 +899,7 @@ describe("the reset-layout banner survives quote/backslash preset names", () => 
     let compiled: ReturnType<typeof registerDslConfig>;
     expect(() => {
       compiled = registerDslConfig(config, registry, {
-        cwd: process.cwd(),
-      });
+        cwd: process.cwd(), checkout: null });
     }).not.toThrow();
     const basePalette = getThemePalette("textual-dark"!);
     const rendered = drawPayload(
@@ -953,8 +951,7 @@ describe("a preset root's own top-level `when` hides content, not the menu or ba
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
     try {
       const compiled = registerDslConfig(config, registry, {
-        cwd: process.cwd(),
-      });
+        cwd: process.cwd(), checkout: null });
       const basePalette = getThemePalette("textual-dark"!);
       return textOf(
         drawPayload(
