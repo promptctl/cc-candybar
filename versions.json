@@ -4,15 +4,22 @@
     {
       "version": "pr-1055",
       "ref": "refs/pull/1055/merge",
-      "sha": "542ce863e48cd4db855968637e2129280fc07ae5",
-      "timestamp": "2026-12-08T06:27:56.675Z",
+      "sha": "e8d185ec1f8d57cdfa0b3374b846c4a611cbab2f",
+      "timestamp": "2026-12-08T06:43:30.595Z",
       "commits": [
         {
-          "sha": "542ce863e48cd4db855968637e2129280fc07ae5",
+          "sha": "e8d185ec1f8d57cdfa0b3374b846c4a611cbab2f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:26:41Z",
-          "message": "Merge 476190fc9a460e59f7771fd949aabaa3be9a289a into d19c23b6c47a7a2948a86f4133e041ac8227268f\n"
+          "timestamp": "2026-12-08T06:42:07Z",
+          "message": "Merge da59bfe7011422a36464be068e49109e824568d0 into d19c23b6c47a7a2948a86f4133e041ac8227268f\n"
+        },
+        {
+          "sha": "da59bfe7011422a36464be068e49109e824568d0",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T23:41:49-07:00",
+          "message": "feat: the renderers that push their own frames animate at 5x by default\n\nClaude Code polls the native statusline slowly, so its animations read smooth\nat 1x; the juiced statusline, tmux pane and WebKit window draw often enough to\nrun them faster. The bundled default sets their speeds, so a config sees and\noverrides them like any other setting, and no renderer's speed is fixed in\ncode.\n"
         },
         {
           "sha": "476190fc9a460e59f7771fd949aabaa3be9a289a",
