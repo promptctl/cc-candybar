@@ -1,0 +1,19 @@
+# Visible window benchmark
+
+On macOS 14 or later with an unlocked display, allow Screen Recording for the terminal running the benchmark. From the repository root, install the locked dependencies with `pnpm install --frozen-lockfile`, then run the following command. Choose a new output directory on every run.
+
+```sh
+scripts/bench/visible-window/run.sh /tmp/candybar-visible-baseline 30
+```
+
+The command builds this checkout’s release bundle and a native fixture, starts a private daemon per case, and displays a nonactivating 146-column panel. The fixture supplies the attaching terminal’s grid. The native panel, page, JSON bridge, host, renderer, subscription and follower’s presentation queue come from the checkout. State and sockets are private. The benchmark seeds a session and uses a synthetic mouse-down on the displayed door and Look controls. The wheel case starts with effects off, opens the effect picker, selects wheel, observes its selected frame, and closes the picker for the timed run. WebKit resolves the hit, the follower resolves the link for that revision, and the host commits it. The cold clock starts when the driver issues the input. Physical mouse and terminal discovery latency are outside that interval.
+
+Run still/closed, still/open, wheel, wheel+sparkle, the storyboard’s four loops and the current catalogue. Speed is 20×. A menu can animate its spinner even with the effect setting off. Keep the panel onscreen and avoid interacting with it. The window closes and its private daemon stops after each case. The launch script removes its scratch files. A shorter interval is useful for checking setup.
+
+## Reading the trace
+
+- A benchmark script paints the revision as a black-and-white marker in an 84 × 4 point strip in the same JavaScript task as the bar. A separate ScreenCaptureKit process captures that strip from a display filtered to the fixture’s window. It keeps numbers and timestamps. The timestamp is WindowServer’s display time for the sample. One revision can occur in many samples. The report counts its first occurrence once. The capture does not measure panel scanout or photon latency.
+- The native display link requests the display’s maximum rate. Its callback timestamps report the opportunities observed while tracing. A separate WebKit callback records the rate at which the page runs animation callbacks. The report gives both the observed cadence and the count of slots at the target refresh rate. Variable refresh, callback starvation and sampling loss can each affect these figures.
+- The host records each renderer turn’s mailbox wait, measured execution and transport overhead. A draw turn includes all work performed in that turn. The wire counts cover complete renderer lines, framed host socket responses and native panel commands. A DOM acknowledgement releases the follower’s pending frame before the compositor sample arrives. Case totals show coalescing. Counts at the edges of a measurement interval can differ by an in-flight frame.
+- Resource records give CPU time and RSS by PID. WindowServer and GPU utilization are system-wide. WebKit processes that appeared with this private case and ended with its panel contribute to a separate lifetime-based estimate. The owned-process total covers confirmed PIDs. The report identifies remaining candidates separately. The capture helper’s CPU is reported separately. Driver CPU includes follower projection, fixture logging and sampling. The marker and animation callbacks run inside WebContent. Keep the measurement configuration identical across builds.
+- `report.json` and each case’s `trace.jsonl`, process samples, daemon log and two stats snapshots are the evidence. To reanalyze a retained run, use `python3 scripts/bench/visible-window/report.py RESULTS`. Inspect each case’s errors before interpreting the counts. A locked display, absent clock, missing revision, or an effect that never changes colour leaves the visible run incomplete.

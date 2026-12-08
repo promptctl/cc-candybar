@@ -760,7 +760,7 @@ export function encodeJsonFrame(json: string): Buffer {
 // frame reaches `onError` as a ProtocolError, and a handler's throw as itself,
 // so a consumer's failure is never read as its peer's malformed frame.
 export function makeFrameReader(
-  onFrame: (frame: unknown) => "more" | "done",
+  onFrame: (frame: unknown, wireBytes: number) => "more" | "done",
   onError: (err: Error) => void,
 ): (chunk: Buffer) => void {
   let buf: Buffer | null = Buffer.alloc(0);
@@ -799,7 +799,7 @@ export function makeFrameReader(
       }
       let next: "more" | "done";
       try {
-        next = onFrame(frame);
+        next = onFrame(frame, FRAME_HEADER_BYTES + len);
       } catch (e) {
         return fail(e instanceof Error ? e : new Error(String(e)));
       }

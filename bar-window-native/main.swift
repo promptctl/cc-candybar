@@ -21,24 +21,13 @@ func writeObservation(_ observation: TerminalObservation) {
     writeMessage(output)
 }
 
-func writeMessage(_ output: [String: Any]) {
-    do {
-        var bytes = try JSONSerialization.data(withJSONObject: output, options: [.sortedKeys])
-        bytes.append(0x0a)
-        try FileHandle.standardOutput.write(contentsOf: bytes)
-    } catch {
-        fputs("bar-window: cannot publish geometry: \(error.localizedDescription)\n", stderr)
-        exit(EXIT_FAILURE)
-    }
-}
-
 let args = CommandLine.arguments
 if args.count == 4, args[1] == "panel" {
     do {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let panel = try WindowPanel(page: URL(fileURLWithPath: args[2]), lockPath: args[3])
-        panel.followInput()
+        panel.followInput(panel.receive)
         withExtendedLifetime(panel) { app.run() }
     } catch {
         writeMessage(["kind": "unavailable", "reason": error.localizedDescription])

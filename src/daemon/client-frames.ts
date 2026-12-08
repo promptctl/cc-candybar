@@ -50,7 +50,7 @@ export function openFrameStream(
   sockPath: string,
   sessionId: string,
   lane: Lane,
-  onFrame: (resp: Response) => void,
+  onFrame: (resp: Response, wireBytes: number) => void,
   onEnd: (end: StreamEnd) => void,
   // A drawing surface can claim its current pointer. A height-blocked
   // window receives frames solely to learn when the inset fits again.
@@ -76,10 +76,10 @@ export function openFrameStream(
   return openStream(
     sockPath,
     subscribe,
-    (raw) => {
+    (raw, wireBytes) => {
       const resp = parseResponse(raw);
       if (isRefusal(resp)) return resp;
-      onFrame(resp);
+      onFrame(resp, wireBytes);
       return null;
     },
     onEnd,
@@ -89,7 +89,7 @@ export function openFrameStream(
 export function openStream(
   sockPath: string,
   subscribe: SubscribeRequest | PaneEnrollment,
-  read: (raw: unknown) => Refusal | null,
+  read: (raw: unknown, wireBytes: number) => Refusal | null,
   onEnd: (end: StreamEnd) => void,
 ): FrameStream {
   let end: StreamEnd | null = null;
@@ -104,10 +104,10 @@ export function openStream(
   sock.on(
     "data",
     makeFrameReader(
-      (frame) => {
+      (frame, wireBytes) => {
         // [LAW:parse-dont-validate] A frame that is no response throws its
         // ProtocolError into the failure below, as a malformed frame does.
-        const refusal = read(frame);
+        const refusal = read(frame, wireBytes);
         if (refusal) finish({ kind: "refused", resp: refusal });
         // [LAW:single-enforcer] An ended stream reads no more, so nothing
         // reaches `onFrame` after `onEnd`.

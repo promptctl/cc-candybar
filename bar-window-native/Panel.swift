@@ -26,8 +26,16 @@ private struct Viewer: Hashable {
     }
 }
 
+// [LAW:effects-at-boundaries] The panel consumes a terminal observation. The
+// native benchmark supplies a real window with a known grid at this edge.
+protocol TerminalObservationSource: AnyObject {
+    func start(onClientExit: @escaping () -> Void)
+}
+extension WindowObserver: TerminalObservationSource {}
+typealias ObserveTerminal = (pid_t, String, @escaping (TerminalObservation) -> Void) throws -> TerminalObservationSource
+
 private final class WatchedViewer {
-    var observer: WindowObserver?
+    var observer: TerminalObservationSource?
     var observation: TerminalObservation = .locating
     var announced: NSDictionary?
 }
@@ -37,6 +45,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     private lazy var stacking = PanelStacking(panel) { [weak self] kind, reason in self?.state(kind, reason) }
     private let page: URL
     private let web: WKWebView
+    private let observeTerminal: ObserveTerminal
     private let lock: Int32
     private var viewers = [Viewer: WatchedViewer]()
     private var selected: Viewer?
@@ -58,7 +67,10 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
                       height: NSLayoutManager().defaultLineHeight(for: font))
     }()
 
-    init(page: URL, lockPath: String) throws {
+    init(page: URL, lockPath: String, observeTerminal: @escaping ObserveTerminal = { pid, tty, report in
+        try WindowObserver(client: AttachedClient(pid: pid, tty: tty), report: report)
+    }) throws {
+        self.observeTerminal = observeTerminal
         self.page = page.standardizedFileURL
         guard FileManager.default.isReadableFile(atPath: page.path) else {
             throw LocationFailure("Missing bundled window page at \(page.path)")
@@ -183,8 +195,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             let watched = WatchedViewer()
             viewers[viewer] = watched
             do {
-                let owner = try AttachedClient(pid: viewer.pid, tty: viewer.tty)
-                let observer = WindowObserver(client: owner) { [weak self, weak watched] value in
+                let observer = try observeTerminal(viewer.pid, viewer.tty) { [weak self, weak watched] value in
                     guard let self, let watched, self.viewers[viewer] === watched else { return }
                     self.update(viewer, watched, value)
                 }
@@ -256,7 +267,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         }
     }
 
-    func followInput() {
+    func followInput(_ receive: @escaping ([String: Any]) throws -> Void, ended: @escaping () -> Void = { exit(EXIT_SUCCESS) }) {
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             do {
                 var buffer = Data()
@@ -274,12 +285,12 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
                             throw LocationFailure("Invalid window command")
                         }
                         buffer.removeSubrange(...newline)
-                        try DispatchQueue.main.sync { try self.receive(command) }
+                        try DispatchQueue.main.sync { try receive(command) }
                     }
                     guard buffer.count <= 16 * 1024 * 1024 else { throw LocationFailure("Window command exceeded 16 MiB") }
                 }
                 guard buffer.isEmpty else { throw LocationFailure("Incomplete window command") }
-                DispatchQueue.main.async { exit(EXIT_SUCCESS) }
+                DispatchQueue.main.async { ended() }
             } catch {
                 let reason = error.localizedDescription
                 DispatchQueue.main.async { self.fail(reason) }

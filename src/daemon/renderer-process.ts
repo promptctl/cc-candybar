@@ -9,6 +9,7 @@
 // [LAW:no-ambient-temporal-coupling] Its life is a state, `idle → starting →
 // live → down → starting …`, and every input asks the state where it goes.
 
+import { channel as diagnosticChannel } from "node:diagnostics_channel";
 import { backedOffMs } from "../utils/period.js";
 import { streamedToFile } from "./streamed-file.js";
 import type { RendererRecording } from "./renderer-recording.js";
@@ -391,9 +392,12 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     clock.detach(`renderer ${name} end`, () => reported);
   };
 
+  const wireTrace = diagnosticChannel("cc-candybar.renderer.write");
   const heard = (link: Link, text: string): void => {
     // An ended generation's answers are its interrupted inputs' to report.
     if (link.endReason !== null) return;
+    if (wireTrace.hasSubscribers)
+      wireTrace.publish({ renderer: name, bytes: Buffer.byteLength(text) + 1 });
     const starting = phase.kind === "starting" && phase.link === link;
     let line: RendererLine;
     try {

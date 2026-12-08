@@ -25,6 +25,7 @@
 // the config it needs held, and a click's consequence reads the config its
 // landing left.
 
+import { channel } from "node:diagnostics_channel";
 import {
   holdingMoveOf,
   isCommand,
@@ -326,6 +327,8 @@ type ConfigTurn = {
   | { readonly kind: "unreceived"; readonly failure: Failure }
 );
 
+const turnTrace = channel("cc-candybar.renderer.turn");
+
 export function rendererHost(
   name: RendererName,
   // The clock every input's readings are made on, a hop is timed on, and the
@@ -585,6 +588,17 @@ export function rendererHost(
     // [LAW:nothing-unseen] The turn's own time first, then the landing's.
     stages.add("turn", turn.turnMs);
     stages.add("hop", turn.hopMs);
+    // [LAW:one-source-of-truth] Profilers use the transport's own timing and
+    // mailbox wait. The values describe the entire turn, including its feeds.
+    if (turnTrace.hasSubscribers)
+      turnTrace.publish({
+        renderer: name,
+        kind: input.event.kind,
+        frames: frames.length,
+        queuedMs,
+        turnMs,
+        hopMs: turn.hopMs,
+      });
     if (input.event.kind === "start")
       endedStart(
         turn.kind === "threw" ? turn : { kind: "answered", event: input.event },
