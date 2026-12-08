@@ -1,3 +1,9 @@
+## [1.266.0](https://github.com/promptctl/cc-candybar/compare/v1.265.0...v1.266.0) (2026-12-08)
+
+### Features
+
+* harmony hues of any theme hue are palette names a segment can use ([#1053](https://github.com/promptctl/cc-candybar/issues/1053)) ([4e0a6fc](https://github.com/promptctl/cc-candybar/commit/4e0a6fc5a107f5b674b78a421312d02951088285))
+
 ## [1.265.0](https://github.com/promptctl/cc-candybar/compare/v1.264.0...v1.265.0) (2026-12-08)
 
 ### Features
