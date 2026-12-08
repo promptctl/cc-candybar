@@ -39801,7 +39801,7 @@ init_globals();
 
 // src/renderer-interface/wire-brands.ts
 init_globals();
-var import_path_browserify = __toESM(require_path_browserify(), 1);
+var import_path_browserify2 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/foundations/session-id.ts
 init_globals();
@@ -57814,51 +57814,9 @@ function mintPlacementId(segment, taken2, suffix) {
   );
 }
 
-// src/claude-input/slash-line.ts
+// src/config/loader/source-path.ts
 init_globals();
-var SLASH_LINE_PATTERN = "^/[^\\s\\x00-\\x1f\\x7f-\\x9f/][^\\x00-\\x1f\\x7f-\\x9f]*$";
-var SLASH_LINE = new RegExp(SLASH_LINE_PATTERN);
-function parseSlashLine(raw) {
-  return typeof raw === "string" && SLASH_LINE.test(raw) ? { kind: "line", line: raw } : {
-    kind: "refused",
-    reason: `a slash command is "/" then its name, e.g. "/compact" or "/model opus", on one line with no control characters, got ${JSON.stringify(raw)}`
-  };
-}
-function slashLine(raw) {
-  const parsed2 = parseSlashLine(raw);
-  if (parsed2.kind === "refused") throw new Error(parsed2.reason);
-  return parsed2.line;
-}
-
-// src/facts/source-identity.ts
-init_globals();
-
-// src/utils/plain.ts
-init_globals();
-function ownValue(record3, key) {
-  return Object.hasOwn(record3, key) ? record3[key] : void 0;
-}
-function digestOf(value) {
-  return sha256Text(JSON.stringify(canonical(value)));
-}
-function canonical(value) {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => [k, canonical(v)])
-    );
-  }
-  return value;
-}
-
-// src/facts/source-identity.ts
-var runOf = (identity4) => ({ digest: digestOf(identity4), identity: identity4 });
-function keyHashOf(value) {
-  return sha256Text(value);
-}
-
-// src/renderer-interface/stored-state.ts
-init_globals();
+var import_path_browserify = __toESM(require_path_browserify(), 1);
 
 // src/config/loader/validate-core.ts
 init_globals();
@@ -58997,6 +58955,97 @@ function oneOfPresentJson(schema) {
     }))
   };
 }
+
+// src/config/loader/source-path.ts
+var CHECKOUT_PATH_RULE = `must be a path inside the checkout, relative to its root (like ".lit/statusline.json"): no absolute path, "~", ".." or the root itself`;
+function checkoutPathOf(rel) {
+  const parts = import_path_browserify.default.normalize(rel).split("/").filter((part) => part !== "" && part !== ".");
+  return import_path_browserify.default.isAbsolute(rel) || rel.startsWith("~") || parts.length === 0 || parts[0] === ".." ? null : rel;
+}
+var SOURCE_PATH_JSON = {
+  oneOf: [
+    { type: "string" },
+    {
+      type: "object",
+      properties: { checkout: { type: "string" } },
+      required: ["checkout"],
+      additionalProperties: false
+    }
+  ]
+};
+function isCheckoutForm(value) {
+  return isPlainObject(value) && Object.keys(value).length === 1 && typeof value.checkout === "string";
+}
+function parseSourcePath(ctx, at, label2, value) {
+  if (typeof value === "string") return value;
+  if (isCheckoutForm(value)) {
+    const rel = value.checkout;
+    const checkout = checkoutPathOf(rel);
+    return checkout === null ? reject(
+      ctx,
+      `${at}.checkout`,
+      `${label2}.checkout "${rel}" ${CHECKOUT_PATH_RULE}`
+    ) : { checkout };
+  }
+  return reject(
+    ctx,
+    at,
+    `${label2} must be a path string, or { checkout: "<path>" } relative to the root of the session's checkout; got ${describeValue2(value)}`
+  );
+}
+function requireSourcePathSpec() {
+  return {
+    required: true,
+    json: SOURCE_PATH_JSON,
+    parse: (ctx, at, field2, raw) => parseSourcePath(ctx, `${at}.${field2}`, `${at}.${field2}`, raw[field2]) ?? void 0
+  };
+}
+
+// src/claude-input/slash-line.ts
+init_globals();
+var SLASH_LINE_PATTERN = "^/[^\\s\\x00-\\x1f\\x7f-\\x9f/][^\\x00-\\x1f\\x7f-\\x9f]*$";
+var SLASH_LINE = new RegExp(SLASH_LINE_PATTERN);
+function parseSlashLine(raw) {
+  return typeof raw === "string" && SLASH_LINE.test(raw) ? { kind: "line", line: raw } : {
+    kind: "refused",
+    reason: `a slash command is "/" then its name, e.g. "/compact" or "/model opus", on one line with no control characters, got ${JSON.stringify(raw)}`
+  };
+}
+function slashLine(raw) {
+  const parsed2 = parseSlashLine(raw);
+  if (parsed2.kind === "refused") throw new Error(parsed2.reason);
+  return parsed2.line;
+}
+
+// src/facts/source-identity.ts
+init_globals();
+
+// src/utils/plain.ts
+init_globals();
+function ownValue(record3, key) {
+  return Object.hasOwn(record3, key) ? record3[key] : void 0;
+}
+function digestOf(value) {
+  return sha256Text(JSON.stringify(canonical(value)));
+}
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => [k, canonical(v)])
+    );
+  }
+  return value;
+}
+
+// src/facts/source-identity.ts
+var runOf = (identity4) => ({ digest: digestOf(identity4), identity: identity4 });
+function keyHashOf(value) {
+  return sha256Text(value);
+}
+
+// src/renderer-interface/stored-state.ts
+init_globals();
 
 // src/daemon/foundations/stored-file.ts
 init_globals();
@@ -60450,6 +60499,7 @@ var BRANDS = {
   RegionalSettings: (value) => minted(value, regionOf),
   ByteCount: (value) => minted(number(value), byteCountOf),
   PlacementSeed: (value) => minted(string(value), placementSeedOf),
+  CheckoutPath: (value) => checkoutPathOf(string(value)) ?? unread(`a checkout path ${JSON.stringify(value)} ${CHECKOUT_PATH_RULE}`),
   SessionPicks: (value) => {
     const parsed2 = parseSessionPicks(value);
     return parsed2.kind === "ok" ? parsed2.value : unread(`a session's picks ${parsed2.reason}`);
@@ -60465,7 +60515,7 @@ var BRANDS = {
       "hookData.workspace.project_dir": workspace.project_dir
     };
     for (const [field2, dir] of Object.entries(dirs))
-      if (!import_path_browserify.default.isAbsolute(dir))
+      if (!import_path_browserify2.default.isAbsolute(dir))
         return unread(
           `${field2} is not an absolute path: ${JSON.stringify(dir)}`
         );
@@ -64259,15 +64309,18 @@ function read_EnvVarDecl(v) {
     ...optional(o, "default", string)
   };
 }
-function read_readonly_checkout_string(v) {
+function read_CheckoutPath(v) {
+  return BRANDS.CheckoutPath(v);
+}
+function read_readonly_checkout_CheckoutPath(v) {
   const o = closedFields(v, C283);
   return {
-    checkout: field(o, "checkout", string)
+    checkout: field(o, "checkout", read_CheckoutPath)
   };
 }
 function read_SourcePath(v) {
   if (typeof v === "string") return string(v);
-  return read_readonly_checkout_string(v);
+  return read_readonly_checkout_CheckoutPath(v);
 }
 function read_readonly_text_true(v) {
   const o = closedFields(v, C285);
@@ -65612,7 +65665,7 @@ var unknownsAt = (value, path36) => {
 
 // src/daemon/foundations/protocol.ts
 init_globals();
-var import_path_browserify2 = __toESM(require_path_browserify(), 1);
+var import_path_browserify3 = __toESM(require_path_browserify(), 1);
 
 // src/tmux-hint.ts
 init_globals();
@@ -65815,7 +65868,7 @@ function sanitizePid(v) {
   return typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : void 0;
 }
 function sanitizeAbsolutePath(v) {
-  return typeof v === "string" && import_path_browserify2.default.isAbsolute(v) ? v : void 0;
+  return typeof v === "string" && import_path_browserify3.default.isAbsolute(v) ? v : void 0;
 }
 function sanitizeTmux(v) {
   return v === null ? null : void 0;
@@ -72026,16 +72079,16 @@ init_globals();
 
 // src/utils/user-path.ts
 init_globals();
-var import_path_browserify3 = __toESM(require_path_browserify(), 1);
+var import_path_browserify4 = __toESM(require_path_browserify(), 1);
 function expandHome(p2, home) {
   return p2 === "~" || p2.startsWith("~/") || p2.startsWith("~\\") ? (typeof home === "function" ? home() : home) + p2.slice(1) : p2;
 }
 function resolveFrom(base, value) {
-  if (!import_path_browserify3.default.isAbsolute(value) && !import_path_browserify3.default.isAbsolute(base))
+  if (!import_path_browserify4.default.isAbsolute(value) && !import_path_browserify4.default.isAbsolute(base))
     throw new Error(
       `relative path ${JSON.stringify(value)} needs an absolute base, got ${JSON.stringify(base)}`
     );
-  return import_path_browserify3.default.resolve(base, value);
+  return import_path_browserify4.default.resolve(base, value);
 }
 function resolveUserPath(base, p2, home) {
   return resolveFrom(base, expandHome(p2, home));
@@ -72971,47 +73024,6 @@ function renamedHint(name) {
 
 // src/config/loader/variables.ts
 init_globals();
-
-// src/config/loader/source-path.ts
-init_globals();
-var import_path_browserify4 = __toESM(require_path_browserify(), 1);
-function checkoutPathProblem(rel) {
-  return rel === "" || import_path_browserify4.default.isAbsolute(rel) || rel.startsWith("~") || import_path_browserify4.default.normalize(rel).split("/")[0] === ".." ? `must be a path inside the checkout, relative to its root (like ".lit/statusline.json"): no absolute path, "~" or ".."` : null;
-}
-var SOURCE_PATH_JSON = {
-  oneOf: [
-    { type: "string" },
-    {
-      type: "object",
-      properties: { checkout: { type: "string" } },
-      required: ["checkout"],
-      additionalProperties: false
-    }
-  ]
-};
-function isCheckoutForm(value) {
-  return isPlainObject(value) && Object.keys(value).length === 1 && typeof value.checkout === "string";
-}
-function parseSourcePath(ctx, at, label2, value) {
-  if (typeof value === "string") return value;
-  if (isCheckoutForm(value)) {
-    const rel = value.checkout;
-    const problem = checkoutPathProblem(rel);
-    return problem === null ? { checkout: rel } : reject(ctx, `${at}.checkout`, `${label2}.checkout "${rel}" ${problem}`);
-  }
-  return reject(
-    ctx,
-    at,
-    `${label2} must be a path string, or { checkout: "<path>" } relative to the root of the session's checkout; got ${describeValue2(value)}`
-  );
-}
-function requireSourcePathSpec() {
-  return {
-    required: true,
-    json: SOURCE_PATH_JSON,
-    parse: (ctx, at, field2, raw) => parseSourcePath(ctx, `${at}.${field2}`, `${at}.${field2}`, raw[field2]) ?? void 0
-  };
-}
 
 // src/var-system/types.ts
 init_globals();
@@ -85114,15 +85126,15 @@ function dataPathOf(data, file, home, issues) {
   }
   if (isCheckoutForm(data)) {
     const rel = data.checkout;
-    const problem = checkoutPathProblem(rel);
-    if (problem !== null) {
+    const checkout = checkoutPathOf(rel);
+    if (checkout === null) {
       issues.push({
         path: "data.checkout",
-        message: `data.checkout "${rel}" ${problem}`
+        message: `data.checkout "${rel}" ${CHECKOUT_PATH_RULE}`
       });
       return void 0;
     }
-    return { checkout: rel };
+    return { checkout };
   }
   if (isPlainObject(data) && "project" in data) {
     issues.push({
@@ -95025,59 +95037,67 @@ var LoadTable = class {
   }
   at;
   log;
-  // By the digest of the files read (`ConfigRevision.load`).
-  resolutions = /* @__PURE__ */ new Map();
-  // By the key of what they load to.
+  // By the key of what the files load to: one load per key, and each text
+  // under the one load it loaded to.
   loads = /* @__PURE__ */ new Map();
+  // By the digest of the files read.
+  failures = /* @__PURE__ */ new Map();
   resolve(revision2) {
-    const known = this.resolutions.get(revision2.load);
-    if (known !== void 0) return this.withLoad(known);
+    const source = revision2.load;
+    const known = this.lookup(source);
+    if (known !== null) return known;
     const home = this.at.locations.home;
     const fresh = resolveLoad(revision2.snapshot, home, this.at.region);
-    const resolution = fresh.kind === "failed" ? fresh : { kind: "resolved", key: fresh.load.key, warnings: fresh.warnings };
-    const shared = fresh.kind === "resolved" && this.loads.has(fresh.load.key) ? "Y" : "N";
-    if (fresh.kind === "resolved" && shared === "N")
-      this.loads.set(fresh.load.key, fresh.load);
-    this.resolutions.set(revision2.load, resolution);
-    this.log(
-      "info",
-      `render-cache load ${resolution.kind === "failed" ? "failed" : `key=${resolution.key.slice(0, 12)} shared=${shared}`} source=${revision2.load.slice(0, 12)} loads=${this.loads.size}`
+    if (fresh.kind === "failed") {
+      this.failures.set(source, fresh);
+      this.logResolve(source, "failed");
+      return fresh;
+    }
+    const shared = this.loads.get(fresh.load.key);
+    const held = shared ?? { load: fresh.load, texts: /* @__PURE__ */ new Map() };
+    held.texts.set(source, fresh.warnings);
+    this.loads.set(fresh.load.key, held);
+    this.logResolve(
+      source,
+      `key=${fresh.load.key.slice(0, 12)} shared=${shared === void 0 ? "N" : "Y"}`
     );
-    return this.withLoad(resolution);
+    return { ...fresh, load: held.load };
   }
-  // The load a resolution of `source` names, if the table holds one.
+  // The load the text of `source` loaded to, where it loaded.
   loadAt(source) {
-    const resolution = this.resolutions.get(source);
-    return resolution?.kind === "resolved" ? this.loadOf(resolution) : null;
+    const known = this.lookup(source);
+    return known?.kind === "resolved" ? known.load : null;
   }
   get size() {
     return this.loads.size;
   }
-  // Keep what is still drawn from: each resolution of a digest in `named`, or
-  // of a load in `carried`, and each load a kept resolution names or `carried`
-  // holds.
+  // Keep what is still drawn from: each load `carried` holds, with its texts;
+  // and each text, and failure, of a digest in `named`, with the load it
+  // loaded to.
   release(named3, carried) {
-    for (const [source, resolution] of this.resolutions)
-      if (!named3.has(source) && (resolution.kind === "failed" || !carried.has(this.loadOf(resolution))))
-        this.resolutions.delete(source);
-    const keys3 = new Set(
-      [...this.resolutions.values()].flatMap(
-        (r) => r.kind === "resolved" ? [r.key] : []
-      )
+    for (const source of this.failures.keys())
+      if (!named3.has(source)) this.failures.delete(source);
+    for (const [key, { load, texts }] of this.loads) {
+      if (carried.has(load)) continue;
+      for (const source of texts.keys())
+        if (!named3.has(source)) texts.delete(source);
+      if (texts.size === 0) this.loads.delete(key);
+    }
+  }
+  lookup(source) {
+    const failed3 = this.failures.get(source);
+    if (failed3 !== void 0) return failed3;
+    for (const { load, texts } of this.loads.values()) {
+      const warnings = texts.get(source);
+      if (warnings !== void 0) return { kind: "resolved", load, warnings };
+    }
+    return null;
+  }
+  logResolve(source, outcome) {
+    this.log(
+      "info",
+      `render-cache load ${outcome} source=${source.slice(0, 12)} loads=${this.loads.size}`
     );
-    for (const [key, load] of this.loads)
-      if (!keys3.has(key) && !carried.has(load)) this.loads.delete(key);
-  }
-  withLoad(resolution) {
-    return resolution.kind === "failed" ? resolution : { ...resolution, load: this.loadOf(resolution) };
-  }
-  // [LAW:no-silent-failure] `release` keeps every load a kept resolution
-  // names, so one that names none is a table bug.
-  loadOf({ key }) {
-    const load = this.loads.get(key);
-    if (load === void 0)
-      throw new Error(`load table: no load for key ${key.slice(0, 12)}`);
-    return load;
   }
 };
 function loadFacts({ loaded, files, sources }) {
@@ -95118,7 +95138,7 @@ function buildRenderState(load, at, deps) {
   const store = new VariableStore(deps.clock);
   const registry2 = new SourceRegistry(
     store,
-    deps.region,
+    load.compile.input.region,
     config.globals.default_empty_value ?? "",
     deps.sessionState,
     null

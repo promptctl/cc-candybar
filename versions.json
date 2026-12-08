@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1049",
+      "ref": "refs/pull/1049/merge",
+      "sha": "41ebf22cb635a2941922ce512da4738f9bd2b107",
+      "timestamp": "2026-12-08T02:31:52.090Z",
+      "commits": [
+        {
+          "sha": "41ebf22cb635a2941922ce512da4738f9bd2b107",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:29:53Z",
+          "message": "Merge d831e0f76d6ddeda09887abdd8781f9eb61cdca7 into 822fa923deaaac22b0918c6955ad5045abeb4baf\n"
+        },
+        {
+          "sha": "d831e0f76d6ddeda09887abdd8781f9eb61cdca7",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:29:37-07:00",
+          "message": "fix: a load table cannot name a load it does not hold, and a checkout path is parsed\n\nLaw review pass 2 (no major findings), its smaller findings:\n\n- LoadTable holds one load per key, with each text that loaded to it nested\n  under it, and failures beside them by digest.\n- A state's registry reads the region its load compiled for.\n- CheckoutPath is a branded type made only by checkoutPathOf, which also\n  refuses the checkout root itself. The wire reads it through the same parser.\n- Two comments corrected.\n"
+        },
+        {
+          "sha": "65d15c26b30c333ff3aea796450ce84bbd5db8e9",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:10:19-07:00",
+          "message": "fix: a config resolves once per text, however many directories draw it\n\nLaw review pass 1 on the load sharing:\n\n- Loads were shared by the digest of the files read, but whether a state is\n  kept was decided by the key of what they load to. A comment-only edit made\n  every directory resolve again, and a config that failed to load was resolved\n  in every directory. LoadTable is now the only way to resolve a config. It\n  holds loads by key and records every outcome by digest, a failure included,\n  with that text's own advisories.\n- Every resolve is logged with whether its load was shared.\n- Fields that could be derived (compile key, build key, the load's source and\n  chain) are deleted. CompileIdentity carries its config.\n- The snapshot's text is hashed once. One recognizer handles the { checkout }\n  form. calendarIn is the only way to get a calendar, and a refused zone is\n  memoised per engine.\n- A plugin with no checkout root draws its error cell, pinned by a test.\n- withoutCheckout() replaces the hand-written test places.\n"
+        },
+        {
+          "sha": "f8bf76f179464ae4e210a7c12ed1ef5b9dd0d7a8",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T18:28:58-07:00",
+          "message": "fix: a config's files load once for every directory, so a restart no longer backs ticks up for seconds\n\nAfter a daemon restart every session's directory opens a render-cache\nentry at once, and the renderer serves them one by one. Each entry\nloaded the whole config again (parse, merge, validate, key, compile\nkey, gates), because a plugin's `data: { checkout }` path was resolved\ninto the loaded config, which made the load differ per directory.\n\nA load now reads only the config's files and plugin definitions. The\ncheckout-relative path stays relative (`SourcePath`) and is joined to\nthe directory's checkout where its variable is declared. The cache\nkeeps one load per set of files, beside its compiles and with the same\nlifecycle, and builds each directory's state from it: store, registry\nand declarations only.\n\n`path: { checkout }` and `watch_file: { checkout }` are part of the\n`file` variable's authored form, with one rule for staying inside the\ncheckout. One calendar per time zone serves every registry and engine.\n\nMeasured in an isolated daemon over a real user config, eight new\ndirectories one after another: a new directory's renderer turn went\nfrom ~60 ms to ~8 ms, and `took` from 80–90 ms to 21–25 ms.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1051",
       "ref": "refs/pull/1051/merge",
       "sha": "d8cd91703ec4d1a5fb1fdc7bf425b72e9d77247f",
@@ -27,35 +63,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T19:12:54-07:00",
           "message": "refactor(daemon): read the repository trust book from its folder only\n\nThe trust book is read only from its own folder. The file kept directly in\nthe state directory before the book had a folder is no longer read,\npromoted into the folder, or renamed aside at the next decision. A state\nfile now has one path, so planning a write to it cannot fail: the only\nfailure was inspecting the older file.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1049",
-      "ref": "refs/pull/1049/merge",
-      "sha": "4e6bc024b1a54818fe9291f91792370ff8e44158",
-      "timestamp": "2026-12-08T02:12:08.923Z",
-      "commits": [
-        {
-          "sha": "4e6bc024b1a54818fe9291f91792370ff8e44158",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T02:10:49Z",
-          "message": "Merge 65d15c26b30c333ff3aea796450ce84bbd5db8e9 into 822fa923deaaac22b0918c6955ad5045abeb4baf\n"
-        },
-        {
-          "sha": "65d15c26b30c333ff3aea796450ce84bbd5db8e9",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:10:19-07:00",
-          "message": "fix: a config resolves once per text, however many directories draw it\n\nLaw review pass 1 on the load sharing:\n\n- Loads were shared by the digest of the files read, but whether a state is\n  kept was decided by the key of what they load to. A comment-only edit made\n  every directory resolve again, and a config that failed to load was resolved\n  in every directory. LoadTable is now the only way to resolve a config. It\n  holds loads by key and records every outcome by digest, a failure included,\n  with that text's own advisories.\n- Every resolve is logged with whether its load was shared.\n- Fields that could be derived (compile key, build key, the load's source and\n  chain) are deleted. CompileIdentity carries its config.\n- The snapshot's text is hashed once. One recognizer handles the { checkout }\n  form. calendarIn is the only way to get a calendar, and a refused zone is\n  memoised per engine.\n- A plugin with no checkout root draws its error cell, pinned by a test.\n- withoutCheckout() replaces the hand-written test places.\n"
-        },
-        {
-          "sha": "f8bf76f179464ae4e210a7c12ed1ef5b9dd0d7a8",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T18:28:58-07:00",
-          "message": "fix: a config's files load once for every directory, so a restart no longer backs ticks up for seconds\n\nAfter a daemon restart every session's directory opens a render-cache\nentry at once, and the renderer serves them one by one. Each entry\nloaded the whole config again (parse, merge, validate, key, compile\nkey, gates), because a plugin's `data: { checkout }` path was resolved\ninto the loaded config, which made the load differ per directory.\n\nA load now reads only the config's files and plugin definitions. The\ncheckout-relative path stays relative (`SourcePath`) and is joined to\nthe directory's checkout where its variable is declared. The cache\nkeeps one load per set of files, beside its compiles and with the same\nlifecycle, and builds each directory's state from it: store, registry\nand declarations only.\n\n`path: { checkout }` and `watch_file: { checkout }` are part of the\n`file` variable's authored form, with one rule for staying inside the\ncheckout. One calendar per time zone serves every registry and engine.\n\nMeasured in an isolated daemon over a real user config, eight new\ndirectories one after another: a new directory's renderer turn went\nfrom ~60 ms to ~8 ms, and `took` from 80–90 ms to 21–25 ms.\n"
         }
       ]
     },
