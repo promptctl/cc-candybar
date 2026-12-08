@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "5445f26c871f7c6a3cd61bead7d5d13fe2239de7",
-      "timestamp": "2026-12-08T13:19:54.439Z",
+      "sha": "ee21e67e521b039e846e1a976bffc3ec19dead17",
+      "timestamp": "2026-12-08T13:25:01.233Z",
       "commits": [
         {
-          "sha": "5445f26c871f7c6a3cd61bead7d5d13fe2239de7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:18:29-07:00",
-          "message": "perf: reuse fitted statusline rows with immutable rich-js text (#1060)\n\n* perf: reuse fitted statusline rows with immutable rich-js text\n\n* test: pin the fading wheel at a cross-runtime stable colour\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "ee21e67e521b039e846e1a976bffc3ec19dead17",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-08T13:23:14Z",
+          "message": "chore(release): set `package.json` to 1.269.2\n\n## [1.269.2](https://github.com/promptctl/cc-candybar/compare/v1.269.1...v1.269.2) (2026-12-08)\n\n### Performance Improvements\n\n* reuse fitted statusline rows with immutable rich-js text ([#1060](https://github.com/promptctl/cc-candybar/issues/1060)) ([5445f26](https://github.com/promptctl/cc-candybar/commit/5445f26c871f7c6a3cd61bead7d5d13fe2239de7))\n"
         }
       ]
     },
