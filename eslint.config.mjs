@@ -273,6 +273,7 @@ export const moduleOwnership = {
 // [LAW:one-source-of-truth] Why an edge is refused, by what it reaches: what
 // the zone it imports holds decides it, whichever zone imports it.
 const REFUSAL = {
+  "window-app": "Only the browser entry loads the WebKit UI.",
   renderer: "The renderer is reached only through its start (src/renderer/main.ts).",
   start: "Renderer construction is the host's and the renderer process's: shared code loads in both and imports neither side.",
   "renderer-process": "The renderer process is an entry of its own, which only the CLI starts.",
@@ -449,6 +450,8 @@ const importDirection = {
           message: `${fromZone} ${from} imports ${to.zone} ${to.name}. ${REFUSAL[to.zone]} [LAW:one-way-deps]`,
         });
       }
+      if (fromZone === "window-app" && to.kind === "package" && nodeModule.isBuiltin(source))
+        context.report({ node, message: `The WebKit page cannot import Node builtin ${source}. [LAW:one-way-deps]` });
       if (!rendering || typeOnly(node)) return;
       if (
         to.kind === "package" &&
@@ -962,6 +965,15 @@ export default [
     files: APP_JAVASCRIPT,
     languageOptions: { ecmaVersion: "latest", sourceType: "module", parserOptions: { ecmaFeatures: { jsx: true } }, globals: globals.node },
     rules: { "no-undef": ["error", { typeof: true }] },
+  },
+  {
+    files: ["src/window-app/" + CODE_GLOB],
+    languageOptions: {
+      globals: {
+        ...Object.fromEntries(Object.keys(globals.node).map(name => [name, "off"])),
+        ...globals.browser,
+      },
+    },
   },
   prettierConfig,
   // [LAW:no-silent-failure] A promise nobody awaits is a task: the clock's

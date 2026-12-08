@@ -11,6 +11,7 @@ test("the portable build rejects static and computed dependencies inside a packa
     const pkg = path.join(root, "node_modules/sample");
     fs.mkdirSync(src, { recursive: true });
     fs.mkdirSync(pkg, { recursive: true });
+    fs.symlinkSync(path.dirname(require.resolve("mobx/package.json")), path.join(root, "node_modules/mobx"), "dir");
     const shared = path.join(root, "src/utils");
     fs.mkdirSync(shared, { recursive: true });
     fs.writeFileSync(path.join(shared, "calendar.ts"), "export function calendarIn() {}");

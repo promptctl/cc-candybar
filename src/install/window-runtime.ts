@@ -10,7 +10,7 @@ const REPORTER = "terminal-adapters/kitty_geometry.py";
 const ASSETS = [
   "index.html",
   "panel.js",
-  "prism-wake.js",
+  "renderer.js",
   "panel.css",
   "rich-powerline.woff2",
   "FONT-LICENSE",

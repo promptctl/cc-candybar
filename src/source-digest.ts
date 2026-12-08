@@ -45,7 +45,9 @@ function sourceEntries(
   root: string,
   dir: string,
   keep: (name: string) => boolean = isSourceEntry,
+  observe?: (path: string) => void,
 ): Array<[string, Buffer]> {
+  observe?.(dir);
   return fs
     .readdirSync(dir)
     .filter(keep)
@@ -54,7 +56,9 @@ function sourceEntries(
       const p = path.join(dir, name);
       const st = fs.lstatSync(p, { throwIfNoEntry: false });
       if (st === undefined) return [];
-      if (st.isDirectory()) return sourceEntries(root, p);
+      if (st.isDirectory())
+        return sourceEntries(root, p, isSourceEntry, observe);
+      observe?.(p);
       const rel = path.relative(root, p).split(path.sep).join("/");
       return [[rel, entryBytes(p, st)]];
     });
@@ -72,8 +76,11 @@ function digestOf(entries: ReadonlyArray<[string, Buffer]>): string {
 }
 
 // The digest of a source tree: every entry under `srcDir`.
-export function sourceDigest(srcDir: string): string {
-  return digestOf(sourceEntries(srcDir, srcDir));
+export function sourceDigest(
+  srcDir: string,
+  observe?: (path: string) => void,
+): string {
+  return digestOf(sourceEntries(srcDir, srcDir, isSourceEntry, observe));
 }
 
 // What cargo builds the native client from: the crate's manifest, its

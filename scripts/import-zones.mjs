@@ -11,7 +11,7 @@ import { isBuiltin } from "node:module";
 // share lives in scripts/lib/, which imports only the app and itself, so it
 // never loads a tool's entry. The tests may import the tools they test.
 // Jest's packages are the test zone's too (packageZoneOf).
-const PANEL_ROOT = "resources/bar-window/";
+const PANEL_ROOT = "src/window-app/";
 const BAR_WEB_ROOT = "scripts/bar-web/";
 const ZONE_ROWS = {
   "src/renderer/": "renderer",
@@ -67,7 +67,8 @@ const ZONE_ROWS = {
   ".github/scripts/": "tools",
   "candybar-lite.mjs": "tools",
   "tsdown.config.ts": "tools",
-  [PANEL_ROOT]: "tools",
+  [PANEL_ROOT]: "window-app",
+  "src/bar-window/panel-protocol.ts": "shared",
   [BAR_WEB_ROOT]: "tools",
   "scripts/": "tools",
   "site/": "tools",
@@ -76,7 +77,7 @@ const ZONE_ROWS = {
 const rendererDependencies = ["renderer", "start", "shared"];
 // Every zone of the app in src, which its root and everything outside src may
 // import.
-const APP = [
+const NODE_APP = [
   "renderer",
   "start",
   "shared",
@@ -85,14 +86,16 @@ const APP = [
   "renderer-process",
   "parse-worker",
 ];
+const APP = [...NODE_APP, "window-app"];
 export const ZONE_IMPORTS = {
+  "window-app": ["window-app", "shared", "start"],
   renderer: rendererDependencies,
   start: rendererDependencies,
   shared: ["shared"],
   rest: ["rest", "start", "shared"],
   "renderer-process": rendererDependencies,
   "parse-worker": ["shared"],
-  root: APP,
+  root: NODE_APP,
   lib: [...APP, "lib"],
   tools: [...APP, "lib", "tools"],
   test: [...APP, "lib", "tools", "test"],

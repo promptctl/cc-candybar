@@ -21,7 +21,7 @@ fi
 GIT_INDEX_FILE="$scratch/index" git read-tree HEAD
 GIT_INDEX_FILE="$scratch/index" git add -A -- src resources bar-window-native patches \
   scripts/bench scripts/bar-web scripts/lib scripts/import-zones.mjs \
-  package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json tsdown.config.ts
+  package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json tsconfig.browser.json tsdown.config.ts
 GIT_INDEX_FILE="$scratch/index" git diff --cached --binary HEAD >"$out/working.patch"
 native=()
 for file in bar-window-native/*.swift; do
