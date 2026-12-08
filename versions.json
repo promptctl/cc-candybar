@@ -4,15 +4,22 @@
     {
       "version": "pr-1055",
       "ref": "refs/pull/1055/merge",
-      "sha": "4ac0d68a454dbe3e94c4fec44bcdf4aa3203c5f7",
-      "timestamp": "2026-12-08T05:53:04.953Z",
+      "sha": "542ce863e48cd4db855968637e2129280fc07ae5",
+      "timestamp": "2026-12-08T06:27:56.675Z",
       "commits": [
         {
-          "sha": "4ac0d68a454dbe3e94c4fec44bcdf4aa3203c5f7",
+          "sha": "542ce863e48cd4db855968637e2129280fc07ae5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:51:48Z",
-          "message": "Merge 85c7d083fa4e6cbb588722f2c4c1017e942072ae into d19c23b6c47a7a2948a86f4133e041ac8227268f\n"
+          "timestamp": "2026-12-08T06:26:41Z",
+          "message": "Merge 476190fc9a460e59f7771fd949aabaa3be9a289a into d19c23b6c47a7a2948a86f4133e041ac8227268f\n"
+        },
+        {
+          "sha": "476190fc9a460e59f7771fd949aabaa3be9a289a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T23:26:27-07:00",
+          "message": "fix: the bar animates at the speed of the renderer drawing it, not the one chosen\n\nA chosen renderer whose lane does not draw the session (a tmux pane outside\ntmux, a lane still starting) leaves the bar to the native statusline, which\nnow draws it at the native speed: the draw takes the renderer drawing the\nsession, decided once from the declared lane and the lanes following it, and\nrecords it on the render event beside the speed.\n\nA session's stored animationSpeed pick is dropped by name, read from the same\nretired-key constant as the config loader's warning. Each speed is labelled\nwith its renderer's own name. A draw fixture's valued .effective fields are\nderived from its selection as the daemon publishes them, and the draw requires\nits effect memory, which only a fixture leaves for its seam to supply.\n"
         },
         {
           "sha": "85c7d083fa4e6cbb588722f2c4c1017e942072ae",

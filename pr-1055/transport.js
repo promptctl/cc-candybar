@@ -59850,6 +59850,7 @@ var LANE_RENDERERS = {
 var rendererOf = (lane) => LANE_RENDERERS[lane];
 var LANELESS = "native";
 var declaredRenderer = ({ lane }) => lane === null ? LANELESS : rendererOf(lane);
+var drawingRenderer = ({ lane }, following) => lane !== null && following.has(lane) ? rendererOf(lane) : LANELESS;
 var WINDOW_PLACEMENTS = ["docked", "inset"];
 var DEFAULT_WINDOW_PLACEMENT = "inset";
 var ownsPointer = (lane) => SAYS_WHERE_POINTER_ACTS[LANES[lane].encoding];
@@ -60079,7 +60080,7 @@ var SPEED_FIELDS = Object.fromEntries(
     enumSetting(
       ANIMATION_SPEED_NAMES,
       "1x",
-      control(`${renderer} speed`, "look", { line: 4 })
+      control(`${RENDERERS[renderer].label} speed`, "look", { line: 4 })
     )
   ])
   // [LAW:types-are-the-program] exception: `Object.fromEntries` cannot carry a
@@ -60768,6 +60769,9 @@ var RETIRED_SWITCH_NAMES = Object.keys(
   RETIRED_SWITCHES
 );
 var isRetiredSwitch = (key) => Object.hasOwn(RETIRED_SWITCHES, key);
+var RETIRED_SPEED = "animationSpeed";
+var RETIRED_SPEED_DESCRIPTION = "Replaced by each renderer's own speed.";
+var retiredSpeedFix = () => `set the speed of each renderer it should apply to instead: ${RENDERER_NAMES.map(speedSettingOf).join(", ")}`;
 var RETIRED_RENDERERS = {
   claude: "native"
 };
@@ -60836,6 +60840,8 @@ function retiredBecause(key, value) {
     return `the "${value}" settings menu was retired and now starts closed`;
   if (isRetiredSwitch(key))
     return `the "${key}" switch was replaced by the renderer setting`;
+  if (key === RETIRED_SPEED)
+    return `the session-wide "${key}" was replaced by each renderer's own speed`;
   if (isMenuStateKey(key) && menuOfKey(key) === void 0)
     return "no menu is keyed that way in this build";
   if (key === CLICK_ERROR_KEY && !isClickErrorRecord(value))
@@ -73253,12 +73259,10 @@ var GLOBALS_FIELDS = {
     optionalBooleanSpec(),
     "Obsolete Claude Code band mod."
   ),
-  // Speed is each renderer's own now: the one session-wide speed has no
-  // renderer to belong to.
-  animationSpeed: retired(
+  [RETIRED_SPEED]: retired(
     optionalEnumSpec(ANIMATION_SPEED_NAMES),
-    "Replaced by each renderer's own speed.",
-    () => `set the speed of each renderer it should apply to instead: ${RENDERER_NAMES.map(speedSettingOf).join(", ")}`
+    RETIRED_SPEED_DESCRIPTION,
+    retiredSpeedFix
   ),
   experimentalTmuxStatus: retired(
     optionalBooleanSpec(),
@@ -94666,10 +94670,10 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
     const warn = (warning) => void warnings.push(warning);
     const drawnSlots = [];
     const segments = /* @__PURE__ */ new Map();
-    const effects = selection2.effects ?? new SessionEffects("");
+    const { effects } = selection2;
     const clock = effects.clockAt(
       at,
-      ANIMATION_SPEEDS[selection2[speedSettingOf(selection2.renderer)]]
+      ANIMATION_SPEEDS[selection2[speedSettingOf(selection2.drawingRenderer)]]
     );
     const drawClock = __using(_stack, bindClock(at, clock.timeline));
     const parts = partsOf(compiled, store);
@@ -97078,11 +97082,12 @@ function renderOptionsOf(effective, width) {
     width
   };
 }
+var valuedInputs = (effective) => Object.fromEntries(
+  VALUED_FIELDS.map((field2) => [field2, { effective: effective[field2] }])
+);
 function effectiveInputs(effective) {
   return {
-    ...Object.fromEntries(
-      VALUED_FIELDS.map((field2) => [field2, { effective: effective[field2] }])
-    ),
+    ...valuedInputs(effective),
     preset: {
       effective: effective.preset,
       customized: effective.presetCustomized,
@@ -97662,7 +97667,7 @@ function renderFrame(parts, sessionId2, fps, readings, following, feeds, pointer
     try {
       const setup = __using(_stack, setUpFrame(parts, sessionId2, readings, facts));
       if (setup === null) return null;
-      const { drawn, evaluated: evaluated2, cellBreaks, declared, candidate, eventsShown } = drawRender(parts, setup, { by: "feed", fps }, feeds, pointer);
+      const { drawn, evaluated: evaluated2, cellBreaks, declared, candidate, eventsShown } = drawRender(parts, setup, { by: "feed", fps }, following, feeds, pointer);
       const bar = drawn.body;
       const { frame: statusline } = statuslineOf(
         setup,
@@ -97808,7 +97813,7 @@ function setUpDraw(parts, reference, req, hintsError, readings, facts, terminal)
     throw e;
   }
 }
-function drawRender(parts, setup, drawing2, feeds, pointer) {
+function drawRender(parts, setup, drawing2, following, feeds, pointer) {
   const {
     sessionState,
     renderCache: { presentations }
@@ -97821,9 +97826,13 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
   const failure2 = view.source.failure();
   const document = view.source.facts();
   const declared = declaredLane(effective);
+  const drawnBy2 = drawingRenderer(declared, following);
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
+    // [LAW:nothing-unseen] The renderer drawing the session, whose speed the
+    // animation clock runs at: the chosen one only while its lane draws.
+    drawnBy: drawnBy2,
     // Whether an attach launcher follows the session, which decides whether
     // the juiced statusline can be chosen.
     attached: String(payload.displays.attached),
@@ -98025,6 +98034,7 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     // fields read.
     {
       ...effective,
+      drawingRenderer: drawnBy2,
       effects,
       record: presentations.layout(sessionId2, drawing2.by, target)?.record,
       idleSince: idleSince ?? void 0
@@ -98212,14 +98222,16 @@ function answerRequest(parts, req, presentation, facts) {
       facts,
       presentation
     ));
+    const following = feeds.following(sessionId2);
     const { drawn, clickShown, eventsShown, declared, candidate, trouble } = drawRender(
       parts,
       setup,
       ANSWERING,
+      following,
       feeds.feedsOf(sessionId2, time.tick),
       null
     );
-    const elsewhere = handedOffTo(declared, feeds.following(sessionId2));
+    const elsewhere = handedOffTo(declared, following);
     const toStatusline = roleOf(presentation.client ?? null) === "statusline";
     const { frame: frame2, waited } = toStatusline ? statuslineOf(setup, parts.sessionState, drawn, elsewhere) : { frame: drawn.body, waited: drawn.waited };
     noteFacts(facts, {
