@@ -81990,9 +81990,7 @@ var PLACE_BODY = {
     ],
     after: []
   },
-  // The look of the bar on one row (the theme with its gear, the endcaps, the
-  // effect, fade in/out), then how and where it is drawn, then each renderer's
-  // speed.
+  // One row per control `line`, each in declaration order.
   look: { direction: "vertical", content: [], after: [] },
   // The preset, then the cell that saves the bar as a new one.
   presets: { direction: "horizontal", content: [], after: [seg(PRESET_SAVE)] },
