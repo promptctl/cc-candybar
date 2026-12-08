@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "408e0c38ebfd0015ddf6037e29d70aebe7815f36",
+      "timestamp": "2026-12-08T02:32:19.898Z",
+      "commits": [
+        {
+          "sha": "408e0c38ebfd0015ddf6037e29d70aebe7815f36",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:30:34-07:00",
+          "message": "feat: cc-candybar native|juiced|tmux|web sets the session's renderer (#1050)\n\n* feat: cc-candybar native|juiced|tmux|web sets the session's renderer\n\n`! cndy tmux` at a Claude Code prompt writes `renderer` into that session's\nown config layer, which the host already watches, so the bar switches as it\nwould for a hand edit. It asks no daemon anything, so it works over plain SSH\nwhere the bar cannot be clicked, and with no daemon running.\n\nTicket: brandon-up-next-1t27.ibe\n\n* fix: cndy <renderer> writes only into a session directory its daemon made, through the one layer edit\n\nReview pass 1 on #1050: the command shared no layer edit with the bar's own\nsetting writes, made session directories beside the one maker that keeps\ntheir bound, and wrote silently where a daemon with another XDG_STATE_HOME\nnever looks. The layer edit is now one pure function both writers call; the\ncommand refuses a session with no directory and makes none; its success line\nsays it wrote a file; two subcommands of one name fail at load.\n\n* fix: one put for a session's config layer, shared by the host and cndy <renderer>\n\nReview pass 2 on #1050: the command still kept its own copy of the layer's\nfile layout and write, and writeAtomic made the session directory the\ncommand claimed never to make. The layout and the put (no directory made,\nthrough the link, the file's own mode) are now one rule in the session config\nstore. The command's one probe is that put: a missing directory is the\nwrite's own ENOENT, and every failure is said by the command naming its file.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+        }
+      ]
+    },
+    {
       "version": "pr-1049",
       "ref": "refs/pull/1049/merge",
       "sha": "41ebf22cb635a2941922ce512da4738f9bd2b107",
@@ -63,21 +78,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T19:12:54-07:00",
           "message": "refactor(daemon): read the repository trust book from its folder only\n\nThe trust book is read only from its own folder. The file kept directly in\nthe state directory before the book had a folder is no longer read,\npromoted into the folder, or renamed aside at the next decision. A state\nfile now has one path, so planning a write to it cannot fail: the only\nfailure was inspecting the older file.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "822fa923deaaac22b0918c6955ad5045abeb4baf",
-      "timestamp": "2026-12-08T00:47:04.425Z",
-      "commits": [
-        {
-          "sha": "822fa923deaaac22b0918c6955ad5045abeb4baf",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-08T00:45:57Z",
-          "message": "chore(release): set `package.json` to 1.263.0\n\n## [1.263.0](https://github.com/promptctl/cc-candybar/compare/v1.262.2...v1.263.0) (2026-12-08)\n\n### Features\n\n* **daemon:** statusline requests read too late to answer the bar show a ⚠ ([#1048](https://github.com/promptctl/cc-candybar/issues/1048)) ([460b0e3](https://github.com/promptctl/cc-candybar/commit/460b0e3b53bd30303c302d5cdd6e01940d94cd8b))\n"
         }
       ]
     }
