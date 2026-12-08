@@ -624,9 +624,11 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   const perWalked = (heapUsed() - beforeWalked) / N;
   expect(perWalked).toBeLessThan(VIEW_BYTES);
 
-  // An entry drawn from config files no other entry reads costs its load
-  // beside its own heap. Each is a file of its own, whose path its load holds
-  // (where its writes go): a load of its own each, and the one compile.
+  // An entry drawn from config files no other entry reads holds its load
+  // beside its own heap, and the cache charges it both. Each is a file of its
+  // own, whose path its load holds (where its writes go): a load of its own
+  // each, and the one compile. Measured whole, never less another window's
+  // reading, so that window's noise does not land on this one.
   const loadedAlone = (i: number) => {
     const cwd = path.join(dir, `l${i}`);
     fs.mkdirSync(cwd);
@@ -635,9 +637,9 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   loadedAlone(0);
   const beforeLoads = heapUsed();
   for (let i = 1; i <= N; i++) loadedAlone(i);
-  const perLoad = (heapUsed() - beforeLoads) / N - perEntry;
+  const perLoaded = (heapUsed() - beforeLoads) / N;
   expect(cache.stats).toMatchObject({ compiles: 1, loads: N + 2 });
-  expect(perLoad).toBeLessThan(LOAD_BYTES);
+  expect(perLoaded).toBeLessThan(ENTRY_BYTES + LOAD_BYTES);
 });
 
 // A session clicks through MENU_WALK on its view, drawing after each click as
