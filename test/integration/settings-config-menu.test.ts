@@ -492,8 +492,8 @@ describe("the config menu, reached from a user config whose root is one row", ()
 
   // 🎨 look and 📚 saves & presets lead the first line, before ✎ arrange;
   // look opens onto theme, its gear and the endcaps, then the effect, then
-  // the rest, the renderer with its speed; saves & presets holds the preset;
-  // wrap and padding are in ⚙ config.
+  // the rest, the renderer above each renderer's speed; saves & presets holds
+  // the preset; wrap and padding are in ⚙ config.
   test("look and saves & presets lead the first line; each holds its own controls", async () => {
     const lines = (): string[] => textOf(r.render()).split("\n");
     // The cells of `line`, left to right, are `cells` in that order.
@@ -511,7 +511,11 @@ describe("the config menu, reached from a user config whose root is one row", ()
     inOrder(look[1], ["🎨 theme ▀▀▀", "⚙", "◀ ✦ endcaps ▶"]);
     expect(look[2]).toContain("✨ effect");
     expect(look[3]).toContain("☐ fade in/out");
-    inOrder(look[4], ["📺 renderer", "◀ speed ▶"]);
+    expect(look[4]).toContain("📺 renderer");
+    inOrder(
+      look[5],
+      RENDERER_NAMES.map((n) => `◀ ${n} speed ▶`),
+    );
     expect(look.join("\n")).not.toMatch(/▦ preset|wrap|padding/);
     await showTab(r, "presets");
     const presets = lines();
@@ -938,9 +942,9 @@ describe("reset returns settings to the bundled default", () => {
     },
   );
 
-  // A reset all resets the speed it shows: a speed of a renderer not drawing
-  // the session is not one the session acts on.
-  test("under the tmux renderer, reset all resets the tmux pane's speed alone", async () => {
+  // Every renderer's speed is drawn in every session, so a reset all resets
+  // each of them, the renderers not drawing the session included.
+  test("reset all resets every renderer's speed", async () => {
     r.sessionState.set(SID, "renderer", "tmux");
     for (const renderer of RENDERER_NAMES)
       r.sessionState.set(SID, speedSettingOf(renderer), "10x");
@@ -948,7 +952,7 @@ describe("reset returns settings to the bundled default", () => {
     await r.click(labelled("⟲ reset all?")!);
     expect(
       RENDERER_NAMES.map((n) => r.sessionState.get(SID, speedSettingOf(n))),
-    ).toEqual(RENDERER_NAMES.map((n) => (n === "tmux" ? null : "10x")));
+    ).toEqual(RENDERER_NAMES.map(() => null));
   });
 
   test("the armed reset all offers a ✕ that disarms it without resetting", async () => {
@@ -1950,49 +1954,45 @@ describe("the renderer", () => {
   });
 
   const PLACEMENT_NEEDS = `window placement ▶ needs 📺 renderer set to ${RENDERERS.web.label}`;
-  // Window placement's ◀ ▶: the step links of its own apply action.
-  const placementSteps = (frame: Frame) =>
+  // A setting's ◀ ▶: the step links of the apply action writing it.
+  const stepsWriting = (frame: Frame, setting: string) =>
     linksOf(frame).filter(
       (l) =>
         (l.text === "◀" || l.text === "▶") &&
         effectsOf(l.url).some(
-          (e) =>
-            e.verb === "ring-state" && e.args[1]!.includes("windowPlacement"),
+          (e) => e.verb === "ring-state" && e.args[1]!.includes(setting),
         ),
     );
-  // A speed's ◀ ▶: the step links of the apply action writing one renderer's
-  // speed.
-  const speedSteps = (frame: Frame, renderer: Renderer) =>
-    linksOf(frame).filter(
-      (l) =>
-        (l.text === "◀" || l.text === "▶") &&
-        effectsOf(l.url).some(
-          (e) =>
-            e.verb === "ring-state" &&
-            e.args[1]!.includes(speedSettingOf(renderer)),
-        ),
-    );
-  test("beside the renderer is one speed, the renderer in force's, and its arrows step that renderer's speed alone", async () => {
+  test("under every renderer each renderer's speed is drawn, and its arrows step that renderer's speed alone", async () => {
     const { r } = await openRenderer(EVERYWHERE);
     try {
-      for (const name of RENDERER_NAMES) {
+      for (const [i, name] of RENDERER_NAMES.entries()) {
         await r.click(linkOf(r.render(), name)!.url);
         const frame = r.render();
+        await r.click(
+          stepsWriting(frame, speedSettingOf(name)).find((l) => l.text === "▶")!
+            .url,
+        );
+        // Each renderer, once in force, stepped its own speed from 1x: the
+        // speeds of the renderers not yet chosen are untouched.
         expect({
           name,
-          speeds: textOf(frame).split("◀ speed ▶").length - 1,
-          steps: RENDERER_NAMES.map((n) => speedSteps(frame, n).length),
+          speeds: RENDERER_NAMES.map((n) =>
+            textOf(frame).includes(`◀ ${n} speed ▶`),
+          ),
+          steps: RENDERER_NAMES.map(
+            (n) => stepsWriting(frame, speedSettingOf(n)).length,
+          ),
+          picked: RENDERER_NAMES.map((n) =>
+            r.sessionState.get(SID, speedSettingOf(n)),
+          ),
         }).toEqual({
           name,
-          speeds: 1,
-          steps: RENDERER_NAMES.map((n) => (n === name ? 2 : 0)),
+          speeds: RENDERER_NAMES.map(() => true),
+          steps: RENDERER_NAMES.map(() => 2),
+          picked: RENDERER_NAMES.map((_, j) => (j <= i ? "5x" : null)),
         });
-        await r.click(speedSteps(frame, name).find((l) => l.text === "▶")!.url);
       }
-      // Each renderer stepped its own speed once, from 1x, and kept it.
-      expect(
-        RENDERER_NAMES.map((n) => r.sessionState.get(SID, speedSettingOf(n))),
-      ).toEqual(RENDERER_NAMES.map(() => "5x"));
     } finally {
       r.dispose();
     }
@@ -2008,7 +2008,7 @@ describe("the renderer", () => {
           name,
           needs: textOf(frame).includes(PLACEMENT_NEEDS),
           drawn: textOf(frame).includes("◀ window placement ▶"),
-          steps: placementSteps(frame).length,
+          steps: stepsWriting(frame, "windowPlacement").length,
         }).toEqual({
           name,
           needs: name !== "web",

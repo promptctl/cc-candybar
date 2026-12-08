@@ -1617,7 +1617,8 @@ theme's `⚙` is open:
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
   ✨ effect
   ☐ fade in/out
-  ◀ 📺 renderer ▶  (?)  ◀ speed ▶  ◀ window placement ▶ needs 📺 renderer set to WebKit window
+  ◀ 📺 renderer ▶  (?)  ◀ window placement ▶ needs 📺 renderer set to WebKit window
+  ◀ native speed ▶  ◀ juiced speed ▶  ◀ tmux speed ▶  ◀ web speed ▶
   ⚡ session   ⚙ config
 polled   host   directory   gitaculous    ← the bar, less the door
 ```
@@ -1652,12 +1653,12 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   variation, shade, and `⤓ default for <theme>` while the look differs from
   the theme's default) and the endcaps; then the effect; then fade in/out;
   then `📺 renderer`, how the bar is drawn (`globals.renderer`: `native`,
-  `juiced`, `tmux` or `web`), with the animation speed of the renderer in
-  force beside it, and the window placement, which acts only while the
-  WebKit window is chosen. Each renderer keeps its own speed
-  (`globals.nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`: `1x`,
-  `5x`, `10x` or `20x`), and the bar animates at the speed of the renderer
-  drawing it.
+  `juiced`, `tmux` or `web`), with the window placement beside it, which
+  acts only while the WebKit window is chosen; then each renderer's
+  animation speed (`globals.nativeSpeed`, `juicedSpeed`, `tmuxSpeed`,
+  `webSpeed`: `1x`, `5x`, `10x` or `20x`). The bar animates at the speed of
+  the renderer drawing it, and a renderer not drawing it keeps its speed for
+  when it does.
 - **`📚 saves & presets`** holds the preset switcher and `+ preset`, which
   keeps the bar as a new preset and switches to it. Under the preset control,
   `🚮 delete <name>` removes the preset you are in when you made it (see

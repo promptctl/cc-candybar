@@ -98,11 +98,6 @@ export interface Control {
   // one that cannot act draws its clicks without links and says why, so a
   // reader learns what it needs instead of finding it gone.
   readonly unavailable?: TemplateVarDecl;
-  // A template expression over values, true while the control is drawn, as a
-  // segment's `when` is; absent for one drawn in every session. A control
-  // that is not drawn is not one the session acts on, so its reset and the
-  // counts that point at it skip it too.
-  readonly when?: string;
 }
 
 // The values a session-resolved field ranges, one arm per primitive: a flag, a
@@ -195,15 +190,13 @@ const control = (
     line = 0,
     previews = [],
     unavailable,
-    when,
-  }: Partial<Pick<Control, "line" | "previews" | "unavailable" | "when">> = {},
+  }: Partial<Pick<Control, "line" | "previews" | "unavailable">> = {},
 ): Control => ({
   label,
   place,
   line,
   previews,
   ...(unavailable === undefined ? {} : { unavailable }),
-  ...(when === undefined ? {} : { when }),
 });
 
 // What a domain's lists ask of each member, asked with the member itself.
@@ -476,23 +469,24 @@ export const rendererUnavailableVar = (renderer: Renderer): string =>
 // renderer draws the session (src/dsl/render.ts).
 export const speedSettingOf = <R extends Renderer>(renderer: R): `${R}Speed` =>
   `${renderer}Speed`;
-// [LAW:one-type-per-behavior] One speed row per renderer, each drawn beside
-// the renderer control only while its renderer is the session's, so 🎨 look
-// shows the speed in force and the others wait with their renderers.
+// [LAW:one-type-per-behavior] One speed row per renderer, named by it, on the
+// line under the renderer control. [LAW:dataflow-not-control-flow] Every speed
+// is drawn and can act in every session: a renderer not drawing the session
+// keeps its speed for when it does, and the speed in force is the one named
+// for the renderer in force.
 const SPEED_FIELDS = Object.fromEntries(
   RENDERER_NAMES.map((renderer) => [
     speedSettingOf(renderer),
     enumSetting(
       ANIMATION_SPEED_NAMES,
       "1x",
-      control("speed", "look", {
-        line: 3,
-        when: `(eq .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(renderer)})`,
-      }),
+      control(`${renderer} speed`, "look", { line: 4 }),
     ),
   ]),
-  // [LAW:types-are-the-program] The one place the totality over RENDERERS
-  // that `Object.fromEntries` cannot see is asserted.
+  // [LAW:types-are-the-program] exception: `Object.fromEntries` cannot carry a
+  // mapped key type. The keys are total by construction: RENDERER_NAMES is
+  // every renderer, and `speedSettingOf`'s return type pins each key's
+  // spelling.
 ) as {
   readonly [R in Renderer as `${R}Speed`]: SessionRow<
     AnimationSpeedName,
