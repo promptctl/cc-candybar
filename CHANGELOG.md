@@ -1,3 +1,9 @@
+## [1.269.2](https://github.com/promptctl/cc-candybar/compare/v1.269.1...v1.269.2) (2026-12-08)
+
+### Performance Improvements
+
+* reuse fitted statusline rows with immutable rich-js text ([#1060](https://github.com/promptctl/cc-candybar/issues/1060)) ([5445f26](https://github.com/promptctl/cc-candybar/commit/5445f26c871f7c6a3cd61bead7d5d13fe2239de7))
+
 ## [1.269.1](https://github.com/promptctl/cc-candybar/compare/v1.269.0...v1.269.1) (2026-12-08)
 
 ### Performance Improvements
