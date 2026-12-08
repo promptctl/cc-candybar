@@ -1,3 +1,9 @@
+## [1.264.0](https://github.com/promptctl/cc-candybar/compare/v1.263.0...v1.264.0) (2026-12-08)
+
+### Features
+
+* cc-candybar native|juiced|tmux|web sets the session's renderer ([#1050](https://github.com/promptctl/cc-candybar/issues/1050)) ([408e0c3](https://github.com/promptctl/cc-candybar/commit/408e0c38ebfd0015ddf6037e29d70aebe7815f36))
+
 ## [1.263.0](https://github.com/promptctl/cc-candybar/compare/v1.262.2...v1.263.0) (2026-12-08)
 
 ### Features
