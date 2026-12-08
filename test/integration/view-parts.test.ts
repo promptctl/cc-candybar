@@ -286,6 +286,9 @@ describe("a frame evaluates the parts whose inputs moved", () => {
     try {
       const request = view.draw({drawing: {by: "request"}}, A);
       const keys = view.registry.subscriptions();
+      expect(textOf(request.frame)).toContain("label=none");
+      expect(keys).toHaveLength(1);
+      expect(view.registry.namedRuns().get("sample")?.digest).toBe(keys[0]!.digest);
       expect(request.warnings).toEqual(expect.arrayContaining([
         expect.objectContaining({kind: "rule", message: expect.stringContaining("draw input drawing.by")}),
       ]));

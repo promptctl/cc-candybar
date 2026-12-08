@@ -151,6 +151,15 @@ test("a formatted clock publishes the same plain scalar as its template", () => 
   expect(drawTimeVariable(layout, region)).toBe(label);
 });
 
+test("ANSI parameters and link targets do not wake a visible minute clock", () => {
+  const ms = Date.parse("2024-06-04T12:00:10Z");
+  const next = Date.parse("2024-06-04T12:01:00Z");
+  for (const layout of ["\x1b[38;5;42m15:04", "\x1b]8;;https://example.com/05\x1b\\15:04\x1b]8;;\x1b\\"]) {
+    expect(sampleAt(layout, "UTC", ms)).toEqual({text: "12:00", next});
+  }
+  expect(sampleAt("0\x1b[m5", "UTC", ms)).toEqual({text: "010", next: ms + 1000});
+});
+
 test("Sprig ago and the configured clock see the same exact millisecond", () => {
   const at = Date.parse("2004-02-01T00:00:00.001Z");
   using draw = bindClock(instantOf(new Date(at)), Timeline.play(0));

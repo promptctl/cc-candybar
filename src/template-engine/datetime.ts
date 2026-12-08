@@ -1,5 +1,6 @@
 import { dateBoundary, dateOf, type Instant } from "../utils/instant.js";
 import type { Clock } from "./clock.js";
+import { withoutInputFormatting } from "./input-text.js";
 import { calendarIn, type ZonedCalendar } from "../utils/calendar.js";
 import {
   formatGoLayout,
@@ -309,14 +310,21 @@ export function clockText(
   let unit = Infinity;
   let zoning = false;
   let usesZoneName = false;
-  const text = formatGoLayout(layout, fields, (token) => {
+  const tokens = withoutInputFormatting(layout, "\0");
+  const projected = (parts: typeof fields) =>
+    withoutInputFormatting(formatGoLayout(layout, parts));
+  const measured = formatGoLayout(tokens, fields, (token) => {
     const step = tokenUnit(token);
     unit = Math.min(unit, step);
     zoning ||= step === Infinity;
     usesZoneName ||= token === "MST";
   });
+  // Two tokens separated by a style escape stay separate in Go's scan.
+  // For the value itself, format the original, then read its visible label.
+  const text =
+    tokens === layout ? withoutInputFormatting(measured) : projected(fields);
   const differs = (boundary: number) =>
-    formatGoLayout(layout, calendar.partsAt(new Date(+boundary))) !== text;
+    projected(calendar.partsAt(new Date(+boundary))) !== text;
   let until = Infinity;
   if (unit === Infinity) {
     if (zoning) until = calendar.nextTransition(at, differs);
@@ -369,12 +377,10 @@ export function dateFunctions(timeZone: string, clock: Clock): FuncMap {
     (date, zone) => forZone(zone).partsAt(date),
     (text) => dateInput(text, calendar),
     (from, until) =>
-      clock
-        .frame()
-        .onValidity?.({
-          validFrom: dateBoundary(from),
-          validUntil: dateBoundary(until),
-        }),
+      clock.frame().onValidity?.({
+        validFrom: dateBoundary(from),
+        validUntil: dateBoundary(until),
+      }),
   );
   const describe = (date: Date): string => {
     const zone = calendar.nameAt(date, "long");
