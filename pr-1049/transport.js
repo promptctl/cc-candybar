@@ -72989,9 +72989,12 @@ var SOURCE_PATH_JSON = {
     }
   ]
 };
+function isCheckoutForm(value) {
+  return isPlainObject(value) && Object.keys(value).length === 1 && typeof value.checkout === "string";
+}
 function parseSourcePath(ctx, at, label2, value) {
   if (typeof value === "string") return value;
-  if (isPlainObject(value) && Object.keys(value).length === 1 && typeof value.checkout === "string") {
+  if (isCheckoutForm(value)) {
     const rel = value.checkout;
     const problem = checkoutPathProblem(rel);
     return problem === null ? { checkout: rel } : reject(ctx, `${at}.checkout`, `${label2}.checkout "${rel}" ${problem}`);
@@ -83984,13 +83987,19 @@ function apply4(spec, name, ...args) {
 }
 function dateFunctions(timeZone, clock) {
   const calendar = calendarIn(timeZone);
-  const forZone = (zone) => {
+  let previous2;
+  const destination = (zone) => {
     try {
       return calendarIn(zone);
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
       return calendarIn("UTC");
     }
+  };
+  const forZone = (zone) => {
+    if (previous2?.zone !== zone)
+      previous2 = { zone, calendar: destination(zone) };
+    return previous2.calendar;
   };
   const sprig = sprigDatetimeIn(
     clock,
@@ -85103,7 +85112,7 @@ function dataPathOf(data, file, home, issues) {
   if (typeof data === "string" && data !== "") {
     return resolveUserPath(import_path_browserify9.default.dirname(file), data, home);
   }
-  if (isPlainObject(data) && Object.keys(data).length === 1 && typeof data.checkout === "string" && data.checkout !== "") {
+  if (isCheckoutForm(data)) {
     const rel = data.checkout;
     const problem = checkoutPathProblem(rel);
     if (problem !== null) {
@@ -88457,10 +88466,19 @@ function holds(doc, path36) {
 // src/config/config-snapshot.ts
 init_globals();
 function revisionOf(snapshot) {
+  const load = loadDigestOf(snapshot);
+  const { chain, repo: repo2, checkout, notices, watch: watch2 } = snapshot;
   return {
     snapshot,
-    digest: digestOf(snapshot),
-    load: loadDigestOf(snapshot)
+    digest: digestOf({
+      load,
+      paths: chain.map((layer) => layer.path),
+      repo: repo2,
+      checkout,
+      notices,
+      watch: watch2
+    }),
+    load
   };
 }
 function loadDigestOf({ chain, plugins: plugins2, strays }) {
@@ -93688,7 +93706,7 @@ function sourcePathAt(source, at) {
   const joined2 = joinedSourcePath(source, at.checkout);
   if (joined2 === null)
     throw new Error(
-      `${JSON.stringify(source)} is read from the session's checkout, and ${at.cwd} has no usable checkout root`
+      `${JSON.stringify(source)} is read from the session's checkout, and ${at.cwd} has no usable checkout root: its checkout could not be read, and the "Checkout could not be read" warning says why`
     );
   return joined2;
 }
@@ -93795,13 +93813,12 @@ function declareOne(registry2, name, decl, at, derivation, helpers) {
 var compileAlone = (_key, input) => compileDslConfig(input);
 function compileIdentityOf(config, region) {
   const input = compileInputOf(config, region);
-  return { key: compileKey(input), input };
+  return { config, key: compileKey(input), input };
 }
-function registerCompiled(config, registry2, at, identity4, compile, scopes = EVERY_SCOPE) {
+function registerCompiled(identity4, registry2, at, compile, scopes = EVERY_SCOPE) {
   return {
     compiled: compile(identity4.key, identity4.input),
-    compileKey: identity4.key,
-    loadWarnings: declareDslVariables(config, registry2, at, scopes)
+    loadWarnings: declareDslVariables(identity4.config, registry2, at, scopes)
   };
 }
 function compileInputOf(config, region) {
@@ -94888,7 +94905,7 @@ function pluginLoadLine(layers, {
   const checkoutField = checkout === null ? "-" : `${checkout.git ? "git" : "dir"}:${checkout.root}`;
   const dataOf = (definition) => {
     const data = definition.name === void 0 ? void 0 : config.variables[pluginDataVar(pluginNs(definition))];
-    return data?.kind === "file" ? joinedSourcePath(data.path, checkout) ?? "unjoined" : "none";
+    return data?.kind === "file" ? joinedSourcePath(data.path, checkout) ?? JSON.stringify(data.path) : "none";
   };
   const declared = loaded.flatMap((d) => d.name === void 0 ? [] : [pluginNs(d)]).flatMap(
     (ns) => Object.entries(config.variables).filter(
@@ -94920,7 +94937,6 @@ function userAuthoredRoots(layers, userPath) {
     layers.find(({ path: path36 }) => path36 === userPath)?.raw ?? {}
   );
 }
-var resolveAlone = (_source, resolve2) => resolve2();
 var thrown = (err) => err instanceof Error ? err.message : String(err);
 function plugins(p2) {
   return {
@@ -94965,7 +94981,7 @@ function loadKey({ loaded, files, sources }) {
     sources: [...sources].sort(([a], [b]) => a < b ? -1 : 1).map(([name, folder]) => [name, folder])
   });
 }
-function buildKeyOf(load, at) {
+function buildKeyOf({ load, at }) {
   return digestOf({ load: load.key, at });
 }
 function declaredSources(config) {
@@ -94974,7 +94990,7 @@ function declaredSources(config) {
     if (decl.kind === "source") sources.set(name, decl.storage);
   return sources;
 }
-function resolveLoad(source, files, home, region) {
+function resolveLoad(files, home, region) {
   const warnings = [];
   try {
     const loaded = loadSnapshot(files, home, DEFAULT_DSL_CONFIG, {
@@ -94987,18 +95003,83 @@ function resolveLoad(source, files, home, region) {
     };
     return {
       kind: "resolved",
-      source,
-      key: loadKey(output),
-      warnings,
-      compile: compileIdentityOf(loaded.config, region),
-      loaded,
-      facts: loadFacts(output)
+      load: {
+        key: loadKey(output),
+        compile: compileIdentityOf(loaded.config, region),
+        facts: loadFacts(output)
+      },
+      warnings
     };
   } catch (err) {
     if (err instanceof ConfigError) warnings.push(...err.warnings);
     return { kind: "failed", cause: err, warnings };
   }
 }
+var LoadTable = class {
+  // [LAW:one-source-of-truth] Home and region are the table's, fixed for its
+  // life, so a load is never served to a home or region it was not resolved
+  // for.
+  constructor(at, log = quietLogger) {
+    this.at = at;
+    this.log = log;
+  }
+  at;
+  log;
+  // By the digest of the files read (`ConfigRevision.load`).
+  resolutions = /* @__PURE__ */ new Map();
+  // By the key of what they load to.
+  loads = /* @__PURE__ */ new Map();
+  resolve(revision2) {
+    const known = this.resolutions.get(revision2.load);
+    if (known !== void 0) return this.withLoad(known);
+    const home = this.at.locations.home;
+    const fresh = resolveLoad(revision2.snapshot, home, this.at.region);
+    const resolution = fresh.kind === "failed" ? fresh : { kind: "resolved", key: fresh.load.key, warnings: fresh.warnings };
+    const shared = fresh.kind === "resolved" && this.loads.has(fresh.load.key) ? "Y" : "N";
+    if (fresh.kind === "resolved" && shared === "N")
+      this.loads.set(fresh.load.key, fresh.load);
+    this.resolutions.set(revision2.load, resolution);
+    this.log(
+      "info",
+      `render-cache load ${resolution.kind === "failed" ? "failed" : `key=${resolution.key.slice(0, 12)} shared=${shared}`} source=${revision2.load.slice(0, 12)} loads=${this.loads.size}`
+    );
+    return this.withLoad(resolution);
+  }
+  // The load a resolution of `source` names, if the table holds one.
+  loadAt(source) {
+    const resolution = this.resolutions.get(source);
+    return resolution?.kind === "resolved" ? this.loadOf(resolution) : null;
+  }
+  get size() {
+    return this.loads.size;
+  }
+  // Keep what is still drawn from: each resolution of a digest in `named`, or
+  // of a load in `carried`, and each load a kept resolution names or `carried`
+  // holds.
+  release(named3, carried) {
+    for (const [source, resolution] of this.resolutions)
+      if (!named3.has(source) && (resolution.kind === "failed" || !carried.has(this.loadOf(resolution))))
+        this.resolutions.delete(source);
+    const keys3 = new Set(
+      [...this.resolutions.values()].flatMap(
+        (r) => r.kind === "resolved" ? [r.key] : []
+      )
+    );
+    for (const [key, load] of this.loads)
+      if (!keys3.has(key) && !carried.has(load)) this.loads.delete(key);
+  }
+  withLoad(resolution) {
+    return resolution.kind === "failed" ? resolution : { ...resolution, load: this.loadOf(resolution) };
+  }
+  // [LAW:no-silent-failure] `release` keeps every load a kept resolution
+  // names, so one that names none is a table bug.
+  loadOf({ key }) {
+    const load = this.loads.get(key);
+    if (load === void 0)
+      throw new Error(`load table: no load for key ${key.slice(0, 12)}`);
+    return load;
+  }
+};
 function loadFacts({ loaded, files, sources }) {
   const { layers, config, installed, dropped: dropped2 } = loaded;
   const userRaw = layers.find(({ path: path36 }) => path36 === files.user)?.raw ?? {};
@@ -95045,10 +95126,9 @@ function buildRenderState(load, at, deps) {
   let registration;
   try {
     registration = registerCompiled(
-      config,
+      load.compile,
       registry2,
       at,
-      load.compile,
       deps.compile ?? compileAlone,
       DIRECTORY_SCOPE
     );
@@ -95068,8 +95148,6 @@ function buildRenderState(load, at, deps) {
       ...load.facts,
       load,
       at,
-      buildKey: buildKeyOf(load, at),
-      compileKey: registration.compileKey,
       buildWarnings: warnings,
       store,
       registry: registry2,
@@ -95105,16 +95183,14 @@ function settle(snapshot, resolveWarnings, attempt4) {
       };
   }
 }
-function loadOrigin(cwd2, revision2, deps, served = null, loads = resolveAlone) {
+function loadOrigin(cwd2, revision2, deps, served, loads) {
   const { snapshot } = revision2;
-  const load = loads(
-    revision2.load,
-    () => resolveLoad(revision2.load, snapshot, deps.locations.home, deps.region)
-  );
-  if (load.kind === "failed") return settle(snapshot, [], load);
+  const resolved = loads.resolve(revision2);
+  if (resolved.kind === "failed") return settle(snapshot, [], resolved);
+  const { load } = resolved;
   const at = { cwd: cwd2, checkout: snapshot.checkout };
-  const attempt4 = served?.buildKey === buildKeyOf(load, at) ? { kind: "kept", state: served } : buildRenderState(load, at, deps);
-  return settle(snapshot, load.warnings, attempt4);
+  const attempt4 = served !== null && buildKeyOf(served) === buildKeyOf({ load, at }) ? { kind: "kept", state: served } : buildRenderState(load, at, deps);
+  return settle(snapshot, resolved.warnings, attempt4);
 }
 function fallbackState(cwd2, snapshot, deps, served, loads) {
   const built = loadOrigin(
@@ -95268,10 +95344,9 @@ var RenderCache = class {
   // [LAW:one-source-of-truth] One compile per compile key, shared by every
   // state carrying that key, and dropped with the last of them (reclaim).
   compiles = /* @__PURE__ */ new Map();
-  // [LAW:one-source-of-truth] One load per `LoadSource` digest, shared by every
-  // state built from it, and dropped with the last of them (reclaim), as the
-  // compiles are.
-  loads = /* @__PURE__ */ new Map();
+  // A resolution stays while an entry holds a revision of its digest or a
+  // state not yet reclaimed carries its load (`releaseLoads`).
+  loads;
   deps;
   log;
   // [LAW:types-are-the-program] The budget is a boot-time fact, so it is a
@@ -95285,6 +95360,7 @@ var RenderCache = class {
       compile: (key, input) => this.compileOf(key, input)
     };
     this.log = deps.log ?? quietLogger;
+    this.loads = new LoadTable(deps, this.log);
     this.budgetBytes = opts.budgetBytes;
     this.maxEntries = opts.maxEntries ?? MAX_ENTRIES;
     this.observers = opts.observers ?? {};
@@ -95337,15 +95413,30 @@ var RenderCache = class {
   compileOf(key, input) {
     return this.compiles.get(key) ?? compileDslConfig(input);
   }
-  // The load a served state carries for `source`, else `resolve`'s — learnt,
-  // as a compile is, only when a state built from it is served.
-  loadOf = (source, resolve2) => this.loads.get(source) ?? resolve2();
+  // [LAW:one-source-of-truth] Release what the load table holds that no
+  // entry's revision names and no state not yet reclaimed carries.
+  releaseLoads() {
+    const named3 = new Set(
+      [...this.entries.values()].map((e) => e.revision.load)
+    );
+    const carried = new Set(
+      [...this.stateReferences.keys()].map((s) => s.load)
+    );
+    this.loads.release(named3, carried);
+  }
   // [LAW:one-source-of-truth] Read off the map the cache serves: an entry's
-  // own heap, plus each compile its entries carry once, however many share it.
+  // own heap, plus each compile and load its entries hold once, however many
+  // share it. An entry holds the load its state carries and the one its
+  // revision resolved to, which differ while that revision fails to build. A
+  // failed resolve holds an error and its advisories, and is not charged.
   accountedBytes() {
-    const states = [...this.entries.values()].map((e) => e.state);
-    const compiles = new Set(states.map((s) => s.compileKey));
-    const loads = new Set(states.map((s) => s.load.source));
+    const entries2 = [...this.entries.values()];
+    const states = entries2.map((e) => e.state);
+    const compiles = new Set(states.map((s) => s.load.compile.key));
+    const loads = /* @__PURE__ */ new Set([
+      ...states.map((s) => s.load),
+      ...entries2.flatMap((e) => this.loads.loadAt(e.revision.load) ?? [])
+    ]);
     return this.entries.size * ENTRY_BYTES + compiles.size * COMPILE_BYTES + loads.size * LOAD_BYTES + this.views.size * VIEW_BYTES;
   }
   // [LAW:dataflow-not-control-flow] One uniform shape: every entry has the
@@ -95403,7 +95494,7 @@ var RenderCache = class {
       () => this.fit(entry),
       () => this.log(
         "info",
-        `render-cache entry projectDir=${projectDir} cwd=${cwd2} compile=${entry.state.compileKey.slice(0, 12)} entries=${this.entries.size} compiles=${this.compiles.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes)}MB`
+        `render-cache entry projectDir=${projectDir} cwd=${cwd2} load=${entry.state.load.key.slice(0, 12)} compile=${entry.state.load.compile.key.slice(0, 12)} entries=${this.entries.size} compiles=${this.compiles.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes)}MB`
       ),
       // An entry just created was drawn by no session.
       () => this.observers.onReload?.(entry, [], { kind: "open" }, loaded.kind)
@@ -95742,7 +95833,7 @@ var RenderCache = class {
       revision2,
       this.deps,
       (retained ?? bundled)?.state ?? null,
-      this.loadOf
+      this.loads
     );
     if (loaded.state !== null)
       return {
@@ -95755,7 +95846,7 @@ var RenderCache = class {
       snapshot,
       this.deps,
       bundled?.state ?? null,
-      this.loadOf
+      this.loads
     );
     return {
       loaded,
@@ -95817,6 +95908,7 @@ var RenderCache = class {
   // — never `served`, the entry the change was for, which a render is about
   // to draw.
   fit(served) {
+    this.releaseLoads();
     const fits2 = () => this.entries.size <= this.maxEntries && this.accountedBytes() <= this.budgetBytes;
     const pinned = new Set(
       [...this.pins.keys()].flatMap((sessionId2) => {
@@ -95854,26 +95946,21 @@ var RenderCache = class {
   // compile it carries is the table's for its key. Whatever can throw runs
   // before the cache holds it, so a throw leaves nothing entered.
   serve(state) {
-    const held = this.compiles.get(state.compileKey);
+    const { key } = state.load.compile;
+    const held = this.compiles.get(key);
     if (held !== void 0 && held !== state.compiled)
       throw new Error(
-        `render cache: a second compile for key ${state.compileKey.slice(0, 12)}`
+        `render cache: a second compile for key ${key.slice(0, 12)}`
       );
     if (held === void 0)
       this.log(
         "info",
-        `render-cache compile built key=${state.compileKey.slice(0, 12)} compiles=${this.compiles.size + 1}`
-      );
-    const load = this.loads.get(state.load.source);
-    if (load !== void 0 && load !== state.load)
-      throw new Error(
-        `render cache: a second load for source ${state.load.source.slice(0, 12)}`
+        `render-cache compile built key=${key.slice(0, 12)} compiles=${this.compiles.size + 1}`
       );
     runInAction(
       () => this.stateReferences.set(state, { count: 0, retired: null })
     );
-    this.compiles.set(state.compileKey, state.compiled);
-    this.loads.set(state.load.source, state.load);
+    this.compiles.set(key, state.compiled);
   }
   referencesOf(state) {
     const reference = this.stateReferences.get(state);
@@ -95918,11 +96005,10 @@ var RenderCache = class {
       "info",
       configDisposeLine(reference.retired, state.registry.dispose())
     );
-    const left = [...this.stateReferences.keys()];
-    if (!left.some((s) => s.compileKey === state.compileKey))
-      this.compiles.delete(state.compileKey);
-    if (!left.some((s) => s.load.source === state.load.source))
-      this.loads.delete(state.load.source);
+    const { key } = state.load.compile;
+    if (![...this.stateReferences.keys()].some((s) => s.load.compile.key === key))
+      this.compiles.delete(key);
+    this.releaseLoads();
   }
   // [LAW:one-source-of-truth] The sessions whose views draw from `entry`'s
   // state.
