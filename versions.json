@@ -4,15 +4,22 @@
     {
       "version": "pr-1063",
       "ref": "refs/pull/1063/merge",
-      "sha": "aeaba3820c20c2d25a9e7d8f619f722ba1fe120f",
-      "timestamp": "2026-12-08T16:13:17.442Z",
+      "sha": "aded4d17618e2eed42dc82bc661ad5cfb5cb7825",
+      "timestamp": "2026-12-08T16:22:19.312Z",
       "commits": [
         {
-          "sha": "aeaba3820c20c2d25a9e7d8f619f722ba1fe120f",
+          "sha": "aded4d17618e2eed42dc82bc661ad5cfb5cb7825",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T16:11:47Z",
-          "message": "Merge 79b2553469f4773251d4adb38302ffadfb838439 into fee994ac968ce76b15b08d992bc01e930e7b40f9\n"
+          "timestamp": "2026-12-08T16:19:51Z",
+          "message": "Merge 00a525caedd150378eaf64b0c68314b928af3a0d into fee994ac968ce76b15b08d992bc01e930e7b40f9\n"
+        },
+        {
+          "sha": "00a525caedd150378eaf64b0c68314b928af3a0d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:19:38-07:00",
+          "message": "test: wait for WindowServer to confirm panel visibility\n"
         },
         {
           "sha": "79b2553469f4773251d4adb38302ffadfb838439",
