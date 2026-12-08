@@ -166,7 +166,7 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
     const glyphs = await verifyGlyphPaint(
       probe,
       marker,
-      metrics && { source: assets, destination: metrics },
+      metrics ? { source: assets, destination: metrics } : undefined,
     );
     if (trace)
       fs.writeFileSync(
