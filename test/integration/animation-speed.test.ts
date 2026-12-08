@@ -311,6 +311,7 @@ describe.each(COLOR_COMPATIBILITIES)("retained window paint at %s depth", depth 
     try {
       const first = draw(0, "1x", true);
       expect(first.sample).toBeDefined();
+      expect(first.sample!(at(-1))).toBeUndefined();
       const before = first.sample!(at(0.25))!.rows;
       expect(before).toEqual(draw(0.25, "1x", false).frame.rows);
       const faster = draw(0.25, "20x", true);

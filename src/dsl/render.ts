@@ -1650,16 +1650,18 @@ export function drawDsl(
       }));
       // At the root, a `deeper` line is one an open menu added.
       const kind: RowKind = line.band === "deeper" ? "menu" : "bar";
+      const drawn = drawPreparedStrip(
+        row.strip,
+        drawOpts,
+        motion.row(line.row, kind, items),
+        retain,
+        at,
+      );
       return {
+        ...drawn,
         kind,
+        rows: drawn.lines.map((runs) => ({ kind, runs })),
         cellBreaks: items.length - line.cells.length,
-        ...drawPreparedStrip(
-          row.strip,
-          drawOpts,
-          motion.row(line.row, kind, items),
-          retain,
-          at,
-        ),
       };
     });
   const left = motion.memory();
@@ -1677,17 +1679,21 @@ export function drawDsl(
       ? (instant) => {
           if (instant < at || instant >= until || !drawClock.validAt(instant))
             return undefined;
-          const sampled = rendered.map((row) => ({
-            kind: row.kind,
-            drawn: row.resample?.(instant) ?? row,
-          }));
+          const sampled = rendered.map((row) => {
+            // [LAW:one-source-of-truth] The row's own hold covers its glyphs,
+            // colours and links, including each wrapped physical line.
+            if (!row.resample || instant < row.nextChange) return row;
+            const drawn = row.resample(instant);
+            return {
+              rows: drawn.lines.map((runs) => ({ kind: row.kind, runs })),
+              nextChange: drawn.nextChange,
+            };
+          });
           return {
-            rows: sampled.flatMap(({ kind, drawn }) =>
-              drawn.lines.map((runs) => ({ kind, runs })),
-            ),
+            rows: sampled.flatMap((row) => row.rows),
             nextChange: Math.min(
               until,
-              ...sampled.map(({ drawn }) => drawn.nextChange),
+              ...sampled.map((row) => row.nextChange),
             ),
           };
         }
@@ -1788,9 +1794,7 @@ export function drawDsl(
     sample,
     frame: {
       depth: drawOpts.colorCompatibility,
-      rows: rendered.flatMap(({ kind, lines }) =>
-        lines.map((runs) => ({ kind, runs })),
-      ),
+      rows: rendered.flatMap((row) => row.rows),
       nextChange,
       motion: frameMotion,
       pending: pendingReads.map(({ variable }) => variable),
