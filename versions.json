@@ -4,15 +4,22 @@
     {
       "version": "pr-1059",
       "ref": "refs/pull/1059/merge",
-      "sha": "61f3dd4673ee7db6e86cc836290321de2abad8b6",
-      "timestamp": "2026-12-08T12:51:36.438Z",
+      "sha": "dec5086690e930b309469bc1270bf4d76b02f40b",
+      "timestamp": "2026-12-08T12:52:49.206Z",
       "commits": [
         {
-          "sha": "61f3dd4673ee7db6e86cc836290321de2abad8b6",
+          "sha": "dec5086690e930b309469bc1270bf4d76b02f40b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:50:07-07:00",
-          "message": "Merge 57e3ae4930790cf15dd3b95eeb3d23ef1bee40be into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+          "timestamp": "2026-12-08T05:51:27-07:00",
+          "message": "Merge 50937916f18809c97e652c4df50e7af3a6b9255a into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+        },
+        {
+          "sha": "50937916f18809c97e652c4df50e7af3a6b9255a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T05:51:06-07:00",
+          "message": "design: draw repeated endcaps with the terminal glyph contours\n"
         },
         {
           "sha": "57e3ae4930790cf15dd3b95eeb3d23ef1bee40be",
