@@ -4,15 +4,22 @@
     {
       "version": "pr-1059",
       "ref": "refs/pull/1059/merge",
-      "sha": "c4eb5e7732d42c09eec4ecf40e0ccb101cdd1674",
-      "timestamp": "2026-12-08T13:09:12.031Z",
+      "sha": "d8332c43f795311f07842d5a32ccb1eb6aeef190",
+      "timestamp": "2026-12-08T13:12:04.462Z",
       "commits": [
         {
-          "sha": "c4eb5e7732d42c09eec4ecf40e0ccb101cdd1674",
+          "sha": "d8332c43f795311f07842d5a32ccb1eb6aeef190",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T13:07:54Z",
-          "message": "Merge 629d968000c93a29972f04e77b29d430a22b8e1c into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+          "timestamp": "2026-12-08T13:10:54Z",
+          "message": "Merge 5dba3eab9bf099eb78cd62d90eb2f4a15ceadc6a into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+        },
+        {
+          "sha": "5dba3eab9bf099eb78cd62d90eb2f4a15ceadc6a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:10:28-07:00",
+          "message": "design: vary one join in the settling rhythm\n"
         },
         {
           "sha": "629d968000c93a29972f04e77b29d430a22b8e1c",
