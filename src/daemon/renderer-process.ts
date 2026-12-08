@@ -366,6 +366,8 @@ export function processRenderer(own: ProcessOwner): RendererLink {
             cwd: own.cwd,
             signal: kill.signal,
             heard: { stdout: stdout.push, stderr: stderr.push },
+            observed: (message) =>
+              log("info", `renderer ${name}[${generationOf}] ${message}`),
           }))
         : own.launcher.launchChannel({
             environment: INHERIT_FROM_OWNER,

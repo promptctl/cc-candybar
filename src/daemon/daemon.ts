@@ -1278,12 +1278,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           probe.origin = null;
           probe.ready = false;
         }
-        void renderer.deliver(
-          () => ({
-            kind: "event",
-            event: { kind: "session-config", session, text },
-          }),
-          [["why", "session-config"]],
+        clock.detach(`renderer ${name} session config`, () =>
+          renderer.deliver(
+            () => ({
+              kind: "event",
+              event: { kind: "session-config", session, text },
+            }),
+            [["why", "session-config"]],
+          ),
         );
       },
       removed: (session) =>

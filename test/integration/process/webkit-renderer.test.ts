@@ -55,12 +55,12 @@ function stageBundle(root: string): string {
       path.join(root, "dist/bar-window"),
       { recursive: true },
     );
-    const config = (name: string, engine: string) => {
+    const config = (name: string, engine: string, renderer = "native") => {
       const file = path.join(root, name + ".json");
       fs.writeFileSync(
         file,
         JSON.stringify({
-          globals: { renderer: "native", nativeEngine: engine },
+          globals: { renderer, nativeEngine: engine },
           variables: { marker: { kind: "input", path: "model.display_name" } },
           segments: { engineTest: { template: "{{ .marker }}" } },
           root: { h: ["engineTest", "settings"] },
@@ -165,7 +165,28 @@ function stageBundle(root: string): string {
         },
         () => "the replacement answers fresh terminal input from WebKit",
       );
-      expect(await pid("worktree~webkit")).not.toBe(helper);
+      const replacement = await pid("worktree~webkit");
+      expect(replacement).not.toBe(helper);
+      const windowConfig = config("window", "webkit", "web");
+      const panel = (pattern: RegExp) =>
+        eventually(
+          () =>
+            pattern.test(
+              fs.readFileSync(endpointOf(daemon.sockPath).log, "utf8"),
+            ),
+          () => "the attached page reports " + pattern,
+        );
+      await observed(
+        "one",
+        windowConfig,
+        "with-attached-panel",
+        "worktree~webkit",
+      );
+      await panel(/panel sid="one" content rows=[1-9]/);
+      await observed("one", page, "closing-panel", "worktree~webkit");
+      await panel(/panel sid="one" detached/);
+      await observed("one", page, "without-panel", "worktree~webkit");
+      expect(await pid("worktree~webkit")).toBe(replacement);
       config("page", "node");
       await eventually(
         async () => {

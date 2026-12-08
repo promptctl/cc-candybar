@@ -26,6 +26,7 @@ interface LaunchPeer {
   cwd: string;
   signal: AbortSignal;
   heard: ChannelOpts["heard"];
+  observed(message: string): void;
 }
 const failure = (error: unknown): LaunchResult => ({
   ok: false,
@@ -56,6 +57,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   let outgoing = "";
   let desired: readonly string[] = [];
   const attachments = new Map<string, string>();
+  const heights = new Map<string, number>();
   let why: LaunchResult | undefined;
 
   function finish(result: LaunchResult) {
@@ -95,6 +97,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     for (const [session, attachment] of attachments) {
       if (selected.has(session)) continue;
       attachments.delete(session);
+      heights.delete(session);
       control({ kind: "detachPanel", generation, session, attachment });
     }
     for (const session of selected) {
@@ -127,6 +130,17 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       if (event.kind === "engineReady") {
         ready = true;
         reconcile();
+      } else if (
+        event.kind === "contentHeight" &&
+        attachments.get(event.session) === event.attachment &&
+        heights.get(event.session) !== event.rows
+      ) {
+        heights.set(event.session, event.rows);
+        options.observed(
+          `panel sid=${JSON.stringify(event.session)} content rows=${event.rows}`,
+        );
+      } else if (event.kind === "panelDetached") {
+        options.observed(`panel sid=${JSON.stringify(event.session)} detached`);
       }
     } catch (error) {
       fail(error);
