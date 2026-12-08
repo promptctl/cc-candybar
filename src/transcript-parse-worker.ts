@@ -17,7 +17,7 @@ if (port === null)
   throw new Error("the transcript parse worker runs only as a worker thread");
 
 // [LAW:no-silent-failure] A parse that throws ends the worker, as any defect
-// in it does: the host fails every parse the worker held, with the error.
+// in it does: the host fails the parse it died on, with the error.
 port.on("message", ({ id, bytes }: ParseRequest) => {
   const reply: ParseReply = { id, parsed: parseLines(new Uint8Array(bytes)) };
   port.postMessage(reply);

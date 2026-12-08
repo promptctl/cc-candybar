@@ -21,7 +21,7 @@ export interface ParseWorkerOptions {
   // The code the worker evaluates (src/daemon/parse-worker-script.ts).
   readonly script: string;
   // The cap on the worker's old generation: a line too big to parse under it
-  // ends the worker, which fails the parses in flight, instead of growing the
+  // ends the worker, which fails that window's parse, instead of growing the
   // daemon's process past its memory limit.
   readonly heapMb: number;
 }

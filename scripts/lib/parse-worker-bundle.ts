@@ -72,7 +72,8 @@ export function parseWorker(root: string): TsdownPlugin {
       if (id !== stamped) return null;
       if (!source.includes(TOKEN))
         this.error(`${STAMPED} no longer reads ${TOKEN}`);
-      return source.replaceAll(TOKEN, JSON.stringify(code));
+      // A function, so `$&` and its kin in the code are not patterns.
+      return source.replaceAll(TOKEN, () => JSON.stringify(code));
     },
   };
 }
