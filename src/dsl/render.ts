@@ -67,11 +67,12 @@ import {
 } from "../render/strip.js";
 import { fitRow } from "../render/fill.js";
 import type { Frame } from "../render/frame.js";
-import type {
-  MenuFlash,
-  RowKind,
-  SessionEffects,
-  SessionMotion,
+import {
+  wornBy,
+  type MenuFlash,
+  type MotionLeft,
+  type MotionSource,
+  type RowKind,
 } from "../render/effect.js";
 import {
   beginRecord,
@@ -1205,11 +1206,13 @@ export interface DrawnFrame {
   readonly waited: readonly PendingRead[];
   // [LAW:effects-at-boundaries] What the frame leaves, which the draw writes
   // nowhere: the surface's record of it (handed to its next draw as
-  // `DrawSelection.record`) and the session's motion (`SessionEffects.keep`).
-  // A caller drawing one frame keeps neither.
+  // `DrawSelection.record`) and what it leaves the session's motion, which the
+  // renderer keeps with the frames its clients were delivered
+  // (src/renderer/presented-frames.ts). A caller drawing one frame keeps
+  // neither.
   readonly memory: {
     readonly record: LayoutRecord;
-    readonly motion: SessionMotion;
+    readonly motion: MotionLeft;
   };
   // [LAW:no-silent-failure] What the render had to settle for itself and
   // could not honour (`RenderWarning`). The render goes on — a throw would
@@ -1301,10 +1304,11 @@ export type DrawSelection = Pick<
   // src/config/lanes.ts), whose speed the session's animation clock runs at.
   // It is the chosen renderer only while that renderer's lane draws.
   readonly drawingRenderer: Renderer;
-  // The session's effect memory: when its effect came into force (the effect's
-  // own t = 0) and the effects already made for its rows. The daemon hands
-  // each session its own.
-  readonly effects: SessionEffects<RenderedLine>;
+  // What the render draws its motion from: the session's effect memory, which
+  // says when its effect came into force (the effect's own t = 0) and the
+  // effects already made for its rows, or that memory run without effects.
+  // The daemon hands each session its own.
+  readonly effects: MotionSource<RenderedLine>;
   // The record of the last frame the drawing surface kept of the view: what
   // each placement drew and the transitions in flight. An omitting caller
   // draws a first frame, so nothing in it fades in or dissolves out and no
@@ -1630,9 +1634,12 @@ export function drawDsl(
   // What the frame arms under the settings in force, drawn or not: a menu this
   // frame is the first to draw, whose idle period — and the flash before it
   // closes on its own — begins with it, an effect rule, fades, or a placement
-  // of this preset — hidden by its `when` or a closed body right now — wearing
-  // an effect of its own. Asked only of a frame nothing on which will change.
+  // of this preset — hidden by its `when` or a closed body right now —
+  // wearing an effect of its own, or the bar's effect, when the frame wore
+  // another: one drawn without running it shows it next time it runs. Asked
+  // only of a frame nothing on which will change.
   const armed = (): boolean =>
+    wornBy(left.motion).effect !== effect.value ||
     rendered.some((row) => row.kind === "menu") ||
     parts.selections().effect.kind === "expression" ||
     transitions ||

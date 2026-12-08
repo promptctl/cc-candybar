@@ -32,7 +32,7 @@ import {
   type SessionReference,
   type SessionView,
 } from "./render-cache";
-import { roleOf } from "../daemon/foundations/sighting-roles";
+import { DRAWS_BAR_ITSELF, roleOf } from "../daemon/foundations/sighting-roles";
 import { partsOf } from "../dsl/parts.js";
 import { drawDsl, type RenderWarning } from "../dsl/render.js";
 import { standIn, type Frame } from "../render/frame.js";
@@ -56,11 +56,11 @@ import {
   declaredLane,
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
-import type { PassageFrame } from "../render/effect.js";
+import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
 import {
   drawingRenderer,
   feedsFact,
-  ANSWERING,
+  runsEffects,
   type Drawing,
   type Lane,
   type LaneFeeds,
@@ -488,12 +488,16 @@ export function drawRender(
   // The lane the session's renderer selects, as drawn.
   const declared = declaredLane(effective);
   const drawnBy = drawingRenderer(declared, following);
+  const runs = runsEffects(drawing, drawnBy);
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
     // [LAW:nothing-unseen] The renderer drawing the session, whose speed the
     // animation clock runs at: the chosen one only while its lane draws.
     drawnBy,
+    // Whether the draw ran the session's effects, which only the surface the
+    // bar moves on does.
+    runsEffects: String(runs),
     // Whether an attach launcher follows the session, which decides whether
     // the juiced statusline can be chosen.
     attached: String(payload.displays.attached),
@@ -736,7 +740,9 @@ export function drawRender(
   // `renderOptionsOf` every renderer shares — no second `?? DEFAULT_X`
   // computation to drift from it.
   const renderOpts = renderOptionsOf(effective, width);
-  const effects = presentations.effects(sessionId);
+  const held = presentations.effects(sessionId);
+  // [LAW:dataflow-not-control-flow] The walk draws the motion it is handed.
+  const effects = runs ? held : withoutEffects(held);
   // [LAW:single-enforcer] The view's inputs read its source (`bindView`, at
   // its opening): the draw hands only its own instant's facts.
   // [LAW:no-silent-failure] What the walk had to settle for itself and could
@@ -824,7 +830,7 @@ export function drawRender(
       readings,
     );
   const body = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
-  const fx = memory.motion.frame;
+  const fx = wornBy(memory.motion);
   // Each named selection lists its loop times in the same order as its
   // plus-joined names. A still selection has no loop clock.
   const loopTimes = (times: readonly number[]): string =>
@@ -1150,20 +1156,19 @@ export function answerRequest(
     facts,
     presentation,
   );
+  const client = roleOf(presentation.client ?? null);
+  const toStatusline = !DRAWS_BAR_ITSELF[client];
   const following = feeds.following(sessionId);
   const { drawn, clickShown, eventsShown, declared, candidate, trouble } =
     drawRender(
       parts,
       setup,
-      ANSWERING,
+      { by: "request", client },
       following,
       feeds.feedsOf(sessionId, time.tick),
       null,
     );
   const elsewhere = handedOffTo(declared, following);
-  // A `frames` display draws the bar itself; Claude Code's statusline hands
-  // it to the lanes drawing it elsewhere.
-  const toStatusline = roleOf(presentation.client ?? null) === "statusline";
   const { frame, waited } = toStatusline
     ? statuslineOf(setup, parts.sessionState, drawn, elsewhere)
     : { frame: drawn.body, waited: drawn.waited };

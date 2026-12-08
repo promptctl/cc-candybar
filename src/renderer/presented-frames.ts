@@ -2,7 +2,11 @@ import type { Drawing } from "../config/lanes.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { RenderedLine } from "../dsl/node-registry.js";
 import type { DrawnFrame } from "../dsl/render.js";
-import { SessionEffects } from "../render/effect.js";
+import {
+  handedMotion,
+  SessionEffects,
+  type SessionMotion,
+} from "../render/effect.js";
 import type { RichText } from "@promptctl/rich-js";
 import type { EffectId } from "../renderer-interface/interface.js";
 import { faultsNote, KEPT_FAULTS } from "../renderer-interface/noted-faults.js";
@@ -55,7 +59,8 @@ interface AcceptedFrame extends Omit<
 
 interface SessionFrames {
   readonly surfaces: Partial<Record<DrawSurface, AcceptedFrame>>;
-  readonly motion?: FrameObservation["motion"];
+  // The session's motion, and the receipt of the frame that ran it.
+  readonly motion?: { readonly id: EffectId; readonly motion: SessionMotion };
   readonly idle?: Idle;
 }
 
@@ -130,7 +135,9 @@ export class PresentedFrames {
     const previous = prior.surfaces[by];
     if (previous !== undefined && id <= previous.id) return null;
     const latest = latestOf(prior.surfaces);
-    const { motion, menu, ...surface } = frame;
+    const { motion: left, menu, ...surface } = frame;
+    const handed = handedMotion(left);
+    const held = prior.motion;
     const next: AcceptedFrame = { ...surface, id, target };
     const newer = latest === undefined || id > latest.id;
     // A surface with no accepted frame has no fault list, so its first
@@ -143,8 +150,14 @@ export class PresentedFrames {
     this.store(session, {
       surfaces: { ...prior.surfaces, [by]: next },
       // [LAW:one-source-of-truth] Keep one motion cache, even when both
-      // surfaces retain their layout. An older receipt cannot rewind it.
-      motion: newer ? motion : prior.motion,
+      // surfaces retain their layout, ordered among the frames that ran it:
+      // an older receipt cannot rewind it, and a frame that ran no effect
+      // neither replaces it nor counts as newer, so a lane frame drawn before
+      // it and accepted after it still lands.
+      motion:
+        handed !== null && (held === undefined || id > held.id)
+          ? { id, motion: handed }
+          : held,
       idle: newer ? idleAfterDraw(prior.idle, menu) : prior.idle,
     });
     return { faults: faults === KEPT_FAULTS ? null : faults };
@@ -195,7 +208,10 @@ export class PresentedFrames {
   }
 
   effects(session: SessionId): SessionEffects<RenderedLine> {
-    return new SessionEffects(session, this.sessions.get(session)?.motion);
+    return new SessionEffects(
+      session,
+      this.sessions.get(session)?.motion?.motion,
+    );
   }
 
   copy(session: SessionId, by: DrawSurface, key: string): string | undefined {
@@ -250,7 +266,7 @@ export class PresentedFrames {
     for (const held of this.sessions.values()) {
       if (held.motion !== undefined) {
         sessions++;
-        for (const effectsOfRow of held.motion.made.values())
+        for (const effectsOfRow of held.motion.motion.made.values())
           effects += effectsOfRow.size;
       }
       for (const by of SURFACES)

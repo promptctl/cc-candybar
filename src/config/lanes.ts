@@ -5,6 +5,10 @@ import {
   type FeedEncoding,
 } from "../render/encodings.js";
 import type { TemplateVarDecl } from "./dsl-types.js";
+import {
+  DRAWS_BAR_ITSELF,
+  type SightingRole,
+} from "../daemon/foundations/sighting-roles.js";
 
 // [LAW:one-source-of-truth] The one spelling of "this session runs in a tmux
 // pane", as a template expression over the client's tmux hint: the pane a
@@ -208,14 +212,23 @@ export interface LaneFeed {
 export type LaneFeeds = Readonly<Record<Lane, LaneFeed>>;
 
 // [LAW:types-are-the-program] Who a render is drawn for: a client's render
-// request, answered to that client alone, or the frame feed, whose frames are
-// pushed to every lane's subscribers — with that feed's ceiling, the most
-// frames a second it draws the bar at, which only a fed bar has. Set beside the payload as
+// request, answered to that client alone — Claude Code's statusline or a
+// `frames` display — or the frame feed, whose frames are pushed to every
+// lane's subscribers — with that feed's ceiling, the most frames a second it
+// draws the bar at, which only a fed bar has. Set beside the payload as
 // `drawing`, read through `drawing.by` and `drawing.fps`.
 export type Drawing =
-  | { readonly by: "request" }
+  | { readonly by: "request"; readonly client: SightingRole }
   | { readonly by: "feed"; readonly fps: number };
-export const ANSWERING: Drawing = { by: "request" };
+// [LAW:one-source-of-truth] Whether a render runs the session's effects: only
+// where the bar moves. While a lane draws the session, the lane is where it
+// moves, so Claude Code's statusline shows the bar without them: polled
+// between the lane's frames, its effects would only jump. A lane's frames, and
+// a client's that draws the bar itself, always run them.
+export const runsEffects = (drawing: Drawing, drawnBy: Renderer): boolean =>
+  drawing.by === "feed" ||
+  DRAWS_BAR_ITSELF[drawing.client] ||
+  RENDERERS[drawnBy].lane === null;
 export const DRAWING_VAR = "drawing";
 export const drawingVar = (field: "by" | "fps"): `drawing.${typeof field}` =>
   `${DRAWING_VAR}.${field}`;

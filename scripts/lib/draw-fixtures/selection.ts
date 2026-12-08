@@ -20,13 +20,15 @@ import { SessionEffects } from "../../../src/render/effect";
 import type { Selections } from "../../../src/dsl/view-source";
 
 // A fixture's selection: a draw's, whose renderer drawing it and effect
-// memory a fixture states only when it varies them.
+// memory a fixture states only when it varies them. A fixture holds the
+// memory across the frames it draws, so it is the session's own.
 export type RenderSelection = Omit<
   DrawSelection,
   "drawingRenderer" | "effects"
 > &
-  Partial<Pick<DrawSelection, "drawingRenderer" | "effects">> &
-  Selections;
+  Partial<Pick<DrawSelection, "drawingRenderer">> & {
+    readonly effects?: SessionEffects<RenderedLine>;
+  } & Selections;
 
 // [LAW:one-source-of-truth] The draw's selection for a fixture's. A fixture's
 // session is followed by no lane, so the renderer drawing it is the one

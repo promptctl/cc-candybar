@@ -199,7 +199,7 @@ function rig(
     render: (
       feeds = UNFOLLOWED_FEEDS,
       at = instantOf(new Date()),
-      drawing: Drawing = { by: "request" },
+      drawing: Drawing = { by: "request", client: "statusline" },
     ) => {
       const { config, compiled, store, registry } = entry;
       // [LAW:one-source-of-truth] The daemon's own projection (draw-bar.ts): one
