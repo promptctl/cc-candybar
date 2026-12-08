@@ -2225,8 +2225,8 @@ var require_buffer = __commonJS({
       }
       return str;
     }
-    function utf8ToBytes2(string2, units) {
-      units = units || Infinity;
+    function utf8ToBytes2(string2, units2) {
+      units2 = units2 || Infinity;
       let codePoint;
       const length = string2.length;
       let leadSurrogate = null;
@@ -2236,43 +2236,43 @@ var require_buffer = __commonJS({
         if (codePoint > 55295 && codePoint < 57344) {
           if (!leadSurrogate) {
             if (codePoint > 56319) {
-              if ((units -= 3) > -1) bytes.push(239, 191, 189);
+              if ((units2 -= 3) > -1) bytes.push(239, 191, 189);
               continue;
             } else if (i + 1 === length) {
-              if ((units -= 3) > -1) bytes.push(239, 191, 189);
+              if ((units2 -= 3) > -1) bytes.push(239, 191, 189);
               continue;
             }
             leadSurrogate = codePoint;
             continue;
           }
           if (codePoint < 56320) {
-            if ((units -= 3) > -1) bytes.push(239, 191, 189);
+            if ((units2 -= 3) > -1) bytes.push(239, 191, 189);
             leadSurrogate = codePoint;
             continue;
           }
           codePoint = (leadSurrogate - 55296 << 10 | codePoint - 56320) + 65536;
         } else if (leadSurrogate) {
-          if ((units -= 3) > -1) bytes.push(239, 191, 189);
+          if ((units2 -= 3) > -1) bytes.push(239, 191, 189);
         }
         leadSurrogate = null;
         if (codePoint < 128) {
-          if ((units -= 1) < 0) break;
+          if ((units2 -= 1) < 0) break;
           bytes.push(codePoint);
         } else if (codePoint < 2048) {
-          if ((units -= 2) < 0) break;
+          if ((units2 -= 2) < 0) break;
           bytes.push(
             codePoint >> 6 | 192,
             codePoint & 63 | 128
           );
         } else if (codePoint < 65536) {
-          if ((units -= 3) < 0) break;
+          if ((units2 -= 3) < 0) break;
           bytes.push(
             codePoint >> 12 | 224,
             codePoint >> 6 & 63 | 128,
             codePoint & 63 | 128
           );
         } else if (codePoint < 1114112) {
-          if ((units -= 4) < 0) break;
+          if ((units2 -= 4) < 0) break;
           bytes.push(
             codePoint >> 18 | 240,
             codePoint >> 12 & 63 | 128,
@@ -2292,11 +2292,11 @@ var require_buffer = __commonJS({
       }
       return byteArray;
     }
-    function utf16leToBytes(str, units) {
+    function utf16leToBytes(str, units2) {
       let c, hi, lo;
       const byteArray = [];
       for (let i = 0; i < str.length; ++i) {
-        if ((units -= 2) < 0) break;
+        if ((units2 -= 2) < 0) break;
         c = str.charCodeAt(i);
         hi = c >> 8;
         lo = c % 256;
@@ -12730,10 +12730,10 @@ var require_inspect = __commonJS({
             if (keys3.length === 0)
               return base;
           } else {
-            const style = (0, inspectBrand_1.prefixOf)(constructor, tag2, constructor === null ? "Object" : "");
+            const style2 = (0, inspectBrand_1.prefixOf)(constructor, tag2, constructor === null ? "Object" : "");
             if (keys3.length === 0)
-              return style + "{}";
-            braces[0] = style + "{";
+              return style2 + "{}";
+            braces[0] = style2 + "{";
           }
         }
       }
@@ -16384,13 +16384,13 @@ var require_glob = __commonJS({
           (0, validators_1.validateString)(pattern2, "patterns");
           patterns2 = [pattern2];
         }
-        const compiled = [];
+        const compiled2 = [];
         for (let i = 0; i < patterns2.length; i++) {
           const [set2, globParts] = compile(patterns2[i]);
           for (let j = 0; j < set2.length; j++)
-            compiled.push(new Pattern(set2[j], globParts[j], /* @__PURE__ */ new Set([0]), /* @__PURE__ */ new Set()));
+            compiled2.push(new Pattern(set2[j], globParts[j], /* @__PURE__ */ new Set([0]), /* @__PURE__ */ new Set()));
         }
-        this.patterns = compiled;
+        this.patterns = compiled2;
       }
       *walk() {
         const queue = this.queue;
@@ -33054,7 +33054,7 @@ function getDayPeriodName(data, time, width = "short", format) {
   const names = ownField(ownField(data, "dayPeriods"), width);
   return rule && ownField(names, rule.name) || (time.hour < 12 ? data.am : data.pm);
 }
-function offsetToGmtString(gmtFormat, hourFormat, offsetInMs, style, { nf, nf2 }) {
+function offsetToGmtString(gmtFormat, hourFormat, offsetInMs, style2, { nf, nf2 }) {
   const absoluteSeconds = mathAbs(mathTrunc(offsetInMs / 1e3));
   const seconds = absoluteSeconds % 60;
   const mins = floor(absoluteSeconds / 60) % 60;
@@ -33070,15 +33070,15 @@ function offsetToGmtString(gmtFormat, hourFormat, offsetInMs, style, { nf, nf2 }
   let hourEnd = hourStart + 1;
   while (hourEnd < pattern2.length && pattern2[hourEnd] === "H") hourEnd++;
   const minuteStart = stringIndexOf2(pattern2, "m");
-  if (minuteStart < 0 ? style === "long" || mins !== 0 || seconds !== 0 : minuteStart < hourEnd) return void 0;
-  const formatHours = style === "long" ? nf2 : nf;
+  if (minuteStart < 0 ? style2 === "long" || mins !== 0 || seconds !== 0 : minuteStart < hourEnd) return void 0;
+  const formatHours = style2 === "long" ? nf2 : nf;
   let offset = stringSlice2(pattern2, 0, hourStart) + formatHours(hours);
   if (minuteStart < 0) offset += stringSlice2(pattern2, hourEnd);
   else {
     let minuteEnd = minuteStart + 1;
     while (minuteEnd < pattern2.length && pattern2[minuteEnd] === "m") minuteEnd++;
     const separator = stringSlice2(pattern2, hourEnd, minuteStart);
-    if (style === "long" || mins || seconds) offset += separator + nf2(mins);
+    if (style2 === "long" || mins || seconds) offset += separator + nf2(mins);
     if (seconds) offset += separator + nf2(seconds);
     offset += stringSlice2(pattern2, minuteEnd);
   }
@@ -34187,8 +34187,8 @@ function styleConnectors(data) {
   return (HasOwnProperty(data, "dateTimeFormatAtTime") ? data.dateTimeFormatAtTime : void 0) ?? data.dateTimeFormat;
 }
 function DateWithTimeZoneFormat(date, timeZoneName, data) {
-  const style = date.month === "long" ? date.weekday ? "full" : "long" : date.month === "short" ? "medium" : "short";
-  const connector = styleConnectors(data)[style];
+  const style2 = date.month === "long" ? date.weekday ? "full" : "long" : date.month === "short" ? "medium" : "short";
+  const connector = styleConnectors(data)[style2];
   const pattern2 = replaceStyleToken(replaceStyleToken(connector, "{0}", "{timeZoneName}"), "{1}", date.pattern);
   const format = {
     __proto__: null,
@@ -49027,12 +49027,12 @@ var Theme = class {
    * cached there, the first console to resolve `repr.number` would decide it
    * for every console after it, whatever theme each was given.
    */
-  resolve(style) {
-    if (style instanceof Style)
-      return style;
-    if (typeof style !== "string")
-      return this.resolve(style.under).add(style.over);
-    return this.styles.get(style) ?? Style.parse(style);
+  resolve(style2) {
+    if (style2 instanceof Style)
+      return style2;
+    if (typeof style2 !== "string")
+      return this.resolve(style2.under).add(style2.over);
+    return this.styles.get(style2) ?? Style.parse(style2);
   }
   has(name) {
     return this.styles.has(name);
@@ -49360,11 +49360,11 @@ function anchorsEqual(a, b) {
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/protocol.js
 var isAscii = (text7) => /^[\x00-\x7F]*$/.test(text7);
-function drawable(options, chosen, ascii2, glyphs = String) {
-  return options.asciiOnly === true && !isAscii(glyphs(chosen)) ? ascii2 : chosen;
+function drawable(options, chosen, ascii2, glyphs2 = String) {
+  return options.asciiOnly === true && !isAscii(glyphs2(chosen)) ? ascii2 : chosen;
 }
-function getStyle(options, style) {
-  return (options.theme ?? DEFAULT_THEME).resolve(style);
+function getStyle(options, style2) {
+  return (options.theme ?? DEFAULT_THEME).resolve(style2);
 }
 var TERMINAL_GROUND = Style.parse("default on default");
 function withCellWidth(options) {
@@ -49562,9 +49562,9 @@ var Segment = class _Segment {
   text;
   style;
   control;
-  constructor(text7, style, control2) {
+  constructor(text7, style2, control2) {
     this.text = text7;
-    this.style = style;
+    this.style = style2;
     this.control = control2;
   }
   get cellLength() {
@@ -49615,8 +49615,8 @@ var Segment = class _Segment {
       return line.map((segment) => {
         if (segment.isControl)
           return segment;
-        const style = segment.style ?? Style.null();
-        const anchored2 = new _Segment(segment.text, style.withAnchor({ owner: owner2, row, col, inner: style.anchor }));
+        const style2 = segment.style ?? Style.null();
+        const anchored2 = new _Segment(segment.text, style2.withAnchor({ owner: owner2, row, col, inner: style2.anchor }));
         col += segment.cellLength;
         return anchored2;
       });
@@ -49671,8 +49671,8 @@ var Segment = class _Segment {
   /**
    * Yields segments with combined styles.
    */
-  static *applyStyle(segments, style, postStyle) {
-    const pre = style?.isNull ? void 0 : style;
+  static *applyStyle(segments, style2, postStyle) {
+    const pre = style2?.isNull ? void 0 : style2;
     const post = postStyle?.isNull ? void 0 : postStyle;
     if (!pre && !post) {
       yield* segments;
@@ -49735,14 +49735,14 @@ var Segment = class _Segment {
   /**
    * Adjusts a line of segments to exactly `width` cells.
    */
-  static adjustLineLength(line, width, style, pad = true) {
+  static adjustLineLength(line, width, style2, pad = true) {
     const currentWidth = _Segment.getLineLength(line);
     if (currentWidth === width)
       return line;
     if (currentWidth < width) {
       if (!pad)
         return line;
-      return [...line, new _Segment(" ".repeat(width - currentWidth), style)];
+      return [...line, new _Segment(" ".repeat(width - currentWidth), style2)];
     }
     const result = [];
     let remaining = width;
@@ -49814,13 +49814,13 @@ var Segment = class _Segment {
    * `style` before it, then padded or cropped to `width` as `adjustLineLength`
    * does.
    */
-  static fillRow(line, width, style) {
-    return _Segment.adjustLineLength(_Segment.withLeadingFill(line, width, style), width, style);
+  static fillRow(line, width, style2) {
+    return _Segment.adjustLineLength(_Segment.withLeadingFill(line, width, style2), width, style2);
   }
   /** `line` with its `leadingFill` before it in `style`, and nothing after: a row its holder places and does not pad. */
-  static withLeadingFill(line, width, style) {
+  static withLeadingFill(line, width, style2) {
     const lead = _Segment.leadingFill(line, width);
-    return lead === 0 ? line : [new _Segment(" ".repeat(lead), style), ...line];
+    return lead === 0 ? line : [new _Segment(" ".repeat(lead), style2), ...line];
   }
   // --- Bounding output to a width ---
   //
@@ -50046,9 +50046,9 @@ var Segment = class _Segment {
   /**
    * Pads below to fill height.
    */
-  static alignTop(lines2, width, height, style) {
-    const result = lines2.map((line) => _Segment.adjustLineLength(line, width, style));
-    const blankLine = [new _Segment(" ".repeat(width), style)];
+  static alignTop(lines2, width, height, style2) {
+    const result = lines2.map((line) => _Segment.adjustLineLength(line, width, style2));
+    const blankLine = [new _Segment(" ".repeat(width), style2)];
     while (result.length < height) {
       result.push([...blankLine]);
     }
@@ -50057,9 +50057,9 @@ var Segment = class _Segment {
   /**
    * Pads above to fill height. Content at bottom.
    */
-  static alignBottom(lines2, width, height, style) {
-    const adjusted = lines2.map((line) => _Segment.adjustLineLength(line, width, style));
-    const blankLine = [new _Segment(" ".repeat(width), style)];
+  static alignBottom(lines2, width, height, style2) {
+    const adjusted = lines2.map((line) => _Segment.adjustLineLength(line, width, style2));
+    const blankLine = [new _Segment(" ".repeat(width), style2)];
     const padCount = Math.max(0, height - adjusted.length);
     const result = [];
     for (let i = 0; i < padCount; i++) {
@@ -50071,9 +50071,9 @@ var Segment = class _Segment {
   /**
    * Pads above and below. Content in middle.
    */
-  static alignMiddle(lines2, width, height, style) {
-    const adjusted = lines2.map((line) => _Segment.adjustLineLength(line, width, style));
-    const blankLine = [new _Segment(" ".repeat(width), style)];
+  static alignMiddle(lines2, width, height, style2) {
+    const adjusted = lines2.map((line) => _Segment.adjustLineLength(line, width, style2));
+    const blankLine = [new _Segment(" ".repeat(width), style2)];
     const padAbove = Math.max(0, Math.floor((height - adjusted.length) / 2));
     const result = [];
     for (let i = 0; i < padAbove; i++) {
@@ -50088,9 +50088,9 @@ var Segment = class _Segment {
   /**
    * Forces lines to exactly width x height.
    */
-  static setShape(lines2, width, height, style) {
-    const result = lines2.map((line) => _Segment.adjustLineLength(line, width, style));
-    const blankLine = [new _Segment(" ".repeat(width), style)];
+  static setShape(lines2, width, height, style2) {
+    const result = lines2.map((line) => _Segment.adjustLineLength(line, width, style2));
+    const blankLine = [new _Segment(" ".repeat(width), style2)];
     while (result.length < height) {
       result.push([...blankLine]);
     }
@@ -50112,8 +50112,8 @@ function rowClusters(pieces) {
   };
   let stretch = "";
   let atEnd;
-  for (const { text: text7, style } of pieces) {
-    const end = style?.textEnd === true;
+  for (const { text: text7, style: style2 } of pieces) {
+    const end = style2?.textEnd === true;
     if (end !== atEnd) {
       flush(stretch);
       stretch = "";
@@ -52779,17 +52779,17 @@ function isolatingRunSequences(original, levels, pdiOf, initiatorOf) {
     const first2 = run2[0];
     if (original[first2] === "PDI" && initiatorOf.has(first2))
       continue;
-    const sequence = [...run2];
+    const sequence2 = [...run2];
     for (; ; ) {
-      const last2 = sequence[sequence.length - 1];
+      const last2 = sequence2[sequence2.length - 1];
       const pdi = isIsolateInitiator(original[last2]) ? pdiOf.get(last2) : void 0;
       const next3 = pdi === void 0 ? void 0 : runStartingAt.get(pdi);
       if (next3 === void 0)
         break;
       for (const index of next3)
-        sequence.push(index);
+        sequence2.push(index);
     }
-    sequences.push(sequence);
+    sequences.push(sequence2);
   }
   return sequences;
 }
@@ -52900,8 +52900,8 @@ function resolveBrackets(seq2, originals, codePoints, embedding, sos) {
     }
     for (const bracket of [open2, close]) {
       seq2[bracket] = direction;
-      for (let mark2 = bracket + 1; mark2 < seq2.length && originals[mark2] === "NSM"; mark2 += 1)
-        seq2[mark2] = direction;
+      for (let mark3 = bracket + 1; mark3 < seq2.length && originals[mark3] === "NSM"; mark3 += 1)
+        seq2[mark3] = direction;
     }
   }
 }
@@ -52926,9 +52926,9 @@ function resolveParagraph(codePoints, direction) {
   const types2 = [...original];
   const levels = resolveExplicit(types2, level, pdiOf, initiatorOf);
   const resolved = [...levels];
-  for (const sequence of isolatingRunSequences(original, levels, pdiOf, initiatorOf)) {
-    const first2 = sequence[0];
-    const last2 = sequence[sequence.length - 1];
+  for (const sequence2 of isolatingRunSequences(original, levels, pdiOf, initiatorOf)) {
+    const first2 = sequence2[0];
+    const last2 = sequence2[sequence2.length - 1];
     const sequenceLevel = levels[first2];
     let before = first2 - 1;
     while (before >= 0 && isRemoved(original[before]))
@@ -52939,13 +52939,13 @@ function resolveParagraph(codePoints, direction) {
       after += 1;
     const unmatched = isIsolateInitiator(original[last2]) && !pdiOf.has(last2);
     const eos = directionOf(Math.max(sequenceLevel, unmatched || after >= original.length ? level : levels[after]));
-    const seq2 = sequence.map((index) => types2[index]);
-    const originals = sequence.map((index) => original[index]);
+    const seq2 = sequence2.map((index) => types2[index]);
+    const originals = sequence2.map((index) => original[index]);
     resolveWeak(seq2, sos);
     const embedding = directionOf(sequenceLevel);
-    resolveBrackets(seq2, originals, sequence.map((index) => codePoints[index]), embedding, sos);
+    resolveBrackets(seq2, originals, sequence2.map((index) => codePoints[index]), embedding, sos);
     resolveNeutrals(seq2, sos, eos, embedding);
-    sequence.forEach((index, at) => {
+    sequence2.forEach((index, at) => {
       const type3 = seq2[at];
       if (sequenceLevel & 1)
         resolved[index] += type3 === "R" ? 0 : 1;
@@ -52962,23 +52962,23 @@ function paragraphLevel(text7) {
 function paragraph(text7, direction) {
   const codePoints = Array.from(text7, (character) => character.codePointAt(0));
   const { level, levels } = resolveParagraph(codePoints, direction);
-  const units = [];
+  const units2 = [];
   codePoints.forEach((codePoint, index) => {
-    units.push(levels[index]);
+    units2.push(levels[index]);
     if (codePoint > 65535)
-      units.push(levels[index]);
+      units2.push(levels[index]);
   });
-  return { level, levels: units };
+  return { level, levels: units2 };
 }
 function lineLevels(line, levels, paragraphLevel2) {
   const out = [...levels];
   const types2 = Array.from(line, (character) => classOf(character.codePointAt(0)));
-  const units = Array.from(line, (character) => character.length);
+  const units2 = Array.from(line, (character) => character.length);
   let unit = line.length;
   let trailing = true;
   for (let index = types2.length - 1; index >= 0; index -= 1) {
     const type3 = types2[index];
-    unit -= units[index];
+    unit -= units2[index];
     const whitespace = type3 === "WS" || isIsolateInitiator(type3) || type3 === "PDI" || isRemoved(type3);
     if (type3 === "B" || type3 === "S") {
       trailing = true;
@@ -52986,7 +52986,7 @@ function lineLevels(line, levels, paragraphLevel2) {
       trailing = false;
     }
     if (trailing && !isRemoved(type3))
-      out.fill(paragraphLevel2, unit, unit + units[index]);
+      out.fill(paragraphLevel2, unit, unit + units2[index]);
   }
   return out;
 }
@@ -53097,25 +53097,25 @@ function alignedLevels(shown, source2, levels, paragraphLevel2) {
   }
   return out;
 }
-function sided(style, level, turned) {
-  const mark2 = style?.caret;
-  if (mark2?.shape !== "bar" || !(level & 1))
-    return style;
-  let right = turned.get(style);
+function sided(style2, level, turned) {
+  const mark3 = style2?.caret;
+  if (mark3?.shape !== "bar" || !(level & 1))
+    return style2;
+  let right = turned.get(style2);
   if (right === void 0)
-    turned.set(style, right = style.withCaret(caretMarkOn(mark2.shape, "right")));
+    turned.set(style2, right = style2.withCaret(caretMarkOn(mark3.shape, "right")));
   return right;
 }
 function displayed(shown, levels, paragraphLevel2) {
   const text7 = Segment.plainOf(shown);
   const finished = lineLevels(text7, levels, paragraphLevel2);
   const styles = shown.flatMap((segment) => new Array(segment.text.length).fill(segment.style));
-  const glyphs = rowClusters(shown);
-  const levelOf2 = clusterLevels(glyphs, finished, paragraphLevel2, (unit2) => styles[unit2]?.textEnd === true);
+  const glyphs2 = rowClusters(shown);
+  const levelOf2 = clusterLevels(glyphs2, finished, paragraphLevel2, (unit2) => styles[unit2]?.textEnd === true);
   const clusters = [];
   const turned = /* @__PURE__ */ new Map();
   let unit = 0;
-  for (const [index, cluster] of glyphs.entries()) {
+  for (const [index, cluster] of glyphs2.entries()) {
     clusters.push({ text: cluster, style: sided(styles[unit], levelOf2[index], turned), level: levelOf2[index] });
     unit += cluster.length;
   }
@@ -53123,17 +53123,17 @@ function displayed(shown, levels, paragraphLevel2) {
   const order3 = visualOrder(clusters.map((cluster) => cluster.level));
   const out = [];
   let run2 = "";
-  let style;
+  let style2;
   const flush = () => {
     if (run2 !== "")
-      out.push(new Segment(run2, style));
+      out.push(new Segment(run2, style2));
     run2 = "";
   };
   for (const index of order3) {
     const cluster = clusters[index];
-    if (cluster.style !== style)
+    if (cluster.style !== style2)
       flush();
-    style = cluster.style;
+    style2 = cluster.style;
     run2 += cluster.level & 1 ? mirroredCluster(forms[index]) : forms[index];
   }
   flush();
@@ -53213,9 +53213,9 @@ function drawnOffsets(text7) {
   return drawn;
 }
 function edges(text7, order3, direction) {
-  const units = order3 === "plain" || direction === void 0 && !isBidi(text7) ? Array.from({ length: text7.length }, (_, unit) => unit) : ordered(text7, direction);
+  const units2 = order3 === "plain" || direction === void 0 && !isBidi(text7) ? Array.from({ length: text7.length }, (_, unit) => unit) : ordered(text7, direction);
   const offsets = drawnOffsets(text7);
-  const drawn = units.filter((unit) => offsets.has(unit));
+  const drawn = units2.filter((unit) => offsets.has(unit));
   return { left: drawn[0] ?? 0, right: drawn.at(-1) ?? 0 };
 }
 function ordered(text7, direction) {
@@ -53244,8 +53244,8 @@ function breaksIn(word) {
   if (word.match(BREAKABLE) === null)
     return [];
   const found3 = /* @__PURE__ */ new Set();
-  for (const { 0: mark2, index } of word.matchAll(new RegExp(`(?<![${SOFT_HYPHEN}${ZWSP}])[${SOFT_HYPHEN}${ZWSP}]`, "gu")))
-    found3.add(index + mark2.length);
+  for (const { 0: mark3, index } of word.matchAll(new RegExp(`(?<![${SOFT_HYPHEN}${ZWSP}])[${SOFT_HYPHEN}${ZWSP}]`, "gu")))
+    found3.add(index + mark3.length);
   const start = OPENING.exec(word)[0].length;
   const end = THROUGH_LAST_GLYPH.exec(word)?.[0].length ?? 0;
   return [...found3].filter((at) => at > start && at < end).sort((a, b) => a - b);
@@ -53428,39 +53428,39 @@ function sanitized(text7) {
   const stripped = stripControlChars(text7);
   return stripped.match(STOOD_IN_FOR) === null ? stripped : stripped.replace(new RegExp(STOOD_IN_FOR.source, "gu"), standIn);
 }
-function sanitizeStyleLink(style) {
-  const link = style.link;
+function sanitizeStyleLink(style2) {
+  const link = style2.link;
   if (!link)
-    return style;
+    return style2;
   const cleaned = stripOscControls(link);
   if (cleaned === link)
-    return style;
-  return style.withLink(cleaned);
+    return style2;
+  return style2.withLink(cleaned);
 }
-function admitStyle(style) {
-  if (typeof style === "string")
-    return style;
-  if (style instanceof Style)
-    return admitDefined(style);
-  return Object.freeze({ under: style.under, over: admitDefined(style.over) });
+function admitStyle(style2) {
+  if (typeof style2 === "string")
+    return style2;
+  if (style2 instanceof Style)
+    return admitDefined(style2);
+  return Object.freeze({ under: style2.under, over: admitDefined(style2.over) });
 }
-function admitDefined(style) {
-  return sanitizeStyleLink(style.anchor ? style.withAnchor(void 0) : style);
+function admitDefined(style2) {
+  return sanitizeStyleLink(style2.anchor ? style2.withAnchor(void 0) : style2);
 }
-function isEmptyStyle(style) {
-  return style instanceof Style ? style.isNull : style === "";
+function isEmptyStyle(style2) {
+  return style2 instanceof Style ? style2.isNull : style2 === "";
 }
-function resolveStyle(options, style) {
-  const resolved = style instanceof Style ? style : typeof style === "string" ? resolveDefinition(options, style) : resolveDefinition(options, style.under).add(style.over);
+function resolveStyle(options, style2) {
+  const resolved = style2 instanceof Style ? style2 : typeof style2 === "string" ? resolveDefinition(options, style2) : resolveDefinition(options, style2.under).add(style2.over);
   return sanitizeStyleLink(resolved);
 }
-function resolveDefinition(options, style) {
+function resolveDefinition(options, style2) {
   try {
-    return getStyle(options, style);
+    return getStyle(options, style2);
   } catch (err) {
     if (!(err instanceof StyleSyntaxError))
       throw err;
-    betweenPasses(() => options.onStyleError?.(err, style));
+    betweenPasses(() => options.onStyleError?.(err, style2));
     return NULL_STYLE;
   }
 }
@@ -53468,10 +53468,10 @@ var Span = class _Span {
   start;
   end;
   style;
-  constructor(start, end, style) {
+  constructor(start, end, style2) {
     this.start = start;
     this.end = end;
-    this.style = style;
+    this.style = style2;
     Object.freeze(this);
   }
   get hasLength() {
@@ -53639,9 +53639,9 @@ var TextContent = class {
     return result;
   }
   // --- Content Operations ---
-  _append(content, style) {
+  _append(content, style2) {
     if (content instanceof RichText) {
-      if (style !== void 0) {
+      if (style2 !== void 0) {
         throw new Error("Style argument must not be provided when appending RichText");
       }
       const own2 = this._text.get() + closing(this._unclosed());
@@ -53657,7 +53657,7 @@ var TextContent = class {
     const start = this._text.get().length;
     const tail = this._tail.get();
     this._replaceText(this.plain + clean2, tail === void 0 ? void 0 : tail + clean2);
-    this._addSpan(start, this._text.get().length, style ?? "");
+    this._addSpan(start, this._text.get().length, style2 ?? "");
     return this;
   }
   contains(needle) {
@@ -53698,13 +53698,13 @@ var TextContent = class {
    * adds nothing, as the reference's `if style:` has it, and every other style
    * is admitted as given.
    */
-  _addSpan(start, end, style) {
-    const admitted = admitStyle(style);
+  _addSpan(start, end, style2) {
+    const admitted = admitStyle(style2);
     if (isEmptyStyle(admitted))
       return;
     this._spans.push(new Span(start, end, admitted));
   }
-  _stylize(style, start, end) {
+  _stylize(style2, start, end) {
     const len2 = this._text.get().length;
     const s = start !== void 0 ? start < 0 ? len2 + start : start : 0;
     const e = end !== void 0 ? end < 0 ? len2 + end : end : len2;
@@ -53712,10 +53712,10 @@ var TextContent = class {
       return this;
     const clampedStart = Math.max(0, s);
     const clampedEnd = Math.min(len2, e);
-    this._addSpan(clampedStart, clampedEnd, style);
+    this._addSpan(clampedStart, clampedEnd, style2);
     return this;
   }
-  _highlightRegex(pattern2, style) {
+  _highlightRegex(pattern2, style2) {
     const text7 = this._text.get();
     let count = 0;
     const flags = pattern2.flags.includes("g") ? pattern2.flags : pattern2.flags + "g";
@@ -53741,12 +53741,12 @@ var TextContent = class {
         count++;
         continue;
       }
-      this._addSpan(match.index, match.index + match[0].length, style ?? "");
+      this._addSpan(match.index, match.index + match[0].length, style2 ?? "");
       count++;
     }
     return count;
   }
-  _highlightWords(words3, style, options) {
+  _highlightWords(words3, style2, options) {
     const caseSensitive = options?.caseSensitive !== false;
     let count = 0;
     for (const word of words3) {
@@ -53757,7 +53757,7 @@ var TextContent = class {
       const re = new RegExp(`\\b${escaped}\\b`, flags);
       let match;
       while ((match = re.exec(this._text.get())) !== null) {
-        this._addSpan(match.index, match.index + match[0].length, style);
+        this._addSpan(match.index, match.index + match[0].length, style2);
         count++;
       }
     }
@@ -53985,8 +53985,8 @@ var TextContent = class {
   }
   // --- Token Appending ---
   _appendTokens(tokens) {
-    for (const [text7, style] of tokens) {
-      this._append(new RichText(text7, { style }));
+    for (const [text7, style2] of tokens) {
+      this._append(new RichText(text7, { style: style2 }));
     }
     return this;
   }
@@ -54003,9 +54003,9 @@ var TextContent = class {
     }
     return result;
   }
-  static styled(text7, style) {
+  static styled(text7, style2) {
     const result = new RichText(text7);
-    result._stylize(style);
+    result._stylize(style2);
     return result;
   }
   /**
@@ -54168,11 +54168,11 @@ var RichText = class _RichText extends TextContent {
     });
     return result;
   }
-  append(content, style) {
-    return this.copy()._append(content, style);
+  append(content, style2) {
+    return this.copy()._append(content, style2);
   }
-  stylize(style, start, end) {
-    return this.copy()._stylize(style, start, end);
+  stylize(style2, start, end) {
+    return this.copy()._stylize(style2, start, end);
   }
   rstrip() {
     return this.copy()._rstrip();
@@ -54217,14 +54217,14 @@ var RichText = class _RichText extends TextContent {
   appendTokens(tokens) {
     return this.copy()._appendTokens(tokens);
   }
-  highlightRegex(pattern2, style) {
+  highlightRegex(pattern2, style2) {
     const text7 = this.copy();
-    text7._highlightRegex(pattern2, style);
+    text7._highlightRegex(pattern2, style2);
     return text7;
   }
-  highlightWords(words3, style, options) {
+  highlightWords(words3, style2, options) {
     const text7 = this.copy();
-    text7._highlightWords(words3, style, options);
+    text7._highlightWords(words3, style2, options);
     return text7;
   }
 };
@@ -54233,33 +54233,33 @@ var RichTextBuilder = class extends TextContent {
   finish() {
     return this.copy();
   }
-  append(content, style) {
-    return this._append(content, style);
+  append(content, style2) {
+    return this._append(content, style2);
   }
-  stylize(style, start, end) {
-    return this._stylize(style, start, end);
+  stylize(style2, start, end) {
+    return this._stylize(style2, start, end);
   }
-  highlightRegex(pattern2, style) {
-    return this._highlightRegex(pattern2, style);
+  highlightRegex(pattern2, style2) {
+    return this._highlightRegex(pattern2, style2);
   }
-  highlightWords(words3, style, options) {
-    return this._highlightWords(words3, style, options);
+  highlightWords(words3, style2, options) {
+    return this._highlightWords(words3, style2, options);
   }
 };
 var NEVER_FREE = () => false;
-function* placed2({ segments: line, free, orient }, maxWidth, style, justify) {
+function* placed2({ segments: line, free, orient }, maxWidth, style2, justify) {
   switch (justify) {
     case "center":
     case "right": {
       const body = Segment.adjustLineLength(line, Segment.getLineLength(line) - hangingWhitespace(line), void 0, false);
       const gap = Math.max(maxWidth - Segment.getLineLength(body), 0);
       const leftPad = justify === "center" ? Math.floor(gap / 2) : gap;
-      yield* padded(orient(body), free, leftPad, gap - leftPad, style);
+      yield* padded(orient(body), free, leftPad, gap - leftPad, style2);
       break;
     }
     case "left": {
       const row = orient(line);
-      yield* padded(row, free, 0, Math.max(maxWidth - Segment.getLineLength(row), 0), style);
+      yield* padded(row, free, 0, Math.max(maxWidth - Segment.getLineLength(row), 0), style2);
       break;
     }
     default:
@@ -54283,28 +54283,28 @@ function spanFree(segments, covered) {
     return !covered[lo];
   };
 }
-function* padded(drawn, free, left, right, style) {
+function* padded(drawn, free, left, right, style2) {
   if (left + right === 0)
     return yield* drawn;
   const line = drawn.filter((segment) => segment.text !== "");
   const pad = (cells) => " ".repeat(cells);
   const width = Segment.getLineLength(line);
   if (width === 0)
-    return yield new Segment(pad(left + right), style);
+    return yield new Segment(pad(left + right), style2);
   const last2 = line.length - 1;
   const head2 = left > 0 && line[0].cellLength > 0 && free(0);
   const tail = right > 0 && line[last2].cellLength > 0 && free(width - 1);
   const from = head2 ? 1 : 0;
   const to2 = tail ? last2 : last2 + 1;
   if (from > to2) {
-    yield new Segment(pad(left) + line[0].text + pad(right), style);
+    yield new Segment(pad(left) + line[0].text + pad(right), style2);
     return;
   }
   if (left > 0)
-    yield new Segment(pad(left) + (head2 ? line[0].text : ""), style);
+    yield new Segment(pad(left) + (head2 ? line[0].text : ""), style2);
   yield* line.slice(from, to2);
   if (right > 0)
-    yield new Segment((tail ? line[last2].text : "") + pad(right), style);
+    yield new Segment((tail ? line[last2].text : "") + pad(right), style2);
 }
 var INHERIT = /* @__PURE__ */ Symbol("inherit");
 function drawRow(row, layout, options) {
@@ -54320,8 +54320,8 @@ function unplaced(drawn, width) {
   return Segment.stamped(drawn, { width, length: Segment.getLineLength(drawn) });
 }
 function padOf({ justify, base }) {
-  const style = base.isNull ? void 0 : base;
-  return justify === "default" || justify === "full" ? { style: void 0, joins: style === void 0 } : { style, joins: true };
+  const style2 = base.isNull ? void 0 : base;
+  return justify === "default" || justify === "full" ? { style: void 0, joins: style2 === void 0 } : { style: style2, joins: true };
 }
 function edgeOf(justify, level) {
   const rightToLeft = level === 1;
@@ -54461,7 +54461,7 @@ function filled(draft, maxWidth, base, options) {
   });
   const styleAt = (offset) => {
     const at = clusterStart(draft.text, asCodeUnit(offset));
-    return draft.spans.reduce((style, span) => span.start <= at && at < span.end ? style.add(resolveStyle(options, span.style)) : style, base);
+    return draft.spans.reduce((style2, span) => span.start <= at && at < span.end ? style2.add(resolveStyle(options, span.style)) : style2, base);
   };
   let result = spliced(draft, end, draft.text.length, "", INHERIT);
   for (let gap = gaps - 1; gap >= 0; gap -= 1) {
@@ -54486,13 +54486,13 @@ function drawnSegments(draft, base, options) {
   const styles = boundaries.slice(0, -1).map(() => base);
   const covered = styles.map(() => false);
   for (const span of spans) {
-    const style = resolveStyle(options, span.style);
+    const style2 = resolveStyle(options, span.style);
     for (let piece = pieceAt.get(span.start); boundaries[piece] < span.end; piece++) {
-      styles[piece] = styles[piece].add(style);
+      styles[piece] = styles[piece].add(style2);
       covered[piece] = true;
     }
   }
-  const segments = styles.map((style, piece) => new Segment(text7.slice(boundaries[piece], boundaries[piece + 1]), style.isNull ? void 0 : style));
+  const segments = styles.map((style2, piece) => new Segment(text7.slice(boundaries[piece], boundaries[piece + 1]), style2.isNull ? void 0 : style2));
   return { segments, covered };
 }
 function clustered(draft) {
@@ -54577,8 +54577,8 @@ function* paintsIn(paint) {
 }
 var glyphsOf = (cell3) => typeof cell3.glyph === "string" ? [cell3.glyph] : cell3.glyph.oneOf;
 var pickGlyph = (cell3, part, index, at) => {
-  const glyphs = glyphsOf(cell3);
-  return glyphs[Math.floor(fnv1aUnit(`${part}:${index}:${at}`) * glyphs.length)];
+  const glyphs2 = glyphsOf(cell3);
+  return glyphs2[Math.floor(fnv1aUnit(`${part}:${index}:${at}`) * glyphs2.length)];
 };
 var cellWidth = (cell3) => cellLen(glyphsOf(cell3)[0] ?? "");
 function parsePaint(raw, absent2, refuse4) {
@@ -54611,15 +54611,15 @@ function parseCell(cell3, form, part, refuse4) {
   }
   if (cell3.fg === "ground" && cell3.bg === "ground")
     refuse4("has ground on both sides");
-  const glyphs = glyphsOf(cell3);
-  if (glyphs.length === 0)
+  const glyphs2 = glyphsOf(cell3);
+  if (glyphs2.length === 0)
     refuse4("has an empty oneOf");
-  if (glyphs.some((glyph2) => cellLen(glyph2) !== cellWidth(cell3)))
+  if (glyphs2.some((glyph2) => cellLen(glyph2) !== cellWidth(cell3)))
     refuse4("has oneOf members of different widths");
-  if (form === "ascii" && !glyphs.every(isAscii))
+  if (form === "ascii" && !glyphs2.every(isAscii))
     refuse4("is not ASCII");
   return Object.freeze({
-    glyph: typeof cell3.glyph === "string" ? cell3.glyph : Object.freeze({ oneOf: Object.freeze([...glyphs]) }),
+    glyph: typeof cell3.glyph === "string" ? cell3.glyph : Object.freeze({ oneOf: Object.freeze([...glyphs2]) }),
     fg: parseColor(cell3.fg, ABSENT2[part], refuse4),
     bg: parseColor(cell3.bg, ABSENT2[part], refuse4)
   });
@@ -54771,7 +54771,7 @@ var JoinedCell = class _JoinedCell {
    * while an effect moves only the lettering beside it, and its lift is not
    * walked again for a frame that cannot change it.
    */
-  rederived(moves, style, depth) {
+  rederived(moves, style2, depth) {
     const reaches = (side) => moves[side]?.color !== void 0 && this.parts[side].has("fg") || moves[side]?.bgcolor !== void 0 && this.parts[side].has("bg");
     if (!reaches("left") && !reaches("right"))
       return void 0;
@@ -54779,7 +54779,7 @@ var JoinedCell = class _JoinedCell {
     const edges2 = { left: moved2(this.edges.left, moves.left), right: moved2(this.edges.right, moves.right) };
     const next3 = new _JoinedCell(this.cell, this.parts, this.neighbours, edges2, { ...this.options, colorSystem: depth });
     const restamp2 = (level) => ({ ...level, owner: level.owner === this ? next3 : level.owner, inner: level.inner && restamp2(level.inner) });
-    return { colors: next3.style, style: style.withAnchor(style.anchor && restamp2(style.anchor)) };
+    return { colors: next3.style, style: style2.withAnchor(style2.anchor && restamp2(style2.anchor)) };
   }
 };
 function joinedCell(anchor) {
@@ -54854,7 +54854,7 @@ function prism(glyph) {
 }
 var parted = (between) => ({ seam: [TAIL, ...between, LEAD] });
 var midpoint = (glyph, fg) => ({ seam: [{ glyph, fg, bg: HALF }] });
-var torn = (glyphs) => midpoint({ oneOf: glyphs }, LEFT_BG);
+var torn = (glyphs2) => midpoint({ oneOf: glyphs2 }, LEFT_BG);
 var PLAIN = { seam: [{ glyph: " | ", fg: { role: "strip.separator" }, bg: GROUND2 }] };
 var SPACE = { glyph: " ", fg: LEFT_FG, bg: GROUND2 };
 var rail = (glyph) => ({ glyph, fg: { role: "strip.rail" }, bg: GROUND2 });
@@ -55032,7 +55032,7 @@ function shapedRightToLeft(run2) {
         return RIGHT_TO_LEFT_SCRIPT.test(character);
   return false;
 }
-var faceOf = (style) => `${style?.bold === true}${style?.italic === true}`;
+var faceOf = (style2) => `${style2?.bold === true}${style2?.italic === true}`;
 function shownAsLaid(run2) {
   if (!shapedRightToLeft(run2))
     return run2;
@@ -55049,8 +55049,8 @@ function shownAsLaid(run2) {
   const turned = [];
   let cell3 = 0;
   for (const cluster of clusters.reverse()) {
-    const { style, source: source2 } = cells[cell3] ?? owners[owners.length - 1];
-    turned.push({ text: mirroredCluster(cluster), style, source: source2 });
+    const { style: style2, source: source2 } = cells[cell3] ?? owners[owners.length - 1];
+    turned.push({ text: mirroredCluster(cluster), style: style2, source: source2 });
     cell3 += cellLen(cluster);
   }
   return shapedRightToLeft(turned) ? turned : run2;
@@ -55138,18 +55138,18 @@ function* contained(segments, order3) {
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/render.js
 function shownOn(segment, destination) {
-  const style = destination.reducedMotion ? segment.style?.reduced() : segment.style;
-  return style === segment.style ? segment : new Segment(segment.text, style, segment.control);
+  const style2 = destination.reducedMotion ? segment.style?.reduced() : segment.style;
+  return style2 === segment.style ? segment : new Segment(segment.text, style2, segment.control);
 }
 function encoded(segment, destination) {
   if (segment.isControl)
     return "";
-  const { text: text7, style } = shownOn(segment, destination);
-  if (text7.length === 0 || style === void 0)
+  const { text: text7, style: style2 } = shownOn(segment, destination);
+  if (text7.length === 0 || style2 === void 0)
     return text7;
-  const codes = destination.colorSystem === null ? "" : style.toSgrCodes(destination.colorSystem, destination.underlines);
+  const codes = destination.colorSystem === null ? "" : style2.toSgrCodes(destination.colorSystem, destination.underlines);
   const styled = codes.length > 0 ? `\x1B[${codes}m${text7}\x1B[0m` : text7;
-  const link = destination.hyperlinks ? style.link : void 0;
+  const link = destination.hyperlinks ? style2.link : void 0;
   return link === void 0 ? styled : `${osc8Open(link)}${styled}${OSC8_CLOSE}`;
 }
 function segmentsToString(segments, destination) {
@@ -55422,7 +55422,7 @@ function tokenOf(lexeme) {
 }
 function adding(options) {
   const added = new Style(options);
-  return (style) => style.add(added);
+  return (style2) => style2.add(added);
 }
 function next(rest3) {
   const step4 = rest3.next();
@@ -55457,11 +55457,11 @@ var SGR_OPS = new Map([
   [27, adding({ reverse: false })],
   [28, adding({ conceal: false })],
   [29, adding({ strike: false })],
-  [38, (style, rest3) => style.add(new Style({ color: extendedColor(rest3) }))],
+  [38, (style2, rest3) => style2.add(new Style({ color: extendedColor(rest3) }))],
   [39, adding({ color: ColorSpec.default() })],
-  [48, (style, rest3) => style.add(new Style({ bgcolor: extendedColor(rest3) }))],
+  [48, (style2, rest3) => style2.add(new Style({ bgcolor: extendedColor(rest3) }))],
   [49, adding({ bgcolor: ColorSpec.default() })],
-  [58, (style, rest3) => style.add(new Style({ underlineColor: extendedColor(rest3) }))],
+  [58, (style2, rest3) => style2.add(new Style({ underlineColor: extendedColor(rest3) }))],
   // 59 is the glyph's color again, which the default color stands for.
   [59, adding({ underlineColor: ColorSpec.default() })],
   [54, adding({ frame: false, encircle: false })],
@@ -55473,7 +55473,7 @@ var SGR_OPS = new Map([
     [100 + n, adding({ bgcolor: ColorSpec.fromAnsi(n + 8) })]
   ]).flat()
 ]);
-var identity = (style) => style;
+var identity = (style2) => style2;
 var parameter = (code) => Math.min(255, Number(code));
 function colorArguments([kind = "", ...args]) {
   let end = args.length;
@@ -55494,7 +55494,7 @@ function subCode(code, subs) {
   const underline = UNDERLINE_SUBS.get(parameter(subs[0] ?? ""));
   return underline === void 0 ? void 0 : [adding({ underline }), []];
 }
-function applySgr(style, params) {
+function applySgr(style2, params) {
   const groups = params.split(";").map((group) => group.split(":"));
   let at = 0;
   const plain = () => {
@@ -55505,7 +55505,7 @@ function applySgr(style, params) {
     return { done: false, value: parameter(group[0]) };
   };
   const rest3 = { next: plain };
-  let result = style;
+  let result = style2;
   while (at < groups.length) {
     const [code = "", ...subs] = groups[at++];
     if (subs.length === 0) {
@@ -55533,7 +55533,7 @@ function splitWide(cells, column) {
   for (let at = lead; at === lead || cells[at]?.[0] === ""; at += 1)
     cells[at] = BLANK;
 }
-function draw(cells, column, cluster, style) {
+function draw(cells, column, cluster, style2) {
   while (cells.length < column)
     cells.push(BLANK);
   const width = cluster === "	" ? TAB_STOP - (column - 1) % TAB_STOP : cellLen(cluster);
@@ -55549,10 +55549,10 @@ function draw(cells, column, cluster, style) {
   }
   splitWide(cells, column);
   splitWide(cells, column + width);
-  cells[column] = [cells[0][0] + cluster, style];
+  cells[column] = [cells[0][0] + cluster, style2];
   cells[0] = ORIGIN;
   for (let at = 1; at < width; at += 1)
-    cells[column + at] = ["", style];
+    cells[column + at] = ["", style2];
   return width;
 }
 function erase(cells, column, mode) {
@@ -55596,8 +55596,8 @@ var CHARSETS = {
 };
 var charsetOf = (final) => Object.hasOwn(CHARSETS, final) ? final : "B";
 function drawnIn(charset, text7) {
-  const glyphs = CHARSETS[charset];
-  return glyphs.size === 0 ? text7 : text7.replace(/[\x21-\x7e]/g, (ascii2) => glyphs.get(ascii2) ?? ascii2);
+  const glyphs2 = CHARSETS[charset];
+  return glyphs2.size === 0 ? text7 : text7.replace(/[\x21-\x7e]/g, (ascii2) => glyphs2.get(ascii2) ?? ascii2);
 }
 var DEFAULT_WIDTH = 80;
 var DEFAULT_RENDITION = { sgr: NULL_STYLE, sets: ["B", "B"], shifted: 0 };
@@ -55655,16 +55655,16 @@ function drawLine(stream, line, start) {
     last2 = void 0;
     switch (token.kind) {
       case "text": {
-        const style = stream.sgr.withLink(stream.link);
+        const style2 = stream.sgr.withLink(stream.link);
         const text7 = drawnIn(stream.sets[stream.shifted], token.text);
         const clusters = graphemes(text7);
         for (const cluster of clusters)
-          column += draw(cells, column, cluster, style);
+          column += draw(cells, column, cluster, style2);
         const final = clusters.at(-1);
         if (clusters.length === 1 && preceding !== void 0 && cellLen(final) === 0 && graphemes(preceding[0] + final).length === 1) {
           last2 = [preceding[0] + final, preceding[1]];
         } else if (repeatable(final))
-          last2 = [final, style];
+          last2 = [final, style2];
         break;
       }
       case "repeat": {
@@ -55758,12 +55758,12 @@ function drawLine(stream, line, start) {
 }
 function assembled(cells) {
   const runs = [];
-  for (const [char, style] of cells.filter(([char2]) => char2 !== "")) {
+  for (const [char, style2] of cells.filter(([char2]) => char2 !== "")) {
     const run2 = runs.at(-1);
-    if (run2?.[1].equals(style))
+    if (run2?.[1].equals(style2))
       run2[0] += char;
     else
-      runs.push([char, style]);
+      runs.push([char, style2]);
   }
   return RichText.assemble(runs);
 }
@@ -55852,9 +55852,9 @@ function retainedLayout(element, options) {
         live = true;
         options.declare?.(declaration);
       }),
-      onStyleError: options.onStyleError && ((error, style) => {
+      onStyleError: options.onStyleError && ((error, style2) => {
         live = true;
-        options.onStyleError?.(error, style);
+        options.onStyleError?.(error, style2);
       })
     });
     const cells = { validFrom: Segment.validFrom(segments), validUntil: Segment.validUntil(segments) };
@@ -55918,8 +55918,8 @@ var Recolored = class {
       const walked = walk(looked);
       const neighbours = neighboursOf(walked, depth, terminal);
       const drawn = measured2(looked, () => ({ walked, neighbours }), depth, terminal, this.key);
-      const anyCell = walked.some(({ glyphs }) => glyphs.some(({ cell: cell3 }) => cell3 !== void 0));
-      const handedCells = walked.map(({ glyphs, look }) => glyphs.map(({ cell: cell3, width }) => cell3 && look ? handed(listedCell(cell3, width, look.pair, look.seam), this.key) : void 0));
+      const anyCell = walked.some(({ glyphs: glyphs2 }) => glyphs2.some(({ cell: cell3 }) => cell3 !== void 0));
+      const handedCells = walked.map(({ glyphs: glyphs2, look }) => glyphs2.map(({ cell: cell3, width }) => cell3 && look ? handed(listedCell(cell3, width, look.pair, look.seam), this.key) : void 0));
       return { walked, neighbours, drawn, anyCell, handedCells };
     });
     const shown = shownAt(this.effect(prepared.drawn), this._t, options);
@@ -55942,7 +55942,7 @@ var Recolored = class {
         throw new Error(`a join cell's neighbour at segment ${segment} was read as painted, and is not`);
       return onScreen(drawing2.painted[glyph], look.pair.reverse);
     };
-    for (const [i, { look, glyphs }] of walked.entries()) {
+    for (const [i, { look, glyphs: glyphs2 }] of walked.entries()) {
       const segment = current[i];
       const drawing2 = drawings[i];
       const sides = neighbours.get(i);
@@ -55951,14 +55951,14 @@ var Recolored = class {
       else if ("joined" in drawing2)
         yield sides === void 0 ? segment : this._rejoined(segment, look, drawing2.joined, sides, painted, frame2, drawn);
       else
-        yield* this._repainted(segment, look, glyphs, drawing2.painted, drawn);
+        yield* this._repainted(segment, look, glyphs2, drawing2.painted, drawn);
     }
   }
   /** `segment`'s cells drawn in the looks the effect painted them. */
-  *_repainted(segment, look, glyphs, moved2, drawn) {
+  *_repainted(segment, look, glyphs2, moved2, drawn) {
     const { style: base, wire, slots, pair, attributes } = look;
     const runs = [];
-    for (const [k, { glyph, width }] of glyphs.entries()) {
+    for (const [k, { glyph, width }] of glyphs2.entries()) {
       const now3 = moved2[k];
       const colors = onScreen(now3, pair.reverse);
       const last2 = runs[runs.length - 1];
@@ -55979,8 +55979,8 @@ var Recolored = class {
     for (const run2 of runs) {
       const placed3 = base.shiftedBy(offset);
       const shifted = sameAttributes(run2.attributes, attributes) ? placed3 : placed3.withAttributes(cellAttributes(run2.attributes));
-      const style = writesAlike(run2.drawn, wire) ? shifted : repainted(shifted, run2.drawn, wire);
-      yield new Segment(run2.text, style);
+      const style2 = writesAlike(run2.drawn, wire) ? shifted : repainted(shifted, run2.drawn, wire);
+      yield new Segment(run2.text, style2);
       offset += run2.cells;
     }
   }
@@ -56018,7 +56018,7 @@ var Recolored = class {
     const rederived = joined2.rederived({ left: moveOf("left"), right: moveOf("right") }, look.style, depth);
     if (rederived === void 0)
       return segment;
-    const { colors, style } = rederived;
+    const { colors, style: style2 } = rederived;
     const was = joined2.style;
     const drawn = colors.drawnColors(depth);
     const { wire, slots } = look;
@@ -56034,7 +56034,7 @@ var Recolored = class {
       color: written2(colors.color, was.color, wire.color, drawn.color, rounded.color),
       bgcolor: written2(colors.bgcolor, was.bgcolor, wire.bgcolor, drawn.bgcolor, rounded.bgcolor)
     };
-    return new Segment(segment.text, writesAlike(writes2, wire) ? style : repainted(style, writes2, wire));
+    return new Segment(segment.text, writesAlike(writes2, wire) ? style2 : repainted(style2, writes2, wire));
   }
   measure(options) {
     return Measurement.get(options, this.renderable);
@@ -56114,12 +56114,12 @@ function looks(segments, depth, terminal) {
   return [...segments].map((segment) => {
     if (segment.isControl)
       return { segment, look: void 0 };
-    const style = segment.style ?? Style.null();
-    const wire = style.drawnColors(depth);
+    const style2 = segment.style ?? Style.null();
+    const wire = style2.drawnColors(depth);
     const slots = { fg: (wire.color ?? DEFAULT).getTruecolor(terminal, true), bg: (wire.bgcolor ?? DEFAULT).getTruecolor(terminal, false) };
-    const reverse3 = style.reverse === true;
+    const reverse3 = style2.reverse === true;
     const own2 = onScreen({ fg: wire.color?.isDefault ?? true, bg: wire.bgcolor?.isDefault ?? true }, reverse3);
-    return { segment, look: { style, wire, slots, pair: { ...onScreen(slots, reverse3), terminal: own2, reverse: reverse3 }, attributes: cellAttributes(style), seam: drawnBy(style.anchor, JOIN) } };
+    return { segment, look: { style: style2, wire, slots, pair: { ...onScreen(slots, reverse3), terminal: own2, reverse: reverse3 }, attributes: cellAttributes(style2), seam: drawnBy(style2.anchor, JOIN) } };
   });
 }
 function walkGlyphs(segments) {
@@ -56151,10 +56151,10 @@ function neighboursOf(walked, depth, terminal) {
   let rows;
   const index = () => {
     const byRow = /* @__PURE__ */ new Map();
-    walked.forEach(({ look, glyphs }, segment) => {
+    walked.forEach(({ look, glyphs: glyphs2 }, segment) => {
       if (look === void 0 || joinedCell(look.style.anchor)?.follows === true)
         return;
-      glyphs.forEach(({ cell: cell3 }, glyph) => {
+      glyphs2.forEach(({ cell: cell3 }, glyph) => {
         if (cell3 === void 0)
           return;
         const row = byRow.get(cell3.row) ?? [];
@@ -56172,11 +56172,11 @@ function neighboursOf(walked, depth, terminal) {
     return found3?.seen;
   };
   const neighbours = /* @__PURE__ */ new Map();
-  walked.forEach(({ look, glyphs }, segment) => {
+  walked.forEach(({ look, glyphs: glyphs2 }, segment) => {
     const joined2 = look === void 0 ? void 0 : joinedCell(look.style.anchor);
     if (look === void 0 || joined2?.follows !== true)
       return;
-    const placed3 = glyphs.flatMap(({ cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: cell3, width }]);
+    const placed3 = glyphs2.flatMap(({ cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: cell3, width }]);
     const first2 = placed3[0];
     if (first2 === void 0)
       return;
@@ -56201,19 +56201,19 @@ function neighboursOf(walked, depth, terminal) {
   });
   return neighbours;
 }
-function drawsLines(style) {
-  return Boolean(style.underline) || [style.strike, style.overline, style.frame, style.encircle].some((on2) => on2 === true);
+function drawsLines(style2) {
+  return Boolean(style2.underline) || [style2.strike, style2.overline, style2.frame, style2.encircle].some((on2) => on2 === true);
 }
 function measured2(looked, frame2, depth, terminal, key) {
   const ground = terminal.backgroundColor.hex;
   let everything;
   const list4 = () => {
     const { walked, neighbours } = frame2();
-    return walked.flatMap(({ look, glyphs }, segment) => {
+    return walked.flatMap(({ look, glyphs: glyphs2 }, segment) => {
       if (look === void 0)
         return [];
       const blankShows = look.pair.bg.hex !== ground || drawsLines(look.style);
-      const own3 = glyphs.flatMap(({ glyph, cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: listedCell(cell3, width, look.pair, look.seam), shows: inked(glyph) || blankShows }]);
+      const own3 = glyphs2.flatMap(({ glyph, cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: listedCell(cell3, width, look.pair, look.seam), shows: inked(glyph) || blankShows }]);
       const sides = neighbours.get(segment);
       const unseen = sides === void 0 ? [] : [sides.left, sides.right].flatMap((side) => side !== null && "unseen" in side ? [{ cell: side.unseen.cell, shows: false }] : []);
       return [...own3, ...unseen];
@@ -56260,10 +56260,10 @@ function movedSpecs(from, to2, depth, terminal) {
   return { fg: ColorSpec.matchMove(from.fg, glyph, depth, terminal, true), bg: ColorSpec.matchMove(from.bg, ground, depth, terminal, false) };
 }
 var GLYPH_UNDERLINE = new Style({ underlineColor: ColorSpec.default() });
-function repainted(style, writes2, wire) {
-  const moved2 = style.add(Style.fromColor(writes2.color, writes2.bgcolor));
-  const ink = style.reverse === true ? slotWritesAlike(writes2.bgcolor, wire.bgcolor, false) : slotWritesAlike(writes2.color, wire.color, true);
-  return style.underlineColor === void 0 || ink ? moved2 : moved2.add(GLYPH_UNDERLINE);
+function repainted(style2, writes2, wire) {
+  const moved2 = style2.add(Style.fromColor(writes2.color, writes2.bgcolor));
+  const ink = style2.reverse === true ? slotWritesAlike(writes2.bgcolor, wire.bgcolor, false) : slotWritesAlike(writes2.color, wire.color, true);
+  return style2.underlineColor === void 0 || ink ? moved2 : moved2.add(GLYPH_UNDERLINE);
 }
 function writesAlike(a, b) {
   return slotWritesAlike(a.color, b.color, true) && slotWritesAlike(a.bgcolor, b.bgcolor, false);
@@ -57439,11 +57439,11 @@ init_globals();
 var glyphDrawings = new DrawingMemo();
 function placeGlyphs(segments, key) {
   let index = 0;
-  const placed3 = walkGlyphs(segments).map((glyphs) => glyphs.map(({ glyph, cell: cell3 }) => ({ glyph, cell: cell3 && { ...cell3, glyph, index: index++, seed: cellSeed(key, cell3.row, cell3.col) } })));
-  return { placed: placed3, cells: placed3.flatMap((glyphs) => glyphs.flatMap(({ cell: cell3 }) => cell3 === void 0 ? [] : [cell3])) };
+  const placed3 = walkGlyphs(segments).map((glyphs2) => glyphs2.map(({ glyph, cell: cell3 }) => ({ glyph, cell: cell3 && { ...cell3, glyph, index: index++, seed: cellSeed(key, cell3.row, cell3.col) } })));
+  return { placed: placed3, cells: placed3.flatMap((glyphs2) => glyphs2.flatMap(({ cell: cell3 }) => cell3 === void 0 ? [] : [cell3])) };
 }
 function showGlyphs(placed3, frame2, effect) {
-  const shown = placed3.map((glyphs) => glyphs.map(({ glyph, cell: cell3 }) => cell3 === void 0 ? glyph : shows(frame2, cell3)));
+  const shown = placed3.map((glyphs2) => glyphs2.map(({ glyph, cell: cell3 }) => cell3 === void 0 ? glyph : shows(frame2, cell3)));
   standsApart(placed3.flat(), shown.flat(), seamCounts.get(effect, () => new Memo()));
   return shown;
 }
@@ -57451,15 +57451,15 @@ function reglyphText(text7, effect, options) {
   const { placed: placed3, cells } = placeGlyphs([new Segment(text7.plain)], options.key);
   return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame2) => rewritten2(text7, placed3[0], showGlyphs(placed3, frame2, effect)[0]));
 }
-function rewritten2(text7, glyphs, shown) {
-  if (shown.every((s, i) => s === glyphs[i].glyph))
+function rewritten2(text7, glyphs2, shown) {
+  if (shown.every((s, i) => s === glyphs2[i].glyph))
     return text7;
   const plain = shown.join("");
-  if (shown.every((s, i) => s.length === glyphs[i].glyph.length))
+  if (shown.every((s, i) => s.length === glyphs2[i].glyph.length))
     return text7.withPlain(plain);
   const from = [0];
   const to2 = [0];
-  glyphs.forEach(({ glyph }, i) => {
+  glyphs2.forEach(({ glyph }, i) => {
     from.push(from[i] + glyph.length);
     to2.push(to2[i] + shown[i].length);
   });
@@ -57472,7 +57472,7 @@ function rewritten2(text7, glyphs, shown) {
       else
         end = mid;
     }
-    return i === glyphs.length ? to2[i] : to2[i] + Math.min(offset - from[i], shown[i].length);
+    return i === glyphs2.length ? to2[i] : to2[i] + Math.min(offset - from[i], shown[i].length);
   };
   const result = text7.blankCopy(plain).toBuilder();
   for (const span of text7.spans)
@@ -57630,12 +57630,12 @@ function caseWave({ step: step4, width }, z) {
 }
 function particles(spec, z) {
   const oneCell = (set2) => {
-    const glyphs2 = graphemes(set2);
-    if (glyphs2.length === 0 || glyphs2.some((glyph) => cellLen(glyph) !== 1))
+    const glyphs3 = graphemes(set2);
+    if (glyphs3.length === 0 || glyphs3.some((glyph) => cellLen(glyph) !== 1))
       throw new RangeError(`particles needs one-cell glyphs, got ${JSON.stringify(set2)}`);
-    return glyphs2;
+    return glyphs3;
   };
-  const [glyphs, ascii2] = [oneCell(spec.glyphs), oneCell(spec.ascii)];
+  const [glyphs2, ascii2] = [oneCell(spec.glyphs), oneCell(spec.ascii)];
   if (!isAscii(spec.ascii))
     throw new RangeError(`particles ascii must be ASCII, got ${JSON.stringify(spec.ascii)}`);
   if (!(spec.density >= 0 && spec.density <= 1))
@@ -57648,7 +57648,7 @@ function particles(spec, z) {
   requireZ("particles", z);
   const steps2 = stepped(spec.step);
   return ({ asciiOnly }) => {
-    const drawn = drawable({ asciiOnly }, glyphs, ascii2, (set2) => set2.join(""));
+    const drawn = drawable({ asciiOnly }, glyphs2, ascii2, (set2) => set2.join(""));
     return steps2((s) => {
       const life = Number.isFinite(spec.life) ? Math.floor(s / spec.life) : 0;
       const fallen = spec.drift * s;
@@ -60009,7 +60009,7 @@ var SOURCE_PATH_JSON = {
 function isCheckoutForm(value) {
   return isPlainObject(value) && Object.keys(value).length === 1 && typeof value.checkout === "string";
 }
-function parseSourcePath(ctx, at, label2, value) {
+function parseSourcePath(ctx, at, label3, value) {
   if (typeof value === "string") return value;
   if (isCheckoutForm(value)) {
     const rel = value.checkout;
@@ -60017,13 +60017,13 @@ function parseSourcePath(ctx, at, label2, value) {
     return checkout === null ? reject(
       ctx,
       `${at}.checkout`,
-      `${label2}.checkout "${rel}" ${CHECKOUT_PATH_RULE}`
+      `${label3}.checkout "${rel}" ${CHECKOUT_PATH_RULE}`
     ) : { checkout };
   }
   return reject(
     ctx,
     at,
-    `${label2} must be a path string, or { checkout: "<path>" } relative to the root of the session's checkout; got ${describeValue2(value)}`
+    `${label3} must be a path string, or { checkout: "<path>" } relative to the root of the session's checkout; got ${describeValue2(value)}`
   );
 }
 function requireSourcePathSpec() {
@@ -60570,12 +60570,12 @@ var verbatimSelection = (spec) => ({
   ...spec,
   lift: (value) => ({ value })
 });
-var control = (label2, place, {
+var control = (label3, place, {
   line = 0,
   previews = [],
   unavailable: unavailable2
 } = {}) => ({
-  label: label2,
+  label: label3,
   place,
   line,
   previews,
@@ -68193,21 +68193,21 @@ var LinkProof = class {
     this.marker = MARKER + encodeURIComponent(JSON.stringify(this.target));
   }
 };
-function styleWithLink(style, link) {
-  if (typeof link === "string") return style.withLink(link);
+function styleWithLink(style2, link) {
+  if (typeof link === "string") return style2.withLink(link);
   const proof = new LinkProof(link);
-  return style.add(new Style({ link: proof.marker, meta: { [PROOF]: proof } }));
+  return style2.add(new Style({ link: proof.marker, meta: { [PROOF]: proof } }));
 }
-function linkFromStyle(style) {
-  const { link, meta } = style;
+function linkFromStyle(style2) {
+  const { link, meta } = style2;
   const proof = meta === void 0 ? void 0 : Reflect.get(meta, PROOF);
   if (proof instanceof LinkProof && proof.marker === link) return proof.target;
   return link?.startsWith(MARKER) ? void 0 : link;
 }
 function authoredLinks(funcs) {
   const link = funcs.link;
-  const style = funcs.style;
-  if (link === void 0 || style === void 0) {
+  const style2 = funcs.style;
+  if (link === void 0 || style2 === void 0) {
     throw new Error("rich-js is missing its link or style template binding");
   }
   const project = (binding, input, child, setsLink) => {
@@ -68239,14 +68239,62 @@ function authoredLinks(funcs) {
       fn: (url, child) => project(link, url, child, url !== "")
     },
     style: {
-      ...style,
-      fn: (spec, child) => project(style, spec, child, Style.parse(spec).link !== void 0)
+      ...style2,
+      fn: (spec, child) => project(style2, spec, child, Style.parse(spec).link !== void 0)
     }
   };
 }
 
 // src/render/strip.ts
 init_globals();
+
+// src/render/spinner.ts
+init_globals();
+var glyphs = ["\u280B", "\u2819", "\u2839", "\u2838", "\u283C", "\u2834", "\u2826", "\u2827", "\u2807", "\u280F"];
+var sequence = new FrameSequence(
+  glyphs.map((glyph) => ({
+    seconds: 1 / MOVING_FPS,
+    text: new RichText(glyph)
+  }))
+);
+var mark2 = "candybar.rendererSpinner";
+var style = Style.fromMeta({ [mark2]: true });
+var marked = (s) => s instanceof Style && s.meta?.[mark2] === true;
+var spinnerText = () => new RichText(glyphs[0], { style });
+var SpinnerStrip = class _SpinnerStrip {
+  constructor(content) {
+    this.content = content;
+  }
+  content;
+  static place(strip2, cells) {
+    const present = cells.some(
+      (cell3) => cell3.plain.includes(glyphs[0]) && (marked(cell3.style) || cell3.spans.some((span) => marked(span.style)))
+    );
+    return present ? new _SpinnerStrip(strip2) : strip2;
+  }
+  layoutSnapshot() {
+    return this.content.layoutSnapshot?.();
+  }
+  *render(options) {
+    const at = options.frame?.time ?? 0;
+    for (const part of this.content.render(options)) {
+      if (!marked(part.style) || !part.text.includes(glyphs[0])) {
+        yield part;
+        continue;
+      }
+      const validity = {
+        validFrom: sequence.validFrom(at),
+        validUntil: sequence.validUntil(at)
+      };
+      options.onValidity?.(validity);
+      yield new Segment(
+        part.text.replaceAll(glyphs[0], sequence.at(at).plain),
+        part.style.add(new Style({ validity })),
+        part.control
+      );
+    }
+  }
+};
 
 // src/render/rich-theme.ts
 init_globals();
@@ -68258,8 +68306,8 @@ var RENDER_THEME = new Theme({
   "strip.separator": "default",
   "strip.rail": "default"
 });
-function resolvedStyle(style) {
-  return RENDER_THEME.resolve(style);
+function resolvedStyle(style2) {
+  return RENDER_THEME.resolve(style2);
 }
 
 // src/render/effect.ts
@@ -72901,22 +72949,22 @@ function drawnColor2(spec) {
 var ATTRIBUTES = Object.keys(new Style().attributes).filter(
   (name) => name !== "underline"
 );
-function lookOf(style, depth) {
-  const { color, bgcolor, underlineColor } = style.drawnColors(depth);
-  const attrs = ATTRIBUTES.filter((name) => style[name] === true);
+function lookOf(style2, depth) {
+  const { color, bgcolor, underlineColor } = style2.drawnColors(depth);
+  const attrs = ATTRIBUTES.filter((name) => style2[name] === true);
   return {
     ...color !== void 0 && { fg: drawnColor2(color) },
     ...bgcolor !== void 0 && { bg: drawnColor2(bgcolor) },
     ...attrs.length > 0 && { attrs },
-    ...style.underline && { underline: style.underline },
+    ...style2.underline && { underline: style2.underline },
     ...underlineColor && { underlineColor: drawnColor2(underlineColor) }
   };
 }
-function runOf2({ text: text7, style }, depth) {
-  const link = style === void 0 ? void 0 : linkFromStyle(style);
+function runOf2({ text: text7, style: style2 }, depth) {
+  const link = style2 === void 0 ? void 0 : linkFromStyle(style2);
   return {
     text: text7,
-    ...style !== void 0 && depth !== null && lookOf(style, depth),
+    ...style2 !== void 0 && depth !== null && lookOf(style2, depth),
     ...link !== void 0 && { link }
   };
 }
@@ -73067,26 +73115,52 @@ function drawStripCells(cells, options, motion = STILL3) {
 function prepareStrip(cells, options) {
   if (cells.length === 0) return null;
   const joiner = pickJoiner(options.endcaps, options.separator);
-  return Number.isFinite(lineWidth(options)) ? new FlexStrip([...cells], { separator: joiner }) : new Strip([...cells], joiner);
+  const strip2 = Number.isFinite(lineWidth(options)) ? new FlexStrip([...cells], { separator: joiner }) : new Strip([...cells], joiner);
+  return SpinnerStrip.place(strip2, cells);
 }
-function drawPreparedStrip(strip2, options, motion, retain = false) {
+function fitSpinner(strip2, options) {
+  let fitted2;
+  const layout = (time) => {
+    if (!fitted2 || time < fitted2.time || time >= fitted2.result.nextChange || !fitted2.current?.())
+      fitted2 = {
+        time,
+        result: drawSegments(strip2.content, { ...options, time }),
+        current: strip2.layoutSnapshot()
+      };
+    return fitted2.result;
+  };
+  const spinner = new SpinnerStrip({
+    layoutSnapshot: () => strip2.layoutSnapshot(),
+    render(options2) {
+      const time = options2.frame?.time ?? 0;
+      const result = layout(time);
+      options2.onValidity?.({ validFrom: time, validUntil: result.nextChange });
+      return result.segments;
+    }
+  });
+  return { spinner, layout };
+}
+function drawPreparedStrip(strip2, options, motion, retain = false, at) {
   if (!strip2) return { lines: [[]], nextChange: Infinity };
   const drawn = {
     colorSystem: options.colorCompatibility,
     ...Number.isFinite(lineWidth(options)) ? { width: options.width } : {}
   };
-  const placed3 = motion.kind === "moving" ? motion.wrap(strip2) : strip2;
-  const row = motion.kind === "moving" ? draw2(placed3, { ...drawn, time: motion.time }) : draw2(placed3, drawn);
+  const fitted2 = retain && strip2 instanceof SpinnerStrip ? fitSpinner(strip2, drawn) : void 0;
+  const source2 = fitted2?.spinner ?? strip2;
+  const placed3 = motion.kind === "moving" ? motion.wrap(source2) : source2;
+  const time = motion.kind === "moving" ? motion.time : strip2 instanceof SpinnerStrip ? at : void 0;
+  const row = draw2(placed3, { ...drawn, time });
   if (row.lines.length === 0) {
     throw new Error("drawStripCells: rich-js strip drew no line");
   }
-  if (retain && motion.kind === "moving")
+  if (retain && time !== void 0)
     return {
       ...row,
       // The underlying strip also carries holds from template fragments.
       // Its validity excludes the continuous effect placed around the strip.
-      layoutUntil: () => drawSegments(strip2, { ...drawn, time: motion.time }).nextChange,
-      resample: (at) => draw2(placed3, { ...drawn, time: at })
+      layoutUntil: () => (fitted2?.layout(time) ?? drawSegments(strip2, { ...drawn, time })).nextChange,
+      resample: (at2) => draw2(placed3, { ...drawn, time: at2 })
     };
   return row;
 }
@@ -73252,10 +73326,10 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
   const shown = list4[index - 1];
   const key = viewerKey(list4, index - 1);
   const colors = colorsOf(shown.severity);
-  const style = new Style({ bgcolor: colors.bg, color: colors.fg });
+  const style2 = new Style({ bgcolor: colors.bg, color: colors.fg });
   const text7 = (s, link) => new RichText(s, {
     end: "",
-    style: link ? styleWithLink(style, link) : style
+    style: link ? styleWithLink(style2, link) : style2
   });
   const control2 = (move, says) => actionTarget(
     [
@@ -73289,9 +73363,9 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
     scroll,
     tick: time.tick,
     leading: text7("").append(text7("\u2715", viewerLink(sessionId2, DIAGNOSTICS_CLOSED))).append(" " + shown.severity.glyph + " "),
-    button: (label2, to2, says) => to2 ? text7(label2, control2(to2, says)) : new RichText(label2, {
+    button: (label3, to2, says) => to2 ? text7(label3, control2(to2, says)) : new RichText(label3, {
       end: "",
-      style: style.add(new Style({ dim: true }))
+      style: style2.add(new Style({ dim: true }))
     }),
     extraControls: (compact2) => {
       const buttons = [];
@@ -73332,10 +73406,10 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
   };
 }
 function handoffRows(handoff, list4, sessionId2, geometry) {
-  const { label: label2, fg, bg, open: open2 } = diagnosticsProjection(list4);
-  const indicator = label2 === "" ? [] : [
+  const { label: label3, fg, bg, open: open2 } = diagnosticsProjection(list4);
+  const indicator = label3 === "" ? [] : [
     cell(
-      label2,
+      label3,
       styleWithLink(
         new Style({ bgcolor: bg, color: fg }),
         viewerLink(sessionId2, open2)
@@ -73360,7 +73434,7 @@ function viewerOptions(geometry) {
     colorCompatibility: geometry.colorCompatibility
   };
 }
-var cell = (word, style) => new RichText(`${word} `, { style, end: "", overflow: "ignore" });
+var cell = (word, style2) => new RichText(`${word} `, { style: style2, end: "", overflow: "ignore" });
 var drawnRows = (cells, opts) => drawStripCells(cells, opts).lines.map((runs) => ({
   kind: "diagnostic",
   runs
@@ -73880,13 +73954,13 @@ function controlDomainOf(domain2) {
   return "min" in domain2 ? domain2 : { from: domain2 };
 }
 function settingControl(decl, key, readVar2, name, listKey, projections) {
-  const label2 = escapeTemplateLiteral(decl.label);
+  const label3 = escapeTemplateLiteral(decl.label);
   const { domain: domain2 } = decl;
   const writes2 = (action2) => decl.unavailable === void 0 ? action2 : { ...action2, unavailable: decl.unavailable };
   if (domain2 === "bool") {
     return {
       kind: "inline",
-      template: `{{ action "${name}" "\u2611 ${label2}" "\u2610 ${label2}" }}`,
+      template: `{{ action "${name}" "\u2611 ${label3}" "\u2610 ${label3}" }}`,
       actions: { [name]: writes2({ set: key, cycle: [...BOOLEAN_MEMBERS] }) },
       variables: {}
     };
@@ -73903,10 +73977,10 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
       [open2]: disclosureCycleAction(listKey, name),
       [name]: writes2({ set: key, toggleMember: true })
     };
-    const box = (value, label3) => {
+    const box = (value, label4) => {
       const pick2 = `${name}.${value}`;
       actions[pick2] = writes2({ set: key, to: value });
-      return `{{ action "${pick2}" $checks.${label3} }}`;
+      return `{{ action "${pick2}" $checks.${label4} }}`;
     };
     const fixed2 = [
       ...inherit ? [box(inherit.value, "follow")] : [],
@@ -73915,7 +73989,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
     const parentRead = inherit ? projections?.get(inherit.key) ?? inherit.key : readVar2;
     return {
       kind: "picker",
-      template: `{{ action "${open2}" "${label2}" }}`,
+      template: `{{ action "${open2}" "${label3}" }}`,
       actions,
       variables: { [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED) },
       list: {
@@ -73932,7 +74006,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
       name,
       listKey,
       (n) => ({
-        template: `{{ carousel "${n.apply}" "${n.open}" "${label2}" }}`,
+        template: `{{ carousel "${n.apply}" "${n.open}" "${label3}" }}`,
         rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`]
       })
     );
@@ -73943,7 +74017,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
       name,
       listKey,
       (n) => ({
-        template: `{{ action "${n.open}" "${label2}" .${readVar2} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
+        template: `{{ action "${n.open}" "${label3}" .${readVar2} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
         rows: [
           `{{ swatches "${n.apply}" "${n.page}" }}`,
           `{{ themePreview "${n.apply}" }}`
@@ -73954,7 +74028,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
   const step4 = (by) => writes2({ set: key, min: domain2.min, max: domain2.max, by });
   return {
     kind: "inline",
-    template: `{{ action "${name}.down" "\u25C0" }} {{ "${label2}" }} {{ .${readVar2} }} {{ action "${name}.up" "\u25B6" }}`,
+    template: `{{ action "${name}.down" "\u25C0" }} {{ "${label3}" }} {{ .${readVar2} }} {{ action "${name}.up" "\u25B6" }}`,
     actions: {
       [`${name}.down`]: step4(-domain2.step),
       [`${name}.up`]: step4(domain2.step)
@@ -74996,18 +75070,18 @@ function parseSettingDecl(ctx, path36, raw) {
       );
     }
   }
-  const { label: label2 } = raw;
-  const labelOk = typeof label2 === "string" && label2.length > 0 && !/[\n\r]/.test(label2);
+  const { label: label3 } = raw;
+  const labelOk = typeof label3 === "string" && label3.length > 0 && !/[\n\r]/.test(label3);
   if (!labelOk) {
     issue(
       ctx,
       `${path36}.label`,
-      `a setting needs a one-line, non-empty "label" \u2014 the name its control shows, spliced into a synthesized template string \u2014 got ${describeValue2(label2)}`
+      `a setting needs a one-line, non-empty "label" \u2014 the name its control shows, spliced into a synthesized template string \u2014 got ${describeValue2(label3)}`
     );
   }
   const domain2 = parseDomain(ctx, `${path36}.domain`, raw.domain);
   if (!labelOk || domain2 === void 0) return void 0;
-  const decl = { label: label2, domain: domain2, default: raw.default };
+  const decl = { label: label3, domain: domain2, default: raw.default };
   if (!isSettingValue(raw.default) || !inSettingDomain(decl, raw.default)) {
     return issue(
       ctx,
@@ -75526,6 +75600,11 @@ var PAYLOAD_INPUTS = {
     kind: "input",
     path: drawingVar("by"),
     default: "request"
+  },
+  [drawingVar("surface")]: {
+    kind: "input",
+    path: drawingVar("surface"),
+    default: ""
   },
   [drawingVar("fps")]: {
     kind: "input",
@@ -78196,12 +78275,12 @@ var Marked = class Marked2 {
     };
     readCarrier = (result, into) => {
       if (!(result instanceof Marked2)) return result;
-      for (const mark2 of result.#marks) into.add(mark2);
+      for (const mark3 of result.#marks) into.add(mark3);
       return result.#value;
     };
   }
 };
-function marked(value, ...marks) {
+function marked2(value, ...marks) {
   return createMarked(value, marks);
 }
 function unionMarks(a, b) {
@@ -78704,11 +78783,11 @@ var Engine = class {
     const parts = [];
     const emit = (value, marks) => {
       parts.push(value);
-      for (const mark2 of marks) reads.add(mark2);
+      for (const mark3 of marks) reads.add(mark3);
     };
     const decided = (marks) => {
       ctx.decided(marks);
-      for (const mark2 of marks) reads.add(mark2);
+      for (const mark3 of marks) reads.add(mark3);
     };
     const dot = {
       value: data,
@@ -78793,7 +78872,7 @@ var Engine = class {
         }, inputs);
       }
     } finally {
-      for (const mark2 of inputs) reads.add(mark2);
+      for (const mark3 of inputs) reads.add(mark3);
     }
     for (const decl of pipe.decls) this.bind(scope, decl, pipe.isAssign, {
       value,
@@ -78902,12 +78981,12 @@ var Engine = class {
     const head2 = idents[0] ?? "$";
     const binding = lookupVar(scope, head2);
     if (binding === void 0) throw undefinedVariable(head2, pos, ctx);
-    for (const mark2 of binding.marks) reads.add(mark2);
+    for (const mark3 of binding.marks) reads.add(mark3);
     const tail = idents.slice(1);
     return tail.length === 0 ? binding.value : this.resolveFieldChain(binding.value, tail, pos, ctx);
   }
   readDot(scope, reads) {
-    for (const mark2 of scope.dot.marks) reads.add(mark2);
+    for (const mark3 of scope.dot.marks) reads.add(mark3);
     return scope.dot.value;
   }
   lift(value, pos, source2) {
@@ -82607,13 +82686,11 @@ var HELP = {
     HELP_ARTIFACTS
   )
 };
-var SPINNER = ["\u280B", "\u2819", "\u2839", "\u2838", "\u283C", "\u2834", "\u2826", "\u2827", "\u2807", "\u280F"];
+var LOCAL_WINDOW = `eq .${drawingVar("surface")} "window"`;
 var laneReadout = (lane) => {
   const feed2 = (field2) => `.${laneFeedVar(lane, field2)}`;
-  const spinner = SPINNER.map((glyph) => `${1 / MOVING_FPS} "${glyph}"`).join(
-    " "
-  );
-  return `{{ if ${feed2("subscribers")} }}{{ realtimeFrames ${spinner} }} {{ ${feed2("fps")} }} fps{{ if not ${feed2("shown")} }} \xB7 off screen{{ end }}{{ else }}no subscriber{{ end }}`;
+  const direct = lane === "window" ? `{{ if ${LOCAL_WINDOW} }}{{ rendererSpinner }} local display{{ else }}` : "";
+  return direct + `{{ if ${feed2("subscribers")} }}{{ rendererSpinner }} {{ ${feed2("fps")} }} fps{{ if not ${feed2("shown")} }} \xB7 off screen{{ end }}{{ else }}no subscriber{{ end }}` + (direct ? "{{ end }}" : "");
 };
 var rendererReadout = () => RENDERER_NAMES.map((name) => {
   const { lane } = RENDERERS[name];
@@ -82644,7 +82721,7 @@ var RATE_WIDTH = Math.max(
   POLLED.length,
   AT_MOST.length + String(MOVING_FPS).length + FPS_UNIT.length
 );
-var FRAME_RATE = `{{ if eq .${drawingVar("by")} "${"feed"}" }}{{ printf "%${RATE_WIDTH - FPS_UNIT.length}s" (printf "${AT_MOST}%d" (int .${drawingVar("fps")})) }}${FPS_UNIT}{{ else }}${POLLED.padStart(RATE_WIDTH)}{{ end }}`;
+var FRAME_RATE = `{{ if ${LOCAL_WINDOW} }}${"display".padStart(RATE_WIDTH)}{{ else if eq .${drawingVar("by")} "${"feed"}" }}{{ printf "%${RATE_WIDTH - FPS_UNIT.length}s" (printf "${AT_MOST}%d" (int .${drawingVar("fps")})) }}${FPS_UNIT}{{ else }}${POLLED.padStart(RATE_WIDTH)}{{ end }}`;
 var TRAIL = {
   [RENDERER_SETTING]: rendererReadout()
 };
@@ -83045,7 +83122,7 @@ function settingsArtifacts(doorGlyph) {
     };
   }
   artifacts.variables[TAB_KEY] = disclosureStateVar(TAB_KEY, DISCLOSURE_CLOSED);
-  for (const { member, label: label2 } of TABS) {
+  for (const { member, label: label3 } of TABS) {
     artifacts.actions[tabToggle(member)] = disclosureCycleAction(
       TAB_KEY,
       member
@@ -83058,8 +83135,8 @@ function settingsArtifacts(doorGlyph) {
       ...MENU_CONTROL_STYLE,
       template: `{{ ${disclosureTriggerCall(
         tabSeg(member),
-        display(label2),
-        display(`${DISCLOSURE_GLYPH_OPEN} ${label2}`)
+        display(label3),
+        display(`${DISCLOSURE_GLYPH_OPEN} ${label3}`)
       )} }}`
     };
   }
@@ -83393,8 +83470,8 @@ function configureParts(ctx, node, decls) {
 var LABEL_NS = `${EDIT_NS}label:`;
 function arrangedSegment(name) {
   if (name.startsWith(LABEL_NS)) {
-    const label2 = name.slice(LABEL_NS.length);
-    return label2.slice(label2.indexOf(":") + 1);
+    const label3 = name.slice(LABEL_NS.length);
+    return label3.slice(label3.indexOf(":") + 1);
   }
   return name.startsWith(EDIT_NS) ? void 0 : name;
 }
@@ -83461,7 +83538,7 @@ function fileLabel(file) {
 function insertedUnit(child, insertedBy, spliced2, ctx) {
   const decl = ctx.segments[child.name];
   const id2 = placementId(child);
-  const label2 = {
+  const label3 = {
     kind: "segment",
     // Keyed by the preset too: another preset may hold the same id as an
     // editable placement, whose label reads only the id. An id holds no
@@ -83476,7 +83553,7 @@ function insertedUnit(child, insertedBy, spliced2, ctx) {
     when: `{{ ${namesView(ctx.presetIdent)} }}`
   };
   return [
-    label2,
+    label3,
     {
       ...spliced2,
       when: inNamesView(ctx.presetIdent, "false", child.when ?? "true")
@@ -84425,9 +84502,11 @@ function buildScope(store) {
   return makeProxy(store, names, "");
 }
 var BAR_ROOT = /* @__PURE__ */ Symbol("Candybar template root");
+function isBarRoot(data) {
+  return typeof data === "object" && data !== null && BAR_ROOT in data;
+}
 function pluginContext(data, namespace) {
-  if (typeof data !== "object" || data === null || !(BAR_ROOT in data))
-    return data;
+  if (!isBarRoot(data)) return data;
   const [scope, plugin] = namespace.split(".");
   const plugins2 = Reflect.get(data, scope);
   return typeof plugins2 === "object" && plugins2 !== null && plugin in plugins2 ? { self: Reflect.get(plugins2, plugin) } : {};
@@ -84495,11 +84574,11 @@ init_globals();
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
 init_globals();
-function applyStyleToFragment(child, style) {
-  return styleOver(asFragment(child), style);
+function applyStyleToFragment(child, style2) {
+  return styleOver(asFragment(child), style2);
 }
-function styleOver(fragment, style) {
-  return fragment.withFormat({ style: layerStyle(fragment.style, style) });
+function styleOver(fragment, style2) {
+  return fragment.withFormat({ style: layerStyle(fragment.style, style2) });
 }
 function asFragment(child) {
   if (!(child instanceof RichText)) {
@@ -84509,9 +84588,9 @@ function asFragment(child) {
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
-function attrFunc(style) {
+function attrFunc(style2) {
   return {
-    fn: ((child) => applyStyleToFragment(child, style)),
+    fn: ((child) => applyStyleToFragment(child, style2)),
     argTypes: ["liftable"],
     arity: { kind: "exact" },
     returnType: "T"
@@ -84734,7 +84813,7 @@ function withAnimation(config, frame2, options = {}) {
   const drawn = (what, animation2, at) => {
     const t2 = finiteTime(what, at.time);
     const shown = shownAt(Timeline.run(timeline(), animation2), t2, at);
-    return marked(shown.value, new ValidityMark(validityOf(shown, t2), at));
+    return marked2(shown.value, new ValidityMark(validityOf(shown, t2), at));
   };
   const startedAt = (start, animation2) => Timeline.run(Timeline.play(start), animation2);
   const framesFunc = {
@@ -84785,11 +84864,11 @@ function withAnimation(config, frame2, options = {}) {
   if (taken2.length > 0) {
     throw new RangeError(`withAnimation registers ${taken2.join(", ")}, already in config.funcs`);
   }
-  const validityMarks = (marks) => [...marks].filter((mark2) => mark2 instanceof ValidityMark);
-  const stamped = (fragment, marks) => validityMarks(marks).reduce((stamp, mark2) => styleOver(stamp, stampValidity(mark2.validity)), fragment);
+  const validityMarks = (marks) => [...marks].filter((mark3) => mark3 instanceof ValidityMark);
+  const stamped = (fragment, marks) => validityMarks(marks).reduce((stamp, mark3) => styleOver(stamp, stampValidity(mark3.validity)), fragment);
   const told = (marks) => {
-    for (const mark2 of validityMarks(marks))
-      mark2.frame.onValidity?.(mark2.validity);
+    for (const mark3 of validityMarks(marks))
+      mark3.frame.onValidity?.(mark3.validity);
   };
   const emitted2 = config.emitted ?? ((fragment) => fragment);
   const decided = config.decided ?? (() => {
@@ -84821,6 +84900,40 @@ var FALLBACK_ERROR_STYLE = new Style({ color: "red", dim: true });
 // src/template-engine/funcs.ts
 init_globals();
 var import_path_browserify8 = __toESM(require_path_browserify(), 1);
+
+// src/config/commit-age.ts
+init_globals();
+var units = [
+  { seconds: 1, suffix: "s" },
+  { seconds: 60, suffix: "m" },
+  { seconds: 3600, suffix: "h" },
+  { seconds: 86400, suffix: "d" },
+  { seconds: 604800, suffix: "w" }
+];
+var ageUnitSeconds = (age) => units.findLast((unit) => unit.seconds <= age)?.seconds ?? 1;
+var formatCommitAge = units.map(({ seconds, suffix }, i) => {
+  const next3 = units[i + 1];
+  const condition = next3 ? (i ? "{{ else if lt . " : "{{ if lt . ") + next3.seconds + " }}" : "{{ else }}";
+  return condition + (i ? "{{ div . " + seconds + " }}" : "{{ . }}") + suffix;
+}).join("") + "{{ end }}";
+var commitSeconds = "{{ if gt .git.committedAt 0 }}{{ elapsedSeconds .git.committedAt }}{{ else }}0{{ end }}";
+var label = (age) => "{{ if .settings.age }}{{ $age := " + age + ' }}{{ if gt $age 0 }} \u25F7 {{ template "formatTimeSince" $age }}{{ end }}{{ end }}';
+var commitAgeLabel = label(".git.timeSinceCommit");
+var compiled = /* @__PURE__ */ new WeakMap();
+function commitAgeHelpers(config) {
+  const seconds = config.variables["git.timeSinceCommit"];
+  if (seconds?.kind !== "template" || seconds.template !== commitSeconds || seconds.type !== "number" || seconds.default !== void 0 || config.helpers.gitAge !== commitAgeLabel || config.helpers.formatTimeSince !== formatCommitAge)
+    return config.helpers;
+  let helpers = compiled.get(config.helpers);
+  if (helpers === void 0) {
+    helpers = {
+      ...config.helpers,
+      gitAge: "{{ if isBarRoot . }}" + label("displayElapsedSeconds .git.committedAt") + "{{ else }}" + commitAgeLabel + "{{ end }}"
+    };
+    compiled.set(config.helpers, helpers);
+  }
+  return helpers;
+}
 
 // src/utils/formatters.ts
 init_globals();
@@ -84982,14 +85095,14 @@ function stringFunctions() {
       fn: (affix, value) => {
         if (typeof value !== "string" && !(value instanceof RichText))
           throw new TypeError(`${name} expects a string or RichText`);
-        const label2 = typeof value === "string" ? value : value.plain;
+        const label3 = typeof value === "string" ? value : value.plain;
         const kept3 = Reflect.apply(original.fn, void 0, [
           affix,
-          label2
+          label3
         ]);
         if (typeof value === "string") return kept3;
-        if (kept3.length === label2.length) return value;
-        return name === "trimPrefix" ? value.slice(label2.length - kept3.length) : value.slice(0, kept3.length);
+        if (kept3.length === label3.length) return value;
+        return name === "trimPrefix" ? value.slice(label3.length - kept3.length) : value.slice(0, kept3.length);
       }
     };
   }
@@ -85003,6 +85116,12 @@ var THEMES_LIST = listResolvablePaletteNames();
 var ENDCAPS_LIST = [...ENDCAPS_SHAPES];
 function ccCandybarFuncs() {
   return {
+    isBarRoot: { fn: isBarRoot, argTypes: ["value"], arity: { kind: "exact" } },
+    rendererSpinner: {
+      fn: spinnerText,
+      argTypes: [],
+      arity: { kind: "exact" }
+    },
     // Path operations absent from sprig in this package.
     basename: {
       fn: (s) => import_path_browserify8.default.basename(s),
@@ -85119,16 +85238,50 @@ function etaMinutes(usedPercentage, resetsAtSec, windowMinutes, nowMs) {
   const pctPerMs = usedPercentage / elapsedMs2;
   return Math.max(0, Math.round((100 - usedPercentage) / pctPerMs / 6e4));
 }
+function clockValue(clock, read3) {
+  const frame2 = clock.frame();
+  const { value, untilMs } = read3(Math.trunc(frame2.time * 1e3));
+  frame2.onValidity?.({ validFrom: frame2.time, validUntil: untilMs / 1e3 });
+  return value;
+}
 var relativeTimeFuncs = (clock) => ({
   // Epoch-seconds → whole minutes until that instant, clamped at 0 for a past
   // expiry: round(max(0, epoch*1000 − now)/60000). Consumed by the
   // `formatResetCountdown` helper (block/weekly, which adds the minute in
   // progress) and the cacheTimer warmth countdown (numeric `le` thresholds,
   // 0 = cold).
+  displayElapsedSeconds: {
+    fn: (epochSeconds) => clockValue(clock, (nowMs) => {
+      if (epochSeconds <= 0) return { value: 0, untilMs: Infinity };
+      const age = Math.floor(nowMs / 1e3) - epochSeconds;
+      if (age <= 0) return { value: 0, untilMs: (epochSeconds + 1) * 1e3 };
+      const unit = ageUnitSeconds(age);
+      const displayed2 = Math.floor(age / unit) * unit;
+      return {
+        value: displayed2,
+        untilMs: (epochSeconds + displayed2 + unit) * 1e3
+      };
+    }),
+    argTypes: ["int"],
+    arity: { kind: "exact" }
+  },
+  elapsedSeconds: {
+    fn: (epochSeconds) => clockValue(clock, (nowMs) => {
+      const second = Math.floor(nowMs / 1e3);
+      return { value: second - epochSeconds, untilMs: (second + 1) * 1e3 };
+    }),
+    argTypes: ["int"],
+    arity: { kind: "exact" }
+  },
   minutesUntilReset: {
-    fn: (epochSeconds) => Math.round(
-      Math.max(0, epochSeconds * 1e3 - clock.now().getTime()) / 6e4
-    ),
+    fn: (epochSeconds) => clockValue(clock, (nowMs) => {
+      const reset = epochSeconds * 1e3;
+      const value = Math.round(Math.max(0, reset - nowMs) / 6e4);
+      return {
+        value,
+        untilMs: value === 0 ? Infinity : reset - (value - 0.5) * 6e4 + 1
+      };
+    }),
     // [LAW:types-are-the-program] An epoch is integer-valued; `int` rejects a
     // fractional or precision-losing carrier at the gate.
     argTypes: ["int"],
@@ -85137,7 +85290,21 @@ var relativeTimeFuncs = (clock) => ({
   // `etaMinutes <used %> <resets at, epoch s> <window minutes>` — the bundled
   // `block.etaMinutes`/`weekly.etaMinutes` variables.
   etaMinutes: {
-    fn: (used, resetsAt, windowMinutes) => etaMinutes(used, resetsAt, windowMinutes, clock.now().getTime()),
+    fn: (used, resetsAt, windowMinutes) => clockValue(clock, (nowMs) => {
+      const value = etaMinutes(used, resetsAt, windowMinutes, nowMs);
+      if (used <= 0) return { value, untilMs: Infinity };
+      const start = resetsAt * 1e3 - windowMinutes * 6e4;
+      if (value < 0)
+        return { value, untilMs: start + MIN_PROJECTABLE_ELAPSED_MS };
+      if (used >= 100) return { value, untilMs: Infinity };
+      const crossing2 = Math.max(
+        nowMs + 1,
+        Math.ceil(start + (value + 0.5) * 6e4 * used / (100 - used))
+      );
+      const changed = (ms) => etaMinutes(used, resetsAt, windowMinutes, ms) !== value;
+      const untilMs = crossing2 - 1 > nowMs && changed(crossing2 - 1) ? crossing2 - 1 : changed(crossing2) ? crossing2 : crossing2 + 1;
+      return { value, untilMs };
+    }),
     argTypes: ["float", "int", "int"],
     arity: { kind: "exact" }
   }
@@ -85419,15 +85586,15 @@ function inputText(source2) {
     return new RichText(source2);
   const text7 = new RichTextBuilder();
   const decoder = new AnsiDecoder();
-  let style;
+  let style2;
   let start = 0;
   for (const match of source2.matchAll(formatting)) {
-    text7.append(source2.slice(start, match.index), style);
+    text7.append(source2.slice(start, match.index), style2);
     const sample = decoder.decodeLine(match[0] + "x");
-    style = sample.spans[0]?.style ?? sample.style;
+    style2 = sample.spans[0]?.style ?? sample.style;
     start = match.index + match[0].length;
   }
-  text7.append(source2.slice(start), style);
+  text7.append(source2.slice(start), style2);
   const [span] = text7.spans;
   if (text7.spans.length === 1 && span?.start === 0 && span.end === text7.plain.length)
     return new RichText(text7.plain, { style: span.style });
@@ -86084,11 +86251,11 @@ function standIn3(name, cause, placements) {
     settings
   };
 }
-function settingFor(label2, values2) {
+function settingFor(label3, values2) {
   const [first2] = values2;
   const numbers = values2.filter((v) => typeof v === "number");
-  return typeof first2 === "boolean" ? { label: label2, domain: "bool", default: first2 } : typeof first2 === "number" ? {
-    label: label2,
+  return typeof first2 === "boolean" ? { label: label3, domain: "bool", default: first2 } : typeof first2 === "number" ? {
+    label: label3,
     domain: {
       min: Math.min(...numbers),
       max: Math.max(...numbers),
@@ -86096,7 +86263,7 @@ function settingFor(label2, values2) {
     },
     default: first2
   } : {
-    label: label2,
+    label: label3,
     domain: [...new Set(values2.map(String))],
     default: first2
   };
@@ -87602,12 +87769,12 @@ function loadConfigSource(path36, source2, dflt, ctx, allowedPalettes) {
     config: standing2.config
   };
 }
-function layPlugins(files, ctx, base, label2, allowedPalettes) {
+function layPlugins(files, ctx, base, label3, allowedPalettes) {
   return applyPlugins(
     files,
     ctx,
     base,
-    (c, plugin, replaces) => checkPlugin(c, plugin, replaces, label2, allowedPalettes)
+    (c, plugin, replaces) => checkPlugin(c, plugin, replaces, label3, allowedPalettes)
   );
 }
 function installedLayer(files, ctx, dflt, allowedPalettes) {
@@ -88346,7 +88513,7 @@ var RAW_DEFAULT_DSL_CONFIG = {
     "git.timeSinceCommit": {
       kind: "template",
       type: "number",
-      template: "{{ if gt .git.committedAt 0 }}{{ sub (int (unixEpoch now)) .git.committedAt }}{{ else }}0{{ end }}"
+      template: commitSeconds
     },
     // The palette role each git fact is painted in — data a user overrides one
     // fact at a time (`"git.color.behind": { kind: "literal", value: "error" }`).
@@ -89409,7 +89576,7 @@ var RAW_DEFAULT_DSL_CONFIG = {
     gitAheadBehind: '{{ if .settings.aheadBehind }}{{ $ahead := and (gt .git.ahead 0) (include "gitPaint" (dict "color" .git.color.ahead "text" (printf "+%v" .git.ahead))) }}{{ $behind := and (gt .git.behind 0) (include "gitPaint" (dict "color" .git.color.behind "text" (printf "-%v" .git.behind))) }}{{ with $ahead }} {{ . }}{{ end }}{{ with $behind }}{{ if $ahead }}/{{ else }} {{ end }}{{ . }}{{ end }}{{ end }}',
     gitUpstream: '{{ if and .settings.upstream (ne .git.upstream "") }} [{{ .git.upstream }}{{ template "gitAheadBehind" . }}]{{ end }}',
     gitStash: '{{ if and .settings.stash (gt .git.stash 0) }} {{ template "gitPaint" (dict "color" .git.color.stash "text" (printf "(%v stashed)" .git.stash)) }}{{ end }}',
-    gitAge: '{{ $age := .git.timeSinceCommit }}{{ if and .settings.age (gt $age 0) }} \u25F7 {{ template "formatTimeSince" $age }}{{ end }}',
+    gitAge: commitAgeLabel,
     // Cost: under a cent reads "<$0.01"; otherwise "$" + two decimals. (Null is
     // unrepresentable through the var-system — type:number with a numeric default
     // owns "missing" upstream — so no null branch is needed here.)
@@ -89462,7 +89629,7 @@ var RAW_DEFAULT_DSL_CONFIG = {
     // Compact "since" stamp: <1m → "Ns"; then floored m/h/d/w. `div` truncates
     // exactly like Math.floor here (seconds ≥ 0). Used by the git segment's
     // time-since-commit affordance — verbatim seconds under a minute.
-    formatTimeSince: "{{ if lt . 60 }}{{ . }}s{{ else if lt . 3600 }}{{ div . 60 }}m{{ else if lt . 86400 }}{{ div . 3600 }}h{{ else if lt . 604800 }}{{ div . 86400 }}d{{ else }}{{ div . 604800 }}w{{ end }}",
+    formatTimeSince: formatCommitAge,
     // Elapsed duration: <1m toFixed(0)+s; <1h (/60).toFixed(0)+m; <1d
     // (/3600).toFixed(1)+h; else (/86400).toFixed(1)+d. printf rounds (not
     // truncates), reproducing toFixed.
@@ -89575,7 +89742,7 @@ function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
   const valued = VALUED_FIELDS.map(
     (field2) => [field2, resolveValued(field2, staged, sessionPick, globals)]
   );
-  const style = resolveSelection(
+  const style2 = resolveSelection(
     staged.style,
     sessionPick(settingNameOf("style")),
     globals.style,
@@ -89594,7 +89761,7 @@ function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
     preset: preset.value,
     presetCustomized: presetCustomized(preset.value),
     theme: theme24.value,
-    style: style.value,
+    style: style2.value,
     effect: effect.value,
     decidedBy: {
       ...Object.fromEntries(
@@ -89604,7 +89771,7 @@ function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
       ),
       [settingNameOf("preset")]: preset.decidedBy,
       [settingNameOf("palette")]: theme24.decidedBy,
-      [settingNameOf("style")]: style.decidedBy,
+      [settingNameOf("style")]: style2.decidedBy,
       [settingNameOf("effect")]: effect.decidedBy
     },
     // [LAW:one-source-of-truth] The separator has no SessionState half, so its chain is `staged ??
@@ -90366,8 +90533,8 @@ function heldCell({ text: text7, placement, lead, trail }) {
 }
 function unlinked(text7) {
   const copy2 = text7.blankCopy(text7.plain).withFormat({ style: resolvedStyle(text7.style).clearMetaAndLinks() }).toBuilder();
-  for (const { start, end, style } of text7.spans)
-    copy2.stylize(resolvedStyle(style).clearMetaAndLinks(), start, end);
+  for (const { start, end, style: style2 } of text7.spans)
+    copy2.stylize(resolvedStyle(style2).clearMetaAndLinks(), start, end);
   return copy2.finish();
 }
 function stripItem(cell3) {
@@ -91973,7 +92140,7 @@ function compileActions(parse3, actions, stateKeyToVar, perConfigDomains, settin
     ...entries2.filter(([, a]) => !("do" in a)),
     ...entries2.filter(([, a]) => "do" in a)
   ]) {
-    const compiled = compileAction(
+    const compiled2 = compileAction(
       parse3,
       name,
       action2,
@@ -91983,12 +92150,12 @@ function compileActions(parse3, actions, stateKeyToVar, perConfigDomains, settin
       out
     );
     out.set(name, {
-      ...compiled,
+      ...compiled2,
       on: action2.on ?? {},
       bindsTemplateValue: bindsTemplateValue(actions, action2),
       unavailable: [
         ...action2.unavailable === void 0 ? [] : [action2.unavailable],
-        ...VERB_NEEDS[compiled.kind]
+        ...VERB_NEEDS[compiled2.kind]
       ]
     });
   }
@@ -92022,7 +92189,7 @@ var VERB_NEEDS = {
   "toggle-member": [],
   undo: []
 };
-function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, settings, compiled) {
+function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, settings, compiled2) {
   if ("set" in action2) {
     const stateVar = stateKeyToVar.get(action2.set) ?? action2.set;
     if ("to" in action2) {
@@ -92202,7 +92369,7 @@ function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, s
   if ("themeDefault" in action2)
     return { kind: "theme-default-save", layer: action2.layer };
   const [head2, ...rest3] = action2.do.map((member) => {
-    const c = compiled.get(member);
+    const c = compiled2.get(member);
     if (c === void 0) {
       throw new Error(
         `action "${name}" fires "${member}", which is not declared in this config`
@@ -92278,8 +92445,8 @@ function evalTemplate(tpl, scope) {
   return tpl.evaluate(scope).map((f) => f.plain).join("");
 }
 function markStyle(bold, link) {
-  const mark2 = new Style({ bold });
-  return link === void 0 ? mark2 : styleWithLink(mark2, link);
+  const mark3 = new Style({ bold });
+  return link === void 0 ? mark3 : styleWithLink(mark3, link);
 }
 function linkFragment(text7, link, active2, base) {
   const rt = new RichText(text7, {
@@ -92926,15 +93093,15 @@ function swatch(palette) {
 }
 
 // src/render/option-paint.ts
-var cell2 = (text7, style) => {
-  const drawn = typeof text7 === "string" ? new RichText(text7, { style }) : text7;
+var cell2 = (text7, style2) => {
+  const drawn = typeof text7 === "string" ? new RichText(text7, { style: style2 }) : text7;
   return drawn.withFormat({ overflow: "ignore", end: "" });
 };
 var currentMark = (current) => new Style({ bold: current });
 function optionPaint(active2, distribution, render4, paletteOf, drawnAt, ground) {
   if (paletteOf === void 0) {
-    return (position, _option, label2, current) => cell2(
-      label2,
+    return (position, _option, label3, current) => cell2(
+      label3,
       Style.combine([
         bandItemStyle(active2, { ...position, distribution }, drawnAt),
         currentMark(current)
@@ -92942,21 +93109,21 @@ function optionPaint(active2, distribution, render4, paletteOf, drawnAt, ground)
     );
   }
   const text7 = stateCell(active2.palette, ground, drawnAt);
-  return (_position, option, label2, current) => named2(
-    label2,
+  return (_position, option, label3, current) => named2(
+    label3,
     Style.combine([text7, currentMark(current)]),
     paletteOf(option, render4)
   );
 }
-var named2 = (label2, text7, palette) => cell2(
+var named2 = (label3, text7, palette) => cell2(
   RichText.fromFragments([
-    cell2(label2, text7),
+    cell2(label3, text7),
     cell2(" ", text7),
     swatch(palette)
   ])
 );
-function labelPaint(render4, paletteOf, option, label2) {
-  return paletteOf === void 0 ? cell2(label2) : named2(label2, void 0, paletteOf(option, render4));
+function labelPaint(render4, paletteOf, option, label3) {
+  return paletteOf === void 0 ? cell2(label3) : named2(label3, void 0, paletteOf(option, render4));
 }
 function swatchPaint(active2, render4, paletteOf, drawnAt, ground) {
   const text7 = stateCell(active2.palette, ground, drawnAt);
@@ -93143,12 +93310,12 @@ function renderPicker(applyName, apply5, page2, close, paged, runtime, itemPaint
   const { store } = binding;
   const sessionId2 = clickSession(runtime, "picker");
   const current = "stateVar" in apply5 ? readVar(store, apply5.stateVar) : void 0;
-  const optionFace = (i, label2) => {
+  const optionFace = (i, label3) => {
     const option = apply5.options[i];
     return itemPaint(
       { index: i, count: apply5.options.length },
       option,
-      label2,
+      label3,
       option === current
     );
   };
@@ -93290,16 +93457,16 @@ function pickerFuncs(runtime, activeSegment) {
             `memberChecks "${name}": invalid selection "${worn}"`
           );
         const members = domain2.membersOf(selection2);
-        const label2 = (value, mark2) => `${mark2} ${value}`;
+        const label3 = (value, mark3) => `${mark3} ${value}`;
         const box = (checked) => checked ? "\u2611" : "\u2610";
         return {
-          empty: label2(domain2.empty, box(held === domain2.empty)),
-          follow: domain2.inherit && label2(domain2.inherit.value, box(following)),
+          empty: label3(domain2.empty, box(held === domain2.empty)),
+          follow: domain2.inherit && label3(domain2.inherit.value, box(following)),
           members: domain2.members.map((name2) => {
             const place = members.indexOf(name2);
             return {
               name: name2,
-              label: label2(
+              label: label3(
                 name2,
                 place < 0 ? box(false) : `${box(true)} ${place + 1}`
               )
@@ -93378,7 +93545,7 @@ function pickerFuncs(runtime, activeSegment) {
 init_globals();
 var CAROUSEL_PREV = "\u25C0";
 var CAROUSEL_NEXT = "\u25B6";
-function renderCarousel(applyName, apply5, openName, label2, runtime) {
+function renderCarousel(applyName, apply5, openName, label3, runtime) {
   if (!("stateVar" in apply5)) {
     throw new Error(
       `carousel references action "${applyName}", which inserts a segment and holds no current value to centre on \u2014 a carousel needs a { set, from } or { persist, from } action`
@@ -93425,7 +93592,7 @@ function renderCarousel(applyName, apply5, openName, label2, runtime) {
         renderLook(runtime, "{{ carousel }}"),
         apply5.paletteOf,
         shown,
-        label2
+        label3
       ),
       linkWhereOffered(
         realize(
@@ -93444,8 +93611,8 @@ function renderCarousel(applyName, apply5, openName, label2, runtime) {
 function carouselFuncs(runtime) {
   return {
     carousel: {
-      fn: (applyName, openName, label2) => {
-        if (label2.trim() === "") {
+      fn: (applyName, openName, label3) => {
+        if (label3.trim() === "") {
           throw new Error(`carousel "${applyName}": label is empty`);
         }
         const open2 = runtime.compiled.get(openName);
@@ -93463,7 +93630,7 @@ function carouselFuncs(runtime) {
           applyName,
           requireOptionKind(runtime, applyName, "carousel"),
           openName,
-          label2,
+          label3,
           runtime
         );
       },
@@ -93693,9 +93860,9 @@ function themePreviewFuncs(runtime, activeSegment) {
 init_globals();
 var blockLabel = (name) => name.slice(name.lastIndexOf(".") + 1);
 var clippedLabel = (name, most) => {
-  let label2 = new RichText(blockLabel(name));
-  label2 = label2.truncate(most, { marker: "\u2026" });
-  return label2.plain;
+  let label3 = new RichText(blockLabel(name));
+  label3 = label3.truncate(most, { marker: "\u2026" });
+  return label3.plain;
 };
 function labelBudget(rows, available) {
   const widths = rows.map(
@@ -94294,8 +94461,8 @@ function drawSegment(node, ctx) {
       ...line,
       place: BODY_PLACE[opens.placement](line)
     }));
-    const leadCell = (text7, style, padding) => applySegmentLayout(fragmentsToCells([text7], style), {
-      ...layoutOf(style),
+    const leadCell = (text7, style2, padding) => applySegmentLayout(fragmentsToCells([text7], style2), {
+      ...layoutOf(style2),
       width: "auto",
       padding
     });
@@ -94387,11 +94554,11 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
   const last2 = ctx.lastDrawn(node.placement.id);
   if (last2?.kind === "hidden") return null;
   const styles = ctx.decorations(node, palette);
-  const style = bodyOpen ? styles.trigger : styles.closed;
-  const lead = fragmentsToCells(errorAffix(node.lead, node, scope, ctx), style);
+  const style2 = bodyOpen ? styles.trigger : styles.closed;
+  const lead = fragmentsToCells(errorAffix(node.lead, node, scope, ctx), style2);
   const trail = fragmentsToCells(
     errorAffix(node.trail, node, scope, ctx),
-    style
+    style2
   );
   const rows = last2 === void 0 || last2.drawing.own.length === 0 ? [[void 0]] : last2.drawing.own.map((line) => line.cells);
   return {
@@ -94402,9 +94569,9 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
         const widths = previous2 && ctx.wrappedWidths(previous2);
         const width = widths ? "auto" : previous2 ? ctx.fittedText(previous2).cellLength : "auto";
         const laid = applySegmentLayout(
-          fragmentsToCells([new RichText(first2 ? LOADING_GLYPH : " ")], style),
+          fragmentsToCells([new RichText(first2 ? LOADING_GLYPH : " ")], style2),
           {
-            ...layoutOf(style),
+            ...layoutOf(style2),
             width,
             justify: "left",
             truncate: "right",
@@ -94880,13 +95047,13 @@ function settleRule(domain2, where, outcome, worn) {
   }
 }
 function compiledRule(source2, slot, rule) {
-  const compiled = source2.globalExpressions.get(slot)?.get(rule);
-  if (compiled === void 0) {
+  const compiled2 = source2.globalExpressions.get(slot)?.get(rule);
+  if (compiled2 === void 0) {
     throw new Error(
       `the ${slot} rule ${JSON.stringify(rule)} reached the view but no compiled template exists \u2014 the compile and the resolution disagree about isExpression`
     );
   }
-  return compiled;
+  return compiled2;
 }
 var Placement = class {
   // What the walk hands each part: where it draws the placement, then what
@@ -95017,8 +95184,8 @@ function coloursOf(ref2, node, palette, region, drawnAt, bg, fg, scope) {
     ...decorationFor(palette, region, drawnAt)
   };
   return inSegment(ref2, placeOf(node, dealt), (active2) => {
-    const style = resolveSegmentColors(active2, drawnAt, bg, fg, scope);
-    return { ...dealt, bg: active2.bg, style };
+    const style2 = resolveSegmentColors(active2, drawnAt, bg, fg, scope);
+    return { ...dealt, bg: active2.bg, style: style2 };
   });
 }
 function bodyOf(ref2, node, colours, template, bodyOpen, scope) {
@@ -95232,7 +95399,7 @@ function compileInputOf(config, region) {
     region,
     config: {
       actions: config.actions,
-      helpers: config.helpers,
+      helpers: commitAgeHelpers(config),
       root: config.root,
       segments: config.segments,
       styles: config.styles,
@@ -95253,7 +95420,7 @@ function compileKey(input) {
 function declareDslVariables(config, registry2, at, scopes) {
   const scopeOf3 = variableScopes(config);
   const projections = projectionsOf(config);
-  const helpers = sharedHelpers(config.helpers);
+  const helpers = sharedHelpers(commitAgeHelpers(config));
   const loadWarnings = [];
   for (const [name, decl] of declaredVariables(config)) {
     if (!scopes.has(scopeOf3.get(name))) continue;
@@ -95363,7 +95530,7 @@ function compileDslConfig({
     perConfigDomains,
     settingTable(config).rows
   );
-  const compiled = /* @__PURE__ */ Object.create(
+  const compiled2 = /* @__PURE__ */ Object.create(
     null
   );
   for (const [segName, seg2] of Object.entries(config.segments)) {
@@ -95379,7 +95546,7 @@ function compileDslConfig({
         );
       }
     };
-    compiled[segName] = {
+    compiled2[segName] = {
       when: seg2.when !== void 0 ? parseField(seg2.when, "when") : void 0,
       template: parseField(seg2.template, "template", segParse),
       bg: seg2.bg !== void 0 ? parseField(seg2.bg, "bg", segParse) : void 0,
@@ -95462,7 +95629,7 @@ function compileDslConfig({
     clock: CLOCK_FUNCTIONS
   };
   const gateReadsInstant = templateInstants(basis);
-  const gates = [...roots.values()].flatMap(layoutGates(compiled));
+  const gates = [...roots.values()].flatMap(layoutGates(compiled2));
   const layoutReadsInstant = gates.some(
     (gate2) => gateReadsInstant(sources.get(gate2))
   );
@@ -95485,13 +95652,13 @@ function compileDslConfig({
       clock: finalClock
     });
     for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
-      const parsed2 = compiled[segName][field2];
+      const parsed2 = compiled2[segName][field2];
       if (parsed2 === void 0) continue;
       if (segReadsInstant(sources.get(parsed2))) instant.add(parsed2);
     }
   }
   return {
-    segments: compiled,
+    segments: compiled2,
     roots,
     activeSegment,
     menuRuntime,
@@ -95503,10 +95670,10 @@ function compileDslConfig({
     views: /* @__PURE__ */ new WeakMap()
   };
 }
-function instantSegments(compiled) {
-  return Object.entries(compiled.segments).flatMap(
+function instantSegments(compiled2) {
+  return Object.entries(compiled2.segments).flatMap(
     ([name, segment]) => [segment.when, segment.bg, segment.fg, segment.template].some(
-      (template) => template !== void 0 && compiled.instant.has(template)
+      (template) => template !== void 0 && compiled2.instant.has(template)
     ) ? [name] : []
   );
 }
@@ -95540,7 +95707,7 @@ function segmentsUnder(node) {
     ...node.opens === void 0 ? [] : segmentsUnder(node.opens.body)
   ];
 }
-function drawDsl(config, compiled, store, registry2, projected, at, opts, selection2) {
+function drawDsl(config, compiled2, store, registry2, projected, at, opts, selection2) {
   var _stack = [];
   try {
     const warnings = [];
@@ -95553,7 +95720,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       ANIMATION_SPEEDS[selection2[speedSettingOf(selection2.drawingRenderer)]]
     );
     const drawClock = __using(_stack, bindClock(at, clock.timeline));
-    const parts = partsOf(compiled, store);
+    const parts = partsOf(compiled2, store);
     const drawOpts = {
       ...opts,
       colorCompatibility: parts.colorCompatibility()
@@ -95569,7 +95736,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       projected
     );
     const evaluatedBefore = parts.evaluated;
-    const _bound = __using(_stack, bindRender(compiled.menuRuntime.action, parts.binding));
+    const _bound = __using(_stack, bindRender(compiled2.menuRuntime.action, parts.binding));
     const { preset, transitions } = selection2;
     const decor = {
       variation: VARIATIONS[selection2.variation],
@@ -95601,10 +95768,10 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       return settled.decided;
     };
     const theme24 = wear("palette");
-    const style = wear("style");
+    const style2 = wear("style");
     const effect = wear("effect");
     const basePalette = theme24.value;
-    const palette = transposedPalette(basePalette, style.value);
+    const palette = transposedPalette(basePalette, style2.value);
     parts.publishLook({ basePalette, palette, decor });
     const flashFill = palette.get("warning");
     const flash = selection2.idleSince === void 0 ? null : {
@@ -95654,7 +95821,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         }),
         placement: (node2) => parts.placement(node2),
         evaluateOnce: (node2, scope, palette2, body) => evaluateOnce(
-          compiled.activeSegment,
+          compiled2.activeSegment,
           node2,
           palette2,
           region,
@@ -95689,7 +95856,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         fittedText: (cell3) => priorLayout2?.sizes.get(cell3) ?? cell3.text,
         waited: ({ variable, why }) => waited.set(variable, why),
         decorations: (node2, palette2) => decoratedStyles(
-          compiled.activeSegment,
+          compiled2.activeSegment,
           node2,
           palette2,
           region,
@@ -95698,10 +95865,10 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       };
       return nodeType(node.kind).render(node, ctx);
     };
-    const root = compiled.roots.get(preset);
+    const root = compiled2.roots.get(preset);
     if (root === void 0) {
       throw new Error(
-        `Preset "${preset}" has no compiled layout \u2014 the config compiler builds one per declared preset and effectivePresetName collapses unknown names to "${PRESET_FLOOR}"; a miss here is merge/policy drift (have: ${[...compiled.roots.keys()].join(", ")})`
+        `Preset "${preset}" has no compiled layout \u2014 the config compiler builds one per declared preset and effectivePresetName collapses unknown names to "${PRESET_FLOOR}"; a miss here is merge/policy drift (have: ${[...compiled2.roots.keys()].join(", ")})`
       );
     }
     const lines2 = renderNode(root, SHOWN, barRoot(decor));
@@ -95732,7 +95899,8 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
           row.strip,
           drawOpts,
           motion.row(line.row, kind, items2),
-          retain
+          retain,
+          at
         )
       };
     });
@@ -95781,7 +95949,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         case "theme":
           return theme24.name;
         case "style":
-          return style.name;
+          return style2.name;
         case "effect":
           return effect.name;
         case "preset":
@@ -95858,30 +96026,30 @@ init_globals();
 // src/daemon/foundations/validator-registry.ts
 init_globals();
 var INT_RE = /^-?\d+$/;
-function makeAllowListValidator(allowed, label2, wire = "set-state") {
+function makeAllowListValidator(allowed, label3, wire = "set-state") {
   const refused2 = allowed.filter((option) => clickValue.parse(option) === null);
   if (refused2.length)
     throw new Error(
-      `makeAllowListValidator(${label2}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused2.map((option) => JSON.stringify(option)).join(", ")}`
+      `makeAllowListValidator(${label3}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused2.map((option) => JSON.stringify(option)).join(", ")}`
     );
   const allowedSet = new Set(allowed);
   const allowedList = [...allowed];
   return (raw) => {
-    if (!raw) return { ok: false, reason: `${label2} value is required` };
+    if (!raw) return { ok: false, reason: `${label3} value is required` };
     if (!allowedSet.has(raw)) {
       return {
         ok: false,
-        reason: `unknown ${label2} "${raw}" (have: ${allowedList.join(", ")})`
+        reason: `unknown ${label3} "${raw}" (have: ${allowedList.join(", ")})`
       };
     }
     return { ok: true, value: raw };
   };
 }
-function makeIntValidator(label2) {
+function makeIntValidator(label3) {
   return (raw) => {
-    if (!raw) return { ok: false, reason: `${label2} value is required` };
+    if (!raw) return { ok: false, reason: `${label3} value is required` };
     if (!INT_RE.test(raw)) {
-      return { ok: false, reason: `${label2} must be an integer, got "${raw}"` };
+      return { ok: false, reason: `${label3} must be an integer, got "${raw}"` };
     }
     const neg = raw[0] === "-";
     const digits = (neg ? raw.slice(1) : raw).replace(/^0+/, "");
@@ -95889,11 +96057,11 @@ function makeIntValidator(label2) {
     return { ok: true, value: neg ? `-${digits}` : digits };
   };
 }
-function makeRangeValidator(min2, max2, label2) {
+function makeRangeValidator(min2, max2, label3) {
   return (raw) => {
-    if (!raw) return { ok: false, reason: `${label2} value is required` };
+    if (!raw) return { ok: false, reason: `${label3} value is required` };
     if (!INT_RE.test(raw)) {
-      return { ok: false, reason: `${label2} must be an integer, got "${raw}"` };
+      return { ok: false, reason: `${label3} must be an integer, got "${raw}"` };
     }
     const clamped = Math.max(min2, Math.min(max2, parseInt(raw, 10)));
     return { ok: true, value: String(clamped) };
@@ -96351,7 +96519,7 @@ function configFiles(chain) {
 function pluginLoadLine(layers, {
   plugins: plugins2,
   config,
-  compiled,
+  compiled: compiled2,
   at
 }) {
   const { loaded, dropped: dropped2, unreached } = plugins2;
@@ -96368,7 +96536,7 @@ function pluginLoadLine(layers, {
   );
   const sources = declared.filter(([, d]) => d.kind === "source").length;
   const pluginVariables = declared.length - sources;
-  return `config load ${chainName(layers, "<default>")}: projections=${[...projectionsOf(config).keys()].join(",") || "-"} instantSegments=${instantSegments(compiled).join(",") || "-"} instantTemplates=${compiled.instant.size} plugins loaded=${loaded.length} sources=${sources} pluginVariables=${pluginVariables} dropped=${dropped2.length} unplaced=${unreached.length} checkout=${checkoutField}` + loaded.map((p2) => ` +${p2.path} data=${dataOf(p2)}`).join("") + dropped2.map((d) => ` -${d.path} (${d.reason})`).join("") + unreached.map((d) => ` ~${d.path} (${d.reason})`).join("");
+  return `config load ${chainName(layers, "<default>")}: projections=${[...projectionsOf(config).keys()].join(",") || "-"} instantSegments=${instantSegments(compiled2).join(",") || "-"} instantTemplates=${compiled2.instant.size} plugins loaded=${loaded.length} sources=${sources} pluginVariables=${pluginVariables} dropped=${dropped2.length} unplaced=${unreached.length} checkout=${checkoutField}` + loaded.map((p2) => ` +${p2.path} data=${dataOf(p2)}`).join("") + dropped2.map((d) => ` -${d.path} (${d.reason})`).join("") + unreached.map((d) => ` ~${d.path} (${d.reason})`).join("");
 }
 function configLoadedLine(entry, cause, settled) {
   const { repo: repo2 } = entry.revision.snapshot;
@@ -97632,20 +97800,20 @@ function gitInfoFailures(info) {
     return outcome.kind === "failed" ? [`git.${READ_FIELD_NAMES[field2]}: ${outcome.reason}`] : [];
   });
 }
-function classify(label2, result, nonZero) {
+function classify(label3, result, nonZero) {
   if (result.ok) return ok(result.stdout);
   if (result.reason === "non-zero" && nonZero === "absent") return ABSENT;
   if (result.reason === "non-zero" && nonZero === result.exitCode)
     return ABSENT;
-  return failed(launchFailure(label2, result), "read");
+  return failed(launchFailure(label3, result), "read");
 }
-function launchFailure(label2, result) {
+function launchFailure(label3, result) {
   const detail = [
     result.reason,
     result.exitCode != null ? `exit ${result.exitCode}` : null,
     result.error ?? firstLine(result.stderr)
   ].filter(Boolean).join(", ");
-  return `${label2}: ${detail}`;
+  return `${label3}: ${detail}`;
 }
 function firstLine(s) {
   return s.trim().split("\n", 1)[0] ?? "";
@@ -97745,12 +97913,12 @@ function repoWebUrl(remotes) {
   const url = repoRemoteUrl(remotes);
   return url === null ? null : remoteWebUrl(url);
 }
-function classifyForgePr(label2, result, noPrPattern, parse3) {
+function classifyForgePr(label3, result, noPrPattern, parse3) {
   if (result.ok) return parse3(result.stdout);
   if (isMissingCommand(result)) return ABSENT;
   if (result.reason === "non-zero" && noPrPattern.test(result.stderr))
     return ABSENT;
-  return failed(launchFailure(label2, result), "read");
+  return failed(launchFailure(label3, result), "read");
 }
 function isRecord(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -98605,7 +98773,7 @@ function windowFrame(parts, session, readings, pointer) {
       const { drawn, candidate, sample } = drawRender(
         parts,
         setup,
-        { by: "feed", fps: MOVING_FPS },
+        { by: "feed", fps: MOVING_FPS, surface: "window" },
         following,
         lanes,
         pointer,
@@ -106123,8 +106291,8 @@ function transitForm(link) {
   );
 }
 function unprovenLink(signed) {
-  const mark2 = isBarLink(signed) ? signed.lastIndexOf(LINK_MAC_MARK) : -1;
-  return mark2 === -1 ? signed : signed.slice(0, mark2);
+  const mark3 = isBarLink(signed) ? signed.lastIndexOf(LINK_MAC_MARK) : -1;
+  return mark3 === -1 ? signed : signed.slice(0, mark3);
 }
 function linkMac(key, link) {
   return base64url(
@@ -106142,13 +106310,13 @@ function signLinkWith(key, id2, link, source2) {
   return `${issued}${LINK_PROOF_SEPARATOR}${linkMac(key, issued)}`;
 }
 function openLinkWith(key, own2, signed) {
-  const mark2 = signed.lastIndexOf(LINK_MAC_MARK);
-  if (mark2 === -1)
+  const mark3 = signed.lastIndexOf(LINK_MAC_MARK);
+  if (mark3 === -1)
     return {
       kind: "failed",
       reason: "the link carries no signature: the bar did not draw it, or drew it before its links were signed"
     };
-  const [signer, ...source2] = signed.slice(mark2 + 1).split(LINK_PROOF_SEPARATOR);
+  const [signer, ...source2] = signed.slice(mark3 + 1).split(LINK_PROOF_SEPARATOR);
   const mac = source2.pop();
   if (signer === void 0 || mac === void 0 || !isLinkKeyId(signer))
     return {
@@ -106171,7 +106339,7 @@ function openLinkWith(key, own2, signed) {
       kind: "failed",
       reason: "the link's signature does not match what it carries: it was changed after the bar drew it"
     };
-  const href = signed.slice(0, mark2);
+  const href = signed.slice(0, mark3);
   if (source2.length === 0) return { kind: "ok", value: { href } };
   const [version, name, encoded2] = source2;
   if (source2.length !== 3 || version !== SOURCE_VERSION || name === void 0 || encoded2 === void 0)
@@ -107241,7 +107409,7 @@ function specOf(targets) {
     unbound: bound.includes(null)
   };
 }
-function watchFault(label2, watch2, beyond) {
+function watchFault(label3, watch2, beyond) {
   const reasons = [
     ...watch2.derived.unresolved.map(
       // Every reason names the path it stopped at, the kernel's and the loop's.
@@ -107252,7 +107420,7 @@ function watchFault(label2, watch2, beyond) {
     ),
     ...beyond === null ? [] : [beyond]
   ];
-  return reasons.length === 0 ? null : `${label2}: ${reasons.join("; ")}`;
+  return reasons.length === 0 ? null : `${label3}: ${reasons.join("; ")}`;
 }
 function followWatch(reference, spec, acquire) {
   if (reference !== null && (reference.key === spec.key || spec.unbound))
@@ -107302,7 +107470,7 @@ var NO_FILE_EVENTS = {
   subscribe: () => () => {
   }
 };
-var label = (d) => d.kind === "unmeasured" ? `unmeasured:${d.reason}` : d.kind;
+var label2 = (d) => d.kind === "unmeasured" ? `unmeasured:${d.reason}` : d.kind;
 var FileEventDelivery = class {
   current;
   instrument = { kind: "idle" };
@@ -107534,9 +107702,9 @@ var FileEventDelivery = class {
   }
   // [LAW:nothing-unseen] One line on each change of state, none per period.
   move(next3) {
-    const was = label(this.current);
+    const was = label2(this.current);
     this.current = next3;
-    if (label(next3) === was) return;
+    if (label2(next3) === was) return;
     switch (next3.kind) {
       case "delivering":
         this.logger("info", "file events delivering");
@@ -110721,8 +110889,8 @@ function composed({ value, pr }) {
   return ok({ ...info.value, pullRequest: currentOf(pr) });
 }
 var CLOSED = failed("git cache closed", "read");
-function threw(label2) {
-  return (e) => failed(`${label2} threw: ${String(e)}`, "read");
+function threw(label3) {
+  return (e) => failed(`${label3} threw: ${String(e)}`, "read");
 }
 var GitDataProvider = class {
   repos = /* @__PURE__ */ new Map();
@@ -119596,12 +119764,12 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   });
   const commandLabel = (event) => `renderer ${name} command ${event.kind}`;
   const requireReply = (event, reply) => {
-    const label2 = commandLabel(event);
-    if (reply == null) throw new Error(`${label2} returned no reply`);
+    const label3 = commandLabel(event);
+    if (reply == null) throw new Error(`${label3} returned no reply`);
     if (reply.kind !== event.kind)
-      throw new Error(`${label2} returned a ${reply.kind} reply`);
+      throw new Error(`${label3} returned a ${reply.kind} reply`);
     if (event.kind === "debug" && reply.kind === "debug" && reply.snapshot.what !== event.what)
-      throw new Error(`${label2} returned no ${event.what} snapshot`);
+      throw new Error(`${label3} returned no ${event.what} snapshot`);
   };
   const inSlot = async (input, queuedMs, actsOn, stages, captures = []) => {
     if (input.event.kind === "start") generation++;
@@ -120198,14 +120366,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }, ACTS_ON_DAEMON);
     if (!made) throw until2?.reason;
     if (turn.kind === "threw") {
-      const label2 = commandLabel(event);
+      const label3 = commandLabel(event);
       const fields4 = finalizationFields(turn) ?? [];
       if (turn.turnMs !== null) fields4.unshift(["took", `${turn.turnMs}ms`]);
       fields4.push(["error", turn.failure.detail]);
       throw new CrossedFailure({
         ...turn.failure,
-        message: `${label2} threw: ${turn.failure.message}`,
-        detail: eventLine(`${label2} threw`, fields4)
+        message: `${label3} threw: ${turn.failure.message}`,
+        detail: eventLine(`${label3} threw`, fields4)
       });
     }
     return turn.reply;

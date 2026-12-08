@@ -4,15 +4,22 @@
     {
       "version": "pr-1067",
       "ref": "refs/pull/1067/merge",
-      "sha": "e61446536a3d3f03441360376e6572411a597e50",
-      "timestamp": "2026-12-08T20:28:59.630Z",
+      "sha": "d10408e5a48991f53c5a6ab57399c7b8b392f67d",
+      "timestamp": "2026-12-08T21:51:27.219Z",
       "commits": [
         {
-          "sha": "e61446536a3d3f03441360376e6572411a597e50",
+          "sha": "d10408e5a48991f53c5a6ab57399c7b8b392f67d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T20:27:45Z",
-          "message": "Merge cbf41fe777731c8670e7e56a5c4ad34bd00b4972 into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+          "timestamp": "2026-12-08T21:50:17Z",
+          "message": "Merge abf87aae4f8aac6db0055b84cdf5218162c66292 into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+        },
+        {
+          "sha": "abf87aae4f8aac6db0055b84cdf5218162c66292",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T14:50:12-07:00",
+          "message": "Render the full effect catalogue and timed controls inside WebKit (#1070)\n\n* Render catalogue motion and time-dependent controls in the WebKit window\n\n* Preserve glyph placement, reuse fitted spinner rows and attribute native metrics\n\n* Compare native glyph snapshots at settled menu geometry and retain both images\n\n* Keep inline background bounds when retaining glyph advances\n\n* Exercise menu clicks across adjacent effect-colored runs\n\n* Treat an empty metrics destination as absent\n\n* Publish each completed WebKit palette once per display sample\n\n* Share palette images across a row and coalesce visible layout work\n\n* Keep covered layouts responsive and encircled backgrounds clipped\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         },
         {
           "sha": "cbf41fe777731c8670e7e56a5c4ad34bd00b4972",
