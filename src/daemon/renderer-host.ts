@@ -25,7 +25,6 @@
 // the config it needs held, and a click's consequence reads the config its
 // landing left.
 
-import { channel } from "node:diagnostics_channel";
 import {
   holdingMoveOf,
   isCommand,
@@ -162,6 +161,7 @@ export interface SlotStores {
 // the daemon's close has begun, and where an act's failure goes that no
 // session's bar can hold.
 export interface HostWorld {
+  readonly turnTrace?: TurnTrace;
   readonly authorizeRun: (
     request: RequestedRun,
     captures: readonly RunEvidence[],
@@ -327,7 +327,16 @@ type ConfigTurn = {
   | { readonly kind: "unreceived"; readonly failure: Failure }
 );
 
-const turnTrace = channel("cc-candybar.renderer.turn");
+// Node's process entry supplies its diagnostic channel. Embedded hosts can
+// observe the same turns without loading a process-specific module.
+export interface TurnTrace {
+  readonly hasSubscribers: boolean;
+  publish(detail: Pick<HostTurn, "queuedMs" | "turnMs" | "hopMs"> & {
+    readonly renderer: RendererName;
+    readonly kind: Event["kind"];
+    readonly frames: number;
+  }): void;
+}
 
 export function rendererHost(
   name: RendererName,
@@ -590,8 +599,8 @@ export function rendererHost(
     stages.add("hop", turn.hopMs);
     // [LAW:one-source-of-truth] Profilers use the transport's own timing and
     // mailbox wait. The values describe the entire turn, including its feeds.
-    if (turnTrace.hasSubscribers)
-      turnTrace.publish({
+    if (world.turnTrace?.hasSubscribers)
+      world.turnTrace.publish({
         renderer: name,
         kind: input.event.kind,
         frames: frames.length,
