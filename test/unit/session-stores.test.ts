@@ -204,7 +204,7 @@ describe("a session two renderers are handed", () => {
     // The person's change that did not land is said on the bar.
     expect(lost).toEqual([
       expect.stringMatching(
-        /^renderer main's session-state write of session "s1" was not taken: the session moved to renderer juiced/,
+        /^renderer main's session-state write of session "s1" was not taken: the session's requests go to renderer juiced/,
       ),
     ]);
   });

@@ -430,7 +430,7 @@ export class RendererStores {
     if (hold?.holder !== this)
       return {
         said: "bar",
-        why: `the session moved to renderer ${this.stores.ownerOf(session)}, which holds its state, before this change landed; make it again on the bar as it is drawn now`,
+        why: `the session's requests go to renderer ${this.stores.ownerOf(session)}, whose writes are the ones that land; make the change again on the bar as it is drawn now`,
       };
     return hold.leaving
       ? {

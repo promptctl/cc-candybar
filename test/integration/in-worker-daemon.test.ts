@@ -537,7 +537,7 @@ describe("a daemon in this worker", () => {
       () =>
         logLines(daemon!.log).some((line) =>
           line.includes(
-            `renderer main's session-state write of session "${session}" was not taken: the session moved to renderer other`,
+            `renderer main's session-state write of session "${session}" was not taken: the session's requests go to renderer other`,
           ),
         ),
       "the lost write said in the log",
