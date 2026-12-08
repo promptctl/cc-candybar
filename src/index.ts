@@ -39,7 +39,7 @@ import { planAfterKick, planOutcome } from "./outcome-plan";
 import { HELP_TEXT } from "./help-text";
 import { attachCommandLine } from "./attach-launcher";
 import fs from "node:fs";
-import { RENDERERS } from "./config/lanes";
+import { RENDERER_NAMES, RENDERERS } from "./config/lanes";
 import { NODE_FLAGS, PRINT_BUNDLE_ENV, printedBundle } from "./cli-flags";
 import { PACKAGE_VERSION } from "./version";
 import { terminalObservation } from "./client-hints";
@@ -51,6 +51,11 @@ import { runTmuxObserver } from "./daemon/tmux-server-observer";
 import { exitWith } from "./cli-plan";
 import { recordPlan, replayPlan } from "./recording-cli.js";
 import { replayRecording } from "./renderer/replay.js";
+import {
+  rendererPlan,
+  SESSION_ENV,
+  sessionConfigFileOn,
+} from "./renderer-cli.js";
 
 // [LAW:one-source-of-truth] The bundle this process runs: the file this entry
 // was loaded from, which Node's loader resolved through every link (an npm
@@ -192,6 +197,24 @@ const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
   "bar-pane": async (args) => {
     process.exit(await runBarPane(args, commandWorld()));
   },
+  // [LAW:one-source-of-truth] A renderer's name is its command, from the one
+  // table of renderers.
+  ...Object.fromEntries(
+    RENDERER_NAMES.map((renderer): [string, Subcommand] => [
+      renderer,
+      async (args) => {
+        const { host } = commandWorld();
+        await exitWith(
+          rendererPlan(
+            renderer,
+            args,
+            host.env[SESSION_ENV],
+            sessionConfigFileOn(host),
+          ),
+        );
+      },
+    ]),
+  ),
   ...Object.fromEntries(
     DEBUG_WHATS.map((what): [string, Subcommand] => [
       what,
@@ -220,7 +243,7 @@ async function main(): Promise<void> {
     // the typo rather than printing help that does not mention it.
     if (named !== null && !Object.hasOwn(SUBCOMMANDS, named)) {
       console.error(
-        `cc-candybar: unknown subcommand ${JSON.stringify(named)} — see --help`,
+        `cc-candybar: unknown subcommand ${JSON.stringify(named)} — a renderer is one of ${RENDERER_NAMES.join(", ")}; see --help for the rest`,
       );
       process.exit(2);
     }

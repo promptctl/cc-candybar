@@ -114,7 +114,13 @@ function nativeNamesNodeLacks() {
     /export const DEBUG_WHATS = \[[^\]]+\]/,
     /"([a-z]+)"/g,
   )();
-  return reads.without(native, node, debug);
+  // Each renderer's name is a Node subcommand too, spread from its table.
+  const renderers = memberSet(
+    TS_LANES,
+    /export const RENDERERS = \{[\s\S]*?\n\} as const/,
+    /^ {2}([a-z]+): \{/gm,
+  )();
+  return reads.without(native, node, debug, renderers);
 }
 
 // A code is any upper-case literal in the block, on either side. A narrower

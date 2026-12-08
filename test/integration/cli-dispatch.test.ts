@@ -11,16 +11,18 @@ const REPO_ROOT = path.resolve(__dirname, "../..");
 const TSX = path.join(REPO_ROOT, "node_modules", ".bin", "tsx");
 const ENTRY = path.join(REPO_ROOT, "src", "index.ts");
 
-const runAt = (entry: string, args: readonly string[]) =>
+const runAt = (entry: string, args: readonly string[], overlay: NodeJS.ProcessEnv = {}) =>
   // The sandbox env carries the version stamp test/setup.ts threads through
   // NODE_OPTIONS; the default would be the worker's own, which does not.
-  spawnSync(TSX, [entry, ...args], { encoding: "utf8", input: "", env: process.env });
+  spawnSync(TSX, [entry, ...args], { encoding: "utf8", input: "", env: { ...process.env, ...overlay } });
 const run = (args: readonly string[]) => runAt(ENTRY, args);
 
 test.each(["nope", "check", "lint"])("unknown subcommand %s is refused with exit 2", (name) => {
   const r = run([name]);
   expect(r.status).toBe(2);
-  expect(r.stderr).toBe(`cc-candybar: unknown subcommand "${name}" — see --help\n`);
+  expect(r.stderr).toBe(
+    `cc-candybar: unknown subcommand "${name}" — a renderer is one of native, juiced, tmux, web; see --help for the rest\n`,
+  );
 });
 
 test("an unknown subcommand is refused before --help, so the help it would print never hides the mistake", () => {
@@ -60,4 +62,26 @@ test("cndy schema, run through a global bin link, prints the package's schema", 
   } finally {
     fs.rmSync(prefix, { recursive: true, force: true });
   }
+});
+
+// `! cndy web` at a Claude Code prompt, on a machine with no daemon: the
+// session's config file holds the choice for the next draw to read.
+test("a renderer's name, run in a Claude Code session, writes that session's config file and exits 0", () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), "cndy-renderer-"));
+  try {
+    const session = "5d0c7a8e-2f4b-4a51-9c3e-7b1d2e3f4a5b";
+    const r = runAt(ENTRY, ["web"], { XDG_STATE_HOME: state, CLAUDE_CODE_SESSION_ID: session });
+    expect(r.stderr).not.toContain("cc-candybar web:");
+    expect(r.status).toBe(0);
+    const file = path.join(state, "cc-candybar", "sessions", session, "config.json5");
+    expect(fs.readFileSync(file, "utf8")).toMatch(/renderer: "web"/);
+  } finally {
+    fs.rmSync(state, { recursive: true, force: true });
+  }
+});
+
+test("run outside Claude Code, a renderer's name exits non-zero and says what it is for", () => {
+  const r = runAt(ENTRY, ["tmux"], { CLAUDE_CODE_SESSION_ID: undefined });
+  expect(r.status).toBe(1);
+  expect(r.stderr).toMatch(/sets the renderer of the Claude Code session it runs in/);
 });

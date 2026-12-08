@@ -217,11 +217,19 @@ export const moduleOwnership = {
         "stateDir",
         "cacheDir",
         "logPath",
-        "sessionsDir",
         "daemonRegistryDir",
         "watchProbeDir",
       ],
       "A daemon is handed its paths: take the value you are given.",
+    ),
+    // A command run at a session's prompt finds the sessions' directory as a
+    // daemon spawned from the user's shells does, from XDG_STATE_HOME or the
+    // home directory, and asks the daemon nothing (src/renderer-cli.ts).
+    named(
+      paths,
+      ["sessionsDir"],
+      "A daemon is handed its paths: take the value you are given. Only a command run in a Claude Code session reads the sessions' directory from its own environment.",
+      "src/renderer-cli.ts",
     ),
     named(
       paths,
