@@ -89033,8 +89033,8 @@ function retainsConfig(target, selected2, current) {
 // src/renderer/lane-handoff.ts
 init_globals();
 function handedOffTo(declared, following) {
-  const { lane } = declared;
-  return lane !== null && LANES[lane].handsOff && following.has(lane) ? lane : null;
+  const { lane } = RENDERERS[drawingRenderer(declared, following)];
+  return lane !== null && LANES[lane].handsOff ? lane : null;
 }
 var HANDOFF_BUTTON = "[\u27F2 statusline]";
 function laneDefaultsAfterReset(config, bundled, project) {

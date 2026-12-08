@@ -4,15 +4,22 @@
     {
       "version": "pr-1055",
       "ref": "refs/pull/1055/merge",
-      "sha": "e8d185ec1f8d57cdfa0b3374b846c4a611cbab2f",
-      "timestamp": "2026-12-08T06:43:30.595Z",
+      "sha": "1eaab3de3f94ac99a6ab2711e2fe8de7a2be298b",
+      "timestamp": "2026-12-08T06:54:26.658Z",
       "commits": [
         {
-          "sha": "e8d185ec1f8d57cdfa0b3374b846c4a611cbab2f",
+          "sha": "1eaab3de3f94ac99a6ab2711e2fe8de7a2be298b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:42:07Z",
-          "message": "Merge da59bfe7011422a36464be068e49109e824568d0 into d19c23b6c47a7a2948a86f4133e041ac8227268f\n"
+          "timestamp": "2026-12-08T06:53:13Z",
+          "message": "Merge 5826b387ca66ad251f5d1011b1cd977180104dc6 into d19c23b6c47a7a2948a86f4133e041ac8227268f\n"
+        },
+        {
+          "sha": "5826b387ca66ad251f5d1011b1cd977180104dc6",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T23:52:49-07:00",
+          "message": "refactor: the statusline hands off to the lane of the renderer drawing the session\n\nThe hand-off and the speed asked separately whether the chosen lane is\nfollowing; the hand-off now reads the renderer drawing the session and adds\nonly its own question, whether that lane draws the bar elsewhere.\n"
         },
         {
           "sha": "da59bfe7011422a36464be068e49109e824568d0",
