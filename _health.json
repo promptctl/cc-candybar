@@ -1,9 +1,9 @@
 {
   "status": "ok",
   "schema": 2,
-  "version_count": 4,
+  "version_count": 3,
   "latest_non_pr": "main",
-  "latest_deploy_version": "pr-1053",
-  "latest_deploy_sha": "25562baa069f438f5431b8b11b62204394293d9e",
-  "generated_at": "2026-12-08T04:19:12.221Z"
+  "latest_deploy_version": "main",
+  "latest_deploy_sha": "4e0a6fc5a107f5b674b78a421312d02951088285",
+  "generated_at": "2026-12-08T04:22:17.447Z"
 }
