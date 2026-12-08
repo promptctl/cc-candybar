@@ -54,8 +54,13 @@ import {
   sprigFlow,
   sprigDicts,
 } from "@promptctl/go-template-js";
-import { RichText, type ColorDepth, type Timeline } from "@promptctl/rich-js";
-import { _isComputingDerivation } from "mobx";
+import {
+  RichText,
+  type ColorDepth,
+  type Timeline,
+  type ValidityInterval,
+} from "@promptctl/rich-js";
+import { _getGlobalState } from "mobx";
 import {
   withAnimation,
   ensureContrastFunc,
@@ -70,7 +75,7 @@ import {
   stringFunctions,
 } from "./funcs.js";
 import type { Clock } from "./clock.js";
-import { DATE_CLOCK_FUNCTIONS, dateFunctions } from "./datetime.js";
+import { clockText, DATE_CLOCK_FUNCTIONS, dateFunctions } from "./datetime.js";
 import { dateOf, type Instant } from "../utils/instant.js";
 import { inputText } from "./input-text.js";
 import { authoredLinks } from "../render/link-style.js";
@@ -87,18 +92,80 @@ interface Drawing {
   readonly at: Instant;
   readonly timeline: Timeline;
   readonly frame: TemplateFrame;
-  // The soonest moment, on the host clock, at which a hold an animation
-  // function told the frame ends.
-  soonest: number;
-  readWall: boolean;
+  readonly reads: ClockReads;
 }
+
+// The validity of everything the active template actually consumed. A raw
+// Date is exact only at its own instant. A session animation also depends on
+// the timeline that mapped its interval into host time.
+export interface ClockReads {
+  validFrom: number;
+  validUntil: number;
+  instant?: Instant;
+  timeline?: Timeline;
+}
+const forever = (): ClockReads => ({
+  validFrom: -Infinity,
+  validUntil: Infinity,
+});
 let drawing: Drawing | null = null;
+let collecting: { reads: ClockReads; derivation: unknown } | undefined;
+
+// A projected variable executes inside its caller's derivation. An
+// intervening ordinary computed has its own identity and may never read the
+// clock. [LAW:single-enforcer] This is the only MobX tracking-state read.
+const tracking = (): unknown => _getGlobalState().trackingDerivation;
+
+export function timedAnswer<T>(evaluate: () => T): {
+  value: T;
+  reads: ClockReads;
+} {
+  const previous = collecting;
+  const reads = forever();
+  collecting = { reads, derivation: tracking() };
+  try {
+    return { value: evaluate(), reads };
+  } finally {
+    collecting = previous;
+  }
+}
+
+function hear(into: ClockReads, mark: ValidityInterval): void {
+  into.validFrom = Math.max(into.validFrom, mark.validFrom);
+  into.validUntil = Math.min(into.validUntil, mark.validUntil);
+}
+
+// Replay a cached child's observations into the parent that actually read it.
+export function hearClockReads(reads: ClockReads): void {
+  const into = collecting?.reads ?? drawing?.reads;
+  if (!into) return;
+  hear(into, reads);
+  if (reads.instant !== undefined) into.instant = reads.instant;
+  if (reads.timeline) into.timeline = reads.timeline;
+}
+
+export function validClockReads(
+  reads: ClockReads,
+  at: Instant,
+  timeline: Timeline,
+): boolean {
+  const old = reads.timeline;
+  return (
+    (reads.instant === undefined || reads.instant === at) &&
+    at >= reads.validFrom &&
+    at < reads.validUntil &&
+    (!old ||
+      (timeline.playing === old.playing &&
+        timeline.time === old.time &&
+        timeline.rate === old.rate &&
+        (!old.playing || (timeline.playing && timeline.origin === old.origin))))
+  );
+}
 
 // A draw's bound clock: released when the draw ends, and asked, once its walk
 // is done, the soonest moment a hold told to it ends — Infinity when none was.
 export interface BoundClock extends Disposable {
   heard(): number;
-  layoutUntil(): number;
 }
 
 // [LAW:no-ambient-temporal-coupling] The instant and the session's animation
@@ -117,35 +184,34 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
     timeline,
     frame: {
       time: at,
-      onValidity: ({ validUntil }) => {
-        bound.soonest = Math.min(bound.soonest, validUntil);
+      onValidity: (interval) => {
+        hear(collecting?.reads ?? bound.reads, interval);
       },
     },
-    soonest: Infinity,
-    readWall: false,
+    reads: forever(),
   };
   drawing = bound;
   return {
-    heard: () => bound.soonest,
-    layoutUntil: () => (bound.readWall ? bound.at : bound.soonest),
+    heard: () => bound.reads.instant ?? bound.reads.validUntil,
     [disposeSymbol]: () => {
       drawing = null;
     },
   };
 }
 
-// [LAW:single-enforcer] Every projection ends in a read here, so this is
-// where a value that keeps its answer is refused the instant: a computed or a
-// reaction tracking when the clock is read would hold this draw's instant
-// until something else it reads changes. The load's fold makes a projection of
-// every template that names the instant (projections.ts); this catches one
-// reaching it by a name it does not spell (`index . "clock"`).
-// [LAW:single-enforcer] exception: MobX's `_isComputingDerivation` is reached
-// here and nowhere else; it is true exactly while a derivation tracks.
+// An ordinary computed cannot schedule a new answer when its clock changes.
+// Only the part collecting its own clock dependencies has that ability.
+export function requireDrawInput(path: string): void {
+  const derivation = tracking();
+  if (derivation && derivation !== collecting?.derivation)
+    throw new Error(
+      `draw input ${path} was read by a value that keeps its answer; a source cache key must read stored inputs`,
+    );
+}
+
 function drawInProgress(read: string): Drawing {
-  // A value that keeps its answer is refused first, drawn or not: its fix is
-  // its template, whenever it is first read.
-  if (_isComputingDerivation()) {
+  const derivation = tracking();
+  if (derivation && derivation !== collecting?.derivation) {
     throw new Error(
       `the clock was read by a value that keeps its answer (${read}): a template reaching a time variable or a clock function by a name it does not spell (index, get) is not known to read the instant — name it: {{ .clock }}`,
     );
@@ -162,12 +228,25 @@ function drawInProgress(read: string): Drawing {
 const CLOCK: Clock = {
   now: () => {
     const bound = drawInProgress("now");
-    bound.readWall = true;
+    (collecting?.reads ?? bound.reads).instant = bound.at;
     return dateOf(bound.at);
   },
   frame: () => drawInProgress("frame").frame,
-  timeline: () => drawInProgress("timeline").timeline,
+  timeline: () => {
+    const bound = drawInProgress("timeline");
+    (collecting?.reads ?? bound.reads).timeline = bound.timeline;
+    return bound.timeline;
+  },
 };
+
+// [LAW:single-enforcer] A configured time variable uses the same bound clock
+// as a template and Sprig’s own formatter for its recorded civil region.
+export function drawTimeVariable(
+  layout: string,
+  region: RegionalSettings,
+): string {
+  return clockText(layout, region.timeZone, CLOCK);
+}
 
 const textConfig: EngineConfig<RichText> = {
   // [LAW:one-source-of-truth] Capture composes the same styled ranges that
@@ -259,7 +338,7 @@ export function createCcCandybarEngine(opts: {
       // It makes a multi-input formatter's domain exactly {named scalars},
       // decoupled from any payload's nesting — no per-payload helper variant.
       ...sprigDicts(),
-      ...dateFunctions(region.timeZone, CLOCK.now),
+      ...dateFunctions(region.timeZone, CLOCK),
       ...authoredLinks(richTextFuncs(depth)),
       ...Object.fromEntries(
         Object.entries(DEPTH_BINDINGS).map(([name, bind]) => [

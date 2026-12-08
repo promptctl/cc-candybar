@@ -19,13 +19,20 @@
 // lead and trail read whether the body opened.
 
 import { disposeSymbol } from "../utils/dispose-symbol.js";
-import { observable, runInAction, type IObservableValue } from "mobx";
+import {
+  compareStructural,
+  observable,
+  runInAction,
+  untracked,
+  type IObservableValue,
+} from "mobx";
 import type {
   ColorDepth,
   ColorRgba,
   Palette,
   RichText,
   Style,
+  Timeline,
 } from "@promptctl/rich-js";
 import type { Template } from "@promptctl/go-template-js";
 import type { Derived, VariableStore } from "../var-system/store.js";
@@ -35,6 +42,14 @@ import {
   type Resolved,
   type SourceRegistry,
 } from "../var-system/sources.js";
+import type { Instant } from "../utils/instant.js";
+import {
+  hearClockReads,
+  requireDrawInput,
+  timedAnswer,
+  validClockReads,
+  type ClockReads,
+} from "../template-engine/engine.js";
 import { buildScope, placementScope } from "../template-engine/scope.js";
 import { is, sameBy } from "../utils/same.js";
 import { gateOf, resolveSegmentColors } from "../template-engine/index.js";
@@ -333,8 +348,13 @@ export class ViewParts {
     // through the view's one source. [LAW:no-ambient-temporal-coupling] Bound
     // last: binding reruns, in its action, every cache policy already declared
     // over an input, and one reaching a rule reads this view's binding.
+    const session = store.derive(
+      "view session",
+      "computed",
+      () => this.view.get().session,
+    );
     registry.bindInputs({
-      session: () => this.view.get().session,
+      session: () => session.read(),
       read: (path) => this.inputAt(path),
       run: (digest) => this.view.get().run(digest),
       env: (name) => this.view.get().env(name),
@@ -370,10 +390,27 @@ export class ViewParts {
 
   // The draw's facts, before it reads a part, and the payload fields its own
   // instant answers.
-  draw(facts: DrawFacts, projected: unknown): void {
-    this.draws++;
+  private readonly drawInputs = new Map<string, IObservableValue<Resolved>>();
+  private readonly timedParts = new Map<() => void, ClockReads>();
+
+  draw(
+    facts: DrawFacts,
+    projected: unknown,
+    at: Instant,
+    timeline: Timeline,
+  ): void {
     this.projected = projected;
-    runInAction(() => Object.assign(this.facts, facts));
+    runInAction(() => {
+      Object.assign(this.facts, facts);
+      for (const [path, input] of this.drawInputs)
+        input.set(resolvePath(projected, path));
+      for (const [expire, reads] of this.timedParts) {
+        if (!validClockReads(reads, at, timeline)) {
+          this.timedParts.delete(expire);
+          expire();
+        }
+      }
+    });
   }
 
   // [LAW:dataflow-not-control-flow] The value at a payload path, by who
@@ -382,8 +419,18 @@ export class ViewParts {
   private inputAt(path: string): Resolved {
     const slot = slotAt(path);
     if (slot !== undefined) return found(this.slotName(slot));
-    if (drawProjectionAt(path) !== undefined)
-      return resolvePath(this.projected, path);
+    if (drawProjectionAt(path) !== undefined) {
+      requireDrawInput(path);
+      let input = this.drawInputs.get(path);
+      if (!input) {
+        input = observable.box(resolvePath(this.projected, path), {
+          deep: false,
+          equals: compareStructural,
+        });
+        this.drawInputs.set(path, input);
+      }
+      return input.get();
+    }
     if (path === "term.cols") {
       const width = this.terminalWidth.get();
       if (width !== null) return found(width);
@@ -431,17 +478,24 @@ export class ViewParts {
     // never another's — a preset's rule after another preset's, or a rule
     // after a pick. It lives as long as the view, across state writes, as
     // the rule it remembers does.
-    const settledBy = new Map<CompiledRule, Settled<SlotValues[S]>>();
+    const settledBy = observable.map<CompiledRule, Settled<SlotValues[S]>>(
+      undefined,
+      { deep: false },
+    );
     const worn = (rule: CompiledRule): Settled<SlotValues[S]> =>
       settledBy.get(rule) ?? unsettled;
     const draw = (rule: CompiledRule): Settled<SlotValues[S]> => {
+      // A pending rule keeps its last decision. The previous answer is
+      // history here; only callers of worn() subscribe to changed decisions.
+      const previous = untracked(() => worn(rule));
       const settled = settleRule(
         domain,
         rule.where,
         this.rule(rule.template),
-        worn(rule),
+        previous,
       );
-      settledBy.set(rule, settled);
+      if (sameSettled(previous, settled)) return previous;
+      runInAction(() => settledBy.set(rule, settled));
       return settled;
     };
     const settle = (): State => {
@@ -476,9 +530,6 @@ export class ViewParts {
       ? this.slots[slot].worn(state.rule).decided.name
       : state.settled.decided.name;
   }
-
-  // Which draw is in progress: a part that reads the instant answers once in it.
-  private draws = 0;
 
   // The look the draw resolved, before its walk.
   publishLook(look: RenderLook): void {
@@ -564,31 +615,39 @@ export class ViewParts {
     );
   }
 
-  // [LAW:single-enforcer] Every part derives here: kept by the store, or
-  // derived at every read when it reads the instant, and counted.
-  // A part that reads the instant is derived once per draw however often the
-  // draw reads it — a body reads its colours, its lead and trail read both —
-  // since one draw is one instant over one store.
+  // [LAW:single-enforcer] MobX tracks every part’s data. A part that can
+  // read the clock also tracks the time and timeline its executed branch
+  // used. Cached children contribute those observations to their caller.
   derive<T>(name: string, readsInstant: boolean, deriver: () => T): Derived<T> {
     const counted = (): T => {
       this.evaluated++;
       return deriver();
     };
-    return this.store.derive(
-      `part ${name}`,
-      readsInstant ? "projection" : "computed",
-      readsInstant ? this.oncePerDraw(counted) : counted,
-    );
-  }
-
-  private oncePerDraw<T>(deriver: () => T): () => T {
-    let memo: { readonly draw: number; readonly answer: Answer<T> } | null =
-      null;
-    return () => {
-      if (memo?.draw !== this.draws) {
-        memo = { draw: this.draws, answer: answerOf(deriver) };
-      }
-      return unwrap(memo.answer);
+    if (!readsInstant)
+      return this.store.derive(`part ${name}`, "computed", counted);
+    const version = observable.box(0);
+    let generation = 0;
+    const expire = () => version.set(++generation);
+    const part = this.store.derive(`part ${name}`, "computed", () => {
+      version.get();
+      const answer = timedAnswer(() => answerOf(counted));
+      const { reads } = answer;
+      if (
+        reads.instant !== undefined ||
+        reads.timeline ||
+        reads.validFrom > -Infinity ||
+        reads.validUntil < Infinity
+      )
+        this.timedParts.set(expire, reads);
+      else this.timedParts.delete(expire);
+      return answer;
+    });
+    return {
+      read() {
+        const { value, reads } = part.read();
+        hearClockReads(reads);
+        return unwrap(value);
+      },
     };
   }
 

@@ -215,6 +215,12 @@ try {
   const answer = verify ? createHash("sha256") : undefined;
   const steadyAnswer = verify ? createHash("sha256") : undefined;
   const observed: number[] = [];
+  const templateEvaluations = {
+    first: 0,
+    steady: 0,
+    unchangedFrames: 0,
+    max: 0,
+  };
   let due = Infinity;
   type EarlyFrame = { index: number; path: "sample" | "draw"; ms: number };
   let firstTick: EarlyFrame | null = null;
@@ -243,6 +249,13 @@ try {
       throw Error(
         `Incomplete frame ${index}: ${JSON.stringify({ warnings: fitted.warnings, pending: fitted.frame.pending })}`,
       );
+    }
+    const evaluated = fitted?.evaluated ?? 0;
+    if (index === 0) templateEvaluations.first = evaluated;
+    if (index > warmup) {
+      templateEvaluations.steady += evaluated;
+      if (evaluated === 0) templateEvaluations.unchangedFrames++;
+      templateEvaluations.max = Math.max(templateEvaluations.max, evaluated);
     }
     if (index === 1 || isDue) {
       const early: EarlyFrame = {
@@ -310,6 +323,7 @@ try {
         frames,
         warmup,
         hz,
+        templateEvaluations,
         firstRowWidths: observed,
         ...(answer
           ? {

@@ -8,7 +8,7 @@ import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { reaction } from "mobx";
 import { partsOf } from "../../src/dsl/parts";
-import { drawPayload, segmentErrorsOf } from "../../scripts/lib/draw-fixtures/draw-payload";
+import { bindSample, drawPayload, segmentErrorsOf } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { linksOf } from "../../src/click/read";
 import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
@@ -23,6 +23,10 @@ import {
   type RenderWarning,
 } from "../../src/dsl/render";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
+import { NOTHING_READ } from "../../src/dsl/view-source";
+import { SessionEffects } from "../../src/render/effect";
+import type { RenderedLine } from "../../src/dsl/node-registry";
+import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { VariableStore } from "../../src/var-system/store";
 import { instantOf, type Instant } from "../../src/utils/instant";
@@ -136,12 +140,9 @@ describe("a frame evaluates the parts whose inputs moved", () => {
     const first = view.draw({ x: "1" }, A);
     const second = view.draw({ x: "1" }, B);
     expect(first.evaluated).toBeGreaterThan(second.evaluated);
-    // `stamp`'s body, the rate beside the settings door, which reads who the
-    // frame is drawn for (`drawing.fps`, a draw projection), the door's own
-    // cell, whose indicator reads the draw's diagnostics, and the click-mode
-    // toggle's cell and its gate, which read what the surface delivers;
-    // nothing else.
-    expect(second.evaluated).toBe(5);
+    // Only the raw clock changed. Rebinding the same session and draw facts
+    // leaves the menu, diagnostics, and click-mode controls asleep.
+    expect(second.evaluated).toBe(1);
     expect(textOf(second.frame)).toContain(String(Math.floor(B)));
     expect(view.errors).toEqual([]);
   });
@@ -150,10 +151,105 @@ describe("a frame evaluates the parts whose inputs moved", () => {
     const view = viewOf(CONFIG);
     view.draw({ x: "1" }, A);
     const changed = view.draw({ x: "2" }, A);
-    // `stamp`'s body, the door's cells, and `shown`'s body: `shown`'s
-    // colours read no `x`.
-    expect(changed.evaluated).toBe(6);
+    // The same instant holds even the raw clock. Only the body reading x ran.
+    expect(changed.evaluated).toBe(1);
     expect(textOf(changed.frame)).toContain("x=2");
+  });
+
+  test("a conditional clock schedules only its visible branch, including across backwards draws", () => {
+    const config = parseAndValidate("<conditional clock>", `{
+      variables: {
+        show: { kind: "input", path: "show", default: "no" },
+        minutes: { kind: "time", layout: "15:04" },
+      },
+      segments: { display: { template: '{{ if eq .show "yes" }}at={{ .minutes }}{{ else }}closed{{ end }}' } },
+      root: { h: ["display"] },
+    }`);
+    const view = viewOf(config);
+    const at = (stamp: string) => instantOf(new Date(`2026-06-04T${stamp}Z`));
+    const read = (show: string, stamp: string) => view.draw({ show }, at(stamp));
+    try {
+      expect(read("no", "12:33:50").frame.nextChange).toBe(Infinity);
+      expect(read("no", "12:34:01").evaluated).toBe(0);
+      const open = read("yes", "12:34:08");
+      expect(textOf(open.frame)).toContain("at=12:34");
+      expect(open.frame.nextChange).toBe(at("12:35:00"));
+      const held = read("yes", "12:34:59.999");
+      expect(held.evaluated).toBe(0);
+      expect(held.frame.nextChange).toBe(open.frame.nextChange);
+      const edge = read("yes", "12:35:00");
+      expect(edge.evaluated).toBe(1);
+      expect(textOf(edge.frame)).toContain("at=12:35");
+      const past = read("yes", "12:34:15");
+      expect(textOf(past.frame)).toContain("at=12:34");
+      expect(past.frame.nextChange).toBe(at("12:35:00"));
+      expect(read("no", "12:34:16").frame.nextChange).toBe(Infinity);
+      expect(read("no", "12:35:01").evaluated).toBe(0);
+      expect(view.errors).toEqual([]);
+    } finally {
+      view.registry.dispose();
+    }
+  });
+
+  test("a time-based effect selection moves its label and visibility gate together", () => {
+    const config = parseAndValidate("<effect rule>", `{
+      variables: { second: { kind: "time", layout: "05" } },
+      globals: { effect: '{{ if eq .second "00" }}pulse{{ else }}sparkle{{ end }}' },
+      segments: {
+        label: { template: 'selected={{ .effect.effective }}' },
+        spark: { when: '{{ eq .effect.effective "sparkle" }}', template: 'spark visible' },
+      },
+      root: { h: ["label", "spark"] },
+    }`);
+    const view = viewOf(config);
+    try {
+      for (const [second, effect] of [[0, "pulse"], [1, "sparkle"], [0, "pulse"]] as const) {
+        const at = instantOf(new Date(Date.UTC(2026, 11, 8, 0, 0, second)));
+        const text = textOf(view.draw({}, at).frame);
+        expect(text).toContain(`selected=${effect}`);
+        expect(text.includes("spark visible")).toBe(effect === "sparkle");
+      }
+      expect(view.errors).toEqual([]);
+    } finally { view.registry.dispose(); }
+  });
+
+  test("an unchanged playing timeline keeps a sixty-second template step", () => {
+    const config = parseAndValidate("<long step>", `{
+      segments: { step: { template: '{{ frames 60 "alive" 60 "gone" }}' } },
+      root: { h: ["step"] },
+    }`);
+    const view = viewOf(config);
+    const effects = new SessionEffects<RenderedLine>("long-step");
+    const draw = bindSample(config, view.compiled, view.registry.variableStore, view.registry, {}, OPTS,
+      selectionFor(config, {effects}), NOTHING_READ);
+    const at = (millis: number) => instantOf(new Date(Date.UTC(2026, 11, 8) + millis));
+    try {
+      const first = draw(at(0));
+      expect(first.frame.nextChange).toBe(at(60000));
+      for (const millis of [16, 32, 59999]) {
+        const held = draw(at(millis));
+        expect(held.evaluated).toBe(0);
+        expect(held.frame.nextChange).toBe(first.frame.nextChange);
+      }
+      expect(textOf(draw(at(60000)).frame)).toContain("gone");
+    } finally { view.registry.dispose(); }
+  });
+
+  test("a dynamically named draw input cannot subscribe a file cache key to frame delivery", () => {
+    const config = parseAndValidate("<draw input cache key>", `{
+      variables: {
+        by: { kind: "input", path: "drawing.by" },
+        sample: {kind: "file", path: "/tmp/never-subscribed", cache: {key: '{{ index . "by" }}'}},
+      },
+      segments: { shown: {template: "hello"} }, root: {h: ["shown"]},
+    }`);
+    const view = viewOf(config);
+    try {
+      for (const by of ["request", "feed", "request"]) {
+        view.draw({drawing: {by}}, A);
+        expect(view.registry.subscriptions()).toHaveLength(0);
+      }
+    } finally { view.registry.dispose(); }
   });
 
   test("a wider strip, every part that fits a row to it", () => {
@@ -316,9 +412,7 @@ describe("a kept part keeps nothing of where it was first asked", () => {
       ),
     );
     view.draw({}, A);
-    // The settings door's cells alone, which read who the frame is drawn for,
-    // the draw's diagnostics and the surface.
-    expect(view.draw({}, B).evaluated).toBe(4);
+    expect(view.draw({}, B).evaluated).toBe(0);
     expect(view.errors).toEqual([]);
   });
 

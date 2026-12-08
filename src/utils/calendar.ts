@@ -1,6 +1,7 @@
 import {
   DateTimeFormat,
   gregorianFields,
+  nextZoneChange,
   zoneOffsetMilliseconds,
 } from "@formatjs/intl-datetimeformat";
 import { loadEnglish } from "@formatjs/intl-datetimeformat/locale-data/en.js";
@@ -33,6 +34,25 @@ class ZonedCalendar {
 
   private offsetAt(instant: number): number {
     return zoneOffsetMilliseconds(this.shortName, instant);
+  }
+
+  // A zone transition can cut a civil hour or day short. Every clock in the
+  // same calendar shares this interval; a backwards sample outside it looks
+  // up its own next transition in the formatter's IANA data.
+  private transition?: { from: number; until: number };
+
+  nextTransition(
+    at: number,
+    changesText?: (boundary: number) => boolean,
+  ): number {
+    if (changesText) return nextZoneChange(this.shortName, at, changesText);
+    if (
+      !this.transition ||
+      at < this.transition.from ||
+      at >= this.transition.until
+    )
+      this.transition = { from: at, until: nextZoneChange(this.shortName, at) };
+    return this.transition.until;
   }
 
   nameAt(date: Date, width: "long" | "short"): string {
