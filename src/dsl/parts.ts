@@ -48,6 +48,7 @@ import {
   requireDrawInput,
   timedAnswer,
   validClockReads,
+  withDrawInputs,
   type ClockReads,
 } from "../template-engine/engine.js";
 import { buildScope, placementScope } from "../template-engine/scope.js";
@@ -624,7 +625,9 @@ export class ViewParts {
       return deriver();
     };
     if (!readsInstant)
-      return this.store.derive(`part ${name}`, "computed", counted);
+      return this.store.derive(`part ${name}`, "computed", () =>
+        withDrawInputs(counted),
+      );
     const version = observable.box(0);
     let generation = 0;
     const expire = () => version.set(++generation);

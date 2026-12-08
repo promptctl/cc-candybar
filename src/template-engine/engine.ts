@@ -199,11 +199,29 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
   };
 }
 
+// A menu control can read a timed selection indirectly through a built-in
+// such as picker. Its own part tracks the observable selection. A nested
+// source-key computed has a different MobX identity and cannot subscribe.
+let drawInputReader: unknown;
+export function withDrawInputs<T>(read: () => T): T {
+  const previous = drawInputReader;
+  drawInputReader = tracking();
+  try {
+    return read();
+  } finally {
+    drawInputReader = previous;
+  }
+}
+
 // An ordinary computed cannot schedule a new answer when its clock changes.
 // Only the part collecting its own clock dependencies has that ability.
 export function requireDrawInput(path: string): void {
   const derivation = tracking();
-  if (derivation && derivation !== collecting?.derivation)
+  if (
+    derivation &&
+    derivation !== collecting?.derivation &&
+    derivation !== drawInputReader
+  )
     throw new Error(
       `draw input ${path} was read by a value that keeps its answer; a source cache key must read stored inputs`,
     );
