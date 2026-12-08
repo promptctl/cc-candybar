@@ -9,6 +9,13 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { TABS } from "../../src/config/menu-places";
+import { EDIT_TOGGLE_ACTION } from "../../src/config/loader/edit-mode";
+import {
+  DOOR_TOGGLE,
+  TAB_KEY,
+  tabToggle,
+} from "../../src/config/settings-menu";
 import { effectsOf } from "../../src/click/read";
 import { isBarLink } from "../../src/click/wire";
 import {
@@ -25,8 +32,6 @@ import { jestTmpDir } from "../helpers/jest-tmp";
 import { WORKER_SHELL } from "../helpers/session-environment";
 
 jest.setTimeout(60_000);
-
-const CLICKS = 150;
 
 const withoutDoes = (url: string): string => url.replace(/does=[^&]*&/, "");
 const barLinks = (rendered: Frame): DrawnLink[] =>
@@ -69,9 +74,32 @@ interface Walked {
   readonly turns: Turn[];
 }
 
-// Every frame a walk of the bar draws: from the open door, each click takes a
-// link not yet clicked, those first. A frame with nothing new moves on through
-// its first link.
+// What leaves the part of the menu a walk is in: the door, any tab (opening
+// another closes this one), the close of a tab's body, back, and arrange,
+// which trades the tabs for its own toolbar.
+// [LAW:one-source-of-truth] Each pattern is built from the action names the
+// menu declares, so a rename moves the walk with it.
+const literal = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const stepping = (actions: readonly string[]): RegExp =>
+  new RegExp(`^step (${actions.map(literal).join("|")}) `);
+const LEAVES_THE_LINE = stepping(TABS.map(({ member }) => tabToggle(member)));
+const LEAVES_A_TAB = new RegExp(
+  [
+    stepping([DOOR_TOGGLE, EDIT_TOGGLE_ACTION]).source,
+    LEAVES_THE_LINE.source,
+    `^close ${literal(TAB_KEY)}$`,
+    "^go back ",
+  ].join("|"),
+);
+// The clicks a part of the walk may spend before it is a failure: a part ends
+// only when it has nothing left to click.
+const CLICKS_PER_PART = 50;
+
+// Every frame a walk of the bar draws. It walks the open door's line and the
+// bar, then each tab's body in turn, so what it reaches is every part of the
+// menu, whatever order the draw puts them in. Inside a part each click takes a
+// link not yet clicked, those first, and the part ends when it has none.
 async function walk(bar: Bar): Promise<Walked> {
   await bar.render();
   const opened = (await bar.click(DOOR_GLYPH)).rendered;
@@ -79,23 +107,11 @@ async function walk(bar: Bar): Promise<Walked> {
   const turns: Turn[] = [];
   let before = positionsIn(opened);
   const clicked = new Set<string>();
-  for (let n = 0; n < CLICKS; n++) {
-    const frame = frames.at(-1)!;
-    const fresh = frame.filter(
-      (l) => !clicked.has(l.url) && !/clickMode/.test(doesOf(l.url)),
-    );
-    const next =
-      DRAWN_ONLY_AFTER.flatMap((drawn) =>
-        fresh.filter((l) => drawn.test(doesOf(l.url))),
-      )[0] ??
-      fresh[0] ??
-      frame[0];
-    if (next === undefined) break;
-    clicked.add(next.url);
-    const { rendered } = await bar.follow(next.url);
+  const follow = async (link: DrawnLink): Promise<void> => {
+    const { rendered } = await bar.follow(link.url);
     frames.push(barLinks(rendered));
     const after = positionsIn(rendered);
-    const said = doesOf(next.url);
+    const said = doesOf(link.url);
     const page =
       /to page (\d+)/.exec(said)?.[1] ??
       /^turn .* (forward|back) a page$/.exec(said)?.[1];
@@ -106,6 +122,54 @@ async function walk(bar: Bar): Promise<Walked> {
         after,
       });
     before = after;
+  };
+  const drawn = (pattern: RegExp): DrawnLink | undefined =>
+    frames.at(-1)!.find((l) => pattern.test(doesOf(l.url)));
+  // [LAW:no-silent-failure] A part that still has a fresh link when its
+  // clicks run out fails, rather than ending as if it had covered everything.
+  const crawl = async (leaves: RegExp): Promise<void> => {
+    for (let n = 0; ; n++) {
+      const fresh = frames
+        .at(-1)!
+        .filter(
+          (l) =>
+            !clicked.has(l.url) &&
+            !/clickMode/.test(doesOf(l.url)) &&
+            !leaves.test(doesOf(l.url)),
+        );
+      const next =
+        DRAWN_ONLY_AFTER.flatMap((only) =>
+          fresh.filter((l) => only.test(doesOf(l.url))),
+        )[0] ?? fresh[0];
+      if (next === undefined) return;
+      if (n === CLICKS_PER_PART)
+        throw new Error(
+          `a part of the menu still had links to click after ${CLICKS_PER_PART}: ${fresh.map((l) => doesOf(l.url)).join(" | ")}`,
+        );
+      clicked.add(next.url);
+      await follow(next);
+    }
+  };
+  await crawl(LEAVES_THE_LINE);
+  for (const { member } of TABS) {
+    // The way to a tab from wherever the last part left the bar: out of the
+    // diagnostics viewer, through the door while it is shut (its click opens
+    // and closes alike), onto the tab.
+    const tab = stepping([tabToggle(member)]);
+    const viewer = drawn(/^close diagnostics$/);
+    if (viewer !== undefined) await follow(viewer);
+    const door = drawn(stepping([DOOR_TOGGLE]));
+    if (drawn(tab) === undefined && door !== undefined) await follow(door);
+    const open = drawn(tab);
+    if (open === undefined)
+      throw new Error(
+        `no ${member} tab drawn: ${frames
+          .at(-1)!
+          .map((l) => doesOf(l.url))
+          .join(" | ")}`,
+      );
+    await follow(open);
+    await crawl(LEAVES_A_TAB);
   }
   return { frames, turns };
 }
@@ -113,10 +177,7 @@ async function walk(bar: Bar): Promise<Walked> {
 // The example config, where its plugin's path still reads: a bar copies the
 // config it is given into a scratch directory.
 function pluginConfig(): string {
-  const example = path.resolve(
-    __dirname,
-    "../../examples/plugin-deploy.json5",
-  );
+  const example = path.resolve(__dirname, "../../examples/plugin-deploy.json5");
   const config = path.join(scratchDir("click-does-"), "config.json5");
   fs.writeFileSync(
     config,
@@ -190,7 +251,9 @@ describe.each([
       if (page === "forward" || page === "back") {
         // One list moved one page, the way the link said.
         const [was] = moved(after, before);
-        expect(landed - Number(was!.split("/")[0])).toBe(page === "forward" ? 1 : -1);
+        expect(landed - Number(was!.split("/")[0])).toBe(
+          page === "forward" ? 1 : -1,
+        );
       } else {
         expect(landed).toBe(page);
       }

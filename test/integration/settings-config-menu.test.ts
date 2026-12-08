@@ -28,6 +28,7 @@ import { linksOf } from "../../src/click/read";
 import { linkUrls } from "../helpers/frame";
 import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import { TABS } from "../../src/config/menu-places";
 import { POLLED, PRESET_DELETE_GLYPH } from "../../src/config/settings-menu";
 import { ConfigError, loadConfigSource } from "../../src/config/dsl-loader";
 import { SessionState } from "../../src/renderer/session-state";
@@ -492,11 +493,12 @@ describe("the config menu, reached from a user config whose root is one row", ()
     expect(saveUrl()).toBeUndefined();
   });
 
-  // 🎨 look and 📚 saves & presets lead the first line, before ✎ arrange;
-  // look opens onto theme, its gear and the endcaps, then the effect, then
-  // the rest, the renderer above each renderer's speed; saves & presets holds
-  // the preset; wrap and padding are in ⚙ config.
-  test("look and saves & presets lead the first line; each holds its own controls", async () => {
+  // The door's one line holds ◁, every tab, then ✎ arrange; look opens onto
+  // one row of what the bar looks like — the theme and its gear, the endcaps,
+  // the effect and fade in/out — then a row of how and where it is drawn, then
+  // each renderer's speed; saves & presets holds the preset; wrap and padding
+  // are in ⚙ config.
+  test("the tabs share the door's line; each holds its own controls", async () => {
     const lines = (): string[] => textOf(r.render()).split("\n");
     // The cells of `line`, left to right, are `cells` in that order.
     const inOrder = (line: string | undefined, cells: readonly string[]) =>
@@ -506,16 +508,27 @@ describe("the config menu, reached from a user config whose root is one row", ()
           .sort((a, b) => a - b)
           .filter((i) => i >= 0),
       );
-    inOrder(lines()[0], ["◁", "🎨 look", "📚 saves & presets", "✎ arrange"]);
-    expect(lines()[1]).not.toMatch(/look|presets|layout/);
+    inOrder(lines()[0], [
+      "◁",
+      "🎨 look",
+      "📚 saves & presets",
+      "⚡ session",
+      "⚙ config",
+      "✎ arrange",
+    ]);
+    expect(lines()[1]).not.toMatch(/look|presets|session|config/);
     await showTab(r, "look");
     const look = lines();
-    inOrder(look[1], ["🎨 theme ▀▀▀", "⚙", "◀ ✦ endcaps ▶"]);
-    expect(look[2]).toContain("✨ effect");
-    expect(look[3]).toContain("☐ fade in/out");
-    expect(look[4]).toContain("📺 renderer");
+    inOrder(look[1], [
+      "🎨 theme ▀▀▀",
+      "⚙",
+      "◀ ✦ endcaps ▶",
+      "✨ effect",
+      "☐ fade in/out",
+    ]);
+    inOrder(look[2], ["📺 renderer", "window placement"]);
     inOrder(
-      look[5],
+      look[3],
       RENDERER_NAMES.map((n) => `◀ ${RENDERERS[n].label} speed ▶`),
     );
     expect(look.join("\n")).not.toMatch(/▦ preset|wrap|padding/);
@@ -525,6 +538,32 @@ describe("the config menu, reached from a user config whose root is one row", ()
     expect(presets.join("\n")).not.toMatch(/🎨 theme|endcaps|wrap/);
     await showTab(r, "config");
     expect(textOf(r.render())).toMatch(/☑ wrap[\s\S]*padding 1/);
+  });
+
+  // A bar too narrow for the door's line wraps it like any row, and an open
+  // tab's body drops below the whole wrapped line, never between its parts.
+  test("the door's line wraps at a narrow bar, and a tab's body drops below all of it", async () => {
+    const narrow = rig(TWO_SEGMENT_ROOT, durable, 40);
+    try {
+      await narrow.click(
+        writesTo(narrow.config, narrow.render(), "candybar.menu")[0]!,
+      );
+      // Everything the door's line holds, ✎ arrange last.
+      const cells = [...TABS.map(({ label }) => label), "✎ arrange"];
+      const lineOf = (lines: readonly string[], cell: string) =>
+        lines.findIndex((l) => l.includes(cell));
+      const closed = textOf(narrow.render()).split("\n");
+      const doorLines = new Set(cells.map((c) => lineOf(closed, c)));
+      // Every cell is drawn, and they no longer fit on one line.
+      expect([...doorLines].every((i) => i >= 0)).toBe(true);
+      expect(doorLines.size).toBeGreaterThan(1);
+      await showTab(narrow, "look");
+      const open = textOf(narrow.render()).split("\n");
+      const lastDoorLine = Math.max(...cells.map((c) => lineOf(open, c)));
+      expect(lineOf(open, "🎨 theme")).toBeGreaterThan(lastDoorLine);
+    } finally {
+      narrow.dispose();
+    }
   });
 
   test("every control writes the session key; the only durable links are the ↺ resets", async () => {

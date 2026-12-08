@@ -22,10 +22,8 @@
 import { textOf } from "../../src/render/frame";
 import type { Frame } from "../../src/render/frame";
 import { linkUrls } from "../helpers/frame";
-import { resolvedStyle } from "../../src/render/rich-theme.js";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { POWERLINE } from "../helpers/powerline";
-import type { RichText } from "@promptctl/rich-js";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { ConfigError } from "../../src/config/dsl-loader";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
@@ -67,10 +65,6 @@ const S1 = sessionIdOf("s1");
 
 const ALLOWED = new Set(listResolvablePaletteNames());
 
-// The lines an open menu stacks over the bar: its two door lines, then the
-// body of the tab a fresh session opens it on (⚡ session: the quick actions,
-// then the commands).
-const MENU_LINES = 4;
 const TAB_KEY = "candybar.tab";
 
 // The acceptance shape, verbatim: a user file that declares its own `root` of
@@ -163,11 +157,13 @@ describe("the global settings menu is reachable from a user config", () => {
     // One symbol per state: the open door is the ✖, and the door glyph is gone.
     expect(opened).toContain(DOOR_CLOSE_GLYPH);
     expect(opened).not.toContain(DOOR_GLYPH);
-    // The first line: the look and saves & presets tabs, and edit mode. The
-    // theme and the preset are inside those tabs, not on the line itself.
+    // The door's line: every tab, and edit mode. The theme and the preset
+    // are inside those tabs, not on the line itself.
     const firstLine = opened.split("\n")[0]!;
     expect(firstLine).toContain("🎨 look");
     expect(firstLine).toContain("📚 saves & presets");
+    expect(firstLine).toContain("⚡ session");
+    expect(firstLine).toContain("⚙ config");
     expect(firstLine).toContain("✎ arrange");
     expect(firstLine).not.toContain("🎨 theme");
     expect(firstLine).not.toContain("▦");
@@ -380,16 +376,9 @@ describe("the anchor may be placed at most once", () => {
 // render, because it must hold for every value the predicate could take.
 // ─── The tab strip (brandon-menu-tabs-wnu.qqz) ───────────────────────────────
 
-describe("the menu's tabs lead its two lines, one open at a time", () => {
-  const FIRST_LINE_TABS = ["look", "presets"] as const;
-  const STRIP_TABS = ["session", "config"] as const;
+describe("the menu's tabs lead its one line, one open at a time", () => {
+  const TABS_IN_ORDER = ["look", "presets", "session", "config"] as const;
   const tabSeg = (tab: string) => `${TAB_KEY}.${tab}`;
-  const bgOf = (cells: readonly RichText[] | undefined): string | undefined => {
-    const style = cells?.[0]?.style;
-    return style === undefined
-      ? undefined
-      : resolvedStyle(style).bgcolor?.value?.hex;
-  };
   // The segments a node renders, a disclosure's body included.
   const deepNames = (node: LayoutNode): string[] =>
     [...walkNodes(node)].flatMap((n) => (n.kind === "segment" ? [n.name] : []));
@@ -410,10 +399,7 @@ describe("the menu's tabs lead its two lines, one open at a time", () => {
     );
     if (door?.kind !== "segment" || door.opens === undefined)
       throw new Error("no door");
-    const [line1, line2] = door.opens.body.children;
-    if (line1 === undefined || line2?.kind !== "container")
-      throw new Error("no door lines");
-    if (line1.kind !== "container") throw new Error("no first line");
+    const line = door.opens.body;
     // Where each name renders: on a line itself, or in the tab whose body
     // holds it.
     const places = new Map<string, string[]>();
@@ -430,8 +416,7 @@ describe("the menu's tabs lead its two lines, one open at a time", () => {
         for (const name of deepNames(n)) note(name, "line");
         return [];
       });
-    expect(tabsOf(line1)).toEqual(FIRST_LINE_TABS.map(tabSeg));
-    expect(tabsOf(line2)).toEqual(STRIP_TABS.map(tabSeg));
+    expect(tabsOf(line)).toEqual(TABS_IN_ORDER.map(tabSeg));
     for (const name of Object.keys(SETTINGS)) {
       const at = places.get(`${SETTINGS_NS}${name}`);
       expect([name, at?.length, at?.[0]?.startsWith(`${TAB_KEY}.`)]).toEqual([

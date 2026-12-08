@@ -3,11 +3,10 @@ import { HELP_GLYPH_CLOSED } from "./config/help";
 import { ADD_GLYPH, CONFIGURE_GLYPH, REMOVE_GLYPH } from "./config/edit-glyphs";
 import { NODE_FLAGS } from "./cli-flags";
 import {
-  tabsOnLine,
+  TABS,
   TAB_LABEL,
   settingMenuPath,
   settingsByPlace,
-  type TabLine,
 } from "./config/menu-places";
 import {
   LANE_NAMES,
@@ -22,11 +21,8 @@ import { SETTINGS } from "./config/setting-projections";
 // [LAW:one-source-of-truth] Where the renderer is chosen, as the menu draws it.
 const RENDERER_PLACE = `${settingMenuPath(RENDERER_SETTING)} › ${SETTINGS[RENDERER_SETTING].label}`;
 
-// The labels of the tabs one line of the menu leads, in order.
-const tabsOn = (line: TabLine): string =>
-  tabsOnLine(line)
-    .map((t) => t.label)
-    .join(", ");
+// The labels of the tabs the menu's line leads, in order.
+const TAB_LABELS = TABS.map((t) => t.label).join(", ");
 
 // The settings list's label column starts two spaces past the longest field.
 const FIELD_COLUMN =
@@ -96,10 +92,9 @@ Configuration:
   Every bar carries a settings menu, whatever your config says — no config
   needed, and writing your own \`root\` cannot delete it. Click
   it on the bar (${DOOR_GLYPH} by default; globals.menuGlyph changes it). Beside
-  the settings listed below, its first line holds ◁ back, the tabs
-  ${tabsOn("first")}, ✎ arrange (edit mode) and 💾 save, which appears while
-  you have unsaved changes and writes them to your config file. Under it are
-  the tabs ${tabsOn("strip")};
+  the settings listed below, its one line holds ◁ back, the tabs
+  ${TAB_LABELS}, ✎ arrange (edit mode) and 💾 save, which appears while
+  you have unsaved changes and writes them to your config file;
   ${TAB_LABEL.session} holds quick actions and commands, ${TAB_LABEL.presets} the preset and a new preset.
   A change applies to this session at once.
   Where each setting is in the menu: the globals field that sets it in a

@@ -17,6 +17,24 @@
         "style": {
           "type": "string"
         },
+        "endcaps": {
+          "enum": [
+            "powerline",
+            "prism",
+            "slant",
+            "backslant",
+            "flame",
+            "pixel",
+            "ice",
+            "bubble",
+            "capsule",
+            "wrapper",
+            "metro",
+            "stitch",
+            "torn",
+            "plain"
+          ]
+        },
         "effect": {
           "type": "string",
           "description": "Use \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel), or a template choosing a selection.",
@@ -39,24 +57,6 @@
             {
               "pattern": "\\{\\{"
             }
-          ]
-        },
-        "endcaps": {
-          "enum": [
-            "powerline",
-            "prism",
-            "slant",
-            "backslant",
-            "flame",
-            "pixel",
-            "ice",
-            "bubble",
-            "capsule",
-            "wrapper",
-            "metro",
-            "stitch",
-            "torn",
-            "plain"
           ]
         },
         "variation": {
@@ -1788,6 +1788,24 @@
               "style": {
                 "type": "string"
               },
+              "endcaps": {
+                "enum": [
+                  "powerline",
+                  "prism",
+                  "slant",
+                  "backslant",
+                  "flame",
+                  "pixel",
+                  "ice",
+                  "bubble",
+                  "capsule",
+                  "wrapper",
+                  "metro",
+                  "stitch",
+                  "torn",
+                  "plain"
+                ]
+              },
               "effect": {
                 "type": "string",
                 "description": "Use \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel), or a template choosing a selection.",
@@ -1810,24 +1828,6 @@
                   {
                     "pattern": "\\{\\{"
                   }
-                ]
-              },
-              "endcaps": {
-                "enum": [
-                  "powerline",
-                  "prism",
-                  "slant",
-                  "backslant",
-                  "flame",
-                  "pixel",
-                  "ice",
-                  "bubble",
-                  "capsule",
-                  "wrapper",
-                  "metro",
-                  "stitch",
-                  "torn",
-                  "plain"
                 ]
               },
               "variation": {
@@ -2019,6 +2019,24 @@
             "pattern": "\\{\\{"
           }
         },
+        "endcaps": {
+          "enum": [
+            "powerline",
+            "prism",
+            "slant",
+            "backslant",
+            "flame",
+            "pixel",
+            "ice",
+            "bubble",
+            "capsule",
+            "wrapper",
+            "metro",
+            "stitch",
+            "torn",
+            "plain"
+          ]
+        },
         "effect": {
           "type": "string",
           "description": "Use \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel), or a template choosing a selection.",
@@ -2045,24 +2063,6 @@
           "not": {
             "pattern": "\\{\\{"
           }
-        },
-        "endcaps": {
-          "enum": [
-            "powerline",
-            "prism",
-            "slant",
-            "backslant",
-            "flame",
-            "pixel",
-            "ice",
-            "bubble",
-            "capsule",
-            "wrapper",
-            "metro",
-            "stitch",
-            "torn",
-            "plain"
-          ]
         },
         "variation": {
           "enum": [
