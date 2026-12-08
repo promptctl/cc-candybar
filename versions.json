@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "eda9782c7368fd7f216872fa5106e8c76455e40e",
+      "timestamp": "2026-12-08T07:51:49.660Z",
+      "commits": [
+        {
+          "sha": "eda9782c7368fd7f216872fa5106e8c76455e40e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:50:28-07:00",
+          "message": "feat: the settings menu's tabs share one line, and the look tab puts what the bar looks like on one row (#1057)\n\n* feat: the settings menu's tabs share one line, and the look tab puts what the bar looks like on one row\n\nThe door's tabs (look, saves & presets, session, config), arrange and save\nnow sit on one line above the bar, which soft-wraps like any row when the bar\nis too narrow; an open tab's body drops below the whole line. The look tab\ndraws theme, its gear, endcaps, effect and fade in/out on one row, renderer\nwith window placement on the next, and each renderer's speed under them.\n\nThe click-does walk now walks the door's line and then each tab's body in\nturn, so what it reaches no longer depends on the order the draw puts the\ntabs and bodies in.\n\nTicket: brandon-menus-sjhy.65d\n\n* test: the click walk fails when a part still has links to click, and names the menu's actions from their declarations\n\nA part of the walk that spent its clicks with fresh links left ended as if it\nhad covered everything; it now fails and names what it never reached. The\npatterns that tell the walk what leaves a part are built from the action names\nthe settings menu declares. The narrow-bar test holds every cell of the door's\nline, arrange included, above the open body. Stale 'strip' and 'first line'\ncomments now say the door's line.\n\nTicket: brandon-menus-sjhy.65d\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+        }
+      ]
+    },
+    {
       "version": "pr-1056",
       "ref": "refs/pull/1056/merge",
       "sha": "e2249742f8b61796f83366133d5057a00c8e078e",
@@ -31,35 +46,6 @@
       ]
     },
     {
-      "version": "pr-1057",
-      "ref": "refs/pull/1057/merge",
-      "sha": "abdfde6ee65132eef299fae8725615a0ae8f2a65",
-      "timestamp": "2026-12-08T07:45:46.672Z",
-      "commits": [
-        {
-          "sha": "abdfde6ee65132eef299fae8725615a0ae8f2a65",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T07:43:46Z",
-          "message": "Merge 09ead685cd48c1c1f74ae94fc03445f32085f571 into 4451c6c200d614579880c663eee41ee3bb9dea6b\n"
-        },
-        {
-          "sha": "09ead685cd48c1c1f74ae94fc03445f32085f571",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:43:32-07:00",
-          "message": "test: the click walk fails when a part still has links to click, and names the menu's actions from their declarations\n\nA part of the walk that spent its clicks with fresh links left ended as if it\nhad covered everything; it now fails and names what it never reached. The\npatterns that tell the walk what leaves a part are built from the action names\nthe settings menu declares. The narrow-bar test holds every cell of the door's\nline, arrange included, above the open body. Stale 'strip' and 'first line'\ncomments now say the door's line.\n\nTicket: brandon-menus-sjhy.65d\n"
-        },
-        {
-          "sha": "82e83e07d365b36f1eababa932336497c72b8683",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:29:58-07:00",
-          "message": "feat: the settings menu's tabs share one line, and the look tab puts what the bar looks like on one row\n\nThe door's tabs (look, saves & presets, session, config), arrange and save\nnow sit on one line above the bar, which soft-wraps like any row when the bar\nis too narrow; an open tab's body drops below the whole line. The look tab\ndraws theme, its gear, endcaps, effect and fade in/out on one row, renderer\nwith window placement on the next, and each renderer's speed under them.\n\nThe click-does walk now walks the door's line and then each tab's body in\nturn, so what it reaches no longer depends on the order the draw puts the\ntabs and bodies in.\n\nTicket: brandon-menus-sjhy.65d\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1058",
       "ref": "refs/pull/1058/merge",
       "sha": "dd91314ce2e61b7ce9d445d7c10a36fe8a048b48",
@@ -78,21 +64,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T00:27:25-07:00",
           "message": "refactor: statusline clients and the host speak only the environment snapshot\n\nA render carries its session's environment and the key it is named by,\nand the host derives every environmental hint from it. Both clients stop\nresending to a host that refuses the session render kind, which no host\nat this protocol version does, and stop reading a missing daemon version\nas 0. The host stops reading hints off a request without an environment.\n\nA session's ssh, tmux and terminal hints are now always known, so the\ntypes say so: the \"client too old to report\" states are gone from the\nhints, the payload's host.ssh and the tmux pane reading. The request\ncarries only what the live client observes (terminal size, parent pid,\nthe client itself), parsed at the one checkpoint.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "4451c6c200d614579880c663eee41ee3bb9dea6b",
-      "timestamp": "2026-12-08T07:06:41.757Z",
-      "commits": [
-        {
-          "sha": "4451c6c200d614579880c663eee41ee3bb9dea6b",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-08T07:05:33Z",
-          "message": "chore(release): set `package.json` to 1.268.0\n\n## [1.268.0](https://github.com/promptctl/cc-candybar/compare/v1.267.1...v1.268.0) (2026-12-08)\n\n### Features\n\n* each renderer animates at its own speed, set on 🎨 look ([#1055](https://github.com/promptctl/cc-candybar/issues/1055)) ([3e2ba8e](https://github.com/promptctl/cc-candybar/commit/3e2ba8eb00f8dd87d08b5e1bd35fae0e933258f5))\n"
         }
       ]
     }
