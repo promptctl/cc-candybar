@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1052",
+      "ref": "refs/pull/1052/merge",
+      "sha": "e0f4997dfd448404d327dcb84a2578d34130830e",
+      "timestamp": "2026-12-08T03:07:00.038Z",
+      "commits": [
+        {
+          "sha": "e0f4997dfd448404d327dcb84a2578d34130830e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:05:33-07:00",
+          "message": "Merge d0d815ff719e465dce49a01d9f44f70fecc431bb into be595ba6e243c8bd849300f1bb88e93974ab766b\n"
+        },
+        {
+          "sha": "d0d815ff719e465dce49a01d9f44f70fecc431bb",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:03:35-07:00",
+          "message": "feat: a session's state is the host's, so any renderer that starts is handed it\n\nEvery renderer reads and writes one set of files per session: the\nper-name profile files are gone, and the default renderer name differs in\nnothing but being the default. A session's menu visits (Back) and its open\nedit, with its unsaved changes and its own undo and Back steps, are now\nstored state the host keeps in the session's directory, handed in with the\nsession and drained back by each turn, so a renderer restart, a switch of\nengine or a daemon restart draws what the person had. A continued session\ncopies every store. The recording privacy check holds both to the rules\ntheir values have.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "be595ba6e243c8bd849300f1bb88e93974ab766b",
