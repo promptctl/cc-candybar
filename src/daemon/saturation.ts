@@ -40,13 +40,14 @@ export class Saturation {
   // `SATURATION_WINDOW` of them.
   private recent: readonly Judged[] = [];
 
-  // `saturated` hears every request heard while the threshold is crossed: its
-  // owner holds one warning and counts the rest.
+  // `saturated` hears every late request heard while the threshold is
+  // crossed: its owner holds one warning and counts the rest, so a recurrence
+  // is one more late request, and a stretch of requests read in time ends it.
   constructor(private readonly saturated: (reading: Saturated) => void) {}
 
   // [LAW:single-enforcer] Each statusline request, once its reply's fate is
-  // known. One whose deadline was never read is no sample of the machine's
-  // timing, so it takes no place in the window.
+  // known, at the instant it arrived. One whose deadline was never read is no
+  // sample of the machine's timing, so it takes no place in the window.
   heard(at: number, lateness: Lateness, hungUp: boolean): void {
     if (lateness === "unknown") return;
     this.recent = [
@@ -54,7 +55,7 @@ export class Saturation {
       { at, late: lateness === "late", hungUp },
     ].slice(-SATURATION_WINDOW);
     const late = this.recent.filter((r) => r.late).length;
-    if (late < SATURATION_THRESHOLD) return;
+    if (lateness !== "late" || late < SATURATION_THRESHOLD) return;
     this.saturated({
       requests: this.recent.length,
       late,

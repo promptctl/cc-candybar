@@ -142,7 +142,8 @@ type CheckedRender =
       environment: SessionEnvironment;
       registration: RegisteredEnvironment | null;
     }
-  | { ok: false; problems: string[] };
+  // A refused request keeps the deadline it stated, if that much parsed.
+  | { ok: false; problems: string[]; deadline: ClientDeadline | null };
 
 type CheckInputs = [
   stats: Pick<RuntimeStats, "firstSightOfUnknownHookField">,
@@ -160,6 +161,17 @@ interface EnvironmentChallenge {
   readonly need: typeof ENVIRONMENT_NEEDED;
   readonly deadline: ClientDeadline;
 }
+
+// [LAW:one-source-of-truth] The deadline the checkpoint read, whatever its
+// verdict: null for a request whose deadline was itself refused.
+export const deadlineRead = (
+  checked: CheckedRender | EnvironmentChallenge,
+): ClientDeadline | null =>
+  "need" in checked
+    ? checked.deadline
+    : checked.ok
+      ? checked.req.deadline
+      : checked.deadline;
 
 // A full render always has a final verdict. A reference can ask for a snapshot
 // once its hook, arguments, session id and deadline have crossed this checkpoint.
@@ -252,14 +264,18 @@ export function checkRenderRequest(
     (req as { deadline?: unknown }).deadline,
   );
   if (deadline.kind === "refused")
-    return { ok: false, problems: [...wireProblems, deadline.problem] };
+    return {
+      ok: false,
+      problems: [...wireProblems, deadline.problem],
+      deadline: null,
+    };
   if (
     wireProblems.length > 0 ||
     !sessionId.ok ||
     !encoding.ok ||
     presented.kind === "refused"
   )
-    return { ok: false, problems: wireProblems };
+    return { ok: false, problems: wireProblems, deadline };
   let env: Exclude<PresentedEnvironment, { kind: "refused" }>;
   if (presented.kind === "reference") {
     const previous = lookup?.reportedFor(sessionId.id, presented.key);
@@ -310,7 +326,7 @@ export function checkRenderRequest(
     hints.configEnv,
   );
   if ("problem" in parsedArgs)
-    return { ok: false, problems: [parsedArgs.problem] };
+    return { ok: false, problems: [parsedArgs.problem], deadline };
   const { target, refusedArgs } = parsedArgs;
   // [LAW:nothing-unseen] Said once per daemon, at its first sight: every
   // request carries the field, and a line each rotated the log in minutes.

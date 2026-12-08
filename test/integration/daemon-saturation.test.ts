@@ -157,4 +157,26 @@ describe("statusline requests read too late to answer the bar", () => {
     expect(requests.arrivedLate).toBe(1);
     expect(requests.hungUpOn).toBe(1);
   });
+
+  test("a refused request is judged by the deadline it stated", async () => {
+    const running = startDaemon(env);
+    daemon = running;
+    const { resp, settled } = await running.daemon.reply(
+      {
+        ...renderBody("refused", projectDir),
+        v: PROTOCOL_VERSION,
+        kind: "render",
+        encoding: "frame",
+        args: [42],
+        deadline: running.now() - 1_000,
+      } as unknown as ReaderRenderRequest,
+      () => false,
+      running.daemon.stats.accept(),
+      () => false,
+    );
+    expect(resp).toMatchObject({ ok: false });
+    settled(TAKEN);
+    const { requests } = await statsOf(running.daemon);
+    expect(requests.arrivedLate).toBe(1);
+  });
 });

@@ -15,6 +15,7 @@ import { NOTHING_TO_SETTLE } from "./statusline-answer.js";
 import {
   failedBecause,
   hungUpBefore,
+  supersededBecause,
   TAKEN,
   type Lost,
 } from "./foundations/delivery.js";
@@ -160,17 +161,21 @@ const opened = (inbound: Inbound): Open =>
       ? { kind: "answering" }
       : { kind: "held" };
 
-// [LAW:single-enforcer] The one judge of why a reply was lost: a client that
-// waited and left, or a closed pipe (a hang-up the loop has not read yet), is
-// a hang-up, and anything else is the send's own failure.
+// [LAW:single-enforcer] The one judge of why a reply was lost: one the
+// backstop's TIMEOUT answered first is superseded, whatever became of the
+// TIMEOUT; a client that waited and left, or a closed pipe (a hang-up the loop
+// has not read yet), is a hang-up; and anything else is the send's own
+// failure. `error` is the send's, or null where no send was made.
 const lostAt = (
   p: Phase,
   why: string,
   error: NodeJS.ErrnoException | null,
 ): Lost =>
-  left(p) || (error !== null && peerClosedPipe(error))
-    ? hungUpBefore(why)
-    : failedBecause(why);
+  lapsed(p)
+    ? supersededBecause(why)
+    : left(p) || (error !== null && peerClosedPipe(error))
+      ? hungUpBefore(why)
+      : failedBecause(why);
 
 const NONE: Act = { kind: "none" };
 const write = (answer: Reply): Act => ({ kind: "write", answer });

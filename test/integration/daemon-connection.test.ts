@@ -15,7 +15,7 @@ import { requestOn } from "../../scripts/lib/daemon/wire";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { clockOver, systemTimers } from "../../src/time";
 import { NOTHING_TO_SETTLE } from "../../src/daemon/statusline-answer";
-import { hungUpBefore, failedBecause, TAKEN } from "../../src/daemon/foundations/delivery";
+import { hungUpBefore, failedBecause, supersededBecause, TAKEN } from "../../src/daemon/foundations/delivery";
 import type { Subscriber } from "../../src/daemon/frame-feed";
 import {
   FRAME_HEADER_BYTES,
@@ -290,7 +290,7 @@ describe("a connection over a stream", () => {
     await settled();
     expect(received).toHaveLength(1);
     expect(settle.mock.calls).toEqual([
-      [failedBecause("the client was already told TIMEOUT")],
+      [supersededBecause("the client was already told TIMEOUT")],
     ]);
   });
 
@@ -368,7 +368,7 @@ describe("a connection over a stream", () => {
       await settled();
       expect(received).toHaveLength(1);
       expect(settle.mock.calls).toEqual([
-        [failedBecause("the client was already told TIMEOUT")],
+        [supersededBecause("the client was already told TIMEOUT")],
       ]);
       expect(daemon.stats.requestsTimedOut).toBe(1);
     });

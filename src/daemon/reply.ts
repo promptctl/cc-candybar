@@ -16,7 +16,7 @@ import {
 } from "./statusline-answer.js";
 import type { Rendered } from "./stated-troubles.js";
 import { failedBecause, type Delivery } from "./foundations/delivery.js";
-import { checkRenderRequest } from "./render-checkpoint.js";
+import { checkRenderRequest, deadlineRead } from "./render-checkpoint.js";
 import type { EffectOutcome } from "../renderer-interface/interface.js";
 import { type CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import {
@@ -212,18 +212,21 @@ interface Fate {
   readonly clientLeft: () => boolean;
 }
 
+// A statusline request's arrival: when, on the monotonic clock, and whether
+// its client had already stopped waiting.
+interface Arrived {
+  readonly at: number;
+  readonly lateness: Lateness;
+}
+
 // [LAW:single-enforcer] What every statusline request's end tells the
 // daemon's stats and its saturation judge: how it fared against its client's
 // wait, once its reply's fate is known.
-function timed(
-  parts: DaemonParts,
-  lateness: Lateness,
-  delivery: Delivery,
-): void {
+function timed(parts: DaemonParts, arrived: Arrived, delivery: Delivery): void {
   const hungUp = delivery.kind === "hung-up";
-  if (lateness === "late") parts.stats.requestsArrivedLate++;
+  if (arrived.lateness === "late") parts.stats.requestsArrivedLate++;
   if (hungUp) parts.stats.requestsHungUpOn++;
-  parts.saturation.heard(parts.clock.monotonic(), lateness, hungUp);
+  parts.saturation.heard(arrived.at, arrived.lateness, hungUp);
 }
 
 // [LAW:single-enforcer] The one end of every render request: it is counted,
@@ -235,11 +238,11 @@ function timed(
 function endedRender(
   parts: DaemonParts,
   accepted: Acceptance,
-  fate: Fate,
+  timedOut: () => boolean,
   facts: RequestFacts,
   rendered: RenderRecord,
   took: number,
-  lateness: Lateness,
+  arrived: Arrived,
 ): Reply {
   const { stats } = parts;
   const { reply } = rendered;
@@ -251,16 +254,16 @@ function endedRender(
     ...reply,
     settled: (delivery) => {
       reply.settled(delivery);
-      timed(parts, lateness, delivery);
+      timed(parts, arrived, delivery);
       // [LAW:nothing-unseen] How its reply fared: whether the client was told
       // TIMEOUT while the render ran on, whether it hung up before the answer
       // came, whether its request was read after the client's deadline, and
       // whether it took the answer, with why not, which the others may not
       // explain.
       noteFacts(facts, {
-        timedOut: fate.timedOut() ? "Y" : "N",
+        timedOut: timedOut() ? "Y" : "N",
         clientLeft: delivery.kind === "hung-up" ? "Y" : "N",
-        late: lateness,
+        late: arrived.lateness,
         delivered: delivery.kind === "taken" ? "Y" : "N",
         ...(delivery.kind === "taken" ? {} : { undelivered: delivery.lost }),
       });
@@ -326,12 +329,12 @@ export async function refuseClosingReply(
   return endedRender(
     parts,
     accepted,
-    fate,
+    fate.timedOut,
     [],
     { reply, outcome: failure, clean: false, stated: null },
     elapsedMs(parts.clock, accepted.at),
     // Its deadline was never read.
-    "unknown",
+    { at: accepted.at, lateness: "unknown" },
   );
 }
 
@@ -724,11 +727,11 @@ export async function replyTo(
       return endedRender(
         parts,
         accepted,
-        { timedOut, clientLeft },
+        timedOut,
         facts,
         rendered,
         elapsedMs(clock, t0),
-        lateness,
+        { at: t0, lateness },
       );
     };
     const failedDraw = (error: unknown, stated: Rendered["stated"]) => {
@@ -753,21 +756,17 @@ export async function replyTo(
       // A request the checkpoint threw on has no deadline read.
       return recorded(failedDraw(error, null), "unknown");
     }
-    // [LAW:one-source-of-truth] A request is late by the deadline its client
-    // stated and the instant it arrived at, which its draw waits by. One the
-    // checkpoint refused has no deadline read.
-    const lateness =
-      "need" in checked
-        ? latenessOf(checked.deadline, arrival)
-        : checked.ok
-          ? latenessOf(checked.req.deadline, arrival)
-          : "unknown";
+    // [LAW:one-source-of-truth] A request is late by the deadline the
+    // checkpoint read, whatever its verdict, and the instant it arrived at,
+    // which its draw waits by.
+    const lateness = latenessOf(deadlineRead(checked), arrival);
     if ("need" in checked) {
       stats.environmentMisses++;
       // [LAW:nothing-unseen] Asking for the environment is a statusline
-      // request's answer too, and is judged against its client's wait.
+      // request's answer too, and is judged against its client's wait. It is
+      // no render, so it is counted as an environment miss, not a render.
       return replyOf({ ok: true, need: ENVIRONMENT_NEEDED }, null, (delivery) =>
-        timed(parts, lateness, delivery),
+        timed(parts, { at: t0, lateness }, delivery),
       );
     }
     // [LAW:no-ambient-temporal-coupling] Counted before the render's first

@@ -56,10 +56,12 @@ describe("whether statusline requests are read too late to answer the bar", () =
     ]);
   });
 
-  test("every request heard while over the threshold raises it again", () => {
+  // A recurrence is one more late request, so its count says how many came
+  // late, and a stretch read in time lets the warning's hold run out.
+  test("each late request heard while over the threshold raises it again, and one read in time does not", () => {
     const { hear, raised } = judge();
-    hear(0, ...times(SATURATION_THRESHOLD, LATE), IN_TIME, IN_TIME);
-    expect(raised).toHaveLength(3);
+    hear(0, ...times(SATURATION_THRESHOLD, LATE), IN_TIME, LATE, IN_TIME);
+    expect(raised).toHaveLength(2);
   });
 
   // A slow render (a renderer warming up after a restart) makes clients hang
@@ -75,11 +77,10 @@ describe("whether statusline requests are read too late to answer the bar", () =
     const { hear, raised } = judge();
     hear(0, ...times(SATURATION_THRESHOLD, LATE));
     raised.length = 0;
-    // The window fills with requests in time, and each pushes out a late one.
-    hear(0, ...times(SATURATION_WINDOW - SATURATION_THRESHOLD, IN_TIME));
-    expect(raised).toHaveLength(SATURATION_WINDOW - SATURATION_THRESHOLD);
-    raised.length = 0;
-    hear(0, IN_TIME, ...times(SATURATION_WINDOW, IN_TIME));
+    // The window fills with requests in time, and each pushes out a late
+    // one, so the next late request is short of the threshold.
+    hear(0, ...times(SATURATION_WINDOW - SATURATION_THRESHOLD + 1, IN_TIME));
+    hear(0, LATE);
     expect(raised).toEqual([]);
   });
 
@@ -97,10 +98,10 @@ describe("whether statusline requests are read too late to answer the bar", () =
     const { hear, raised } = judge();
     hear(0, ...times(SATURATION_THRESHOLD, LATE));
     raised.length = 0;
-    hear(SATURATION_SPAN_MS - 1, IN_TIME);
+    hear(SATURATION_SPAN_MS - 1, LATE);
     expect(raised).toHaveLength(1);
     raised.length = 0;
-    hear(SATURATION_SPAN_MS, IN_TIME);
+    hear(SATURATION_SPAN_MS, LATE);
     expect(raised).toEqual([]);
   });
 
