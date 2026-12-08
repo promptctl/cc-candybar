@@ -18,12 +18,11 @@ import {
 } from "../../src/renderer-cli";
 
 const SESSION = "0b6a3c55-4f43-4a8e-9a43-6a1f0c3d2e11";
-const DIR = `/state/sessions/${SESSION}`;
-const FILE = `${DIR}/config.json5`;
+const FILE = `/state/sessions/${SESSION}/config.json5`;
 
-// The session's directory and layer as files on a map: every write the
-// command makes, in order, and the file as it stands. A session the daemon
-// has drawn has its directory.
+// The session's layer as a file on a map: every write the command makes, in
+// order, and the file as it stands. A session the daemon has drawn has its
+// directory; one it has not, none.
 function layerFile(text: string | null, kept = true) {
   const files = new Map<string, string>();
   if (text !== null) files.set(FILE, text);
@@ -31,14 +30,14 @@ function layerFile(text: string | null, kept = true) {
   const fileOf = (session: SessionId) =>
     `/state/sessions/${session}/config.json5`;
   const port: SessionConfigFile = {
-    dirOf: (session) => `/state/sessions/${session}`,
     fileOf,
-    kept: () => kept,
     read: (session) => files.get(fileOf(session)) ?? null,
     write: (session, written) => {
+      if (!kept) return "no directory";
       writes.push(fileOf(session));
       if (written === null) files.delete(fileOf(session));
       else files.set(fileOf(session), written);
+      return "written";
     },
   };
   return { port, writes, text: () => files.get(FILE) ?? null };
@@ -135,8 +134,24 @@ test("a session with no directory under this shell's state directory gets none m
   const plan = run("native", file);
   expect(plan.code).toBe(1);
   expect(plan.stdout).toBe("");
-  expect(plan.stderr).toContain(DIR);
+  expect(plan.stderr).toContain(FILE);
   expect(plan.stderr).toContain("XDG_STATE_HOME");
   expect(plan.stderr).toContain("nothing was written");
+  expect(file.writes).toEqual([]);
+});
+
+test("a layer that cannot be read or written is said by its file, through the command's own refusal", () => {
+  const file = layerFile(null);
+  const port: SessionConfigFile = {
+    ...file.port,
+    read: () => {
+      throw new Error("EACCES: permission denied");
+    },
+  };
+  const plan = rendererPlan("web", [], SESSION, port);
+  expect(plan.code).toBe(1);
+  expect(plan.stderr).toBe(
+    `cc-candybar web: ${FILE}: EACCES: permission denied, so the renderer was not written\n`,
+  );
   expect(file.writes).toEqual([]);
 });

@@ -11,7 +11,8 @@ import type { StoreWrite } from "../renderer-interface/stored-state.js";
 import {
   asError,
   filePermissions,
-  writeAtomic,
+  publishByRename,
+  resolvedTarget,
 } from "../utils/atomic-write.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { readTextIfPresent } from "../utils/regular-text.js";
@@ -25,10 +26,12 @@ import {
   type PathsWatch,
 } from "./foundations/watch-targets.js";
 import {
+  sessionDirOf,
   standingOf,
   type SessionDirs,
   type SessionRead,
 } from "./session-dirs.js";
+import path from "node:path";
 
 const STORE = "Session config";
 
@@ -63,29 +66,47 @@ export function ephemeralSessionConfigs(): SessionConfigStorage {
   };
 }
 
+// [LAW:one-source-of-truth] Where a session's config layer is kept under a
+// root of session directories, for the host and for a command run at the
+// session's prompt alike.
+export const sessionConfigFileOf = (root: string, session: SessionId): string =>
+  path.join(sessionDirOf(root, session), SESSION_FILES.config);
+
+// [LAW:single-enforcer] A layer put on its file, by every writer of one: no
+// file for null, else the text published whole, through a link to the file
+// it names, keeping the mode someone gave the file. It makes no directory:
+// one missing throws ENOENT, so the session directories keep their one
+// maker (session-dirs.ts).
+export function putSessionConfig(file: string, text: string | null): void {
+  const target = resolvedTarget(file);
+  if (text === null) {
+    fs.rmSync(target, { force: true });
+    return;
+  }
+  publishByRename(target, text, filePermissions(target) ?? 0o600);
+}
+
 // [LAW:effects-at-boundaries] The config layers as the disk holds them. A
 // write is on the file before it returns: the poll that hears a hand edit
 // compares the file with what the renderer holds, and a write still on its
 // way would read as someone else's.
 export function sessionConfigFiles(dirs: SessionDirs): SessionConfigStorage {
   const fileOf = (session: SessionId): string =>
-    dirs.fileOf(session, SESSION_FILES.config);
+    sessionConfigFileOf(dirs.root, session);
   return {
     fileOf,
     watchOf: (session) =>
       watchTargetsOf({ named: [fileOf(session)], whole: [] }),
     read: (session) => readTextIfPresent(fileOf(session)),
     write: (session, text) => {
-      const file = fileOf(session);
-      if (text === null) {
-        fs.rmSync(file, { force: true });
-        return;
+      // A layer written is held, and its directory made, before it is put;
+      // a layer removed needs neither.
+      if (text !== null) {
+        const holding = dirs.hold([session]).get(session);
+        if (holding === undefined || !dirs.make(session, holding))
+          throw new Error(`the session is past the bound on how many are kept`);
       }
-      const holding = dirs.hold([session]).get(session);
-      if (holding === undefined || !dirs.make(session, holding))
-        throw new Error(`the session is past the bound on how many are kept`);
-      // A file someone made keeps the mode they gave it.
-      writeAtomic(file, text, filePermissions(file) ?? 0o600);
+      putSessionConfig(fileOf(session), text);
     },
     evicted: (listener) => dirs.evicted(listener),
   };

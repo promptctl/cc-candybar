@@ -19,32 +19,33 @@ import {
   sessionConfigTaking,
 } from "./config/session-config.js";
 import { sessionsDir } from "./daemon/paths.js";
-import { SESSION_FILES } from "./daemon/foundations/session-files.js";
+import {
+  putSessionConfig,
+  sessionConfigFileOf,
+} from "./daemon/session-configs.js";
 import {
   parseSessionId,
   type SessionId,
 } from "./daemon/foundations/session-id.js";
 import type { Host } from "./host.js";
-import { filePermissions, writeAtomic } from "./utils/atomic-write.js";
+import { asError } from "./utils/atomic-write.js";
 import { readTextIfPresent } from "./utils/regular-text.js";
 
 // Claude Code names the session in every shell it starts, a `!` command's
 // included.
 export const SESSION_ENV = "CLAUDE_CODE_SESSION_ID";
 
-// [LAW:locality-or-seam] A session's directory and the config layer in it,
-// as this command reaches them.
+// [LAW:locality-or-seam] A session's config layer, as this command reaches
+// it.
 export interface SessionConfigFile {
-  dirOf(session: SessionId): string;
   fileOf(session: SessionId): string;
-  // Whether the session's directory is there. Throws for one that is there
-  // and cannot be looked at.
-  kept(session: SessionId): boolean;
   // The layer's text, null for none. Throws for a file that is there and
   // cannot be read.
   read(session: SessionId): string | null;
-  // The layer becomes `text`, or no file for null.
-  write(session: SessionId, text: string | null): void;
+  // The layer becomes `text`, put as every writer of one puts it:
+  // "written", or "no directory" for a session with no directory to put it
+  // in. Throws for any other failure.
+  write(session: SessionId, text: string | null): "written" | "no directory";
 }
 
 const failed = (stderr: string): CliPlan => ({ stdout: "", stderr, code: 1 });
@@ -71,28 +72,33 @@ export function rendererPlan(
     );
   const id = parseSessionId(session);
   if (!id.ok) return failed(`${name}: ${SESSION_ENV} ${id.problem}\n`);
+  const file = files.fileOf(id.id);
+  // [LAW:no-silent-failure] A layer that cannot be read or written is said
+  // by its file, and the renderer is not written.
+  const notWritten = (why: string): CliPlan =>
+    failed(`${name}: ${file}: ${why}, so the renderer was not written\n`);
+  let wrote: "written" | "no directory";
+  try {
+    const taken = sessionConfigTaking(readSessionConfig(files.read(id.id)), [
+      [RENDERER_SETTING, renderer],
+    ]);
+    // A layer no setting can be written into is left as its author wrote it.
+    if ("refused" in taken) return notWritten(taken.refused);
+    wrote = files.write(id.id, taken.text);
+  } catch (e) {
+    return notWritten(asError(e).message);
+  }
   // [LAW:no-silent-failure] The daemon keeps a directory for every session
   // whose bar it draws, under the state directory of the shell that spawned
-  // it, which need not be this one's. A file written where that daemon never
-  // looks would change nothing, so the command writes only into a directory
-  // the daemon made, and says so when there is none.
-  // [LAW:single-enforcer] It makes no directory: the daemon's session
-  // directories have one maker, which keeps their bound.
-  if (!files.kept(id.id))
+  // it. The command makes none (the directories have one maker, which keeps
+  // their bound), so a session with none here is refused: its bar has not
+  // drawn, or its daemon keeps its state under another XDG_STATE_HOME. A
+  // directory an earlier daemon left here passes; the file named below is
+  // where the write went.
+  if (wrote === "no directory")
     return failed(
-      `${name}: this session has no directory at ${files.dirOf(id.id)}, so nothing was written. The daemon keeps one for every session whose bar it draws, so either this session's bar has not drawn yet, or the daemon was started from a shell whose XDG_STATE_HOME is not this one's\n`,
+      `${name}: this session has no directory for ${file}, so nothing was written. The daemon keeps one for every session whose bar it draws, so either this session's bar has not drawn yet, or the daemon was started from a shell whose XDG_STATE_HOME is not this one's\n`,
     );
-  const file = files.fileOf(id.id);
-  const taken = sessionConfigTaking(readSessionConfig(files.read(id.id)), [
-    [RENDERER_SETTING, renderer],
-  ]);
-  // [LAW:no-silent-failure] A layer no setting can be written into is left
-  // as its author wrote it, and the command says why.
-  if ("refused" in taken)
-    return failed(
-      `${name}: ${file}: ${taken.refused}, so the renderer was not written into it\n`,
-    );
-  files.write(id.id, taken.text);
   const { label, needs } = RENDERERS[renderer];
   const caveat =
     needs === ""
@@ -107,33 +113,27 @@ export function rendererPlan(
   };
 }
 
-// [LAW:effects-at-boundaries] The session directories as the disk holds
-// them, under the state directory this shell names.
+// [LAW:effects-at-boundaries] The layers as the disk holds them, under the
+// state directory this shell names, put as the host puts them.
 export function sessionConfigFileOn(host: Host): SessionConfigFile {
-  const dirOf = (session: SessionId): string =>
-    path.join(sessionsDir(host), session);
   const fileOf = (session: SessionId): string =>
-    path.join(dirOf(session), SESSION_FILES.config);
+    sessionConfigFileOf(sessionsDir(host), session);
   return {
-    dirOf,
     fileOf,
-    kept: (session) => {
-      try {
-        return fs.statSync(dirOf(session)).isDirectory();
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === "ENOENT") return false;
-        throw e;
-      }
-    },
     read: (session) => readTextIfPresent(fileOf(session)),
     write: (session, text) => {
-      const file = fileOf(session);
-      if (text === null) {
-        fs.rmSync(file, { force: true });
-        return;
+      try {
+        putSessionConfig(fileOf(session), text);
+        return "written";
+      } catch (e) {
+        // The failure is the session's directory being absent only when it
+        // is; a missing directory a link points into is the link's.
+        const absent =
+          (e as NodeJS.ErrnoException).code === "ENOENT" &&
+          !fs.existsSync(path.dirname(fileOf(session)));
+        if (absent) return "no directory";
+        throw e;
       }
-      // A file someone made keeps the mode they gave it.
-      writeAtomic(file, text, filePermissions(file) ?? 0o600);
     },
   };
 }
