@@ -88,6 +88,9 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
       "ssh": true,
       "user": "tester",
     },
+    "juicedEngine": {
+      "effective": "node",
+    },
     "juicedSpeed": {
       "effective": "5x",
     },
@@ -117,6 +120,9 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
     "model": {
       "display_name": "Opus 4.8",
       "id": "claude-opus-4-8",
+    },
+    "nativeEngine": {
+      "effective": "node",
     },
     "nativeSpeed": {
       "effective": "1x",
@@ -183,6 +189,9 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
       "pane": "%0",
       "session": "work",
     },
+    "tmuxEngine": {
+      "effective": "node",
+    },
     "tmuxSpeed": {
       "effective": "5x",
     },
@@ -195,6 +204,9 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
       "effective": "accent",
     },
     "version": "1.15.0",
+    "webEngine": {
+      "effective": "webkit",
+    },
     "webSpeed": {
       "effective": "5x",
     },
@@ -307,6 +319,9 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
       "ssh": true,
       "user": "tester",
     },
+    "juicedEngine": {
+      "effective": "node",
+    },
     "juicedSpeed": {
       "effective": "5x",
     },
@@ -336,6 +351,9 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
     "model": {
       "display_name": "Opus 4.8",
       "id": "claude-opus-4-8",
+    },
+    "nativeEngine": {
+      "effective": "node",
     },
     "nativeSpeed": {
       "effective": "1x",
@@ -402,6 +420,9 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
       "pane": "%0",
       "session": "work",
     },
+    "tmuxEngine": {
+      "effective": "node",
+    },
     "tmuxSpeed": {
       "effective": "5x",
     },
@@ -414,6 +435,9 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
       "effective": "accent",
     },
     "version": "1.15.0",
+    "webEngine": {
+      "effective": "webkit",
+    },
     "webSpeed": {
       "effective": "5x",
     },
@@ -526,6 +550,9 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
       "ssh": true,
       "user": "tester",
     },
+    "juicedEngine": {
+      "effective": "node",
+    },
     "juicedSpeed": {
       "effective": "5x",
     },
@@ -555,6 +582,9 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
     "model": {
       "display_name": "Opus 4.8",
       "id": "claude-opus-4-8",
+    },
+    "nativeEngine": {
+      "effective": "node",
     },
     "nativeSpeed": {
       "effective": "1x",
@@ -621,6 +651,9 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
       "pane": "%0",
       "session": "work",
     },
+    "tmuxEngine": {
+      "effective": "node",
+    },
     "tmuxSpeed": {
       "effective": "5x",
     },
@@ -633,6 +666,9 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
       "effective": "accent",
     },
     "version": "1.15.0",
+    "webEngine": {
+      "effective": "webkit",
+    },
     "webSpeed": {
       "effective": "5x",
     },
@@ -745,6 +781,9 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
       "ssh": true,
       "user": "tester",
     },
+    "juicedEngine": {
+      "effective": "node",
+    },
     "juicedSpeed": {
       "effective": "5x",
     },
@@ -774,6 +813,9 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
     "model": {
       "display_name": "Opus 4.8",
       "id": "claude-opus-4-8",
+    },
+    "nativeEngine": {
+      "effective": "node",
     },
     "nativeSpeed": {
       "effective": "1x",
@@ -840,6 +882,9 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
       "pane": "%0",
       "session": "work",
     },
+    "tmuxEngine": {
+      "effective": "node",
+    },
     "tmuxSpeed": {
       "effective": "5x",
     },
@@ -852,6 +897,9 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
       "effective": "accent",
     },
     "version": "1.15.0",
+    "webEngine": {
+      "effective": "webkit",
+    },
     "webSpeed": {
       "effective": "5x",
     },
@@ -964,6 +1012,9 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
       "ssh": true,
       "user": "tester",
     },
+    "juicedEngine": {
+      "effective": "node",
+    },
     "juicedSpeed": {
       "effective": "5x",
     },
@@ -993,6 +1044,9 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
     "model": {
       "display_name": "Opus 4.8",
       "id": "claude-opus-4-8",
+    },
+    "nativeEngine": {
+      "effective": "node",
     },
     "nativeSpeed": {
       "effective": "1x",
@@ -1059,6 +1113,9 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
       "pane": "%0",
       "session": "work",
     },
+    "tmuxEngine": {
+      "effective": "node",
+    },
     "tmuxSpeed": {
       "effective": "5x",
     },
@@ -1071,6 +1128,9 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
       "effective": "accent",
     },
     "version": "1.15.0",
+    "webEngine": {
+      "effective": "webkit",
+    },
     "webSpeed": {
       "effective": "5x",
     },
@@ -1183,6 +1243,9 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
       "ssh": true,
       "user": "tester",
     },
+    "juicedEngine": {
+      "effective": "node",
+    },
     "juicedSpeed": {
       "effective": "5x",
     },
@@ -1212,6 +1275,9 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
     "model": {
       "display_name": "Opus 4.8",
       "id": "claude-opus-4-8",
+    },
+    "nativeEngine": {
+      "effective": "node",
     },
     "nativeSpeed": {
       "effective": "1x",
@@ -1278,6 +1344,9 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
       "pane": "%0",
       "session": "work",
     },
+    "tmuxEngine": {
+      "effective": "node",
+    },
     "tmuxSpeed": {
       "effective": "5x",
     },
@@ -1290,6 +1359,9 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
       "effective": "accent",
     },
     "version": "1.15.0",
+    "webEngine": {
+      "effective": "webkit",
+    },
     "webSpeed": {
       "effective": "5x",
     },
@@ -1402,6 +1474,9 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
       "ssh": true,
       "user": "tester",
     },
+    "juicedEngine": {
+      "effective": "node",
+    },
     "juicedSpeed": {
       "effective": "5x",
     },
@@ -1431,6 +1506,9 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
     "model": {
       "display_name": "Opus 4.8",
       "id": "claude-opus-4-8",
+    },
+    "nativeEngine": {
+      "effective": "node",
     },
     "nativeSpeed": {
       "effective": "1x",
@@ -1497,6 +1575,9 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
       "pane": "%0",
       "session": "work",
     },
+    "tmuxEngine": {
+      "effective": "node",
+    },
     "tmuxSpeed": {
       "effective": "5x",
     },
@@ -1509,6 +1590,9 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
       "effective": "accent",
     },
     "version": "1.15.0",
+    "webEngine": {
+      "effective": "webkit",
+    },
     "webSpeed": {
       "effective": "5x",
     },
@@ -1622,6 +1706,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "ssh": false,
     "user": "tester",
   },
+  "juicedEngine": {
+    "effective": "node",
+  },
   "juicedSpeed": {
     "effective": "5x",
   },
@@ -1644,6 +1731,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
   "model": {
     "display_name": "M",
     "id": "m",
+  },
+  "nativeEngine": {
+    "effective": "node",
   },
   "nativeSpeed": {
     "effective": "1x",
@@ -1712,6 +1802,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "pane": "%7",
     "session": "work",
   },
+  "tmuxEngine": {
+    "effective": "node",
+  },
   "tmuxSpeed": {
     "effective": "5x",
   },
@@ -1724,6 +1817,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "effective": "accent",
   },
   "version": "1.15.0",
+  "webEngine": {
+    "effective": "webkit",
+  },
   "webSpeed": {
     "effective": "5x",
   },
@@ -1834,6 +1930,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "ssh": false,
     "user": "tester",
   },
+  "juicedEngine": {
+    "effective": "node",
+  },
   "juicedSpeed": {
     "effective": "5x",
   },
@@ -1856,6 +1955,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
   "model": {
     "display_name": "M",
     "id": "m",
+  },
+  "nativeEngine": {
+    "effective": "node",
   },
   "nativeSpeed": {
     "effective": "1x",
@@ -1924,6 +2026,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "pane": "%7",
     "session": "work",
   },
+  "tmuxEngine": {
+    "effective": "node",
+  },
   "tmuxSpeed": {
     "effective": "5x",
   },
@@ -1936,6 +2041,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "effective": "accent",
   },
   "version": "1.15.0",
+  "webEngine": {
+    "effective": "webkit",
+  },
   "webSpeed": {
     "effective": "5x",
   },
@@ -2046,6 +2154,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "ssh": false,
     "user": "tester",
   },
+  "juicedEngine": {
+    "effective": "node",
+  },
   "juicedSpeed": {
     "effective": "5x",
   },
@@ -2068,6 +2179,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
   "model": {
     "display_name": "M",
     "id": "m",
+  },
+  "nativeEngine": {
+    "effective": "node",
   },
   "nativeSpeed": {
     "effective": "1x",
@@ -2136,6 +2250,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "pane": "%7",
     "session": "work",
   },
+  "tmuxEngine": {
+    "effective": "node",
+  },
   "tmuxSpeed": {
     "effective": "5x",
   },
@@ -2148,6 +2265,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "effective": "accent",
   },
   "version": "1.15.0",
+  "webEngine": {
+    "effective": "webkit",
+  },
   "webSpeed": {
     "effective": "5x",
   },
@@ -2258,6 +2378,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "ssh": false,
     "user": "tester",
   },
+  "juicedEngine": {
+    "effective": "node",
+  },
   "juicedSpeed": {
     "effective": "5x",
   },
@@ -2280,6 +2403,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
   "model": {
     "display_name": "M",
     "id": "m",
+  },
+  "nativeEngine": {
+    "effective": "node",
   },
   "nativeSpeed": {
     "effective": "1x",
@@ -2348,6 +2474,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "pane": "%7",
     "session": "work",
   },
+  "tmuxEngine": {
+    "effective": "node",
+  },
   "tmuxSpeed": {
     "effective": "5x",
   },
@@ -2360,6 +2489,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "effective": "accent",
   },
   "version": "1.15.0",
+  "webEngine": {
+    "effective": "webkit",
+  },
   "webSpeed": {
     "effective": "5x",
   },
@@ -2470,6 +2602,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "ssh": false,
     "user": "tester",
   },
+  "juicedEngine": {
+    "effective": "node",
+  },
   "juicedSpeed": {
     "effective": "5x",
   },
@@ -2492,6 +2627,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
   "model": {
     "display_name": "M",
     "id": "m",
+  },
+  "nativeEngine": {
+    "effective": "node",
   },
   "nativeSpeed": {
     "effective": "1x",
@@ -2560,6 +2698,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "pane": "%7",
     "session": "work",
   },
+  "tmuxEngine": {
+    "effective": "node",
+  },
   "tmuxSpeed": {
     "effective": "5x",
   },
@@ -2572,6 +2713,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "effective": "accent",
   },
   "version": "1.15.0",
+  "webEngine": {
+    "effective": "webkit",
+  },
   "webSpeed": {
     "effective": "5x",
   },
@@ -2683,6 +2827,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "ssh": false,
     "user": "tester",
   },
+  "juicedEngine": {
+    "effective": "node",
+  },
   "juicedSpeed": {
     "effective": "5x",
   },
@@ -2705,6 +2852,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
   "model": {
     "display_name": "M",
     "id": "m",
+  },
+  "nativeEngine": {
+    "effective": "node",
   },
   "nativeSpeed": {
     "effective": "1x",
@@ -2773,6 +2923,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "pane": "%7",
     "session": "work",
   },
+  "tmuxEngine": {
+    "effective": "node",
+  },
   "tmuxSpeed": {
     "effective": "5x",
   },
@@ -2785,6 +2938,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "effective": "accent",
   },
   "version": "1.15.0",
+  "webEngine": {
+    "effective": "webkit",
+  },
   "webSpeed": {
     "effective": "5x",
   },
@@ -2897,6 +3053,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "ssh": false,
     "user": "tester",
   },
+  "juicedEngine": {
+    "effective": "node",
+  },
   "juicedSpeed": {
     "effective": "5x",
   },
@@ -2919,6 +3078,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
   "model": {
     "display_name": "M",
     "id": "m",
+  },
+  "nativeEngine": {
+    "effective": "node",
   },
   "nativeSpeed": {
     "effective": "1x",
@@ -2987,6 +3149,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "pane": "%7",
     "session": "work",
   },
+  "tmuxEngine": {
+    "effective": "node",
+  },
   "tmuxSpeed": {
     "effective": "5x",
   },
@@ -2999,6 +3164,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "effective": "accent",
   },
   "version": "1.15.0",
+  "webEngine": {
+    "effective": "webkit",
+  },
   "webSpeed": {
     "effective": "5x",
   },
@@ -3106,6 +3274,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "ssh": false,
     "user": "tester",
   },
+  "juicedEngine": {
+    "effective": "node",
+  },
   "juicedSpeed": {
     "effective": "5x",
   },
@@ -3128,6 +3299,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
   "model": {
     "display_name": "M",
     "id": "m",
+  },
+  "nativeEngine": {
+    "effective": "node",
   },
   "nativeSpeed": {
     "effective": "1x",
@@ -3196,6 +3370,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "pane": "%7",
     "session": "work",
   },
+  "tmuxEngine": {
+    "effective": "node",
+  },
   "tmuxSpeed": {
     "effective": "5x",
   },
@@ -3208,6 +3385,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "effective": "accent",
   },
   "version": "1.15.0",
+  "webEngine": {
+    "effective": "webkit",
+  },
   "webSpeed": {
     "effective": "5x",
   },

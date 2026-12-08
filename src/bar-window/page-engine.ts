@@ -7,7 +7,7 @@ export interface WindowEnginePorts {
   warn(message: string): void;
   send(line: string): void;
   ended(reason: string): void;
-  changed(): void;
+  changed(session: string): void;
 }
 export interface WindowEngine {
   receive(line: string): void;

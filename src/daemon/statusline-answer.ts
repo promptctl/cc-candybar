@@ -161,8 +161,7 @@ export type SelectedAfterContext = (
   session: CheckedRenderRequest["hookData"]["session_id"],
   initial: RendererHost,
   result: HostTurn,
-  context: () => Made,
-) => Promise<RendererHost>;
+) => Promise<{ host: RendererHost; configured: HostTurn }>;
 
 export async function answerStatusline(
   host: RendererHost,
@@ -170,8 +169,7 @@ export async function answerStatusline(
   collector: Pick<
     Collector<CheckedRenderRequest>,
     "requested" | "referenceSession" | "moved"
-  > &
-    Partial<Pick<Collector<CheckedRenderRequest>, "currentDocument">>,
+  >,
   clock: Pick<Timekeeper, "monotonic" | "now" | "after" | "failed">,
   // The daemon's close, which ends the request's wait.
   closing: AbortSignal,
@@ -413,25 +411,11 @@ export async function answerStatusline(
       });
       configured = await host.answer(context);
       if (selectedAfterContext && !closing.aborted) {
-        const selected = await selectedAfterContext(
+        ({ host, configured } = await selectedAfterContext(
           session,
           host,
           configured,
-          context,
-        );
-        if (selected !== host) {
-          host = selected;
-          // The new owner may already have received its start or newer world
-          // events during admission. Pair the request with the current stamp.
-          const latest = collector.currentDocument?.(session) ?? worldState;
-          configured = await host.answer(
-            unlessClosing({
-              kind: "context",
-              context: req,
-              worldState: latest,
-            }),
-          );
-        }
+        ));
       }
       // [LAW:nothing-unseen] The context turn's record leads: it opens with the
       // session, which the event's readers key on (`render sid=`), and says

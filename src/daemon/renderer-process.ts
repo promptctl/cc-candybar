@@ -59,6 +59,8 @@ export interface RendererLink {
   serve(): void;
   // Starts the renderer's process: nothing in process.
   arm(): void;
+  // An optional engine has no service to restore once its last session leaves.
+  suspend?(): void;
   // The owner invokes this between turns. The fresh worker sends its usual
   // start before it takes another session input.
   restart(): Promise<void>;
@@ -341,6 +343,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     }
   };
 
+  const suspended = new Set<Link>();
   let windowPeer: WindowChannel | undefined;
   let windowSessions: readonly string[] = [];
 
@@ -562,6 +565,13 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     // [LAW:nothing-unseen] Said all the same, and as a warning unless the
     // close had ended it and it exited: one the close had not yet ended went
     // before its close steps ran, and one that did not exit went mid-flush.
+    if (suspended.delete(link)) {
+      log(
+        "info",
+        `renderer ${name}[${link.generation}] stopped after its last session left`,
+      );
+      return;
+    }
     if (phase.kind === "replacing" && phase.link === link) {
       log(
         "info",
@@ -867,6 +877,29 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       stopPings = clock.every(`renderer ${name} ping`, PING_PERIOD_MS, pinged, {
         unref: true,
       });
+    },
+    suspend: () => {
+      const prior = phase;
+      if (
+        prior.kind === "closed" ||
+        prior.kind === "closing" ||
+        prior.kind === "idle"
+      )
+        return;
+      stopPings();
+      if (prior.kind === "down") prior.cancelRetry();
+      else {
+        suspended.add(prior.link);
+        if (prior.kind === "starting")
+          for (const send of prior.queued)
+            send(new RendererDown(`renderer ${name} has no sessions`));
+        clock.detach(`renderer ${name} idle stop`, () =>
+          stopGracefully(prior.link, "its last session left"),
+        );
+      }
+      phase = { kind: "idle" };
+      failed = 0;
+      windowPeer = undefined;
     },
     beginClose: () => beginClose().kind,
     close: async () => {

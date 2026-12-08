@@ -44,6 +44,11 @@ test.each([
   ).toEqual(declared);
 });
 
+test.each(["native", "juiced", "tmux"] as const)("the %s output can select WebKit", (renderer) => {
+  expect(declaredLane(effective({renderer, [`${renderer}Engine`]: "webkit"})))
+    .toEqual({lane:RENDERERS[renderer].lane, engine:"webkit"});
+});
+
 // Only a drawing tmux pane takes the bar from the statusline: the window lies
 // over the statusline Claude Code still draws, and the juiced statusline is the
 // statusline.

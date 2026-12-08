@@ -1,5 +1,6 @@
 // Exercise the packaged page against the real daemon and WebKit process tree.
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { daemonArgs } from "../../../src/daemon/acquire";
 import { TEST_ENV } from "../../helpers/session-environment";
@@ -23,10 +24,37 @@ import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 
+function stageBundle(root: string): string {
+  const bundle = path.join(root, "dist", "index.mjs");
+  const manifest = manifestOf(
+    fs.readFileSync(path.resolve("dist", RUNTIME_MANIFEST), "utf8"),
+  );
+  if (!manifest) throw new Error("incomplete test bundle");
+  fs.mkdirSync(path.dirname(bundle));
+  for (const name of [
+    "index.mjs",
+    rendererAssetName(manifest.renderer),
+    RUNTIME_MANIFEST,
+  ])
+    fs.copyFileSync(path.resolve("dist", name), path.join(root, "dist", name));
+  return bundle;
+}
+
 (process.platform === "darwin" ? test : test.skip)(
   "one named bundle serves two WebKit terminals and a Node terminal across GUI replacement and a live engine change",
   async () => {
     const root = testDir("ccb-wk-engine-");
+    const bundle = stageBundle(root);
+    const helperPath = path.join(root, "bin", "cc-candybar-window");
+    // Existing checkout builds are verified by the same script as packaging.
+    execFileSync("bar-window-native/build.sh", ["bin/cc-candybar-window"]);
+    fs.mkdirSync(path.dirname(helperPath));
+    fs.copyFileSync(path.resolve("bin/cc-candybar-window"), helperPath);
+    fs.cpSync(
+      path.resolve("dist/bar-window"),
+      path.join(root, "dist/bar-window"),
+      { recursive: true },
+    );
     const config = (name: string, engine: string) => {
       const file = path.join(root, name + ".json");
       fs.writeFileSync(
@@ -50,6 +78,8 @@ import { eventually, testDir } from "../../helpers/test-end";
       const body = renderBody(sid, root, {}, ["cc-candybar", "--config", file]);
       const frame = await frameRequest(daemon.sockPath, {
         ...body,
+        client: { kind: "node", bundle, source: null },
+        env: { ...TEST_ENV, CC_CANDYBAR_NAME: "worktree" },
         hookData: {
           ...body.hookData,
           model: { id: "test", display_name: nonce },
@@ -87,15 +117,15 @@ import { eventually, testDir } from "../../helpers/test-end";
       return reported.memory.pid;
     };
     try {
-      await observed("one", page, "first-webkit", "main~webkit");
-      await observed("two", page, "other-webkit", "main~webkit");
+      await observed("one", page, "first-webkit", "worktree~webkit");
+      await observed("two", page, "other-webkit", "worktree~webkit");
       const previous = (await draw("two", page, "before-switch")).urls.find(
-        (url) => url.includes("/main~webkit/"),
+        (url) => url.includes("/worktree~webkit/"),
       );
       if (!previous) throw new Error("missing WebKit presentation origin");
-      await observed("local", node, "first-node", "main");
-      const helper = await pid("main~webkit"),
-        independent = await pid("main");
+      await observed("local", node, "first-node", "worktree");
+      const helper = await pid("worktree~webkit"),
+        independent = await pid("worktree");
       const owner = {
         pid: helper,
         engine: "webkit",
@@ -107,14 +137,18 @@ import { eventually, testDir } from "../../helpers/test-end";
         measure: "webkit_phys_footprint",
         bytes: expect.any(Number),
       });
+      // Remove only this fixture's executable. The supervisor can retry, but
+      // no replacement can serve during the independent Node observation.
+      fs.renameSync(helperPath, helperPath + ".held");
       process.kill(helper, "SIGKILL");
-      await observed("local", node, "node-during-recovery", "main");
-      expect(await pid("main")).toBe(independent);
+      await observed("local", node, "node-during-recovery", "worktree");
+      expect(await pid("worktree")).toBe(independent);
       const unavailable =
-        /renderer main~webkit.*(?:down|disconnected|SIGKILL)/s;
+        /renderer worktree~webkit.*(?:down|disconnected|SIGKILL)/s;
       await expect(draw("one", page, "while-down")).rejects.toThrow(
         unavailable,
       );
+      fs.renameSync(helperPath + ".held", helperPath);
       await eventually(
         async () => {
           const answer = await draw("one", page, "fresh-after-restart").catch(
@@ -126,19 +160,19 @@ import { eventually, testDir } from "../../helpers/test-end";
           );
           return (
             answer.text.includes("fresh-after-restart") &&
-            answer.urls.some((url) => url.includes("/main~webkit/"))
+            answer.urls.some((url) => url.includes("/worktree~webkit/"))
           );
         },
         () => "the replacement answers fresh terminal input from WebKit",
       );
-      expect(await pid("main~webkit")).not.toBe(helper);
+      expect(await pid("worktree~webkit")).not.toBe(helper);
       config("page", "node");
       await eventually(
         async () => {
           const answer = await draw("two", page, "live-rebind");
           return (
             answer.text.includes("live-rebind") &&
-            answer.urls.some((url) => url.includes("/main/"))
+            answer.urls.some((url) => url.includes("/worktree/"))
           );
         },
         () => "the existing terminal switches back to Node",
@@ -146,7 +180,7 @@ import { eventually, testDir } from "../../helpers/test-end";
       const stale = await clickAnswer(daemon.sockPath, previous);
       expect(stale.ok).toBe(false);
       expect(JSON.stringify(stale)).toContain(
-        "switched from renderer main~webkit to main",
+        "switched from renderer worktree~webkit to worktree",
       );
     } catch (error) {
       throw new Error(
@@ -160,23 +194,12 @@ import { eventually, testDir } from "../../helpers/test-end";
       );
     }
   },
-  60000,
+  120000,
 );
 
 test("an unavailable GUI preserves the selected binding until its config changes back to Node", async () => {
   const root = testDir("ccb-no-gui-");
-  const bundle = path.join(root, "dist", "index.mjs");
-  const manifest = manifestOf(
-    fs.readFileSync(path.resolve("dist", RUNTIME_MANIFEST), "utf8"),
-  );
-  if (!manifest) throw new Error("incomplete test bundle");
-  fs.mkdirSync(path.dirname(bundle));
-  for (const name of [
-    "index.mjs",
-    rendererAssetName(manifest.renderer),
-    RUNTIME_MANIFEST,
-  ])
-    fs.copyFileSync(path.resolve("dist", name), path.join(root, "dist", name));
+  const bundle = stageBundle(root);
   const config = path.join(root, "bar.json");
   const select = (engine: string) =>
     fs.writeFileSync(
@@ -211,6 +234,15 @@ test("an unavailable GUI preserves the selected binding until its config changes
     }
   }, "the headless session can change its binding with the GUI still unavailable");
   const answer = await ask();
+  const response = await sendDaemonRequest(daemon.sockPath, {
+    v: PROTOCOL_VERSION,
+    kind: "stats",
+  });
+  if (!response.ok || !("stats" in response))
+    throw new Error(JSON.stringify(response));
+  expect(
+    response.stats.renderers.map((renderer) => renderer.name),
+  ).not.toContain("remote~webkit");
   expect(linksOf(answer).some((link) => link.url.includes("/remote/"))).toBe(
     true,
   );

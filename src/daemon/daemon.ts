@@ -1,5 +1,6 @@
 // The daemon as a value: what it holds, built from its inputs, and its one close.
 
+import { originKey } from "../config-hint.js";
 import { Saturation, saturatedText, type Saturated } from "./saturation.js";
 import { SessionBook } from "./session-book.js";
 import type { ListedSessionFileStorage } from "./session-state-file.js";
@@ -648,6 +649,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       readonly order: RequestId;
     }
   >();
+  // While a GUI is down its Node peer follows just the binding's config.
+  // Repeated requests at the same origin need no turn on the healthy peer.
+  const bindingProbes = new Map<
+    SessionId,
+    { node: RendererName; origin: string | null; ready: boolean }
+  >();
   const nameOf = (session: SessionId): RendererName =>
     routes.get(session)?.name ?? inputs.rendererName;
   const viewersOf = (name: RendererName, viewers: Viewers): Viewers =>
@@ -659,7 +666,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // [LAW:one-source-of-truth] Every renderer and where its memory is, as the
   // backstop and the stats reply both read them.
   const rendererStates = () =>
-    [...renderers.values()].map(({ renderer, link }) => ({
+    [...renderers.values()].filter(runtimeNeeded).map(({ renderer, link }) => ({
       renderer,
       process: link.process(),
     }));
@@ -837,7 +844,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     watchingChanged: () => reconcileTmux(),
     deliver: async (make) => {
       const sent = await Promise.all(
-        [...renderers.values()].map(({ renderer }) =>
+        [...renderers.values()].filter(runtimeNeeded).map(({ renderer }) =>
           renderer.deliver(
             () => ({
               kind: "event",
@@ -995,7 +1002,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return Promise.all(
         [...holders].map((holder) => retireFrom(holder, session, [])),
       ).finally(() => {
-        if (routes.get(session) === route) routes.delete(session);
+        if (routes.get(session) === route) {
+          routes.delete(session);
+          bindingProbes.delete(session);
+          suspendIfUnused(runtime);
+        }
       });
     },
     log,
@@ -1157,10 +1168,22 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         // A start reaches only one renderer. A missed delivery to another
         // renderer stays owed until it has received the aggregate announcement.
         if (renderers.size > 1) frameFeeds.announce();
+        if (engine === "webkit") {
+          for (const [session, probe] of bindingProbes) {
+            if (nameOf(session) !== name) continue;
+            bindingProbes.delete(session);
+            const node = renderers.get(probe.node);
+            if (node) retireUnlessRouted(node, session);
+          }
+        }
       },
       ended: (event) => {
         // [LAW:types-are-the-program] A later exit can have the same text and
         // instant as an earlier one, even as an old reply is still writing.
+        frameFeeds.unavailable(
+          (session) => nameOf(session) === name,
+          event.text,
+        );
         rendererEnded.hold({
           ...event,
           revision: (rendererEnded.event()?.revision ?? 0) + 1,
@@ -1189,8 +1212,17 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           for (const [id, lane] of Object.entries(subscriptions.lanes)) {
             const session = id as SessionId;
             const route = routes.get(session);
-            if (route?.name === name && (lane.engine ?? "node") !== engine)
-              changeEngine(session, route, lane.engine ?? "node");
+            if (!route) continue;
+            const selected = lane.engine ?? "node";
+            const probe = bindingProbes.get(session);
+            if (
+              route.name === name ||
+              (probe?.ready &&
+                probe.node === name &&
+                route.bundle === name &&
+                selected === "node")
+            )
+              changeEngine(session, route, selected);
           }
           aggregate();
         },
@@ -1238,14 +1270,22 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // renderer's turns is one more input in its mailbox, so it lands between
     // turns.
     stores.connect({
-      configured: (session, text) =>
+      configured: (session, text) => {
+        // A session-local selection is also a binding input. Its next probe
+        // reloads the committed files even when the owner is unavailable.
+        const probe = bindingProbes.get(session);
+        if (probe && nameOf(session) === name) {
+          probe.origin = null;
+          probe.ready = false;
+        }
         void renderer.deliver(
           () => ({
             kind: "event",
             event: { kind: "session-config", session, text },
           }),
           [["why", "session-config"]],
-        ),
+        );
+      },
       removed: (session) =>
         void renderer.deliver(
           () => ({
@@ -1280,18 +1320,40 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   };
 
   type Route = NonNullable<ReturnType<typeof routes.get>>;
+  function runtimeNeeded(runtime: RendererRuntime) {
+    return (
+      runtime.engine === "node" ||
+      [...routes.values()].some((route) => route.name === runtime.renderer.name)
+    );
+  }
+  function suspendIfUnused(runtime: RendererRuntime) {
+    if (serving() && !runtimeNeeded(runtime)) {
+      runtime.link.suspend?.();
+    }
+  }
+  function retireUnlessRouted(runtime: RendererRuntime, session: SessionId) {
+    const name = runtime.renderer.name;
+    clock.detach(`renderer ${name} retire ${session}`, async () => {
+      if (nameOf(session) === name) return;
+      try {
+        await retireFrom(runtime, session, [["why", "renderer-moved"]]);
+      } finally {
+        suspendIfUnused(runtime);
+      }
+    });
+  }
   function routeTo(session: SessionId, next: Route): void {
     const former = routes.get(session);
     routes.set(session, next);
     if (!former || former.name === next.name) return;
     aggregate();
     const previous = renderers.get(former.name);
-    if (previous)
-      clock.detach(`renderer ${former.name} retire ${session}`, () =>
-        nameOf(session) === former.name
-          ? undefined
-          : retireFrom(previous, session, [["why", "renderer-moved"]]),
-      );
+    if (previous) retireUnlessRouted(previous, session);
+    const probe = bindingProbes.get(session);
+    bindingProbes.delete(session);
+    const observer = probe && renderers.get(probe.node);
+    if (observer && observer !== previous)
+      retireUnlessRouted(observer, session);
     frameFeeds.handedIn(null);
     frameFeeds.announce();
   }
@@ -1324,20 +1386,17 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       renderers.set(name, next);
     }
     routeTo(session, { ...route, name });
-    if (fresh && phase.kind === "armed") next.link.arm();
-    else {
+    if (phase.kind === "armed") next.link.arm();
+    if (!fresh) {
       const target = next;
-      const live = collector
-        .liveSessions()
-        .find(({ worldState }) => worldState.session === session);
-      if (live)
-        clock.detach(`renderer ${name} receives ${session}`, async () => {
-          if (nameOf(session) !== name) return;
-          await target.renderer.answer(() => ({
-            kind: "event",
-            event: { kind: "context", ...live },
-          }));
+      clock.detach(`renderer ${name} receives ${session}`, async () => {
+        await target.renderer.answer(() => {
+          const live = collector.currentSession(session);
+          return live && nameOf(session) === name
+            ? { kind: "event", event: { kind: "context", ...live } }
+            : failureOf(new BadVerbArgs("session moved before engine handoff"));
         });
+      });
     }
   }
 
@@ -1464,36 +1523,67 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return publisher?.renderer;
     },
     rendererFor,
-    selectedAfterContext: async (session, first, turn, context) => {
+    selectedAfterContext: async (session, first, turn) => {
       const previous = renderers.get(first.name);
       const route = routes.get(session);
       if (!previous || !route || route.bundle !== previous.bundleName)
-        return first;
+        return { host: first, configured: turn };
       if (
         route.name === first.name &&
         previous.engine === "webkit" &&
         turn.kind === "threw" &&
         turn.failure.kind === "down"
       ) {
-        // The detached GUI cannot hear a config edit. Its bundle's Node peer
-        // can resolve the same committed context while the WebKit choice
-        // remains authoritative for the terminal draw.
+        const live = collector.currentSession(session);
         const node = renderers.get(route.bundle);
-        if (node) {
-          const probe = await node.renderer.answer(context);
-          const lane = declared.get(route.bundle)?.lanes[session];
+        if (node && live) {
+          const origin = originKey(live.context.requested);
+          const previousProbe = bindingProbes.get(session);
           if (
-            probe.kind !== "threw" &&
-            !probe.configFailure &&
-            lane &&
-            routes.get(session) === route
-          )
-            changeEngine(session, route, lane.engine ?? "node");
-          if (nameOf(session) !== route.bundle)
-            await retireFrom(node, session, [["why", "engine-config-probe"]]);
+            previousProbe?.node !== route.bundle ||
+            previousProbe.origin !== origin
+          ) {
+            const probe = { node: route.bundle, origin, ready: false };
+            bindingProbes.set(session, probe);
+            const result = await node.renderer.answer(() => {
+              const current = collector.currentSession(session);
+              return current &&
+                bindingProbes.get(session) === probe &&
+                originKey(current.context.requested) === origin
+                ? { kind: "event", event: { kind: "context", ...current } }
+                : failureOf(
+                    new BadVerbArgs("session moved before checking its engine"),
+                  );
+            });
+            const currentRoute = routes.get(session);
+            if (
+              bindingProbes.get(session) === probe &&
+              currentRoute?.name === first.name
+            ) {
+              if (result.kind === "threw" || result.configFailure)
+                bindingProbes.delete(session);
+              else {
+                probe.ready = true;
+                const lane = declared.get(probe.node)?.lanes[session];
+                if (lane)
+                  changeEngine(session, currentRoute, lane.engine ?? "node");
+              }
+            }
+          }
         }
       }
-      return renderers.get(nameOf(session))?.renderer ?? first;
+      const host = renderers.get(nameOf(session))?.renderer ?? first;
+      if (host === first) return { host, configured: turn };
+      const configured = await host.answer(() => {
+        // An overlapping request may change both origin and stamp. Admit the
+        // pair in the new owner's mailbox slot, while it still owns the route.
+        if (!serving()) return failureOf(new DaemonClosing("render"));
+        const live = collector.currentSession(session);
+        return live && nameOf(session) === host.name
+          ? { kind: "event", event: { kind: "context", ...live } }
+          : failureOf(new BadVerbArgs("session moved during engine handoff"));
+      });
+      return { host, configured };
     },
   };
 
