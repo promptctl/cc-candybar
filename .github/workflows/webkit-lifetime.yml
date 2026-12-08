@@ -11,6 +11,11 @@ on:
       - 'test/helpers/packaged-webkit.ts'
       - 'test/fixtures/webkit-wheel-probe.js'
       - 'test/browser/webkit-glyph-paint.tsx'
+      - 'test/browser/window-session*.ts'
+      - 'test/integration/process/window-session-replay.test.ts'
+      - 'test/fixtures/window-session.json.gz'
+      - 'test/helpers/stage-window-replay.ts'
+      - 'test/helpers/window-terminal.ts'
       - 'test/helpers/webkit-glyph-paint.ts'
       - 'test/fixtures/attached-terminal.py'
       - 'scripts/bench/visible-window/native/**'
@@ -47,6 +52,7 @@ jobs:
           bar-window-native/check.sh --relay dist/bar-window
       - name: Serve terminals through the staged WKWebView and recover its process
         env:
+          CANDYBAR_SESSION_CAPTURE: ${{ runner.temp }}/window-session.json.gz
           CANDYBAR_WINDOW_METRICS_DIR: ${{ runner.temp }}/window-metrics
         run: |
           command -v tmux >/dev/null || brew install tmux
@@ -60,3 +66,29 @@ jobs:
           name: webkit-window-metrics
           path: ${{ runner.temp }}/window-metrics
           if-no-files-found: warn
+
+      - name: Save the live window session
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-window-session
+          path: ${{ runner.temp }}/window-session.json.gz
+          if-no-files-found: error
+
+  replay:
+    name: Replay native window frames in Chrome
+    needs: probe
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/node-setup
+        with:
+          cache: pnpm
+      - uses: actions/download-artifact@v4
+        with:
+          name: webkit-window-session
+          path: ${{ runner.temp }}/window-session
+      - name: Replay the checked-in fixture and this build's live recording
+        run: |
+          pnpm build
+          pnpm test:process --runInBand --testPathPatterns=window-session-replay
+          CANDYBAR_REPLAY_INPUT="$RUNNER_TEMP/window-session/window-session.json.gz" pnpm test:process --runInBand --testPathPatterns=window-session-replay

@@ -100,6 +100,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         if (!metrics || height < 1 || !bar.clientHeight) return;
         const scale = Math.min(1, bar.clientHeight / (height * metrics.height));
         bar.style.lineHeight = metrics.height * scale + "px";
+        bar.style.setProperty("--panel-row-height", bar.style.lineHeight);
         bar.style.fontSize = (metrics.width / 0.60205) * scale + "px";
       };
       const reportPointer = () => {

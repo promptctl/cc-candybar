@@ -7,10 +7,10 @@ import {
   picksOf,
   readSessionConfig,
 } from "../../../src/config/session-config.js";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import path from "node:path";
 import { daemonArgs } from "../../../src/daemon/acquire";
-import { TEST_ENV, tmuxReport } from "../../helpers/session-environment";
+import { windowTerminal } from "../../helpers/window-terminal";
 import { endpointOf } from "../../../scripts/lib/daemon/wire";
 import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
@@ -49,51 +49,8 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
         root: { h: ["mark"] },
       }),
     );
-    const socket = path.join(root, "tty");
-    const tty = (...args: string[]) =>
-      execFileSync("tmux", ["-S", socket, ...args], {
-        encoding: "utf8",
-      }).trim();
-    const info = tty(
-      "-f",
-      "/dev/null",
-      "new-session",
-      "-d",
-      "-s",
-      "wheel",
-      "-x",
-      "146",
-      "-y",
-      "36",
-      "-P",
-      "-F",
-      "#{pid} #{pane_id}",
-      "sleep 900",
-    );
-    atTestEnd("the private wheel terminal", () =>
-      tty("kill-session", "-t", "=wheel"),
-    );
-    const match = /^(\d+) (%\d+)$/.exec(info);
-    if (!match) throw new Error("invalid private tmux session: " + info);
-    const client = spawn(
-      "python3",
-      ["test/fixtures/attached-terminal.py", socket, "wheel"],
-      { stdio: ["ignore", "ignore", "pipe"] },
-    );
-    let terminalError = "";
-    client.stderr.on("data", (chunk) => (terminalError += chunk));
-    atTestEnd("the private attached terminal client", () => client.kill());
-    await eventually(
-      () => {
-        if (client.exitCode !== null)
-          throw new Error("private terminal exited: " + terminalError);
-        return (
-          tty("list-clients", "-F", "#{client_width} #{client_height}") ===
-          "146 36"
-        );
-      },
-      () => "private terminal attachment",
-    );
+    const terminal = await windowTerminal(root, "wheel");
+    const { tty, pane } = terminal;
     const daemon = await spawnIsolatedDaemon("wh", (env) => ({
       bin: process.execPath,
       args: daemonArgs(path.resolve("dist/index.mjs"), env),
@@ -104,10 +61,7 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
         "--config",
         config,
       ]),
-      ...tmuxReport(
-        { socket, server: Number(match[1]), pane: match[2]!, truecolor: "1" },
-        { ...TEST_ENV, CC_CANDYBAR_NAME: "wheel" },
-      ),
+      ...terminal.hints,
     };
     const show = (script: string) => probe(marker, script);
     const stats = () => show("return opener.wheelStats");
@@ -137,7 +91,7 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
         "#{client_pid} #{client_width}x#{client_height} #{client_session}",
       );
       throw new Error(
-        [tty("-V"), clients, panes, terminalError, log.slice(-12000)].join(
+        [tty("-V"), clients, panes, terminal.error(), log.slice(-12000)].join(
           "\n",
         ),
       );
@@ -496,9 +450,9 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
       );
     }
     await recordVisibleFrames("stack-visible.jsonl");
-    tty("split-window", "-d", "-h", "-l", "62", "-t", match[2]!, "sleep 900");
+    tty("split-window", "-d", "-h", "-l", "62", "-t", pane, "sleep 900");
     const columns = Number(
-      tty("display-message", "-p", "-t", match[2]!, "#{pane_width}"),
+      tty("display-message", "-p", "-t", pane, "#{pane_width}"),
     );
     expect(columns).toBeGreaterThan(0);
     expect(columns).toBeLessThan(146);
@@ -524,7 +478,7 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
       "const a=opener.wheelStats.samples;await new Promise(r=>setTimeout(r,180));return opener.wheelStats.samples-a;",
     );
     expect(hidden).toBe(0);
-    tty("select-window", "-t", match[2]!);
+    tty("select-window", "-t", pane);
     await eventually(
       async () =>
         ((await probe(marker, "", "geometry")) as { visible: boolean }).visible,
