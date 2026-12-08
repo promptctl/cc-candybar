@@ -1,4 +1,4 @@
-import { useLayoutEffect, type CSSProperties } from "react";
+import { useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { observable, runInAction } from "mobx";
@@ -9,6 +9,8 @@ import {
   type PanelFrame,
 } from "../bar-window/panel-protocol.js";
 import "./prism-wake.js";
+import { FrameRows } from "./rows.js";
+import { bindWebKitEngine } from "./engine.js";
 import { RendererBridge } from "./renderer-bridge.js";
 
 const bar = document.querySelector("main");
@@ -47,30 +49,6 @@ function hover() {
   }
 }
 
-type Run = PanelFrame["rows"][number]["runs"][number];
-
-function styleOf(run: Run): CSSProperties {
-  const attrs = run.attrs ?? [];
-  const reverse = attrs.includes("reverse");
-  const lines = [
-    run.underline && "underline",
-    attrs.includes("strike") && "line-through",
-    attrs.includes("overline") && "overline",
-  ].filter(Boolean);
-  return {
-    color: reverse ? run.bg || "Canvas" : run.fg || "CanvasText",
-    backgroundColor: reverse ? run.fg || "CanvasText" : run.bg || "transparent",
-    textDecorationLine: lines.join(" "),
-    textDecorationStyle:
-      run.underline === "single"
-        ? "solid"
-        : run.underline === "curly"
-          ? "wavy"
-          : run.underline,
-    textDecorationColor: run.underline ? run.underlineColor : undefined,
-  };
-}
-
 const Bar = observer(function Bar() {
   const shown = frame.get();
   useLayoutEffect(() => {
@@ -81,22 +59,7 @@ const Bar = observer(function Bar() {
     tell({ kind: "presented", revision });
     hover();
   }, [shown]);
-  return shown?.rows.map((row, y) => (
-    <div className="row" data-row={y} key={y}>
-      {row.runs.map((run, x) => (
-        <span
-          key={x}
-          data-run={x}
-          data-action={run.action}
-          role={run.clickable ? "button" : undefined}
-          className={run.attrs?.join(" ")}
-          style={styleOf(run)}
-        >
-          {run.text}
-        </span>
-      ))}
-    </div>
-  ));
+  return shown && <FrameRows rows={shown.rows} />;
 });
 
 const root = createRoot(bar);
@@ -109,6 +72,14 @@ window.metrics = (height, width) => {
 const peer = new RendererBridge();
 Object.defineProperty(window, "rendererIsBound", { get: () => peer.bound });
 window.bindRenderer = (renderer) => peer.bind(renderer);
+window.addEventListener(
+  "DOMContentLoaded",
+  () => {
+    if (window.webkit?.messageHandlers.renderer && !peer.bound)
+      bindWebKitEngine(peer);
+  },
+  { once: true },
+);
 window.receiveWindow = (value) => {
   const message = windowMessageOf(
     value,

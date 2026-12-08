@@ -15,6 +15,7 @@ test("the portable build rejects static and computed dependencies inside a packa
     const shared = path.join(root, "src/utils");
     fs.mkdirSync(shared, { recursive: true });
     fs.writeFileSync(path.join(shared, "calendar.ts"), "export function calendarIn() {}");
+    fs.writeFileSync(path.join(src, "window-engine.ts"), "export function windowEngineOf() {}");
     fs.writeFileSync(path.join(src, "main.ts"), 'export { mainRendererOf } from "sample";');
     fs.writeFileSync(path.join(pkg, "package.json"), '{"type":"module","main":"index.js"}');
     const builder = pathToFileURL(path.resolve("scripts/lib/portable-renderer.ts")).href;
@@ -56,7 +57,7 @@ test("the portable build rejects static and computed dependencies inside a packa
     const forbidden = [
       "fromInstant(at).getFullYear()",
       "Date.now", "globalThis.Math['random']()", "new Date()", "Date()", "new Date(2024, 1, 2)",
-      "process.env", "crypto.randomUUID()", "new Intl.NumberFormat()",
+      "process.env", "Buffer.byteLength(at)", "crypto.randomUUID()", "new Intl.NumberFormat()",
       'new Intl.DateTimeFormat("en-US", {}).format(at)',
       'new Intl.DateTimeFormat("en-US", {timeZone:"UTC"}).formatToParts()',
       "Date.parse('-000000-01-01')", "Date.parse('2024-02-31')",

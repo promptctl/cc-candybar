@@ -1,3 +1,4 @@
+import type { WindowEngineFactory } from "../bar-window/page-engine.js";
 import type {
   PageCommand,
   PanelEvent,
@@ -9,6 +10,7 @@ import type { RendererPage } from "./renderer-bridge.js";
 
 declare global {
   interface Window {
+    readonly CandybarRenderer: { windowEngineOf: WindowEngineFactory };
     readonly webkit: {
       readonly messageHandlers: {
         readonly renderer: {

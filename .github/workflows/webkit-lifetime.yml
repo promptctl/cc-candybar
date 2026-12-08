@@ -5,6 +5,9 @@ on:
     paths:
       - 'bar-window-native/**'
       - 'src/window-app/**'
+      - 'src/daemon/webkit-channel.ts'
+      - 'src/renderer/window-engine.ts'
+      - 'test/integration/process/webkit-renderer.test.ts'
       - 'src/bar-window/**'
       - 'scripts/bar-web/bench/relay.js'
       - 'scripts/gen-window-wire.ts'
@@ -36,3 +39,7 @@ jobs:
         run: |
           pnpm build
           bar-window-native/check.sh --relay dist/bar-window
+      - name: Serve terminals through the staged WKWebView and recover its process
+        run: |
+          bar-window-native/build.sh bin/cc-candybar-window
+          pnpm test:process --runInBand --testPathPatterns=webkit-renderer

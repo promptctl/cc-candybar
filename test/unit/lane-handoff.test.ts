@@ -37,11 +37,16 @@ test.each([
   ["native", { lane: null }],
   ["juiced", { lane: "statusline" }],
   ["tmux", { lane: "pane" }],
-  ["web", { lane: "window", windowPlacement: "docked" }],
+  ["web", { lane: "window", windowPlacement: "docked", engine: "webkit" }],
 ])("the %s renderer declares exactly its own lane", (renderer, declared) => {
   expect(
     declaredLane(effective({ renderer, windowPlacement: "docked" })),
   ).toEqual(declared);
+});
+
+test.each(["native", "juiced", "tmux"] as const)("the %s output can select WebKit", (renderer) => {
+  expect(declaredLane(effective({renderer, [`${renderer}Engine`]: "webkit"})))
+    .toEqual({lane:RENDERERS[renderer].lane, engine:"webkit"});
 });
 
 // Only a drawing tmux pane takes the bar from the statusline: the window lies

@@ -533,6 +533,18 @@ export class FrameFeeds<Req> {
       }
   }
 
+  // The host sees the exit even when no subscriber asks for another draw.
+  // Keep the failure for reconnects until the replacement's first frame.
+  unavailable(affected: (session: SessionId) => boolean, reason: string): void {
+    const failure = failedFeed(failedWith(reason));
+    for (const [session, watched] of this.watched) {
+      if (!affected(session)) continue;
+      watched.last = failure;
+      watched.frameDemand = ++this.frameDemands;
+      this.publish(session, watched, failure);
+    }
+  }
+
   // The frames a renderer's turn drew: each kept as its session's last, and
   // sent to each of its subscribers whose lane's answer it changed.
   took(

@@ -14,6 +14,7 @@
 // (design-docs/peer-exploration/3-mechanisms/jemalloc-rss-accounting.md).
 
 import fs from "node:fs";
+import type { RendererEngine } from "../config/lanes.js";
 
 import {
   OWNER_CONTEXT,
@@ -107,6 +108,7 @@ export function platformProbes(
 // memory, whose RSS is the charge itself where the platform charges RSS, and
 // the stand-in where its probe fails.
 export interface ReadProcess {
+  readonly engine?: RendererEngine;
   readonly pid: number;
   readonly usage: OwnUsage;
 }
@@ -132,20 +134,122 @@ export function chargeProbe(
   platform: NodeJS.Platform,
 ): ChargeProbe {
   return platform === "darwin"
-    ? footprintCharge((args) =>
-        launcher.launch({
-          ...OWNER_CONTEXT,
-          bin: FOOTPRINT,
-          args,
-          timeoutMs: PROBE_TIMEOUT_MS,
-          category: "limits.charge",
-        }),
+    ? webkitFootprint(
+        footprintCharge((args) =>
+          launcher.launch({
+            ...OWNER_CONTEXT,
+            bin: FOOTPRINT,
+            args,
+            timeoutMs: PROBE_TIMEOUT_MS,
+            category: "limits.charge",
+          }),
+        ),
+        async (pid) => {
+          const result = await launcher.launch({
+            ...OWNER_CONTEXT,
+            bin: "/bin/launchctl",
+            args: ["print", `pid/${pid}`],
+            timeoutMs: PROBE_TIMEOUT_MS,
+            category: "limits.charge",
+          });
+          if (!result.ok)
+            throw new Error(
+              `cannot read WebKit process domain of pid ${pid}: ${result.reason}`,
+            );
+          return domainServices(result.stdout);
+        },
       )
     : async () =>
         ({ usage }) =>
           usage.kind === "read"
             ? { kind: "charged", measure: "rss", bytes: usage.sizes.rss }
             : { kind: "unread", unread: usage.why };
+}
+
+// launchd is the parent of WebKit XPC processes. Its domain for this exact
+// owner identifies the active instances. Environment data stays in this reader.
+export function domainServices(domain: string): ReadonlyMap<string, number> {
+  const table = /^\s*services = \{\n([\s\S]*?)^\s*\}/m.exec(domain)?.[1] ?? "";
+  const instances = new Map<string, number>();
+  for (const match of table.matchAll(
+    /^\s*([1-9]\d*)\s+\S+\s+(com\.apple\.WebKit\.(?:WebContent(?:\.[a-zA-Z]+)?|GPU|Networking)\.[a-fA-F0-9-]+)\s*$/gm,
+  ))
+    instances.set(match[2]!, Number(match[1]));
+  if (
+    ![...instances.keys()].some((key) =>
+      key.startsWith("com.apple.WebKit.WebContent."),
+    )
+  )
+    throw new Error("the helper domain has no identifiable WebContent service");
+  return instances;
+}
+
+export function webkitFootprint(
+  read: ChargeProbe,
+  members: (pid: number) => Promise<ReadonlyMap<string, number>>,
+): ChargeProbe {
+  type Domain = { services: ReadonlyMap<string, number> } | { unread: string };
+  const domainOf = async (pid: number): Promise<Domain> => {
+    try {
+      return { services: await members(pid) };
+    } catch (error) {
+      return { unread: String(error) };
+    }
+  };
+  return async (processes) => {
+    const owners = processes.filter((item) => item.engine === "webkit");
+    if (!owners.length) return read(processes);
+    const domains = await Promise.all(
+      owners.map((owner) => domainOf(owner.pid)),
+    );
+    const sampled = new Map(processes.map((item) => [item.pid, item]));
+    for (const domain of domains)
+      if ("services" in domain) {
+        for (const pid of domain.services.values())
+          if (!sampled.has(pid))
+            sampled.set(pid, {
+              pid,
+              usage: { kind: "unread", why: "WebKit service" },
+            });
+      }
+    const charge = await read([...sampled.values()]);
+    const totals = new Map<number, MemoryCharge>();
+    await Promise.all(
+      owners.map(async (owner, index) => {
+        const first = domains[index]!;
+        const unread = (why: string) => {
+          totals.set(owner.pid, { kind: "unread", unread: why });
+        };
+        if ("unread" in first) return unread(first.unread);
+        const last = await domainOf(owner.pid);
+        if ("unread" in last) return unread(last.unread);
+        if (
+          last.services.size !== first.services.size ||
+          [...first.services].some(
+            ([instance, pid]) => last.services.get(instance) !== pid,
+          )
+        )
+          return unread(
+            "WebKit service membership changed during the footprint reading",
+          );
+        let bytes = 0;
+        for (const pid of new Set([owner.pid, ...first.services.values()])) {
+          const part = charge(sampled.get(pid)!);
+          if (part.kind !== "charged" || part.measure !== "phys_footprint")
+            return unread(
+              `WebKit pid ${pid}: ${"unread" in part ? part.unread : "no physical footprint"}`,
+            );
+          bytes += part.bytes;
+        }
+        totals.set(owner.pid, {
+          kind: "charged",
+          measure: "webkit_phys_footprint",
+          bytes,
+        });
+      }),
+    );
+    return (process) => totals.get(process.pid) ?? charge(process);
+  };
 }
 
 // `footprint --noCategories -f bytes` prints each process's auxiliary data as

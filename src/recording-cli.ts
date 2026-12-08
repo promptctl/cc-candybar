@@ -10,7 +10,7 @@ import {
 } from "./daemon/client-transport.js";
 import {
   DEFAULT_RENDERER_NAME,
-  rendererNameOf,
+  rendererInstanceOf,
 } from "./daemon/foundations/renderer-name.js";
 import type { RecordingCommand } from "./daemon/foundations/recording-command.js";
 import type { WireFrame } from "./render/frame.js";
@@ -54,7 +54,7 @@ function recordCommand(
     allowPositionals: true,
   });
   const [action, file, ...extra] = positionals;
-  const renderer = rendererNameOf(values.renderer ?? defaultRenderer);
+  const renderer = rendererInstanceOf(values.renderer ?? defaultRenderer);
   if (action === "stop" && file === undefined) return { action, renderer };
   if (
     action === "start" &&

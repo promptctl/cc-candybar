@@ -18,6 +18,7 @@ import {
 // boundary. Their source imports keep the same direction in host and peer.
 const runtimeModules = {
   "src/renderer/main.ts": "mainRendererOf",
+  "src/renderer/window-engine.ts": "windowEngineOf",
   "src/utils/calendar.ts": "calendarIn",
 };
 

@@ -1,6 +1,6 @@
 import { isAbsolute } from "node:path";
 import { isPlainObject } from "../../config/loader/validate-core.js";
-import { rendererNameOf, type RendererName } from "./renderer-name.js";
+import { rendererInstanceOf, type RendererName } from "./renderer-name.js";
 import { BadVerbArgs } from "./verb-error.js";
 
 export type RecordingCommand =
@@ -18,7 +18,7 @@ export function recordingCommandOf(value: unknown): RecordingCommand {
     throw new BadVerbArgs("recording needs a renderer name");
   let name: RendererName;
   try {
-    name = rendererNameOf(value.renderer);
+    name = rendererInstanceOf(value.renderer);
   } catch (error) {
     throw new BadVerbArgs(String(error));
   }

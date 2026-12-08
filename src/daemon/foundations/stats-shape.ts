@@ -33,7 +33,7 @@ import {
 } from "./sightings.js";
 import { SIGHTING_ROLES } from "./sighting-roles.js";
 import { parseSessionId } from "./session-id.js";
-import { parsedRendererName } from "./renderer-name.js";
+import { parsedRendererInstance } from "./renderer-name.js";
 import type {
   MemoryReading,
   OwnUsage,
@@ -118,7 +118,11 @@ const USAGE = tagged<OwnUsage>({
 
 const CHARGE = tagged<ReadCharge>({
   charged: {
-    measure: word({ phys_footprint: true, rss: true }),
+    measure: word({
+      phys_footprint: true,
+      webkit_phys_footprint: true,
+      rss: true,
+    }),
     bytes: number,
   },
   "stand-in": { rss: number, gap: number, unread: text },
@@ -167,7 +171,7 @@ export const RENDERER_STATS_SHAPE = object<RendererStats>({
 });
 
 const PANEL = object<RendererPanel>({
-  name: parsedText(parsedRendererName),
+  name: parsedText(parsedRendererInstance),
   process: tagged<RendererMemoryPanel>({
     "in-host": {},
     "not-running": { why: text },

@@ -96,7 +96,8 @@ import {
   type InWorkerDaemon,
 } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
-import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME, engineInstance } from "../../src/daemon/foundations/renderer-name";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 jest.setTimeout(30_000);
 
@@ -1078,7 +1079,10 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect(textOf(beneath)).toContain("door open");
     expect(textOf(beneath)).not.toContain(HANDOFF_BUTTON);
     expect(draws.of(sid).at(-1)?.get("handoff")).toBe("-");
-    await setState(sid, "renderer", "native");
+    await click(sockPath, drawnLink(sockPath,
+      effectsUrl([{ verb: VERB_SET_STATE, args: [sid, "renderer", "native"] }]),
+      { renderer: engineInstance(DEFAULT_RENDERER_NAME, "webkit"), session: sessionIdOf(sid) },
+    ));
     expect(await stream.ended()).toMatchObject({
       kind: "refused",
       resp: { code: "SWITCHED_OFF" },

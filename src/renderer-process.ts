@@ -12,18 +12,9 @@ import v8 from "node:v8";
 import process from "node:process";
 import { inspect } from "node:util";
 import type { Monotonic } from "./time.js";
-import { rendererFailureOf } from "./daemon/foundations/verb-error.js";
+import { rendererPeer } from "./renderer-interface/line-peer.js";
 import { mainRendererOf } from "./renderer/main.js";
-import {
-  timed,
-  type RendererConstruction,
-} from "./renderer-interface/interface.js";
-import {
-  hostLineOf,
-  lineSplitter,
-  serveRenderer,
-  type RendererLine,
-} from "./renderer-interface/wire.js";
+import { lineSplitter, type RendererLine } from "./renderer-interface/wire.js";
 
 // [LAW:effects-at-boundaries] The transport measures turns with the clock
 // the entry point gives it. The renderer reads its world from the boot and
@@ -57,57 +48,37 @@ export function runRenderer(monotonic: () => Monotonic): void {
   for (const sig of ["SIGINT", "SIGHUP"] as const) process.on(sig, () => {});
   process.on("SIGTERM", () => leave(0));
 
-  let served: ((text: string) => void) | null = null;
-  const heard = (text: string): void => {
-    if (leaving) return;
-    if (served !== null) {
-      served(text);
-      return;
-    }
-    let result: RendererConstruction;
-    try {
-      const line = hostLineOf(text);
-      if (line.kind !== "boot")
-        throw new Error(`expected the boot line first, heard ${line.kind}`);
-      result = mainRendererOf(line.boot);
-    } catch (thrown) {
-      result = { kind: "refused", failure: rendererFailureOf(thrown) };
-    }
-    if (result.kind === "refused") {
-      send(result);
+  const heard = rendererPeer({
+    build: mainRendererOf,
+    send,
+    monotonic,
+    warn: (message) => {
+      process.stderr.write(`${message}\n`);
+    },
+    memory: () => {
+      const { rss, heapTotal } = process.memoryUsage();
+      return { rss, heapTotal };
+    },
+    // [LAW:carrying-cost] Paced to the pipe: a snapshot is the heap's size
+    // again, so the pipe's buffer holds one chunk of it at a time.
+    heapSnapshot: async (chunk) => {
+      for await (const text of v8.getHeapSnapshot().setEncoding("utf8")) {
+        chunk(text as string);
+        if (process.stdout.writableNeedDrain)
+          await once(process.stdout, "drain");
+      }
+    },
+    // [LAW:no-silent-failure] One with no number to answer by ends this
+    // process: the host says its end on the bar, and logs why from stderr.
+    // No build sends a line past the boot without its number.
+    ended: (reason) => {
+      process.stderr.write(`${reason}\n`);
       leave(1);
-      return;
-    }
-    served = serveRenderer({
-      // [LAW:single-enforcer] Each turn is timed in its own process.
-      renderer: timed(result.renderer, monotonic, (message) => {
-        process.stderr.write(`${message}\n`);
-      }),
-      send,
-      memory: () => {
-        const { rss, heapTotal } = process.memoryUsage();
-        return { rss, heapTotal };
-      },
-      // [LAW:carrying-cost] Paced to the pipe: a snapshot is the heap's size
-      // again, so the pipe's buffer holds one chunk of it at a time.
-      heapSnapshot: async (chunk) => {
-        for await (const text of v8.getHeapSnapshot().setEncoding("utf8")) {
-          chunk(text as string);
-          if (process.stdout.writableNeedDrain)
-            await once(process.stdout, "drain");
-        }
-      },
-      // [LAW:no-silent-failure] One with no number to answer by ends this
-      // process: the host says its end on the bar, and logs why from stderr.
-      // No build sends a line past the boot without its number.
-      unreadable: (failure) => {
-        process.stderr.write(`${failure.message}\n`);
-        leave(1);
-      },
-    });
-    send({ kind: "started" });
-  };
-  const lines = lineSplitter(heard);
+    },
+  });
+  const lines = lineSplitter((line) => {
+    if (!leaving) heard(line);
+  });
   process.stdin.setEncoding("utf8");
   process.stdin.on("data", (chunk: string) => lines.push(chunk));
   // [LAW:no-ambient-temporal-coupling] The host's end, however it came: its

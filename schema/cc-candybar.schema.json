@@ -161,6 +161,29 @@
             "20x"
           ]
         },
+        "nativeEngine": {
+          "enum": [
+            "node",
+            "webkit"
+          ]
+        },
+        "juicedEngine": {
+          "enum": [
+            "node",
+            "webkit"
+          ]
+        },
+        "tmuxEngine": {
+          "enum": [
+            "node",
+            "webkit"
+          ]
+        },
+        "webEngine": {
+          "enum": [
+            "webkit"
+          ]
+        },
         "windowPlacement": {
           "enum": [
             "docked",
@@ -1935,6 +1958,29 @@
                   "20x"
                 ]
               },
+              "nativeEngine": {
+                "enum": [
+                  "node",
+                  "webkit"
+                ]
+              },
+              "juicedEngine": {
+                "enum": [
+                  "node",
+                  "webkit"
+                ]
+              },
+              "tmuxEngine": {
+                "enum": [
+                  "node",
+                  "webkit"
+                ]
+              },
+              "webEngine": {
+                "enum": [
+                  "webkit"
+                ]
+              },
               "windowPlacement": {
                 "enum": [
                   "docked",
@@ -2170,6 +2216,29 @@
             "5x",
             "10x",
             "20x"
+          ]
+        },
+        "nativeEngine": {
+          "enum": [
+            "node",
+            "webkit"
+          ]
+        },
+        "juicedEngine": {
+          "enum": [
+            "node",
+            "webkit"
+          ]
+        },
+        "tmuxEngine": {
+          "enum": [
+            "node",
+            "webkit"
+          ]
+        },
+        "webEngine": {
+          "enum": [
+            "webkit"
           ]
         },
         "windowPlacement": {

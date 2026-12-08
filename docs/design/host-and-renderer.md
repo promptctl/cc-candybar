@@ -356,3 +356,11 @@ The follower sends the native helper client identities, layout and frames. The n
 The helper's `renderer <local-index.html> <unix-socket-path> <generation>` entry retains a WebKit owner without a visible panel. Its private socket carries UTF-8 renderer lines in both directions. Native code preserves each record's contents and consumes its newline delimiter. A separate stdin pipe carries attach and detach commands. Session, attachment ID and generation identify the related WebKit view. The helper stamps outgoing gestures from that view's identity. Child disposal releases its UI, and socket EOF ends the generation. The host owns committed renderer state across generations.
 
 On a Mac, run `pnpm build` and `bar-window-native/check.sh --relay dist/bar-window`. The test loads the staged page with an echo engine and exercises split Unicode lines, coalesced records, session attribution, detachment and replacement.
+
+### Selecting a terminal engine
+
+A session selects its bundle with `CC_CANDYBAR_NAME`. The selected config sets where that bundle executes for each output. Set `globals.nativeEngine`, `globals.juicedEngine`, or `globals.tmuxEngine` to `"webkit"` to serve that terminal through the packaged WKWebView on macOS. Each defaults to `"node"`. The window accepts `globals.webEngine: "webkit"`. Two sessions with the same bundle can select different engines.
+
+The host signs frames with the execution identity. A terminal drawn by the WebKit engine of bundle `main` carries `main~webkit` in its links. Stats, logs and the recording command use that same spelling. Config changes and GUI restarts retain the host's session state. A lost GUI connection returns a renderer-unavailable diagnostic to its bound terminals until a replacement answers. The Node terminals have their own mailbox.
+
+On macOS the memory limit charges the helper and the WebContent, GPU and Networking services that its launchd process domain identifies. Stats report their total as `webkit_phys_footprint`. Membership changes or missing samples produce an unread measurement with the reason. JavaScriptCore heap size and V8 heap snapshots are unavailable for this engine. To exercise the host and both engines together, build the bundle and native helper, then run `pnpm test:process --runInBand --testPathPatterns=webkit-renderer`.

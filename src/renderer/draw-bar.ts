@@ -157,6 +157,30 @@ export interface RendererParts {
 // as its owner stored it (the view's payload), so it performs no I/O and
 // refreshes no source — the collector's triggers made those refreshes,
 // and an event, never a frame, opened the view it draws.
+export function windowFrame(
+  parts: RendererParts,
+  session: SessionId,
+  readings: Readings,
+): Frame | null {
+  // [LAW:one-source-of-truth] Reference the same live session that terminal
+  // turns draw. An attached WebKit view owns neither a copy nor a feed.
+  return parts.time.during(readings, () => {
+    using setup = setUpFrame(parts, session, readings, []);
+    if (!setup) return null;
+    const following = new Set(parts.feeds.following(session));
+    following.add("window");
+    const lanes = parts.feeds.feedsOf(session, readings.tick);
+    return drawRender(
+      parts,
+      setup,
+      { by: "feed", fps: lanes.window.fps },
+      following,
+      lanes,
+      null,
+    ).drawn.body;
+  });
+}
+
 export function renderFrame(
   parts: RendererParts,
   sessionId: SessionId,
