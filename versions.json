@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "7aef137a618ee043fdf43aaac1a02eb9734077ab",
-      "timestamp": "2026-12-08T04:41:44.351Z",
-      "commits": [
-        {
-          "sha": "7aef137a618ee043fdf43aaac1a02eb9734077ab",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-08T04:39:54Z",
-          "message": "chore(release): set `package.json` to 1.267.0\n\n## [1.267.0](https://github.com/promptctl/cc-candybar/compare/v1.266.0...v1.267.0) (2026-12-08)\n\n### Features\n\n* a session's state is the host's, so any renderer that starts is handed it ([#1052](https://github.com/promptctl/cc-candybar/issues/1052)) ([fea06b4](https://github.com/promptctl/cc-candybar/commit/fea06b44eaec89c7d7f2e106209416944042e14a))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1054",
       "ref": "refs/pull/1054/merge",
-      "sha": "96633c4fdfcfa4c53db08a319693a627b1defeb6",
-      "timestamp": "2026-12-08T04:30:59.093Z",
+      "sha": "fb64cb6c06cf1eb179ee325c20f20547a0d76e42",
+      "timestamp": "2026-12-08T04:48:34.574Z",
       "commits": [
         {
-          "sha": "96633c4fdfcfa4c53db08a319693a627b1defeb6",
+          "sha": "fb64cb6c06cf1eb179ee325c20f20547a0d76e42",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T04:29:34Z",
-          "message": "Merge 8a01f51d5d6e2f8f795ef491f6263bb3e110c8fb into 2d9f8e08ec4a349a129f774e27067faf79af9415\n"
+          "timestamp": "2026-12-08T04:47:26Z",
+          "message": "Merge c1926c747671699ddf9d864f927a19c84b8da47f into 7aef137a618ee043fdf43aaac1a02eb9734077ab\n"
+        },
+        {
+          "sha": "c1926c747671699ddf9d864f927a19c84b8da47f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:47:12-07:00",
+          "message": "fix: a fold's windows are named by the file version it reads, and a dying parse worker fails only its own window\n\nA fold's first read is named by a stat of the file; every later read stops at\nthe size that first read saw, so it is named by that version and needs no\nstat. Folds that start together share every window however the file grows,\nand a read that found no whole line can no longer answer a later version.\nOne pool of observations serves tails and windows.\n\nThe worker answers in order, so a worker that ends on a failure fails only\nthe oldest unanswered parse; the windows behind it go to the next worker,\nwhich is why the host now keeps each window until its parse is answered.\ndaemon-stats counts reads shared, parsed and unread.\n"
         },
         {
           "sha": "8a01f51d5d6e2f8f795ef491f6263bb3e110c8fb",
@@ -42,6 +34,21 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T21:01:56-07:00",
           "message": "fix: after a daemon restart, bars answer in budget once the renderer is up, because transcripts parse once and off the host's loop\n\nThe host hands a renderer one input at a time, so every input costs at least\none turn of the host's event loop. After a restart with ~20 sessions open,\nthat loop was parsing transcripts: each session's transcript four times (the\nusage store and the context, metrics and activity folds) plus the today seed,\ninline. Inputs queued behind the parses, the mailbox wait reached seconds,\nclients hung up after their 150 ms budget, and bars showed the timeout mark\nfor several seconds after the renderer was up.\n\nA transcript window is now read and parsed once for every fold of it (the\nshared observation the forward reads already had, now carrying the parse),\nand the parse runs on a worker thread. The worker loads only the line parse,\nembedded in the bundle at build time; a run from source has it load the\nsource under tsx. Its heap is capped, and a worker that dies fails the parses\nit held, loudly, and the next parse starts another. Tests and the site parse\nin process through the same port.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "7aef137a618ee043fdf43aaac1a02eb9734077ab",
+      "timestamp": "2026-12-08T04:41:44.351Z",
+      "commits": [
+        {
+          "sha": "7aef137a618ee043fdf43aaac1a02eb9734077ab",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-08T04:39:54Z",
+          "message": "chore(release): set `package.json` to 1.267.0\n\n## [1.267.0](https://github.com/promptctl/cc-candybar/compare/v1.266.0...v1.267.0) (2026-12-08)\n\n### Features\n\n* a session's state is the host's, so any renderer that starts is handed it ([#1052](https://github.com/promptctl/cc-candybar/issues/1052)) ([fea06b4](https://github.com/promptctl/cc-candybar/commit/fea06b44eaec89c7d7f2e106209416944042e14a))\n"
         }
       ]
     }
