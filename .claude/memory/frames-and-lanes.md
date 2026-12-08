@@ -44,7 +44,7 @@ Whether a session can choose the juiced statusline comes from the session's own 
 
 While the tmux pane is followed, Claude Code's own statusline shows one small row instead of a second bar: a button that resets the renderer, drawing the bar back there, and the diagnostics indicator, so an error is seen even where the pane's bar isn't. Choosing the pane alone draws nothing. The window hands off nowhere: it lies over the statusline Claude Code still draws, so the polled bar stays whole beneath it.
 
-While any lane is followed, the lane is where the bar moves, so Claude Code's statusline request draws the bar still: the juiced launcher shows pushed frames in place of the command's output, the pane puts the handoff row in its place, and under the window it is a second copy that would only jump at each poll. A still draw leaves the session's one motion untouched rather than handing back the motion it read, because a still request kept after a lane frame drawn since would rewind that lane's loops.
+While a lane draws the bar, the lane is where it moves, so Claude Code's statusline draws it without running effects: polled between the lane's frames, they would only jump. Such a frame leaves the session's one motion as it stands and never counts as newer than a lane frame, because the host confirms frames in any order: a statusline frame that handed back the motion it read, or that outranked a lane frame drawn before it but confirmed after, would rewind the lane's loops.
 
 ## A follower's pointer
 

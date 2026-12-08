@@ -56,13 +56,11 @@ import {
   declaredLane,
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
-import { wornBy, type PassageFrame } from "../render/effect.js";
+import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
 import {
   drawingRenderer,
   feedsFact,
-  answering,
-  motionOf,
-  RENDERERS,
+  runsEffects,
   type Drawing,
   type Lane,
   type LaneFeeds,
@@ -490,12 +488,16 @@ export function drawRender(
   // The lane the session's renderer selects, as drawn.
   const declared = declaredLane(effective);
   const drawnBy = drawingRenderer(declared, following);
+  const runs = runsEffects(drawing, drawnBy);
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
     // [LAW:nothing-unseen] The renderer drawing the session, whose speed the
     // animation clock runs at: the chosen one only while its lane draws.
     drawnBy,
+    // Whether the draw ran the session's effects, which only the surface the
+    // bar moves on does.
+    runsEffects: String(runs),
     // Whether an attach launcher follows the session, which decides whether
     // the juiced statusline can be chosen.
     attached: String(payload.displays.attached),
@@ -738,7 +740,9 @@ export function drawRender(
   // `renderOptionsOf` every renderer shares — no second `?? DEFAULT_X`
   // computation to drift from it.
   const renderOpts = renderOptionsOf(effective, width);
-  const effects = presentations.effects(sessionId);
+  const held = presentations.effects(sessionId);
+  // [LAW:dataflow-not-control-flow] The walk draws the motion it is handed.
+  const effects = runs ? held : withoutEffects(held);
   // [LAW:single-enforcer] The view's inputs read its source (`bindView`, at
   // its opening): the draw hands only its own instant's facts.
   // [LAW:no-silent-failure] What the walk had to settle for itself and could
@@ -765,7 +769,6 @@ export function drawRender(
         effects,
         record: presentations.layout(sessionId, drawing.by, target)?.record,
         idleSince: idleSince ?? undefined,
-        motion: motionOf(drawing),
       },
     );
   // [LAW:one-source-of-truth] Template term.cols and the physical strip use
@@ -1155,25 +1158,14 @@ export function answerRequest(
   );
   // A `frames` display draws the bar itself; Claude Code's statusline hands
   // it to the lanes drawing it elsewhere.
-  const toStatusline = roleOf(presentation.client ?? null) === "statusline";
+  const client = roleOf(presentation.client ?? null);
+  const toStatusline = client === "statusline";
   const following = feeds.following(sessionId);
-  // [LAW:dataflow-not-control-flow] While a lane draws the session's bar, the
-  // lane is where it moves: Claude Code's statusline shows the request's bar
-  // as a still copy beside the window, puts the handoff row in its place under
-  // the pane, or shows the juiced launcher's pushed frames instead. So the
-  // request runs no effect.
-  // [LAW:one-source-of-truth] The lane of the renderer drawing the session
-  // (`drawingRenderer`), the one the draw's speed and the handoff read.
-  const drawnBy = toStatusline
-    ? RENDERERS[
-        drawingRenderer(declaredLane(setup.view.source.effective()), following)
-      ].lane
-    : null;
   const { drawn, clickShown, eventsShown, declared, candidate, trouble } =
     drawRender(
       parts,
       setup,
-      answering(drawnBy === null ? "live" : "still"),
+      { by: "request", client },
       following,
       feeds.feedsOf(sessionId, time.tick),
       null,
@@ -1186,8 +1178,6 @@ export function answerRequest(
   // long the turn took is the host's `drew=`, timed around the turn.
   noteFacts(facts, {
     handoff: (toStatusline ? elsewhere : null) ?? "-",
-    // The lane that drew the bar while this request drew it still.
-    drewStill: drawnBy ?? "-",
   });
   const awaiting = awaitingOf(waited, drawn.document);
   // [LAW:nothing-unseen] What the frame owes, by name; `-` for nothing.

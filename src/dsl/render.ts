@@ -68,13 +68,12 @@ import {
 import { fitRow } from "../render/fill.js";
 import type { Frame } from "../render/frame.js";
 import {
-  stillMotion,
+  wornBy,
   type MenuFlash,
   type MotionLeft,
+  type MotionSource,
   type RowKind,
-  type SessionEffects,
 } from "../render/effect.js";
-import type { RequestMotion } from "../config/lanes.js";
 import {
   beginRecord,
   recordFrom,
@@ -1303,10 +1302,11 @@ export type DrawSelection = Pick<
   // src/config/lanes.ts), whose speed the session's animation clock runs at.
   // It is the chosen renderer only while that renderer's lane draws.
   readonly drawingRenderer: Renderer;
-  // The session's effect memory: when its effect came into force (the effect's
-  // own t = 0) and the effects already made for its rows. The daemon hands
-  // each session its own.
-  readonly effects: SessionEffects<RenderedLine>;
+  // What the render draws its motion from: the session's effect memory, which
+  // says when its effect came into force (the effect's own t = 0) and the
+  // effects already made for its rows, or that memory run without effects.
+  // The daemon hands each session its own.
+  readonly effects: MotionSource<RenderedLine>;
   // The record of the last frame the drawing surface kept of the view: what
   // each placement drew and the transitions in flight. An omitting caller
   // draws a first frame, so nothing in it fades in or dissolves out and no
@@ -1317,10 +1317,6 @@ export type DrawSelection = Pick<
   // menus wear before they close counts from. A caller with no such clock
   // never flashes.
   readonly idleSince?: Instant;
-  // Whether the render runs the session's effects or draws still: a request
-  // whose bar a lane draws is drawn still (src/renderer/draw-bar.ts,
-  // answerRequest). An omitting caller draws live.
-  readonly motion?: RequestMotion;
 };
 
 export function drawDsl(
@@ -1472,24 +1468,18 @@ export function drawDsl(
           fill: flashFill,
           text: textOn(palette, flashFill, registry.drawnAt()),
         };
-  // [LAW:dataflow-not-control-flow] The walk draws whatever motion it is
-  // handed: the session's, run at this instant, or a still one that runs no
-  // effect and leaves the session's motion where it was.
-  const motion =
-    selection.motion === "still"
-      ? stillMotion<RenderedLine>(clock.timeline.rate, source.revision)
-      : effects.motion(
-          effect.value,
-          clock,
-          {
-            transitions,
-            source,
-            last,
-            returned: returnedBy,
-            hold: heldLine,
-          },
-          flash,
-        );
+  const motion = effects.motion(
+    effect.value,
+    clock,
+    {
+      transitions,
+      source,
+      last,
+      returned: returnedBy,
+      hold: heldLine,
+    },
+    flash,
+  );
 
   // [LAW:no-defensive-null-guards] A segment node names one declared segment
   // (the loader validates it); a miss is a caller bug the segment render
@@ -1642,12 +1632,12 @@ export function drawDsl(
   // What the frame arms under the settings in force, drawn or not: a menu this
   // frame is the first to draw, whose idle period — and the flash before it
   // closes on its own — begins with it, an effect rule, fades, or a placement
-  // of this preset — hidden by its `when` or a closed body right now — wearing
-  // an effect of its own, or the bar's effect a still draw did not run, which
-  // moves the next request once no lane draws the bar. Asked only of a frame
-  // nothing on which will change.
+  // of this preset — hidden by its `when` or a closed body right now —
+  // wearing an effect of its own, or the bar's effect, when the frame wore
+  // another: one drawn without running it shows it next time it runs. Asked
+  // only of a frame nothing on which will change.
   const armed = (): boolean =>
-    (selection.motion === "still" && effect.name !== EFFECT_FLOOR) ||
+    wornBy(left.motion).effect !== effect.value ||
     rendered.some((row) => row.kind === "menu") ||
     parts.selections().effect.kind === "expression" ||
     transitions ||

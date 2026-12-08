@@ -51,11 +51,12 @@ import { renderWidth } from "../../src/renderer/render-payload";
 import { parseFrame, textOf } from "../../src/render/frame";
 import { MAX_VIEWER_ROWS } from "../../src/render/diagnostics";
 import {
-  answering,
   MOVING_FPS,
   UNFOLLOWED_FEEDS,
+  type Drawing,
   type Lane,
 } from "../../src/config/lanes";
+import { nodeClientHint } from "../../src/client-hint";
 import { CLICK_MODE_KEY } from "../../src/config/click-mode";
 import { NO_VERBS, rendererParts } from "../helpers/renderer-parts";
 import {
@@ -128,7 +129,7 @@ import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
 import { mainChain } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
-const LIVE_REQUEST = answering("live");
+const LIVE_REQUEST: Drawing = { by: "request", client: "statusline" };
 
 let dir: string;
 let cleanups: Array<() => void>;
@@ -1206,24 +1207,29 @@ describe("a draw", () => {
 describe("a statusline request for a bar a lane draws", () => {
   // Two plain cells under a wheel: anything that changes between two instants
   // is the wheel turning them.
-  const wheeling = (renderer: string): CheckedRenderRequest => {
+  const wheeling = (
+    renderer: string,
+    globals: object = {},
+  ): CheckedRenderRequest => {
     const context = checked("%1");
     fs.writeFileSync(
       path.join(dir, "config.json5"),
       JSON.stringify({
-        globals: { renderer, effect: "wheel" },
+        globals: { renderer, effect: "wheel", ...globals },
         segments: { a: { template: "alpha" }, b: { template: "beta" } },
         root: { h: ["a", "b"] },
       }),
     );
     return context;
   };
-  const follow = (r: Renderer, lane: Lane) =>
+  const viewing = (r: Renderer, lanes: readonly Lane[]) =>
     handIn(r, {
       kind: "viewers",
       viewers: {
         [SESSION]: {
-          lanes: { [lane]: { subscribers: 1, drawing: true } },
+          lanes: Object.fromEntries(
+            lanes.map((lane) => [lane, { subscribers: 1, drawing: true }]),
+          ),
           pointer: null,
           shown: true,
           joined: 1,
@@ -1243,6 +1249,16 @@ describe("a statusline request for a bar a lane draws", () => {
     const { effects, record } = answered(await request(t, at(elapsed), context));
     return { present: presentOf(effects), facts: new Map(record) };
   };
+  // The context of a `cc-candybar frames` display.
+  const framesDisplay = (
+    context: CheckedRenderRequest,
+  ): CheckedRenderRequest => ({
+    ...context,
+    hints: {
+      ...context.hints,
+      client: nodeClientHint("frames", "/cc-candybar/dist/index.mjs"),
+    },
+  });
 
   test.each([
     ["juiced", "statusline"],
@@ -1254,11 +1270,11 @@ describe("a statusline request for a bar a lane draws", () => {
       const t = renderer();
       const context = wheeling(chosen);
       await configure(t, context);
-      answered(await follow(t.r, lane));
+      answered(await viewing(t.r, [lane]));
       const first = await answeredAt(t, 0, context);
       const later = await answeredAt(t, 30, context);
       expect(later.present.frame.rows).toEqual(first.present.frame.rows);
-      expect(later.facts.get("drewStill")).toBe(lane);
+      expect(later.facts.get("runsEffects")).toBe("false");
       expect(later.facts.get("effect")).toBe("none");
       expect(later.facts.get("effectRows")).toBe("0made/0reused");
       // Still now, but the wheel moves the next request once no lane draws
@@ -1276,27 +1292,72 @@ describe("a statusline request for a bar a lane draws", () => {
       answered(await done(t.r, first.present, true));
       const later = await answeredAt(t, 30, context);
       expect(later.present.frame.rows).not.toEqual(first.present.frame.rows);
-      expect(later.facts.get("drewStill")).toBe("-");
+      expect(later.facts.get("runsEffects")).toBe("true");
       expect(later.facts.get("effect")).toBe("wheel");
     },
   );
 
-  // A still request kept after a feed frame drawn before it must not hand the
-  // session back the motion it read, or the lane's loops would start over.
-  test("kept after the lane's frame leaves the lane's motion in force", async () => {
+  // A `frames` display draws the bar itself, so it moves it.
+  test("from a frames display, with the lane followed, turns the wheel", async () => {
     const t = renderer();
-    const context = wheeling("web");
-    const opened = presentOf(answered(await request(t, READ, context)).effects);
-    answered(await done(t.r, opened, true));
-    answered(await follow(t.r, "window"));
-    const feed = await dueFrame(t.r, 1);
-    const still = await answeredAt(t, 3, context);
-    expect(still.facts.get("drewStill")).toBe("window");
-    answered(await done(t.r, { session: SESSION, id: feed.receipt }, true));
-    const lanes = t.rig.cache.presentations.effects(SESSION).lastFrame();
-    expect(lanes.effect).toBe("wheel");
-    answered(await done(t.r, still.present, true));
-    expect(t.rig.cache.presentations.effects(SESSION).lastFrame()).toBe(lanes);
+    const context = framesDisplay(wheeling("web"));
+    await configure(t, context);
+    answered(await viewing(t.r, ["window"]));
+    const first = await answeredAt(t, 0, context);
+    answered(await done(t.r, first.present, true));
+    const later = await answeredAt(t, 30, context);
+    expect(later.present.frame.rows).not.toEqual(first.present.frame.rows);
+    expect(later.facts.get("runsEffects")).toBe("true");
+    expect(later.facts.get("effect")).toBe("wheel");
+  });
+
+  // What the lane draws next must not depend on a statusline request drawn
+  // between its frames, whichever of the two the host confirms first: a
+  // request that handed back the motion it read, or that counted as newer
+  // than the lane's frame, would start the lane's wheel over.
+  test.each(["after", "before"] as const)(
+    "accepted %s the lane frame drawn before it, leaves the lane's next frame as it was",
+    async (order) => {
+      const lane = async (t: { r: Renderer; rig: SessionRig }) => {
+        await configure(t, context);
+        answered(await viewing(t.r, ["window"]));
+        return dueFrame(t.r, 10);
+      };
+      const context = wheeling("web");
+      const untouched = renderer();
+      const quiet = await lane(untouched);
+      answered(await done(untouched.r, { session: SESSION, id: quiet.receipt }, true));
+      const t = renderer();
+      const feed = await lane(t);
+      const between = await answeredAt(t, 20, context);
+      expect(between.facts.get("runsEffects")).toBe("false");
+      const acceptances = [
+        () => done(t.r, { session: SESSION, id: feed.receipt }, true),
+        () => done(t.r, between.present, true),
+      ];
+      for (const accept of order === "after"
+        ? acceptances
+        : acceptances.toReversed())
+        answered(await accept());
+      const next = await dueFrame(t.r, 47.3);
+      expect(next.bar).toEqual((await dueFrame(untouched.r, 47.3)).bar);
+    },
+  );
+
+  // Once no lane draws the bar, the statusline's next request moves it on
+  // from the frame it last showed: a placement it drew is no new arrival.
+  test("drawn after the lane stops, compares against the request it drew without effects", async () => {
+    const t = renderer();
+    const context = wheeling("web", { transitions: true });
+    await configure(t, context);
+    answered(await viewing(t.r, ["window"]));
+    const shown = await answeredAt(t, 0, context);
+    answered(await done(t.r, shown.present, true));
+    answered(await handIn(t.r, { kind: "viewers", viewers: {} }));
+    const moving = await answeredAt(t, 30, context);
+    expect(moving.facts.get("runsEffects")).toBe("true");
+    expect(moving.facts.get("fadeBasis")).toBe("compared");
+    expect(moving.facts.get("fades")).toBe("-");
   });
 });
 
