@@ -648,7 +648,8 @@ declaration or a layout `when` there is no segment, and the call fails
 
 A theme names three decorative hues. When a segment needs another that still
 belongs to the theme, name a **harmony hue**: one of the theme's hues turned
-round the colour wheel, its lightness and saturation kept. `<hue>` is the role
+round the colour wheel (OKLCH), its lightness and chroma kept, chroma reduced
+only where the screen cannot show the turned hue that vivid. `<hue>` is the role
 it is built from: `primary`, `secondary`, `accent`, `success`, `warning` or
 `error`.
 
@@ -1704,11 +1705,13 @@ misspelled palette name fails with `color reference "eror" did not resolve`.
 
 ### A harmony hue past the end of its fan
 
-A fan of four has hues 1 to 4, and the split complements are 1 and 2. A name
-the formulas cannot answer is a misspelled palette name:
+A fan of four has hues 1 to 4, and the split complements are `split-1` and
+`split-2`. A harmony name that breaks one of these rules fails as any unknown
+palette name does, and the message ends with the rule it broke:
 
 ```json5 check:fail
 {
+  globals: { palette: "nord" },
   segments: {
     model: { template: "{{ .model.display_name }}", bg: "primary-fan-120-4-5" },
   },
@@ -1717,7 +1720,7 @@ the formulas cannot answer is a misspelled palette name:
 ```
 
 ```error
-color reference "primary-fan-120-4-5" did not resolve
+color reference "primary-fan-120-4-5" did not resolve — no such variable in palette "nord" — as a harmony name: a fan is fan-<spread>-<count>-<n> and n runs from 1 to count
 ```
 
 ### A `ramp` outside a segment
