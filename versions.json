@@ -4,15 +4,22 @@
     {
       "version": "pr-1067",
       "ref": "refs/pull/1067/merge",
-      "sha": "c0c8a93e00888b9fb98273b788306d7dcb541ea5",
-      "timestamp": "2026-12-08T17:34:37.716Z",
+      "sha": "7d608e042db0beba575ff2721c8e2904aa061212",
+      "timestamp": "2026-12-08T18:12:53.975Z",
       "commits": [
         {
-          "sha": "c0c8a93e00888b9fb98273b788306d7dcb541ea5",
+          "sha": "7d608e042db0beba575ff2721c8e2904aa061212",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T10:33:12-07:00",
-          "message": "Merge fff246f6bce285afbd81dd1e6e36913c4332de9d into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+          "timestamp": "2026-12-08T18:11:29Z",
+          "message": "Merge 0c4770d80e773bf1a6a09ce519aad31a09068fbf into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+        },
+        {
+          "sha": "0c4770d80e773bf1a6a09ce519aad31a09068fbf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T11:11:23-07:00",
+          "message": "feat: draw live session panels inside the WebKit renderer (#1068)\n\n* feat: draw live session panels inside the WebKit renderer\n\n* test: exercise the expanded renderer menu and formatted restart failures\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         },
         {
           "sha": "fff246f6bce285afbd81dd1e6e36913c4332de9d",
