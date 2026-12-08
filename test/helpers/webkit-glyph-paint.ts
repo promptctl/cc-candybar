@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { buildSync } from "esbuild";
 import {
   EASES,
@@ -31,6 +33,7 @@ export const glyphProbe = () =>
 export async function verifyGlyphPaint(
   probe: ReturnType<typeof stagePanel>["probe"],
   marker: string,
+  images?: { source: string; destination: string },
 ) {
   const options: BuildLineOptions = {
     colorCompatibility: "truecolor",
@@ -105,6 +108,18 @@ export async function verifyGlyphPaint(
         `glyphScene.reference(${JSON.stringify(next)});return true`,
       );
       const meanRgbError = await probe(marker, "", "reference");
+      if (images) {
+        fs.mkdirSync(images.destination, { recursive: true });
+        for (const name of ["painted", "reference"])
+          fs.copyFileSync(
+            path.join(images.source, name + ".png"),
+            path.join(images.destination, `glyph-${from}-to-${to}-${name}.png`),
+          );
+        fs.writeFileSync(
+          path.join(images.destination, `glyph-${from}-to-${to}.json`),
+          JSON.stringify({ from, to, meanRgbError, ...result }, null, 2),
+        );
+      }
       expect(meanRgbError).toBeLessThan(0.01);
       observations.push({ from, to, meanRgbError, ...result });
     } finally {

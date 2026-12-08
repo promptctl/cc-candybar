@@ -155,12 +155,19 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
     await eventually(
       async () =>
         (await show(
-          "const bar=document.querySelector('main'); return bar.clientHeight >= 3 * parseFloat(getComputedStyle(bar).lineHeight)",
+          "const bar=document.querySelector('main');return bar.textContent.includes('✨ effect') && bar.children.length >= 3 && parseFloat(getComputedStyle(bar).lineHeight) === 16 && bar.clientHeight >= bar.children.length * 16",
         )) === true,
       () =>
         "a menu viewport tall enough to capture all three glyph fixture rows",
     );
-    const glyphs = await verifyGlyphPaint(probe, marker);
+    await show(
+      "await document.fonts.load(getComputedStyle(document.querySelector('main')).fontSize + ' Candybar Powerline', '\uE0B0'); await document.fonts.ready; return true",
+    );
+    const glyphs = await verifyGlyphPaint(
+      probe,
+      marker,
+      metrics && { source: assets, destination: metrics },
+    );
     if (trace)
       fs.writeFileSync(
         path.join(trace, "glyphs.json"),
