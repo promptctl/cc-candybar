@@ -4,15 +4,22 @@
     {
       "version": "pr-1059",
       "ref": "refs/pull/1059/merge",
-      "sha": "29d17cb20b9b68d9a45fb7001214c1c56075bb7f",
-      "timestamp": "2026-12-08T09:27:49.475Z",
+      "sha": "61f3dd4673ee7db6e86cc836290321de2abad8b6",
+      "timestamp": "2026-12-08T12:51:36.438Z",
       "commits": [
         {
-          "sha": "29d17cb20b9b68d9a45fb7001214c1c56075bb7f",
+          "sha": "61f3dd4673ee7db6e86cc836290321de2abad8b6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T02:26:33-07:00",
-          "message": "Merge f3ab257678f86c76b426fec1a8fb8dd5e6828025 into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+          "timestamp": "2026-12-08T05:50:07-07:00",
+          "message": "Merge 57e3ae4930790cf15dd3b95eeb3d23ef1bee40be into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+        },
+        {
+          "sha": "57e3ae4930790cf15dd3b95eeb3d23ef1bee40be",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T05:49:43-07:00",
+          "message": "design: settle a deal in three to five grouped setting changes\n"
         },
         {
           "sha": "f3ab257678f86c76b426fec1a8fb8dd5e6828025",
