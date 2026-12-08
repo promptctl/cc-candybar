@@ -78,9 +78,17 @@ export async function playWindowSession(recording: WindowSession) {
     presented = 0,
     windows = 0,
     heights = 0;
-  let panel: Window & typeof globalThis, frame: HTMLIFrameElement | undefined;
+  type ReplayPanel = {
+    frame: HTMLIFrameElement;
+    panel: Window & typeof globalThis;
+    display: DisplayState;
+    motion: MediaQueryList;
+    palette: ReturnType<typeof namedCanvases>;
+    callbacks: Map<number, (...args: number[]) => void>;
+  };
+  const surfaces: ReplayPanel[] = [];
+  const byWindow = new WeakMap<Window, ReplayPanel>();
   const channels: { port: MessagePort; pending: number }[] = [],
-    callbacks = new Map<number, (...args: number[]) => void>(),
     activations: WindowSession["activations"] = [];
   function fail(message: string): never {
     window.replayException = "recording event " + step + ": " + message;
@@ -130,16 +138,17 @@ export async function playWindowSession(recording: WindowSession) {
       );
     }
   }
-  function size(viewport?: [number, number]) {
+  function size(
+    frame: HTMLIFrameElement | undefined,
+    viewport?: [number, number],
+  ) {
     if (!viewport || !frame) return;
     frame.style.width = viewport[0] + "px";
     frame.style.height = viewport[1] + "px";
     void frame.clientWidth;
   }
-  let display: DisplayState;
-  let motion: MediaQueryList;
   window.open = () => {
-    frame = document.createElement("iframe");
+    const frame = document.createElement("iframe");
     frame.title = "Recorded Candybar window";
     Object.assign(frame.style, {
       position: "fixed",
@@ -149,10 +158,9 @@ export async function playWindowSession(recording: WindowSession) {
     });
     const attachment = recording.windows[windows++];
     if (!attachment) fail("unexpected window attachment");
-    size(attachment.viewport);
-    display = attachment.state;
+    size(frame, attachment.viewport);
     document.body.append(frame);
-    panel = frame.contentWindow as Window & typeof globalThis;
+    const panel = frame.contentWindow as Window & typeof globalThis;
     Object.assign(panel, {
       webkit: {
         messageHandlers: {
@@ -166,27 +174,35 @@ export async function playWindowSession(recording: WindowSession) {
         },
       },
     });
-    const opened = frame;
-    panel.close = () => opened.remove();
-    Object.defineProperty(panel.document, "hidden", {
-      get: () => display.hidden,
-    });
-    Object.defineProperty(panel.document, "visibilityState", {
-      get: () => (display.hidden ? "hidden" : "visible"),
-    });
     const match = panel.matchMedia.bind(panel);
     const query = "(prefers-reduced-motion: reduce)";
-    motion = match(query);
+    const motion = match(query);
+    const surface: ReplayPanel = {
+      panel,
+      frame,
+      display: attachment.state,
+      motion,
+      palette: namedCanvases(panel.document),
+      callbacks: new Map(),
+    };
+    surfaces.push(surface);
+    byWindow.set(panel, surface);
+    panel.close = () => frame.remove();
+    Object.defineProperty(panel.document, "hidden", {
+      get: () => surface.display.hidden,
+    });
+    Object.defineProperty(panel.document, "visibilityState", {
+      get: () => (surface.display.hidden ? "hidden" : "visible"),
+    });
     Object.defineProperty(motion, "matches", {
-      get: () => display.reducedMotion,
+      get: () => surface.display.reducedMotion,
     });
     panel.matchMedia = (text) => (text === query ? motion : match(text));
     return panel;
   };
-  let palette: ReturnType<typeof namedCanvases> | undefined;
   const sink: Observation = {
     opened(child) {
-      palette = namedCanvases(child.document);
+      const callbacks = byWindow.get(child)!.callbacks;
       let next = 0;
       const schedule = (callback: (...values: number[]) => void) => {
         const id = ++next;
@@ -232,8 +248,8 @@ export async function playWindowSession(recording: WindowSession) {
     },
     press() {},
     command() {},
-    present(actual) {
-      palette?.publish();
+    present(actual, child) {
+      byWindow.get(child)!.palette.publish();
       const expected = recording.frames[presented++];
       if (!expected) fail("unexpected accepted presentation");
       same(
@@ -251,7 +267,12 @@ export async function playWindowSession(recording: WindowSession) {
   let readyX: number | null = null;
   for (const event of recording.events) {
     step++;
-    size(event.viewport);
+    const surface =
+      event.surface === undefined ? surfaces.at(-1) : surfaces[event.surface];
+    if (event.surface !== undefined && !surface)
+      fail("missing recorded panel " + event.surface);
+    const panel = surface?.panel;
+    size(surface?.frame, event.viewport);
     switch (event.kind) {
       case "command":
         window.receiveWindow(event.command);
@@ -264,9 +285,9 @@ export async function playWindowSession(recording: WindowSession) {
         break;
       }
       case "callback": {
-        const cb = callbacks.get(event.id);
+        const cb = surface?.callbacks.get(event.id);
         if (!cb) fail("missing scheduled callback " + event.id);
-        callbacks.delete(event.id);
+        surface!.callbacks.delete(event.id);
         cb(...event.values);
         break;
       }
@@ -274,14 +295,14 @@ export async function playWindowSession(recording: WindowSession) {
         panel!.dispatchEvent(new Event("resize"));
         break;
       case "display": {
-        display = event.state;
+        surface!.display = event.state;
         if (event.event === "visibilitychange")
           panel!.document.dispatchEvent(new Event("visibilitychange"));
-        else motion!.dispatchEvent(new Event("change"));
+        else surface!.motion.dispatchEvent(new Event("change"));
         break;
       }
       case "pointer": {
-        display = event.state;
+        surface!.display = event.state;
         const { name, x, y, time, row, run } = event.motion;
         const doc = panel!.document;
         const target =
@@ -338,7 +359,7 @@ export async function playWindowSession(recording: WindowSession) {
           fail("The final menu rows do not fit the viewport");
         // Compare the pending width in each browser's own fonts. Record the
         // absolute position as well; emoji font advances differ by platform.
-        if (!palette?.current())
+        if (!surface?.palette.current())
           fail("The displayed palette differs from the fitted canvas");
         const edges = ({
           endRunX: _end,

@@ -138,3 +138,45 @@ async function play(recording: string, css = "", scale = 1) {
     expect(result.error).toMatch(/end.activations|actions sent to the host/);
   });
 });
+
+const checkpoint = process.env.CANDYBAR_CHECKPOINT_DIR;
+if (checkpoint) {
+  test("the successor view cannot present its sibling's DOM", async () => {
+    const recording = JSON.parse(
+      gunzipSync(
+        fs.readFileSync(path.join(checkpoint, "after-quit.json.gz")),
+      ).toString("utf8"),
+    );
+    type RecordedFrame = { session: string; dom: { text: string }[][] };
+    const frames: RecordedFrame[] = recording.frames;
+    const sibling = frames.find(
+      (f) =>
+        f.session === "sibling" &&
+        f.dom.flat().some((r) => r.text.includes("sibling-only")),
+    );
+    const successor = frames.find(
+      (f) =>
+        f.session === "after-clear" &&
+        f.dom.flat().some((r) => r.text.includes("successor-only")),
+    );
+    if (!sibling || !successor)
+      throw Error("Both independently updated windows are required");
+    successor.dom = sibling.dom;
+    const file = path.join(testDir("ccb-sibling-dom-"), "session.gz");
+    fs.writeFileSync(file, gzipSync(JSON.stringify(recording)));
+    const result = await play(file);
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain(
+      "frame " + (frames.indexOf(successor) + 1) + ".dom",
+    );
+  });
+  test.each(["before-detach", "after-quit"])(
+    "the captured native window replays through %s",
+    async (label) => {
+      const result = await play(path.join(checkpoint, label + ".json.gz"));
+      if (!result.ok) throw Error(result.error);
+      expect(result.checkpoints).toContain(label);
+      expect(result.presented).toBeGreaterThan(0);
+    },
+  );
+}

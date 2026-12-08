@@ -3,8 +3,68 @@
 import AppKit
 import WebKit
 
-private enum Operation: String, Decodable { case painted, reference, close, geometry, processes }
+private enum Operation: String, Decodable { case painted, reference, close, geometry, processes, placeTerminal }
+private struct PlacementRequest: Codable {
+    enum State: String, Codable { case visible, covered, hidden }
+    let dx: Int, dy: Int, columns: Int, rows: Int
+    let state: State
+}
+private final class TestTerminal {
+    let target: NSPanel
+    let initial: NSRect
+    private let pose: URL
+    private var cover: (process: Process, input: FileHandle)?
+
+    init(_ target: NSPanel, folder: URL) throws {
+        self.target = target
+        initial = target.frame
+        pose = folder.appendingPathComponent("fixture-terminal-pose.json")
+        if FileManager.default.fileExists(atPath: pose.path) {
+            try apply(JSONDecoder().decode(PlacementRequest.self, from: Data(contentsOf: pose)))
+        }
+    }
+    func place(_ request: PlacementRequest) throws {
+        try apply(request)
+        try JSONEncoder().encode(request).write(to: pose, options: .atomic)
+    }
+    private func apply(_ request: PlacementRequest) throws {
+        let box = NSRect(x: initial.minX + CGFloat(request.dx), y: initial.maxY + CGFloat(request.dy - request.rows * 16),
+                         width: CGFloat(request.columns * 8), height: CGFloat(request.rows * 16))
+        target.setFrame(box, display:true)
+        try cover?.input.close()
+        cover = nil
+        if request.state == .hidden { target.orderOut(nil) }
+        else { target.orderFrontRegardless() }
+        if request.state == .covered {
+            let app = Process()
+            app.executableURL = Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("fixture-cover")
+            // WindowServer may inset or scale an ordinary window at the screen
+            // edge. Use a larger cover, then check its actual compositor bounds.
+            app.arguments = [NSStringFromRect(box.insetBy(dx: -48, dy: -48))]
+            let lifetime = Pipe()
+            app.standardInput = lifetime
+            try app.run()
+            cover = (app, lifetime.fileHandleForWriting)
+        }
+        NotificationCenter.default.post(name: FixtureTerminal.placed, object:target)
+    }
+    func covers(_ panel: NSWindow) -> Bool {
+        guard let cover, cover.process.isRunning, panel.level == .normal,
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]] else { return false }
+        let ids = windows.map { $0[kCGWindowNumber as String] as? Int }
+        guard let c = windows.firstIndex(where: {
+                  $0[kCGWindowOwnerPID as String] as? pid_t == cover.process.processIdentifier &&
+                  $0[kCGWindowLayer as String] as? Int == NSWindow.Level.normal.rawValue
+              }), let p = ids.firstIndex(of:panel.windowNumber), let t = ids.firstIndex(of:target.windowNumber),
+              let front = windows[c][kCGWindowBounds as String] as? [String: Any],
+              let behind = windows[p][kCGWindowBounds as String] as? [String: Any],
+              let coverBox = CGRect(dictionaryRepresentation: front as CFDictionary),
+              let panelBox = CGRect(dictionaryRepresentation: behind as CFDictionary) else { return false }
+        return c < p && p < t && coverBox.contains(panelBox)
+    }
+}
 private struct Probe: Decodable {
+    let placement: PlacementRequest?
     let marker: String
     let operation: Operation?
     let script: String
@@ -13,8 +73,9 @@ private final class Driver {
     let folder: URL
     var busy = false
     private var painted: CGImage?
+    let terminal: TestTerminal?
     let lose: (WKWebView) -> Void
-    init(_ folder: URL, lose: @escaping (WKWebView) -> Void) { self.folder = folder; self.lose = lose }
+    init(_ folder: URL, terminal: TestTerminal?, lose: @escaping (WKWebView) -> Void) { self.folder = folder; self.terminal = terminal; self.lose = lose }
 
     func poll() {
         let request = folder.appendingPathComponent("probe.json")
@@ -23,6 +84,12 @@ private final class Driver {
         do {
             let probe = try JSONDecoder().decode(Probe.self, from: bytes)
             try FileManager.default.removeItem(at: request)
+            if probe.operation == .placeTerminal {
+                guard let terminal, let request = probe.placement else { throw LocationFailure("Missing test terminal or placement") }
+                try terminal.place(request)
+                finish(["value": true])
+                return
+            }
             let views = NSApp.windows.compactMap { $0.contentView as? WKWebView }
             inspect(views[...], probe)
         } catch { finish(["error": error.localizedDescription]) }
@@ -70,6 +137,11 @@ private final class Driver {
             }
             if probe.operation == .geometry, let window = view.window {
                 self.finish(["value": ["number": window.windowNumber, "visible": window.isVisible,
+                                        "x": window.frame.minX, "y": window.frame.minY,
+                                        "terminalLeft": self.terminal?.target.frame.minX ?? 0,
+                                        "terminalTop": self.terminal?.target.frame.maxY ?? 0,
+                                        "covered": self.terminal?.covers(window) ?? false,
+                                        "screenLocked": (CGSessionCopyCurrentDictionary() as? [String:Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false,
                                         "width": window.frame.width, "height": window.frame.height]])
                 return
             }
@@ -124,21 +196,21 @@ app.setActivationPolicy(.accessory)
 let page = URL(fileURLWithPath: args[2])
 do {
     let peer: RendererPeer
-    var terminal: NSPanel?
+    var terminal: TestTerminal?
     if FileManager.default.fileExists(atPath: page.deletingLastPathComponent().appendingPathComponent("fixture-terminal").path) {
         guard let screen = NSScreen.screens.first else { throw LocationFailure("no test display") }
         let target = NSPanel(contentRect: NSRect(x: screen.frame.minX+8, y:screen.frame.maxY-620, width:1168, height:576),
                              styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
         target.hidesOnDeactivate = false
         target.orderFrontRegardless()
-        terminal = target
+        terminal = try TestTerminal(target, folder: page.deletingLastPathComponent())
         peer = try RendererPeer(page: page, path:args[3], generation:args[4]) { _,_,report in
-            FixtureTerminal(target,rows:36,report)
+            FixtureTerminal(target,report)
         }
     } else {
         peer = try RendererPeer(page: page, path: args[3], generation: args[4])
     }
-    let driver = Driver(page.deletingLastPathComponent(), lose: peer.webViewWebContentProcessDidTerminate)
+    let driver = Driver(page.deletingLastPathComponent(), terminal:terminal, lose: peer.webViewWebContentProcessDidTerminate)
     let timer = Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { _ in driver.poll() }
     withExtendedLifetime((peer,driver,timer,terminal)) { app.run() }
 } catch { fputs("direct panel fixture: " + error.localizedDescription + "\n", stderr); exit(1) }

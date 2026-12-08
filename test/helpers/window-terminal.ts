@@ -1,9 +1,14 @@
 import path from "node:path";
+import type { Writable } from "node:stream";
 import { execFileSync, spawn } from "node:child_process";
 import { atTestEnd, eventually } from "./test-end";
 import { TEST_ENV, tmuxReport } from "./session-environment";
 
-export async function windowTerminal(root: string, name: string) {
+export async function windowTerminal(
+  root: string,
+  name: string,
+  environment = TEST_ENV,
+) {
   const socket = path.join(root, "tty");
   const tty = (...args: string[]) =>
     execFileSync("tmux", ["-S", socket, ...args], {
@@ -30,29 +35,77 @@ export async function windowTerminal(root: string, name: string) {
   );
   const match = /^(\d+) (%\d+)$/.exec(info);
   if (!match) throw new Error("invalid private tmux session: " + info);
-  const client = spawn(
-    "python3",
-    ["test/fixtures/attached-terminal.py", socket, name],
-    { stdio: ["ignore", "ignore", "pipe"] },
-  );
   let terminalError = "";
-  client.stderr.on("data", (chunk) => (terminalError += chunk));
-  atTestEnd("the private attached terminal client", () => client.kill());
-  await eventually(
-    () => {
-      if (client.exitCode !== null)
-        throw new Error("private terminal exited: " + terminalError);
-      return (
-        tty("list-clients", "-F", "#{client_width} #{client_height}") ===
-        "146 36"
-      );
-    },
-    () => "private terminal attachment",
-  );
+  let control: Writable | undefined;
+  let width = 146,
+    height = 36;
+  const sized = () =>
+    tty("list-clients", "-F", "#{client_width} #{client_height}") ===
+    width + " " + height;
+  const attach = async () => {
+    const client = spawn(
+      "python3",
+      [
+        "test/fixtures/attached-terminal.py",
+        socket,
+        name,
+        String(width),
+        String(height),
+      ],
+      { stdio: ["pipe", "ignore", "pipe"] },
+    );
+    control = client.stdin;
+    control.on("error", (error) => {
+      terminalError += error.message;
+    });
+    client.stderr.on("data", (chunk) => (terminalError += chunk));
+    atTestEnd("the private attached terminal client", () => client.kill());
+    await eventually(
+      () => {
+        if (client.exitCode !== null || client.signalCode !== null)
+          throw new Error("private terminal exited: " + terminalError);
+        return sized();
+      },
+      () => "private terminal attachment",
+    );
+  };
+  await attach();
+  const resize = async (columns: number, rows: number) => {
+    if (!control) throw Error("Cannot resize a detached test terminal");
+    width = columns;
+    height = rows;
+    control.write(columns + " " + rows + "\n");
+    await eventually(
+      sized,
+      () =>
+        "tmux client to report " +
+        columns +
+        " by " +
+        rows +
+        " " +
+        terminalError,
+    );
+  };
+  const detach = async () => {
+    control = undefined;
+    tty("detach-client", "-s", "=" + name);
+    await eventually(
+      () => tty("list-clients") === "",
+      "the private client to detach",
+    );
+  };
   const pane = match[2]!;
   const hints = tmuxReport(
     { socket, server: Number(match[1]), pane, truecolor: "1" },
-    { ...TEST_ENV, CC_CANDYBAR_NAME: name },
+    { ...environment, CC_CANDYBAR_NAME: name },
   );
-  return { tty, pane, hints, error: () => terminalError };
+  return {
+    tty,
+    pane,
+    hints,
+    attach,
+    detach,
+    resize,
+    error: () => terminalError,
+  };
 }

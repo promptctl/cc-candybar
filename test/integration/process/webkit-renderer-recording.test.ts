@@ -179,7 +179,14 @@ import { windowTerminal } from "../../helpers/window-terminal";
       "fitted-menu",
       "const bar=document.querySelector('main');const rows=bar.children.length;return rows===9 && bar.clientHeight===80 && Math.abs(rows*parseFloat(bar.style.lineHeight)-bar.clientHeight)<0.1;",
     );
-    const recording = await show("return opener.recordedSession()");
+    // Export while the capture is live. An event recorded before the bridge
+    // serializes the returned arrays must belong only to the next export.
+    const recording = await show(`
+      const snapshot = opener.recordedSession();
+      opener.recordedSession("after-export", window);
+      if (snapshot.events.length !== snapshot.end.events)
+        throw Error("a later event changed the exported recording");
+      return snapshot;`);
     const encoded = gzipSync(JSON.stringify(recording));
     const output = process.env.CANDYBAR_SESSION_CAPTURE;
     if (output) fs.writeFileSync(output, encoded);
