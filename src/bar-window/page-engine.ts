@@ -19,7 +19,7 @@ export interface PanelPaint {
 }
 export interface PanelView extends PanelPaint {
   readonly sample?: () => PanelPaint | undefined;
-  commit(): void;
+  commit(reason?: "presentation" | "press"): void;
   target(press: Extract<PanelEvent, { kind: "press" }>): string | undefined;
 }
 export interface WindowEngine {

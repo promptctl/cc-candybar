@@ -16,6 +16,14 @@ declare global {
 // the production page. This adapter lives only in the offline test player.
 function namedCanvases(doc: Document) {
   const canvases = new Map<string, HTMLCanvasElement>();
+  const publish = () => {
+    for (const [name, canvas] of canvases)
+      doc.documentElement.style.setProperty(
+        "--recorded-" + name.replace("candybar-", ""),
+        'url("' + canvas.toDataURL() + '")',
+      );
+  };
+  let queued = false;
   Object.assign(doc, {
     getCSSCanvasContext(
       type: "2d",
@@ -30,6 +38,15 @@ function namedCanvases(doc: Document) {
       }
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
+      // Reinstalling the fitted palette (resize, font or stylesheet change)
+      // paints both canvases synchronously, even without a new engine view.
+      if (!queued) {
+        queued = true;
+        queueMicrotask(() => {
+          queued = false;
+          publish();
+        });
+      }
       return canvas.getContext(type);
     },
   });
@@ -37,12 +54,21 @@ function namedCanvases(doc: Document) {
   sheet.textContent =
     ".painted [data-run]{ background-image:var(--recorded-paper) } .painted .paint-ink{background-image:var(--recorded-ink)}";
   doc.head.append(sheet);
-  return () => {
-    for (const [name, canvas] of canvases)
-      doc.documentElement.style.setProperty(
-        "--recorded-" + name.replace("candybar-", ""),
-        'url("' + canvas.toDataURL() + '")',
+  return {
+    publish,
+    current() {
+      if (!doc.querySelector("main.painted")) return true;
+      return (
+        canvases.size === 2 &&
+        [...canvases].every(
+          ([name, canvas]) =>
+            doc.documentElement.style.getPropertyValue(
+              "--recorded-" + name.replace("candybar-", ""),
+            ) ===
+            'url("' + canvas.toDataURL() + '")',
+        )
       );
+    },
   };
 }
 // This file is loaded only by the test page staged around the production assets.
@@ -55,7 +81,7 @@ export async function playWindowSession(recording: WindowSession) {
   let panel: Window & typeof globalThis, frame: HTMLIFrameElement | undefined;
   const channels: { port: MessagePort; pending: number }[] = [],
     callbacks = new Map<number, (...args: number[]) => void>(),
-    activations: string[] = [];
+    activations: WindowSession["activations"] = [];
   function fail(message: string): never {
     window.replayException = "recording event " + step + ": " + message;
     throw new Error("recording event " + step + ": " + message);
@@ -64,7 +90,7 @@ export async function playWindowSession(recording: WindowSession) {
     if (actual === expected) return;
     // Each engine quantizes a CSS row edge to its own layout grid.
     if (
-      /\.(?:rowHeights|rowBottoms)\.\d+$/.test(path) &&
+      /\.rowHeights\.\d+$/.test(path) &&
       typeof actual === "number" &&
       typeof expected === "number" &&
       Math.abs(actual - expected) <= 1 / 32
@@ -127,7 +153,21 @@ export async function playWindowSession(recording: WindowSession) {
     display = attachment.state;
     document.body.append(frame);
     panel = frame.contentWindow as Window & typeof globalThis;
-    Object.assign(panel, { webkit: window.webkit });
+    Object.assign(panel, {
+      webkit: {
+        messageHandlers: {
+          ...window.webkit.messageHandlers,
+          renderer: {
+            postMessage:
+              window.webkit.messageHandlers.renderer.postMessage.bind(
+                window.webkit.messageHandlers.renderer,
+              ),
+          },
+        },
+      },
+    });
+    const opened = frame;
+    panel.close = () => opened.remove();
     Object.defineProperty(panel.document, "hidden", {
       get: () => display.hidden,
     });
@@ -143,10 +183,10 @@ export async function playWindowSession(recording: WindowSession) {
     panel.matchMedia = (text) => (text === query ? motion : match(text));
     return panel;
   };
-  let displayPixels: (() => void) | undefined;
+  let palette: ReturnType<typeof namedCanvases> | undefined;
   const sink: Observation = {
     opened(child) {
-      displayPixels = namedCanvases(child.document);
+      palette = namedCanvases(child.document);
       let next = 0;
       const schedule = (callback: (...values: number[]) => void) => {
         const id = ++next;
@@ -187,11 +227,13 @@ export async function playWindowSession(recording: WindowSession) {
         "outgoing height " + heights,
       );
     },
-    activation() {},
+    activation(message) {
+      activations.push({ step, message });
+    },
     press() {},
     command() {},
     present(actual) {
-      displayPixels?.();
+      palette?.publish();
       const expected = recording.frames[presented++];
       if (!expected) fail("unexpected accepted presentation");
       same(
@@ -200,9 +242,6 @@ export async function playWindowSession(recording: WindowSession) {
         "frame " + presented,
       );
     },
-  };
-  window.webkit.messageHandlers.renderer.postMessage = (event) => {
-    if (event.kind === "panelActivate") activations.push(event.target);
   };
   observeWindowSession(window, sink);
   await new Promise((resolve) =>
@@ -251,7 +290,9 @@ export async function playWindowSession(recording: WindowSession) {
             : name === "pointerleave"
               ? doc.querySelector("main")
               : row === undefined
-                ? doc
+                ? event.motion.insideBar
+                  ? doc.querySelector("main")
+                  : doc
                 : doc.querySelector(
                     '[data-row="' + row + '"] [data-run="' + run + '"]',
                   );
@@ -297,8 +338,20 @@ export async function playWindowSession(recording: WindowSession) {
           fail("The final menu rows do not fit the viewport");
         // Compare the pending width in each browser's own fonts. Record the
         // absolute position as well; emoji font advances differ by platform.
-        const { endRunX: _actualX, ...geometry } = layout;
-        const { endRunX: _referenceX, ...expected } = event.layout;
+        if (!palette?.current())
+          fail("The displayed palette differs from the fitted canvas");
+        const edges = ({
+          endRunX: _end,
+          rowBottoms,
+          ...rest
+        }: typeof layout) => ({
+          ...rest,
+          rowHeights: rowBottoms.map(
+            (bottom, i) => bottom - (rowBottoms[i - 1] ?? 0),
+          ),
+        });
+        const geometry = edges(layout),
+          expected = edges(event.layout);
         same(geometry, expected, "checkpoint " + event.label);
         checkpoints.push(event.label);
         break;

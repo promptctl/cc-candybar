@@ -130,7 +130,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           installPalette();
           reportPointer();
           if (visible && displayed) {
-            displayed.commit();
+            displayed.commit("presentation");
             animate(displayed.nextChangeMs);
           }
         }, [result]);
@@ -189,7 +189,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           );
           if (!item?.parentElement || !displayed) return;
           event.preventDefault();
-          displayed.commit();
+          displayed.commit("press");
           const target = displayed.target({
             kind: "press",
             revision,

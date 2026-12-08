@@ -16,7 +16,7 @@ const chrome =
 const recordPath =
   process.env.CANDYBAR_REPLAY_INPUT ?? "test/fixtures/window-session.json.gz";
 
-async function play(recording: string, css = "") {
+async function play(recording: string, css = "", scale = 1) {
   const root = testDir("ccb-chrome-");
   const file = stageWindowReplay(path.join(root, "page"), recording);
   if (css) fs.appendFileSync(path.join(root, "page/panel.css"), css);
@@ -26,6 +26,7 @@ async function play(recording: string, css = "") {
         chrome,
         [
           "--headless",
+          "--force-device-scale-factor=" + scale,
           "--disable-gpu",
           "--user-data-dir=" + path.join(root, "profile"),
           "--virtual-time-budget=20000",
@@ -57,11 +58,31 @@ async function play(recording: string, css = "") {
     if (!result.ok) throw Error(result.error);
     expect(result.checkpoints).toEqual([
       "narrow-ready",
+      "pointer-trail",
       "narrow-pending",
       "recovered",
       "fitted-menu",
     ]);
     expect(result.activations).toHaveLength(2);
+  });
+  test("the fitted palette and row heights also agree at double display scale", async () => {
+    const result = await play(recordPath, "", 2);
+    if (!result.ok) throw Error(result.error);
+    expect(result.checkpoints).toContain("fitted-menu");
+  });
+  test("a repeated outbound sequence differs at the transport even with the right target", async () => {
+    const capture = JSON.parse(
+      gunzipSync(fs.readFileSync(recordPath)).toString("utf8"),
+    );
+    capture.activations[1].message.sequence =
+      capture.activations[0].message.sequence;
+    const file = path.join(testDir("ccb-sequence-"), "session.gz");
+    fs.writeFileSync(file, gzipSync(JSON.stringify(capture)));
+    const result = await play(file);
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain(
+      "actions sent to the host.1.message.sequence",
+    );
   });
   test("a changed run identifies the first differing frame and field", async () => {
     const capture = JSON.parse(

@@ -1,3 +1,4 @@
+import type { PanelInput } from "../../src/bar-window/panel-protocol";
 import { BUTTONS, parseGesture } from "../../src/click/gesture";
 import type {
   PanelPaint,
@@ -23,6 +24,7 @@ type Press = {
 };
 type Layout = {
   rowBottoms: number[];
+  trailPainted: boolean;
   viewportHeight: number;
   endRunX: number | null;
   rows: number;
@@ -55,6 +57,7 @@ type PointerMotion = {
   x: number;
   y: number;
   time: number;
+  insideBar: boolean;
   row?: number;
   run?: number;
 };
@@ -84,7 +87,10 @@ export interface WindowSession {
   clock: number[];
   windows: { viewport: Viewport; state: DisplayState }[];
   frames: (Presentation & { step: number })[];
-  activations: string[];
+  activations: {
+    step: number;
+    message: Extract<PanelInput, { kind: "panelActivate" }>;
+  }[];
   heights: { step: number; rows: number }[];
 }
 type Browser = Window & typeof globalThis;
@@ -93,10 +99,18 @@ export interface Observation {
   clock(now: () => number): number;
   command(command: unknown, viewport?: Viewport): void;
   press(press: Press, viewport?: Viewport): void;
-  activation(target: string): void;
+  activation(message: Extract<PanelInput, { kind: "panelActivate" }>): void;
   height(rows: number): void;
   present(frame: Presentation): void;
   watchTasks(owner: Browser, viewport: () => Viewport | undefined): void;
+}
+function trailVisible(doc: Document): boolean {
+  const canvas = doc.querySelector<HTMLCanvasElement>("#prism-wake");
+  if (!canvas?.width || !canvas.height) return false;
+  const pixels = canvas
+    .getContext("2d")!
+    .getImageData(0, 0, canvas.width, canvas.height).data;
+  return pixels.some((v, i) => i % 4 === 3 && v > 0);
 }
 export function panelLayout(panel: Window): Layout {
   const bar = panel.document.querySelector("main")!;
@@ -106,6 +120,7 @@ export function panelLayout(panel: Window): Layout {
   );
   return {
     viewportHeight: origin.height,
+    trailPainted: trailVisible(panel.document),
     rowBottoms: Array.from(
       bar.children,
       (row) => row.getBoundingClientRect().bottom - origin.top,
@@ -134,6 +149,7 @@ export function observeWindowSession(owner: Browser, sink: Observation) {
     const post = port.postMessage.bind(port);
     port.postMessage = (event) => {
       if (event.kind === "contentHeight") sink.height(event.rows);
+      if (event.kind === "panelActivate") sink.activation(event);
       post(event);
     };
     child.document.addEventListener(
@@ -237,14 +253,9 @@ export function observeWindowSession(owner: Browser, sink: Observation) {
         }
         return {
           ...view,
-          target(press) {
-            const target = view.target(press);
-            if (target !== undefined) sink.activation(target);
-            return target;
-          },
-          commit() {
-            view.commit();
-            present(view, "view");
+          commit(reason) {
+            view.commit(reason);
+            if (reason !== "press") present(view, "view");
           },
           sample:
             view.sample &&
@@ -319,13 +330,14 @@ export function captureWindowSession() {
               return;
             if (name === "pointerleave" && target !== doc.querySelector("main"))
               return;
-            const el = target?.closest<HTMLElement>("[data-run]");
+            const el = target?.closest?.<HTMLElement>("[data-run]");
             write({
               kind: "pointer",
               state: displayState(child),
               viewport: viewport(),
               motion: {
                 name,
+                insideBar: !!target?.closest?.("main"),
                 x: event.clientX,
                 y: event.clientY,
                 time: event.timeStamp,
@@ -400,8 +412,8 @@ export function captureWindowSession() {
     height(rows) {
       recording.heights.push({ step: recording.events.length, rows });
     },
-    activation(target) {
-      recording.activations.push(target);
+    activation(message) {
+      recording.activations.push({ step: recording.events.length, message });
     },
     present(frame) {
       recording.frames.push({ step: recording.events.length, ...frame });
