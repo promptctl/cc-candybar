@@ -27,13 +27,13 @@ export function stageBundle(root: string): string {
   return bundle;
 }
 
-export type TestTerminalPlacement = {
+export interface TestTerminalPlacement {
   dx: number;
   dy: number;
   columns: number;
   rows: number;
   state: "visible" | "covered" | "hidden";
-};
+}
 export function stagePanel(root: string, extraProbe = "") {
   const bundle = stageBundle(root);
   const assets = path.join(root, "dist/bar-window");
@@ -62,7 +62,8 @@ export function stagePanel(root: string, extraProbe = "") {
   fs.mkdirSync(path.dirname(bin));
   const built = process.env.CANDYBAR_TEST_PANEL_BINARY;
   if (built) fs.copyFileSync(built, bin);
-  else execFileSync("sh", ["bar-window-native/tests/direct-panel/build.sh", bin]);
+  else
+    execFileSync("sh", ["bar-window-native/tests/direct-panel/build.sh", bin]);
   const probe = async (
     marker: string,
     script: string,
