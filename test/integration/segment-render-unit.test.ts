@@ -12,6 +12,7 @@
 //   2. Two adjacent segments are always joined by a filled arrow, whatever
 //      their grounds: no thin divider is drawn in its place.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload, segmentErrorsOf } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -60,9 +61,7 @@ function draw(src: string, hookData: Record<string, unknown>) {
     sessionState,
   );
   try {
-    const compiled = registerDslConfig(config, registry, {
-      cwd: process.cwd(),
-    });
+    const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
     return drawPayload(
       config,
       compiled,

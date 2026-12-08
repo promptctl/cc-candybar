@@ -1,3 +1,4 @@
+import { withoutCheckout } from "../helpers/working-directory";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
@@ -89,7 +90,7 @@ function renderer(cfg: ValidatedConfig) {
   const session = new SessionState();
   session.take(S, null, null);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
-  declareDslVariables(cfg, registry, "/tmp", EVERY_SCOPE);
+  declareDslVariables(cfg, registry, withoutCheckout("/tmp"), EVERY_SCOPE);
   // The runs its sources name, held as the host holds a session's.
   const ledger = new RefreshLedger();
   const sourceRuns = new SourceRuns({

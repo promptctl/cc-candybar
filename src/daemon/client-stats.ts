@@ -347,6 +347,7 @@ function rendererPanelLines({
   lines.push(`    referenced    ${r.renderCache.referenced}`);
   lines.push(`    retired       ${r.renderCache.retired}`);
   lines.push(`    compiles      ${r.renderCache.compiles}`);
+  lines.push(`    loads         ${r.renderCache.loads}`);
   lines.push(`    views         ${r.renderCache.views}`);
   lines.push(`    pinned        ${r.renderCache.pinned}`);
   lines.push(`    retired views ${r.renderCache.retiredViews}`);

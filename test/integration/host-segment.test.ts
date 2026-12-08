@@ -14,6 +14,7 @@
 // [LAW:behavior-not-structure] Everything below asserts observable behavior:
 // what lands in the payload, and whether the bundled segment renders.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { textOf } from "../../src/render/frame";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -222,9 +223,7 @@ describe("the bundled host segment", () => {
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
     try {
-      const compiled = registerDslConfig(CONFIG, registry, {
-        cwd: "/tmp",
-      });
+      const compiled = registerDslConfig(CONFIG, registry, withoutCheckout("/tmp"));
       return drawPayload(
         CONFIG,
         compiled,

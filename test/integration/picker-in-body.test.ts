@@ -1,6 +1,7 @@
 // brandon-menu-ia-q30.jl1: the two template arguments the `◀ label ▶` picker
 // is built from — a carousel whose label fires an action of the author's, and a
 // picker that is a row of a disclosure body and so draws no ✕ of its own.
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -56,7 +57,7 @@ function renderOf(
   );
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj" });
+  const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
   return drawPayload(config, compiled, store, registry, PAYLOAD, instantOf(new Date()), {
     ...OPTS,
     width,
@@ -149,9 +150,7 @@ describe("{{ picker }} over a catalogue", () => {
     );
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-    const compiled = registerDslConfig(config, registry, {
-      cwd: "/tmp/proj",
-    });
+    const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
     const out = drawPayload(
       config,
       compiled,

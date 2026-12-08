@@ -1,3 +1,4 @@
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:verifiable-goals] Acceptance for candybar-config-engine-71o.2 —
@@ -414,9 +415,7 @@ function buildPersistRuntime(
   durable.seedOrigin(sessionState, sessionId);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, {
-    cwd: process.cwd(),
-  });
+  const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   const basePalette = getThemePalette("textual-dark"!);
   const render = (width = Number.POSITIVE_INFINITY): Frame =>
     drawPayload(
@@ -616,9 +615,7 @@ describe("persist action click → the config file", () => {
     durable.seedOrigin(sessionState, S1);
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-    const compiled = registerDslConfig(config, registry, {
-      cwd: process.cwd(),
-    });
+    const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
     const basePalette = getThemePalette("textual-dark"!);
     const render = (): Frame =>
       drawPayload(

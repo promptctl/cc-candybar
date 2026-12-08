@@ -190,6 +190,31 @@ the parser sees. A file that does not exist yet reads as its `default`:
 }
 ```
 
+A file each checkout keeps its own copy of (a tool that writes its state
+inside the repository) takes `path: { checkout: "<path>" }`: a path relative
+to the root of the git checkout the session works in. A linked worktree is its
+own checkout, and a directory in no checkout is its own root, so one config
+reads each checkout's own file. `watch_file` takes the same form. The path
+stays inside the checkout: an absolute path, `~` or `..` is a load error.
+
+```json5 check:pass
+{
+  variables: {
+    ticket: {
+      kind: "file",
+      path: { checkout: ".lit/statusline.json" },
+      parse: { json: true },
+      cache: { watch_file: { checkout: ".lit/statusline.json" } },
+      default: { id: "" },
+    },
+  },
+  segments: {
+    ticket: { template: "{{ .ticket.id }}", when: '{{ ne .ticket.id "" }}' },
+  },
+  root: { rows: { status: { h: ["model", "context", "ticket"] } } },
+}
+```
+
 The `default` is not optional in practice. Every source draws `…` in each
 segment reading it until its first run lands — not answered yet, which is no
 fault, and the default is not shown in its place. A `json` source with no

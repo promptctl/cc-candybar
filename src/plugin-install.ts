@@ -246,7 +246,6 @@ export function installFromRepo(
         readDefinition(path.join(f, DEFINITION_FILE), "plugins"),
       ),
       DEFAULT_DSL_CONFIG,
-      { root: repo, git: false },
       home,
     );
     if (problems.length > 0)

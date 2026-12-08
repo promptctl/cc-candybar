@@ -14,6 +14,7 @@
 //   - the render's style reaches the tint, because the tint is read from the
 //     one transposed palette every unpinned segment colours from.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -96,7 +97,7 @@ function build(src: string, look?: ColorAdjustment, dflt?: DslConfig) {
   const sessionState = new SessionState();
   sessionState.take(S1, null, null);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, { cwd: process.cwd() });
+  const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   // The cells of the latest draw, which bgOf and fgOf read after it.
   let segments: ReadonlyMap<string, readonly RichText[]> = new Map();
   const render = (payload: object = {}, variation?: VariationName, shade?: ShadeName): Frame => {

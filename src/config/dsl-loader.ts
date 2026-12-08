@@ -28,7 +28,7 @@
 // re-exports below keep the import surface stable for every consumer.
 
 import nodePath from "path-browserify";
-import type { ConfigSnapshot, PluginFile, Stray } from "./config-snapshot.js";
+import type { LoadSource, PluginFile, Stray } from "./config-snapshot.js";
 import {
   type DslConfig,
   type InsertCell,
@@ -128,7 +128,6 @@ import {
   absentPlacement,
   withoutUnplaced,
 } from "./loader/unplaced.js";
-import type { Checkout } from "../utils/git-root.js";
 
 // ─── Public barrel ───────────────────────────────────────────────────────────
 // [LAW:locality-or-seam] Consumers import from `dsl-loader`; the internal split
@@ -166,8 +165,8 @@ function noFile(dflt: DslConfig): LoadedFile & { config: DslConfig } {
   return { ...NO_FILE, config: mergeWithDefault(NO_FILE.raw, dflt) };
 }
 
-// What one file's load needs from beyond the file: the session's checkout,
-// the definitions its `plugins` list names as discovery read them, and the
+// What one file's load needs from beyond the file: the user's home, the
+// definitions its `plugins` list names as discovery read them, and the
 // plugins of the layers beneath it — every drop (a name under a plugin scope
 // that no plugin owns stands in naming the unnamed ones), and which definition
 // renders each plugin name.
@@ -181,11 +180,9 @@ export interface LoadContext extends PluginContext {
   };
 }
 
-// A load with no session and nothing beneath the bundled default: a
-// `data: { checkout }` plugin drops, naming why.
+// A load with nothing beneath the bundled default.
 export function noProject(home: string): LoadContext {
   return {
-    checkout: null,
     home,
     listed: {},
     beneath: { dropped: [], rendering: new Map() },
@@ -312,8 +309,6 @@ function installedLayer(
 /**
  * Why each of `definitions` would not load as an installed layer over `dflt`:
  * what `cc-candybar plugin install` refuses before it writes anything.
- * `checkout` stands in for a session's, so a `data: { checkout }` path
- * resolves; the data file need not exist.
  */
 // [LAW:single-enforcer] The install's verdict is laid exactly as the installed
 // layer lays its plugins, so a definition that alone would drop is never
@@ -321,11 +316,9 @@ function installedLayer(
 export function definitionProblems(
   definitions: readonly PluginFile[],
   dflt: DslConfig,
-  checkout: Checkout,
   home: string,
 ): readonly DroppedPlugin[] {
-  return installedLayer(definitions, { checkout, home }, dflt, undefined)
-    .dropped;
+  return installedLayer(definitions, { home }, dflt, undefined).dropped;
 }
 
 // The drop a loose file in a plugin root is: a plugin is a folder.
@@ -362,20 +355,20 @@ function strayDrop({ path: file, scope }: Stray): DroppedPlugin {
  * bundled default through the same no-file load.
  */
 export function loadSnapshot(
-  snapshot: ConfigSnapshot,
+  snapshot: LoadSource,
   home: string,
   dflt: DslConfig,
   trace: ChainTrace,
   allowedPalettes?: ReadonlySet<string>,
 ): LoadedChain {
-  const { ctx, plugins, base, layers } = mergeChain(
+  const { plugins, base, layers } = mergeChain(
     snapshot,
     home,
     dflt,
     trace,
     allowedPalettes,
   );
-  return validateChain(ctx, plugins, base, layers, trace, allowedPalettes);
+  return validateChain(plugins, base, layers, trace, allowedPalettes);
 }
 
 /**
@@ -387,7 +380,7 @@ export function loadSnapshot(
  * judged as if it were the chain that renders.
  */
 export function inheritedConfig(
-  snapshot: ConfigSnapshot,
+  snapshot: LoadSource,
   home: string,
   dflt: DslConfig,
 ): DslConfig {
@@ -400,13 +393,13 @@ export function inheritedConfig(
 type MergedLayers = Array<LoadedFile & { path: string; config: DslConfig }>;
 
 function mergeChain(
-  snapshot: ConfigSnapshot,
+  snapshot: LoadSource,
   home: string,
   dflt: DslConfig,
   trace: ChainTrace,
   allowedPalettes?: ReadonlySet<string>,
 ) {
-  const ctx: PluginContext = { checkout: snapshot.checkout, home };
+  const ctx: PluginContext = { home };
   // [LAW:one-source-of-truth] Installed plugins are the layer every file
   // merges over: bundled < installed < the chain's files (and what each
   // lists). A file names an installed plugin's segment exactly as it names a
@@ -453,11 +446,10 @@ function mergeChain(
     trace.warned(loaded.warnings);
     layers.push({ ...loaded, path });
   }
-  return { ctx, plugins, base, layers };
+  return { plugins, base, layers };
 }
 
 function validateChain(
-  ctx: PluginContext,
   plugins: ReturnType<typeof mergeChain>["plugins"],
   base: DslConfig,
   layers: MergedLayers,
@@ -479,7 +471,6 @@ function validateChain(
   // is checked against what that plugin declares.
   const rendering = layers.at(-1)?.plugins.rendering ?? plugins.rendering;
   const installed = {
-    checkout: ctx.checkout,
     loaded: plugins.loaded,
     dropped: surfaced,
     unreached,
@@ -561,8 +552,6 @@ export interface LoadedChain {
   // The installed plugins under every layer: the definitions merged, and
   // those dropped (also `warned`).
   readonly installed: LoadedFile["plugins"] & {
-    // What a `data: { checkout }` path resolved against.
-    readonly checkout: Checkout | null;
     // Installed drops no layer reaches: logged, never a warning.
     readonly unreached: readonly DroppedPlugin[];
   };

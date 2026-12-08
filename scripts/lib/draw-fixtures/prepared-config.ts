@@ -161,6 +161,7 @@ export function prepareSnapshot(
   try {
     const compiled = registerDslConfig(config, registry, {
       cwd,
+      checkout: snapshot.checkout,
     });
     warnings.push(...compiled.loadWarnings.map(({ message }) => message));
     return {

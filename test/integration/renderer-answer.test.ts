@@ -2384,7 +2384,22 @@ describe("a click", () => {
     );
     const origin = context.requested;
     const config = t.rig.cache.snapshotFor(origin);
-    const moved = { ...config, notices: [advisory(["plugin-folder", "host"], "a notice the host found")] };
+    // An edit to what the load reads: a notice alone would be served by the
+    // load the entry already holds, and read nothing.
+    const moved = {
+      ...config,
+      chain: config.chain.map((layer) =>
+        layer.content.kind === "text"
+          ? {
+              ...layer,
+              content: {
+                kind: "text" as const,
+                text: `${layer.content.text}\n`,
+              },
+            }
+          : layer,
+      ),
+    };
 
     home.unreadable = true;
     threw(await handIn(t.r, { kind: "config", origin, config: moved }));

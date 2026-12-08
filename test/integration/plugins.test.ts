@@ -21,7 +21,11 @@ import { whenObserved } from "../helpers/observed-value";
 import { watchClock } from "../helpers/watch-clock";
 import { instantOf } from "../../src/utils/instant";
 import { memoryLimitBytes } from "../../src/daemon/limits";
+import { revisionOf } from "../../src/config/config-snapshot";
 import {
+  loadOrigin,
+  LoadTable,
+  openView,
   pluginLoadLine,
   RenderCache,
   renderCacheBudget,
@@ -906,8 +910,14 @@ describe("an installed plugin", () => {
     try {
       expect(loaded.error).toBeNull();
       const data = path.join(dir, "main/.claude/worktrees/w/.lit/state.json");
+      // The definition loads alike in every directory: the path stays relative
+      // in the config and is joined to the state's checkout.
       expect(loaded.state?.config.variables["plugins.lit.data"]).toMatchObject({
-        path: data,
+        path: { checkout: ".lit/state.json" },
+      });
+      expect(loaded.state?.at.checkout).toEqual({
+        root: path.join(dir, "main/.claude/worktrees/w"),
+        git: true,
       });
       // [LAW:nothing-unseen] The daemon's load line names the file it read,
       // and the checkout it resolved against.
@@ -924,11 +934,137 @@ describe("an installed plugin", () => {
     }
   });
 
-  // brandon-unfiled-3248.8yp: the data path a `{ checkout }` plugin resolves
-  // differs per checkout, so every worktree's config differs — but only in that
-  // variable, which a compile never reads. Every worktree of a repo shares one
-  // compile, and each still renders its own checkout's data.
-  test("worktrees share one compile, and each renders its own checkout's data", async () => {
+  // [LAW:one-source-of-truth] A state is kept across a reload only where it
+  // would be built alike: the same load in the same place. The same files in a
+  // checkout that moved build anew, and that build joins the new root.
+  test("a reload keeps the state for the same checkout and rebuilds it for a moved one", () => {
+    install("data", "lit", CHECKOUT_DEFINITION);
+    fs.mkdirSync(path.join(dir, "main/.git"), { recursive: true });
+    const main = path.join(dir, "main");
+    const deps = {
+      region: SAMPLE_REGION,
+      clock: systemTimekeeper,
+      locations: locations(host),
+      gates: bareGates(),
+      sessionState: new SessionState(),
+    };
+    const loaded = loadDiscovered(main, main, placing("plugins.lit.ticket"), {
+      ...deps,
+      stateDir: stateDir(host),
+    });
+    const served = loaded.state!;
+    const loads = new LoadTable(deps);
+    const again = loadOrigin(
+      main,
+      revisionOf(loaded.snapshot),
+      deps,
+      served,
+      loads,
+    );
+    const moved = loadOrigin(
+      main,
+      revisionOf({
+        ...loaded.snapshot,
+        checkout: { root: path.join(dir, "elsewhere"), git: true },
+      }),
+      deps,
+      served,
+      loads,
+    );
+    try {
+      expect(again).toMatchObject({ kind: "kept", state: served });
+      expect(moved.kind).toBe("built");
+      expect(moved.state?.at.checkout?.root).toBe(path.join(dir, "elsewhere"));
+      expect(pluginLoadLine(moved.layers, moved.state!)).toContain(
+        ` data=${path.join(dir, "elsewhere/.lit/state.json")}`,
+      );
+    } finally {
+      served.registry.dispose();
+      moved.state?.registry.dispose();
+    }
+  });
+
+  // [LAW:no-silent-failure] Where discovery could not read the checkout (its
+  // notice is on the bar), a checkout-relative path names no file: its
+  // variable fails to declare, saying why, and no other file is read in its
+  // place.
+  test("with no checkout root, a { checkout } data variable fails to declare, naming why, and its segment draws the error", () => {
+    install("data", "lit", CHECKOUT_DEFINITION);
+    fs.mkdirSync(path.join(dir, "main/.git"), { recursive: true });
+    const main = path.join(dir, "main");
+    const deps = {
+      region: SAMPLE_REGION,
+      clock: systemTimekeeper,
+      locations: locations(host),
+      gates: bareGates(),
+      sessionState: new SessionState(),
+    };
+    const { snapshot } = loadDiscovered(
+      main,
+      main,
+      placing("plugins.lit.ticket"),
+      { ...deps, stateDir: stateDir(host) },
+    );
+    const unread = loadOrigin(
+      main,
+      revisionOf({ ...snapshot, checkout: null }),
+      deps,
+      null,
+      new LoadTable(deps),
+    );
+    try {
+      expect(unread.error).toBeNull();
+      expect(unread.warnings).toContainEqual(
+        expect.objectContaining({
+          message: expect.stringMatching(
+            /^Variable "plugins\.lit\.data": .*has no usable checkout root/,
+          ),
+        }),
+      );
+      expect(pluginLoadLine(unread.layers, unread.state!)).toContain(
+        " checkout=- ",
+      );
+      // The plugin stays placed, and its segment draws as any segment over a
+      // variable that failed to declare.
+      const view = openView(unread.state!, viewFacts(main, "s"), {
+        source: SOURCES_NOTHING,
+        changed: () => {},
+        log: () => {},
+      });
+      try {
+        const s = unread.state!;
+        expect(textOf(
+          drawPayload(
+            s.config,
+            s.compiled,
+            view.store,
+            view.registry,
+            { session_id: "s", project_dir: main },
+            instantOf(new Date()),
+            {
+              endcaps: "powerline",
+              colorCompatibility: "truecolor",
+              wrap: true,
+              padding: 1,
+              width: 200,
+            },
+          ).frame,
+        )).toContain(
+          `⚠ plugins.lit.ticket: field "plugins.lit.data.id" not found`,
+        );
+      } finally {
+        view.dispose();
+      }
+    } finally {
+      unread.state?.registry.dispose();
+    }
+  });
+
+  // A `{ checkout }` data path is joined where its variable is declared, so
+  // one set of config files loads once for every directory of a repo: every
+  // worktree shares one load and one compile, and each still renders its own
+  // checkout's data.
+  test("worktrees share one load and one compile, and each renders its own checkout's data", async () => {
     install("data", "lit", CHECKOUT_DEFINITION);
     fs.mkdirSync(path.join(dir, "main/.git"), { recursive: true });
     write(
@@ -984,14 +1120,14 @@ describe("an installed plugin", () => {
       const states = cwds.map(
         (cwd) => cache.getOrCreate(originOf(main, cwd, p)).state,
       );
-      expect(
-        states.map((s) => s.config.variables["plugins.lit.data"]),
-      ).toMatchObject([
-        { path: path.join(main, ".lit/state.json") },
-        { path: path.join(main, ".claude/worktrees/w/.lit/state.json") },
-        { path: path.join(main, ".lit/state.json") },
+      expect(states.map((s) => s.at.checkout?.root)).toEqual([
+        main,
+        path.join(main, ".claude/worktrees/w"),
+        main,
       ]);
-      expect(cache.stats).toMatchObject({ size: 3, compiles: 1 });
+      expect(states[1]!.load).toBe(states[0]!.load);
+      expect(states[2]!.config).toBe(states[0]!.config);
+      expect(cache.stats).toMatchObject({ size: 3, compiles: 1, loads: 1 });
       const drawn = await Promise.all(
         cwds.map(async (cwd, i) => {
           // Each through a session's view of its entry, as the daemon draws.
@@ -1758,7 +1894,7 @@ describe("an installed plugin", () => {
     }
   });
 
-  test.each(["../escape.json", "/abs/data.json", "~/data.json"])(
+  test.each(["../escape.json", "/abs/data.json", "~/data.json", ".", "a/.."])(
     "data.checkout %s is refused, naming the fix",
     async (rel) => {
       write("x/plugin.json5", `{ data: { checkout: "${rel}" }, segments: {} }`);

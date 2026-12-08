@@ -7,6 +7,7 @@
 // test/integration/claude-input.test.ts's; the lane itself is
 // test/integration/render-payload-outcomes.test.ts's.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -71,9 +72,7 @@ function runtime(read: Outcome<AutoCompactWindow>, contextWindow = 1_000_000) {
   hearRender(sessionState, heardRequest(S1, "/tmp/proj", { tmux: HINT }));
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp/proj",
-  });
+  const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
   const payload = {
     session_id: "s1",
     // The session is in a pane (RenderPayload.tmux), so the controls are drawn;

@@ -1,3 +1,4 @@
+import { withoutCheckout } from "../helpers/working-directory";
 import { watchClock } from "../helpers/watch-clock";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -561,9 +562,7 @@ function buildLayoutRuntime(src: string, sessionId = S1) {
   durable.seedOrigin(sessionState, sessionId);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, {
-    cwd: process.cwd(),
-  });
+  const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   const basePalette = getThemePalette("textual-dark"!);
   const render = (): Frame =>
     drawPayload(
@@ -899,9 +898,7 @@ describe("the reset-layout banner survives quote/backslash preset names", () => 
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
     let compiled: ReturnType<typeof registerDslConfig>;
     expect(() => {
-      compiled = registerDslConfig(config, registry, {
-        cwd: process.cwd(),
-      });
+      compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
     }).not.toThrow();
     const basePalette = getThemePalette("textual-dark"!);
     const rendered = drawPayload(
@@ -952,9 +949,7 @@ describe("a preset root's own top-level `when` hides content, not the menu or ba
     sessionState.set(S1, EDIT_LIVE_KEY, "open");
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
     try {
-      const compiled = registerDslConfig(config, registry, {
-        cwd: process.cwd(),
-      });
+      const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
       const basePalette = getThemePalette("textual-dark"!);
       return textOf(
         drawPayload(

@@ -20,22 +20,63 @@ export interface ConfigSnapshot {
   readonly repo: RepoQuestion | null; // null: the origin's directories hold nothing to ask about
   readonly plugins: readonly PluginFile[]; // installed and the approved repository's, one per scope and name
   readonly strays: readonly Stray[]; // loose files in a plugin root, each dropped naming where it belongs
-  // The root a plugin's `data.checkout` resolves against: the checkout of the
-  // origin's working directory. A read failure supplies a notice and no root.
+  // The root a `{ checkout }` source path joins: the checkout of the origin's
+  // working directory. A read failure supplies a notice and no root.
   readonly checkout: Checkout | null;
   readonly notices: readonly Advisory[]; // what discovery found wrong: a shadowed file, an unlistable root
   readonly watch: string | null; // what the config's watch cannot hear, or null
 }
 
-// [LAW:one-source-of-truth] A snapshot with its digest, taken once. Two
-// revisions are the same config exactly when their digests are equal.
+// [LAW:types-are-the-program] The part of a snapshot a load reads: the
+// config's own files and plugin definitions. No checkout, repository question,
+// notice or watch, so a load comes out the same in every directory whose
+// snapshot reads these files, and the renderer keeps one load for all of them.
+// A field the load starts to read joins this type, and with it the load's
+// identity (`loadDigestOf`).
+export type LoadSource = Pick<ConfigSnapshot, "chain" | "plugins" | "strays">;
+
+// [LAW:one-source-of-truth] A snapshot with its digests, taken once. Two
+// revisions are the same config exactly when their digests are equal; two
+// revisions with one `load` digest load alike, whatever else differs.
 export interface ConfigRevision {
   readonly snapshot: ConfigSnapshot;
   readonly digest: string;
+  readonly load: string;
 }
 
+// The config's text is hashed once: the whole snapshot's digest is the load's
+// over what the load does not read, the absent layers' paths among it.
 export function revisionOf(snapshot: ConfigSnapshot): ConfigRevision {
-  return { snapshot, digest: digestOf(snapshot) };
+  const load = loadDigestOf(snapshot);
+  const { chain, repo, checkout, notices, watch } = snapshot;
+  return {
+    snapshot,
+    digest: digestOf({
+      load,
+      paths: chain.map((layer) => layer.path),
+      repo,
+      checkout,
+      notices,
+      watch,
+    } satisfies Record<
+      Exclude<keyof ConfigSnapshot, keyof LoadSource> | "load" | "paths",
+      unknown
+    >),
+    load,
+  };
+}
+
+// The identity of what a load reads. An absent layer counts by its role alone:
+// the load never reads its path, which differs for every approved repository
+// with no file written there yet.
+function loadDigestOf({ chain, plugins, strays }: LoadSource): string {
+  return digestOf({
+    chain: chain.map((layer) =>
+      layer.content.kind === "absent" ? { role: layer.role } : layer,
+    ),
+    plugins,
+    strays,
+  } satisfies Record<keyof LoadSource, unknown>);
 }
 
 // A chain is user, project, local. The file `--config` names is the user

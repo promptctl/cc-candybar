@@ -6,6 +6,7 @@
 // a string becomes drawn characters, and this pins that every segment's text
 // takes that path on the production render.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -42,7 +43,7 @@ function render(s: string): Frame {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   try {
-    const compiled = registerDslConfig(CONFIG, registry, { cwd: "/tmp" });
+    const compiled = registerDslConfig(CONFIG, registry, withoutCheckout("/tmp"));
     return drawPayload(CONFIG, compiled, store, registry, { s }, instantOf(new Date()), OPTS).frame;
   } finally {
     registry.dispose();

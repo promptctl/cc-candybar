@@ -7,6 +7,7 @@
 // bundled default with the bar's bundled slash controls on it: the `commands`
 // tray and `autocompact`, and, with its door open, the settings menu's own.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -106,9 +107,7 @@ async function bar(
   sessionState.take(SID, null, null);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp",
-  });
+  const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   const render = (): Frame =>
     drawPayload(
       config,

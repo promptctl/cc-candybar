@@ -11,6 +11,7 @@
 // open, or idle time between turns, yields ABSENCE (missing field → -1
 // default → "—"), never a stale or divide-by-zero number.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { textOf } from "../../src/render/frame";
@@ -427,9 +428,7 @@ function renderSpeed(payload: Record<string, unknown>): Frame {
   // and speed's own `when` renders an unrelated ⚠ error cell.
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   try {
-    const compiled = registerDslConfig(cfg, registry, {
-      cwd: "/tmp",
-    });
+    const compiled = registerDslConfig(cfg, registry, withoutCheckout("/tmp"));
     return drawPayload(
       cfg,
       compiled,

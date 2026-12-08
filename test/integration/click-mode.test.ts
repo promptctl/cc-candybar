@@ -3,6 +3,7 @@
 // click. Driven through the real loader and draw, so what a click does is read
 // from the link the frame drew.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
@@ -74,7 +75,7 @@ function draw(held: Held, surface = "left"): readonly Run[] {
   sessionState.take(S1, null, null);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp/proj" });
+  const compiled = registerDslConfig(cfg, registry, withoutCheckout("/tmp/proj"));
   recordRender(sessionState, S1);
   if (held.mode !== undefined) sessionState.set(S1, CLICK_MODE_KEY, held.mode);
   if (held.hover !== undefined) sessionState.set(S1, HOVER_KEY, held.hover);

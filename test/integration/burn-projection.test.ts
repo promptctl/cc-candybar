@@ -8,6 +8,7 @@
 // session too young to project yields ABSENCE (a missing field → the -1 default
 // → "—"), never a fabricated number.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { textOf } from "../../src/render/frame";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -188,9 +189,7 @@ function renderBurnrate(
   // and burnrate's own `when` renders an unrelated ⚠ error cell.
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   try {
-    const compiled = registerDslConfig(cfg, registry, {
-      cwd: "/tmp",
-    });
+    const compiled = registerDslConfig(cfg, registry, withoutCheckout("/tmp"));
     return drawPayload(
       cfg,
       compiled,

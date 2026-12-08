@@ -1,3 +1,4 @@
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { textOf } from "../../src/render/frame";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -221,7 +222,7 @@ function renderOne(
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   try {
-    const compiled = registerDslConfig(one, registry, { cwd: process.cwd() });
+    const compiled = registerDslConfig(one, registry, withoutCheckout(process.cwd()));
     return drawPayload(
       one,
       compiled,

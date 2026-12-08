@@ -1,3 +1,4 @@
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { heapUsed } from "../helpers/gc";
@@ -32,9 +33,7 @@ function registerStdlib() {
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   return {
     registry,
-    compiled: registerDslConfig(config, registry, {
-      cwd: "/tmp",
-    }),
+    compiled: registerDslConfig(config, registry, withoutCheckout("/tmp")),
   };
 }
 

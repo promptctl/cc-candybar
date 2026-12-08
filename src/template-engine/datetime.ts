@@ -1,4 +1,4 @@
-import { ZonedCalendar } from "../utils/calendar.js";
+import { calendarIn, type ZonedCalendar } from "../utils/calendar.js";
 import {
   sprigDatetimeIn,
   type FuncMap,
@@ -225,18 +225,22 @@ function apply(spec: FuncMap, name: string, ...args: unknown[]): unknown {
 }
 
 export function dateFunctions(timeZone: string, clock: () => Date): FuncMap {
-  const calendar = new ZonedCalendar(timeZone);
+  const calendar = calendarIn(timeZone);
+  // The last destination zone and its calendar: a template that names one
+  // zone the runtime refuses pays for the refusal once, not on every draw.
   let previous: { zone: string; calendar: ZonedCalendar } | undefined;
-  const forZone = (zone: string) => {
-    if (zone === timeZone) return calendar;
-    if (previous?.zone === zone) return previous.calendar;
+  const destination = (zone: string): ZonedCalendar => {
     try {
-      previous = { zone, calendar: new ZonedCalendar(zone) };
+      return calendarIn(zone);
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
       // Sprig formats an unknown destination zone in UTC.
-      previous = { zone, calendar: new ZonedCalendar("UTC") };
+      return calendarIn("UTC");
     }
+  };
+  const forZone = (zone: string): ZonedCalendar => {
+    if (previous?.zone !== zone)
+      previous = { zone, calendar: destination(zone) };
     return previous.calendar;
   };
   const sprig = sprigDatetimeIn(

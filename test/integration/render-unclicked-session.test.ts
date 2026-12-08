@@ -3,6 +3,7 @@
 // style its globals name, through the daemon's own resolution
 // (`resolveEffectiveGlobals`), not the preset and style floors.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -49,7 +50,7 @@ test("a session that has never clicked draws the declared preset and style, not 
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   try {
-    const compiled = registerDslConfig(config, registry, { cwd: process.cwd() });
+    const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
     const at = instantOf(new Date());
     const render = (selection: Parameters<typeof drawPayload>[7]): Frame =>
       drawPayload(config, compiled, store, registry, { session_id: "s" }, at, OPTS, selection).frame;

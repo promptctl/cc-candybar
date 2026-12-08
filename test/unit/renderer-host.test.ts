@@ -1,6 +1,7 @@
 // The host takes every renderer turn in its mailbox. Commands receive their
 // own replies, and a taker's failure cannot undo a completed turn.
 
+import { revisionOf } from "../../src/config/config-snapshot";
 import { rendererHost, type SlotStores } from "../../src/daemon/renderer-host";
 import type { HostAct } from "../../src/daemon/acts";
 import type { ConfigSnapshot } from "../../src/config/config-snapshot";
@@ -34,7 +35,6 @@ import type { Tick } from "../../src/utils/instant";
 import { fieldsOf } from "../../src/utils/logfmt";
 import { hostHeld, NO_ACTS, NO_STORES } from "../helpers/renderers";
 import type { Renderer } from "../../src/renderer-interface/interface";
-import { digestOf } from "../../src/utils/plain";
 import { heardRequest } from "../helpers/click";
 import { worldStateOf } from "../helpers/main-renderer";
 import type { LogLevel } from "../../src/utils/logger";
@@ -879,7 +879,7 @@ test("failed replacement starts leave the accepted declaration until a complete 
   const previous = { ...NONE, sources: { kept: [] }, configs: [origin] };
   const selectedPlan = {
     ...previous,
-    configSelections: [{ origin, digest: digestOf(config) }],
+    configSelections: [{ origin, digest: revisionOf(config).digest }],
   };
   const taken: Subscriptions[] = [];
   const heard: Event[] = [];

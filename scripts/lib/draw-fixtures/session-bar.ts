@@ -66,6 +66,7 @@ export function sessionBar(configSource: string, cols: number): SessionBar {
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
   const compiled = registerDslConfig(config, registry, {
     cwd: "/home/tester/code/project",
+    checkout: { root: "/home/tester/code/project", git: true },
   });
   return {
     pick: (key, value) => session.set(SID, key, value),

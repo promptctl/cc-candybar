@@ -88,6 +88,7 @@ const STORE = new VariableStore(systemTimekeeper);
 const REGISTRY = new SourceRegistry(STORE, SAMPLE_REGION, "", new SessionState());
 const COMPILED = registerDslConfig(CONFIG, REGISTRY, {
   cwd: process.cwd(),
+  checkout: null,
 });
 const AT = instantOf(new Date());
 afterAll(() => REGISTRY.dispose());

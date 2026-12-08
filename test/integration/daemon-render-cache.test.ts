@@ -35,6 +35,7 @@ import {
   SOURCES_NOTHING,
   openView,
   ENTRY_BYTES,
+  LOAD_BYTES,
   COMPILE_BYTES,
   VIEW_BYTES,
 } from "../../src/renderer/render-cache";
@@ -143,8 +144,10 @@ function makeCache(
       source: SOURCES_NOTHING,
     },
     {
-      // Room for four entries over one compile: the fifth evicts the oldest.
-      budgetBytes: byteCountOf(4 * ENTRY_BYTES + COMPILE_BYTES),
+      // Room for four entries, whatever loads and compiles they share: the
+      // fifth evicts the oldest. The byte budget is the sharing test's.
+      budgetBytes: byteCountOf(64 * COMPILE_BYTES),
+      maxEntries: 4,
       observers: observers ?? reloads.observers,
     },
   );
@@ -1500,7 +1503,7 @@ describe("RenderCache close", () => {
         sessionState: new SessionState(),
         source: SOURCES_NOTHING,
       },
-      { budgetBytes: byteCountOf(4 * ENTRY_BYTES + COMPILE_BYTES) },
+      { budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES) },
     );
     const configs = configHost(cache, {
       locations: locations(host),
@@ -1560,8 +1563,9 @@ describe("RenderCache frames and pins", () => {
         log: (_level, line) => logs.push(line),
         source,
       },
-      // Room for four entries over one compile, and the view of one.
-      { budgetBytes: byteCountOf(4 * ENTRY_BYTES + COMPILE_BYTES + VIEW_BYTES) },
+      // Room for four entries over one load and one compile, and the view of
+      // one.
+      { budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES) },
     );
     const configs = configHost(cache, {
       locations: locations(host),
@@ -1691,7 +1695,7 @@ describe("RenderCache frames and pins", () => {
           },
         },
         {
-          budgetBytes: byteCountOf(4 * ENTRY_BYTES + COMPILE_BYTES + VIEW_BYTES),
+          budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES),
           maxEntries: 1,
         },
       );
@@ -1796,7 +1800,7 @@ describe("RenderCache frames and pins", () => {
           return SOURCES_NOTHING(view);
         },
       },
-      { budgetBytes: byteCountOf(4 * ENTRY_BYTES + COMPILE_BYTES + VIEW_BYTES) },
+      { budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES) },
     );
     const configs = configHost(cache, {
       locations: locations(host),

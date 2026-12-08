@@ -11,6 +11,7 @@
 // a pure function over the DSL state bundle, so tests drive it with
 // constructed state and read the result.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { feedInputs } from "../helpers/inputs";
@@ -92,9 +93,7 @@ function buildPopulatedState(): DaemonDslState {
     "",
     new SessionState(),
   );
-  const compiled = registerDslConfig(config, registry, {
-    cwd: process.cwd(),
-  });
+  const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   // Apply a known payload so the 'session.id' input has a value.
   feedInputs(
     registry,

@@ -2,6 +2,7 @@
 // each other gesture runs. Driven through the real loader and draw, so what a
 // click delivers is read from the link the frame drew for that gesture.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
@@ -49,7 +50,7 @@ function draw(src: string): readonly Run[] {
   const sessionState = new SessionState();
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp/proj" });
+  const compiled = registerDslConfig(cfg, registry, withoutCheckout("/tmp/proj"));
   recordRender(sessionState, S1);
   const { frame } = drawPayload(
     cfg,

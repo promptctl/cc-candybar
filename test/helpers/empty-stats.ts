@@ -14,6 +14,7 @@ export const EMPTY_RENDERER_STATS: RendererStats = {
     referenced: 0,
     retired: 0,
     compiles: 0,
+    loads: 0,
     views: 0,
     pinned: 0,
     retiredViews: 0,

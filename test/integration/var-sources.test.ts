@@ -1,3 +1,4 @@
+import { withoutCheckout } from "../helpers/working-directory";
 import { watchClock } from "../helpers/watch-clock";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
@@ -360,7 +361,7 @@ describe("SourceRegistry — env", () => {
       root: "sample",
     }`,
       );
-      const compiled = registerDslConfig(config, registry, { cwd: "/tmp" });
+      const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
       const at = instantOf(new Date(0));
       const draw = (observation: Reading<string>) =>
         drawPayload(

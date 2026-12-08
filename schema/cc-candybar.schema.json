@@ -277,7 +277,23 @@
                 "const": "file"
               },
               "path": {
-                "type": "string"
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "checkout": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "checkout"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
               },
               "readMode": {
                 "enum": [
@@ -343,7 +359,23 @@
                     "type": "object",
                     "properties": {
                       "watch_file": {
-                        "type": "string"
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "checkout": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "checkout"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
                       }
                     },
                     "required": [
@@ -484,7 +516,23 @@
                     "type": "object",
                     "properties": {
                       "watch_file": {
-                        "type": "string"
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "checkout": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "checkout"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
                       }
                     },
                     "required": [
@@ -2635,7 +2683,23 @@
                     "const": "file"
                   },
                   "path": {
-                    "type": "string"
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "checkout": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "checkout"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "readMode": {
                     "enum": [
@@ -2701,7 +2765,23 @@
                         "type": "object",
                         "properties": {
                           "watch_file": {
-                            "type": "string"
+                            "oneOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "checkout": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "checkout"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -2842,7 +2922,23 @@
                         "type": "object",
                         "properties": {
                           "watch_file": {
-                            "type": "string"
+                            "oneOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "checkout": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "checkout"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -3235,7 +3331,23 @@
                     "const": "file"
                   },
                   "path": {
-                    "type": "string"
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "checkout": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "checkout"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "readMode": {
                     "enum": [
@@ -3301,7 +3413,23 @@
                         "type": "object",
                         "properties": {
                           "watch_file": {
-                            "type": "string"
+                            "oneOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "checkout": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "checkout"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -3442,7 +3570,23 @@
                         "type": "object",
                         "properties": {
                           "watch_file": {
-                            "type": "string"
+                            "oneOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "checkout": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "checkout"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
                           }
                         },
                         "required": [

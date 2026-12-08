@@ -26,6 +26,7 @@ import {
   writable,
   type ConfigRevision,
   type ConfigSnapshot,
+  type LoadSource,
   type RepoQuestion,
 } from "../config/config-snapshot.js";
 import type { Drawing, Renderer } from "../config/lanes.js";
@@ -50,13 +51,17 @@ import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
 import {
   compileAlone,
   compileDslConfig,
+  compileIdentityOf,
   declareDslVariables,
   instantSegments,
   registerCompiled,
+  joinedSourcePath,
+  type CompileIdentity,
   type CompileInput,
   type CompileProvider,
   type CompiledConfig,
   type Registration,
+  type WorkingDirectory,
 } from "../dsl/render.js";
 import {
   byteCountOf,
@@ -94,22 +99,22 @@ import type { TurnClock } from "./turn-time";
 import type { RenderCacheStats } from "../renderer-interface/renderer-stats";
 
 // [LAW:one-source-of-truth] Each cache entry owns the live DSL state for a
-// (projectDir, cwd) tuple: the parsed config, the variable store +
-// registry it was registered against, the compiled segment closures, and
-// the resolved base palette. registerDslConfig + drawDsl are the
+// (projectDir, cwd) tuple: the variable store and registry its directory's
+// variables are declared into. What the state is built from is shared: its
+// load (the parsed and validated config) with every entry drawn from the same
+// config files, and its compile with every entry whose config compiles alike.
+// The palette is resolved per render. registerCompiled + drawDsl are the
 // single render path — the cache only holds state across calls.
 //
 // [LAW:one-source-of-truth] Bounded by bytes, out of the daemon's one memory
 // budget: an entry is a new one per directory a session renders from (every
 // worktree, every `cd`), so a count sized for watchers (it was 256, ~2.4 GB of
 // states) let the memory backstop trip long before anything was evicted.
-// The heap a state holds beside its compile, and
-// the heap one compile holds — measured, and held to by
-// test/integration/render-cache-sharing.test.ts, which fails when either is exceeded.
-// Measured 2026-10-20 over the bundled default: a rendered entry 1.8 MB (2.4
-// MB in a daemon serving a full user config from forty real worktree
-// directories).
-export const ENTRY_BYTES = 3 * 1024 * 1024;
+// The heap a state holds beside its compile and its load — measured, and held
+// to by test/integration/render-cache-sharing.test.ts, which fails when any is
+// exceeded. Measured 2026-12-07 over the bundled default: a rendered entry
+// 0.2 MB; a user config's directory sources add to it.
+export const ENTRY_BYTES = 1 * 1024 * 1024;
 // A compile, counted as an evicted builder leaves it: its own heap and the
 // part of that builder's config it still reaches. The runtime moves it — V8's
 // version and the platform each by more than a tenth — so it is sized from
@@ -123,6 +128,11 @@ export const COMPILE_BYTES = 12 * 1024 * 1024;
 // menu hangs and every tab — the most it draws — so the constant charges that,
 // with headroom for a user config's further placements.
 export const VIEW_BYTES = 2.5 * 1024 * 1024;
+// A load (`Load`): the chain's parsed and merged layers and the validated
+// config, shared by every entry drawn from one set of config files. Measured
+// 2026-12-07 over the bundled default: 1.4 MB; a user config and its plugins
+// merge more into it.
+export const LOAD_BYTES = 3 * 1024 * 1024;
 
 // The render cache's share of the memory limit: what is left under the line
 // a reading calls near the limit once the rest of the process holding it is
@@ -141,7 +151,7 @@ export const VIEW_BYTES = 2.5 * 1024 * 1024;
 // lowered limit for nothing.
 const RENDER_CACHE_RESERVE_BYTES = 96 * 1024 * 1024;
 // The sessions the share holds at the default limit, each an entry and a view
-// on one compile: five times the ~20 directories a production daemon renders
+// on one load and one compile: five times the ~20 directories a production daemon renders
 // from, so sessions spread over many worktrees still hit. The default limit is
 // sized to it (limits.ts).
 export const SESSIONS_AT_DEFAULT_LIMIT = 100;
@@ -277,13 +287,11 @@ export interface DslRenderState {
   // [LAW:no-silent-failure] The placements of undeclared segments the load
   // dropped to draw the rest of the bar, one error per file that wrote one.
   readonly dropped: readonly DroppedFileError[];
-  // [LAW:one-source-of-truth] The identity of `compiled` (compileKey of what
-  // it was compiled from): states carrying one key carry one compile.
-  readonly compileKey: string;
-  // [LAW:one-source-of-truth] The identity of the inputs it was built from
-  // (`ResolvedLoad.key`): a reload that resolves the same key keeps this
-  // state, since rebuilding it would reopen every session view for nothing.
-  readonly loadKey: string;
+  // The load it was built from, shared with every state built from the same
+  // files, and the place it was built in. `compiled` is the compile of
+  // `load.compile`: states carrying one compile key carry one compile.
+  readonly load: Load;
+  readonly at: WorkingDirectory;
   // The advisories its build earned (variables that failed to register or
   // declare), shown for as long as it is served, kept or built.
   readonly buildWarnings: readonly Advisory[];
@@ -343,20 +351,24 @@ export function configFiles(chain: ConfigSnapshot["chain"]) {
   };
 }
 
-// [LAW:nothing-unseen] Which plugins a daemon load merged, how many variables
-// they declare between them, the data file each merged one reads, the checkout a `{ checkout }` path resolved against —
-// `git:<root>`, or `dir:<cwd>` for a directory in no checkout, `-` with no
-// session — which it dropped, and how long the load took: a drop is also on
-// the bar's message, but the rest is said nowhere else. The daemon's own sink.
+// [LAW:nothing-unseen] Which plugins a state's load merged, how many variables
+// they declare between them, the data file each merged one reads in the
+// state's directory (as authored where it has no checkout to join), the
+// checkout a `{ checkout }` path joins there —
+// `git:<root>`, `dir:<cwd>` for a directory in no checkout, or `-` where it
+// could not be read — and which it dropped: a drop is also on the bar's
+// message, but the rest is said nowhere else. The daemon's own sink.
 export function pluginLoadLine(
   layers: readonly string[],
   {
     plugins,
     config,
     compiled,
-  }: Pick<DslRenderState, "plugins" | "config" | "compiled">,
+    at,
+  }: Pick<DslRenderState, "plugins" | "config" | "compiled" | "at">,
 ): string {
-  const { checkout, loaded, dropped, unreached } = plugins;
+  const { loaded, dropped, unreached } = plugins;
+  const { checkout } = at;
   const checkoutField =
     checkout === null
       ? "-"
@@ -366,7 +378,9 @@ export function pluginLoadLine(
       definition.name === undefined
         ? undefined
         : config.variables[pluginDataVar(pluginNs(definition))];
-    return data?.kind === "file" ? data.path : "none";
+    return data?.kind === "file"
+      ? (joinedSourcePath(data.path, checkout) ?? JSON.stringify(data.path))
+      : "none";
   };
   // What the merged plugins declare, by kind: a source is synthesized from
   // `sources:`, every other name under a namespace but the data file's came
@@ -597,32 +611,62 @@ export type Settled = LoadOutcome["kind"];
 
 // A load that threw, with the advisories it earned before it did: they go
 // out beside the error, never instead of it.
-interface Failed {
+export interface Failed {
   readonly kind: "failed";
   readonly cause: unknown;
   readonly warnings: readonly Advisory[];
 }
 
-// [LAW:types-are-the-program] The facts a build takes from an origin: its
-// working directory, loaded config, file roles and declared source folders.
-interface LoadInputs {
-  readonly cwd: string;
-  readonly files: ReturnType<typeof configFiles>;
-  readonly loaded: LoadedChain;
-  readonly sources: DeclaredSources;
+// [LAW:types-are-the-program] A config's files loaded: everything a state
+// takes from them, the same in every directory they are drawn in. So the cache
+// keeps one per key, and every entry whose snapshot reads those files is built
+// from it: a restart opens an entry for every directory at once, and the
+// mailbox serves them one by one.
+export interface Load {
+  // [LAW:one-source-of-truth] The identity of what it loaded to: two loads with
+  // one key build interchangeable states in one directory, so the cache holds
+  // one load per key, whatever digests of `LoadSource` resolved to it.
+  readonly key: string;
+  // Its config, with what that compiles from and its identity: a fact of the
+  // config and the cache's region, which is fixed for the cache's life.
+  readonly compile: CompileIdentity;
+  // The facts of the state it builds that come from the files alone.
+  readonly facts: LoadFacts;
 }
 
-// A chain read and keyed, with the advisories the read earned.
-interface ResolvedLoad extends LoadInputs {
+// The part of a state its load decides, shared by every state built from it.
+type LoadFacts = Pick<
+  DslRenderState,
+  | "config"
+  | "dropped"
+  | "authoredRoots"
+  | "fileHeldSettings"
+  | "configPath"
+  | "writable"
+  | "rendererAfterReset"
+  | "plugins"
+  | "sources"
+>;
+
+// What resolving a config's files came to: the load, and the advisories the
+// resolve earned. The advisories are the text's own (a duplicate key names its
+// line), which the load's key does not cover, so two texts that load alike
+// share the load and each keep their own advisories.
+export interface Resolved {
   readonly kind: "resolved";
-  // [LAW:one-source-of-truth] The identity of everything a build derives a
-  // state from: two loads with one key build interchangeable states.
-  readonly key: string;
+  readonly load: Load;
   readonly warnings: readonly Advisory[];
 }
 
-// An attempt at a state from a resolved load: the served state `kept` when it
-// was built from the same inputs, otherwise one built.
+// A load the table holds, with each text that loaded to it: by the digest of
+// the files read (`ConfigRevision.load`), the advisories that text earned.
+interface HeldLoad {
+  readonly load: Load;
+  readonly texts: Map<string, readonly Advisory[]>;
+}
+
+// An attempt at a state from a load: the served state `kept` when it was
+// built from the same load in the same place, otherwise one built.
 type Attempt =
   | {
       readonly kind: "built" | "kept";
@@ -633,9 +677,9 @@ type Attempt =
 const thrown = (err: unknown): string =>
   err instanceof Error ? err.message : String(err);
 
-// [LAW:types-are-the-program] The key covers the whole of a load's inputs:
-// each projection names every field of what it projects (`Projection`), and
-// the digest takes only plain values, so a field added anywhere fails to
+// [LAW:types-are-the-program] The key covers the whole of what a load loads
+// to: each projection names every field of what it projects (`Projection`),
+// and the digest takes only plain values, so a field added anywhere fails to
 // compile until it is keyed, and no Set or Map is written as `{}`.
 function plugins(p: LoadedFile["plugins"]) {
   return {
@@ -646,11 +690,15 @@ function plugins(p: LoadedFile["plugins"]) {
   } satisfies Projection<LoadedFile["plugins"]>;
 }
 
-function loadKey(inputs: LoadInputs): string {
-  const { loaded } = inputs;
+// What a load loads to, which its key covers.
+interface LoadOutput {
+  readonly loaded: LoadedChain;
+  readonly files: ConfigFiles;
+  readonly sources: DeclaredSources;
+}
+
+function loadKey({ loaded, files, sources }: LoadOutput): string {
   return digestOf({
-    cwd: inputs.cwd,
-    files: inputs.files,
     loaded: {
       layers: loaded.layers.map(
         (l) =>
@@ -670,7 +718,6 @@ function loadKey(inputs: LoadInputs): string {
       base: loaded.base,
       installed: {
         ...plugins(loaded.installed),
-        checkout: loaded.installed.checkout,
         unreached: loaded.installed.unreached,
       } satisfies Projection<LoadedChain["installed"]>,
       config: loaded.config,
@@ -682,10 +729,22 @@ function loadKey(inputs: LoadInputs): string {
       // above.
       placed: null,
     } satisfies Projection<LoadedChain>,
-    sources: [...inputs.sources]
+    files,
+    sources: [...sources]
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([name, folder]) => [name, folder] as const),
-  } satisfies Projection<LoadInputs>);
+  } satisfies Projection<LoadOutput>);
+}
+
+// The files a state's writes and resets go to: its chain's.
+type ConfigFiles = ReturnType<typeof configFiles>;
+
+// [LAW:one-source-of-truth] The identity of everything a state is built from:
+// its load and the place its variables are declared at (the checkout a
+// `{ checkout }` path joins included). A reload that resolves the same keeps
+// the state, since rebuilding it would reopen every session view for nothing.
+function buildKeyOf({ load, at }: Pick<DslRenderState, "load" | "at">): string {
+  return digestOf({ load: load.key, at });
 }
 
 // Each plugin source the config declares, at its storage folder. The render
@@ -698,49 +757,181 @@ function declaredSources(config: DslConfig): DeclaredSources {
   return sources;
 }
 
-// [LAW:single-enforcer] Load a chain from its snapshot: each layer validated
+// [LAW:single-enforcer] Load a chain from its files: each layer validated
 // over the layers it joins, so cross-ref diagnostics name the failing file's
 // own paths and lines, and every advisory a layer earns appended before its
 // validation, so a cross-ref failure still carries them (a duplicate key
 // names its line beside the error).
 function resolveLoad(
-  cwd: string,
-  snapshot: ConfigSnapshot,
+  files: LoadSource,
   home: string,
-): ResolvedLoad | Failed {
+  region: RegionalSettings,
+): Resolved | Failed {
   const warnings: Advisory[] = [];
   try {
-    const loaded = loadSnapshot(snapshot, home, DEFAULT_DSL_CONFIG, {
+    const loaded = loadSnapshot(files, home, DEFAULT_DSL_CONFIG, {
       warned: (w) => warnings.push(...w),
     });
-    const inputs = {
-      cwd,
-      files: configFiles(snapshot.chain),
+    const output = {
       loaded,
+      files: configFiles(files.chain),
       sources: declaredSources(loaded.config),
     };
-    return { kind: "resolved", ...inputs, key: loadKey(inputs), warnings };
+    return {
+      kind: "resolved",
+      load: {
+        key: loadKey(output),
+        compile: compileIdentityOf(loaded.config, region),
+        facts: loadFacts(output),
+      },
+      warnings,
+    };
   } catch (err) {
     if (err instanceof ConfigError) warnings.push(...err.warnings);
     return { kind: "failed", cause: err, warnings };
   }
 }
 
-// [LAW:single-enforcer] Construct the full new state — store, registry,
-// compiled segments, palette — from a resolved load, as one transaction. Any
-// failure inside disposes the partially-built registry so we don't leak
-// timers/watchers from a half-constructed reload, and is the attempt's
-// `failed` arm carrying the advisories the build earned before it, so the
-// caller keeps its prior state and shows both.
-function buildRenderState(load: ResolvedLoad, deps: StateDeps): Attempt {
-  const { cwd, files, loaded } = load;
-  // [LAW:dataflow-not-control-flow][LAW:single-enforcer] `validateRenderable`
-  // (inside the resolve) is the sole producer of `ValidatedConfig`, and the
-  // renderer accepts only `ValidatedConfig`, so the compiler enforces the
-  // chain — there is no "skip validate" path that typechecks downstream.
+// [LAW:single-enforcer] The one way a config's files are loaded into states:
+// every resolve passes through a table, and what it came to is recorded, a
+// failure included, so a config is resolved once however many directories draw
+// it. [LAW:one-source-of-truth] Loads are held by key, so two loads with one
+// key cannot both be held: a text that loads to a key the table holds (an edit
+// to a comment or to whitespace) takes that load, and every state built from it
+// is kept.
+export class LoadTable {
+  // By the key of what the files load to: one load per key, and each text
+  // under the one load it loaded to.
+  private readonly loads = new Map<string, HeldLoad>();
+  // By the digest of the files read.
+  private readonly failures = new Map<string, Failed>();
+
+  // [LAW:one-source-of-truth] Home and region are the table's, fixed for its
+  // life, so a load is never served to a home or region it was not resolved
+  // for.
+  constructor(
+    private readonly at: Pick<StateDeps, "locations" | "region">,
+    private readonly log: DaemonLogger = quietLogger,
+  ) {}
+
+  resolve(revision: ConfigRevision): Resolved | Failed {
+    const source = revision.load;
+    const known = this.lookup(source);
+    if (known !== null) return known;
+    // [LAW:no-silent-failure] Home is a fact of resolving, read outside the
+    // resolve's catch: a read that throws is the turn's defect, never a config
+    // the load refused.
+    const home = this.at.locations.home;
+    const fresh = resolveLoad(revision.snapshot, home, this.at.region);
+    if (fresh.kind === "failed") {
+      this.failures.set(source, fresh);
+      this.logResolve(source, "failed");
+      return fresh;
+    }
+    const shared = this.loads.get(fresh.load.key);
+    const held = shared ?? { load: fresh.load, texts: new Map() };
+    held.texts.set(source, fresh.warnings);
+    this.loads.set(fresh.load.key, held);
+    // [LAW:nothing-unseen] Every resolve is a line, as every compile is, so a
+    // directory that resolves what another already did shows in the log.
+    this.logResolve(
+      source,
+      `key=${fresh.load.key.slice(0, 12)} shared=${shared === undefined ? "N" : "Y"}`,
+    );
+    return { ...fresh, load: held.load };
+  }
+
+  // The load the text of `source` loaded to, where it loaded.
+  loadAt(source: string): Load | null {
+    const known = this.lookup(source);
+    return known?.kind === "resolved" ? known.load : null;
+  }
+
+  get size(): number {
+    return this.loads.size;
+  }
+
+  // Keep what is still drawn from: each load `carried` holds, with its texts;
+  // and each text, and failure, of a digest in `named`, with the load it
+  // loaded to.
+  release(named: ReadonlySet<string>, carried: ReadonlySet<Load>): void {
+    for (const source of this.failures.keys())
+      if (!named.has(source)) this.failures.delete(source);
+    for (const [key, { load, texts }] of this.loads) {
+      if (carried.has(load)) continue;
+      for (const source of texts.keys())
+        if (!named.has(source)) texts.delete(source);
+      if (texts.size === 0) this.loads.delete(key);
+    }
+  }
+
+  private lookup(source: string): Resolved | Failed | null {
+    const failed = this.failures.get(source);
+    if (failed !== undefined) return failed;
+    for (const { load, texts } of this.loads.values()) {
+      const warnings = texts.get(source);
+      if (warnings !== undefined) return { kind: "resolved", load, warnings };
+    }
+    return null;
+  }
+
+  private logResolve(source: string, outcome: string): void {
+    this.log(
+      "info",
+      `render-cache load ${outcome} source=${source.slice(0, 12)} loads=${this.loads.size}`,
+    );
+  }
+}
+
+// [LAW:dataflow-not-control-flow][LAW:single-enforcer] `validateRenderable`
+// (inside the resolve) is the sole producer of `ValidatedConfig`, and the
+// renderer accepts only `ValidatedConfig`, so the compiler enforces the
+// chain — there is no "skip validate" path that typechecks downstream.
+function loadFacts({ loaded, files, sources }: LoadOutput): LoadFacts {
   const { layers, config, installed, dropped } = loaded;
   const userRaw = layers.find(({ path }) => path === files.user)?.raw ?? {};
   const projectRaw = layers.find(({ path }) => path === files.project)?.raw;
+  return {
+    config,
+    dropped,
+    // What the menu's resets clear is the user layer's: they name no other.
+    authoredRoots: userAuthoredRoots(layers, files.user),
+    fileHeldSettings: fileHeldSettings(userRaw),
+    configPath: files.user,
+    writable: files.writable,
+    rendererAfterReset: laneDefaultsAfterReset(
+      config,
+      loaded.base,
+      projectRaw ?? {},
+    ),
+    plugins: {
+      // What renders, as the loader decided it: a nearer layer's load or
+      // drop replaces a farther one's of the same namespace.
+      loaded: [...installed.rendering.values()],
+      dropped: [
+        ...installed.dropped,
+        ...layers.flatMap((l) => l.plugins.dropped),
+      ],
+      unreached: installed.unreached,
+      reached: installed.reached,
+      rendering: installed.rendering,
+    },
+    sources,
+  };
+}
+
+// [LAW:single-enforcer] Construct the full new state — store, registry,
+// compiled segments — from a load, in the place it is drawn, as one
+// transaction. Any failure inside disposes the partially-built registry so we
+// don't leak timers/watchers from a half-constructed reload, and is the
+// attempt's `failed` arm carrying the advisories the build earned before it,
+// so the caller keeps its prior state and shows both.
+function buildRenderState(
+  load: Load,
+  at: WorkingDirectory,
+  deps: StateDeps,
+): Attempt {
+  const { config } = load.facts;
   // [LAW:one-source-of-truth] The advisories the build earns are facts of the
   // state it builds, carried on it, so a reload that keeps the state keeps
   // them too.
@@ -753,9 +944,11 @@ function buildRenderState(load: ResolvedLoad, deps: StateDeps): Attempt {
   // sources when neither the path resolves nor the declaration carries
   // its own `default`. The loader validates it as a string; the registry
   // default ("") matches the historical behavior when omitted.
+  // [LAW:one-source-of-truth] The region the load compiled for, so the
+  // templates and the store read one region.
   const registry = new SourceRegistry(
     store,
-    deps.region,
+    load.compile.input.region,
     config.globals.default_empty_value ?? "",
     deps.sessionState,
     null,
@@ -768,9 +961,9 @@ function buildRenderState(load: ResolvedLoad, deps: StateDeps): Attempt {
     // — and the compile can be one shared by every entry whose config
     // compiles alike.
     registration = registerCompiled(
-      config,
+      load.compile,
       registry,
-      cwd,
+      at,
       deps.compile ?? compileAlone,
       DIRECTORY_SCOPE,
     );
@@ -781,19 +974,20 @@ function buildRenderState(load: ResolvedLoad, deps: StateDeps): Attempt {
     // them.
     warnings.push(...registration.loadWarnings);
     // [LAW:single-enforcer] A session value that cannot declare (a template
-    // that does not parse) is a fact of the config, so the load finds it, as
-    // it finds a directory source's: the session values are declared once into
-    // a view no session draws, then disposed. Every session's view declares
-    // them identically and reports nothing (openView).
+    // that does not parse, a `{ checkout }` path in a directory whose checkout
+    // could not be read) is a fact of the config in this place, so the build
+    // finds it, as it finds a directory source's: the session values are
+    // declared once into a view no session draws, then disposed. Every
+    // session's view declares them identically and reports nothing (openView).
     const probe = registry.view();
-    warnings.push(...declareDslVariables(config, probe, cwd, VIEW_SCOPE));
+    warnings.push(...declareDslVariables(config, probe, at, VIEW_SCOPE));
     probe.dispose();
     // [LAW:no-silent-failure] The gates this config's sessions click through
     // are derived from its action table on demand (`gates`),
     // so nothing is installed here. They are built once now so an action
     // table that cannot gate — a built-in key re-claimed, two actions that
     // contradict each other on one key — fails this load, never the first
-    // click.
+    // click. Memoized on the config, so a load's later states pay nothing.
     deriveActionGates(deps.gates, config);
   } catch (err) {
     registry.dispose();
@@ -810,38 +1004,13 @@ function buildRenderState(load: ResolvedLoad, deps: StateDeps): Attempt {
   return {
     kind: "built",
     state: {
-      config,
-      dropped,
-      compileKey: registration.compileKey,
-      loadKey: load.key,
+      ...load.facts,
+      load,
+      at,
       buildWarnings: warnings,
       store,
       registry,
       compiled: registration.compiled,
-      // What the menu's resets clear is the user layer's: they name no other.
-      authoredRoots: userAuthoredRoots(layers, files.user),
-      fileHeldSettings: fileHeldSettings(userRaw),
-      configPath: files.user,
-      writable: files.writable,
-      rendererAfterReset: laneDefaultsAfterReset(
-        config,
-        loaded.base,
-        projectRaw ?? {},
-      ),
-      plugins: {
-        checkout: installed.checkout,
-        // What renders, as the loader decided it: a nearer layer's load or
-        // drop replaces a farther one's of the same namespace.
-        loaded: [...installed.rendering.values()],
-        dropped: [
-          ...installed.dropped,
-          ...layers.flatMap((l) => l.plugins.dropped),
-        ],
-        unreached: installed.unreached,
-        reached: installed.reached,
-        rendering: installed.rendering,
-      },
-      sources: load.sources,
     },
   };
 }
@@ -890,22 +1059,28 @@ function settle(
 }
 
 // [LAW:effects-at-boundaries] The renderer loads from this snapshot alone.
-// [LAW:single-enforcer] A reload that resolves the same build inputs keeps
-// its served state and its existing views.
+// [LAW:single-enforcer] A reload that resolves the same load in the same place
+// keeps its served state and its existing views.
 export function loadOrigin(
   cwd: string,
-  snapshot: ConfigSnapshot,
+  revision: ConfigRevision,
   deps: StateDeps,
-  served: DslRenderState | null = null,
+  served: DslRenderState | null,
+  loads: LoadTable,
 ): LoadOutcome {
-  const resolved = resolveLoad(cwd, snapshot, deps.locations.home);
+  const { snapshot } = revision;
+  const resolved = loads.resolve(revision);
   if (resolved.kind === "failed") return settle(snapshot, [], resolved);
-  // [LAW:one-source-of-truth] A memo on load identity, as the compile table
+  const { load } = resolved;
+  // [LAW:one-source-of-truth] The checkout is the snapshot's: discovery read
+  // it for this origin's directory.
+  const at = { cwd, checkout: snapshot.checkout };
+  // [LAW:one-source-of-truth] A memo on build identity, as the compile table
   // is on compile identity.
   const attempt: Attempt =
-    served?.loadKey === resolved.key
+    served !== null && buildKeyOf(served) === buildKeyOf({ load, at })
       ? { kind: "kept", state: served }
-      : buildRenderState(resolved, deps);
+      : buildRenderState(load, at, deps);
   return settle(snapshot, resolved.warnings, attempt);
 }
 
@@ -917,8 +1092,15 @@ function fallbackState(
   snapshot: ConfigSnapshot,
   deps: StateDeps,
   served: DslRenderState | null,
+  loads: LoadTable,
 ): DslRenderState {
-  const built = loadOrigin(cwd, { ...snapshot, chain: [] }, deps, served);
+  const built = loadOrigin(
+    cwd,
+    revisionOf({ ...snapshot, chain: [] }),
+    deps,
+    served,
+    loads,
+  );
   // [LAW:no-silent-failure] The default validates by program invariant
   // (test/integration/default-dsl-config.test.ts); a throw is a daemon bug.
   if (built.kind === "failed")
@@ -1034,13 +1216,13 @@ function standaloneRequest<F>(facts: F) {
 
 // [LAW:single-enforcer] The one way a view is built: the state's directory
 // registry opens a view registry, and the config's view-scoped variables are
-// declared into it, in `cwd` — the entry's, where its shells run. What the
+// declared into it at the state's place — where its shells run and its
+// checkout-relative paths join. What the
 // session reads of the world is the host's: its collector declares the
 // session's keys and hands in its world state (src/daemon/collector.ts), so a
 // view references no lane.
 export function openView<S extends ViewSource, F extends ViewFacts>(
   state: DslRenderState,
-  cwd: string,
   facts: F,
   {
     source: sourceOf,
@@ -1063,7 +1245,7 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
   let source: S;
   try {
     // The load probes the same declarations and reports their warnings.
-    declareDslVariables(state.config, registry, cwd, VIEW_SCOPE);
+    declareDslVariables(state.config, registry, state.at, VIEW_SCOPE);
     source = sourceOf({
       sessionId,
       state,
@@ -1217,6 +1399,9 @@ export class RenderCache<
   // [LAW:one-source-of-truth] One compile per compile key, shared by every
   // state carrying that key, and dropped with the last of them (reclaim).
   private readonly compiles = new Map<string, CompiledConfig>();
+  // A resolution stays while an entry holds a revision of its digest or a
+  // state not yet reclaimed carries its load (`releaseLoads`).
+  private readonly loads: LoadTable;
   private readonly deps: RenderDeps<S, F> & StateDeps;
   private readonly log: DaemonLogger;
   // [LAW:types-are-the-program] The budget is a boot-time fact, so it is a
@@ -1238,6 +1423,7 @@ export class RenderCache<
       compile: (key, input) => this.compileOf(key, input),
     };
     this.log = deps.log ?? quietLogger;
+    this.loads = new LoadTable(deps, this.log);
     this.budgetBytes = opts.budgetBytes;
     this.maxEntries = opts.maxEntries ?? MAX_ENTRIES;
     this.observers = opts.observers ?? {};
@@ -1300,15 +1486,35 @@ export class RenderCache<
     return this.compiles.get(key) ?? compileDslConfig(input);
   }
 
-  // [LAW:one-source-of-truth] Read off the map the cache serves: an entry's
-  // own heap, plus each compile its entries carry once, however many share it.
-  private accountedBytes(): number {
-    const keys = new Set(
-      [...this.entries.values()].map((e) => e.state.compileKey),
+  // [LAW:one-source-of-truth] Release what the load table holds that no
+  // entry's revision names and no state not yet reclaimed carries.
+  private releaseLoads(): void {
+    const named = new Set(
+      [...this.entries.values()].map((e) => e.revision.load),
     );
+    const carried = new Set(
+      [...this.stateReferences.keys()].map((s) => s.load),
+    );
+    this.loads.release(named, carried);
+  }
+
+  // [LAW:one-source-of-truth] Read off the map the cache serves: an entry's
+  // own heap, plus each compile and load its entries hold once, however many
+  // share it. An entry holds the load its state carries and the one its
+  // revision resolved to, which differ while that revision fails to build. A
+  // failed resolve holds an error and its advisories, and is not charged.
+  private accountedBytes(): number {
+    const entries = [...this.entries.values()];
+    const states = entries.map((e) => e.state);
+    const compiles = new Set(states.map((s) => s.load.compile.key));
+    const loads = new Set([
+      ...states.map((s) => s.load),
+      ...entries.flatMap((e) => this.loads.loadAt(e.revision.load) ?? []),
+    ]);
     return (
       this.entries.size * ENTRY_BYTES +
-      keys.size * COMPILE_BYTES +
+      compiles.size * COMPILE_BYTES +
+      loads.size * LOAD_BYTES +
       this.views.size * VIEW_BYTES
     );
   }
@@ -1386,7 +1592,7 @@ export class RenderCache<
       () =>
         this.log(
           "info",
-          `render-cache entry projectDir=${projectDir} cwd=${cwd} compile=${entry.state.compileKey.slice(0, 12)} entries=${this.entries.size} compiles=${this.compiles.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes)}MB`,
+          `render-cache entry projectDir=${projectDir} cwd=${cwd} load=${entry.state.load.key.slice(0, 12)} compile=${entry.state.load.compile.key.slice(0, 12)} entries=${this.entries.size} compiles=${this.compiles.size} accounted=${mb(this.accountedBytes())}/${mb(this.budgetBytes)}MB`,
         ),
       // An entry just created was drawn by no session.
       () => this.observers.onReload?.(entry, [], { kind: "open" }, loaded.kind),
@@ -1616,13 +1822,11 @@ export class RenderCache<
     by: ViewOpening,
   ): SessionView<S, F> {
     const sessionId = facts.hookData.session_id;
-    const { cwd } = entry.origin;
     const { currentRequest } = this.deps;
     let view: SessionView<S, F>;
     try {
       view = openView(
         state,
-        cwd,
         facts,
         {
           source: this.deps.source,
@@ -1649,7 +1853,7 @@ export class RenderCache<
     this.viewReferences.set(view, { entry, count: 0, retired: null });
     this.log(
       "info",
-      `session view opened sid=${JSON.stringify(sessionId)} by=${by} cwd=${cwd} views=${this.views.size}`,
+      `session view opened sid=${JSON.stringify(sessionId)} by=${by} cwd=${state.at.cwd} views=${this.views.size}`,
     );
     return view;
   }
@@ -1794,9 +1998,10 @@ export class RenderCache<
   // built after would hold timers and watchers nothing tears down.
   private selectState(
     origin: RenderOrigin,
-    { snapshot, digest }: ConfigRevision,
+    revision: ConfigRevision,
     previous: SelectedState | null,
   ): { readonly loaded: LoadOutcome; readonly selected: SelectedState } {
+    const { snapshot, digest } = revision;
     if (this.closed) throw new Error("render cache used after close");
     const retained =
       previous?.kind === "authored" &&
@@ -1808,9 +2013,10 @@ export class RenderCache<
     const { repo } = snapshot;
     const loaded = loadOrigin(
       cwd,
-      snapshot,
+      revision,
       this.deps,
       (retained ?? bundled)?.state ?? null,
+      this.loads,
     );
     if (loaded.state !== null)
       return {
@@ -1825,6 +2031,7 @@ export class RenderCache<
       snapshot,
       this.deps,
       bundled?.state ?? null,
+      this.loads,
     );
     return {
       loaded,
@@ -1879,6 +2086,7 @@ export class RenderCache<
       referenced,
       retired,
       compiles: this.compiles.size,
+      loads: this.loads.size,
       views: this.views.size,
       pinned: this.pins.size,
       retiredViews,
@@ -1894,6 +2102,8 @@ export class RenderCache<
   // — never `served`, the entry the change was for, which a render is about
   // to draw.
   private fit(served: CacheEntry): void {
+    // A change to what the map serves can leave a load no entry names.
+    this.releaseLoads();
     const fits = (): boolean =>
       this.entries.size <= this.maxEntries &&
       this.accountedBytes() <= this.budgetBytes;
@@ -1946,23 +2156,24 @@ export class RenderCache<
   // compile it carries is the table's for its key. Whatever can throw runs
   // before the cache holds it, so a throw leaves nothing entered.
   private serve(state: DslRenderState): void {
-    const held = this.compiles.get(state.compileKey);
+    const { key } = state.load.compile;
+    const held = this.compiles.get(key);
     // [LAW:no-silent-failure] compileOf hands a build the table's compile for
     // its key, so a second compile under one key is a cache bug: overwriting
     // it would leave the first alive and uncounted.
     if (held !== undefined && held !== state.compiled)
       throw new Error(
-        `render cache: a second compile for key ${state.compileKey.slice(0, 12)}`,
+        `render cache: a second compile for key ${key.slice(0, 12)}`,
       );
     if (held === undefined)
       this.log(
         "info",
-        `render-cache compile built key=${state.compileKey.slice(0, 12)} compiles=${this.compiles.size + 1}`,
+        `render-cache compile built key=${key.slice(0, 12)} compiles=${this.compiles.size + 1}`,
       );
     runInAction(() =>
       this.stateReferences.set(state, { count: 0, retired: null }),
     );
-    this.compiles.set(state.compileKey, state.compiled);
+    this.compiles.set(key, state.compiled);
   }
 
   private referencesOf(state: DslRenderState): StateReferences {
@@ -2029,12 +2240,12 @@ export class RenderCache<
     );
     // [LAW:one-source-of-truth] `stateReferences` lists every state not yet reclaimed,
     // so a compile no state left there carries has no render to draw it.
+    const { key } = state.load.compile;
     if (
-      ![...this.stateReferences.keys()].some(
-        (s) => s.compileKey === state.compileKey,
-      )
+      ![...this.stateReferences.keys()].some((s) => s.load.compile.key === key)
     )
-      this.compiles.delete(state.compileKey);
+      this.compiles.delete(key);
+    this.releaseLoads();
   }
 
   // [LAW:one-source-of-truth] The sessions whose views draw from `entry`'s

@@ -1,4 +1,4 @@
-import { ZonedCalendar } from "./calendar.js";
+import { calendarIn } from "./calendar.js";
 import { diagnosticMessage } from "./describe-value.js";
 import {
   INTEGER_WIDTHS,
@@ -41,7 +41,7 @@ export function regionOf(settings: {
 }): RegionalSettings {
   const { locale, timeZone, integers } = settings;
   supported("locale", locale, () => Intl.getCanonicalLocales(locale));
-  supported("time zone", timeZone, () => new ZonedCalendar(timeZone));
+  supported("time zone", timeZone, () => calendarIn(timeZone));
   if (!isIntegerPresentation(integers))
     throw new RangeError(`no whole integer presentation for ${locale}`);
   return settings as RegionalSettings;

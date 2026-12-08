@@ -4,6 +4,7 @@
 // current mark included, with no link, and `{{ unavailable }}` says why. The
 // payload carries no tmux pane, so every `slash` action here cannot act.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
@@ -52,7 +53,7 @@ function draw(src: string, why = ""): readonly Run[] {
   sessionState.set(S1, "why", why);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp/proj" });
+  const compiled = registerDslConfig(cfg, registry, withoutCheckout("/tmp/proj"));
   recordRender(sessionState, S1);
   const { frame } = drawPayload(
     cfg,

@@ -143,6 +143,7 @@ export const RENDERER_STATS_SHAPE = object<RendererStats>({
     referenced: number,
     retired: number,
     compiles: number,
+    loads: number,
     views: number,
     pinned: number,
     retiredViews: number,

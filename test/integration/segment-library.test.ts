@@ -5,6 +5,7 @@
 // copied list, so a segment added anywhere either lands in the library or fails
 // a test loudly.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -75,7 +76,7 @@ function rig(width: number, userSegments = "") {
   sessionState.take(SID, null, null);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj" });
+  const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
   sessionState.set(SID, EDIT_MODE_KEY, "arrange");
   const render = (): Frame =>
     drawPayload(config, compiled, store, registry, PAYLOAD, instantOf(new Date()), {

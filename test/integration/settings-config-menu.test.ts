@@ -1,3 +1,4 @@
+import { withoutCheckout } from "../helpers/working-directory";
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 // [LAW:verifiable-goals] Acceptance for the settings menu's config controls —
 // ONE control per setting (candybar-settings-ui-aok.3), every one of them a
@@ -136,9 +137,7 @@ function rig(
     );
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-    const compiled = registerDslConfig(config, registry, {
-      cwd: "/tmp",
-    });
+    const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
     // What the render cache reads off the file's raw parse (render.ts).
     const fileHeld = fileHeldSettings(
       loadConfigSource("<user>", text, DEFAULT_DSL_CONFIG, NO_PROJECT, ALLOWED)

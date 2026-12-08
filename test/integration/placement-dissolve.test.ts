@@ -6,6 +6,7 @@
 // until the dissolve is over, then closes up in one step. A write to the
 // session's state, the width or the palette ends every dissolve in flight.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -78,7 +79,7 @@ function renderer(cfg: ValidatedConfig, session = new SessionState()) {
   handedIn(session, S_ID);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
-  const compiled = registerDslConfig(cfg, registry, { cwd: "/tmp" });
+  const compiled = registerDslConfig(cfg, registry, withoutCheckout("/tmp"));
   const opts = {
     endcaps: "powerline" as const,
     colorCompatibility: "truecolor" as const,

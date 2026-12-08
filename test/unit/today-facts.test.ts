@@ -8,7 +8,7 @@
 
 import { SAMPLE_CALENDAR } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import type { DaySums } from "../../src/daemon/cache/session-usage-store";
-import { ZonedCalendar } from "../../src/utils/calendar";
+import { calendarIn } from "../../src/utils/calendar";
 import { projectToday } from "../../src/daemon/foundations/today-facts";
 import { type DayUsage, type TodayFacts } from "../../src/facts/world-state";
 import { todayOf } from "../../src/renderer/render-payload";
@@ -42,7 +42,7 @@ const SET: DaySums = {
 };
 
 test("the recorded calendar selects the host bucket at midnight and spans both lengths of DST day", () => {
-  const calendar = new ZonedCalendar("America/New_York");
+  const calendar = calendarIn("America/New_York");
   const instant = (iso: string) => instantOf(new Date(iso));
   const facts = { sums: {
     "2024-03-09": day(9, 90), "2024-03-10": day(10, 100),
@@ -62,7 +62,7 @@ test.each([
   ["America/New_York", "2110-07-15T03:59:59Z", "2110-07-14", -14400],
   ["Africa/Casablanca", "2026-11-30T23:30:00Z", "2026-11-30", 0],
 ] as const)("uses the shipped transition rules for %s at %s", (zone, iso, dayKey, offsetSeconds) => {
-  const calendar = new ZonedCalendar(zone);
+  const calendar = calendarIn(zone);
   const date = new Date(iso);
   expect(calendar.dayKey(date)).toBe(dayKey);
   expect(calendar.partsAt(date).offsetSeconds).toBe(offsetSeconds);
