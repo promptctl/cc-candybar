@@ -672,6 +672,75 @@ test("a hand-off's config layer is refused as config text is", () => {
   expect(layer).not.toContain(ACTION_SECRET);
 });
 
+// [LAW:single-enforcer] What a session has open crosses with its hand-off
+// too, and each value in it is held to the one rule its kind has: a menu
+// value's as a pick's, a pinned config's and a file's as config text's.
+test("a hand-off's menu visits and open edit are refused as their values are", () => {
+  const visitTo = (value: string) => ({
+    visits: [{ from: [], to: [{ key: SETTINGS_ANCHOR, value }] }],
+    cursor: 1,
+  });
+  expect(
+    handedProblem({ [SESSION]: { navigation: visitTo(DISCLOSURE_OPEN) } }),
+  ).toBeNull();
+  expect(
+    handedProblem({ [SESSION]: { navigation: visitTo(SECRET) } }),
+  ).toMatch(/saved renderer state contains values of unknown origin/);
+
+  const base = (text: string) => ({
+    chain: [
+      {
+        role: "user" as const,
+        path: "/home/config.json5",
+        content: { kind: "text" as const, text },
+        listed: {},
+      },
+    ],
+    repo: null,
+    plugins: [],
+    strays: [],
+    checkout: null,
+    notices: [],
+    watch: null,
+  });
+  const edit = {
+    origin: { projectDir: "/p", cwd: "/p", target: { source: "search" as const } },
+    base: base("{}"),
+    writes: [{ key: "padding", value: "2" }],
+    files: [{ path: "/home/config.json5", text: "{ globals: { padding: 2 } }" }],
+    history: { past: [], future: [] },
+    navigation: visitTo(DISCLOSURE_OPEN),
+  };
+  expect(handedProblem({ [SESSION]: { edit } })).toBeNull();
+  const refusals: ReadonlyArray<readonly [string, typeof edit, RegExp]> = [
+    [
+      "a pinned config",
+      { ...edit, base: base(ACTION_CONFIG) },
+      /an action supplies environment/,
+    ],
+    [
+      "a file it wrote",
+      { ...edit, files: [{ path: "/home/config.json5", text: ACTION_CONFIG }] },
+      /an action supplies environment/,
+    ],
+    [
+      "a key it wrote",
+      { ...edit, writes: [{ key: HOVER_KEY, value: SECRET }] },
+      /saved renderer state contains values of unknown origin/,
+    ],
+    [
+      "its own Back steps",
+      { ...edit, navigation: visitTo(SECRET) },
+      /saved renderer state contains values of unknown origin/,
+    ],
+  ];
+  for (const [what, held, refusal] of refusals) {
+    const problem = handedProblem({ [SESSION]: { edit: held } });
+    expect([what, problem]).toEqual([what, expect.stringMatching(refusal)]);
+    expect(problem).not.toContain(ACTION_SECRET);
+  }
+});
+
 // A step's change to the user's file, as the history records it.
 function layerChange(before: string, after: string) {
   return {

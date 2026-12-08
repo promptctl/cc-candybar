@@ -1,15 +1,16 @@
-// [LAW:types-are-the-program] A renderer's name: what its files in a
-// session's directory are named with (src/daemon/file-storage.ts), and what
-// its lines in the host's log say.
+// [LAW:types-are-the-program] A renderer's name: what a session's client
+// asks for to be drawn by it, and what its lines in the host's log say. A
+// session's stored state is the session's, whichever name draws it.
 declare const RENDERER_NAME: unique symbol;
 export type RendererName = string & { readonly [RENDERER_NAME]: true };
 
-// The renderer every installed bar runs, whose files carry no name.
-export const MAIN_RENDERER = "main" as RendererName;
+// [LAW:dataflow-not-control-flow] The name a session's renderer has when its
+// client names none: the host's own bundle's. Nothing else about it differs.
+export const DEFAULT_RENDERER = "main" as RendererName;
 
-// [LAW:parse-dont-validate] A name begins the names of its files, before a
-// dot and the store's, so only lowercase letters, digits and inner dashes:
-// with no dot in any name, no spelling of one names another's files.
+// [LAW:parse-dont-validate] Only lowercase letters, digits and inner
+// dashes, so a name sits in a signed link's path (`v1/<renderer>/...`) and
+// a log line with nothing to escape.
 export function rendererNameOf(raw: string): RendererName {
   const name = parsedRendererName(raw);
   if (name === null)

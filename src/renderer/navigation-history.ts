@@ -9,7 +9,12 @@ import type { SessionStateRW } from "../renderer-interface/session-state";
 import type { Gate } from "../daemon/foundations/validator-registry";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import type { SessionId } from "../daemon/foundations/session-id";
-import { evictedPast } from "../utils/recency";
+import { StoredMoves } from "./stored-moves";
+import type { StoreWrite } from "../renderer-interface/stored-state";
+import type {
+  StoredNavigation,
+  ViewValue,
+} from "../renderer-interface/navigation-storage";
 
 // [LAW:types-are-the-program] A complete view of the configured menu keys.
 // An absent key follows its config default. Config-authored disclosures and
@@ -48,10 +53,32 @@ interface Timeline {
 
 const EMPTY: Timeline = { visits: [], cursor: 0 };
 
-// [LAW:carrying-cost] Bound both the visits of one session and the
-// number of sessions. A configuration can only contribute its gate's keys.
+// [LAW:carrying-cost] Bound the visits of one session. The sessions are
+// the ones the host handed, which its bound of session directories bounds.
 const MAX_VISITS = 20;
-const MAX_SESSIONS = 32;
+
+// [LAW:parse-dont-validate] A timeline as the host keeps it, and back: a
+// turn reads a view as a map, and a view crosses as a list of pairs, which
+// the wire's parse has read by the time it is taken.
+const storedView = ({ values }: MenuView): ViewValue[] =>
+  [...values].map(([key, value]) => ({ key, value }));
+const viewOf = (values: readonly ViewValue[]): MenuView => ({
+  values: new Map(values.map(({ key, value }) => [key, value])),
+});
+const storedTimeline = ({ visits, cursor }: Timeline): StoredNavigation => ({
+  visits: visits.map(({ from, to }) => ({
+    from: storedView(from),
+    to: storedView(to),
+  })),
+  cursor,
+});
+const timelineOf = ({ visits, cursor }: StoredNavigation): Timeline => ({
+  visits: visits.map(({ from, to }) => ({
+    from: viewOf(from),
+    to: viewOf(to),
+  })),
+  cursor,
+});
 
 // [LAW:one-source-of-truth] The gate supplies the menu's keys, and a key's
 // kind says which of them Back restores.
@@ -149,6 +176,42 @@ export class NavigationHistory {
   private readonly timelines = observable.map<SessionId, Timeline>(undefined, {
     deep: false,
   });
+
+  private readonly moved = new StoredMoves();
+
+  // [LAW:one-source-of-truth] A session's visits as the host hands them in,
+  // which replace whatever was held of it.
+  take(sessionId: SessionId, stored: StoredNavigation | null): void {
+    runInAction(() => {
+      if (stored === null) this.timelines.delete(sessionId);
+      else this.timelines.set(sessionId, timelineOf(stored));
+    });
+  }
+
+  // The host let go of the session: nothing is held or written back of it.
+  release(sessionId: SessionId): void {
+    this.moved.forget(sessionId);
+    runInAction(() => this.timelines.delete(sessionId));
+  }
+
+  // A session's visits as the host keeps them, null for none.
+  stored(sessionId: SessionId): StoredNavigation | null {
+    const timeline = this.timelines.get(sessionId);
+    return timeline === undefined ? null : storedTimeline(timeline);
+  }
+
+  // What the host has not yet been told: each session whose visits moved,
+  // as they now stand, in the order they last moved.
+  drain(): StoreWrite[] {
+    return this.moved.drain(
+      (key): StoreWrite => ({
+        kind: "put",
+        store: "navigation",
+        key,
+        value: this.stored(key),
+      }),
+    );
+  }
 
   depth(
     sessionId: SessionId,
@@ -261,8 +324,8 @@ export class NavigationHistory {
       for (const [sid, timeline] of timelines) {
         this.timelines.delete(sid);
         if (timeline.visits.length > 0) this.timelines.set(sid, timeline);
+        this.moved.put(sid);
       }
-      evictedPast(this.timelines, MAX_SESSIONS);
     });
   }
 }

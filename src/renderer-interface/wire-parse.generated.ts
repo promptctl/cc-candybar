@@ -138,6 +138,7 @@ import type { Field } from "../utils/logfmt.js";
 import type { RegionalSettings } from "../utils/region.js";
 import type { TodoItem } from "../utils/transcript-activity.js";
 import type { JsonValue, VarValue } from "../var-system/types.js";
+import type { EditFile, EditWrite, StoredEdit } from "./edit-storage.js";
 import type { Change, SessionHistory, Step } from "./history-storage.js";
 import type {
   ChangeTarget,
@@ -165,6 +166,11 @@ import type {
   UnknownLevel,
   UnknownSubscription,
 } from "./interface.js";
+import type {
+  StoredNavigation,
+  StoredVisit,
+  ViewValue,
+} from "./navigation-storage.js";
 import type { RecordedConstruction, RecordingEntry } from "./recording.js";
 import type {
   MenuIdleStats,
@@ -251,6 +257,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "awaiting",
   "back",
   "bar",
+  "base",
   "before",
   "behind",
   "beneath",
@@ -293,6 +300,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "cost",
   "count",
   "current_dir",
+  "cursor",
   "cwd",
   "cycle",
   "daemon",
@@ -326,6 +334,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "drawing",
   "durable",
   "durationMs",
+  "edit",
   "editGlobals",
   "effect",
   "effectCache",
@@ -345,6 +354,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "fg",
   "file",
   "fileEvents",
+  "files",
   "folder",
   "frame",
   "frames",
@@ -424,6 +434,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "name",
   "named",
   "names",
+  "navigation",
   "negative",
   "never",
   "nextChange",
@@ -617,6 +628,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "verb",
   "viewers",
   "views",
+  "visits",
   "wake",
   "was",
   "watch",
@@ -933,7 +945,7 @@ const C176 = w.literal("viewers");
 const C177 = new Set(["kind", "pendingClicks"]);
 const C178 = w.literal("due");
 const C179 = new Set(["session", "stored"]);
-const C180 = new Set(["picks", "config", "history"]);
+const C180 = new Set(["picks", "config", "history", "navigation", "edit"]);
 const C181 = new Set(["past", "future"]);
 const C182 = new Set(["kind", "key", "before", "after"]);
 const C183 = new Set(["kind", "role", "digest", "changes"]);
@@ -945,16 +957,28 @@ const C188 = w.literal("file");
 const C189 = new Set(["op", "at", "text", "precedes"]);
 const C190 = new Set(["op", "at", "read", "precedes"]);
 const C191 = w.literal("remove");
-const C192 = new Set(["kind", "n"]);
-const C193 = w.literal("ping");
-const C194 = w.literal("heap-snapshot");
-const C195 = w.literal("started");
-const C196 = new Set(["kind", "failure"]);
-const C197 = new Set(["kind", "message", "detail"]);
-const C198 = w.oneOf("closing", "bad-request", "threw", "abandoned", "down");
-const C199 = new Set(["kind", "n", "output"]);
-const C200 = w.literal("output");
-const C201 = new Set([
+const C192 = new Set(["visits", "cursor"]);
+const C193 = new Set(["from", "to"]);
+const C194 = new Set(["key", "value"]);
+const C195 = new Set([
+  "origin",
+  "base",
+  "writes",
+  "files",
+  "history",
+  "navigation",
+]);
+const C196 = new Set(["path", "text"]);
+const C197 = new Set(["kind", "n"]);
+const C198 = w.literal("ping");
+const C199 = w.literal("heap-snapshot");
+const C200 = w.literal("started");
+const C201 = new Set(["kind", "failure"]);
+const C202 = new Set(["kind", "message", "detail"]);
+const C203 = w.oneOf("closing", "bad-request", "threw", "abandoned", "down");
+const C204 = new Set(["kind", "n", "output"]);
+const C205 = w.literal("output");
+const C206 = new Set([
   "frames",
   "kind",
   "record",
@@ -966,14 +990,14 @@ const C201 = new Set([
   "turnMs",
   "subscriptions",
 ]);
-const C202 = new Set(["session", "frame"]);
-const C203 = new Set(["kind", "receipt", "bar", "handoff", "displayedEvents"]);
-const C204 = w.literal("drawn");
-const C205 = new Set(["pending", "depth", "rows", "motion", "nextChange"]);
-const C206 = w.oneOf("ansi", "truecolor", "256", "none");
-const C207 = new Set(["kind", "runs"]);
-const C208 = w.oneOf("bar", "menu", "diagnostic");
-const C209 = new Set([
+const C207 = new Set(["session", "frame"]);
+const C208 = new Set(["kind", "receipt", "bar", "handoff", "displayedEvents"]);
+const C209 = w.literal("drawn");
+const C210 = new Set(["pending", "depth", "rows", "motion", "nextChange"]);
+const C211 = w.oneOf("ansi", "truecolor", "256", "none");
+const C212 = new Set(["kind", "runs"]);
+const C213 = w.oneOf("bar", "menu", "diagnostic");
+const C214 = new Set([
   "text",
   "fg",
   "bg",
@@ -983,7 +1007,7 @@ const C209 = new Set([
   "link",
   "region",
 ]);
-const C210 = w.oneOf(
+const C215 = w.oneOf(
   "frame",
   "reverse",
   "bold",
@@ -996,11 +1020,11 @@ const C210 = w.oneOf(
   "encircle",
   "overline",
 );
-const C211 = w.oneOf("single", "double", "curly", "dotted", "dashed");
-const C212 = new Set(["kind", "effects", "description", "region"]);
-const C213 = w.literal("action");
-const C214 = new Set(["args", "verb"]);
-const C215 = w.oneOf(
+const C216 = w.oneOf("single", "double", "curly", "dotted", "dashed");
+const C217 = new Set(["kind", "effects", "description", "region"]);
+const C218 = w.literal("action");
+const C219 = new Set(["args", "verb"]);
+const C220 = w.oneOf(
   "copy",
   "open-vscode",
   "set-state",
@@ -1025,16 +1049,16 @@ const C215 = w.oneOf(
   "scroll-diagnostic",
   "copy-diagnostic",
 );
-const C216 = new Set(["kind", "session", "action", "declaration", "evaluated"]);
-const C217 = new Set(["run", "env"]);
-const C218 = new Set(["name", "gestures", "hover"]);
-const C219 = new Set(["kind", "session", "dir", "answer"]);
-const C220 = new Set(["kind", "url"]);
-const C221 = w.literal("href");
-const C222 = new Set(["name", "gestures"]);
-const C223 = w.oneOf("moves", "can-move", "still");
-const C224 = w.literal("answered");
-const C225 = new Set([
+const C221 = new Set(["kind", "session", "action", "declaration", "evaluated"]);
+const C222 = new Set(["run", "env"]);
+const C223 = new Set(["name", "gestures", "hover"]);
+const C224 = new Set(["kind", "session", "dir", "answer"]);
+const C225 = new Set(["kind", "url"]);
+const C226 = w.literal("href");
+const C227 = new Set(["name", "gestures"]);
+const C228 = w.oneOf("moves", "can-move", "still");
+const C229 = w.literal("answered");
+const C230 = new Set([
   "kind",
   "id",
   "session",
@@ -1045,26 +1069,26 @@ const C225 = new Set([
   "awaiting",
   "trouble",
 ]);
-const C226 = w.literal("present");
-const C227 = w.literal("statusline");
-const C228 = new Set(["kind", "seq"]);
-const C229 = w.literal("settled");
-const C230 = new Set(["kind", "seq", "names"]);
-const C231 = w.literal("owed");
-const C232 = new Set(["kind", "seq", "names", "reason"]);
-const C233 = w.literal("stalled");
-const C234 = new Set(["faults", "failedSources"]);
-const C235 = new Set(["name", "failedAt", "reason"]);
-const C236 = new Set(["kind", "id", "session", "target", "changes"]);
-const C237 = w.literal("change");
-const C238 = new Set(["kind", "origin", "role"]);
-const C239 = new Set(["id", "kind", "session", "text"]);
-const C240 = w.literal("copy");
-const C241 = new Set(["id", "kind", "session", "target"]);
-const C242 = w.literal("open");
-const C243 = new Set(["id", "kind", "session", "pane", "line"]);
-const C244 = w.literal("type-slash");
-const C245 = new Set([
+const C231 = w.literal("present");
+const C232 = w.literal("statusline");
+const C233 = new Set(["kind", "seq"]);
+const C234 = w.literal("settled");
+const C235 = new Set(["kind", "seq", "names"]);
+const C236 = w.literal("owed");
+const C237 = new Set(["kind", "seq", "names", "reason"]);
+const C238 = w.literal("stalled");
+const C239 = new Set(["faults", "failedSources"]);
+const C240 = new Set(["name", "failedAt", "reason"]);
+const C241 = new Set(["kind", "id", "session", "target", "changes"]);
+const C242 = w.literal("change");
+const C243 = new Set(["kind", "origin", "role"]);
+const C244 = new Set(["id", "kind", "session", "text"]);
+const C245 = w.literal("copy");
+const C246 = new Set(["id", "kind", "session", "target"]);
+const C247 = w.literal("open");
+const C248 = new Set(["id", "kind", "session", "pane", "line"]);
+const C249 = w.literal("type-slash");
+const C250 = new Set([
   "id",
   "kind",
   "session",
@@ -1074,11 +1098,11 @@ const C245 = new Set([
   "cwd",
   "refreshes",
 ]);
-const C246 = new Set(["name", "folder"]);
-const C247 = new Set(["id", "kind", "session", "origin", "dir", "answer"]);
-const C248 = w.literal("approve-repo");
-const C249 = new Set(["kind", "stats"]);
-const C250 = new Set([
+const C251 = new Set(["name", "folder"]);
+const C252 = new Set(["id", "kind", "session", "origin", "dir", "answer"]);
+const C253 = w.literal("approve-repo");
+const C254 = new Set(["kind", "stats"]);
+const C255 = new Set([
   "renderCache",
   "effectCache",
   "menuIdle",
@@ -1086,7 +1110,7 @@ const C250 = new Set([
   "sessionState",
   "framesDrawn",
 ]);
-const C251 = new Set([
+const C256 = new Set([
   "size",
   "referenced",
   "retired",
@@ -1099,15 +1123,15 @@ const C251 = new Set([
   "accountedBytes",
   "budgetBytes",
 ]);
-const C252 = new Set(["sessions", "effects"]);
-const C253 = new Set(["sessions", "armed"]);
-const C254 = new Set(["parked", "presents", "deferrals"]);
-const C255 = new Set(["sessions", "observers", "revision"]);
-const C256 = new Set(["kind", "snapshot"]);
-const C257 = new Set(["what", "vars"]);
-const C258 = w.literal("vars");
-const C259 = new Set(["name", "source", "type", "value", "lastError", "ageMs"]);
-const C260 = w.oneOf(
+const C257 = new Set(["sessions", "effects"]);
+const C258 = new Set(["sessions", "armed"]);
+const C259 = new Set(["parked", "presents", "deferrals"]);
+const C260 = new Set(["sessions", "observers", "revision"]);
+const C261 = new Set(["kind", "snapshot"]);
+const C262 = new Set(["what", "vars"]);
+const C263 = w.literal("vars");
+const C264 = new Set(["name", "source", "type", "value", "lastError", "ageMs"]);
+const C265 = w.oneOf(
   "input",
   "file",
   "literal",
@@ -1120,20 +1144,20 @@ const C260 = w.oneOf(
   "source",
   "setting",
 );
-const C261 = w.oneOf("string", "number", "boolean", "document");
-const C262 = new Set(["timestampMs", "message"]);
-const C263 = new Set(["what", "segments"]);
-const C264 = w.literal("segments");
-const C265 = new Set([
+const C266 = w.oneOf("string", "number", "boolean", "document");
+const C267 = new Set(["timestampMs", "message"]);
+const C268 = new Set(["what", "segments"]);
+const C269 = w.literal("segments");
+const C270 = new Set([
   "name",
   "description",
   "template",
   "referencedVars",
   "placements",
 ]);
-const C266 = new Set(["id", "lastRender"]);
-const C267 = new Set(["what", "config"]);
-const C268 = new Set([
+const C271 = new Set(["id", "lastRender"]);
+const C272 = new Set(["what", "config"]);
+const C273 = new Set([
   "globals",
   "variables",
   "segments",
@@ -1145,7 +1169,7 @@ const C268 = new Set([
   "editGlobals",
   "helpers",
 ]);
-const C269 = new Set([
+const C274 = new Set([
   "palette",
   "preset",
   "style",
@@ -1165,7 +1189,7 @@ const C269 = new Set([
   "default_separator",
   "menuGlyph",
 ]);
-const C270 = w.oneOf(
+const C275 = w.oneOf(
   "powerline",
   "prism",
   "slant",
@@ -1181,7 +1205,7 @@ const C270 = w.oneOf(
   "torn",
   "plain",
 );
-const C271 = w.oneOf(
+const C276 = w.oneOf(
   "accent",
   "duo",
   "mono",
@@ -1199,7 +1223,7 @@ const C271 = w.oneOf(
   "ends-primary",
   "ends-alternate",
 );
-const C272 = w.oneOf(
+const C277 = w.oneOf(
   "muted",
   "wide",
   "widest",
@@ -1211,48 +1235,48 @@ const C272 = w.oneOf(
   "brighter",
   "brightest",
 );
-const C273 = w.oneOf("1x", "5x", "10x", "20x");
-const C274 = w.oneOf("native", "tmux", "juiced", "web");
-const C275 = w.oneOf("docked", "inset");
-const C276 = new Set(["kind", "value", "default"]);
-const C277 = w.literal("literal");
-const C278 = new Set(["kind", "path", "type", "default"]);
-const C279 = w.oneOf("string", "number", "boolean");
-const C280 = new Set(["kind", "name", "default"]);
-const C281 = w.literal("env");
-const C282 = new Set(["kind", "path", "readMode", "parse", "cache", "default"]);
-const C283 = new Set(["checkout"]);
-const C284 = w.oneOf("whole", "first-line");
-const C285 = new Set(["text"]);
-const C286 = w.literal(true);
-const C287 = new Set(["regex"]);
-const C288 = new Set(["json"]);
-const C289 = new Set(["ttl"]);
-const C290 = new Set(["watch_file"]);
-const C291 = new Set(["depends_on"]);
-const C292 = new Set(["key"]);
-const C293 = new Set(["never"]);
-const C294 = new Set(["kind", "command", "env", "parse", "cache", "default"]);
-const C295 = w.literal("shell");
-const C296 = new Set(["kind", "template", "type", "default"]);
-const C297 = w.literal("template");
-const C298 = new Set(["kind", "layout", "default"]);
-const C299 = w.literal("time");
-const C300 = new Set(["kind", "key", "default", "within"]);
-const C301 = w.literal("state");
-const C302 = new Set(["variable", "key", "member"]);
-const C303 = new Set(["kind", "reason", "definition"]);
-const C304 = w.literal("dropped");
-const C305 = new Set(["kind", "storage"]);
-const C306 = w.literal("source");
-const C307 = new Set(["kind", "slot"]);
-const C308 = w.literal("setting");
-const C309 = new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
-const C310 = new Set(["label", "domain", "default"]);
-const C311 = w.literal("bool");
-const C312 = new Set(["min", "max", "step", "atLeast"]);
-const C313 = w.oneOf("effects", "theme");
-const C314 = new Set([
+const C278 = w.oneOf("1x", "5x", "10x", "20x");
+const C279 = w.oneOf("native", "tmux", "juiced", "web");
+const C280 = w.oneOf("docked", "inset");
+const C281 = new Set(["kind", "value", "default"]);
+const C282 = w.literal("literal");
+const C283 = new Set(["kind", "path", "type", "default"]);
+const C284 = w.oneOf("string", "number", "boolean");
+const C285 = new Set(["kind", "name", "default"]);
+const C286 = w.literal("env");
+const C287 = new Set(["kind", "path", "readMode", "parse", "cache", "default"]);
+const C288 = new Set(["checkout"]);
+const C289 = w.oneOf("whole", "first-line");
+const C290 = new Set(["text"]);
+const C291 = w.literal(true);
+const C292 = new Set(["regex"]);
+const C293 = new Set(["json"]);
+const C294 = new Set(["ttl"]);
+const C295 = new Set(["watch_file"]);
+const C296 = new Set(["depends_on"]);
+const C297 = new Set(["key"]);
+const C298 = new Set(["never"]);
+const C299 = new Set(["kind", "command", "env", "parse", "cache", "default"]);
+const C300 = w.literal("shell");
+const C301 = new Set(["kind", "template", "type", "default"]);
+const C302 = w.literal("template");
+const C303 = new Set(["kind", "layout", "default"]);
+const C304 = w.literal("time");
+const C305 = new Set(["kind", "key", "default", "within"]);
+const C306 = w.literal("state");
+const C307 = new Set(["variable", "key", "member"]);
+const C308 = new Set(["kind", "reason", "definition"]);
+const C309 = w.literal("dropped");
+const C310 = new Set(["kind", "storage"]);
+const C311 = w.literal("source");
+const C312 = new Set(["kind", "slot"]);
+const C313 = w.literal("setting");
+const C314 = new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
+const C315 = new Set(["label", "domain", "default"]);
+const C316 = w.literal("bool");
+const C317 = new Set(["min", "max", "step", "atLeast"]);
+const C318 = w.oneOf("effects", "theme");
+const C319 = new Set([
   "template",
   "description",
   "group",
@@ -1267,7 +1291,7 @@ const C314 = new Set([
   "settings",
   "partials",
 ]);
-const C315 = w.oneOf(
+const C320 = w.oneOf(
   "location",
   "git",
   "model-context",
@@ -1275,11 +1299,11 @@ const C315 = w.oneOf(
   "activity",
   "session-tools",
 );
-const C316 = w.oneOf("auto", "fill");
-const C317 = w.oneOf("left", "center", "right");
-const C318 = w.oneOf("middle", "left", "right");
-const C319 = new Set(["rows", "when", "distribution"]);
-const C320 = new Set([
+const C321 = w.oneOf("auto", "fill");
+const C322 = w.oneOf("left", "center", "right");
+const C323 = w.oneOf("middle", "left", "right");
+const C324 = new Set(["rows", "when", "distribution"]);
+const C325 = new Set([
   "kind",
   "direction",
   "children",
@@ -1287,16 +1311,16 @@ const C320 = new Set([
   "distribution",
   "unit",
 ]);
-const C321 = w.literal("container");
-const C322 = w.oneOf("vertical", "horizontal");
-const C323 = w.oneOf(
+const C326 = w.literal("container");
+const C327 = w.oneOf("vertical", "horizontal");
+const C328 = w.oneOf(
   "van-der-corput",
   "golden-angle",
   "ends-interleaved",
   "monotonic",
   "uniform",
 );
-const C324 = new Set([
+const C329 = new Set([
   "kind",
   "name",
   "id",
@@ -1308,10 +1332,10 @@ const C324 = new Set([
   "drafts",
   "insertedBy",
 ]);
-const C325 = w.literal("segment");
-const C326 = new Set(["ref", "body", "placement"]);
-const C327 = w.oneOf("drop", "above");
-const C328 = new Set([
+const C330 = w.literal("segment");
+const C331 = new Set(["ref", "body", "placement"]);
+const C332 = w.oneOf("drop", "above");
+const C333 = new Set([
   "variable",
   "preset",
   "id",
@@ -1320,16 +1344,16 @@ const C328 = new Set([
   "key",
   "beneath",
 ]);
-const C329 = new Set(["file", "entry"]);
-const C330 = new Set(["set", "to", "on", "unavailable"]);
-const C331 = new Set(["set", "from", "on", "unavailable"]);
-const C332 = new Set(["set", "min", "max", "by", "on", "unavailable"]);
-const C333 = new Set(["set", "int", "on", "unavailable"]);
-const C334 = new Set(["set", "toggleMember", "on", "unavailable"]);
-const C335 = new Set(["set", "cycle", "on", "unavailable"]);
-const C336 = new Set(["persist", "to", "layer", "on", "unavailable"]);
-const C337 = new Set(["persist", "from", "layer", "on", "unavailable"]);
-const C338 = new Set([
+const C334 = new Set(["file", "entry"]);
+const C335 = new Set(["set", "to", "on", "unavailable"]);
+const C336 = new Set(["set", "from", "on", "unavailable"]);
+const C337 = new Set(["set", "min", "max", "by", "on", "unavailable"]);
+const C338 = new Set(["set", "int", "on", "unavailable"]);
+const C339 = new Set(["set", "toggleMember", "on", "unavailable"]);
+const C340 = new Set(["set", "cycle", "on", "unavailable"]);
+const C341 = new Set(["persist", "to", "layer", "on", "unavailable"]);
+const C342 = new Set(["persist", "from", "layer", "on", "unavailable"]);
+const C343 = new Set([
   "persist",
   "min",
   "max",
@@ -1338,15 +1362,15 @@ const C338 = new Set([
   "on",
   "unavailable",
 ]);
-const C339 = new Set(["persist", "cycle", "layer", "on", "unavailable"]);
-const C340 = new Set([
+const C344 = new Set(["persist", "cycle", "layer", "on", "unavailable"]);
+const C345 = new Set([
   "persist",
   "removeSegment",
   "layer",
   "on",
   "unavailable",
 ]);
-const C341 = new Set([
+const C346 = new Set([
   "persist",
   "insertSegment",
   "anchor",
@@ -1355,7 +1379,7 @@ const C341 = new Set([
   "on",
   "unavailable",
 ]);
-const C342 = new Set([
+const C347 = new Set([
   "persist",
   "insertSegmentFrom",
   "anchor",
@@ -1364,70 +1388,72 @@ const C342 = new Set([
   "on",
   "unavailable",
 ]);
-const C343 = new Set(["copy", "on", "unavailable"]);
-const C344 = new Set(["open", "on", "unavailable"]);
-const C345 = new Set(["reset", "layer", "on", "unavailable"]);
-const C346 = new Set(["undo", "on", "unavailable"]);
-const C347 = new Set(["redo", "on", "unavailable"]);
-const C348 = new Set(["back", "on", "unavailable"]);
-const C349 = new Set(["rewind", "on", "unavailable"]);
-const C350 = new Set(["save", "layer", "on", "unavailable"]);
-const C351 = w.oneOf("user", "project", "local", "ask");
-const C352 = new Set(["preset", "layer", "on", "unavailable"]);
-const C353 = w.literal("save");
-const C354 = new Set(["preset", "name", "layer", "on", "unavailable"]);
-const C355 = w.literal("delete");
-const C356 = new Set(["themeDefault", "layer", "on", "unavailable"]);
-const C357 = new Set(["slash", "on", "unavailable"]);
-const C358 = new Set(["run", "env", "refreshes", "cwd", "on", "unavailable"]);
-const C359 = new Set(["do", "on", "unavailable"]);
-const C360 = new Set(["none"]);
-const C361 = new Set([
+const C348 = new Set(["copy", "on", "unavailable"]);
+const C349 = new Set(["open", "on", "unavailable"]);
+const C350 = new Set(["reset", "layer", "on", "unavailable"]);
+const C351 = new Set(["undo", "on", "unavailable"]);
+const C352 = new Set(["redo", "on", "unavailable"]);
+const C353 = new Set(["back", "on", "unavailable"]);
+const C354 = new Set(["rewind", "on", "unavailable"]);
+const C355 = new Set(["save", "layer", "on", "unavailable"]);
+const C356 = w.oneOf("user", "project", "local", "ask");
+const C357 = new Set(["preset", "layer", "on", "unavailable"]);
+const C358 = w.literal("save");
+const C359 = new Set(["preset", "name", "layer", "on", "unavailable"]);
+const C360 = w.literal("delete");
+const C361 = new Set(["themeDefault", "layer", "on", "unavailable"]);
+const C362 = new Set(["slash", "on", "unavailable"]);
+const C363 = new Set(["run", "env", "refreshes", "cwd", "on", "unavailable"]);
+const C364 = new Set(["do", "on", "unavailable"]);
+const C365 = new Set(["none"]);
+const C366 = new Set([
   "hueShift",
   "chromaScale",
   "lightnessScale",
   "lightnessShift",
 ]);
-const C362 = new Set(["root", "globals"]);
-const C363 = new Set(["style", "variation", "shade"]);
-const C364 = new Set(["kind", "store", "key", "value"]);
-const C365 = w.literal("put");
-const C366 = w.literal("session-state");
-const C367 = w.literal("settings-history");
-const C368 = new Set(["kind", "store", "key", "value", "was"]);
-const C369 = new Set(["level", "line"]);
-const C370 = w.oneOf("info", "warn", "error");
-const C371 = new Set([
+const C367 = new Set(["root", "globals"]);
+const C368 = new Set(["style", "variation", "shade"]);
+const C369 = new Set(["kind", "store", "key", "value"]);
+const C370 = w.literal("put");
+const C371 = w.literal("session-state");
+const C372 = w.literal("settings-history");
+const C373 = w.literal("navigation");
+const C374 = w.literal("edit");
+const C375 = new Set(["kind", "store", "key", "value", "was"]);
+const C376 = new Set(["level", "line"]);
+const C377 = w.oneOf("info", "warn", "error");
+const C378 = new Set([
   "sources",
   "managedFolders",
   "lanes",
   "configs",
   "configSelections",
 ]);
-const C372 = new Set(["kind", "source", "folder"]);
-const C373 = w.literal("plugin");
-const C374 = new Set(["kind", "run"]);
-const C375 = new Set(["digest", "identity"]);
-const C376 = new Set(["read", "parse", "refresh"]);
-const C377 = new Set(["kind", "command", "cwd", "env"]);
-const C378 = new Set(["kind", "path", "readMode"]);
-const C379 = new Set(["kind", "pattern"]);
-const C380 = w.literal("regex");
-const C381 = w.literal("json");
-const C382 = new Set(["kind", "durationMs"]);
-const C383 = w.literal("ttl");
-const C384 = new Set(["kind", "path"]);
-const C385 = w.literal("watch_file");
-const C386 = new Set(["kind", "hash"]);
-const C387 = w.literal("key");
-const C388 = w.literal("never");
-const C389 = new Set(["kind", "name"]);
-const C390 = new Set(["lane"]);
-const C391 = w.oneOf("statusline", "pane");
-const C392 = new Set(["lane", "windowPlacement"]);
-const C393 = w.literal("window");
-const C394 = new Set(["origin", "digest"]);
-const C395 = new Set([
+const C379 = new Set(["kind", "source", "folder"]);
+const C380 = w.literal("plugin");
+const C381 = new Set(["kind", "run"]);
+const C382 = new Set(["digest", "identity"]);
+const C383 = new Set(["read", "parse", "refresh"]);
+const C384 = new Set(["kind", "command", "cwd", "env"]);
+const C385 = new Set(["kind", "path", "readMode"]);
+const C386 = new Set(["kind", "pattern"]);
+const C387 = w.literal("regex");
+const C388 = w.literal("json");
+const C389 = new Set(["kind", "durationMs"]);
+const C390 = w.literal("ttl");
+const C391 = new Set(["kind", "path"]);
+const C392 = w.literal("watch_file");
+const C393 = new Set(["kind", "hash"]);
+const C394 = w.literal("key");
+const C395 = w.literal("never");
+const C396 = new Set(["kind", "name"]);
+const C397 = new Set(["lane"]);
+const C398 = w.oneOf("statusline", "pane");
+const C399 = new Set(["lane", "windowPlacement"]);
+const C400 = w.literal("window");
+const C401 = new Set(["origin", "digest"]);
+const C402 = new Set([
   "frames",
   "kind",
   "record",
@@ -1440,28 +1466,30 @@ const C395 = new Set([
   "secondary",
   "subscriptions",
 ]);
-const C396 = w.literal("threw");
-const C397 = new Set(["stage", "failure"]);
-const C398 = w.oneOf(
+const C403 = w.literal("threw");
+const C404 = new Set(["stage", "failure"]);
+const C405 = w.oneOf(
   "session-config",
   "subscriptions",
   "wake",
   "session-state",
   "settings-history",
+  "navigation",
+  "edit",
   "release-subscriptions",
 );
-const C399 = new Set(["kind", "n", "failure"]);
-const C400 = w.literal("rejected");
-const C401 = new Set(["kind", "n", "usage"]);
-const C402 = new Set(["rss", "heapTotal"]);
-const C403 = new Set(["kind", "n", "chunk"]);
-const C404 = w.literal("heap-chunk");
-const C405 = new Set(["kind", "n", "taken"]);
-const C406 = new Set(["kind", "input", "result"]);
-const C407 = w.literal("built");
-const C408 = new Set(["kind", "input", "output"]);
-const C409 = w.literal("turn");
-const C410 = new Set([
+const C406 = new Set(["kind", "n", "failure"]);
+const C407 = w.literal("rejected");
+const C408 = new Set(["kind", "n", "usage"]);
+const C409 = new Set(["rss", "heapTotal"]);
+const C410 = new Set(["kind", "n", "chunk"]);
+const C411 = w.literal("heap-chunk");
+const C412 = new Set(["kind", "n", "taken"]);
+const C413 = new Set(["kind", "input", "result"]);
+const C414 = w.literal("built");
+const C415 = new Set(["kind", "input", "output"]);
+const C416 = w.literal("turn");
+const C417 = new Set([
   "record",
   "effects",
   "kind",
@@ -1472,7 +1500,7 @@ const C410 = new Set([
   "diagnostics",
   "frames",
 ]);
-const C411 = new Set([
+const C418 = new Set([
   "record",
   "effects",
   "kind",
@@ -1484,8 +1512,8 @@ const C411 = new Set([
   "diagnostics",
   "frames",
 ]);
-const C412 = new Set(["kind", "turns"]);
-const C413 = w.literal("end");
+const C419 = new Set(["kind", "turns"]);
+const C420 = w.literal("end");
 
 function read_readonly_string(v: unknown) {
   return w.list(v, w.string);
@@ -3347,12 +3375,80 @@ function read_SessionHistory_null(v: unknown) {
   if (v === null) return null;
   return read_SessionHistory(v);
 }
+function read_ViewValue(v: unknown): ViewValue {
+  const o = w.closedFields(v, C194);
+  return {
+    key: w.field(o, "key", w.string),
+    value: w.field(o, "value", w.string),
+  };
+}
+function read_readonly_ViewValue(v: unknown) {
+  return w.list(v, read_ViewValue);
+}
+function read_StoredVisit(v: unknown): StoredVisit {
+  const o = w.closedFields(v, C193);
+  return {
+    from: w.field(o, "from", read_readonly_ViewValue),
+    to: w.field(o, "to", read_readonly_ViewValue),
+  };
+}
+function read_readonly_StoredVisit(v: unknown) {
+  return w.list(v, read_StoredVisit);
+}
+function read_StoredNavigation(v: unknown): StoredNavigation {
+  const o = w.closedFields(v, C192);
+  return {
+    visits: w.field(o, "visits", read_readonly_StoredVisit),
+    cursor: w.field(o, "cursor", w.number),
+  };
+}
+function read_StoredNavigation_null(v: unknown) {
+  if (v === null) return null;
+  return read_StoredNavigation(v);
+}
+function read_EditWrite(v: unknown): EditWrite {
+  const o = w.closedFields(v, C194);
+  return {
+    key: w.field(o, "key", w.string),
+    value: w.field(o, "value", read_string_null),
+  };
+}
+function read_readonly_EditWrite(v: unknown) {
+  return w.list(v, read_EditWrite);
+}
+function read_EditFile(v: unknown): EditFile {
+  const o = w.closedFields(v, C196);
+  return {
+    path: w.field(o, "path", w.string),
+    text: w.field(o, "text", read_string_null),
+  };
+}
+function read_readonly_EditFile(v: unknown) {
+  return w.list(v, read_EditFile);
+}
+function read_StoredEdit(v: unknown): StoredEdit {
+  const o = w.closedFields(v, C195);
+  return {
+    origin: w.field(o, "origin", read_RenderOrigin),
+    base: w.field(o, "base", read_ConfigSnapshot),
+    writes: w.field(o, "writes", read_readonly_EditWrite),
+    files: w.field(o, "files", read_readonly_EditFile),
+    history: w.field(o, "history", read_SessionHistory),
+    navigation: w.field(o, "navigation", read_StoredNavigation_null),
+  };
+}
+function read_StoredEdit_null(v: unknown) {
+  if (v === null) return null;
+  return read_StoredEdit(v);
+}
 function read_StoredSession(v: unknown): StoredSession {
   const o = w.closedFields(v, C180);
   return {
     picks: w.field(o, "picks", read_SessionPicks_null),
     config: w.field(o, "config", read_string_null),
     history: w.field(o, "history", read_SessionHistory_null),
+    navigation: w.field(o, "navigation", read_StoredNavigation_null),
+    edit: w.field(o, "edit", read_StoredEdit_null),
   };
 }
 function read_HandedSession(v: unknown): HandedSession {
@@ -3388,16 +3484,16 @@ function read_readonly_kind_input_readonly_n_number_re(v: unknown) {
   };
 }
 function read_readonly_kind_ping_readonly_n_number(v: unknown) {
-  const o = w.closedFields(v, C192);
+  const o = w.closedFields(v, C197);
   return {
-    kind: w.field(o, "kind", C193),
+    kind: w.field(o, "kind", C198),
     n: w.field(o, "n", w.number),
   };
 }
 function read_readonly_kind_heap_snapshot_readonly_n_n(v: unknown) {
-  const o = w.closedFields(v, C192);
+  const o = w.closedFields(v, C197);
   return {
-    kind: w.field(o, "kind", C194),
+    kind: w.field(o, "kind", C199),
     n: w.field(o, "n", w.number),
   };
 }
@@ -3419,19 +3515,19 @@ export const readHostLine: Read<HostLine> = read_HostLine;
 function read_readonly_kind_started(v: unknown) {
   const o = w.closedFields(v, C10);
   return {
-    kind: w.field(o, "kind", C195),
+    kind: w.field(o, "kind", C200),
   };
 }
 function read_Failure(v: unknown): Failure {
-  const o = w.closedFields(v, C197);
+  const o = w.closedFields(v, C202);
   return {
-    kind: w.field(o, "kind", C198),
+    kind: w.field(o, "kind", C203),
     message: w.field(o, "message", w.string),
     detail: w.field(o, "detail", w.string),
   };
 }
 function read_readonly_kind_refused_readonly_failure_F(v: unknown) {
-  const o = w.closedFields(v, C196);
+  const o = w.closedFields(v, C201);
   return {
     kind: w.field(o, "kind", C149),
     failure: w.field(o, "failure", read_Failure),
@@ -3445,13 +3541,13 @@ function read_readonly_kind_failed_readonly_message_st(v: unknown) {
   };
 }
 function read_readonly_Attribute(v: unknown) {
-  return w.list(v, C210);
+  return w.list(v, C215);
 }
 function read_Omit_Effect_verb_readonly_verb_copy_open(v: unknown) {
-  const o = w.closedFields(v, C214);
+  const o = w.closedFields(v, C219);
   return {
     args: w.field(o, "args", read_readonly_string),
-    verb: w.field(o, "verb", C215),
+    verb: w.field(o, "verb", C220),
   };
 }
 function read_Readonly_Record_string_string(v: unknown) {
@@ -3461,14 +3557,14 @@ function read_Readonly_Record_string_string(v: unknown) {
   };
 }
 function read_EvaluatedRun(v: unknown): EvaluatedRun {
-  const o = w.closedFields(v, C217);
+  const o = w.closedFields(v, C222);
   return {
     run: w.field(o, "run", read_readonly_string),
     env: w.field(o, "env", read_Readonly_Record_string_string),
   };
 }
 function read_DrawnRun(v: unknown): DrawnRun {
-  const o = w.closedFields(v, C216);
+  const o = w.closedFields(v, C221);
   return {
     kind: w.field(o, "kind", C172),
     session: w.field(o, "session", read_SessionId),
@@ -3493,7 +3589,7 @@ function read_Readonly_Record_string_readonly_DrawnEff(v: unknown) {
   };
 }
 function read_Region(v: unknown): Region {
-  const o = w.closedFields(v, C218);
+  const o = w.closedFields(v, C223);
   return {
     name: w.field(o, "name", w.string),
     gestures: w.field(
@@ -3505,16 +3601,16 @@ function read_Region(v: unknown): Region {
   };
 }
 function read_DrawnAction(v: unknown): DrawnAction {
-  const o = w.closedFields(v, C212);
+  const o = w.closedFields(v, C217);
   return {
-    kind: w.field(o, "kind", C213),
+    kind: w.field(o, "kind", C218),
     effects: w.field(o, "effects", read_readonly_DrawnEffect),
     ...w.optional(o, "description", w.string),
     ...w.optional(o, "region", read_Region),
   };
 }
 function read_DrawnRepoAnswer(v: unknown): DrawnRepoAnswer {
-  const o = w.closedFields(v, C219);
+  const o = w.closedFields(v, C224);
   return {
     kind: w.field(o, "kind", C168),
     session: w.field(o, "session", read_SessionId),
@@ -3523,9 +3619,9 @@ function read_DrawnRepoAnswer(v: unknown): DrawnRepoAnswer {
   };
 }
 function read_readonly_kind_href_readonly_url_string(v: unknown) {
-  const o = w.closedFields(v, C220);
+  const o = w.closedFields(v, C225);
   return {
-    kind: w.field(o, "kind", C221),
+    kind: w.field(o, "kind", C226),
     url: w.field(o, "url", w.string),
   };
 }
@@ -3543,20 +3639,20 @@ function read_DrawnLink_undefined(v: unknown) {
   }
 }
 function read_PublishedRegion(v: unknown): PublishedRegion {
-  const o = w.closedFields(v, C222);
+  const o = w.closedFields(v, C227);
   return {
     name: w.field(o, "name", w.string),
     gestures: w.field(o, "gestures", read_Readonly_Record_string_string),
   };
 }
 function read_Run_DrawnLink(v: unknown) {
-  const o = w.closedFields(v, C209);
+  const o = w.closedFields(v, C214);
   return {
     text: w.field(o, "text", w.string),
     ...w.optional(o, "fg", w.string),
     ...w.optional(o, "bg", w.string),
     ...w.optional(o, "attrs", read_readonly_Attribute),
-    ...w.optional(o, "underline", C211),
+    ...w.optional(o, "underline", C216),
     ...w.optional(o, "underlineColor", w.string),
     ...w.optional(o, "link", read_DrawnLink_undefined),
     ...w.optional(o, "region", read_PublishedRegion),
@@ -3566,9 +3662,9 @@ function read_readonly_Run_DrawnLink(v: unknown) {
   return w.list(v, read_Run_DrawnLink);
 }
 function read_Row_DrawnLink(v: unknown) {
-  const o = w.closedFields(v, C207);
+  const o = w.closedFields(v, C212);
   return {
-    kind: w.field(o, "kind", C208),
+    kind: w.field(o, "kind", C213),
     runs: w.field(o, "runs", read_readonly_Run_DrawnLink),
   };
 }
@@ -3576,12 +3672,12 @@ function read_readonly_Row_DrawnLink(v: unknown) {
   return w.list(v, read_Row_DrawnLink);
 }
 function read_WireFrame(v: unknown): WireFrame {
-  const o = w.closedFields(v, C205);
+  const o = w.closedFields(v, C210);
   return {
     pending: w.field(o, "pending", read_readonly_string),
-    depth: w.field(o, "depth", C206),
+    depth: w.field(o, "depth", C211),
     rows: w.field(o, "rows", read_readonly_Row_DrawnLink),
-    motion: w.field(o, "motion", C223),
+    motion: w.field(o, "motion", C228),
     nextChange: w.field(o, "nextChange", read_number_null),
   };
 }
@@ -3590,9 +3686,9 @@ function read_WireFrame_null(v: unknown) {
   return read_WireFrame(v);
 }
 function read_readonly_kind_drawn_readonly_receipt_Eff(v: unknown) {
-  const o = w.closedFields(v, C203);
+  const o = w.closedFields(v, C208);
   return {
-    kind: w.field(o, "kind", C204),
+    kind: w.field(o, "kind", C209),
     receipt: w.field(o, "receipt", read_EffectId),
     bar: w.field(o, "bar", read_WireFrame),
     handoff: w.field(o, "handoff", read_WireFrame_null),
@@ -3610,7 +3706,7 @@ function read_FeedFrame_WireFrame(v: unknown) {
   }
 }
 function read_PushedFrame(v: unknown): PushedFrame {
-  const o = w.closedFields(v, C202);
+  const o = w.closedFields(v, C207);
   return {
     session: w.field(o, "session", read_SessionId),
     frame: w.field(o, "frame", read_FeedFrame_WireFrame),
@@ -3636,24 +3732,24 @@ function read_UnknownEffect(v: unknown): UnknownEffect {
   };
 }
 function read_readonly_kind_settled_readonly_seq_numbe(v: unknown) {
-  const o = w.closedFields(v, C228);
+  const o = w.closedFields(v, C233);
   return {
-    kind: w.field(o, "kind", C229),
+    kind: w.field(o, "kind", C234),
     seq: w.field(o, "seq", w.number),
   };
 }
 function read_readonly_kind_owed_readonly_seq_number_r(v: unknown) {
-  const o = w.closedFields(v, C230);
+  const o = w.closedFields(v, C235);
   return {
-    kind: w.field(o, "kind", C231),
+    kind: w.field(o, "kind", C236),
     seq: w.field(o, "seq", w.number),
     names: w.field(o, "names", read_readonly_string),
   };
 }
 function read_readonly_kind_stalled_readonly_seq_numbe(v: unknown) {
-  const o = w.closedFields(v, C232);
+  const o = w.closedFields(v, C237);
   return {
-    kind: w.field(o, "kind", C233),
+    kind: w.field(o, "kind", C238),
     seq: w.field(o, "seq", w.number),
     names: w.field(o, "names", read_readonly_string),
     reason: w.field(o, "reason", w.string),
@@ -3672,7 +3768,7 @@ function read_Awaiting(v: unknown): Awaiting {
   }
 }
 function read_FailedSource(v: unknown): FailedSource {
-  const o = w.closedFields(v, C235);
+  const o = w.closedFields(v, C240);
   return {
     name: w.field(o, "name", w.string),
     failedAt: w.field(o, "failedAt", C59),
@@ -3683,19 +3779,19 @@ function read_readonly_FailedSource(v: unknown) {
   return w.list(v, read_FailedSource);
 }
 function read_Trouble(v: unknown): Trouble {
-  const o = w.closedFields(v, C234);
+  const o = w.closedFields(v, C239);
   return {
     faults: w.field(o, "faults", w.string),
     failedSources: w.field(o, "failedSources", read_readonly_FailedSource),
   };
 }
 function read_Present(v: unknown): Present {
-  const o = w.closedFields(v, C225);
+  const o = w.closedFields(v, C230);
   return {
-    kind: w.field(o, "kind", C226),
+    kind: w.field(o, "kind", C231),
     id: w.field(o, "id", read_EffectId),
     session: w.field(o, "session", read_SessionId),
-    surface: w.field(o, "surface", C227),
+    surface: w.field(o, "surface", C232),
     request: w.field(o, "request", read_RequestId),
     frame: w.field(o, "frame", read_WireFrame),
     ...w.optional(o, "displayedEvents", read_readonly_DaemonEvent),
@@ -3704,7 +3800,7 @@ function read_Present(v: unknown): Present {
   };
 }
 function read_ChangeTarget(v: unknown): ChangeTarget {
-  const o = w.closedFields(v, C238);
+  const o = w.closedFields(v, C243);
   return {
     kind: w.field(o, "kind", C184),
     origin: w.field(o, "origin", read_RenderOrigin),
@@ -3712,9 +3808,9 @@ function read_ChangeTarget(v: unknown): ChangeTarget {
   };
 }
 function read_ConfigChange(v: unknown): ConfigChange {
-  const o = w.closedFields(v, C236);
+  const o = w.closedFields(v, C241);
   return {
-    kind: w.field(o, "kind", C237),
+    kind: w.field(o, "kind", C242),
     id: w.field(o, "id", read_EffectId),
     session: w.field(o, "session", read_SessionId),
     target: w.field(o, "target", read_ChangeTarget),
@@ -3722,19 +3818,19 @@ function read_ConfigChange(v: unknown): ConfigChange {
   };
 }
 function read_readonly_id_EffectId_readonly_kind_copy_(v: unknown) {
-  const o = w.closedFields(v, C239);
+  const o = w.closedFields(v, C244);
   return {
     id: w.field(o, "id", read_EffectId),
-    kind: w.field(o, "kind", C240),
+    kind: w.field(o, "kind", C245),
     session: w.field(o, "session", read_SessionId_null),
     text: w.field(o, "text", w.string),
   };
 }
 function read_readonly_id_EffectId_readonly_kind_open_(v: unknown) {
-  const o = w.closedFields(v, C241);
+  const o = w.closedFields(v, C246);
   return {
     id: w.field(o, "id", read_EffectId),
-    kind: w.field(o, "kind", C242),
+    kind: w.field(o, "kind", C247),
     session: w.field(o, "session", read_SessionId_null),
     target: w.field(o, "target", w.string),
   };
@@ -3743,17 +3839,17 @@ function read_SlashLine(v: unknown): SlashLine {
   return BRANDS.SlashLine(v);
 }
 function read_readonly_id_EffectId_readonly_kind_type_(v: unknown) {
-  const o = w.closedFields(v, C243);
+  const o = w.closedFields(v, C248);
   return {
     id: w.field(o, "id", read_EffectId),
-    kind: w.field(o, "kind", C244),
+    kind: w.field(o, "kind", C249),
     session: w.field(o, "session", read_SessionId),
     pane: w.field(o, "pane", read_TmuxHint),
     line: w.field(o, "line", read_SlashLine),
   };
 }
 function read_RunRefresh(v: unknown): RunRefresh {
-  const o = w.closedFields(v, C246);
+  const o = w.closedFields(v, C251);
   return {
     name: w.field(o, "name", w.string),
     folder: w.field(o, "folder", w.string),
@@ -3763,7 +3859,7 @@ function read_readonly_RunRefresh(v: unknown) {
   return w.list(v, read_RunRefresh);
 }
 function read_readonly_id_EffectId_readonly_kind_run_r(v: unknown) {
-  const o = w.closedFields(v, C245);
+  const o = w.closedFields(v, C250);
   return {
     id: w.field(o, "id", read_EffectId),
     kind: w.field(o, "kind", C172),
@@ -3776,10 +3872,10 @@ function read_readonly_id_EffectId_readonly_kind_run_r(v: unknown) {
   };
 }
 function read_readonly_id_EffectId_readonly_kind_appro(v: unknown) {
-  const o = w.closedFields(v, C247);
+  const o = w.closedFields(v, C252);
   return {
     id: w.field(o, "id", read_EffectId),
-    kind: w.field(o, "kind", C248),
+    kind: w.field(o, "kind", C253),
     session: w.field(o, "session", read_SessionId),
     origin: w.field(o, "origin", read_RenderOrigin),
     dir: w.field(o, "dir", w.string),
@@ -3810,7 +3906,7 @@ function read_readonly_Effect(v: unknown) {
   return w.list(v, read_Effect);
 }
 function read_RenderCacheStats(v: unknown): RenderCacheStats {
-  const o = w.closedFields(v, C251);
+  const o = w.closedFields(v, C256);
   return {
     size: w.field(o, "size", w.number),
     referenced: w.field(o, "referenced", w.number),
@@ -3826,21 +3922,21 @@ function read_RenderCacheStats(v: unknown): RenderCacheStats {
   };
 }
 function read_readonly_sessions_number_readonly_effect(v: unknown) {
-  const o = w.closedFields(v, C252);
+  const o = w.closedFields(v, C257);
   return {
     sessions: w.field(o, "sessions", w.number),
     effects: w.field(o, "effects", w.number),
   };
 }
 function read_MenuIdleStats(v: unknown): MenuIdleStats {
-  const o = w.closedFields(v, C253);
+  const o = w.closedFields(v, C258);
   return {
     sessions: w.field(o, "sessions", w.number),
     armed: w.field(o, "armed", w.number),
   };
 }
 function read_readonly_parked_number_readonly_presents(v: unknown) {
-  const o = w.closedFields(v, C254);
+  const o = w.closedFields(v, C259);
   return {
     parked: w.field(o, "parked", w.number),
     presents: w.field(o, "presents", w.number),
@@ -3848,7 +3944,7 @@ function read_readonly_parked_number_readonly_presents(v: unknown) {
   };
 }
 function read_readonly_sessions_number_readonly_observ(v: unknown) {
-  const o = w.closedFields(v, C255);
+  const o = w.closedFields(v, C260);
   return {
     sessions: w.field(o, "sessions", w.number),
     observers: w.field(o, "observers", w.number),
@@ -3856,7 +3952,7 @@ function read_readonly_sessions_number_readonly_observ(v: unknown) {
   };
 }
 function read_RendererStats(v: unknown): RendererStats {
-  const o = w.closedFields(v, C250);
+  const o = w.closedFields(v, C255);
   return {
     renderCache: w.field(o, "renderCache", read_RenderCacheStats),
     effectCache: w.field(
@@ -3879,7 +3975,7 @@ function read_RendererStats(v: unknown): RendererStats {
   };
 }
 function read_readonly_kind_stats_readonly_stats_Rende(v: unknown) {
-  const o = w.closedFields(v, C249);
+  const o = w.closedFields(v, C254);
   return {
     kind: w.field(o, "kind", C11),
     stats: w.field(o, "stats", read_RendererStats),
@@ -3887,7 +3983,7 @@ function read_readonly_kind_stats_readonly_stats_Rende(v: unknown) {
 }
 function read_input_file_literal_env_shell_template_ti(v: unknown) {
   if (v === null) return null;
-  if (typeof v === "string") return C260(v);
+  if (typeof v === "string") return C265(v);
   return w.unread(
     `expected "input" | "file" | "literal" | "env" | "shell" | "template" | "time" | "state" | "dropped" | "source" | "setting" | null, found ${JSON.stringify(v)?.slice(0, 80)}`,
   );
@@ -3901,7 +3997,7 @@ function read_VarValue(v: unknown): VarValue {
   );
 }
 function read_readonly_timestampMs_number_readonly_mes_2(v: unknown) {
-  const o = w.closedFields(v, C262);
+  const o = w.closedFields(v, C267);
   return {
     timestampMs: w.field(o, "timestampMs", w.number),
     message: w.field(o, "message", w.string),
@@ -3912,11 +4008,11 @@ function read_readonly_timestampMs_number_readonly_mes(v: unknown) {
   return read_readonly_timestampMs_number_readonly_mes_2(v);
 }
 function read_VarSnapshot(v: unknown): VarSnapshot {
-  const o = w.closedFields(v, C259);
+  const o = w.closedFields(v, C264);
   return {
     name: w.field(o, "name", w.string),
     source: w.field(o, "source", read_input_file_literal_env_shell_template_ti),
-    type: w.field(o, "type", C261),
+    type: w.field(o, "type", C266),
     value: w.field(o, "value", read_VarValue),
     lastError: w.field(
       o,
@@ -3930,14 +4026,14 @@ function read_readonly_VarSnapshot(v: unknown) {
   return w.list(v, read_VarSnapshot);
 }
 function read_readonly_what_vars_readonly_vars_readonl(v: unknown) {
-  const o = w.closedFields(v, C257);
+  const o = w.closedFields(v, C262);
   return {
-    what: w.field(o, "what", C258),
+    what: w.field(o, "what", C263),
     vars: w.field(o, "vars", read_readonly_VarSnapshot),
   };
 }
 function read_PlacementSnapshot(v: unknown): PlacementSnapshot {
-  const o = w.closedFields(v, C266);
+  const o = w.closedFields(v, C271);
   return {
     id: w.field(o, "id", w.string),
     lastRender: w.field(o, "lastRender", read_string_null),
@@ -3947,7 +4043,7 @@ function read_readonly_PlacementSnapshot(v: unknown) {
   return w.list(v, read_PlacementSnapshot);
 }
 function read_SegmentSnapshot(v: unknown): SegmentSnapshot {
-  const o = w.closedFields(v, C265);
+  const o = w.closedFields(v, C270);
   return {
     name: w.field(o, "name", w.string),
     description: w.field(o, "description", read_string_null),
@@ -3960,30 +4056,30 @@ function read_readonly_SegmentSnapshot(v: unknown) {
   return w.list(v, read_SegmentSnapshot);
 }
 function read_readonly_what_segments_readonly_segments(v: unknown) {
-  const o = w.closedFields(v, C263);
+  const o = w.closedFields(v, C268);
   return {
-    what: w.field(o, "what", C264),
+    what: w.field(o, "what", C269),
     segments: w.field(o, "segments", read_readonly_SegmentSnapshot),
   };
 }
 function read_GlobalsOf_readonly_palette_SelectionRow_(v: unknown) {
-  const o = w.closedFields(v, C269);
+  const o = w.closedFields(v, C274);
   return {
     ...w.optional(o, "palette", w.string),
     ...w.optional(o, "preset", w.string),
     ...w.optional(o, "style", w.string),
     ...w.optional(o, "effect", w.string),
-    ...w.optional(o, "endcaps", C270),
-    ...w.optional(o, "variation", C271),
-    ...w.optional(o, "shade", C272),
+    ...w.optional(o, "endcaps", C275),
+    ...w.optional(o, "variation", C276),
+    ...w.optional(o, "shade", C277),
     ...w.optional(o, "transitions", w.boolean),
-    ...w.optional(o, "animationSpeed", C273),
+    ...w.optional(o, "animationSpeed", C278),
     ...w.optional(o, "autoWrap", w.boolean),
     ...w.optional(o, "padding", w.number),
     ...w.optional(o, "menuTimeout", w.number),
-    ...w.optional(o, "renderer", C274),
-    ...w.optional(o, "windowPlacement", C275),
-    ...w.optional(o, "colorCompatibility", C206),
+    ...w.optional(o, "renderer", C279),
+    ...w.optional(o, "windowPlacement", C280),
+    ...w.optional(o, "colorCompatibility", C211),
     ...w.optional(o, "default_empty_value", w.string),
     ...w.optional(o, "default_separator", w.string),
     ...w.optional(o, "menuGlyph", w.string),
@@ -3998,9 +4094,9 @@ function read_string_number_boolean(v: unknown) {
   );
 }
 function read_LiteralVarDecl(v: unknown): LiteralVarDecl {
-  const o = w.closedFields(v, C276);
+  const o = w.closedFields(v, C281);
   return {
-    kind: w.field(o, "kind", C277),
+    kind: w.field(o, "kind", C282),
     value: w.field(o, "value", read_string_number_boolean),
     ...w.optional(o, "default", w.string),
   };
@@ -4014,18 +4110,18 @@ function read_string_number_boolean_undefined(v: unknown) {
   );
 }
 function read_InputVarDecl(v: unknown): InputVarDecl {
-  const o = w.closedFields(v, C278);
+  const o = w.closedFields(v, C283);
   return {
     kind: w.field(o, "kind", C7),
     path: w.field(o, "path", w.string),
-    ...w.optional(o, "type", C279),
+    ...w.optional(o, "type", C284),
     ...w.optional(o, "default", read_string_number_boolean_undefined),
   };
 }
 function read_EnvVarDecl(v: unknown): EnvVarDecl {
-  const o = w.closedFields(v, C280);
+  const o = w.closedFields(v, C285);
   return {
-    kind: w.field(o, "kind", C281),
+    kind: w.field(o, "kind", C286),
     name: w.field(o, "name", w.string),
     ...w.optional(o, "default", w.string),
   };
@@ -4034,7 +4130,7 @@ function read_CheckoutPath(v: unknown): CheckoutPath {
   return BRANDS.CheckoutPath(v);
 }
 function read_readonly_checkout_CheckoutPath(v: unknown) {
-  const o = w.closedFields(v, C283);
+  const o = w.closedFields(v, C288);
   return {
     checkout: w.field(o, "checkout", read_CheckoutPath),
   };
@@ -4044,21 +4140,21 @@ function read_SourcePath(v: unknown): SourcePath {
   return read_readonly_checkout_CheckoutPath(v);
 }
 function read_readonly_text_true(v: unknown) {
-  const o = w.closedFields(v, C285);
+  const o = w.closedFields(v, C290);
   return {
-    text: w.field(o, "text", C286),
+    text: w.field(o, "text", C291),
   };
 }
 function read_readonly_regex_string(v: unknown) {
-  const o = w.closedFields(v, C287);
+  const o = w.closedFields(v, C292);
   return {
     regex: w.field(o, "regex", w.string),
   };
 }
 function read_readonly_json_true(v: unknown) {
-  const o = w.closedFields(v, C288);
+  const o = w.closedFields(v, C293);
   return {
-    json: w.field(o, "json", C286),
+    json: w.field(o, "json", C291),
   };
 }
 function read_ParseDecl_undefined(v: unknown) {
@@ -4069,33 +4165,33 @@ function read_ParseDecl_undefined(v: unknown) {
   )(v);
 }
 function read_TtlCacheDecl(v: unknown): TtlCacheDecl {
-  const o = w.closedFields(v, C289);
+  const o = w.closedFields(v, C294);
   return {
     ttl: w.field(o, "ttl", w.string),
   };
 }
 function read_readonly_watch_file_SourcePath(v: unknown) {
-  const o = w.closedFields(v, C290);
+  const o = w.closedFields(v, C295);
   return {
     watch_file: w.field(o, "watch_file", read_SourcePath),
   };
 }
 function read_readonly_depends_on_readonly_string(v: unknown) {
-  const o = w.closedFields(v, C291);
+  const o = w.closedFields(v, C296);
   return {
     depends_on: w.field(o, "depends_on", read_readonly_string),
   };
 }
 function read_readonly_key_string(v: unknown) {
-  const o = w.closedFields(v, C292);
+  const o = w.closedFields(v, C297);
   return {
     key: w.field(o, "key", w.string),
   };
 }
 function read_readonly_never_true(v: unknown) {
-  const o = w.closedFields(v, C293);
+  const o = w.closedFields(v, C298);
   return {
-    never: w.field(o, "never", C286),
+    never: w.field(o, "never", C291),
   };
 }
 function read_CacheDecl(v: unknown): CacheDecl {
@@ -4115,20 +4211,20 @@ function read_SourceDefault_undefined(v: unknown) {
   return read_readonly_key_string_JsonValue(v);
 }
 function read_FileVarDecl(v: unknown): FileVarDecl {
-  const o = w.closedFields(v, C282);
+  const o = w.closedFields(v, C287);
   return {
     kind: w.field(o, "kind", C188),
     path: w.field(o, "path", read_SourcePath),
-    ...w.optional(o, "readMode", C284),
+    ...w.optional(o, "readMode", C289),
     ...w.optional(o, "parse", read_ParseDecl_undefined),
     cache: w.field(o, "cache", read_CacheDecl),
     ...w.optional(o, "default", read_SourceDefault_undefined),
   };
 }
 function read_ShellVarDecl(v: unknown): ShellVarDecl {
-  const o = w.closedFields(v, C294);
+  const o = w.closedFields(v, C299);
   return {
-    kind: w.field(o, "kind", C295),
+    kind: w.field(o, "kind", C300),
     command: w.field(o, "command", w.string),
     ...w.optional(o, "env", read_readonly_string),
     ...w.optional(o, "parse", read_ParseDecl_undefined),
@@ -4137,24 +4233,24 @@ function read_ShellVarDecl(v: unknown): ShellVarDecl {
   };
 }
 function read_TemplateVarDecl(v: unknown): TemplateVarDecl {
-  const o = w.closedFields(v, C296);
+  const o = w.closedFields(v, C301);
   return {
-    kind: w.field(o, "kind", C297),
+    kind: w.field(o, "kind", C302),
     template: w.field(o, "template", w.string),
-    ...w.optional(o, "type", C279),
+    ...w.optional(o, "type", C284),
     ...w.optional(o, "default", read_string_number_boolean_undefined),
   };
 }
 function read_TimeVarDecl(v: unknown): TimeVarDecl {
-  const o = w.closedFields(v, C298);
+  const o = w.closedFields(v, C303);
   return {
-    kind: w.field(o, "kind", C299),
+    kind: w.field(o, "kind", C304),
     layout: w.field(o, "layout", w.string),
     ...w.optional(o, "default", w.string),
   };
 }
 function read_DisclosureRef(v: unknown): DisclosureRef {
-  const o = w.closedFields(v, C302);
+  const o = w.closedFields(v, C307);
   return {
     variable: w.field(o, "variable", w.string),
     key: w.field(o, "key", w.string),
@@ -4165,39 +4261,39 @@ function read_readonly_DisclosureRef(v: unknown) {
   return w.list(v, read_DisclosureRef);
 }
 function read_StateVarDecl(v: unknown): StateVarDecl {
-  const o = w.closedFields(v, C300);
+  const o = w.closedFields(v, C305);
   return {
-    kind: w.field(o, "kind", C301),
+    kind: w.field(o, "kind", C306),
     key: w.field(o, "key", w.string),
     ...w.optional(o, "default", w.string),
     ...w.optional(o, "within", read_readonly_DisclosureRef),
   };
 }
 function read_DroppedVarDecl(v: unknown): DroppedVarDecl {
-  const o = w.closedFields(v, C303);
+  const o = w.closedFields(v, C308);
   return {
-    kind: w.field(o, "kind", C304),
+    kind: w.field(o, "kind", C309),
     reason: w.field(o, "reason", w.string),
     definition: w.field(o, "definition", w.string),
   };
 }
 function read_SourceVarDecl(v: unknown): SourceVarDecl {
-  const o = w.closedFields(v, C305);
+  const o = w.closedFields(v, C310);
   return {
-    kind: w.field(o, "kind", C306),
+    kind: w.field(o, "kind", C311),
     storage: w.field(o, "storage", w.string),
   };
 }
 function read_readonly_label_string_readonly_domain_bo(v: unknown) {
-  const o = w.closedFields(v, C310);
+  const o = w.closedFields(v, C315);
   return {
     label: w.field(o, "label", w.string),
-    domain: w.field(o, "domain", C311),
+    domain: w.field(o, "domain", C316),
     default: w.field(o, "default", w.boolean),
   };
 }
 function read_readonly_label_string_readonly_domain_re(v: unknown) {
-  const o = w.closedFields(v, C310);
+  const o = w.closedFields(v, C315);
   return {
     label: w.field(o, "label", w.string),
     domain: w.field(o, "domain", read_readonly_string),
@@ -4205,7 +4301,7 @@ function read_readonly_label_string_readonly_domain_re(v: unknown) {
   };
 }
 function read_SettingRange(v: unknown): SettingRange {
-  const o = w.closedFields(v, C312);
+  const o = w.closedFields(v, C317);
   return {
     min: w.field(o, "min", w.number),
     max: w.field(o, "max", w.number),
@@ -4214,7 +4310,7 @@ function read_SettingRange(v: unknown): SettingRange {
   };
 }
 function read_readonly_label_string_readonly_domain_Se(v: unknown) {
-  const o = w.closedFields(v, C310);
+  const o = w.closedFields(v, C315);
   return {
     label: w.field(o, "label", w.string),
     domain: w.field(o, "domain", read_SettingRange),
@@ -4222,10 +4318,10 @@ function read_readonly_label_string_readonly_domain_Se(v: unknown) {
   };
 }
 function read_readonly_label_string_readonly_domain_ef(v: unknown) {
-  const o = w.closedFields(v, C310);
+  const o = w.closedFields(v, C315);
   return {
     label: w.field(o, "label", w.string),
-    domain: w.field(o, "domain", C313),
+    domain: w.field(o, "domain", C318),
     default: w.field(o, "default", w.string),
   };
 }
@@ -4246,7 +4342,7 @@ function read_SettingValue(v: unknown): SettingValue {
   );
 }
 function read_PlacementSlot(v: unknown): PlacementSlot {
-  const o = w.closedFields(v, C309);
+  const o = w.closedFields(v, C314);
   return {
     preset: w.field(o, "preset", w.string),
     id: w.field(o, "id", w.string),
@@ -4257,9 +4353,9 @@ function read_PlacementSlot(v: unknown): PlacementSlot {
   };
 }
 function read_SettingVarDecl(v: unknown): SettingVarDecl {
-  const o = w.closedFields(v, C307);
+  const o = w.closedFields(v, C312);
   return {
-    kind: w.field(o, "kind", C308),
+    kind: w.field(o, "kind", C313),
     slot: w.field(o, "slot", read_PlacementSlot),
   };
 }
@@ -4298,7 +4394,7 @@ function read_Readonly_Record_string_VariableDecl(v: unknown) {
   };
 }
 function read_number_auto_fill_undefined(v: unknown) {
-  if (typeof v === "string") return C316(v);
+  if (typeof v === "string") return C321(v);
   if (typeof v === "number") return w.number(v);
   return w.unread(
     `expected number | "auto" | "fill" | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`,
@@ -4311,14 +4407,14 @@ function read_Readonly_Record_string_SettingDecl(v: unknown) {
   };
 }
 function read_SegmentDecl(v: unknown): SegmentDecl {
-  const o = w.closedFields(v, C314);
+  const o = w.closedFields(v, C319);
   return {
     template: w.field(o, "template", w.string),
     ...w.optional(o, "description", w.string),
-    ...w.optional(o, "group", C315),
+    ...w.optional(o, "group", C320),
     ...w.optional(o, "width", read_number_auto_fill_undefined),
-    ...w.optional(o, "justify", C317),
-    ...w.optional(o, "truncate", C318),
+    ...w.optional(o, "justify", C322),
+    ...w.optional(o, "truncate", C323),
     ...w.optional(o, "bg", w.string),
     ...w.optional(o, "fg", w.string),
     ...w.optional(o, "when", w.string),
@@ -4338,14 +4434,14 @@ function read_readonly_LayoutNode(v: unknown) {
   return w.list(v, read_LayoutNode);
 }
 function read_ContainerNode(v: unknown): ContainerNode {
-  const o = w.closedFields(v, C320);
+  const o = w.closedFields(v, C325);
   return {
-    kind: w.field(o, "kind", C321),
-    direction: w.field(o, "direction", C322),
+    kind: w.field(o, "kind", C326),
+    direction: w.field(o, "direction", C327),
     children: w.field(o, "children", read_readonly_LayoutNode),
     ...w.optional(o, "when", w.string),
-    ...w.optional(o, "distribution", C323),
-    ...w.optional(o, "unit", C286),
+    ...w.optional(o, "distribution", C328),
+    ...w.optional(o, "unit", C291),
   };
 }
 function read_Readonly_Record_string_SettingValue(v: unknown) {
@@ -4355,15 +4451,15 @@ function read_Readonly_Record_string_SettingValue(v: unknown) {
   };
 }
 function read_Opens(v: unknown): Opens {
-  const o = w.closedFields(v, C326);
+  const o = w.closedFields(v, C331);
   return {
     ref: w.field(o, "ref", read_DisclosureRef),
     body: w.field(o, "body", read_ContainerNode),
-    placement: w.field(o, "placement", C327),
+    placement: w.field(o, "placement", C332),
   };
 }
 function read_DraftSlot(v: unknown): DraftSlot {
-  const o = w.closedFields(v, C328);
+  const o = w.closedFields(v, C333);
   return {
     variable: w.field(o, "variable", w.string),
     preset: w.field(o, "preset", w.string),
@@ -4381,16 +4477,16 @@ function read_Readonly_Record_string_DraftSlot(v: unknown) {
   };
 }
 function read_InsertedBy(v: unknown): InsertedBy {
-  const o = w.closedFields(v, C329);
+  const o = w.closedFields(v, C334);
   return {
     file: w.field(o, "file", w.string),
     entry: w.field(o, "entry", w.string),
   };
 }
 function read_SegmentNode(v: unknown): SegmentNode {
-  const o = w.closedFields(v, C324);
+  const o = w.closedFields(v, C329);
   return {
-    kind: w.field(o, "kind", C325),
+    kind: w.field(o, "kind", C330),
     name: w.field(o, "name", w.string),
     ...w.optional(o, "id", w.string),
     ...w.optional(o, "settings", read_Readonly_Record_string_SettingValue),
@@ -4419,15 +4515,15 @@ function read_Readonly_Record_string_LayoutNode(v: unknown) {
   };
 }
 function read_Root(v: unknown): Root {
-  const o = w.closedFields(v, C319);
+  const o = w.closedFields(v, C324);
   return {
     rows: w.field(o, "rows", read_Readonly_Record_string_LayoutNode),
     ...w.optional(o, "when", w.string),
-    ...w.optional(o, "distribution", C323),
+    ...w.optional(o, "distribution", C328),
   };
 }
 function read_readonly_set_string_readonly_to_string_G(v: unknown) {
-  const o = w.closedFields(v, C330);
+  const o = w.closedFields(v, C335);
   return {
     set: w.field(o, "set", w.string),
     to: w.field(o, "to", w.string),
@@ -4443,7 +4539,7 @@ function read_OptionDomain(v: unknown): OptionDomain {
   );
 }
 function read_readonly_set_string_readonly_from_Option(v: unknown) {
-  const o = w.closedFields(v, C331);
+  const o = w.closedFields(v, C336);
   return {
     set: w.field(o, "set", w.string),
     from: w.field(o, "from", read_OptionDomain),
@@ -4452,7 +4548,7 @@ function read_readonly_set_string_readonly_from_Option(v: unknown) {
   };
 }
 function read_readonly_set_string_readonly_min_number_(v: unknown) {
-  const o = w.closedFields(v, C332);
+  const o = w.closedFields(v, C337);
   return {
     set: w.field(o, "set", w.string),
     min: w.field(o, "min", w.number),
@@ -4463,25 +4559,25 @@ function read_readonly_set_string_readonly_min_number_(v: unknown) {
   };
 }
 function read_readonly_set_string_readonly_int_true_Ge(v: unknown) {
-  const o = w.closedFields(v, C333);
+  const o = w.closedFields(v, C338);
   return {
     set: w.field(o, "set", w.string),
-    int: w.field(o, "int", C286),
+    int: w.field(o, "int", C291),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
   };
 }
 function read_readonly_set_string_readonly_toggleMembe(v: unknown) {
-  const o = w.closedFields(v, C334);
+  const o = w.closedFields(v, C339);
   return {
     set: w.field(o, "set", w.string),
-    toggleMember: w.field(o, "toggleMember", C286),
+    toggleMember: w.field(o, "toggleMember", C291),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
   };
 }
 function read_readonly_set_string_readonly_cycle_reado(v: unknown) {
-  const o = w.closedFields(v, C335);
+  const o = w.closedFields(v, C340);
   return {
     set: w.field(o, "set", w.string),
     cycle: w.field(o, "cycle", read_readonly_string),
@@ -4490,7 +4586,7 @@ function read_readonly_set_string_readonly_cycle_reado(v: unknown) {
   };
 }
 function read_readonly_persist_string_readonly_to_stri(v: unknown) {
-  const o = w.closedFields(v, C336);
+  const o = w.closedFields(v, C341);
   return {
     persist: w.field(o, "persist", w.string),
     to: w.field(o, "to", w.string),
@@ -4500,7 +4596,7 @@ function read_readonly_persist_string_readonly_to_stri(v: unknown) {
   };
 }
 function read_readonly_persist_string_readonly_from_Op(v: unknown) {
-  const o = w.closedFields(v, C337);
+  const o = w.closedFields(v, C342);
   return {
     persist: w.field(o, "persist", w.string),
     from: w.field(o, "from", read_OptionDomain),
@@ -4510,7 +4606,7 @@ function read_readonly_persist_string_readonly_from_Op(v: unknown) {
   };
 }
 function read_readonly_persist_string_readonly_min_num(v: unknown) {
-  const o = w.closedFields(v, C338);
+  const o = w.closedFields(v, C343);
   return {
     persist: w.field(o, "persist", w.string),
     min: w.field(o, "min", w.number),
@@ -4522,7 +4618,7 @@ function read_readonly_persist_string_readonly_min_num(v: unknown) {
   };
 }
 function read_readonly_persist_string_readonly_cycle_r(v: unknown) {
-  const o = w.closedFields(v, C339);
+  const o = w.closedFields(v, C344);
   return {
     persist: w.field(o, "persist", w.string),
     cycle: w.field(o, "cycle", read_readonly_string),
@@ -4532,7 +4628,7 @@ function read_readonly_persist_string_readonly_cycle_r(v: unknown) {
   };
 }
 function read_readonly_persist_string_readonly_removeS(v: unknown) {
-  const o = w.closedFields(v, C340);
+  const o = w.closedFields(v, C345);
   return {
     persist: w.field(o, "persist", w.string),
     removeSegment: w.field(o, "removeSegment", w.string),
@@ -4542,7 +4638,7 @@ function read_readonly_persist_string_readonly_removeS(v: unknown) {
   };
 }
 function read_readonly_persist_string_readonly_insertS(v: unknown) {
-  const o = w.closedFields(v, C341);
+  const o = w.closedFields(v, C346);
   return {
     persist: w.field(o, "persist", w.string),
     insertSegment: w.field(o, "insertSegment", w.string),
@@ -4554,7 +4650,7 @@ function read_readonly_persist_string_readonly_insertS(v: unknown) {
   };
 }
 function read_readonly_persist_string_readonly_insertS_2(v: unknown) {
-  const o = w.closedFields(v, C342);
+  const o = w.closedFields(v, C347);
   return {
     persist: w.field(o, "persist", w.string),
     insertSegmentFrom: w.field(o, "insertSegmentFrom", read_OptionDomain),
@@ -4566,7 +4662,7 @@ function read_readonly_persist_string_readonly_insertS_2(v: unknown) {
   };
 }
 function read_readonly_copy_string_Gestures_Availabili(v: unknown) {
-  const o = w.closedFields(v, C343);
+  const o = w.closedFields(v, C348);
   return {
     copy: w.field(o, "copy", w.string),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
@@ -4574,7 +4670,7 @@ function read_readonly_copy_string_Gestures_Availabili(v: unknown) {
   };
 }
 function read_readonly_open_string_Gestures_Availabili(v: unknown) {
-  const o = w.closedFields(v, C344);
+  const o = w.closedFields(v, C349);
   return {
     open: w.field(o, "open", w.string),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
@@ -4582,7 +4678,7 @@ function read_readonly_open_string_Gestures_Availabili(v: unknown) {
   };
 }
 function read_readonly_reset_string_Writes_Gestures_Av(v: unknown) {
-  const o = w.closedFields(v, C345);
+  const o = w.closedFields(v, C350);
   return {
     reset: w.field(o, "reset", w.string),
     ...w.optional(o, "layer", C106),
@@ -4591,59 +4687,59 @@ function read_readonly_reset_string_Writes_Gestures_Av(v: unknown) {
   };
 }
 function read_readonly_undo_true_Gestures_Availability(v: unknown) {
-  const o = w.closedFields(v, C346);
+  const o = w.closedFields(v, C351);
   return {
-    undo: w.field(o, "undo", C286),
+    undo: w.field(o, "undo", C291),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
   };
 }
 function read_readonly_redo_true_Gestures_Availability(v: unknown) {
-  const o = w.closedFields(v, C347);
+  const o = w.closedFields(v, C352);
   return {
-    redo: w.field(o, "redo", C286),
+    redo: w.field(o, "redo", C291),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
   };
 }
 function read_readonly_back_true_Gestures_Availability(v: unknown) {
-  const o = w.closedFields(v, C348);
+  const o = w.closedFields(v, C353);
   return {
-    back: w.field(o, "back", C286),
+    back: w.field(o, "back", C291),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
   };
 }
 function read_readonly_rewind_true_Gestures_Availabili(v: unknown) {
-  const o = w.closedFields(v, C349);
+  const o = w.closedFields(v, C354);
   return {
-    rewind: w.field(o, "rewind", C286),
+    rewind: w.field(o, "rewind", C291),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
   };
 }
 function read_readonly_save_true_readonly_layer_LayerC(v: unknown) {
-  const o = w.closedFields(v, C350);
+  const o = w.closedFields(v, C355);
   return {
-    save: w.field(o, "save", C286),
-    ...w.optional(o, "layer", C351),
+    save: w.field(o, "save", C291),
+    ...w.optional(o, "layer", C356),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
   };
 }
 function read_readonly_preset_save_Writes_Gestures_Ava(v: unknown) {
-  const o = w.closedFields(v, C352);
+  const o = w.closedFields(v, C357);
   return {
-    preset: w.field(o, "preset", C353),
+    preset: w.field(o, "preset", C358),
     ...w.optional(o, "layer", C106),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
   };
 }
 function read_readonly_preset_delete_readonly_name_str(v: unknown) {
-  const o = w.closedFields(v, C354);
+  const o = w.closedFields(v, C359);
   return {
-    preset: w.field(o, "preset", C355),
+    preset: w.field(o, "preset", C360),
     name: w.field(o, "name", w.string),
     ...w.optional(o, "layer", C106),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
@@ -4651,16 +4747,16 @@ function read_readonly_preset_delete_readonly_name_str(v: unknown) {
   };
 }
 function read_readonly_themeDefault_save_Writes_Gestur(v: unknown) {
-  const o = w.closedFields(v, C356);
+  const o = w.closedFields(v, C361);
   return {
-    themeDefault: w.field(o, "themeDefault", C353),
+    themeDefault: w.field(o, "themeDefault", C358),
     ...w.optional(o, "layer", C106),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
   };
 }
 function read_readonly_slash_SlashLine_Gestures_Availa(v: unknown) {
-  const o = w.closedFields(v, C357);
+  const o = w.closedFields(v, C362);
   return {
     slash: w.field(o, "slash", read_SlashLine),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
@@ -4672,7 +4768,7 @@ function read_readonly_string_string(v: unknown) {
   return w.tupleOf(w.item(t, 0, w.string), ...w.itemsFrom(t, 1, w.string));
 }
 function read_RunAction_Gestures_Availability(v: unknown) {
-  const o = w.closedFields(v, C358);
+  const o = w.closedFields(v, C363);
   return {
     run: w.field(o, "run", read_readonly_string_string),
     env: w.field(o, "env", read_Readonly_Record_string_string),
@@ -4683,7 +4779,7 @@ function read_RunAction_Gestures_Availability(v: unknown) {
   };
 }
 function read_readonly_do_readonly_string_string_Gestu(v: unknown) {
-  const o = w.closedFields(v, C359);
+  const o = w.closedFields(v, C364);
   return {
     do: w.field(o, "do", read_readonly_string_string),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
@@ -4728,7 +4824,7 @@ function read_Readonly_Record_string_ActionDecl(v: unknown) {
   };
 }
 function read_ColorAdjustment(v: unknown) {
-  const o = w.closedFields(v, C361);
+  const o = w.closedFields(v, C366);
   return {
     hueShift: w.field(o, "hueShift", w.number),
     chromaScale: w.field(o, "chromaScale", w.number),
@@ -4739,7 +4835,7 @@ function read_ColorAdjustment(v: unknown) {
 function read_StyleSet(v: unknown): StyleSet {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C360, (k: string) => k, read_ColorAdjustment),
+    ...w.rest(o, C365, (k: string) => k, read_ColorAdjustment),
     none: w.field(o, "none", read_ColorAdjustment),
   };
 }
@@ -4747,7 +4843,7 @@ function read_RootFragment_undefined(v: unknown) {
   return w.firstOf(read_Root, read_ContainerNode, read_SegmentNode)(v);
 }
 function read_PresetDecl(v: unknown): PresetDecl {
-  const o = w.closedFields(v, C362);
+  const o = w.closedFields(v, C367);
   return {
     ...w.optional(o, "root", read_RootFragment_undefined),
     ...w.optional(o, "globals", read_GlobalsOf_readonly_palette_SelectionRow_),
@@ -4760,11 +4856,11 @@ function read_Readonly_Record_string_PresetDecl(v: unknown) {
   };
 }
 function read_Partial_Pick_GlobalsOf_readonly_palette_(v: unknown) {
-  const o = w.closedFields(v, C363);
+  const o = w.closedFields(v, C368);
   return {
     ...w.optional(o, "style", w.string),
-    ...w.optional(o, "variation", C271),
-    ...w.optional(o, "shade", C272),
+    ...w.optional(o, "variation", C276),
+    ...w.optional(o, "shade", C277),
   };
 }
 function read_Readonly_Record_string_Partial_Pick_Glob(v: unknown) {
@@ -4779,30 +4875,30 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v: unknown) {
   };
 }
 function read_Partial_GlobalsOf_readonly_palette_Selec(v: unknown) {
-  const o = w.closedFields(v, C269);
+  const o = w.closedFields(v, C274);
   return {
     ...w.optional(o, "palette", w.string),
     ...w.optional(o, "preset", w.string),
     ...w.optional(o, "style", w.string),
     ...w.optional(o, "effect", w.string),
-    ...w.optional(o, "endcaps", C270),
-    ...w.optional(o, "variation", C271),
-    ...w.optional(o, "shade", C272),
+    ...w.optional(o, "endcaps", C275),
+    ...w.optional(o, "variation", C276),
+    ...w.optional(o, "shade", C277),
     ...w.optional(o, "transitions", w.boolean),
-    ...w.optional(o, "animationSpeed", C273),
+    ...w.optional(o, "animationSpeed", C278),
     ...w.optional(o, "autoWrap", w.boolean),
     ...w.optional(o, "padding", w.number),
     ...w.optional(o, "menuTimeout", w.number),
-    ...w.optional(o, "renderer", C274),
-    ...w.optional(o, "windowPlacement", C275),
-    ...w.optional(o, "colorCompatibility", C206),
+    ...w.optional(o, "renderer", C279),
+    ...w.optional(o, "windowPlacement", C280),
+    ...w.optional(o, "colorCompatibility", C211),
     ...w.optional(o, "default_empty_value", w.string),
     ...w.optional(o, "default_separator", w.string),
     ...w.optional(o, "menuGlyph", w.string),
   };
 }
 function read_DslConfig(v: unknown): DslConfig {
-  const o = w.closedFields(v, C268);
+  const o = w.closedFields(v, C273);
   return {
     globals: w.field(
       o,
@@ -4837,7 +4933,7 @@ function read_DslConfig_null(v: unknown) {
   return read_DslConfig(v);
 }
 function read_readonly_what_config_readonly_config_Dsl(v: unknown) {
-  const o = w.closedFields(v, C267);
+  const o = w.closedFields(v, C272);
   return {
     what: w.field(o, "what", C136),
     config: w.field(o, "config", read_DslConfig_null),
@@ -4856,7 +4952,7 @@ function read_DebugSnapshot(v: unknown): DebugSnapshot {
   }
 }
 function read_readonly_kind_debug_readonly_snapshot_De(v: unknown) {
-  const o = w.closedFields(v, C256);
+  const o = w.closedFields(v, C261);
   return {
     kind: w.field(o, "kind", C13),
     snapshot: w.field(o, "snapshot", read_DebugSnapshot),
@@ -4896,27 +4992,45 @@ function read_Tick_null(v: unknown) {
   );
 }
 function read_readonly_kind_put_readonly_store_session(v: unknown) {
-  const o = w.closedFields(v, C364);
+  const o = w.closedFields(v, C369);
   return {
-    kind: w.field(o, "kind", C365),
-    store: w.field(o, "store", C366),
+    kind: w.field(o, "kind", C370),
+    store: w.field(o, "store", C371),
     key: w.field(o, "key", read_SessionId),
     value: w.field(o, "value", read_SessionPicks_null),
   };
 }
 function read_readonly_kind_put_readonly_store_setting(v: unknown) {
-  const o = w.closedFields(v, C364);
+  const o = w.closedFields(v, C369);
   return {
-    kind: w.field(o, "kind", C365),
-    store: w.field(o, "store", C367),
+    kind: w.field(o, "kind", C370),
+    store: w.field(o, "store", C372),
     key: w.field(o, "key", read_SessionId),
     value: w.field(o, "value", read_SessionHistory_null),
   };
 }
-function read_readonly_kind_put_readonly_store_session_2(v: unknown) {
-  const o = w.closedFields(v, C368);
+function read_readonly_kind_put_readonly_store_navigat(v: unknown) {
+  const o = w.closedFields(v, C369);
   return {
-    kind: w.field(o, "kind", C365),
+    kind: w.field(o, "kind", C370),
+    store: w.field(o, "store", C373),
+    key: w.field(o, "key", read_SessionId),
+    value: w.field(o, "value", read_StoredNavigation_null),
+  };
+}
+function read_readonly_kind_put_readonly_store_edit_re(v: unknown) {
+  const o = w.closedFields(v, C369);
+  return {
+    kind: w.field(o, "kind", C370),
+    store: w.field(o, "store", C374),
+    key: w.field(o, "key", read_SessionId),
+    value: w.field(o, "value", read_StoredEdit_null),
+  };
+}
+function read_readonly_kind_put_readonly_store_session_2(v: unknown) {
+  const o = w.closedFields(v, C375);
+  return {
+    kind: w.field(o, "kind", C370),
     store: w.field(o, "store", C142),
     key: w.field(o, "key", read_SessionId),
     value: w.field(o, "value", read_string_null),
@@ -4929,6 +5043,8 @@ function read_StoreWrite(v: unknown): StoreWrite {
       return w.firstOf(
         read_readonly_kind_put_readonly_store_session,
         read_readonly_kind_put_readonly_store_setting,
+        read_readonly_kind_put_readonly_store_navigat,
+        read_readonly_kind_put_readonly_store_edit_re,
         read_readonly_kind_put_readonly_store_session_2,
       )(v);
     default:
@@ -4949,8 +5065,8 @@ function read_UnknownLevel(v: unknown): UnknownLevel {
 function read_LogLine_Grows(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.unknownFields(o, C369),
-    level: w.field(o, "level", C370),
+    ...w.unknownFields(o, C376),
+    level: w.field(o, "level", C377),
     line: w.field(o, "line", w.string),
   };
 }
@@ -4981,28 +5097,28 @@ function read_UnknownSubscription(v: unknown): UnknownSubscription {
   };
 }
 function read_readonly_kind_plugin_readonly_source_str(v: unknown) {
-  const o = w.closedFields(v, C372);
+  const o = w.closedFields(v, C379);
   return {
-    kind: w.field(o, "kind", C373),
+    kind: w.field(o, "kind", C380),
     source: w.field(o, "source", w.string),
     folder: w.field(o, "folder", w.string),
   };
 }
 function read_readonly_kind_shell_readonly_command_str(v: unknown) {
-  const o = w.closedFields(v, C377);
+  const o = w.closedFields(v, C384);
   return {
-    kind: w.field(o, "kind", C295),
+    kind: w.field(o, "kind", C300),
     command: w.field(o, "command", w.string),
     cwd: w.field(o, "cwd", w.string),
     env: w.field(o, "env", read_readonly_string),
   };
 }
 function read_readonly_kind_file_readonly_path_string_(v: unknown) {
-  const o = w.closedFields(v, C378);
+  const o = w.closedFields(v, C385);
   return {
     kind: w.field(o, "kind", C188),
     path: w.field(o, "path", w.string),
-    readMode: w.field(o, "readMode", C284),
+    readMode: w.field(o, "readMode", C289),
   };
 }
 function read_SourceRead(v: unknown): SourceRead {
@@ -5022,16 +5138,16 @@ function read_readonly_kind_text(v: unknown) {
   };
 }
 function read_readonly_kind_regex_readonly_pattern_str(v: unknown) {
-  const o = w.closedFields(v, C379);
+  const o = w.closedFields(v, C386);
   return {
-    kind: w.field(o, "kind", C380),
+    kind: w.field(o, "kind", C387),
     pattern: w.field(o, "pattern", w.string),
   };
 }
 function read_readonly_kind_json(v: unknown) {
   const o = w.closedFields(v, C10);
   return {
-    kind: w.field(o, "kind", C381),
+    kind: w.field(o, "kind", C388),
   };
 }
 function read_ParserId(v: unknown): ParserId {
@@ -5047,30 +5163,30 @@ function read_ParserId(v: unknown): ParserId {
   }
 }
 function read_readonly_kind_ttl_readonly_durationMs_nu(v: unknown) {
-  const o = w.closedFields(v, C382);
+  const o = w.closedFields(v, C389);
   return {
-    kind: w.field(o, "kind", C383),
+    kind: w.field(o, "kind", C390),
     durationMs: w.field(o, "durationMs", w.number),
   };
 }
 function read_readonly_kind_watch_file_readonly_path_s(v: unknown) {
-  const o = w.closedFields(v, C384);
+  const o = w.closedFields(v, C391);
   return {
-    kind: w.field(o, "kind", C385),
+    kind: w.field(o, "kind", C392),
     path: w.field(o, "path", w.string),
   };
 }
 function read_readonly_kind_key_readonly_hash_string(v: unknown) {
-  const o = w.closedFields(v, C386);
+  const o = w.closedFields(v, C393);
   return {
-    kind: w.field(o, "kind", C387),
+    kind: w.field(o, "kind", C394),
     hash: w.field(o, "hash", w.string),
   };
 }
 function read_readonly_kind_never(v: unknown) {
   const o = w.closedFields(v, C10);
   return {
-    kind: w.field(o, "kind", C388),
+    kind: w.field(o, "kind", C395),
   };
 }
 function read_RunRefresh_2(v: unknown): RunRefresh_2 {
@@ -5088,7 +5204,7 @@ function read_RunRefresh_2(v: unknown): RunRefresh_2 {
   }
 }
 function read_SourceIdentity(v: unknown): SourceIdentity {
-  const o = w.closedFields(v, C376);
+  const o = w.closedFields(v, C383);
   return {
     read: w.field(o, "read", read_SourceRead),
     parse: w.field(o, "parse", read_ParserId),
@@ -5096,7 +5212,7 @@ function read_SourceIdentity(v: unknown): SourceIdentity {
   };
 }
 function read_Run_fields(v: unknown) {
-  const o = w.closedFields(v, C375);
+  const o = w.closedFields(v, C382);
   return {
     digest: w.field(o, "digest", w.string),
     identity: w.field(o, "identity", read_SourceIdentity),
@@ -5106,16 +5222,16 @@ function read_Run(v: unknown): Run {
   return BRANDS.Run(read_Run_fields(v));
 }
 function read_readonly_kind_run_readonly_run_Run(v: unknown) {
-  const o = w.closedFields(v, C374);
+  const o = w.closedFields(v, C381);
   return {
     kind: w.field(o, "kind", C172),
     run: w.field(o, "run", read_Run),
   };
 }
 function read_readonly_kind_env_readonly_name_string(v: unknown) {
-  const o = w.closedFields(v, C389);
+  const o = w.closedFields(v, C396);
   return {
-    kind: w.field(o, "kind", C281),
+    kind: w.field(o, "kind", C286),
     name: w.field(o, "name", w.string),
   };
 }
@@ -5147,22 +5263,22 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v: unknown) {
 }
 function read_statusline_pane_null(v: unknown) {
   if (v === null) return null;
-  if (typeof v === "string") return C391(v);
+  if (typeof v === "string") return C398(v);
   return w.unread(
     `expected "statusline" | "pane" | null, found ${JSON.stringify(v)?.slice(0, 80)}`,
   );
 }
 function read_readonly_lane_statusline_pane_null(v: unknown) {
-  const o = w.closedFields(v, C390);
+  const o = w.closedFields(v, C397);
   return {
     lane: w.field(o, "lane", read_statusline_pane_null),
   };
 }
 function read_readonly_lane_window_readonly_windowPlac(v: unknown) {
-  const o = w.closedFields(v, C392);
+  const o = w.closedFields(v, C399);
   return {
-    lane: w.field(o, "lane", C393),
-    windowPlacement: w.field(o, "windowPlacement", C275),
+    lane: w.field(o, "lane", C400),
+    windowPlacement: w.field(o, "windowPlacement", C280),
   };
 }
 function read_DeclaredLane(v: unknown): DeclaredLane {
@@ -5181,7 +5297,7 @@ function read_readonly_RenderOrigin(v: unknown) {
   return w.list(v, read_RenderOrigin);
 }
 function read_ConfigSelection(v: unknown): ConfigSelection {
-  const o = w.closedFields(v, C394);
+  const o = w.closedFields(v, C401);
   return {
     origin: w.field(o, "origin", read_RenderOrigin),
     digest: w.field(o, "digest", read_string_null),
@@ -5191,7 +5307,7 @@ function read_readonly_ConfigSelection(v: unknown) {
   return w.list(v, read_ConfigSelection);
 }
 function read_Subscriptions(v: unknown): Subscriptions {
-  const o = w.closedFields(v, C371);
+  const o = w.closedFields(v, C378);
   return {
     sources: w.field(
       o,
@@ -5209,10 +5325,10 @@ function read_Subscriptions(v: unknown): Subscriptions {
   };
 }
 function read_Omit_readonly_record_TurnRecord_readonly_2(v: unknown) {
-  const o = w.closedFields(v, C201);
+  const o = w.closedFields(v, C206);
   return {
     frames: w.field(o, "frames", read_readonly_PushedFrame),
-    kind: w.field(o, "kind", C224),
+    kind: w.field(o, "kind", C229),
     record: w.field(o, "record", read_TurnRecord),
     effects: w.field(o, "effects", read_readonly_Effect),
     ...w.optional(o, "reply", read_CommandReply_undefined),
@@ -5224,9 +5340,9 @@ function read_Omit_readonly_record_TurnRecord_readonly_2(v: unknown) {
   };
 }
 function read_FinalizationFailure(v: unknown) {
-  const o = w.closedFields(v, C397);
+  const o = w.closedFields(v, C404);
   return {
-    stage: w.field(o, "stage", C398),
+    stage: w.field(o, "stage", C405),
     failure: w.field(o, "failure", read_Failure),
   };
 }
@@ -5238,10 +5354,10 @@ function read_readonly_FinalizationFailure_Finalizatio(v: unknown) {
   );
 }
 function read_Omit_readonly_record_TurnRecord_readonly_3(v: unknown) {
-  const o = w.closedFields(v, C395);
+  const o = w.closedFields(v, C402);
   return {
     frames: w.field(o, "frames", read_readonly_PushedFrame),
-    kind: w.field(o, "kind", C396),
+    kind: w.field(o, "kind", C403),
     record: w.field(o, "record", read_TurnRecord),
     effects: w.field(o, "effects", read_readonly_Effect),
     wake: w.field(o, "wake", read_Tick_null),
@@ -5268,40 +5384,40 @@ function read_Omit_readonly_record_TurnRecord_readonly(v: unknown) {
   }
 }
 function read_readonly_kind_output_readonly_n_number_r(v: unknown) {
-  const o = w.closedFields(v, C199);
+  const o = w.closedFields(v, C204);
   return {
-    kind: w.field(o, "kind", C200),
+    kind: w.field(o, "kind", C205),
     n: w.field(o, "n", w.number),
     output: w.field(o, "output", read_Omit_readonly_record_TurnRecord_readonly),
   };
 }
 function read_readonly_kind_rejected_readonly_n_number(v: unknown) {
-  const o = w.closedFields(v, C399);
+  const o = w.closedFields(v, C406);
   return {
-    kind: w.field(o, "kind", C400),
+    kind: w.field(o, "kind", C407),
     n: w.field(o, "n", w.number),
     failure: w.field(o, "failure", read_Failure),
   };
 }
 function read_MemorySizes(v: unknown): MemorySizes {
-  const o = w.closedFields(v, C402);
+  const o = w.closedFields(v, C409);
   return {
     rss: w.field(o, "rss", w.number),
     heapTotal: w.field(o, "heapTotal", w.number),
   };
 }
 function read_readonly_kind_ping_readonly_n_number_rea(v: unknown) {
-  const o = w.closedFields(v, C401);
+  const o = w.closedFields(v, C408);
   return {
-    kind: w.field(o, "kind", C193),
+    kind: w.field(o, "kind", C198),
     n: w.field(o, "n", w.number),
     usage: w.field(o, "usage", read_MemorySizes),
   };
 }
 function read_readonly_kind_heap_chunk_readonly_n_numb(v: unknown) {
-  const o = w.closedFields(v, C403);
+  const o = w.closedFields(v, C410);
   return {
-    kind: w.field(o, "kind", C404),
+    kind: w.field(o, "kind", C411),
     n: w.field(o, "n", w.number),
     chunk: w.field(o, "chunk", w.string),
   };
@@ -5313,7 +5429,7 @@ function read_readonly_kind_ok_2(v: unknown) {
   };
 }
 function read_readonly_kind_failed_readonly_failure_Fa(v: unknown) {
-  const o = w.closedFields(v, C196);
+  const o = w.closedFields(v, C201);
   return {
     kind: w.field(o, "kind", C58),
     failure: w.field(o, "failure", read_Failure),
@@ -5330,9 +5446,9 @@ function read_readonly_kind_ok_readonly_kind_failed_re(v: unknown) {
   }
 }
 function read_readonly_kind_heap_snapshot_readonly_n_n_2(v: unknown) {
-  const o = w.closedFields(v, C405);
+  const o = w.closedFields(v, C412);
   return {
-    kind: w.field(o, "kind", C194),
+    kind: w.field(o, "kind", C199),
     n: w.field(o, "n", w.number),
     taken: w.field(o, "taken", read_readonly_kind_ok_readonly_kind_failed_re),
   };
@@ -5359,7 +5475,7 @@ function read_RendererLine(v: unknown): RendererLine {
 }
 export const readRendererLine: Read<RendererLine> = read_RendererLine;
 function read_readonly_kind_refused_readonly_failure_F_2(v: unknown) {
-  const o = w.closedFields(v, C196);
+  const o = w.closedFields(v, C201);
   return {
     kind: w.field(o, "kind", C149),
     failure: w.field(o, "failure", read_Failure),
@@ -5368,7 +5484,7 @@ function read_readonly_kind_refused_readonly_failure_F_2(v: unknown) {
 function read_Omit_readonly_kind_built_readonly_render(v: unknown) {
   const o = w.closedFields(v, C10);
   return {
-    kind: w.field(o, "kind", C407),
+    kind: w.field(o, "kind", C414),
   };
 }
 function read_RecordedConstruction(v: unknown): RecordedConstruction {
@@ -5382,7 +5498,7 @@ function read_RecordedConstruction(v: unknown): RecordedConstruction {
   }
 }
 function read_readonly_kind_boot_readonly_input_Render(v: unknown) {
-  const o = w.closedFields(v, C406);
+  const o = w.closedFields(v, C413);
   return {
     kind: w.field(o, "kind", C1),
     input: w.field(o, "input", read_RendererBoot),
@@ -5390,11 +5506,11 @@ function read_readonly_kind_boot_readonly_input_Render(v: unknown) {
   };
 }
 function read_readonly_record_TurnRecord_readonly_effe(v: unknown) {
-  const o = w.closedFields(v, C410);
+  const o = w.closedFields(v, C417);
   return {
     record: w.field(o, "record", read_TurnRecord),
     effects: w.field(o, "effects", read_readonly_Effect),
-    kind: w.field(o, "kind", C224),
+    kind: w.field(o, "kind", C229),
     ...w.optional(o, "reply", read_CommandReply_undefined),
     subscriptions: w.field(o, "subscriptions", read_Subscriptions),
     wake: w.field(o, "wake", read_Tick_null),
@@ -5404,11 +5520,11 @@ function read_readonly_record_TurnRecord_readonly_effe(v: unknown) {
   };
 }
 function read_readonly_record_TurnRecord_readonly_effe_2(v: unknown) {
-  const o = w.closedFields(v, C411);
+  const o = w.closedFields(v, C418);
   return {
     record: w.field(o, "record", read_TurnRecord),
     effects: w.field(o, "effects", read_readonly_Effect),
-    kind: w.field(o, "kind", C396),
+    kind: w.field(o, "kind", C403),
     failure: w.field(o, "failure", read_Failure),
     ...w.optional(
       o,
@@ -5433,17 +5549,17 @@ function read_RendererOutput(v: unknown): RendererOutput {
   }
 }
 function read_readonly_kind_turn_readonly_input_EventI(v: unknown) {
-  const o = w.closedFields(v, C408);
+  const o = w.closedFields(v, C415);
   return {
-    kind: w.field(o, "kind", C409),
+    kind: w.field(o, "kind", C416),
     input: w.field(o, "input", read_EventInput),
     output: w.field(o, "output", read_RendererOutput),
   };
 }
 function read_readonly_kind_end_readonly_turns_number(v: unknown) {
-  const o = w.closedFields(v, C412);
+  const o = w.closedFields(v, C419);
   return {
-    kind: w.field(o, "kind", C413),
+    kind: w.field(o, "kind", C420),
     turns: w.field(o, "turns", w.number),
   };
 }
@@ -5462,3 +5578,6 @@ function read_RecordingEntry(v: unknown): RecordingEntry {
 export const readRecordingEntry: Read<RecordingEntry> = read_RecordingEntry;
 export const readEventInput: Read<EventInput> = read_EventInput;
 export const readSessionHistory: Read<SessionHistory> = read_SessionHistory;
+export const readStoredNavigation: Read<StoredNavigation> =
+  read_StoredNavigation;
+export const readStoredEdit: Read<StoredEdit> = read_StoredEdit;

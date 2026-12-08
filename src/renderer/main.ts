@@ -47,6 +47,7 @@ import {
 } from "../renderer-interface/unknowns-in.js";
 import { createGates } from "../daemon/foundations/gates.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
+import type { ConfigSnapshot } from "../config/config-snapshot.js";
 import type {
   DebugSnapshot,
   DebugWhat,
@@ -185,6 +186,21 @@ export function mainRenderer(
     event: CommandByKind[K] & { readonly kind: K },
   ): ReplyByKind[K] => commands[event.kind](event);
 
+  // [LAW:single-enforcer] Where a config the host offers lands: in the
+  // render cache, and in every open edit of its origin, which previews over
+  // the latest offer whether the edit opened in this renderer or was handed
+  // to it.
+  const configured = (origin: RenderOrigin, config: ConfigSnapshot): void =>
+    runEach([
+      () => parts.renderCache.configure(origin, config),
+      () =>
+        runEach(
+          parts.edits
+            .configured(origin, config)
+            .map((sid) => () => parts.renderCache.refreshEditedView(sid)),
+        ),
+    ]);
+
   // [LAW:single-enforcer] A turn's effects go to the sink its input holds,
   // so a turn that throws still hands on what it did before the throw: a
   // click's changes are owed their `effect-done` however its handler ended.
@@ -220,7 +236,7 @@ export function mainRenderer(
               parts.renderCache.configure(origin, retained);
               parts.renderCache.getOrCreate(origin);
             },
-            () => parts.renderCache.configure(origin, config),
+            () => configured(origin, config),
           ]);
         };
         // The feeds first: a watched session's feed pins its view before
@@ -290,13 +306,7 @@ export function mainRenderer(
             originKey(parts.worldStates.requestOf(session).requested) === key,
         );
         runEach([
-          () => parts.renderCache.configure(event.origin, event.config),
-          () =>
-            runEach(
-              parts.edits
-                .configured(event.origin, event.config)
-                .map((sid) => () => parts.renderCache.refreshEditedView(sid)),
-            ),
+          () => configured(event.origin, event.config),
           ...sessions.map(openWaiting),
         ]);
         return;
@@ -354,7 +364,6 @@ export function mainRenderer(
         return;
       case "retire":
         opening.delete(event.session);
-        parts.edits.retire(event.session);
         parts.menuIdle.retire(event.session);
         retireSession(parts, event.session);
         return;
@@ -891,14 +900,25 @@ function build(booted: Booted): Renderer {
       configWrites,
       sessionStats: () => store.stats(),
       stored: {
-        handed: (session, { picks, config, history }) => {
+        // [LAW:one-source-of-truth] Everything the session holds comes from
+        // the host as it is handed, so a renderer that starts, or takes the
+        // session over, draws what the last one left.
+        handed: (session, { picks, config, history, navigation, edit }) => {
           store.take(session, picks, config);
           settingsHistory.take(session, history);
+          navigationHistory.take(session, navigation);
+          edits.take(session, edit, (origin) =>
+            renderCache.holdsConfig(origin)
+              ? renderCache.snapshotFor(origin)
+              : null,
+          );
         },
         configured: (session, text) => store.configured(session, text),
         released: (session) => {
           store.release(session);
           settingsHistory.release(session);
+          navigationHistory.release(session);
+          edits.release(session);
         },
       },
     },
@@ -907,6 +927,8 @@ function build(booted: Booted): Renderer {
       // Its writes are made by the picks' drain, so it is drained after it.
       "session-config": { drain: () => store.drainConfigs() },
       "settings-history": settingsHistory,
+      navigation: navigationHistory,
+      edit: edits,
     },
   );
 }

@@ -178,7 +178,6 @@ describe("edit mode leaves nothing behind", () => {
     [
       ["save", async (b) => await b.click("✓ save")],
       ["cancel", async (b) => await b.click("↩ cancel")],
-      ["a restart", async () => {}],
     ];
   test.each(leaves)(
     "leaving by %s stores no edit-mode key",
@@ -195,6 +194,20 @@ describe("edit mode leaves nothing behind", () => {
       expect(textOf(await b.render())).not.toContain("✓");
     },
   );
+
+  // [LAW:one-source-of-truth] An open edit is the session's state, kept by
+  // the host, so a restart is no way out of it: the edit comes back with its
+  // unsaved changes, and its keys are still never a pick.
+  test("an open edit outlives a restart with its unsaved changes, and stores no edit-mode key", async () => {
+    const b = await barOf(CONFIG);
+    await enter(b);
+    await b.click("☐ Live View");
+    const edited = textOf((await b.click("✖", 2)).rendered);
+    expect(edited).toContain("✓");
+    expect(await storedEditKeys(b)).toEqual([]);
+    expect(textOf(await b.render())).toBe(edited);
+    expect(fs.readFileSync(b.configPath, "utf8")).toBe(CONFIG);
+  });
 
   test("a restart over a store an older build left edit-mode keys in loads none", async () => {
     const b = await barOf(CONFIG);

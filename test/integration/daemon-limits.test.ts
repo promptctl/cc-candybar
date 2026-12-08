@@ -15,7 +15,7 @@ import {
 } from "../../src/daemon/foundations/memory-limit";
 import type { ReadProcess } from "../../src/daemon/memory-report";
 import {
-  MAIN_RENDERER,
+  DEFAULT_RENDERER,
   rendererNameOf,
   type RendererName,
 } from "../../src/daemon/foundations/renderer-name";
@@ -207,7 +207,7 @@ describe("limits.check", () => {
     const rec = newRec();
     rec.fakeRss = 150 * MB;
     rec.renderers = [
-      rendererAt(MAIN_RENDERER, 4343, 150 * MB),
+      rendererAt(DEFAULT_RENDERER, 4343, 150 * MB),
       rendererAt(WORKTREE, 4444, 150 * MB),
     ];
     const limits = makeLimits(makeDeps(rec, { limitBytes: 200 * MB }));
@@ -220,7 +220,7 @@ describe("limits.check", () => {
   test("a renderer over the limit is recorded under its own identity and ended alone, and the host serves on", async () => {
     const rec = newRec();
     rec.renderers = [
-      rendererAt(MAIN_RENDERER, 4343, 50 * MB),
+      rendererAt(DEFAULT_RENDERER, 4343, 50 * MB),
       rendererAt(WORKTREE, 4444, 250 * MB),
     ];
     const limits = makeLimits(makeDeps(rec, { limitBytes: 200 * MB }));
@@ -249,18 +249,18 @@ describe("limits.check", () => {
       msg: "renderer worktree passed its memory limit: rss 250 MB > limit 200 MB (rss 250 MB, v8 heap 60 MB); recording its memory, then ending it",
     });
     // The backstop stays armed: the next reading judges again.
-    rec.renderers = [rendererAt(MAIN_RENDERER, 4343, 250 * MB)];
+    rec.renderers = [rendererAt(DEFAULT_RENDERER, 4343, 250 * MB)];
     expect(await limits.check()).toBe(false);
     expect(rec.ended.map(({ name }) => name)).toEqual([
       WORKTREE,
-      MAIN_RENDERER,
+      DEFAULT_RENDERER,
     ]);
   });
 
   test("the host over the limit ends the daemon, recording only its own memory", async () => {
     const rec = newRec();
     rec.fakeRss = 250 * MB;
-    rec.renderers = [rendererAt(MAIN_RENDERER, 4343, 250 * MB)];
+    rec.renderers = [rendererAt(DEFAULT_RENDERER, 4343, 250 * MB)];
     expect(
       await makeLimits(makeDeps(rec, { limitBytes: 200 * MB })).check(),
     ).toBe(true);
@@ -388,7 +388,7 @@ describe("limits.check", () => {
     const rec = newRec();
     rec.renderers = [
       rendererAt(WORKTREE, 4444, 250 * MB),
-      rendererAt(MAIN_RENDERER, 4343, 250 * MB),
+      rendererAt(DEFAULT_RENDERER, 4343, 250 * MB),
     ];
     const entered = Promise.withResolvers<() => void>();
     const listed = makeDeps(rec).renderers;
@@ -597,7 +597,7 @@ describe("heap snapshot rotation", () => {
   });
 });
 
-const MAIN_FIRST = { name: MAIN_RENDERER, generation: 1, pid: 4343 };
+const MAIN_FIRST = { name: DEFAULT_RENDERER, generation: 1, pid: 4343 };
 
 describe("a process's memory", () => {
   test("unmeasured before any reading, and for a process no reading has charged", async () => {
@@ -640,7 +640,7 @@ describe("a process's memory", () => {
     };
     rec.renderers = [
       {
-        ...rendererAt(MAIN_RENDERER, 4343, 450 * MB),
+        ...rendererAt(DEFAULT_RENDERER, 4343, 450 * MB),
         charge: { kind: "charged", measure: "phys_footprint", bytes: 400 * MB },
       },
     ];
@@ -661,7 +661,7 @@ describe("a process's memory", () => {
     const rec = newRec();
     rec.renderers = [
       {
-        ...rendererAt(MAIN_RENDERER, 4343, 450 * MB),
+        ...rendererAt(DEFAULT_RENDERER, 4343, 450 * MB),
         charge: { kind: "charged", measure: "phys_footprint", bytes: 300 * MB },
       },
     ];
@@ -671,7 +671,7 @@ describe("a process's memory", () => {
     expect(limits.renderer(second).memory).toEqual({ kind: "unmeasured" });
     rec.renderers = [
       {
-        ...rendererAt(MAIN_RENDERER, 4343, 600 * MB),
+        ...rendererAt(DEFAULT_RENDERER, 4343, 600 * MB),
         generation: 2,
         charge: {
           kind: "stand-in",
@@ -687,7 +687,7 @@ describe("a process's memory", () => {
     });
     expect(rec.ended).toEqual([
       {
-        name: MAIN_RENDERER,
+        name: DEFAULT_RENDERER,
         why: "passed its memory limit: rss 600 MB (standing in: footprint timeout) > limit 512 MB",
       },
     ]);
@@ -701,7 +701,7 @@ describe("a process's memory", () => {
     };
     rec.renderers = [
       {
-        name: MAIN_RENDERER,
+        name: DEFAULT_RENDERER,
         pid: 4343,
         usage: unread,
         charge: { kind: "charged", measure: "phys_footprint", bytes: 700 * MB },
@@ -712,7 +712,7 @@ describe("a process's memory", () => {
     expect(rec.chargedPids).toEqual([[rec.pid, 4343, 4444]]);
     expect(rec.ended).toEqual([
       {
-        name: MAIN_RENDERER,
+        name: DEFAULT_RENDERER,
         why: "passed its memory limit: phys_footprint 700 MB > limit 512 MB",
       },
     ]);
@@ -739,7 +739,7 @@ describe("the charge is the verdict", () => {
       measure: "phys_footprint",
       bytes: 300 * MB,
     };
-    rec.renderers = [rendererAt(MAIN_RENDERER, 4343, 100 * MB)];
+    rec.renderers = [rendererAt(DEFAULT_RENDERER, 4343, 100 * MB)];
     expect(await makeLimits(makeDeps(rec)).check()).toBe(false);
     expect(rec.shutdownCalls).toEqual([]);
     expect(rec.logs).toEqual([
@@ -804,7 +804,7 @@ describe("the charge is the verdict", () => {
     // own measured a gap, and the host's is the host's.
     rec.renderers = [
       {
-        ...rendererAt(MAIN_RENDERER, 4343, 600 * MB),
+        ...rendererAt(DEFAULT_RENDERER, 4343, 600 * MB),
         charge: {
           kind: "stand-in",
           rss: 600 * MB,
@@ -815,7 +815,7 @@ describe("the charge is the verdict", () => {
     expect(await limits.check()).toBe(false);
     expect(rec.ended).toEqual([
       {
-        name: MAIN_RENDERER,
+        name: DEFAULT_RENDERER,
         why: "passed its memory limit: rss 600 MB (standing in: footprint timeout) > limit 512 MB",
       },
     ]);
@@ -826,7 +826,7 @@ describe("the charge is the verdict", () => {
     const limits = makeLimits(makeDeps(rec));
     const renderer = (usage: OwnUsage, charge: MemoryCharge): void => {
       rec.renderers = [
-        { ...rendererAt(MAIN_RENDERER, 4343, 0), usage, charge },
+        { ...rendererAt(DEFAULT_RENDERER, 4343, 0), usage, charge },
       ];
     };
     const rss = (n: number): OwnUsage => ({
@@ -1123,7 +1123,7 @@ describe("a breach landing after disarm", () => {
   test("writes nothing, asks for no exit and ends no renderer", async () => {
     const rec = newRec();
     rec.fakeRss = 10_000;
-    rec.renderers = [rendererAt(MAIN_RENDERER, 4343, 10_000)];
+    rec.renderers = [rendererAt(DEFAULT_RENDERER, 4343, 10_000)];
     let answer!: () => void;
     const charged = makeDeps(rec).memoryCharge;
     const limits = makeLimits(

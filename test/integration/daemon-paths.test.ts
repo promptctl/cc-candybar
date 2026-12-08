@@ -10,7 +10,7 @@ import { DaemonLog, logLines } from "../../src/daemon/log";
 import { daemonPaths } from "../../src/daemon/paths";
 import { productionAdapters } from "../../src/daemon/production-adapters";
 import {
-  MAIN_RENDERER,
+  DEFAULT_RENDERER,
   rendererNameOf,
 } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -67,24 +67,23 @@ describe("a daemon aimed by its paths value", () => {
     ).toEqual([]);
   });
 
-  // [LAW:one-source-of-truth] A renderer's profile is a function of its name.
-  // Every renderer's files for a session are in that session's one directory,
-  // so one bound removes the session whole: a second name's picks and history
-  // are files of its own there, and the session's config layer is the one
-  // file every renderer reads.
-  test("a profile under a second name keeps its own files in the session's one directory", async () => {
+  // [LAW:one-source-of-truth] A session's stores are its files in its one
+  // directory, named by the store alone: whichever renderer draws the
+  // session reads and writes these, so one bound removes the session whole.
+  test("a session's stores are files in its one directory, named by store alone", async () => {
     const aimed = daemonPaths(hostOf(aimedEnv()));
     const daemonLog = new DaemonLog(aimed.log, systemTimekeeper);
     const adapters = productionAdapters(aimed, daemonLog, systemTimekeeper);
-    const main = adapters.profile(MAIN_RENDERER, () => {});
-    const second = adapters.profile(rendererNameOf("second"), () => {});
+    const storage = adapters.profile(() => {});
     const s1 = sessionIdOf("s1");
-    main.session.put(s1, picksOf({ theme: "main" }));
-    await main.session.flush();
-    second.session.put(s1, picksOf({ theme: "x" }));
-    await second.session.flush();
-    second.history.put(s1, { past: [], future: [] });
-    second.config.write(s1, "{ globals: {} }\n");
+    storage.session.put(s1, picksOf({ theme: "x" }));
+    storage.history.put(s1, { past: [], future: [] });
+    storage.navigation.put(s1, {
+      visits: [{ from: [], to: [{ key: "menus.m", value: "open" }] }],
+      cursor: 1,
+    });
+    await Promise.all([storage.session.flush(), storage.navigation.flush()]);
+    storage.config.write(s1, "{ globals: {} }\n");
 
     expect(tree(aimed.state).filter((f) => f.startsWith("renderers"))).toEqual(
       [],
@@ -94,17 +93,10 @@ describe("a daemon aimed by its paths value", () => {
         "s1",
         `s1/${SESSION_FILES.state}`,
         `s1/${SESSION_FILES.config}`,
-        `s1/second.${SESSION_FILES.state}`,
-        `s1/second.${SESSION_FILES.history}`,
+        `s1/${SESSION_FILES.history}`,
+        `s1/${SESSION_FILES.navigation}`,
       ].sort(),
     );
-    // Each renderer's picks are its own.
-    const kept = (file: string) =>
-      JSON.parse(
-        fs.readFileSync(path.join(aimed.sessions, "s1", file), "utf8"),
-      );
-    expect(kept(SESSION_FILES.state)).toEqual({ theme: "main" });
-    expect(kept(`second.${SESSION_FILES.state}`)).toEqual({ theme: "x" });
   });
 
   test("what its adapters write lands under the value, and the environment's directories stay empty", async () => {
@@ -126,7 +118,7 @@ describe("a daemon aimed by its paths value", () => {
       const retiredContents = '{"already recorded":"drawn"}\n';
       fs.mkdirSync(aimed.state, { recursive: true });
       fs.writeFileSync(retiredFile, retiredContents);
-      const storage = adapters.profile(MAIN_RENDERER, () => {});
+      const storage = adapters.profile(() => {});
       storage.session.put(sessionIdOf("s1"), picksOf({ theme: "x" }));
       await storage.session.flush();
       adapters.linkKey();

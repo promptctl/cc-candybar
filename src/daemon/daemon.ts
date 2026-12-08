@@ -83,7 +83,11 @@ import { publishingFrames } from "./foundations/frame-publication.js";
 import type { Asked } from "../utils/outcome.js";
 import { instantAt, type Instant } from "../utils/instant.js";
 import { rendererHost, type RendererHost } from "./renderer-host.js";
-import { ProfileStores, type ProfileStorage } from "./profile-stores.js";
+import {
+  ProfileStores,
+  SessionStores,
+  type ProfileStorage,
+} from "./profile-stores.js";
 import { SessionContinuity } from "./session-continuity.js";
 import {
   behindText,
@@ -162,12 +166,12 @@ export interface DaemonAdapters {
   readonly daemonLog: DaemonLog;
   // What every launch of the daemon's work goes through.
   readonly launcher: (own: LaunchOwner) => TestableLauncher;
-  // [LAW:one-source-of-truth] Where the stores of the profile `name` derives
-  // are kept, which the daemon reads once it serves and is then their sole
-  // writer. Built over the daemon's log: a write in flight at the close
-  // finishes after it, and what it logs says so like any other line of the
-  // daemon's work.
-  readonly profile: (name: RendererName, log: DaemonLogger) => ProfileStorage;
+  // [LAW:one-source-of-truth] Where the sessions' stores are kept, which the
+  // daemon reads once it serves and is then their sole writer, whichever
+  // renderer draws a session. Built over the daemon's log: a write in flight
+  // at the close finishes after it, and what it logs says so like any other
+  // line of the daemon's work.
+  readonly profile: (log: DaemonLogger) => ProfileStorage;
   // When an interactive Claude Code process started, by its own record, or
   // null for one that keeps none (src/daemon/session-continuity.ts).
   readonly claudeProcessStart: (
@@ -601,6 +605,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const linkSigner = linkSignerOver(inputs.linkKey);
   const publishFrame = publishingFrames(linkSigner);
   const sessionBook = new SessionBook(inputs.sessionBook(log), storeStanding);
+  // [LAW:one-source-of-truth] One set of session files for every renderer:
+  // a renderer that starts, or takes a session over, is handed what the
+  // last one left.
+  const sessionStores = new SessionStores(inputs.profile(log), {
+    told: storeStanding,
+    reported: storeReported,
+  });
   // [LAW:no-ambient-temporal-coupling] Prepare the primary before any host
   // provider installs a timer. A failing profile or renderer factory leaves
   // the daemon unbuilt and nothing to close.
@@ -1043,7 +1054,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     reported: string,
     entry: string,
   ) {
-    const stores = new ProfileStores(inputs.profile(name, log), {
+    const stores = new ProfileStores(sessionStores, {
       watchers: watcherRegistry,
       log,
       told: storeStanding,
@@ -1319,14 +1330,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     sourceDigest: bundle.digest,
     sessionBook,
     continuity: new SessionContinuity(inputs.claudeProcessStart),
-    // [LAW:locality-or-seam] The source's files are in the profile of the
-    // renderer that served it, whichever the new session is routed to.
+    // The source's files are the session's own, whichever renderer served
+    // it; the renderer the new session is routed to holds what is copied.
     continueSession: (name, from, to) =>
-      (renderers.get(name) ?? primary).stores.continued(
-        (renderers.get(nameOf(from)) ?? primary).stores,
-        from,
-        to,
-      ),
+      (renderers.get(name) ?? primary).stores.continued(from, to),
     stats,
     saturation: new Saturation((reading) => saturated.occur(reading)),
     linkSigner,
@@ -1564,6 +1571,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           () => stores.close(),
         ],
       ),
+      ["session stores close", () => sessionStores.close()],
       ["sessionBook close", () => sessionBook.close()],
       ["renderer recordings close", () => recordings?.close()],
       // [LAW:no-ambient-temporal-coupling] A closed daemon holds no events: a

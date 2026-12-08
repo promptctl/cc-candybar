@@ -4,7 +4,7 @@ import { observable, runInAction } from "mobx";
 import type { ConfigSnapshot } from "../../src/config/config-snapshot";
 import type { RenderOrigin } from "../../src/config-hint";
 import { createGates } from "../../src/daemon/foundations/gates";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import {
   rendererFailureOf,
@@ -119,6 +119,8 @@ function rig(
           return history.drain();
         },
       },
+      navigation: { drain: () => [] },
+      edit: { drain: () => [] },
     },
   );
   // Events and commands go through the actual negotiated JSON
@@ -157,7 +159,7 @@ function rig(
   const stored: Array<readonly StoreWrite[]> = [];
   const subscriptions: Subscriptions[] = [];
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clock,
     pipe.renderer,
     (level, line) => logged.push({ level, line }),

@@ -18,7 +18,7 @@ import type { ServedDaemon } from "../../../src/daemon/daemon";
 import { daemonPaths } from "../../../src/daemon/paths";
 import { processPort } from "../../../src/daemon/renderer-process";
 import {
-  MAIN_RENDERER,
+  DEFAULT_RENDERER,
   rendererNameOf,
 } from "../../../src/daemon/foundations/renderer-name";
 import {
@@ -149,7 +149,7 @@ test("a renderer past its memory limit is ended alone and started again, and eve
   const pidsOf = async (served: ServedDaemon) => {
     const stats = await statsOf(served);
     return {
-      main: readPid(rendererPanelOf(stats, MAIN_RENDERER)),
+      main: readPid(rendererPanelOf(stats, DEFAULT_RENDERER)),
       worktree: readPid(rendererPanelOf(stats, WORKTREE)),
     };
   };
@@ -171,7 +171,7 @@ test("a renderer past its memory limit is ended alone and started again, and eve
     );
     const stats = await statsOf(daemon);
     expect(stats.renderers.map(({ name }) => name).sort()).toEqual([
-      MAIN_RENDERER,
+      DEFAULT_RENDERER,
       WORKTREE,
     ]);
     // [LAW:one-type-per-behavior] Each panel is the same shape, its memory

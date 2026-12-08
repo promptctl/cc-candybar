@@ -27,6 +27,7 @@ import { HISTORY_FILE } from "../../src/daemon/history-file";
 import { SessionDirs } from "../../src/daemon/session-dirs";
 import {
   ProfileStores,
+  SessionStores,
   ephemeralProfile,
   type ProfileStorage,
 } from "../../src/daemon/profile-stores";
@@ -116,12 +117,19 @@ const handedOver = (
   serves: readonly SessionId[],
 ) => {
   const loads: StoreReport[] = [];
-  const stores = new ProfileStores(
-    { ...ephemeralProfile(), ...storage },
-    { ...NOT_HEARD, reported: (reports) => loads.push(...reports) },
-  );
+  const hearing = {
+    ...NOT_HEARD,
+    reported: (reports: readonly StoreReport[]) => loads.push(...reports),
+  };
+  const files = new SessionStores({ ...ephemeralProfile(), ...storage }, hearing);
+  const stores = new ProfileStores(files, hearing);
   const handed = serves.map((session) => stores.moved({ kind: "names", session }).handed[0]!);
-  return { stores, handed, loads };
+  // The daemon's close: the renderer's stores, then the files.
+  const close = async (): Promise<void> => {
+    stores.close();
+    await files.close();
+  };
+  return { stores, handed, loads, close };
 };
 
 describe("the session book's file", () => {
@@ -202,7 +210,7 @@ describe("the session state's file", () => {
   // A daemon over the file whose root holds `bound` sessions, its renderer
   // handed `serves`, each write taken as a turn's are.
   const daemonOver = (bound: number, serves: readonly SessionId[]) => {
-    const { stores, handed } = handedOver(
+    const { stores, handed, close } = handedOver(
       {
         session: new SessionFile(
           SESSION_STATE_FILE.name,
@@ -222,25 +230,25 @@ describe("the session state's file", () => {
       state.set(id, PICK, pick);
       stores.take(state.drain());
     };
-    return { state, write, stores };
+    return { state, write, stores, close };
   };
 
   test("read back full, the root drops the session made longest ago", async () => {
     const ids = idsOf(6);
     const first = daemonOver(6, ids);
     ids.forEach((id, i) => first.write(id, `t${i}`));
-    await first.stores.close();
+    await first.close();
 
     const second = daemonOver(6, [NEWEST]);
     second.write(NEWEST, "new");
-    await second.stores.close();
+    await second.close();
     const third = daemonOver(6, [...ids, NEWEST]);
     expect(third.state.get(ids[0]!, PICK)).toBeNull();
     ids
       .slice(1)
       .forEach((id, i) => expect(third.state.get(id, PICK)).toBe(`t${i + 1}`));
     expect(third.state.get(NEWEST, PICK)).toBe("new");
-    await third.stores.close();
+    await third.close();
   });
 });
 
@@ -248,7 +256,7 @@ describe("the settings history's file", () => {
   // A daemon over the file: a renderer's history handed `serves`, each pick
   // taken as a turn's are.
   const daemonOver = (serves: readonly SessionId[]) => {
-    const { stores, handed, loads } = handedOver(
+    const { stores, handed, loads, close } = handedOver(
       {
         history: sessionFileAtOnce(
           HISTORY_FILE.name,
@@ -270,7 +278,7 @@ describe("the settings history's file", () => {
       journal.commit();
       stores.take(history.drain());
     };
-    return { history, pick, stores, loads };
+    return { history, pick, stores, loads, close };
   };
 
   // [LAW:one-source-of-truth] Which sessions there are is the root's to
@@ -279,12 +287,12 @@ describe("the settings history's file", () => {
     const ids = idsOf(64);
     const first = daemonOver(ids);
     ids.forEach((id, i) => first.pick(id, `t${i}`));
-    await first.stores.close();
+    await first.close();
 
     const second = daemonOver([...ids, NEWEST]);
     second.pick(NEWEST, "new");
     for (const id of ids) expect(second.history.depth(id).undo).toBe(1);
-    await second.stores.close();
+    await second.close();
   });
 
   // [LAW:behavior-not-structure] No save writes a retired key, so these

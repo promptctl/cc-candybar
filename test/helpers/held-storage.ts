@@ -1,5 +1,5 @@
 import type { SessionId } from "../../src/daemon/foundations/session-id";
-import type { StoreHearing } from "../../src/daemon/profile-stores";
+import type { RendererHearing } from "../../src/daemon/profile-stores";
 import type { ListedSessionFileStorage } from "../../src/daemon/session-state-file";
 import {
   Landings,
@@ -81,7 +81,7 @@ export function heldStorage<V>(
 
 // A profile's stores heard by nothing: no file is watched, a text the
 // renderer does not hold goes nowhere, and nothing is said or retired.
-export const NOT_HEARD: StoreHearing = {
+export const NOT_HEARD: RendererHearing = {
   watchers: {
     acquire: () => ({
       release: () => {},

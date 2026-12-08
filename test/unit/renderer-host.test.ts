@@ -5,7 +5,7 @@ import { revisionOf } from "../../src/config/config-snapshot";
 import { rendererHost, type SlotStores } from "../../src/daemon/renderer-host";
 import type { HostAct } from "../../src/daemon/acts";
 import type { ConfigSnapshot } from "../../src/config/config-snapshot";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import {
   sessionIdOf,
   type SessionId,
@@ -88,7 +88,7 @@ function hostOver(
   const stored: StoreWrite[] = [];
   const acted: HostAct[] = [];
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt({ wall: 0, mono: 0 }),
     held({
       answer: async ({ event }) =>
@@ -361,7 +361,7 @@ test("a command whose asker stopped waiting before its slot is not made, and rej
   let open = (): void => {};
   const opened = new Promise<void>((resolve) => (open = resolve));
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt({ wall: 0, mono: 0 }),
     held({
       answer: async ({ event }) => {
@@ -397,7 +397,7 @@ test("a start heads the mailbox, behind only the slot in progress", async () => 
   let open = (): void => {};
   const opened = new Promise<void>((resolve) => (open = resolve));
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt({ wall: 0, mono: 0 }),
     held({
       answer: async ({ event }) => {
@@ -438,7 +438,7 @@ test("a start heads the mailbox, behind only the slot in progress", async () => 
 test("every turn's record reaches `recorded`, whatever input it took and however it was asked", async () => {
   const records: string[] = [];
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt({ wall: 0, mono: 0 }),
     held({
       answer: async (input) => ({
@@ -481,7 +481,7 @@ test("an input carries the clock's two readings as its slot comes, never as it w
   let open = (): void => {};
   const opened = new Promise<void>((resolve) => (open = resolve));
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt(read),
     held({
       answer: async (input) => {
@@ -539,7 +539,7 @@ test("a taker that throws fails no turn that answered: it is said on every bar, 
     },
   };
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt({ wall: 0, mono: 0 }),
     held({
       answer: async () => ({
@@ -585,7 +585,7 @@ const unreadable: Failure = {
 function faultingHost(fault: (event: Event) => Failure | null) {
   const reported: string[] = [];
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     handClock(
       { now: () => 0, monotonic: () => 0 as Monotonic },
       (task, thrown) =>
@@ -674,7 +674,7 @@ test("a delayed presentation receipt belongs to the worker that drew the frame",
   const confirmed: number[] = [];
   let worker = 0;
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt({ wall: 0, mono: 0 }),
     held({
       answer: async ({ event }) => {
@@ -724,7 +724,7 @@ test("a failed record and a rejected act leave the answer and both effect acknow
   const performed: string[] = [];
   const unheard: string[] = [];
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt({ wall: 0, mono: 0 }),
     held({
       answer: async ({ event }) => {
@@ -798,7 +798,7 @@ test("a config named by a command reaches the renderer before the next queued ev
   const release = Promise.withResolvers<void>();
   let named = false;
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt({ wall: 0, mono: 0 }),
     held({
       answer: async ({ event }) => {
@@ -906,7 +906,7 @@ test("failed replacement starts leave the accepted declaration until a complete 
   let selected = false;
   let keepsDemand = true;
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt({ wall: 0, mono: 0 }),
     held({
       answer: async ({ event }) => {
@@ -1073,7 +1073,7 @@ test("a declared wake is handed in as a `due`, and none is made after the wake c
   const heard: string[] = [];
   const read = { wall: 0, mono: 0 };
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt(read, (_ms, run) => {
       fire.push(run);
       return () => {};
@@ -1123,7 +1123,7 @@ test("the wake arms its next `due` once the renderer answered, while an act its 
   let finish = (): void => {};
   const acted = new Promise<void>((resolve) => (finish = resolve));
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt(read, (_ms, run) => {
       fire.push(run);
       return () => {};
@@ -1176,7 +1176,7 @@ test("a scheduled turn gives a short burst of queued input its turn first", asyn
   const named = (event: { kind: string; session?: unknown }): string =>
     event.kind === "retire" ? `retire:${String(event.session)}` : event.kind;
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt(read, (_ms, run) => {
       fire.push(run);
       return () => {};
@@ -1234,7 +1234,7 @@ test("a scheduled frame is published while ordinary renderer turns replenish the
   const receivedAt: number[] = [];
   const session = sessionIdOf("frame-viewer");
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     clockAt(read, (_ms, run) => {
       fire.push(run);
       return () => {};
@@ -1317,7 +1317,13 @@ test("a scheduled frame is published while ordinary renderer turns replenish the
 const ledgerStores = () => {
   const held = new Set<SessionId>();
   const moves: string[] = [];
-  const stored = { picks: null, config: "{}", history: null };
+  const stored = {
+    picks: null,
+    config: "{}",
+    history: null,
+    navigation: null,
+    edit: null,
+  };
   const stores: SlotStores = {
     ...NO_STORES,
     moved: (move) => {
@@ -1366,7 +1372,7 @@ const ledgerHost = (
   faults: string[] = [],
 ) =>
   rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     handClock(
       { now: () => 0, monotonic: () => 0 as Monotonic },
       (task, thrown) => void faults.push(`${task}: ${(thrown as Error).message}`),

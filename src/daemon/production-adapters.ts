@@ -52,7 +52,7 @@ export function productionAdapters(
     accountHome: () => (accountHome ??= userInfo().homedir),
     daemonLog,
     launcher: (own) => systemLauncher(own, machine),
-    profile: (name, log) => fileStorage(name, log, machine, dirs(log)),
+    profile: (log) => fileStorage(log, machine, dirs(log)),
     claudeProcessStart: (configDir, pid) =>
       claudeProcessStart(configDir, pid, daemonLog.log),
     sessionBook: (log) =>

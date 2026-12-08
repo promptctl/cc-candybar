@@ -20,7 +20,7 @@ import {
   NO_STORES,
   NO_TROUBLE,
 } from "../helpers/renderers";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { renderFailedFrame, standIn } from "../../src/render/frame";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { rendererHost } from "../../src/daemon/renderer-host";
@@ -231,7 +231,7 @@ async function answer(
   };
   const answered = await answerStatusline(
     rendererHost(
-      MAIN_RENDERER,
+      DEFAULT_RENDERER,
       CLOCK,
       hostHeld(renderer, CLOCK.monotonic),
       (_level, line) => logged.push(line),
@@ -482,7 +482,7 @@ test("a new session context retries its failed config with the same declaration,
       throw new Error("discovery unavailable");
   });
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     CLOCK,
     hostHeld(
       eventRenderer(async ({ event }) => {
@@ -872,7 +872,7 @@ describe("the request's draws, and its wait for what a draw owes", () => {
     const order: string[] = [];
     let draws = 0;
     const host = rendererHost(
-      MAIN_RENDERER,
+      DEFAULT_RENDERER,
       CLOCK,
       hostHeld(
         eventRenderer(async ({ event }) => {

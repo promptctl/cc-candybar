@@ -59,6 +59,8 @@ export const NOTHING_STORED = {
   "session-state": noneStored,
   "session-config": noneStored,
   "settings-history": noneStored,
+  navigation: noneStored,
+  edit: noneStored,
 };
 
 // The host's stores of a rig that keeps nothing: no input hands a session

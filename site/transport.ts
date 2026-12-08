@@ -24,7 +24,7 @@ import { daemonPaths } from "../src/daemon/paths";
 import { productionAdapters } from "../src/daemon/production-adapters";
 import { ephemeralSessionFile } from "../src/daemon/session-state-file";
 import { ephemeralProfile } from "../src/daemon/profile-stores";
-import { MAIN_RENDERER } from "../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER } from "../src/daemon/foundations/renderer-name";
 import {
   PROTOCOL_VERSION,
   type ClickRequest,
@@ -126,7 +126,7 @@ const pageDaemon = createDaemon({
     node: [],
     targets: [],
   },
-  rendererName: MAIN_RENDERER,
+  rendererName: DEFAULT_RENDERER,
   // Its picks and history live only as long as the page.
   profile: () => ephemeralProfile(),
   // Its sessions are the page's own, for as long as it is open.

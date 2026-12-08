@@ -18,7 +18,7 @@ import { checkoutLocation } from "../../src/utils/git-root";
 import { TEST_ENV } from "../helpers/session-environment";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import fs from "node:fs";
 import os from "node:os";
@@ -467,7 +467,7 @@ async function restartableRendererHost(context: CheckedRenderRequest) {
   const { discovery } = prior.rig.cache.configs;
   const published: Subscriptions[] = [];
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     systemTimekeeper,
     hostHeld(
       { answer: (input) => current.r.answer(input) },
@@ -1560,7 +1560,7 @@ function productionAnswer(
 ) {
   const { discovery } = t.rig.cache.configs;
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     systemTimekeeper,
     hostHeld(
       hearingEvents(t.r, ({ event }) => {
@@ -1628,7 +1628,7 @@ describe("the session's config, ahead of its request", () => {
     const t = renderer();
     const kinds: string[] = [];
     const host = rendererHost(
-      MAIN_RENDERER,
+      DEFAULT_RENDERER,
       systemTimekeeper,
       hostHeld(hearingEvents(t.r, (input) => kinds.push(input.event.kind))),
       () => {},
@@ -1837,7 +1837,7 @@ describe("the session's config, ahead of its request", () => {
       const time = heldClock(new Date(0));
       let refuseFirstSnapshot = true;
       const host = rendererHost(
-        MAIN_RENDERER,
+        DEFAULT_RENDERER,
         time,
         hostHeld(rendererOf(), time.monotonic),
         () => {},
@@ -2025,7 +2025,7 @@ describe("two requests of one session at different keys", () => {
     const requests: WorldState[] = [];
     const drawings: RequestId[] = [];
     const host = rendererHost(
-      MAIN_RENDERER,
+      DEFAULT_RENDERER,
       systemTimekeeper,
       hostHeld(
         hearingEvents(t.r, (input) => {
@@ -2128,7 +2128,7 @@ test("overlapping requests draw the latest pane with each client's width, then a
   const drawings: RequestId[] = [];
   const collector = t.rig.served.collector;
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     systemTimekeeper,
     hostHeld(
       hearingEvents(t.r, ({ event }) => {

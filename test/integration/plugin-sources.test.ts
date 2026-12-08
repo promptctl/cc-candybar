@@ -12,7 +12,7 @@ import {
   daemonFactsOf,
   FILE_EVENTS_STALLED,
 } from "../../scripts/lib/draw-fixtures/daemon-facts";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import {
   eventRenderer,
   hostHeld,
@@ -850,7 +850,7 @@ function statusline(r: Rig, configFile: string) {
     NOTHING_STORED,
   );
   const host = rendererHost(
-    MAIN_RENDERER,
+    DEFAULT_RENDERER,
     systemTimekeeper,
     hostHeld(
       eventRenderer(async (input) => {

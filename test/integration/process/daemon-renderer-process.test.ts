@@ -26,7 +26,7 @@ import type {
   RequestId,
 } from "../../../src/renderer-interface/interface";
 import { byteCountOf } from "../../../src/daemon/foundations/memory-limit";
-import { MAIN_RENDERER } from "../../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER } from "../../../src/daemon/foundations/renderer-name";
 import {
   processRenderer,
   type RendererLink,
@@ -311,7 +311,7 @@ test("the supervisor names the unanswered input when its built worker is killed"
       },
     },
     clock: systemTimekeeper,
-    name: MAIN_RENDERER,
+    name: DEFAULT_RENDERER,
     entry: path.join(process.cwd(), "dist", "index.mjs"),
     cwd: process.cwd(),
     heapCapMb: 256,
@@ -358,7 +358,7 @@ test("the supervisor names the unanswered input when its built worker is killed"
     );
     expect(interrupted).toHaveLength(1);
     expect(Object.fromEntries(fieldsOf(interrupted[0]!))).toEqual({
-      renderer: MAIN_RENDERER,
+      renderer: DEFAULT_RENDERER,
       generation: "1",
       wire: String(n),
       input: "retire",
@@ -513,7 +513,7 @@ describe("the daemon's renderer process", () => {
     expect(textOf(request)).toContain("DISCLOSURE-BODY");
     expect(requestLink).toBe(
       drawnLink(handle.sockPath, requestLink, {
-        renderer: MAIN_RENDERER,
+        renderer: DEFAULT_RENDERER,
         session: sessionIdOf(session),
       }),
     );

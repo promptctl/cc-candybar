@@ -1,8 +1,10 @@
-// [LAW:single-enforcer] The host's one holder of a renderer's stored state:
-// the profile's files, read when a session is handed to the renderer and
-// written as its turns return writes. Nothing of a session's stored state is
-// held here beyond the writes that have not landed; what is held is which
-// sessions the renderer holds.
+// [LAW:single-enforcer] The host's one holder of a session's stored state:
+// the session's files, read when a session is handed to a renderer and
+// written as its turns return writes. Every renderer reads and writes the
+// same files, so whichever renderer starts, or takes a session over, is
+// handed the state the last one left. Nothing of a session's stored state is
+// held here beyond the writes that have not landed; what each renderer's
+// stores hold is which sessions it holds.
 
 import {
   ephemeralSessionFile,
@@ -11,10 +13,13 @@ import {
   type SessionPicks,
 } from "./session-state-file.js";
 import type { SessionHistory } from "../renderer-interface/history-storage.js";
+import type { StoredNavigation } from "../renderer-interface/navigation-storage.js";
+import type { StoredEdit } from "../renderer-interface/edit-storage.js";
 import { runEach, throwAll } from "../utils/run-each.js";
 import type {
   HandedSession,
   StoreWrite,
+  StoredSession,
 } from "../renderer-interface/stored-state.js";
 import type {
   EventInput,
@@ -32,7 +37,7 @@ import {
 import { standingOf, type SessionRead } from "./session-dirs.js";
 import type { Continued } from "./session-continuity.js";
 
-// Where a profile's stores are kept: its files, or nowhere.
+// Where the sessions' stores are kept: their files, or nowhere.
 export interface ProfileStorage {
   // Hears each session the storage's bound removed whole, so the renderer
   // that holds it is told.
@@ -41,6 +46,8 @@ export interface ProfileStorage {
   // Each session's config layer: the settings it picks.
   readonly config: SessionConfigStorage;
   readonly history: SessionFileStorage<SessionHistory>;
+  readonly navigation: SessionFileStorage<StoredNavigation>;
+  readonly edit: SessionFileStorage<StoredEdit>;
 }
 
 // What hears a config layer's file, and where what a hand-off's read could
@@ -50,6 +57,10 @@ export interface StoreHearing {
   readonly log: DaemonLogger;
   readonly told: (standing: StoreStanding) => void;
   readonly reported: (reports: readonly StoreReport[]) => void;
+}
+
+// What a renderer's stores hear besides: a session handed to it.
+export interface RendererHearing extends StoreHearing {
   // [LAW:single-enforcer] A session handed to the renderer is retired by the
   // collector's sweep once nothing draws it, whatever handed it: a click, an
   // act's outcome or a request.
@@ -80,6 +91,8 @@ export const ephemeralProfile = (): ProfileStorage => ({
   session: ephemeralSessionFile(),
   config: ephemeralSessionConfigs(),
   history: ephemeralSessionFile(),
+  navigation: ephemeralSessionFile(),
+  edit: ephemeralSessionFile(),
 });
 
 // [LAW:types-are-the-program] A session the renderer holds: `leaving` from
@@ -99,9 +112,74 @@ interface SessionStore<V> {
   put(session: SessionId, value: V | null): void;
 }
 
+// [LAW:one-source-of-truth] The sessions' files, one set for the host:
+// every renderer's stores read and write these, so no renderer has state of
+// its own to lose or to keep from another.
+export class SessionStores {
+  readonly picks: SessionStore<SessionPicks>;
+  readonly history: SessionStore<SessionHistory>;
+  readonly navigation: SessionStore<StoredNavigation>;
+  readonly edit: SessionStore<StoredEdit>;
+
+  constructor(
+    readonly storage: ProfileStorage,
+    private readonly hearing: Pick<StoreHearing, "told" | "reported">,
+  ) {
+    this.picks = this.saying("Session picks", storage.session);
+    this.history = this.saying("Settings history", storage.history);
+    this.navigation = this.saying("Menu visits", storage.navigation);
+    this.edit = this.saying("Open edit", storage.edit);
+  }
+
+  // [LAW:no-ambient-temporal-coupling] The daemon's close, once every
+  // renderer's stores have closed: what is pending lands.
+  async close(): Promise<void> {
+    const { session, history, navigation, edit } = this.storage;
+    const closed = await Promise.allSettled(
+      [session, history, navigation, edit].map((file) => file.flush()),
+    );
+    throwAll(
+      closed.flatMap((c) => (c.status === "rejected" ? [c.reason] : [])),
+    );
+  }
+
+  // [LAW:no-silent-failure] A file store whose every read says what it could
+  // not use to the bar, as a load's did, and whose every write that does not
+  // land is told where it stands.
+  private saying<V>(
+    store: string,
+    storage: SessionFileStorage<V>,
+  ): SessionStore<V> {
+    toldStanding(store, storage, this.hearing.told);
+    return {
+      read: (session) => {
+        const read = storage.read(session);
+        this.hearing.reported(
+          read.dropped.length === 0
+            ? []
+            : [
+                {
+                  store,
+                  file: storage.file,
+                  found: {
+                    kind: "read",
+                    sessions: read.value === null ? 0 : 1,
+                    dropped: read.dropped,
+                  },
+                },
+              ],
+        );
+        return read;
+      },
+      put: (session, value) => storage.put(session, value),
+    };
+  }
+}
+
+// [LAW:single-enforcer] What one renderer holds of the sessions' stores:
+// which sessions it was handed, their config layers as it hears them, and
+// its turns' writes, taken only of a session it holds.
 export class ProfileStores {
-  private readonly picks: SessionStore<SessionPicks>;
-  private readonly history: SessionStore<SessionHistory>;
   private readonly configs: SessionConfigs;
   // [LAW:one-source-of-truth] Which sessions the renderer holds: each handed
   // in an input's slot and held until a `retire` or `session-removed` slot
@@ -111,21 +189,17 @@ export class ProfileStores {
   private closed = false;
 
   constructor(
-    private readonly storage: ProfileStorage,
-    private readonly hearing: StoreHearing,
+    private readonly stores: SessionStores,
+    private readonly hearing: RendererHearing,
   ) {
-    this.picks = this.saying("Session picks", storage.session);
-    this.history = this.saying("Settings history", storage.history);
     this.configs = new SessionConfigs(
-      storage.config,
+      stores.storage.config,
       hearing.watchers,
       (session, text) => this.inputs.configured(session, text),
       hearing.log,
       hearing.told,
     );
-    toldStanding("Session picks", storage.session, hearing.told);
-    toldStanding("Settings history", storage.history, hearing.told);
-    storage.removed((session) => {
+    stores.storage.removed((session) => {
       if (this.holding.get(session) !== "held") return;
       this.holding.set(session, "leaving");
       this.inputs.removed(session);
@@ -203,23 +277,24 @@ export class ProfileStores {
 
   // [LAW:single-enforcer] A session new to the host that continues another
   // starts from a copy of its source's files, made before it is handed, so
-  // its renderer is handed the copy as any session's files. The source's
-  // files are in the profile of the renderer that served it. Whether the
+  // its renderer is handed the copy as any session's files. Whether the
   // target is new is one decision over every store: one a renderer holds, or
   // whose files hold anything or cannot be read, is not, and keeps its own.
-  continued(source: ProfileStores, from: SessionId, to: SessionId): Continued {
-    const target = [
-      standingOf(this.picks.read(to)),
-      standingOf(this.history.read(to)),
-      standingOf(this.configs.read(to)),
+  continued(from: SessionId, to: SessionId): Continued {
+    const { picks, history, navigation, edit } = this.stores;
+    const stores: ReadonlyArray<SessionStore<unknown>> = [
+      picks,
+      history,
+      navigation,
+      edit,
+      this.configs,
     ];
-    if (this.holding.has(to) || target.some((s) => s !== "absent"))
+    if (
+      this.holding.has(to) ||
+      stores.some((store) => standingOf(store.read(to)) !== "absent")
+    )
       return "not-new";
-    const sources = [
-      copied(source.picks, this.picks, from, to),
-      copied(source.history, this.history, from, to),
-      copied(source.configs, this.configs, from, to),
-    ];
+    const sources = stores.map((store) => copied(store, from, to));
     return sources.includes("present")
       ? "copied"
       : sources.includes("unreadable")
@@ -227,60 +302,27 @@ export class ProfileStores {
         : "source-not-held";
   }
 
-  // [LAW:no-ambient-temporal-coupling] The daemon's close: what is pending
-  // lands, and what is written after it reaches no file, so it never lands
-  // over the files a next daemon has taken up.
-  async close(): Promise<void> {
+  // [LAW:no-ambient-temporal-coupling] The daemon's close: what this
+  // renderer writes after it reaches no file, so it never lands over the
+  // files a next daemon has taken up. The files' own close lands what is
+  // pending (`SessionStores.close`).
+  close(): void {
     this.closed = true;
     this.configs.close();
-    const closed = await Promise.allSettled([
-      this.storage.session.flush(),
-      this.storage.history.flush(),
-    ]);
-    throwAll(
-      closed.flatMap((c) => (c.status === "rejected" ? [c.reason] : [])),
-    );
   }
 
   private hand(session: SessionId): HandedSession {
     this.holding.set(session, "held");
-    const stored = {
-      picks: this.picks.read(session).value,
+    const { picks, history, navigation, edit } = this.stores;
+    const stored: StoredSession = {
+      picks: picks.read(session).value,
       config: this.configs.handed(session),
-      history: this.history.read(session).value,
+      history: history.read(session).value,
+      navigation: navigation.read(session).value,
+      edit: edit.read(session).value,
     };
     this.hearing.handed(session);
     return { session, stored };
-  }
-
-  // [LAW:no-silent-failure] A file store whose every read says what it could
-  // not use to the bar, as a load's did.
-  private saying<V>(
-    store: string,
-    storage: SessionFileStorage<V>,
-  ): SessionStore<V> {
-    return {
-      read: (session) => {
-        const read = storage.read(session);
-        this.hearing.reported(
-          read.dropped.length === 0
-            ? []
-            : [
-                {
-                  store,
-                  file: storage.file,
-                  found: {
-                    kind: "read",
-                    sessions: read.value === null ? 0 : 1,
-                    dropped: read.dropped,
-                  },
-                },
-              ],
-        );
-        return read;
-      },
-      put: (session, value) => storage.put(session, value),
-    };
   }
 
   // Why a write of the session is not taken, or null for one that is.
@@ -312,10 +354,16 @@ export class ProfileStores {
         this.configs.take(write);
         return;
       case "session-state":
-        this.picks.put(write.key, write.value);
+        this.stores.picks.put(write.key, write.value);
         return;
       case "settings-history":
-        this.history.put(write.key, write.value);
+        this.stores.history.put(write.key, write.value);
+        return;
+      case "navigation":
+        this.stores.navigation.put(write.key, write.value);
+        return;
+      case "edit":
+        this.stores.edit.put(write.key, write.value);
         return;
     }
   }
@@ -332,13 +380,8 @@ type Moved = Pick<EventInput, "released" | "handed">;
 // One store's session copied from the source's file to the target's: the
 // source's standing, `present` for one copied. A target that refuses the copy
 // stands on the bar by its own file, as any write it refuses does.
-function copied<V>(
-  source: SessionStore<V>,
-  target: SessionStore<V>,
-  from: SessionId,
-  to: SessionId,
-) {
-  const read = source.read(from);
-  if (read.value !== null) target.put(to, read.value);
+function copied<V>(store: SessionStore<V>, from: SessionId, to: SessionId) {
+  const read = store.read(from);
+  if (read.value !== null) store.put(to, read.value);
   return standingOf(read);
 }

@@ -24,7 +24,7 @@ import {
   type RunningBundle,
 } from "../../src/daemon/daemon";
 import type { ProfileStorage } from "../../src/daemon/profile-stores";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { memoryLimitBytes } from "../../src/daemon/limits";
 import { DaemonLog } from "../../src/daemon/log";
 import {
@@ -172,12 +172,12 @@ export function prepareDaemon(
       exit: (code) => {
         throw new Error(`a daemon under test asked to exit ${code}`);
       },
-      rendererName: MAIN_RENDERER,
+      rendererName: DEFAULT_RENDERER,
       ...overrides,
       paths,
       daemonLog,
-      profile: (name, log) => ({
-        ...adapters.profile(name, log),
+      profile: (log) => ({
+        ...adapters.profile(log),
         ...overrides.profile?.(log),
       }),
     });

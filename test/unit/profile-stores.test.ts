@@ -1,12 +1,14 @@
-// The host's stores of one renderer: a session is read from its files as it
+// The host's stores of a renderer: a session is read from its files as it
 // is handed, its writes are taken only while the renderer holds it, and a
-// write a file refuses is told by its storage and still answers the next read.
+// write a file refuses is told by its storage and still answers the next
+// read. Every renderer's stores read and write one set of files.
 
 import {
   ProfileStores,
+  SessionStores,
   ephemeralProfile,
   type ProfileStorage,
-  type StoreHearing,
+  type RendererHearing,
 } from "../../src/daemon/profile-stores";
 import { commandTray } from "../../src/config/command-tray";
 import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/door";
@@ -53,14 +55,28 @@ const stepOf = (key: SessionId): StoreWrite => ({
 const handOff = (profile: ProfileStores, session: SessionId) =>
   profile.moved({ kind: "names", session }).handed[0] ?? null;
 
-function stores(
+// The sessions' one set of files, over `storage`.
+function files(
   storage: Partial<ProfileStorage> = {},
-  hearing: Partial<StoreHearing> = {},
-): ProfileStores {
-  return new ProfileStores(
+  hearing: Partial<RendererHearing> = {},
+): SessionStores {
+  return new SessionStores(
     { ...ephemeralProfile(), ...storage },
     { ...NOT_HEARD, ...hearing },
   );
+}
+
+// A renderer's stores over `shared`.
+const rendererOver = (
+  shared: SessionStores,
+  hearing: Partial<RendererHearing> = {},
+): ProfileStores => new ProfileStores(shared, { ...NOT_HEARD, ...hearing });
+
+function stores(
+  storage: Partial<ProfileStorage> = {},
+  hearing: Partial<RendererHearing> = {},
+): ProfileStores {
+  return rendererOver(files(storage, hearing), hearing);
 }
 
 test("a session is handed once, read from its files, and again only once it is let go of", () => {
@@ -75,7 +91,13 @@ test("a session is handed once, read from its files, and again only once it is l
   );
   expect(handOff(profile, S1)).toEqual({
     session: S1,
-    stored: { picks: picksOf({ pick: "a" }), config: null, history: null },
+    stored: {
+      picks: picksOf({ pick: "a" }),
+      config: null,
+      history: null,
+      navigation: null,
+      edit: null,
+    },
   });
   expect(handOff(profile, S1)).toBeNull();
   expect(profile.holds(S1)).toBe(true);
@@ -187,6 +209,8 @@ test("a history its file refuses is told, and the step is still what a hand-off 
     picks: picksOf({ pick: "a" }),
     config: null,
     history: STEP,
+    navigation: null,
+    edit: null,
   });
 });
 
@@ -215,12 +239,12 @@ test("a close whose flush the file refuses rejects with the file's error", async
   const refused = Object.assign(new Error("ENOSPC: no space"), {
     code: "ENOSPC",
   });
-  const profile = stores({
+  const shared = files({
     session: heldStorage<SessionPicks>(undefined, {
       flush: () => Promise.reject(refused),
     }).storage,
   });
-  await expect(profile.close()).rejects.toBe(refused);
+  await expect(shared.close()).rejects.toBe(refused);
 });
 
 test("a config write taken after the close reaches no file, and the log says whose", async () => {
@@ -228,7 +252,7 @@ test("a config write taken after the close reaches no file, and the log says who
   const logged: string[] = [];
   const profile = stores({ config }, { log: (_level, line) => logged.push(line) });
   handOff(profile, S1);
-  await profile.close();
+  profile.close();
   profile.take([
     { kind: "put", store: "session-config", key: S1, value: NORD, was: null },
   ]);
@@ -246,7 +270,7 @@ test("a write taken after the close reaches no file, and the log says whose", as
     { log: (_level, line) => logged.push(line) },
   );
   handOff(profile, S1);
-  await profile.close();
+  profile.close();
   profile.take([stepOf(S1)]);
   expect(history.puts).toHaveLength(0);
   expect(logged).toEqual([
@@ -372,42 +396,48 @@ describe("a continued session", () => {
     });
     const config = ephemeralSessionConfigs();
     config.write(S1, NORD);
-    const profile = stores({
+    const shared = files({
       session: session.storage,
       history: history.storage,
       config,
     });
-    return { profile, config };
+    return { profile: rendererOver(shared), config, shared };
   };
 
   test("starts from a copy of every store its source keeps, which its hand-off reads", () => {
     const { profile } = rig();
-    expect(profile.continued(profile, S1, S2)).toBe("copied");
+    expect(profile.continued(S1, S2)).toBe("copied");
     expect(handOff(profile, S2)?.stored).toEqual({
       picks: picksOf({ pick: "a" }),
       config: NORD,
       history: STEP,
+      navigation: null,
+      edit: null,
     });
   });
 
   test("keeps its own when any store holds anything of it", () => {
     const { profile, config } = rig();
     config.write(S2, "{}\n");
-    expect(profile.continued(profile, S1, S2)).toBe("not-new");
+    expect(profile.continued(S1, S2)).toBe("not-new");
     expect(handOff(profile, S2)?.stored).toEqual({
       picks: null,
       config: "{}\n",
       history: null,
+      navigation: null,
+      edit: null,
     });
   });
 
   test("copies nothing from a source no store holds anything of", () => {
     const { profile } = rig();
-    expect(profile.continued(profile, S3, S2)).toBe("source-not-held");
+    expect(profile.continued(S3, S2)).toBe("source-not-held");
     expect(handOff(profile, S2)?.stored).toEqual({
       picks: null,
       config: null,
       history: null,
+      navigation: null,
+      edit: null,
     });
   });
 
@@ -416,19 +446,25 @@ describe("a continued session", () => {
   test("keeps its own when a renderer already holds it", () => {
     const { profile } = rig();
     handOff(profile, S2);
-    expect(profile.continued(profile, S1, S2)).toBe("not-new");
+    expect(profile.continued(S1, S2)).toBe("not-new");
     profile.released(S2);
     expect(handOff(profile, S2)?.stored.picks).toBeNull();
   });
 
-  test("copies from the profile that served its source", () => {
-    const { profile: source } = rig();
-    const target = stores();
-    expect(target.continued(source, S1, S2)).toBe("copied");
+  // [LAW:one-source-of-truth] A session's files are the session's, so the
+  // renderer the new session is routed to copies what another renderer's
+  // session left.
+  test("copies its source's files whichever renderer served the source", () => {
+    const { profile: source, shared } = rig();
+    handOff(source, S1);
+    const target = rendererOver(shared);
+    expect(target.continued(S1, S2)).toBe("copied");
     expect(handOff(target, S2)?.stored).toEqual({
       picks: picksOf({ pick: "a" }),
       config: NORD,
       history: STEP,
+      navigation: null,
+      edit: null,
     });
   });
 
@@ -437,7 +473,7 @@ describe("a continued session", () => {
   test("says a source it could not read, and the file stands on the bar", () => {
     const reported: StoreReport[] = [];
     const unread = { session: S1, part: null, why: "state.json is not JSON" };
-    const source = stores(
+    const profile = stores(
       {
         session: heldStorage<SessionPicks>(
           { kind: "ok", sessions: new Map(), dropped: [unread] },
@@ -446,13 +482,7 @@ describe("a continued session", () => {
       },
       { reported: (reports) => reported.push(...reports) },
     );
-    // Another renderer's profile names its picks' file by its own name.
-    const target = stores({
-      session: heldStorage<SessionPicks>(undefined, {
-        file: "/state/sessions/*/other.state.json",
-      }).storage,
-    });
-    expect(target.continued(source, S1, S2)).toBe("source-unreadable");
+    expect(profile.continued(S1, S2)).toBe("source-unreadable");
     expect(reported).toEqual([
       {
         store: "Session picks",
@@ -467,19 +497,20 @@ describe("a continued session", () => {
   test("says a source config layer it could not read, by the source's file", () => {
     const told: StoreStanding[] = [];
     const refused = new Error("EACCES: permission denied");
-    const source = stores(
+    const profile = stores(
       {
         config: {
           ...ephemeralSessionConfigs(),
           fileOf: (session) => `/state/sessions/${session}/config.json5`,
-          read: () => {
-            throw refused;
+          read: (session) => {
+            if (session === S1) throw refused;
+            return null;
           },
         },
       },
       { told: (standing) => told.push(standing) },
     );
-    expect(stores().continued(source, S1, S2)).toBe("source-unreadable");
+    expect(profile.continued(S1, S2)).toBe("source-unreadable");
     expect(told).toEqual([
       {
         store: "Session config",
@@ -493,22 +524,32 @@ describe("a continued session", () => {
   // file's failure, standing on the bar by its name; the source was read, so
   // the copy is what the outcome says.
   test("a copy the target's config file refuses stands on the bar by the target's file", () => {
-    const { profile: source } = rig();
     const told: StoreStanding[] = [];
     const full = new Error("ENOSPC: no space left");
-    const target = stores(
+    const configs = ephemeralSessionConfigs();
+    configs.write(S1, NORD);
+    const profile = stores(
       {
+        session: heldStorage<SessionPicks>({
+          kind: "ok",
+          sessions: new Map([[S1, picksOf({ pick: "a" })]]),
+        }).storage,
+        history: heldStorage<SessionHistory>({
+          kind: "ok",
+          sessions: new Map([[S1, STEP]]),
+        }).storage,
         config: {
-          ...ephemeralSessionConfigs(),
+          ...configs,
           fileOf: (session) => `/state/sessions/${session}/config.json5`,
-          write: () => {
-            throw full;
+          write: (session, text) => {
+            if (session === S2) throw full;
+            configs.write(session, text);
           },
         },
       },
       { told: (standing) => told.push(standing) },
     );
-    expect(target.continued(source, S1, S2)).toBe("copied");
+    expect(profile.continued(S1, S2)).toBe("copied");
     expect(told).toEqual([
       {
         store: "Session config",
@@ -516,10 +557,12 @@ describe("a continued session", () => {
         behind: full,
       },
     ]);
-    expect(handOff(target, S2)?.stored).toEqual({
+    expect(handOff(profile, S2)?.stored).toEqual({
       picks: picksOf({ pick: "a" }),
       config: null,
       history: STEP,
+      navigation: null,
+      edit: null,
     });
   });
 
@@ -531,6 +574,6 @@ describe("a continued session", () => {
         dropped: [{ session: S2, part: null, why: "state.json is not JSON" }],
       }).storage,
     });
-    expect(profile.continued(profile, S1, S2)).toBe("not-new");
+    expect(profile.continued(S1, S2)).toBe("not-new");
   });
 });

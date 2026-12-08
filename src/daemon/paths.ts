@@ -279,9 +279,9 @@ export interface DaemonPaths {
   readonly state: string;
   readonly registry: string;
   readonly log: string;
-  // The root of the session directories: every renderer's profile and the
-  // host's book of each session's durable context (src/daemon/session-book.ts)
-  // keep their files for a session in its one directory there.
+  // The root of the session directories: a session's stores and the host's
+  // book of each session's durable context (src/daemon/session-book.ts) keep
+  // their files for a session in its one directory there.
   readonly sessions: string;
   readonly watchProbe: string;
   readonly spawnBackoff: string;

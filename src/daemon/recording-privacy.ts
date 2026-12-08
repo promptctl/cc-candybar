@@ -29,6 +29,9 @@ import type {
   RendererOutput,
 } from "../renderer-interface/interface.js";
 import type { StoredSession } from "../renderer-interface/stored-state.js";
+import type { SessionHistory } from "../renderer-interface/history-storage.js";
+import type { StoredNavigation } from "../renderer-interface/navigation-storage.js";
+import type { StoredEdit } from "../renderer-interface/edit-storage.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { validateHookData } from "../utils/schema-validator.js";
 import { isEnvironmentOutput } from "./environment-output.js";
@@ -270,14 +273,26 @@ function knownPick(
 
 // [LAW:effects-at-boundaries] Refuse unproven historical values at export,
 // when all their original text is still private. Replay needs a handed
-// session whole: its picks, its config layer's text and both sides of its
-// history's changes.
+// session whole: its picks, its config layer's text, both sides of its
+// history's changes, the menu values of its visits, and its open edit with
+// the config it pinned, the files and keys it wrote and its own steps.
+// [LAW:single-enforcer] Each value is held to the one rule its kind has,
+// wherever in the session it is held: a pick's, a config text's.
 function storedProblem({
   picks,
   config,
   history,
+  navigation,
+  edit,
 }: StoredSession): string | null {
-  if (picks === null && config === null && history === null) return null;
+  if (
+    picks === null &&
+    config === null &&
+    history === null &&
+    navigation === null &&
+    edit === null
+  )
+    return null;
   const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
   const gate = makeStateKeyspace().gateFor(bundled);
   const unrestricted = new Set(
@@ -285,37 +300,53 @@ function storedProblem({
       "set" in action && "int" in action ? [action.set] : [],
     ),
   );
-  if (
-    picks !== null &&
-    !Object.entries(picks).every(([key, value]) =>
-      knownPick(gate, unrestricted, key, value),
+  const known = (key: string, value: string | null): boolean =>
+    value === null || knownPick(gate, unrestricted, key, value);
+  const visitsProblem = (held: StoredNavigation | null): string | null =>
+    held !== null &&
+    !held.visits.every(({ from, to }) =>
+      [...from, ...to].every(({ key, value }) => known(key, value)),
     )
-  )
-    return UNKNOWN_PROFILE;
-  const problem = config === null ? null : configTextProblem(config);
-  if (problem !== null) return problem;
-  if (history !== null) {
-    const { past, future } = history;
-    for (const steps of [past, future]) {
-      for (const step of steps) {
+      ? UNKNOWN_PROFILE
+      : null;
+  const historyProblem = ({ past, future }: SessionHistory): string | null => {
+    for (const steps of [past, future])
+      for (const step of steps)
         for (const change of step) {
           if (change.kind === "session") {
-            for (const value of [change.before, change.after])
-              if (
-                value !== null &&
-                !knownPick(gate, unrestricted, change.key, value)
-              )
-                return UNKNOWN_PROFILE;
-          } else {
+            if (!known(change.key, change.before)) return UNKNOWN_PROFILE;
+            if (!known(change.key, change.after)) return UNKNOWN_PROFILE;
+          } else
             for (const configChange of change.changes) {
               const problem = configChangeProblem(configChange);
               if (problem !== null)
                 return `${problem} or use a fresh renderer profile`;
             }
-          }
         }
-      }
+    return null;
+  };
+  const editProblem = (open: StoredEdit): string | null => {
+    if (!open.writes.every(({ key, value }) => known(key, value)))
+      return UNKNOWN_PROFILE;
+    for (const { text } of open.files) {
+      const problem = text === null ? null : configTextProblem(text);
+      if (problem !== null) return problem;
     }
-  }
-  return null;
+    return (
+      configProblem(open.base) ??
+      historyProblem(open.history) ??
+      visitsProblem(open.navigation)
+    );
+  };
+  if (
+    picks !== null &&
+    !Object.entries(picks).every(([key, value]) => known(key, value))
+  )
+    return UNKNOWN_PROFILE;
+  return (
+    (config === null ? null : configTextProblem(config)) ??
+    (history === null ? null : historyProblem(history)) ??
+    visitsProblem(navigation) ??
+    (edit === null ? null : editProblem(edit))
+  );
 }

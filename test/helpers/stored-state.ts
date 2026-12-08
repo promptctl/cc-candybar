@@ -4,6 +4,8 @@
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import type { SessionState } from "../../src/renderer/session-state";
 import type { SessionHistory } from "../../src/renderer-interface/history-storage";
+import type { StoredNavigation } from "../../src/renderer-interface/navigation-storage";
+import type { StoredEdit } from "../../src/renderer-interface/edit-storage";
 import {
   parseSessionPicks,
   type HandedSession,
@@ -21,16 +23,22 @@ export interface StatedSession {
   readonly picks?: Readonly<Record<string, string>>;
   readonly config?: string;
   readonly history?: SessionHistory;
+  readonly navigation?: StoredNavigation;
+  readonly edit?: StoredEdit;
 }
 
 export const storedOf = ({
   picks,
   config,
   history,
+  navigation,
+  edit,
 }: StatedSession = {}): StoredSession => ({
   picks: picks === undefined ? null : picksOf(picks),
   config: config ?? null,
   history: history ?? null,
+  navigation: navigation ?? null,
+  edit: edit ?? null,
 });
 
 // A session handed to a renderer with an input, as the host's slot hands it.

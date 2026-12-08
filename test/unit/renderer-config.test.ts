@@ -31,7 +31,7 @@ import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { parseJson5Syntax } from "../../src/config/loader/diagnostics";
 import { parseClick } from "../../src/daemon/click-reading";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
-import { MAIN_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import { parseFrame, textOf } from "../../src/render/frame";
@@ -231,7 +231,7 @@ test("rotating an in-process renderer disposes its previous view before serving 
     cores.push(core);
     return core;
   })({
-    name: MAIN_RENDERER,
+    name: DEFAULT_RENDERER,
     boot: bootOf,
     entry: "/nowhere/renderer",
     node: [],
@@ -378,7 +378,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
       .effects,
   );
   const published = publishingFrames(TEST_SIGNER)(first.frame, {
-    renderer: MAIN_RENDERER,
+    renderer: DEFAULT_RENDERER,
     session,
   });
   expect(textOf(published)).toContain(`${SAID} ${profile}`);
