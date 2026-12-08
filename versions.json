@@ -4,15 +4,22 @@
     {
       "version": "pr-1067",
       "ref": "refs/pull/1067/merge",
-      "sha": "52202e3a084b98050d1a9328b8c327f4b3c703ca",
-      "timestamp": "2026-12-08T22:55:54.037Z",
+      "sha": "9c9ef5ab3a384715cc01dc79e96bae28b089bff2",
+      "timestamp": "2026-12-08T23:53:45.854Z",
       "commits": [
         {
-          "sha": "52202e3a084b98050d1a9328b8c327f4b3c703ca",
+          "sha": "9c9ef5ab3a384715cc01dc79e96bae28b089bff2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T22:54:31Z",
-          "message": "Merge ccd9e68c54a312801dedb64d98f6e24e53113069 into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+          "timestamp": "2026-12-08T23:52:37Z",
+          "message": "Merge f831c003b245af7a5bdfb2bcaafd681febd101d8 into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+        },
+        {
+          "sha": "f831c003b245af7a5bdfb2bcaafd681febd101d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T16:52:33-07:00",
+          "message": "Measure and reduce effect sampling cost on fitted Candybar rows (#1074)\n\n* Measure fitted effect samples against complete draws at fixed instants\n\n* Measure the actual window projection and the first advancing effect frame\n\n* Install the published rich-js 0.35.1 with the window glyph compatibility patch\n\n* Measure the actual window gestures and isolate row verification from timing\n\n* Sample active effect phases and isolate text length in window measurements\n\n* Measure consecutive display ticks and isolate the first due frame\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         },
         {
           "sha": "ccd9e68c54a312801dedb64d98f6e24e53113069",
