@@ -6,7 +6,7 @@
 
 import path from "path-browserify";
 
-import type { SourcePath } from "../dsl-types.js";
+import type { CheckoutPath, SourcePath } from "../dsl-types.js";
 import {
   describeValue,
   isPlainObject,
@@ -17,17 +17,23 @@ import {
 } from "./validate-core.js";
 
 // [LAW:single-enforcer] Inside the checkout, as written: one definition or
-// config reads every checkout's own file, never a path that names its way out.
-// The rule is lexical, so a symlink inside the checkout is followed wherever it
-// points, as the checkout's owner set it. A plugin's `data.checkout` and a
-// source path's `checkout` are both held to it.
-export function checkoutPathProblem(rel: string): string | null {
-  return rel === "" ||
-    path.isAbsolute(rel) ||
+// config reads every checkout's own file, never a path that names its way out
+// or names the root itself. The rule is lexical, so a symlink inside the
+// checkout is followed wherever it points, as the checkout's owner set it. A
+// plugin's `data.checkout` and a source path's `checkout` are both held to it.
+export const CHECKOUT_PATH_RULE = `must be a path inside the checkout, relative to its root (like ".lit/statusline.json"): no absolute path, "~", ".." or the root itself`;
+
+export function checkoutPathOf(rel: string): CheckoutPath | null {
+  const parts = path
+    .normalize(rel)
+    .split("/")
+    .filter((part) => part !== "" && part !== ".");
+  return path.isAbsolute(rel) ||
     rel.startsWith("~") ||
-    path.normalize(rel).split("/")[0] === ".."
-    ? `must be a path inside the checkout, relative to its root (like ".lit/statusline.json"): no absolute path, "~" or ".."`
-    : null;
+    parts.length === 0 ||
+    parts[0] === ".."
+    ? null
+    : (rel as CheckoutPath);
 }
 
 // [LAW:one-source-of-truth] The schema of every field `parseSourcePath` reads.
@@ -66,10 +72,14 @@ export function parseSourcePath(
   if (typeof value === "string") return value;
   if (isCheckoutForm(value)) {
     const rel = value.checkout;
-    const problem = checkoutPathProblem(rel);
-    return problem === null
-      ? { checkout: rel }
-      : reject(ctx, `${at}.checkout`, `${label}.checkout "${rel}" ${problem}`);
+    const checkout = checkoutPathOf(rel);
+    return checkout === null
+      ? reject(
+          ctx,
+          `${at}.checkout`,
+          `${label}.checkout "${rel}" ${CHECKOUT_PATH_RULE}`,
+        )
+      : { checkout };
   }
   return reject(
     ctx,

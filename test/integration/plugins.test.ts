@@ -1894,7 +1894,7 @@ describe("an installed plugin", () => {
     }
   });
 
-  test.each(["../escape.json", "/abs/data.json", "~/data.json"])(
+  test.each(["../escape.json", "/abs/data.json", "~/data.json", ".", "a/.."])(
     "data.checkout %s is refused, naming the fix",
     async (rel) => {
       write("x/plugin.json5", `{ data: { checkout: "${rel}" }, segments: {} }`);

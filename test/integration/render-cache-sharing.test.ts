@@ -625,8 +625,8 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   expect(perWalked).toBeLessThan(VIEW_BYTES);
 
   // An entry drawn from config files no other entry reads costs its load
-  // beside its own heap. Each file differs from the others by a comment
-  // alone: a load of its own each, and the one compile.
+  // beside its own heap. Each is a file of its own, whose path its load holds
+  // (where its writes go): a load of its own each, and the one compile.
   const loadedAlone = (i: number) => {
     const cwd = path.join(dir, `l${i}`);
     fs.mkdirSync(cwd);

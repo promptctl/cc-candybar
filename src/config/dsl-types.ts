@@ -671,7 +671,13 @@ export interface EnvVarDecl {
 // works in. The config is the same for every directory; the
 // checkout-relative form is joined to a directory's checkout when its variable
 // is declared, so one load serves every directory a config is drawn in.
-export type SourcePath = string | { readonly checkout: string };
+export type SourcePath = string | { readonly checkout: CheckoutPath };
+
+// [LAW:parse-dont-validate] A path relative to a checkout's root that names
+// something inside it, below the root: made only by the one rule
+// (`checkoutPathOf`), so a join never meets a path that leaves the checkout.
+declare const insideCheckout: unique symbol;
+export type CheckoutPath = string & { readonly [insideCheckout]: true };
 
 export interface FileVarDecl {
   readonly kind: "file";

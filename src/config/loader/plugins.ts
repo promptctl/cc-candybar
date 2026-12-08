@@ -45,7 +45,11 @@ import {
 import { refuseMintedKeys } from "./authored-keys.js";
 import { checkMenuDecls } from "./menu-synth.js";
 import { resolveUserPath } from "../../utils/user-path.js";
-import { checkoutPathProblem, isCheckoutForm } from "./source-path.js";
+import {
+  CHECKOUT_PATH_RULE,
+  checkoutPathOf,
+  isCheckoutForm,
+} from "./source-path.js";
 import type { PluginFile } from "../config-snapshot.js";
 import {
   isPlainObject,
@@ -1204,15 +1208,15 @@ function dataPathOf(
   }
   if (isCheckoutForm(data)) {
     const rel = data.checkout;
-    const problem = checkoutPathProblem(rel);
-    if (problem !== null) {
+    const checkout = checkoutPathOf(rel);
+    if (checkout === null) {
       issues.push({
         path: "data.checkout",
-        message: `data.checkout "${rel}" ${problem}`,
+        message: `data.checkout "${rel}" ${CHECKOUT_PATH_RULE}`,
       });
       return undefined;
     }
-    return { checkout: rel };
+    return { checkout };
   }
   // [LAW:no-silent-failure] `{ project }` was this field's spelling until
   // `{ checkout }` replaced it (brandon-plugins-ktag.d6f).

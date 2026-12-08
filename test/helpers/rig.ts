@@ -237,7 +237,7 @@ export function buildRig(init: RigInit = {}): Rig {
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", view, null);
   const readings = readingsIn(init.env ?? {});
   const registered = registerCompiled(
-    compileIdentityOf(drawn, SAMPLE_REGION),
+    compileIdentityOf(drawn, registry.region),
     registry,
     withoutCheckout(cwd),
     sharedCompile,

@@ -658,15 +658,12 @@ export interface Resolved {
   readonly warnings: readonly Advisory[];
 }
 
-// What the table records of one text: the key of its load, never the load, so
-// a text can name only the one load the table holds for that key.
-type Resolution =
-  | {
-      readonly kind: "resolved";
-      readonly key: string;
-      readonly warnings: readonly Advisory[];
-    }
-  | Failed;
+// A load the table holds, with each text that loaded to it: by the digest of
+// the files read (`ConfigRevision.load`), the advisories that text earned.
+interface HeldLoad {
+  readonly load: Load;
+  readonly texts: Map<string, readonly Advisory[]>;
+}
 
 // An attempt at a state from a load: the served state `kept` when it was
 // built from the same load in the same place, otherwise one built.
@@ -803,10 +800,11 @@ function resolveLoad(
 // to a comment or to whitespace) takes that load, and every state built from it
 // is kept.
 export class LoadTable {
-  // By the digest of the files read (`ConfigRevision.load`).
-  private readonly resolutions = new Map<string, Resolution>();
-  // By the key of what they load to.
-  private readonly loads = new Map<string, Load>();
+  // By the key of what the files load to: one load per key, and each text
+  // under the one load it loaded to.
+  private readonly loads = new Map<string, HeldLoad>();
+  // By the digest of the files read.
+  private readonly failures = new Map<string, Failed>();
 
   // [LAW:one-source-of-truth] Home and region are the table's, fixed for its
   // life, so a load is never served to a home or region it was not resolved
@@ -817,73 +815,71 @@ export class LoadTable {
   ) {}
 
   resolve(revision: ConfigRevision): Resolved | Failed {
-    const known = this.resolutions.get(revision.load);
-    if (known !== undefined) return this.withLoad(known);
+    const source = revision.load;
+    const known = this.lookup(source);
+    if (known !== null) return known;
     // [LAW:no-silent-failure] Home is a fact of resolving, read outside the
     // resolve's catch: a read that throws is the turn's defect, never a config
     // the load refused.
     const home = this.at.locations.home;
     const fresh = resolveLoad(revision.snapshot, home, this.at.region);
-    const resolution: Resolution =
-      fresh.kind === "failed"
-        ? fresh
-        : { kind: "resolved", key: fresh.load.key, warnings: fresh.warnings };
-    const shared =
-      fresh.kind === "resolved" && this.loads.has(fresh.load.key) ? "Y" : "N";
-    if (fresh.kind === "resolved" && shared === "N")
-      this.loads.set(fresh.load.key, fresh.load);
-    this.resolutions.set(revision.load, resolution);
+    if (fresh.kind === "failed") {
+      this.failures.set(source, fresh);
+      this.logResolve(source, "failed");
+      return fresh;
+    }
+    const shared = this.loads.get(fresh.load.key);
+    const held = shared ?? { load: fresh.load, texts: new Map() };
+    held.texts.set(source, fresh.warnings);
+    this.loads.set(fresh.load.key, held);
     // [LAW:nothing-unseen] Every resolve is a line, as every compile is, so a
     // directory that resolves what another already did shows in the log.
-    this.log(
-      "info",
-      `render-cache load ${resolution.kind === "failed" ? "failed" : `key=${resolution.key.slice(0, 12)} shared=${shared}`} source=${revision.load.slice(0, 12)} loads=${this.loads.size}`,
+    this.logResolve(
+      source,
+      `key=${fresh.load.key.slice(0, 12)} shared=${shared === undefined ? "N" : "Y"}`,
     );
-    return this.withLoad(resolution);
+    return { ...fresh, load: held.load };
   }
 
-  // The load a resolution of `source` names, if the table holds one.
+  // The load the text of `source` loaded to, where it loaded.
   loadAt(source: string): Load | null {
-    const resolution = this.resolutions.get(source);
-    return resolution?.kind === "resolved" ? this.loadOf(resolution) : null;
+    const known = this.lookup(source);
+    return known?.kind === "resolved" ? known.load : null;
   }
 
   get size(): number {
     return this.loads.size;
   }
 
-  // Keep what is still drawn from: each resolution of a digest in `named`, or
-  // of a load in `carried`, and each load a kept resolution names or `carried`
-  // holds.
+  // Keep what is still drawn from: each load `carried` holds, with its texts;
+  // and each text, and failure, of a digest in `named`, with the load it
+  // loaded to.
   release(named: ReadonlySet<string>, carried: ReadonlySet<Load>): void {
-    for (const [source, resolution] of this.resolutions)
-      if (
-        !named.has(source) &&
-        (resolution.kind === "failed" || !carried.has(this.loadOf(resolution)))
-      )
-        this.resolutions.delete(source);
-    const keys = new Set(
-      [...this.resolutions.values()].flatMap((r) =>
-        r.kind === "resolved" ? [r.key] : [],
-      ),
+    for (const source of this.failures.keys())
+      if (!named.has(source)) this.failures.delete(source);
+    for (const [key, { load, texts }] of this.loads) {
+      if (carried.has(load)) continue;
+      for (const source of texts.keys())
+        if (!named.has(source)) texts.delete(source);
+      if (texts.size === 0) this.loads.delete(key);
+    }
+  }
+
+  private lookup(source: string): Resolved | Failed | null {
+    const failed = this.failures.get(source);
+    if (failed !== undefined) return failed;
+    for (const { load, texts } of this.loads.values()) {
+      const warnings = texts.get(source);
+      if (warnings !== undefined) return { kind: "resolved", load, warnings };
+    }
+    return null;
+  }
+
+  private logResolve(source: string, outcome: string): void {
+    this.log(
+      "info",
+      `render-cache load ${outcome} source=${source.slice(0, 12)} loads=${this.loads.size}`,
     );
-    for (const [key, load] of this.loads)
-      if (!keys.has(key) && !carried.has(load)) this.loads.delete(key);
-  }
-
-  private withLoad(resolution: Resolution): Resolved | Failed {
-    return resolution.kind === "failed"
-      ? resolution
-      : { ...resolution, load: this.loadOf(resolution) };
-  }
-
-  // [LAW:no-silent-failure] `release` keeps every load a kept resolution
-  // names, so one that names none is a table bug.
-  private loadOf({ key }: { readonly key: string }): Load {
-    const load = this.loads.get(key);
-    if (load === undefined)
-      throw new Error(`load table: no load for key ${key.slice(0, 12)}`);
-    return load;
   }
 }
 
@@ -948,9 +944,11 @@ function buildRenderState(
   // sources when neither the path resolves nor the declaration carries
   // its own `default`. The loader validates it as a string; the registry
   // default ("") matches the historical behavior when omitted.
+  // [LAW:one-source-of-truth] The region the load compiled for, so the
+  // templates and the store read one region.
   const registry = new SourceRegistry(
     store,
-    deps.region,
+    load.compile.input.region,
     config.globals.default_empty_value ?? "",
     deps.sessionState,
     null,

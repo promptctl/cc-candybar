@@ -10,6 +10,10 @@ import path from "path-browserify";
 import { parseSessionId } from "../daemon/foundations/session-id.js";
 import { byteCountOf } from "../daemon/foundations/memory-limit.js";
 import { placementSeedOf } from "../config/layout-ops.js";
+import {
+  CHECKOUT_PATH_RULE,
+  checkoutPathOf,
+} from "../config/loader/source-path.js";
 import { parseSlashLine } from "../claude-input/slash-line.js";
 import { runOf } from "../facts/source-identity.js";
 import type { Instant, Tick } from "../utils/instant.js";
@@ -66,6 +70,9 @@ export const BRANDS: WireBrands = {
   RegionalSettings: (value) => minted(value, regionOf),
   ByteCount: (value) => minted(number(value), byteCountOf),
   PlacementSeed: (value) => minted(string(value), placementSeedOf),
+  CheckoutPath: (value) =>
+    checkoutPathOf(string(value)) ??
+    unread(`a checkout path ${JSON.stringify(value)} ${CHECKOUT_PATH_RULE}`),
   SessionPicks: (value) => {
     const parsed = parseSessionPicks(value);
     return parsed.kind === "ok"

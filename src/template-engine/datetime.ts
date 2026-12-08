@@ -226,7 +226,7 @@ function apply(spec: FuncMap, name: string, ...args: unknown[]): unknown {
 
 export function dateFunctions(timeZone: string, clock: () => Date): FuncMap {
   const calendar = calendarIn(timeZone);
-  // The last destination zone and its calendar, so a template that names a
+  // The last destination zone and its calendar: a template that names one
   // zone the runtime refuses pays for the refusal once, not on every draw.
   let previous: { zone: string; calendar: ZonedCalendar } | undefined;
   const destination = (zone: string): ZonedCalendar => {

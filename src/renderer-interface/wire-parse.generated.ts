@@ -34,6 +34,7 @@ import type {
 } from "../config/config-snapshot.js";
 import type {
   CacheDecl,
+  CheckoutPath,
   ContainerNode,
   DisclosureRef,
   DraftSlot,
@@ -199,6 +200,7 @@ export interface WireBrands {
   readonly CheckedRenderRequest: (
     value: Unbranded<CheckedRenderRequest>,
   ) => CheckedRenderRequest;
+  readonly CheckoutPath: (value: unknown) => CheckoutPath;
   readonly EffectId: (value: unknown) => EffectId;
   readonly Instant: (value: unknown) => Instant;
   readonly PlacementSeed: (value: unknown) => PlacementSeed;
@@ -4028,15 +4030,18 @@ function read_EnvVarDecl(v: unknown): EnvVarDecl {
     ...w.optional(o, "default", w.string),
   };
 }
-function read_readonly_checkout_string(v: unknown) {
+function read_CheckoutPath(v: unknown): CheckoutPath {
+  return BRANDS.CheckoutPath(v);
+}
+function read_readonly_checkout_CheckoutPath(v: unknown) {
   const o = w.closedFields(v, C283);
   return {
-    checkout: w.field(o, "checkout", w.string),
+    checkout: w.field(o, "checkout", read_CheckoutPath),
   };
 }
 function read_SourcePath(v: unknown): SourcePath {
   if (typeof v === "string") return w.string(v);
-  return read_readonly_checkout_string(v);
+  return read_readonly_checkout_CheckoutPath(v);
 }
 function read_readonly_text_true(v: unknown) {
   const o = w.closedFields(v, C285);
