@@ -1,12 +1,12 @@
 import { replyOf, startDaemon } from "../helpers/in-worker-daemon";
 import { renderBody, configFlag } from "../helpers/daemon-e2e";
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 import { heldClock } from "../helpers/held-clock";
 import { reportingClock } from "../../src/daemon/task-throws";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { hostHeld, NO_TROUBLE } from "../helpers/renderers";
 import { renderFailedFrame } from "../../src/render/frame";
 import type { RendererPort } from "../../src/daemon/renderer-process";
-import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
 import {
   type EffectId,
   type SessionConfig,
@@ -83,11 +83,10 @@ test("a renderer restart restores live sessions beyond the feed's request histor
     const first = "still-live";
     const selected = path.join(stateDir, "selected.json5");
     const ask = async (session: string, args: string[] = []): Promise<void> => {
-      await replyOf(daemon.daemon, {
-        v: PROTOCOL_VERSION,
-        kind: "render",
-        ...renderBody(session, stateDir, {}, args),
-      });
+      await replyOf(
+        daemon.daemon,
+        renderRequestOf(renderBody(session, stateDir, {}, args)),
+      );
     };
     await ask(first, configFlag(selected));
     for (let n = 0; n < 256; n++) await ask(`later-${n}`);

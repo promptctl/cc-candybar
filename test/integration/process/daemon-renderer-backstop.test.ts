@@ -31,7 +31,6 @@ import {
   realLimitsDeps,
 } from "../../../src/daemon/limits";
 import { plainEnvironment } from "../../../src/daemon/foundations/session-env";
-import { detectClaudeConfigDir } from "../../../src/claude-settings";
 import { BYTES_PER_MB as MB } from "../../../src/daemon/foundations/memory-limit";
 import { systemLauncher } from "../../../src/proc/system-launcher";
 import { hostOf } from "../../../scripts/lib/host";
@@ -40,6 +39,7 @@ import { eventually } from "../../helpers/test-end";
 import { hookData } from "../../helpers/daemon-e2e";
 import { heldClock } from "../../helpers/held-clock";
 import { buildDaemon, frameOf, statsOf } from "../../helpers/in-worker-daemon";
+import { keyedEnvironment } from "../../helpers/session-environment";
 
 jest.setTimeout(60_000);
 
@@ -130,11 +130,12 @@ test("a renderer past its memory limit is ended alone and started again, and eve
     cwd: root,
     termCols: 200,
     termRows: 40,
-    // The Claude directory the env names, as the real client reports it, so
-    // the daemon reads the empty one test/setup.ts made, not the account's.
-    claudeConfigDir: detectClaudeConfigDir(process.env, root),
-    env: plainEnvironment(
-      named ? { ...process.env, CC_CANDYBAR_NAME: WORKTREE } : process.env,
+    // The Claude directory the env names is the empty one test/setup.ts
+    // made, not the account's.
+    ...keyedEnvironment(
+      plainEnvironment(
+        named ? { ...process.env, CC_CANDYBAR_NAME: WORKTREE } : process.env,
+      ),
     ),
     ...(named && { client: { kind: "node", bundle: BUNDLE, source: null } }),
   });

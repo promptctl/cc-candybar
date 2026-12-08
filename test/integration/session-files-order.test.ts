@@ -38,10 +38,10 @@ import {
 } from "../../src/daemon/foundations/stored-file";
 import { SessionState } from "../../src/renderer/session-state";
 import { SettingsHistory } from "../../src/renderer/settings-history";
-import type { CheckedRenderRequest } from "../../src/renderer-interface/request-context";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { NO_LAYERS } from "../helpers/history-step";
-import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { TEST_ENV } from "../helpers/session-environment";
+import { environmentKey } from "../../src/daemon/foundations/session-env";
 import { NOT_HEARD } from "../helpers/held-storage";
 
 // The sessions in the order they are written, oldest first: number-like ids
@@ -134,8 +134,9 @@ const handedOver = (
 };
 
 describe("the session book's file", () => {
-  // A statusline request of `session`, across the host's checkpoint.
-  const request = (session: SessionId): CheckedRenderRequest => {
+  // `book` hears a statusline request of `session`, across the host's
+  // checkpoint, with the environment it registered.
+  const hear = (book: SessionBook, session: SessionId): void => {
     const checked = checkRenderRequest(
       {
         v: PROTOCOL_VERSION,
@@ -151,13 +152,14 @@ describe("the session book's file", () => {
         args: ["cc-candybar"],
         cwd: "/p",
         env: TEST_ENV,
+        envKey: environmentKey(TEST_ENV),
       },
       { firstSightOfUnknownHookField: () => false },
       () => {},
       "/nowhere/home",
     );
     if (!checked.ok) throw new Error(checked.problems.join("; "));
-    return checked.req;
+    book.heard(checked.req, checked.registration);
   };
   const bookOver = () => {
     const book = new SessionBook(
@@ -179,11 +181,11 @@ describe("the session book's file", () => {
     // The root holds 256 sessions.
     const ids = idsOf(256);
     const { book: first } = bookOver();
-    for (const id of ids) first.heard(request(id), TEST_ENVIRONMENT);
+    for (const id of ids) hear(first, id);
     await first.close();
 
     const { book: second } = bookOver();
-    second.heard(request(NEWEST), TEST_ENVIRONMENT);
+    hear(second, NEWEST);
     // The bound is held as the write lands.
     await second.close();
     expect(known(second, ids[0]!)).toBe(false);

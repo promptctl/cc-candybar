@@ -13,7 +13,6 @@ import { ATTACHED_PID_VARIABLE } from "../../src/attach-launcher";
 
 function check(
   env: unknown,
-  claudeConfigDir?: string,
   extra: Record<string, unknown> = {},
   accountHome: () => string = () => "/account/home",
 ) {
@@ -32,7 +31,6 @@ function check(
       args: ["cc-candybar"],
       cwd: "/p",
       ...(env !== undefined && { env }),
-      ...(claudeConfigDir !== undefined && { claudeConfigDir }),
       ...extra,
     } as never,
     { firstSightOfUnknownHookField: () => false },
@@ -52,7 +50,6 @@ describe("a reported environment", () => {
     ] as const) {
       const checked = check(
         env,
-        undefined,
         { envKey: environmentKey(env), args: ["bar", "--config-only", config] },
         account,
       );
@@ -71,10 +68,11 @@ describe("a reported environment", () => {
       TOKEN: "private-test-value",
     };
     const envKey = environmentKey(env);
-    const checked = check(env, "/forged", {
+    const checked = check(env, {
       envKey,
       ssh: false,
       configEnv: "/forged",
+      claudeConfigDir: "/forged",
       termCols: 117,
       extraField: env,
     });
@@ -89,7 +87,7 @@ describe("a reported environment", () => {
     expect(checked.req.requested.target.path).toBe("/client/home/bar.json5");
     expect(JSON.stringify(checked.req)).not.toContain("private-test-value");
     expect(checked.req).not.toHaveProperty("envKey");
-    const overridden = check(env, undefined, {
+    const overridden = check(env, {
       envKey,
       args: ["cc-candybar", "--config-only", "~/chosen.json5"],
     });
@@ -102,7 +100,7 @@ describe("a reported environment", () => {
   test("source verification uses the invoking client’s home and per-invocation PID", () => {
     const env = { HOME: "home", TMUX: "/private/server,1,0", TMUX_PANE: "%2" };
     for (const parentPid of [undefined, 0, -1, 1.5, "42", 42]) {
-      const checked = check(env, undefined, {
+      const checked = check(env, {
         envKey: environmentKey(env),
         parentPid,
       });
@@ -127,7 +125,7 @@ describe("a reported environment", () => {
         HOME: "/h",
         ...(marker !== undefined && { [ATTACHED_PID_VARIABLE]: marker }),
       };
-      const checked = check(env, undefined, {
+      const checked = check(env, {
         envKey: environmentKey(env),
         parentPid,
       });
@@ -146,21 +144,10 @@ describe("a reported environment", () => {
     expect(follows("+4242", CLAUDE)).toBe(true);
   });
 
-  // An unkeyed client is older than the host: the facts it sends cannot name
-  // the server, so the host takes no pane from it.
-  test("an unkeyed client's tmux facts are refused, and name no pane", () => {
-    const checked = check(undefined, undefined, {
-      tmux: { socket: "/private/server", pane: "%2", truecolor: null },
-    });
-    if (!checked.ok) throw new Error(checked.problems.join("; "));
-    expect(checked.req.hints).not.toHaveProperty("tmux");
-    expect(checked.req).not.toHaveProperty("sourceConfigDir");
-  });
-
   // A session new to the host is tied to its process's last by that
   // process's record, which a client outside tmux has too.
   test("a client that reports its process names where its record is kept, in tmux or out", () => {
-    const checked = check({ HOME: "home" }, undefined, {
+    const checked = check({ HOME: "home" }, {
       envKey: environmentKey({ HOME: "home" }),
       parentPid: 42,
     });
@@ -172,7 +159,7 @@ describe("a reported environment", () => {
   // names the server for a session of either.
   test("the snapshot's $TMUX names the tmux server the session's hint carries", () => {
     const env = { TMUX: "/private/server,4242,0", TMUX_PANE: "%2" };
-    const checked = check(env, undefined, { envKey: environmentKey(env) });
+    const checked = check(env, { envKey: environmentKey(env) });
     if (!checked.ok) throw new Error(checked.problems.join("; "));
     expect(checked.req.hints.tmux).toEqual({
       socket: "/private/server",
@@ -184,7 +171,7 @@ describe("a reported environment", () => {
 
   test("a malformed $TMUX draws the bar without tmux facts and carries its value to be said", () => {
     const env = { TMUX: "/private/server", TMUX_PANE: "%2" };
-    const checked = check(env, undefined, { envKey: environmentKey(env) });
+    const checked = check(env, { envKey: environmentKey(env) });
     if (!checked.ok) throw new Error(checked.problems.join("; "));
     expect(checked.req.hints.tmux).toEqual({ malformed: "/private/server" });
   });
@@ -194,7 +181,7 @@ describe("a reported environment", () => {
       { TMUX: "/private/server,4242,0", TMUX_PANE: "%2" },
       { PATH: "/usr/bin" },
     ] as Array<Record<string, string>>) {
-      const checked = check(env, undefined, { envKey: environmentKey(env) });
+      const checked = check(env, { envKey: environmentKey(env) });
       if (!checked.ok) throw new Error(checked.problems.join("; "));
       expect(isMalformedTmux(checked.req.hints.tmux)).toBe(false);
     }
@@ -206,7 +193,7 @@ describe("a reported environment", () => {
       [undefined, environmentKey({})],
       [{ VALUE: "private-test-value" }, environmentKey({})],
     ]) {
-      const checked = check(env, undefined, { envKey });
+      const checked = check(env, { envKey });
       expect(checked).toMatchObject({
         ok: false,
         problems: [expect.stringContaining("envKey")],
@@ -215,37 +202,28 @@ describe("a reported environment", () => {
     }
   });
   test("is the session's, with its facts over it, and the renderer's context holds none of it", () => {
-    const checked = check(
-      { PATH: "/usr/bin", TOKEN: "secret", CLAUDE_CONFIG_DIR: "/old" },
-      "/u/.claude-z",
-    );
+    const env = {
+      PATH: "/usr/bin",
+      TOKEN: "secret",
+      CLAUDE_PROJECT_DIR: "/elsewhere",
+      CLAUDE_CONFIG_DIR: "/u/.claude-z",
+    };
+    const checked = check(env, { envKey: environmentKey(env) });
     if (!checked.ok) throw new Error(checked.problems.join("; "));
-    expect(checked.environment).toEqual({
-      kind: "ok",
-      value: {
-        PATH: "/usr/bin",
-        TOKEN: "secret",
-        CLAUDE_CODE_SESSION_ID: "s1",
-        CLAUDE_PROJECT_DIR: "/p",
-        CLAUDE_CONFIG_DIR: "/u/.claude-z",
-      },
+    expect(checked.registration.execution).toEqual({
+      PATH: "/usr/bin",
+      TOKEN: "secret",
+      CLAUDE_CODE_SESSION_ID: "s1",
+      CLAUDE_PROJECT_DIR: "/p",
+      CLAUDE_CONFIG_DIR: "/u/.claude-z",
     });
     expect(checked.req).not.toHaveProperty("env");
     expect(JSON.stringify(checked.req)).not.toContain("secret");
   });
 
-  test("from a client that sends none, is no environment, and says why", () => {
-    const checked = check(undefined);
-    if (!checked.ok) throw new Error(checked.problems.join("; "));
-    expect(checked.environment).toEqual({
-      kind: "failed",
-      reason: expect.stringMatching(/client sent no environment/),
-    });
-  });
-
   test("that is not an object of strings is a problem with the request", () => {
     for (const env of [["PATH"], { PATH: 1 }, "PATH=/usr/bin", null]) {
-      const checked = check(env);
+      const checked = check(env, { envKey: environmentKey({}) });
       expect(checked).toMatchObject({
         ok: false,
         problems: expect.arrayContaining([

@@ -316,7 +316,7 @@ export function contextFacts(req: TakenRequest, facts: RequestFacts): void {
     refused: req.refusedHints.map((r) => r.hint).join(",") || "-",
     badArgs: req.refusedArgs.map((r) => `${r.arg}:${r.why}`).join(",") || "-",
     // Which program drew this bar (src/client-hint.ts); `unreported` for a
-    // client too old to say.
+    // client that could not name its bundle.
     client: hints.client?.kind ?? "unreported",
     // What the sighting recorded of the rate-limit windows — the fact the
     // statusline diagnostics retain (RenderSightings).
@@ -553,7 +553,9 @@ export function drawRender(
   const { terminal } = setup;
   const width =
     terminal === undefined ? payload.term.cols : renderWidth(terminal);
-  const rows = viewerRowCap((terminal ?? view.source.hints()).termRows);
+  const rows = viewerRowCap(
+    terminal === undefined ? view.source.hints().termRows : terminal.termRows,
+  );
   noteFacts(facts, { width: String(width) });
   // [LAW:no-ambient-temporal-coupling] The click error dispatch held for this
   // session, at this draw's instant and for whom it draws: shown by every

@@ -13,14 +13,15 @@ import type { AutoCompactWindow } from "../../../src/segments/autocompact.js";
 import type { Instant } from "../../../src/utils/instant.js";
 import { ABSENT, ok } from "../../../src/utils/outcome.js";
 
-// The hints the fixture's client sends: in tmux pane `%0`, and `ssh: true` for
-// the same reason `tmux.session` is populated — this fixture deliberately
+// The fixture session's hints: in tmux pane `%0`, and `ssh: true` for the
+// same reason `tmux.session` is populated — this fixture deliberately
 // satisfies every gate so a when-gated segment RENDERS and its template gets
 // checked. A local-looking fixture would gate the host segment off and let a
 // typo inside it ship.
 export const SAMPLE_HINTS = {
   tmux: { socket: "/tmp/tmux.sock", server: 1, pane: "%0", truecolor: null },
   ssh: true,
+  terminalEnv: {},
 } as const satisfies ClientHints;
 
 // [LAW:verifiable-goals] The faked session's home. Not the user's: a directory segment abbreviates a

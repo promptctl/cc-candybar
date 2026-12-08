@@ -62,6 +62,7 @@ import { TEST_SIGNER } from "../helpers/link-signer";
 import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
 import { handedOf, type StatedSession } from "../helpers/stored-state";
 import { diffChanges } from "../../src/config/config-changes";
+import { keyedEnvironment } from "../helpers/session-environment";
 
 const SESSION = sessionIdOf("recording-privacy");
 const ROOT = "/nowhere/project";
@@ -92,7 +93,15 @@ const ENV_CONFIG = `{
   root: { h: ["value"] },
 }`;
 
-function checked(input: Partial<ReaderRenderRequest> = {}) {
+function checked({
+  env = {
+    PATH: "/usr/bin",
+    TERM: "xterm",
+    OTHER_VARIABLE: UNREQUESTED,
+    [SELECTED]: SECRET,
+  },
+  ...input
+}: Partial<ReaderRenderRequest> = {}) {
   const result = checkRenderRequest(
     {
       v: PROTOCOL_VERSION,
@@ -100,12 +109,7 @@ function checked(input: Partial<ReaderRenderRequest> = {}) {
       cwd: ROOT,
       args: ["cc-candybar"],
       hookData: HOOK,
-      env: {
-        PATH: "/usr/bin",
-        OTHER_VARIABLE: UNREQUESTED,
-        [SELECTED]: SECRET,
-      },
-      terminalEnv: { TERM: "xterm" },
+      ...keyedEnvironment(env),
       ...input,
     },
     { firstSightOfUnknownHookField: () => false },
@@ -228,9 +232,8 @@ test("the ordinary capture retains parsed client facts and drops all unrequested
 });
 
 test("a selected environment value that the real renderer echoes disqualifies its containing input", async () => {
-  const { req, environment } = checked();
-  if (environment.kind !== "ok") throw new Error(environment.reason);
-  const value = variableOf(environment.value, SELECTED);
+  const { req, registration } = checked();
+  const value = variableOf(registration.execution, SELECTED);
   const worldState = facts(new Map([[SELECTED, value]]));
   const { start, output, present } = await draw(ENV_CONFIG, worldState);
   expect(textOf(parseFrame(present.frame))).toContain(SECRET);
@@ -342,7 +345,7 @@ test("capture refuses raw hook extensions and the raw hint payload the renderer 
     workspace: { ...HOOK.workspace, environment: { EXAMPLE: UNREQUESTED } },
   };
   const malformed = JSON.parse(
-    JSON.stringify({ TERM: 13, EXAMPLE: UNREQUESTED }),
+    JSON.stringify({ kind: 13, EXAMPLE: UNREQUESTED }),
   );
   const click = admitClick(
     VERB_SET_STATE,
@@ -352,7 +355,7 @@ test("capture refuses raw hook extensions and the raw hint payload the renderer 
   for (const { req } of [
     checked({ hookData: top }),
     checked({ hookData: nested }),
-    checked({ terminalEnv: malformed }),
+    checked({ client: malformed }),
   ]) {
     const asRequest = input({
       kind: "request",

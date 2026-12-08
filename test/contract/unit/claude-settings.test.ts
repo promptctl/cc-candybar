@@ -1,7 +1,5 @@
-// The client's resolution of CLAUDE_CONFIG_DIR into the `claudeConfigDir`
-// hint — the same cases the Rust client's
-// claude_config_dir_hint_resolves_the_first_entry_against_cwd pins, so the two
-// runtimes report one directory for one session.
+// The host's resolution of a session's CLAUDE_CONFIG_DIR into the
+// `claudeConfigDir` hint, against the client's cwd.
 
 import os from "node:os";
 import path from "node:path";
@@ -10,7 +8,6 @@ import {
   claudeConfigDir,
   detectClaudeConfigDir,
 } from "../../../src/claude-settings";
-import { parseClientHints } from "../../../src/daemon/foundations/protocol";
 
 const hint = (raw: string | undefined) =>
   detectClaudeConfigDir({ [CLAUDE_CONFIG_DIR_ENV]: raw }, "/work/proj");
@@ -27,16 +24,7 @@ test("the first entry, absolute against the client's cwd; blank is the default",
   expect(hint("/m/../../..")).toBe("/");
 });
 
-test("the daemon takes only an absolute directory; none is ~/.claude", () => {
-  expect(parseClientHints({ claudeConfigDir: "/a" }).claudeConfigDir).toBe(
-    "/a",
-  );
-  expect(
-    parseClientHints({ claudeConfigDir: ".claude" }).claudeConfigDir,
-  ).toBeUndefined();
-  expect(
-    parseClientHints({ claudeConfigDir: 7 }).claudeConfigDir,
-  ).toBeUndefined();
+test("no directory is ~/.claude", () => {
   expect(claudeConfigDir(undefined, "/home/test")).toBe(
     path.join("/home/test", ".claude"),
   );

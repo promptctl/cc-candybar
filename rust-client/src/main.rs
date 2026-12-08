@@ -47,7 +47,6 @@ use std::time::{Duration, Instant};
 pub(crate) const PROTOCOL_VERSION: u32 = 5;
 const SESSION_RENDER_KIND: &str = "render-session";
 const ENVIRONMENT_NEEDED: &str = "environment";
-const UNKNOWN_REQUEST_KIND: &str = "unknown kind";
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(50);
 const TOTAL_BUDGET: Duration = Duration::from_millis(150);
 const MAX_FRAME_BYTES: u32 = 16 * 1024 * 1024;
@@ -320,38 +319,6 @@ fn client_hints(request: &mut serde_json::Value) {
     }
 }
 
-// The full render request remains readable by daemons that only accept
-// the legacy environment hints.
-fn legacy_hints(request: &mut serde_json::Value, cwd: &std::path::Path) {
-    request["ssh"] = serde_json::Value::from(detect_ssh());
-    // tmux is UNCONDITIONAL too: `null` is the affirmative "not in tmux", an
-    // object is the tmux facts — absence stays "client too old to report".
-    request["tmux"] = detect_tmux();
-    // configEnv is CONDITIONAL like termCols: an unset-or-empty variable is
-    // the affirmative "no override", spelled as an absent field.
-    if let Some(path) = detect_config_env(cwd) {
-        request["configEnv"] = serde_json::Value::from(path);
-    }
-    // claudeConfigDir is CONDITIONAL too: unset-or-empty is the default
-    // Claude Code directory, spelled as an absent field.
-    if let Some(dir) = detect_claude_config_dir(cwd) {
-        request["claudeConfigDir"] = serde_json::Value::from(dir);
-    }
-    // terminalEnv is UNCONDITIONAL like tmux: always an object, a variable the
-    // environment does not set left out of it — absence stays "client too old
-    // to report".
-    request["terminalEnv"] = detect_terminal_env();
-    // attachPid is CONDITIONAL like claudeConfigDir: absent when no attach
-    // launcher set it in this session's Claude Code. Both runtimes send the one set of
-    // environmental hints, whether or not the host they reach reads this one.
-    if let Some(pid) = env::var(ATTACHED_PID_VARIABLE)
-        .ok()
-        .and_then(|marker| positive_u32(&marker))
-    {
-        request["attachPid"] = serde_json::Value::from(pid);
-    }
-}
-
 type SessionEnvironment = BTreeMap<String, String>;
 
 // [LAW:one-source-of-truth] The daemon hashes this same compact JSON array
@@ -363,27 +330,11 @@ fn environment_key(environment: &SessionEnvironment) -> serde_json::Result<Strin
     Ok(format!("{:x}", Sha256::digest(encoded)))
 }
 
-// The current host derives its hints from the snapshot. Only an older host
-// needs the separate environmental hints as well.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum EnvironmentReport {
-    Snapshot,
-    WithLegacyHints,
-}
-
-fn requested_report(response: &serde_json::Value) -> Option<EnvironmentReport> {
-    match response.get("ok")?.as_bool()? {
-        true if response.get("need")?.as_str()? == ENVIRONMENT_NEEDED => {
-            Some(EnvironmentReport::Snapshot)
-        }
-        false
-            if response.get("code")?.as_str()? == "BAD_REQUEST"
-                && response.get("error")?.as_str()? == UNKNOWN_REQUEST_KIND =>
-        {
-            Some(EnvironmentReport::WithLegacyHints)
-        }
-        _ => None,
-    }
+// A host that has not heard this environment asks for it before drawing
+// anything, and derives the session's hints from it.
+fn asks_for_environment(response: &serde_json::Value) -> bool {
+    response.get("ok").and_then(|v| v.as_bool()) == Some(true)
+        && response.get("need").and_then(|v| v.as_str()) == Some(ENVIRONMENT_NEEDED)
 }
 
 fn render(argv: &[String], hook_data: &serde_json::Value) -> RenderOutcome {
@@ -391,7 +342,7 @@ fn render(argv: &[String], hook_data: &serde_json::Value) -> RenderOutcome {
     // [LAW:one-source-of-truth] The same instant on the wall clock, stated on
     // the request so the daemon's wait ends early enough to answer before we
     // hang up (src/daemon/foundations/request-deadline.ts). A clock set before 1970 states
-    // nothing, the old client's silence, rather than a deadline in the past.
+    // nothing rather than a deadline in the past.
     let deadline_epoch_ms = (std::time::SystemTime::now() + TOTAL_BUDGET)
         .duration_since(std::time::UNIX_EPOCH)
         .ok()
@@ -436,9 +387,9 @@ fn render(argv: &[String], hook_data: &serde_json::Value) -> RenderOutcome {
         Ok(response) => response,
         Err(outcome) => return outcome,
     };
-    let Some(report) = requested_report(&response) else {
+    if !asks_for_environment(&response) {
         return interpret_response(response);
-    };
+    }
 
     request["kind"] = serde_json::Value::from("render");
     request["env"] = serde_json::Value::Object(
@@ -447,9 +398,6 @@ fn render(argv: &[String], hook_data: &serde_json::Value) -> RenderOutcome {
             .map(|(name, value)| (name, serde_json::Value::String(value)))
             .collect(),
     );
-    if report == EnvironmentReport::WithLegacyHints {
-        legacy_hints(&mut request, Path::new(&cwd));
-    }
     // [LAW:no-ambient-temporal-coupling] The reply grants one retry under
     // the original deadline, including its second connection.
     exchange_render(&request, &socket, deadline).map_or_else(|outcome| outcome, interpret_response)
@@ -501,20 +449,23 @@ fn interpret_response(resp: serde_json::Value) -> RenderOutcome {
         .unwrap_or("(no error message)")
         .to_string();
     match code {
-        "VERSION_MISMATCH" => {
-            // Older daemons may not echo daemonV; fall back to 0 so the
-            // glyph (chunk 2) can render "client v3 ≠ daemon v?" rather
-            // than parse the human error string.
-            let daemon_v = resp
-                .get("daemonV")
-                .and_then(|v| v.as_u64())
-                .map(|n| n as u32)
-                .unwrap_or(0);
-            RenderOutcome::Permanent(PermanentCause::VersionMismatch {
+        // [LAW:no-silent-failure] Every daemon says its version on a
+        // mismatch; one that does not answered with no outcome a client can
+        // name. Mirrors interpretResponse in src/daemon/client-transport.ts.
+        "VERSION_MISMATCH" => match resp
+            .get("daemonV")
+            .and_then(|v| v.as_u64())
+            .and_then(|n| u32::try_from(n).ok())
+            .filter(|n| *n > 0)
+        {
+            Some(daemon_v) => RenderOutcome::Permanent(PermanentCause::VersionMismatch {
                 client_v: PROTOCOL_VERSION,
                 daemon_v,
-            })
-        }
+            }),
+            None => RenderOutcome::Permanent(PermanentCause::MalformedResponse(format!(
+                "version mismatch without the daemon's version: {msg}"
+            ))),
+        },
         "TIMEOUT" => RenderOutcome::Busy,
         "BAD_REQUEST" => RenderOutcome::Permanent(PermanentCause::BadRequest(msg)),
         "RENDER_FAILED" => RenderOutcome::Permanent(PermanentCause::RenderFailed(msg)),
@@ -611,189 +562,6 @@ fn detect_term_extent(env_value: Option<String>, tty_extent: u32) -> Option<u32>
         .as_deref()
         .and_then(positive_u32)
         .or(Some(tty_extent).filter(|&n| n > 0))
-}
-
-// The env vars an SSH login shell inherits from sshd — mirrors SSH_ENV_VARS in
-// src/client-hints.ts, diffed by scripts/check-protocol.mjs. Both runtimes must agree
-// on what "SSH" means, or the native fast path and the node fallback would
-// report the same session differently.
-const SSH_ENV_VARS: [&str; 3] = ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"];
-
-// [LAW:dataflow-not-control-flow] A fold over the vocabulary above. Total by
-// construction: reading our own env always yields an answer, so "no var set"
-// is the affirmative "local", never a failed detection.
-fn detect_ssh() -> bool {
-    SSH_ENV_VARS
-        .iter()
-        .any(|name| env::var(name).is_ok_and(|v| !v.is_empty()))
-}
-
-// The tmux facts the client reports — mirrors
-// TMUX_ENV in src/tmux-hint.ts (socket var, pane var, Claude Code's truecolor
-// switch), diffed by scripts/check-protocol.mjs. Both runtimes must agree on
-// what "in tmux" means, or the native fast path and the node fallback would
-// report the same session differently.
-// Named roles, read by name: a reordering cannot change which variable plays
-// which part, and the check diffs `role=VAR` pairs against the TS object.
-struct TmuxEnv {
-    socket: &'static str,
-    pane: &'static str,
-    truecolor: &'static str,
-}
-const TMUX_ENV: TmuxEnv = TmuxEnv {
-    socket: "TMUX",
-    pane: "TMUX_PANE",
-    truecolor: "CLAUDE_CODE_TMUX_TRUECOLOR",
-};
-
-// The explicit config path the session's shell carries — mirrors CONFIG_ENV
-// in src/config-hint.ts, diffed by scripts/check-protocol.mjs. The daemon is
-// detached and reads no CC_CANDYBAR_CONFIG of its own (brandon-config-5g8:
-// an override set on the client never reached a running daemon), so only the
-// client can report it — absolute, resolved against this client's cwd, since
-// the daemon would resolve a relative one against whichever shell spawned it
-// (brandon-config-nuq6) and accepts only an absolute hint.
-const CONFIG_ENV: &str = "CC_CANDYBAR_CONFIG";
-
-fn detect_config_env(cwd: &std::path::Path) -> Option<String> {
-    let home = env::home_dir().and_then(|h| h.to_str().map(String::from));
-    config_env_hint(env::var(CONFIG_ENV).ok(), cwd, home)
-}
-
-// [LAW:dataflow-not-control-flow] Total by construction, like detect_ssh:
-// unset-or-empty is the affirmative "no override" (`None`), never a failure.
-// A set value is detectConfigEnv's rule (src/config-hint.ts →
-// resolveUserPath): `~` expanded against `home`, then resolved against `cwd`.
-fn config_env_hint(
-    raw: Option<String>,
-    cwd: &std::path::Path,
-    home: Option<String>,
-) -> Option<String> {
-    let raw = raw.filter(|v| !v.is_empty())?;
-    Some(resolve_against(cwd, &expand_home(&raw, home)))
-}
-
-// expandHome in src/utils/user-path.ts: only bare `~` and `~/…` name the
-// home directory; `~alice/…` stays literal. `home` is env::home_dir, which
-// on POSIX — the one platform this client ships for — reads HOME and falls
-// back to the password database, as Node's os.homedir() does.
-fn expand_home(value: &str, home: Option<String>) -> String {
-    match home {
-        Some(home) if value == "~" || value.starts_with("~/") => format!("{home}{}", &value[1..]),
-        _ => value.to_string(),
-    }
-}
-
-// The variable that moves Claude Code's configuration directory — mirrors
-// CLAUDE_CONFIG_DIR_ENV in src/claude-settings.ts, diffed by
-// scripts/check-protocol.mjs. The daemon reads the session's settings.json
-// from it, and its own env and cwd answer for whichever session spawned it, so
-// only the client can resolve it: the first entry of the comma list, made
-// absolute against this client's cwd — detectClaudeConfigDir's rule.
-const CLAUDE_CONFIG_DIR_ENV: &str = "CLAUDE_CONFIG_DIR";
-
-// [LAW:one-source-of-truth] Mirrors ATTACHED_PID_VARIABLE (src/attach-launcher.ts),
-// diffed by scripts/check-protocol.mjs: the pid the attach launcher sets inside
-// the Claude Code it attaches.
-const ATTACHED_PID_VARIABLE: &str = "CC_EXTRA_ATTACHED_PID";
-
-fn detect_claude_config_dir(cwd: &std::path::Path) -> Option<String> {
-    claude_config_dir_hint(env::var(CLAUDE_CONFIG_DIR_ENV).ok(), cwd)
-}
-
-// [LAW:dataflow-not-control-flow] Total by construction, like
-// config_env_hint: unset, empty, or a blank first entry is the default
-// directory (`None`).
-fn claude_config_dir_hint(raw: Option<String>, cwd: &std::path::Path) -> Option<String> {
-    let raw = raw?;
-    let first = raw.split(',').next().unwrap_or("").trim();
-    if first.is_empty() {
-        return None;
-    }
-    Some(resolve_against(cwd, first))
-}
-
-// [LAW:one-source-of-truth] Node's `path.resolve(cwd, value)`, which both TS
-// hints above are spelled with: an absolute value stands as it is, a relative
-// one is joined to `cwd`, and the result is normalised lexically — `.`, a
-// repeated or trailing separator, and `..` (which pops, stopping at the root)
-// — so the two runtimes report one string for one environment.
-fn resolve_against(cwd: &std::path::Path, value: &str) -> String {
-    use std::path::Component;
-    let mut resolved = std::path::PathBuf::new();
-    for component in cwd.join(value).components() {
-        match component {
-            Component::ParentDir => {
-                resolved.pop();
-            }
-            Component::CurDir => {}
-            other => resolved.push(other),
-        }
-    }
-    resolved.to_string_lossy().into_owned()
-}
-
-// The variables a terminal emulator sets to name itself — mirrors
-// TERMINAL_ENV_VARS in src/terminal-hint.ts, diffed by
-// scripts/check-protocol.mjs. They cross raw, by name: which terminal a value
-// means is left to whatever reads them.
-const TERMINAL_ENV_VARS: [&str; 5] = [
-    "TERM_PROGRAM",
-    "TERM_PROGRAM_VERSION",
-    "TERM",
-    "ITERM_PROFILE",
-    "XDG_CONFIG_HOME",
-];
-
-fn detect_terminal_env() -> serde_json::Value {
-    terminal_env_hint(|name| env::var(name).ok())
-}
-
-// [LAW:dataflow-not-control-flow] Total by construction, like tmux_hint:
-// always an object, an unset-or-empty variable left out of it —
-// detectTerminalEnv's rule. Pure over the lookup so test/contract/unit/terminal-hint.test.ts's
-// table can be run against it.
-fn terminal_env_hint(raw: impl Fn(&str) -> Option<String>) -> serde_json::Value {
-    TERMINAL_ENV_VARS
-        .iter()
-        .filter_map(|name| {
-            let value = raw(name).filter(|v| !v.is_empty())?;
-            Some((name.to_string(), serde_json::Value::from(value)))
-        })
-        .collect::<serde_json::Map<String, serde_json::Value>>()
-        .into()
-}
-
-fn detect_tmux() -> serde_json::Value {
-    let raw = |name: &str| env::var(name).ok();
-    tmux_hint(
-        raw(TMUX_ENV.socket),
-        raw(TMUX_ENV.pane),
-        raw(TMUX_ENV.truecolor),
-    )
-}
-
-// [LAW:dataflow-not-control-flow] Total by construction, like detect_ssh:
-// `Null` is the affirmative "not in tmux" (TMUX or TMUX_PANE unset-or-empty),
-// an object is the facts. `socket` is the part of TMUX before its first comma
-// (the value is `socket,server-pid,session-id`); `truecolor` is the switch's
-// value, or `null` for unset-or-empty — both falsy to Claude Code's own
-// truthiness test. Pure over the three raw env values so a table can be run
-// against it.
-fn tmux_hint(
-    tmux: Option<String>,
-    pane: Option<String>,
-    truecolor: Option<String>,
-) -> serde_json::Value {
-    let non_empty = |v: Option<String>| v.filter(|v| !v.is_empty());
-    match (non_empty(tmux), non_empty(pane)) {
-        (Some(tmux), Some(pane)) => serde_json::json!({
-            "socket": tmux.split(',').next().unwrap_or(""),
-            "pane": pane,
-            "truecolor": non_empty(truecolor),
-        }),
-        _ => serde_json::Value::Null,
-    }
 }
 
 // Path families — must agree with src/daemon/paths.ts or the client can't
@@ -1403,38 +1171,23 @@ mod tests {
     }
 
     #[test]
-    fn only_a_challenge_or_an_exact_legacy_refusal_requests_full_environment() {
+    fn only_a_challenge_requests_the_full_environment() {
         use serde_json::json;
 
-        for (response, report) in [
+        for (response, asks) in [
+            (json!({"ok": true, "need": "environment"}), true),
+            (json!({"ok": true, "output": "render"}), false),
+            (json!({"ok": true, "need": "other"}), false),
             (
-                json!({"ok": true, "need": "environment"}),
-                Some(EnvironmentReport::Snapshot),
-            ),
-            (
-                json!({"ok": false, "code": "BAD_REQUEST", "error": "unknown kind", "daemonV": 3}),
-                Some(EnvironmentReport::WithLegacyHints),
-            ),
-            (json!({"ok": true, "output": "render"}), None),
-            (json!({"ok": true, "need": "other"}), None),
-            (
-                json!({"ok": false, "code": "BAD_REQUEST", "error": "unknown kind format"}),
-                None,
-            ),
-            (
-                json!({"ok": false, "code": "RENDER_FAILED", "error": "unknown kind"}),
-                None,
-            ),
-            (
-                json!({"code": "BAD_REQUEST", "error": "unknown kind"}),
-                None,
+                json!({"ok": false, "code": "BAD_REQUEST", "error": "unknown kind"}),
+                false,
             ),
             (
                 json!({"ok": false, "code": "TIMEOUT", "need": "environment"}),
-                None,
+                false,
             ),
         ] {
-            assert_eq!(requested_report(&response), report, "{response}");
+            assert_eq!(asks_for_environment(&response), asks, "{response}");
         }
     }
 
@@ -1450,49 +1203,6 @@ mod tests {
 
     // The same table as test/contract/unit/term-extent.test.ts: both runtimes must read
     // the same COLUMNS/LINES value from the same shell, or neither.
-    #[test]
-    fn claude_config_dir_hint_resolves_the_first_entry_against_cwd() {
-        let cwd = std::path::Path::new("/work/proj");
-        let hint = |raw: Option<&str>| claude_config_dir_hint(raw.map(String::from), cwd);
-        assert_eq!(hint(None), None);
-        assert_eq!(hint(Some("")), None);
-        assert_eq!(hint(Some(" ,/b")), None);
-        assert_eq!(
-            hint(Some("/home/u/.claude-work")),
-            Some("/home/u/.claude-work".into())
-        );
-        assert_eq!(hint(Some(" /a , /b")), Some("/a".into()));
-        assert_eq!(
-            hint(Some(".claude-work")),
-            Some("/work/proj/.claude-work".into())
-        );
-        assert_eq!(hint(Some("../x/./y/")), Some("/work/x/y".into()));
-        assert_eq!(hint(Some("../cfg//x/.")), Some("/work/cfg/x".into()));
-        assert_eq!(hint(Some("/m/../../..")), Some("/".into()));
-    }
-
-    // The same table as test/contract/unit/config-hint.test.ts.
-    #[test]
-    fn config_env_hint_resolves_against_cwd_and_home() {
-        let cwd = std::path::Path::new("/work/proj");
-        let hint =
-            |raw: Option<&str>| config_env_hint(raw.map(String::from), cwd, Some("/home/u".into()));
-        assert_eq!(hint(None), None);
-        assert_eq!(hint(Some("")), None);
-        assert_eq!(hint(Some("/etc/bar.json5")), Some("/etc/bar.json5".into()));
-        assert_eq!(
-            hint(Some("examples/demo.json5")),
-            Some("/work/proj/examples/demo.json5".into())
-        );
-        assert_eq!(hint(Some("../x/./y.json5")), Some("/work/x/y.json5".into()));
-        assert_eq!(hint(Some("~/bar.json5")), Some("/home/u/bar.json5".into()));
-        assert_eq!(hint(Some("~")), Some("/home/u".into()));
-        assert_eq!(
-            hint(Some("~alice/c.json5")),
-            Some("/work/proj/~alice/c.json5".into())
-        );
-    }
-
     // A directory of the test's own under the system's temporary one, removed
     // when the test's guard drops.
     struct Scratch(PathBuf);
@@ -1577,29 +1287,6 @@ mod tests {
 
     // The same table as test/contract/unit/terminal-hint.test.ts.
     #[test]
-    fn terminal_env_hint_reports_exactly_what_the_ts_client_reports() {
-        let hint = |program: Option<&str>, term: Option<&str>| {
-            terminal_env_hint(|name| match name {
-                "TERM_PROGRAM" => program.map(String::from),
-                "TERM" => term.map(String::from),
-                _ => None,
-            })
-        };
-        assert_eq!(hint(None, None), serde_json::json!({}));
-        assert_eq!(hint(Some(""), Some("")), serde_json::json!({}));
-        assert_eq!(
-            hint(Some("iTerm.app"), None),
-            serde_json::json!({ "TERM_PROGRAM": "iTerm.app" })
-        );
-        assert_eq!(
-            hint(Some("tmux"), Some("xterm-kitty")),
-            serde_json::json!({ "TERM_PROGRAM": "tmux", "TERM": "xterm-kitty" })
-        );
-    }
-
-    // [LAW:one-source-of-truth] The same table as
-    // test/contract/unit/positive-u32.test.ts.
-    #[test]
     fn positive_u32_reads_exactly_what_the_ts_client_reads() {
         assert_eq!(positive_u32("80"), Some(80));
         assert_eq!(positive_u32("+80"), Some(80));
@@ -1630,36 +1317,6 @@ mod tests {
         assert_eq!(detect_term_extent(None, 0), None);
     }
 
-    // The same table as the TS client's detectTmuxHint (src/tmux-hint.ts): in tmux
-    // iff TMUX and TMUX_PANE are both non-empty; socket is TMUX up to its
-    // first comma; truecolor is the raw value or null.
-    #[test]
-    fn tmux_hint_reads_exactly_what_the_ts_client_reads() {
-        let s = |v: &str| Some(v.to_string());
-        let socket = "/tmp/tmux-501/default,123,0";
-        assert_eq!(tmux_hint(None, None, None), serde_json::Value::Null);
-        assert_eq!(tmux_hint(s(socket), None, None), serde_json::Value::Null);
-        assert_eq!(tmux_hint(None, s("%1"), None), serde_json::Value::Null);
-        assert_eq!(tmux_hint(s(""), s("%1"), None), serde_json::Value::Null);
-        assert_eq!(
-            tmux_hint(s(socket), s("%1"), None),
-            serde_json::json!({ "socket": "/tmp/tmux-501/default", "pane": "%1", "truecolor": null })
-        );
-        assert_eq!(
-            tmux_hint(s(socket), s("%1"), s("1")),
-            serde_json::json!({ "socket": "/tmp/tmux-501/default", "pane": "%1", "truecolor": "1" })
-        );
-        assert_eq!(
-            tmux_hint(s(socket), s("%1"), s("")),
-            serde_json::json!({ "socket": "/tmp/tmux-501/default", "pane": "%1", "truecolor": null })
-        );
-    }
-
-    // [LAW:one-type-per-behavior] InvalidData/InvalidInput from the protocol
-    // layer (write_frame/read_frame emit them for oversized frames) are
-    // protocol violations, not connection failures. Pinning this mapping
-    // here keeps the recovery class aligned with the TS mirror's
-    // interpretException — a kick won't fix garbage on the wire.
     #[test]
     fn classify_io_error_routes_invalid_data_to_permanent() {
         for kind in [io::ErrorKind::InvalidData, io::ErrorKind::InvalidInput] {

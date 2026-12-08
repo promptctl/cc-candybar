@@ -10,6 +10,7 @@ import {
   type SessionEnvironment,
 } from "../../src/daemon/foundations/session-env";
 import { tmuxEnvOf, type TmuxHint } from "../../src/tmux-hint";
+import type { ObservedHints } from "../../src/daemon/foundations/protocol";
 import { NOTHING_READ, type HostReadings } from "../../src/dsl/view-source";
 import { instantOf } from "../../src/utils/instant";
 import { reportedEnvironment } from "../../scripts/lib/session-env";
@@ -27,22 +28,30 @@ export const TEST_ENV: Environment = reportedEnvironment(
   workerVariable("CLAUDE_CONFIG_DIR"),
 );
 
-// [LAW:one-source-of-truth] The request fields that put a session in the tmux
-// pane a case states, the way a client does: the host takes a pane, server
-// included, only from the session's reported environment. `null` is a client
-// that reports being outside tmux; unstated is one that says nothing.
-export function tmuxReport(
-  tmux: TmuxHint | null | undefined,
+// What a case states of a session's client: what it observes of its
+// terminal, the environment it reports (the suite's unless stated), and the
+// tmux pane that environment puts the session in. The host derives every
+// other hint from the environment, as it does for a real client.
+export type ReportedHints = ObservedHints & {
+  readonly env?: Environment;
+  readonly tmux?: TmuxHint;
+};
+
+// A reported environment as a request carries it: whole, with its key.
+export const keyedEnvironment = (
+  env: Environment,
+): { readonly env: Environment; readonly envKey: string } => ({
+  env,
+  envKey: environmentKey(env),
+});
+
+// [LAW:one-source-of-truth] The environment of a session in the tmux pane a
+// case states, the way a client reports it: the host takes a pane, server
+// included, only from the session's reported environment.
+export const inPane = (
+  tmux: TmuxHint | undefined,
   base: Environment = TEST_ENV,
-): {
-  readonly env: Environment;
-  readonly envKey?: string;
-  readonly tmux?: null;
-} {
-  if (!tmux) return { env: base, ...(tmux === null && { tmux }) };
-  const env = { ...base, ...tmuxEnvOf(tmux) };
-  return { env, envKey: environmentKey(env) };
-}
+): Environment => (tmux ? { ...base, ...tmuxEnvOf(tmux) } : base);
 
 function workerVariable(name: string): string {
   const value = process.env[name];

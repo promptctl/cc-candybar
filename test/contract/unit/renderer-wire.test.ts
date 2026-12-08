@@ -29,7 +29,8 @@ import { unexpectedTimingProblem, NO_TROUBLE } from "../../helpers/renderers";
 import { UNKNOWN_FIELDS } from "../../../src/renderer-interface/unknown";
 import { checkRenderRequest } from "../../../src/daemon/render-checkpoint";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
-import { tmuxReport } from "../../helpers/session-environment";
+import { inPane } from "../../helpers/session-environment";
+import { environmentKey } from "../../../src/daemon/foundations/session-env";
 import { heardRequest } from "../../helpers/click";
 import { takenRequestOf } from "../../../src/renderer/world-states";
 import { ok } from "../../../src/utils/outcome";
@@ -490,6 +491,12 @@ test("a click's placement seed is refused when empty, since every such click wou
 // Claude Code adds on its own schedule, its pane, and a hint it refused.
 test("a request as the checkpoint made it crosses to the renderer whole", () => {
   const dir = "/p";
+  const PANE_ENV = inPane({
+    socket: "/tmp/tmux-1/default",
+    server: 7,
+    pane: "%3",
+    truecolor: null,
+  });
   // A client's line is as untrusted as any JSON, so it is typed as nothing.
   const checked = checkRenderRequest(
     {
@@ -506,12 +513,8 @@ test("a request as the checkpoint made it crosses to the renderer whole", () => 
       },
       args: ["cc-candybar"],
       cwd: dir,
-      ...tmuxReport({
-        socket: "/tmp/tmux-1/default",
-        server: 7,
-        pane: "%3",
-        truecolor: null,
-      }),
+      env: PANE_ENV,
+      envKey: environmentKey(PANE_ENV),
       termCols: "wide",
     } as never,
     { firstSightOfUnknownHookField: () => false },

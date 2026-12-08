@@ -108,6 +108,7 @@ import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
 import { inProcessParser } from "../../src/utils/transcript-parser";
 import { drawnSelection } from "../../scripts/lib/draw-fixtures/selection";
+import { keyedEnvironment } from "../helpers/session-environment";
 
 const S1 = sessionIdOf("s1");
 
@@ -256,7 +257,9 @@ function rig(): Rig {
   const warnings = observable.box<DaemonFacts["fileEvents"]>([], {
     deep: false,
   });
-  const hints = { claudeConfigDir: path.join(dir, "claude") };
+  const hints = {
+    env: { ...TEST_ENV, CLAUDE_CONFIG_DIR: path.join(dir, "claude") },
+  };
   const served = collected(
     {
       owners: providers,
@@ -880,9 +883,11 @@ function statusline(r: Rig, configFile: string) {
         hookData,
         args: ["cc-candybar", "--config", configFile],
         cwd: dir,
-        claudeConfigDir: path.join(dir, "claude"),
         encoding: "frame",
-        env: TEST_ENV,
+        ...keyedEnvironment({
+          ...TEST_ENV,
+          CLAUDE_CONFIG_DIR: path.join(dir, "claude"),
+        }),
       },
       { firstSightOfUnknownHookField: () => false },
       () => {},

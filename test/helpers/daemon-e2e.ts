@@ -15,8 +15,6 @@ import { linksOf } from "../../src/click/read";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import path from "node:path";
 
-import type { ClientHints } from "../../src/daemon/foundations/protocol";
-import type { TmuxHint } from "../../src/tmux-hint";
 import { composeBar, textOf, type Frame } from "../../src/render/frame";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import { linkKeyFile, linkKeyFromFile } from "../../src/daemon/link-key";
@@ -50,7 +48,6 @@ import {
   type SessionRenderAsk,
 } from "../../scripts/lib/daemon/requests";
 import { statusHook } from "../../scripts/lib/hook-data";
-import { detectClaudeConfigDir } from "../../src/claude-settings";
 import { RENDER_TIMED_OUT } from "../../src/outcome-plan";
 import { eventually, untilTestEnds } from "./test-end";
 export { findUrl, urlsOfAnsi };
@@ -61,7 +58,12 @@ import {
   observePane as observePaneWithin,
   urlsOfAnsi,
 } from "../../scripts/lib/pane-observer";
-import { TEST_ENV, tmuxReport } from "./session-environment";
+import {
+  TEST_ENV,
+  inPane,
+  keyedEnvironment,
+  type ReportedHints,
+} from "./session-environment";
 
 // The argv a client sends: binary path first, as parseRenderArgs expects.
 export const configFlag = (p: string): string[] => [
@@ -77,23 +79,15 @@ export const hookData = (sessionId: string, cwd: string): ClaudeHookData =>
   statusHook(sessionId, cwd, path.join(cwd, "transcript.jsonl"));
 
 // A request as the suite's clients send it: they report the environment
-// test/setup.ts made for the worker, unless a case states its own, and the
-// Claude directory that environment names, as the real client always does.
-// A request that names none has the daemon read the account's own, the
-// host's real one. A case's own report wins.
+// test/setup.ts made for the worker, unless a case states its own.
 // A relay's request names the environment by key, so it carries none.
 type SuiteAsk =
   | (Omit<RenderAsk, "env"> & Partial<Pick<RenderAsk, "env">>)
   | SessionRenderAsk;
-const asked = (request: SuiteAsk): RenderAsk | SessionRenderAsk => {
-  if (request.kind === "render-session") return request;
-  const env = request.env ?? TEST_ENV;
-  return {
-    claudeConfigDir: detectClaudeConfigDir(env, request.cwd),
-    ...request,
-    env,
-  };
-};
+const asked = (request: SuiteAsk): RenderAsk | SessionRenderAsk =>
+  request.kind === "render-session"
+    ? request
+    : { ...request, env: request.env ?? TEST_ENV };
 
 // The bytes of a render, as Claude Code's client reads them.
 export const renderRequest = (
@@ -130,35 +124,24 @@ export const frameRequest = (
     `the frame render for ${request.hookData.session_id}`,
   );
 
-// The hints a case states for a session. A `tmux` hint is stated as what the
-// session's environment reads back as, and travels as that environment: the
-// host takes a session's pane, server included, only from there.
-export type ReportedHints = Omit<ClientHints, "tmux"> & {
-  readonly tmux?: TmuxHint | null;
-};
+export type { ReportedHints } from "./session-environment";
 
-// The body of a status-line render request, as Claude Code's client sends it.
-// `hints` are the client-observed facts (termCols/termRows/ssh/tmux) spread
-// onto the request the way the real client spreads them; `args` is the
-// client's argv (binary path first, as parseRenderArgs expects), empty for a
-// bare render.
+// The body of a status-line render request, as Claude Code's client sends it:
+// its environment with the key that names it. `args` is the client's argv
+// (binary path first, as parseRenderArgs expects), empty for a bare render.
 export function renderBody(
   sessionId: string,
   cwd: string,
   hints: ReportedHints = {},
   args: string[] = [],
-): RenderAsk {
-  const { tmux, ...rest } = hints;
+): RenderAsk & { readonly envKey: string } {
+  const { env, tmux, ...observed } = hints;
   return {
     hookData: hookData(sessionId, cwd),
     args,
     cwd,
-    // What the real client always reports from the env it reports: its
-    // Claude directory is an empty one, so no test daemon reads the host's
-    // Claude Code settings. A case's own hints win.
-    claudeConfigDir: detectClaudeConfigDir(TEST_ENV, cwd),
-    ...tmuxReport(tmux),
-    ...rest,
+    ...keyedEnvironment(inPane(tmux, env)),
+    ...observed,
   };
 }
 

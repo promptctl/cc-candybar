@@ -7,9 +7,9 @@ import { EditTransactions } from "../../src/renderer/edit-transaction.js";
 // content and drive it through the REAL daemon path, so assertions track "what
 // effects does this click apply" rather than the exact wire encoding.
 
-import { tmuxReport } from "./session-environment";
-import type { Environment } from "../../src/daemon/foundations/session-env";
-import type { TmuxHint } from "../../src/tmux-hint";
+import { inPane } from "./session-environment";
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
+import type { ReportedHints } from "./session-environment";
 import { bareGates } from "./gates";
 import { HOST } from "../../scripts/lib/host";
 import type { Host } from "../../src/host";
@@ -55,10 +55,7 @@ import {
   type SessionContext,
 } from "../../src/renderer-interface/request-context";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
-import {
-  PROTOCOL_VERSION,
-  type ReaderRenderRequest,
-} from "../../src/daemon/foundations/protocol";
+import type { ReaderRenderRequest } from "../../src/daemon/foundations/protocol";
 import type { ConfigTarget } from "../../src/config-hint";
 import { admitClick, VERB_NAMES, type ClickAdmission, type RunEvidence } from "../../src/click/wire";
 import type { VerbContext } from "../../src/renderer/verbs";
@@ -136,17 +133,12 @@ export function heardRequest(
   {
     tmux,
     env,
-    ...hints
-  }: Partial<Omit<ReaderRenderRequest, "env" | "tmux">> & {
-    readonly tmux?: TmuxHint | null;
-    // What the client reports of its environment, when a case states it.
-    readonly env?: Environment;
-  } = {},
+    ...fields
+  }: ReportedHints &
+    Partial<Pick<ReaderRenderRequest, "hookData" | "args" | "encoding">> = {},
 ): CheckedRenderRequest {
   const checked = checkRenderRequest(
-    {
-      v: PROTOCOL_VERSION,
-      kind: "render",
+    renderRequestOf({
       hookData: {
         hook_event_name: "Status",
         session_id: sessionId,
@@ -157,9 +149,9 @@ export function heardRequest(
       },
       args: ["cc-candybar"],
       cwd: dir,
-      ...tmuxReport(tmux, env),
-      ...hints,
-    },
+      env: inPane(tmux, env),
+      ...fields,
+    }),
     { firstSightOfUnknownHookField: () => false },
     () => {},
     "/nowhere/home",

@@ -3,9 +3,9 @@
 import { parseArgs } from "node:util";
 import { isAbsolute, resolve } from "node:path";
 import { explicitConfigPath, type UserHome } from "../utils/user-path";
-import { claudeConfigDir, detectClaudeConfigDir } from "../claude-settings";
-import { detectClientHints } from "../client-hints";
-import { paneHint, readTmux } from "../tmux-hint";
+import { claudeConfigDir } from "../claude-settings";
+import { environmentHints } from "../client-hints";
+import { paneHint } from "../tmux-hint";
 import {
   CONFIG_FLAGS,
   isConfigFlag,
@@ -13,7 +13,7 @@ import {
   type RequestedTarget,
 } from "../config-hint";
 import {
-  parseClientHints,
+  parseObservedHints,
   type ClientHints,
   ENVIRONMENT_NEEDED,
   refusedHints,
@@ -43,7 +43,6 @@ import {
   type Environment,
   type RegisteredEnvironment,
   type SessionFacts,
-  type SessionEnvironment,
 } from "./foundations/session-env.js";
 
 // [LAW:single-enforcer][LAW:no-silent-failure] Both config flags name paths
@@ -138,9 +137,8 @@ type CheckedRender =
   | {
       ok: true;
       req: CheckedRenderRequest;
-      // Both stay with the host. The renderer receives only req.
-      environment: SessionEnvironment;
-      registration: RegisteredEnvironment | null;
+      // It stays with the host. The renderer receives only req.
+      registration: RegisteredEnvironment;
     }
   // A refused request keeps the deadline it stated, if that much parsed.
   | { ok: false; problems: string[]; deadline: ClientDeadline | null };
@@ -276,7 +274,7 @@ export function checkRenderRequest(
     presented.kind === "refused"
   )
     return { ok: false, problems: wireProblems, deadline };
-  let env: Exclude<PresentedEnvironment, { kind: "refused" }>;
+  let env: Reported;
   if (presented.kind === "reference") {
     const previous = lookup?.reportedFor(sessionId.id, presented.key);
     if (!previous) return { need: ENVIRONMENT_NEEDED, deadline };
@@ -289,32 +287,17 @@ export function checkRenderRequest(
   } else {
     env = presented;
   }
-  const keyed =
-    env.kind === "reported" && env.key !== undefined ? env.env : undefined;
   // HOME may be relative to the live client. If it is unset, expand a tilde
   // using the account's home, independent of the shell that started the host.
-  const clientHome = keyed
-    ? keyed.HOME
-      ? resolve(req.cwd, keyed.HOME)
-      : (lookup?.accountHome ?? home)
-    : home;
-  // A keyed report is the source of the environmental hints. The physical
-  // terminal and the program that sent the request are live observations.
-  const rawHints = keyed
-    ? {
-        ...detectClientHints({ env: keyed, home: clientHome }, req.cwd, {}),
-        ...(req.termCols !== undefined && { termCols: req.termCols }),
-        ...(req.termRows !== undefined && { termRows: req.termRows }),
-        parentPid: req.parentPid,
-        client: req.client,
-      }
-    : req;
-  // [LAW:parse-dont-validate] The session's tmux is stamped here and nowhere
-  // else: from its reported environment, the only place a server is named. A
-  // request without one (a client older than the host) can only say `null`.
+  const { HOME } = env.env;
+  const clientHome = (): string =>
+    HOME ? resolve(req.cwd, HOME) : (lookup?.accountHome() ?? home);
+  // [LAW:parse-dont-validate] The reported environment is the source of the
+  // session's hints. The physical terminal and the program that sent the
+  // request are live observations, parsed off the request.
   const hints: ClientHints = {
-    ...parseClientHints(rawHints),
-    ...(keyed && { tmux: readTmux(keyed) }),
+    ...environmentHints({ env: env.env, home: clientHome }, req.cwd),
+    ...parseObservedHints(req),
   };
   // [LAW:dataflow-not-control-flow] The *request's* cwd, not the daemon's
   // process.cwd(), so config resolution depends only on request data — the
@@ -347,27 +330,17 @@ export function checkRenderRequest(
   const checked: CheckedRequestFields = {
     cwd: req.cwd,
     hookData,
-    // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
-    // own HOME too. Where the session's Claude Code keeps its process
-    // records, for a request with a record to read: a source pane is
+    // [LAW:effects-at-boundaries] Where the session's Claude Code keeps its
+    // process records, for a request with a record to read: a source pane is
     // confirmed by one, and a session new to the host is tied by its
     // process's to the session that process showed before.
     ...((paneHint(hints.tmux) || hints.parentPid !== undefined) && {
-      sourceConfigDir:
-        hints.claudeConfigDir ??
-        claudeConfigDir(
-          env.kind === "reported"
-            ? detectClaudeConfigDir(env.env, req.cwd)
-            : undefined,
-          env.kind === "reported" && env.env.HOME
-            ? resolve(req.cwd, env.env.HOME)
-            : (lookup?.accountHome() ?? home),
-        ),
+      sourceConfigDir: claudeConfigDir(hints.claudeConfigDir, clientHome()),
     }),
     deadline,
     encoding: encoding.encoding,
     hints,
-    refusedHints: refusedHints(rawHints, hints),
+    refusedHints: refusedHints(req, hints),
     requested: {
       projectDir: workspace.project_dir,
       cwd: req.cwd,
@@ -377,7 +350,7 @@ export function checkRenderRequest(
   };
   return {
     ok: true,
-    ...environmentForSession(env, {
+    registration: registrationFor(env, {
       sessionId: sessionId.id,
       projectDir: workspace.project_dir,
       claudeConfigDir: hints.claudeConfigDir,
@@ -425,79 +398,61 @@ export function checkedHook(
 const asJson = (value: object): { readonly [field: string]: JsonValue } =>
   value as { readonly [field: string]: JsonValue };
 
-// A client older than the host sends no environment, and the host runs no
-// program for its session in one of its own.
-const UNREPORTED =
-  "this session's client sent no environment, so it is older than the daemon; update cc-candybar so its programs can run";
-
-// [LAW:parse-dont-validate] The environment a client sent: absent from a
-// client too old to send one, else every variable a string.
+// [LAW:parse-dont-validate] The environment a request reported, with the
+// digest it is named by: sent whole, or the one the host heard for the
+// session under that digest.
+interface Reported {
+  readonly kind: "reported";
+  readonly env: Environment;
+  readonly key: string;
+  readonly previous?: RegisteredEnvironment;
+}
 type PresentedEnvironment =
-  | { readonly kind: "absent" }
-  | {
-      readonly kind: "reported";
-      readonly env: Environment;
-      readonly key?: string;
-      readonly previous?: RegisteredEnvironment;
-    }
+  | Reported
   | { readonly kind: "refused"; readonly problem: string };
 
 const validKey = (key: unknown): key is string =>
   typeof key === "string" && key.length === 64 && !/[^a-f0-9]/.test(key);
 
-function environmentForSession(
-  env: Exclude<PresentedEnvironment, { kind: "refused" }>,
+// The session's environment as the host keeps it: the one it heard before
+// under the same digest while the session's project and Claude Code
+// directories agree, else this report's projection.
+function registrationFor(
+  env: Reported,
   facts: SessionFacts,
-): {
-  environment: SessionEnvironment;
-  registration: RegisteredEnvironment | null;
-} {
-  if (env.kind === "absent")
-    return {
-      environment: { kind: "failed", reason: UNREPORTED },
-      registration: null,
-    };
+): RegisteredEnvironment {
   const { previous } = env;
   if (
     previous &&
     previous.projectDir === facts.projectDir &&
     previous.claudeConfigDir === facts.claudeConfigDir
   )
-    return {
-      environment: { kind: "ok", value: previous.execution },
-      registration: previous,
-    };
-  const execution = sessionEnvironment(env.env, facts);
-  const registration =
-    env.key === undefined
-      ? null
-      : {
-          key: env.key,
-          reported: env.env,
-          projectDir: facts.projectDir,
-          claudeConfigDir: facts.claudeConfigDir,
-          execution,
-        };
-  return { environment: { kind: "ok", value: execution }, registration };
+    return previous;
+  return {
+    key: env.key,
+    reported: env.env,
+    projectDir: facts.projectDir,
+    claudeConfigDir: facts.claudeConfigDir,
+    execution: sessionEnvironment(env.env, facts),
+  };
 }
 
 function readEnvironment(
   req: ReaderRenderRequest | SessionRenderRequest,
 ): PresentedEnvironment | { kind: "reference"; key: string } {
-  const key = req.envKey;
-  if ((req.kind !== "render" || key !== undefined) && !validKey(key))
+  const key: unknown = req.envKey;
+  if (!validKey(key))
     return {
       kind: "refused",
       problem: "request 'envKey' is not a SHA-256 digest",
     };
-  if (req.kind !== "render") return { kind: "reference", key: req.envKey };
+  if (req.kind !== "render") return { kind: "reference", key };
   const raw: unknown = req.env;
-  if (key !== undefined && raw === undefined)
+  if (raw === undefined)
     return {
       kind: "refused",
       problem: "request 'envKey' has no accompanying environment",
     };
-  if (raw === undefined) return { kind: "absent" };
   if (
     typeof raw !== "object" ||
     raw === null ||
@@ -509,7 +464,7 @@ function readEnvironment(
       problem: "request 'env' is not an object of strings",
     };
   const env = raw as Environment;
-  if (key !== undefined && environmentKey(env) !== key)
+  if (environmentKey(env) !== key)
     return {
       kind: "refused",
       problem: "request 'envKey' does not match its environment",

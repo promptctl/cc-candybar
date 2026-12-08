@@ -2,6 +2,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
+import { environmentKey } from "../../../src/daemon/foundations/session-env";
+import { TEST_ENV } from "../../helpers/session-environment";
 import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { answerRepo } from "../../helpers/repo-approval";
 import { configFlag, hookData, render, renderBody, runRealClient } from "../../helpers/daemon-e2e";
@@ -34,13 +36,13 @@ describe("brandon-config-5g8: a real client's config reaches a running daemon", 
 
   // The production wiring end to end: the REAL client (`dist/index.mjs`,
   // the bundle `cc-candybar install` stages) reads the hook payload from
-  // stdin, lifts CC_CANDYBAR_CONFIG from ITS OWN environment into the
-  // `configEnv` hint (src/index.ts), and relays it over the socket — the
-  // daemon, spawned without the variable, renders the hinted file's bar.
+  // stdin and relays it over the socket with ITS OWN environment — the
+  // daemon, spawned without CC_CANDYBAR_CONFIG, renders the file the
+  // session's variable names.
   //
   // brandon-config-nuq6: a RELATIVE value names a file relative to the
-  // client's cwd. The daemon runs in another directory, so the client must
-  // resolve it before it crosses the wire.
+  // client's cwd, which the request carries; the daemon runs in another
+  // directory.
   test.each([
     ["an absolute", () => override],
     ["a relative", () => path.basename(override)],
@@ -52,7 +54,9 @@ describe("brandon-config-5g8: a real client's config reaches a running daemon", 
     // (projectDir, cwd, configFile) and the client reports ITS OWN cwd as
     // `req.cwd`, so it is spawned in projectDir: the entry it hits is the
     // one this warmed. Each literal below is one run of the bar it printed.
-    await render(sockPath, sid, projectDir, { configEnv: override });
+    await render(sockPath, sid, projectDir, {
+      env: { ...TEST_ENV, CC_CANDYBAR_CONFIG: override },
+    });
     const client = runRealClient([], {
       cwd: projectDir,
       env: { ...env, CC_CANDYBAR_CONFIG: value() },
@@ -127,15 +131,18 @@ describe("brandon-config-5g8: a real client's config reaches a running daemon", 
       args: ["--config", "--config-only", "override.json5"],
       problem: "--config names no file before --config-only",
     },
-  ])("invalid isolation request $args is refused instead of using the base hint", async ({ args, problem }) => {
-    const body = renderBody("cfg-invalid-only", projectDir, { configEnv: override }, [
-      "cc-candybar",
-      ...args,
-    ]);
+  ])("invalid isolation request $args is refused instead of using the session's CC_CANDYBAR_CONFIG", async ({ args, problem }) => {
+    const body = renderBody(
+      "cfg-invalid-only",
+      projectDir,
+      { env: { ...TEST_ENV, CC_CANDYBAR_CONFIG: override } },
+      ["cc-candybar", ...args],
+    );
     const response = await sendDaemonRequest(sockPath, {
       v: PROTOCOL_VERSION,
       kind: "render",
       ...body,
+      envKey: environmentKey(body.env),
     });
     expect(response).toMatchObject({ ok: false, error: expect.stringContaining(problem) });
   });

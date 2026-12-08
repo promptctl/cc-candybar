@@ -254,16 +254,15 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     // arrived over SSH. All three come through the augmented payload rather
     // than `kind: "env"` / `kind: "shell"`, and that is not a style choice:
     //
-    //   • `host.ssh` is the client's judgement over three variables (any of
-    //     `SSH_CONNECTION`, `SSH_CLIENT`, `SSH_TTY` set), carried as a wire
-    //     hint (the `termCols` pattern), so the payload holds one boolean; an
+    //   • `host.ssh` is the host's judgement over three variables of the
+    //     session's reported environment (any of `SSH_CONNECTION`,
+    //     `SSH_CLIENT`, `SSH_TTY` set), so the payload holds one boolean; an
     //     `env` variable reads one string.
     //   • `host.name`/`host.user` are machine facts the daemon reads directly,
     //     so they cost two syscalls instead of a per-render subprocess.
     //
-    // Defaults are the "unknown" values, and for `ssh` that is `false`: an
-    // absent field (a client too old to send the hint) renders as local, which
-    // is the pre-feature behavior, while the input-fallback chain records a
+    // Defaults are the "unknown" values: a name or user the daemon could not
+    // read renders empty, while the input-fallback chain records a
     // `last_error` so `cc-candybar vars` can still tell the two apart.
     "host.name": { kind: "input", path: "host.name", default: "" },
     "host.user": { kind: "input", path: "host.user", default: "" },

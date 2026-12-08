@@ -53,6 +53,7 @@ import { heldClock, type HeldClock } from "../helpers/held-clock";
 import { clockOver } from "../../src/time";
 import { ABSENT, failed } from "../../src/utils/outcome";
 import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
+import { keyedEnvironment } from "../helpers/session-environment";
 
 const SESSION = sessionIdOf("a-session");
 const REQUEST = 3 as RequestId;
@@ -64,7 +65,7 @@ const CHECKED = checkRenderRequest(
     args: ["cc-candybar"],
     cwd: "/project",
     encoding: "frame",
-    env: TEST_ENV,
+    ...keyedEnvironment(TEST_ENV),
     hookData: {
       hook_event_name: "Status",
       session_id: SESSION,

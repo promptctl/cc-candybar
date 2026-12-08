@@ -55,8 +55,8 @@ export function variableOf(env: Environment, name: string): Outcome<string> {
 
 // [LAW:types-are-the-program] What the host holds of a session's environment:
 // the one its newest request reported, or why it holds none. A session the
-// host knows only from its book, or one whose client is too old to report it,
-// has no environment to run a program in, and the host's own is never one.
+// host knows only from its book has no environment to run a program in, and
+// the host's own is never one.
 export type SessionEnvironment = Asked<Environment>;
 
 // The reason the book holds no environment for a session: the host never

@@ -130,6 +130,7 @@ import {
 import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
 import { mainChain } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
+import { keyedEnvironment } from "../helpers/session-environment";
 
 const LIVE_REQUEST: Drawing = { by: "request", client: "statusline" };
 
@@ -287,7 +288,7 @@ function checked(
       args: ["cc-candybar", "--config", configFile, "--bogus"],
       cwd: project,
       encoding: "frame",
-      env: clientEnv,
+      ...keyedEnvironment(clientEnv),
       ...(pane === undefined ? {} : { envKey: environmentKey(clientEnv) }),
       ...terminal,
     },

@@ -15,6 +15,7 @@ import { claudeConfigDir } from "../../src/claude-settings";
 import type { ClientHints } from "../../src/daemon/foundations/protocol";
 import { type EffectiveGlobals } from "../../src/config/effective-globals";
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
+import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
 import { VALUED_FIELDS } from "../../src/config/globals-fields";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import type { GitInfo, PrState, PullRequest } from "../../src/segments/git";
@@ -94,10 +95,9 @@ const CLEAN_TREE = { staged: 0, unstaged: 0, untracked: 0, conflicts: 0 };
 // The effective globals the daemon resolves per render; these lane tests
 // don't exercise them, so any well-formed struct serves as the required
 // argument.
-// No client hints: these fixtures exercise the daemon-side folds, not the wire
-// boundary. An empty object is the honest "this render carried no hints"
-// (the shape an old client produces), so `host.ssh` stays absent throughout.
-const NO_HINTS: ClientHints = {};
+// The hints of a session whose environment sets nothing: these fixtures
+// exercise the daemon-side folds, not the wire boundary.
+const NO_HINTS: ClientHints = EMPTY_ENV_HINTS;
 const TMUX_PANE = {
   socket: "/tmp/tmux.sock",
   pane: "%7",
@@ -351,7 +351,7 @@ describe("payloadOf — migrated lanes share the outcome contract", () => {
       deps,
       undefined,
       EFFECTIVE_GLOBALS,
-      { tmux: TMUX_PANE },
+      { ...NO_HINTS, tmux: TMUX_PANE },
       NO_CONFIG_FILE,
     );
 
@@ -376,7 +376,7 @@ describe("payloadOf — migrated lanes share the outcome contract", () => {
       deps,
       undefined,
       EFFECTIVE_GLOBALS,
-      { tmux: TMUX_PANE },
+      { ...NO_HINTS, tmux: TMUX_PANE },
       NO_CONFIG_FILE,
     );
 
@@ -393,8 +393,7 @@ describe("payloadOf — migrated lanes share the outcome contract", () => {
   // no pane reported the service is never asked, whatever it would answer —
   // the daemon's own tmux is not this session's.
   test.each<[string, ClientHints]>([
-    ["not in tmux", { tmux: null }],
-    ["a client too old to say", NO_HINTS],
+    ["not in tmux", NO_HINTS],
   ])("%s: no tmux family, and tmux is not asked", async (_name, hints) => {
     const logs: LogEntry[] = [];
     let asked = 0;
@@ -435,7 +434,7 @@ describe("payloadOf — migrated lanes share the outcome contract", () => {
       deps,
       undefined,
       EFFECTIVE_GLOBALS,
-      { tmux: TMUX_PANE },
+      { ...NO_HINTS, tmux: TMUX_PANE },
       NO_CONFIG_FILE,
     );
 
@@ -678,7 +677,7 @@ describe("payloadOf — autocompact lane", () => {
     const logs: LogEntry[] = [];
     const { payload, asked } = await run(
       ok(400_000),
-      { claudeConfigDir: "/home/u/.claude-work" },
+      { ...NO_HINTS, claudeConfigDir: "/home/u/.claude-work" },
       logs,
     );
     expect(asked).toEqual(["/home/u/.claude-work/settings.json"]);
@@ -748,7 +747,7 @@ describe("payloadOf — autocompact lane", () => {
     const logs: LogEntry[] = [];
     const { payload } = await run(
       failed("cannot read /c/settings.json: nope", "read"),
-      {},
+      NO_HINTS,
       logs,
     );
     expect(payload.autocompact).toEqual({
@@ -786,6 +785,7 @@ describe("payloadOf — the lanes that read a session's Claude Code", () => {
 
   test("today seeds the client's directory", async () => {
     const zai = await run({
+      ...NO_HINTS,
       claudeConfigDir: "/home/u/.claude.zai",
     });
     expect(zai.seeded).toEqual(["/home/u/.claude.zai"]);
@@ -868,7 +868,10 @@ describe("what a request waits on", () => {
         deps,
         undefined,
         EFFECTIVE_GLOBALS,
-        { tmux: { socket: "/s", pane: "%7", server: 1, truecolor: null } },
+        {
+          ...NO_HINTS,
+          tmux: { socket: "/s", pane: "%7", server: 1, truecolor: null },
+        },
         NO_CONFIG_FILE,
       );
     // The key's first read is waited on.

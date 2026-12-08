@@ -40,7 +40,6 @@ import {
   VIEW_BYTES,
 } from "../../src/renderer/render-cache";
 import { SessionState } from "../../src/renderer/session-state";
-import { parseClientHints } from "../../src/daemon/foundations/protocol";
 import type { ViewFacts } from "../../src/renderer-interface/request-context";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import type { References } from "../../src/utils/references";

@@ -274,7 +274,7 @@ describe("tmux panes follow effective display settings", () => {
         daemon,
         session,
         projectDir,
-        session === sid || session === editor ? inTmux(sid) : { tmux: null },
+        session === sid || session === editor ? inTmux(sid) : {},
         ["cc-candybar", "--config", file],
       );
     const follow = async (session: string, label: string) => {

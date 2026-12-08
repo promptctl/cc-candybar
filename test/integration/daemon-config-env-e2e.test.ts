@@ -3,8 +3,8 @@
 // byte-identically to no config — because the variable was read from the
 // DAEMON's own environment, which the client's shell never reaches once a
 // daemon is running. So this daemon is given NO such variable, and every
-// override arrives the only way a client can send one: as the `configEnv` hint
-// or the `--config` flag.
+// override arrives the only way a client can send one: in the environment the
+// session's client reports, or as the `--config` flag.
 
 import { textOf } from "../../src/render/frame";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -14,13 +14,17 @@ import path from "node:path";
 import { renderLines } from "../helpers/logged-lines";
 import { configFlag, hookData, render as renderBar, renderBody, renderRequest, type ReportedHints } from "../helpers/daemon-e2e";
 import { TEST_ENV } from "../helpers/session-environment";
-import { environmentKey } from "../../src/daemon/foundations/session-env";
 import type { DaemonTarget } from "../../scripts/lib/daemon/wire";
 import { readDiagnostics } from "../helpers/diagnostics-viewer";
 import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 
 jest.setTimeout(30_000);
+
+// A session whose environment names `file` as its config.
+const configured = (file: string): ReportedHints => ({
+  env: { ...TEST_ENV, CC_CANDYBAR_CONFIG: file },
+});
 
 // What a person reads of a session's bar: the bar, then every message its
 // indicator offers, each read in the viewer.
@@ -80,16 +84,10 @@ describe("brandon-config-5g8: a client's CC_CANDYBAR_CONFIG reaches a running da
   //     names the path, instead of the silent default the ticket measured.
   test("a rejected override and an absent override are each visibly distinct from no override", async () => {
     const plain = await render(daemon, "cfg-env-plain", projectDir);
-    const viaRejected = await render(daemon, "cfg-env-rejected", projectDir, {
-      configEnv: rejected,
-    });
-    const viaAbsent = await render(daemon, "cfg-env-absent", projectDir, {
-      configEnv: absent,
-    });
+    const viaRejected = await render(daemon, "cfg-env-rejected", projectDir, configured(rejected));
+    const viaAbsent = await render(daemon, "cfg-env-absent", projectDir, configured(absent));
 
-    const viaValid = await render(daemon, "cfg-env-valid", projectDir, {
-      configEnv: override,
-    });
+    const viaValid = await render(daemon, "cfg-env-valid", projectDir, configured(override));
 
     expect(plain).not.toContain("Invalid config");
     expect(plain).not.toContain("Config file not found");
@@ -114,13 +112,13 @@ describe("brandon-config-5g8: a client's CC_CANDYBAR_CONFIG reaches a running da
 
   // The two spellings of an explicit config have ONE precedence, composed
   // at the request boundary (draw-bar.ts): the `--config` flag over the
-  // `configEnv` hint. Each render below carries both spellings naming
+  // session's CC_CANDYBAR_CONFIG. Each render below carries both spellings naming
   // DIFFERENT files, so the bar itself says which one won. An empty
   // `--config` is no override at all — the hint applies — never an empty path
   // collapsing the chain to nothing.
-  test("--config outranks the configEnv hint; an empty flag is no flag", async () => {
+  test("--config outranks CC_CANDYBAR_CONFIG; an empty flag is no flag", async () => {
     const sid = "cfg-env-precedence";
-    const hints = { configEnv: absent };
+    const hints = configured(absent);
 
     const flagOverHint = await render(
       daemon,
@@ -225,28 +223,22 @@ describe("brandon-config-5g8: a client's CC_CANDYBAR_CONFIG reaches a running da
     expect(bar).not.toContain("Config file not found");
   });
 
-  // brandon-config-nuq6: a client older than the daemon sends the variable
-  // raw. The checkpoint refuses it — the daemon would read it against its own
-  // cwd — and the bar says so rather than rendering another config unexplained.
-  test("a relative configEnv hint is refused on the bar, not resolved against the daemon's cwd", async () => {
-    const bar = await render(daemon, "cfg-env-stale-client", projectDir, {
-      configEnv: path.basename(override),
-    });
-    expect(bar).toContain('Client hints refused: configEnv="override.json5"');
-    expect(bar).not.toContain("OVERRIDE-WINS");
+  // brandon-config-nuq6: the variable names a path relative to the client,
+  // never the daemon, whose cwd is whichever shell spawned it.
+  test("a relative CC_CANDYBAR_CONFIG resolves against the client's cwd", async () => {
+    const bar = await render(
+      daemon,
+      "cfg-env-relative",
+      projectDir,
+      configured(path.basename(override)),
+    );
+    expect(bar).toContain("OVERRIDE-WINS");
     // The render event names what was refused; a render that refused nothing
     // says `-`, so "none refused" and "not logged" stay distinct.
-    await render(daemon, "cfg-env-taken", projectDir, {
-      configEnv: override,
-    });
-    const refusedOf = async (sid: string) =>
-      (await renderLines(env, sid)).map((l) => l.match(/ refused=(\S+) /)?.[1]);
-    // Reading the bar's messages renders it again: every event written
-    // refused it.
-    expect(new Set(await refusedOf("cfg-env-stale-client"))).toEqual(
-      new Set(["configEnv"]),
+    const refused = (await renderLines(env, "cfg-env-relative")).map(
+      (l) => l.match(/ refused=(\S+) /)?.[1],
     );
-    expect(await refusedOf("cfg-env-taken")).toEqual(["-"]);
+    expect(new Set(refused)).toEqual(new Set(["-"]));
   });
 
   // A session in tmux whose `$TMUX` names no server is not a client older than
@@ -261,7 +253,6 @@ describe("brandon-config-5g8: a client's CC_CANDYBAR_CONFIG reaches a running da
     const bar = await renderRequest(daemon, {
       ...renderBody("tmux-malformed", projectDir),
       env: clientEnv,
-      envKey: environmentKey(clientEnv),
     });
     expect(bar).toContain("⚠");
     const refused = (await renderLines(env, "tmux-malformed")).map(

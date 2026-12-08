@@ -133,10 +133,7 @@ import type {
 } from "../renderer-interface/interface.js";
 import type { RendererLink, RendererPort } from "./renderer-process.js";
 import type { TranscriptParserPort } from "../utils/transcript-parser.js";
-import {
-  variableOf,
-  type SessionEnvironment,
-} from "./foundations/session-env.js";
+import { variableOf, type Environment } from "./foundations/session-env.js";
 import {
   joinedEvent,
   recurrence,
@@ -1477,15 +1474,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
 
   const rendererFor = (
     request: CheckedRenderRequest,
-    environment: SessionEnvironment,
+    environment: Environment,
     order: RequestId,
   ): RendererHost => {
     const session = request.hookData.session_id;
     const route = routes.get(session);
-    const asked =
-      environment.kind === "ok"
-        ? variableOf(environment.value, "CC_CANDYBAR_NAME")
-        : null;
+    const asked = variableOf(environment, "CC_CANDYBAR_NAME");
     const client = request.hints.client;
     // A frames client can forward Claude Code's input itself. An explicit
     // name selects a renderer as on any statusline request; an unnamed
@@ -1494,7 +1488,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       client?.kind === "frames" && route !== undefined
         ? route.bundle
         : inputs.rendererName;
-    if (asked?.kind === "ok") {
+    if (asked.kind === "ok") {
       try {
         name = rendererNameOf(asked.value);
       } catch (error) {

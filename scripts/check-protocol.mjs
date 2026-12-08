@@ -58,13 +58,8 @@ const markers = inFile(reads.markers);
 
 const TS_PROTOCOL = "src/daemon/foundations/protocol.ts";
 const TS_ATTACH_LAUNCHER = "src/attach-launcher.ts";
-const TS_CLIENT_HINTS = "src/client-hints.ts";
 const TS_CLI_FLAGS = "src/cli-flags.ts";
-const TS_TMUX_HINT = "src/tmux-hint.ts";
-const TS_CONFIG_HINT = "src/config-hint.ts";
-const TS_TERMINAL_HINT = "src/terminal-hint.ts";
 const TS_CLIENT_HINT = "src/client-hint.ts";
-const TS_CLAUDE_SETTINGS = "src/claude-settings.ts";
 const TS_GLYPH = "src/render/error-glyph.ts";
 const TS_OUTCOME = "src/outcome-plan.ts";
 const TS_DIAG_TEXT = "src/render/diagnostic-text.ts";
@@ -143,9 +138,9 @@ const followerCodes = memberSet(
   /"([A-Z_]+)"/g,
 );
 
-const clientHintKeys = memberSet(
+const observedHintKeys = memberSet(
   TS_PROTOCOL,
-  /export interface ClientHints \{[\s\S]+?\n\}/,
+  /export interface ObservedHints \{[\s\S]+?\n\}/,
   /readonly (\w+)\?:/g,
 );
 
@@ -153,18 +148,11 @@ const clientHintKeys = memberSet(
 // request literal and after it, then the hints client_hints sets by a call
 // that names no key. Read as one set, so a hint RenderRequest no longer
 // spells, or a key the client stops sending, is drift here either way.
-const rustObservedKeys = memberSet(
+const rustHintKeys = memberSet(
   RS_MAIN,
   /^fn client_hints\([\s\S]+?^\}/m,
   /request\["(\w+)"\]/g,
 );
-const rustLegacyHintKeys = memberSet(
-  RS_MAIN,
-  /^fn legacy_hints\([\s\S]+?^\}/m,
-  /request\["(\w+)"\]/g,
-);
-const rustHintKeys = () =>
-  reads.union(rustObservedKeys(), rustLegacyHintKeys());
 function renderRequestRustKeys() {
   const own = memberSet(
     RS_MAIN,
@@ -186,7 +174,7 @@ function followerCodesTheDaemonSends() {
 // vendored statusline push (`push`) or the Swift URL handler (`swift`); the
 // runner diffs any of them against TS.
 const CHECKS = [
-  ...["SESSION_RENDER_KIND", "ENVIRONMENT_NEEDED", "UNKNOWN_REQUEST_KIND"].map((name) => ({
+  ...["SESSION_RENDER_KIND", "ENVIRONMENT_NEEDED"].map((name) => ({
     label: name,
     ts: lit(TS_PROTOCOL, new RegExp(`export const ${name} = "([^"]+)";`)),
     rust: lit(RS_MAIN, new RegExp(`^const ${name}: &str = "([^"]+)";$`, "m")),
@@ -465,13 +453,13 @@ const CHECKS = [
     ts: followerCodesTheDaemonSends,
     rust: followerCodes,
   },
-  // The client-hint wire keys. Unlike the rows above these are field NAMES, not
-  // constants — but they drift the same way and break louder: a hint the Rust
-  // client stops sending does not fail, it silently degrades to the daemon's
-  // absent-field default on the ONLY client path that actually ships.
+  // The observed-hint wire keys. Unlike the rows above these are field NAMES,
+  // not constants — but they drift the same way and break louder: a hint the
+  // Rust client stops sending does not fail, it silently degrades to the
+  // daemon's absent-field default on the ONLY client path that actually ships.
   {
-    label: "client-hint wire keys",
-    ts: clientHintKeys,
+    label: "observed-hint wire keys",
+    ts: observedHintKeys,
     rust: rustHintKeys,
   },
   // Every wire key the shipped clients send on a render request, hints
@@ -504,76 +492,9 @@ const CHECKS = [
       /"(\w+)": /g,
     ),
   },
-  // What "this session is over SSH" MEANS. Both runtimes answer the same
-  // question for the same session; disagreeing on the vocabulary would make the
-  // native fast path and the node fallback report a session differently.
-  {
-    label: "SSH env vocabulary",
-    ts: memberSet(
-      TS_CLIENT_HINTS,
-      /const SSH_ENV_VARS = \[[\s\S]+?\] as const;/,
-      /"(SSH_\w+)"/g,
-    ),
-    rust: memberSet(
-      RS_MAIN,
-      /const SSH_ENV_VARS: \[&str; \d+\] = \[[\s\S]+?\];/,
-      /"(SSH_\w+)"/g,
-    ),
-  },
-  // What "this session is in tmux" MEANS, and which env var Claude Code's own
-  // truecolor switch lives in. Same drift hazard as the SSH row: a session's
-  // tmux facts are whichever client rendered last's. Both
-  // sides are named roles, so the member is `role=VAR` — a swapped pair is
-  // drift even when the set of names is unchanged.
-  {
-    label: "tmux hint env vocabulary",
-    ts: memberSet(
-      TS_TMUX_HINT,
-      /export const TMUX_ENV = \{[\s\S]+?\} as const;/,
-      /(\w+): "([A-Z_]+)"/g,
-    ),
-    rust: memberSet(
-      RS_MAIN,
-      /const TMUX_ENV: TmuxEnv = TmuxEnv \{[\s\S]+?\};/,
-      /(\w+): "([A-Z_]+)"/g,
-    ),
-  },
-  // Which env var names the client's explicit config. Same drift hazard as
-  // the tmux row: a renamed variable would not fail — the native client would
-  // silently stop reporting the override the node fallback still reports.
-  {
-    label: "config hint env var",
-    ts: memberSet(
-      TS_CONFIG_HINT,
-      /export const CONFIG_ENV = "[A-Z_]+";/,
-      /"([A-Z_]+)"/g,
-    ),
-    rust: memberSet(
-      RS_MAIN,
-      /const CONFIG_ENV: &str = "[A-Z_]+";/,
-      /"([A-Z_]+)"/g,
-    ),
-  },
-  // Which env var names Claude Code's configuration directory. Same drift
-  // hazard: a renamed variable would not fail — the native client would
-  // silently stop reporting the directory the node fallback still reports, and
-  // the daemon would read the default directory's settings.json for it.
-  {
-    label: "Claude config dir env var",
-    ts: memberSet(
-      TS_CLAUDE_SETTINGS,
-      /export const CLAUDE_CONFIG_DIR_ENV = "[A-Z_]+";/,
-      /"([A-Z_]+)"/g,
-    ),
-    rust: memberSet(
-      RS_MAIN,
-      /const CLAUDE_CONFIG_DIR_ENV: &str = "[A-Z_]+";/,
-      /"([A-Z_]+)"/g,
-    ),
-  },
   // The variable the attach launcher sets inside the Claude Code it attaches.
-  // Spelled differently in the launcher or the native client, a session
-  // started with the attach command would read as a stock one.
+  // Spelled differently in the launcher or the host, a session started with
+  // the attach command would read as a stock one.
   {
     label: "attached pid env var",
     ts: memberSet(
@@ -581,50 +502,10 @@ const CHECKS = [
       /export const ATTACHED_PID_VARIABLE = "[A-Z_]+";/,
       /"([A-Z_]+)"/g,
     ),
-    rust: memberSet(
-      RS_MAIN,
-      /const ATTACHED_PID_VARIABLE: &str = "[A-Z_]+";/,
-      /"([A-Z_]+)"/g,
-    ),
     launcher: memberSet(
       JS_LAUNCHER,
       /^const ATTACHED_PID_VARIABLE = '[A-Z_]+';/m,
       /'([A-Z_]+)'/g,
-    ),
-  },
-  // Which env vars name the session's terminal. Same drift hazard: a variable
-  // one runtime stops reporting would not fail — the session's terminal would
-  // go unnamed under whichever client rendered last.
-  {
-    label: "terminal env vocabulary",
-    ts: memberSet(
-      TS_TERMINAL_HINT,
-      /export const TERMINAL_ENV_VARS = \[[\s\S]+?\] as const;/,
-      /"([A-Z_]+)"/g,
-    ),
-    rust: memberSet(
-      RS_MAIN,
-      /const TERMINAL_ENV_VARS: \[&str; \d+\] = \[[\s\S]+?\];/,
-      /"([A-Z_]+)"/g,
-    ),
-  },
-  // The tmux facts both runtimes send a host older than the environment
-  // snapshot: the field names the Rust client builds into the object against
-  // the TS type. A renamed field would not fail — the older host would read
-  // every native hint as "unreported". The server is no part of it: a current
-  // host parses it once from the reported `$TMUX` (`readTmux`), for either
-  // runtime, so the Rust client never sends it.
-  {
-    label: "tmux hint wire keys",
-    ts: memberSet(
-      TS_TMUX_HINT,
-      /export interface TmuxClientFacts \{[\s\S]+?\n\}/,
-      /readonly (\w+):/g,
-    ),
-    rust: memberSet(
-      RS_MAIN,
-      /fn tmux_hint\([\s\S]+?json!\(\{[\s\S]+?\}\)/,
-      /"(\w+)":/g,
     ),
   },
   // Which bare flags Node answers. The Rust client must route every spelling

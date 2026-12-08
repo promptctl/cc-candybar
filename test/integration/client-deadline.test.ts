@@ -106,18 +106,13 @@ describe("the Node client's deadline", () => {
     expect(deadline).toBeLessThanOrEqual(after + budgets.budgetMs);
   });
 
-  test.each([
-    { ok: true, need: "environment" },
-    { ok: false, code: "BAD_REQUEST", error: "unknown kind" },
-  ])(
-    "supplies the environment once at the original deadline on %j",
-    async (firstReply) => {
+  test("supplies the environment once at the original deadline when asked for it", async () => {
       const wire: Record<string, unknown>[] = [];
       await expect(
         withStubDaemon(
           (req) =>
             req.kind === "render-session"
-              ? firstReply
+              ? { ok: true, need: "environment" }
               : { ok: true, output: "ready" },
           render({ connectMs: 5000, budgetMs: 2000 }),
           (req) => wire.push(req),
@@ -147,10 +142,8 @@ describe("the Node client's deadline", () => {
         deadline: compact!.deadline,
         env: { SESSION_MARKER: "synthetic-session" },
       });
-      if (firstReply.ok) expect(full).not.toHaveProperty("ssh");
-      else expect(full?.ssh).toBe(true);
-    },
-  );
+      expect(full).not.toHaveProperty("ssh");
+  });
 
   test.each([
     [
@@ -159,6 +152,10 @@ describe("the Node client's deadline", () => {
     ],
     [
       { ok: false, code: "BAD_REQUEST", error: "bad hook" },
+      { kind: "permanent", cause: "bad_request" },
+    ],
+    [
+      { ok: false, code: "BAD_REQUEST", error: "unknown kind" },
       { kind: "permanent", cause: "bad_request" },
     ],
     [

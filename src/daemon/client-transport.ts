@@ -171,7 +171,7 @@ export type ClientWorld = Pick<World, "host" | "clock">;
 // per-field type-narrowings and the default branch below are not defensive
 // guards against an internal bug; they are the explicit handling at the
 // wire edge for fields whose runtime types the JSON cast cannot enforce.
-// Every untrusted access flows through asString/asProtocolVersion so the
+// Every untrusted access flows through asString/isProtocolVersion so the
 // downstream Outcome shape carries values of the declared types only.
 
 // [LAW:single-enforcer] Narrowing primitives used everywhere we read a
@@ -183,12 +183,13 @@ function asString(v: unknown, fallback: string): string {
   return typeof v === "string" ? v : fallback;
 }
 
-// [LAW:one-type-per-behavior] Mirrors the Rust client's `as_u64()` semantics:
-// the only valid daemonV values are non-negative integers. Negatives and
-// fractional values fall back to 0 so both runtimes derive the same
-// PermanentOutcome from the same wire payload.
-function asProtocolVersion(v: unknown): number {
-  return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : 0;
+// [LAW:one-type-per-behavior] Mirrors the Rust client's reading of
+// `daemonV`: a protocol version is a positive integer, so both runtimes
+// derive the same PermanentOutcome from the same wire payload.
+function isProtocolVersion(v: unknown): v is number {
+  return (
+    Number.isSafeInteger(v) && (v as number) > 0 && (v as number) <= 0xffff_ffff
+  );
 }
 
 export function interpretResponse<T>(
@@ -222,15 +223,20 @@ export function interpretResponse<T>(
   const errorMessage = asString(raw.error, "(no error message)");
   switch (raw.code) {
     case "VERSION_MISMATCH":
-      return {
-        kind: "permanent",
-        cause: "version_mismatch",
-        clientV: PROTOCOL_VERSION,
-        // Older daemons may not echo daemonV; non-number values from a
-        // misbehaving stub also fall back to 0 (the renderer maps 0 to
-        // "unknown" in the visible glyph).
-        daemonV: asProtocolVersion(raw.daemonV),
-      };
+      // [LAW:no-silent-failure] Every daemon says its version on a mismatch;
+      // one that does not answered with no outcome a client can name.
+      return isProtocolVersion(raw.daemonV)
+        ? {
+            kind: "permanent",
+            cause: "version_mismatch",
+            clientV: PROTOCOL_VERSION,
+            daemonV: raw.daemonV,
+          }
+        : {
+            kind: "permanent",
+            cause: "malformed_response",
+            message: `version mismatch without the daemon's version: ${errorMessage}`,
+          };
     case "TIMEOUT":
       // Daemon is alive, and it ended the wait. The phase is read for a click
       // only (see BusyPhase), which is why one value covers every sender.
@@ -358,8 +364,7 @@ export function describeFailure(outcome: FailureOutcome): string {
   }
   switch (outcome.cause) {
     case "version_mismatch": {
-      const daemon = outcome.daemonV === 0 ? "unknown" : `v${outcome.daemonV}`;
-      return `daemon protocol mismatch (client v${outcome.clientV} ≠ daemon ${daemon})`;
+      return `daemon protocol mismatch (client v${outcome.clientV} ≠ daemon v${outcome.daemonV})`;
     }
     case "bad_request":
     case "render_failed":
