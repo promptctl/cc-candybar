@@ -6,8 +6,8 @@
 <section><h2>Settle this deal.</h2><p>One click shares a setting across a group. Watch the marked segments, then try the next step.</p>
 <div class="screen"><small>WORK</small><div class="bar" id="work"></div><small>USAGE</small><div class="bar" id="usage"></div></div>
 <div class="controls"><button class="primary" id="step"></button><button id="undo">Undo step</button><button id="restart">Try another deal</button></div>
-<output aria-live="polite" id="result"></output><small id="upcoming"></small>
-<p>A deal gets three to five moves. Each shares a different setting. A common theme or shade range still gives neighbouring positions different colours.</p></section>
+<output aria-live="polite" id="result"></output><small id="upcoming"></small><p id="matches"></p>
+<p>Keep clicking to try another alignment. Watch a matched group change shape together. Stop on any step you like.</p></section>
 <section><h2>One glyph, three cells.</h2><p>Follow the blue edge into the gold. Prism repeats a Powerline arrow. The two studies use the same colour steps with a slant or a half-circle.</p><div class="samples" id="samples"></div></section>
 <footer><small>Interactive sketches · terminal glyphs and colour depth vary.</small></footer></main>
 <script>
@@ -17,15 +17,66 @@ const names=["model", "repo", "branch", "edits", "tests", "diff", "context", "ca
 const el=id=>document.getElementById(id);
 const leftShape={plain:"0 0,0 100%",capsule:"0 0,0 100%",slant:"14% 0,0 100%",powerline:"0 0,10% 50%,0 100%"};
 const rightShape={plain:"100% 100%,100% 0",capsule:"100% 100%,100% 0",slant:"86% 100%,100% 0",powerline:"90% 100%,100% 50%,90% 0"};
+// [LAW:types-are-the-program] A join number here identifies an adjacent
+// pair in this fixed two-row specimen. Only the two placement settings are written.
+const joinStarts = [0,1,2,3,4,6,7,8,9,10];
+const groupings = [[
+  {joins:[0,2,4], label:'Alternate work joins'},
+  {joins:[5,6], label:'First two usage joins'},
+  {joins:[1,3], label:'Remaining work joins'},
+  {joins:[7,8,9], label:'Last three usage joins'},
+],[
+  {joins:[0,1,2], label:'First three work joins'},
+  {joins:[3,4,5,6], label:'Work tail and usage lead'},
+  {joins:[7,9], label:'Alternate usage joins'},
+  {joins:[8], label:'One usage accent'},
+]];
+const patterns = [
+  ['powerline','slant','slant','powerline'],
+  ['capsule','plain','capsule','plain'],
+  ['slant','powerline','powerline','slant'],
+  ['plain','capsule','plain','capsule'],
+];
+const movesPerRound=groupings[0].length;
 let dealIndex=0, turn=0;
+function alignmentMove(t) {
+ const round = Math.floor(t / movesPerRound);
+ const groups = groupings[round % groupings.length];
+ const group = t % movesPerRound;
+ const shape = patterns[(dealIndex + round) % patterns.length][group];
+ const {joins,label} = groups[group];
+ return {label:label+' · '+shape, writes:joins.flatMap(j=>{
+   const id=joinStarts[j];
+   return [{id,field:'right',value:shape},{id:id+1,field:'left',value:shape}];
+ })};
+}
+function moveAt(t,deal){
+ if(t>=deal.plan.length)return alignmentMove(t-deal.plan.length);
+ const {ids,field,value,label}=steps[deal.plan[t]];
+ return {label,writes:ids.map(id=>({id,field,value}))};
+}
+function apply(cells,move){
+ const changed=new Set();
+ for(const {id,field,value} of move.writes){
+   if(cells[id][field]!==value)changed.add(id);
+   cells[id][field]=value;
+ }
+ return changed;
+}
 function draw(){
- const deal=deals[dealIndex], cells=structuredClone(deal.initial);
- const applied=deal.plan.slice(0,turn).map(i=>steps[i]);
- for(const step of applied)for(const id of step.ids)cells[id][step.field]=step.value;
- const last=applied.at(-1),next=steps[deal.plan[turn]];
+ const deal=deals[dealIndex],cells=structuredClone(deal.initial);
+ const opening=Math.min(turn,deal.plan.length);
+ let changed=new Set();
+ for(let t=0;t<opening;t++)changed=apply(cells,moveAt(t,deal));
+ // [LAW:one-source-of-truth] Each full round writes all ten joins.
+ // Replaying the preceding round is enough to recover this round's starting
+ // layout and the last click's marks, even when the groups change membership.
+ const roundStart=deal.plan.length + movesPerRound*Math.floor(Math.max(0,turn-deal.plan.length-1)/movesPerRound);
+ for(let t=Math.max(opening,roundStart-movesPerRound);t<turn;t++)changed=apply(cells,moveAt(t,deal));
+ const next=moveAt(turn,deal);
  const pieces=cells.map((v,i)=>{
-  const span=document.createElement('span'), [bg,fg]=deal.colours[turn][i];
-  span.className='piece'+(last?.ids.includes(i)?' changed':'');
+  const span=document.createElement('span'), [bg,fg]=deal.colours[opening][i];
+  span.className='piece'+(changed.has(i)?' changed':'');
   span.style.setProperty('--ink',bg);span.style.color=fg;
   span.style.setProperty('--outline','polygon('+leftShape[v.left]+','+rightShape[v.right]+')');
   span.style.setProperty('--left-radius',v.left==='capsule'?'24px':'0');
@@ -34,9 +85,12 @@ function draw(){
   return span;
  });
  el('work').replaceChildren(...pieces.slice(0,6));el('usage').replaceChildren(...pieces.slice(6));
- el('step').textContent=next?'Settle one step →':'Settled';el('step').disabled=!next;el('undo').disabled=turn===0;
- el('result').textContent=last?turn+' / '+deal.plan.length+' · '+last.label+' · '+last.ids.length+' changed':'Starting deal · '+deal.plan.length+' steps';
- el('upcoming').textContent=next?'Next · '+next.label:'Finished · '+new Set(cells.map(v=>v.theme)).size+' themes remain';
+ el('step').textContent='Settle one step →';el('undo').disabled=turn===0;
+ el('result').textContent=turn?'Step '+turn+' · '+moveAt(turn-1,deal).label+' · '+changed.size+' segments changed':'Starting deal';
+ el('upcoming').textContent='Next · '+next.label;
+ const matches=joinStarts.filter(id=>cells[id].right===cells[id+1].left).length;
+ el('matches').textContent=matches+' of '+joinStarts.length+' facing endcaps match';
+
 }
 el('step').onclick=()=>{turn++;draw()};
 el('undo').onclick=()=>{turn--;draw()};
