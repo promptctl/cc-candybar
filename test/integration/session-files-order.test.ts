@@ -26,11 +26,12 @@ import {
 import { HISTORY_FILE } from "../../src/daemon/history-file";
 import { SessionDirs } from "../../src/daemon/session-dirs";
 import {
-  ProfileStores,
+  RendererStores,
   SessionStores,
-  ephemeralProfile,
-  type ProfileStorage,
-} from "../../src/daemon/profile-stores";
+  ephemeralSessionStorage,
+  type SessionStorage,
+} from "../../src/daemon/session-stores";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import {
   reportText,
   type StoreReport,
@@ -113,7 +114,7 @@ const droppedKey = (
 // a renderer as the first input naming it would hand it: what each hand-off
 // read, and what the bar is told of them.
 const handedOver = (
-  storage: Partial<ProfileStorage>,
+  storage: Partial<SessionStorage>,
   serves: readonly SessionId[],
 ) => {
   const loads: StoreReport[] = [];
@@ -121,8 +122,8 @@ const handedOver = (
     ...NOT_HEARD,
     reported: (reports: readonly StoreReport[]) => loads.push(...reports),
   };
-  const files = new SessionStores({ ...ephemeralProfile(), ...storage }, hearing);
-  const stores = new ProfileStores(files, hearing);
+  const files = new SessionStores({ ...ephemeralSessionStorage(), ...storage }, hearing, () => DEFAULT_RENDERER_NAME);
+  const stores = new RendererStores(DEFAULT_RENDERER_NAME, files, hearing);
   const handed = serves.map((session) => stores.moved({ kind: "names", session }).handed[0]!);
   // The daemon's close: the renderer's stores, then the files.
   const close = async (): Promise<void> => {

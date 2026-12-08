@@ -10,7 +10,7 @@ import { DaemonLog, logLines } from "../../src/daemon/log";
 import { daemonPaths } from "../../src/daemon/paths";
 import { productionAdapters } from "../../src/daemon/production-adapters";
 import {
-  DEFAULT_RENDERER,
+  DEFAULT_RENDERER_NAME,
   rendererNameOf,
 } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -74,7 +74,7 @@ describe("a daemon aimed by its paths value", () => {
     const aimed = daemonPaths(hostOf(aimedEnv()));
     const daemonLog = new DaemonLog(aimed.log, systemTimekeeper);
     const adapters = productionAdapters(aimed, daemonLog, systemTimekeeper);
-    const storage = adapters.profile(() => {});
+    const storage = adapters.sessionStorage(() => {});
     const s1 = sessionIdOf("s1");
     storage.session.put(s1, picksOf({ theme: "x" }));
     storage.history.put(s1, { past: [], future: [] });
@@ -118,7 +118,7 @@ describe("a daemon aimed by its paths value", () => {
       const retiredContents = '{"already recorded":"drawn"}\n';
       fs.mkdirSync(aimed.state, { recursive: true });
       fs.writeFileSync(retiredFile, retiredContents);
-      const storage = adapters.profile(() => {});
+      const storage = adapters.sessionStorage(() => {});
       storage.session.put(sessionIdOf("s1"), picksOf({ theme: "x" }));
       await storage.session.flush();
       adapters.linkKey();

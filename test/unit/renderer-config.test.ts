@@ -31,7 +31,7 @@ import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { parseJson5Syntax } from "../../src/config/loader/diagnostics";
 import { parseClick } from "../../src/daemon/click-reading";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
-import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import { parseFrame, textOf } from "../../src/render/frame";
@@ -231,7 +231,7 @@ test("rotating an in-process renderer disposes its previous view before serving 
     cores.push(core);
     return core;
   })({
-    name: DEFAULT_RENDERER,
+    name: DEFAULT_RENDERER_NAME,
     boot: bootOf,
     entry: "/nowhere/renderer",
     node: [],
@@ -378,7 +378,7 @@ test("a fresh renderer reproduces the captured production-wire replies", async (
       .effects,
   );
   const published = publishingFrames(TEST_SIGNER)(first.frame, {
-    renderer: DEFAULT_RENDERER,
+    renderer: DEFAULT_RENDERER_NAME,
     session,
   });
   expect(textOf(published)).toContain(`${SAID} ${profile}`);
@@ -592,6 +592,61 @@ test("a click on a session with no live context uses its cold config in the clic
       context: { session, durable: { origin }, live: null },
     }),
   );
+  expect(landed.effects).toEqual([
+    expect.objectContaining({
+      kind: "change",
+      session,
+      target: { kind: "layer", origin, role: "user" },
+    }),
+  ]);
+});
+
+// [LAW:one-source-of-truth] An open edit is of the origin its session
+// renders: one handed in for another origin is discarded by a cold click as
+// a context would discard it, and the click lands outside it.
+test("a cold click whose session renders another origin than its handed edit discards the edit", async () => {
+  const session = sessionIdOf("moved-checkout");
+  const origin = contextOf("moved-checkout").requested;
+  const elsewhere: RenderOrigin = {
+    ...origin,
+    projectDir: "/elsewhere",
+    cwd: "/elsewhere",
+  };
+  const r = rendererOf(bootOf(), {
+    [session]: {
+      edit: {
+        origin: elsewhere,
+        base: snapshotOf(CONFIG),
+        writes: [],
+        files: [],
+        history: { past: [], future: [] },
+        navigation: null,
+      },
+    },
+  });
+  answered(
+    await handIn(r, { kind: "start", viewers: {}, sessions: [], configs: [] }),
+  );
+  const palette = [...listResolvablePaletteNames()][0]!;
+  const landed = answered(
+    await handIn(r, {
+      kind: "click",
+      placementSeed: placementSeedOf("test-click"),
+      click: admitClick(
+        VERB_SET_CONFIG,
+        encodeSegments([session, "user", "palette", palette]),
+        TEST_SIGNER,
+      ).click,
+      coldConfig: snapshotOf(CONFIG),
+      context: { session, durable: { origin }, live: null },
+    }),
+  );
+  expect(landed.stored).toContainEqual({
+    kind: "put",
+    store: "edit",
+    key: session,
+    value: null,
+  });
   expect(landed.effects).toEqual([
     expect.objectContaining({
       kind: "change",

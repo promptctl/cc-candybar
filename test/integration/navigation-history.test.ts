@@ -4,6 +4,7 @@
 // itself a step.
 
 import { SessionState } from "../../src/renderer/session-state";
+import { StoredMoves } from "../../src/renderer/stored-moves";
 import { BadVerbArgs } from "../../src/renderer/verbs";
 import { stateGate } from "../helpers/gates";
 import {
@@ -95,7 +96,7 @@ describe("back", () => {
     const [write] = drained;
     if (write?.store !== "navigation" || write.value === null)
       throw new Error("the visits were not drained");
-    const taken = new NavigationHistory();
+    const taken = new NavigationHistory(new StoredMoves());
     taken.take(
       S1,
       readStoredNavigation(JSON.parse(JSON.stringify(write.value))),
@@ -161,7 +162,7 @@ describe("back", () => {
   test("a key one click writes twice goes back to its value before the click, unset included", () => {
     const store = new SessionState();
     store.take(S1, null, null);
-    const history = new NavigationHistory();
+    const history = new NavigationHistory(new StoredMoves());
     const config = configWithTabs("a", "b");
     const context = { gate: stateGate(config) };
     const choose = store.setBatch.bind(store);

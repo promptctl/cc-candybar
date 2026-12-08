@@ -1,6 +1,6 @@
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
-import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import {
   RendererRecording,
   RendererRecordings,
@@ -67,7 +67,7 @@ function recording() {
   const { lines, file } = memoryFile();
   const log = jest.fn();
   const capture = new RendererRecording(
-    DEFAULT_RENDERER,
+    DEFAULT_RENDERER_NAME,
     "/captures/session",
     file,
     log,
@@ -231,15 +231,15 @@ test("opening a recording resolves the renderer that bound during the file open 
   );
   let bound = false;
   const replace = jest.fn(async () => {
-    registry.generation(DEFAULT_RENDERER)!.constructed(boot, { kind: "built" });
+    registry.generation(DEFAULT_RENDERER_NAME)!.constructed(boot, { kind: "built" });
   });
   const boundary = <T>(
-    _name: typeof DEFAULT_RENDERER,
+    _name: typeof DEFAULT_RENDERER_NAME,
     operation: (reset?: () => Promise<void>) => Promise<T>,
   ) => operation(bound ? replace : undefined);
   const command = {
     action: "start",
-    renderer: DEFAULT_RENDERER,
+    renderer: DEFAULT_RENDERER_NAME,
     file: "/captures/foo",
   } as const;
   const start = registry.request(command, boundary);
@@ -250,7 +250,7 @@ test("opening a recording resolves the renderer that bound during the file open 
   await expect(again).resolves.toContain("already requested");
   expect(replace).toHaveBeenCalledTimes(1);
   await expect(
-    registry.request({ action: "stop", renderer: DEFAULT_RENDERER }, boundary),
+    registry.request({ action: "stop", renderer: DEFAULT_RENDERER_NAME }, boundary),
   ).resolves.toContain("Saved 0");
   expect(file.publish).toHaveBeenCalledTimes(1);
 });
@@ -272,13 +272,13 @@ test("live turns and sealing a renderer never wait for the capture disk", async 
   let capture!: RendererRecording;
   let occupied = false;
   const boundary = async <T>(
-    _name: typeof DEFAULT_RENDERER,
+    _name: typeof DEFAULT_RENDERER_NAME,
     operation: (restart?: () => Promise<void>) => Promise<T>,
   ) => {
     occupied = true;
     try {
       return await operation(async () => {
-        capture = registry.generation(DEFAULT_RENDERER)!;
+        capture = registry.generation(DEFAULT_RENDERER_NAME)!;
         capture.constructed(boot, { kind: "built" });
       });
     } finally {
@@ -286,13 +286,13 @@ test("live turns and sealing a renderer never wait for the capture disk", async 
     }
   };
   await registry.request(
-    { action: "start", renderer: DEFAULT_RENDERER, file: "/capture" },
+    { action: "start", renderer: DEFAULT_RENDERER_NAME, file: "/capture" },
     boundary,
   );
   expect(await capture.turn(input, async () => output)).toBe(output);
   expect(await capture.turn(input, async () => output)).toBe(output);
   const stopped = registry.request(
-    { action: "stop", renderer: DEFAULT_RENDERER },
+    { action: "stop", renderer: DEFAULT_RENDERER_NAME },
     boundary,
   );
   await Promise.resolve();
@@ -338,7 +338,7 @@ test("shutdown while opening an unbound capture discards its private staging fil
     systemTimekeeper.detach,
   );
   const start = registry.request(
-    { action: "start", renderer: DEFAULT_RENDERER, file: "/captures/foo" },
+    { action: "start", renderer: DEFAULT_RENDERER_NAME, file: "/captures/foo" },
     (_name, op) => op(),
   );
   const closed = registry.close();

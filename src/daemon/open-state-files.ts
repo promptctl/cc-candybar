@@ -4,7 +4,12 @@
 // as every unreadable session file is.
 
 import { SESSION_FILES } from "./foundations/session-files";
-import type { SessionFileKind } from "./foundations/stored-file";
+import {
+  kept,
+  wireKind,
+  type Kept,
+  type SessionFileKind,
+} from "./foundations/stored-file";
 import {
   storedNavigation,
   type StoredNavigation,
@@ -17,33 +22,11 @@ import {
   readStoredEdit,
   readStoredNavigation,
 } from "../renderer-interface/wire-parse.generated";
-import { readOr, type Read } from "../renderer-interface/wire-read";
-import { kept } from "./foundations/stored-file";
 import type { Asked } from "../utils/outcome";
 
-// [LAW:one-type-per-behavior] A kind whose file holds one value of a wire
-// type, checked past its shape by `checked`.
-function wireKind<V>(
-  name: string,
-  file: string,
-  read: Read<V>,
-  checked: (value: V) => Asked<V>,
-): SessionFileKind<V> {
-  return {
-    name,
-    file,
-    record: (value) => value,
-    parse: (value) =>
-      readOr(
-        (raw) => {
-          const parsed = checked(read(raw));
-          return parsed.kind === "ok" ? kept(parsed.value, []) : parsed;
-        },
-        value,
-        (unread) => ({ kind: "failed", reason: unread.message }),
-      ),
-  };
-}
+// What a check that keeps a value whole or refuses it keeps of it.
+const whole = <V>(checked: Asked<V>): Asked<Kept<V>> =>
+  checked.kind === "ok" ? kept(checked.value) : checked;
 
 // Back's steps are a convenience a kill inside the debounce can cost, as a
 // pick's change can, so the file is written behind.
@@ -51,7 +34,7 @@ export const NAVIGATION_FILE: SessionFileKind<StoredNavigation> = wireKind(
   "navigation",
   SESSION_FILES.navigation,
   readStoredNavigation,
-  storedNavigation,
+  (value) => whole(storedNavigation(value)),
 );
 
 // An edit's unsaved changes are written behind too: what reaches its file
@@ -60,5 +43,5 @@ export const EDIT_FILE: SessionFileKind<StoredEdit> = wireKind(
   "edit",
   SESSION_FILES.edit,
   readStoredEdit,
-  storedEdit,
+  (value) => whole(storedEdit(value)),
 );

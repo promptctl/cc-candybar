@@ -72,7 +72,7 @@ export function parseSessionPicks(value: unknown): Asked<SessionPicks> {
 // does not parse would throw in every render of its session.
 function retiredBecause(key: string, value: string): string | undefined {
   if (isEditModeKey(key))
-    return "edit mode's keys are held by the session's open edit";
+    return "edit mode's keys are an open edit's, never the session's picks";
   // [LAW:one-source-of-truth] Keep the key/value pairs the old releases saved.
   // Both keys still serve other members. Changing today's shared-menu key
   // encoder cannot change the spelling on an old profile's disk.

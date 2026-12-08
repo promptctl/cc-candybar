@@ -84,10 +84,10 @@ import type { Asked } from "../utils/outcome.js";
 import { instantAt, type Instant } from "../utils/instant.js";
 import { rendererHost, type RendererHost } from "./renderer-host.js";
 import {
-  ProfileStores,
+  RendererStores,
   SessionStores,
-  type ProfileStorage,
-} from "./profile-stores.js";
+  type SessionStorage,
+} from "./session-stores.js";
 import { SessionContinuity } from "./session-continuity.js";
 import {
   behindText,
@@ -171,7 +171,7 @@ export interface DaemonAdapters {
   // renderer draws a session. Built over the daemon's log: a write in flight
   // at the close finishes after it, and what it logs says so like any other
   // line of the daemon's work.
-  readonly profile: (log: DaemonLogger) => ProfileStorage;
+  readonly sessionStorage: (log: DaemonLogger) => SessionStorage;
   // When an interactive Claude Code process started, by its own record, or
   // null for one that keeps none (src/daemon/session-continuity.ts).
   readonly claudeProcessStart: (
@@ -220,7 +220,7 @@ export interface DaemonInputs extends DaemonAdapters {
   // The composition root selects the renderer transport.
   readonly renderer: RendererPort;
   readonly bundle: RunningBundle;
-  // The renderer it serves, whose profile its stores are.
+  // The name of the renderer it starts with.
   readonly rendererName: RendererName;
   // The running entry can differ from the bundle's module path under a loader.
   readonly rendererEntry?: string;
@@ -608,12 +608,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // [LAW:one-source-of-truth] One set of session files for every renderer:
   // a renderer that starts, or takes a session over, is handed what the
   // last one left.
-  const sessionStores = new SessionStores(inputs.profile(log), {
-    told: storeStanding,
-    reported: storeReported,
-  });
+  const sessionStores = new SessionStores(
+    inputs.sessionStorage(log),
+    {
+      watchers: watcherRegistry,
+      log,
+      told: storeStanding,
+      reported: storeReported,
+    },
+    (session) => nameOf(session),
+  );
   // [LAW:no-ambient-temporal-coupling] Prepare the primary before any host
-  // provider installs a timer. A failing profile or renderer factory leaves
+  // provider installs a timer. A failing session storage or renderer factory leaves
   // the daemon unbuilt and nothing to close.
   const primaryPrepared = prepareRenderer(
     inputs.rendererName,
@@ -993,7 +999,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   interface RendererRuntime {
     readonly reported: string;
     readonly entry: string;
-    readonly stores: ProfileStores;
+    readonly stores: RendererStores;
     readonly link: RendererLink;
     readonly renderer: RendererHost;
   }
@@ -1054,11 +1060,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     reported: string,
     entry: string,
   ) {
-    const stores = new ProfileStores(sessionStores, {
-      watchers: watcherRegistry,
+    const stores = new RendererStores(name, sessionStores, {
       log,
-      told: storeStanding,
-      reported: storeReported,
       // Called only as a session is handed, which is after the collector is
       // built: nothing is handed before a renderer serves.
       handed: (session) => collector.handed(session),
@@ -1187,7 +1190,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         unclassified: (about, text) => unclassified.occur({ about, text }),
       },
     );
-    // [LAW:one-source-of-truth] What moves the profile from outside this
+    // [LAW:one-source-of-truth] What moves the sessions it holds from outside this
     // renderer's turns is one more input in its mailbox, so it lands between
     // turns.
     stores.connect({
@@ -1330,10 +1333,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     sourceDigest: bundle.digest,
     sessionBook,
     continuity: new SessionContinuity(inputs.claudeProcessStart),
-    // The source's files are the session's own, whichever renderer served
-    // it; the renderer the new session is routed to holds what is copied.
-    continueSession: (name, from, to) =>
-      (renderers.get(name) ?? primary).stores.continued(from, to),
+    // [LAW:locality-or-seam] The source's files are the session's own,
+    // whichever renderer served it, and whether the target is new is the
+    // host's hold, whichever renderer it is routed to.
+    continueSession: (from, to) => sessionStores.continued(from, to),
     stats,
     saturation: new Saturation((reading) => saturated.occur(reading)),
     linkSigner,

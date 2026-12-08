@@ -304,7 +304,7 @@ test("a write the file refuses hands the renderer back what the file holds, and 
 });
 
 // Whether a write is taken after the close is the ledger's to say
-// (profile-stores.test.ts); what the close ends here is the hearing.
+// (session-stores.test.ts); what the close ends here is the hearing.
 test("after the close nothing is polled, and a session handed after it is heard by nothing", () => {
   const r = rig({ s1: NORD });
   r.configs.handed(S1);

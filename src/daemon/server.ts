@@ -36,7 +36,7 @@ import {
   type PreparedDaemon,
   type RunningBundle,
 } from "./daemon.js";
-import { DEFAULT_RENDERER } from "./foundations/renderer-name.js";
+import { DEFAULT_RENDERER_NAME } from "./foundations/renderer-name.js";
 import { productionAdapters } from "./production-adapters.js";
 import { handleConnection } from "./connection.js";
 import { PROTOCOL_VERSION } from "./foundations/protocol";
@@ -207,7 +207,7 @@ async function boot(): Promise<void> {
   // Prepare before binding. The socket winner loads prior state in onListening.
   const daemon = createDaemon({
     region: systemRegion(),
-    rendererName: DEFAULT_RENDERER,
+    rendererName: DEFAULT_RENDERER_NAME,
     rendererEntry: processEntry(),
     ...productionAdapters(paths, daemonLog, world.clock),
     // [LAW:one-type-per-behavior] The renderer runs in a process of its own,

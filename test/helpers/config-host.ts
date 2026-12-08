@@ -18,7 +18,7 @@ import {
   type RendererConfigs,
 } from "../../src/daemon/config-discovery/config-discovery";
 import type { ManagedStorage } from "../../src/daemon/cache/managed-storage";
-import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import type { WatcherRegistry } from "../../src/daemon/cache/watchers";
 import type { Locations } from "../../src/config/loader/chain-places";
 import {
@@ -96,7 +96,7 @@ export function configHost(
     reloaded: world.reloaded,
     moved: (_renderer, moved) => moved.forEach(handIn),
   });
-  const configs = discovery.forRenderer(DEFAULT_RENDERER);
+  const configs = discovery.forRenderer(DEFAULT_RENDERER_NAME);
   const follow = (origin: RenderOrigin): RenderOrigin => {
     const key = originKey(origin);
     if (!origins.has(key)) {

@@ -3,7 +3,7 @@
 // with, so a renderer that starts takes the edit up where it stood.
 
 import type { RenderOrigin } from "../config-hint";
-import type { ConfigSnapshot } from "../config/config-snapshot";
+import { layerAtPath, type ConfigSnapshot } from "../config/config-snapshot";
 import type { Asked } from "../utils/outcome";
 import { decodedHistory, type SessionHistory } from "./history-storage";
 import { storedNavigation, type StoredNavigation } from "./navigation-storage";
@@ -34,9 +34,19 @@ export interface StoredEdit {
   readonly navigation: StoredNavigation | null;
 }
 
-// [LAW:parse-dont-validate] What the shape cannot say: each setting text an
-// undo step carries decodes, and the Back steps stand as any session's do.
+// [LAW:parse-dont-validate] What the shape cannot say: each file it wrote is
+// a layer of the config it pinned, which is all a save can write, each
+// setting text an undo step carries decodes, and the Back steps stand as any
+// session's do.
 export function storedEdit(edit: StoredEdit): Asked<StoredEdit> {
+  const stray = edit.files.find(
+    ({ path }) => layerAtPath(edit.base.chain, path) === undefined,
+  );
+  if (stray !== undefined)
+    return {
+      kind: "failed",
+      reason: `writes ${JSON.stringify(stray.path)}, which is no layer of the config it pinned`,
+    };
   const history = decodedHistory(edit.history);
   if (history.kind === "failed")
     return { kind: "failed", reason: `history ${history.reason}` };

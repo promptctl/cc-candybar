@@ -204,7 +204,7 @@ esac
       throw new Error("the daemon handed its storage no log");
     };
     const first = start({
-      profile: (log) => {
+      sessionStorage: (log) => {
         storageLog = log;
         return {};
       },

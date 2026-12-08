@@ -2,7 +2,7 @@
 // sessions, read once from its file, changed by what its owner takes, and each
 // session written as it changes. A renderer's stores hold no such map: their
 // sessions are read when one is handed to a renderer
-// (src/daemon/profile-stores.ts).
+// (src/daemon/session-stores.ts).
 
 import type { SessionId } from "./foundations/session-id.js";
 import {

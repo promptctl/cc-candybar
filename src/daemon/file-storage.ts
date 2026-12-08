@@ -10,7 +10,7 @@ import type { SessionDirs } from "./session-dirs";
 import { sessionConfigFiles } from "./session-configs";
 import type { DaemonLogger } from "../utils/logger";
 import type { Timekeeper } from "../time";
-import type { ProfileStorage } from "./profile-stores";
+import type { SessionStorage } from "./session-stores";
 
 // [LAW:one-source-of-truth] Where the sessions' stores are kept on disk:
 // each session's files in that session's one directory, whichever renderer
@@ -25,7 +25,7 @@ export function fileStorage(
   log: DaemonLogger,
   clock: Pick<Timekeeper, "after" | "monotonic">,
   dirs: SessionDirs,
-): ProfileStorage {
+): SessionStorage {
   const behind = <V>(kind: SessionFileKind<V>) =>
     new SessionFile(kind.name, dirs.file(kind), clock, 500, log);
   return {

@@ -122,7 +122,7 @@ describe("a per-session file whose write fails", () => {
     const bookRefused = { value: true, attempts: 0 };
     const historyRefused = { value: true, attempts: 0 };
     daemon = startDaemon(isolated.env, {
-      profile: (log) => ({
+      sessionStorage: (log) => ({
         session: new SessionFile(
           SESSION_STATE_FILE.name,
           dirs.file(SESSION_STATE_FILE, refusing(refused)),

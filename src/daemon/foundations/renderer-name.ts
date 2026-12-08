@@ -4,9 +4,10 @@
 declare const RENDERER_NAME: unique symbol;
 export type RendererName = string & { readonly [RENDERER_NAME]: true };
 
-// [LAW:dataflow-not-control-flow] The name a session's renderer has when its
+// [LAW:domain-language] The name a session's renderer process has when its
 // client names none: the host's own bundle's. Nothing else about it differs.
-export const DEFAULT_RENDERER = "main" as RendererName;
+// A name, not a draw engine (`DEFAULT_RENDERER` in the lanes config).
+export const DEFAULT_RENDERER_NAME = "main" as RendererName;
 
 // [LAW:parse-dont-validate] Only lowercase letters, digits and inner
 // dashes, so a name sits in a signed link's path (`v1/<renderer>/...`) and

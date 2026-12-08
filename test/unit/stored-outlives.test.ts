@@ -40,7 +40,7 @@ test("a session's picks load without each key this build reads nothing of, and n
     value: {
       value: { [live]: "applyTheme", theme: "nord" },
       dropped: [
-        { part: EDIT_MODE_KEY, why: "edit mode's keys are held by the session's open edit" },
+        { part: EDIT_MODE_KEY, why: "edit mode's keys are an open edit's, never the session's picks" },
         {
           part: "menus.picker.applyTheme",
           why: "no menu is keyed that way in this build",
@@ -63,7 +63,7 @@ test("a session holding only what this build reads nothing of takes no slot", ()
     SESSION_STATE_FILE.parse({ [EDIT_CONFIGURE_KEY]: "default:clock" }),
   ).toEqual({
     kind: "failed",
-    reason: `holds only picks this build reads nothing of: ${EDIT_CONFIGURE_KEY} (edit mode's keys are held by the session's open edit)`,
+    reason: `holds only picks this build reads nothing of: ${EDIT_CONFIGURE_KEY} (edit mode's keys are an open edit's, never the session's picks)`,
   });
 });
 

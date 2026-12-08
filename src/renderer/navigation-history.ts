@@ -9,11 +9,12 @@ import type { SessionStateRW } from "../renderer-interface/session-state";
 import type { Gate } from "../daemon/foundations/validator-registry";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import type { SessionId } from "../daemon/foundations/session-id";
-import { StoredMoves } from "./stored-moves";
+import type { StoredMoves } from "./stored-moves";
 import type { StoreWrite } from "../renderer-interface/stored-state";
-import type {
-  StoredNavigation,
-  ViewValue,
+import {
+  MAX_VISITS,
+  type StoredNavigation,
+  type ViewValue,
 } from "../renderer-interface/navigation-storage";
 
 // [LAW:types-are-the-program] A complete view of the configured menu keys.
@@ -52,10 +53,6 @@ interface Timeline {
 }
 
 const EMPTY: Timeline = { visits: [], cursor: 0 };
-
-// [LAW:carrying-cost] Bound the visits of one session. The sessions are
-// the ones the host handed, which its bound of session directories bounds.
-const MAX_VISITS = 20;
 
 // [LAW:parse-dont-validate] A timeline as the host keeps it, and back: a
 // turn reads a view as a map, and a view crosses as a list of pairs, which
@@ -172,12 +169,23 @@ export interface NavigationTurn {
   commit(): EndedVisits;
 }
 
+// [LAW:locality-or-seam] What a click turn reads and moves of a session's
+// visits. What the host is owed of them is their owner's (`drain`), so the
+// open edit's own visits, which drain with the edit, have no drain to call.
+export type Navigation = Pick<
+  NavigationHistory,
+  "take" | "stored" | "depth" | "begin" | "landOutsideEdit"
+>;
+
 export class NavigationHistory {
   private readonly timelines = observable.map<SessionId, Timeline>(undefined, {
     deep: false,
   });
 
-  private readonly moved = new StoredMoves();
+  // [LAW:one-source-of-truth] Where a session whose visits moved is owed to
+  // the host: the session's own store, or the open edit that holds these
+  // visits, whose whole value carries them.
+  constructor(private readonly moved: StoredMoves) {}
 
   // [LAW:one-source-of-truth] A session's visits as the host hands them in,
   // which replace whatever was held of it.

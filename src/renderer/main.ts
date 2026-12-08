@@ -94,6 +94,7 @@ import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 import { Kept } from "../var-system/store.js";
 import { compareStructural, computed, reaction, runInAction } from "mobx";
 import type { SessionId } from "../daemon/foundations/session-id.js";
+import { StoredMoves } from "./stored-moves.js";
 
 // How a turn ended, apart from what it returned.
 type Ended<T> = { readonly kind: "answered"; readonly value: T } | TurnFailure;
@@ -104,8 +105,9 @@ type CommandByKind = {
 };
 type ReplyByKind = { [K in CommandKind]: ReplyTo<K> };
 
-// [LAW:one-type-per-behavior] Each store the profile holds, as a turn reaches
-// it: the turn's writes are what moved since the last drain.
+// [LAW:one-type-per-behavior] Each store of a session's state the renderer
+// holds, as a turn reaches it: the turn's writes are what moved since the
+// last drain.
 interface HeldStore {
   drain(): readonly StoreWrite[];
 }
@@ -418,16 +420,23 @@ export function mainRenderer(
           // verdict. A click can never resume in another writer's turn.
           if (event.coldConfig !== undefined) {
             const offered = event.context?.durable.origin;
+            // [LAW:single-enforcer] A cold click's config lands where every
+            // offer does, so an open edit of its origin previews over it.
             if (
               offered !== undefined &&
               originKey(offered) === originKey(origin)
             )
-              parts.renderCache.configure(origin, event.coldConfig);
+              configured(origin, event.coldConfig);
           }
           if (!parts.renderCache.holdsConfig(origin))
             throw new Error(
               `no configuration for this click's origin ${originKey(origin)}`,
             );
+          // [LAW:one-source-of-truth] An open edit is of the origin its
+          // session renders, wherever the renderer learns that origin: an
+          // edit handed in for another is discarded, as a context's would.
+          if (parts.edits.moved(context.session, origin))
+            parts.renderCache.retireSession(context.session);
         }
         const prior =
           click.scope === "session"
@@ -643,6 +652,11 @@ export function mainRenderer(
           const record: RequestFacts = [];
           const effects: Effect[] = [];
           const frames: PushedFrame[] = [];
+          // [LAW:nothing-unseen] What each hand-off brought, so a session
+          // whose edit or Back steps did not come back reads apart from one
+          // whose files held none. Said after what the turn records, whose
+          // event a reader finds by its first field.
+          const handed: RequestFacts = [];
           const { event } = input;
           const { outcome, ...declaration } = ending(event, () => {
             // [LAW:one-source-of-truth] The input's move is made before
@@ -652,7 +666,10 @@ export function mainRenderer(
             for (const session of input.released)
               parts.stored.released(session);
             for (const { session, stored } of input.handed)
-              parts.stored.handed(session, stored);
+              handed.push([
+                "handedState",
+                `${session}:${parts.stored.handed(session, stored)}`,
+              ]);
             return isCommand(event)
               ? command(event)
               : notify(event, record, effects, frames);
@@ -667,7 +684,7 @@ export function mainRenderer(
                 }
               : outcome),
             effects,
-            record,
+            record: [...record, ...handed],
             frames,
             ...declaration,
           };
@@ -714,9 +731,9 @@ export function mainRendererOf(boot: RendererBoot): RendererConstruction {
   }
 }
 
-// What a renderer keeps of its boot: the stores built from the profile it
-// carried, the boot's places, region and render budget, and what in it this
-// build has no form for.
+// What a renderer keeps of its boot: the stores it builds, empty until the
+// host hands each session in, the boot's places, region and render budget,
+// and what in it this build has no form for.
 interface Booted {
   readonly store: SessionState;
   readonly settingsHistory: SettingsHistory;
@@ -765,7 +782,7 @@ function build(booted: Booted): Renderer {
   const actFailed = (session: SessionId, reason: string): void =>
     holdClickError(sessionState, session, reason, now());
   const acts = new ActsOnTheirWay(mint, actFailed);
-  const navigationHistory = new NavigationHistory();
+  const navigationHistory = new NavigationHistory(new StoredMoves());
   const worldStates = new WorldStates();
   const renderCache = new RenderCache<SessionSource, TakenRequest>(
     {
@@ -907,11 +924,21 @@ function build(booted: Booted): Renderer {
           store.take(session, picks, config);
           settingsHistory.take(session, history);
           navigationHistory.take(session, navigation);
-          edits.take(session, edit, (origin) =>
-            renderCache.holdsConfig(origin)
-              ? renderCache.snapshotFor(origin)
-              : null,
-          );
+          const offered =
+            edit !== null && renderCache.holdsConfig(edit.origin)
+              ? renderCache.snapshotFor(edit.origin)
+              : null;
+          edits.take(session, edit, offered);
+          const took = [
+            picks === null ? [] : ["picks"],
+            config === null ? [] : ["config"],
+            history === null ? [] : ["history"],
+            navigation === null ? [] : [`visits=${navigation.visits.length}`],
+            edit === null
+              ? []
+              : [offered === null ? "edit-over-pinned" : "edit-over-offer"],
+          ].flat();
+          return took.length === 0 ? "nothing" : took.join(",");
         },
         configured: (session, text) => store.configured(session, text),
         released: (session) => {

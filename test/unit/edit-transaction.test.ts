@@ -113,7 +113,7 @@ test("an open edit the host keeps is taken up by another renderer as it stood", 
   const kept = readStoredEdit(JSON.parse(JSON.stringify(write.value)));
 
   const taken = new EditTransactions(new SessionState(), () => {});
-  taken.take(sid, kept, () => null);
+  taken.take(sid, kept, null);
   expect(taken.view.get(sid, "theme")).toBe("nord");
   expect(taken.view.get(sid, EDIT_MODE_KEY)).toBe(EDIT_MODE_ARRANGE);
   expect(taken.revision(origin, sid)?.digest).toBe(
@@ -140,6 +140,59 @@ test("an edit taken up previews over the config its renderer holds for the origi
     throw new Error("the open edit was not drained");
   const taken = new EditTransactions(new SessionState(), () => {});
   const declined = snapshot("declined");
-  taken.take(sid, write.value, () => declined);
+  taken.take(sid, write.value, declined);
   expect(taken.revision(origin, sid)?.snapshot.repo).toEqual(declined.repo);
+});
+
+// [LAW:one-source-of-truth] The open edit's own visits are owed to the host
+// as the edit is: a visit that moves no write of the edit's still reaches its
+// file.
+test("a visit inside an open edit is owed to the host with the edit", () => {
+  const edits = new EditTransactions(new SessionState(), () => {});
+  edits.open(sid, origin, snapshot("approved"), new Map());
+  edits.drain();
+  edits.draft(sid)!.navigation.landOutsideEdit(
+    new Map([
+      [
+        sid,
+        {
+          from: { values: new Map() },
+          to: { values: new Map([["menus.tab", "open"]]) },
+        },
+      ],
+    ]),
+  );
+  expect(edits.drain()).toEqual([
+    {
+      kind: "put",
+      store: "edit",
+      key: sid,
+      value: expect.objectContaining({
+        navigation: {
+          visits: [{ from: [], to: [{ key: "menus.tab", value: "open" }] }],
+          cursor: 1,
+        },
+      }),
+    },
+  ]);
+});
+
+// [LAW:one-source-of-truth] A view revision names one state of the session's
+// view: one let go of and handed again never repeats a revision the render
+// cache may still hold an earlier view under.
+test("a session's edit handed again after its release moves the view revision past every earlier one", () => {
+  const committed = new SessionState();
+  committed.take(sid, null, null);
+  const edits = new EditTransactions(committed, () => {});
+  edits.open(sid, origin, snapshot("approved"), new Map());
+  for (let i = 0; i < 5; i++) edits.changed(sid);
+  const [write] = edits.drain();
+  if (write?.store !== "edit" || write.value === null)
+    throw new Error("the open edit was not drained");
+  const before = edits.view.revision(sid);
+  edits.release(sid);
+  committed.release(sid);
+  committed.take(sid, null, null);
+  edits.take(sid, write.value, null);
+  expect(edits.view.revision(sid)).toBeGreaterThan(before);
 });

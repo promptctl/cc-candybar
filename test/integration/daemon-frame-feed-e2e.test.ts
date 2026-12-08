@@ -96,7 +96,7 @@ import {
   type InWorkerDaemon,
 } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
-import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 
 jest.setTimeout(30_000);
 
@@ -301,7 +301,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const stats = await statsOf(daemon.daemon);
     return {
       ...stats.frameFeeds,
-      drawn: rendererStatsOf(stats, DEFAULT_RENDERER).framesDrawn,
+      drawn: rendererStatsOf(stats, DEFAULT_RENDERER_NAME).framesDrawn,
     };
   };
 
@@ -1321,7 +1321,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   test("a frame records nothing: no session-state write", async () => {
     const sid = "feed-frame-records-nothing";
     const revision = async (): Promise<number> =>
-      rendererStatsOf(await statsOf(daemon.daemon), DEFAULT_RENDERER).sessionState
+      rendererStatsOf(await statsOf(daemon.daemon), DEFAULT_RENDERER_NAME).sessionState
         .revision;
     await render(sockPath, sid, projectDir, {}, args("warned"));
     const before = await revision();
@@ -1564,7 +1564,7 @@ test("a running pane recovers from a failed view on the next config edit", async
     );
     const running = daemon.daemon;
     const drawnOf = async (): Promise<number> =>
-      rendererStatsOf(await statsOf(running), DEFAULT_RENDERER).framesDrawn;
+      rendererStatsOf(await statsOf(running), DEFAULT_RENDERER_NAME).framesDrawn;
     const failedAt = await drawnOf();
     await eventually(
       async () => (await drawnOf()) > failedAt,

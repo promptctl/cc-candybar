@@ -808,7 +808,6 @@ export async function replyTo(
         const continued =
           continuity?.kind === "continues"
             ? parts.continueSession(
-                renderer.name,
                 continuity.session,
                 checked.req.hookData.session_id,
               )

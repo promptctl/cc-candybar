@@ -23,8 +23,8 @@ import { DaemonLog } from "../src/daemon/log";
 import { daemonPaths } from "../src/daemon/paths";
 import { productionAdapters } from "../src/daemon/production-adapters";
 import { ephemeralSessionFile } from "../src/daemon/session-state-file";
-import { ephemeralProfile } from "../src/daemon/profile-stores";
-import { DEFAULT_RENDERER } from "../src/daemon/foundations/renderer-name";
+import { ephemeralSessionStorage } from "../src/daemon/session-stores";
+import { DEFAULT_RENDERER_NAME } from "../src/daemon/foundations/renderer-name";
 import {
   PROTOCOL_VERSION,
   type ClickRequest,
@@ -126,9 +126,9 @@ const pageDaemon = createDaemon({
     node: [],
     targets: [],
   },
-  rendererName: DEFAULT_RENDERER,
+  rendererName: DEFAULT_RENDERER_NAME,
   // Its picks and history live only as long as the page.
-  profile: () => ephemeralProfile(),
+  sessionStorage: () => ephemeralSessionStorage(),
   // Its sessions are the page's own, for as long as it is open.
   sessionBook: () => ephemeralSessionFile(),
   memoryLimitBytes: memoryLimitBytes(HOST.env),

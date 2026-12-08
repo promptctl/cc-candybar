@@ -49,7 +49,10 @@ import {
   renderUntil,
   refusedClick,
   drawnLink,
+  urlWriting,
 } from "../helpers/daemon-e2e";
+import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/door";
+import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import { loggedLines, renderLines } from "../helpers/logged-lines";
 import { drawnRenders } from "../../scripts/lib/daemon/log";
 import { linkUrls } from "../helpers/frame";
@@ -483,6 +486,55 @@ describe("a daemon in this worker", () => {
     };
     expect(textOf(await frameRequest(daemon, explicitlyReported))).toContain(
       "session worker=reported-by-session",
+    );
+  });
+
+  // [LAW:single-enforcer] One renderer holds a session at a time, the one
+  // its requests go to: a session drawn by another renderer is handed what
+  // the last one wrote, and a click on a link the first drew writes nothing
+  // over what the second holds.
+  test("a session moving to another named renderer draws what the last one wrote, and a link the first drew writes nothing over it", async () => {
+    const session = "moving-session";
+    const bundle = path.join(projectDir, "other.mjs");
+    writeFileSync(bundle, "// in-process fixture bundle");
+    daemon = startDaemon(env);
+    const asMain = renderBody(session, projectDir, {}, [
+      "cc-candybar",
+      "--config",
+      userConfig,
+    ]);
+    const asOther = {
+      ...asMain,
+      env: { ...TEST_ENV, CC_CANDYBAR_NAME: "other" },
+      client: { kind: "node" as const, bundle, source: null },
+    };
+    const closed = await frameRequest(daemon, asMain);
+    const openOnMain = urlWriting(closed, SETTINGS_ANCHOR, SETTINGS_OPEN);
+    await click(daemon, openOnMain);
+    const opened = textOf(await frameRequest(daemon, asMain));
+    expect(opened).not.toBe(textOf(closed));
+
+    const handedToOther = await frameRequest(daemon, asOther);
+    expect(textOf(handedToOther)).toBe(opened);
+    await click(
+      daemon,
+      urlWriting(handedToOther, SETTINGS_ANCHOR, DISCLOSURE_CLOSED),
+    );
+    expect(textOf(await frameRequest(daemon, asOther))).toBe(textOf(closed));
+
+    // A link the first renderer drew before the session moved: that one is
+    // handed the files to answer from, and what it writes lands over
+    // nothing the session's renderer holds, said in the log.
+    await click(daemon, openOnMain);
+    expect(textOf(await frameRequest(daemon, asOther))).toBe(textOf(closed));
+    await eventually(
+      () =>
+        logLines(daemon!.log).some((line) =>
+          line.includes(
+            `renderer main's session-state write of session "${session}" was not taken: its requests go to renderer other`,
+          ),
+        ),
+      "the dropped write of the renderer the session moved from to be said",
     );
   });
 

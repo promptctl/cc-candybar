@@ -50,13 +50,9 @@ export interface DaemonParts {
   // session it continues.
   readonly continuity: SessionContinuity;
   // [LAW:single-enforcer] A session new to the host that continues another
-  // starts from a copy of its source's files, in the stores of the renderer
-  // that is to serve it, made before that renderer is handed it.
-  readonly continueSession: (
-    renderer: RendererName,
-    from: SessionId,
-    to: SessionId,
-  ) => Continued;
+  // starts from a copy of its source's files, made before any renderer is
+  // handed it.
+  readonly continueSession: (from: SessionId, to: SessionId) => Continued;
   readonly stats: RuntimeStats;
   // [LAW:single-enforcer] The one judge of whether statusline requests are
   // read too late for the bar to be answered in time, which every statusline

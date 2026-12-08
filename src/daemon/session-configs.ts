@@ -216,7 +216,7 @@ export class SessionConfigs {
 
   // [LAW:dataflow-not-control-flow] The daemon's close: what is heard stops,
   // and a session handed after it is heard by nothing. Whether a write is
-  // taken after the close is the ledger's to say (profile-stores.ts).
+  // taken after the close is the ledger's to say (session-stores.ts).
   close(): void {
     this.hear = () => () => {};
     for (const session of [...this.watches.keys()]) this.released(session);

@@ -36,7 +36,7 @@ import {
   EDIT_MODE_KEY,
 } from "../config/loader/edit-mode.js";
 import type { SessionStateRW } from "../renderer-interface/session-state.js";
-import { NavigationHistory } from "./navigation-history.js";
+import { NavigationHistory, type Navigation } from "./navigation-history.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { StoredMoves } from "./stored-moves.js";
 import type { StoreWrite } from "../renderer-interface/stored-state.js";
@@ -58,7 +58,7 @@ export interface EditTurn {
   readonly files: ConfigFiles;
   readonly journal: Journal;
   // The edit's own Back steps, which end with it.
-  readonly navigation: NavigationHistory;
+  readonly navigation: Navigation;
   // Whether the edit moved, and the click's own writes, handed back as the
   // value the commit landed.
   commit(): { readonly moved: boolean; readonly clicked: SessionWrites };
@@ -162,7 +162,8 @@ class EditDraft implements DraftWrites {
   private readonly writes: Map<string, string | null>;
   private files: Map<string, string | null>;
   private readonly history: SettingsHistory;
-  readonly navigation = new NavigationHistory();
+  // Its visits are owed to the host as the edit's own: they drain with it.
+  readonly navigation: Navigation;
   readonly origin: RenderOrigin;
   private readonly base: ConfigSnapshot;
   private latest: ConfigSnapshot;
@@ -181,6 +182,7 @@ class EditDraft implements DraftWrites {
     latest: ConfigSnapshot,
     private readonly committed: SessionStateRW,
     sessions: SessionStateRW,
+    owed: StoredMoves,
   ) {
     this.origin = stored.origin;
     this.base = stored.base;
@@ -192,6 +194,7 @@ class EditDraft implements DraftWrites {
     // opening one never adds an edit step.
     this.history = new SettingsHistory(sessions);
     this.history.take(session, stored.history);
+    this.navigation = new NavigationHistory(owed);
     this.navigation.take(session, stored.navigation);
     this.latest = latest;
     this.#revision = this.previewed();
@@ -384,6 +387,10 @@ export class EditTransactions {
 
   // The sessions whose edit the host has not been told of.
   private readonly owed = new StoredMoves();
+  // [LAW:one-source-of-truth] Every edit change's revision, from one count
+  // that never goes back, as the committed store's does: a session let go of
+  // and handed again never repeats a view revision the render cache saw.
+  private head = 0;
 
   // [LAW:one-source-of-truth] The session's state as every reader and every
   // writer outside a click's journal sees it: its open edit's, else the
@@ -470,19 +477,19 @@ export class EditTransactions {
   }
 
   // [LAW:one-source-of-truth] A session's open edit as the host hands it
-  // in, which replaces whatever was held of it. `latestOf` is the config
-  // the renderer holds for the edit's origin, or null for one not offered
-  // yet: the edit previews over what it pinned until the offer reaches it.
+  // in, which replaces whatever was held of it. `offered` is the config the
+  // renderer holds for the edit's origin, or null for one not offered yet:
+  // the edit previews over what it pinned until the offer reaches it.
   take(
     sid: SessionId,
     stored: StoredEdit | null,
-    latestOf: (origin: RenderOrigin) => ConfigSnapshot | null,
+    offered: ConfigSnapshot | null,
   ): void {
     const draft =
       stored === null
         ? null
-        : this.drafted(sid, stored, latestOf(stored.origin) ?? stored.base);
-    const revision = (this.entries.get(sid)?.revision ?? 0) + 1;
+        : this.drafted(sid, stored, offered ?? stored.base);
+    const revision = ++this.head;
     runInAction(() => this.entries.set(sid, { draft, revision }));
   }
 
@@ -530,12 +537,19 @@ export class EditTransactions {
     stored: StoredEdit,
     latest: ConfigSnapshot,
   ): EditDraft {
-    return new EditDraft(sid, stored, latest, this.committed, this.view);
+    return new EditDraft(
+      sid,
+      stored,
+      latest,
+      this.committed,
+      this.view,
+      this.owed,
+    );
   }
 
   // Every change to a session's edit is one the host keeps.
   private update(sid: SessionId, draft: EditDraft | null): void {
-    const revision = (this.entries.get(sid)?.revision ?? 0) + 1;
+    const revision = ++this.head;
     runInAction(() => this.entries.set(sid, { draft, revision }));
     this.owed.put(sid);
   }

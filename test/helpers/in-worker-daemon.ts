@@ -23,8 +23,8 @@ import {
   type PreparedDaemon,
   type RunningBundle,
 } from "../../src/daemon/daemon";
-import type { ProfileStorage } from "../../src/daemon/profile-stores";
-import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import type { SessionStorage } from "../../src/daemon/session-stores";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { memoryLimitBytes } from "../../src/daemon/limits";
 import { DaemonLog } from "../../src/daemon/log";
 import {
@@ -60,12 +60,12 @@ const REPO_PRICES = fs.readFileSync(
 const repoPricing: FetchPricing = () => Promise.resolve(ok(REPO_PRICES));
 
 export type DaemonOverrides = Partial<
-  Omit<DaemonInputs, "profile" | "paths" | "watchers">
+  Omit<DaemonInputs, "sessionStorage" | "paths" | "watchers">
 > & {
   readonly watchDirectory?: WatchDirectory;
   readonly watchClock?: Timekeeper;
   readonly paths?: DaemonPaths;
-  readonly profile?: (log: DaemonLogger) => Partial<ProfileStorage>;
+  readonly sessionStorage?: (log: DaemonLogger) => Partial<SessionStorage>;
 };
 
 // A bundle at `checkout`, which need not exist: nothing runs it unless a case
@@ -172,13 +172,13 @@ export function prepareDaemon(
       exit: (code) => {
         throw new Error(`a daemon under test asked to exit ${code}`);
       },
-      rendererName: DEFAULT_RENDERER,
+      rendererName: DEFAULT_RENDERER_NAME,
       ...overrides,
       paths,
       daemonLog,
-      profile: (log) => ({
-        ...adapters.profile(log),
-        ...overrides.profile?.(log),
+      sessionStorage: (log) => ({
+        ...adapters.sessionStorage(log),
+        ...overrides.sessionStorage?.(log),
       }),
     });
     return { daemon, daemonLog, paths };

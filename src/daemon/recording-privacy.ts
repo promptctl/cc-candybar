@@ -44,8 +44,8 @@ const ACTION_ENVIRONMENT =
   "an action supplies environment values; record without its environment overlay";
 const UNKNOWN_CONFIG =
   "config or plugin text could not be inspected for action environments; fix its syntax before recording";
-const UNKNOWN_PROFILE =
-  "saved renderer state contains values of unknown origin; record from a fresh renderer profile";
+const UNKNOWN_SESSION_STATE =
+  "a session's saved state contains values of unknown origin; record from a new session";
 
 // [LAW:effects-at-boundaries] Export permits the original bytes or refuses the
 // capture. An environment reading can become arbitrary text in a frame,
@@ -285,49 +285,53 @@ function storedProblem({
   navigation,
   edit,
 }: StoredSession): string | null {
-  if (
-    picks === null &&
-    config === null &&
-    history === null &&
-    navigation === null &&
-    edit === null
-  )
-    return null;
-  const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
-  const gate = makeStateKeyspace().gateFor(bundled);
-  const unrestricted = new Set(
-    Object.values(bundled.actions).flatMap((action) =>
-      "set" in action && "int" in action ? [action.set] : [],
-    ),
-  );
-  const known = (key: string, value: string | null): boolean =>
-    value === null || knownPick(gate, unrestricted, key, value);
+  // [LAW:carrying-cost] The bundled menu is built only for a session that
+  // holds a value to judge by it.
+  let judge: {
+    readonly gate: Gate;
+    readonly unrestricted: Set<string>;
+  } | null = null;
+  const known = (key: string, value: string | null): boolean => {
+    if (value === null) return true;
+    if (judge === null) {
+      const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
+      judge = {
+        gate: makeStateKeyspace().gateFor(bundled),
+        unrestricted: new Set(
+          Object.values(bundled.actions).flatMap((action) =>
+            "set" in action && "int" in action ? [action.set] : [],
+          ),
+        ),
+      };
+    }
+    return knownPick(judge.gate, judge.unrestricted, key, value);
+  };
   const visitsProblem = (held: StoredNavigation | null): string | null =>
     held !== null &&
     !held.visits.every(({ from, to }) =>
       [...from, ...to].every(({ key, value }) => known(key, value)),
     )
-      ? UNKNOWN_PROFILE
+      ? UNKNOWN_SESSION_STATE
       : null;
   const historyProblem = ({ past, future }: SessionHistory): string | null => {
     for (const steps of [past, future])
       for (const step of steps)
         for (const change of step) {
           if (change.kind === "session") {
-            if (!known(change.key, change.before)) return UNKNOWN_PROFILE;
-            if (!known(change.key, change.after)) return UNKNOWN_PROFILE;
+            if (!known(change.key, change.before)) return UNKNOWN_SESSION_STATE;
+            if (!known(change.key, change.after)) return UNKNOWN_SESSION_STATE;
           } else
             for (const configChange of change.changes) {
               const problem = configChangeProblem(configChange);
               if (problem !== null)
-                return `${problem} or use a fresh renderer profile`;
+                return `${problem} or record from a new session`;
             }
         }
     return null;
   };
   const editProblem = (open: StoredEdit): string | null => {
     if (!open.writes.every(({ key, value }) => known(key, value)))
-      return UNKNOWN_PROFILE;
+      return UNKNOWN_SESSION_STATE;
     for (const { text } of open.files) {
       const problem = text === null ? null : configTextProblem(text);
       if (problem !== null) return problem;
@@ -342,7 +346,7 @@ function storedProblem({
     picks !== null &&
     !Object.entries(picks).every(([key, value]) => known(key, value))
   )
-    return UNKNOWN_PROFILE;
+    return UNKNOWN_SESSION_STATE;
   return (
     (config === null ? null : configTextProblem(config)) ??
     (history === null ? null : historyProblem(history)) ??

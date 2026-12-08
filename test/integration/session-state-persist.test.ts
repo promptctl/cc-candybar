@@ -21,10 +21,11 @@ import {
 import { SessionDirs, type Publish } from "../../src/daemon/session-dirs";
 import { sessionConfigFiles } from "../../src/daemon/session-configs";
 import {
-  ProfileStores,
+  RendererStores,
   SessionStores,
-  ephemeralProfile,
-} from "../../src/daemon/profile-stores";
+  ephemeralSessionStorage,
+} from "../../src/daemon/session-stores";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { publishByRenameAsync } from "../../src/utils/atomic-write";
 import type { DaemonLogger } from "../../src/utils/logger";
 import { NOT_HEARD } from "../helpers/held-storage";
@@ -86,14 +87,15 @@ describe("the session state's file", () => {
     };
     const files = new SessionStores(
       {
-        ...ephemeralProfile(),
+        ...ephemeralSessionStorage(),
         session,
         // A setting's pick is kept in the session's config layer.
         config: sessionConfigFiles(new SessionDirs(root, systemTimekeeper)),
       },
       hearing,
+      () => DEFAULT_RENDERER_NAME,
     );
-    const stores = new ProfileStores(files, hearing);
+    const stores = new RendererStores(DEFAULT_RENDERER_NAME, files, hearing);
     // The daemon's close: the renderer's stores, then the files.
     const close = async (): Promise<void> => {
       stores.close();

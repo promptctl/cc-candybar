@@ -591,7 +591,7 @@ test("recording can start from picks saved under menu keys since retired, and to
     { preset: SECRET },
   ]) {
     expect(fromDisk({ ...old, private: privatePick }).problem).toMatch(
-      /saved renderer state contains values of unknown origin/,
+      /saved state contains values of unknown origin/,
     );
   }
   expect(
@@ -605,7 +605,7 @@ test("recording can start from picks saved under menu keys since retired, and to
         },
       },
     }),
-  ).toMatch(/saved renderer state contains values of unknown origin/);
+  ).toMatch(/saved state contains values of unknown origin/);
 });
 
 test("a hand-off admits the click mode and refuses a hovered region's name", () => {
@@ -617,7 +617,7 @@ test("a hand-off admits the click mode and refuses a hovered region's name", () 
   // A region's name is config text, which a recording must not carry.
   expect(
     handedProblem({ [SESSION]: { picks: { [HOVER_KEY]: SECRET } } }),
-  ).toMatch(/saved renderer state contains values of unknown origin/);
+  ).toMatch(/saved state contains values of unknown origin/);
 });
 
 test("a hand-off preserves built-in state and layer history and refuses unsupported historical text", () => {
@@ -635,7 +635,7 @@ test("a hand-off preserves built-in state and layer history and refuses unsuppor
     handedProblem({
       [SESSION]: { ...stated, picks: { "click.error": SECRET } },
     }),
-  ).toMatch(/saved renderer state contains values of unknown origin/);
+  ).toMatch(/saved state contains values of unknown origin/);
   const oldLayer = handedProblem({
     [SESSION]: {
       history: { past: [], future: [[layerChange(ACTION_CONFIG, "{}")]] },
@@ -685,7 +685,7 @@ test("a hand-off's menu visits and open edit are refused as their values are", (
   ).toBeNull();
   expect(
     handedProblem({ [SESSION]: { navigation: visitTo(SECRET) } }),
-  ).toMatch(/saved renderer state contains values of unknown origin/);
+  ).toMatch(/saved state contains values of unknown origin/);
 
   const base = (text: string) => ({
     chain: [
@@ -726,12 +726,12 @@ test("a hand-off's menu visits and open edit are refused as their values are", (
     [
       "a key it wrote",
       { ...edit, writes: [{ key: HOVER_KEY, value: SECRET }] },
-      /saved renderer state contains values of unknown origin/,
+      /saved state contains values of unknown origin/,
     ],
     [
       "its own Back steps",
       { ...edit, navigation: visitTo(SECRET) },
-      /saved renderer state contains values of unknown origin/,
+      /saved state contains values of unknown origin/,
     ],
   ];
   for (const [what, held, refusal] of refusals) {

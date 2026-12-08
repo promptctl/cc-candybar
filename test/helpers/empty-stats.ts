@@ -5,7 +5,7 @@ import { RuntimeStats } from "../../src/daemon/stats";
 import type { StatsSnapshot } from "../../src/daemon/foundations/stats-snapshot";
 import type { RendererStats } from "../../src/renderer-interface/renderer-stats";
 import type { KeyedSourceStats } from "../../src/utils/keyed-source";
-import { DEFAULT_RENDERER } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import type { Monotonic } from "../../src/time";
 
 export const EMPTY_RENDERER_STATS: RendererStats = {
@@ -98,7 +98,7 @@ export function emptyStats(): StatsSnapshot {
     host: { pid: 0, memory: { kind: "unmeasured" }, limit: 0, nearAt: 0 },
     renderers: [
       {
-        name: DEFAULT_RENDERER,
+        name: DEFAULT_RENDERER_NAME,
         process: {
           kind: "process",
           memory: {
