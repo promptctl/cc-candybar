@@ -11,7 +11,7 @@ export type Instant = number & { readonly __instant: unique symbol };
 export const instantOf = (date: Date): Instant =>
   (date.getTime() / 1000) as Instant;
 
-function clippedMilliseconds(at: number): number {
+export function clippedMilliseconds(at: number): number {
   const milliseconds = at * 1000;
   const rounded = Math.round(milliseconds);
   // Recover exact input milliseconds lost in the division into epoch seconds.

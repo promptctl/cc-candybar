@@ -1,6 +1,6 @@
 import { dateBoundary, dateOf, type Instant } from "../utils/instant.js";
 import type { Clock } from "./clock.js";
-import { withoutInputFormatting } from "./input-text.js";
+import { inputText, withoutInputFormatting } from "./input-text.js";
 import { calendarIn, type ZonedCalendar } from "../utils/calendar.js";
 import {
   formatGoLayout,
@@ -305,6 +305,10 @@ export function clockText(
   const calendar = calendarIn(timeZone);
   const frame = clock.frame();
   const start = dateOf(frame.time as Instant).getTime();
+  // [LAW:no-ambient-temporal-coupling] If the calendar rejects this instant,
+  // its error must expire when a later draw supplies a representable one.
+  if (Number.isNaN(start))
+    frame.onValidity?.({ validFrom: frame.time, validUntil: frame.time });
   let at = start;
   let fields = calendar.partsAt(new Date(+at));
   let unit = Infinity;
@@ -312,7 +316,7 @@ export function clockText(
   let usesZoneName = false;
   const tokens = withoutInputFormatting(layout, "\0");
   const projected = (parts: typeof fields) =>
-    withoutInputFormatting(formatGoLayout(layout, parts));
+    inputText(formatGoLayout(layout, parts)).plain;
   const measured = formatGoLayout(tokens, fields, (token) => {
     const step = tokenUnit(token);
     unit = Math.min(unit, step);
@@ -322,7 +326,7 @@ export function clockText(
   // Two tokens separated by a style escape stay separate in Go's scan.
   // For the value itself, format the original, then read its visible label.
   const text =
-    tokens === layout ? withoutInputFormatting(measured) : projected(fields);
+    tokens === layout ? inputText(measured).plain : projected(fields);
   const differs = (boundary: number) =>
     projected(calendar.partsAt(new Date(+boundary))) !== text;
   let until = Infinity;

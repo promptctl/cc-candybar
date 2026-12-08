@@ -8,7 +8,7 @@ packageExtensionsChecksum: sha256-ZjEL89crsfPMYwqAiLhWhcPgkSj9+WTnU9J7LoQvVdc=
 
 patchedDependencies:
   '@formatjs/intl-datetimeformat@8.2.2':
-    hash: 1d075fe60120e6ef3e9c5fbc641418395b17b5aaa8fb65dd2bdf7b0f0e9218fe
+    hash: d3eeb5749e10a6c3569bb549c912b7461565764d13d64c1c7d3fdff3ca8d4dd2
     path: patches/@formatjs__intl-datetimeformat@8.2.2.patch
   '@promptctl/go-template-js@0.14.0':
     hash: 317f7e3c9ee178ee0d8c2c2360751dcf4401b5e87c3ddea60aabb1ae6ac41a85
@@ -38,7 +38,7 @@ importers:
         version: 0.4.1
       '@formatjs/intl-datetimeformat':
         specifier: 8.2.2
-        version: 8.2.2(patch_hash=1d075fe60120e6ef3e9c5fbc641418395b17b5aaa8fb65dd2bdf7b0f0e9218fe)
+        version: 8.2.2(patch_hash=d3eeb5749e10a6c3569bb549c912b7461565764d13d64c1c7d3fdff3ca8d4dd2)
       '@noble/hashes':
         specifier: 2.2.0
         version: 2.2.0
@@ -4144,7 +4144,7 @@ snapshots:
 
   '@formatjs/fast-memoize@3.1.8': {}
 
-  '@formatjs/intl-datetimeformat@8.2.2(patch_hash=1d075fe60120e6ef3e9c5fbc641418395b17b5aaa8fb65dd2bdf7b0f0e9218fe)':
+  '@formatjs/intl-datetimeformat@8.2.2(patch_hash=d3eeb5749e10a6c3569bb549c912b7461565764d13d64c1c7d3fdff3ca8d4dd2)':
     dependencies:
       '@formatjs/intl-localematcher': 0.10.3
 

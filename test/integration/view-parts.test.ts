@@ -310,6 +310,41 @@ describe("a frame evaluates the parts whose inputs moved", () => {
 });
 
 describe("what reads the instant is a projection, however it reaches the clock", () => {
+  test.each([
+    ["{{ elapsedSeconds 0 }}", -0.001, -0.0005, "0"],
+    ["{{ etaMinutes 21 1800017400 300 }}", 1800000000, 1800000014.0509999, "39"],
+  ] as const)("a kept numeric clock agrees with a fresh draw where %s changes", (template, before, after, expected) => {
+    const config = parseAndValidate("<test>", JSON.stringify({
+      segments: { stamp: { template: "value=" + template } }, root: { h: ["stamp"] },
+    }));
+    const kept = viewOf(config), fresh = viewOf(config);
+    try {
+      expect(kept.draw({}, before as Instant).frame.nextChange).toBeLessThanOrEqual(after);
+      const due = kept.draw({}, after as Instant).frame;
+      expect(textOf(due)).toContain("value=" + expected);
+      expect(due).toEqual(fresh.draw({}, after as Instant).frame);
+    } finally {
+      kept.registry.dispose();
+      fresh.registry.dispose();
+    }
+  });
+
+  test("a configured clock recovers from an invalid date and publishes the plain template text", () => {
+    const view = viewOf(parseAndValidate("<test>", JSON.stringify({
+      variables: { label: { kind: "time", layout: "foo\rbar" } },
+      segments: { stamp: { template: '{{ if eq .label "foobar" }}recovered{{ end }}' } },
+      root: { h: ["stamp"] },
+    })));
+    try {
+      expect(segmentErrorsOf(view.draw({}, 8640000000001 as Instant).warnings)).not.toHaveLength(0);
+      const next = view.draw({}, A);
+      expect(segmentErrorsOf(next.warnings)).toEqual([]);
+      expect(textOf(next.frame)).toContain("recovered");
+    } finally {
+      view.registry.dispose();
+    }
+  });
+
   test("a template binding an action whose own text reads the instant", () => {
     const config = parseAndValidate(
       "<test>",
