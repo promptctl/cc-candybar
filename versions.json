@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1061",
+      "ref": "refs/pull/1061/merge",
+      "sha": "51186f4f1de8bf66f0d76966aebbff68cb65c12b",
+      "timestamp": "2026-12-08T15:32:13.992Z",
+      "commits": [
+        {
+          "sha": "51186f4f1de8bf66f0d76966aebbff68cb65c12b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T15:31:05Z",
+          "message": "Merge f709c85120d567a6ec602b88dd641c6545e43491 into ee21e67e521b039e846e1a976bffc3ec19dead17\n"
+        },
+        {
+          "sha": "f709c85120d567a6ec602b88dd641c6545e43491",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T08:30:49-07:00",
+          "message": "fix(bench): inject turn diagnostics from the Node daemon\n"
+        },
+        {
+          "sha": "1beacdde51cd56a652e5f4e302bdb248cf54890f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T08:24:55-07:00",
+          "message": "test: measure visible WebKit window presentation and renderer cost\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "ee21e67e521b039e846e1a976bffc3ec19dead17",
