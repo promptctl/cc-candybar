@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1048",
+      "ref": "refs/pull/1048/merge",
+      "sha": "518351f7998e403f5bdb919da067701e5d916f37",
+      "timestamp": "2026-12-08T00:07:19.714Z",
+      "commits": [
+        {
+          "sha": "518351f7998e403f5bdb919da067701e5d916f37",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T17:06:02-07:00",
+          "message": "Merge c10f1bd06cd8eac0e7d5643a26e78bc20cba1eb8 into 10895573f7afaa51e03666c10aaaaa77ef283fc3\n"
+        },
+        {
+          "sha": "c10f1bd06cd8eac0e7d5643a26e78bc20cba1eb8",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T17:03:43-07:00",
+          "message": "feat(daemon): a machine too busy to answer the bar in time shows a ⚠\n\nA render request that reaches the daemon after its client's deadline was\ndelayed before the daemon did any work on it, which only a starved machine\ndoes. When half of the last 20 renders arrive that late, every bar carries a\nwarning, held and counted like the daemon's other recurring events, whose\nviewer gives the counts. The renders that still land in time carry it.\n\nHang-ups alone do not raise it: after a restart the renderer's warm-up makes\nclients hang up on requests read in time, which is a slow daemon, not a busy\nmachine. A delivery now says whether its client hung up, the stats count late\narrivals and hang-ups, each render event records arrivedLate, and a hang-up no\nlonger writes its own `socket error` warn line.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "10895573f7afaa51e03666c10aaaaa77ef283fc3",
