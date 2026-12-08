@@ -163,10 +163,10 @@ const seg = (name: string): LayoutNode => ({ kind: "segment", name });
 // open trigger. The key starts closed, and closing the door returns it there, as
 // it returns everything inside the door (src/config/disclosure-nest.ts), so the
 // menu always opens at its top level and a tab's body appears only when clicked.
-const TAB_KEY = `${SETTINGS_NS}tab`;
+export const TAB_KEY = `${SETTINGS_NS}tab`;
 const tabSeg = (tab: TabName): string => `${TAB_KEY}.${tab}`;
 // A tab's own open/close cycle, fired by the tab's click beside the disarms.
-const tabToggle = (tab: TabName): string => `${tabSeg(tab)}.toggle`;
+export const tabToggle = (tab: TabName): string => `${tabSeg(tab)}.toggle`;
 const tabRef = (tab: TabName): DisclosureRef => ({
   variable: TAB_KEY,
   key: TAB_KEY,
@@ -231,7 +231,7 @@ const THEME_DEFAULT_CELL: SegmentDecl = {
 // in, however that view was later closed.
 const RESET_ALL_SEG = `${SETTINGS_NS}resetAll`;
 // The door's own open/close cycle, fired beside the disarm.
-const DOOR_TOGGLE = `${SETTINGS_ANCHOR}.toggle`;
+export const DOOR_TOGGLE = `${SETTINGS_ANCHOR}.toggle`;
 
 // Undo and redo step the session's one settings history
 // (src/renderer/settings-history.ts).
@@ -531,7 +531,7 @@ const controlsUnder = (place: Place): readonly MenuControl[] =>
 // is marked `•` while a control inside it would change on reset
 // (brandon-menu-ia-q30.nk8), open or closed, so drift is findable without
 // opening each one. The mark rides inside the trigger's link. The door itself
-// is unmarked: `⟲` on its first line says the same.
+// is unmarked: `⟲` on its line says the same.
 const markedDisplay =
   (place: Place) =>
   (text: string): string =>
@@ -836,9 +836,7 @@ const PLACE_BODY: Readonly<Record<Place, PlaceBody>> = {
     ],
     after: [],
   },
-  // The look of the bar on one row (the theme with its gear, the endcaps, the
-  // effect, fade in/out), then how and where it is drawn, then each renderer's
-  // speed.
+  // One row per control `line`, each in declaration order.
   look: { direction: "vertical", content: [], after: [] },
   // The preset, then the cell that saves the bar as a new one.
   presets: { direction: "horizontal", content: [], after: [seg(PRESET_SAVE)] },
@@ -1115,7 +1113,8 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
     };
   }
   // The open tab wears its state colour AND leads with the open-disclosure
-  // glyph, so the strip still says which tab is open at colour depth `none`.
+  // glyph, so the door's line still says which tab is open at colour depth
+  // `none`.
   // [LAW:composability] A tab click is its cycle and the disarm of every
   // confirm a tab holds, as one `do` (the door's shape): the tab is the click's
   // face, and switching tabs drops a half-made confirm it took out of view.

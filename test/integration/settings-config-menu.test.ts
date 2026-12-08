@@ -28,6 +28,7 @@ import { linksOf } from "../../src/click/read";
 import { linkUrls } from "../helpers/frame";
 import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import { TABS } from "../../src/config/menu-places";
 import { POLLED, PRESET_DELETE_GLYPH } from "../../src/config/settings-menu";
 import { ConfigError, loadConfigSource } from "../../src/config/dsl-loader";
 import { SessionState } from "../../src/renderer/session-state";
@@ -543,20 +544,26 @@ describe("the config menu, reached from a user config whose root is one row", ()
   // tab's body drops below the whole wrapped line, never between its parts.
   test("the door's line wraps at a narrow bar, and a tab's body drops below all of it", async () => {
     const narrow = rig(TWO_SEGMENT_ROOT, durable, 40);
-    await narrow.click(writesTo(narrow.config, narrow.render(), "candybar.menu")[0]!);
-    const tabs = ["🎨 look", "📚 saves & presets", "⚡ session", "⚙ config"];
-    const lineOf = (lines: readonly string[], cell: string) =>
-      lines.findIndex((l) => l.includes(cell));
-    const closed = textOf(narrow.render()).split("\n");
-    const doorLines = new Set(tabs.map((t) => lineOf(closed, t)));
-    // Every tab is drawn, and they no longer fit on one line.
-    expect([...doorLines].every((i) => i >= 0)).toBe(true);
-    expect(doorLines.size).toBeGreaterThan(1);
-    await showTab(narrow, "look");
-    const open = textOf(narrow.render()).split("\n");
-    const lastTabLine = Math.max(...tabs.map((t) => lineOf(open, t)));
-    expect(lineOf(open, "🎨 theme")).toBeGreaterThan(lastTabLine);
-    narrow.dispose();
+    try {
+      await narrow.click(
+        writesTo(narrow.config, narrow.render(), "candybar.menu")[0]!,
+      );
+      // Everything the door's line holds, ✎ arrange last.
+      const cells = [...TABS.map(({ label }) => label), "✎ arrange"];
+      const lineOf = (lines: readonly string[], cell: string) =>
+        lines.findIndex((l) => l.includes(cell));
+      const closed = textOf(narrow.render()).split("\n");
+      const doorLines = new Set(cells.map((c) => lineOf(closed, c)));
+      // Every cell is drawn, and they no longer fit on one line.
+      expect([...doorLines].every((i) => i >= 0)).toBe(true);
+      expect(doorLines.size).toBeGreaterThan(1);
+      await showTab(narrow, "look");
+      const open = textOf(narrow.render()).split("\n");
+      const lastDoorLine = Math.max(...cells.map((c) => lineOf(open, c)));
+      expect(lineOf(open, "🎨 theme")).toBeGreaterThan(lastDoorLine);
+    } finally {
+      narrow.dispose();
+    }
   });
 
   test("every control writes the session key; the only durable links are the ↺ resets", async () => {

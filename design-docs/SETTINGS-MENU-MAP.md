@@ -117,8 +117,8 @@ The original design recorded the measured terminal widths of its menu rows. [His
 
 Under epic brandon-menu-ia-q30 unless noted, in this order:
 
-1. **The menu opens above the bar.** A disclosure placement beside `drop`, replacing the row takeover (`inline`), and the door's two lines (preset and save cell, then tabs).
-2. **Tabs** (brandon-menu-tabs-wnu.qqz, already filed): the tab strip is an accordion's triggers, each body holds what the Structure table lists, and `PLACE` names each setting's tab.
+1. **The menu opens above the bar.** A disclosure placement beside `drop`, replacing the row takeover (`inline`), and the door's one line (back, the tabs, arrange and the save cell).
+2. **Tabs** (brandon-menu-tabs-wnu.qqz, already filed): the tabs are an accordion's triggers, each body holds what the Structure table lists, and `PLACE` names each setting's tab.
 3. **Renames:** look → style, progression → variation, style → endcaps, and the variation values accent / duo / mono. Label, config key, session key and `.effective` variable, with the refusals Renames describes.
 4. **The look tab:** four `◀ name ▶` selectors. The name opens a plain menu whose choices show their effect in text colour on one shared background.
 5. **Charset and colour depth leave the menu** and lose their session halves; their `SETTINGS` rows move to `UNCONTROLLED_GLOBALS`.

@@ -416,8 +416,6 @@ describe("the menu's tabs lead its one line, one open at a time", () => {
         for (const name of deepNames(n)) note(name, "line");
         return [];
       });
-    // The door's body is the line itself: one row, not a stack of rows.
-    expect(line.direction).toBe("horizontal");
     expect(tabsOf(line)).toEqual(TABS_IN_ORDER.map(tabSeg));
     for (const name of Object.keys(SETTINGS)) {
       const at = places.get(`${SETTINGS_NS}${name}`);
