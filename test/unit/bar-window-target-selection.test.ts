@@ -9,7 +9,7 @@ const reservation = {
   holder: "/fixture/holder",
 };
 
-test("one panel follows a visible attachment and retires only its unusable reservation", async () => {
+test.each(["compact", "JSON"])("one panel follows a visible attachment and retires only its unusable reservation using %s layouts", async (format) => {
   const a = { tty: "/dev/ttys001", pid: 1001 },
     b = { tty: "/dev/ttys002", pid: 1002 };
   const observations = new Map<string, Availability>();
@@ -62,13 +62,20 @@ test("one panel follows a visible attachment and retires only its unusable reser
               paneColumns + "|#{m:/bin/sh -c * " + reservation.title + " *,#{pane_start_command}}|#{?#{==:#{pane_id},%0},#{window_layout},}",
             ]);
             const height = reservedRows ? 23 - reservedRows : 24;
-            const tiles = reservedRows
+            const compact = reservedRows
               ? `80x24,0,0[80x${height},0,0,0,80x${reservedRows},0,${height + 1},2]`
               : "80x24,0,0,0";
+            const tile = (I: string, i: number, y: number, h: number) => ({
+              t: "p", I, i, x: 0, y, w: 80, h,
+            });
+            const original = tile("%0", 1, 0, height);
+            const layout = format === "compact" ? "1234," + compact : JSON.stringify({
+              V: 2, L: reservedRows ? {t: "v", c: [original, tile("%2", 0, height + 1, reservedRows)]} : original,
+            });
             const rows = ["%8|$1|@1|0|0|80|24|0|1|1|0"];
             if (source !== "gone")
               rows.push(
-                `%0|$0|@0|0|0|${textColumns}|${height}|0|1|${Number(source === "live")}|0|1234,${tiles}`,
+                `%0|$0|@0|0|0|${textColumns}|${height}|0|1|${Number(source === "live")}|0|${layout}`,
               );
             if (reservedRows)
               rows.push(`%2|$0|@0|0|${height + 1}|80|${reservedRows}|0|0|1|1`);

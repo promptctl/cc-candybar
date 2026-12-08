@@ -1,3 +1,4 @@
+import { isPlainObject } from "../config/loader/validate-core.js";
 import {
   reservationCommand,
   reservationPredicate,
@@ -39,23 +40,79 @@ const closed: LayoutResult = {
 const panesFormat = (mine: string, source: string) =>
   `${PANE_LAYOUT}|${mine}|#{?#{==:#{pane_id},${source}},#{window_layout},}`;
 
-// tmux's layout leaves give the allocated tile, including any copy-mode scrollbar.
+// tmux's layout leaves give the allocated tile, including a modal scrollbar.
+// A 3.8 session reports a versioned JSON tree. Older servers and legacy
+// control clients use the checksummed compact geometry.
+interface Tile {
+  pane: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+function integer(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value);
+}
+
+function jsonTiles(node: unknown): Tile[] {
+  if (isPlainObject(node)) {
+    if (Array.isArray(node.c)) return node.c.flatMap(jsonTiles);
+    if (
+      node.t === "p" &&
+      typeof node.I === "string" &&
+      /^%\d+$/.test(node.I) &&
+      integer(node.x) &&
+      integer(node.y) &&
+      integer(node.w) &&
+      integer(node.h)
+    )
+      return [
+        {
+          pane: node.I,
+          left: node.x,
+          top: node.y,
+          width: node.w,
+          height: node.h,
+        },
+      ];
+  }
+  throw new Error("tmux returned an invalid layout tile");
+}
+
+function layoutTiles(layout: string): Tile[] {
+  if (layout.startsWith("{")) {
+    const root: unknown = JSON.parse(layout);
+    if (!isPlainObject(root) || root.V !== 2)
+      throw new Error("tmux returned an unknown window layout version");
+    return jsonTiles(root.L);
+  }
+  return Array.from(
+    layout.matchAll(/(?:^|[,[{])(\d+)x(\d+),(\d+),(\d+),(\d+)(?=[,\]}]|$)/g),
+    ([, width, height, left, top, id]) => ({
+      pane: "%" + id,
+      width: Number(width),
+      height: Number(height),
+      left: Number(left),
+      top: Number(top),
+    }),
+  );
+}
+
 function tilesBelow(layout: string, pane: string): Set<string> {
-  const tiles = [
-    ...layout.matchAll(/(?:^|[,[{])(\d+)x(\d+),(\d+),(\d+),(\d+)(?=[,\]}]|$)/g),
-  ];
-  const source = tiles.find((tile) => "%" + tile[5] === pane);
+  const tiles = layoutTiles(layout);
+  const source = tiles.find((tile) => tile.pane === pane);
   if (!source) throw new Error("tmux layout is missing the source pane");
-  const below = Number(source[4]) + Number(source[2]) + 1;
+  const below = source.top + source.height + 1;
   return new Set(
     tiles
       .filter(
         (tile) =>
-          tile[1] === source[1] &&
-          tile[3] === source[3] &&
-          Number(tile[4]) === below,
+          tile.width === source.width &&
+          tile.left === source.left &&
+          tile.top === below,
       )
-      .map((tile) => "%" + tile[5]),
+      .map((tile) => tile.pane),
   );
 }
 // A client's activity only orders clients. It moves on every keystroke, which
