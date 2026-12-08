@@ -31,19 +31,11 @@ import type { ParsedLines } from "./transcript-window";
 // enforcer of its read's rule.
 export function statStamp(filePath: string | undefined): string {
   if (!filePath) return "";
-  const stat = fileStat(filePath);
-  return stat === null ? "" : transcriptVersion(stat);
-}
-
-// The sync stat behind a stamp and a window read's plan: the file as it
-// stands, or null when it cannot be stat'd as a regular file (a read then
-// says why).
-function fileStat(path: string): BigIntStats | null {
   try {
-    const stat = statSync(path, { bigint: true });
-    return stat.isFile() ? stat : null;
+    const stat = statSync(filePath, { bigint: true });
+    return stat.isFile() ? transcriptVersion(stat) : "";
   } catch {
-    return null;
+    return "";
   }
 }
 
@@ -226,20 +218,25 @@ interface Observed<T> {
   readonly bytes: number;
 }
 
+// The observations a pool keeps, each of a window's bytes or fewer: a bound
+// on memory, apart from the gate's bound on reads in flight.
+const OBSERVATIONS_KEPT = 8;
+
 // [LAW:no-shared-mutable-globals] The transcript filesystem owns these
-// short-lived immutable tails. Sessions keep their own projections.
+// short-lived immutable observations. Sessions keep their own projections.
 // Only a successful observation of the same regular file version and range
-// can join or hit. It keeps eight tails of up to 512 KiB of text.
+// can join or hit. `stamp` is the version the caller reads: the file's as
+// a stat finds it, or one an earlier read saw that the caller reads up to.
 class Observations<T> {
   private readonly pending = new SingleFlight();
   private readonly recent = new Map<string, T>();
 
   async read(
     path: string,
+    stamp: string,
     range: string,
     read: () => Promise<Outcome<Observed<T>>>,
   ): Promise<Outcome<T>> {
-    const stamp = statStamp(path);
     if (stamp === "") return observedValue(await read());
     const key = `${stamp}|${range}`;
     const recent = this.recent.get(key);
@@ -256,7 +253,7 @@ class Observations<T> {
       ) {
         // [LAW:single-enforcer] The window used longest ago goes first.
         putNewest(this.recent, key, observed.value.value);
-        evictedPast(this.recent, TRANSCRIPT_FS_CONCURRENCY);
+        evictedPast(this.recent, OBSERVATIONS_KEPT);
       }
       return { observed, originalPath: path };
     });
@@ -284,15 +281,18 @@ export type ParsedWindow = Omit<WholeLines, "lines"> & {
   readonly bytes: number;
 } & ParsedLines;
 
-// [LAW:nothing-unseen] What the daemon's forward reads have asked of the
-// parser since it started: `reads` windows read, `parsed` of them parsed
-// (the rest were another read's parse), `failed` parses, and `waiting` reads
-// waiting on or in a parse now. daemon-stats reports it as
-// `transcriptParses`.
+// [LAW:nothing-unseen] What the daemon's forward reads have cost since it
+// started: `reads` windows asked for, `shared` of them answered by another
+// read (one kept, or one in flight), and of the rest, those `parsed` and
+// those `unread` (absent, or failed to read before a parse); `parseFailed`
+// of the parses, and `waiting` reads on or in a parse now. daemon-stats
+// reports it as `transcriptParses`.
 export interface TranscriptParses {
   readonly reads: number;
+  readonly shared: number;
   readonly parsed: number;
-  readonly failed: number;
+  readonly unread: number;
+  readonly parseFailed: number;
   readonly waiting: number;
 }
 
@@ -301,157 +301,81 @@ export interface TranscriptParses {
 // this bounds them, while one window parses and the next ones are read.
 const PARSES_IN_FLIGHT = 4;
 
-// The windows kept after their parse, for a fold of the same bytes that
-// reads them a little later than the fold that read them first.
-const WINDOWS_KEPT = TRANSCRIPT_FS_CONCURRENCY;
-
-// What a read from `prior` up to `until` reads of the file as `stat` saw it:
-// the range, and the stat the fold that reads it records.
-interface WindowPlan {
-  readonly key: string;
-  readonly start: number;
-  readonly end: number;
-  readonly ino: number;
-  readonly size: number;
-  readonly stamp: string;
-  readonly reset: boolean;
-}
-
-// [LAW:one-source-of-truth] A window is named by what its bytes are: the file
-// (device and inode) and the range it reads. A transcript is append-only
-// under one inode, the premise every fold's cursor rests on, so the bytes of
-// a range never change, whatever the file's size when another fold reads
-// them. A window that the window size cuts holds the same lines for every
-// end past it, so its name has no end; any other window names its end.
-function planOf(
-  stat: BigIntStats,
-  prior: { offset: number; ino: number } | undefined,
-  until: number | undefined,
-): WindowPlan {
-  const size = Number(stat.size);
-  const ino = Number(stat.ino);
-  // The same reset readWholeLines decides, from the same stat fields.
-  const reset =
-    prior !== undefined && (ino !== prior.ino || size < prior.offset);
-  const start = reset || prior === undefined ? 0 : prior.offset;
-  const end = reset || until === undefined ? size : Math.min(size, until);
-  const span = end - start > FOLD_WINDOW_BYTES ? "window" : `to ${end}`;
-  return {
-    key: `${stat.dev}:${ino} from ${start} ${span}`,
-    start,
-    end,
-    ino,
-    size,
-    stamp: transcriptVersion(stat),
-    reset,
-  };
-}
-
-// Whether a read made for `plan` read the plan's range: the planned file,
-// not reset under the read, and still reaching the planned end. A read the
-// file changed under (replaced, truncated) did not.
-function readAsPlanned(window: ParsedWindow, plan: WindowPlan): boolean {
-  return !window.reset && window.size >= plan.end;
-}
-
-// Whether a read made for `made` is the window `plan` names too: one read as
-// planned, and cut by the window size or by the same end. A long line runs
-// past the window to its newline, so only a plan with the same end has it.
-function answers(
-  window: ParsedWindow,
-  made: WindowPlan,
-  plan: WindowPlan,
-): boolean {
-  return (
-    readAsPlanned(window, made) &&
-    (window.longLine === 0 || made.end === plan.end)
-  );
-}
-
-// [LAW:one-source-of-truth] The daemon's forward reads of transcripts. A
-// window is read and parsed once while its read is in flight or among the
-// last ones kept, for every fold that reads the same bytes: the folds of one
-// session's transcript (its usage, context, metrics and activity) start
-// together at the same cursor, so each of their windows joins the read the
-// first of them started, whatever the file grew to in between; a sidechain's
-// ownership check and its fold read the same first window. A window is
-// parsed by the daemon's parser, off the host's event loop in the daemon's
-// process.
+// [LAW:one-source-of-truth] The daemon's forward reads of transcripts, each
+// named by the file version it reads. A fold's first read reads the file as
+// a stat finds it; every later read reads up to the size of the version the
+// first one saw, so it is named by that version, however the file has grown
+// since. The folds of one session's transcript (its usage, context, metrics
+// and activity) start together, so they share their first read and from it
+// every later one. A window is parsed by the daemon's parser, off the host's
+// event loop in the daemon's process.
 export class TranscriptWindows {
-  private readonly pending = new SingleFlight();
-  private readonly kept = new Map<string, ParsedWindow>();
+  private readonly observed = new Observations<ParsedWindow>();
   private readonly parses = new Limiter(PARSES_IN_FLIGHT);
-  private readonly counts = { reads: 0, parsed: 0, failed: 0, waiting: 0 };
+  private readonly counts = {
+    reads: 0,
+    own: 0,
+    parsed: 0,
+    unread: 0,
+    parseFailed: 0,
+    waiting: 0,
+  };
 
   constructor(private readonly parser: TranscriptParser) {}
 
   stats(): TranscriptParses {
-    return { ...this.counts };
+    const { own, ...counts } = this.counts;
+    return { ...counts, shared: counts.reads - own };
   }
 
-  // The whole lines from `prior.offset` (the start when `prior` is undefined)
-  // up to `until`, as readAppended reads them, parsed. Each caller gets the
-  // stat it planned from, so the size and stamp its fold records are its own
-  // observation of the file, never an older read's.
-  async read(
+  // The whole lines from `from.offset` (the start when `from` is undefined)
+  // up to `end.size` (the end of the file when `end` is undefined), as
+  // readAppended reads them, parsed.
+  read(
     path: string,
-    prior: { offset: number; ino: number } | undefined,
-    until: number | undefined,
+    from: { offset: number; ino: number } | undefined,
+    end: { readonly size: number; readonly stamp: string } | undefined,
   ): Promise<Outcome<ParsedWindow>> {
     this.counts.reads++;
-    const stat = fileStat(path);
-    if (stat === null) return this.parsed(path, prior, until);
-    const plan = planOf(stat, prior, until);
-    const kept = this.kept.get(plan.key);
-    if (kept !== undefined) {
-      putNewest(this.kept, plan.key, kept);
-      return ok(asPlanned(kept, plan));
-    }
-    const shared = await this.pending.run(plan.key, async () => {
-      const read = await this.parsed(
-        path,
-        { offset: plan.start, ino: plan.ino },
-        plan.end,
-      );
-      // [LAW:single-enforcer] Kept only when it answers every plan of its
-      // name, which a long line does not; the window used longest ago goes
-      // first.
-      if (
-        read.kind === "ok" &&
-        readAsPlanned(read.value, plan) &&
-        read.value.longLine === 0
-      ) {
-        putNewest(this.kept, plan.key, read.value);
-        evictedPast(this.kept, WINDOWS_KEPT);
-      }
-      return { read, made: plan };
-    });
-    const { read, made } = shared;
-    if (read.kind !== "ok") return read;
-    // A read that is no window of this caller's plan is read again by it.
-    return answers(read.value, made, plan)
-      ? ok(asPlanned(read.value, plan))
-      : this.parsed(path, prior, until);
+    return this.observed.read(
+      path,
+      end?.stamp ?? statStamp(path),
+      JSON.stringify(from),
+      async () => {
+        const read = await this.parsed(path, from, end?.size);
+        if (read.kind !== "ok") return read;
+        const window = read.value;
+        // A read up to `end` is of the version `end` names, unless the file
+        // was replaced or truncated under it, when it read the file anew.
+        const stamp =
+          end === undefined || window.reset ? window.stamp : end.stamp;
+        return ok({ value: window, stamp, bytes: window.bytes });
+      },
+    );
   }
 
   private parsed(
     path: string,
-    prior: { offset: number; ino: number } | undefined,
+    from: { offset: number; ino: number } | undefined,
     until: number | undefined,
   ): Promise<Outcome<ParsedWindow>> {
+    this.counts.own++;
     this.counts.waiting++;
     return this.parses
       .run(async () => {
-        const read = await readAppended(path, prior, until);
-        if (read.kind !== "ok") return read;
+        const read = await readAppended(path, from, until);
+        if (read.kind !== "ok") {
+          this.counts.unread++;
+          return read;
+        }
         // The lent window goes back before the parse: the parser takes a copy
-        // it owns, by transfer.
+        // it owns.
         const { info, bytes } = copied(read.value);
         const size = bytes.byteLength;
         this.counts.parsed++;
         const parsed = await this.parser.parse(bytes);
         if (parsed.kind !== "ok") {
-          this.counts.failed++;
+          this.counts.parseFailed++;
           return parsed;
         }
         return ok({ ...info, bytes: size, ...parsed.value });
@@ -460,18 +384,6 @@ export class TranscriptWindows {
         this.counts.waiting--;
       });
   }
-}
-
-// A kept or joined window as the caller that planned `plan` reads it: the
-// window's lines, with the caller's own stat and reset.
-function asPlanned(window: ParsedWindow, plan: WindowPlan): ParsedWindow {
-  return {
-    ...window,
-    size: plan.size,
-    stamp: plan.stamp,
-    ino: plan.ino,
-    reset: plan.reset,
-  };
 }
 
 function copied(lent: AppendedLines): {
@@ -487,7 +399,7 @@ export function readTailText(
   path: string,
   maxBytes: number,
 ): Promise<Outcome<TailText>> {
-  return tails.read(path, String(maxBytes), async () => {
+  return tails.read(path, statStamp(path), String(maxBytes), async () => {
     const read = await readTail(path, maxBytes);
     if (read.kind !== "ok") return read;
     const { stamp, fromStart, buf } = read.value;

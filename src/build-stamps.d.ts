@@ -14,4 +14,4 @@ declare const __SOURCE_DIGEST__: string;
 // plugin, so a worker loads the line parse and nothing else of the bundle.
 // Absent when the code runs untranspiled; the one reader
 // (src/daemon/parse-worker-script.ts) then has the worker load its source.
-declare const __PARSE_WORKER__: string;
+declare const __PARSE_WORKER__: string | undefined;

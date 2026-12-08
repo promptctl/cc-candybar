@@ -37,10 +37,19 @@ type End =
 const CLOSED: End = { kind: "closed" };
 const CLOSED_REASON = "transcript parse: the daemon has closed";
 
-// One worker and the parses posted to it that it has not answered.
+// A parse posted to a worker: its window, kept until the parse is answered
+// so a worker that ends before reaching it can be handed it again, and the
+// caller's settle.
+interface Posted {
+  readonly bytes: ArrayBuffer;
+  readonly settle: (parsed: Parsed) => void;
+}
+
+// One worker and the parses posted to it that it has not answered, in the
+// order it answers them.
 interface Live {
   readonly worker: Worker;
-  readonly pending: Map<number, (parsed: Parsed) => void>;
+  readonly pending: Map<number, Posted>;
 }
 
 export function workerParserPort(
@@ -68,24 +77,7 @@ class WorkerParser implements TranscriptParser {
   ) {}
 
   parse(bytes: ArrayBuffer): Promise<Parsed> {
-    return new Promise((settle) => {
-      // [LAW:no-ambient-temporal-coupling] After the daemon's close nothing
-      // starts, a worker included.
-      if (this.closed) return settle(failed(CLOSED_REASON, "parse"));
-      // [LAW:no-silent-failure] A worker that cannot start, or a window it
-      // cannot be posted, fails this parse with why, as a fold's parse.
-      try {
-        const live = (this.live ??= this.start());
-        const id = this.nextId++;
-        live.worker.postMessage({ id, bytes } satisfies ParseRequest, [bytes]);
-        // The reply comes on a later turn, so it finds its parse here.
-        live.pending.set(id, settle);
-      } catch (thrown) {
-        settle(
-          failed(`transcript parse not posted: ${messageOf(thrown)}`, "parse"),
-        );
-      }
-    });
+    return new Promise((settle) => this.post({ bytes, settle }));
   }
 
   async close(): Promise<void> {
@@ -94,6 +86,29 @@ class WorkerParser implements TranscriptParser {
     if (live === null) return;
     this.ended(live, CLOSED);
     await live.worker.terminate();
+  }
+
+  private post(posted: Posted): void {
+    // [LAW:no-ambient-temporal-coupling] After the daemon's close nothing
+    // starts, a worker included.
+    if (this.closed) return posted.settle(failed(CLOSED_REASON, "parse"));
+    // [LAW:no-silent-failure] A worker that cannot start, or a window it
+    // cannot be posted, fails this parse with why, as a fold's parse.
+    try {
+      const live = (this.live ??= this.start());
+      const id = this.nextId++;
+      // Copied, not transferred: the window stays here until it is answered.
+      live.worker.postMessage({
+        id,
+        bytes: posted.bytes,
+      } satisfies ParseRequest);
+      // The reply comes on a later turn, so it finds its parse here.
+      live.pending.set(id, posted);
+    } catch (thrown) {
+      posted.settle(
+        failed(`transcript parse not posted: ${messageOf(thrown)}`, "parse"),
+      );
+    }
   }
 
   private start(): Live {
@@ -107,14 +122,14 @@ class WorkerParser implements TranscriptParser {
     const failedWith = (reason: string) =>
       this.ended(live, { kind: "failed", reason });
     worker.on("message", (reply: ParseReply) => {
-      // A reply can trail the worker's end, which already failed its parse.
-      const settle = live.pending.get(reply.id);
+      // A reply can trail the worker's end, which already settled its parse.
+      const posted = live.pending.get(reply.id);
       live.pending.delete(reply.id);
-      settle?.(ok(reply.parsed));
+      posted?.settle(ok(reply.parsed));
     });
     // [LAW:no-silent-failure] An error with no listener would end the daemon;
-    // here it ends the worker (an uncaught one already has), failing what it
-    // held, and the next parse starts another.
+    // here it ends the worker (an uncaught one already has), failing the
+    // parse it was on, and the next parse starts another.
     worker.on("error", (error) => {
       failedWith(`transcript parse worker failed: ${error.message}`);
     });
@@ -139,18 +154,35 @@ class WorkerParser implements TranscriptParser {
   }
 
   // [LAW:single-enforcer] The one end of a worker: it stops being the live
-  // one, and every parse it had not answered fails with why. The close is
-  // the ordinary end, so it is info; any other end is a warning.
+  // one, and the parses it had not answered are settled. A close fails them
+  // all, as the daemon's ordinary end. A failure is the window the worker was
+  // on, the oldest unanswered, since it answers in order: that parse fails
+  // with why, and the windows behind it go to the next worker, so a window
+  // that ends a worker fails only its own fold.
   private ended(live: Live, end: End): void {
     if (this.live !== live) return;
     this.live = null;
-    const reason = end.kind === "closed" ? CLOSED_REASON : end.reason;
-    const unanswered = [...live.pending.values()];
+    const [first, ...behind] = live.pending.values();
     live.pending.clear();
-    for (const settle of unanswered) settle(failed(reason, "parse"));
-    this.log(
-      end.kind === "closed" ? "info" : "warn",
-      `${reason}; parses failed=${unanswered.length}`,
-    );
+    switch (end.kind) {
+      case "closed": {
+        const unanswered = first === undefined ? [] : [first, ...behind];
+        for (const { settle } of unanswered)
+          settle(failed(CLOSED_REASON, "parse"));
+        this.log(
+          "info",
+          `${CLOSED_REASON}; parses failed=${unanswered.length}`,
+        );
+        return;
+      }
+      case "failed":
+        first?.settle(failed(end.reason, "parse"));
+        for (const posted of behind) this.post(posted);
+        this.log(
+          "warn",
+          `${end.reason}; parses failed=${first === undefined ? 0 : 1} reposted=${behind.length}`,
+        );
+        return;
+    }
   }
 }

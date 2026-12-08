@@ -64,24 +64,21 @@ describe("workerParserPort — the transcript parse on a thread of its own", () 
     });
   });
 
-  test("a worker that dies fails every parse it held, and the next parse starts another", async () => {
+  test("a worker that dies fails the window it died on, and the windows behind it parse on the next", async () => {
     const { parser, logged } = parserOver(EXITS_ON_MARK);
     const [marked, behind] = await Promise.all([
       parser.parse(bytesOf("!\n")),
       parser.parse(bytesOf("{}\n")),
     ]);
-    const died = {
+    expect(marked).toEqual({
       kind: "failed",
       failedAt: "parse",
       reason: "transcript parse worker exited with code 7",
-    };
-    expect([marked, behind]).toEqual([died, died]);
+    });
+    expect(behind.kind).toBe("ok");
     expect(logged).toContain(
-      "warn transcript parse worker exited with code 7; parses failed=2",
+      "warn transcript parse worker exited with code 7; parses failed=1 reposted=1",
     );
-
-    const next = await parser.parse(bytesOf("{}\n"));
-    expect(next.kind).toBe("ok");
     expect(
       logged.filter((line) =>
         line.startsWith("info transcript parse worker started"),
@@ -109,12 +106,13 @@ describe("workerParserPort — the transcript parse on a thread of its own", () 
     expect(parsed.kind === "ok" && parsed.value.lines).toBe(64);
   });
 
-  test("a buffer the parser already took fails its next parse instead of throwing", async () => {
+  test("a window that cannot be posted fails its parse instead of throwing", async () => {
     const { parser } = parserOver(
       parseWorkerScript(path.join(REPO, "src", "index.ts")),
     );
+    // A buffer detached by a transfer elsewhere cannot be copied to a worker.
     const bytes = bytesOf(text);
-    expect((await parser.parse(bytes)).kind).toBe("ok");
+    structuredClone(bytes, { transfer: [bytes] });
     expect(await parser.parse(bytes)).toEqual({
       kind: "failed",
       failedAt: "parse",

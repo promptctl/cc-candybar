@@ -33,6 +33,7 @@ import { HOST } from "../../scripts/lib/host";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { settledPrices } from "../helpers/prices";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
+import { transcriptWindows } from "../helpers/transcript-windows";
 
 const SID = sessionIdOf("windows-session");
 const at = new Date("2026-12-07T10:00:00.000Z");
@@ -146,7 +147,7 @@ describe("TranscriptWindows — each window parsed once for every fold of it", (
     }
   });
 
-  test("folds whose first reads saw the transcript at two sizes share its whole windows, and each ends at its own size", async () => {
+  test("folds that start together share every window, though the transcript grows between their reads", async () => {
     const t = join(dir, `${SID}.jsonl`);
     const padding = "x".repeat(4096);
     const lines: string[] = [];
@@ -157,7 +158,18 @@ describe("TranscriptWindows — each window parsed once for every fold of it", (
     const before = statSync(t).size;
 
     const counted = countingParser();
-    const windows = new TranscriptWindows(counted.parser);
+    // A session writing a line just before each later read of either fold,
+    // so each fold asks for its next window of a file that has grown since
+    // the other one asked.
+    let written = 0;
+    class Growing extends TranscriptWindows {
+      override read(...args: Parameters<TranscriptWindows["read"]>) {
+        if (args[2] !== undefined)
+          appendFileSync(t, response(mainChain, 10_000 + written++));
+        return super.read(...args);
+      }
+    }
+    const windows = new Growing(counted.parser);
     const fold = () =>
       foldAppended(
         windows,
@@ -166,27 +178,49 @@ describe("TranscriptWindows — each window parsed once for every fold of it", (
         0,
         (n, entries) => n + entries.length,
       );
-    // The first fold's first read is in flight when the session writes a
-    // line and the second fold starts.
-    const first = fold();
-    appendFileSync(t, response(mainChain, 9999));
-    const second = fold();
-    const [a, b] = await Promise.all([first, second]);
+    const [a, b] = await Promise.all([fold(), fold()]);
     if (a.kind !== "ok" || b.kind !== "ok") throw new Error("a fold failed");
 
-    // Every window both read once, and the last window, which ends where
-    // each fold's own first stat saw the file end, once for each.
-    expect(counted.parses()).toBe(windowCount + 1);
+    expect(counted.parses()).toBe(windowCount);
+    expect(b.value.folded).toEqual(a.value.folded);
+    // Both end where their shared first read saw the file end; what was
+    // written since is the next fold's.
     expect(a.value.folded.cursor.offset).toBe(before);
-    expect(b.value.folded.cursor.offset).toBe(statSync(t).size);
-    expect(b.value.folded.value).toBe(a.value.folded.value + 1);
-    expect(a.value.folded.cursor.stamp).not.toBe(b.value.folded.cursor.stamp);
     expect(windows.stats()).toEqual({
       reads: 2 * windowCount,
-      parsed: windowCount + 1,
-      failed: 0,
+      shared: windowCount,
+      parsed: windowCount,
+      unread: 0,
+      parseFailed: 0,
       waiting: 0,
     });
+  });
+
+  test("a long line still being written is read again once it is whole", async () => {
+    const t = join(dir, `${SID}.jsonl`);
+    const whole = response(mainChain, 0);
+    const long = response(mainChain, 1, "y".repeat(FOLD_WINDOW_BYTES + 10));
+    // The long line written but for its newline, then a second fold of the
+    // file once it is whole and another line follows it.
+    writeFileSync(t, whole + long.slice(0, -1));
+    const windows = transcriptWindows();
+    const count = (n: number, entries: readonly unknown[]) =>
+      n + entries.length;
+    const partial = await foldAppended(windows, t, undefined, 0, count);
+    if (partial.kind !== "ok") throw new Error("the first fold failed");
+    expect(partial.value.folded.value).toBe(1);
+
+    appendFileSync(t, "\n" + response(mainChain, 2));
+    const grown = await foldAppended(
+      windows,
+      t,
+      partial.value.folded,
+      0,
+      count,
+    );
+    if (grown.kind !== "ok") throw new Error("the second fold failed");
+    expect(grown.value.folded.value).toBe(3);
+    expect(grown.value.folded.cursor.offset).toBe(statSync(t).size);
   });
 
   test("a sidechain's ownership check and its fold share one parse", async () => {

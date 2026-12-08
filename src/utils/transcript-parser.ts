@@ -8,9 +8,8 @@ import type { DaemonLogger } from "./logger";
 import { parseLines, type ParsedLines } from "./transcript-window";
 
 export interface TranscriptParser {
-  // [LAW:types-are-the-program] The buffer is the parser's from the call on:
-  // a worker takes it by transfer, which detaches it, so the caller hands
-  // over a buffer of its own that nothing else views.
+  // The buffer is the parser's from the call on: a worker keeps it until its
+  // parse is answered, so the caller hands over a buffer of its own.
   parse(bytes: ArrayBuffer): Promise<Ok<ParsedLines> | Failed>;
   close(): Promise<void>;
 }

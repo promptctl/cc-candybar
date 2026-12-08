@@ -337,8 +337,8 @@ export interface Folded<S> {
 // `empty` when there is no prior), one window at a time: each window's
 // entries are folded by `step` and dropped before the next is read, so a fold
 // holds one window, never the file. A cold fold is the same path from offset
-// 0; a warm one costs O(bytes appended). The folds of one file that read a
-// window together share its read and parse (`windows`).
+// 0; a warm one costs O(bytes appended). The folds of one file that start
+// together share every window's read and parse (`windows`).
 //
 // The fold ends at the size the first window's stat saw — every later read
 // is capped there — so a file growing faster than it is read cannot hold it
@@ -364,7 +364,7 @@ export async function foldAppended<S>(
       folded === undefined
         ? undefined
         : { offset: folded.cursor.offset, ino: folded.cursor.ino },
-      end?.size,
+      end,
     );
     if (read.kind !== "ok") return read;
     // Destructured, so the fold does not hold the entries across the next

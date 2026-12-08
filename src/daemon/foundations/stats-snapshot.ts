@@ -153,8 +153,9 @@ export interface StatsSnapshot {
   // (brandon-unfiled-3248.bfnj).
   transcriptReads: TranscriptReads;
   // [LAW:nothing-unseen] What the forward reads asked of the parse worker:
-  // windows read, those parsed (the rest shared another read's parse), parses
-  // that failed, and reads waiting on a parse now.
+  // windows asked for, those another read answered, those parsed and those
+  // that ended before a parse, the parses that failed, and reads waiting on
+  // a parse now.
   transcriptParses: TranscriptParses;
   // Sessions the host's collector reads, and those whose retire is on its way
   // to the renderer: `sessions` climbing with no requests is a session the
