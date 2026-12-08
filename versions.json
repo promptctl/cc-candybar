@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1065",
+      "ref": "refs/pull/1065/merge",
+      "sha": "42965bf28bba5d22c3f38309e492e7f614d2b07d",
+      "timestamp": "2026-12-08T16:43:02.956Z",
+      "commits": [
+        {
+          "sha": "42965bf28bba5d22c3f38309e492e7f614d2b07d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:41:42-07:00",
+          "message": "Merge 125779dec0f4164e1bc2ac60a3eced02cca2d004 into 5d5c69a80ee2be53817aac7bc82ffbe90671d39d\n"
+        },
+        {
+          "sha": "125779dec0f4164e1bc2ac60a3eced02cca2d004",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:40:41-07:00",
+          "message": "refactor: carry typed window messages and renderer lines through WebKit\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1063",
       "ref": "refs/pull/1063/merge",
       "sha": "22bd786c17df9d85d4c78bdfeca6ba82746db356",
