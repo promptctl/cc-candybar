@@ -4,15 +4,22 @@
     {
       "version": "pr-1052",
       "ref": "refs/pull/1052/merge",
-      "sha": "e0f4997dfd448404d327dcb84a2578d34130830e",
-      "timestamp": "2026-12-08T03:07:00.038Z",
+      "sha": "870f0f6ce5f1e64b1ccfaff36faeeead2ba94fc4",
+      "timestamp": "2026-12-08T03:51:11.649Z",
       "commits": [
         {
-          "sha": "e0f4997dfd448404d327dcb84a2578d34130830e",
+          "sha": "870f0f6ce5f1e64b1ccfaff36faeeead2ba94fc4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:05:33-07:00",
-          "message": "Merge d0d815ff719e465dce49a01d9f44f70fecc431bb into be595ba6e243c8bd849300f1bb88e93974ab766b\n"
+          "timestamp": "2026-12-08T03:49:40Z",
+          "message": "Merge acfb3d38c88f656af1729688d75d5d6212f95d9f into be595ba6e243c8bd849300f1bb88e93974ab766b\n"
+        },
+        {
+          "sha": "acfb3d38c88f656af1729688d75d5d6212f95d9f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:49:22-07:00",
+          "message": "fix: a session's state is held by the renderer its requests go to\n\nLaw review pass 1 on the host-held session state.\n\n- One holder per session: the renderer the host routes its requests to.\n  Any other renderer an input names the session to (a link it drew before\n  the session moved, its own act finishing) is handed the files to answer\n  from, and its writes are refused in the log. A hold that moved with every\n  input bounced between renderers and dropped a running turn's writes.\n- Whether a continued session is new is the host's hold, whichever renderer\n  it is routed to.\n- A cold click's config lands where every offer does, and a cold click\n  discards an open edit handed in for another origin, as a context does.\n- The visits and edit files refuse what no renderer could write: a file\n  outside the pinned config, too many visits, a visit moving no key.\n- An open edit's own Back steps are owed to the host with the edit, and its\n  revision never repeats one the render cache saw.\n- Each turn says what its hand-offs brought (`handedState=`).\n- Profile vocabulary renamed to what it now is: session storage, a\n  renderer's stores, `DEFAULT_RENDERER_NAME`.\n"
         },
         {
           "sha": "d0d815ff719e465dce49a01d9f44f70fecc431bb",

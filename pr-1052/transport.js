@@ -13138,8 +13138,8 @@ var require_lib = __commonJS({
             while (pattern2.charCodeAt(j) === 42)
               j++;
             if (j === i + 1) {
-              const whole = atStart && (j === length || pattern2.charCodeAt(j) === 47);
-              out += guard2 + (whole ? "[^/]+" : STAR);
+              const whole2 = atStart && (j === length || pattern2.charCodeAt(j) === 47);
+              out += guard2 + (whole2 ? "[^/]+" : STAR);
               i = j;
               break;
             }
@@ -53565,7 +53565,7 @@ var RichText = class _RichText {
     const format = this._format.get();
     const { text: text6, offsetOf } = expandTabs(this._text.get(), this._tabSize);
     const clamp = (offset) => Math.max(0, Math.min(offsetOf(offset), text6.length));
-    const whole = { text: text6, spans: this._spans.get().map((span) => new Span(clamp(span.start), clamp(span.end), span.style)) };
+    const whole2 = { text: text6, spans: this._spans.get().map((span) => new Span(clamp(span.start), clamp(span.end), span.style)) };
     const maxWidth = cellCount(withBoundedWidth(options, this).maxWidth);
     const overflow = format.overflow ?? options.overflow ?? "fold";
     const noWrap = format.noWrap || (options.noWrap ?? false);
@@ -53577,7 +53577,7 @@ var RichText = class _RichText {
     const base = this.resolvedStyle(options);
     const stated = this._level();
     const rows = [];
-    for (const raw of divided(whole, lineRanges(text6))) {
+    for (const raw of divided(whole2, lineRanges(text6))) {
       const directed = stated !== void 0 || isBidi(raw.text);
       const line = directed ? without(raw, (character) => removes(order3, character)) : raw;
       const breaks = divideLine(line.text, wrapAt, { fold: overflow === "fold" });
@@ -55951,14 +55951,14 @@ function swell(shape, s, k) {
   return k * (l0 + (l1 - l0) * (1 - Math.cos(Math.PI * (p2 - t0) / (t1 - t0))) / 2);
 }
 function given(shape, s, k) {
-  const whole = lasts(shape, k);
+  const whole2 = lasts(shape, k);
   const area = (to2) => {
     let sum = 0;
     for (let i = 0; i < 24; i++)
       sum += swell(shape, (i + 0.5) / 24 * to2, k);
     return sum * to2;
   };
-  return area(Math.min(Math.max(s, 0), whole)) / area(whole);
+  return area(Math.min(Math.max(s, 0), whole2)) / area(whole2);
 }
 var FLASH = [[0.24, 1], [0.6, 0]];
 function pulse(curve, glow, z) {
@@ -59049,6 +59049,165 @@ init_globals();
 
 // src/daemon/foundations/stored-file.ts
 init_globals();
+
+// src/renderer-interface/wire-read.ts
+init_globals();
+var WireUnread = class extends Error {
+  constructor(path36, reason) {
+    super(
+      `${spelledPath(path36, (step4, i) => named(step4.key, i)) || "the line"}: ${reason}`
+    );
+    this.path = path36;
+    this.reason = reason;
+    this.name = "WireUnread";
+  }
+  path;
+  reason;
+  // Where the read failed in the type's own words: its declared fields, list
+  // indices, and a data key by position. A recording is shared to be
+  // replayed, and its keys can be private, so a replay says this and leaves
+  // the reason, which quotes what it found, to the line.
+  get where() {
+    return wherePath(this.path) || "the line";
+  }
+};
+var named = (name, i) => /^[A-Za-z_$][\w$]*$/.test(name) ? `${i === 0 ? "" : "."}${name}` : `[${JSON.stringify(name)}]`;
+var spelledPath = (path36, dataKey2) => path36.map(
+  (step4, i) => typeof step4 === "number" ? `[${step4}]` : typeof step4 === "string" ? named(step4, i) : dataKey2(step4, i)
+).join("");
+var wherePath = (path36) => spelledPath(path36, (step4) => `[key ${step4.position + 1}]`);
+var dataKey = (key, position) => ({
+  key,
+  position
+});
+var found = (value) => value === void 0 ? "nothing" : value === null ? "null" : Array.isArray(value) ? "a list" : typeof value === "object" ? "an object" : typeof value === "string" ? `string ${JSON.stringify(value)}`.slice(0, 80) : `${typeof value} ${String(value)}`;
+var unread = (reason) => {
+  throw new WireUnread([], reason);
+};
+var within = (thrown2, step4) => {
+  if (thrown2 instanceof WireUnread)
+    throw new WireUnread([step4, ...thrown2.path], thrown2.reason);
+  throw thrown2;
+};
+var readOr = (read3, value, refused2) => {
+  try {
+    return read3(value);
+  } catch (thrown2) {
+    if (!(thrown2 instanceof WireUnread)) throw thrown2;
+    return refused2(thrown2);
+  }
+};
+var jsonOf = (text6) => {
+  try {
+    return JSON.parse(text6);
+  } catch {
+    return unread(`is not JSON: ${text6.slice(0, 80)}`);
+  }
+};
+var lineOf = (read3) => (text6) => read3(jsonOf(text6));
+var string = (value) => typeof value === "string" ? value : unread(`expected a string, found ${found(value)}`);
+var number = (value) => typeof value === "number" && Number.isFinite(value) ? value : unread(`expected a finite number, found ${found(value)}`);
+var boolean = (value) => typeof value === "boolean" ? value : unread(`expected true or false, found ${found(value)}`);
+var literal = (expected) => (value) => value === expected ? expected : unread(`expected ${JSON.stringify(expected)}, found ${found(value)}`);
+var oneOf2 = (...expected) => (value) => expected.includes(value) ? value : unread(
+  `expected one of ${expected.map((e) => JSON.stringify(e)).join(", ")}, found ${found(value)}`
+);
+var objectOf = (value) => isPlainObject(value) ? value : unread(`expected an object, found ${found(value)}`);
+var closedFields = (value, declared) => {
+  const object3 = objectOf(value);
+  for (const key of Object.keys(object3))
+    if (!declared.has(key)) within(new WireUnread([], "no such field"), key);
+  return object3;
+};
+var openFields = (value) => objectOf(value);
+var field = (object3, key, read3) => {
+  if (!Object.hasOwn(object3, key))
+    return within(new WireUnread([], "missing"), key);
+  try {
+    return read3(object3[key]);
+  } catch (thrown2) {
+    return within(thrown2, key);
+  }
+};
+var unknownOf = (object3, tag2) => ({
+  named: field(object3, tag2, string),
+  [UNKNOWN]: tag2
+});
+var unknownFields = (object3, declared) => {
+  const [first2, ...more] = Object.keys(object3).filter(
+    (key) => !declared.has(key)
+  );
+  return first2 === void 0 ? {} : { [UNKNOWN_FIELDS]: [first2, ...more] };
+};
+var optional = (object3, key, read3) => object3[key] === void 0 ? {} : { [key]: field(object3, key, read3) };
+var absent = (object3, key) => object3[key] === void 0 ? {} : within(
+  new WireUnread([], `expected no value, found ${found(object3[key])}`),
+  key
+);
+var rest = (object3, declared, key, read3) => Object.fromEntries(
+  Object.entries(object3).flatMap(([raw, value], position) => {
+    if (declared.has(raw)) return [];
+    try {
+      return [[key(raw), read3(value)]];
+    } catch (thrown2) {
+      return within(thrown2, dataKey(raw, position));
+    }
+  })
+);
+var list = (value, read3) => {
+  if (!Array.isArray(value))
+    return unread(`expected a list, found ${found(value)}`);
+  const all2 = value;
+  return all2.map((_, i) => item(all2, i, read3));
+};
+var items = (value, least, most) => {
+  if (!Array.isArray(value))
+    return unread(`expected a list, found ${found(value)}`);
+  const all2 = value;
+  if (all2.length < least)
+    return unread(`expected at least ${least} items, found ${all2.length}`);
+  if (most !== null && all2.length > most)
+    return unread(`expected at most ${most} items, found ${all2.length}`);
+  return all2;
+};
+var item = (all2, index, read3) => {
+  try {
+    return read3(all2[index]);
+  } catch (thrown2) {
+    return within(thrown2, index);
+  }
+};
+var itemsFrom = (all2, start, read3) => all2.slice(start).map((_, i) => item(all2, start + i, read3));
+var tupleOf = (...all2) => all2;
+var tag = (value, key) => isPlainObject(value) ? value[key] : void 0;
+var unknownTag = (value, key) => {
+  const at = objectOf(value)[key];
+  return within(new WireUnread([], unknownAt(key, at)), key);
+};
+var head = (value) => {
+  if (!Array.isArray(value)) return void 0;
+  const all2 = value;
+  return all2[0];
+};
+var unknownHead = (value) => {
+  const at = items(value, 1, null)[0];
+  return within(new WireUnread([], unknownAt("first item", at)), 0);
+};
+var unknownAt = (what, at) => at === void 0 ? "missing" : `unknown ${what} ${JSON.stringify(at).slice(0, 80)}`;
+var firstOf = (...members) => (value) => {
+  const reasons = [];
+  for (const member of members) {
+    try {
+      return member(value);
+    } catch (thrown2) {
+      if (!(thrown2 instanceof WireUnread)) throw thrown2;
+      reasons.push(thrown2.message);
+    }
+  }
+  return unread(`matched none of its forms (${reasons.join("; ")})`);
+};
+
+// src/daemon/foundations/stored-file.ts
 var unreadText = (reason, where) => `could not be read: ${reason} \u2014 ${where}`;
 var readOrEmpty = (result, empty2) => result.kind === "ok" ? result.value : empty2;
 var kept = (value, dropped2 = []) => ({ kind: "ok", value: { value, dropped: dropped2 } });
@@ -59063,6 +59222,18 @@ function documentOf(text6, parse3) {
     };
   }
   return parse3(doc);
+}
+function wireKind(name, file, read3, checked) {
+  return {
+    name,
+    file,
+    record: (value) => value,
+    parse: (value) => readOr(
+      (raw) => checked(read3(raw)),
+      value,
+      (unread3) => ({ kind: "failed", reason: unread3.message })
+    )
+  };
 }
 var LANDED = { ok: true };
 var Landings = class {
@@ -60280,7 +60451,7 @@ function parseSessionPicks(value) {
 }
 function retiredBecause(key, value) {
   if (isEditModeKey(key))
-    return "edit mode's keys are held by the session's open edit";
+    return "edit mode's keys are an open edit's, never the session's picks";
   if (key === "candybar.tab" && value === "layout" || key === "menus._candybarZ00002epickers" && (value === "toggles" || value === "renderer"))
     return `the "${value}" settings menu was retired and now starts closed`;
   if (isRetiredSwitch(key))
@@ -60306,163 +60477,6 @@ function withoutRetiredKeys(picks) {
     reason: `holds only picks this build reads nothing of: ${dropped2.map(({ part, why }) => `${part} (${why})`).join(", ")}`
   } : kept(Object.fromEntries(held), dropped2);
 }
-
-// src/renderer-interface/wire-read.ts
-init_globals();
-var WireUnread = class extends Error {
-  constructor(path36, reason) {
-    super(
-      `${spelledPath(path36, (step4, i) => named(step4.key, i)) || "the line"}: ${reason}`
-    );
-    this.path = path36;
-    this.reason = reason;
-    this.name = "WireUnread";
-  }
-  path;
-  reason;
-  // Where the read failed in the type's own words: its declared fields, list
-  // indices, and a data key by position. A recording is shared to be
-  // replayed, and its keys can be private, so a replay says this and leaves
-  // the reason, which quotes what it found, to the line.
-  get where() {
-    return wherePath(this.path) || "the line";
-  }
-};
-var named = (name, i) => /^[A-Za-z_$][\w$]*$/.test(name) ? `${i === 0 ? "" : "."}${name}` : `[${JSON.stringify(name)}]`;
-var spelledPath = (path36, dataKey2) => path36.map(
-  (step4, i) => typeof step4 === "number" ? `[${step4}]` : typeof step4 === "string" ? named(step4, i) : dataKey2(step4, i)
-).join("");
-var wherePath = (path36) => spelledPath(path36, (step4) => `[key ${step4.position + 1}]`);
-var dataKey = (key, position) => ({
-  key,
-  position
-});
-var found = (value) => value === void 0 ? "nothing" : value === null ? "null" : Array.isArray(value) ? "a list" : typeof value === "object" ? "an object" : typeof value === "string" ? `string ${JSON.stringify(value)}`.slice(0, 80) : `${typeof value} ${String(value)}`;
-var unread = (reason) => {
-  throw new WireUnread([], reason);
-};
-var within = (thrown2, step4) => {
-  if (thrown2 instanceof WireUnread)
-    throw new WireUnread([step4, ...thrown2.path], thrown2.reason);
-  throw thrown2;
-};
-var readOr = (read3, value, refused2) => {
-  try {
-    return read3(value);
-  } catch (thrown2) {
-    if (!(thrown2 instanceof WireUnread)) throw thrown2;
-    return refused2(thrown2);
-  }
-};
-var jsonOf = (text6) => {
-  try {
-    return JSON.parse(text6);
-  } catch {
-    return unread(`is not JSON: ${text6.slice(0, 80)}`);
-  }
-};
-var lineOf = (read3) => (text6) => read3(jsonOf(text6));
-var string = (value) => typeof value === "string" ? value : unread(`expected a string, found ${found(value)}`);
-var number = (value) => typeof value === "number" && Number.isFinite(value) ? value : unread(`expected a finite number, found ${found(value)}`);
-var boolean = (value) => typeof value === "boolean" ? value : unread(`expected true or false, found ${found(value)}`);
-var literal = (expected) => (value) => value === expected ? expected : unread(`expected ${JSON.stringify(expected)}, found ${found(value)}`);
-var oneOf2 = (...expected) => (value) => expected.includes(value) ? value : unread(
-  `expected one of ${expected.map((e) => JSON.stringify(e)).join(", ")}, found ${found(value)}`
-);
-var objectOf = (value) => isPlainObject(value) ? value : unread(`expected an object, found ${found(value)}`);
-var closedFields = (value, declared) => {
-  const object3 = objectOf(value);
-  for (const key of Object.keys(object3))
-    if (!declared.has(key)) within(new WireUnread([], "no such field"), key);
-  return object3;
-};
-var openFields = (value) => objectOf(value);
-var field = (object3, key, read3) => {
-  if (!Object.hasOwn(object3, key))
-    return within(new WireUnread([], "missing"), key);
-  try {
-    return read3(object3[key]);
-  } catch (thrown2) {
-    return within(thrown2, key);
-  }
-};
-var unknownOf = (object3, tag2) => ({
-  named: field(object3, tag2, string),
-  [UNKNOWN]: tag2
-});
-var unknownFields = (object3, declared) => {
-  const [first2, ...more] = Object.keys(object3).filter(
-    (key) => !declared.has(key)
-  );
-  return first2 === void 0 ? {} : { [UNKNOWN_FIELDS]: [first2, ...more] };
-};
-var optional = (object3, key, read3) => object3[key] === void 0 ? {} : { [key]: field(object3, key, read3) };
-var absent = (object3, key) => object3[key] === void 0 ? {} : within(
-  new WireUnread([], `expected no value, found ${found(object3[key])}`),
-  key
-);
-var rest = (object3, declared, key, read3) => Object.fromEntries(
-  Object.entries(object3).flatMap(([raw, value], position) => {
-    if (declared.has(raw)) return [];
-    try {
-      return [[key(raw), read3(value)]];
-    } catch (thrown2) {
-      return within(thrown2, dataKey(raw, position));
-    }
-  })
-);
-var list = (value, read3) => {
-  if (!Array.isArray(value))
-    return unread(`expected a list, found ${found(value)}`);
-  const all2 = value;
-  return all2.map((_, i) => item(all2, i, read3));
-};
-var items = (value, least, most) => {
-  if (!Array.isArray(value))
-    return unread(`expected a list, found ${found(value)}`);
-  const all2 = value;
-  if (all2.length < least)
-    return unread(`expected at least ${least} items, found ${all2.length}`);
-  if (most !== null && all2.length > most)
-    return unread(`expected at most ${most} items, found ${all2.length}`);
-  return all2;
-};
-var item = (all2, index, read3) => {
-  try {
-    return read3(all2[index]);
-  } catch (thrown2) {
-    return within(thrown2, index);
-  }
-};
-var itemsFrom = (all2, start, read3) => all2.slice(start).map((_, i) => item(all2, start + i, read3));
-var tupleOf = (...all2) => all2;
-var tag = (value, key) => isPlainObject(value) ? value[key] : void 0;
-var unknownTag = (value, key) => {
-  const at = objectOf(value)[key];
-  return within(new WireUnread([], unknownAt(key, at)), key);
-};
-var head = (value) => {
-  if (!Array.isArray(value)) return void 0;
-  const all2 = value;
-  return all2[0];
-};
-var unknownHead = (value) => {
-  const at = items(value, 1, null)[0];
-  return within(new WireUnread([], unknownAt("first item", at)), 0);
-};
-var unknownAt = (what, at) => at === void 0 ? "missing" : `unknown ${what} ${JSON.stringify(at).slice(0, 80)}`;
-var firstOf = (...members) => (value) => {
-  const reasons = [];
-  for (const member of members) {
-    try {
-      return member(value);
-    } catch (thrown2) {
-      if (!(thrown2 instanceof WireUnread)) throw thrown2;
-      reasons.push(thrown2.message);
-    }
-  }
-  return unread(`matched none of its forms (${reasons.join("; ")})`);
-};
 
 // src/renderer-interface/wire-brands.ts
 var counted = (value) => {
@@ -78130,10 +78144,10 @@ function formatDurationNs(ns) {
   return negative ? `-${out}` : out;
 }
 function fmtSubUnit(abs, unit, fracDigits, suffix) {
-  const whole = Math.floor(abs / unit);
+  const whole2 = Math.floor(abs / unit);
   const frac = Math.round(abs % unit);
-  if (frac === 0) return `${whole}${suffix}`;
-  return `${whole}.${String(frac).padStart(fracDigits, "0").replace(/0+$/, "")}${suffix}`;
+  if (frac === 0) return `${whole2}${suffix}`;
+  return `${whole2}.${String(frac).padStart(fracDigits, "0").replace(/0+$/, "")}${suffix}`;
 }
 function fmtGeqSecond(abs) {
   const h = Math.floor(abs / NS_PER.h);
@@ -98536,14 +98550,14 @@ function diffChanges(before, after) {
     return [{ op: "insert", at: [], text: after, precedes: null }];
   const read3 = { kind: "file", text: before };
   if (after === null) return [{ op: "remove", at: [], read: read3, precedes: null }];
-  const whole = [
+  const whole2 = [
     { op: "replace", at: [], text: after, read: read3 }
   ];
   const was = parse2(before);
   const will = parse2(after);
-  if (was.kind !== "document" || will.kind !== "document") return whole;
+  if (was.kind !== "document" || will.kind !== "document") return whole2;
   const members = diffNode([], before, was.root, after, will.root);
-  return reversibly(before, members) === after ? members : whole;
+  return reversibly(before, members) === after ? members : whole2;
 }
 function reversibly(text6, changes) {
   const forward3 = applyChanges(text6, changes);
@@ -98554,7 +98568,7 @@ function reversibly(text6, changes) {
 function diffNode(at, beforeText, was, afterText, will) {
   const written2 = textOf(afterText, will);
   if (textOf(beforeText, was) === written2) return [];
-  const whole = at.length === 0 ? [
+  const whole2 = at.length === 0 ? [
     {
       op: "replace",
       at,
@@ -98569,9 +98583,9 @@ function diffNode(at, beforeText, was, afterText, will) {
       read: heldOf(beforeText, was)
     }
   ];
-  if (was.kind !== "object" || will.kind !== "object") return whole;
+  if (was.kind !== "object" || will.kind !== "object") return whole2;
   const members = diffMembers(at, beforeText, was, afterText, will);
-  return rebuilds(beforeText, members, at, written2) ? members : whole;
+  return rebuilds(beforeText, members, at, written2) ? members : whole2;
 }
 function rebuilds(text6, changes, at, written2) {
   const result = reversibly(text6, changes);
@@ -98836,24 +98850,36 @@ var ConfigWrites = class {
 // src/renderer/navigation-history.ts
 init_globals();
 
-// src/renderer/stored-moves.ts
+// src/renderer-interface/navigation-storage.ts
 init_globals();
-var StoredMoves = class {
-  moved = /* @__PURE__ */ new Set();
-  put(session) {
-    this.moved.delete(session);
-    this.moved.add(session);
-  }
-  // Nothing is owed of a session the host removed.
-  forget(session) {
-    this.moved.delete(session);
-  }
-  drain(write) {
-    const writes2 = [...this.moved].map((session) => write(session));
-    this.moved.clear();
-    return writes2;
-  }
-};
+var MAX_VISITS = 20;
+function storedNavigation(navigation) {
+  const { visits, cursor } = navigation;
+  if (visits.length === 0) return { kind: "failed", reason: "holds no visit" };
+  if (visits.length > MAX_VISITS)
+    return {
+      kind: "failed",
+      reason: `holds ${visits.length} visits, more than the ${MAX_VISITS} kept`
+    };
+  if (!(Number.isInteger(cursor) && cursor >= 0 && cursor <= visits.length))
+    return {
+      kind: "failed",
+      reason: `its cursor ${cursor} stands outside its ${visits.length} visits`
+    };
+  const unread3 = visits.findIndex((visit) => visitProblem(visit) !== null);
+  return unread3 === -1 ? { kind: "ok", value: navigation } : {
+    kind: "failed",
+    reason: `visit ${unread3} ${visitProblem(visits[unread3])}`
+  };
+}
+function visitProblem({ from, to: to2 }) {
+  const left = new Map(from.map(({ key, value }) => [key, value]));
+  const reached = new Map(to2.map(({ key, value }) => [key, value]));
+  if (left.size !== from.length || reached.size !== to2.length)
+    return "names a key twice";
+  const moved2 = left.size !== reached.size || [...left].some(([key, value]) => reached.get(key) !== value);
+  return moved2 ? null : "moves no key";
+}
 
 // src/renderer/navigation-history.ts
 function followedBy(timeline, visit) {
@@ -98864,7 +98890,6 @@ function followedBy(timeline, visit) {
   return { visits, cursor: visits.length };
 }
 var EMPTY = { visits: [], cursor: 0 };
-var MAX_VISITS = 20;
 var storedView = ({ values: values2 }) => [...values2].map(([key, value]) => ({ key, value }));
 var viewOf = (values2) => ({
   values: new Map(values2.map(({ key, value }) => [key, value]))
@@ -98930,10 +98955,16 @@ function previous(timeline, current, context) {
   return { destination, depth, invalid };
 }
 var NavigationHistory = class {
+  // [LAW:one-source-of-truth] Where a session whose visits moved is owed to
+  // the host: the session's own store, or the open edit that holds these
+  // visits, whose whole value carries them.
+  constructor(moved2) {
+    this.moved = moved2;
+  }
+  moved;
   timelines = observable.map(void 0, {
     deep: false
   });
-  moved = new StoredMoves();
   // [LAW:one-source-of-truth] A session's visits as the host hands them in,
   // which replace whatever was held of it.
   take(sessionId2, stored) {
@@ -99060,6 +99091,25 @@ var NavigationHistory = class {
   }
 };
 
+// src/renderer/stored-moves.ts
+init_globals();
+var StoredMoves = class {
+  moved = /* @__PURE__ */ new Set();
+  put(session) {
+    this.moved.delete(session);
+    this.moved.add(session);
+  }
+  // Nothing is owed of a session the host removed.
+  forget(session) {
+    this.moved.delete(session);
+  }
+  drain(write) {
+    const writes2 = [...this.moved].map((session) => write(session));
+    this.moved.clear();
+    return writes2;
+  }
+};
+
 // src/renderer/settings-history.ts
 init_globals();
 
@@ -99163,14 +99213,14 @@ function sessionConfigWith(config, settings) {
   });
   const gone = [...config.picks.keys()].filter((key) => !settings.has(key));
   if (set2.length === 0 && gone.length === 0) return config.text;
-  const whole = () => Object.fromEntries(
+  const whole2 = () => Object.fromEntries(
     [...settings].map(([key, pick2]) => [
       fieldOf(key),
       fileValueOf(key, pick2)
     ])
   );
   if (config.text === null)
-    return settings.size === 0 ? null : `${json5Text({ globals: whole() })}
+    return settings.size === 0 ? null : `${json5Text({ globals: whole2() })}
 `;
   const globals = nodeAt(parseDocument(config.text), ["globals"]);
   const read3 = (key) => {
@@ -99181,7 +99231,7 @@ function sessionConfigWith(config, settings) {
     {
       op: "insert",
       at: ["globals"],
-      text: json5Text(whole()),
+      text: json5Text(whole2()),
       precedes: null
     }
   ] : [
@@ -99909,7 +99959,7 @@ var EditDraft = class {
   // keeps it: an edit opening is one with only its first writes, and one a
   // renderer takes up is one as its last renderer left it. `latest` is the
   // config the host offers now, which every later offer replaces.
-  constructor(session, stored, latest, committed, sessions) {
+  constructor(session, stored, latest, committed, sessions, owed) {
     this.session = session;
     this.committed = committed;
     this.origin = stored.origin;
@@ -99918,6 +99968,7 @@ var EditDraft = class {
     this.files = new Map(stored.files.map(({ path: path36, text: text6 }) => [path36, text6]));
     this.history = new SettingsHistory(sessions);
     this.history.take(session, stored.history);
+    this.navigation = new NavigationHistory(owed);
     this.navigation.take(session, stored.navigation);
     this.latest = latest;
     this.#revision = this.previewed();
@@ -99929,7 +99980,8 @@ var EditDraft = class {
   writes;
   files;
   history;
-  navigation = new NavigationHistory();
+  // Its visits are owed to the host as the edit's own: they drain with it.
+  navigation;
   origin;
   base;
   latest;
@@ -100103,6 +100155,10 @@ var EditTransactions = class {
   });
   // The sessions whose edit the host has not been told of.
   owed = new StoredMoves();
+  // [LAW:one-source-of-truth] Every edit change's revision, from one count
+  // that never goes back, as the committed store's does: a session let go of
+  // and handed again never repeats a view revision the render cache saw.
+  head = 0;
   // [LAW:one-source-of-truth] The session's state as every reader and every
   // writer outside a click's journal sees it: its open edit's, else the
   // store's, through the one router. An edit-mode key written with no edit
@@ -100153,12 +100209,12 @@ var EditTransactions = class {
     this.update(sid, this.drafted(sid, stored, snapshot));
   }
   // [LAW:one-source-of-truth] A session's open edit as the host hands it
-  // in, which replaces whatever was held of it. `latestOf` is the config
-  // the renderer holds for the edit's origin, or null for one not offered
-  // yet: the edit previews over what it pinned until the offer reaches it.
-  take(sid, stored, latestOf2) {
-    const draft = stored === null ? null : this.drafted(sid, stored, latestOf2(stored.origin) ?? stored.base);
-    const revision2 = (this.entries.get(sid)?.revision ?? 0) + 1;
+  // in, which replaces whatever was held of it. `offered` is the config the
+  // renderer holds for the edit's origin, or null for one not offered yet:
+  // the edit previews over what it pinned until the offer reaches it.
+  take(sid, stored, offered) {
+    const draft = stored === null ? null : this.drafted(sid, stored, offered ?? stored.base);
+    const revision2 = ++this.head;
     runInAction(() => this.entries.set(sid, { draft, revision: revision2 }));
   }
   // What the host has not yet been told: each session whose edit moved, as
@@ -100196,11 +100252,18 @@ var EditTransactions = class {
     runInAction(() => this.entries.delete(sid));
   }
   drafted(sid, stored, latest) {
-    return new EditDraft(sid, stored, latest, this.committed, this.view);
+    return new EditDraft(
+      sid,
+      stored,
+      latest,
+      this.committed,
+      this.view,
+      this.owed
+    );
   }
   // Every change to a session's edit is one the host keeps.
   update(sid, draft) {
-    const revision2 = (this.entries.get(sid)?.revision ?? 0) + 1;
+    const revision2 = ++this.head;
     runInAction(() => this.entries.set(sid, { draft, revision: revision2 }));
     this.owed.put(sid);
   }
@@ -102612,12 +102675,14 @@ function mainRenderer(parts, stores) {
           if (event.coldConfig !== void 0) {
             const offered = event.context?.durable.origin;
             if (offered !== void 0 && originKey(offered) === originKey(origin))
-              parts.renderCache.configure(origin, event.coldConfig);
+              configured(origin, event.coldConfig);
           }
           if (!parts.renderCache.holdsConfig(origin))
             throw new Error(
               `no configuration for this click's origin ${originKey(origin)}`
             );
+          if (parts.edits.moved(context.session, origin))
+            parts.renderCache.retireSession(context.session);
         }
         const prior = click2.scope === "session" ? parts.edits.view.revision(click2.session) : void 0;
         clickTurn(parts, { ...event, context }, effects, record3);
@@ -102773,12 +102838,16 @@ function mainRenderer(parts, stores) {
         const record3 = [];
         const effects = [];
         const frames = [];
+        const handed = [];
         const { event } = input;
         const { outcome, ...declaration2 } = ending(event, () => {
           for (const session of input.released)
             parts.stored.released(session);
           for (const { session, stored } of input.handed)
-            parts.stored.handed(session, stored);
+            handed.push([
+              "handedState",
+              `${session}:${parts.stored.handed(session, stored)}`
+            ]);
           return isCommand(event) ? command2(event) : notify2(event, record3, effects, frames);
         });
         return {
@@ -102787,7 +102856,7 @@ function mainRenderer(parts, stores) {
             ...outcome.value === void 0 ? {} : { reply: outcome.value }
           } : outcome,
           effects,
-          record: record3,
+          record: [...record3, ...handed],
           frames,
           ...declaration2
         };
@@ -102846,7 +102915,7 @@ function build(booted) {
   const configWrites = new ConfigWrites(mint);
   const actFailed = (session, reason) => holdClickError(sessionState, session, reason, now3());
   const acts = new ActsOnTheirWay(mint, actFailed);
-  const navigationHistory = new NavigationHistory();
+  const navigationHistory = new NavigationHistory(new StoredMoves());
   const worldStates = new WorldStates();
   const renderCache = new RenderCache(
     {
@@ -102976,11 +103045,16 @@ function build(booted) {
           store.take(session, picks, config);
           settingsHistory.take(session, history);
           navigationHistory.take(session, navigation);
-          edits.take(
-            session,
-            edit,
-            (origin) => renderCache.holdsConfig(origin) ? renderCache.snapshotFor(origin) : null
-          );
+          const offered = edit !== null && renderCache.holdsConfig(edit.origin) ? renderCache.snapshotFor(edit.origin) : null;
+          edits.take(session, edit, offered);
+          const took = [
+            picks === null ? [] : ["picks"],
+            config === null ? [] : ["config"],
+            history === null ? [] : ["history"],
+            navigation === null ? [] : [`visits=${navigation.visits.length}`],
+            edit === null ? [] : [offered === null ? "edit-over-pinned" : "edit-over-offer"]
+          ].flat();
+          return took.length === 0 ? "nothing" : took.join(",");
         },
         configured: (session, text6) => store.configured(session, text6),
         released: (session) => {
@@ -103801,9 +103875,9 @@ function capture3(state, category, stream, ends) {
     take: () => {
       if (onEnd === null) return "";
       onEnd = null;
-      const whole = text6 + decoder.end();
+      const whole2 = text6 + decoder.end();
       text6 = "";
-      return whole;
+      return whole2;
     },
     // Whatever outlives the launch — a refused child, a descendant that left
     // the group — keeps its pipes: a destroyed one would kill it with SIGPIPE
@@ -104613,7 +104687,7 @@ init_globals();
 
 // src/daemon/foundations/renderer-name.ts
 init_globals();
-var DEFAULT_RENDERER2 = "main";
+var DEFAULT_RENDERER_NAME = "main";
 function rendererNameOf(raw) {
   const name = parsedRendererName(raw);
   if (name === null)
@@ -108607,7 +108681,6 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
           !parts.sessionBook.holds(checked.req.hookData.session_id)
         );
         const continued = continuity?.kind === "continues" ? parts.continueSession(
-          renderer2.name,
           continuity.session,
           checked.req.hookData.session_id
         ) : null;
@@ -118466,7 +118539,7 @@ var stampedOf = (clock, stores) => (made) => ({
   ...readingsAt(clock)
 });
 
-// src/daemon/profile-stores.ts
+// src/daemon/session-stores.ts
 init_globals();
 
 // src/daemon/session-configs.ts
@@ -118948,7 +119021,7 @@ var SessionConfigs = class {
   }
   // [LAW:dataflow-not-control-flow] The daemon's close: what is heard stops,
   // and a session handed after it is heard by nothing. Whether a write is
-  // taken after the close is the ledger's to say (profile-stores.ts).
+  // taken after the close is the ledger's to say (session-stores.ts).
   close() {
     this.hear = () => () => {
     };
@@ -119006,14 +119079,14 @@ var SessionConfigs = class {
   }
 };
 
-// src/daemon/profile-stores.ts
+// src/daemon/session-stores.ts
 var NOT_CONNECTED = {
   configured: () => {
   },
   removed: () => {
   }
 };
-var ephemeralProfile = () => ({
+var ephemeralSessionStorage = () => ({
   removed: () => {
   },
   session: ephemeralSessionFile(),
@@ -119023,23 +119096,103 @@ var ephemeralProfile = () => ({
   edit: ephemeralSessionFile()
 });
 var SessionStores = class {
-  constructor(storage, hearing) {
+  constructor(storage, hearing, ownerOf2) {
     this.storage = storage;
     this.hearing = hearing;
+    this.ownerOf = ownerOf2;
     this.picks = this.saying("Session picks", storage.session);
     this.history = this.saying("Settings history", storage.history);
     this.navigation = this.saying("Menu visits", storage.navigation);
     this.edit = this.saying("Open edit", storage.edit);
+    this.configs = new SessionConfigs(
+      storage.config,
+      hearing.watchers,
+      (session, text6) => this.holdOf(session).holder.inputs.configured(session, text6),
+      hearing.log,
+      hearing.told
+    );
+    storage.removed((session) => {
+      const hold2 = this.holds.get(session);
+      if (hold2 === void 0 || hold2.leaving) return;
+      hold2.leaving = true;
+      hold2.holder.inputs.removed(session);
+    });
   }
   storage;
   hearing;
+  ownerOf;
   picks;
   history;
   navigation;
   edit;
+  configs;
+  // [LAW:single-enforcer] Which renderer holds each session: the one its
+  // requests go to, from its hand-off there. Any other renderer an input
+  // names the session to (a click on a link it drew before the session
+  // moved, an act of its own finishing) is handed the files to answer from,
+  // and none of its writes lands, so two renderers never write one session's
+  // files over each other.
+  holds = /* @__PURE__ */ new Map();
+  // The session's hold, if a renderer has it.
+  holding(session) {
+    return this.holds.get(session);
+  }
+  // [LAW:single-enforcer] The session handed to `to`, read from its files (a
+  // write still on its way first). A hand-off to the renderer its requests
+  // go to takes the hold from any renderer that had it. [LAW:nothing-unseen]
+  // A hold taken from another renderer is said, since what that one writes
+  // of it from here on is refused.
+  hand(session, to2) {
+    const holds3 = this.ownerOf(session) === to2.name;
+    if (holds3) {
+      const from = this.holds.get(session)?.holder;
+      if (from !== void 0 && from !== to2)
+        this.hearing.log(
+          "info",
+          `session ${JSON.stringify(session)} moved from renderer ${from.name} to ${to2.name}`
+        );
+      this.holds.set(session, { holder: to2, leaving: false });
+    }
+    return {
+      picks: this.picks.read(session).value,
+      // Only the holder hears the layer's file, so what is heard always has
+      // a renderer to go to.
+      config: holds3 ? this.configs.handed(session) : this.configs.read(session).value,
+      history: this.history.read(session).value,
+      navigation: this.navigation.read(session).value,
+      edit: this.edit.read(session).value
+    };
+  }
+  // `by` lets go of the session. A renderer the hold was taken from has
+  // nothing of it to let go of here.
+  release(session, by) {
+    if (this.holds.get(session)?.holder !== by) return;
+    this.holds.delete(session);
+    this.configs.released(session);
+  }
+  // [LAW:single-enforcer] A session new to the host that continues another
+  // starts from a copy of its source's files, made before it is handed, so
+  // its renderer is handed the copy as any session's files. Whether the
+  // target is new is one decision over every store: one a renderer holds, or
+  // whose files hold anything or cannot be read, is not, and keeps its own.
+  continued(from, to2) {
+    const stores = [
+      this.picks,
+      this.history,
+      this.navigation,
+      this.edit,
+      this.configs
+    ];
+    if (this.holds.has(to2) || stores.some((store) => standingOf(store.read(to2)) !== "absent"))
+      return "not-new";
+    const sources = stores.map((store) => copied(store, from, to2));
+    return sources.includes("present") ? "copied" : sources.includes("unreadable") ? "source-unreadable" : "source-empty";
+  }
   // [LAW:no-ambient-temporal-coupling] The daemon's close, once every
-  // renderer's stores have closed: what is pending lands.
+  // renderer's stores have closed: what is heard stops, and what is pending
+  // lands.
   async close() {
+    this.configs.close();
     const { session, history, navigation, edit } = this.storage;
     const closed2 = await Promise.allSettled(
       [session, history, navigation, edit].map((file) => file.flush())
@@ -119047,6 +119200,14 @@ var SessionStores = class {
     throwAll(
       closed2.flatMap((c) => c.status === "rejected" ? [c.reason] : [])
     );
+  }
+  holdOf(session) {
+    const hold2 = this.holds.get(session);
+    if (hold2 === void 0)
+      throw new Error(
+        `session ${JSON.stringify(session)}'s config layer was heard with no renderer holding it`
+      );
+    return hold2;
   }
   // [LAW:no-silent-failure] A file store whose every read says what it could
   // not use to the bar, as a load's did, and whose every write that does not
@@ -119075,47 +119236,40 @@ var SessionStores = class {
     };
   }
 };
-var ProfileStores = class {
-  constructor(stores, hearing) {
+var RendererStores = class {
+  constructor(name, stores, hearing) {
+    this.name = name;
     this.stores = stores;
     this.hearing = hearing;
-    this.configs = new SessionConfigs(
-      stores.storage.config,
-      hearing.watchers,
-      (session, text6) => this.inputs.configured(session, text6),
-      hearing.log,
-      hearing.told
-    );
-    stores.storage.removed((session) => {
-      if (this.holding.get(session) !== "held") return;
-      this.holding.set(session, "leaving");
-      this.inputs.removed(session);
-    });
   }
+  name;
   stores;
   hearing;
-  configs;
-  // [LAW:one-source-of-truth] Which sessions the renderer holds: each handed
-  // in an input's slot and held until a `retire` or `session-removed` slot
-  // lets go of it, or a start hands every session again.
-  holding = /* @__PURE__ */ new Map();
-  inputs = NOT_CONNECTED;
+  // [LAW:one-source-of-truth] Which sessions the renderer holds in its
+  // memory: each handed in an input's slot and held until a `retire` or
+  // `session-removed` slot lets go of it, or a start hands every session
+  // again. Whether its writes land is the host's hold (`SessionStores`).
+  holding = /* @__PURE__ */ new Set();
+  #inputs = NOT_CONNECTED;
   closed = false;
+  get inputs() {
+    return this.#inputs;
+  }
   // The renderer built over these stores, from when it can be told.
   connect(inputs) {
-    this.inputs = inputs;
+    this.#inputs = inputs;
   }
   holds(session) {
     return this.holding.has(session);
   }
   // [LAW:single-enforcer] An input's move, made in the ledger as the input
   // is stamped in its slot, right before it is sent: what it lets go of, and
-  // each session it hands in, read from its files (a write still on its way
-  // first). The renderer makes the same move from the same two lists.
+  // each session it hands in, read from its files. The renderer makes the
+  // same move from the same two lists.
   moved(move) {
     switch (move.kind) {
       case "restart": {
-        const released = [...this.holding.keys()];
+        const released = [...this.holding];
         for (const session of released) this.released(session);
         return {
           released,
@@ -119126,9 +119280,9 @@ var ProfileStores = class {
         this.released(move.session);
         return { released: [move.session], handed: [] };
       case "names":
-        return {
-          released: [],
-          handed: move.session === null || this.holding.has(move.session) ? [] : [this.hand(move.session)]
+        return move.session === null || this.stores.holding(move.session)?.holder === this ? { released: [], handed: [] } : {
+          released: [move.session],
+          handed: [this.hand(move.session)]
         };
       case "heard":
         return { released: [], handed: [] };
@@ -119140,7 +119294,7 @@ var ProfileStores = class {
   // what it holds with the same files, so a hand-off undone is never lost.
   released(session) {
     this.holding.delete(session);
-    this.configs.released(session);
+    this.stores.release(session, this);
   }
   // [LAW:single-enforcer] A turn's stored writes, in the order it made them,
   // each to its session's file. [LAW:no-silent-failure] A write a file
@@ -119157,29 +119311,10 @@ var ProfileStores = class {
         else
           this.hearing.log(
             refusal2.level,
-            `a ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal2.why}`
+            `renderer ${this.name}'s ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal2.why}`
           );
       })
     );
-  }
-  // [LAW:single-enforcer] A session new to the host that continues another
-  // starts from a copy of its source's files, made before it is handed, so
-  // its renderer is handed the copy as any session's files. Whether the
-  // target is new is one decision over every store: one a renderer holds, or
-  // whose files hold anything or cannot be read, is not, and keeps its own.
-  continued(from, to2) {
-    const { picks, history, navigation, edit } = this.stores;
-    const stores = [
-      picks,
-      history,
-      navigation,
-      edit,
-      this.configs
-    ];
-    if (this.holding.has(to2) || stores.some((store) => standingOf(store.read(to2)) !== "absent"))
-      return "not-new";
-    const sources = stores.map((store) => copied(store, from, to2));
-    return sources.includes("present") ? "copied" : sources.includes("unreadable") ? "source-unreadable" : "source-not-held";
   }
   // [LAW:no-ambient-temporal-coupling] The daemon's close: what this
   // renderer writes after it reaches no file, so it never lands over the
@@ -119187,47 +119322,40 @@ var ProfileStores = class {
   // pending (`SessionStores.close`).
   close() {
     this.closed = true;
-    this.configs.close();
   }
   hand(session) {
-    this.holding.set(session, "held");
-    const { picks, history, navigation, edit } = this.stores;
-    const stored = {
-      picks: picks.read(session).value,
-      config: this.configs.handed(session),
-      history: history.read(session).value,
-      navigation: navigation.read(session).value,
-      edit: edit.read(session).value
-    };
+    this.holding.add(session);
+    const stored = this.stores.hand(session, this);
     this.hearing.handed(session);
     return { session, stored };
   }
   // Why a write of the session is not taken, or null for one that is.
   // [LAW:no-silent-failure] A write of a session the renderer was never
-  // handed is the host's defect, so it is an error; the other two are the
-  // way of a removal and a close.
+  // handed is the host's defect, so it is an error; the others are the way
+  // of a move, a removal and a close.
   refusal(session) {
     if (this.closed)
       return {
         level: "warn",
         why: "it was written after the daemon's close, so it reached no file"
       };
-    switch (this.holding.get(session)) {
-      case "held":
-        return null;
-      case "leaving":
-        return {
-          level: "info",
-          why: "its directory was removed before its renderer heard, so it is lost on purpose"
-        };
-      case void 0:
-        return { level: "error", why: "the renderer was never handed it" };
-    }
+    if (!this.holding.has(session))
+      return { level: "error", why: "the renderer was never handed it" };
+    const hold2 = this.stores.holding(session);
+    if (hold2?.holder !== this)
+      return {
+        level: "warn",
+        why: `its requests go to renderer ${this.stores.ownerOf(session)}, which holds its state, so this would land over what that one writes`
+      };
+    return hold2.leaving ? {
+      level: "info",
+      why: "its directory was removed before its renderer heard, so it is lost on purpose"
+    } : null;
   }
   put(write) {
     switch (write.store) {
       case "session-config":
-        this.configs.take(write);
+        this.stores.configs.take(write);
         return;
       case "session-state":
         this.stores.picks.put(write.key, write.value);
@@ -119259,7 +119387,7 @@ var SESSION_ENVIRONMENT = "a declared environment source supplied a value; recor
 var ENVIRONMENT_OUTPUT = "a command returned data after receiving a session environment; record without that command output";
 var ACTION_ENVIRONMENT = "an action supplies environment values; record without its environment overlay";
 var UNKNOWN_CONFIG = "config or plugin text could not be inspected for action environments; fix its syntax before recording";
-var UNKNOWN_PROFILE = "saved renderer state contains values of unknown origin; record from a fresh renderer profile";
+var UNKNOWN_SESSION_STATE = "a session's saved state contains values of unknown origin; record from a new session";
 function worldProblem({ env: env2, runs, daemon: daemon2 }) {
   if (Object.values(env2).some((fact) => fact.kind === "ok"))
     return SESSION_ENVIRONMENT;
@@ -119417,38 +119545,44 @@ function storedProblem({
   navigation,
   edit
 }) {
-  if (picks === null && config === null && history === null && navigation === null && edit === null)
-    return null;
-  const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
-  const gate2 = makeStateKeyspace().gateFor(bundled);
-  const unrestricted = new Set(
-    Object.values(bundled.actions).flatMap(
-      (action2) => "set" in action2 && "int" in action2 ? [action2.set] : []
-    )
-  );
-  const known = (key, value) => value === null || knownPick(gate2, unrestricted, key, value);
+  let judge = null;
+  const known = (key, value) => {
+    if (value === null) return true;
+    if (judge === null) {
+      const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
+      judge = {
+        gate: makeStateKeyspace().gateFor(bundled),
+        unrestricted: new Set(
+          Object.values(bundled.actions).flatMap(
+            (action2) => "set" in action2 && "int" in action2 ? [action2.set] : []
+          )
+        )
+      };
+    }
+    return knownPick(judge.gate, judge.unrestricted, key, value);
+  };
   const visitsProblem = (held) => held !== null && !held.visits.every(
     ({ from, to: to2 }) => [...from, ...to2].every(({ key, value }) => known(key, value))
-  ) ? UNKNOWN_PROFILE : null;
+  ) ? UNKNOWN_SESSION_STATE : null;
   const historyProblem = ({ past, future }) => {
     for (const steps2 of [past, future])
       for (const step4 of steps2)
         for (const change of step4) {
           if (change.kind === "session") {
-            if (!known(change.key, change.before)) return UNKNOWN_PROFILE;
-            if (!known(change.key, change.after)) return UNKNOWN_PROFILE;
+            if (!known(change.key, change.before)) return UNKNOWN_SESSION_STATE;
+            if (!known(change.key, change.after)) return UNKNOWN_SESSION_STATE;
           } else
             for (const configChange of change.changes) {
               const problem = configChangeProblem(configChange);
               if (problem !== null)
-                return `${problem} or use a fresh renderer profile`;
+                return `${problem} or record from a new session`;
             }
         }
     return null;
   };
   const editProblem = (open2) => {
     if (!open2.writes.every(({ key, value }) => known(key, value)))
-      return UNKNOWN_PROFILE;
+      return UNKNOWN_SESSION_STATE;
     for (const { text: text6 } of open2.files) {
       const problem = text6 === null ? null : configTextProblem(text6);
       if (problem !== null) return problem;
@@ -119456,7 +119590,7 @@ function storedProblem({
     return configProblem(open2.base) ?? historyProblem(open2.history) ?? visitsProblem(open2.navigation);
   };
   if (picks !== null && !Object.entries(picks).every(([key, value]) => known(key, value)))
-    return UNKNOWN_PROFILE;
+    return UNKNOWN_SESSION_STATE;
   return (config === null ? null : configTextProblem(config)) ?? (history === null ? null : historyProblem(history)) ?? visitsProblem(navigation) ?? (edit === null ? null : editProblem(edit));
 }
 
@@ -120959,10 +121093,16 @@ function createDaemon(inputs) {
   const linkSigner2 = linkSignerOver(inputs.linkKey);
   const publishFrame = publishingFrames(linkSigner2);
   const sessionBook = new SessionBook(inputs.sessionBook(log), storeStanding);
-  const sessionStores = new SessionStores(inputs.profile(log), {
-    told: storeStanding,
-    reported: storeReported
-  });
+  const sessionStores = new SessionStores(
+    inputs.sessionStorage(log),
+    {
+      watchers: watcherRegistry,
+      log,
+      told: storeStanding,
+      reported: storeReported
+    },
+    (session) => nameOf4(session)
+  );
   const primaryPrepared = prepareRenderer(
     inputs.rendererName,
     bundle.path,
@@ -121297,11 +121437,8 @@ function createDaemon(inputs) {
     about
   );
   function prepareRenderer(name, reported2, entry) {
-    const stores = new ProfileStores(sessionStores, {
-      watchers: watcherRegistry,
+    const stores = new RendererStores(name, sessionStores, {
       log,
-      told: storeStanding,
-      reported: storeReported,
       // Called only as a session is handed, which is after the collector is
       // built: nothing is handed before a renderer serves.
       handed: (session) => collector.handed(session)
@@ -121521,9 +121658,10 @@ function createDaemon(inputs) {
     sourceDigest: bundle.digest,
     sessionBook,
     continuity: new SessionContinuity(inputs.claudeProcessStart),
-    // The source's files are the session's own, whichever renderer served
-    // it; the renderer the new session is routed to holds what is copied.
-    continueSession: (name, from, to2) => (renderers.get(name) ?? primary).stores.continued(from, to2),
+    // [LAW:locality-or-seam] The source's files are the session's own,
+    // whichever renderer served it, and whether the target is new is the
+    // host's hold, whichever renderer it is routed to.
+    continueSession: (from, to2) => sessionStores.continued(from, to2),
     stats,
     saturation: new Saturation((reading) => saturated.occur(reading)),
     linkSigner: linkSigner2,
@@ -122733,34 +122871,27 @@ init_globals();
 
 // src/daemon/history-file.ts
 init_globals();
-var HISTORY_FILE = {
-  name: "settings-history",
-  file: SESSION_FILES.history,
-  record: (history) => history,
-  parse: (value) => readOr(
-    (read3) => storedHistory(readSessionHistory(read3)),
-    value,
-    (unread3) => ({ kind: "failed", reason: unread3.message })
-  )
-};
+var HISTORY_FILE = wireKind(
+  "settings-history",
+  SESSION_FILES.history,
+  readSessionHistory,
+  storedHistory
+);
 
 // src/daemon/open-state-files.ts
 init_globals();
 
-// src/renderer-interface/navigation-storage.ts
-init_globals();
-function storedNavigation(navigation) {
-  const { visits, cursor } = navigation;
-  if (visits.length === 0) return { kind: "failed", reason: "holds no visit" };
-  return Number.isInteger(cursor) && cursor >= 0 && cursor <= visits.length ? { kind: "ok", value: navigation } : {
-    kind: "failed",
-    reason: `its cursor ${cursor} stands outside its ${visits.length} visits`
-  };
-}
-
 // src/renderer-interface/edit-storage.ts
 init_globals();
 function storedEdit(edit) {
+  const stray = edit.files.find(
+    ({ path: path36 }) => layerAtPath(edit.base.chain, path36) === void 0
+  );
+  if (stray !== void 0)
+    return {
+      kind: "failed",
+      reason: `writes ${JSON.stringify(stray.path)}, which is no layer of the config it pinned`
+    };
   const history = decodedHistory(edit.history);
   if (history.kind === "failed")
     return { kind: "failed", reason: `history ${history.reason}` };
@@ -122769,32 +122900,18 @@ function storedEdit(edit) {
 }
 
 // src/daemon/open-state-files.ts
-function wireKind(name, file, read3, checked) {
-  return {
-    name,
-    file,
-    record: (value) => value,
-    parse: (value) => readOr(
-      (raw) => {
-        const parsed2 = checked(read3(raw));
-        return parsed2.kind === "ok" ? kept(parsed2.value, []) : parsed2;
-      },
-      value,
-      (unread3) => ({ kind: "failed", reason: unread3.message })
-    )
-  };
-}
+var whole = (checked) => checked.kind === "ok" ? kept(checked.value) : checked;
 var NAVIGATION_FILE = wireKind(
   "navigation",
   SESSION_FILES.navigation,
   readStoredNavigation,
-  storedNavigation
+  (value) => whole(storedNavigation(value))
 );
 var EDIT_FILE = wireKind(
   "edit",
   SESSION_FILES.edit,
   readStoredEdit,
-  storedEdit
+  (value) => whole(storedEdit(value))
 );
 
 // src/daemon/file-storage.ts
@@ -123605,7 +123722,7 @@ function productionAdapters(paths2, daemonLog, machine) {
     accountHome: () => accountHome ??= userInfo().homedir,
     daemonLog,
     launcher: (own2) => systemLauncher(own2, machine),
-    profile: (log) => fileStorage(log, machine, dirs(log)),
+    sessionStorage: (log) => fileStorage(log, machine, dirs(log)),
     claudeProcessStart: (configDir, pid2) => claudeProcessStart(configDir, pid2, daemonLog.log),
     sessionBook: (log) => new SessionFile(
       SESSION_BOOK_FILE.name,
@@ -123982,9 +124099,9 @@ var pageDaemon = createDaemon({
     node: [],
     targets: []
   },
-  rendererName: DEFAULT_RENDERER2,
+  rendererName: DEFAULT_RENDERER_NAME,
   // Its picks and history live only as long as the page.
-  profile: () => ephemeralProfile(),
+  sessionStorage: () => ephemeralSessionStorage(),
   // Its sessions are the page's own, for as long as it is open.
   sessionBook: () => ephemeralSessionFile(),
   memoryLimitBytes: memoryLimitBytes(HOST.env),
