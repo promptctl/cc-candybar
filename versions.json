@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "15571a8c7bad2d0a5616baf9de89d3ef0d8a0fd7",
-      "timestamp": "2026-12-08T02:56:59.587Z",
+      "sha": "be595ba6e243c8bd849300f1bb88e93974ab766b",
+      "timestamp": "2026-12-08T03:01:49.804Z",
       "commits": [
         {
-          "sha": "15571a8c7bad2d0a5616baf9de89d3ef0d8a0fd7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:55:50-07:00",
-          "message": "feat: a config loads once for every directory, and a `file` variable can read a path inside the session's checkout (#1049)\n\n* fix: a config's files load once for every directory, so a restart no longer backs ticks up for seconds\n\nAfter a daemon restart every session's directory opens a render-cache\nentry at once, and the renderer serves them one by one. Each entry\nloaded the whole config again (parse, merge, validate, key, compile\nkey, gates), because a plugin's `data: { checkout }` path was resolved\ninto the loaded config, which made the load differ per directory.\n\nA load now reads only the config's files and plugin definitions. The\ncheckout-relative path stays relative (`SourcePath`) and is joined to\nthe directory's checkout where its variable is declared. The cache\nkeeps one load per set of files, beside its compiles and with the same\nlifecycle, and builds each directory's state from it: store, registry\nand declarations only.\n\n`path: { checkout }` and `watch_file: { checkout }` are part of the\n`file` variable's authored form, with one rule for staying inside the\ncheckout. One calendar per time zone serves every registry and engine.\n\nMeasured in an isolated daemon over a real user config, eight new\ndirectories one after another: a new directory's renderer turn went\nfrom ~60 ms to ~8 ms, and `took` from 80–90 ms to 21–25 ms.\n\n* fix: a config resolves once per text, however many directories draw it\n\nLaw review pass 1 on the load sharing:\n\n- Loads were shared by the digest of the files read, but whether a state is\n  kept was decided by the key of what they load to. A comment-only edit made\n  every directory resolve again, and a config that failed to load was resolved\n  in every directory. LoadTable is now the only way to resolve a config. It\n  holds loads by key and records every outcome by digest, a failure included,\n  with that text's own advisories.\n- Every resolve is logged with whether its load was shared.\n- Fields that could be derived (compile key, build key, the load's source and\n  chain) are deleted. CompileIdentity carries its config.\n- The snapshot's text is hashed once. One recognizer handles the { checkout }\n  form. calendarIn is the only way to get a calendar, and a refused zone is\n  memoised per engine.\n- A plugin with no checkout root draws its error cell, pinned by a test.\n- withoutCheckout() replaces the hand-written test places.\n\n* fix: a load table cannot name a load it does not hold, and a checkout path is parsed\n\nLaw review pass 2 (no major findings), its smaller findings:\n\n- LoadTable holds one load per key, with each text that loaded to it nested\n  under it, and failures beside them by digest.\n- A state's registry reads the region its load compiled for.\n- CheckoutPath is a branded type made only by checkoutPathOf, which also\n  refuses the checkout root itself. The wire reads it through the same parser.\n- Two comments corrected.\n\n* fix: the per-load heap check measures an entry and its load whole, as the cache charges them\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "be595ba6e243c8bd849300f1bb88e93974ab766b",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-08T03:00:26Z",
+          "message": "chore(release): set `package.json` to 1.265.0\n\n## [1.265.0](https://github.com/promptctl/cc-candybar/compare/v1.264.0...v1.265.0) (2026-12-08)\n\n### Features\n\n* a config loads once for every directory, and a `file` variable can read a path inside the session's checkout ([#1049](https://github.com/promptctl/cc-candybar/issues/1049)) ([15571a8](https://github.com/promptctl/cc-candybar/commit/15571a8c7bad2d0a5616baf9de89d3ef0d8a0fd7))\n"
         }
       ]
     }
