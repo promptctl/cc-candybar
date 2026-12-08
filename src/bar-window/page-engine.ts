@@ -11,6 +11,9 @@ export interface WindowEnginePorts {
   changed(session: string): void;
 }
 export interface PanelPaint {
+  // A sampled paint can acknowledge acceptance just as a fitted view can.
+  // A sample rejected by the painter never commits.
+  commit?(): void;
   readonly rows: PanelFrame["rows"];
   readonly nextChangeMs: number;
 }

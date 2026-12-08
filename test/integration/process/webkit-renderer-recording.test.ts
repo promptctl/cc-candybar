@@ -48,7 +48,9 @@ import { windowTerminal } from "../../helpers/window-terminal";
           },
           end: { template: '{{ link "https://example.org/replay" "END" }}' },
         },
-        root: { h: ["mark", "value", "end"] },
+        root: {
+          h: [{ seg: "mark", settings: { effect: "wheel" } }, "value", "end"],
+        },
       }),
     );
     const terminal = await windowTerminal(root, "replay");
@@ -84,13 +86,26 @@ import { windowTerminal } from "../../helpers/window-terminal";
         () => "live checkpoint " + name,
       );
       return await show(
-        `opener.recordedSession(${JSON.stringify(name)}); return document.querySelector('main').textContent;`,
+        `opener.recordedSession(${JSON.stringify(name)}); return opener.recordedSession().events.at(-1).layout.endRunX;`,
       );
     };
     await frameRequest(daemon.sockPath, request("ready"));
     const before = await mark(
       "narrow-ready",
       "return opener.recordedSession().frames.some(f=>f.dom.flat().some(r=>r.text.includes('held-width'))) && document.querySelector('main').textContent.includes('held-width')",
+    );
+    // Exercise a real hover trail and retained color paints without depending
+    // on whether this native window is on an active physical display.
+    await show(
+      `const el=document.querySelector('[data-run]'); for(const x of [1,12]) el.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:2}));return true`,
+    );
+    await eventually(
+      async () =>
+        (await show(`window.stepRecordedDisplay();
+      const frames=opener.recordedSession().frames.filter(f=>f.kind==="paint");
+      return new Set(frames.map(f=>JSON.stringify(f.rows))).size>=2;`)) ===
+        true,
+      "two distinct live local color paints",
     );
     const answer = await sendRender(
       daemon.sockPath,
@@ -102,8 +117,29 @@ import { windowTerminal } from "../../helpers/window-terminal";
       "narrow-pending",
       "return document.querySelector('main').textContent.includes('…')",
     );
-    expect(String(waiting).indexOf("END")).toBe(String(before).indexOf("END"));
-    await fs.promises.writeFile(pipe, "recovered");
+    expect(before).toEqual(expect.any(Number));
+    expect(waiting).toEqual(expect.any(Number));
+    expect(Math.abs(Number(waiting) - Number(before))).toBeLessThanOrEqual(
+      1 / 32,
+    );
+    await eventually(() => {
+      let descriptor: number;
+      try {
+        descriptor = fs.openSync(
+          pipe,
+          fs.constants.O_WRONLY | fs.constants.O_NONBLOCK,
+        );
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENXIO") return false;
+        throw error;
+      }
+      try {
+        fs.writeFileSync(descriptor, "recovered");
+      } finally {
+        fs.closeSync(descriptor);
+      }
+      return true;
+    }, "the pending source reader");
     await mark(
       "recovered",
       "return document.querySelector('main').textContent.includes('recovered')",

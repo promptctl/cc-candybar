@@ -87,8 +87,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         const tick = () => {
           if (pending) return;
           const frame = paint && displayed?.sample?.();
-          if (frame && paint?.paint(frame)) animate(frame.nextChangeMs);
-          else refresh();
+          if (frame && paint?.paint(frame)) {
+            frame.commit?.();
+            animate(frame.nextChangeMs);
+          } else refresh();
         };
         const onDisplay = () => {
           animation = child.requestAnimationFrame(tick);

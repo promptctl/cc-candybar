@@ -5,6 +5,14 @@ import type {
 } from "../../src/bar-window/page-engine";
 
 type Viewport = [number, number];
+export interface DisplayState {
+  hidden: boolean;
+  reducedMotion: boolean;
+}
+const displayState = (child: Window): DisplayState => ({
+  hidden: child.document.hidden,
+  reducedMotion: child.matchMedia("(prefers-reduced-motion: reduce)").matches,
+});
 type Press = {
   row: number;
   run: number;
@@ -14,6 +22,9 @@ type Press = {
   shiftKey: boolean;
 };
 type Layout = {
+  rowBottoms: number[];
+  viewportHeight: number;
+  endRunX: number | null;
   rows: number;
   lineHeight: number;
   fontSize: number;
@@ -29,6 +40,7 @@ type RunDOM = {
   decoration: string;
 };
 type Presentation = {
+  kind: "view" | "paint";
   session: string;
   rowHeights: number[];
   rows: PanelPaint["rows"];
@@ -38,12 +50,26 @@ type Presentation = {
   lineHeight: string;
   fontSize: string;
 };
+type PointerMotion = {
+  name: "pointerenter" | "pointermove" | "pointerleave";
+  x: number;
+  y: number;
+  time: number;
+  row?: number;
+  run?: number;
+};
 type WindowEvent = { viewport?: Viewport } & (
+  | {
+      kind: "display";
+      event: "visibilitychange" | "motionchange";
+      state: DisplayState;
+    }
   | { kind: "command"; command: unknown }
   | { kind: "resize" }
   | { kind: "refresh"; channel: number }
   | { kind: "callback"; id: number; values: number[] }
   | { kind: "press"; press: Press }
+  | { kind: "pointer"; state: DisplayState; motion: PointerMotion }
   | { kind: "checkpoint"; label: string; frames: number; layout: Layout }
 );
 export interface WindowSession {
@@ -56,9 +82,10 @@ export interface WindowSession {
   };
   events: WindowEvent[];
   clock: number[];
-  windows: Viewport[];
+  windows: { viewport: Viewport; state: DisplayState }[];
   frames: (Presentation & { step: number })[];
   activations: string[];
+  heights: { step: number; rows: number }[];
 }
 type Browser = Window & typeof globalThis;
 export interface Observation {
@@ -67,12 +94,26 @@ export interface Observation {
   command(command: unknown, viewport?: Viewport): void;
   press(press: Press, viewport?: Viewport): void;
   activation(target: string): void;
+  height(rows: number): void;
   present(frame: Presentation): void;
   watchTasks(owner: Browser, viewport: () => Viewport | undefined): void;
 }
 export function panelLayout(panel: Window): Layout {
   const bar = panel.document.querySelector("main")!;
+  const origin = bar.getBoundingClientRect();
+  const end = Array.from(bar.querySelectorAll("[data-run]")).find(
+    (el) => el.textContent?.trim() === "END",
+  );
   return {
+    viewportHeight: origin.height,
+    rowBottoms: Array.from(
+      bar.children,
+      (row) => row.getBoundingClientRect().bottom - origin.top,
+    ),
+    endRunX: end
+      ? end.getBoundingClientRect().left -
+        end.parentElement!.getBoundingClientRect().left
+      : null,
     rows: bar.children.length,
     lineHeight: parseFloat(bar.style.lineHeight),
     fontSize: parseFloat(bar.style.fontSize),
@@ -89,6 +130,12 @@ export function observeWindowSession(owner: Browser, sink: Observation) {
     child = open(...args);
     if (!child) throw Error("Could not open the test panel");
     sink.opened(child);
+    const port = child.webkit.messageHandlers.renderer;
+    const post = port.postMessage.bind(port);
+    port.postMessage = (event) => {
+      if (event.kind === "contentHeight") sink.height(event.rows);
+      post(event);
+    };
     child.document.addEventListener(
       "pointerdown",
       (event) => {
@@ -133,6 +180,61 @@ export function observeWindowSession(owner: Browser, sink: Observation) {
       ...engine,
       view(session, pointer) {
         const view = engine.view(session, pointer);
+        function present(accepted: PanelPaint, kind: Presentation["kind"]) {
+          const bar = child!.document.querySelector("main")!;
+          const targets = view.rows.map((row, y) =>
+            row.runs.map((run, x) => {
+              if (!run.clickable) return null;
+              const targets: Record<string, string> = {};
+              for (const gesture of pointer.gestures) {
+                if (gesture === "hover") continue;
+                const parsed = parseGesture(gesture);
+                if (parsed.kind !== "ok")
+                  throw Error("Unsupported panel gesture: " + gesture);
+                const { button, modifiers } = parsed.value;
+                const target = view.target({
+                  kind: "press",
+                  revision: 0,
+                  at: { row: y, run: x },
+                  button: BUTTONS.indexOf(button),
+                  ctrl: modifiers.has("ctrl"),
+                  alt: modifiers.has("alt"),
+                  shift: modifiers.has("shift"),
+                });
+                if (target !== undefined) targets[gesture] = target;
+              }
+              return targets;
+            }),
+          );
+          const dom = Array.from(bar.children, (row) =>
+            Array.from(
+              row.querySelectorAll<HTMLElement>(":scope > [data-run]"),
+              (el) => ({
+                text: el.textContent,
+                action: el.dataset.action ?? null,
+                button: el.getAttribute("role") === "button",
+                attrs: el.className,
+                fg: el.style.color,
+                bg: el.style.backgroundColor,
+                decoration: el.style.textDecorationLine,
+              }),
+            ),
+          );
+          sink.present({
+            session,
+            rowHeights: Array.from(
+              bar.children,
+              (row) => row.getBoundingClientRect().height,
+            ),
+            rows: accepted.rows,
+            kind,
+            targets,
+            dom,
+            viewport: viewport(),
+            lineHeight: bar.style.lineHeight,
+            fontSize: bar.style.fontSize,
+          });
+        }
         return {
           ...view,
           target(press) {
@@ -142,59 +244,22 @@ export function observeWindowSession(owner: Browser, sink: Observation) {
           },
           commit() {
             view.commit();
-            const bar = child!.document.querySelector("main")!;
-            const targets = view.rows.map((row, y) =>
-              row.runs.map((run, x) => {
-                if (!run.clickable) return null;
-                const targets: Record<string, string> = {};
-                for (const gesture of pointer.gestures) {
-                  if (gesture === "hover") continue;
-                  const parsed = parseGesture(gesture);
-                  if (parsed.kind !== "ok")
-                    throw Error("Unsupported panel gesture: " + gesture);
-                  const { button, modifiers } = parsed.value;
-                  const target = view.target({
-                    kind: "press",
-                    revision: 0,
-                    at: { row: y, run: x },
-                    button: BUTTONS.indexOf(button),
-                    ctrl: modifiers.has("ctrl"),
-                    alt: modifiers.has("alt"),
-                    shift: modifiers.has("shift"),
-                  });
-                  if (target !== undefined) targets[gesture] = target;
-                }
-                return targets;
-              }),
-            );
-            const dom = Array.from(bar.children, (row) =>
-              Array.from(
-                row.querySelectorAll<HTMLElement>(":scope > [data-run]"),
-                (el) => ({
-                  text: el.textContent,
-                  action: el.dataset.action ?? null,
-                  button: el.getAttribute("role") === "button",
-                  attrs: el.className,
-                  fg: el.style.color,
-                  bg: el.style.backgroundColor,
-                  decoration: el.style.textDecorationLine,
-                }),
-              ),
-            );
-            sink.present({
-              session,
-              rowHeights: Array.from(
-                bar.children,
-                (row) => row.getBoundingClientRect().height,
-              ),
-              rows: view.rows,
-              targets,
-              dom,
-              viewport: viewport(),
-              lineHeight: bar.style.lineHeight,
-              fontSize: bar.style.fontSize,
-            });
+            present(view, "view");
           },
+          sample:
+            view.sample &&
+            (() => {
+              const sample = view.sample!();
+              return (
+                sample && {
+                  ...sample,
+                  commit() {
+                    sample.commit?.();
+                    present(sample, "paint");
+                  },
+                }
+              );
+            }),
         };
       },
     };
@@ -211,6 +276,7 @@ export function captureWindowSession() {
     windows: [],
     frames: [],
     activations: [],
+    heights: [],
   };
   const write = (event: WindowEvent) => recording.events.push(event);
   let panel: Window;
@@ -221,16 +287,91 @@ export function captureWindowSession() {
       child.addEventListener("resize", () =>
         write({ kind: "resize", viewport: viewport() }),
       );
+      const doc = child.document;
+      doc.addEventListener("visibilitychange", () =>
+        write({
+          kind: "display",
+          event: "visibilitychange",
+          viewport: viewport(),
+          state: displayState(child),
+        }),
+      );
+      child
+        .matchMedia("(prefers-reduced-motion: reduce)")
+        .addEventListener("change", () =>
+          write({
+            kind: "display",
+            event: "motionchange",
+            viewport: viewport(),
+            state: displayState(child),
+          }),
+        );
+      for (const name of [
+        "pointerenter",
+        "pointermove",
+        "pointerleave",
+      ] as const) {
+        doc.addEventListener(
+          name,
+          (event) => {
+            const target = event.target as Element | null;
+            if (name === "pointerenter" && target !== doc.documentElement)
+              return;
+            if (name === "pointerleave" && target !== doc.querySelector("main"))
+              return;
+            const el = target?.closest<HTMLElement>("[data-run]");
+            write({
+              kind: "pointer",
+              state: displayState(child),
+              viewport: viewport(),
+              motion: {
+                name,
+                x: event.clientX,
+                y: event.clientY,
+                time: event.timeStamp,
+                ...(el
+                  ? {
+                      row: Number(el.parentElement!.dataset.row),
+                      run: Number(el.dataset.run),
+                    }
+                  : {}),
+              },
+            });
+          },
+          true,
+        );
+      }
       let sequence = 0;
       const raf = child.requestAnimationFrame.bind(child),
         timer = child.setTimeout.bind(child);
+      const pendingFrames = new Map<number, FrameRequestCallback>();
+      const cancel = child.cancelAnimationFrame.bind(child);
       child.requestAnimationFrame = (callback) => {
         const id = ++sequence;
-        return raf((time) => {
+        const run = (time: number) => {
+          pendingFrames.delete(handle);
           write({ kind: "callback", id, values: [time], viewport: viewport() });
           callback(time);
-        });
+        };
+        const handle = raf(run);
+        pendingFrames.set(handle, run);
+        return handle;
       };
+      child.cancelAnimationFrame = (handle) => {
+        pendingFrames.delete(handle);
+        cancel(handle);
+      };
+      // A locked display suspends native display callbacks. The recording
+      // fixture can explicitly deliver one pending refresh at a known instant.
+      Object.assign(child, {
+        stepRecordedDisplay() {
+          for (const [handle, run] of [...pendingFrames]) {
+            if (!pendingFrames.has(handle)) continue;
+            cancel(handle);
+            run(child.performance.now());
+          }
+        },
+      });
       child.setTimeout = (callback, delay, ...args) => {
         if (typeof callback !== "function")
           throw Error("The window scheduled a non-function timer");
@@ -240,7 +381,10 @@ export function captureWindowSession() {
           callback(...args);
         }, delay);
       };
-      recording.windows.push(viewport());
+      recording.windows.push({
+        viewport: viewport(),
+        state: displayState(child),
+      });
     },
     clock(now) {
       const t = now();
@@ -252,6 +396,9 @@ export function captureWindowSession() {
     },
     press(press, viewport) {
       write({ kind: "press", press, viewport });
+    },
+    height(rows) {
+      recording.heights.push({ step: recording.events.length, rows });
     },
     activation(target) {
       recording.activations.push(target);
@@ -276,14 +423,25 @@ export function captureWindowSession() {
   observeWindowSession(window, sink);
   Object.assign(window, {
     recordedSession(label?: string) {
-      if (label)
+      if (label) {
+        const layout = panelLayout(panel);
+        if (
+          label === "fitted-menu" &&
+          (Math.abs((layout.rowBottoms.at(-1) ?? 0) - layout.viewportHeight) >
+            1 ||
+            layout.rows < 2)
+        )
+          throw Error("The final menu rows do not fit the viewport");
+        if (label.startsWith("narrow-") && layout.endRunX === null)
+          throw Error("The narrow END run is absent");
         write({
           kind: "checkpoint",
           label,
           frames: recording.frames.length,
           viewport: [panel.innerWidth, panel.innerHeight],
-          layout: panelLayout(panel),
+          layout,
         });
+      }
       return {
         ...recording,
         end: {

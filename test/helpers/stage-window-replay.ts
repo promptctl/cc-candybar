@@ -39,8 +39,8 @@ export function stageWindowReplay(destination: string, recording: string) {
     path.join(destination, "test-ports.js"),
     `
     window.webkit={messageHandlers:{renderer:{postMessage(){}},panel:{postMessage(){}}}};
-    window.addEventListener("error",event=>{ window.replayException=event.message; });
-    window.addEventListener("unhandledrejection",event=>{ window.replayException=String(event.reason); });
+    window.addEventListener("error",event=>{ window.replayException??=event.message; });
+    window.addEventListener("unhandledrejection",event=>{ window.replayException??=String(event.reason); });
   `,
   );
   fs.writeFileSync(
@@ -59,7 +59,7 @@ export function stageWindowReplay(destination: string, recording: string) {
       .readFileSync(index, "utf8")
       .replace(
         "default-src 'none';",
-        "default-src 'none'; frame-src 'self' about:;",
+        "default-src 'none'; frame-src 'self' about:; img-src data:;",
       )
       .replace(
         '<script defer src="renderer.js">',

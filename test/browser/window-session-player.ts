@@ -3,18 +3,55 @@ import {
   panelLayout,
   type WindowSession,
   type Observation,
+  type DisplayState,
 } from "./window-session";
 declare global {
   interface Window {
     replayException?: string;
   }
 }
+// The packaged WebKit painter asks its document for two named canvas images.
+// Chrome supplies ordinary 2D canvases and publishes their pixels into the
+// two CSS backgrounds after each paint. All measuring and drawing stays in
+// the production page. This adapter lives only in the offline test player.
+function namedCanvases(doc: Document) {
+  const canvases = new Map<string, HTMLCanvasElement>();
+  Object.assign(doc, {
+    getCSSCanvasContext(
+      type: "2d",
+      name: string,
+      width: number,
+      height: number,
+    ) {
+      let canvas = canvases.get(name);
+      if (!canvas) {
+        canvas = doc.createElement("canvas");
+        canvases.set(name, canvas);
+      }
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      return canvas.getContext(type);
+    },
+  });
+  const sheet = doc.createElement("style");
+  sheet.textContent =
+    ".painted [data-run]{ background-image:var(--recorded-paper) } .painted .paint-ink{background-image:var(--recorded-ink)}";
+  doc.head.append(sheet);
+  return () => {
+    for (const [name, canvas] of canvases)
+      doc.documentElement.style.setProperty(
+        "--recorded-" + name.replace("candybar-", ""),
+        'url("' + canvas.toDataURL() + '")',
+      );
+  };
+}
 // This file is loaded only by the test page staged around the production assets.
 export async function playWindowSession(recording: WindowSession) {
   let step = 0,
     clock = 0,
     presented = 0,
-    windows = 0;
+    windows = 0,
+    heights = 0;
   let panel: Window & typeof globalThis, frame: HTMLIFrameElement | undefined;
   const channels: { port: MessagePort; pending: number }[] = [],
     callbacks = new Map<number, (...args: number[]) => void>(),
@@ -27,7 +64,7 @@ export async function playWindowSession(recording: WindowSession) {
     if (actual === expected) return;
     // Each engine quantizes a CSS row edge to its own layout grid.
     if (
-      /\.rowHeights\.\d+$/.test(path) &&
+      /\.(?:rowHeights|rowBottoms)\.\d+$/.test(path) &&
       typeof actual === "number" &&
       typeof expected === "number" &&
       Math.abs(actual - expected) <= 1 / 32
@@ -73,6 +110,8 @@ export async function playWindowSession(recording: WindowSession) {
     frame.style.height = viewport[1] + "px";
     void frame.clientWidth;
   }
+  let display: DisplayState;
+  let motion: MediaQueryList;
   window.open = () => {
     frame = document.createElement("iframe");
     frame.title = "Recorded Candybar window";
@@ -82,14 +121,32 @@ export async function playWindowSession(recording: WindowSession) {
       left: "0",
       border: "0",
     });
-    size(recording.windows[windows++]);
+    const attachment = recording.windows[windows++];
+    if (!attachment) fail("unexpected window attachment");
+    size(attachment.viewport);
+    display = attachment.state;
     document.body.append(frame);
     panel = frame.contentWindow as Window & typeof globalThis;
     Object.assign(panel, { webkit: window.webkit });
+    Object.defineProperty(panel.document, "hidden", {
+      get: () => display.hidden,
+    });
+    Object.defineProperty(panel.document, "visibilityState", {
+      get: () => (display.hidden ? "hidden" : "visible"),
+    });
+    const match = panel.matchMedia.bind(panel);
+    const query = "(prefers-reduced-motion: reduce)";
+    motion = match(query);
+    Object.defineProperty(motion, "matches", {
+      get: () => display.reducedMotion,
+    });
+    panel.matchMedia = (text) => (text === query ? motion : match(text));
     return panel;
   };
+  let displayPixels: (() => void) | undefined;
   const sink: Observation = {
     opened(child) {
+      displayPixels = namedCanvases(child.document);
       let next = 0;
       const schedule = (callback: (...values: number[]) => void) => {
         const id = ++next;
@@ -123,10 +180,18 @@ export async function playWindowSession(recording: WindowSession) {
         fail("missing renderer clock reading");
       return recording.clock[clock++]!;
     },
+    height(rows) {
+      same(
+        { step, rows },
+        recording.heights[heights++],
+        "outgoing height " + heights,
+      );
+    },
     activation() {},
     press() {},
     command() {},
     present(actual) {
+      displayPixels?.();
       const expected = recording.frames[presented++];
       if (!expected) fail("unexpected accepted presentation");
       same(
@@ -144,6 +209,7 @@ export async function playWindowSession(recording: WindowSession) {
     window.addEventListener("DOMContentLoaded", resolve, { once: true }),
   );
   const checkpoints: string[] = [];
+  let readyX: number | null = null;
   for (const event of recording.events) {
     step++;
     size(event.viewport);
@@ -168,6 +234,37 @@ export async function playWindowSession(recording: WindowSession) {
       case "resize":
         panel!.dispatchEvent(new Event("resize"));
         break;
+      case "display": {
+        display = event.state;
+        if (event.event === "visibilitychange")
+          panel!.document.dispatchEvent(new Event("visibilitychange"));
+        else motion!.dispatchEvent(new Event("change"));
+        break;
+      }
+      case "pointer": {
+        display = event.state;
+        const { name, x, y, time, row, run } = event.motion;
+        const doc = panel!.document;
+        const target =
+          name === "pointerenter"
+            ? doc.documentElement
+            : name === "pointerleave"
+              ? doc.querySelector("main")
+              : row === undefined
+                ? doc
+                : doc.querySelector(
+                    '[data-row="' + row + '"] [data-run="' + run + '"]',
+                  );
+        if (!target) fail("missing pointer motion target");
+        const motion = new panel!.PointerEvent(name, {
+          bubbles: name === "pointermove",
+          clientX: x,
+          clientY: y,
+        });
+        Object.defineProperty(motion, "timeStamp", { value: time });
+        target.dispatchEvent(motion);
+        break;
+      }
       case "press": {
         const press = event.press;
         const el = panel!.document.querySelector(
@@ -181,7 +278,28 @@ export async function playWindowSession(recording: WindowSession) {
       }
       case "checkpoint": {
         same(presented, event.frames, "accepted presentation count");
-        same(panelLayout(panel!), event.layout, "checkpoint " + event.label);
+        const layout = panelLayout(panel!);
+        if (event.label === "narrow-ready") {
+          if (layout.endRunX === null) fail("Chrome did not render END");
+          readyX = layout.endRunX;
+        }
+        if (
+          event.label === "narrow-pending" &&
+          (readyX === null ||
+            layout.endRunX === null ||
+            Math.abs(layout.endRunX - readyX) > 1 / 32)
+        )
+          fail("The pending value moved END");
+        if (
+          event.label === "fitted-menu" &&
+          Math.abs((layout.rowBottoms.at(-1) ?? 0) - layout.viewportHeight) > 1
+        )
+          fail("The final menu rows do not fit the viewport");
+        // Compare the pending width in each browser's own fonts. Record the
+        // absolute position as well; emoji font advances differ by platform.
+        const { endRunX: _actualX, ...geometry } = layout;
+        const { endRunX: _referenceX, ...expected } = event.layout;
+        same(geometry, expected, "checkpoint " + event.label);
         checkpoints.push(event.label);
         break;
       }
@@ -206,6 +324,7 @@ export async function playWindowSession(recording: WindowSession) {
     recording.end,
     "end",
   );
+  same(heights, recording.heights.length, "outgoing height count");
   same(presented, recording.frames.length, "total presentations");
   same(clock, recording.clock.length, "clock readings");
   same(windows, recording.windows.length, "attachments");

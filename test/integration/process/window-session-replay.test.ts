@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { stageWindowReplay } from "../../helpers/stage-window-replay";
-import { testDir } from "../../helpers/test-end";
+import { testDir, untilTestEnds } from "../../helpers/test-end";
 
 const chrome =
   process.env.CHROME_BIN ??
@@ -16,21 +16,25 @@ const chrome =
 const recordPath =
   process.env.CANDYBAR_REPLAY_INPUT ?? "test/fixtures/window-session.json.gz";
 
-async function play(recording: string) {
+async function play(recording: string, css = "") {
   const root = testDir("ccb-chrome-");
   const file = stageWindowReplay(path.join(root, "page"), recording);
-  const { stdout } = await promisify(execFile)(
-    chrome,
-    [
-      "--headless",
-      "--disable-gpu",
-      "--allow-file-access-from-files",
-      "--user-data-dir=" + path.join(root, "profile"),
-      "--virtual-time-budget=20000",
-      "--dump-dom",
-      pathToFileURL(file).href,
-    ],
-    { maxBuffer: 4 * 1024 * 1024 },
+  if (css) fs.appendFileSync(path.join(root, "page/panel.css"), css);
+  const { stdout } = await untilTestEnds(
+    (signal) =>
+      promisify(execFile)(
+        chrome,
+        [
+          "--headless",
+          "--disable-gpu",
+          "--user-data-dir=" + path.join(root, "profile"),
+          "--virtual-time-budget=20000",
+          "--dump-dom",
+          pathToFileURL(file).href,
+        ],
+        { signal, maxBuffer: 4 * 1024 * 1024 },
+      ),
+    "the Chrome replay",
   );
   const output = /<output[^>]*>(.*?)<\/output>/s.exec(stdout)?.[1];
   if (!output)
@@ -70,6 +74,31 @@ async function play(recording: string) {
     expect(result.ok).toBe(false);
     expect(result.error).toContain("frame 1.rows.0.runs.0.fg");
   });
+  test("a clipped menu fails even when the requested line height matches", async () => {
+    const result = await play(
+      recordPath,
+      "@media (height:80px){main .row {height:16px !important}}",
+    );
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/final menu rows do not fit|rowHeights/);
+  });
+  test("a wrong accepted local color paint cannot pass as a fitted view", async () => {
+    const capture = JSON.parse(
+      gunzipSync(fs.readFileSync(recordPath)).toString("utf8"),
+    );
+    const frame = capture.frames.findIndex(
+      (frame: { kind: string }) => frame.kind === "paint",
+    );
+    expect(frame).toBeGreaterThan(0);
+    capture.frames[frame].rows[0].runs[0].fg = "wrong palette";
+    const file = path.join(testDir("ccb-mutated-"), "session.gz");
+    fs.writeFileSync(file, gzipSync(JSON.stringify(capture)));
+    const result = await play(file);
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain(
+      "frame " + (frame + 1) + ".rows.0.runs.0.fg",
+    );
+  });
   test("an omitted press cannot reproduce the accepted frame or action history", async () => {
     const capture = JSON.parse(
       gunzipSync(fs.readFileSync(recordPath)).toString("utf8"),
@@ -78,11 +107,13 @@ async function play(recording: string) {
       (e: { kind: string }) => e.kind === "press",
     );
     expect(press).toBeGreaterThan(0);
-    capture.events.splice(press, 1);
+    // An unbound button still commits the displayed view. Only the action
+    // is absent, so the event and presentation indices remain intact.
+    capture.events[press].press.button = 4;
     const file = path.join(testDir("ccb-mutated-"), "session.gz");
     fs.writeFileSync(file, gzipSync(JSON.stringify(capture)));
     const result = await play(file);
     expect(result.ok).toBe(false);
-    expect(result.error).toMatch(/recording event/);
+    expect(result.error).toMatch(/end.activations|actions sent to the host/);
   });
 });
