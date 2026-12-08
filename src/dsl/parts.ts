@@ -394,6 +394,19 @@ export class ViewParts {
   private readonly drawInputs = new Map<string, IObservableValue<Resolved>>();
   private readonly timedParts = new Map<() => void, ClockReads>();
 
+  // [LAW:one-source-of-truth] Only the draw projections requested by this
+  // view can change what a fitted scene shows between feed wakes.
+  fittedProjections(): (next: unknown) => boolean {
+    const held = Array.from(
+      this.drawInputs,
+      ([path, input]) => [path, input.get()] as const,
+    );
+    return (next) =>
+      held.every(([path, prior]) =>
+        compareStructural(prior, resolvePath(next, path)),
+      );
+  }
+
   draw(
     facts: DrawFacts,
     projected: unknown,

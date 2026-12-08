@@ -870,7 +870,16 @@ function build(
     };
   };
   const feeds: Feeds = new Feeds({
-    draw: (sessionId, fps, readings, following, laneFeeds, pointer, prepare) =>
+    draw: (
+      sessionId,
+      fps,
+      readings,
+      following,
+      laneFeeds,
+      pointer,
+      prepare,
+      inputs,
+    ) =>
       renderFrame(
         parts,
         sessionId,
@@ -880,6 +889,7 @@ function build(
         laneFeeds,
         pointer,
         prepare,
+        inputs,
       ),
     pin,
     log,

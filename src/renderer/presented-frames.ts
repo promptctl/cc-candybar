@@ -17,12 +17,14 @@ import {
 } from "./menu-idle.js";
 import { combinedWarnings, type FrameWarnings } from "./render-warnings.js";
 import { evictedPast } from "../utils/recency.js";
+import type { FeedScene } from "./feed-scene.js";
 
 export type DrawSurface = Drawing["by"];
 const SURFACES: readonly DrawSurface[] = ["request", "feed"];
 const MAX_SESSIONS = 256;
 
 export interface FrameLayout {
+  readonly feedScene?: FeedScene;
   readonly record: DrawnFrame["memory"]["record"];
   readonly segments: ReadonlyMap<string, readonly RichText[]>;
 }
