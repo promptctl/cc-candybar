@@ -23,7 +23,7 @@ import { configFlag, landedLog, renderBody } from "../helpers/daemon-e2e";
 import { heldClock } from "../helpers/held-clock";
 import { startDaemon, statsOf } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
-import { lostBecause, TAKEN } from "../../src/daemon/foundations/delivery";
+import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
 
 jest.setTimeout(30_000);
 
@@ -105,7 +105,7 @@ describe("a render's event", () => {
   // A render of `session`, its reply settled as `delivered`: one its client
   // did not take was lost to a flush that failed.
   const ask = async (session: string, delivered = true): Promise<void> =>
-    (await handled(session)).settled(delivered ? TAKEN : lostBecause("EPIPE"));
+    (await handled(session)).settled(delivered ? TAKEN : hungUpBefore("EPIPE"));
 
   // The daemon's close, once it waits for the renders owed their judgment:
   // held in an object, since a promise an async function returns is awaited.
@@ -169,7 +169,7 @@ describe("a render's event", () => {
     expect(fieldOf(events[1]!, "faults")).toBe("kept");
   });
 
-  test("is written for a render whose client did not take its answer, though the client never said it left", async () => {
+  test("is written for a render whose client hung up before its answer, though its connection had not yet read the hang-up", async () => {
     await ask("dropped");
     await ask("dropped");
     await ask("dropped", false);
@@ -178,8 +178,8 @@ describe("a render's event", () => {
       await landedLog(daemon, projectDir),
       "dropped",
     );
-    // Why it was not taken is said beside it, which nothing else on the
-    // line explains.
+    // A closed pipe is the client hanging up, and why the answer was not
+    // taken is said beside it, which nothing else on the line explains.
     expect(
       events.map((e) => [
         fieldOf(e, "outcome"),
@@ -189,7 +189,7 @@ describe("a render's event", () => {
       ]),
     ).toEqual([
       ["ok", "N", "Y", undefined],
-      ["ok", "N", "N", "EPIPE"],
+      ["ok", "Y", "N", "EPIPE"],
     ]);
   });
 

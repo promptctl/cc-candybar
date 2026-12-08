@@ -118,7 +118,7 @@ import {
   NOTHING_STORED,
   unfollowedCollector,
 } from "../helpers/renderers";
-import { lostBecause, TAKEN } from "../../src/daemon/foundations/delivery";
+import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
 import { mainChain } from "../helpers/transcript-records";
 
 let dir: string;
@@ -1783,7 +1783,7 @@ describe("the session's config, ahead of its request", () => {
     expect(seen.map((event) => event.kind)).toEqual(["context"]);
     const ready = await ask();
     expect(ready.resp.ok).toBe(true);
-    ready.settled(lostBecause("the client left"));
+    ready.settled(hungUpBefore("the client left"));
     await ask.drain();
     expect(seen.map((event) => event.kind)).toEqual([
       "context",

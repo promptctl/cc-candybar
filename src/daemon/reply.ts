@@ -15,8 +15,8 @@ import {
   type StatuslineAnswer,
 } from "./statusline-answer.js";
 import type { Rendered } from "./stated-troubles.js";
-import { lostBecause, type Delivery } from "./foundations/delivery.js";
-import { checkRenderRequest } from "./render-checkpoint.js";
+import { failedBecause, type Delivery } from "./foundations/delivery.js";
+import { checkRenderRequest, deadlineRead } from "./render-checkpoint.js";
 import type { EffectOutcome } from "../renderer-interface/interface.js";
 import { type CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import {
@@ -81,7 +81,9 @@ import {
 } from "../config/lanes.js";
 import { instantAt, instantOf } from "../utils/instant.js";
 import {
+  latenessOf,
   renderDeadlines,
+  type Lateness,
   REQUEST_TIMEOUT_MS,
 } from "./foundations/request-deadline.js";
 import type { RendererStats } from "../renderer-interface/renderer-stats.js";
@@ -210,6 +212,23 @@ interface Fate {
   readonly clientLeft: () => boolean;
 }
 
+// A statusline request's arrival: when, on the monotonic clock, and whether
+// its client had already stopped waiting.
+interface Arrived {
+  readonly at: number;
+  readonly lateness: Lateness;
+}
+
+// [LAW:single-enforcer] What every statusline request's end tells the
+// daemon's stats and its saturation judge: how it fared against its client's
+// wait, once its reply's fate is known.
+function timed(parts: DaemonParts, arrived: Arrived, delivery: Delivery): void {
+  const hungUp = delivery.kind === "hung-up";
+  if (arrived.lateness === "late") parts.stats.requestsArrivedLate++;
+  if (hungUp) parts.stats.requestsHungUpOn++;
+  parts.saturation.heard(arrived.at, arrived.lateness, hungUp);
+}
+
 // [LAW:single-enforcer] The one end of every render request: it is counted,
 // with its time, as it ends, and its event is judged once its reply's fate is
 // known, from the connection's flush (src/daemon/stated-troubles.ts). A
@@ -219,10 +238,11 @@ interface Fate {
 function endedRender(
   parts: DaemonParts,
   accepted: Acceptance,
-  fate: Fate,
+  timedOut: () => boolean,
   facts: RequestFacts,
   rendered: RenderRecord,
   took: number,
+  arrived: Arrived,
 ): Reply {
   const { stats } = parts;
   const { reply } = rendered;
@@ -234,16 +254,23 @@ function endedRender(
     ...reply,
     settled: (delivery) => {
       reply.settled(delivery);
+      timed(parts, arrived, delivery);
       // [LAW:nothing-unseen] How its reply fared: whether the client was told
-      // TIMEOUT while the render ran on, whether it hung up, and whether it
-      // took the answer, with why not, which the other two may not explain.
+      // TIMEOUT while the render ran on, whether it hung up before the answer
+      // came, whether its request was read after the client's deadline, and
+      // whether it took the answer, with why not, which the others may not
+      // explain.
       noteFacts(facts, {
-        timedOut: fate.timedOut() ? "Y" : "N",
-        clientLeft: fate.clientLeft() ? "Y" : "N",
-        delivered: delivery.taken ? "Y" : "N",
-        ...(delivery.taken ? {} : { undelivered: delivery.lost }),
+        timedOut: timedOut() ? "Y" : "N",
+        clientLeft: delivery.kind === "hung-up" ? "Y" : "N",
+        late: arrived.lateness,
+        delivered: delivery.kind === "taken" ? "Y" : "N",
+        ...(delivery.kind === "taken" ? {} : { undelivered: delivery.lost }),
       });
-      const verdict = parts.statedTroubles.judge(rendered, delivery.taken);
+      const verdict = parts.statedTroubles.judge(
+        rendered,
+        delivery.kind === "taken",
+      );
       // [LAW:dataflow-not-control-flow] exception: a render that went plainly
       // writes no event, which is the point of the judge; it is counted.
       if (verdict.kind === "plain") {
@@ -302,10 +329,12 @@ export async function refuseClosingReply(
   return endedRender(
     parts,
     accepted,
-    fate,
+    fate.timedOut,
     [],
     { reply, outcome: failure, clean: false, stated: null },
     elapsedMs(parts.clock, accepted.at),
+    // Its deadline was never read.
+    { at: accepted.at, lateness: "unknown" },
   );
 }
 
@@ -648,6 +677,7 @@ export async function replyTo(
     const started = new Date(clock.now());
     const at = instantOf(started);
     const t0 = clock.monotonic();
+    const arrival = { epochMs: started.getTime(), monoMs: t0 };
     const queuedMs = spanMs(accepted.at, t0);
     // [LAW:nothing-unseen] A render request's event, judged here on every
     // exit — a refusal and a throw included — from the facts the render
@@ -692,15 +722,16 @@ export async function replyTo(
     // was queued, from the connection's accept, before it began: the
     // daemon's own delay and the client's sending of its frame both count,
     // so a round trip longer than `took` is time spent there.
-    const recorded = (rendered: RenderRecord): Reply => {
+    const recorded = (rendered: RenderRecord, lateness: Lateness): Reply => {
       noteFacts(facts, { queued: `${queuedMs}ms` });
       return endedRender(
         parts,
         accepted,
-        { timedOut, clientLeft },
+        timedOut,
         facts,
         rendered,
         elapsedMs(clock, t0),
+        { at: t0, lateness },
       );
     };
     const failedDraw = (error: unknown, stated: Rendered["stated"]) => {
@@ -722,11 +753,21 @@ export async function replyTo(
       });
     } catch (error) {
       stats.requestsTotal++;
-      return recorded(failedDraw(error, null));
+      // A request the checkpoint threw on has no deadline read.
+      return recorded(failedDraw(error, null), "unknown");
     }
+    // [LAW:one-source-of-truth] A request is late by the deadline the
+    // checkpoint read, whatever its verdict, and the instant it arrived at,
+    // which its draw waits by.
+    const lateness = latenessOf(deadlineRead(checked), arrival);
     if ("need" in checked) {
       stats.environmentMisses++;
-      return stay({ ok: true, need: ENVIRONMENT_NEEDED });
+      // [LAW:nothing-unseen] Asking for the environment is a statusline
+      // request's answer too, and is judged against its client's wait. It is
+      // no render, so it is counted as an environment miss, not a render.
+      return replyOf({ ok: true, need: ENVIRONMENT_NEEDED }, null, (delivery) =>
+        timed(parts, { at: t0, lateness }, delivery),
+      );
     }
     // [LAW:no-ambient-temporal-coupling] Counted before the render's first
     // await: the close waits for every counted render to be judged, so one
@@ -801,7 +842,7 @@ export async function replyTo(
         const { waitEndsAt, clientEndsAt } = renderDeadlines(
           checked.req.deadline,
           accepted.at,
-          { epochMs: started.getTime(), monoMs: t0 },
+          arrival,
         );
         answered = await answerStatusline(
           renderer,
@@ -841,12 +882,14 @@ export async function replyTo(
         // answer answers its own throws, so one with no answer came before
         // the request's checkout was looked up, and states nothing.
         answered?.settled(
-          lostBecause(`its reply was never made: ${failureOf(error).message}`),
+          failedBecause(
+            `its reply was never made: ${failureOf(error).message}`,
+          ),
         );
         return failedDraw(error, answered?.stated ?? null);
       }
     };
-    return recorded(await draw());
+    return recorded(await draw(), lateness);
   }
 
   if (req.kind === "click") {
@@ -1203,7 +1246,7 @@ function landedReply(parts: DaemonParts, { desktop, outcome }: Clicked): Reply {
           : []),
         ...(outcome.kind === "ok" ? [] : ["the click's failure"]),
       ];
-      if (!delivery.taken && lost.length > 0)
+      if (delivery.kind !== "taken" && lost.length > 0)
         parts.log(
           "warn",
           `${lost.join(" and ")} for the machine the URL handler runs on did not reach it: the verdict that carries them was lost: ${delivery.lost}`,

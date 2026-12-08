@@ -52,6 +52,12 @@ export class RuntimeStats {
   requestsPlain = 0;
   requestsWritten = 0;
   requestsTimedOut = 0;
+  // [LAW:nothing-unseen] Statusline requests read after their client's
+  // deadline, and those whose client hung up before taking the answer: what
+  // requests held up before the daemon begins on them come to
+  // (src/daemon/saturation.ts).
+  requestsArrivedLate = 0;
+  requestsHungUpOn = 0;
   inFlight = 0;
   // Every throw the daemon's tasks reported, recurrences included.
   tasksThrew = 0;
@@ -290,6 +296,8 @@ export class RuntimeStats {
         plain: this.requestsPlain,
         written: this.requestsWritten,
         timedOut: this.requestsTimedOut,
+        arrivedLate: this.requestsArrivedLate,
+        hungUpOn: this.requestsHungUpOn,
         inFlight: this.inFlight,
         took: durationsOf(this.took),
       },

@@ -75,15 +75,15 @@ export const timeoutResponse = (
 export const DRAW_RESERVE_MS = 60;
 
 // [LAW:parse-dont-validate] When the client hangs up, as the checkpoint
-// parsed it: the epoch milliseconds it stated, or nothing, from a client too
-// old to state one.
+// parsed it: the epoch milliseconds it stated, or nothing, from a client whose
+// clock cannot state one (the native client's, set before 1970).
 export type ClientDeadline =
   | { readonly kind: "stated"; readonly at: number }
   | { readonly kind: "unstated" };
 
-// The request's `deadline` field, parsed: a client too old to state one sends
+// The request's `deadline` field, parsed: a client that cannot state one sends
 // none, and anything but epoch milliseconds is refused, never read as "no
-// deadline" — a broken client's wait would silently become the old client's.
+// deadline" — a broken client's wait would silently become one that states none.
 export function parseClientDeadline(
   raw: unknown,
 ): ClientDeadline | { readonly kind: "refused"; readonly problem: string } {
@@ -104,9 +104,9 @@ export interface Arrival {
 }
 
 // [LAW:one-source-of-truth] Translate a client's explicit deadline to the
-// host clock. The source wait leaves the draw's reserve. The earlier budget
-// estimate for old clients limits the wait and gives no evidence the client
-// left. The connection owns its backstop.
+// host clock. The source wait leaves the draw's reserve. For a client that
+// states none, the budget estimate limits the wait and gives no evidence the
+// client left. The connection owns its backstop.
 export function renderDeadlines(
   deadline: ClientDeadline,
   acceptedMonoMs: number,
@@ -124,3 +124,22 @@ export function renderDeadlines(
     arrival.monoMs + Math.round(sourceEnd - DRAW_RESERVE_MS - arrival.monoMs);
   return { waitEndsAt, clientEndsAt };
 }
+
+// [LAW:types-are-the-program] Whether a statusline request was read after
+// its client had stopped waiting: a delay before the daemon did any work on
+// it, in the machine's scheduling or the daemon's own loop. A request whose
+// deadline was never read says nothing either way.
+export type Lateness = "late" | "in-time" | "unknown";
+
+// The client states its deadline in wall time, so lateness is read on the wall
+// clock at arrival, the instant `renderDeadlines` translates it from. A wall
+// clock stepped between the client's stamp and the daemon's read moves both.
+export const latenessOf = (
+  deadline: ClientDeadline | null,
+  arrival: Arrival,
+): Lateness =>
+  deadline?.kind !== "stated"
+    ? "unknown"
+    : deadline.at <= arrival.epochMs
+      ? "late"
+      : "in-time";

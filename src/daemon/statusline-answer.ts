@@ -521,7 +521,7 @@ export async function answerStatusline(
       settled: (delivery) =>
         done(
           presented,
-          delivery.taken
+          delivery.kind === "taken"
             ? null
             : `the client did not take the answer: ${delivery.lost}`,
         ),

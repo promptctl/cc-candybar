@@ -336,6 +336,7 @@ describe("the book", () => {
     expect(refused).toEqual({
       ok: false,
       problems: [`field 'workspace.project_dir' is not an absolute path: "p"`],
+      deadline: { kind: "unstated" },
     });
   });
 

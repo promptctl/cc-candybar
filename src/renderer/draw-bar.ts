@@ -1041,6 +1041,7 @@ const DAEMON_EVENT_LEVELS = {
   "act-failed": "warning",
   "launch-pipes": "warning",
   "store-load": "warning",
+  saturated: "warning",
 } as const satisfies Record<DaemonEventKind, Fault["level"]>;
 type KindAt<Level extends Fault["level"]> = {
   [Kind in DaemonEventKind]: (typeof DAEMON_EVENT_LEVELS)[Kind] extends Level

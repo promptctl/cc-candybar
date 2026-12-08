@@ -116,7 +116,8 @@ type RecurringKind =
   | "launch-pipes"
   | "task-threw"
   | "store-load"
-  | "unclassified";
+  | "unclassified"
+  | "saturated";
 
 interface Subject<R> {
   readonly slot: HeldSlot;

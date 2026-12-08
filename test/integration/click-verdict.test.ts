@@ -28,7 +28,7 @@ import { clickParts } from "../helpers/click-parts";
 import type { LaunchResult } from "../../src/proc/launcher";
 import { testVerbContext, actingWorld } from "../helpers/click";
 import { TEST_SIGNER } from "../helpers/link-signer";
-import { lostBecause } from "../../src/daemon/foundations/delivery";
+import { hungUpBefore } from "../../src/daemon/foundations/delivery";
 import { fieldsOf } from "../../src/utils/logfmt";
 import { benchLink } from "../../scripts/bench/suites/click";
 
@@ -371,7 +371,7 @@ describe("a frame that asks for its acts on the desktop", () => {
       { verb: VERB_COPY_DIAGNOSTIC, args: ["no-such-key"] },
     ]);
     const answered = await desktopFrame(h, TEST_SIGNER.signLink(failing));
-    (await landed(answered)).settled(lostBecause("the client left"));
+    (await landed(answered)).settled(hungUpBefore("the client left"));
     expect(h.events.at(-1)).toContain("the click's failure for the machine");
     expect(h.events.at(-1)).not.toContain("copy or open act(s)");
   });
@@ -379,7 +379,7 @@ describe("a frame that asks for its acts on the desktop", () => {
   test("a verdict its writer never took says the acts it carried went with it", async () => {
     const h = host();
     const answered = await desktopFrame(h, TEST_SIGNER.signLink(COPY));
-    (await landed(answered)).settled(lostBecause("the connection is closed"));
+    (await landed(answered)).settled(hungUpBefore("the connection is closed"));
     expect(h.events.at(-1)).toContain("1 copy or open act(s)");
     // Why the verdict was lost, as the connection said it.
     expect(h.events.at(-1)).toContain(

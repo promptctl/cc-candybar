@@ -12,7 +12,14 @@ import { inspect } from "node:util";
 import type { ServedDaemon } from "./daemon.js";
 import { framed, renderFailed } from "./foundations/render-answers.js";
 import { NOTHING_TO_SETTLE } from "./statusline-answer.js";
-import { lostBecause, TAKEN } from "./foundations/delivery.js";
+import {
+  failedBecause,
+  hungUpBefore,
+  supersededBecause,
+  TAKEN,
+  type Lost,
+} from "./foundations/delivery.js";
+import { peerClosedPipe } from "../proc/pipe.js";
 import {
   PROTOCOL_VERSION,
   classifyInbound,
@@ -97,7 +104,7 @@ type Act =
       readonly kind: "drop";
       readonly what: string;
       readonly owed: Owed;
-      readonly why: string;
+      readonly lost: Lost;
     }
   | {
       readonly kind: "attach";
@@ -154,15 +161,35 @@ const opened = (inbound: Inbound): Open =>
       ? { kind: "answering" }
       : { kind: "held" };
 
+// [LAW:single-enforcer] The one judge of why a reply was lost: one the
+// backstop's TIMEOUT answered first is superseded, whatever became of the
+// TIMEOUT; a client that waited and left, or a closed pipe (a hang-up the loop
+// has not read yet), is a hang-up; and anything else is the send's own
+// failure. `error` is the send's, or null where no send was made.
+const lostAt = (
+  p: Phase,
+  why: string,
+  error: NodeJS.ErrnoException | null,
+): Lost =>
+  lapsed(p)
+    ? supersededBecause(why)
+    : left(p) || (error !== null && peerClosedPipe(error))
+      ? hungUpBefore(why)
+      : failedBecause(why);
+
 const NONE: Act = { kind: "none" };
 const write = (answer: Reply): Act => ({ kind: "write", answer });
 const dropped = (p: Phase, owed: Owed, what = "answer"): Act => ({
   kind: "drop",
   what,
   owed,
-  why: lapsed(p)
-    ? "the client was already told TIMEOUT"
-    : `the connection is ${p.kind}`,
+  lost: lostAt(
+    p,
+    lapsed(p)
+      ? "the client was already told TIMEOUT"
+      : `the connection is ${p.kind}`,
+    null,
+  ),
 });
 
 // [LAW:types-are-the-program] Every transition, as what each event does in
@@ -397,9 +424,9 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
       case "drop":
         daemon.log(
           act.owed.exitAfterFlush === null ? "info" : "warn",
-          `${act.owed.exitAfterFlush === null ? act.what : "exit-after-flush"} dropped: ${act.why}`,
+          `${act.owed.exitAfterFlush === null ? act.what : "exit-after-flush"} dropped: ${act.lost.lost}`,
         );
-        return act.owed.settled(lostBecause(act.why));
+        return act.owed.settled(act.lost);
       case "attach-pane":
         return attachPane(act.hello);
       case "attach":
@@ -443,9 +470,9 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
       sock.end(frame, (err?: NodeJS.ErrnoException | null) => {
         settled(
           unsent !== null
-            ? lostBecause(`it could not be sent: ${unsent.message}`)
+            ? lostAt(phase, `it could not be sent: ${unsent.message}`, null)
             : err != null
-              ? lostBecause(err.code ?? err.message)
+              ? lostAt(phase, err.code ?? err.message, err)
               : TAKEN,
         );
         settle?.();
@@ -454,7 +481,13 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
       // [LAW:no-silent-failure] The response is lost (socket already torn
       // down), but the exit wish must not be.
       daemon.log("warn", `response write failed: ${(e as Error).message}`);
-      settled(lostBecause(`its write failed: ${(e as Error).message}`));
+      settled(
+        lostAt(
+          phase,
+          `its write failed: ${(e as Error).message}`,
+          e as NodeJS.ErrnoException,
+        ),
+      );
       settle?.();
     }
   }
@@ -613,8 +646,14 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
   }
 
   sock.on("data", makeFrameReader(receivedFrame, unparsed));
-  sock.on("error", (err) => {
-    daemon.log("warn", `socket error: ${err.message}`);
+  // A closed pipe is the client hanging up, which ends a connection and is no
+  // fault of the socket: a statusline reply it hung up on is recorded as its
+  // request's delivery, a stream it left ends as any stream ends, and any
+  // other client leaving is its own business. Any other error is the socket's
+  // own, and said.
+  sock.on("error", (err: NodeJS.ErrnoException) => {
+    if (!peerClosedPipe(err))
+      daemon.log("warn", `socket error: ${err.message}`);
   });
   sock.on("close", () => on({ kind: "close" }));
 }

@@ -188,6 +188,8 @@ describe("RuntimeStats.snapshot", () => {
     stats.requestsPlain = 6;
     stats.requestsWritten = 3;
     stats.requestsTimedOut = 2;
+    stats.requestsArrivedLate = 4;
+    stats.requestsHungUpOn = 5;
     stats.inFlight = 1;
     stats.watchersOpened = 5;
     stats.watchersClosed = 3;
@@ -220,6 +222,8 @@ describe("RuntimeStats.snapshot", () => {
       plain: 6,
       written: 3,
       timedOut: 2,
+      arrivedLate: 4,
+      hungUpOn: 5,
       inFlight: 1,
       took: NO_DURATIONS,
     });
@@ -569,6 +573,8 @@ describe("formatStats", () => {
         plain: 90,
         written: 9,
         timedOut: 1,
+        arrivedLate: 4,
+        hungUpOn: 3,
         inFlight: 0,
         took: {
           count: 100,
@@ -881,6 +887,8 @@ describe("formatStats", () => {
         plain: 0,
         written: 0,
         timedOut: 0,
+        arrivedLate: 0,
+        hungUpOn: 0,
         inFlight: 0,
         took: NO_DURATIONS,
       },

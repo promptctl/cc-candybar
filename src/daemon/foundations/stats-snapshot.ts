@@ -113,6 +113,10 @@ export interface StatsSnapshot {
     plain: number;
     written: number;
     timedOut: number;
+    // Statusline requests read after their client's deadline, and those whose
+    // client hung up before taking the answer.
+    arrivedLate: number;
+    hungUpOn: number;
     inFlight: number;
     // [LAW:one-source-of-truth] How long each render request took, from its
     // start to its answer: every render's `took`, a refused request's and one
