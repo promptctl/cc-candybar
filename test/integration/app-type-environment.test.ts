@@ -99,7 +99,7 @@ describe("the type environments", () => {
   }, 60_000);
 
   test("WebKit owns DOM types and cannot read Node or Jest globals", () => {
-    const probes = probesUnder(["resources/bar-window/"]);
+    const probes = probesUnder(["src/window-app/"]);
     const project = projectWith(
       path.join(REPO, "tsconfig.browser.json"),
       probes,

@@ -17,3 +17,16 @@ Run still/closed, still/open, wheel, wheel+sparkle, the storyboard’s four loop
 - The host records each renderer turn’s mailbox wait, measured execution and transport overhead. A draw turn includes all work performed in that turn. The wire counts cover complete renderer lines, framed host socket responses and native panel commands. A DOM acknowledgement releases the follower’s pending frame before the compositor sample arrives. Case totals show coalescing. Counts at the edges of a measurement interval can differ by an in-flight frame.
 - Resource records give CPU time and RSS by PID. WindowServer and GPU utilization are system-wide. WebKit processes that appeared with this private case and ended with its panel contribute to a separate lifetime-based estimate. The owned-process total covers confirmed PIDs. The report identifies remaining candidates separately. The capture helper’s CPU is reported separately. Driver CPU includes follower projection, fixture logging and sampling. The marker and animation callbacks run inside WebContent. Keep the measurement configuration identical across builds.
 - `report.json` and each case’s `trace.jsonl`, process samples, daemon log and two stats snapshots are the evidence. To reanalyze a retained run, use `python3 scripts/bench/visible-window/report.py RESULTS`. Inspect each case’s errors before interpreting the counts. Blank or suspended capture, missing clock samples, an unexpected view, or moving colours observed only in dropped revisions invalidate the comparison. The WebKit estimate is null when its WebContent process could not be attributed across the panel’s lifetime.
+
+## Check the packaged page
+
+`pnpm build` produces the TypeScript client in `dist/bar-window`. The native helper loads its local HTML. The first script contains the same audited renderer module that the CLI imports, wrapped as a classic script for local WebKit. React 19 and its MobX observer consume the renderer's exported MobX bindings. The page keeps the native frame, metrics and gesture interface while the host uses the legacy follower.
+
+On macOS, the following smoke check boots that renderer with fixed regional settings, loads the bundled powerline font, paints two frames, checks reversed colours and curly underline, and sends a modified press to the second run. It also runs with the screen locked.
+
+```sh
+pnpm build
+just install-bar-window
+pnpm exec tsx -e 'import {SAMPLE_REGION} from "./scripts/lib/draw-fixtures/sample-region"; console.log(JSON.stringify({locations:{home:"/fixture",configHome:"/fixture/config",dataHome:"/fixture/data",dataDirs:[]},region:SAMPLE_REGION,memoryLimitBytes:268435456}))' |
+  swift scripts/bench/visible-window/check-page.swift dist/bar-window/index.html
+```

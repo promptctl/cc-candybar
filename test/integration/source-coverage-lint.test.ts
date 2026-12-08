@@ -31,7 +31,6 @@ test("the pricing tool, standalone statusline and native page receive their own 
       ci: { file: ".github/scripts/transform-pricing.mjs", code: host },
       nested: { file: ".github/scripts/.fixture/check.mjs", code: host },
       lite: { file: "candybar-lite.mjs", code: host },
-      panel: { file: "resources/bar-window/panel.js", code: browser },
       page: { file: "scripts/bar-web/.nested/view.jsx", code: browser },
       build: { file: "tsdown.config.ts", code: 'import "jest-mock";\n' },
       shared: {
@@ -43,12 +42,18 @@ test("the pricing tool, standalone statusline and native page receive their own 
   );
   for (const name of ["ci", "nested", "lite"])
     expect(found[name]).toEqual(["'expect' is not defined."]);
-  for (const name of ["panel", "page"])
-    expect(found[name]).toEqual(["'process' is not defined."]);
+  expect(found.page).toEqual(["'process' is not defined."]);
+  const panel = messages({ panel: { file: "src/window-app/panel.js", code: browser } }, "eslint.config.mjs");
+  expect(panel.panel).toEqual(["'process' is not defined."]);
   for (const name of ["build", "shared"])
     expect(found[name]).toEqual([
       expect.stringContaining("[LAW:one-way-deps]"),
     ]);
+});
+
+test("the Node CLI cannot load a DOM entry", () => {
+  const result = messages({ cli: { file: "src/index.ts", code: 'import "./window-app/panel.js";' } }, "eslint.config.mjs");
+  expect(result.cli).toEqual([expect.stringContaining("imports window-app")]);
 });
 
 test("audit and test JavaScript and shared libraries retain suite effect restrictions", () => {

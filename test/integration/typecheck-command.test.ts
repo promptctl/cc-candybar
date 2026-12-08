@@ -51,7 +51,7 @@ test("normal typecheck judges JavaScript in each environment, strict TS and decl
       wrong + "process.pid; document.body; expect(1);",
     );
     write(
-      "resources/bar-window/owned.js",
+      "src/window-app/owned.js",
       wrong + "document.body; process.pid; expect(1);",
     );
     write(
@@ -74,7 +74,7 @@ test("normal typecheck judges JavaScript in each environment, strict TS and decl
     expect(codes("scripts/owned.mjs")).toEqual(
       ["TS2304", "TS2322", "TS2584"].sort(),
     );
-    expect(codes("resources/bar-window/owned.js")).toEqual(
+    expect(codes("src/window-app/owned.js")).toEqual(
       ["TS2304", "TS2322", "TS2591"].sort(),
     );
     expect(codes("test/owned.cjs")).toEqual(["TS2322", "TS2584"].sort());

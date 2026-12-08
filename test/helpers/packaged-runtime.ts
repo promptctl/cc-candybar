@@ -17,7 +17,7 @@ export function packagedRuntime(root: string, version = "fixture"): void {
     "index.html",
     "panel.css",
     "panel.js",
-    "prism-wake.js",
+    "renderer.js",
     "rich-powerline.woff2",
     "FONT-LICENSE",
   ])
