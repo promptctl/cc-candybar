@@ -273,27 +273,27 @@ var require_events = __commonJS({
       return this;
     };
     EventEmitter3.prototype.removeListener = function removeListener(type3, listener) {
-      var list3, events2, position, i, originalListener;
+      var list4, events2, position, i, originalListener;
       checkListener(listener);
       events2 = this._events;
       if (events2 === void 0)
         return this;
-      list3 = events2[type3];
-      if (list3 === void 0)
+      list4 = events2[type3];
+      if (list4 === void 0)
         return this;
-      if (list3 === listener || list3.listener === listener) {
+      if (list4 === listener || list4.listener === listener) {
         if (--this._eventsCount === 0)
           this._events = /* @__PURE__ */ Object.create(null);
         else {
           delete events2[type3];
           if (events2.removeListener)
-            this.emit("removeListener", type3, list3.listener || listener);
+            this.emit("removeListener", type3, list4.listener || listener);
         }
-      } else if (typeof list3 !== "function") {
+      } else if (typeof list4 !== "function") {
         position = -1;
-        for (i = list3.length - 1; i >= 0; i--) {
-          if (list3[i] === listener || list3[i].listener === listener) {
-            originalListener = list3[i].listener;
+        for (i = list4.length - 1; i >= 0; i--) {
+          if (list4[i] === listener || list4[i].listener === listener) {
+            originalListener = list4[i].listener;
             position = i;
             break;
           }
@@ -301,12 +301,12 @@ var require_events = __commonJS({
         if (position < 0)
           return this;
         if (position === 0)
-          list3.shift();
+          list4.shift();
         else {
-          spliceOne(list3, position);
+          spliceOne(list4, position);
         }
-        if (list3.length === 1)
-          events2[type3] = list3[0];
+        if (list4.length === 1)
+          events2[type3] = list4[0];
         if (events2.removeListener !== void 0)
           this.emit("removeListener", type3, originalListener || listener);
       }
@@ -399,10 +399,10 @@ var require_events = __commonJS({
         copy2[i] = arr[i];
       return copy2;
     }
-    function spliceOne(list3, index) {
-      for (; index + 1 < list3.length; index++)
-        list3[index] = list3[index + 1];
-      list3.pop();
+    function spliceOne(list4, index) {
+      for (; index + 1 < list4.length; index++)
+        list4[index] = list4[index + 1];
+      list4.pop();
     }
     function unwrapListeners(arr) {
       var ret = new Array(arr.length);
@@ -1009,24 +1009,24 @@ var require_buffer = __commonJS({
           return false;
       }
     };
-    Buffer5.concat = function concat2(list3, length) {
-      if (!Array.isArray(list3)) {
+    Buffer5.concat = function concat2(list4, length) {
+      if (!Array.isArray(list4)) {
         throw new TypeError('"list" argument must be an Array of Buffers');
       }
-      if (list3.length === 0) {
+      if (list4.length === 0) {
         return Buffer5.alloc(0);
       }
       let i;
       if (length === void 0) {
         length = 0;
-        for (i = 0; i < list3.length; ++i) {
-          length += list3[i].length;
+        for (i = 0; i < list4.length; ++i) {
+          length += list4[i].length;
         }
       }
       const buffer = Buffer5.allocUnsafe(length);
       let pos = 0;
-      for (i = 0; i < list3.length; ++i) {
-        let buf = list3[i];
+      for (i = 0; i < list4.length; ++i) {
+        let buf = list4[i];
         if (isInstance(buf, Uint8Array)) {
           if (pos + buf.length > buffer.length) {
             if (!Buffer5.isBuffer(buf)) buf = Buffer5.from(buf);
@@ -3003,7 +3003,7 @@ var require_dist = __commonJS({
         };
       };
       var PROTOTYPE = "prototype";
-      var $export = function(type3, name, source2) {
+      var $export = function(type3, name, source3) {
         var IS_FORCED = type3 & $export.F;
         var IS_GLOBAL = type3 & $export.G;
         var IS_STATIC = type3 & $export.S;
@@ -3014,11 +3014,11 @@ var require_dist = __commonJS({
         var expProto = exports2[PROTOTYPE] || (exports2[PROTOTYPE] = {});
         var key2, own2, out, exp;
         if (IS_GLOBAL) {
-          source2 = name;
+          source3 = name;
         }
-        for (key2 in source2) {
+        for (key2 in source3) {
           own2 = !IS_FORCED && target && target[key2] !== void 0;
-          out = (own2 ? target : source2)[key2];
+          out = (own2 ? target : source3)[key2];
           exp = IS_BIND && own2 ? _ctx(out, _global) : IS_PROTO && typeof out == "function" ? _ctx(Function.call, out) : out;
           if (target) {
             _redefine(target, key2, out, type3 & $export.U);
@@ -3127,7 +3127,7 @@ var require_dist = __commonJS({
           return typeof c2 === "string" && /[0-9A-Fa-f]/.test(c2);
         }
       };
-      var source;
+      var source2;
       var parseState;
       var stack;
       var pos;
@@ -3136,8 +3136,8 @@ var require_dist = __commonJS({
       var token;
       var key;
       var root;
-      var parse3 = function parse4(text6, reviver) {
-        source = String(text6);
+      var parse3 = function parse4(text7, reviver) {
+        source2 = String(text7);
         parseState = "start";
         stack = [];
         pos = 0;
@@ -3210,8 +3210,8 @@ var require_dist = __commonJS({
         }
       }
       function peek() {
-        if (source[pos]) {
-          return String.fromCodePoint(source.codePointAt(pos));
+        if (source2[pos]) {
+          return String.fromCodePoint(source2.codePointAt(pos));
         }
       }
       function read3() {
@@ -3694,8 +3694,8 @@ var require_dist = __commonJS({
         };
       }
       function literal2(s) {
-        for (var i = 0, list3 = s; i < list3.length; i += 1) {
-          var c2 = list3[i];
+        for (var i = 0, list4 = s; i < list4.length; i += 1) {
+          var c2 = list4[i];
           var p2 = peek();
           if (p2 !== c2) {
             throw invalidChar(read3());
@@ -3984,8 +3984,8 @@ var require_dist = __commonJS({
           replacerFunc = replacer;
         } else if (Array.isArray(replacer)) {
           propertyList = [];
-          for (var i = 0, list3 = replacer; i < list3.length; i += 1) {
-            var v = list3[i];
+          for (var i = 0, list4 = replacer; i < list4.length; i += 1) {
+            var v = list4[i];
             var item2 = void 0;
             if (typeof v === "string") {
               item2 = v;
@@ -4109,8 +4109,8 @@ var require_dist = __commonJS({
           indent2 = indent2 + gap;
           var keys3 = propertyList || Object.keys(value2);
           var partial = [];
-          for (var i2 = 0, list4 = keys3; i2 < list4.length; i2 += 1) {
-            var key2 = list4[i2];
+          for (var i2 = 0, list5 = keys3; i2 < list5.length; i2 += 1) {
+            var key2 = list5[i2];
             var propertyString = serializeProperty(key2, value2);
             if (propertyString !== void 0) {
               var member = serializeKey(key2) + ":";
@@ -5895,16 +5895,16 @@ var require_common = __commonJS({
     exports.assign = function(obj) {
       var sources = Array.prototype.slice.call(arguments, 1);
       while (sources.length) {
-        var source = sources.shift();
-        if (!source) {
+        var source2 = sources.shift();
+        if (!source2) {
           continue;
         }
-        if (typeof source !== "object") {
-          throw new TypeError(source + "must be non-object");
+        if (typeof source2 !== "object") {
+          throw new TypeError(source2 + "must be non-object");
         }
-        for (var p2 in source) {
-          if (_has(source, p2)) {
-            obj[p2] = source[p2];
+        for (var p2 in source2) {
+          if (_has(source2, p2)) {
+            obj[p2] = source2[p2];
           }
         }
       }
@@ -12433,9 +12433,9 @@ var require_inspectBrand = __commonJS({
       "[object Symbol]": Symbol.prototype.valueOf
     };
     var functionBase = (value, constructor, tag2, formatName) => {
-      const source = Function.prototype.toString.call(value);
-      if (source.startsWith("class") && source.endsWith("}")) {
-        const slice4 = source.slice(5, -1);
+      const source2 = Function.prototype.toString.call(value);
+      if (source2.startsWith("class") && source2.endsWith("}")) {
+        const slice4 = source2.slice(5, -1);
         const bracket = slice4.indexOf("{");
         if (bracket !== -1 && (slice4.slice(0, bracket).indexOf("(") === -1 || CLASS_REG.test(slice4.replace(COMMENTS_REG, ""))))
           return (0, exports.classBase)(value, constructor, tag2);
@@ -12544,8 +12544,8 @@ var require_inspect = __commonJS({
         if ("" + index !== key) {
           if (!(0, inspectBrand_1.isIndex)(key))
             break;
-          const empty2 = tmp - index;
-          output.push("<" + empty2 + " empty item" + (empty2 > 1 ? "s" : "") + ">");
+          const empty3 = tmp - index;
+          output.push("<" + empty3 + " empty item" + (empty3 > 1 ? "s" : "") + ">");
           index = tmp;
           if (output.length === maxLength)
             break;
@@ -13297,30 +13297,30 @@ var require_lib = __commonJS({
     var toRegex = (pattern2, options) => {
       const extglob = !!options?.extglob;
       const nodot = options?.dot === false;
-      let source;
+      let source2;
       if (pattern2.indexOf("{") < 0)
-        source = compile(pattern2, extglob, nodot, "", true);
+        source2 = compile(pattern2, extglob, nodot, "", true);
       else {
         const set2 = (0, exports.expandBraces)(pattern2);
         const length = set2.length;
         if (length === 1)
-          source = compile(set2[0], extglob, nodot, "", true);
+          source2 = compile(set2[0], extglob, nodot, "", true);
         else {
           const seen = /* @__PURE__ */ new Set();
-          source = "(?:";
+          source2 = "(?:";
           for (let i = 0; i < length; i++) {
             const one = set2[i];
             if (seen.has(one))
               continue;
             if (seen.size)
-              source += "|";
+              source2 += "|";
             seen.add(one);
-            source += compile(one, extglob, nodot, "", true);
+            source2 += compile(one, extglob, nodot, "", true);
           }
-          source += ")";
+          source2 += ")";
         }
       }
-      return new RegExp("^" + source + "$", options?.nocase ? "i" : "");
+      return new RegExp("^" + source2 + "$", options?.nocase ? "i" : "");
     };
     exports.toRegex = toRegex;
     var isRegExp = /^\/(.{1,4096})\/([gimsuy]{0,6})$/;
@@ -15736,8 +15736,8 @@ var require_readWriteArgs = __commonJS({
         } else if (argc === 3) {
           if (!ArrayBuffer.isView(buf)) {
             params = buf;
-            const source2 = buf ?? {};
-            buf = source2.buffer !== void 0 ? source2.buffer : buffer_1.Buffer.alloc(READ_BUFFER_SIZE);
+            const source3 = buf ?? {};
+            buf = source3.buffer !== void 0 ? source3.buffer : buffer_1.Buffer.alloc(READ_BUFFER_SIZE);
           }
           callback = a;
         } else {
@@ -15746,10 +15746,10 @@ var require_readWriteArgs = __commonJS({
         }
         if (params !== void 0)
           validateOptions(params, "options");
-        const source = params ?? {};
-        offset = source.offset !== void 0 ? source.offset : 0;
-        length = source.length !== void 0 ? source.length : buf?.byteLength - offset;
-        position = source.position !== void 0 ? source.position : null;
+        const source2 = params ?? {};
+        offset = source2.offset !== void 0 ? source2.offset : 0;
+        length = source2.length !== void 0 ? source2.length : buf?.byteLength - offset;
+        position = source2.position !== void 0 ? source2.position : null;
       }
       (0, validators_1.validateBuffer)(buf);
       (0, validators_1.validateFunction)(callback, "cb");
@@ -15778,11 +15778,11 @@ var require_readWriteArgs = __commonJS({
       if (!ArrayBuffer.isView(buf)) {
         if (bufferOrParams !== void 0)
           validateOptions(bufferOrParams, "options");
-        const source = bufferOrParams ?? {};
-        buf = source.buffer !== void 0 ? source.buffer : buffer_1.Buffer.alloc(READ_BUFFER_SIZE);
-        offset = source.offset !== void 0 ? source.offset : 0;
-        length = source.length !== void 0 ? source.length : buf.byteLength - offset;
-        position = source.position !== void 0 ? source.position : null;
+        const source2 = bufferOrParams ?? {};
+        buf = source2.buffer !== void 0 ? source2.buffer : buffer_1.Buffer.alloc(READ_BUFFER_SIZE);
+        offset = source2.offset !== void 0 ? source2.offset : 0;
+        length = source2.length !== void 0 ? source2.length : buf.byteLength - offset;
+        position = source2.position !== void 0 ? source2.position : null;
         (0, validators_1.validateBuffer)(buf);
       }
       if (offset !== null && typeof offset === "object") {
@@ -16181,10 +16181,10 @@ var require_glob = __commonJS({
       return globParts.filter((parts) => parts.length);
     };
     var compile = (pattern2) => {
-      const source = pattern2.replace(/\\/g, "/");
-      if (!source)
+      const source2 = pattern2.replace(/\\/g, "/");
+      if (!source2)
         return [[], []];
-      const globSet = [...new Set((0, glob_to_regex_js_1.expandBraces)(source))];
+      const globSet = [...new Set((0, glob_to_regex_js_1.expandBraces)(source2))];
       const globParts = secondPhasePreProcess(firstPhasePreProcess(globSet.map((one) => one.split(/\/+/))));
       return [globParts.map((parts) => parts.map(parsePart)), globParts];
     };
@@ -16422,18 +16422,18 @@ var require_glob = __commonJS({
       nextRealpaths(path36, isDirectory, pattern2) {
         if (!this.followSymlinks || !isDirectory)
           return pattern2.realpaths;
-        const real = this.cache.realpathSync(path36);
-        if (real === null)
+        const real2 = this.cache.realpathSync(path36);
+        if (real2 === null)
           return pattern2.realpaths;
         const realpaths = new Set(pattern2.realpaths);
-        realpaths.add(real);
+        realpaths.add(real2);
         return realpaths;
       }
       isCyclic(path36, isDirectory, pattern2) {
         if (!this.followSymlinks || !isDirectory)
           return false;
-        const real = this.cache.realpathSync(path36);
-        return real !== null && pattern2.realpaths.has(real);
+        const real2 = this.cache.realpathSync(path36);
+        return real2 !== null && pattern2.realpaths.has(real2);
       }
       addSubpattern(path36, pattern2) {
         if (this.isExcluded(path36))
@@ -16620,10 +16620,10 @@ var require_setTimeoutUnref = __commonJS({
     init_globals();
     Object.defineProperty(exports, "__esModule", { value: true });
     function setTimeoutUnref(callback, time, args) {
-      const ref = setTimeout.apply(typeof globalThis !== "undefined" ? globalThis : globalThis, arguments);
-      if (ref && typeof ref === "object" && typeof ref.unref === "function")
-        ref.unref();
-      return ref;
+      const ref2 = setTimeout.apply(typeof globalThis !== "undefined" ? globalThis : globalThis, arguments);
+      if (ref2 && typeof ref2 === "object" && typeof ref2.unref === "function")
+        ref2.unref();
+      return ref2;
     }
     exports.default = setTimeoutUnref;
   }
@@ -18284,22 +18284,22 @@ var require_legacy = __commonJS({
     ObjectSetPrototypeOf(Stream2.prototype, EE.prototype);
     ObjectSetPrototypeOf(Stream2, EE);
     Stream2.prototype.pipe = function(dest, options) {
-      const source = this;
+      const source2 = this;
       function ondata(chunk3) {
-        if (dest.writable && dest.write(chunk3) === false && source.pause) {
-          source.pause();
+        if (dest.writable && dest.write(chunk3) === false && source2.pause) {
+          source2.pause();
         }
       }
-      source.on("data", ondata);
+      source2.on("data", ondata);
       function ondrain() {
-        if (source.readable && source.resume) {
-          source.resume();
+        if (source2.readable && source2.resume) {
+          source2.resume();
         }
       }
       dest.on("drain", ondrain);
       if (!dest._isStdio && (!options || options.end !== false)) {
-        source.on("end", onend);
-        source.on("close", onclose);
+        source2.on("end", onend);
+        source2.on("close", onclose);
       }
       let didOnEnd = false;
       function onend() {
@@ -18318,23 +18318,23 @@ var require_legacy = __commonJS({
           this.emit("error", er);
         }
       }
-      prependListener(source, "error", onerror);
+      prependListener(source2, "error", onerror);
       prependListener(dest, "error", onerror);
       function cleanup() {
-        source.removeListener("data", ondata);
+        source2.removeListener("data", ondata);
         dest.removeListener("drain", ondrain);
-        source.removeListener("end", onend);
-        source.removeListener("close", onclose);
-        source.removeListener("error", onerror);
+        source2.removeListener("end", onend);
+        source2.removeListener("close", onclose);
+        source2.removeListener("error", onerror);
         dest.removeListener("error", onerror);
-        source.removeListener("end", cleanup);
-        source.removeListener("close", cleanup);
+        source2.removeListener("end", cleanup);
+        source2.removeListener("close", cleanup);
         dest.removeListener("close", cleanup);
       }
-      source.on("end", cleanup);
-      source.on("close", cleanup);
+      source2.on("end", cleanup);
+      source2.on("close", cleanup);
       dest.on("close", cleanup);
-      dest.emit("pipe", source);
+      dest.emit("pipe", source2);
       return dest;
     };
     function prependListener(emitter2, event, fn) {
@@ -23465,9 +23465,9 @@ var require_lib5 = __commonJS({
       const sort = opts.sort ?? true;
       let subtree = " (...)";
       if (depth > 0) {
-        const list3 = fs2.readdirSync(dir, { withFileTypes: true });
+        const list4 = fs2.readdirSync(dir, { withFileTypes: true });
         if (sort) {
-          list3.sort((a, b) => {
+          list4.sort((a, b) => {
             if (a.isDirectory() && b.isDirectory()) {
               return a.name.toString().localeCompare(b.name.toString());
             } else if (a.isDirectory()) {
@@ -23479,7 +23479,7 @@ var require_lib5 = __commonJS({
             }
           });
         }
-        subtree = (0, tree_dump_1.printTree)(tab, list3.map((entry) => (tab2) => {
+        subtree = (0, tree_dump_1.printTree)(tab, list4.map((entry) => (tab2) => {
           if (entry.isDirectory()) {
             return (0, exports.toTreeSync)(fs2, { dir: dir + entry.name, depth: depth - 1, tab: tab2 });
           } else if (entry.isSymbolicLink()) {
@@ -23800,10 +23800,10 @@ var require_sync = __commonJS({
     var toSnapshotSync = ({ fs: fs2, path: path36 = "/", separator = "/" }) => {
       const stats = fs2.lstatSync(path36);
       if (stats.isDirectory()) {
-        const list3 = fs2.readdirSync(path36);
+        const list4 = fs2.readdirSync(path36);
         const entries2 = {};
         const dir = path36.endsWith(separator) ? path36 : path36 + separator;
-        for (const child of list3) {
+        for (const child of list4) {
           const childSnapshot = (0, exports.toSnapshotSync)({ fs: fs2, path: `${dir}${child}`, separator });
           if (childSnapshot)
             entries2["" + child] = childSnapshot;
@@ -23938,8 +23938,8 @@ var require_CborEncoderFast = __commonJS({
       writeNull() {
         this.writer.u8(246);
       }
-      writeBoolean(bool) {
-        if (bool)
+      writeBoolean(bool2) {
+        if (bool2)
           this.writer.u8(245);
         else
           this.writer.u8(244);
@@ -24983,18 +24983,18 @@ var require_CborDecoderBase = __commonJS({
             return reader.buf(Number(reader.u64()));
           case 31: {
             let size = 0;
-            const list3 = [];
+            const list4 = [];
             while (this.reader.peak() !== 255) {
               const uint8 = this.readBinChunk();
               size += uint8.length;
-              list3.push(uint8);
+              list4.push(uint8);
             }
             this.reader.x++;
             const res = new Uint8Array(size);
             let offset = 0;
-            const length = list3.length;
+            const length = list4.length;
             for (let i = 0; i < length; i++) {
-              const arr = list3[i];
+              const arr = list4[i];
               res.set(arr, offset);
               offset += arr.length;
             }
@@ -25633,13 +25633,13 @@ var require_async = __commonJS({
     var toSnapshot = async ({ fs: fs2, path: path36 = "/", separator = "/" }) => {
       const stats = await fs2.lstat(path36);
       if (stats.isDirectory()) {
-        const list3 = await fs2.readdir(path36);
+        const list4 = await fs2.readdir(path36);
         const entries2 = {};
         const dir = path36.endsWith(separator) ? path36 : path36 + separator;
-        const snapshots = await Promise.all(list3.map((child) => (0, exports.toSnapshot)({ fs: fs2, path: `${dir}${child}`, separator })));
-        for (let i = 0; i < list3.length; i++) {
+        const snapshots = await Promise.all(list4.map((child) => (0, exports.toSnapshot)({ fs: fs2, path: `${dir}${child}`, separator })));
+        for (let i = 0; i < list4.length; i++) {
           if (snapshots[i])
-            entries2["" + list3[i]] = snapshots[i];
+            entries2["" + list4[i]] = snapshots[i];
         }
         return [0, {}, entries2];
       } else if (stats.isFile()) {
@@ -25904,8 +25904,8 @@ var require_JsonEncoder = __commonJS({
         writer.uint8[x++] = 34;
         writer.x = x;
       }
-      writeBoolean(bool) {
-        if (bool)
+      writeBoolean(bool2) {
+        if (bool2)
           this.writer.u32(1953658213);
         else
           this.writer.u8u32(102, 1634497381);
@@ -27516,20 +27516,20 @@ var require_volume = __commonJS({
             throw (0, util_2.createError)("ENOTDIR", "scandir", filename);
           if (!node.canRead())
             throw (0, util_2.createError)("EACCES", "scandir", filename);
-          const list3 = [];
+          const list4 = [];
           for (const name of link.children.keys()) {
             const child = link.getChild(name);
             if (!child || name === "." || name === "..")
               continue;
-            list3.push(Dirent_1.default.build(child, options.encoding));
+            list4.push(Dirent_1.default.build(child, options.encoding));
             if (options.recursive && child.children.size) {
               const recurseOptions = { ...options, recursive: true, withFileTypes: true };
               const childList = this._readdir(child.getPath(), recurseOptions);
-              list3.push(...childList);
+              list4.push(...childList);
             }
           }
           if (!fs_core_1.isWin && options.encoding !== "buffer")
-            list3.sort((a, b) => {
+            list4.sort((a, b) => {
               if (a.name < b.name)
                 return -1;
               if (a.name > b.name)
@@ -27537,11 +27537,11 @@ var require_volume = __commonJS({
               return 0;
             });
           if (options.withFileTypes)
-            return list3;
+            return list4;
           let filename2 = filename;
           if (fs_core_1.isWin)
             filename2 = filename2.replace(/\\/g, "/");
-          return list3.map((dirent) => {
+          return list4.map((dirent) => {
             if (options.recursive) {
               let fullPath = (0, fs_node_utils_2.pathJoin)(dirent.parentPath, dirent.name.toString());
               if (fs_core_1.isWin) {
@@ -28289,17 +28289,17 @@ var require_volume = __commonJS({
        */
       ref() {
         this.setTimeout = setTimeout.bind(typeof globalThis !== "undefined" ? globalThis : globalThis);
-        const ref = this.timeoutRef;
-        if (ref && typeof ref === "object" && typeof ref.ref === "function")
-          ref.ref();
+        const ref2 = this.timeoutRef;
+        if (ref2 && typeof ref2 === "object" && typeof ref2.ref === "function")
+          ref2.ref();
         return this;
       }
       /** Let the process exit while the watcher is active. Polling continues. */
       unref() {
         this.setTimeout = setTimeoutUnref_1.default;
-        const ref = this.timeoutRef;
-        if (ref && typeof ref === "object" && typeof ref.unref === "function")
-          ref.unref();
+        const ref2 = this.timeoutRef;
+        if (ref2 && typeof ref2 === "object" && typeof ref2.unref === "function")
+          ref2.unref();
         return this;
       }
     };
@@ -31731,8 +31731,8 @@ var realmFallbackSymbol;
 function readHostFallback(constructor, name) {
   if (typeof constructor !== "function" || !describeSymbol) return void 0;
   if (fallbackDescriptor(fallbackRealm, "Intl")?.value !== hostIntl || fallbackDescriptor(hostIntl, name)?.value !== constructor) return void 0;
-  const source = fallbackApply(nativeSource, constructor, []);
-  if (!fallbackApply(startsWith, source, ["function " + name]) || !fallbackApply(includes$1, source, ["[native code]"])) return void 0;
+  const source2 = fallbackApply(nativeSource, constructor, []);
+  if (!fallbackApply(startsWith, source2, ["function " + name]) || !fallbackApply(includes$1, source2, ["[native code]"])) return void 0;
   try {
     const receiver = fallbackReceiver(constructor.prototype);
     if (fallbackApply(constructor, receiver, []) === receiver) {
@@ -32357,24 +32357,24 @@ function ToDateTimeFormattable(value) {
         kind,
         epochNanoseconds: bigIntFrom(result)
       };
-      const text6 = ToString(result);
-      const calendarStart = stringIndexOf$2(text6, "[u-ca=");
-      const calendar = calendarStart < 0 ? void 0 : stringSlice$2(text6, calendarStart + 6, -1);
-      const yearEnd = text6[0] === "+" || text6[0] === "-" ? 7 : 4;
+      const text7 = ToString(result);
+      const calendarStart = stringIndexOf$2(text7, "[u-ca=");
+      const calendar = calendarStart < 0 ? void 0 : stringSlice$2(text7, calendarStart + 6, -1);
+      const yearEnd = text7[0] === "+" || text7[0] === "-" ? 7 : 4;
       let epochNanoseconds = bigIntFrom(0);
       if (kind !== "PlainTime") {
-        const year = numberFrom(stringSlice$2(text6, 0, yearEnd));
-        const month = numberFrom(stringSlice$2(text6, yearEnd + 1, yearEnd + 3));
-        const day = numberFrom(stringSlice$2(text6, yearEnd + 4, yearEnd + 6));
+        const year = numberFrom(stringSlice$2(text7, 0, yearEnd));
+        const month = numberFrom(stringSlice$2(text7, yearEnd + 1, yearEnd + 3));
+        const day = numberFrom(stringSlice$2(text7, yearEnd + 4, yearEnd + 6));
         const days = DayFromYear(year) + monthStarts$1[month - 1] + day - 1 + (month > 2 && DaysInYear(year) === 366 ? 1 : 0);
         epochNanoseconds = bigIntFrom(days) * bigIntFrom(864e11);
       }
       if (kind === "PlainTime" || kind === "PlainDateTime") {
         const timeStart = kind === "PlainTime" ? 0 : yearEnd + 7;
-        const hour = numberFrom(stringSlice$2(text6, timeStart, timeStart + 2));
-        const minute = numberFrom(stringSlice$2(text6, timeStart + 3, timeStart + 5));
-        const second = numberFrom(stringSlice$2(text6, timeStart + 6, timeStart + 8));
-        const fraction = text6[timeStart + 8] === "." ? stringSlice$2(text6, timeStart + 9, calendarStart < 0 ? void 0 : calendarStart) : "";
+        const hour = numberFrom(stringSlice$2(text7, timeStart, timeStart + 2));
+        const minute = numberFrom(stringSlice$2(text7, timeStart + 3, timeStart + 5));
+        const second = numberFrom(stringSlice$2(text7, timeStart + 6, timeStart + 8));
+        const fraction = text7[timeStart + 8] === "." ? stringSlice$2(text7, timeStart + 9, calendarStart < 0 ? void 0 : calendarStart) : "";
         epochNanoseconds += bigIntFrom(hour * 3600 + minute * 60 + second) * bigIntFrom(1e9) + bigIntFrom(stringSlice$2(fraction + "000000000", 0, 9));
       } else epochNanoseconds += bigIntFrom(432e11);
       return {
@@ -33750,22 +33750,22 @@ function expandFallbackRangePattern(parts, endpoint) {
   const start = skeletonIndexOf(endpoint, "{");
   const end = skeletonLastIndexOf(endpoint, "}") + 1;
   const result = [];
-  const append2 = (pattern2, source) => {
+  const append2 = (pattern2, source2) => {
     if (!pattern2) return;
     const previous2 = result.length ? result[result.length - 1] : void 0;
-    if (source === RangePatternType.shared && previous2?.source === source) previous2.pattern += pattern2;
+    if (source2 === RangePatternType.shared && previous2?.source === source2) previous2.pattern += pattern2;
     else setDataProperty2(result, result.length, {
       pattern: pattern2,
-      source
+      source: source2
     });
   };
   for (let index = 0; index < parts.length; index++) {
-    const { pattern: pattern2, source } = parts[index];
-    if (pattern2 !== "{0}" && pattern2 !== "{1}") append2(pattern2, source);
-    else if (start < 0 || end <= start) append2(endpoint, source);
+    const { pattern: pattern2, source: source2 } = parts[index];
+    if (pattern2 !== "{0}" && pattern2 !== "{1}") append2(pattern2, source2);
+    else if (start < 0 || end <= start) append2(endpoint, source2);
     else {
       append2(skeletonSlice(endpoint, 0, start), RangePatternType.shared);
-      append2(skeletonSlice(endpoint, start, end), source);
+      append2(skeletonSlice(endpoint, start, end), source2);
       append2(skeletonSlice(endpoint, end), RangePatternType.shared);
     }
   }
@@ -33799,9 +33799,9 @@ function splitRangePattern(pattern2) {
     pattern: pattern2
   }];
   const result = [];
-  function append2(begin, end, source) {
+  function append2(begin, end, source2) {
     if (begin < end) setDataProperty2(result, `${result.length}`, {
-      source,
+      source: source2,
       pattern: skeletonSlice(pattern2, begin, end)
     });
   }
@@ -33932,22 +33932,22 @@ function PartitionDateTimeRangePattern(dtf, x, y, implDetails) {
   };
   for (let index = 0; index < rangeParts.length; index++) {
     const part = rangeParts[index];
-    const { source } = part;
+    const { source: source2 } = part;
     const partPattern = part.pattern === "{0}" || part.pattern === "{1}" ? pattern2 : part.pattern;
     if (!stringIncludes(partPattern, "{")) {
       setDataProperty2(result, result.length, {
         type: "literal",
         value: partPattern,
-        source
+        source: source2
       });
       continue;
     }
-    const value = source === RangePatternType.endRange ? second.epochNanoseconds : first2.epochNanoseconds;
-    setDataProperty2(rangeFormatOptions, "localTime", source === RangePatternType.endRange ? tm2 : tm1);
+    const value = source2 === RangePatternType.endRange ? second.epochNanoseconds : first2.epochNanoseconds;
+    setDataProperty2(rangeFormatOptions, "localTime", source2 === RangePatternType.endRange ? tm2 : tm1);
     const formatted = FormatDateTimePattern(dtf, PartitionPattern(partPattern), value, first2.isPlain, rangeImplDetails);
     for (let index2 = 0; index2 < formatted.length; index2++) {
       const item2 = formatted[index2];
-      setDataProperty2(item2, "source", source);
+      setDataProperty2(item2, "source", source2);
       setDataProperty2(result, result.length, item2);
     }
   }
@@ -34229,8 +34229,8 @@ function combineStyleRanges(date, ranges, connector, timePattern, fallbackConnec
       let firstSource;
       let combinedParts = "";
       for (let index2 = 0; index2 < range.patternParts.length; index2++) {
-        const { source, pattern: pattern2 } = range.patternParts[index2];
-        if (source !== RangePatternType.shared) firstSource ??= source;
+        const { source: source2, pattern: pattern2 } = range.patternParts[index2];
+        if (source2 !== RangePatternType.shared) firstSource ??= source2;
         combinedParts += pattern2;
       }
       patternParts = splitRangePattern(replaceStyleToken(replaceStyleToken(connector, "{0}", combinedParts), "{1}", date.pattern));
@@ -39484,10 +39484,10 @@ function calendarIn(timeZone) {
 // src/utils/describe-value.ts
 init_globals();
 function errorText(error, key, fallback) {
-  for (let source = error; source; source = Object.getPrototypeOf(source)) {
-    const descriptor = Object.getOwnPropertyDescriptor(source, key);
+  for (let source2 = error; source2; source2 = Object.getPrototypeOf(source2)) {
+    const descriptor = Object.getOwnPropertyDescriptor(source2, key);
     if (!descriptor) continue;
-    if (typeof DOMException !== "undefined" && source === DOMException.prototype && descriptor.get)
+    if (typeof DOMException !== "undefined" && source2 === DOMException.prototype && descriptor.get)
       return descriptor.get.call(error);
     return typeof descriptor.value === "string" ? descriptor.value : fallback;
   }
@@ -39510,7 +39510,7 @@ function diagnosticMessage(value) {
 function describeValue(value, crossed) {
   const path36 = /* @__PURE__ */ new Set();
   let remaining = 100;
-  const limit = (text6) => text6.length > 4096 ? text6.slice(0, 4096) + "\u2026" : text6;
+  const limit = (text7) => text7.length > 4096 ? text7.slice(0, 4096) + "\u2026" : text7;
   function describe3(item2) {
     if (--remaining < 0 || path36.size >= 10) return "\u2026";
     try {
@@ -39731,9 +39731,9 @@ init_globals();
 // src/utils/transcript-activity.ts
 init_globals();
 var COMMAND_NAME = /<command-name>\s*([^<\s][^<]*?)\s*<\/command-name>/;
-function slashCommand(text6) {
-  if (typeof text6 !== "string") return void 0;
-  return COMMAND_NAME.exec(text6)?.[1];
+function slashCommand(text7) {
+  if (typeof text7 !== "string") return void 0;
+  return COMMAND_NAME.exec(text7)?.[1];
 }
 function todoItems(input) {
   const todos2 = input?.todos;
@@ -39743,9 +39743,9 @@ function todoItems(input) {
     if (typeof raw !== "object" || raw === null) continue;
     const { content, activeForm, status } = raw;
     const active2 = status === "in_progress";
-    const text6 = active2 && typeof activeForm === "string" ? activeForm : content;
-    if (typeof text6 !== "string") continue;
-    items2.push({ text: text6, active: active2, done: status === "completed" });
+    const text7 = active2 && typeof activeForm === "string" ? activeForm : content;
+    if (typeof text7 !== "string") continue;
+    items2.push({ text: text7, active: active2, done: status === "completed" });
   }
   return items2;
 }
@@ -39802,9 +39802,9 @@ function messageKindOf(type3, parsed2, msg) {
   if (firstBlockType(msg) === "tool_result") return "tool-result";
   const origin = typeof parsed2.origin === "object" && parsed2.origin !== null ? parsed2.origin.kind : void 0;
   if (origin !== void 0 && origin !== "human") return "turn";
-  const text6 = turnText(msg.content).trimStart();
-  if (text6.startsWith("[Request interrupted by user")) return "interrupt";
-  return parsed2.isMeta === true || parsed2.isCompactSummary === true || CLAUDE_CODE_TEXT.test(text6) ? "claude-code" : "prompt";
+  const text7 = turnText(msg.content).trimStart();
+  if (text7.startsWith("[Request interrupted by user")) return "interrupt";
+  return parsed2.isMeta === true || parsed2.isCompactSummary === true || CLAUDE_CODE_TEXT.test(text7) ? "claude-code" : "prompt";
 }
 var TURN_GOES_ON = /* @__PURE__ */ new Set([
   void 0,
@@ -40560,9 +40560,9 @@ var layoutComponent = wireShape([
 
 // src/config/member-domain.ts
 function memberDomain(options) {
-  const { empty: empty2, inherit, noun } = options;
+  const { empty: empty3, inherit, noun } = options;
   const members = Object.freeze([...options.members]);
-  const singletons = [...inherit ? [inherit.value] : [], empty2, ...members];
+  const singletons = [...inherit ? [inherit.value] : [], empty3, ...members];
   if (members.length === 0 || singletons.some(
     (name) => clickValue.parse(name) === null || name.includes("+")
   ) || new Set(singletons).size !== singletons.length)
@@ -40574,12 +40574,12 @@ function memberDomain(options) {
   );
   const known = new Set(members);
   const isMember = (name) => known.has(name);
-  const membersOf2 = (selection2) => selection2 === empty2 ? [] : selection2.split("+");
-  const parseSelection = (raw) => raw === empty2 || isMember(raw) || compound.test(raw) ? raw : null;
-  const choices = `${JSON.stringify(empty2)} or distinct ${noun} joined by "+", applied in the order written (${noun}: ${members.join(", ")})`;
+  const membersOf2 = (selection2) => selection2 === empty3 ? [] : selection2.split("+");
+  const parseSelection = (raw) => raw === empty3 || isMember(raw) || compound.test(raw) ? raw : null;
+  const choices = `${JSON.stringify(empty3)} or distinct ${noun} joined by "+", applied in the order written (${noun}: ${members.join(", ")})`;
   return {
     members,
-    empty: empty2,
+    empty: empty3,
     inherit,
     description: inherit ? `${JSON.stringify(inherit.value)} (${inherit.label}), ${choices}` : choices,
     schema: [{ enum: singletons }, { pattern: compound.source }],
@@ -40592,7 +40592,7 @@ function memberDomain(options) {
     toggle(selection2, member) {
       const names = membersOf2(selection2);
       const next3 = names.includes(member) ? names.filter((name) => name !== member) : [...names, member];
-      return next3.length > 1 ? next3.join("+") : next3[0] ?? empty2;
+      return next3.length > 1 ? next3.join("+") : next3[0] ?? empty3;
     }
   };
 }
@@ -41681,7 +41681,7 @@ var VS16 = 65039;
 var EXTENDER = `[\\p{Grapheme_Extend}\\p{Emoji_Modifier}${ZWJ_CHARACTER}]`;
 var SEPARATOR_STYLES = pattern(/[\u200d\ufe0f]/);
 var PRINTABLE_ASCII = pattern(/^[ -~]*$/);
-var isPrintableAscii = (text6) => PRINTABLE_ASCII.test(text6);
+var isPrintableAscii = (text7) => PRINTABLE_ASCII.test(text7);
 var WORD_JOINER = "\u2060";
 function isPrepend(character) {
   return isPrependCodePoint(character.codePointAt(0));
@@ -41689,8 +41689,8 @@ function isPrepend(character) {
 function standsAlone(character, next3) {
   return next3 !== "" && isPrepend(character) && cellLen(next3) > 0;
 }
-function endsOnPrepend(text6) {
-  const last2 = LAST_CHARACTER.exec(text6)?.[0];
+function endsOnPrepend(text7) {
+  const last2 = LAST_CHARACTER.exec(text7)?.[0];
   return last2 !== void 0 && isPrepend(last2);
 }
 var LAST_CHARACTER = pattern(/[\s\S]$/u);
@@ -41706,18 +41706,18 @@ function* ownCells({ index, segment }) {
   yield { index: index + at, segment: segment.slice(at) };
 }
 var leadsWithPrepend = (segment) => isPrependCodePoint(segment.codePointAt(0));
-function* clustersOf(text6) {
-  for (const cluster of graphemeSegments(text6)) {
+function* clustersOf(text7) {
+  for (const cluster of graphemeSegments(text7)) {
     if (leadsWithPrepend(cluster.segment))
       yield* ownCells(cluster);
     else
       yield cluster;
   }
 }
-function indexedClusters(text6) {
-  const clusters = Array.from(clustersOf(text6));
+function indexedClusters(text7) {
+  const clusters = Array.from(clustersOf(text7));
   return (at) => {
-    if (at < 0 || at >= text6.length) return void 0;
+    if (at < 0 || at >= text7.length) return void 0;
     let lo = 0, hi = clusters.length;
     while (lo + 1 < hi) {
       const middle = Math.floor((lo + hi) / 2);
@@ -41727,16 +41727,16 @@ function indexedClusters(text6) {
     return clusters[lo];
   };
 }
-function endedPrepends(text6, after) {
-  if (isPrintableAscii(text6))
-    return text6;
+function endedPrepends(text7, after) {
+  if (isPrintableAscii(text7))
+    return text7;
   let any2 = false;
-  for (const character of text6)
+  for (const character of text7)
     if (any2 = isPrepend(character))
       break;
   if (!any2)
-    return text6;
-  const characters = Array.from(text6);
+    return text7;
+  const characters = Array.from(text7);
   let out;
   for (const [index, character] of characters.entries()) {
     const next3 = characters[index + 1] ?? after;
@@ -41746,7 +41746,7 @@ function endedPrepends(text6, after) {
     if (out !== void 0)
       out += ends ? character + WORD_JOINER : character;
   }
-  return out ?? text6;
+  return out ?? text7;
 }
 function dispositionCells(codePoint) {
   const disposition = dispositionOf(codePoint);
@@ -41765,23 +41765,23 @@ function dispositionCells(codePoint) {
 }
 var WITHHELD = pattern(new RegExp(controlClass((disposition) => disposition !== "keep"), "u"));
 var SELECTOR = pattern(/\p{Variation_Selector}/u);
-function selectsAGlyph(text6, index) {
-  const previous2 = Array.from(text6.slice(Math.max(0, index - 2), index)).at(-1);
+function selectsAGlyph(text7, index) {
+  const previous2 = Array.from(text7.slice(Math.max(0, index - 2), index)).at(-1);
   return previous2 === void 0 || dispositionCells(previous2.codePointAt(0)) > 0;
 }
-function replaceZeroWidth(text6, replacement2) {
-  if (text6.match(WITHHELD) === null)
-    return text6;
+function replaceZeroWidth(text7, replacement2) {
+  if (text7.match(WITHHELD) === null)
+    return text7;
   const gone = /* @__PURE__ */ new Set();
   const extended = new RegExp(`${EXTENDER}*`, "uy");
   let scanned = 0;
   const takeJoiners = (last2) => {
-    for (let at2 = last2; text6[at2] === ZWJ_CHARACTER; at2 -= 1)
+    for (let at2 = last2; text7[at2] === ZWJ_CHARACTER; at2 -= 1)
       gone.add(at2);
   };
-  for (const match of text6.matchAll(new RegExp(`(${SUBDIVISION_FLAG})|${WITHHELD.source}`, "gu"))) {
+  for (const match of text7.matchAll(new RegExp(`(${SUBDIVISION_FLAG})|${WITHHELD.source}`, "gu"))) {
     const [found3, flag2] = match;
-    if (flag2 !== void 0 || SELECTOR.test(found3) && selectsAGlyph(text6, match.index))
+    if (flag2 !== void 0 || SELECTOR.test(found3) && selectsAGlyph(text7, match.index))
       continue;
     gone.add(match.index);
     takeJoiners(match.index - 1);
@@ -41789,30 +41789,30 @@ function replaceZeroWidth(text6, replacement2) {
     if (end < scanned)
       continue;
     extended.lastIndex = end;
-    extended.test(text6);
+    extended.test(text7);
     scanned = extended.lastIndex;
-    const joiner = text6.slice(end, scanned).lastIndexOf(ZWJ_CHARACTER);
+    const joiner = text7.slice(end, scanned).lastIndexOf(ZWJ_CHARACTER);
     if (joiner >= 0)
       takeJoiners(end + joiner);
   }
   if (gone.size === 0)
-    return text6;
+    return text7;
   let kept3 = "";
   let at = 0;
-  for (const character of text6) {
+  for (const character of text7) {
     kept3 += gone.has(at) ? replacement2(character) : character;
     at += character.length;
   }
   return kept3;
 }
-function wireText(text6) {
-  return replaceZeroWidth(text6, () => "");
+function wireText(text7) {
+  return replaceZeroWidth(text7, () => "");
 }
-function richCells(text6) {
+function richCells(text7) {
   let cells = 0;
   let widenable = false;
   let joined2 = false;
-  for (const ch of text6) {
+  for (const ch of text7) {
     const codePoint = ch.codePointAt(0);
     if (joined2) {
       joined2 = false;
@@ -41829,10 +41829,10 @@ function richCells(text6) {
   }
   return cells;
 }
-function measure(text6) {
-  if (isPrintableAscii(text6))
-    return text6.length;
-  const drawn = wireText(text6);
+function measure(text7) {
+  if (isPrintableAscii(text7))
+    return text7.length;
+  const drawn = wireText(text7);
   if (!SEPARATOR_STYLES.test(drawn))
     return richCells(drawn);
   let cells = 0;
@@ -41840,10 +41840,10 @@ function measure(text6) {
     cells += richCells(segment);
   return cells;
 }
-function cellLen(text6) {
-  if (text6.length === 0)
+function cellLen(text7) {
+  if (text7.length === 0)
     return 0;
-  return text6.length <= 64 ? cellLenMemo.get(text6, measure) : measure(text6);
+  return text7.length <= 64 ? cellLenMemo.get(text7, measure) : measure(text7);
 }
 function asCellCol(n) {
   return n;
@@ -41857,29 +41857,29 @@ function asCodePoint(n) {
 function cellCount(n) {
   return n > 0 ? Math.floor(n) : 0;
 }
-function splitText(text6, position) {
+function splitText(text7, position) {
   if (position <= 0)
-    return ["", text6];
-  if (position >= cellLen(text6))
-    return [text6, ""];
-  const left = cellFit(text6, position);
-  return [left + " ".repeat(position - cellLen(left)), text6.slice(left.length)];
+    return ["", text7];
+  if (position >= cellLen(text7))
+    return [text7, ""];
+  const left = cellFit(text7, position);
+  return [left + " ".repeat(position - cellLen(left)), text7.slice(left.length)];
 }
-function cutCells(text6, positions) {
+function cutCells(text7, positions) {
   const pieces = [];
   let start = 0;
   let lead = 0;
   let at = 0;
   let col = 0;
   let next3 = 0;
-  for (const glyph of clustersFrom(text6, asCodePoint(0))) {
+  for (const glyph of clustersFrom(text7, asCodePoint(0))) {
     if (next3 === positions.length)
       break;
     const end = col + cellLen(glyph);
     let from = col;
     for (; next3 < positions.length && positions[next3] < end; next3++) {
       const cut = positions[next3];
-      pieces.push(" ".repeat(lead) + text6.slice(start, at) + " ".repeat(cut - from));
+      pieces.push(" ".repeat(lead) + text7.slice(start, at) + " ".repeat(cut - from));
       lead = 0;
       start = cut === col ? at : at + glyph.length;
       from = cut;
@@ -41889,20 +41889,20 @@ function cutCells(text6, positions) {
     at += glyph.length;
     col = end;
   }
-  pieces.push(" ".repeat(lead) + text6.slice(start));
+  pieces.push(" ".repeat(lead) + text7.slice(start));
   return pieces;
 }
-function chopCells(text6, maxWidth) {
-  if (maxWidth <= 0 || text6.length === 0)
-    return [text6];
-  return Array.from(cellRows(text6, () => maxWidth), ({ start, end }) => text6.slice(start, end));
+function chopCells(text7, maxWidth) {
+  if (maxWidth <= 0 || text7.length === 0)
+    return [text7];
+  return Array.from(cellRows(text7, () => maxWidth), ({ start, end }) => text7.slice(start, end));
 }
-function* cellRows(text6, capOf) {
+function* cellRows(text7, capOf) {
   let row = 0;
   let start = 0;
   let at = 0;
   let cells = 0;
-  for (const glyph of clustersFrom(text6, asCodePoint(0))) {
+  for (const glyph of clustersFrom(text7, asCodePoint(0))) {
     const width = cellLen(glyph);
     if (at > start && cells + width > capOf(row)) {
       yield { start: asCodePoint(start), end: asCodePoint(at) };
@@ -41916,48 +41916,48 @@ function* cellRows(text6, capOf) {
   if (at > start)
     yield { start: asCodePoint(start), end: asCodePoint(at) };
 }
-function graphemes(text6) {
-  if (isPrintableAscii(text6))
-    return text6.split("");
-  return Array.from(clustersFrom(text6, asCodePoint(0)));
+function graphemes(text7) {
+  if (isPrintableAscii(text7))
+    return text7.split("");
+  return Array.from(clustersFrom(text7, asCodePoint(0)));
 }
-function* clustersFrom(text6, start) {
-  if (Number.isInteger(start) && start >= 0 && isPrintableAscii(text6)) {
-    for (let i = start; i < text6.length; i++)
-      yield text6[i];
+function* clustersFrom(text7, start) {
+  if (Number.isInteger(start) && start >= 0 && isPrintableAscii(text7)) {
+    for (let i = start; i < text7.length; i++)
+      yield text7[i];
     return;
   }
   if (start === 0) {
-    for (const cluster of clustersOf(text6))
+    for (const cluster of clustersOf(text7))
       yield cluster.segment;
     return;
   }
-  for (const { index, segment } of clustersOf(text6)) {
+  for (const { index, segment } of clustersOf(text7)) {
     const end = index + segment.length;
-    if (end > start) yield text6.slice(Math.max(start, index), end);
+    if (end > start) yield text7.slice(Math.max(start, index), end);
   }
 }
-function* clustersBefore(text6, end) {
-  if (Number.isInteger(end) && end <= text6.length && isPrintableAscii(text6)) {
+function* clustersBefore(text7, end) {
+  if (Number.isInteger(end) && end <= text7.length && isPrintableAscii(text7)) {
     for (let i = end; i > 0; i--)
-      yield text6[i - 1];
+      yield text7[i - 1];
     return;
   }
   const clusters = [];
-  for (const cluster of clustersOf(text6)) {
+  for (const cluster of clustersOf(text7)) {
     if (cluster.index >= end) break;
     clusters.push(cluster);
   }
   for (let i = clusters.length - 1; i >= 0; i--) {
     const { index, segment } = clusters[i];
-    yield text6.slice(index, Math.min(end, index + segment.length));
+    yield text7.slice(index, Math.min(end, index + segment.length));
   }
 }
-function cellFit(text6, cap) {
-  return text6.slice(0, fitLength(clustersFrom(text6, asCodePoint(0)), cap));
+function cellFit(text7, cap) {
+  return text7.slice(0, fitLength(clustersFrom(text7, asCodePoint(0)), cap));
 }
-function cellFitEnd(text6, cap) {
-  return text6.slice(text6.length - fitLength(clustersBefore(text6, asCodePoint(text6.length)), cap));
+function cellFitEnd(text7, cap) {
+  return text7.slice(text7.length - fitLength(clustersBefore(text7, asCodePoint(text7.length)), cap));
 }
 function fitLength(clusters, cap) {
   let w = 0;
@@ -41971,8 +41971,8 @@ function fitLength(clusters, cap) {
   }
   return n;
 }
-function cellFitFrom(text6, startCU, cap) {
-  return asCodePoint(startCU + fitLength(clustersFrom(text6, startCU), cap));
+function cellFitFrom(text7, startCU, cap) {
+  return asCodePoint(startCU + fitLength(clustersFrom(text7, startCU), cap));
 }
 function clusterStart(s, cu) {
   if (isPrintableAscii(s)) return asCodePoint(cu >= 0 && cu < s.length ? Math.floor(cu) : cu);
@@ -41996,8 +41996,8 @@ function parseTabSize(n) {
   }
   return n;
 }
-function expandTabs(text6, tabSize) {
-  const [head2, ...rest3] = text6.split("	");
+function expandTabs(text7, tabSize) {
+  const [head2, ...rest3] = text7.split("	");
   const tabAt = [];
   const grownBy = [];
   const columnAfter = (piece, column2) => {
@@ -43709,7 +43709,7 @@ function heldTo(palette, intent, ground, fit, drawnAt) {
   return fit({ candidate: drawn, ground, floor: floor3, drawnAt, tint, shades: shades.map((s) => s.compositeOver(ground)) });
 }
 var nearestOf = (pool2, color) => pool2.reduce((best, s) => best === void 0 || roundingDistance(s[1], color) < roundingDistance(best[1], color) ? s : best, void 0);
-function slotted(palette, text6, ground, fit, drawnAt, terminal, table) {
+function slotted(palette, text7, ground, fit, drawnAt, terminal, table) {
   const [groundSpec, groundShown] = nearestOf(table, ground);
   const contrast = ([, shown]) => contrastRatio(shown, groundShown);
   const stated = (intent) => heldTo(palette, intent, ground, asIs, DRAWN_AT_TRUECOLOR);
@@ -43729,7 +43729,7 @@ function slotted(palette, text6, ground, fit, drawnAt, terminal, table) {
     const statedColor = stated(intent);
     return write(intent, statedColor, visible, nearestOf(visible, statedColor)) ?? visible.reduce((a, b) => contrast(b) > contrast(a) ? b : a);
   };
-  const under2 = heldUnder(text6);
+  const under2 = heldUnder(text7);
   if (under2 !== void 0 && fit !== asIs) {
     const over3 = writeText(palette, under2, ground, { fit, drawnAt });
     const dims = drawnAt.depth !== ColorDepth.WINDOWS;
@@ -43739,18 +43739,18 @@ function slotted(palette, text6, ground, fit, drawnAt, terminal, table) {
     };
     const above = contrastRatio(shows2(over3), groundShown) - HELD_PAST_MARGIN;
     const options = (dims ? [false, true] : [false]).flatMap((dim) => visible.map(([spec]) => dim ? { color: spec, bgcolor: groundSpec, dim } : { color: spec, bgcolor: groundSpec })).map((written2) => [written2, shows2(written2)]).filter(([, shown]) => shown.hex !== groundShown.hex);
-    const chosen2 = nearestOf(options.filter((o) => contrast(o) <= above), stated(text6)) ?? options.filter((o) => contrast(o) < above + HELD_PAST_MARGIN).reduce((a, b) => a === void 0 || contrast(b) > contrast(a) ? b : a, void 0);
+    const chosen2 = nearestOf(options.filter((o) => contrast(o) <= above), stated(text7)) ?? options.filter((o) => contrast(o) < above + HELD_PAST_MARGIN).reduce((a, b) => a === void 0 || contrast(b) > contrast(a) ? b : a, void 0);
     return chosen2 === void 0 ? over3 : chosen2[0];
   }
-  const body = recedesFrom(text6);
+  const body = recedesFrom(text7);
   if (body === void 0)
-    return { color: drawn(text6)[0], bgcolor: groundSpec };
+    return { color: drawn(text7)[0], bgcolor: groundSpec };
   const over2 = drawn(body);
   const receding = table.filter((s) => s[1].hex !== groundShown.hex && s[1].hex !== over2[1].hex && contrast(s) < contrast(over2));
   const sixteen = drawnAt.depth === ColorDepth.STANDARD || drawnAt.depth === ColorDepth.WINDOWS;
-  const statedText = stated(text6);
+  const statedText = stated(text7);
   const candidate = (sixteen ? receding.find(([spec]) => spec.number === terminal.mutedSlot) : void 0) ?? nearestOf(receding, statedText);
-  const chosen = candidate === void 0 ? void 0 : write(text6, statedText, receding, candidate);
+  const chosen = candidate === void 0 ? void 0 : write(text7, statedText, receding, candidate);
   return chosen === void 0 ? { color: over2[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
 }
 
@@ -43821,14 +43821,14 @@ function readHarmony(name) {
   const groups = HARMONY_NAME.exec(name)?.groups;
   if (groups === void 0)
     return { kind: "other" };
-  const { text: text6 = "", accent: accent2, word, rest: rest3 = "" } = groups;
+  const { text: text7 = "", accent: accent2, word, rest: rest3 = "" } = groups;
   const fan = fanOf(word);
   if (typeof fan === "string")
     return { kind: "miss", reason: fan };
   const broken = FAN_RULES.find(([holds3]) => !holds3(fan));
   if (broken !== void 0)
     return { kind: "miss", reason: broken[1] };
-  const member = `${text6}${accent2}${rest3}`;
+  const member = `${text7}${accent2}${rest3}`;
   const isMember = (role) => role === accent2 || familyRule(accent2, role) !== void 0;
   if (!isMember(member))
     return { kind: "miss", reason: `a harmony hue takes the suffixes ${accent2} takes: ${suffixesOf(accent2)}` };
@@ -43881,28 +43881,28 @@ function drawnOn(name, background) {
 init_globals();
 var ColorRefError = class extends Error {
   ref;
-  constructor(ref, detail, options) {
-    super(`color reference ${JSON.stringify(ref)} did not resolve \u2014 ${detail}`, options);
-    this.ref = ref;
+  constructor(ref2, detail, options) {
+    super(`color reference ${JSON.stringify(ref2)} did not resolve \u2014 ${detail}`, options);
+    this.ref = ref2;
     this.name = "ColorRefError";
   }
 };
 var HEX_LEAD = "#";
 var SUGGESTION_LIMIT = 8;
-function resolveColorRef(palette, ref) {
-  const trimmed2 = ref.trim();
+function resolveColorRef(palette, ref2) {
+  const trimmed2 = ref2.trim();
   if (trimmed2.startsWith(HEX_LEAD)) {
     try {
       return parseHexColor(trimmed2);
     } catch (cause) {
       if (!(cause instanceof ColorParseError))
         throw cause;
-      throw new ColorRefError(ref, cause.message, { cause });
+      throw new ColorRefError(ref2, cause.message, { cause });
     }
   }
   const hit = palette.get(trimmed2);
   if (hit === void 0) {
-    throw new ColorRefError(ref, `no such variable in palette ${JSON.stringify(palette.name)}` + (groundRelativeHint(trimmed2) || harmonyHint(trimmed2) || suggest(palette, trimmed2)));
+    throw new ColorRefError(ref2, `no such variable in palette ${JSON.stringify(palette.name)}` + (groundRelativeHint(trimmed2) || harmonyHint(trimmed2) || suggest(palette, trimmed2)));
   }
   return hit;
 }
@@ -43949,7 +43949,7 @@ var COMPONENT_TEXT = {
 var isComponentText = (role) => Object.hasOwn(COMPONENT_TEXT, role);
 var drawnAs = (role, at) => role === "background" ? at(role) : at(role).compositeOver(drawnAs(GROUND[role] ?? "background", at));
 var groundOf = (role, at) => drawnAs(COMPONENT_TEXT[role].ground, at);
-var componentFloor = (text6) => textFloor("intent" in text6 ? text6.intent : "foreground");
+var componentFloor = (text7) => textFloor("intent" in text7 ? text7.intent : "foreground");
 var heldOnGround = (role, color, at) => {
   const ground = groundOf(role, at);
   const floor3 = componentFloor(COMPONENT_TEXT[role]);
@@ -43958,8 +43958,8 @@ var heldOnGround = (role, color, at) => {
   return ensureContrastToward(drawn, ground, floor3, contrastRatio(own2, ground) >= floor3 ? own2 : contrastFor(ground));
 };
 var componentRule = (role) => (at) => {
-  const text6 = COMPONENT_TEXT[role];
-  return "intent" in text6 ? neutralText(text6.intent, groundOf(role, at)) : heldOnGround(role, at(text6.color), at);
+  const text7 = COMPONENT_TEXT[role];
+  return "intent" in text7 ? neutralText(text7.intent, groundOf(role, at)) : heldOnGround(role, at(text7.color), at);
 };
 var componentRules = Object.fromEntries(Object.keys(COMPONENT_TEXT).map((role) => [role, componentRule(role)]));
 var same = (role) => (at) => at(role);
@@ -49348,7 +49348,7 @@ function anchorsEqual(a, b) {
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/protocol.js
-var isAscii = (text6) => /^[\x00-\x7F]*$/.test(text6);
+var isAscii = (text7) => /^[\x00-\x7F]*$/.test(text7);
 function drawable(options, chosen, ascii2, glyphs = String) {
   return options.asciiOnly === true && !isAscii(glyphs(chosen)) ? ascii2 : chosen;
 }
@@ -49551,8 +49551,8 @@ var Segment = class _Segment {
   text;
   style;
   control;
-  constructor(text6, style, control2) {
-    this.text = text6;
+  constructor(text7, style, control2) {
+    this.text = text7;
     this.style = style;
     this.control = control2;
   }
@@ -49583,7 +49583,7 @@ var Segment = class _Segment {
     return this.cutAt([position]);
   }
   cutAt(positions) {
-    return cutCells(this.text, positions).map((text6, piece) => new _Segment(text6, piece === 0 ? this.style : this.style?.shiftedBy(positions[piece - 1])));
+    return cutCells(this.text, positions).map((text7, piece) => new _Segment(text7, piece === 0 ? this.style : this.style?.shiftedBy(positions[piece - 1])));
   }
   // --- Static factories ---
   static _line = new _Segment("\n");
@@ -49700,12 +49700,12 @@ var Segment = class _Segment {
         currentLine.push(segment);
         continue;
       }
-      const text6 = segment.text;
-      if (!text6.includes("\n")) {
+      const text7 = segment.text;
+      if (!text7.includes("\n")) {
         currentLine.push(segment);
         continue;
       }
-      const parts = text6.split("\n");
+      const parts = text7.split("\n");
       for (let i = 0; i < parts.length; i++) {
         if (i > 0) {
           lines2.push(currentLine);
@@ -50095,20 +50095,20 @@ function stylesEqual(a, b) {
 }
 function rowClusters(pieces) {
   const out = [];
-  const flush = (text6) => {
-    for (const cluster of graphemes(text6))
+  const flush = (text7) => {
+    for (const cluster of graphemes(text7))
       out.push(cluster);
   };
   let stretch = "";
   let atEnd;
-  for (const { text: text6, style } of pieces) {
+  for (const { text: text7, style } of pieces) {
     const end = style?.textEnd === true;
     if (end !== atEnd) {
       flush(stretch);
       stretch = "";
       atEnd = end;
     }
-    stretch += text6;
+    stretch += text7;
   }
   flush(stretch);
   return out;
@@ -50163,14 +50163,14 @@ function placedMeasure(animation2, options) {
   options.onValidity?.(validityOf(shown, t2, LAYOUT));
   return Measurement.get(options, drawable2(shown.value));
 }
-function membersOf(source) {
+function membersOf(source2) {
   const copy2 = {};
-  for (let layer = source; layer !== null && layer !== Object.prototype; layer = Object.getPrototypeOf(layer)) {
+  for (let layer = source2; layer !== null && layer !== Object.prototype; layer = Object.getPrototypeOf(layer)) {
     for (const key of Reflect.ownKeys(layer)) {
       if (key === "constructor" || Object.hasOwn(copy2, key))
         continue;
       const member = Object.getOwnPropertyDescriptor(layer, key);
-      Object.defineProperty(copy2, key, member.get !== void 0 ? { enumerable: true, configurable: true, get: () => Reflect.get(source, key) } : { enumerable: true, configurable: true, writable: true, value: typeof member.value === "function" ? member.value.bind(source) : member.value });
+      Object.defineProperty(copy2, key, member.get !== void 0 ? { enumerable: true, configurable: true, get: () => Reflect.get(source2, key) } : { enumerable: true, configurable: true, writable: true, value: typeof member.value === "function" ? member.value.bind(source2) : member.value });
     }
   }
   return copy2;
@@ -52569,11 +52569,11 @@ var ACTIVE_CLASSES = /* @__PURE__ */ new Set(["R", "AL", "AN", "LRE", "RLE", "LR
 var ACTIVE = pattern(new RegExp(`[${CLASS_RANGES.filter(([, , index]) => ACTIVE_CLASSES.has(BIDI_CLASSES[index])).map(([first2, last2]) => `${hex(first2)}-${hex(last2)}`).join("")}]`, "u"));
 var EXPLICIT = pattern(/[\u202a-\u202e\u2066-\u2069]/);
 var MARKS = pattern(/[\u200e\u200f\u061c]/);
-function withoutExplicit(text6) {
-  return text6.match(EXPLICIT) === null ? text6 : text6.replace(new RegExp(EXPLICIT.source, "g"), "");
+function withoutExplicit(text7) {
+  return text7.match(EXPLICIT) === null ? text7 : text7.replace(new RegExp(EXPLICIT.source, "g"), "");
 }
-function withoutMarks(text6) {
-  return text6.match(MARKS) === null ? text6 : text6.replace(new RegExp(MARKS.source, "g"), "");
+function withoutMarks(text7) {
+  return text7.match(MARKS) === null ? text7 : text7.replace(new RegExp(MARKS.source, "g"), "");
 }
 var isIsolateOpener = (opener) => isIsolateInitiator(classOf(opener.codePointAt(0)));
 function opened(openers = "") {
@@ -52606,13 +52606,13 @@ function advance(open2, character) {
   }
   return true;
 }
-function openersOf(text6) {
+function openersOf(text7) {
   const open2 = opened();
-  for (const character of text6)
+  for (const character of text7)
     advance(open2, character);
   return open2.stack.join("");
 }
-function openersAlong(text6) {
+function openersAlong(text7) {
   let open2 = opened();
   let read3 = 0;
   return (offset) => {
@@ -52621,7 +52621,7 @@ function openersAlong(text6) {
       read3 = 0;
     }
     for (; read3 < offset; read3 += 1)
-      advance(open2, text6[read3]);
+      advance(open2, text7[read3]);
     return open2.stack.slice(0, MAX_DEPTH).join("");
   };
 }
@@ -52634,8 +52634,8 @@ function closing(content) {
 function closed(content) {
   return content + closing(content);
 }
-function isBidi(text6) {
-  return text6.match(ACTIVE) !== null;
+function isBidi(text7) {
+  return text7.match(ACTIVE) !== null;
 }
 var isIsolateInitiator = (type3) => type3 === "LRI" || type3 === "RLI" || type3 === "FSI";
 var isRemoved = (type3) => type3 === "LRE" || type3 === "RLE" || type3 === "LRO" || type3 === "RLO" || type3 === "PDF" || type3 === "BN";
@@ -52944,12 +52944,12 @@ function resolveParagraph(codePoints, direction) {
   }
   return { level, levels: resolved.map((value, index) => isRemoved(original[index]) ? REMOVED : value) };
 }
-function paragraphLevel(text6) {
-  const types2 = Array.from(text6, (character) => classOf(character.codePointAt(0)));
+function paragraphLevel(text7) {
+  const types2 = Array.from(text7, (character) => classOf(character.codePointAt(0)));
   return firstStrongLevel(types2, matchIsolates(types2).pdiOf, 0, types2.length);
 }
-function paragraph(text6, direction) {
-  const codePoints = Array.from(text6, (character) => character.codePointAt(0));
+function paragraph(text7, direction) {
+  const codePoints = Array.from(text7, (character) => character.codePointAt(0));
   const { level, levels } = resolveParagraph(codePoints, direction);
   const units = [];
   codePoints.forEach((codePoint, index) => {
@@ -53030,17 +53030,17 @@ function shaped(clusters) {
       next3 += step4;
     return joinings[next3] ?? UNJOINED;
   };
-  return clusters.map((text6, at) => {
+  return clusters.map((text7, at) => {
     const own2 = joinings[at];
     if (!own2.letter)
-      return text6;
+      return text7;
     const before = neighbour(at, -1);
     const joinsBefore = own2.toPrevious && (before.toNext || before.separator);
     const joinsAfter = own2.toNext && (own2.separator || neighbour(at, 1).toPrevious);
-    const forms = FORMS_OF.get(text6.codePointAt(0));
+    const forms = FORMS_OF.get(text7.codePointAt(0));
     const wanted = joinsBefore ? joinsAfter ? MEDIAL : FINAL : joinsAfter ? INITIAL : ISOLATED;
-    const form = forms[wanted] || text6.codePointAt(0);
-    return String.fromCodePoint(form) + text6.slice(1).replaceAll(ZWNJ, "").replaceAll(ZWJ2, "");
+    const form = forms[wanted] || text7.codePointAt(0);
+    return String.fromCodePoint(form) + text7.slice(1).replaceAll(ZWNJ, "").replaceAll(ZWJ2, "");
   });
 }
 
@@ -53048,15 +53048,15 @@ function shaped(clusters) {
 init_globals();
 var TRAILING_WHITESPACE_RE = pattern(/\s+$/);
 var THROUGH_CONTENT = pattern(/^[^]*[^\s\p{Cf}]/u);
-function drawnTail(text6) {
-  const tail = text6.slice(THROUGH_CONTENT.exec(text6)?.[0].length ?? 0);
+function drawnTail(text7) {
+  const tail = text7.slice(THROUGH_CONTENT.exec(text7)?.[0].length ?? 0);
   return Array.from(tail).filter((character) => cellLen(character) > 0).join("");
 }
 function hangingWhitespace(line) {
   return hangingCells(Segment.plainOf(line));
 }
-function hangingCells(text6) {
-  return cellLen(TRAILING_WHITESPACE_RE.exec(drawnTail(text6))?.[0] ?? "");
+function hangingCells(text7) {
+  return cellLen(TRAILING_WHITESPACE_RE.exec(drawnTail(text7))?.[0] ?? "");
 }
 function rowOf2(shown, last2) {
   const row = [...shown];
@@ -53064,8 +53064,8 @@ function rowOf2(shown, last2) {
 }
 function rewritten(line, keep2) {
   return line.map((segment) => {
-    const text6 = keep2(segment.text);
-    return text6 === segment.text ? segment : new Segment(text6, segment.style, segment.control);
+    const text7 = keep2(segment.text);
+    return text7 === segment.text ? segment : new Segment(text7, segment.style, segment.control);
   });
 }
 var UNTOUCHED = (line) => ({ line, oriented: false, orient: (shown) => [...shown] });
@@ -53073,15 +53073,15 @@ var VISUAL_STAMP = { order: "visual" };
 function withStamp(line, bidi) {
   return line.map((segment) => new Segment(segment.text, (segment.style ?? NULL_STYLE).withBidi(bidi), segment.control));
 }
-function alignedLevels(shown, source, levels, paragraphLevel2) {
+function alignedLevels(shown, source2, levels, paragraphLevel2) {
   const out = [];
   let at = 0;
   for (let unit = 0; unit < shown.length; unit += 1) {
-    if (shown[unit] === source[at]) {
+    if (shown[unit] === source2[at]) {
       out.push(levels[at]);
       at += 1;
     } else {
-      out.push(at === source.length || at === 0 ? paragraphLevel2 : levels[at - 1]);
+      out.push(at === source2.length || at === 0 ? paragraphLevel2 : levels[at - 1]);
     }
   }
   return out;
@@ -53096,8 +53096,8 @@ function sided(style, level, turned) {
   return right;
 }
 function displayed(shown, levels, paragraphLevel2) {
-  const text6 = Segment.plainOf(shown);
-  const finished = lineLevels(text6, levels, paragraphLevel2);
+  const text7 = Segment.plainOf(shown);
+  const finished = lineLevels(text7, levels, paragraphLevel2);
   const styles = shown.flatMap((segment) => new Array(segment.text.length).fill(segment.style));
   const glyphs = rowClusters(shown);
   const levelOf2 = clusterLevels(glyphs, finished, paragraphLevel2, (unit2) => styles[unit2]?.textEnd === true);
@@ -53139,41 +53139,41 @@ function clusterLevels(clusters, finished, paragraphLevel2, noCharacter) {
   }
   return out;
 }
-var shownRemovals = (text6) => withoutMarks(withoutExplicit(text6));
+var shownRemovals = (text7) => withoutMarks(withoutExplicit(text7));
 var REMOVALS = {
   plain: withoutExplicit,
-  logical: (text6) => text6,
+  logical: (text7) => text7,
   visual: shownRemovals,
   words: shownRemovals
 };
 function removes(order3, character) {
   return REMOVALS[order3](character) === "";
 }
-function paragraphLevelOf(text6, direction) {
-  return direction ?? paragraphLevel(text6);
+function paragraphLevelOf(text7, direction) {
+  return direction ?? paragraphLevel(text7);
 }
 function reorder(line, order3, direction) {
   if (direction === void 0 && !isBidi(Segment.plainOf(line)))
     return UNTOUCHED(line);
   if (order3 === "plain")
     return UNTOUCHED(rewritten(line, REMOVALS.plain));
-  const text6 = Segment.plainOf(line);
+  const text7 = Segment.plainOf(line);
   if (order3 === "logical") {
-    const level2 = paragraphLevelOf(text6, direction);
-    const openersAt = openersAlong(text6);
+    const level2 = paragraphLevelOf(text7, direction);
+    const openersAt = openersAlong(text7);
     return {
       line,
       oriented: true,
-      orient: (shown, start, source) => withStamp(rowOf2(shown, start + source.length === text6.length), { order: "logical", level: level2, opens: openersAt(start) })
+      orient: (shown, start, source2) => withStamp(rowOf2(shown, start + source2.length === text7.length), { order: "logical", level: level2, opens: openersAt(start) })
     };
   }
-  const { level, levels } = paragraph(text6, direction);
+  const { level, levels } = paragraph(text7, direction);
   const consumed = rewritten(line, REMOVALS[order3]);
   const kept3 = Segment.plainOf(consumed);
   const keptLevels = [];
   let at = 0;
-  for (let unit = 0; unit < text6.length; unit += 1) {
-    if (text6[unit] === kept3[at]) {
+  for (let unit = 0; unit < text7.length; unit += 1) {
+    if (text7[unit] === kept3[at]) {
       keptLevels.push(levels[unit]);
       at += 1;
     }
@@ -53181,35 +53181,35 @@ function reorder(line, order3, direction) {
   return {
     line: consumed,
     oriented: true,
-    orient: (shown, start, source) => {
-      const row = rowOf2(shown, start + source.length === kept3.length);
-      const own2 = keptLevels.slice(start, start + source.length);
-      return withStamp(displayed(row, alignedLevels(Segment.plainOf(row), source, own2, level), level), VISUAL_STAMP);
+    orient: (shown, start, source2) => {
+      const row = rowOf2(shown, start + source2.length === kept3.length);
+      const own2 = keptLevels.slice(start, start + source2.length);
+      return withStamp(displayed(row, alignedLevels(Segment.plainOf(row), source2, own2, level), level), VISUAL_STAMP);
     }
   };
 }
-function measured(text6, order3) {
-  return isBidi(text6) ? REMOVALS[order3](text6) : text6;
+function measured(text7, order3) {
+  return isBidi(text7) ? REMOVALS[order3](text7) : text7;
 }
-function drawnOffsets(text6) {
+function drawnOffsets(text7) {
   const drawn = /* @__PURE__ */ new Set();
   let unit = 0;
-  for (const character of text6) {
+  for (const character of text7) {
     if (character === "	" || cellLen(character) > 0)
       drawn.add(unit);
     unit += character.length;
   }
   return drawn;
 }
-function edges(text6, order3, direction) {
-  const units = order3 === "plain" || direction === void 0 && !isBidi(text6) ? Array.from({ length: text6.length }, (_, unit) => unit) : ordered(text6, direction);
-  const offsets = drawnOffsets(text6);
+function edges(text7, order3, direction) {
+  const units = order3 === "plain" || direction === void 0 && !isBidi(text7) ? Array.from({ length: text7.length }, (_, unit) => unit) : ordered(text7, direction);
+  const offsets = drawnOffsets(text7);
   const drawn = units.filter((unit) => offsets.has(unit));
   return { left: drawn[0] ?? 0, right: drawn.at(-1) ?? 0 };
 }
-function ordered(text6, direction) {
-  const { level, levels } = paragraph(text6, direction);
-  return visualOrder(lineLevels(text6, levels, level));
+function ordered(text7, direction) {
+  const { level, levels } = paragraph(text7, direction);
+  return visualOrder(lineLevels(text7, levels, level));
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/wrap.js
@@ -53220,9 +53220,9 @@ var BREAKABLE = pattern(new RegExp(`[${SOFT_HYPHEN}${ZWSP}]`, "u"));
 var UNDRAWN = "\\s\\p{Cf}\\p{Mn}";
 var OPENING = pattern(new RegExp(`^[${UNDRAWN}]*`, "u"));
 var THROUGH_LAST_GLYPH = pattern(new RegExp(`^[^]*[^${UNDRAWN}]`, "u"));
-function* words(text6) {
+function* words(text7) {
   const re = /[^\S\ufeff]*[\S\ufeff]+[^\S\ufeff]*/y;
-  for (let match = re.exec(text6); match !== null; match = re.exec(text6)) {
+  for (let match = re.exec(text7); match !== null; match = re.exec(text7)) {
     yield match[0];
   }
 }
@@ -53239,8 +53239,8 @@ function breaksIn(word) {
   const end = THROUGH_LAST_GLYPH.exec(word)?.[0].length ?? 0;
   return [...found3].filter((at) => at > start && at < end).sort((a, b) => a - b);
 }
-function* piecesOf(text6) {
-  for (const word of words(text6)) {
+function* piecesOf(text7) {
+  for (const word of words(text7)) {
     let start = 0;
     for (const at of breaksIn(word)) {
       const piece = word.slice(start, at);
@@ -53252,14 +53252,14 @@ function* piecesOf(text6) {
     yield { text: last2, cells: widthOf(last2), hyphenates: false };
   }
 }
-function wordWidths(text6) {
-  return Array.from(piecesOf(text6), (piece) => piece.cells);
+function wordWidths(text7) {
+  return Array.from(piecesOf(text7), (piece) => piece.cells);
 }
 function foldWord(word, width) {
   const pieces = chopCells(word, width);
   return cellLen(pieces[0]) > width ? ["", ...pieces] : pieces;
 }
-function divideLine(text6, width, options) {
+function divideLine(text7, width, options) {
   if (width <= 0)
     return [];
   const breaks = [];
@@ -53271,7 +53271,7 @@ function divideLine(text6, width, options) {
   let wordStart = 0;
   let offset = 0;
   let softHyphen;
-  for (const piece of piecesOf(text6)) {
+  for (const piece of piecesOf(text7)) {
     const word = piece.text;
     const wordWidth = piece.cells;
     if (width - used >= wordWidth + (piece.hyphenates ? 1 : 0)) {
@@ -53307,12 +53307,12 @@ init_globals();
 var FNV1A_START = 2166136261;
 var utf8 = new TextEncoder();
 var withByte = (hash2, byte) => Math.imul(hash2 ^ byte, 16777619);
-function fnv1aAfter(text6, from = FNV1A_START) {
+function fnv1aAfter(text7, from = FNV1A_START) {
   let hash2 = from;
-  for (let i = 0; i < text6.length; i++) {
-    const code = text6.charCodeAt(i);
+  for (let i = 0; i < text7.length; i++) {
+    const code = text7.charCodeAt(i);
     if (code > 127) {
-      for (const byte of utf8.encode(text6.slice(i)))
+      for (const byte of utf8.encode(text7.slice(i)))
         hash2 = withByte(hash2, byte);
       break;
     }
@@ -53320,18 +53320,18 @@ function fnv1aAfter(text6, from = FNV1A_START) {
   }
   return hash2;
 }
-function fnv1a(text6) {
-  return (fnv1aAfter(text6) >>> 0).toString(16).padStart(8, "0");
+function fnv1a(text7) {
+  return (fnv1aAfter(text7) >>> 0).toString(16).padStart(8, "0");
 }
-function fnv1aUnit(text6, from = FNV1A_START) {
-  return (fnv1aAfter(text6, from) >>> 0) / 4294967296;
+function fnv1aUnit(text7, from = FNV1A_START) {
+  return (fnv1aAfter(text7, from) >>> 0) / 4294967296;
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/osc8.js
 var ABORTS = "\\x18\\x1a";
 var STRING_STOPS = `\\x1b\\x07${ABORTS}\\x80-\\x9f`;
-function stripOscControls(text6) {
-  return text6.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, "");
+function stripOscControls(text7) {
+  return text7.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, "");
 }
 function osc8Open(url) {
   const clean2 = stripOscControls(url);
@@ -53339,8 +53339,8 @@ function osc8Open(url) {
 }
 var OSC8_CLOSE = "\x1B]8;;\x1B\\";
 var OSC8 = pattern(new RegExp(`(?:\\x1b\\]|\\x9d)8;([^;${STRING_STOPS}]*);([^${STRING_STOPS}]*)(?:\\x1b\\\\|\\x07|\\x9c)`));
-function osc8Sequences(text6) {
-  return [...text6.matchAll(new RegExp(OSC8.source, "g"))].map((m) => ({
+function osc8Sequences(text7) {
+  return [...text7.matchAll(new RegExp(OSC8.source, "g"))].map((m) => ({
     index: m.index,
     length: m[0].length,
     params: m[1],
@@ -53387,10 +53387,10 @@ var ListState = class {
     this.#items.push(item2);
   }
   /** Share the current list as an immutable snapshot. Either owner detaches on its next append. */
-  shareFrom(source) {
+  shareFrom(source2) {
     refuseRenderWrite(this.#owner);
-    Object.freeze(source.#items);
-    this.#items = source.#items;
+    Object.freeze(source2.#items);
+    this.#items = source2.#items;
   }
   set(items2) {
     refuseRenderWrite(this.#owner);
@@ -53410,11 +53410,11 @@ function standIn(character) {
   const codePoint = character.codePointAt(0);
   return dispositionOf(codePoint) === "pictured" ? pictureOf(codePoint) : "\n";
 }
-function stripControlChars(text6) {
-  return text6.match(STRIPPED) === null ? text6 : text6.split(STRIPPED).join("");
+function stripControlChars(text7) {
+  return text7.match(STRIPPED) === null ? text7 : text7.split(STRIPPED).join("");
 }
-function sanitized(text6) {
-  const stripped = stripControlChars(text6);
+function sanitized(text7) {
+  const stripped = stripControlChars(text7);
   return stripped.match(STOOD_IN_FOR) === null ? stripped : stripped.replace(new RegExp(STOOD_IN_FOR.source, "gu"), standIn);
 }
 function sanitizeStyleLink(style) {
@@ -53499,8 +53499,8 @@ var TextContent = class {
   _tail = new State(void 0);
   _format;
   _tabSize;
-  constructor(text6, options) {
-    this._text = new State(text6 ? sanitized(text6) : "");
+  constructor(text7, options) {
+    this._text = new State(text7 ? sanitized(text7) : "");
     this._format = new State({
       // [LAW:single-enforcer] `admitStyle` is the boundary that sanitizes
       // any link URL crossing into a RichText; downstream trusts the invariant.
@@ -53517,8 +53517,8 @@ var TextContent = class {
   _unclosed() {
     return this._tail.get() ?? this.plain;
   }
-  _replaceText(text6, tail) {
-    this._text.set(text6);
+  _replaceText(text7, tail) {
+    this._text.set(text7);
     this._tail.set(tail);
   }
   /** The paragraph level this text states, if it states one. */
@@ -53616,9 +53616,9 @@ var TextContent = class {
     const base = this.resolvedStyle(options);
     if (this._text.get().length === 0)
       return base;
-    const text6 = this._text.get();
-    const shown = edges(text6, options.textOrder ?? "plain", this._level());
-    const pos = clusterStart(text6, asCodeUnit(side === "left" ? shown.left : shown.right));
+    const text7 = this._text.get();
+    const shown = edges(text7, options.textOrder ?? "plain", this._level());
+    const pos = clusterStart(text7, asCodeUnit(side === "left" ? shown.left : shown.right));
     let result = base;
     for (const span of this._spans.get()) {
       if (span.start <= pos && pos < span.end) {
@@ -53661,8 +53661,8 @@ var TextContent = class {
     return this.slice(resolved, resolved + 1);
   }
   slice(start, end) {
-    const text6 = this._text.get();
-    const len2 = text6.length;
+    const text7 = this._text.get();
+    const len2 = text7.length;
     const s = start ?? 0;
     const e = end ?? len2;
     const resolvedStart = s < 0 ? Math.max(0, len2 + s) : Math.min(s, len2);
@@ -53670,7 +53670,7 @@ var TextContent = class {
     if (resolvedStart >= resolvedEnd) {
       return this.blankCopy();
     }
-    const slicedText = text6.slice(resolvedStart, resolvedEnd);
+    const slicedText = text7.slice(resolvedStart, resolvedEnd);
     const result = this.blankCopy(slicedText);
     for (const span of this._spans.get()) {
       const spanStart = Math.max(span.start, resolvedStart) - resolvedStart;
@@ -53705,12 +53705,12 @@ var TextContent = class {
     return this;
   }
   _highlightRegex(pattern2, style) {
-    const text6 = this._text.get();
+    const text7 = this._text.get();
     let count = 0;
     const flags = pattern2.flags.includes("g") ? pattern2.flags : pattern2.flags + "g";
     const re = new RegExp(pattern2.source, flags);
     let match;
-    while ((match = re.exec(text6)) !== null) {
+    while ((match = re.exec(text7)) !== null) {
       if (match[0].length === 0) {
         re.lastIndex++;
         continue;
@@ -53766,17 +53766,17 @@ var TextContent = class {
   toBuilder() {
     return this._copyInto(new RichTextBuilder("", { tabSize: this._tabSize }));
   }
-  blankCopy(text6) {
-    return new RichText(text6 ?? "", { ...this._format.get(), tabSize: this._tabSize });
+  blankCopy(text7) {
+    return new RichText(text7 ?? "", { ...this._format.get(), tabSize: this._tabSize });
   }
   // --- Splitting ---
   split(separator) {
     const sep2 = separator ?? "\n";
-    const text6 = this._text.get();
+    const text7 = this._text.get();
     const parts = [];
     let start = 0;
     while (true) {
-      const idx = text6.indexOf(sep2, start);
+      const idx = text7.indexOf(sep2, start);
       if (idx === -1) {
         parts.push(this.slice(start));
         break;
@@ -53974,8 +53974,8 @@ var TextContent = class {
   }
   // --- Token Appending ---
   _appendTokens(tokens) {
-    for (const [text6, style] of tokens) {
-      this._append(new RichText(text6, { style }));
+    for (const [text7, style] of tokens) {
+      this._append(new RichText(text7, { style }));
     }
     return this;
   }
@@ -53992,8 +53992,8 @@ var TextContent = class {
     }
     return result;
   }
-  static styled(text6, style) {
-    const result = new RichText(text6);
+  static styled(text7, style) {
+    const result = new RichText(text7);
     result._stylize(style);
     return result;
   }
@@ -54088,9 +54088,9 @@ var RichText = class _RichText extends TextContent {
    */
   _layout(options) {
     const format = this._format.get();
-    const { text: text6, offsetOf } = expandTabs(this._text.get(), this._tabSize);
-    const clamp = (offset) => Math.max(0, Math.min(offsetOf(offset), text6.length));
-    const whole2 = { text: text6, spans: this._spans.get().map((span) => new Span(clamp(span.start), clamp(span.end), span.style)) };
+    const { text: text7, offsetOf } = expandTabs(this._text.get(), this._tabSize);
+    const clamp = (offset) => Math.max(0, Math.min(offsetOf(offset), text7.length));
+    const whole2 = { text: text7, spans: this._spans.get().map((span) => new Span(clamp(span.start), clamp(span.end), span.style)) };
     const maxWidth = cellCount(withBoundedWidth(options, this).maxWidth);
     const overflow = format.overflow ?? options.overflow ?? "fold";
     const noWrap = format.noWrap || (options.noWrap ?? false);
@@ -54102,7 +54102,7 @@ var RichText = class _RichText extends TextContent {
     const base = this.resolvedStyle(options);
     const stated = this._level();
     const rows = [];
-    for (const raw of divided(whole2, lineRanges(text6))) {
+    for (const raw of divided(whole2, lineRanges(text7))) {
       const directed = stated !== void 0 || isBidi(raw.text);
       const line = directed ? without(raw, (character) => removes(order3, character)) : raw;
       const breaks = divideLine(line.text, wrapAt, { fold: overflow === "fold" });
@@ -54122,13 +54122,13 @@ var RichText = class _RichText extends TextContent {
         const closedRow = order3 === "logical" && directed && !last2 ? cropped(fit, cellLen(fit.text) - hangingCells(fit.text)) : fit;
         const placed3 = justify === "full" && !last2 ? filled(closedRow, maxWidth, base, options) : closedRow;
         const opened2 = order3 === "logical" && directed ? spliced(placed3, 0, 0, openersAt(start), INHERIT) : placed3;
-        const source = line.text.slice(start, end);
+        const source2 = line.text.slice(start, end);
         rows.push({
           // [LAW:single-enforcer] A span that adds nothing is no span, as `_addSpan` admits them.
           draft: { text: opened2.text, spans: opened2.spans.filter((span) => !isEmptyStyle(span.style)) },
           direction,
           startLevel,
-          orient: ordered3 === void 0 ? ownOrientation(order3, level) : (shown) => ({ line: shown, oriented: true, orient: (segments) => ordered3.orient(segments, start, source) })
+          orient: ordered3 === void 0 ? ownOrientation(order3, level) : (shown) => ({ line: shown, oriented: true, orient: (segments) => ordered3.orient(segments, start, source2) })
         });
       });
     }
@@ -54207,14 +54207,14 @@ var RichText = class _RichText extends TextContent {
     return this.copy()._appendTokens(tokens);
   }
   highlightRegex(pattern2, style) {
-    const text6 = this.copy();
-    text6._highlightRegex(pattern2, style);
-    return text6;
+    const text7 = this.copy();
+    text7._highlightRegex(pattern2, style);
+    return text7;
   }
   highlightWords(words3, style, options) {
-    const text6 = this.copy();
-    text6._highlightWords(words3, style, options);
-    return text6;
+    const text7 = this.copy();
+    text7._highlightWords(words3, style, options);
+    return text7;
   }
 };
 var stableText = () => true;
@@ -54332,22 +54332,22 @@ function ownOrientation(order3, level) {
     return { line, oriented, orient: (shown) => orient(shown, 0, Segment.plainOf(line)) };
   };
 }
-function lineRanges(text6) {
+function lineRanges(text7) {
   const ranges = [];
   let start = 0;
-  for (let at = text6.indexOf("\n"); at >= 0; at = text6.indexOf("\n", at + 1)) {
+  for (let at = text7.indexOf("\n"); at >= 0; at = text7.indexOf("\n", at + 1)) {
     ranges.push([start, at]);
     start = at + 1;
   }
-  ranges.push([start, text6.length]);
+  ranges.push([start, text7.length]);
   return ranges;
 }
-function rowRanges(text6, breaks) {
+function rowRanges(text7, breaks) {
   const bounds2 = [0];
   let unit = 0;
   let cell3 = 0;
   let next3 = 0;
-  for (const cluster of graphemes(text6)) {
+  for (const cluster of graphemes(text7)) {
     const width = cellLen(cluster);
     for (; next3 < breaks.length && cell3 + width > breaks[next3].cell; next3 += 1)
       bounds2.push(unit);
@@ -54355,8 +54355,8 @@ function rowRanges(text6, breaks) {
     cell3 += width;
   }
   for (; next3 < breaks.length; next3 += 1)
-    bounds2.push(text6.length);
-  bounds2.push(text6.length);
+    bounds2.push(text7.length);
+  bounds2.push(text7.length);
   return bounds2.slice(0, -1).map((start, index) => [start, bounds2[index + 1]]);
 }
 function divided(draft, ranges) {
@@ -54383,16 +54383,16 @@ function divided(draft, ranges) {
 }
 function without(draft, drops) {
   const gone = [0];
-  let text6 = "";
+  let text7 = "";
   for (const character of draft.text) {
     const dropped2 = drops(character);
     if (!dropped2)
-      text6 += character;
+      text7 += character;
     for (let unit = 0; unit < character.length; unit += 1)
       gone.push(gone.at(-1) + (dropped2 ? 1 : 0));
   }
   const spans = draft.spans.map((span) => new Span(span.start - gone[span.start], span.end - gone[span.end], span.style)).filter((span) => span.hasLength);
-  return { text: text6, spans };
+  return { text: text7, spans };
 }
 function spliced(draft, start, end, insert, cover) {
   const delta = insert.length - (end - start);
@@ -54425,9 +54425,9 @@ function fitted(draft, maxWidth, overflow, ellipsis) {
   return trimmed(draft, kept3, " ".repeat(blank2) + marker2);
 }
 function trimmed(draft, kept3, tail) {
-  const text6 = draft.text.slice(0, kept3) + tail;
-  const spans = draft.spans.filter((span) => span.start < text6.length).map((span) => new Span(span.start, Math.min(span.end, text6.length), span.style));
-  return { text: text6, spans };
+  const text7 = draft.text.slice(0, kept3) + tail;
+  const spans = draft.spans.filter((span) => span.start < text7.length).map((span) => new Span(span.start, Math.min(span.end, text7.length), span.style));
+  return { text: text7, spans };
 }
 function filled(draft, maxWidth, base, options) {
   const words3 = draft.text.split(" ");
@@ -54462,15 +54462,15 @@ function filled(draft, maxWidth, base, options) {
   return result;
 }
 function drawnSegments(draft, base, options) {
-  const { text: text6, spans } = clustered(draft);
+  const { text: text7, spans } = clustered(draft);
   const inner = /* @__PURE__ */ new Set();
   for (const span of spans) {
     inner.add(span.start);
     inner.add(span.end);
   }
   inner.delete(0);
-  inner.delete(text6.length);
-  const boundaries = [0, ...[...inner].sort((a, b) => a - b), text6.length];
+  inner.delete(text7.length);
+  const boundaries = [0, ...[...inner].sort((a, b) => a - b), text7.length];
   const pieceAt = new Map(boundaries.map((position, piece) => [position, piece]).reverse());
   const styles = boundaries.slice(0, -1).map(() => base);
   const covered = styles.map(() => false);
@@ -54481,18 +54481,18 @@ function drawnSegments(draft, base, options) {
       covered[piece] = true;
     }
   }
-  const segments = styles.map((style, piece) => new Segment(text6.slice(boundaries[piece], boundaries[piece + 1]), style.isNull ? void 0 : style));
+  const segments = styles.map((style, piece) => new Segment(text7.slice(boundaries[piece], boundaries[piece + 1]), style.isNull ? void 0 : style));
   return { segments, covered };
 }
 function clustered(draft) {
-  const { text: text6, spans } = draft;
+  const { text: text7, spans } = draft;
   if (spans.length === 0)
     return draft;
-  const boundary = graphemeBoundaries(text6);
+  const boundary = graphemeBoundaries(text7);
   const edge = (offset) => boundary(asCodeUnit(offset));
   if (spans.every((span) => edge(span.start) === span.start && edge(span.end) === span.end))
     return draft;
-  return { text: text6, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
+  return { text: text7, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/strip.js
@@ -54910,27 +54910,27 @@ var STARTS_EXTENDED = pattern(new RegExp(`^${EXTENDER}`, "u"));
 var AN_EXTENDER = pattern(new RegExp(`^${EXTENDER}$`, "u"));
 var TRAILING_JOINERS = pattern(new RegExp(`${ZWJ_CHARACTER}+$`, "u"));
 var ENDS_CLUSTER = pattern(/[\p{Cc}\p{Zl}\p{Zp}\p{Cf}]$/u);
-function edged(text6, reaches) {
-  const opens = reaches && STARTS_EXTENDED.test(text6);
-  if (!opens && !text6.endsWith(ZWJ_CHARACTER))
-    return text6;
+function edged(text7, reaches) {
+  const opens = reaches && STARTS_EXTENDED.test(text7);
+  if (!opens && !text7.endsWith(ZWJ_CHARACTER))
+    return text7;
   let opening2 = 0;
-  for (const character of opens ? text6 : "") {
+  for (const character of opens ? text7 : "") {
     if (!AN_EXTENDER.test(character) || cellLen(character) > 0)
       break;
     opening2 += character.length;
   }
-  return text6.slice(opening2).replace(TRAILING_JOINERS, "");
+  return text7.slice(opening2).replace(TRAILING_JOINERS, "");
 }
-function balanced(text6, open2) {
-  return Array.from(text6, (character) => advance(open2, character) ? character : "").join("");
+function balanced(text7, open2) {
+  return Array.from(text7, (character) => advance(open2, character) ? character : "").join("");
 }
 function* isolated(run2, { level, opens }) {
   const open2 = opened(opens);
   yield new Segment((level === 1 ? RLI : LRI) + opens);
   for (const segment of run2) {
-    const text6 = balanced(segment.text, open2);
-    yield text6 === segment.text ? segment : new Segment(text6, segment.style, segment.control);
+    const text7 = balanced(segment.text, open2);
+    yield text7 === segment.text ? segment : new Segment(text7, segment.style, segment.control);
   }
   yield new Segment(closersOf(open2.stack.join("")) + PDI);
 }
@@ -54943,8 +54943,8 @@ function* prependsEnded(segments) {
   let last2;
   let between = [];
   const release3 = (after) => {
-    const text6 = last2 === void 0 ? "" : endedPrepends(last2.text, after);
-    const out = last2 === void 0 ? between : [text6 === last2.text ? last2 : new Segment(text6, last2.style, last2.control), ...between];
+    const text7 = last2 === void 0 ? "" : endedPrepends(last2.text, after);
+    const out = last2 === void 0 ? between : [text7 === last2.text ? last2 : new Segment(text7, last2.style, last2.control), ...between];
     last2 = void 0;
     between = [];
     return out;
@@ -54969,10 +54969,10 @@ function* withEdges(segments) {
       yield segment;
       continue;
     }
-    const text6 = edged(segment.text, reaches);
-    if (text6 !== "")
-      reaches = !ENDS_CLUSTER.test(text6) && !endsOnPrepend(text6);
-    yield text6 === segment.text ? segment : new Segment(text6, segment.style, segment.control);
+    const text7 = edged(segment.text, reaches);
+    if (text7 !== "")
+      reaches = !ENDS_CLUSTER.test(text7) && !endsOnPrepend(text7);
+    yield text7 === segment.text ? segment : new Segment(text7, segment.style, segment.control);
   }
 }
 var RIGHT_TO_LEFT_SCRIPT = pattern(new RegExp(`^[${[
@@ -55015,8 +55015,8 @@ var UNSCRIPTED = pattern(/^[\p{Script=Common}\p{Script=Inherited}\p{Script=Unkno
 var RUN_BREAKS = String.raw`[\p{Emoji_Presentation}\0\t \n\u2002\u2500-\u259f\u25c9\u25cb\u25cf\u25d6\u25d7\u25dc-\u25e5\u2800-\u28ff\ue0b0-\ue0bf\ue0d6\ue0d7\uee00-\uee0b\uf5d0-\uf60d\u{1fb00}-\u{1fbae}\u{1fbce}-\u{1fbef}\u{1cd00}-\u{1cde5}\u{1cc1b}-\u{1cc3f}\u{1ce16}-\u{1ce19}\u{1ce51}-\u{1ceaf}]`;
 var SPLIT_AT_BREAKS = pattern(new RegExp(`(${RUN_BREAKS})`, "u"));
 function shapedRightToLeft(run2) {
-  for (const { text: text6 } of run2)
-    for (const character of text6)
+  for (const { text: text7 } of run2)
+    for (const character of text7)
       if (!UNSCRIPTED.test(character))
         return RIGHT_TO_LEFT_SCRIPT.test(character);
   return false;
@@ -55038,8 +55038,8 @@ function shownAsLaid(run2) {
   const turned = [];
   let cell3 = 0;
   for (const cluster of clusters.reverse()) {
-    const { style, source } = cells[cell3] ?? owners[owners.length - 1];
-    turned.push({ text: mirroredCluster(cluster), style, source });
+    const { style, source: source2 } = cells[cell3] ?? owners[owners.length - 1];
+    turned.push({ text: mirroredCluster(cluster), style, source: source2 });
     cell3 += cellLen(cluster);
   }
   return shapedRightToLeft(turned) ? turned : run2;
@@ -55062,20 +55062,20 @@ function* turnedBack(segments) {
       continue;
     }
     const visual = segment.style?.bidi?.order === "visual";
-    for (const [index, text6] of segment.text.split(SPLIT_AT_BREAKS).entries()) {
-      if (text6 === "")
+    for (const [index, text7] of segment.text.split(SPLIT_AT_BREAKS).entries()) {
+      if (text7 === "")
         continue;
       const isBreak = index % 2 === 1;
       if (isBreak || run2.length > 0 && faceOf(run2[0].style) !== faceOf(segment.style))
         flush();
       if (isBreak) {
-        pending2.push({ text: text6, style: segment.style, source: segment });
-        if (text6 === "\n") {
+        pending2.push({ text: text7, style: segment.style, source: segment });
+        if (text7 === "\n") {
           yield* joined(pending2);
           pending2 = [];
         }
       } else {
-        run2.push({ text: text6, style: segment.style, source: segment });
+        run2.push({ text: text7, style: segment.style, source: segment });
         laid ||= visual;
       }
     }
@@ -55084,18 +55084,18 @@ function* turnedBack(segments) {
   yield* joined(pending2);
 }
 function* joined(pieces) {
-  let text6 = "";
+  let text7 = "";
   let from;
-  const written2 = (piece) => text6 === piece.source.text && piece.style === piece.source.style ? piece.source : new Segment(text6, piece.style);
+  const written2 = (piece) => text7 === piece.source.text && piece.style === piece.source.style ? piece.source : new Segment(text7, piece.style);
   for (const piece of pieces) {
-    if (from !== void 0 && text6 !== "" && (piece.source !== from.source || piece.style !== from.style)) {
+    if (from !== void 0 && text7 !== "" && (piece.source !== from.source || piece.style !== from.style)) {
       yield written2(from);
-      text6 = "";
+      text7 = "";
     }
-    text6 += piece.text;
+    text7 += piece.text;
     from = piece;
   }
-  if (from !== void 0 && text6 !== "")
+  if (from !== void 0 && text7 !== "")
     yield written2(from);
 }
 function* contained(segments, order3) {
@@ -55119,8 +55119,8 @@ function* contained(segments, order3) {
       continue;
     }
     yield* flush();
-    const text6 = withoutExplicit(segment.text);
-    yield text6 === segment.text ? segment : new Segment(text6, segment.style, segment.control);
+    const text7 = withoutExplicit(segment.text);
+    yield text7 === segment.text ? segment : new Segment(text7, segment.style, segment.control);
   }
   yield* flush();
 }
@@ -55133,11 +55133,11 @@ function shownOn(segment, destination) {
 function encoded(segment, destination) {
   if (segment.isControl)
     return "";
-  const { text: text6, style } = shownOn(segment, destination);
-  if (text6.length === 0 || style === void 0)
-    return text6;
+  const { text: text7, style } = shownOn(segment, destination);
+  if (text7.length === 0 || style === void 0)
+    return text7;
   const codes = destination.colorSystem === null ? "" : style.toSgrCodes(destination.colorSystem, destination.underlines);
-  const styled = codes.length > 0 ? `\x1B[${codes}m${text6}\x1B[0m` : text6;
+  const styled = codes.length > 0 ? `\x1B[${codes}m${text7}\x1B[0m` : text7;
   const link = destination.hyperlinks ? style.link : void 0;
   return link === void 0 ? styled : `${osc8Open(link)}${styled}${OSC8_CLOSE}`;
 }
@@ -55255,12 +55255,12 @@ function completed(introducer, csi, collected, final) {
 }
 function lex(bytes) {
   const lexemes = [];
-  let text6 = "";
+  let text7 = "";
   let state = GROUND3;
   const flush = () => {
-    if (text6 !== "")
-      lexemes.push({ kind: "text", text: text6 });
-    text6 = "";
+    if (text7 !== "")
+      lexemes.push({ kind: "text", text: text7 });
+    text7 = "";
   };
   const emit = (lexeme) => {
     flush();
@@ -55281,7 +55281,7 @@ function lex(bytes) {
       case "ground": {
         const length = ran(run2, at);
         if (length > 0) {
-          text6 += bytes.slice(at, at + length);
+          text7 += bytes.slice(at, at + length);
           return length;
         }
         const lineBreak2 = breakOf(char);
@@ -55292,7 +55292,7 @@ function lex(bytes) {
           const lexeme = lexemes.length;
           state = STRING_C1.has(code) ? { kind: "string", start: at, lexeme, introducer: char, payload: at + 1, escaped: false } : sequenceAt(at, lexeme, char, code === CSI_C1);
         } else
-          text6 += char;
+          text7 += char;
         return 1;
       }
       case "sequence": {
@@ -55584,9 +55584,9 @@ var CHARSETS = {
   A: /* @__PURE__ */ new Map([["#", "\xA3"]])
 };
 var charsetOf = (final) => Object.hasOwn(CHARSETS, final) ? final : "B";
-function drawnIn(charset, text6) {
+function drawnIn(charset, text7) {
   const glyphs = CHARSETS[charset];
-  return glyphs.size === 0 ? text6 : text6.replace(/[\x21-\x7e]/g, (ascii2) => glyphs.get(ascii2) ?? ascii2);
+  return glyphs.size === 0 ? text7 : text7.replace(/[\x21-\x7e]/g, (ascii2) => glyphs.get(ascii2) ?? ascii2);
 }
 var DEFAULT_WIDTH = 80;
 var DEFAULT_RENDITION = { sgr: NULL_STYLE, sets: ["B", "B"], shifted: 0 };
@@ -55645,8 +55645,8 @@ function drawLine(stream, line, start) {
     switch (token.kind) {
       case "text": {
         const style = stream.sgr.withLink(stream.link);
-        const text6 = drawnIn(stream.sets[stream.shifted], token.text);
-        const clusters = graphemes(text6);
+        const text7 = drawnIn(stream.sets[stream.shifted], token.text);
+        const clusters = graphemes(text7);
         for (const cluster of clusters)
           column += draw(cells, column, cluster, style);
         const final = clusters.at(-1);
@@ -55759,8 +55759,8 @@ function assembled(cells) {
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/embed.js
 init_globals();
-function setIntoLine(text6) {
-  return text6.withFormat({ end: "" }).withPlain(text6.plain.replaceAll("\n", " ")).expandTabs();
+function setIntoLine(text7) {
+  return text7.withFormat({ end: "" }).withPlain(text7.plain.replaceAll("\n", " ")).expandTabs();
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/effect.js
@@ -56129,8 +56129,8 @@ function walkGlyphs(segments) {
     });
   });
 }
-function inked(text6) {
-  return text6.trim() !== "";
+function inked(text7) {
+  return text7.trim() !== "";
 }
 function walk(looked) {
   const placed3 = walkGlyphs(looked.map(({ segment }) => segment));
@@ -56196,7 +56196,7 @@ function drawsLines(style) {
 function measured2(looked, frame2, depth, terminal, key) {
   const ground = terminal.backgroundColor.hex;
   let everything;
-  const list3 = () => {
+  const list4 = () => {
     const { walked, neighbours } = frame2();
     return walked.flatMap(({ look, glyphs }, segment) => {
       if (look === void 0)
@@ -56208,7 +56208,7 @@ function measured2(looked, frame2, depth, terminal, key) {
       return [...own3, ...unseen];
     });
   };
-  const listed = () => everything ??= list3();
+  const listed = () => everything ??= list4();
   let all2;
   let shown;
   const words3 = looked.flatMap(({ segment, look }) => look !== void 0 && inked(segment.text) && !look.seam ? [look.pair] : []);
@@ -57436,16 +57436,16 @@ function showGlyphs(placed3, frame2, effect) {
   standsApart(placed3.flat(), shown.flat(), seamCounts.get(effect, () => new Memo()));
   return shown;
 }
-function reglyphText(text6, effect, options) {
-  const { placed: placed3, cells } = placeGlyphs([new Segment(text6.plain)], options.key);
-  return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame2) => rewritten2(text6, placed3[0], showGlyphs(placed3, frame2, effect)[0]));
+function reglyphText(text7, effect, options) {
+  const { placed: placed3, cells } = placeGlyphs([new Segment(text7.plain)], options.key);
+  return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame2) => rewritten2(text7, placed3[0], showGlyphs(placed3, frame2, effect)[0]));
 }
-function rewritten2(text6, glyphs, shown) {
+function rewritten2(text7, glyphs, shown) {
   if (shown.every((s, i) => s === glyphs[i].glyph))
-    return text6;
+    return text7;
   const plain = shown.join("");
   if (shown.every((s, i) => s.length === glyphs[i].glyph.length))
-    return text6.withPlain(plain);
+    return text7.withPlain(plain);
   const from = [0];
   const to2 = [0];
   glyphs.forEach(({ glyph }, i) => {
@@ -57463,39 +57463,39 @@ function rewritten2(text6, glyphs, shown) {
     }
     return i === glyphs.length ? to2[i] : to2[i] + Math.min(offset - from[i], shown[i].length);
   };
-  const result = text6.blankCopy(plain).toBuilder();
-  for (const span of text6.spans)
+  const result = text7.blankCopy(plain).toBuilder();
+  for (const span of text7.spans)
     result.stylize(span.style, moved2(span.start), moved2(span.end));
   return result.finish();
 }
 var BREAKS = pattern(/[\n\t]/);
 function shows(frame2, cell3) {
-  const text6 = frame2(cell3);
-  if (text6 === cell3.glyph)
-    return text6;
-  const valid = isPrintableAscii(text6) ? text6.length === cellLen(cell3.glyph) : cellLen(text6) === cellLen(cell3.glyph) && !BREAKS.test(text6) && sanitized(text6) === text6;
+  const text7 = frame2(cell3);
+  if (text7 === cell3.glyph)
+    return text7;
+  const valid = isPrintableAscii(text7) ? text7.length === cellLen(cell3.glyph) : cellLen(text7) === cellLen(cell3.glyph) && !BREAKS.test(text7) && sanitized(text7) === text7;
   if (!valid) {
-    throw new RangeError(`a glyph effect turned ${JSON.stringify(cell3.glyph)} at row ${cell3.row}, column ${cell3.col} into ${JSON.stringify(text6)}: it must be ${cellLen(cell3.glyph)} cell(s) wide, with no line break or control character`);
+    throw new RangeError(`a glyph effect turned ${JSON.stringify(cell3.glyph)} at row ${cell3.row}, column ${cell3.col} into ${JSON.stringify(text7)}: it must be ${cellLen(cell3.glyph)} cell(s) wide, with no line break or control character`);
   }
-  return text6;
+  return text7;
 }
 var seamCounts = new WeakMemo();
 function standsApart(placed3, shown, counts) {
-  const count = (text6) => counts.get(text6, (value) => graphemes(value).length);
+  const count = (text7) => counts.get(text7, (value) => graphemes(value).length);
   const fuse = (left, right) => count(left + right) < count(left) + count(right);
   const seams = (texts, i) => {
     const beside2 = (j) => placed3[j]?.cell === void 0 ? "" : texts(j);
-    const [before, text6, after] = [beside2(i - 1), texts(i), beside2(i + 1)];
-    if (isPrintableAscii(before) && isPrintableAscii(text6) && isPrintableAscii(after))
+    const [before, text7, after] = [beside2(i - 1), texts(i), beside2(i + 1)];
+    if (isPrintableAscii(before) && isPrintableAscii(text7) && isPrintableAscii(after))
       return [false, false];
-    return [fuse(before, text6 + after), fuse(before + text6, after)];
+    return [fuse(before, text7 + after), fuse(before + text7, after)];
   };
-  shown.forEach((text6, i) => {
+  shown.forEach((text7, i) => {
     const { glyph, cell: cell3 } = placed3[i];
-    if (cell3 === void 0 || text6 === glyph)
+    if (cell3 === void 0 || text7 === glyph)
       return;
     if (seams((j) => shown[j], i).some((fused, seam) => fused && !seams((j) => placed3[j].glyph, i)[seam])) {
-      throw new RangeError(`a glyph effect turned ${JSON.stringify(glyph)} at row ${cell3.row}, column ${cell3.col} into ${JSON.stringify(text6)}, which joins the cell beside it into one character`);
+      throw new RangeError(`a glyph effect turned ${JSON.stringify(glyph)} at row ${cell3.row}, column ${cell3.col} into ${JSON.stringify(text7)}, which joins the cell beside it into one character`);
     }
   });
 }
@@ -57689,10 +57689,10 @@ var FrameSequence = class _FrameSequence {
   constructor(frames) {
     this.stepSequence = stepSequence(frames.map((frame2) => frame2.seconds));
     const texts = frames.map((frame2) => setIntoLine(frame2.text));
-    const widths = texts.map((text6) => text6.cellLength);
+    const widths = texts.map((text7) => text7.cellLength);
     this.width = Math.max(...widths);
-    this._shown = texts.map((text6, i) => {
-      return text6.withFormat({ noWrap: true, overflow: "crop" }).padRight(this.width - widths[i]);
+    this._shown = texts.map((text7, i) => {
+      return text7.withFormat({ noWrap: true, overflow: "crop" }).padRight(this.width - widths[i]);
     });
     this._turns = Animation.paintOnly(this.stepSequence);
   }
@@ -58282,11 +58282,11 @@ function textOn2(palette, background, drawnAt) {
   });
 }
 var POLE_TEXT = memoPerPalette();
-function legibleOn(palette, text6, background, drawnAt) {
+function legibleOn(palette, text7, background, drawnAt) {
   return LEGIBLE2(
     palette,
-    `${text6.hex}|${background.hex}|${drawnAt}`,
-    () => ensureContrast(text6, background, TEXT_MIN_CONTRAST, drawnAt)
+    `${text7.hex}|${background.hex}|${drawnAt}`,
+    () => ensureContrast(text7, background, TEXT_MIN_CONTRAST, drawnAt)
   );
 }
 var LEGIBLE2 = memoPerPalette();
@@ -58877,7 +58877,7 @@ var aboutKind = (kind) => ({
   rule: "kind"
 });
 var aboutSubject = (kind, subject) => ({ kind, rule: "subject", subject });
-var aboutText = (kind, text6) => ({ kind, rule: "text", text: text6 });
+var aboutText = (kind, text7) => ({ kind, rule: "text", text: text7 });
 
 // src/config/json5-edit.ts
 init_globals();
@@ -58898,8 +58898,8 @@ var WORD_PART = /[A-Za-z0-9_$.+\-\p{L}\p{N}]/u;
 var WHITESPACE = /[\t\n\v\f\r \u00A0\uFEFF\u2028\u2029\p{Zs}]/u;
 var LINE_END = /\r\n|[\n\r\u2028\u2029]/g;
 var Scanner = class {
-  constructor(text6) {
-    this.text = text6;
+  constructor(text7) {
+    this.text = text7;
   }
   text;
   pos = 0;
@@ -59053,23 +59053,23 @@ var Scanner = class {
   }
 };
 var HOLDS_NO_VALUE = "the file holds no value (a config that sets nothing is {})";
-function holdsNoValue(text6) {
-  const s = new Scanner(text6);
+function holdsNoValue(text7) {
+  const s = new Scanner(text7);
   try {
     s.skipTrivia();
   } catch (e) {
     if (e instanceof Json5EditError) return false;
     throw e;
   }
-  return s.pos === text6.length;
+  return s.pos === text7.length;
 }
 var EMPTY_DOCUMENT = "{}\n";
-function parseDocument(text6) {
-  if (holdsNoValue(text6)) throw new Json5EditError(HOLDS_NO_VALUE, 0);
-  const s = new Scanner(text6);
+function parseDocument(text7) {
+  if (holdsNoValue(text7)) throw new Json5EditError(HOLDS_NO_VALUE, 0);
+  const s = new Scanner(text7);
   const root = s.value();
   s.skipTrivia();
-  if (s.pos !== text6.length) s.fail("trailing content after the document");
+  if (s.pos !== text7.length) s.fail("trailing content after the document");
   return root;
 }
 function entryOf3(node, key) {
@@ -59088,15 +59088,15 @@ function nodeAt(root, path36) {
   }
   return node;
 }
-function textOf(text6, node) {
-  return text6.slice(node.span.start, node.span.end);
+function textOf(text7, node) {
+  return text7.slice(node.span.start, node.span.end);
 }
-function movableTextOf(text6, node) {
-  const indent2 = indentOfLine(text6, node.span.start);
+function movableTextOf(text7, node) {
+  const indent2 = indentOfLine(text7, node.span.start);
   const literals = literalSpans(node);
   const inLiteral = (at) => literals.some((s) => s.start < at && at < s.end);
   let lineStart = node.span.start;
-  return textOf(text6, node).split("\n").map((line, i) => {
+  return textOf(text7, node).split("\n").map((line, i) => {
     const at = lineStart;
     lineStart += line.length + 1;
     const own2 = i > 0 && !inLiteral(at - 1) && line.startsWith(indent2);
@@ -59122,12 +59122,12 @@ function keyText(key) {
 var JSON5_DIALECT = {
   key: keyText,
   trailingComma: ",",
-  parse: (text6) => import_json5.default.parse(text6)
+  parse: (text7) => import_json5.default.parse(text7)
 };
 var JSON_DIALECT = {
   key: (key) => JSON.stringify(key),
   trailingComma: "",
-  parse: (text6) => JSON.parse(text6)
+  parse: (text7) => JSON.parse(text7)
 };
 function json5Text(value) {
   if (Array.isArray(value)) {
@@ -59151,8 +59151,8 @@ ${items2.join("\n")}
   }
   return JSON.stringify(value);
 }
-function eolOf(text6) {
-  return /\r\n|[\r\n]/.exec(text6)?.[0] ?? "\n";
+function eolOf(text7) {
+  return /\r\n|[\r\n]/.exec(text7)?.[0] ?? "\n";
 }
 function reindent(valueText, indent2, eol) {
   return valueText.split("\n").join(`${eol}${indent2}`);
@@ -59164,89 +59164,89 @@ function entryText(path36, valueText, dialect) {
 }`;
   return `${dialect.key(head2)}: ${inner}`;
 }
-function splice(text6, start, end, insert) {
-  return text6.slice(0, start) + insert + text6.slice(end);
+function splice(text7, start, end, insert) {
+  return text7.slice(0, start) + insert + text7.slice(end);
 }
-function lineStartOf(text6, offset) {
+function lineStartOf(text7, offset) {
   let start = offset;
-  while (start > 0 && !/[\r\n\u2028\u2029]/.test(text6[start - 1])) start--;
+  while (start > 0 && !/[\r\n\u2028\u2029]/.test(text7[start - 1])) start--;
   return start;
 }
 function isBlank(s) {
   return /^[ \t]*$/.test(s);
 }
-function indentOfLine(text6, offset) {
-  const ls = lineStartOf(text6, offset);
-  return /^[ \t]*/.exec(text6.slice(ls))[0];
+function indentOfLine(text7, offset) {
+  const ls = lineStartOf(text7, offset);
+  return /^[ \t]*/.exec(text7.slice(ls))[0];
 }
-function startsLine(text6, offset) {
-  return isBlank(text6.slice(lineStartOf(text6, offset), offset));
+function startsLine(text7, offset) {
+  return isBlank(text7.slice(lineStartOf(text7, offset), offset));
 }
 var LINE_TRAILER = /(?:\/\/[^\r\n\u2028\u2029]*)?(\r\n|[\r\n\u2028\u2029]|$)/y;
-function trailerAfter(text6, end) {
+function trailerAfter(text7, end) {
   let i = end;
-  while (i < text6.length && (text6[i] === " " || text6[i] === "	")) i++;
-  const commaEnd = text6[i] === "," ? i + 1 : -1;
+  while (i < text7.length && (text7[i] === " " || text7[i] === "	")) i++;
+  const commaEnd = text7[i] === "," ? i + 1 : -1;
   if (commaEnd !== -1) i = commaEnd;
-  while (i < text6.length && (text6[i] === " " || text6[i] === "	")) i++;
+  while (i < text7.length && (text7[i] === " " || text7[i] === "	")) i++;
   LINE_TRAILER.lastIndex = i;
-  const m = LINE_TRAILER.exec(text6);
+  const m = LINE_TRAILER.exec(text7);
   if (m === null) return { commaEnd, line: null };
   const next3 = i + m[0].length;
   return { commaEnd, line: { at: next3 - m[1].length, next: next3 } };
 }
-function removeMember(text6, span) {
-  const { commaEnd, line } = trailerAfter(text6, span.end);
-  if (startsLine(text6, span.start) && line !== null) {
-    return splice(text6, lineStartOf(text6, span.start), line.next, "");
+function removeMember(text7, span) {
+  const { commaEnd, line } = trailerAfter(text7, span.end);
+  if (startsLine(text7, span.start) && line !== null) {
+    return splice(text7, lineStartOf(text7, span.start), line.next, "");
   }
   if (commaEnd !== -1) {
     let end = commaEnd;
-    while (end < text6.length && text6[end] === " ") end++;
-    return splice(text6, span.start, end, "");
+    while (end < text7.length && text7[end] === " ") end++;
+    return splice(text7, span.start, end, "");
   }
   let start = span.start;
-  while (start > 0 && (text6[start - 1] === " " || text6[start - 1] === "	")) {
+  while (start > 0 && (text7[start - 1] === " " || text7[start - 1] === "	")) {
     start--;
   }
-  if (text6[start - 1] === ",") return splice(text6, start - 1, span.end, "");
-  return splice(text6, span.start, span.end, "");
+  if (text7[start - 1] === ",") return splice(text7, start - 1, span.end, "");
+  return splice(text7, span.start, span.end, "");
 }
-function insertLineAfter(text6, span, trailer, memberText, indent2) {
+function insertLineAfter(text7, span, trailer, memberText, indent2) {
   const hasComma = trailer.commaEnd !== -1;
-  const withComma = hasComma ? text6 : splice(text6, span.end, span.end, ",");
+  const withComma = hasComma ? text7 : splice(text7, span.end, span.end, ",");
   const at = trailer.line.at + (hasComma ? 0 : 1);
-  const eol = eolOf(text6);
+  const eol = eolOf(text7);
   const line = `${eol}${indent2}${reindent(memberText, indent2, eol)}${hasComma ? "," : ""}`;
   return splice(withComma, at, at, line);
 }
-function commentsEnd(text6, from) {
-  const s = new Scanner(text6);
+function commentsEnd(text7, from) {
+  const s = new Scanner(text7);
   s.pos = from;
   return s.skipTrivia();
 }
-function appendMember(text6, container, memberText, dialect) {
+function appendMember(text7, container, memberText, dialect) {
   const members = container.kind === "object" ? container.entries : container.elements;
   const last2 = members[members.length - 1];
-  const baseIndent = indentOfLine(text6, container.span.start);
+  const baseIndent = indentOfLine(text7, container.span.start);
   if (last2 === void 0) {
     const inner = baseIndent + "  ";
-    const eol = eolOf(text6);
+    const eol = eolOf(text7);
     return splice(
-      text6,
-      commentsEnd(text6, container.span.start + 1),
+      text7,
+      commentsEnd(text7, container.span.start + 1),
       container.span.end - 1,
       `${eol}${inner}${reindent(memberText, inner, eol)}${dialect.trailingComma}${eol}${baseIndent}`
     );
   }
-  const { commaEnd, line } = trailerAfter(text6, last2.span.end);
-  if (startsLine(text6, last2.span.start) && line !== null) {
-    const indent2 = text6.slice(
-      lineStartOf(text6, last2.span.start),
+  const { commaEnd, line } = trailerAfter(text7, last2.span.end);
+  if (startsLine(text7, last2.span.start) && line !== null) {
+    const indent2 = text7.slice(
+      lineStartOf(text7, last2.span.start),
       last2.span.start
     );
     return insertLineAfter(
-      text6,
+      text7,
       last2.span,
       { commaEnd, line },
       memberText,
@@ -59256,18 +59256,18 @@ function appendMember(text6, container, memberText, dialect) {
   const at = commaEnd === -1 ? last2.span.end : commaEnd;
   const sep2 = commaEnd === -1 ? ", " : " ";
   const tail = commaEnd === -1 ? "" : ",";
-  return splice(text6, at, at, `${sep2}${memberText}${tail}`);
+  return splice(text7, at, at, `${sep2}${memberText}${tail}`);
 }
-function setValue(text6, path36, valueText, dialect) {
+function setValue(text7, path36, valueText, dialect) {
   if (path36.length === 0) {
     throw new Json5EditError("setValue needs a non-empty path", 0);
   }
-  return setBelow(text6, parseDocument(text6), path36, valueText, dialect);
+  return setBelow(text7, parseDocument(text7), path36, valueText, dialect);
 }
-function insertValue(text6, path36, valueText, dialect, precedes) {
+function insertValue(text7, path36, valueText, dialect, precedes) {
   const parentPath = path36.slice(0, -1);
   const leaf2 = path36[path36.length - 1];
-  const parent = nodeAt(parseDocument(text6), parentPath);
+  const parent = nodeAt(parseDocument(text7), parentPath);
   if (leaf2 === void 0 || parent?.kind !== "object")
     throw new Json5EditError(
       `cannot insert ${path36.join(".")}: its parent is not an object`,
@@ -59280,20 +59280,20 @@ function insertValue(text6, path36, valueText, dialect, precedes) {
     );
   const member = entryText([leaf2], valueText, dialect);
   const next3 = precedes === null ? void 0 : parent.entries.find((e) => e.key === precedes);
-  if (next3 === void 0) return appendMember(text6, parent, member, dialect);
-  if (!startsLine(text6, next3.span.start))
-    return splice(text6, next3.span.start, next3.span.start, `${member}, `);
-  const indent2 = indentOfLine(text6, next3.span.start);
-  const eol = eolOf(text6);
-  const at = lineStartOf(text6, next3.span.start);
+  if (next3 === void 0) return appendMember(text7, parent, member, dialect);
+  if (!startsLine(text7, next3.span.start))
+    return splice(text7, next3.span.start, next3.span.start, `${member}, `);
+  const indent2 = indentOfLine(text7, next3.span.start);
+  const eol = eolOf(text7);
+  const at = lineStartOf(text7, next3.span.start);
   return splice(
-    text6,
+    text7,
     at,
     at,
     `${indent2}${reindent(member, indent2, eol)},${eol}`
   );
 }
-function setBelow(text6, start, path36, valueText, dialect) {
+function setBelow(text7, start, path36, valueText, dialect) {
   let node = start;
   for (let i = 0; i < path36.length; i++) {
     if (node.kind !== "object") {
@@ -59305,34 +59305,34 @@ function setBelow(text6, start, path36, valueText, dialect) {
     const entry = entryOf3(node, path36[i]);
     if (entry === void 0) {
       return appendMember(
-        text6,
+        text7,
         node,
         entryText(path36.slice(i), valueText, dialect),
         dialect
       );
     }
     if (i === path36.length - 1) {
-      const indent2 = indentOfLine(text6, entry.keySpan.start);
+      const indent2 = indentOfLine(text7, entry.keySpan.start);
       return splice(
-        text6,
+        text7,
         entry.value.span.start,
         entry.value.span.end,
-        reindent(valueText, indent2, eolOf(text6))
+        reindent(valueText, indent2, eolOf(text7))
       );
     }
     node = entry.value;
   }
   throw new Json5EditError("unreachable: path exhausted", 0);
 }
-function deleteValue(text6, path36, keep2 = 0) {
+function deleteValue(text7, path36, keep2 = 0) {
   if (path36.length === 0) {
     throw new Json5EditError("deleteValue needs a non-empty path", 0);
   }
   const parentPath = path36.slice(0, -1);
-  const parent = nodeAt(parseDocument(text6), parentPath);
+  const parent = nodeAt(parseDocument(text7), parentPath);
   const entry = parent === void 0 ? void 0 : entryOf3(parent, path36[path36.length - 1]);
-  if (entry === void 0 || parent?.kind !== "object") return text6;
-  const pruned = removeMember(text6, entry.span);
+  if (entry === void 0 || parent?.kind !== "object") return text7;
+  const pruned = removeMember(text7, entry.span);
   return parentPath.length > keep2 && parent.entries.length === 1 ? deleteValue(pruned, parentPath, keep2) : pruned;
 }
 var CHILD_KEYS = ["h", "v", "children"];
@@ -59380,67 +59380,67 @@ function hasSegmentRef(root, id2) {
   }
   return false;
 }
-function refAt(text6, rootPath, id2) {
-  const root = nodeAt(parseDocument(text6), rootPath);
+function refAt(text7, rootPath, id2) {
+  const root = nodeAt(parseDocument(text7), rootPath);
   if (root === void 0) return null;
   for (const { node, bareAt } of nodesIn(root, rootPath)) {
     if (placementIdOf(node) !== id2) continue;
-    if (bareAt === null) return { text: text6, ref: node };
+    if (bareAt === null) return { text: text7, ref: node };
     const wrapped2 = setValue(
-      text6,
+      text7,
       bareAt,
-      `{ h: [${textOf(text6, node)}] }`,
+      `{ h: [${textOf(text7, node)}] }`,
       JSON5_DIALECT
     );
     return refAt(wrapped2, rootPath, id2);
   }
   return null;
 }
-function removeSegmentRef(text6, rootPath, target) {
-  const hit = refAt(text6, rootPath, target);
+function removeSegmentRef(text7, rootPath, target) {
+  const hit = refAt(text7, rootPath, target);
   return hit === null ? null : removeMember(hit.text, hit.ref.span);
 }
-function insertSegmentRef(text6, rootPath, placement, anchor, relation) {
-  const hit = refAt(text6, rootPath, anchor);
+function insertSegmentRef(text7, rootPath, placement, anchor, relation) {
+  const hit = refAt(text7, rootPath, anchor);
   if (hit === null) return null;
-  const { text: src, ref } = hit;
+  const { text: src, ref: ref2 } = hit;
   const newText = `{ seg: ${JSON.stringify(placement.seg)}, id: ${JSON.stringify(placement.id)} }`;
-  const { commaEnd, line } = trailerAfter(src, ref.span.end);
-  if (startsLine(src, ref.span.start) && line !== null) {
-    const indent2 = src.slice(lineStartOf(src, ref.span.start), ref.span.start);
-    return relation === "after" ? insertLineAfter(src, ref.span, { commaEnd, line }, newText, indent2) : splice(
+  const { commaEnd, line } = trailerAfter(src, ref2.span.end);
+  if (startsLine(src, ref2.span.start) && line !== null) {
+    const indent2 = src.slice(lineStartOf(src, ref2.span.start), ref2.span.start);
+    return relation === "after" ? insertLineAfter(src, ref2.span, { commaEnd, line }, newText, indent2) : splice(
       src,
-      ref.span.start,
-      ref.span.start,
+      ref2.span.start,
+      ref2.span.start,
       `${newText},${eolOf(src)}${indent2}`
     );
   }
-  const refText = textOf(src, ref);
+  const refText = textOf(src, ref2);
   const pair = relation === "before" ? `${newText}, ${refText}` : `${refText}, ${newText}`;
-  return splice(src, ref.span.start, ref.span.end, pair);
+  return splice(src, ref2.span.start, ref2.span.end, pair);
 }
-function setPlacementSetting(text6, rootPath, id2, setting, valueText) {
-  const hit = refAt(text6, rootPath, id2);
+function setPlacementSetting(text7, rootPath, id2, setting, valueText) {
+  const hit = refAt(text7, rootPath, id2);
   if (hit === null) return null;
-  const { text: src, ref } = hit;
+  const { text: src, ref: ref2 } = hit;
   const settings = `{ ${keyText(setting)}: ${valueText} }`;
-  if (ref.kind === "string") {
+  if (ref2.kind === "string") {
     return splice(
       src,
-      ref.span.start,
-      ref.span.end,
-      `{ seg: ${JSON.stringify(ref.value)}, settings: ${settings} }`
+      ref2.span.start,
+      ref2.span.end,
+      `{ seg: ${JSON.stringify(ref2.value)}, settings: ${settings} }`
     );
   }
-  return entryOf3(ref, "settings") === void 0 ? setBelow(src, ref, ["settings"], settings, JSON5_DIALECT) : setBelow(src, ref, ["settings", setting], valueText, JSON5_DIALECT);
+  return entryOf3(ref2, "settings") === void 0 ? setBelow(src, ref2, ["settings"], settings, JSON5_DIALECT) : setBelow(src, ref2, ["settings", setting], valueText, JSON5_DIALECT);
 }
 
 // src/config/loader/diagnostics.ts
-function parseJson5Syntax(source) {
-  if (holdsNoValue(source))
+function parseJson5Syntax(source2) {
+  if (holdsNoValue(source2))
     return { kind: "invalid", issue: { path: "", message: HOLDS_NO_VALUE } };
   try {
-    return { kind: "parsed", value: import_json52.default.parse(source) };
+    return { kind: "parsed", value: import_json52.default.parse(source2) };
   } catch (e) {
     const error = e;
     return {
@@ -59485,42 +59485,42 @@ var DroppedFileError = class extends ConfigError {
     ].join("\n\n");
   }
 };
-function findKeyLine(source, pathParts) {
-  return keyLocator(source)(pathParts);
+function findKeyLine(source2, pathParts) {
+  return keyLocator(source2)(pathParts);
 }
-function keyLocator(source) {
+function keyLocator(source2) {
   let parsed2;
   const document = () => {
-    parsed2 ??= { node: parseOrUndefined(source) };
+    parsed2 ??= { node: parseOrUndefined(source2) };
     return parsed2.node;
   };
-  return (pathParts) => keyLine(source, document, pathParts);
+  return (pathParts) => keyLine(source2, document, pathParts);
 }
-function parseOrUndefined(source) {
+function parseOrUndefined(source2) {
   try {
-    return parseDocument(source);
+    return parseDocument(source2);
   } catch (e) {
     if (e instanceof Json5EditError) return void 0;
     throw e;
   }
 }
-function keyLine(source, document, pathParts) {
-  const indexed = pathParts.some((p2) => /^\d+$/.test(p2)) ? elementPathLine(source, document(), pathParts) : void 0;
+function keyLine(source2, document, pathParts) {
+  const indexed = pathParts.some((p2) => /^\d+$/.test(p2)) ? elementPathLine(source2, document(), pathParts) : void 0;
   if (indexed !== void 0) return indexed;
   let cursor = 0;
   let foundCursor;
   for (const part of pathParts) {
     if (part === "" || /^\d+$/.test(part)) continue;
-    const found3 = findKeyOccurrence(source, cursor, part);
+    const found3 = findKeyOccurrence(source2, cursor, part);
     if (found3 === -1) {
-      return foundCursor !== void 0 ? lineFromOffset(source, foundCursor) : void 0;
+      return foundCursor !== void 0 ? lineFromOffset(source2, foundCursor) : void 0;
     }
     cursor = found3;
     foundCursor = found3;
   }
-  return foundCursor !== void 0 ? lineFromOffset(source, foundCursor) : void 0;
+  return foundCursor !== void 0 ? lineFromOffset(source2, foundCursor) : void 0;
 }
-function elementPathLine(source, document, pathParts) {
+function elementPathLine(source2, document, pathParts) {
   if (document === void 0) return void 0;
   let node = document;
   let reached;
@@ -59533,31 +59533,31 @@ function elementPathLine(source, document, pathParts) {
     node = next3;
     reached = next3;
   }
-  return reached === void 0 || !indexed ? void 0 : lineFromOffset(source, reached.span.start);
+  return reached === void 0 || !indexed ? void 0 : lineFromOffset(source2, reached.span.start);
 }
-function findKeyOccurrence(source, from, key) {
+function findKeyOccurrence(source2, from, key) {
   const escaped = key.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
   const re = new RegExp(`(?:["']${escaped}["']|\\b${escaped}\\b)\\s*:`, "g");
   re.lastIndex = from;
-  const m = re.exec(source);
+  const m = re.exec(source2);
   return m ? m.index : -1;
 }
-function lineFromOffset(source, offset) {
+function lineFromOffset(source2, offset) {
   let line = 1;
-  for (let i = 0; i < offset && i < source.length; i++) {
-    if (source.charCodeAt(i) === 10) line++;
+  for (let i = 0; i < offset && i < source2.length; i++) {
+    if (source2.charCodeAt(i) === 10) line++;
   }
   return line;
 }
-function editabilityNotice(filePath2, source) {
+function editabilityNotice(filePath2, source2) {
   try {
-    parseDocument(source);
+    parseDocument(source2);
     return null;
   } catch (e) {
     if (!(e instanceof Json5EditError)) throw e;
     return advisory(
       ["editability", filePath2],
-      `${filePath2}:${lineFromOffset(source, e.offset)}: ${e.reason} \u2014 the settings menu cannot edit this file until it is fixed`
+      `${filePath2}:${lineFromOffset(source2, e.offset)}: ${e.reason} \u2014 the settings menu cannot edit this file until it is fixed`
     );
   }
 }
@@ -60119,14 +60119,14 @@ var readOr = (read3, value, refused2) => {
     return refused2(thrown2);
   }
 };
-var jsonOf = (text6) => {
+var jsonOf = (text7) => {
   try {
-    return JSON.parse(text6);
+    return JSON.parse(text7);
   } catch {
-    return unread(`is not JSON: ${text6.slice(0, 80)}`);
+    return unread(`is not JSON: ${text7.slice(0, 80)}`);
   }
 };
-var lineOf3 = (read3) => (text6) => read3(jsonOf(text6));
+var lineOf3 = (read3) => (text7) => read3(jsonOf(text7));
 var string = (value) => typeof value === "string" ? value : unread(`expected a string, found ${found(value)}`);
 var number = (value) => typeof value === "number" && Number.isFinite(value) ? value : unread(`expected a finite number, found ${found(value)}`);
 var boolean = (value) => typeof value === "boolean" ? value : unread(`expected true or false, found ${found(value)}`);
@@ -60231,12 +60231,12 @@ var firstOf = (...members) => (value) => {
 
 // src/daemon/foundations/stored-file.ts
 var unreadText = (reason, where) => `could not be read: ${reason} \u2014 ${where}`;
-var readOrEmpty = (result, empty2) => result.kind === "ok" ? result.value : empty2;
+var readOrEmpty = (result, empty3) => result.kind === "ok" ? result.value : empty3;
 var kept = (value, dropped2 = []) => ({ kind: "ok", value: { value, dropped: dropped2 } });
-function documentOf(text6, parse3) {
+function documentOf(text7, parse3) {
   let doc;
   try {
-    doc = JSON.parse(text6);
+    doc = JSON.parse(text7);
   } catch (e) {
     return {
       kind: "failed",
@@ -60376,11 +60376,11 @@ function pickCycleDisplay(subject, displays, members, index) {
 function escapeTemplateLiteral(s) {
   return s.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 }
-function disclosureNode(name, ref, body, placement, when2) {
+function disclosureNode(name, ref2, body, placement, when2) {
   return {
     kind: "segment",
     name,
-    opens: { ref, body, placement },
+    opens: { ref: ref2, body, placement },
     ...when2 !== void 0 && { when: when2 }
   };
 }
@@ -60388,8 +60388,8 @@ function disclosureGate(first2, ...rest3) {
   const terms = [first2, ...rest3].map(disclosureTerm).join(" ");
   return `{{ and ${terms} }}`;
 }
-function disclosureTerm(ref) {
-  return `(eq .${ref.variable} "${escapeTemplateLiteral(ref.member)}")`;
+function disclosureTerm(ref2) {
+  return `(eq .${ref2.variable} "${escapeTemplateLiteral(ref2.member)}")`;
 }
 function disclosureTrigger(action2, closed2, open2) {
   return `{{ ${disclosureTriggerCall(action2, templateLiteral(closed2), templateLiteral(open2))} }}`;
@@ -60397,8 +60397,8 @@ function disclosureTrigger(action2, closed2, open2) {
 function disclosureTriggerCall(action2, closed2, open2) {
   return `action "${action2}" ${closed2} ${open2}`;
 }
-function templateLiteral(text6) {
-  return `"${escapeTemplateLiteral(text6)}"`;
+function templateLiteral(text7) {
+  return `"${escapeTemplateLiteral(text7)}"`;
 }
 function disclosureStateVar(key, def) {
   return { kind: "state", key, default: def };
@@ -61105,14 +61105,14 @@ var PLAIN_CLICK = "left";
 function gestureName({ button, modifiers }) {
   return [...MODIFIERS.filter((m) => modifiers.has(m)), button].join("+");
 }
-function parseGesture(text6) {
-  const words3 = text6.split("+");
+function parseGesture(text7) {
+  const words3 = text7.split("+");
   const last2 = words3.pop();
   const button = BUTTONS.find((b) => b === last2);
   if (button === void 0)
     return {
       kind: "failed",
-      reason: `"${text6}" is not a gesture: it ends in a button (${BUTTONS.join(", ")}), after any of ${MODIFIERS.join(", ")} joined by +`
+      reason: `"${text7}" is not a gesture: it ends in a button (${BUTTONS.join(", ")}), after any of ${MODIFIERS.join(", ")} joined by +`
     };
   const modifiers = /* @__PURE__ */ new Set();
   for (const word of words3) {
@@ -61120,12 +61120,12 @@ function parseGesture(text6) {
     if (modifier === void 0)
       return {
         kind: "failed",
-        reason: `"${text6}" is not a gesture: "${word}" is not a modifier (${MODIFIERS.join(", ")})`
+        reason: `"${text7}" is not a gesture: "${word}" is not a modifier (${MODIFIERS.join(", ")})`
       };
     if (modifiers.has(modifier))
       return {
         kind: "failed",
-        reason: `"${text6}" is not a gesture: it names ${modifier} twice`
+        reason: `"${text7}" is not a gesture: it names ${modifier} twice`
       };
     modifiers.add(modifier);
   }
@@ -61297,7 +61297,7 @@ function parseMenuOptions(entries2) {
       );
     }
   }
-  const bool = (name, def) => {
+  const bool2 = (name, def) => {
     const v = entries2[name];
     if (v === void 0) return def;
     if (typeof v !== "boolean") {
@@ -61325,8 +61325,8 @@ function parseMenuOptions(entries2) {
     );
   }
   return {
-    closeOnPick: bool("closeOnPick", false),
-    paged: bool("paged", true),
+    closeOnPick: bool2("closeOnPick", false),
+    paged: bool2("paged", true),
     key,
     distribution: placedBy(distribution)
   };
@@ -61346,26 +61346,26 @@ function eventHoldAt(event, holdS, at, render4) {
 }
 var TEXT_LIMIT = 2048;
 var OMITTED = "\u2026\n";
-function heldEventText(text6) {
-  if (text6.length <= TEXT_LIMIT) return text6;
+function heldEventText(text7) {
+  if (text7.length <= TEXT_LIMIT) return text7;
   const split4 = Math.floor((TEXT_LIMIT - OMITTED.length - 1) / 2);
   const tail = TEXT_LIMIT - OMITTED.length - 1 - split4;
-  return `${text6.slice(0, split4)}
-${OMITTED}${text6.slice(-tail)}`.toWellFormed();
+  return `${text7.slice(0, split4)}
+${OMITTED}${text7.slice(-tail)}`.toWellFormed();
 }
-function appendText(previous2, text6) {
-  if (previous2 === null) return heldEventText(text6);
-  const room = TEXT_LIMIT - text6.length;
+function appendText(previous2, text7) {
+  if (previous2 === null) return heldEventText(text7);
+  const room = TEXT_LIMIT - text7.length;
   if (previous2.length + 1 <= room) return `${previous2}
-${text6}`;
-  if (room < OMITTED.length) return heldEventText(text6);
+${text7}`;
+  if (room < OMITTED.length) return heldEventText(text7);
   const tail = room - OMITTED.length - 1;
   return tail > 0 ? `${OMITTED}${previous2.slice(-tail)}
-${text6}`.toWellFormed() : `${OMITTED}${text6}`;
+${text7}`.toWellFormed() : `${OMITTED}${text7}`;
 }
-function joinedEvent(last2, text6, at) {
+function joinedEvent(last2, text7, at) {
   return {
-    text: appendText(last2 === null || last2.answered ? null : last2.text, text6),
+    text: appendText(last2 === null || last2.answered ? null : last2.text, text7),
     at,
     revision: (last2?.revision ?? 0) + 1,
     answered: false
@@ -61381,10 +61381,10 @@ function sameOccurrence(a, b) {
 // src/daemon/foundations/click-error.ts
 var KEY = CLICK_ERROR_KEY;
 var CLICK_ERROR_HOLD_S = 5;
-function holdClickError(state, sessionId2, text6, at) {
+function holdClickError(state, sessionId2, text7, at) {
   const record3 = joinedEvent(
     lastClickError(state, sessionId2),
-    text6,
+    text7,
     at
   );
   state.set(sessionId2, KEY, JSON.stringify(record3));
@@ -61414,10 +61414,10 @@ function isClickErrorRecord(raw) {
 }
 function recordOf(raw) {
   const value = JSON.parse(raw);
-  const { text: text6, at, answered, revision: revision2 } = value ?? {};
-  if (typeof text6 !== "string" || typeof at !== "number" || typeof answered !== "boolean" || typeof revision2 !== "number" || !Number.isSafeInteger(revision2) || revision2 < 1)
+  const { text: text7, at, answered, revision: revision2 } = value ?? {};
+  if (typeof text7 !== "string" || typeof at !== "number" || typeof answered !== "boolean" || typeof revision2 !== "number" || !Number.isSafeInteger(revision2) || revision2 < 1)
     throw new Error(`click error record ${raw} is not one this build writes`);
-  return { text: text6, at, answered, revision: revision2 };
+  return { text: text7, at, answered, revision: revision2 };
 }
 
 // src/config/loader/retired-renderer.ts
@@ -66897,8 +66897,8 @@ function tmuxPaneOf(tmux2) {
   return { kind: "pane", hint: tmux2 };
 }
 var SERVER_PID_TEXT = /^[1-9]\d*$/;
-var parseServerPid = (text6) => {
-  const pid2 = SERVER_PID_TEXT.test(text6) ? Number(text6) : null;
+var parseServerPid = (text7) => {
+  const pid2 = SERVER_PID_TEXT.test(text7) ? Number(text7) : null;
   return isServerPid(pid2) ? pid2 : null;
 };
 function tmuxParts(env2) {
@@ -67100,9 +67100,9 @@ function encodeJsonFrame(json2) {
 }
 function sanitizeClient(v) {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return void 0;
-  const { kind, bundle, source } = v;
+  const { kind, bundle, source: source2 } = v;
   const path36 = sanitizeAbsolutePath(bundle);
-  return CLIENT_KINDS.includes(kind) && path36 !== void 0 && (source === null || typeof source === "string" && source !== "") ? { kind, bundle: path36, source } : void 0;
+  return CLIENT_KINDS.includes(kind) && path36 !== void 0 && (source2 === null || typeof source2 === "string" && source2 !== "") ? { kind, bundle: path36, source: source2 } : void 0;
 }
 
 // src/daemon/foundations/hook-sections.ts
@@ -67408,10 +67408,10 @@ function sayWrite(key, value) {
 }
 var COPIED_LENGTH = 60;
 var ELISION = "...";
-function saidCopy(text6) {
-  const chars = [...text6];
+function saidCopy(text7) {
+  const chars = [...text7];
   const kept3 = Math.floor((COPIED_LENGTH - ELISION.length) / 2);
-  return chars.length <= COPIED_LENGTH ? text6 : `${chars.slice(0, kept3).join("")}${ELISION}${chars.slice(-kept3).join("")}`;
+  return chars.length <= COPIED_LENGTH ? text7 : `${chars.slice(0, kept3).join("")}${ELISION}${chars.slice(-kept3).join("")}`;
 }
 var said = (words3, quoted2 = "") => ({ words: words3, quoted: quoted2 });
 var SAYS = {
@@ -67430,8 +67430,8 @@ var SAYS = {
       `turn ${menuOfKey(pageKey)?.menu ?? pageKey} ${by.startsWith("-") ? "back" : "forward"} a page`
     )
   ],
-  [VERB_COPY]: ([text6]) => {
-    const copied3 = saidCopy(text6);
+  [VERB_COPY]: ([text7]) => {
+    const copied3 = saidCopy(text7);
     return [said(`copy ${copied3}`, copied3)];
   },
   [VERB_OPEN_VSCODE]: ([target]) => [said(`open ${target} in vs code`, target)],
@@ -67471,7 +67471,7 @@ var SAYS = {
   [VERB_SCROLL_DIAGNOSTIC]: () => [said("scroll diagnostic")],
   [VERB_COPY_DIAGNOSTIC]: () => [said("copy diagnostic")]
 };
-var spell2 = (text6) => encodeURIComponent(text6).replaceAll("%20", "+").replaceAll("%2F", "/").replaceAll("%3A", ":");
+var spell2 = (text7) => encodeURIComponent(text7).replaceAll("%20", "+").replaceAll("%2F", "/").replaceAll("%3A", ":");
 function saysOf(effects) {
   const writesSession = (e) => e.verb === VERB_SET_STATE || e.verb === VERB_STEP_STATE || e.verb === VERB_TOGGLE_MEMBER || e.verb === VERB_RING_STATE || e.verb === VERB_TURN_PAGE;
   return [
@@ -67737,12 +67737,12 @@ function toolbar(o, top, width) {
   }
   return compact2.filter((c) => kept3.has(c)).reduce((row, c) => row.append(c), o.background.blankCopy().toBuilder()).finish();
 }
-function takeRow(text6, start, room, nextRoom = room) {
-  const rest3 = text6.plain.slice(start.offset);
+function takeRow(text7, start, room, nextRoom = room) {
+  const rest3 = text7.plain.slice(start.offset);
   const fitting = cellFit(rest3, asCellCol(room));
   if (fitting.length === rest3.length) {
     return {
-      end: text6.plain.length,
+      end: text7.plain.length,
       next: { line: start.line + 1, offset: 0 }
     };
   }
@@ -67754,16 +67754,16 @@ function takeRow(text6, start, room, nextRoom = room) {
       return { end: start.offset, next: start };
   }
   const offset = start.offset + end;
-  const spaces = /^\s*/u.exec(text6.plain.slice(offset))[0].length;
+  const spaces = /^\s*/u.exec(text7.plain.slice(offset))[0].length;
   const after = offset + spaces;
   return {
     end: offset,
-    next: after === text6.plain.length ? { line: start.line + 1, offset: 0 } : { line: start.line, offset: after }
+    next: after === text7.plain.length ? { line: start.line + 1, offset: 0 } : { line: start.line, offset: after }
   };
 }
-function pastGrapheme(text6, from) {
-  const offset = from.offset + graphemes(text6.plain.slice(from.offset))[0].length;
-  return offset === text6.plain.length ? { line: from.line + 1, offset: 0 } : { line: from.line, offset };
+function pastGrapheme(text7, from) {
+  const offset = from.offset + graphemes(text7.plain.slice(from.offset))[0].length;
+  return offset === text7.plain.length ? { line: from.line + 1, offset: 0 } : { line: from.line, offset };
 }
 function textPanel(content, o) {
   const width = Math.max(1, o.width);
@@ -67923,9 +67923,9 @@ var NEUTRALIZED_RANGES = [
 function isControlChar(code) {
   return NEUTRALIZED_RANGES.some(([lo, hi]) => code >= lo && code <= hi);
 }
-function sanitizeText(text6) {
+function sanitizeText(text7) {
   let sanitized2 = "";
-  for (const ch of text6) {
+  for (const ch of text7) {
     sanitized2 += isControlChar(ch.codePointAt(0) ?? 0) ? " " : ch;
   }
   return sanitized2.replace(/\s+/g, " ").trim();
@@ -68187,20 +68187,20 @@ function fromGround(effect, ground) {
 function paintedOn(effect, owners) {
   return (row) => confined(() => effect(row), ...owners)(row);
 }
-function noiseOffset(text6) {
+function noiseOffset(text7) {
   let hash2 = 2166136261;
-  for (let i = 0; i < text6.length; i++) {
-    hash2 ^= text6.charCodeAt(i);
+  for (let i = 0; i < text7.length; i++) {
+    hash2 ^= text7.charCodeAt(i);
     hash2 = Math.imul(hash2, 16777619) >>> 0;
   }
   return hash2 / 4294967296;
 }
 var NOISE_DEPTH = 4096;
-function closingFlash(fill, text6, begins) {
+function closingFlash(fill, text7, begins) {
   const lit = (look, { pair: { terminal } }) => ({
     ...look,
     bg: terminal.bg ? look.bg : fill,
-    fg: terminal.fg ? look.fg : terminal.bg ? fill : text6
+    fg: terminal.fg ? look.fg : terminal.bg ? fill : text7
   });
   const dark = (colors) => colors;
   const holds3 = CLOSING_FLASH.reduceRight(
@@ -68872,19 +68872,19 @@ function createActionAnnotation(name, options) {
     extend_: extend_$4
   };
 }
-function make_$5(adm, key, descriptor, source) {
+function make_$5(adm, key, descriptor, source2) {
   var _this$options_;
   if ((_this$options_ = this.options_) != null && _this$options_.bound) {
     return this.extend_(adm, key, descriptor, false) === null ? 0 : 1;
   }
-  if (source === adm.target_) {
+  if (source2 === adm.target_) {
     return this.extend_(adm, key, descriptor, false) === null ? 0 : 2;
   }
   if (isAction(descriptor.value)) {
     return 1;
   }
   const actionDescriptor = createActionDescriptor(adm, this, key, descriptor, false);
-  defineProperty4(source, key, actionDescriptor);
+  defineProperty4(source2, key, actionDescriptor);
   return 2;
 }
 function extend_$4(adm, key, descriptor, proxyTrap) {
@@ -68982,9 +68982,9 @@ function createFlowAnnotation(name, options) {
     extend_: extend_$3
   };
 }
-function make_$4(adm, key, descriptor, source) {
+function make_$4(adm, key, descriptor, source2) {
   var _this$options_;
-  if (source === adm.target_) {
+  if (source2 === adm.target_) {
     return this.extend_(adm, key, descriptor, false) === null ? 0 : 2;
   }
   if ((_this$options_ = this.options_) != null && _this$options_.bound && (!hasProp(adm.target_, key) || !isFlow(adm.target_[key]))) {
@@ -68996,7 +68996,7 @@ function make_$4(adm, key, descriptor, source) {
     return 1;
   }
   const flowDescriptor = createFlowDescriptor(adm, this, key, descriptor, false, false);
-  defineProperty4(source, key, flowDescriptor);
+  defineProperty4(source2, key, flowDescriptor);
   return 2;
 }
 function extend_$3(adm, key, descriptor, proxyTrap) {
@@ -69219,41 +69219,41 @@ function getAutoAnnotation(options) {
     autoBind
   });
 }
-function make_$1(adm, key, descriptor, source) {
+function make_$1(adm, key, descriptor, source2) {
   var _this$options_3, _this$options_4;
   if (descriptor.get) {
-    return computed.make_(adm, key, descriptor, source);
+    return computed.make_(adm, key, descriptor, source2);
   }
   if (descriptor.set) {
     const set2 = isAction(descriptor.set) ? descriptor.set : createAction(key.toString(), descriptor.set);
-    if (source === adm.target_) {
+    if (source2 === adm.target_) {
       return adm.defineProperty_(key, {
         configurable: globalState.safeDescriptors ? adm.isPlainObject_ : true,
         set: set2
       }) === null ? 0 : 2;
     }
-    defineProperty4(source, key, {
+    defineProperty4(source2, key, {
       configurable: true,
       set: set2
     });
     return 2;
   }
-  if (source !== adm.target_ && typeof descriptor.value === "function") {
+  if (source2 !== adm.target_ && typeof descriptor.value === "function") {
     var _this$options_2;
     if (isGenerator(descriptor.value)) {
       var _this$options_;
       const flowAnnotation2 = (_this$options_ = this.options_) != null && _this$options_.autoBind ? flowBound : flow;
-      return flowAnnotation2.make_(adm, key, descriptor, source);
+      return flowAnnotation2.make_(adm, key, descriptor, source2);
     }
     const actionAnnotation2 = (_this$options_2 = this.options_) != null && _this$options_2.autoBind ? autoActionBound : autoAction;
-    return actionAnnotation2.make_(adm, key, descriptor, source);
+    return actionAnnotation2.make_(adm, key, descriptor, source2);
   }
   let observableAnnotation2 = ((_this$options_3 = this.options_) == null ? void 0 : _this$options_3.deep) === false ? observableRef : observable;
   if (typeof descriptor.value === "function" && (_this$options_4 = this.options_) != null && _this$options_4.autoBind) {
     var _adm$proxy_;
     descriptor.value = descriptor.value.bind((_adm$proxy_ = adm.proxy_) != null ? _adm$proxy_ : adm.target_);
   }
-  return observableAnnotation2.make_(adm, key, descriptor, source);
+  return observableAnnotation2.make_(adm, key, descriptor, source2);
 }
 function extend_(adm, key, descriptor, proxyTrap) {
   var _this$options_5, _this$options_6;
@@ -69398,7 +69398,7 @@ var tmpNameDescriptor = {
   writable: false,
   enumerable: false
 };
-function createAction(actionName, fn, autoAction2 = false, ref) {
+function createAction(actionName, fn, autoAction2 = false, ref2) {
   if (__MOBX_DEV__) {
     if (!isFunction(fn)) {
       die("`action` can only be invoked on functions");
@@ -69408,7 +69408,7 @@ function createAction(actionName, fn, autoAction2 = false, ref) {
     }
   }
   function res() {
-    return executeAction(actionName, autoAction2, fn, ref || this, arguments);
+    return executeAction(actionName, autoAction2, fn, ref2 || this, arguments);
   }
   res.isMobxAction = true;
   res.toString = () => fn.toString();
@@ -70133,9 +70133,9 @@ function endBatch() {
 function runPendingUnobservations() {
   globalState.isRunningUnobservations = true;
   try {
-    const list3 = globalState.pendingUnobservations;
-    for (let i = 0; i < list3.length; i++) {
-      const observable2 = list3[i];
+    const list4 = globalState.pendingUnobservations;
+    for (let i = 0; i < list4.length; i++) {
+      const observable2 = list4[i];
       observable2.isPendingUnobservation = false;
       if (!observable2.observers_ || observable2.observers_.size === 0) {
         observable2.observers_ = null;
@@ -71056,11 +71056,11 @@ function make_(adm, key, annotation) {
   if (!(key in adm.target_)) {
     die(1, annotation.annotationType_, `${adm.name_}.${key.toString()}`);
   }
-  let source = adm.target_;
-  while (source && source !== objectPrototype) {
-    const descriptor = getDescriptor(source, key);
+  let source2 = adm.target_;
+  while (source2 && source2 !== objectPrototype) {
+    const descriptor = getDescriptor(source2, key);
     if (descriptor) {
-      const outcome = annotation.make_(adm, key, descriptor, source);
+      const outcome = annotation.make_(adm, key, descriptor, source2);
       if (outcome === 0) {
         return;
       }
@@ -71068,7 +71068,7 @@ function make_(adm, key, annotation) {
         break;
       }
     }
-    source = Object.getPrototypeOf(source);
+    source2 = Object.getPrototypeOf(source2);
   }
   recordAnnotationApplied(adm, annotation, key);
 }
@@ -72774,10 +72774,10 @@ function lookOf(style, depth) {
     ...underlineColor && { underlineColor: drawnColor2(underlineColor) }
   };
 }
-function runOf2({ text: text6, style }, depth) {
+function runOf2({ text: text7, style }, depth) {
   const link = style === void 0 ? void 0 : linkFromStyle(style);
   return {
-    text: text6,
+    text: text7,
     ...style !== void 0 && depth !== null && lookOf(style, depth),
     ...link !== void 0 && { link }
   };
@@ -72789,7 +72789,7 @@ function runLines(segments, depth) {
   );
 }
 function segmentOf({
-  text: text6,
+  text: text7,
   fg,
   bg,
   attrs = [],
@@ -72798,7 +72798,7 @@ function segmentOf({
   link
 }) {
   return new Segment(
-    text6,
+    text7,
     new Style({
       color: fg,
       bgcolor: bg,
@@ -72966,21 +72966,21 @@ var HANDOFF_SEVERITY = {
   glyph: RENDERER_GLYPH
 };
 var colorsOf = (severity) => DIAGNOSTIC_LEVELS[severity.level].colors;
-function diagnosticSpan(text6, link) {
-  return { text: sanitizeText(text6), link };
+function diagnosticSpan(text7, link) {
+  return { text: sanitizeText(text7), link };
 }
 function collectDiagnostics(sessionId2, by, plainTexts, shaped3) {
   const plain = /* @__PURE__ */ new Set();
-  const plainOf2 = (text6) => {
-    const made = plainMessage(text6, plainSeverity(text6.level));
+  const plainOf2 = (text7) => {
+    const made = plainMessage(text7, plainSeverity(text7.level));
     for (const m of made) plain.add(m);
     return made;
   };
-  const list3 = [...plainTexts.flatMap(plainOf2), ...shaped3].sort(
+  const list4 = [...plainTexts.flatMap(plainOf2), ...shaped3].sort(
     (a, b) => rankOf(a) - rankOf(b)
   );
   const seen = /* @__PURE__ */ new Map();
-  const minted2 = list3.map(
+  const minted2 = list4.map(
     (message, i) => {
       const id2 = identityOf(message);
       const occurrence = seen.get(id2) ?? 0;
@@ -73008,9 +73008,9 @@ function plainMessage({ about, text: message, copy: copy2 }, severity) {
   const [first2, ...rest3] = message.split(/\r\n|\r|\n/).map((line) => diagnosticSpan(line, null)).filter((span) => span.text !== "").map((span) => [span]);
   return first2 === void 0 ? [] : [{ severity, about, message, copy: copy2, lines: [first2, ...rest3] }];
 }
-function diagnosticCopies(list3) {
+function diagnosticCopies(list4) {
   return new Map(
-    list3.map((message) => [messageKey(message.stop), message.copy])
+    list4.map((message) => [messageKey(message.stop), message.copy])
   );
 }
 function copyLink(sessionId2, by, key, position) {
@@ -73020,8 +73020,8 @@ function copyLink(sessionId2, by, key, position) {
   );
 }
 var rankOf = (message) => DIAGNOSTIC_LEVELS[message.severity.level].rank;
-function worstLevel(list3) {
-  return list3[0]?.severity.level ?? null;
+function worstLevel(list4) {
+  return list4[0]?.severity.level ?? null;
 }
 var IDENTITY_BITS = 32;
 var OCCURRENCES = 256;
@@ -73034,8 +73034,8 @@ function identityOf(message) {
   return Number.parseInt(digest2.slice(0, IDENTITY_BITS / 4 + 1), 16) % 2 ** IDENTITY_BITS;
 }
 var messageKey = (stop2) => String(stop2 + 1);
-function viewerKey(list3, at) {
-  return messageKey(list3[at].stop);
+function viewerKey(list4, at) {
+  return messageKey(list4[at].stop);
 }
 function scrollKey(key, scroll) {
   return [
@@ -73069,21 +73069,21 @@ function scrollOf(raw) {
   };
 }
 var INDICATOR_CAP = 9;
-function diagnosticsProjection(list3) {
-  const level = worstLevel(list3);
-  const n = list3.length;
+function diagnosticsProjection(list4) {
+  const level = worstLevel(list4);
+  const n = list4.length;
   const { glyph, colors } = DIAGNOSTIC_LEVELS[level ?? "info"];
   return {
     label: level === null ? "" : `${glyph} ${n > INDICATOR_CAP ? `${INDICATOR_CAP}+` : n}`,
     fg: colors.fg,
     bg: colors.bg,
-    open: list3.length === 0 ? DIAGNOSTICS_CLOSED : viewerKey(list3, 0)
+    open: list4.length === 0 ? DIAGNOSTICS_CLOSED : viewerKey(list4, 0)
   };
 }
-function viewedIndex(raw, list3) {
+function viewedIndex(raw, list4) {
   const state = scrollOf(raw);
   if (!state) return null;
-  const index = list3.findIndex(
+  const index = list4.findIndex(
     (message) => messageKey(message.stop) === state.key
   );
   return index < 0 ? null : { index: index + 1, scroll: state.scroll };
@@ -73092,13 +73092,13 @@ var MAX_VIEWER_ROWS = 20;
 function viewerRowCap(termRows) {
   return Math.min(MAX_VIEWER_ROWS, termRows ?? MAX_VIEWER_ROWS);
 }
-function diagnosticPanel(list3, at, sessionId2, by, geometry, time) {
+function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
   const { index, scroll } = at;
-  const shown = list3[index - 1];
-  const key = viewerKey(list3, index - 1);
+  const shown = list4[index - 1];
+  const key = viewerKey(list4, index - 1);
   const colors = colorsOf(shown.severity);
   const style = new Style({ bgcolor: colors.bg, color: colors.fg });
-  const text6 = (s, link) => new RichText(s, {
+  const text7 = (s, link) => new RichText(s, {
     end: "",
     style: link ? styleWithLink(style, link) : style
   });
@@ -73120,21 +73120,21 @@ function diagnosticPanel(list3, at, sessionId2, by, geometry, time) {
     says
   );
   const content = shown.lines.map((line) => {
-    const row = text6("").toBuilder();
+    const row = text7("").toBuilder();
     line.forEach((span, j) => {
       if (j) row.append(" ");
-      row.append(text6(span.text, span.link));
+      row.append(text7(span.text, span.link));
     });
     return row.finish();
   });
   const panel = textPanel(content, {
-    background: text6(""),
+    background: text7(""),
     width: geometry.width,
     maxLines: geometry.rows,
     scroll,
     tick: time.tick,
-    leading: text6("").append(text6("\u2715", viewerLink(sessionId2, DIAGNOSTICS_CLOSED))).append(" " + shown.severity.glyph + " "),
-    button: (label2, to2, says) => to2 ? text6(label2, control2(to2, says)) : new RichText(label2, {
+    leading: text7("").append(text7("\u2715", viewerLink(sessionId2, DIAGNOSTICS_CLOSED))).append(" " + shown.severity.glyph + " "),
+    button: (label2, to2, says) => to2 ? text7(label2, control2(to2, says)) : new RichText(label2, {
       end: "",
       style: style.add(new Style({ dim: true }))
     }),
@@ -73142,29 +73142,29 @@ function diagnosticPanel(list3, at, sessionId2, by, geometry, time) {
       const buttons = [];
       if (index > 1)
         buttons.push(
-          text6(
+          text7(
             "\u2039",
             viewerLink(
               sessionId2,
-              viewerKey(list3, index - 2),
-              `show diagnostic ${index - 1} of ${list3.length}`
+              viewerKey(list4, index - 2),
+              `show diagnostic ${index - 1} of ${list4.length}`
             )
           )
         );
-      buttons.push(text6(`[${index}/${list3.length}]`));
-      if (index < list3.length)
+      buttons.push(text7(`[${index}/${list4.length}]`));
+      if (index < list4.length)
         buttons.push(
-          text6(
+          text7(
             "\u203A",
             viewerLink(
               sessionId2,
-              viewerKey(list3, index),
-              `show diagnostic ${index + 1} of ${list3.length}`
+              viewerKey(list4, index),
+              `show diagnostic ${index + 1} of ${list4.length}`
             )
           )
         );
       buttons.push(
-        text6(compact2 ? "\u29C9" : "\u29C9 copy", copyLink(sessionId2, by, key, index))
+        text7(compact2 ? "\u29C9" : "\u29C9 copy", copyLink(sessionId2, by, key, index))
       );
       return buttons;
     }
@@ -73176,8 +73176,8 @@ function diagnosticPanel(list3, at, sessionId2, by, geometry, time) {
     nextChange: time.at + panel.nextIn
   };
 }
-function handoffRows(handoff, list3, sessionId2, geometry) {
-  const { label: label2, fg, bg, open: open2 } = diagnosticsProjection(list3);
+function handoffRows(handoff, list4, sessionId2, geometry) {
+  const { label: label2, fg, bg, open: open2 } = diagnosticsProjection(list4);
   const indicator = label2 === "" ? [] : [
     cell(
       label2,
@@ -73737,8 +73737,8 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
     };
   }
   if ("multiple" in domain2) {
-    const { empty: empty2, inherit } = domain2.multiple;
-    const ref = {
+    const { empty: empty3, inherit } = domain2.multiple;
+    const ref2 = {
       variable: listKey,
       key: listKey,
       member: name
@@ -73755,7 +73755,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
     };
     const fixed2 = [
       ...inherit ? [box(inherit.value, "follow")] : [],
-      box(empty2, "empty")
+      box(empty3, "empty")
     ];
     const parentRead = inherit ? projections?.get(inherit.key) ?? inherit.key : readVar2;
     return {
@@ -73764,7 +73764,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
       actions,
       variables: { [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED) },
       list: {
-        ref,
+        ref: ref2,
         rows: [
           `{{ $checks := memberChecks "${name}" .${readVar2} .${parentRead} }}` + fixed2.join(" ") + `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`
         ]
@@ -73808,7 +73808,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
   };
 }
 function optionPicker(apply5, name, listKey, face) {
-  const ref = { variable: listKey, key: listKey, member: name };
+  const ref2 = { variable: listKey, key: listKey, member: name };
   const toggle = menuActionName(listKey, name);
   const open2 = `${name}.open`;
   const page2 = menuPageKey(listKey);
@@ -73828,7 +73828,7 @@ function optionPicker(apply5, name, listKey, face) {
       [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED),
       [page2]: { kind: "state", key: page2, default: FIRST_PAGE }
     },
-    list: { ref, rows }
+    list: { ref: ref2, rows }
   };
 }
 
@@ -74391,9 +74391,9 @@ function retiredVariableMessage(name) {
   const to2 = RETIRED_VARIABLES.get(name);
   return to2 === void 0 ? void 0 : `variables.${name} is no longer read: ${replacement(to2)}`;
 }
-function retiredReadHint(ref) {
-  const to2 = RETIRED_VARIABLES.get(ref);
-  return to2 === void 0 ? "" : ` \u2014 ".${ref}" is no longer a variable: ${replacement(to2)}; a "${to2.segment}" template reads it as ".settings.${to2.setting}"`;
+function retiredReadHint(ref2) {
+  const to2 = RETIRED_VARIABLES.get(ref2);
+  return to2 === void 0 ? "" : ` \u2014 ".${ref2}" is no longer a variable: ${replacement(to2)}; a "${to2.segment}" template reads it as ".settings.${to2.setting}"`;
 }
 var RETIRED_INPUT_PATHS = /* @__PURE__ */ new Map([
   [
@@ -74628,11 +74628,11 @@ var LITERAL_FIELDS = {
   default: optionalStringSpec()
 };
 function inputPathSpec() {
-  const text6 = requireStringSpec();
+  const text7 = requireStringSpec();
   return {
-    ...text6,
+    ...text7,
     parse: (ctx, path36, field2, raw) => {
-      const value = text6.parse(ctx, path36, field2, raw);
+      const value = text7.parse(ctx, path36, field2, raw);
       const instead = value === void 0 ? void 0 : RETIRED_INPUT_PATHS.get(value);
       return instead === void 0 ? value : reject(
         ctx,
@@ -75661,8 +75661,8 @@ function pluginScopeCollisions(ctx, out, inherited) {
   }
 }
 var PAYLOAD_OWNED = "supplied by the daemon's payload to every config";
-function payloadDeclarationNotices(filePath2, source, declared) {
-  const lineOf4 = keyLocator(source);
+function payloadDeclarationNotices(filePath2, source2, declared) {
+  const lineOf4 = keyLocator(source2);
   return declared.filter(isPayloadInput).map((name) => {
     const line = lineOf4(["variables", name]);
     const at = line === void 0 ? filePath2 : `${filePath2}:${line}`;
@@ -76103,10 +76103,10 @@ function groupStateKey(g) {
   return g.key ?? GROUP_NS + g.name;
 }
 function lowerGroup(g) {
-  const ref = GROUP_NS + g.name;
+  const ref2 = GROUP_NS + g.name;
   return disclosureNode(
-    ref,
-    { variable: ref, key: groupStateKey(g), member: g.name },
+    ref2,
+    { variable: ref2, key: groupStateKey(g), member: g.name },
     {
       kind: "container",
       direction: g.direction ?? "vertical",
@@ -76308,8 +76308,8 @@ var FailError = class extends EvalError {
     super(message, pos, ctx);
   }
 };
-function buildSnippet(source, pos) {
-  const lines2 = source.split("\n");
+function buildSnippet(source2, pos) {
+  const lines2 = source2.split("\n");
   const lineIdx = pos.line - 1;
   const display = [];
   if (lineIdx - 1 >= 0 && lineIdx - 1 < lines2.length) display.push({
@@ -76686,10 +76686,10 @@ var Lexer = class {
   readIdentifier(start) {
     const startOffset = this.offset;
     while (isIdentPart(this.src[this.offset] ?? "")) this.advanceBy(1);
-    const text6 = this.src.slice(startOffset, this.offset);
-    const kw = KEYWORDS.get(text6);
-    if (kw) return this.makeToken(kw, text6, start);
-    return this.makeToken("Identifier", text6, start);
+    const text7 = this.src.slice(startOffset, this.offset);
+    const kw = KEYWORDS.get(text7);
+    if (kw) return this.makeToken(kw, text7, start);
+    return this.makeToken("Identifier", text7, start);
   }
   skipActionSpaces() {
     while (this.offset < this.src.length) {
@@ -76780,8 +76780,8 @@ var Defines = class Defines2 {
     return [...names].sort();
   }
 };
-function parse(source, delims, inherit = Defines.EMPTY) {
-  return new Parser(source, delims, inherit).parseTemplate();
+function parse(source2, delims, inherit = Defines.EMPTY) {
+  return new Parser(source2, delims, inherit).parseTemplate();
 }
 var PIPELINE_CONTEXT = {
   If: "if",
@@ -76795,10 +76795,10 @@ var Parser = class {
   inherit;
   source;
   rangeDepth = 0;
-  constructor(source, delims, inherit) {
-    this.source = source;
+  constructor(source2, delims, inherit) {
+    this.source = source2;
     this.inherit = inherit;
-    this.lex = delims ? new Lexer(source, delims) : new Lexer(source);
+    this.lex = delims ? new Lexer(source2, delims) : new Lexer(source2);
   }
   peek(n = 0) {
     while (this.buf.length <= n) this.buf.push(this.lex.next());
@@ -76928,7 +76928,7 @@ var Parser = class {
     const pipe = this.parsePipeline(PIPELINE_CONTEXT[kind]);
     this.expect("RightDelim", "`}}`");
     if (kind === "Range") this.rangeDepth += 1;
-    const list3 = this.parseList();
+    const list4 = this.parseList();
     if (kind === "Range") this.rangeDepth -= 1;
     const elsePart = this.parseElsePart();
     const trim2 = {
@@ -76937,12 +76937,12 @@ var Parser = class {
     };
     const base = elsePart.list ? {
       pipe,
-      list: list3,
+      list: list4,
       elseList: elsePart.list,
       trim: trim2
     } : {
       pipe,
-      list: list3,
+      list: list4,
       trim: trim2
     };
     switch (kind) {
@@ -77050,14 +77050,14 @@ var Parser = class {
     this.expect("RightDelim", "`}}`");
     const savedDepth = this.rangeDepth;
     this.rangeDepth = 0;
-    const list3 = this.parseList();
+    const list4 = this.parseList();
     this.rangeDepth = savedDepth;
     const trim2 = {
       trimLeft,
       trimRight: this.consumeEnd()
     };
     if (!this.defines.has(name) && !this.inherit.has(name)) this.defines.set(name, {
-      list: list3,
+      list: list4,
       source: this.source
     });
     return {
@@ -77065,7 +77065,7 @@ var Parser = class {
       pos: startPos,
       name,
       pipe,
-      list: list3,
+      list: list4,
       trim: trim2
     };
   }
@@ -77074,12 +77074,12 @@ var Parser = class {
     this.expect("RightDelim", "`}}`");
     const savedDepth = this.rangeDepth;
     this.rangeDepth = 0;
-    const list3 = this.parseList();
+    const list4 = this.parseList();
     this.rangeDepth = savedDepth;
     this.consumeEnd();
-    if (this.defines.has(name) || this.inherit.has(name)) throw new ParseError(`redefinition of template ${JSON.stringify(name)}`, list3.pos, { source: this.source });
+    if (this.defines.has(name) || this.inherit.has(name)) throw new ParseError(`redefinition of template ${JSON.stringify(name)}`, list4.pos, { source: this.source });
     this.defines.set(name, {
-      list: list3,
+      list: list4,
       source: this.source
     });
   }
@@ -77266,8 +77266,8 @@ function splitVariableIdents(value) {
   return [value.slice(0, dotIdx), ...value.slice(dotIdx + 1).split(".")];
 }
 function numberFromToken(t2) {
-  const text6 = t2.value;
-  const cleaned = text6.replace(/_/g, "");
+  const text7 = t2.value;
+  const cleaned = text7.replace(/_/g, "");
   const isComplex = cleaned.toLowerCase().endsWith("i");
   const body = isComplex ? cleaned.slice(0, -1) : cleaned;
   const isFloat = !isComplex && (body.includes(".") || !body.startsWith("0x") && !body.startsWith("0X") && /[eE]/.test(body) || (body.startsWith("0x") || body.startsWith("0X")) && /[pP]/.test(body));
@@ -77275,7 +77275,7 @@ function numberFromToken(t2) {
   const base = {
     type: "Number",
     pos: t2.pos,
-    text: text6,
+    text: text7,
     isInt,
     isUint: false,
     isFloat,
@@ -77301,8 +77301,8 @@ function numberFromToken(t2) {
     complexValue: [0, im]
   };
 }
-function runeNumberFromToken(t2, source) {
-  const inner = decodeRuneLiteral(t2.value, t2.pos, source);
+function runeNumberFromToken(t2, source2) {
+  const inner = decodeRuneLiteral(t2.value, t2.pos, source2);
   return {
     type: "Number",
     pos: t2.pos,
@@ -77314,9 +77314,9 @@ function runeNumberFromToken(t2, source) {
     intValue: BigInt(inner)
   };
 }
-function parseIntegerLiteral(text6) {
+function parseIntegerLiteral(text7) {
   let sign = 1n;
-  let body = text6;
+  let body = text7;
   if (body.startsWith("+")) body = body.slice(1);
   else if (body.startsWith("-")) {
     sign = -1n;
@@ -77324,10 +77324,10 @@ function parseIntegerLiteral(text6) {
   }
   return sign * BigInt(body);
 }
-function parseFloatLiteral(text6) {
-  return Number(text6);
+function parseFloatLiteral(text7) {
+  return Number(text7);
 }
-function decodeStringLiteral(raw, pos, source) {
+function decodeStringLiteral(raw, pos, source2) {
   if (raw.startsWith("`")) return raw.slice(1, -1);
   let out = "";
   for (let i = 1; i < raw.length - 1; i++) {
@@ -77403,15 +77403,15 @@ function decodeStringLiteral(raw, pos, source) {
         throw new ParseError(`bad escape sequence \\${next3}`, pos, {
           expected: "valid escape sequence",
           found: `\\${next3}`,
-          source
+          source: source2
         });
     }
   }
   return out;
 }
-function decodeRuneLiteral(raw, pos, source) {
-  const decoded = decodeStringLiteral(`"${raw.slice(1, -1).replace(/"/g, '\\"')}"`, pos, source);
-  if (decoded.length === 0) throw new ParseError("empty rune literal", pos, { source });
+function decodeRuneLiteral(raw, pos, source2) {
+  const decoded = decodeStringLiteral(`"${raw.slice(1, -1).replace(/"/g, '\\"')}"`, pos, source2);
+  if (decoded.length === 0) throw new ParseError("empty rune literal", pos, { source: source2 });
   return decoded.codePointAt(0) ?? 0;
 }
 function walk2(node, visit) {
@@ -77618,7 +77618,7 @@ function eagerBuiltins(toString3, isT, isTruthy2) {
       returnType: "string"
     },
     toStrings: {
-      fn: (list3) => list3.map((v) => formatV(v, toString3, isT)),
+      fn: (list4) => list4.map((v) => formatV(v, toString3, isT)),
       argTypes: ["list"],
       arity: { kind: "exact" }
     },
@@ -78174,8 +78174,8 @@ var Template = class Template2 {
   _defines;
   _referencedFunctions;
   _referencedCalls;
-  constructor(source, evaluate, evaluateDefine, defines, referencedFunctions, referencedCalls) {
-    this.source = source;
+  constructor(source2, evaluate, evaluateDefine, defines, referencedFunctions, referencedCalls) {
+    this.source = source2;
     this._evaluate = evaluate;
     this._evaluateDefine = evaluateDefine;
     this._defines = defines;
@@ -78183,7 +78183,7 @@ var Template = class Template2 {
     this._referencedCalls = referencedCalls;
   }
   static {
-    internalCreateTemplate = (source, evaluate, evaluateDefine, defines, referencedFunctions, referencedCalls) => new Template2(source, evaluate, evaluateDefine, defines, referencedFunctions, referencedCalls);
+    internalCreateTemplate = (source2, evaluate, evaluateDefine, defines, referencedFunctions, referencedCalls) => new Template2(source2, evaluate, evaluateDefine, defines, referencedFunctions, referencedCalls);
   }
   /**
   * The named sub-templates this template can invoke — its own `{{define}}`s
@@ -78343,8 +78343,8 @@ var Engine = class {
     this.isT = isOutput;
     this.concat = config.concat ?? ((parts) => {
       if (parts.every((part) => typeof part === "string")) {
-        const text6 = parts.join("");
-        if (isOutput(text6)) return text6;
+        const text7 = parts.join("");
+        if (isOutput(text7)) return text7;
       }
       throw new Error("include with non-string output requires EngineConfig.concat");
     });
@@ -78364,8 +78364,8 @@ var Engine = class {
   * it any number of times with different scopes is safe and avoids
   * re-parsing.
   */
-  parse(source, inherit) {
-    const parsed2 = parse(source, this.delims, inherit);
+  parse(source2, inherit) {
+    const parsed2 = parse(source2, this.delims, inherit);
     return internalCreateTemplate(parsed2.source, (scope) => this.evalParsed(parsed2, scope, (root, ctx) => this.evalList(parsed2.root, root, ctx)), (name, scope) => {
       const entry = lookupDefine(parsed2.defines, name);
       if (!entry) throw new Error(notDefined(name));
@@ -78381,8 +78381,8 @@ var Engine = class {
   * Returns a closure that takes a scope and produces T[]. Useful when
   * the template is parsed once at module load and called many times.
   */
-  compile(source) {
-    const template = this.parse(source);
+  compile(source2) {
+    const template = this.parse(source2);
     return (scope) => template.evaluate(scope);
   }
   /**
@@ -78596,7 +78596,7 @@ var Engine = class {
     const collect = (n) => {
       if (n.type === "Pipe" && n.isAssign) for (const d of n.decls) names.add(d.idents[0] ?? "$");
     };
-    for (const list3 of [arms.list, arms.elseList]) if (list3) walk2(list3, collect);
+    for (const list4 of [arms.list, arms.elseList]) if (list4) walk2(list4, collect);
     const found3 = [...names];
     this.assigned.set(arms.list, found3);
     return found3;
@@ -78751,7 +78751,7 @@ var Engine = class {
     for (const mark2 of scope.dot.marks) reads.add(mark2);
     return scope.dot.value;
   }
-  lift(value, pos, source) {
+  lift(value, pos, source2) {
     if (value === null || value === void 0) return this.fromString("<no value>");
     if (typeof value === "string") return this.fromString(value);
     if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") return this.fromString(String(value));
@@ -78760,7 +78760,7 @@ var Engine = class {
       return this.fromString(formatV(value, this.toString, this.isT));
     } catch (err) {
       throw new EvalError(err instanceof UnprintableError ? err.message : `cannot print: ${errorText2(err)}`, pos, {
-        source,
+        source: source2,
         cause: err
       });
     }
@@ -80080,16 +80080,16 @@ var _dec = new TextDecoder();
 var _enc = new TextEncoder();
 var all = truthSensitive((truth) => (...values2) => values2.every(truth));
 var any = truthSensitive((truth) => (...values2) => values2.some(truth));
-function append(list3, item2) {
-  return [...list3, item2];
+function append(list4, item2) {
+  return [...list4, item2];
 }
-function chunk(size, list3) {
+function chunk(size, list4) {
   const n = Math.max(1, size);
   const out = [];
-  for (let i = 0; i < list3.length; i += n) out.push(list3.slice(i, i + n));
+  for (let i = 0; i < list4.length; i += n) out.push(list4.slice(i, i + n));
   return out;
 }
-var compact = truthSensitive((truth) => (list3) => list3.filter(truth));
+var compact = truthSensitive((truth) => (list4) => list4.filter(truth));
 function concat(...lists) {
   const out = [];
   for (const l of lists) out.push(...l);
@@ -80123,17 +80123,17 @@ function digFromDict(d, def, ks, argCount) {
 function isPlainDict(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v) && !(v instanceof Map) && !(v instanceof Set);
 }
-function first(list3) {
-  return list3[0];
+function first(list4) {
+  return list4[0];
 }
-function has(item2, list3) {
-  return list3.some((e) => deepEqual2(e, item2));
+function has(item2, list4) {
+  return list4.some((e) => deepEqual2(e, item2));
 }
-function initial(list3) {
-  return list3.slice(0, -1);
+function initial(list4) {
+  return list4.slice(0, -1);
 }
-function last(list3) {
-  return list3[list3.length - 1];
+function last(list4) {
+  return list4[list4.length - 1];
 }
 function len(value) {
   if (Array.isArray(value)) return value.length;
@@ -80145,35 +80145,35 @@ function len(value) {
 function list2(...items2) {
   return items2;
 }
-function prepend(list3, item2) {
-  return [item2, ...list3];
+function prepend(list4, item2) {
+  return [item2, ...list4];
 }
-function rest2(list3) {
-  return list3.slice(1);
+function rest2(list4) {
+  return list4.slice(1);
 }
-function reverse2(list3) {
-  return [...list3].reverse();
+function reverse2(list4) {
+  return [...list4].reverse();
 }
-function slice3(list3, i, j) {
+function slice3(list4, i, j) {
   const start = i === void 0 ? 0 : i;
-  const end = j === void 0 ? list3.length : j;
-  return list3.slice(start, end);
+  const end = j === void 0 ? list4.length : j;
+  return list4.slice(start, end);
 }
-function sortAlpha(list3) {
+function sortAlpha(list4) {
   const out = [];
-  for (const v of list3) {
+  for (const v of list4) {
     if (v === null || v === void 0) continue;
     out.push(String(v));
   }
   return out.sort();
 }
-function uniq(list3) {
+function uniq(list4) {
   const out = [];
-  for (const v of list3) if (!out.some((e) => deepEqual2(e, v))) out.push(v);
+  for (const v of list4) if (!out.some((e) => deepEqual2(e, v))) out.push(v);
   return out;
 }
-function without2(list3, ...exclude) {
-  return list3.filter((v) => !exclude.some((e) => deepEqual2(e, v)));
+function without2(list4, ...exclude) {
+  return list4.filter((v) => !exclude.some((e) => deepEqual2(e, v)));
 }
 function sprigLists() {
   return {
@@ -80789,9 +80789,9 @@ function initials(s) {
   const enc = new TextEncoder();
   return s.split(/\s+/).filter((w) => w.length > 0).map((w) => String.fromCharCode(...enc.encode(w).slice(0, 1))).join("");
 }
-function join(sep2, list3) {
+function join(sep2, list4) {
   const parts = [];
-  for (const v of list3) {
+  for (const v of list4) {
     if (v !== null && v !== void 0 && typeof v === "object") throw bodyTypeMismatch("join", 2, "list of strings/primitives", `list element of type ${typeNameOf(v)}`);
     parts.push(String(v));
   }
@@ -80986,7 +80986,7 @@ function sprigStrings() {
       arity: { kind: "exact" }
     },
     join: {
-      fn: (sep2, list3) => join(sep2, list3),
+      fn: (sep2, list4) => join(sep2, list4),
       argTypes: ["string", "list"],
       arity: { kind: "exact" }
     },
@@ -81419,9 +81419,9 @@ var actionMembers = (a) => [
 ];
 function* actionTemplates(a) {
   const found3 = [];
-  mapActionTemplates(a, (source, field2) => {
-    found3.push([field2, source]);
-    return source;
+  mapActionTemplates(a, (source2, field2) => {
+    found3.push([field2, source2]);
+    return source2;
   });
   yield* found3;
 }
@@ -81583,8 +81583,8 @@ var PATH = `${IDENTIFIER_TOKEN}(?:\\.${IDENTIFIER_TOKEN})*`;
 var OPERAND_RE = new RegExp(
   `^(?:(\\$)(?:\\.(${PATH}))?|\\.(${PATH})?)(?=[\\s)|]|$)`
 );
-function operandAt(text6, dot, root) {
-  const input = text6.trimStart();
+function operandAt(text7, dot, root) {
+  const input = text7.trimStart();
   const wrapped2 = /^(\(\s*)+([^() |]+)(?:\s*\))+(?=[\s)|]|$)/.exec(input);
   const path36 = wrapped2 ? wrapped2[2] : input;
   const m = OPERAND_RE.exec(path36);
@@ -81741,8 +81741,8 @@ function bodiesOf(helpers) {
   const known = inheritedBodies.get(helpers);
   if (known) return known;
   const bodies = /* @__PURE__ */ new Map();
-  for (const [name, source] of Object.entries(helpers)) {
-    const split4 = declaredBodies(source);
+  for (const [name, source2] of Object.entries(helpers)) {
+    const split4 = declaredBodies(source2);
     bodies.set(name, split4.entry);
     for (const [nested, body] of split4.bodies) bodies.set(nested, body);
   }
@@ -81797,8 +81797,8 @@ function callGraph(template, helpers) {
 }
 var REF_RE = new RegExp(`(?<![A-Za-z0-9_)$])(\\$?)\\.(${PATH})`, "g");
 function* dotRefs({ code, dot, root }) {
-  const text6 = code.replace(STRING_LITERAL_RE, "");
-  for (const r of [...text6.matchAll(REF_RE)]) {
+  const text7 = code.replace(STRING_LITERAL_RE, "");
+  for (const r of [...text7.matchAll(REF_RE)]) {
     const base = r[1] === "$" ? root : dot;
     if (base !== null) yield `${base}${r[2]}`;
   }
@@ -81806,8 +81806,8 @@ function* dotRefs({ code, dot, root }) {
 function templateReads(template, helpers) {
   const reads = /* @__PURE__ */ new Map();
   for (const block of callGraph(template, helpers)) {
-    for (const ref of dotRefs(block)) {
-      if (!reads.has(ref)) reads.set(ref, block.via);
+    for (const ref2 of dotRefs(block)) {
+      if (!reads.has(ref2)) reads.set(ref2, block.via);
     }
   }
   return reads;
@@ -81944,7 +81944,7 @@ function bindSelf(template, self2, ns, namedBody = false) {
     }
   }
   return [...edits].sort(([a], [b]) => b - a).reduce(
-    (text6, [at, edit]) => text6.slice(0, at) + edit.value + text6.slice(at + edit.length),
+    (text7, [at, edit]) => text7.slice(0, at) + edit.value + text7.slice(at + edit.length),
     template
   );
 }
@@ -81974,9 +81974,9 @@ function variableRead(path36, names) {
   const namespace = `${path36}.`;
   return [...names].filter((name) => name.startsWith(namespace));
 }
-function refResolves(ref, scope) {
-  return variableRead(ref, scope.names).some(
-    (name) => !ref.startsWith(`${name}.`) || scope.documents.has(name)
+function refResolves(ref2, scope) {
+  return variableRead(ref2, scope.names).some(
+    (name) => !ref2.startsWith(`${name}.`) || scope.documents.has(name)
   );
 }
 function templateScopeOf(cfg) {
@@ -82516,7 +82516,7 @@ var menuControl = (name) => {
 var CONTROL_BY_NAME = perSetting(menuControl);
 var CONTROLS = Object.values(CONTROL_BY_NAME);
 var controlsUnder = (place) => CONTROLS.filter((c) => within3(c.place, place));
-var markedDisplay = (place) => (text6) => `(print ${templateLiteral(text6)} (ternary ${templateLiteral(DRIFT_MARK)} "" ${anyResettable(
+var markedDisplay = (place) => (text7) => `(print ${templateLiteral(text7)} (ternary ${templateLiteral(DRIFT_MARK)} "" ${anyResettable(
   controlsUnder(place)
 )}))`;
 var nodesForControl = (name) => {
@@ -82943,10 +82943,10 @@ function declareSettingControls(artifacts) {
   Object.assign(artifacts.actions, HELP_ARTIFACTS.actions);
   Object.assign(artifacts.segments, HELP_ARTIFACTS.segments);
   for (const name of SUBMENU_NAMES) {
-    const ref = submenuRef(name);
+    const ref2 = submenuRef(name);
     artifacts.actions[submenuToggle(name)] = disclosureCycleAction(
-      ref.key,
-      ref.member
+      ref2.key,
+      ref2.member
     );
     artifacts.segments[submenuSeg(name)] = {
       ...MENU_CONTROL_STYLE,
@@ -83041,13 +83041,13 @@ var ColorSpecError = class extends Error {
   }
 };
 function resolveSegmentColors(active2, drawnAt, bgTemplate, fgTemplate, scope) {
-  const { palette, tint, text: text6 } = active2;
+  const { palette, tint, text: text7 } = active2;
   const bgSpec = evalToPlainText(bgTemplate, scope);
   const filled3 = bgSpec !== NO_FILL;
   const bgColor = !filled3 ? groundOf2(palette) : bgSpec !== void 0 ? resolveRef(palette, bgSpec, "bg") : tint;
   active2.bg = bgColor;
   const fgSpec = evalToPlainText(fgTemplate, scope);
-  const chosen = (ground) => ground.hex === tint.hex ? text6 : textOn2(palette, ground, drawnAt);
+  const chosen = (ground) => ground.hex === tint.hex ? text7 : textOn2(palette, ground, drawnAt);
   const fgColor = fgSpec !== void 0 ? resolveRef(palette, fgSpec, "fg") : filled3 ? chosen(bgColor) : void 0;
   return new Style({
     ...filled3 && { bgcolor: ColorSpec.fromRgba(bgColor) },
@@ -83058,12 +83058,12 @@ function evalToPlainText(template, scope) {
   if (template === void 0) return void 0;
   return template.evaluate(scope).map((f) => f.plain).join("");
 }
-function resolveRef(palette, ref, role) {
+function resolveRef(palette, ref2, role) {
   try {
-    return resolveColorRef(palette, ref);
+    return resolveColorRef(palette, ref2);
   } catch (e) {
     if (e instanceof ColorRefError)
-      throw new ColorSpecError(ref, role, e.message);
+      throw new ColorSpecError(ref2, role, e.message);
     throw e;
   }
 }
@@ -83149,7 +83149,7 @@ function inArrangeMode(term) {
 }
 function shownWhile(refs, when2) {
   return refs.reduce(
-    (inner, ref) => `{{ if and ${disclosureTerm(EDIT_MODE_REF)} ${disclosureTerm(ref)} }}true{{ else }}${inner}{{ end }}`,
+    (inner, ref2) => `{{ if and ${disclosureTerm(EDIT_MODE_REF)} ${disclosureTerm(ref2)} }}true{{ else }}${inner}{{ end }}`,
     when2
   );
 }
@@ -83262,10 +83262,10 @@ function labelChrome(child, decl, ctx, configure) {
     )
   };
 }
-function labelSegment(ctx, key, child, decl, text6) {
+function labelSegment(ctx, key, child, decl, text7) {
   const name = `${LABEL_NS}${key}:${child.name}`;
   ctx.artifacts.segments[name] = {
-    template: `{{ "${escapeTemplateLiteral(text6)}" }}`,
+    template: `{{ "${escapeTemplateLiteral(text7)}" }}`,
     ...decl.palette !== void 0 && { palette: decl.palette }
   };
   return name;
@@ -83676,13 +83676,13 @@ function words2(minItems, shape, end) {
   );
 }
 function domain(shape, end) {
-  const list3 = words2(1, shape, end);
+  const list4 = words2(1, shape, end);
   return {
     required: true,
-    json: { anyOf: [{ type: "string", minLength: 1 }, list3.json] },
+    json: { anyOf: [{ type: "string", minLength: 1 }, list4.json] },
     parse(ctx, path36, name, raw, home) {
       const v = raw[name];
-      if (typeof v !== "string") return list3.parse(ctx, path36, name, raw, home);
+      if (typeof v !== "string") return list4.parse(ctx, path36, name, raw, home);
       if (v !== "") return v;
       issue(ctx, path36 + "." + name, `${name} must be a non-empty domain name`);
       return void 0;
@@ -83860,7 +83860,7 @@ function writes(key) {
   const end = key === "set" ? "set-state" : "set-config";
   const destination = wireField(clickValue, key + " key");
   const address = (value) => key === "set" ? { set: value } : { persist: value };
-  function source(name, specs, project, check, description) {
+  function source2(name, specs, project, check, description) {
     return {
       name,
       arm: arm2(
@@ -83883,48 +83883,48 @@ function writes(key) {
     relation: choice(["before", "after"], 'must be "before" or "after"')
   };
   const entries2 = [
-    source("to", { to: wireField(clickValue, key + " value") }, (p2, v) => ({
+    source2("to", { to: wireField(clickValue, key + " value") }, (p2, v) => ({
       ...address(v),
       to: p2.to
     })),
-    source("from", { from: domain(clickValue, end) }, (p2, v) => ({
+    source2("from", { from: domain(clickValue, end) }, (p2, v) => ({
       ...address(v),
       from: p2.from
     })),
-    source(
+    source2(
       "min",
       { min: integer, max: integer, by: increment },
       (p2, v) => ({ ...address(v), min: p2.min, max: p2.max, by: p2.by }),
       (v) => v.min === void 0 || v.max === void 0 || v.min < v.max ? null : `min (${v.min}) must be less than max (${v.max})`,
       "The loader requires min to be less than max."
     ),
-    source("cycle", { cycle: words2(2, clickValue, end) }, (p2, v) => ({
+    source2("cycle", { cycle: words2(2, clickValue, end) }, (p2, v) => ({
       ...address(v),
       cycle: p2.cycle
     })),
     ...key === "set" ? [
-      source(
+      source2(
         "toggleMember",
         { toggleMember: choice([true], "must be the literal true") },
         (p2, set2) => ({ set: set2, toggleMember: p2.toggleMember })
       ),
-      source(
+      source2(
         "int",
         { int: choice([true], "must be the literal true") },
         (p2, set2) => ({ set: set2, int: p2.int })
       )
     ] : [
-      source(
+      source2(
         "removeSegment",
         { removeSegment: wireField(layoutComponent) },
         (p2, persist) => ({ persist, ...p2 })
       ),
-      source(
+      source2(
         "insertSegment",
         { insertSegment: wireField(layoutComponent), ...position },
         (p2, persist) => ({ persist, ...p2 })
       ),
-      source(
+      source2(
         "insertSegmentFrom",
         { insertSegmentFrom: domain(layoutComponent, end), ...position },
         (p2, persist) => ({ persist, ...p2 })
@@ -84047,8 +84047,8 @@ function validateActionDecl(ctx, path36, raw, home) {
     issue(ctx, path36, selected2.error);
     return null;
   }
-  const source = key === "set" || key === "persist" ? actionSource(key, raw) : raw;
-  return selected2.parse(ctx, path36, source, home);
+  const source2 = key === "set" || key === "persist" ? actionSource(key, raw) : raw;
+  return selected2.parse(ctx, path36, source2, home);
 }
 
 // src/config/loader/styles.ts
@@ -84507,7 +84507,7 @@ function colorStops(tail, palette) {
 function paletteFuncs(getPalette, place = {}) {
   const { fit = () => slide, drawnAt = () => DRAWN_AT_TRUECOLOR } = place;
   const colorFunc2 = {
-    fn: ((ref) => resolveColorRef(getPalette(), ref).hex),
+    fn: ((ref2) => resolveColorRef(getPalette(), ref2).hex),
     argTypes: ["string"],
     arity: { kind: "exact" },
     returnType: "string"
@@ -85074,8 +85074,8 @@ function calendarStamp(year, month, day, hour = 0, minute = 0, second = 0, milli
   date.setUTCFullYear(year, month - 1, day);
   return date.setUTCHours(hour, minute, second, millis);
 }
-function legacyFields(source) {
-  const words3 = source.trim().replace(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+/i, "").split(/[\s,./-]+/);
+function legacyFields(source2) {
+  const words3 = source2.trim().replace(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+/i, "").split(/[\s,./-]+/);
   const named3 = words3.findIndex((word) => /^[a-z]{3,}$/i.test(word));
   const digits = words3.filter((_, index) => index !== named3);
   if (!digits.length || !digits.every((word) => /^\d{1,6}$/.test(word)))
@@ -85091,34 +85091,34 @@ function legacyFields(source) {
   if (digits.length > 3) return void 0;
   return yearFirst ? [yearOf(first2), second, digits.length === 3 ? third : 1] : [yearOf(third), first2, second];
 }
-function withoutDateComments(source) {
+function withoutDateComments(source2) {
   let depth = 0;
-  let text6 = "";
-  for (const char of source) {
+  let text7 = "";
+  for (const char of source2) {
     if (char === "(") {
-      if (depth === 0 && text6 && !/\s$/.test(text6) && !/(?:GMT[+-]\d{1,2}(?::?\d{2})?|\b(?:UTC|GMT|[ECMP][SD]T)|\dZ)$/i.test(
-        text6
+      if (depth === 0 && text7 && !/\s$/.test(text7) && !/(?:GMT[+-]\d{1,2}(?::?\d{2})?|\b(?:UTC|GMT|[ECMP][SD]T)|\dZ)$/i.test(
+        text7
       ))
         return void 0;
       depth++;
     } else if (depth) {
       if (char === ")") depth--;
     } else {
-      text6 += char;
+      text7 += char;
     }
   }
-  return text6.trim();
+  return text7.trim();
 }
-function legacyInstant(source, calendar) {
-  const uncommented = withoutDateComments(source);
+function legacyInstant(source2, calendar) {
+  const uncommented = withoutDateComments(source2);
   if (!uncommented) return NaN;
-  let text6 = uncommented.replace(/^-000000-(?=\d{2}-\d{2}(?:\s|$))/, "");
-  const zone = (text6.includes(":") || /GMT\s*[+-]/i.test(text6) ? /(?:\s*(?:GMT\s*)?([+-]\d{1,2}(?::?\d{2})?)|\s*(UTC|GMT|UT|[ECMP][SD]T|Z))$/i : /(?:\s+(UTC|GMT|UT|[ECMP][SD]T)|(?<=\d)\s*(Z))$/i).exec(text6);
-  if (zone) text6 = text6.slice(0, zone.index).trimEnd();
+  let text7 = uncommented.replace(/^-000000-(?=\d{2}-\d{2}(?:\s|$))/, "");
+  const zone = (text7.includes(":") || /GMT\s*[+-]/i.test(text7) ? /(?:\s*(?:GMT\s*)?([+-]\d{1,2}(?::?\d{2})?)|\s*(UTC|GMT|UT|[ECMP][SD]T|Z))$/i : /(?:\s+(UTC|GMT|UT|[ECMP][SD]T)|(?<=\d)\s*(Z))$/i).exec(text7);
+  if (zone) text7 = text7.slice(0, zone.index).trimEnd();
   const clock = /[,\s]+(\d{1,2}):(\d{0,2})(?::(\d{1,2})(?:\.(\d+))?)?(?:\s*([AP]M))?$/i.exec(
-    text6
+    text7
   );
-  const fields4 = legacyFields(clock ? text6.slice(0, clock.index) : text6);
+  const fields4 = legacyFields(clock ? text7.slice(0, clock.index) : text7);
   if (!fields4) return NaN;
   let hour = Number(clock?.[1] ?? 0);
   if (clock?.[5]) {
@@ -85198,7 +85198,7 @@ function dateFunctions(timeZone, clock) {
     clock,
     () => timeZone,
     (date, zone) => forZone(zone).partsAt(date),
-    (text6) => dateInput(text6, calendar)
+    (text7) => dateInput(text7, calendar)
   );
   const describe3 = (date) => {
     const zone = calendar.nameAt(date, "long");
@@ -85255,24 +85255,24 @@ var readingsAt = (clock) => ({ at: instantAt(clock), tick: tickAt(clock) });
 // src/template-engine/input-text.ts
 init_globals();
 var formatting = new RegExp(OSC8.source + "|\\x1b\\[[0-9;:]*m", "g");
-function inputText(source) {
-  if (!source.includes("\x1B") && !source.includes("\x9D"))
-    return new RichText(source);
-  const text6 = new RichTextBuilder();
+function inputText(source2) {
+  if (!source2.includes("\x1B") && !source2.includes("\x9D"))
+    return new RichText(source2);
+  const text7 = new RichTextBuilder();
   const decoder = new AnsiDecoder();
   let style;
   let start = 0;
-  for (const match of source.matchAll(formatting)) {
-    text6.append(source.slice(start, match.index), style);
+  for (const match of source2.matchAll(formatting)) {
+    text7.append(source2.slice(start, match.index), style);
     const sample = decoder.decodeLine(match[0] + "x");
     style = sample.spans[0]?.style ?? sample.style;
     start = match.index + match[0].length;
   }
-  text6.append(source.slice(start), style);
-  const [span] = text6.spans;
-  if (text6.spans.length === 1 && span?.start === 0 && span.end === text6.plain.length)
-    return new RichText(text6.plain, { style: span.style });
-  return text6.finish();
+  text7.append(source2.slice(start), style);
+  const [span] = text7.spans;
+  if (text7.spans.length === 1 && span?.start === 0 && span.end === text7.plain.length)
+    return new RichText(text7.plain, { style: span.style });
+  return text7.finish();
 }
 
 // src/template-engine/engine.ts
@@ -85420,18 +85420,18 @@ function valueReads({ names, helpers, actions }) {
     if (decl === void 0 || seen.has(name)) return [];
     seen.add(name);
     return [
-      ...[...actionTemplates(decl)].map(([, source]) => source),
+      ...[...actionTemplates(decl)].map(([, source2]) => source2),
       ...actionMembers(decl).flatMap((m) => actionTexts(m, seen))
     ];
   };
   const texts = perTemplate((template) => {
-    const bound = bindsComputedAction(template, helpers) ? Object.keys(actions) : templateActionRefs(template, helpers).map((ref) => ref.name);
+    const bound = bindsComputedAction(template, helpers) ? Object.keys(actions) : templateActionRefs(template, helpers).map((ref2) => ref2.name);
     const seen = /* @__PURE__ */ new Set();
     return [template, ...bound.flatMap((name) => actionTexts(name, seen))];
   });
   const ofTemplate = perTemplate(
     (template) => texts(template).flatMap(
-      (text6) => [...templateReads(text6, helpers).keys()].map((path36) => ({
+      (text7) => [...templateReads(text7, helpers).keys()].map((path36) => ({
         path: path36,
         reaches: variableRead(path36, names)
       }))
@@ -85439,8 +85439,8 @@ function valueReads({ names, helpers, actions }) {
   );
   const calls = perTemplate(
     (template) => new Set(
-      texts(template).flatMap((text6) => [
-        ...templateFunctions(text6, helpers)
+      texts(template).flatMap((text7) => [
+        ...templateFunctions(text7, helpers)
       ])
     )
   );
@@ -85459,10 +85459,10 @@ function valueReads({ names, helpers, actions }) {
     calls,
     ofVariable,
     possibleCaptureReads: perTemplate(
-      (template) => texts(template).flatMap((text6) => possibleCaptureReads(text6, helpers))
+      (template) => texts(template).flatMap((text7) => possibleCaptureReads(text7, helpers))
     ),
     includesComputedName: perTemplate(
-      (template) => texts(template).some((text6) => includesComputedName(text6, helpers))
+      (template) => texts(template).some((text7) => includesComputedName(text7, helpers))
     )
   };
 }
@@ -85657,21 +85657,21 @@ function reasonOf(err) {
 function pluginList(raw) {
   return Array.isArray(raw) && raw.every((p2) => typeof p2 === "string" && p2 !== "") ? raw : void 0;
 }
-function listedPath(ref, from, home) {
-  return resolveUserPath(import_path_browserify9.default.dirname(from), ref, home);
+function listedPath(ref2, from, home) {
+  return resolveUserPath(import_path_browserify9.default.dirname(from), ref2, home);
 }
 function listedPlugins(refs, from, listed) {
-  const unread3 = refs.filter((ref) => !Object.hasOwn(listed, ref));
+  const unread3 = refs.filter((ref2) => !Object.hasOwn(listed, ref2));
   if (unread3.length > 0) {
     throw new ConfigError(
       from,
-      unread3.map((ref) => ({
+      unread3.map((ref2) => ({
         path: "plugins",
-        message: `${JSON.stringify(ref)} is listed, and its definition was not read with ${from}: the list changed since the config was discovered`
+        message: `${JSON.stringify(ref2)} is listed, and its definition was not read with ${from}: the list changed since the config was discovered`
       }))
     );
   }
-  return refs.map((ref) => listed[ref]);
+  return refs.map((ref2) => listed[ref2]);
 }
 function applyPlugins(files, ctx, base, validate) {
   const taken2 = /* @__PURE__ */ new Map();
@@ -85717,13 +85717,13 @@ function applyPlugins(files, ctx, base, validate) {
       const under2 = withoutPlugin(layer.config, ns);
       const read3 = found3.definition;
       const merged = read3.kind === "unreadable" ? { ok: false, reason: read3.error } : attempt(() => {
-        const source = read3.text;
+        const source2 = read3.text;
         const config = mergeWithDefault(
           fragmentOf(
             file,
             read3,
             definition,
-            { source, json: import_json53.default.parse(source) },
+            { source: source2, json: import_json53.default.parse(source2) },
             ctx
           ),
           under2
@@ -85901,7 +85901,7 @@ function withDroppedPlacements(config, owning, inserted) {
   };
 }
 function standIn3(name, cause, placements) {
-  const text6 = `\u26A0 ${name}: ${cause.join("; ")}`;
+  const text7 = `\u26A0 ${name}: ${cause.join("; ")}`;
   const values2 = /* @__PURE__ */ new Map();
   for (const n of placements) {
     for (const [key, value] of Object.entries(n.settings ?? {})) {
@@ -85913,7 +85913,7 @@ function standIn3(name, cause, placements) {
     [...values2].map(([key, vs]) => [key, settingFor(key, vs)])
   );
   return {
-    template: `{{ ${JSON.stringify(text6)} }}`,
+    template: `{{ ${JSON.stringify(text7)} }}`,
     bg: "error",
     description: "stands in for a segment whose plugin did not load",
     settings
@@ -85936,7 +85936,7 @@ function settingFor(label2, values2) {
     default: first2
   };
 }
-function fragmentOf(file, { dir, storage }, id2, { source, json: json2 }, { home }) {
+function fragmentOf(file, { dir, storage }, id2, { source: source2, json: json2 }, { home }) {
   const ns = pluginNs(id2);
   const issues = [];
   const fail2 = () => {
@@ -85961,7 +85961,7 @@ function fragmentOf(file, { dir, storage }, id2, { source, json: json2 }, { home
   const sources = json2.sources === void 0 ? {} : sourcesOf(json2.sources, storage, issues);
   if (issues.length > 0) return fail2();
   const ctx = {
-    source,
+    source: source2,
     issues,
     allowedPalettes: new Set(listResolvablePaletteNames()),
     groups: [],
@@ -86121,13 +86121,13 @@ function wrongScopeRefs(fragment, id2) {
     (scope) => ({ scope, ns: pluginNs({ scope, name: id2.name }) })
   );
   const issues = /* @__PURE__ */ new Map();
-  const check = (where, ref, read3) => {
-    const other = elsewhere.find(({ ns }) => ownedBy(ns)(ref));
+  const check = (where, ref2, read3) => {
+    const other = elsewhere.find(({ ns }) => ownedBy(ns)(ref2));
     if (other === void 0) return;
     const dot = read3 ? "." : "";
-    issues.set(`${where}\0${ref}`, {
+    issues.set(`${where}\0${ref2}`, {
       path: where,
-      message: `${where} names ${dot}${ref}, this plugin under "${other.scope}", but it loads as ${pluginNs(id2)}: a plugin names itself without its scope \u2014 write ${dot}${SELF}${ref.slice(other.ns.length)}`
+      message: `${where} names ${dot}${ref2}, this plugin under "${other.scope}", but it loads as ${pluginNs(id2)}: a plugin names itself without its scope \u2014 write ${dot}${SELF}${ref2.slice(other.ns.length)}`
     });
   };
   const templates = [
@@ -86139,17 +86139,17 @@ function wrongScopeRefs(fragment, id2) {
     )
   ];
   for (const [where, template] of templates) {
-    for (const [ref, via] of templateReads(template, helpers))
-      if (via === null) check(where, ref, true);
+    for (const [ref2, via] of templateReads(template, helpers))
+      if (via === null) check(where, ref2, true);
     for (const { name, via } of templateActionRefs(template, helpers))
       if (via === null) check(where, name, false);
     for (const name of templateHelperCalls(template, {}))
       check(where, name, false);
   }
   for (const [name, a] of Object.entries(fragment.actions ?? {})) {
-    mapActionNames(a, (ref, field2) => {
-      check(`actions.${name}.${field2}`, ref, false);
-      return ref;
+    mapActionNames(a, (ref2, field2) => {
+      check(`actions.${name}.${field2}`, ref2, false);
+      return ref2;
     });
   }
   const variables = [
@@ -86193,8 +86193,8 @@ function* fragmentTemplates(fragment) {
     yield [`helpers.${name}`, `{{ define "${name}" }}${body}{{ end }}`];
   }
   for (const [name, a] of Object.entries(fragment.actions ?? {})) {
-    for (const [field2, source] of actionTemplates(a)) {
-      yield [`actions.${name}.${field2}`, source];
+    for (const [field2, source2] of actionTemplates(a)) {
+      yield [`actions.${name}.${field2}`, source2];
     }
   }
 }
@@ -86249,7 +86249,7 @@ function sourcesOf(sources, storage, issues) {
   }
   const built = JSON.stringify(BUILT_SOURCE);
   const lowered = {};
-  for (const [name, source] of Object.entries(sources)) {
+  for (const [name, source2] of Object.entries(sources)) {
     const at = `sources.${name}`;
     if (!SOURCE_NAME.test(name)) {
       issues.push({
@@ -86258,7 +86258,7 @@ function sourcesOf(sources, storage, issues) {
       });
       continue;
     }
-    const wrong = unbuilt(source, BUILT_SOURCE, at);
+    const wrong = unbuilt(source2, BUILT_SOURCE, at);
     for (const { field: field2, is: is2 } of wrong) {
       issues.push({
         path: field2,
@@ -86285,8 +86285,8 @@ function requireOneSourcePerFile(file, plugin, config) {
   }));
   if (issues.length > 0) throw new ConfigError(file, issues);
 }
-function sourceFileOf(source) {
-  return import_path_browserify9.default.join(source.storage, sessionFileName("<session id>"));
+function sourceFileOf(source2) {
+  return import_path_browserify9.default.join(source2.storage, sessionFileName("<session id>"));
 }
 function unbuilt(authored, built, at) {
   if (!isPlainObject(built) || !isPlainObject(authored)) {
@@ -86818,12 +86818,12 @@ function checkActionRefs(ctx, cfg, path36, template, line, helpers = cfg.helpers
   }
 }
 function checkTemplateRefs(ctx, declPath, template, scope, opts) {
-  for (const [ref, via] of templateReads(template, scope.helpers)) {
-    if (refResolves(ref, scope)) continue;
-    if (ref.startsWith(SETTINGS_SCOPE_PREFIX)) {
+  for (const [ref2, via] of templateReads(template, scope.helpers)) {
+    if (refResolves(ref2, scope)) continue;
+    if (ref2.startsWith(SETTINGS_SCOPE_PREFIX)) {
       const through = via === null ? "" : ` through helper "${via}"`;
-      const setting = ref.slice(SETTINGS_SCOPE_PREFIX.length);
-      const message = opts?.segCtx === void 0 || opts.settings === void 0 ? `Template reads ".${ref}"${through}, but only a segment's own templates have settings \u2014 call it from a segment that declares "${setting}"` : `Template reads ".${ref}"${through}, but segment "${opts.segCtx}" has no setting "${setting}" (it has: ${Object.keys(opts.settings).join(", ")}) \u2014 declare it under segments.${opts.segCtx}.settings`;
+      const setting = ref2.slice(SETTINGS_SCOPE_PREFIX.length);
+      const message = opts?.segCtx === void 0 || opts.settings === void 0 ? `Template reads ".${ref2}"${through}, but only a segment's own templates have settings \u2014 call it from a segment that declares "${setting}"` : `Template reads ".${ref2}"${through}, but segment "${opts.segCtx}" has no setting "${setting}" (it has: ${Object.keys(opts.settings).join(", ")}) \u2014 declare it under segments.${opts.segCtx}.settings`;
       ctx.issues.push({
         path: declPath,
         message,
@@ -86835,7 +86835,7 @@ function checkTemplateRefs(ctx, declPath, template, scope, opts) {
       checkHelperIssue(
         ctx,
         via,
-        `Template references unknown variable ".${ref}"${retiredReadHint(ref)}`,
+        `Template references unknown variable ".${ref2}"${retiredReadHint(ref2)}`,
         helperKeyPath(
           via,
           opts?.segCtx === void 0 ? void 0 : { name: opts.segCtx, partials: opts.partials }
@@ -86843,11 +86843,11 @@ function checkTemplateRefs(ctx, declPath, template, scope, opts) {
       );
       continue;
     }
-    const namespaced = opts?.segCtx !== void 0 ? `${opts.segCtx}.${ref}` : void 0;
-    const hint = namespaced !== void 0 && refResolves(namespaced, scope) ? ` (segment-local vars are namespaced \u2014 write ".${namespaced}")` : retiredReadHint(ref);
+    const namespaced = opts?.segCtx !== void 0 ? `${opts.segCtx}.${ref2}` : void 0;
+    const hint = namespaced !== void 0 && refResolves(namespaced, scope) ? ` (segment-local vars are namespaced \u2014 write ".${namespaced}")` : retiredReadHint(ref2);
     ctx.issues.push({
       path: declPath,
-      message: `Template references unknown variable ".${ref}"${hint}`,
+      message: `Template references unknown variable ".${ref2}"${hint}`,
       line: opts?.line ?? findKeyLine(ctx.source, declPath.split("."))
     });
   }
@@ -87071,12 +87071,12 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
   }
   for (const [name, a] of subjects(cfg.actions, subject)) {
     if (!("run" in a)) continue;
-    for (const ref of a.refreshes) {
-      const decl = Object.hasOwn(cfg.variables, ref) ? cfg.variables[ref] : void 0;
+    for (const ref2 of a.refreshes) {
+      const decl = Object.hasOwn(cfg.variables, ref2) ? cfg.variables[ref2] : void 0;
       if (decl?.kind === "source") continue;
       ctx.issues.push({
         path: `actions.${name}.refreshes`,
-        message: `actions.${name} refreshes "${ref}", which ${decl === void 0 ? "is not declared" : `is a ${decl.kind} variable`}: a run refreshes only a declared source (by its full name, <scope>.<plugin>.<source> where the scope is plugins or repo; a plugin names its own sources bare)`,
+        message: `actions.${name} refreshes "${ref2}", which ${decl === void 0 ? "is not declared" : `is a ${decl.kind} variable`}: a run refreshes only a declared source (by its full name, <scope>.<plugin>.<source> where the scope is plugins or repo; a plugin names its own sources bare)`,
         line: findKeyLine(ctx.source, ["actions", name, "refreshes"])
       });
     }
@@ -87397,8 +87397,8 @@ function noticeLines(resolution) {
 function noFile(dflt) {
   return { ...NO_FILE, config: mergeWithDefault(NO_FILE.raw, dflt) };
 }
-function loadConfigSource(path36, source, dflt, ctx, allowedPalettes) {
-  const parsed2 = parseDslFile(path36, source, allowedPalettes, (refs, names) => {
+function loadConfigSource(path36, source2, dflt, ctx, allowedPalettes) {
+  const parsed2 = parseDslFile(path36, source2, allowedPalettes, (refs, names) => {
     const layer = layPlugins(
       listedPlugins(refs, path36, ctx.listed),
       ctx,
@@ -87422,7 +87422,7 @@ function loadConfigSource(path36, source, dflt, ctx, allowedPalettes) {
     (parsed2.raw.insert ?? []).map((cell3) => cell3.seg)
   );
   return {
-    source,
+    source: source2,
     raw: parsed2.raw,
     warnings: [
       ...parsed2.warnings,
@@ -87684,10 +87684,10 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
     return judge(taken2, refused2);
   }
 }
-function judgeRenderable({ raw, source }, filePath2, allowedPalettes, beneath, merged, presence2, filed, notices) {
+function judgeRenderable({ raw, source: source2 }, filePath2, allowedPalettes, beneath, merged, presence2, filed, notices) {
   const issues = [];
   const ctx = {
-    source,
+    source: source2,
     issues,
     allowedPalettes,
     groups: [],
@@ -87817,29 +87817,29 @@ function droppedByFile(filePath2, segments, ctx, presence2, beneath, filed) {
     ([file, issues]) => new DroppedFileError(file, issues)
   );
 }
-function parseDslConfig(filePath2, source, allowedPalettes = new Set(listResolvablePaletteNames()), inheritedSegments = NO_INHERITED_SEGMENTS) {
-  return parseDslFile(filePath2, source, allowedPalettes, () => ({
+function parseDslConfig(filePath2, source2, allowedPalettes = new Set(listResolvablePaletteNames()), inheritedSegments = NO_INHERITED_SEGMENTS) {
+  return parseDslFile(filePath2, source2, allowedPalettes, () => ({
     inherited: inheritedSegments,
     layer: null
   })).raw;
 }
-function parseDslFile(filePath2, source, allowedPalettes, under2) {
-  const syntax = parseJson5Syntax(source);
+function parseDslFile(filePath2, source2, allowedPalettes, under2) {
+  const syntax = parseJson5Syntax(source2);
   if (syntax.kind === "invalid")
     throw new ConfigError(filePath2, [syntax.issue]);
   const json2 = syntax.value;
-  const notice = editabilityNotice(filePath2, source);
+  const notice = editabilityNotice(filePath2, source2);
   const warnings = [
     ...notice === null ? [] : [notice],
     ...payloadDeclarationNotices(
       filePath2,
-      source,
+      source2,
       isPlainObject(json2) && isPlainObject(json2.variables) ? Object.keys(json2.variables) : []
     )
   ];
   const issues = [];
   const ctx = {
-    source,
+    source: source2,
     issues,
     allowedPalettes: allowedPalettes ?? new Set(listResolvablePaletteNames()),
     groups: [],
@@ -87965,8 +87965,8 @@ var TOP_LEVEL_KEYS = /* @__PURE__ */ new Set([
   "plugins"
 ]);
 function validatePluginRefs(ctx, raw) {
-  const list3 = pluginList(raw);
-  if (list3 !== void 0) return list3;
+  const list4 = pluginList(raw);
+  if (list4 !== void 0) return list4;
   ctx.issues.push({
     path: "plugins",
     message: `"plugins" must be a list of plugin definition paths, got ${describeType(raw)}`,
@@ -89695,8 +89695,8 @@ function layerForRole(chain, role) {
 function layerAtPath(chain, path36) {
   return chain.find((layer) => layer.path === path36);
 }
-function contentOfText(text6) {
-  return text6 === null ? { kind: "absent" } : { kind: "text", text: text6 };
+function contentOfText(text7) {
+  return text7 === null ? { kind: "absent" } : { kind: "text", text: text7 };
 }
 function writable(content) {
   return content.kind !== "unreadable";
@@ -90178,24 +90178,24 @@ function sizeCell(cell3, width, how) {
   }
   return cell3;
 }
-function cellParts({ lead, text: text6, trail }) {
+function cellParts({ lead, text: text7, trail }) {
   return [
     ...lead === void 0 ? [] : [lead],
-    text6,
+    text7,
     ...trail === void 0 ? [] : [trail]
   ];
 }
-function heldCell({ text: text6, placement, lead, trail }) {
+function heldCell({ text: text7, placement, lead, trail }) {
   return {
-    text: unlinked(text6),
+    text: unlinked(text7),
     placement,
     ...lead !== void 0 && { lead: unlinked(lead) },
     ...trail !== void 0 && { trail: unlinked(trail) }
   };
 }
-function unlinked(text6) {
-  const copy2 = text6.blankCopy(text6.plain).withFormat({ style: resolvedStyle(text6.style).clearMetaAndLinks() }).toBuilder();
-  for (const { start, end, style } of text6.spans)
+function unlinked(text7) {
+  const copy2 = text7.blankCopy(text7.plain).withFormat({ style: resolvedStyle(text7.style).clearMetaAndLinks() }).toBuilder();
+  for (const { start, end, style } of text7.spans)
     copy2.stylize(resolvedStyle(style).clearMetaAndLinks(), start, end);
   return copy2.finish();
 }
@@ -91346,9 +91346,9 @@ var SourceRegistry = class _SourceRegistry {
       );
     }
     const sessionState = this.sessionState;
-    const empty2 = this.defaultEmptyValue;
+    const empty3 = this.defaultEmptyValue;
     this.store.defineComputed(name, "string", () => {
-      return opts.read(sessionState.get(this.session(), opts.key)) ?? empty2;
+      return opts.read(sessionState.get(this.session(), opts.key)) ?? empty3;
     });
   }
   // The raw spelling the bound view's session holds at `key`, before any
@@ -91380,8 +91380,8 @@ var SourceRegistry = class _SourceRegistry {
   // reads its payload as it stands. A directory binds none: it reads no
   // payload and no depth — a source whose key reads one is a view's
   // (src/dsl/variable-scope.ts).
-  bindInputs(source) {
-    runInAction(() => this.inputs.set(source));
+  bindInputs(source2) {
+    runInAction(() => this.inputs.set(source2));
   }
   // ─── Diagnostics ─────────────────────────────────────────────────────────
   // Returns the recorded error for a variable, or undefined if the last
@@ -91578,11 +91578,11 @@ function fits(cell3, line, options) {
 }
 function dividedToLine(item2, line, before, options) {
   if (fits(item2.owner, line, options)) return [item2];
-  let text6 = item2.owner.expandTabs();
-  const indent2 = text6.plain.trim() === "" ? 0 : Math.min(takenOnLine(before, options), line);
-  if (indent2 > 0) text6 = text6.padLeft(1).padLeft(indent2 - 1, "x");
-  text6 = text6.withFormat({ noWrap: false, overflow: "fold" });
-  const pieces = text6.wrap({ maxWidth: line });
+  let text7 = item2.owner.expandTabs();
+  const indent2 = text7.plain.trim() === "" ? 0 : Math.min(takenOnLine(before, options), line);
+  if (indent2 > 0) text7 = text7.padLeft(1).padLeft(indent2 - 1, "x");
+  text7 = text7.withFormat({ noWrap: false, overflow: "fold" });
+  const pieces = text7.wrap({ maxWidth: line });
   return pieces.flatMap((wrapped2, i) => {
     const piece = i === 0 && indent2 > 0 ? wrapped2.slice(indent2) : wrapped2;
     if (pieces.length > 1 && piece.plain.trim() === "") return [];
@@ -91590,21 +91590,21 @@ function dividedToLine(item2, line, before, options) {
   });
 }
 function placeholderPieces(cell3, widths) {
-  const { text: text6, placement, lead } = cell3;
+  const { text: text7, placement, lead } = cell3;
   let trail = cell3.trail?.expandTabs();
-  const tails2 = widths.map(() => text6.blankCopy());
+  const tails2 = widths.map(() => text7.blankCopy());
   for (let i = widths.length - 1; i >= 0 && trail?.plain; --i) {
     const tail = trail.truncate(widths[i], { mode: "left", marker: "" });
     tails2[i] = tail;
     trail = trail.slice(0, trail.plain.length - tail.plain.length);
   }
-  const head2 = stripItem({ text: text6, placement, lead }).expandTabs();
+  const head2 = stripItem({ text: text7, placement, lead }).expandTabs();
   let at = 0;
   const pieces = widths.map((width, i) => {
     const tail = tails2[i];
     const room = width - tail.cellLength;
     const end = at + cellFit(head2.plain.slice(at), asCellCol(room)).length;
-    let owner2 = text6.blankCopy().append(head2.slice(at, end));
+    let owner2 = text7.blankCopy().append(head2.slice(at, end));
     owner2 = owner2.padRight(room - owner2.cellLength).append(tail);
     at = end;
     return { owner: owner2, placement };
@@ -91648,9 +91648,9 @@ function filled2(row, options, sizes) {
   const sized = [...row];
   demands.forEach(({ at, how }, i) => {
     const grow = share + (i === demands.length - 1 ? remainder : 0);
-    const { text: text6 } = row[at];
+    const { text: text7 } = row[at];
     if (grow === 0) return;
-    const value = sizeCell(text6, text6.cellLength + grow, how);
+    const value = sizeCell(text7, text7.cellLength + grow, how);
     sized[at] = { ...row[at], text: value };
     sizes?.set(row[at], value);
   });
@@ -91700,10 +91700,10 @@ init_globals();
 function sameLayoutSource(a, b) {
   return a.config === b.config && a.preset === b.preset && a.width === b.width;
 }
-function recordFrom(last2, source) {
-  return last2 !== null && sameLayoutSource(last2.source, source) && last2.source.revision === source.revision ? last2 : null;
+function recordFrom(last2, source2) {
+  return last2 !== null && sameLayoutSource(last2.source, source2) && last2.source.revision === source2.revision ? last2 : null;
 }
-function beginRecord(source, returned2) {
+function beginRecord(source2, returned2) {
   const placements = /* @__PURE__ */ new Map();
   return {
     placed: (id2, lines2) => {
@@ -91714,7 +91714,7 @@ function beginRecord(source, returned2) {
       );
       return lines2;
     },
-    record: (passages) => ({ source, placements, passages })
+    record: (passages) => ({ source: source2, placements, passages })
   };
 }
 var HIDDEN_RECORD = { kind: "hidden" };
@@ -92110,8 +92110,8 @@ function markStyle(bold, link) {
   const mark2 = new Style({ bold });
   return link === void 0 ? mark2 : styleWithLink(mark2, link);
 }
-function linkFragment(text6, link, active2, base) {
-  const rt = new RichText(text6, {
+function linkFragment(text7, link, active2, base) {
+  const rt = new RichText(text7, {
     style: Style.combine([base, markStyle(active2, link)])
   });
   return rt.withFormat({ overflow: "ignore", end: "" });
@@ -92702,11 +92702,11 @@ function stateCell(palette, background, drawnAt) {
 }
 function decoratedCell({
   tint,
-  text: text6
+  text: text7
 }) {
   return new Style({
     bgcolor: ColorSpec.fromRgba(tint),
-    color: ColorSpec.fromRgba(text6)
+    color: ColorSpec.fromRgba(text7)
   });
 }
 function closeOn(palette, ground, drawnAt) {
@@ -92755,8 +92755,8 @@ function swatch(palette) {
 }
 
 // src/render/option-paint.ts
-var cell2 = (text6, style) => {
-  const drawn = typeof text6 === "string" ? new RichText(text6, { style }) : text6;
+var cell2 = (text7, style) => {
+  const drawn = typeof text7 === "string" ? new RichText(text7, { style }) : text7;
   return drawn.withFormat({ overflow: "ignore", end: "" });
 };
 var currentMark = (current) => new Style({ bold: current });
@@ -92770,17 +92770,17 @@ function optionPaint(active2, distribution, render4, paletteOf, drawnAt, ground)
       ])
     );
   }
-  const text6 = stateCell(active2.palette, ground, drawnAt);
+  const text7 = stateCell(active2.palette, ground, drawnAt);
   return (_position, option, label2, current) => named2(
     label2,
-    Style.combine([text6, currentMark(current)]),
+    Style.combine([text7, currentMark(current)]),
     paletteOf(option, render4)
   );
 }
-var named2 = (label2, text6, palette) => cell2(
+var named2 = (label2, text7, palette) => cell2(
   RichText.fromFragments([
-    cell2(label2, text6),
-    cell2(" ", text6),
+    cell2(label2, text7),
+    cell2(" ", text7),
     swatch(palette)
   ])
 );
@@ -92788,12 +92788,12 @@ function labelPaint(render4, paletteOf, option, label2) {
   return paletteOf === void 0 ? cell2(label2) : named2(label2, void 0, paletteOf(option, render4));
 }
 function swatchPaint(active2, render4, paletteOf, drawnAt, ground) {
-  const text6 = stateCell(active2.palette, ground, drawnAt);
+  const text7 = stateCell(active2.palette, ground, drawnAt);
   return (_position, option, _label, current) => cell2(
     RichText.fromFragments([
-      cell2(current ? "[" : " ", text6),
+      cell2(current ? "[" : " ", text7),
       swatch(paletteOf(option, render4)),
-      cell2(current ? "]" : " ", text6)
+      cell2(current ? "]" : " ", text7)
     ])
   );
 }
@@ -92830,8 +92830,8 @@ function chunk2(items2, size) {
     (_, n) => items2.slice(n * size, (n + 1) * size)
   );
 }
-function fitCells(text6, width) {
-  return new RichText(text6).truncate(width, { marker: "\u2026" }).plain;
+function fitCells(text7, width) {
+  return new RichText(text7).truncate(width, { marker: "\u2026" }).plain;
 }
 
 // src/render/active-segment.ts
@@ -92839,25 +92839,25 @@ init_globals();
 function createActiveSegmentRef(drawnAt) {
   return { current: null, drawnAt };
 }
-function openSegment(ref, placement, palette, disclosure, tint, text6) {
+function openSegment(ref2, placement, palette, disclosure, tint, text7) {
   const active2 = {
     placement,
     palette,
     disclosure,
     tint,
-    text: text6,
+    text: text7,
     bg: void 0,
     drops: []
   };
-  ref.current = active2;
+  ref2.current = active2;
   return active2;
 }
-function inSegment(ref, place, run2) {
+function inSegment(ref2, place, run2) {
   return publishing(
-    ref,
+    ref2,
     () => run2(
       openSegment(
-        ref,
+        ref2,
         place.placement,
         place.palette,
         place.disclosure,
@@ -92867,22 +92867,22 @@ function inSegment(ref, place, run2) {
     )
   );
 }
-function outsideSegments(ref, run2) {
-  return publishing(ref, () => {
-    ref.current = null;
+function outsideSegments(ref2, run2) {
+  return publishing(ref2, () => {
+    ref2.current = null;
     return run2();
   });
 }
-function publishing(ref, run2) {
-  const prior = ref.current;
+function publishing(ref2, run2) {
+  const prior = ref2.current;
   try {
     return run2();
   } finally {
-    ref.current = prior;
+    ref2.current = prior;
   }
 }
-function requireActiveSegment(ref, spelling) {
-  const active2 = ref.current;
+function requireActiveSegment(ref2, spelling) {
+  const active2 = ref2.current;
   if (active2 === null) {
     throw new Error(
       `${spelling} is only available inside a segment's templates \u2014 there is no active segment here. Segment-scoped functions cannot be used in variable declarations or layout-node "when" predicates, which are evaluated outside any segment.`
@@ -92894,8 +92894,8 @@ function requireActiveSegment(ref, spelling) {
 // src/render/picker.ts
 var PICKER_PREV = "\u2190";
 var PICKER_NEXT = "\u2192";
-function cellWidth2(text6) {
-  return new RichText(text6).cellLength;
+function cellWidth2(text7) {
+  return new RichText(text7).cellLength;
 }
 function rowBudget(runtime) {
   const { width, chromeCols, padding } = renderBinding(runtime, "a row fit");
@@ -93429,8 +93429,8 @@ function swatchesFuncs(runtime, activeSegment) {
 var BAR_WORDS = ["~/code", "main", "opus", "42%", "5m", "$1.20"];
 function previewRows(palette, decor, opens, drawnAt) {
   const band = bandFor(palette, opens, drawnAt);
-  const chosen = (text6, colour) => ({
-    text: text6,
+  const chosen = (text7, colour) => ({
+    text: text7,
     colour,
     ink: textOn2(palette, colour, drawnAt)
   });
@@ -93456,9 +93456,9 @@ function previewRows(palette, decor, opens, drawnAt) {
 }
 function renderRow(groups, available) {
   const cells = groups.flatMap(
-    (group, g) => group.map(({ text: text6, colour, ink }, i) => ({
+    (group, g) => group.map(({ text: text7, colour, ink }, i) => ({
       gap: g > 0 && i === 0 ? " " : "",
-      cell: new RichText(` ${text6} `, {
+      cell: new RichText(` ${text7} `, {
         style: decoratedCell({ tint: colour, text: ink })
       })
     }))
@@ -93688,14 +93688,14 @@ init_globals();
 // src/template-engine/gauge.ts
 init_globals();
 function renderGauge(spec) {
-  const { value, max: max2, width, filled: filled3, empty: empty2, colourAt } = spec;
+  const { value, max: max2, width, filled: filled3, empty: empty3, colourAt } = spec;
   const lit = litCells(value, max2, width);
   const cells = [];
   for (let i = 0; i < width; i++) {
     const isLit = i < lit;
     const hex3 = isLit && colourAt !== void 0 ? colourAt(i * max2 / width) : void 0;
     cells.push(
-      new RichText(isLit ? filled3 : empty2, {
+      new RichText(isLit ? filled3 : empty3, {
         style: hex3 === void 0 ? void 0 : new Style({ color: hex3 })
       })
     );
@@ -93709,10 +93709,10 @@ function litCells(value, max2, width) {
 }
 
 // src/render/segment-color.ts
-function segmentColorFuncs(ref) {
+function segmentColorFuncs(ref2) {
   const bgOf = {
     fn: (() => {
-      const active2 = requireActiveSegment(ref, "{{ bgOf }}");
+      const active2 = requireActiveSegment(ref2, "{{ bgOf }}");
       if (active2.bg === void 0) {
         throw new Error(
           `{{ bgOf }} is not available while segments.${active2.placement.segment}'s own "bg:" is being evaluated \u2014 the background is what that template computes. Reach for a palette color there instead, e.g. bg: '{{ darken (color "surface") 1 }}'.`
@@ -93725,32 +93725,32 @@ function segmentColorFuncs(ref) {
     returnType: "string"
   };
   const tint = {
-    fn: (() => requireActiveSegment(ref, "{{ tint }}").tint.hex),
+    fn: (() => requireActiveSegment(ref2, "{{ tint }}").tint.hex),
     argTypes: [],
     arity: { kind: "exact" },
     returnType: "string"
   };
   const errorRedOn = {
     fn: ((bgRef) => {
-      const { palette: palette2 } = requireActiveSegment(ref, "{{ errorRedOn }}");
-      return errorRed(palette2, resolveColorRef(palette2, bgRef), ref.drawnAt()).hex;
+      const { palette: palette2 } = requireActiveSegment(ref2, "{{ errorRedOn }}");
+      return errorRed(palette2, resolveColorRef(palette2, bgRef), ref2.drawnAt()).hex;
     }),
     argTypes: ["string"],
     arity: { kind: "exact" },
     returnType: "string"
   };
   const palette = paletteFuncs(
-    () => requireActiveSegment(ref, "{{ color }} / {{ ramp }} / {{ gauge }}").palette
+    () => requireActiveSegment(ref2, "{{ color }} / {{ ramp }} / {{ gauge }}").palette
   );
   const gauge = {
-    fn: ((value, max2, width, filled3, empty2, easing, ...stops) => {
+    fn: ((value, max2, width, filled3, empty3, easing, ...stops) => {
       const ramped = easing === void 0 ? void 0 : [easing, ...flattenStops(stops)];
       return renderGauge({
         value,
         max: max2,
         width,
         filled: filled3,
-        empty: empty2,
+        empty: empty3,
         colourAt: ramped === void 0 ? void 0 : (position) => String(
           palette.ramp.fn(position, ...ramped)
         )
@@ -94123,7 +94123,7 @@ function drawSegment(node, ctx) {
       ...line,
       place: BODY_PLACE[opens.placement](line)
     }));
-    const leadCell = (text6, style, padding) => applySegmentLayout(fragmentsToCells([text6], style), {
+    const leadCell = (text7, style, padding) => applySegmentLayout(fragmentsToCells([text7], style), {
       ...layoutOf(style),
       width: "auto",
       padding
@@ -94339,10 +94339,10 @@ var sameLook = sameBy({
   decor: sameDecor
 });
 var ViewParts = class {
-  constructor(store, registry2, source, view) {
+  constructor(store, registry2, source2, view) {
     this.store = store;
     this.registry = registry2;
-    this.source = source;
+    this.source = source2;
     this.view = observable.box(view, { deep: false });
     this.slots = {
       palette: this.slotPart("palette"),
@@ -94382,8 +94382,8 @@ var ViewParts = class {
       },
       ruled: (slot) => slotSelections(this.selections())[slot].kind !== "decided"
     };
-    this.layout = this.derive("layout", source.layoutReadsInstant, () => {
-      const root = source.roots.get(drawn.preset);
+    this.layout = this.derive("layout", source2.layoutReadsInstant, () => {
+      const root = source2.roots.get(drawn.preset);
       const palette = look.get().palette;
       return layoutRows(root, (node) => this.shown(node)).map(
         (row) => row.flatMap(({ name: placedName, address, settings }) => {
@@ -94663,18 +94663,18 @@ var ViewParts = class {
     return this.placement(node).gate().kind !== "hidden";
   }
 };
-function bindView(source, store, registry2, view) {
-  const parts = source.views.get(store);
+function bindView(source2, store, registry2, view) {
+  const parts = source2.views.get(store);
   if (parts !== void 0) {
     parts.bind(view);
     return parts;
   }
-  const made = new ViewParts(store, registry2, source, view);
-  source.views.set(store, made);
+  const made = new ViewParts(store, registry2, source2, view);
+  source2.views.set(store, made);
   return made;
 }
-function partsOf(source, store) {
-  const parts = source.views.get(store);
+function partsOf(source2, store) {
+  const parts = source2.views.get(store);
   if (parts === void 0) {
     throw new Error(
       "a store was drawn before its view was bound (bindView): its inputs have no source"
@@ -94708,8 +94708,8 @@ function settleRule(domain2, where, outcome, worn) {
       };
   }
 }
-function compiledRule(source, slot, rule) {
-  const compiled = source.globalExpressions.get(slot)?.get(rule);
+function compiledRule(source2, slot, rule) {
+  const compiled = source2.globalExpressions.get(slot)?.get(rule);
   if (compiled === void 0) {
     throw new Error(
       `the ${slot} rule ${JSON.stringify(rule)} reached the view but no compiled template exists \u2014 the compile and the resolution disagree about isExpression`
@@ -94742,7 +94742,7 @@ var Placement = class {
   affixes;
   constructor(view, node) {
     const seg2 = view.source.segments[node.name];
-    const ref = view.source.activeSegment;
+    const ref2 = view.source.activeSegment;
     const scope = placementScope(view.scope, node.settings);
     const { when: when2, bg, fg, template } = seg2;
     const { lead, trail } = node;
@@ -94750,12 +94750,12 @@ var Placement = class {
     this.ownGate = when2 === void 0 ? always(SHOWN) : view.derive(
       `${node.placement.id} when`,
       view.readsInstant(when2),
-      () => outsideSegments(ref, () => gateOf2(when2, scope))
+      () => outsideSegments(ref2, () => gateOf2(when2, scope))
     );
     this.open = opens === void 0 ? always(HIDDEN) : view.derive(
       `${node.placement.id} body gate`,
       view.readsInstant(opens),
-      () => outsideSegments(ref, () => gateOf2(opens, view.scope))
+      () => outsideSegments(ref2, () => gateOf2(opens, view.scope))
     );
     this.colours = view.derive(
       `${node.placement.id} colours`,
@@ -94763,7 +94763,7 @@ var Placement = class {
       () => {
         const { palette, region } = this.where.get();
         return coloursOf(
-          ref,
+          ref2,
           node,
           palette,
           region,
@@ -94779,7 +94779,7 @@ var Placement = class {
       view.readsInstant(template),
       () => {
         const { colours, bodyOpen } = this.ground.get();
-        return bodyOf(ref, node, colours, template, bodyOpen, scope);
+        return bodyOf(ref2, node, colours, template, bodyOpen, scope);
       }
     );
     this.affixes = lead === void 0 && trail === void 0 ? always(NO_AFFIXES) : view.derive(
@@ -94787,7 +94787,7 @@ var Placement = class {
       view.readsInstant(lead, trail),
       () => {
         const { colours, open: open2 } = this.opened.get();
-        return affixesOf(ref, node, colours, open2, lead, trail, scope);
+        return affixesOf(ref2, node, colours, open2, lead, trail, scope);
       }
     );
   }
@@ -94839,19 +94839,19 @@ function placeOf(node, colours) {
   };
 }
 var bandOf = (colours) => bandFor(colours.palette, colours.disclosure, colours.drawnAt);
-function coloursOf(ref, node, palette, region, drawnAt, bg, fg, scope) {
+function coloursOf(ref2, node, palette, region, drawnAt, bg, fg, scope) {
   const dealt = {
     palette,
     drawnAt,
     ...decorationFor(palette, region, drawnAt)
   };
-  return inSegment(ref, placeOf(node, dealt), (active2) => {
+  return inSegment(ref2, placeOf(node, dealt), (active2) => {
     const style = resolveSegmentColors(active2, drawnAt, bg, fg, scope);
     return { ...dealt, bg: active2.bg, style };
   });
 }
-function bodyOf(ref, node, colours, template, bodyOpen, scope) {
-  return inSegment(ref, placeOf(node, colours), (active2) => {
+function bodyOf(ref2, node, colours, template, bodyOpen, scope) {
+  return inSegment(ref2, placeOf(node, colours), (active2) => {
     active2.bg = bodyOpen ? bandOf(colours).state : colours.bg;
     const fragments = template.evaluate(scope);
     return {
@@ -94861,8 +94861,8 @@ function bodyOf(ref, node, colours, template, bodyOpen, scope) {
     };
   });
 }
-function affixesOf(ref, node, colours, open2, lead, trail, scope) {
-  return inSegment(ref, placeOf(node, colours), (active2) => {
+function affixesOf(ref2, node, colours, open2, lead, trail, scope) {
+  return inSegment(ref2, placeOf(node, colours), (active2) => {
     active2.bg = open2 ? bandOf(colours).state : colours.bg;
     return {
       lead: lead?.evaluate(scope) ?? [],
@@ -94898,9 +94898,9 @@ function evaluated(colours, body, affixes) {
     open: body.open
   };
 }
-function evaluateOnce(ref, node, palette, region, drawnAt, body, scope) {
+function evaluateOnce(ref2, node, palette, region, drawnAt, body, scope) {
   const colours = coloursOf(
-    ref,
+    ref2,
     node,
     palette,
     region,
@@ -94911,26 +94911,26 @@ function evaluateOnce(ref, node, palette, region, drawnAt, body, scope) {
   );
   return evaluated(
     colours,
-    bodyOf(ref, node, colours, body, false, scope),
+    bodyOf(ref2, node, colours, body, false, scope),
     NO_AFFIXES
   );
 }
-function decoratedStyles(ref, node, palette, region, drawnAt) {
+function decoratedStyles(ref2, node, palette, region, drawnAt) {
   return stylesOf(
-    coloursOf(ref, node, palette, region, drawnAt, void 0, void 0, {})
+    coloursOf(ref2, node, palette, region, drawnAt, void 0, void 0, {})
   );
 }
 
 // src/dsl/render.ts
-function joinedSourcePath(source, checkout) {
-  if (typeof source === "string") return source;
-  return checkout === null ? null : resolveFrom(checkout.root, source.checkout);
+function joinedSourcePath(source2, checkout) {
+  if (typeof source2 === "string") return source2;
+  return checkout === null ? null : resolveFrom(checkout.root, source2.checkout);
 }
-function sourcePathAt(source, at) {
-  const joined2 = joinedSourcePath(source, at.checkout);
+function sourcePathAt(source2, at) {
+  const joined2 = joinedSourcePath(source2, at.checkout);
   if (joined2 === null)
     throw new Error(
-      `${JSON.stringify(source)} is read from the session's checkout, and ${at.cwd} has no usable checkout root: its checkout could not be read, and the "Checkout could not be read" warning says why`
+      `${JSON.stringify(source2)} is read from the session's checkout, and ${at.cwd} has no usable checkout root: its checkout could not be read, and the "Checkout could not be read" warning says why`
     );
   return joined2;
 }
@@ -95299,7 +95299,7 @@ function compileDslConfig({
   const readsInstant = templateInstants({ ...basis, clock: finalClock });
   const instant = new Set(
     [...sources].flatMap(
-      ([template, source]) => readsInstant(source) ? [template] : []
+      ([template, source2]) => readsInstant(source2) ? [template] : []
     )
   );
   for (const [segName, seg2] of Object.entries(config.segments)) {
@@ -95350,9 +95350,9 @@ var layoutGates = (segments) => (root) => {
     ...node.kind === "segment" && segments[node.name].when !== void 0 ? [segments[node.name].when] : []
   ]);
 };
-function parseExpressionSlot(parse3, path36, source) {
+function parseExpressionSlot(parse3, path36, source2) {
   try {
-    return parse3(source);
+    return parse3(source2);
   } catch (e) {
     throw new Error(
       `${path36} is not a valid template: ${e instanceof Error ? e.message : String(e)}`
@@ -95404,19 +95404,19 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       variation: VARIATIONS[selection2.variation],
       shade: SHADES[selection2.shade]
     };
-    const source = {
+    const source2 = {
       config,
       preset,
       revision: registry2.stateRevision(),
       width: drawOpts.width
     };
-    const record3 = beginRecord(source, returnedBy);
+    const record3 = beginRecord(source2, returnedBy);
     const previous2 = selection2.record;
-    const last2 = recordFrom(previous2 ?? null, source);
+    const last2 = recordFrom(previous2 ?? null, source2);
     const wrapped2 = /* @__PURE__ */ new Map();
     const fitted2 = /* @__PURE__ */ new Map();
     const sizes = /* @__PURE__ */ new Map();
-    const priorLayout2 = previous2 && sameLayoutSource(previous2.source, source) && previous2.strip.wrap === drawOpts.wrap && previous2.strip.padding === drawOpts.padding && previous2.strip.endcaps === drawOpts.endcaps && previous2.strip.separator === drawOpts.separator ? previous2 : void 0;
+    const priorLayout2 = previous2 && sameLayoutSource(previous2.source, source2) && previous2.strip.wrap === drawOpts.wrap && previous2.strip.padding === drawOpts.padding && previous2.strip.endcaps === drawOpts.endcaps && previous2.strip.separator === drawOpts.separator ? previous2 : void 0;
     const waited = /* @__PURE__ */ new Map();
     const rules = /* @__PURE__ */ new Map();
     const wear = (slot) => {
@@ -95447,7 +95447,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       clock,
       {
         transitions,
-        source,
+        source: source2,
         last: last2,
         returned: returnedBy,
         hold: (line) => heldLine(line, previous2?.sizes)
@@ -96289,29 +96289,29 @@ var LoadTable = class {
   // By the digest of the files read.
   failures = /* @__PURE__ */ new Map();
   resolve(revision2) {
-    const source = revision2.load;
-    const known = this.lookup(source);
+    const source2 = revision2.load;
+    const known = this.lookup(source2);
     if (known !== null) return known;
     const home = this.at.locations.home;
     const fresh = resolveLoad(revision2.snapshot, home, this.at.region);
     if (fresh.kind === "failed") {
-      this.failures.set(source, fresh);
-      this.logResolve(source, "failed");
+      this.failures.set(source2, fresh);
+      this.logResolve(source2, "failed");
       return fresh;
     }
     const shared = this.loads.get(fresh.load.key);
     const held = shared ?? { load: fresh.load, texts: /* @__PURE__ */ new Map() };
-    held.texts.set(source, fresh.warnings);
+    held.texts.set(source2, fresh.warnings);
     this.loads.set(fresh.load.key, held);
     this.logResolve(
-      source,
+      source2,
       `key=${fresh.load.key.slice(0, 12)} shared=${shared === void 0 ? "N" : "Y"}`
     );
     return { ...fresh, load: held.load };
   }
   // The load the text of `source` loaded to, where it loaded.
-  loadAt(source) {
-    const known = this.lookup(source);
+  loadAt(source2) {
+    const known = this.lookup(source2);
     return known?.kind === "resolved" ? known.load : null;
   }
   get size() {
@@ -96321,28 +96321,28 @@ var LoadTable = class {
   // and each text, and failure, of a digest in `named`, with the load it
   // loaded to.
   release(named3, carried) {
-    for (const source of this.failures.keys())
-      if (!named3.has(source)) this.failures.delete(source);
+    for (const source2 of this.failures.keys())
+      if (!named3.has(source2)) this.failures.delete(source2);
     for (const [key, { load, texts }] of this.loads) {
       if (carried.has(load)) continue;
-      for (const source of texts.keys())
-        if (!named3.has(source)) texts.delete(source);
+      for (const source2 of texts.keys())
+        if (!named3.has(source2)) texts.delete(source2);
       if (texts.size === 0) this.loads.delete(key);
     }
   }
-  lookup(source) {
-    const failed3 = this.failures.get(source);
+  lookup(source2) {
+    const failed3 = this.failures.get(source2);
     if (failed3 !== void 0) return failed3;
     for (const { load, texts } of this.loads.values()) {
-      const warnings = texts.get(source);
+      const warnings = texts.get(source2);
       if (warnings !== void 0) return { kind: "resolved", load, warnings };
     }
     return null;
   }
-  logResolve(source, outcome) {
+  logResolve(source2, outcome) {
     this.log(
       "info",
-      `render-cache load ${outcome} source=${source.slice(0, 12)} loads=${this.loads.size}`
+      `render-cache load ${outcome} source=${source2.slice(0, 12)} loads=${this.loads.size}`
     );
   }
 };
@@ -96496,25 +96496,25 @@ function openView(state, facts, {
   const sessionId2 = facts.hookData.session_id;
   const request2 = currentRequest === void 0 ? standaloneRequest(facts) : { read: currentRequest, update: void 0 };
   const registry2 = state.registry.view();
-  let source;
+  let source2;
   try {
     declareDslVariables(state.config, registry2, state.at, VIEW_SCOPE);
-    source = sourceOf({
+    source2 = sourceOf({
       sessionId: sessionId2,
       state,
       store: registry2.variableStore,
       requested: request2.read,
       configAccess
     });
-    bindView(state.compiled, registry2.variableStore, registry2, source);
+    bindView(state.compiled, registry2.variableStore, registry2, source2);
   } catch (e) {
     registry2.dispose();
     throw e;
   }
   const stopChanged = reaction(
     () => [
-      source.payload(),
-      source.selections(),
+      source2.payload(),
+      source2.selections(),
       registry2.published(),
       state.registry.published()
     ],
@@ -96534,7 +96534,7 @@ function openView(state, facts, {
     store: registry2.variableStore,
     registry: registry2,
     configAccess,
-    source,
+    source: source2,
     requested: request2.update,
     facts: request2.read,
     presentationTargets: { request: /* @__PURE__ */ Symbol(), feed: /* @__PURE__ */ Symbol() },
@@ -96550,7 +96550,7 @@ var subscriptionsOf = ({
   registry: registry2
 }) => [
   ...[...state.sources].map(
-    ([source, folder]) => ({ kind: "plugin", source, folder })
+    ([source2, folder]) => ({ kind: "plugin", source: source2, folder })
   ),
   ...registrySubscriptions(registry2)
 ];
@@ -97530,19 +97530,19 @@ function repoNameFromUrl(url) {
   return name || null;
 }
 function remoteWebUrl(raw) {
-  const ref = parseRemoteRef(raw);
-  if (!ref) return null;
+  const ref2 = parseRemoteRef(raw);
+  if (!ref2) return null;
   const web = (() => {
-    if (ref.scheme === "https") return { scheme: "https", port: ref.port };
-    if (ref.scheme === "http") return { scheme: "http", port: ref.port };
-    if (ref.scheme === "ssh" || ref.scheme === "git")
+    if (ref2.scheme === "https") return { scheme: "https", port: ref2.port };
+    if (ref2.scheme === "http") return { scheme: "http", port: ref2.port };
+    if (ref2.scheme === "ssh" || ref2.scheme === "git")
       return { scheme: "https", port: "" };
     return null;
   })();
-  if (!web || !ref.host) return null;
-  const repoPath = ref.path.replace(/\.git$/, "");
+  if (!web || !ref2.host) return null;
+  const repoPath = ref2.path.replace(/\.git$/, "");
   if (!repoPath) return null;
-  const authority = web.port ? `${ref.host}:${web.port}` : ref.host;
+  const authority = web.port ? `${ref2.host}:${web.port}` : ref2.host;
   return `${web.scheme}://${authority}/${repoPath}`;
 }
 function repoWebUrl(remotes) {
@@ -98587,7 +98587,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
   const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing2.by);
   const clickShown = clickHold.kind === "held" || clickHold.kind === "owed" ? clickHold.error : null;
   const questions = repoQuestions(entry.revision.snapshot.repo, sessionId2);
-  const said3 = (kind, text6) => text6 == null ? [] : [{ about: aboutText(kind, text6), text: text6, copy: text6 }];
+  const said3 = (kind, text7) => text7 == null ? [] : [{ about: aboutText(kind, text7), text: text7, copy: text7 }];
   const { daemon: daemon2 } = document;
   const daemonEvents = daemonEventsAt(daemon2.held, at, drawing2.by);
   const threw2 = daemonEvents.filter(atLevel("error"));
@@ -98829,9 +98829,9 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
     ...warnings.map(({ tag: tag2 }) => tag2)
   ].join(",") || "-";
   const faults = [
-    ...errors2.map(({ about, text: text6 }) => faultAbout("error", about, text6)),
+    ...errors2.map(({ about, text: text7 }) => faultAbout("error", about, text7)),
     ...unclassified.map(
-      ({ about, text: text6 }) => faultAbout("unclassified", about, text6)
+      ({ about, text: text7 }) => faultAbout("unclassified", about, text7)
     ),
     ...standing2.map(
       ({ about, warning }) => faultAbout("warning", about, warning.message)
@@ -99582,7 +99582,7 @@ init_globals();
 // src/config/config-changes.ts
 init_globals();
 var import_json54 = __toESM(require_dist(), 1);
-var heldAt = (at, text6) => at.length === 0 ? { kind: "file", text: text6 } : { kind: "value", text: text6 };
+var heldAt = (at, text7) => at.length === 0 ? { kind: "file", text: text7 } : { kind: "value", text: text7 };
 function invertChanges(changes) {
   return changes.toReversed().map((change) => {
     switch (change.op) {
@@ -99611,9 +99611,9 @@ function invertChanges(changes) {
   });
 }
 var undecodedTexts = (change) => change.at.length === 0 ? [] : textsOf(change).filter((t2) => !decodes(t2));
-var decodes = (text6) => {
+var decodes = (text7) => {
   try {
-    import_json54.default.parse(text6);
+    import_json54.default.parse(text7);
     return true;
   } catch {
     return false;
@@ -99630,26 +99630,26 @@ function textsOf(change) {
   }
 }
 var ABSENT3 = { kind: "absent" };
-function parse2(text6) {
-  if (text6 === null) return { kind: "none" };
+function parse2(text7) {
+  if (text7 === null) return { kind: "none" };
   try {
-    return { kind: "document", root: parseDocument(text6) };
+    return { kind: "document", root: parseDocument(text7) };
   } catch (e) {
     if (!(e instanceof Json5EditError)) throw e;
     return { kind: "unparsed" };
   }
 }
-function readAt(text6, parsed2, at) {
-  if (text6 === null) return ABSENT3;
-  if (at.length === 0) return { kind: "file", text: text6 };
-  return parsed2.kind === "document" ? readOf(text6, nodeAt(parsed2.root, at)) : { kind: "file", text: text6 };
+function readAt(text7, parsed2, at) {
+  if (text7 === null) return ABSENT3;
+  if (at.length === 0) return { kind: "file", text: text7 };
+  return parsed2.kind === "document" ? readOf(text7, nodeAt(parsed2.root, at)) : { kind: "file", text: text7 };
 }
-function readOf(text6, node) {
-  return node === void 0 ? ABSENT3 : heldOf(text6, node);
+function readOf(text7, node) {
+  return node === void 0 ? ABSENT3 : heldOf(text7, node);
 }
-var heldOf = (text6, node) => ({
+var heldOf = (text7, node) => ({
   kind: "value",
-  text: movableTextOf(text6, node)
+  text: movableTextOf(text7, node)
 });
 function sameRead(a, b) {
   if (a.kind === "value" && b.kind === "value")
@@ -99685,11 +99685,11 @@ function diffChanges(before, after) {
   const members = diffNode([], before, was.root, after, will.root);
   return reversibly(before, members) === after ? members : whole2;
 }
-function reversibly(text6, changes) {
-  const forward2 = applyChanges(text6, changes);
+function reversibly(text7, changes) {
+  const forward2 = applyChanges(text7, changes);
   if (forward2.kind !== "applied" || forward2.text === null) return null;
   const back3 = applyChanges(forward2.text, invertChanges(changes));
-  return back3.kind === "applied" && back3.text === text6 ? forward2.text : null;
+  return back3.kind === "applied" && back3.text === text7 ? forward2.text : null;
 }
 function diffNode(at, beforeText, was, afterText, will) {
   const written2 = textOf(afterText, will);
@@ -99713,8 +99713,8 @@ function diffNode(at, beforeText, was, afterText, will) {
   const members = diffMembers(at, beforeText, was, afterText, will);
   return rebuilds(beforeText, members, at, written2) ? members : whole2;
 }
-function rebuilds(text6, changes, at, written2) {
-  const result = reversibly(text6, changes);
+function rebuilds(text7, changes, at, written2) {
+  const result = reversibly(text7, changes);
   if (result === null) return false;
   const parsed2 = parse2(result);
   if (parsed2.kind !== "document") return false;
@@ -99751,8 +99751,8 @@ function diffMembers(at, beforeText, was, afterText, will) {
   });
   return [...gone, ...changed];
 }
-function applyChanges(text6, changes, dialect = JSON5_DIALECT) {
-  let current = text6;
+function applyChanges(text7, changes, dialect = JSON5_DIALECT) {
+  let current = text7;
   for (const change of changes) {
     if (change.at.length === 0 && (current !== null && holdsNoValue(current) || change.op !== "remove" && holdsNoValue(change.text)))
       return { kind: "incomplete", at: [], reason: HOLDS_NO_VALUE };
@@ -99782,22 +99782,22 @@ function movedAncestor(parsed2, at) {
   }
   return null;
 }
-function applied(text6, change, dialect) {
+function applied(text7, change, dialect) {
   if (change.at.length === 0)
     return change.op === "remove" ? null : change.text;
   switch (change.op) {
     case "replace":
-      return setValue(text6, change.at, change.text, dialect);
+      return setValue(text7, change.at, change.text, dialect);
     case "insert":
       return insertValue(
-        text6,
+        text7,
         change.at,
         change.text,
         dialect,
         change.precedes
       );
     case "remove":
-      return deleteValue(text6, change.at, change.at.length - 1);
+      return deleteValue(text7, change.at, change.at.length - 1);
   }
 }
 function addressText(at) {
@@ -99900,13 +99900,13 @@ var ConfigWrites = class {
     let origin = null;
     try {
       written2 = [...this.open].flatMap(([path36, { before, after }]) => {
-        const list3 = diffChanges(before, after);
-        return list3.length === 0 ? [] : [
+        const list4 = diffChanges(before, after);
+        return list4.length === 0 ? [] : [
           {
             path: path36,
             origin: this.held().origin,
             role: this.roleOf(path36),
-            list: list3
+            list: list4
           }
         ];
       });
@@ -99924,12 +99924,12 @@ var ConfigWrites = class {
       );
     const landing2 = [
       ...written2.map(
-        ({ origin: origin2, role, list: list3 }) => ({
+        ({ origin: origin2, role, list: list4 }) => ({
           kind: "change",
           id: this.mint(),
           session,
           target: { kind: "layer", origin: origin2, role },
-          changes: list3
+          changes: list4
         })
       ),
       ...answers.map(({ origin: origin2, dir, answer: answer2 }) => ({
@@ -100283,34 +100283,34 @@ var NO_SESSION_CONFIG = {
   picks: NO_SETTINGS,
   problems: []
 };
-var unreadable = (text6, problem) => ({
+var unreadable = (text7, problem) => ({
   kind: "unreadable",
-  text: text6,
+  text: text7,
   problem
 });
 var picksOf = (config) => config.kind === "layer" ? config.picks : NO_SETTINGS;
 var problemsOf = (config) => config.kind === "layer" ? config.problems : [config.problem];
 var refusalOf2 = (config) => config.kind === "layer" ? null : config.problem;
-function readSessionConfig(text6) {
-  if (text6 === null) return NO_SESSION_CONFIG;
-  const syntax = parseJson5Syntax(text6);
+function readSessionConfig(text7) {
+  if (text7 === null) return NO_SESSION_CONFIG;
+  const syntax = parseJson5Syntax(text7);
   if (syntax.kind === "invalid") {
     const { message, line, col } = syntax.issue;
     return unreadable(
-      text6,
+      text7,
       line === void 0 ? message : `${message} (line ${line}, column ${col})`
     );
   }
   const doc = syntax.value;
-  if (!isPlainObject(doc)) return unreadable(text6, "is not an object");
+  if (!isPlainObject(doc)) return unreadable(text7, "is not an object");
   const globals = "globals" in doc ? doc.globals : {};
   if (!isPlainObject(globals))
-    return unreadable(text6, "`globals` is not an object");
+    return unreadable(text7, "`globals` is not an object");
   try {
-    parseDocument(text6);
+    parseDocument(text7);
   } catch (e) {
     if (!(e instanceof Json5EditError)) throw e;
-    return unreadable(text6, e.message);
+    return unreadable(text7, e.message);
   }
   const picks = /* @__PURE__ */ new Map();
   const problems = Object.keys(doc).filter((key) => key !== "globals" && key !== "$schema").map(
@@ -100326,7 +100326,7 @@ function readSessionConfig(text6) {
     if ("pick" in read3) picks.set(key, read3.pick);
     else problems.push(`\`globals.${field2}\` ${read3.problem}`);
   }
-  return { kind: "layer", text: text6, picks: settingPicksOf(picks), problems };
+  return { kind: "layer", text: text7, picks: settingPicksOf(picks), problems };
 }
 var sameValue2 = (key, a, b) => fileValueOf(key, a) === fileValueOf(key, b);
 function sessionConfigWith(config, settings) {
@@ -100410,11 +100410,11 @@ function sessionConfigLanded(file, was, wrote) {
     if (before.get(key) !== pick2) settings.set(key, pick2);
   return sessionConfigWith(on2, settingPicksOf(settings));
 }
-function holdsNothing(text6) {
-  const syntax = parseJson5Syntax(text6);
+function holdsNothing(text7) {
+  const syntax = parseJson5Syntax(text7);
   if (syntax.kind === "invalid" || !isPlainObject(syntax.value)) return false;
   const { globals, ...rest3 } = syntax.value;
-  return !/\/\/|\/\*/.test(text6) && Object.keys(rest3).length === 0 && (globals === void 0 || isPlainObject(globals) && Object.keys(globals).length === 0);
+  return !/\/\/|\/\*/.test(text7) && Object.keys(rest3).length === 0 && (globals === void 0 || isPlainObject(globals) && Object.keys(globals).length === 0);
 }
 
 // src/renderer/session-state.ts
@@ -100461,12 +100461,12 @@ var SessionState = class {
   // [LAW:one-source-of-truth] A session the host hands in: its picks and its
   // config layer as their files stand, which replace whatever was held of
   // it, since its files are the authority.
-  take(sessionId2, picks, text6) {
+  take(sessionId2, picks, text7) {
     const entries2 = Object.entries(picks ?? {});
     const session = {
       values: new Map(entries2.filter(([key]) => !isSetting(key))),
       revision: 0,
-      config: readSessionConfig(text6),
+      config: readSessionConfig(text7),
       lost: entries2.flatMap(([key, pick2]) => {
         const refused2 = refusedPick(key, pick2);
         return refused2 === null ? [] : [`${refused2}, so it is dropped`];
@@ -100475,7 +100475,7 @@ var SessionState = class {
     runInAction(() => {
       const settings = entries2.filter(([key]) => isSetting(key));
       if (settings.length > 0) this.moved.put(sessionId2);
-      if (text6 === null)
+      if (text7 === null)
         this.layered(
           sessionId2,
           session,
@@ -100570,12 +100570,12 @@ var SessionState = class {
   // settings are the session's, and every reader is told. False for a
   // session this renderer does not hold: the host heard the file before it
   // let go of the session, and its next hand-off reads the file again.
-  configured(sessionId2, text6) {
+  configured(sessionId2, text7) {
     const session = this.sessions.get(sessionId2);
     if (session === void 0) return false;
-    if (session.config.text === text6) return true;
+    if (session.config.text === text7) return true;
     runInAction(() => {
-      session.config = readSessionConfig(text6);
+      session.config = readSessionConfig(text7);
       this.changed(sessionId2, session);
       this.atom.reportChanged();
     });
@@ -100649,10 +100649,10 @@ var SessionState = class {
     return taken2.text;
   }
   // The session's layer is `text` from here, and the host is owed it.
-  layered(sessionId2, session, text6) {
-    if (text6 === session.config.text) return;
-    this.owed(sessionId2, session.config.text, text6);
-    session.config = readSessionConfig(text6);
+  layered(sessionId2, session, text7) {
+    if (text7 === session.config.text) return;
+    this.owed(sessionId2, session.config.text, text7);
+    session.config = readSessionConfig(text7);
   }
   // The host is owed the layer as it now is, from the text it last held.
   owed(sessionId2, was, value) {
@@ -100694,7 +100694,7 @@ function withoutRetiredChanges(history) {
     retired2.add(change.key);
     return false;
   };
-  const steps2 = (list3) => list3.map((step4) => step4.filter(keep2)).filter((step4) => step4.length > 0);
+  const steps2 = (list4) => list4.map((step4) => step4.filter(keep2)).filter((step4) => step4.length > 0);
   const stripped = { past: steps2(history.past), future: steps2(history.future) };
   const why = "its changes are to a key that is not a setting in this build";
   if (holdsNothing2(stripped))
@@ -100712,15 +100712,15 @@ function storedHistory(history) {
   return decoded.kind === "ok" ? withoutRetiredChanges(decoded.value) : decoded;
 }
 function decodedHistory(history) {
-  for (const list3 of ["past", "future"])
-    for (const [i, step4] of history[list3].entries())
+  for (const list4 of ["past", "future"])
+    for (const [i, step4] of history[list4].entries())
       for (const [j, change] of step4.entries())
         for (const [k, configChange] of configChangesOf(change).entries()) {
-          const [text6] = undecodedTexts(configChange);
-          if (text6 !== void 0)
+          const [text7] = undecodedTexts(configChange);
+          if (text7 !== void 0)
             return {
               kind: "failed",
-              reason: `${list3}[${i}][${j}].changes[${k}] holds a setting that is not JSON5: ${JSON.stringify(text6).slice(0, 80)}`
+              reason: `${list4}[${i}][${j}].changes[${k}] holds a setting that is not JSON5: ${JSON.stringify(text7).slice(0, 80)}`
             };
         }
   return { kind: "ok", value: history };
@@ -100909,17 +100909,17 @@ var SettingsHistory = class {
       );
     }
     const files = stepped2.flatMap((s) => s.kind === "file" ? [s] : []);
-    const stepTexts = new Map(files.map(({ file, text: text6 }) => [file, text6]));
+    const stepTexts = new Map(files.map(({ file, text: text7 }) => [file, text7]));
     const read3 = (file) => {
-      const text6 = stepTexts.get(file);
-      return text6 === void 0 ? click2.files.read(file) : contentOfText(text6);
+      const text7 = stepTexts.get(file);
+      return text7 === void 0 ? click2.files.read(file) : contentOfText(text7);
     };
-    for (const { file, text: text6 } of files) click2.files.prove(file, text6, read3);
-    for (const { file, text: text6 } of files)
+    for (const { file, text: text7 } of files) click2.files.prove(file, text7, read3);
+    for (const { file, text: text7 } of files)
       click2.files.land(
         file,
         requireLayerText(file, click2.files.read(file)),
-        text6
+        text7
       );
     for (const s of stepped2)
       if (s.kind === "session")
@@ -101091,7 +101091,7 @@ var EditDraft = class {
     this.origin = stored.origin;
     this.base = stored.base;
     this.writes = new Map(stored.writes.map(({ key, value }) => [key, value]));
-    this.files = new Map(stored.files.map(({ path: path36, text: text6 }) => [path36, text6]));
+    this.files = new Map(stored.files.map(({ path: path36, text: text7 }) => [path36, text7]));
     this.history = new SettingsHistory(sessions);
     this.history.take(session, stored.history);
     this.navigation = new NavigationHistory(owed);
@@ -101121,7 +101121,7 @@ var EditDraft = class {
       origin: this.origin,
       base: this.base,
       writes: [...this.writes].map(([key, value]) => ({ key, value })),
-      files: [...this.files].map(([path36, text6]) => ({ path: path36, text: text6 })),
+      files: [...this.files].map(([path36, text7]) => ({ path: path36, text: text7 })),
       history: this.history.history(this.session),
       navigation: this.navigation.stored(this.session)
     };
@@ -101209,33 +101209,33 @@ var EditDraft = class {
       save: (committedJournal, destination, latest) => {
         const rewritten3 = /* @__PURE__ */ new Map();
         for (const [path36, after] of working) {
-          const source = layerAt(path36);
-          const target = layerForRole(latest.chain, source.role);
+          const source2 = layerAt(path36);
+          const target = layerForRole(latest.chain, source2.role);
           if (target?.path !== path36)
             throw new BadVerbArgs(
-              `save: the ${source.role} layer for this edit moved`
+              `save: the ${source2.role} layer for this edit moved`
             );
           const applied3 = applyChanges(
             requireLayerText(path36, target.content),
-            diffChanges(requireLayerText(path36, source.content), after)
+            diffChanges(requireLayerText(path36, source2.content), after)
           );
           if (applied3.kind === "incomplete")
             throw new BadVerbArgs(`save: ${path36}: ${applied3.reason}`);
           if (applied3.kind !== "applied")
             throw new BadVerbArgs(
-              `save: ${addressText(applied3.at)} in the ${source.role} layer changed while editing`
+              `save: ${addressText(applied3.at)} in the ${source2.role} layer changed while editing`
             );
           rewritten3.set(path36, applied3.text);
         }
         const read3 = (file) => rewritten3.has(file) ? contentOfText(rewritten3.get(file)) : destination.read(file);
-        for (const [file, text6] of rewritten3)
-          destination.prove(file, text6, read3);
-        for (const [file, text6] of rewritten3)
+        for (const [file, text7] of rewritten3)
+          destination.prove(file, text7, read3);
+        for (const [file, text7] of rewritten3)
           committedJournal.file(
             this.session,
             file,
             requireLayerText(file, destination.read(file)),
-            text6
+            text7
           );
         this.land(
           committedJournal.sessionState,
@@ -101599,9 +101599,9 @@ function persistValueText(key, raw) {
   return JSON.stringify(lifted.value);
 }
 function editedText(file, before) {
-  const text6 = before ?? EMPTY_DOCUMENT;
+  const text7 = before ?? EMPTY_DOCUMENT;
   try {
-    return { text: text6, doc: parseDocument(text6) };
+    return { text: text7, doc: parseDocument(text7) };
   } catch (e) {
     if (!(e instanceof Json5EditError)) throw e;
     throw new BadVerbArgs(
@@ -101742,8 +101742,8 @@ function stagedPathOf(doc, under2, preset) {
 function resetPathOf(doc, under2, target) {
   return target.scope === "preset-root" ? stagedPathOf(doc, under2, target.preset) : persistPath(target);
 }
-function ensureAuthored(text6, { unit }) {
-  return unit === null ? text6 : setValue(text6, unit.path, json5Text(unit.value), JSON5_DIALECT);
+function ensureAuthored(text7, { unit }) {
+  return unit === null ? text7 : setValue(text7, unit.path, json5Text(unit.value), JSON5_DIALECT);
 }
 function requireTarget(key) {
   const target = parsePersistTarget(key);
@@ -101774,8 +101774,8 @@ function writeLayerOf(snapshot, role, isolatedFile, home) {
 var rank = (role) => LAYER_ROLES.indexOf(role);
 function seenBy(layer, read3) {
   const held = (layers) => layers.flatMap((l) => {
-    const text6 = requireLayerText(l.path, read3(l.path));
-    return text6 === null ? [] : [heldLayer(l, text6)];
+    const text7 = requireLayerText(l.path, read3(l.path));
+    return text7 === null ? [] : [heldLayer(l, text7)];
   });
   const { chain } = layer.snapshot;
   return {
@@ -101784,13 +101784,13 @@ function seenBy(layer, read3) {
     above: held(chain.filter((l) => rank(l.role) > rank(layer.role)))
   };
 }
-function heldLayer(layer, text6) {
+function heldLayer(layer, text7) {
   return {
     role: layer.role,
     path: layer.path,
-    content: { kind: "text", text: text6 },
+    content: { kind: "text", text: text7 },
     listed: layer.listed,
-    text: text6
+    text: text7
   };
 }
 function heldSnapshot(into, layers) {
@@ -101834,9 +101834,9 @@ function hiddenBy(into, was, will) {
     writtenConfig(into, will)
   ).filter((p2) => !drawn.has(p2));
 }
-function loadedOrNull(into, text6) {
+function loadedOrNull(into, text7) {
   try {
-    return chainOver(into, text6);
+    return chainOver(into, text7);
   } catch (e) {
     if (e instanceof ConfigError) return null;
     throw e;
@@ -101856,10 +101856,10 @@ function inheritedOf(into) {
     );
   }
 }
-function chainOver(into, text6) {
+function chainOver(into, text7) {
   const layers = [
     ...into.below,
-    ...text6 !== null ? [heldLayer(into, text6)] : [],
+    ...text7 !== null ? [heldLayer(into, text7)] : [],
     ...into.above
   ];
   return loadSnapshot(
@@ -101888,12 +101888,12 @@ function changedPaths(a, b, at = "") {
 function isPlainObject4(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
-function proveLoads(layer, text6, read3) {
-  loadOrRefuse(seenBy(layer, read3), text6);
+function proveLoads(layer, text7, read3) {
+  loadOrRefuse(seenBy(layer, read3), text7);
 }
-function loadOrRefuse(into, text6) {
+function loadOrRefuse(into, text7) {
   try {
-    return chainOver(into, text6);
+    return chainOver(into, text7);
   } catch (e) {
     if (!(e instanceof ConfigError)) throw e;
     throw new BadVerbArgs(
@@ -101922,13 +101922,13 @@ function refuseNewDrops(into, was, will) {
 }
 function readDeclared(file, before, key) {
   const target = requireValueTarget(key);
-  const { text: text6, doc } = editedText(file, before);
+  const { text: text7, doc } = editedText(file, before);
   const node = nodeAt(doc, persistPath(target));
   if (node === void 0) return { kind: "none" };
-  const source = textOf(text6, node);
+  const source2 = textOf(text7, node);
   if (node.kind === "number" && Number.isInteger(node.value))
     return { kind: "integer", value: node.value };
-  return node.kind === "string" ? { kind: "text", value: node.value, source } : { kind: "other", source };
+  return node.kind === "string" ? { kind: "text", value: node.value, source: source2 } : { kind: "other", source: source2 };
 }
 function writeValues(store, into, pairs2) {
   writeDrafts(store, into, pairs2, []);
@@ -101936,16 +101936,16 @@ function writeValues(store, into, pairs2) {
 function writeDrafts(store, layer, pairs2, placements) {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
-  const { text: text6 } = editedText(into.path, before);
+  const { text: text7 } = editedText(into.path, before);
   const under2 = inheritedOf(into);
   const valued = pairs2.reduce(
-    (text7, [key, raw]) => setValue(
-      text7,
-      valuePathOf(parseDocument(text7), under2, requireValueTarget(key)),
+    (text8, [key, raw]) => setValue(
+      text8,
+      valuePathOf(parseDocument(text8), under2, requireValueTarget(key)),
       persistValueText(key, raw),
       JSON5_DIALECT
     ),
-    text6
+    text7
   );
   return commit2(
     store,
@@ -101953,12 +101953,12 @@ function writeDrafts(store, layer, pairs2, placements) {
     before,
     writtenOnly(
       into,
-      () => withPlacements(valued, under2, into.path, placements, (text7) => text7)
+      () => withPlacements(valued, under2, into.path, placements, (text8) => text8)
     ),
     refuseHidden
   );
 }
-function withPlacements(text6, under2, file, placements, own2) {
+function withPlacements(text7, under2, file, placements, own2) {
   const landed = /* @__PURE__ */ new Map();
   return placements.reduce((prior, { preset, id: id2, setting, value }) => {
     const acc = own2(prior, under2, preset, id2);
@@ -101985,46 +101985,46 @@ function withPlacements(text6, under2, file, placements, own2) {
       );
     }
     return set2;
-  }, text6);
+  }, text7);
 }
-function ownRow(text6, under2, preset, id2) {
-  const doc = parseDocument(text6);
+function ownRow(text7, under2, preset, id2) {
+  const doc = parseDocument(text7);
   const own2 = ["presets", preset, "root"];
   for (const [row, { path: path36, unit, node }] of cascadeOf(doc, under2, preset)) {
     if (!hasSegmentRef(node, id2)) continue;
-    if (own2.every((key, i) => path36[i] === key)) return text6;
-    const rowText = unit === null ? movableTextOf(text6, node) : json5Text(unit.value);
+    if (own2.every((key, i) => path36[i] === key)) return text7;
+    const rowText = unit === null ? movableTextOf(text7, node) : json5Text(unit.value);
     if (row !== TREE_BLOCK) {
-      return setValue(text6, [...own2, "rows", row], rowText, JSON5_DIALECT);
+      return setValue(text7, [...own2, "rows", row], rowText, JSON5_DIALECT);
     }
     if (presetLayer(doc, under2, preset) !== null) {
       throw new BadVerbArgs(
         `cannot give preset "${preset}" its own copy of ${path36.join(".")}: it already stages rows of its own over that tree`
       );
     }
-    return setValue(text6, own2, rowText, JSON5_DIALECT);
+    return setValue(text7, own2, rowText, JSON5_DIALECT);
   }
-  return text6;
+  return text7;
 }
-function deleteAtPath(text6, under2, path36) {
+function deleteAtPath(text7, under2, path36) {
   const ownPreset = path36[0] === "presets" && path36.length > 2 && under2.presets[path36[1]] === void 0;
-  return deleteValue(text6, path36, ownPreset ? 2 : 0);
+  return deleteValue(text7, path36, ownPreset ? 2 : 0);
 }
 function deleteValues(store, layer, keys3) {
   const into = seenBy(layer, (file) => store.read(file));
   const targets = keys3.map(requireTarget);
   const before = requireLayerText(into.path, store.read(into.path));
-  const { text: text6 } = editedText(into.path, before);
+  const { text: text7 } = editedText(into.path, before);
   const under2 = inheritedOf(into);
   const after = targets.reduce(
-    (text7, target) => deleteAtPath(
-      text7,
+    (text8, target) => deleteAtPath(
+      text8,
       under2,
-      resetPathOf(parseDocument(text7), under2, target)
+      resetPathOf(parseDocument(text8), under2, target)
     ),
-    text6
+    text7
   );
-  if (after === text6) return;
+  if (after === text7) return;
   commit2(store, into, before, after, releases);
 }
 var SAVED_PRESET_PREFIX = "custom-";
@@ -102056,7 +102056,7 @@ function freePresetName(doc, under2, into) {
 function writePreset(store, layer, from, globals, picks, placements) {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
-  const { text: text6, doc } = editedText(into.path, before);
+  const { text: text7, doc } = editedText(into.path, before);
   const under2 = inheritedOf(into);
   const name = freePresetName(doc, under2, into);
   const own2 = ["presets", name];
@@ -102065,7 +102065,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
     ...staged === null ? [] : [
       [
         [...own2, "root"],
-        staged.unit === null ? movableTextOf(text6, staged.fragment) : json5Text(staged.unit.value)
+        staged.unit === null ? movableTextOf(text7, staged.fragment) : json5Text(staged.unit.value)
       ]
     ],
     ...Object.keys(globals).length === 0 ? [] : [[[...own2, "globals"], json5Text(globals)]]
@@ -102078,8 +102078,8 @@ function writePreset(store, layer, from, globals, picks, placements) {
     ];
   });
   const after = [...copied3, ...pinned].reduce(
-    (text7, [at, value]) => setValue(text7, at, value, JSON5_DIALECT),
-    setValue(text6, own2, "{}", JSON5_DIALECT)
+    (text8, [at, value]) => setValue(text8, at, value, JSON5_DIALECT),
+    setValue(text7, own2, "{}", JSON5_DIALECT)
   );
   const placed3 = writtenOnly(
     into,
@@ -102114,7 +102114,7 @@ function deletePreset(store, layer, name) {
   }
   const own2 = ["presets", name];
   const before = requireLayerText(into.path, store.read(into.path));
-  const { text: text6, doc } = editedText(into.path, before);
+  const { text: text7, doc } = editedText(into.path, before);
   if (nodeAt(doc, own2) === void 0) {
     throw new BadVerbArgs(
       `cannot delete preset "${name}": ${into.path} declares no ${own2.join(".")} \u2014 the bar you clicked is stale; it reloads on the next render`
@@ -102129,7 +102129,7 @@ function deletePreset(store, layer, name) {
     store,
     into,
     before,
-    paths2.reduce((text7, at) => deleteAtPath(text7, under2, at), text6),
+    paths2.reduce((text8, at) => deleteAtPath(text8, under2, at), text7),
     releases
   );
 }
@@ -102140,14 +102140,14 @@ function applyLayoutOp(store, layer, key, op, suffix) {
     throw new Error(`"${key}" is not a "presets.<name>.root" target`);
   }
   const before = requireLayerText(into.path, store.read(into.path));
-  const { text: text6, doc } = editedText(into.path, before);
+  const { text: text7, doc } = editedText(into.path, before);
   const subject = op.op === "remove" ? op.target : op.anchor;
   const under2 = inheritedOf(into);
   const placement = writtenOnly(
     into,
     () => layoutPlacementOf(doc, under2, target.preset, subject)
   );
-  const authored = ensureAuthored(text6, placement);
+  const authored = ensureAuthored(text7, placement);
   const { after, placed: placed3 } = spliceOp(
     authored,
     placement.path,
@@ -102168,14 +102168,14 @@ function applyLayoutOp(store, layer, key, op, suffix) {
   commit2(store, into, before, after, refuseHidden);
   return placed3;
 }
-function spliceOp(text6, path36, op, suffix, rendered) {
+function spliceOp(text7, path36, op, suffix, rendered) {
   switch (op.op) {
     case "remove":
-      return { after: removeSegmentRef(text6, path36, op.target), placed: null };
+      return { after: removeSegmentRef(text7, path36, op.target), placed: null };
     case "insert": {
       const placed3 = mintPlacement(op.segment, op.anchor, rendered(), suffix);
       return {
-        after: insertSegmentRef(text6, path36, placed3, op.anchor, op.relation),
+        after: insertSegmentRef(text7, path36, placed3, op.anchor, op.relation),
         placed: placed3
       };
     }
@@ -102204,12 +102204,12 @@ function requireDrawer(by) {
 var copyDiagnostic = (args, ctx) => {
   const [by = "", key = ""] = args;
   const sid = ctx.session;
-  const text6 = ctx.diagnosticCopy(sid, requireDrawer(by), key);
-  if (text6 === void 0)
+  const text7 = ctx.diagnosticCopy(sid, requireDrawer(by), key);
+  if (text7 === void 0)
     throw new BadVerbArgs(
       `that message is no longer listed in session ${sid}'s diagnostics \u2014 open the indicator beside the settings door again and copy from there`
     );
-  ask(ctx, { kind: "copy", session: sid, text: text6 });
+  ask(ctx, { kind: "copy", session: sid, text: text7 });
 };
 var scrollDiagnostic = (args, ctx) => {
   const [key, line, offset, pages, speed2, auto] = args;
@@ -102396,13 +102396,13 @@ function changeLanded(ctx, { session, consequence, outcome }, effects) {
   ctx.log("warn", `config change: ${reason} (session=${session})`);
   holdClickError(ctx.sessionState, session, reason, ctx.now());
 }
-function proveLoadsAsLayer(ctx, origin, file, text6, read3) {
+function proveLoadsAsLayer(ctx, origin, file, text7, read3) {
   const layer = origin === null ? void 0 : layerAtPath(ctx.snapshotFor(origin).chain, file);
   if (origin === null || layer === void 0)
     throw new BadVerbArgs(
       `${file} is not a config file this session renders from \u2014 its step is not taken`
     );
-  proveLoads(heldLayer2(ctx, origin, layer.role), text6, read3);
+  proveLoads(heldLayer2(ctx, origin, layer.role), text7, read3);
 }
 function sessionConfig(ctx) {
   return ctx.configFor(sessionOrigin(ctx));
@@ -102633,8 +102633,8 @@ function landStateWrites(writes2, ctx) {
     ctx
   );
 }
-function declaredName(file, text6, key) {
-  const declared = readDeclared(file, text6, key);
+function declaredName(file, text7, key) {
+  const declared = readDeclared(file, text7, key);
   if (declared.kind !== "text") return void 0;
   const spell3 = actionValueSpelling("persist", key);
   return spell3 ? spell3(declared.value) : declared.value;
@@ -103042,7 +103042,7 @@ function journaled(verb, sid, context, ctx, effects, handler) {
     land: (file, before, after) => ctx.configWrites.land(file, before, after),
     roleOf: (file) => ctx.configWrites.roleOf(file),
     pathOf: (role) => ctx.configWrites.pathOf(role),
-    prove: (file, text6, read3) => proveLoadsAsLayer(ctx, origin, file, text6, read3)
+    prove: (file, text7, read3) => proveLoadsAsLayer(ctx, origin, file, text7, read3)
   };
   const draft = origin === null || ctx.edits.revision(origin, sid) === null ? null : ctx.edits.draft(sid);
   const scoped = draft === null ? ctx : {
@@ -103051,7 +103051,7 @@ function journaled(verb, sid, context, ctx, effects, handler) {
     configFor: (of) => ctx.configFor(of, sid)
   };
   const edit = draft?.begin(
-    (file, text6, read3) => proveLoadsAsLayer(scoped, origin, file, text6, read3)
+    (file, text7, read3) => proveLoadsAsLayer(scoped, origin, file, text7, read3)
   );
   const journal = edit?.journal ?? ctx.history.begin(files);
   const aside = heldAside();
@@ -104187,7 +104187,7 @@ function build(booted) {
           });
           return took.length === 0 ? "nothing" : took.join(",");
         },
-        configured: (session, text6) => store.configured(session, text6),
+        configured: (session, text7) => store.configured(session, text7),
         released: (session) => {
           store.release(session);
           settingsHistory.release(session);
@@ -104451,16 +104451,16 @@ var import_node_string_decoder = __toESM(require_string_decoder(), 1);
 init_globals();
 init_timers();
 var MAX_TIMER_MS = 2 ** 31 - 1;
-function clockOver(source, report2) {
+function clockOver(source2, report2) {
   const settle3 = (task, settled) => void Promise.resolve(settled).catch(
-    (thrown2) => report2(task, thrown2, source.now())
+    (thrown2) => report2(task, thrown2, source2.now())
   );
   const run2 = (task, fire) => () => {
     let settled;
     try {
       settled = fire();
     } catch (thrown2) {
-      report2(task, thrown2, source.now());
+      report2(task, thrown2, source2.now());
       return;
     }
     settle3(task, settled);
@@ -104470,7 +104470,7 @@ function clockOver(source, report2) {
       throw new RangeError(`${task}: timer delay must be finite, got ${ms}`);
     const delay = Math.max(repeat2 ? 1 : 0, ms);
     const callback = run2(task, fire);
-    let deadline = source.monotonic() + delay;
+    let deadline = source2.monotonic() + delay;
     let armedFor;
     let cancel;
     function schedule(wait) {
@@ -104478,10 +104478,10 @@ function clockOver(source, report2) {
       if (repeat2 && span === armedFor) return;
       if (repeat2) cancel?.();
       armedFor = span;
-      cancel = repeat2 ? source.interval(span, due, options) : source.timer(span, due, options);
+      cancel = repeat2 ? source2.interval(span, due, options) : source2.timer(span, due, options);
     }
     function due() {
-      const now3 = source.monotonic();
+      const now3 = source2.monotonic();
       const remaining = deadline - now3;
       if (remaining > 0) {
         schedule(remaining);
@@ -104498,11 +104498,11 @@ function clockOver(source, report2) {
     return () => cancel?.();
   }
   return {
-    now: () => source.now(),
-    monotonic: () => source.monotonic(),
+    now: () => source2.now(),
+    monotonic: () => source2.monotonic(),
     after: (task, ms, fire, options) => arm3(task, ms, fire, options, false),
     every: (task, ms, fire, options) => arm3(task, ms, fire, options, true),
-    defer: (task, fire) => source.turn(run2(task, fire)),
+    defer: (task, fire) => source2.turn(run2(task, fire)),
     detach: (task, fire) => {
       let settled;
       try {
@@ -104555,9 +104555,9 @@ var import_node_path = __toESM(require_path_browserify(), 1);
 // site/shims/crypto.ts
 init_globals();
 var import_buffer2 = __toESM(require_buffer(), 1);
-function fnv(text6) {
+function fnv(text7) {
   let h = 2166136261;
-  for (let i = 0; i < text6.length; i++) h = Math.imul(h ^ text6.charCodeAt(i), 16777619) >>> 0;
+  for (let i = 0; i < text7.length; i++) h = Math.imul(h ^ text7.charCodeAt(i), 16777619) >>> 0;
   return h.toString(16).padStart(8, "0").repeat(8);
 }
 function createHash(_alg) {
@@ -104669,10 +104669,10 @@ function noted(e, staged, removal) {
     error.message += `; the staged file ${staged} was left behind: ${removal.message}`;
   return error;
 }
-function writeAtomic(at, text6, mode) {
+function writeAtomic(at, text7, mode) {
   const file = resolvedTarget(at);
   fs_default.mkdirSync(import_node_path.default.dirname(file), { recursive: true });
-  publishByRename(file, text6, mode ?? filePermissions(file));
+  publishByRename(file, text7, mode ?? filePermissions(file));
 }
 function filePermissions(file) {
   const mode = fs_default.statSync(file, { throwIfNoEntry: false })?.mode;
@@ -104785,9 +104785,9 @@ var clipped = (line) => {
   }
   return line;
 };
-function saidBy(r, text6) {
+function saidBy(r, text7) {
   if (r.reason === "output-limit" || r.reason === "pipe-error") return "";
-  const t2 = text6.trim();
+  const t2 = text7.trim();
   const firstEnd = t2.search(/[\r\n]/);
   if (firstEnd === -1) return clipped(t2);
   const lastStart = Math.max(t2.lastIndexOf("\n"), t2.lastIndexOf("\r")) + 1;
@@ -104977,7 +104977,7 @@ var timedOutError = (timeoutMs) => `timed out after ${timeoutMs / 1e3} s`;
 function capture3(state, category, stream, ends) {
   const { stats } = state.scope;
   const decoder = new import_node_string_decoder.StringDecoder("utf8");
-  let text6 = "";
+  let text7 = "";
   let bytes = 0;
   let dropped2 = 0;
   let onEnd = ends;
@@ -104998,7 +104998,7 @@ function capture3(state, category, stream, ends) {
       return;
     }
     const room = Math.max(0, MAX_CAPTURED_BYTES - bytes);
-    text6 += decoder.write(chunk3.subarray(0, room));
+    text7 += decoder.write(chunk3.subarray(0, room));
     bytes += chunk3.length;
     if (bytes > MAX_CAPTURED_BYTES) onEnd.full();
   });
@@ -105006,8 +105006,8 @@ function capture3(state, category, stream, ends) {
     take: () => {
       if (onEnd === null) return "";
       onEnd = null;
-      const whole2 = text6 + decoder.end();
-      text6 = "";
+      const whole2 = text7 + decoder.end();
+      text7 = "";
       return whole2;
     },
     // Whatever outlives the launch — a refused child, a descendant that left
@@ -105035,10 +105035,10 @@ function hold(state, category, pipe, end) {
   stats?.onDrainOpen(category);
 }
 var inputEnd = () => "closed";
-function feed(input, text6) {
+function feed(input, text7) {
   input.on("error", () => {
   });
-  input.end(text6);
+  input.end(text7);
 }
 var captured = (stdinInput) => ({
   read: (state, category, stream, ends) => capture3(state, category, stream, ends),
@@ -105053,8 +105053,8 @@ function relay(state, category, stream, ends, heard) {
     ends.failed(err);
   });
   stream?.on("data", (chunk3) => {
-    const text6 = decoder.write(chunk3);
-    if (text6 !== "") heard(text6);
+    const text7 = decoder.write(chunk3);
+    if (text7 !== "") heard(text7);
   });
   return {
     take: () => {
@@ -105087,9 +105087,9 @@ function launchChannel(state, opts) {
     get pid() {
       return pid2;
     },
-    write: (text6) => {
+    write: (text7) => {
       if (input !== null && !input.writableEnded && !input.destroyed)
-        input.write(text6);
+        input.write(text7);
     },
     end: () => {
       input?.end();
@@ -105595,8 +105595,8 @@ var Stream = class extends import_events2.EventEmitter {
     this.encoding = encoding;
     return this;
   }
-  chunk(text6) {
-    this.emit("data", this.encoding === null ? import_buffer3.Buffer.from(text6) : text6);
+  chunk(text7) {
+    this.emit("data", this.encoding === null ? import_buffer3.Buffer.from(text7) : text7);
   }
   pipe() {
     return this;
@@ -105781,9 +105781,9 @@ var TaskThrowInbox = class {
     this.taking = to2;
   }
 };
-function reportingClock(source) {
+function reportingClock(source2) {
   const throws = new TaskThrowInbox();
-  return { ...clockOver(source, throws.report), throws };
+  return { ...clockOver(source2, throws.report), throws };
 }
 
 // src/host.ts
@@ -105842,7 +105842,7 @@ var SOURCE_VERSION = "v1";
 var LINK_KEY_ID_CHARS = 8;
 var LINK_KEY_ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 var LINK_KEY_ID_DOMAIN = "cc-candybar link key id";
-var isLinkKeyId = (text6) => text6.length === LINK_KEY_ID_CHARS && [...text6].every((c) => LINK_KEY_ID_ALPHABET.includes(c));
+var isLinkKeyId = (text7) => text7.length === LINK_KEY_ID_CHARS && [...text7].every((c) => LINK_KEY_ID_ALPHABET.includes(c));
 function base64url(bytes) {
   return import_buffer.Buffer.from(bytes).toString("base64").replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
@@ -105865,13 +105865,13 @@ function linkMac(key, link) {
     createHmac("sha256", key).update(link).digest().subarray(0, LINK_MAC_BYTES)
   );
 }
-function signLinkWith(key, id2, link, source) {
+function signLinkWith(key, id2, link, source2) {
   const signer = `${transitForm(link)}${LINK_MAC_MARK}${id2}`;
-  const issued = source === void 0 ? signer : [
+  const issued = source2 === void 0 ? signer : [
     signer,
     SOURCE_VERSION,
-    source.renderer,
-    encodeURIComponent(JSON.stringify(source.session))
+    source2.renderer,
+    encodeURIComponent(JSON.stringify(source2.session))
   ].join(LINK_PROOF_SEPARATOR);
   return `${issued}${LINK_PROOF_SEPARATOR}${linkMac(key, issued)}`;
 }
@@ -105882,8 +105882,8 @@ function openLinkWith(key, own2, signed) {
       kind: "failed",
       reason: "the link carries no signature: the bar did not draw it, or drew it before its links were signed"
     };
-  const [signer, ...source] = signed.slice(mark2 + 1).split(LINK_PROOF_SEPARATOR);
-  const mac = source.pop();
+  const [signer, ...source2] = signed.slice(mark2 + 1).split(LINK_PROOF_SEPARATOR);
+  const mac = source2.pop();
   if (signer === void 0 || mac === void 0 || !isLinkKeyId(signer))
     return {
       kind: "failed",
@@ -105906,9 +105906,9 @@ function openLinkWith(key, own2, signed) {
       reason: "the link's signature does not match what it carries: it was changed after the bar drew it"
     };
   const href = signed.slice(0, mark2);
-  if (source.length === 0) return { kind: "ok", value: { href } };
-  const [version, name, encoded2] = source;
-  if (source.length !== 3 || version !== SOURCE_VERSION || name === void 0 || encoded2 === void 0)
+  if (source2.length === 0) return { kind: "ok", value: { href } };
+  const [version, name, encoded2] = source2;
+  if (source2.length !== 3 || version !== SOURCE_VERSION || name === void 0 || encoded2 === void 0)
     return { kind: "failed", reason: "the link has an unknown frame source" };
   try {
     const renderer = rendererNameOf(name);
@@ -105947,12 +105947,12 @@ function linkSigner(key) {
       if (!MAC_SPELLING.test(mac)) return false;
       return timingSafeEqual(import_buffer.Buffer.from(mac, "hex"), digest(key, fields4));
     },
-    signLink: (link, source) => {
-      const cacheKey = source === void 0 ? `legacy:${link}` : `frame:${source.renderer}\0${source.session}\0${link}`;
+    signLink: (link, source2) => {
+      const cacheKey = source2 === void 0 ? `legacy:${link}` : `frame:${source2.renderer}\0${source2.session}\0${link}`;
       let done = signed.get(cacheKey);
       if (done === void 0) {
         if (signed.size >= SIGNED_LINKS_HELD) signed.clear();
-        done = signLinkWith(key, id2, link, source);
+        done = signLinkWith(key, id2, link, source2);
         signed.set(cacheKey, done);
       }
       return done;
@@ -105979,7 +105979,7 @@ function linkSignerOver(key) {
     },
     sign: (fields4) => held().sign(fields4),
     verify: (fields4, mac) => held().verify(fields4, mac),
-    signLink: (link, source) => held().signLink(link, source),
+    signLink: (link, source2) => held().signLink(link, source2),
     openLink: (signed) => {
       const asked = loaded();
       return asked.kind === "ok" ? asked.value.openLink(signed) : asked;
@@ -105991,14 +105991,14 @@ function linkSignerOver(key) {
 function linksOf({ rows }) {
   return rows.flatMap(({ runs }) => {
     const stretches = [];
-    for (const { link, text: text6 } of runs.filter((run2) => run2.text !== "")) {
+    for (const { link, text: text7 } of runs.filter((run2) => run2.text !== "")) {
       const url = link === void 0 ? void 0 : hrefOfDrawnLink(link);
       const last2 = stretches.at(-1);
-      if (last2 !== void 0 && last2.url === url) last2.text += text6;
-      else stretches.push({ url, text: text6 });
+      if (last2 !== void 0 && last2.url === url) last2.text += text7;
+      else stretches.push({ url, text: text7 });
     }
     return stretches.flatMap(
-      ({ url, text: text6 }) => url === void 0 ? [] : [{ url, text: text6.trim() }]
+      ({ url, text: text7 }) => url === void 0 ? [] : [{ url, text: text7.trim() }]
     );
   });
 }
@@ -106078,9 +106078,9 @@ var import_node_path2 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/foundations/render-origin.ts
 init_globals();
-function recordedTarget(source, configFile) {
+function recordedTarget(source2, configFile) {
   if (configFile === null) return { source: "search" };
-  return source === "argument" || source === "argument-only" || source === "environment" ? { source, path: configFile } : { source: "unknown", path: configFile };
+  return source2 === "argument" || source2 === "argument-only" || source2 === "environment" ? { source: source2, path: configFile } : { source: "unknown", path: configFile };
 }
 function originRecord({ projectDir, cwd: cwd2, target }) {
   return {
@@ -106092,10 +106092,10 @@ function originRecord({ projectDir, cwd: cwd2, target }) {
 }
 function originOfRecord(value) {
   if (value === null || typeof value !== "object") return null;
-  const { projectDir, cwd: cwd2, configFile, source } = value;
+  const { projectDir, cwd: cwd2, configFile, source: source2 } = value;
   if (typeof projectDir !== "string" || typeof cwd2 !== "string" || configFile !== null && typeof configFile !== "string")
     return null;
-  return { projectDir, cwd: cwd2, target: recordedTarget(source, configFile) };
+  return { projectDir, cwd: cwd2, target: recordedTarget(source2, configFile) };
 }
 
 // src/daemon/held-file.ts
@@ -106771,8 +106771,8 @@ init_globals();
 var INSTANCE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 var PANE_ID = /^%[0-9]+$/;
 function parsePaneHello(raw) {
-  const { socket, source, drawing: drawing2, serverPid, followerPid, instance } = raw;
-  return typeof socket === "string" && socket.startsWith("/") && !socket.includes("\0") && typeof source === "string" && PANE_ID.test(source) && typeof drawing2 === "string" && PANE_ID.test(drawing2) && drawing2 !== source && isServerPid(serverPid) && typeof followerPid === "number" && Number.isSafeInteger(followerPid) && followerPid > 0 && typeof instance === "string" && INSTANCE.test(instance) ? { socket, source, drawing: drawing2, serverPid, followerPid, instance } : null;
+  const { socket, source: source2, drawing: drawing2, serverPid, followerPid, instance } = raw;
+  return typeof socket === "string" && socket.startsWith("/") && !socket.includes("\0") && typeof source2 === "string" && PANE_ID.test(source2) && typeof drawing2 === "string" && PANE_ID.test(drawing2) && drawing2 !== source2 && isServerPid(serverPid) && typeof followerPid === "number" && Number.isSafeInteger(followerPid) && followerPid > 0 && typeof instance === "string" && INSTANCE.test(instance) ? { socket, source: source2, drawing: drawing2, serverPid, followerPid, instance } : null;
 }
 
 // src/daemon/readings.ts
@@ -106790,25 +106790,25 @@ function pending(why) {
   });
   return { kind: "pending", why, landed, land };
 }
-function settle2(source, outcome) {
-  const prior = source.reading.get();
+function settle2(source2, outcome) {
+  const prior = source2.reading.get();
   if (prior.kind !== "pending" && compareStructural(prior, outcome)) return;
-  runInAction(() => source.reading.set(outcome));
+  runInAction(() => source2.reading.set(outcome));
   if (prior.kind === "pending") prior.land();
 }
-function renew(source, why) {
-  const prior = source.reading.get();
+function renew(source2, why) {
+  const prior = source2.reading.get();
   if (prior.kind !== "pending") {
-    runInAction(() => source.reading.set(pending(why)));
+    runInAction(() => source2.reading.set(pending(why)));
   } else if (prior.why !== why && why === "unread") {
-    runInAction(() => source.reading.set({ ...prior, why }));
+    runInAction(() => source2.reading.set({ ...prior, why }));
   }
 }
-function answerPending(source, outcome) {
-  if (source.reading.get().kind === "pending") settle2(source, outcome);
+function answerPending(source2, outcome) {
+  if (source2.reading.get().kind === "pending") settle2(source2, outcome);
 }
-function currentOf(source) {
-  return source.reading.get();
+function currentOf(source2) {
+  return source2.reading.get();
 }
 function waitWithin(task, work, ms, clock, closing2) {
   const wait = new AbortController();
@@ -107886,7 +107886,7 @@ var SourceRuns = class {
       deps.watchers,
       deps.fileEvents ?? NO_FILE_EVENTS
     );
-    const source = (kind) => new KeyedSource({
+    const source2 = (kind) => new KeyedSource({
       name: `source.${kind}`,
       scope: "daemon",
       keyOf: (run2) => run2.digest,
@@ -107928,7 +107928,7 @@ var SourceRuns = class {
       ledger: deps.ledger,
       clock: deps.clock
     });
-    this.byKind = { shell: source("shell"), file: source("file") };
+    this.byKind = { shell: source2("shell"), file: source2("file") };
   }
   // [LAW:single-enforcer] The one way to a run: `references` takes the entry for
   // the session's run of an accepted declaration, created and read once on
@@ -108547,9 +108547,9 @@ var ATTACHED_PID_VARIABLE = "CC_EXTRA_ATTACHED_PID";
 
 // src/utils/positive-u32.ts
 init_globals();
-function positiveU32(text6) {
-  if (text6 === void 0 || !/^\+?\d+$/.test(text6)) return void 0;
-  const n = Number(text6);
+function positiveU32(text7) {
+  if (text7 === void 0 || !/^\+?\d+$/.test(text7)) return void 0;
+  const n = Number(text7);
   return n > 0 && n <= 4294967295 ? n : void 0;
 }
 
@@ -108959,22 +108959,22 @@ function parseClick(url, links) {
   const opened2 = links.openLink(url);
   if (opened2.kind === "failed")
     return { kind: "refused", problem: opened2.reason };
-  const { href, source } = opened2.value;
+  const { href, source: source2 } = opened2.value;
   const link = parseHandlerUrl(href);
   if (!link.ok) return { kind: "refused", problem: link.problem };
   try {
     const admitted = admitClick(link.verb, link.value, links);
     const { click: click2, runEvidence } = admitted;
-    if (source !== void 0 && click2.scope === "session" && click2.session !== source.session)
+    if (source2 !== void 0 && click2.scope === "session" && click2.session !== source2.session)
       throw new BadVerbArgs(
         "the link's action and its frame name different sessions"
       );
     return {
       kind: "link",
-      click: source !== void 0 && click2.scope === "global" ? { ...click2, session: source.session } : click2,
+      click: source2 !== void 0 && click2.scope === "global" ? { ...click2, session: source2.session } : click2,
       runEvidence,
       link: href,
-      ...source === void 0 ? {} : { source }
+      ...source2 === void 0 ? {} : { source: source2 }
     };
   } catch (e) {
     if (!(e instanceof BadVerbArgs)) throw e;
@@ -110165,14 +110165,14 @@ function refusedClick(problem, signed) {
 }
 function routeClick(parts, read3, actsOn) {
   if (read3.kind === "refused") return refusedClick(read3.problem, read3.signed);
-  const { source } = read3;
-  if (source === void 0) return { ...read3, target: parts.renderer, actsOn };
-  const target = parts.rendererForClick(source.renderer);
+  const { source: source2 } = read3;
+  if (source2 === void 0) return { ...read3, target: parts.renderer, actsOn };
+  const target = parts.rendererForClick(source2.renderer);
   return target === void 0 ? {
     kind: "refused",
     failure: failureOf(
       new RendererDown(
-        `renderer ${source.renderer} has no statusline client's bundle`
+        `renderer ${source2.renderer} has no statusline client's bundle`
       )
     ),
     signed: { link: read3.link, verb: read3.click.verb }
@@ -111336,7 +111336,7 @@ function longLineLog(longLines) {
     (l) => `transcript long line path=${JSON.stringify(l.path)} offset=${l.offset} bytes=${l.bytes}`
   );
 }
-async function foldAppended(windows, filePath2, prior, empty2, step4) {
+async function foldAppended(windows, filePath2, prior, empty3, step4) {
   let longLines = [];
   let folded2 = prior;
   let end;
@@ -111348,7 +111348,7 @@ async function foldAppended(windows, filePath2, prior, empty2, step4) {
     );
     if (read3.kind !== "ok") return read3;
     const { entries: entries2, ...window2 } = read3.value;
-    const from = window2.reset || folded2 === void 0 ? { line: 0, value: empty2, dropped: null } : {
+    const from = window2.reset || folded2 === void 0 ? { line: 0, value: empty3, dropped: null } : {
       line: folded2.cursor.line,
       value: folded2.value,
       dropped: folded2.dropped
@@ -112185,9 +112185,9 @@ var checkoutFiles = {
   text: (file) => probe(file, () => readRegularTextSync(file))
 };
 function gitDirNamed(root, files = checkoutFiles) {
-  const text6 = files.text(import_node_path13.default.join(root, ".git"));
-  if (text6.kind !== "ok") return text6;
-  const named3 = text6.value.match(/^gitdir:\s*(.+)$/m)?.[1]?.trim();
+  const text7 = files.text(import_node_path13.default.join(root, ".git"));
+  if (text7.kind !== "ok") return text7;
+  const named3 = text7.value.match(/^gitdir:\s*(.+)$/m)?.[1]?.trim();
   return named3 === void 0 ? failed(`${import_node_path13.default.join(root, ".git")} names no gitdir`, "parse") : ok(import_node_path13.default.resolve(root, named3));
 }
 function sharedExcludeOf(root) {
@@ -112204,9 +112204,9 @@ function sharedExcludeOf(root) {
   return ok(import_node_path13.default.join(shared, "info", "exclude"));
 }
 function commonDirOf(gitDir, files = checkoutFiles) {
-  const text6 = files.text(import_node_path13.default.join(gitDir, "commondir"));
-  if (text6.kind !== "ok") return text6;
-  const common = text6.value.trim();
+  const text7 = files.text(import_node_path13.default.join(gitDir, "commondir"));
+  if (text7.kind !== "ok") return text7;
+  const common = text7.value.trim();
   return common === "" ? failed(`${import_node_path13.default.join(gitDir, "commondir")} is empty`, "parse") : ok(import_node_path13.default.resolve(gitDir, common));
 }
 var UNLINKED = { kind: "unlinked" };
@@ -112272,9 +112272,9 @@ function worktreeLinkAt({ root, entry }, files) {
   return { kind: "linked", main };
 }
 function checkoutLocation(dir, files = checkoutFiles) {
-  const real = files.realpath(dir);
-  if (real.kind === "failed") return real;
-  const at = real.kind === "ok" ? real.value : import_node_path13.default.resolve(dir);
+  const real2 = files.realpath(dir);
+  if (real2.kind === "failed") return real2;
+  const at = real2.kind === "ok" ? real2.value : import_node_path13.default.resolve(dir);
   const found3 = checkoutAt(at, files);
   if (found3.kind !== "ok") return found3;
   const { root } = found3.value;
@@ -112603,9 +112603,9 @@ var GitService = class {
       "refs",
       "stash"
     );
-    let text6;
+    let text7;
     try {
-      text6 = fs_default.readFileSync(reflog, "utf-8");
+      text7 = fs_default.readFileSync(reflog, "utf-8");
     } catch (e) {
       if (e.code === "ENOENT") return ok(0);
       return failed(
@@ -112613,7 +112613,7 @@ var GitService = class {
         "read"
       );
     }
-    const entries2 = text6.trim();
+    const entries2 = text7.trim();
     return ok(entries2 ? entries2.split("\n").length : 0);
   }
   // [LAW:one-source-of-truth] The one read of this repo's remotes per call site.
@@ -112850,9 +112850,9 @@ var ObservableLru = class {
 // src/utils/transcript-fold.ts
 var MAX_SESSIONS2 = 256;
 var TranscriptFold = class {
-  constructor(windows, empty2, step4, refreshes, clock, log = quietLogger, maxSessions = MAX_SESSIONS2) {
+  constructor(windows, empty3, step4, refreshes, clock, log = quietLogger, maxSessions = MAX_SESSIONS2) {
     this.windows = windows;
-    this.empty = empty2;
+    this.empty = empty3;
     this.step = step4;
     this.refreshes = refreshes;
     this.clock = clock;
@@ -113367,28 +113367,28 @@ function readClaudeSettingsText(settingsPath) {
     throw new Error(`cannot read ${messageOf(error)}`, { cause: error });
   }
 }
-function parseClaudeSettings(settingsPath, text6) {
-  if (text6 === null) return { text: text6, edited: EMPTY_DOCUMENT, document: {} };
+function parseClaudeSettings(settingsPath, text7) {
+  if (text7 === null) return { text: text7, edited: EMPTY_DOCUMENT, document: {} };
   let parsed2;
   try {
-    parsed2 = JSON_DIALECT.parse(text6);
+    parsed2 = JSON_DIALECT.parse(text7);
   } catch (e) {
     throw cannotRead(settingsPath, e);
   }
   if (!isJsonObject(parsed2)) {
     throw new Error(`cannot read ${settingsPath}: not a JSON object`);
   }
-  return { text: text6, edited: text6, document: parsed2 };
+  return { text: text7, edited: text7, document: parsed2 };
 }
 function readClaudeSettingsOutcome(settingsPath) {
-  let text6;
+  let text7;
   try {
-    text6 = readClaudeSettingsText(settingsPath);
+    text7 = readClaudeSettingsText(settingsPath);
   } catch (e) {
     return failed(messageOf(e), "read");
   }
   try {
-    return ok(parseClaudeSettings(settingsPath, text6).document);
+    return ok(parseClaudeSettings(settingsPath, text7).document);
   } catch (e) {
     return failed(messageOf(e), "parse");
   }
@@ -113537,8 +113537,8 @@ async function findLastCacheActivityTs(transcriptPath) {
   }
   return ABSENT;
 }
-function scanLastCacheTs(text6, fromStart) {
-  const lines2 = text6.split("\n");
+function scanLastCacheTs(text7, fromStart) {
+  const lines2 = text7.split("\n");
   const start = fromStart ? 0 : 1;
   for (let i = lines2.length - 1; i >= start; i--) {
     const line = lines2[i];
@@ -113579,22 +113579,22 @@ var import_node_path16 = __toESM(require_path_browserify(), 1);
 // src/var-system/parse.ts
 init_globals();
 var LINE_BREAK = /\r\n|\r|\n/g;
-var textParser = (text6) => ok(text6.replace(LINE_BREAK, " ").trim());
+var textParser = (text7) => ok(text7.replace(LINE_BREAK, " ").trim());
 function regexParser(regex) {
-  return (text6) => {
-    const m = regex.exec(text6);
+  return (text7) => {
+    const m = regex.exec(text7);
     const group = m?.[1];
     return group === void 0 ? failed("regex no-match", "parse") : ok(group.replace(LINE_BREAK, " "));
   };
 }
-var jsonParser = (text6) => {
+var jsonParser = (text7) => {
   try {
-    return ok(JSON.parse(text6));
+    return ok(JSON.parse(text7));
   } catch (e) {
     return failed(`JSON parse failed: ${e.message}`, "parse");
   }
 };
-var jsonDocumentParser = (text6) => text6.trim() === "" ? ABSENT : jsonParser(text6);
+var jsonDocumentParser = (text7) => text7.trim() === "" ? ABSENT : jsonParser(text7);
 
 // src/daemon/cache/managed-storage.ts
 var DAY_MS3 = 24 * 60 * 60 * 1e3;
@@ -113895,9 +113895,9 @@ var ManagedStorage = class {
     const was = this.told.get(folder) ?? NO_FAULTS;
     const now3 = faultsOf(this.folders.get(folder));
     let moved2 = false;
-    for (const source of SOURCES) {
-      const before = was[source];
-      const after = now3[source];
+    for (const source2 of SOURCES) {
+      const before = was[source2];
+      const after = now3[source2];
       if (sameFault(before, after)) continue;
       moved2 = true;
       if (after === null) {
@@ -113913,7 +113913,7 @@ var ManagedStorage = class {
         `plugin storage fault folder=${valueOf(folder)} cause=${after.cause} reason=${JSON.stringify(after.reason)}`
       );
     }
-    if (SOURCES.every((source) => now3[source] === null))
+    if (SOURCES.every((source2) => now3[source2] === null))
       this.told.delete(folder);
     else this.told.set(folder, now3);
     return moved2;
@@ -113988,8 +113988,8 @@ var ManagedStorage = class {
   // every fault standing, else the stall.
   standing(folder, state) {
     const faults = faultsOf(state);
-    const reasons = SOURCES.flatMap((source) => {
-      const fault = faults[source];
+    const reasons = SOURCES.flatMap((source2) => {
+      const fault = faults[source2];
       return fault === null ? [] : [fault.reason];
     });
     if (reasons.length > 0)
@@ -114569,13 +114569,13 @@ function footprintCharge(run2) {
     };
   };
 }
-function physFootprintsOf(text6) {
+function physFootprintsOf(text7) {
   const byPid = /* @__PURE__ */ new Map();
   const unnamed = [];
   let header = null;
   let pid2 = null;
   let opened2 = false;
-  for (const line of text6.split("\n")) {
+  for (const line of text7.split("\n")) {
     if (/^=+$/.test(line)) {
       if (!opened2) [header, pid2] = [null, null];
       opened2 = !opened2;
@@ -114619,8 +114619,8 @@ function fileProbe(path36) {
     name: path36,
     read: async () => {
       try {
-        const text6 = fs_default.readFileSync(path36, "utf8");
-        return text6.trim().length > 0 ? { kind: "text", text: text6 } : { kind: "unavailable", reason: "empty file" };
+        const text7 = fs_default.readFileSync(path36, "utf8");
+        return text7.trim().length > 0 ? { kind: "text", text: text7 } : { kind: "unavailable", reason: "empty file" };
       } catch (e) {
         return { kind: "unavailable", reason: e.message };
       }
@@ -114948,7 +114948,7 @@ function realLimitsDeps(startedAtMs, shutdown, owner2, overrides = {}) {
     // identity, so it shares a permission — a post-mortem pair where one half is
     // world-readable and the other is not invites exactly the "is this
     // sensitive?" question at the worst moment to be asking it.
-    writeMemoryReport: (file, text6) => fs_default.writeFileSync(file, text6, { mode: 384 }),
+    writeMemoryReport: (file, text7) => fs_default.writeFileSync(file, text7, { mode: 384 }),
     writeHeapSnapshot: (file) => unavailable_default.writeHeapSnapshot(file),
     writeLogNow: owner2.writeLogNow,
     listArtifacts: () => breachArtifacts(dir),
@@ -114995,7 +114995,7 @@ init_globals();
 // src/renderer-interface/trouble.ts
 init_globals();
 function movedSources(next3, prior) {
-  const before = new Map((prior ?? []).map((source) => [source.name, source]));
+  const before = new Map((prior ?? []).map((source2) => [source2.name, source2]));
   const failing = new Set(next3.map(({ name }) => name));
   return [
     ...next3.filter(({ name, failedAt, reason }) => {
@@ -115770,12 +115770,12 @@ function settleWrite(write, delivered) {
   write.done = void 0;
   done?.(delivered);
 }
-function encodeFeed(frame2, publish, source) {
+function encodeFeed(frame2, publish, source2) {
   if (frame2.kind === "failed") return failedFeed(failedWith(frame2.message));
-  const bar = publish(frame2.bar, source);
+  const bar = publish(frame2.bar, source2);
   const shown = {
     resp: bar,
-    statusline: frame2.handoff === null ? bar : publish(frame2.handoff, source)
+    statusline: frame2.handoff === null ? bar : publish(frame2.handoff, source2)
   };
   const answers = /* @__PURE__ */ new Map();
   return {
@@ -116665,8 +116665,8 @@ var TmuxSourceAuthority = class {
   closed = false;
   held = /* @__PURE__ */ new Map();
   views = /* @__PURE__ */ new Map();
-  session(source) {
-    return this.held.get(paneKey(source))?.owner?.sid ?? null;
+  session(source2) {
+    return this.held.get(paneKey(source2))?.owner?.sid ?? null;
   }
   // [LAW:one-source-of-truth] exception: an older bar pane's `pane-session`
   // names a socket and a pane and no server, because the hint it was built
@@ -116678,7 +116678,7 @@ var TmuxSourceAuthority = class {
   sessionAt(socket, pane) {
     const view = this.views.get(socket);
     const holders = [...this.held.values()].filter(
-      ({ source }) => source.socket === socket && source.pane === pane && (!view || paneIn(view, source))
+      ({ source: source2 }) => source2.socket === socket && source2.pane === pane && (!view || paneIn(view, source2))
     );
     return holders.length === 1 ? this.session(holders[0].source) : null;
   }
@@ -116686,10 +116686,10 @@ var TmuxSourceAuthority = class {
   // candidate awaits its process record. The host keeps observing that pane
   // until it positively holds no Claude, being gone or running no process,
   // or no interested session claims it.
-  candidates(source, unavailable2 = false) {
-    const held = this.held.get(paneKey(source));
-    const view = this.views.get(source.socket);
-    if (!held || view && !paneIn(view, source)?.process || unavailable2 && !held.located)
+  candidates(source2, unavailable2 = false) {
+    const held = this.held.get(paneKey(source2));
+    const view = this.views.get(source2.socket);
+    if (!held || view && !paneIn(view, source2)?.process || unavailable2 && !held.located)
       return /* @__PURE__ */ new Set();
     const sessions = new Set([...held.claims.values()].map((c) => c.sid));
     if (held.owner) sessions.add(held.owner.sid);
@@ -116698,8 +116698,8 @@ var TmuxSourceAuthority = class {
   // [LAW:effects-at-boundaries] Retrying an uncertain split is an effect.
   // Its permission comes from this exact invocation, freshly checked apart
   // from any earlier genuine claims still held for the source.
-  async verifies(source, claim) {
-    const key = paneKey(source);
+  async verifies(source2, claim) {
+    const key = paneKey(source2);
     const held = this.held.get(key);
     if (!held?.physical || held.owner?.sid !== claim.sid) return false;
     const physical = held.physical;
@@ -116708,13 +116708,13 @@ var TmuxSourceAuthority = class {
     });
     return held.version === version && held.physical === physical && proof.kind === "confirmed" && proof.sid === claim.sid;
   }
-  report(source, sid, parentPid, configDir) {
+  report(source2, sid, parentPid, configDir) {
     if (this.closed) return Promise.resolve();
-    const key = paneKey(source);
+    const key = paneKey(source2);
     let held = this.held.get(key);
     if (!held) {
       held = {
-        source,
+        source: source2,
         claims: /* @__PURE__ */ new Map(),
         watches: /* @__PURE__ */ new Map(),
         physical: null,
@@ -116725,7 +116725,7 @@ var TmuxSourceAuthority = class {
         reason: null
       };
       this.held.set(key, held);
-      this.locate(held, this.views.get(source.socket) ?? null);
+      this.locate(held, this.views.get(source2.socket) ?? null);
     }
     const claim = { sid, parentPid, configDir };
     const id2 = claimKey(claim);
@@ -116854,8 +116854,8 @@ var TmuxSourceAuthority = class {
       this.deps.confirmed(held.source, null);
     }
   }
-  release(source) {
-    const key = paneKey(source);
+  release(source2) {
+    const key = paneKey(source2);
     const held = this.held.get(key);
     if (!held) return;
     this.held.delete(key);
@@ -117013,7 +117013,7 @@ function bindingRestorePlan(prior, listKeys, socket) {
 }
 function validFormats(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) && Object.entries(value).every(
-    ([index, text6]) => /^[0-4]$/.test(index) && typeof text6 === "string"
+    ([index, text7]) => /^[0-4]$/.test(index) && typeof text7 === "string"
   );
 }
 function priorLayout(raw) {
@@ -117381,6 +117381,85 @@ init_globals();
 // src/bar-window/availability.ts
 init_globals();
 
+// src/bar-window/panel-protocol.ts
+init_globals();
+
+// src/bar-window/window-schema.ts
+init_globals();
+var text6 = { type: "string" };
+var bool = { type: "boolean" };
+var real = { type: "float64" };
+var integer2 = { ...real, metadata: { integer: true } };
+var ref = (name) => ({ ref: name });
+var list3 = (elements) => ({ elements });
+var empty2 = { properties: {} };
+var viewer = { pid: integer2, tty: text6 };
+var source = { generation: text6, attachment: text6, session: text6 };
+var windowRecords = {
+  Client: { properties: viewer },
+  Cell: { properties: { row: integer2, run: integer2 } },
+  Run: {
+    properties: { text: text6, clickable: bool },
+    optionalProperties: {
+      fg: text6,
+      bg: text6,
+      attrs: list3(text6),
+      underline: { enum: ["single", "double", "curly", "dotted", "dashed"] },
+      underlineColor: text6,
+      action: text6
+    }
+  },
+  Row: { properties: { runs: list3(ref("Run")) } },
+  Frame: { properties: { revision: integer2, rows: list3(ref("Row")) } },
+  Metrics: { properties: { height: real, width: real } },
+  Clients: { properties: { clients: list3(ref("Client")) } },
+  Layout: {
+    properties: { placement: { enum: ["hidden", "docked", "inset"] } },
+    optionalProperties: {
+      ...viewer,
+      column: integer2,
+      row: integer2,
+      width: integer2,
+      height: integer2
+    }
+  },
+  Owned: empty2,
+  Ready: empty2,
+  Hidden: { properties: { reason: text6 } },
+  Unavailable: { properties: { reason: text6 } },
+  Availability: {
+    properties: {
+      ...viewer,
+      state: {
+        enum: ["locating", "remeasuring", "hidden", "unavailable", "visible"]
+      }
+    },
+    optionalProperties: { reason: text6, columns: integer2, rows: integer2 }
+  },
+  Presented: { properties: { revision: integer2 } },
+  Hover: {
+    properties: { revision: integer2, at: { ref: "Cell", nullable: true } }
+  },
+  Press: {
+    properties: {
+      revision: integer2,
+      at: ref("Cell"),
+      button: integer2,
+      ctrl: bool,
+      alt: bool,
+      shift: bool
+    }
+  },
+  AttachedPress: { properties: { ...source, press: ref("Press") } },
+  AttachedHover: { properties: { ...source, hover: ref("Hover") } },
+  AttachedPresented: { properties: { ...source, presented: ref("Presented") } },
+  AttachPanel: { properties: source },
+  DetachPanel: { properties: source },
+  ContentHeight: { properties: { ...source, rows: integer2 } },
+  EngineReady: { properties: { generation: text6 } },
+  RendererLine: { properties: { line: text6 } }
+};
+
 // src/bar-window/presentation.ts
 var object2 = (item2) => item2 !== null && typeof item2 === "object" && !Array.isArray(item2);
 function readMessage(line) {
@@ -117723,16 +117802,16 @@ var DeclaredSurfaces = class {
   closed = false;
   // The host's view of a source's socket, when it is a view of the source's
   // own server.
-  current(source) {
-    const seen = sighting(this.views.get(source.socket), source);
+  current(source2) {
+    const seen = sighting(this.views.get(source2.socket), source2);
     return seen.kind === "current" ? seen.view : void 0;
   }
-  physical(source) {
-    const key = paneKey(source);
+  physical(source2) {
+    const key = paneKey(source2);
     const held = this.sources.get(key);
     if (held) return held;
     const state = {
-      source,
+      source: source2,
       session: null,
       clients: /* @__PURE__ */ new Set(),
       busy: false,
@@ -117744,9 +117823,9 @@ var DeclaredSurfaces = class {
     this.sources.set(key, state);
     return state;
   }
-  confirmed(source, session) {
+  confirmed(source2, session) {
     if (this.closed) return;
-    const state = this.physical(source);
+    const state = this.physical(source2);
     if (session !== state.session && "allowOpen" in state.slot)
       state.slot.allowOpen = true;
     state.session = session;
@@ -117754,19 +117833,19 @@ var DeclaredSurfaces = class {
     this.reconcile(state);
     this.reported();
   }
-  retryOnReport(source, session, verify) {
-    const state = this.sources.get(paneKey(source));
-    if (!state || !this.current(source) || state.session !== session || paneChoice(this.lanes[session]) !== "pane" || state.busy || !("allowOpen" in state.slot))
+  retryOnReport(source2, session, verify) {
+    const state = this.sources.get(paneKey(source2));
+    if (!state || !this.current(source2) || state.session !== session || paneChoice(this.lanes[session]) !== "pane" || state.busy || !("allowOpen" in state.slot))
       return;
     const retry = state.slot.allowOpen;
     if (typeof retry === "boolean" || this.deps.clock.monotonic() < retry.retryAfter)
       return;
     retry.retryAfter = Infinity;
     this.deps.clock.detach(
-      `verify split retry for ${source.pane}`,
+      `verify split retry for ${source2.pane}`,
       async () => {
         try {
-          if (await verify() && !this.closed && this.sources.get(paneKey(source)) === state && state.session === session && paneChoice(this.lanes[session]) === "pane" && "allowOpen" in state.slot && state.slot.allowOpen === retry) {
+          if (await verify() && !this.closed && this.sources.get(paneKey(source2)) === state && state.session === session && paneChoice(this.lanes[session]) === "pane" && "allowOpen" in state.slot && state.slot.allowOpen === retry) {
             state.slot.allowOpen = true;
             if (state.slot.kind === "missing")
               state.slot = { kind: "discover", allowOpen: true };
@@ -117848,13 +117927,13 @@ var DeclaredSurfaces = class {
       return () => {
       };
     }
-    const source = {
+    const source2 = {
       socket: hello.socket,
       server: hello.serverPid,
       pane: hello.source,
       truecolor: null
     };
-    const seen = sighting(this.views.get(hello.socket), source);
+    const seen = sighting(this.views.get(hello.socket), source2);
     if (seen.kind === "replaced") {
       stream.refused(SERVER_REPLACED);
       return () => {
@@ -117866,7 +117945,7 @@ var DeclaredSurfaces = class {
       return () => {
       };
     }
-    const s = this.physical(source);
+    const s = this.physical(source2);
     const client = {
       hello,
       stream,
@@ -117877,7 +117956,7 @@ var DeclaredSurfaces = class {
       frame: null
     };
     s.clients.add(client);
-    client.release = this.deps.interest(source);
+    client.release = this.deps.interest(source2);
     for (const other of [...s.clients]) {
       if (other !== client && other.hello.instance === hello.instance && other.hello.drawing === hello.drawing && other.hello.followerPid === hello.followerPid) {
         this.remove(s, other);
@@ -118168,7 +118247,7 @@ function authorizeRun(signer, pending2, captures) {
 // src/daemon/foundations/frame-publication.ts
 init_globals();
 function publishingFrames(signer) {
-  return (wire, source) => {
+  return (wire, source2) => {
     const frame2 = parseFrame(wire);
     return {
       ...frame2,
@@ -118177,7 +118256,7 @@ function publishingFrames(signer) {
         runs: row.runs.map(({ link, ...run2 }) => {
           if (link === void 0) return run2;
           const href = publishedHref(link, signer.sign);
-          const issuer = typeof link !== "string" && link.kind !== "href" ? source : void 0;
+          const issuer = typeof link !== "string" && link.kind !== "href" ? source2 : void 0;
           const published = (url) => isBarLink(url) ? signer.signLink(url, issuer) : url;
           return {
             ...run2,
@@ -118237,7 +118316,7 @@ var UndoLog = class {
 };
 
 // src/daemon/file-rewrites.ts
-var writeConfigFile = (file, text6, mode) => text6 === null ? fs_default.rmSync(resolvedTarget(file), { force: true }) : writeAtomic(file, text6, mode);
+var writeConfigFile = (file, text7, mode) => text7 === null ? fs_default.rmSync(resolvedTarget(file), { force: true }) : writeAtomic(file, text7, mode);
 function setAside(file) {
   const from = resolvedTarget(file);
   const to2 = `${from}.unread-${randomUUID()}`;
@@ -118298,20 +118377,20 @@ function presence(path36) {
 
 // src/daemon/state-file.ts
 init_globals();
-function writeBase(observed2, empty2) {
+function writeBase(observed2, empty3) {
   const { result } = observed2;
   return {
-    current: readOrEmpty(result, empty2),
+    current: readOrEmpty(result, empty3),
     setAside: result.kind === "ok" ? null : result
   };
 }
 var textOf2 = (value) => `${JSON.stringify(value, null, 2)}
 `;
-function stateFile(file, empty2, parse3, readText = readTextIfPresent) {
+function stateFile(file, empty3, parse3, readText = readTextIfPresent) {
   const observe2 = () => {
-    let text6;
+    let text7;
     try {
-      text6 = readText(file);
+      text7 = readText(file);
     } catch (e) {
       const result = {
         kind: "failed",
@@ -118321,14 +118400,14 @@ function stateFile(file, empty2, parse3, readText = readTextIfPresent) {
       return { result, file, text: null };
     }
     return {
-      result: text6 === null ? ok(empty2) : documentAt(file, text6, parse3),
+      result: text7 === null ? ok(empty3) : documentAt(file, text7, parse3),
       file,
-      text: text6
+      text: text7
     };
   };
   const plan = (next3) => {
     const observed2 = observe2();
-    const { current, setAside: setAside2 } = writeBase(observed2, empty2);
+    const { current, setAside: setAside2 } = writeBase(observed2, empty3);
     const value = next3(current);
     const write = setAside2 !== null || value !== current ? {
       setAside: setAside2,
@@ -118349,8 +118428,8 @@ function stateFile(file, empty2, parse3, readText = readTextIfPresent) {
     plan
   };
 }
-function documentAt(file, text6, parse3) {
-  const parsed2 = documentOf(text6, parse3);
+function documentAt(file, text7, parse3) {
+  const parsed2 = documentOf(text7, parse3);
   return parsed2.kind === "ok" ? parsed2 : { kind: "failed", reason: `${file} ${parsed2.reason}`, file };
 }
 
@@ -118510,7 +118589,7 @@ function performChanges(changes, book, files, write) {
       );
   }
   try {
-    for (const { target, changes: list3 } of changes) {
+    for (const { target, changes: list4 } of changes) {
       const named3 = landsIn(target, files);
       if (named3.kind === "refused") return refused(named3.reason);
       const file = resolvedTarget(named3.file);
@@ -118520,7 +118599,7 @@ function performChanges(changes, book, files, write) {
       const was = prior === void 0 ? files.readText(file) : prior.was;
       const applied3 = applyChanges(
         prior === void 0 ? was : prior.will,
-        list3,
+        list4,
         JSON5_DIALECT
       );
       if (applied3.kind === "incomplete")
@@ -118600,14 +118679,14 @@ function excludeRewrite(file, rewrites, readText, entryOf4) {
   const exclude = resolvedTarget(at.value);
   const prior = rewrites.get(entryOf4(exclude));
   const was = prior === void 0 ? readText(exclude) : prior.was;
-  const text6 = prior === void 0 ? was ?? "" : prior.will ?? "";
+  const text7 = prior === void 0 ? was ?? "" : prior.will ?? "";
   const entry = `/${import_node_path22.default.relative(root, file).split(import_node_path22.default.sep).join("/").replace(/[\\*?[]/g, "\\$&")}`;
-  if (text6.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT;
-  const lead = text6 === "" || text6.endsWith("\n") ? "" : "\n";
+  if (text7.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT;
+  const lead = text7 === "" || text7.endsWith("\n") ? "" : "\n";
   return ok({
     file: prior?.file ?? exclude,
     was,
-    will: `${text6}${lead}${entry}
+    will: `${text7}${lead}${entry}
 `
   });
 }
@@ -119099,9 +119178,9 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
   };
   const notTaken = (what, failure2) => {
-    const text6 = `renderer ${name}'s ${what} could not be taken: ${failure2.detail}`;
-    log("error", text6);
-    world.unheard(text6);
+    const text7 = `renderer ${name}'s ${what} could not be taken: ${failure2.detail}`;
+    log("error", text7);
+    world.unheard(text7);
   };
   const recordTaken = (what, operation) => {
     try {
@@ -119507,8 +119586,8 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     },
     // Each failed `due` is its own turn's line: the run is said once, on
     // every bar.
-    said: (text6) => world.unheard(text6),
-    log: (text6) => log("info", text6)
+    said: (text7) => world.unheard(text7),
+    log: (text7) => log("info", text7)
   });
   return {
     name,
@@ -119777,10 +119856,10 @@ var DirFile = class {
       dropped2.push(...gave);
       if (value !== null) sessions.set(id2, value);
     }
-    const empty2 = listed.sessions.length + listed.dropped.length === 0;
+    const empty3 = listed.sessions.length + listed.dropped.length === 0;
     return {
       sessions,
-      found: empty2 ? { kind: "absent" } : { kind: "read", dropped: dropped2 }
+      found: empty3 ? { kind: "absent" } : { kind: "read", dropped: dropped2 }
     };
   }
   // [LAW:single-enforcer] The read of one session's file of this store: its
@@ -119792,16 +119871,16 @@ var DirFile = class {
       this.unread.set(session, file);
       return { value: null, dropped: [{ session, part: null, why }] };
     };
-    let text6;
+    let text7;
     try {
-      text6 = readTextIfPresent(file);
+      text7 = readTextIfPresent(file);
     } catch (e) {
       return refused2(
         `${this.kind.file} could not be read: ${asError(e).message}`
       );
     }
-    if (text6 === null) return { value: null, dropped: [] };
-    const entry = documentOf(text6, this.kind.parse);
+    if (text7 === null) return { value: null, dropped: [] };
+    const entry = documentOf(text7, this.kind.parse);
     if (entry.kind === "failed")
       return refused2(`${this.kind.file} ${entry.reason}`);
     return {
@@ -119898,19 +119977,19 @@ function ephemeralSessionConfigs() {
     fileOf: (session) => `(kept nowhere: ${session})`,
     watchOf: () => null,
     read: (session) => texts.get(session) ?? null,
-    write: (session, text6) => void (text6 === null ? texts.delete(session) : texts.set(session, text6)),
+    write: (session, text7) => void (text7 === null ? texts.delete(session) : texts.set(session, text7)),
     evicted: () => {
     }
   };
 }
 var sessionConfigFileOf = (root, session) => import_node_path24.default.join(sessionDirOf(root, session), SESSION_FILES.config);
-function putSessionConfig(file, text6) {
+function putSessionConfig(file, text7) {
   const target = resolvedTarget(file);
-  if (text6 === null) {
+  if (text7 === null) {
     fs_default.rmSync(target, { force: true });
     return;
   }
-  publishByRename(target, text6, filePermissions(target) ?? 384);
+  publishByRename(target, text7, filePermissions(target) ?? 384);
 }
 function sessionConfigFiles(dirs) {
   const fileOf2 = (session) => sessionConfigFileOf(dirs.root, session);
@@ -119918,18 +119997,18 @@ function sessionConfigFiles(dirs) {
     fileOf: fileOf2,
     watchOf: (session) => watchTargetsOf({ named: [fileOf2(session)], whole: [] }),
     read: (session) => readTextIfPresent(fileOf2(session)),
-    write: (session, text6) => {
-      if (text6 !== null) {
+    write: (session, text7) => {
+      if (text7 !== null) {
         const holding = dirs.hold([session]).get(session);
         if (holding === void 0 || !dirs.make(session, holding))
           throw new Error(`the session is past the bound on how many are kept`);
       }
-      putSessionConfig(fileOf2(session), text6);
+      putSessionConfig(fileOf2(session), text7);
     },
     evicted: (listener) => dirs.evicted(listener)
   };
 }
-var digestOf2 = (text6) => text6 === null ? null : sha256Text(text6);
+var digestOf2 = (text7) => text7 === null ? null : sha256Text(text7);
 var SessionConfigs = class {
   constructor(storage, watchers, changed, log, told) {
     this.storage = storage;
@@ -119968,15 +120047,15 @@ var SessionConfigs = class {
   // within the poll's period. A file that cannot be read stands on every bar
   // and is handed as none.
   handed(session) {
-    const text6 = this.read(session).value;
-    this.held.set(session, digestOf2(text6));
+    const text7 = this.read(session).value;
+    this.held.set(session, digestOf2(text7));
     const spec = this.storage.watchOf(session);
     if (spec !== null && !this.watches.has(session))
       this.watches.set(
         session,
         this.hear(spec, () => this.reread(session))
       );
-    return text6;
+    return text7;
   }
   // The renderer let go of the session: its file is no longer heard.
   released(session) {
@@ -119993,9 +120072,9 @@ var SessionConfigs = class {
   // wrote from: its bar then shows what the file holds and never a setting
   // no file does.
   take({ key, value, was }) {
-    const text6 = this.landed(key, was, value);
-    this.held.set(key, digestOf2(text6));
-    if (text6 !== value) this.changed(key, text6);
+    const text7 = this.landed(key, was, value);
+    this.held.set(key, digestOf2(text7));
+    if (text7 !== value) this.changed(key, text7);
   }
   // [LAW:one-type-per-behavior] The session's layer as its file stands, read
   // as every session store's is: a file that cannot be read is held as none,
@@ -120016,8 +120095,8 @@ var SessionConfigs = class {
   }
   // The session's layer written whole, as a continued session's copy is. A
   // file that refuses stands on every bar by its own name.
-  put(session, text6) {
-    this.wrote(session, text6);
+  put(session, text7) {
+    this.wrote(session, text7);
   }
   // [LAW:dataflow-not-control-flow] The daemon's close: what is heard stops,
   // and a session handed after it is heard by nothing. Whether a write is
@@ -120032,13 +120111,13 @@ var SessionConfigs = class {
   landed(key, was, value) {
     const disk = this.read(key);
     if (standingOf(disk) === "unreadable") return was;
-    const text6 = sessionConfigLanded(disk.value, was, value);
-    return text6 === disk.value || this.wrote(key, text6) ? text6 : was;
+    const text7 = sessionConfigLanded(disk.value, was, value);
+    return text7 === disk.value || this.wrote(key, text7) ? text7 : was;
   }
   // Whether the file took the text.
-  wrote(session, text6) {
+  wrote(session, text7) {
     try {
-      this.storage.write(session, text6);
+      this.storage.write(session, text7);
       this.reached(session);
       return true;
     } catch (e) {
@@ -120107,7 +120186,7 @@ var SessionStores = class {
     this.configs = new SessionConfigs(
       storage.config,
       hearing.watchers,
-      (session, text6) => this.holdOf(session).holder.inputs.configured(session, text6),
+      (session, text7) => this.holdOf(session).holder.inputs.configured(session, text7),
       hearing.log,
       hearing.told
     );
@@ -120311,13 +120390,13 @@ var RendererStores = class {
           this.put(write);
           return;
         }
-        const text6 = `renderer ${this.name}'s ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal2.why}`;
+        const text7 = `renderer ${this.name}'s ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal2.why}`;
         switch (refusal2.said) {
           case "log":
-            this.hearing.log(refusal2.level, text6);
+            this.hearing.log(refusal2.level, text7);
             return;
           case "bar":
-            this.hearing.lost(text6);
+            this.hearing.lost(text7);
             return;
         }
       })
@@ -120432,9 +120511,9 @@ function contextProblem(request2) {
     return `${malformedTmuxError(malformed.sent)}; record from a session whose $TMUX names its server`;
   return refused2.length > 0 ? "the client supplied unparsed hints; record with a supported statusline client" : null;
 }
-function configTextProblem(text6) {
+function configTextProblem(text7) {
   try {
-    const actions = entryOf3(parseDocument(text6), "actions")?.value;
+    const actions = entryOf3(parseDocument(text7), "actions")?.value;
     if (actions?.kind !== "object") return null;
     for (const { value } of actions.entries) {
       const env2 = entryOf3(value, "env")?.value;
@@ -120447,14 +120526,14 @@ function configTextProblem(text6) {
   }
 }
 function configChangeProblem(change) {
-  for (const text6 of textsOf(change)) {
-    const problem = configTextProblem(placedAt(change.at, text6));
+  for (const text7 of textsOf(change)) {
+    const problem = configTextProblem(placedAt(change.at, text7));
     if (problem !== null) return problem;
   }
   return null;
 }
-var placedAt = (at, text6) => at.reduceRight((inner, key) => `{${JSON.stringify(key)}: ${inner}
-}`, text6);
+var placedAt = (at, text7) => at.reduceRight((inner, key) => `{${JSON.stringify(key)}: ${inner}
+}`, text7);
 function configProblem({ chain, plugins: plugins2 }) {
   for (const { content, listed } of chain) {
     if (content.kind === "text") {
@@ -120599,8 +120678,8 @@ function storedProblem({
   const editProblem = (open2) => {
     if (!open2.writes.every(({ key, value }) => known(key, value)))
       return UNKNOWN_SESSION_STATE;
-    for (const { text: text6 } of open2.files) {
-      const problem = text6 === null ? null : configTextProblem(text6);
+    for (const { text: text7 } of open2.files) {
+      const problem = text7 === null ? null : configTextProblem(text7);
       if (problem !== null) return problem;
     }
     return configProblem(open2.base) ?? historyProblem(open2.history) ?? visitsProblem(open2.navigation);
@@ -121038,8 +121117,8 @@ function listFolders(root) {
     const folders = [];
     const files = [];
     for (const entry of entries2) {
-      const list3 = entry.isDirectory() || isDirectoryLink(root, entry) ? folders : files;
-      list3.push(entry.name);
+      const list4 = entry.isDirectory() || isDirectoryLink(root, entry) ? folders : files;
+      list4.push(entry.name);
     }
     return { folders, files };
   } catch (e) {
@@ -121219,8 +121298,8 @@ function configCollisionNotice(locations2) {
 }
 
 // src/daemon/config-discovery/discover.ts
-function readShared(world, source = diskFiles) {
-  const files = discoveryFiles(source);
+function readShared(world, source2 = diskFiles) {
+  const files = discoveryFiles(source2);
   const included = /* @__PURE__ */ new Map();
   const book = repoConfigs(world.stateDir, files.stateText);
   let answers;
@@ -121231,11 +121310,11 @@ function readShared(world, source = diskFiles) {
     files,
     // The same bytes can name different physical files relative to their
     // layers. Parse the reference names once and resolve them at each layer.
-    references: (text6) => {
-      const held = included.get(text6);
+    references: (text7) => {
+      const held = included.get(text7);
       if (held !== void 0) return held;
-      const names = pluginRefs(text6);
-      included.set(text6, names);
+      const names = pluginRefs(text7);
+      included.set(text7, names);
       return names;
     }
   };
@@ -121314,15 +121393,15 @@ function layerOf(role, file, content, home, batch = {
     path: file,
     content,
     listed: Object.fromEntries(
-      refs.map((ref) => [
-        ref,
-        readDefinition(listedPath(ref, file, home), scopeOf2(role), batch.files)
+      refs.map((ref2) => [
+        ref2,
+        readDefinition(listedPath(ref2, file, home), scopeOf2(role), batch.files)
       ])
     )
   };
 }
-function pluginRefs(text6) {
-  const syntax = parseJson5Syntax(text6);
+function pluginRefs(text7) {
+  const syntax = parseJson5Syntax(text7);
   if (syntax.kind === "invalid") return [];
   const json2 = syntax.value;
   return typeof json2 === "object" && json2 !== null && "plugins" in json2 ? pluginList(json2.plugins) ?? [] : [];
@@ -121444,10 +121523,10 @@ var ConfigText = class {
         }
         this.bytes -= held.bytes;
       }
-      const text6 = opened2.text();
-      const bytes = text6.length * 2;
+      const text7 = opened2.text();
+      const bytes = text7.length * 2;
       if (bytes <= MAX_BYTES && polledEntryOf(opened2.stat()) === entry) {
-        this.held.set(key, { entry, text: text6, bytes });
+        this.held.set(key, { entry, text: text7, bytes });
         this.bytes += bytes;
         for (const [oldest, entry2] of this.held) {
           if (this.held.size <= MAX_ENTRIES4 && this.bytes <= MAX_BYTES) break;
@@ -121455,7 +121534,7 @@ var ConfigText = class {
           this.bytes -= entry2.bytes;
         }
       }
-      return { entry, text: text6 };
+      return { entry, text: text7 };
     });
   }
   clear() {
@@ -121733,9 +121812,9 @@ var ConfigDiscovery = class {
       ...this.deps.files?.(),
       stateText: (file) => {
         const target = resolvedTarget(file);
-        const text6 = readTextIfPresent(target, readText);
-        if (text6 === null) observed2.set(target, absentPolledEntry);
-        return text6;
+        const text7 = readTextIfPresent(target, readText);
+        if (text7 === null) observed2.set(target, absentPolledEntry);
+        return text7;
       }
     });
     return {
@@ -121872,12 +121951,12 @@ function checkoutObservations(files, clock) {
   const stat3 = observed(files.stat, clock);
   const lstat2 = observed(files.lstat, clock);
   const realpath2 = observed(files.realpath, clock, retainMetadata);
-  const text6 = observed(files.text, clock, retainMetadata);
+  const text7 = observed(files.text, clock, retainMetadata);
   const held = {
     stat: stat3.held,
     lstat: lstat2.held,
     realpath: realpath2.held,
-    text: text6.held
+    text: text7.held
   };
   return {
     location: (dir) => checkoutLocation(dir, held),
@@ -121888,7 +121967,7 @@ function checkoutObservations(files, clock) {
         stat: stat3.fresh(),
         lstat: lstat2.fresh(),
         realpath: realpath2.fresh(),
-        text: text6.fresh()
+        text: text7.fresh()
       };
       return {
         checkout: (dir) => checkoutOf(dir, fresh),
@@ -121936,23 +122015,23 @@ function createDaemon(inputs) {
   const launchPipes = new RecurringEvents(
     clock,
     "launch-pipes",
-    (text6) => text6,
-    (text6, more, at) => joinedEvent(null, `${text6}${recurrence(more)}`, at),
+    (text7) => text7,
+    (text7, more, at) => joinedEvent(null, `${text7}${recurrence(more)}`, at),
     restateOnceBuilt
   );
   const storeLoads = new RecurringEvents(
     clock,
     "store-load",
     ({ file }) => file,
-    ({ text: text6 }, more, at) => joinedEvent(null, `${text6}${recurrence(more)}`, at),
+    ({ text: text7 }, more, at) => joinedEvent(null, `${text7}${recurrence(more)}`, at),
     restateOnceBuilt
   );
   const unclassified = new RecurringEvents(
     clock,
     "unclassified",
     ({ about }) => about,
-    ({ text: text6 }, more, at) => environmentOutput(
-      joinedEvent(null, `${text6}${recurrence(more)}`, at),
+    ({ text: text7 }, more, at) => environmentOutput(
+      joinedEvent(null, `${text7}${recurrence(more)}`, at),
       true
     ),
     restateOnceBuilt
@@ -121962,9 +122041,9 @@ function createDaemon(inputs) {
     "saturated",
     () => "saturated",
     (reading, more, at) => {
-      const text6 = saturatedText(reading, more);
-      log("warn", text6);
-      return joinedEvent(null, text6, at);
+      const text7 = saturatedText(reading, more);
+      log("warn", text7);
+      return joinedEvent(null, text7, at);
     },
     restateOnceBuilt
   );
@@ -121973,13 +122052,13 @@ function createDaemon(inputs) {
   const storeReported = (reports) => {
     for (const report2 of reports) {
       const { file, found: found3 } = report2;
-      const text6 = reportText(report2);
-      log(text6 === null ? "info" : "warn", reportLine(report2));
-      if (text6 === null) continue;
+      const text7 = reportText(report2);
+      log(text7 === null ? "info" : "warn", reportLine(report2));
+      if (text7 === null) continue;
       if (found3.kind === "refused") {
-        unsaved.set(file, { kind: "store-unsaved", file, message: text6 });
+        unsaved.set(file, { kind: "store-unsaved", file, message: text7 });
         restateOnceBuilt();
-      } else storeLoads.occur({ file, text: text6 });
+      } else storeLoads.occur({ file, text: text7 });
     }
   };
   const storeStanding = ({
@@ -122228,15 +122307,15 @@ function createDaemon(inputs) {
     },
     host: { bundle: bundle.path, node: bundle.node, socket: paths2.socket },
     edge: inputs.barPaneEdge(launcher),
-    inPane: (source, act) => acts.inPaneTurn(source, act),
-    interest: (source) => {
-      physical.set(source, (physical.get(source) ?? 0) + 1);
-      reconcileTmux(source.socket);
+    inPane: (source2, act) => acts.inPaneTurn(source2, act),
+    interest: (source2) => {
+      physical.set(source2, (physical.get(source2) ?? 0) + 1);
+      reconcileTmux(source2.socket);
       return () => {
-        const count = physical.get(source);
+        const count = physical.get(source2);
         if (count === void 0) return;
-        if (count === 1) physical.delete(source);
-        else physical.set(source, count - 1);
+        if (count === 1) physical.delete(source2);
+        else physical.set(source2, count - 1);
         reconcileTmux();
       };
     },
@@ -122248,15 +122327,15 @@ function createDaemon(inputs) {
   });
   const authority = new TmuxSourceAuthority({
     ...inputs.tmuxSourceEdges(launcher, watcherRegistry),
-    confirmed: (source, session) => {
-      const key = paneKey(source);
+    confirmed: (source2, session) => {
+      const key = paneKey(source2);
       for (const [sid, previous2] of confirmedLocations) {
         if (sid !== session && paneKey(previous2) === key)
           confirmedLocations.delete(sid);
       }
       const moved2 = session && confirmedLocations.get(session);
-      if (session) confirmedLocations.set(session, source);
-      declaredSurfaces.confirmed(source, session);
+      if (session) confirmedLocations.set(session, source2);
+      declaredSurfaces.confirmed(source2, session);
       if (moved2 && paneKey(moved2) !== key) authority.release(moved2);
     },
     log
@@ -122433,7 +122512,7 @@ function createDaemon(inputs) {
       for (const [id2, values2] of Object.entries(subscription2.sources)) {
         if (nameOf4(id2) !== name) continue;
         sources[id2] = values2.filter(
-          (source) => source.kind !== "plugin" || subscription2.managedFolders.has(source.folder)
+          (source2) => source2.kind !== "plugin" || subscription2.managedFolders.has(source2.folder)
         );
       }
       for (const [id2, values2] of Object.entries(subscription2.lanes))
@@ -122459,9 +122538,9 @@ function createDaemon(inputs) {
       log,
       // [LAW:single-enforcer] Said on every bar as a store's dropped load is,
       // with the log line beside it.
-      lost: (text6) => {
-        log("warn", text6);
-        storeLoads.occur({ file: `renderer ${name}'s writes`, text: text6 });
+      lost: (text7) => {
+        log("warn", text7);
+        storeLoads.occur({ file: `renderer ${name}'s writes`, text: text7 });
       },
       // Called only as a session is handed, which is after the collector is
       // built: nothing is handed before a renderer serves.
@@ -122566,24 +122645,24 @@ function createDaemon(inputs) {
         closing: cancelling,
         acknowledgeDisplayed,
         reported: storeReported,
-        unheard: (text6, fromEnvironment) => {
+        unheard: (text7, fromEnvironment) => {
           const prior = actFailed.event();
           actFailed.hold(
             environmentOutput(
-              joinedEvent(prior, text6, instant()),
+              joinedEvent(prior, text7, instant()),
               fromEnvironment === true || prior !== null && !prior.answered && isEnvironmentOutput(prior)
             )
           );
           restateFaults();
         },
-        unclassified: (about, text6) => unclassified.occur({ about, text: text6 })
+        unclassified: (about, text7) => unclassified.occur({ about, text: text7 })
       }
     );
     stores.connect({
-      configured: (session, text6) => void renderer.deliver(
+      configured: (session, text7) => void renderer.deliver(
         () => ({
           kind: "event",
-          event: { kind: "session-config", session, text: text6 }
+          event: { kind: "session-config", session, text: text7 }
         }),
         [["why", "session-config"]]
       ),
@@ -124076,13 +124155,13 @@ var ObserverServer = class {
   expected;
   hook;
   namedSlots = false;
-  async run(args, source) {
+  async run(args, source2) {
     const result = await runTmuxAtSocket(
       this.launcher,
       this.socket,
       "frames.visibility",
       ["-N", ...args],
-      source
+      source2
     );
     if (result.kind !== "ok") throw new Error(result.reason);
     return result.stdout;
@@ -124195,12 +124274,12 @@ var ObserverServer = class {
       let index = createHash("sha256").update(this.token + scope + name).digest().readUInt32BE(0) % 1e9 + 1e5;
       const keyAt = (n) => this.namedSlots ? this.prefix + "_" + n : String(n);
       while (indices.has(keyAt(index))) index++;
-      const ref = name + "[" + keyAt(index) + "]";
-      references.set(key, ref);
+      const ref2 = name + "[" + keyAt(index) + "]";
+      references.set(key, ref2);
       const install = command(
         ...installing,
         ...scopeArgs(scope),
-        ref,
+        ref2,
         this.hook
       );
       let authorized = this.current;
@@ -124292,9 +124371,9 @@ var ObserverServer = class {
       for (const [index, body] of indices) {
         const suffix = index.startsWith(this.prefix + "_") ? index.slice(this.prefix.length + 1) : index;
         if (body !== this.hook || !/^\d+$/.test(suffix)) continue;
-        const ref = name + "[" + index + "]", target = scope.startsWith("g") ? globalContext : scope;
+        const ref2 = name + "[" + index + "]", target = scope.startsWith("g") ? globalContext : scope;
         lines2.push(
-          "if-shell -F -t " + singleQuoted(target) + " '#{==:#{" + ref + "},#{" + this.expected + "}}' { " + command(...retiring, ...scopeArgs(scope), ref) + " }"
+          "if-shell -F -t " + singleQuoted(target) + " '#{==:#{" + ref2 + "},#{" + this.expected + "}}' { " + command(...retiring, ...scopeArgs(scope), ref2) + " }"
         );
       }
     }
@@ -124453,36 +124532,36 @@ var barPaneArgv = ({ pane, server }, instance) => [pane, String(server), instanc
 
 // src/daemon/legacy-bar-pane.ts
 init_globals();
-function matchesLegacyCommand(text6, expected) {
+function matchesLegacyCommand(text7, expected) {
   let offset = 0;
   for (const [index, wanted] of expected.entries()) {
-    if (index && text6[offset++] !== " ") return false;
-    const quote2 = text6[offset] === "'" || text6[offset] === '"' ? text6[offset++] : void 0;
+    if (index && text7[offset++] !== " ") return false;
+    const quote2 = text7[offset] === "'" || text7[offset] === '"' ? text7[offset++] : void 0;
     let actual = "";
-    while (offset < text6.length) {
-      const ch = text6[offset];
+    while (offset < text7.length) {
+      const ch = text7[offset];
       if (quote2 ? ch === quote2 : ch === " ") break;
       offset++;
       if (ch !== "\\") {
         actual += ch;
         continue;
       }
-      const escaped = text6[offset++];
+      const escaped = text7[offset++];
       if (escaped === void 0) return false;
       if (escaped === "t") actual += "	";
       else if (escaped === "n") actual += "\n";
       else if (escaped === "r") actual += "\r";
       else if (/[0-7]/.test(escaped)) {
-        const octal = escaped + text6.slice(offset, offset + 2);
+        const octal = escaped + text7.slice(offset, offset + 2);
         if (!/^[0-7]{3}$/.test(octal)) return false;
         actual += String.fromCharCode(parseInt(octal, 8));
         offset += 2;
       } else actual += escaped;
     }
-    if (quote2 && text6[offset++] !== quote2) return false;
+    if (quote2 && text7[offset++] !== quote2) return false;
     if (actual !== wanted) return false;
   }
-  return offset === text6.length;
+  return offset === text7.length;
 }
 async function legacyPeerOn(launcher, followerPid, socket) {
   if (process_default.platform !== "darwin" || followerPid === process_default.pid)
@@ -124530,19 +124609,19 @@ async function legacyPeerOn(launcher, followerPid, socket) {
 // src/daemon/lane-edge.ts
 var GATE = '"$CC_CANDYBAR_TMUX" -S "$CC_CANDYBAR_PANE_SOCKET" set-option -pt "$TMUX_PANE" remain-on-exit off && exec /bin/sh -c "$CC_CANDYBAR_PANE_EXEC"';
 var PRINTED_GATE = '/bin/sh -c "' + GATE.replace(/["$]/g, "\\$&") + '" ';
-function owner(source, host) {
-  return "candybar-pane-" + digestOf([source.socket, source.pane, source.server, host.socket]);
+function owner(source2, host) {
+  return "candybar-pane-" + digestOf([source2.socket, source2.pane, source2.server, host.socket]);
 }
 function productionBarPaneEdge(launcher) {
-  const run2 = async (source, commands) => {
-    const result = await runTmuxAsync(launcher, source, "lane.tmux", commands);
+  const run2 = async (source2, commands) => {
+    const result = await runTmuxAsync(launcher, source2, "lane.tmux", commands);
     if (result.kind !== "ok") throw new Error(result.reason);
     return result.stdout;
   };
   return {
-    async find(source, host) {
-      const marker2 = owner(source, host);
-      const text6 = await run2(source, [
+    async find(source2, host) {
+      const marker2 = owner(source2, host);
+      const text7 = await run2(source2, [
         [
           "list-panes",
           "-a",
@@ -124554,7 +124633,7 @@ function productionBarPaneEdge(launcher) {
       ]);
       const prefix2 = PRINTED_GATE + marker2 + " ";
       const found3 = /* @__PURE__ */ new Map();
-      const rows = text6.trimEnd();
+      const rows = text7.trimEnd();
       for (const line of rows === "" ? [] : rows.split("\n")) {
         const [drawing2, root, ...rest3] = line.split(" ");
         if (!drawing2 || !PANE_ID.test(drawing2))
@@ -124565,7 +124644,7 @@ function productionBarPaneEdge(launcher) {
             ...host.node,
             host.bundle,
             "bar-pane",
-            source.pane
+            source2.pane
           ]))
             continue;
           const pid2 = Number(root);
@@ -124586,7 +124665,7 @@ function productionBarPaneEdge(launcher) {
         throw new Error("multiple managed bar panes claim this source");
       return [...found3.values()][0] ?? null;
     },
-    async open(source, host, instance) {
+    async open(source2, host, instance) {
       if (!INSTANCE.test(instance))
         throw new Error("invalid bar pane instance");
       const binary = await tmuxExecutable(launcher, "lane.tmux");
@@ -124594,9 +124673,9 @@ function productionBarPaneEdge(launcher) {
         ...host.node,
         host.bundle,
         "bar-pane",
-        ...barPaneArgv(source, instance)
+        ...barPaneArgv(source2, instance)
       ];
-      const drawing2 = (await run2(source, [
+      const drawing2 = (await run2(source2, [
         [
           "split-window",
           "-d",
@@ -124604,7 +124683,7 @@ function productionBarPaneEdge(launcher) {
           "-l",
           "1",
           "-t",
-          source.pane,
+          source2.pane,
           "-P",
           "-F",
           "#{pane_id}",
@@ -124613,21 +124692,21 @@ function productionBarPaneEdge(launcher) {
           "-e",
           "CC_CANDYBAR_TMUX=" + binary,
           "-e",
-          "CC_CANDYBAR_PANE_SOCKET=" + source.socket,
+          "CC_CANDYBAR_PANE_SOCKET=" + source2.socket,
           "-e",
           "CC_CANDYBAR_PANE_EXEC=exec " + argv2.map(shellWord).join(" "),
           "/bin/sh",
           "-c",
           GATE,
-          owner(source, host),
+          owner(source2, host),
           instance
         ]
       ])).trim();
-      if (!PANE_ID.test(drawing2) || drawing2 === source.pane)
+      if (!PANE_ID.test(drawing2) || drawing2 === source2.pane)
         throw new Error("tmux split returned no distinct drawing pane ID");
       return { drawing: drawing2, instance };
     },
-    async retire(source, host, pane) {
+    async retire(source2, host, pane) {
       if (!PANE_ID.test(pane.drawing))
         throw new Error("invalid drawing pane ID");
       const legacy = "grant" in pane;
@@ -124637,11 +124716,11 @@ function productionBarPaneEdge(launcher) {
         throw new Error(
           "legacy pane daemon connection changed before retirement"
         );
-      const expected = legacy ? pane.command : PRINTED_GATE + owner(source, host) + " " + pane.instance;
+      const expected = legacy ? pane.command : PRINTED_GATE + owner(source2, host) + " " + pane.instance;
       const literal2 = expected.replaceAll("#", "##").replaceAll(",", "#,").replaceAll("}", "#}");
       const commandCheck = `#{==:#{pane_start_command},${literal2}}`;
       const physical = legacy ? `#{&&:#{==:#{pane_pid},${pane.pid}},${commandCheck}}` : commandCheck;
-      const result = await run2(source, [
+      const result = await run2(source2, [
         [
           "if-shell",
           "-F",
@@ -125341,16 +125420,16 @@ async function render3(size) {
     refused: null
   };
 }
-function copy(text6) {
+function copy(text7) {
   let writing;
   try {
-    writing = navigator.clipboard.writeText(text6);
+    writing = navigator.clipboard.writeText(text7);
   } catch (e) {
     writing = Promise.reject(e);
   }
   return writing.then(
     () => null,
-    (e) => `the browser did not copy (${e instanceof Error ? e.message : String(e)}); the text: ${text6}`
+    (e) => `the browser did not copy (${e instanceof Error ? e.message : String(e)}); the text: ${text7}`
   );
 }
 async function click(url, size) {
