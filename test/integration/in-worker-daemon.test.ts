@@ -278,7 +278,7 @@ describe("a daemon in this worker", () => {
       );
       // The session holds a context, so its world state reaches the renderer;
       // an unconfirmed write answers neither event.
-      (await pending()).settled(lostBecause("the client left"));
+      (await pending()).settled(lostBecause("the client left", true));
       pipe.destroy(new Error("fixture cannot read the inherited pipe"));
       await eventually(
         () => pipeEvent() !== null,
@@ -293,12 +293,12 @@ describe("a daemon in this worker", () => {
       // owed state after its hold. No other render confirms while we check it.
       const dropped = await pending();
       expect(indicatorOf(dropped.frame)).toBe("⚠ 2");
-      dropped.settled(lostBecause("the client left"));
+      dropped.settled(lostBecause("the client left", true));
       now += (DAEMON_EVENT_HOLD_S + 1) * 1000;
       const owed = await pending();
       expect(indicatorOf(owed.frame)).toBe("⚠ 2");
       expect(pipeEvent()?.answered).toBe(false);
-      owed.settled(lostBecause("the client left"));
+      owed.settled(lostBecause("the client left", true));
 
       expect(indicatorOf(await render(running, sid, projectDir))).toBe("⚠ 2");
       // Answered past its hold, no bar can show it: it leaves the facts.
@@ -308,7 +308,7 @@ describe("a daemon in this worker", () => {
       );
       const after = await pending();
       expect(indicatorOf(after.frame)).toBeNull();
-      after.settled(lostBecause("the client left"));
+      after.settled(lostBecause("the client left", true));
     } finally {
       pipe.destroy();
     }

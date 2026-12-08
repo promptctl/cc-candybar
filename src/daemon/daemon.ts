@@ -1,5 +1,6 @@
 // The daemon as a value: what it holds, built from its inputs, and its one close.
 
+import { Saturation, saturatedText, type Saturated } from "./saturation.js";
 import { SessionBook } from "./session-book.js";
 import type { ListedSessionFileStorage } from "./session-state-file.js";
 import type { DurableContext } from "../renderer-interface/request-context.js";
@@ -402,6 +403,21 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       ),
     restateOnceBuilt,
   );
+  // [LAW:no-silent-failure] A machine too busy for the bar to be answered in
+  // time, warned on every bar, which the renders that land in time carry. It
+  // is said in the log each time it is shown: one line for a stretch of
+  // renders, however many came late.
+  const saturated = new RecurringEvents<Saturated>(
+    clock,
+    "saturated",
+    () => "saturated",
+    (reading, more, at) => {
+      const text = saturatedText(reading, more);
+      log("warn", text);
+      return joinedEvent(null, text, at);
+    },
+    restateOnceBuilt,
+  );
   // A file nothing is saved to stands for as long as this daemon runs.
   const unsaved = new Map<string, StoreUnsavedWarning>();
   // [LAW:single-enforcer] A file whose last write failed stands until a write
@@ -482,6 +498,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           ...taskThrows.held(),
           ...storeLoads.held(),
           ...unclassified.held(),
+          ...saturated.held(),
         ],
       }),
     );
@@ -542,6 +559,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           break;
         case "unclassified":
           if (unclassified.answer(shownEvent.about, shownEvent.event))
+            changed = true;
+          break;
+        case "saturated":
+          if (saturated.answer(shownEvent.about, shownEvent.event))
             changed = true;
           break;
         default:
@@ -1307,6 +1328,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         to,
       ),
     stats,
+    saturation: new Saturation((reading) => saturated.occur(reading)),
     linkSigner,
     publishFrame,
     renderSightings,
@@ -1561,6 +1583,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             taskThrows,
             storeLoads,
             unclassified,
+            saturated,
           ])
             slot.dispose();
         },

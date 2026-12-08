@@ -16,6 +16,7 @@ import {
 } from "./statusline-answer.js";
 import type { Rendered } from "./stated-troubles.js";
 import { lostBecause, type Delivery } from "./foundations/delivery.js";
+import type { RenderTiming } from "./saturation.js";
 import { checkRenderRequest } from "./render-checkpoint.js";
 import type { EffectOutcome } from "../renderer-interface/interface.js";
 import { type CheckedRenderRequest } from "../renderer-interface/request-context.js";
@@ -81,6 +82,7 @@ import {
 } from "../config/lanes.js";
 import { instantAt, instantOf } from "../utils/instant.js";
 import {
+  arrivedPast,
   renderDeadlines,
   REQUEST_TIMEOUT_MS,
 } from "./foundations/request-deadline.js";
@@ -210,6 +212,14 @@ interface Fate {
   readonly clientLeft: () => boolean;
 }
 
+// [LAW:single-enforcer] What every render's end tells the daemon's stats and
+// its saturation judge of how it fared against its client's wait.
+function timed(parts: DaemonParts, timing: RenderTiming): void {
+  parts.stats.rendersArrivedLate += Number(timing.arrivedLate);
+  parts.stats.answersHungUpOn += Number(timing.hungUp);
+  parts.saturation.heard(timing);
+}
+
 // [LAW:single-enforcer] The one end of every render request: it is counted,
 // with its time, as it ends, and its event is judged once its reply's fate is
 // known, from the connection's flush (src/daemon/stated-troubles.ts). A
@@ -223,6 +233,8 @@ function endedRender(
   facts: RequestFacts,
   rendered: RenderRecord,
   took: number,
+  // Whether the request reached the daemon after its client's deadline.
+  arrivedLate: boolean,
 ): Reply {
   const { stats } = parts;
   const { reply } = rendered;
@@ -234,12 +246,18 @@ function endedRender(
     ...reply,
     settled: (delivery) => {
       reply.settled(delivery);
+      timed(parts, {
+        arrivedLate,
+        hungUp: !delivery.taken && delivery.hungUp,
+      });
       // [LAW:nothing-unseen] How its reply fared: whether the client was told
-      // TIMEOUT while the render ran on, whether it hung up, and whether it
-      // took the answer, with why not, which the other two may not explain.
+      // TIMEOUT while the render ran on, whether it hung up, whether its
+      // request reached the daemon after the client's deadline, and whether
+      // it took the answer, with why not, which the others may not explain.
       noteFacts(facts, {
         timedOut: fate.timedOut() ? "Y" : "N",
         clientLeft: fate.clientLeft() ? "Y" : "N",
+        arrivedLate: arrivedLate ? "Y" : "N",
         delivered: delivery.taken ? "Y" : "N",
         ...(delivery.taken ? {} : { undelivered: delivery.lost }),
       });
@@ -306,6 +324,8 @@ export async function refuseClosingReply(
     [],
     { reply, outcome: failure, clean: false, stated: null },
     elapsedMs(parts.clock, accepted.at),
+    // Its deadline was never read.
+    false,
   );
 }
 
@@ -692,7 +712,7 @@ export async function replyTo(
     // was queued, from the connection's accept, before it began: the
     // daemon's own delay and the client's sending of its frame both count,
     // so a round trip longer than `took` is time spent there.
-    const recorded = (rendered: RenderRecord): Reply => {
+    const recorded = (rendered: RenderRecord, arrivedLate: boolean): Reply => {
       noteFacts(facts, { queued: `${queuedMs}ms` });
       return endedRender(
         parts,
@@ -701,6 +721,7 @@ export async function replyTo(
         facts,
         rendered,
         elapsedMs(clock, t0),
+        arrivedLate,
       );
     };
     const failedDraw = (error: unknown, stated: Rendered["stated"]) => {
@@ -722,7 +743,8 @@ export async function replyTo(
       });
     } catch (error) {
       stats.requestsTotal++;
-      return recorded(failedDraw(error, null));
+      // A request the checkpoint threw on has no deadline read.
+      return recorded(failedDraw(error, null), false);
     }
     if ("need" in checked) {
       stats.environmentMisses++;
@@ -841,12 +863,20 @@ export async function replyTo(
         // answer answers its own throws, so one with no answer came before
         // the request's checkout was looked up, and states nothing.
         answered?.settled(
-          lostBecause(`its reply was never made: ${failureOf(error).message}`),
+          lostBecause(
+            `its reply was never made: ${failureOf(error).message}`,
+            false,
+          ),
         );
         return failedDraw(error, answered?.stated ?? null);
       }
     };
-    return recorded(await draw());
+    // [LAW:one-source-of-truth] A request is late by the deadline its
+    // client stated and the instant it arrived at, which its draw waits by.
+    return recorded(
+      await draw(),
+      checked.ok && arrivedPast(checked.req.deadline, started.getTime()),
+    );
   }
 
   if (req.kind === "click") {

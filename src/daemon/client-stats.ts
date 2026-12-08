@@ -184,6 +184,8 @@ export function formatStats(s: StatsSnapshot): string {
   lines.push(`  plain         ${s.requests.plain}`);
   lines.push(`  written       ${s.requests.written}`);
   lines.push(`  timedOut      ${s.requests.timedOut}`);
+  lines.push(`  arrivedLate   ${s.requests.arrivedLate}`);
+  lines.push(`  hungUpOn      ${s.requests.hungUpOn}`);
   lines.push(`  inFlight      ${s.requests.inFlight}`);
   lines.push(
     `  took          ${s.requests.took.count === 0 ? "-" : durationsText(s.requests.took)}`,

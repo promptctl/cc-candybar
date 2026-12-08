@@ -36,7 +36,8 @@ export type DaemonEventKind =
   | "launch-pipes"
   | "task-threw"
   | "store-load"
-  | "unclassified";
+  | "unclassified"
+  | "saturated";
 
 // [LAW:types-are-the-program] An event of the daemon's own, as its facts
 // carry it and a frame that showed it names it back to its owner: the kind

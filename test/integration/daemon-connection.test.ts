@@ -181,6 +181,20 @@ describe("a connection over a stream", () => {
     expect(daemon.stats.inFlight).toBe(0);
   });
 
+  // [LAW:single-enforcer] A hang-up is said by the request it hung up on, so
+  // the socket says only its own errors.
+  test("a client hanging up is no socket error, and any other error on the socket is said", async () => {
+    const log = jest.fn();
+    const { daemonEnd } = memoryConnection();
+    handleConnection(standIn({ log }), daemonEnd);
+    const failure = (message: string, code: string) =>
+      Object.assign(new Error(message), { code });
+    daemonEnd.emit("error", failure("write EPIPE", "EPIPE"));
+    daemonEnd.emit("error", failure("read ECONNRESET", "ECONNRESET"));
+    daemonEnd.emit("error", failure("read EIO", "EIO"));
+    expect(log.mock.calls).toEqual([["warn", "socket error: read EIO"]]);
+  });
+
   test("a malformed reply releases the connection even if its sender remains open", async () => {
     const { client, daemonEnd } = memoryConnection();
     daemonEnd.once("data", () => daemonEnd.write(encodeFrame({})));
@@ -232,7 +246,7 @@ describe("a connection over a stream", () => {
     await settled();
     expect(received).toHaveLength(1);
     expect(settle.mock.calls).toEqual([
-      [lostBecause("the client was already told TIMEOUT")],
+      [lostBecause("the client was already told TIMEOUT", false)],
     ]);
   });
 
@@ -310,7 +324,7 @@ describe("a connection over a stream", () => {
       await settled();
       expect(received).toHaveLength(1);
       expect(settle.mock.calls).toEqual([
-        [lostBecause("the client was already told TIMEOUT")],
+        [lostBecause("the client was already told TIMEOUT", false)],
       ]);
       expect(daemon.stats.requestsTimedOut).toBe(1);
     });
@@ -550,7 +564,8 @@ describe("a connection over a stream", () => {
 
   test("a client that half-closes before its answer is answered to no one", async () => {
     const request = held();
-    const daemon = standIn({ handle: request.handle });
+    const log = jest.fn();
+    const daemon = standIn({ handle: request.handle, log });
     const { client, received } = open(daemon);
 
     client.end(encodeFrame(STATS));
@@ -561,10 +576,12 @@ describe("a connection over a stream", () => {
     request.answer(replyWith({ settled: settle }));
     await settled();
     expect(received).toEqual([]);
-    // The daemon's side ended with the client's, so the write is refused.
+    // The daemon's side ended with the client's, so the write is refused,
+    // and the loss is its client hanging up, which is no socket error.
     expect(settle.mock.calls).toEqual([
-      [lostBecause("ERR_STREAM_WRITE_AFTER_END")],
+      [lostBecause("ERR_STREAM_WRITE_AFTER_END", true)],
     ]);
+    expect(log.mock.calls.filter(([, line]) => line.includes("socket error"))).toEqual([]);
   });
 
   test("a client that hangs up leaves nothing in flight and no backstop armed", async () => {
@@ -627,7 +644,7 @@ describe("a connection over a stream", () => {
     await settled();
 
     expect(exit).toHaveBeenCalledWith(0);
-    expect(settle.mock.calls).toEqual([[lostBecause("ERR_STREAM_DESTROYED")]]);
+    expect(settle.mock.calls).toEqual([[lostBecause("ERR_STREAM_DESTROYED", true)]]);
   });
 
   test("the exit a reply carries goes unsent with a reply the backstop beat", async () => {
@@ -752,6 +769,7 @@ describe("a connection over a stream", () => {
           {
             taken: false,
             lost: expect.stringMatching(/^it could not be sent: .*byte cap/),
+            hungUp: false,
           },
         ],
       ],

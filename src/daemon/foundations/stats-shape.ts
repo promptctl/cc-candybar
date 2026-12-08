@@ -198,6 +198,8 @@ export const STATS_SHAPE: Shape<StatsSnapshot> = object<StatsSnapshot>({
     plain: number,
     written: number,
     timedOut: number,
+    arrivedLate: number,
+    hungUpOn: number,
     inFlight: number,
     took: DURATIONS,
   }),

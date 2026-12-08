@@ -302,7 +302,7 @@ test("the client's sighting is the presented frame's motion: a handoff line's, n
 test("a present its client never took settles failed", async () => {
   const { renderer, heard } = scripted(output([present(1)]));
   const { answered } = await answer(renderer);
-  answered.settled(lostBecause("the client left"));
+  answered.settled(lostBecause("the client left", true));
   await drained();
   expect(heard).toMatchObject([
     {

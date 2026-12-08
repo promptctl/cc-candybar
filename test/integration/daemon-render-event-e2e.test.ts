@@ -105,7 +105,7 @@ describe("a render's event", () => {
   // A render of `session`, its reply settled as `delivered`: one its client
   // did not take was lost to a flush that failed.
   const ask = async (session: string, delivered = true): Promise<void> =>
-    (await handled(session)).settled(delivered ? TAKEN : lostBecause("EPIPE"));
+    (await handled(session)).settled(delivered ? TAKEN : lostBecause("EPIPE", true));
 
   // The daemon's close, once it waits for the renders owed their judgment:
   // held in an object, since a promise an async function returns is awaited.

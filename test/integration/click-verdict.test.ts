@@ -371,7 +371,7 @@ describe("a frame that asks for its acts on the desktop", () => {
       { verb: VERB_COPY_DIAGNOSTIC, args: ["no-such-key"] },
     ]);
     const answered = await desktopFrame(h, TEST_SIGNER.signLink(failing));
-    (await landed(answered)).settled(lostBecause("the client left"));
+    (await landed(answered)).settled(lostBecause("the client left", true));
     expect(h.events.at(-1)).toContain("the click's failure for the machine");
     expect(h.events.at(-1)).not.toContain("copy or open act(s)");
   });
@@ -379,7 +379,7 @@ describe("a frame that asks for its acts on the desktop", () => {
   test("a verdict its writer never took says the acts it carried went with it", async () => {
     const h = host();
     const answered = await desktopFrame(h, TEST_SIGNER.signLink(COPY));
-    (await landed(answered)).settled(lostBecause("the connection is closed"));
+    (await landed(answered)).settled(lostBecause("the connection is closed", true));
     expect(h.events.at(-1)).toContain("1 copy or open act(s)");
     // Why the verdict was lost, as the connection said it.
     expect(h.events.at(-1)).toContain(

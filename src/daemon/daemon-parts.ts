@@ -1,3 +1,4 @@
+import type { Saturation } from "./saturation.js";
 import type { TmuxSourceAuthority } from "./tmux-source-authority.js";
 import type { SessionBook } from "./session-book.js";
 import type { Collector } from "./collector.js";
@@ -57,6 +58,9 @@ export interface DaemonParts {
     to: SessionId,
   ) => Continued;
   readonly stats: RuntimeStats;
+  // [LAW:single-enforcer] The one judge of whether this machine is too busy
+  // for the bar to be answered in time, which every render's end tells.
+  readonly saturation: Saturation;
   // What every click is opened with before any renderer sees it.
   readonly linkSigner: LinkSigner;
   readonly publishFrame: PublishFrame;

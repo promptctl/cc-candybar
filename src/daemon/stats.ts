@@ -52,6 +52,12 @@ export class RuntimeStats {
   requestsPlain = 0;
   requestsWritten = 0;
   requestsTimedOut = 0;
+  // [LAW:nothing-unseen] Renders whose request reached the daemon after its
+  // client's deadline, and renders whose client hung up before taking the
+  // answer: what a machine too busy to answer the bar does
+  // (src/daemon/saturation.ts).
+  rendersArrivedLate = 0;
+  answersHungUpOn = 0;
   inFlight = 0;
   // Every throw the daemon's tasks reported, recurrences included.
   tasksThrew = 0;
@@ -290,6 +296,8 @@ export class RuntimeStats {
         plain: this.requestsPlain,
         written: this.requestsWritten,
         timedOut: this.requestsTimedOut,
+        arrivedLate: this.rendersArrivedLate,
+        hungUpOn: this.answersHungUpOn,
         inFlight: this.inFlight,
         took: durationsOf(this.took),
       },

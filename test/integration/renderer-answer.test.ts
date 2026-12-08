@@ -1783,7 +1783,7 @@ describe("the session's config, ahead of its request", () => {
     expect(seen.map((event) => event.kind)).toEqual(["context"]);
     const ready = await ask();
     expect(ready.resp.ok).toBe(true);
-    ready.settled(lostBecause("the client left"));
+    ready.settled(lostBecause("the client left", true));
     await ask.drain();
     expect(seen.map((event) => event.kind)).toEqual([
       "context",

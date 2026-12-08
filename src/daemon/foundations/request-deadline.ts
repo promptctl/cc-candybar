@@ -124,3 +124,12 @@ export function renderDeadlines(
     arrival.monoMs + Math.round(sourceEnd - DRAW_RESERVE_MS - arrival.monoMs);
   return { waitEndsAt, clientEndsAt };
 }
+
+// [LAW:one-source-of-truth] Whether a request reached the daemon after its
+// client had stopped waiting: it was delayed before the daemon did any work on
+// it, which only a machine too busy to run the daemon does. A client too old to
+// state a deadline never says, so its request is never late.
+export const arrivedPast = (
+  deadline: ClientDeadline,
+  arrivalEpochMs: number,
+): boolean => deadline.kind === "stated" && deadline.at <= arrivalEpochMs;

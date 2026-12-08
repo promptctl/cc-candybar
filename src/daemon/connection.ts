@@ -13,6 +13,7 @@ import type { ServedDaemon } from "./daemon.js";
 import { framed, renderFailed } from "./foundations/render-answers.js";
 import { NOTHING_TO_SETTLE } from "./statusline-answer.js";
 import { lostBecause, TAKEN } from "./foundations/delivery.js";
+import { peerClosedPipe } from "../proc/pipe.js";
 import {
   PROTOCOL_VERSION,
   classifyInbound,
@@ -98,6 +99,7 @@ type Act =
       readonly what: string;
       readonly owed: Owed;
       readonly why: string;
+      readonly hungUp: boolean;
     }
   | {
       readonly kind: "attach";
@@ -163,6 +165,7 @@ const dropped = (p: Phase, owed: Owed, what = "answer"): Act => ({
   why: lapsed(p)
     ? "the client was already told TIMEOUT"
     : `the connection is ${p.kind}`,
+  hungUp: left(p),
 });
 
 // [LAW:types-are-the-program] Every transition, as what each event does in
@@ -399,7 +402,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
           act.owed.exitAfterFlush === null ? "info" : "warn",
           `${act.owed.exitAfterFlush === null ? act.what : "exit-after-flush"} dropped: ${act.why}`,
         );
-        return act.owed.settled(lostBecause(act.why));
+        return act.owed.settled(lostBecause(act.why, act.hungUp));
       case "attach-pane":
         return attachPane(act.hello);
       case "attach":
@@ -412,6 +415,13 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
       }
     }
   }
+
+  // [LAW:one-source-of-truth] Whether an error on this socket is its client
+  // hanging up: its phase says it left, or the error is a closed pipe, a
+  // hang-up the loop has not read yet. A write after the client's end, which
+  // closed this side too, is the first.
+  const hungUpOn = (err: NodeJS.ErrnoException): boolean =>
+    left(phase) || peerClosedPipe(err);
 
   // [LAW:no-ambient-temporal-coupling] The one write to the socket, which ends
   // the stream. exitAfterFlush (an exit code; null = stay up) is performed by
@@ -443,9 +453,9 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
       sock.end(frame, (err?: NodeJS.ErrnoException | null) => {
         settled(
           unsent !== null
-            ? lostBecause(`it could not be sent: ${unsent.message}`)
+            ? lostBecause(`it could not be sent: ${unsent.message}`, false)
             : err != null
-              ? lostBecause(err.code ?? err.message)
+              ? lostBecause(err.code ?? err.message, hungUpOn(err))
               : TAKEN,
         );
         settle?.();
@@ -454,7 +464,9 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
       // [LAW:no-silent-failure] The response is lost (socket already torn
       // down), but the exit wish must not be.
       daemon.log("warn", `response write failed: ${(e as Error).message}`);
-      settled(lostBecause(`its write failed: ${(e as Error).message}`));
+      settled(
+        lostBecause(`its write failed: ${(e as Error).message}`, left(phase)),
+      );
       settle?.();
     }
   }
@@ -613,8 +625,11 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
   }
 
   sock.on("data", makeFrameReader(receivedFrame, unparsed));
-  sock.on("error", (err) => {
-    daemon.log("warn", `socket error: ${err.message}`);
+  // [LAW:single-enforcer] A client hanging up is no fault of the socket: the
+  // reply it hung up on says so in its own request's event, and the daemon's
+  // stats count it. Any other error is the socket's own, and said.
+  sock.on("error", (err: NodeJS.ErrnoException) => {
+    if (!hungUpOn(err)) daemon.log("warn", `socket error: ${err.message}`);
   });
   sock.on("close", () => on({ kind: "close" }));
 }
