@@ -4,15 +4,22 @@
     {
       "version": "pr-1061",
       "ref": "refs/pull/1061/merge",
-      "sha": "51675143709db96f0d336ba8bc42b99862327fd8",
-      "timestamp": "2026-12-08T15:34:15.615Z",
+      "sha": "fee76ba4d875069e4c423c6fb221693e9820e059",
+      "timestamp": "2026-12-08T15:37:44.798Z",
       "commits": [
         {
-          "sha": "51675143709db96f0d336ba8bc42b99862327fd8",
+          "sha": "fee76ba4d875069e4c423c6fb221693e9820e059",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T15:33:04Z",
-          "message": "Merge 595c37e8662e208683a17f5bc4c5af5d1cea9eee into ee21e67e521b039e846e1a976bffc3ec19dead17\n"
+          "timestamp": "2026-12-08T15:36:32Z",
+          "message": "Merge 971eeebfa9204537d59e71dcaa30bbf189b8ea86 into ee21e67e521b039e846e1a976bffc3ec19dead17\n"
+        },
+        {
+          "sha": "971eeebfa9204537d59e71dcaa30bbf189b8ea86",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T08:36:17-07:00",
+          "message": "test: validate visible motion and account for incomplete samples\n"
         },
         {
           "sha": "595c37e8662e208683a17f5bc4c5af5d1cea9eee",
