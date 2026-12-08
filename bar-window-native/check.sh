@@ -15,3 +15,10 @@ if [ "${1:-}" = --window-server ]; then
     cp "$work/fixture" "$work/panel-helper"
     "$work/fixture" "$work/panel-helper"
 fi
+
+# Exercise the actual staged JS bridge with a private Unix socket on macOS.
+if [ "${1:-}" = --relay ]; then
+    page="${2:?usage: check.sh --relay <built bar-window directory>}"
+    swiftc -o "$work/renderer" "$here"/*.swift
+    python3 "$here/tests/relay/run.py" "$work/renderer" "$page"
+fi

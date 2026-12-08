@@ -16,9 +16,8 @@ private struct Viewer: Hashable {
     let pid: Int32
     let tty: String
 
-    init(_ fields: [String: Any]) throws {
-        guard let tty = fields["tty"] as? String, tty.hasPrefix("/dev/"),
-              let pid = fields["pid"] as? Int32, pid > 1 else {
+    init(pid: Int?, tty: String?) throws {
+        guard let tty, tty.hasPrefix("/dev/"), let pid, let pid = Int32(exactly: pid), pid > 1 else {
             throw LocationFailure("Invalid attaching tty or pid")
         }
         self.tty = tty
@@ -37,7 +36,7 @@ typealias ObserveTerminal = (pid_t, String, @escaping (TerminalObservation) -> V
 private final class WatchedViewer {
     var observer: TerminalObservationSource?
     var observation: TerminalObservation = .locating
-    var announced: NSDictionary?
+    var announced: WindowAvailability?
 }
 
 final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
@@ -94,7 +93,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         web.navigationDelegate = self
         config.userContentController.add(self, name: "panel")
         web.loadFileURL(self.page, allowingReadAccessTo: self.page.deletingLastPathComponent())
-        writeMessage(["kind": "owned"])
+        writeWindow(.owned(WindowOwned()))
     }
 
     deinit { close(lock) }
@@ -116,16 +115,21 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { fail("WebKit content process ended") }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.standardizedFileURL == page,
-              let event = message.body as? [String: Any], let kind = event["kind"] as? String,
-              ["press", "hover", "presented"].contains(kind) else { return }
-        if kind == "presented" { stacking.framePresented() }
-        writeMessage(event)
+        guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.standardizedFileURL == page else { return }
+        do {
+            let event = try WindowWire(object: message.body)
+            switch event {
+            case .presented: stacking.framePresented()
+            case .press, .hover: break
+            default: throw LocationFailure("Unexpected event from window page")
+            }
+            writeWindow(event)
+        } catch { fail(error.localizedDescription) }
     }
 
     private func fail(_ reason: String) {
         panel.orderOut(nil)
-        writeMessage(["kind": "unavailable", "reason": reason])
+        writeWindow(.unavailable(WindowUnavailable(reason: reason)))
         exit(EXIT_FAILURE)
     }
 
@@ -133,7 +137,12 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         let token = kind + "\n" + reason
         guard token != lastState else { return }
         lastState = token
-        writeMessage(["kind": kind, "reason": reason])
+        switch kind {
+        case "ready": writeWindow(.ready(WindowReady()))
+        case "hidden": writeWindow(.hidden(WindowHidden(reason: reason)))
+        case "unavailable": writeWindow(.unavailable(WindowUnavailable(reason: reason)))
+        default: fail("Unknown window state " + kind)
+        }
     }
 
     private func align() {
@@ -179,10 +188,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             if panel.frame != native { panel.setFrame(native, display: true, animate: false) }
             if cell != metrics {
                 metrics = cell
-                web.callAsyncJavaScript("window.metrics(height, width)", arguments: ["width": cell.width, "height": cell.height],
-                                         in: nil, in: .page) { [weak self] result in
-                    if case let .failure(error) = result { self?.fail(error.localizedDescription) }
-                }
+                deliver(.metrics(WindowMetrics(height: cell.height, width: cell.width)))
             }
             stacking.attach(to: id)
         }
@@ -208,61 +214,60 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
 
     private func update(_ viewer: Viewer, _ watched: WatchedViewer, _ value: TerminalObservation) {
         watched.observation = value
-        var message: [String: Any] = ["kind": "availability", "tty": viewer.tty, "pid": viewer.pid]
+        let state: WindowAvailabilityState
+        var reason: String?
+        var columns: Int?
+        var rows: Int?
         switch value {
-        case .locating: message["state"] = "locating"
-        case let .hidden(reason): message["state"] = "hidden"; message["reason"] = reason
-        case let .unavailable(reason): message["state"] = "unavailable"; message["reason"] = reason
+        case .locating: state = .locating
+        case let .hidden(why): state = .hidden; reason = why
+        case let .unavailable(why): state = .unavailable; reason = why
         case let .visible(_, _, grid):
-            message["state"] = "visible"
             switch grid {
-            case let .measured(cells): message["columns"] = cells.columns; message["rows"] = cells.rows
-            case .remeasuring: message["state"] = "remeasuring"
-            case let .unavailable(reason): message["reason"] = reason
+            case let .measured(cells): state = .visible; columns = cells.columns; rows = cells.rows
+            case .remeasuring: state = .remeasuring
+            case let .unavailable(why): state = .visible; reason = why
             }
         }
-        // Moving a window updates the panel in-process. Only a change in
-        // candidate eligibility or grid dimensions wakes the tmux reconciler.
-        let summary = message as NSDictionary
-        if watched.announced != summary {
-            watched.announced = summary
-            writeMessage(message)
+        let message = WindowAvailability(pid: Int(viewer.pid), tty: viewer.tty, state: state,
+                                         reason: reason, columns: columns, rows: rows)
+        if watched.announced != message {
+            watched.announced = message
+            writeWindow(.availability(message))
         }
         if selected == viewer { align() }
     }
 
+    private func deliver(_ message: WindowWire) {
+        message.deliver(to: web) { [weak self] result in
+            if case let .failure(error) = result { self?.fail(error.localizedDescription) }
+        }
+    }
+
     func receive(_ command: [String: Any]) throws {
-        switch command["kind"] as? String {
-        case "clients":
-            guard let clients = command["clients"] as? [[String: Any]] else { throw LocationFailure("Missing attaching clients") }
-            try observe(clients.map(Viewer.init))
-        case "layout":
-            let mode = command["placement"] as? String
-            selected = mode == "hidden" ? nil : try Viewer(command)
-            switch mode {
-            case "hidden": placement = .hidden
-            case "docked": placement = .docked
-            case "inset":
-                guard let x = command["column"] as? Int, let y = command["row"] as? Int,
-                      let width = command["width"] as? Int, let height = command["height"] as? Int else {
-                    throw LocationFailure("Missing reserved tmux pane bounds")
-                }
+        switch try WindowWire(object: command) {
+        case let .clients(value):
+            try observe(value.clients.map { try Viewer(pid: $0.pid, tty: $0.tty) })
+        case let .layout(value):
+            selected = value.placement == .hidden ? nil : try Viewer(pid: value.pid, tty: value.tty)
+            switch value.placement {
+            case .hidden: placement = .hidden
+            case .docked: placement = .docked
+            case .inset:
+                guard let x = value.column, let y = value.row, let width = value.width, let height = value.height,
+                      x >= 0, y >= 0, width > 0, height > 0 else { throw LocationFailure("Invalid reserved tmux pane bounds") }
                 placement = .inset(column: x, row: y, width: width, height: height)
-            default: throw LocationFailure("Unknown window placement")
             }
             align()
-        case "frame":
-            guard loaded, let rows = command["rows"] as? [[String: Any]], let sequence = command["revision"] as? Int,
-                  sequence > revision else { throw LocationFailure("Invalid presentation frame") }
-            revision = sequence
-            let nextHeight = max(rows.count, 1)
+        case let .frame(frame):
+            guard loaded, frame.revision > revision else { throw LocationFailure("Invalid presentation frame") }
+            revision = frame.revision
+            let nextHeight = max(frame.rows.count, 1)
             if rowCount != nextHeight {
                 rowCount = nextHeight
                 align()
             }
-            web.callAsyncJavaScript("window.present(frame)", arguments: ["frame": command], in: nil, in: .page) { [weak self] result in
-                if case let .failure(error) = result { self?.fail(error.localizedDescription) }
-            }
+            deliver(.frame(frame))
         default: throw LocationFailure("Unknown panel command")
         }
     }
@@ -270,26 +275,12 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     func followInput(_ receive: @escaping ([String: Any]) throws -> Void, ended: @escaping () -> Void = { exit(EXIT_SUCCESS) }) {
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             do {
-                var buffer = Data()
-                var chunk = [UInt8](repeating: 0, count: 65536)
-                while true {
-                    let count = chunk.withUnsafeMutableBytes { Darwin.read(STDIN_FILENO, $0.baseAddress, $0.count) }
-                    if count == 0 { break }
-                    if count < 0 && errno == EINTR { continue }
-                    guard count > 0 else { throw LocationFailure("Cannot read window commands: \(String(cString: strerror(errno)))") }
-                    buffer.append(contentsOf: chunk.prefix(count))
-                    while let newline = buffer.firstIndex(of: 10) {
-                        let line = buffer[..<newline]
-                        guard line.count <= 16 * 1024 * 1024,
-                              let command = try JSONSerialization.jsonObject(with: line) as? [String: Any] else {
-                            throw LocationFailure("Invalid window command")
-                        }
-                        buffer.removeSubrange(...newline)
-                        try DispatchQueue.main.sync { try receive(command) }
+                try readWindowLines(STDIN_FILENO) { line in
+                    guard let command = try JSONSerialization.jsonObject(with: line) as? [String: Any] else {
+                        throw LocationFailure("Invalid window command")
                     }
-                    guard buffer.count <= 16 * 1024 * 1024 else { throw LocationFailure("Window command exceeded 16 MiB") }
+                    try DispatchQueue.main.sync { try receive(command) }
                 }
-                guard buffer.isEmpty else { throw LocationFailure("Incomplete window command") }
                 DispatchQueue.main.async { ended() }
             } catch {
                 let reason = error.localizedDescription

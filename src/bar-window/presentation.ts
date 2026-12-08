@@ -6,7 +6,11 @@ import {
   PLAIN_CLICK,
   gestureName,
 } from "../click/gesture.js";
-import type { PanelEvent, PanelFrame } from "./panel-protocol.js";
+import {
+  windowMessageOf,
+  type PanelEvent,
+  type PanelFrame,
+} from "./panel-protocol.js";
 import type { Run, WireFrame } from "../render/frame.js";
 
 type Frame = WireFrame<string>;
@@ -39,42 +43,44 @@ const index = (n: unknown): n is number =>
 // gestures cross the same pipe. Parse each at entry before changing the
 // subscription, advertising a diagnostic, or dispatching a link.
 export function readNativeMessage(line: string): NativeEvent {
-  const event = readMessage(line);
-  const { kind, reason, revision, button, ctrl, alt, shift } = event;
-  switch (kind) {
+  const event = windowMessageOf(
+    JSON.parse(line),
+    [
+      "availability",
+      "owned",
+      "ready",
+      "hidden",
+      "unavailable",
+      "presented",
+      "press",
+      "hover",
+    ],
+    "native window event",
+  );
+  switch (event.kind) {
     case "availability":
       return readAvailability(event);
     case "owned":
     case "ready":
-      return { kind };
+      return event;
     case "hidden":
     case "unavailable":
-      if (typeof reason === "string" && reason.length > 0)
-        return { kind, reason };
+      if (event.reason.length) return event;
       break;
     case "presented":
-      if (index(revision) && revision > 0) return { kind, revision };
+      if (event.revision > 0) return event;
       break;
+    case "hover":
     case "press":
-    case "hover": {
-      if (!index(revision)) break;
-      if (kind === "hover" && event.at === null)
-        return { kind, revision, at: null };
-      if (!object(event.at) || !index(event.at.row) || !index(event.at.run))
-        break;
-      const at = { row: event.at.row, run: event.at.run };
-      if (kind === "hover") return { kind, revision, at };
       if (
-        index(button) &&
-        typeof ctrl === "boolean" &&
-        typeof alt === "boolean" &&
-        typeof shift === "boolean"
+        index(event.revision) &&
+        (!event.at || (index(event.at.row) && index(event.at.run))) &&
+        (event.kind !== "press" || index(event.button))
       )
-        return { kind, at, revision, button, ctrl, alt, shift };
+        return event;
       break;
-    }
   }
-  throw new Error(`Invalid native window event: ${String(kind)}`);
+  throw new Error(`Invalid native window event: ${event.kind}`);
 }
 
 function color(
@@ -95,7 +101,7 @@ export class Presentation {
   private sending?: Revision;
   private pending?: Frame;
 
-  constructor(private readonly write: (message: Message) => void) {}
+  constructor(private readonly write: (message: PanelFrame) => void) {}
 
   offer(frame: Frame): void {
     if (this.sending) {

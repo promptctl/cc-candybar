@@ -26,8 +26,12 @@ import {
   Presentation,
   readNativeMessage,
   type NativeEvent,
-  type Message,
 } from "./presentation.js";
+import {
+  encodeWindow,
+  type NativeCommand,
+  type PanelLayout,
+} from "./panel-protocol.js";
 import { encodeFollowerStatus, readHostCommand } from "./wire.js";
 
 export async function runBarWindow(
@@ -140,8 +144,7 @@ async function follow(
     category: "bar-window.panel",
     heard: { stdout: out.push, stderr: (text) => process.stderr.write(text) },
   });
-  const send = (message: Message) =>
-    panel.write(JSON.stringify(message) + "\n");
+  const send = (message: NativeCommand) => panel.write(encodeWindow(message));
   const displaying = new Presentation(send);
   const panelEnd = panel.ended.then((result) => {
     out.end();
@@ -317,7 +320,7 @@ async function follow(
     layoutCanDraw = false;
     issues.setLayout(String(error));
     unsubscribe();
-    const hidden = { kind: "layout", placement: "hidden" };
+    const hidden: PanelLayout = { kind: "layout", placement: "hidden" };
     const encoded = JSON.stringify(hidden);
     if (encoded !== appliedLayout) send(hidden);
     appliedLayout = encoded;

@@ -6,7 +6,7 @@ import {
 import { CLIENT_LAYOUT, PANE_LAYOUT } from "./layout-facts.js";
 import type { Launcher } from "../proc/launcher.js";
 import { runTmuxAsync, type Commands } from "../proc/tmux.js";
-import type { Message } from "./presentation.js";
+import type { PanelLayout } from "./panel-protocol.js";
 import { clientKey, type Client, type Availability } from "./availability.js";
 
 import type { WindowPlacement } from "../config/lanes.js";
@@ -17,7 +17,7 @@ export type TmuxTarget = Pick<TmuxHint, "socket" | "server" | "pane">;
 interface LayoutResult {
   clients: Client[];
   selected?: Client;
-  layout: Message;
+  layout: PanelLayout;
   issue?: string;
   closed?: boolean;
   measureHeight?: boolean;
@@ -208,7 +208,7 @@ export class WindowLayout {
     const source = panes.filter((row) => row[0] === this.target.pane);
     const owned = panes.filter((row) => this.mine(row));
     if (placement === "docked") this.rejectedGeometry = undefined;
-    const hidden = { kind: "layout", placement: "hidden" };
+    const hidden: PanelLayout = { kind: "layout", placement: "hidden" };
     // A pane kept after Claude's process exited holds no Claude.
     if (source[0]?.[9] !== "1") return closed;
     const attached = clientRows

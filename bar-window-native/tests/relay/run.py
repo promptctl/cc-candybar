@@ -1,0 +1,82 @@
+"""Exercise the production renderer relay with a real WebKit owner and Unix peer."""
+import json
+import os
+from pathlib import Path
+import shutil
+import select
+import socket
+import subprocess
+import sys
+import tempfile
+
+helper = Path(sys.argv[1]).resolve()
+staged = Path(sys.argv[2]).resolve()
+
+
+def event(peer):
+    if not select.select([peer.stdout], [], [], 10)[0]:
+        raise RuntimeError("Timed out waiting for window control event")
+    line = peer.stdout.readline()
+    if not line:
+        raise RuntimeError(f"Unexpected renderer EOF, exit {peer.poll()}")
+    return json.loads(line)
+
+
+def command(peer, kind, source):
+    peer.stdin.write(json.dumps(dict(kind=kind, **source)).encode() + b"\n")
+
+
+def check_generation(listener, generation, page):
+    with subprocess.Popen([helper, "renderer", page, listener.getsockname(), generation],
+                          bufsize=0, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as peer:
+        try:
+            conn, _ = listener.accept()
+            with conn, conn.makefile("rb") as stream:
+                conn.settimeout(10)
+                assert event(peer) == dict(kind="engineReady", generation=generation)
+                line = '   { "n":99, "text":"🧁界 e\u0301  \\"x\\"" }  '.encode()
+                split = line.index("🧁".encode()) + 1
+                conn.sendall(line[:split])
+                conn.sendall(line[split:] + b"\n\t{ }  \n")
+                assert stream.readline() == line + b"\n"
+                assert stream.readline() == b"\t{ }  \n"
+                for name in ("alpha", "beta"):
+                    source = dict(generation=generation, attachment=name + "-1", session=name)
+                    command(peer, "attachPanel", source)
+                    assert event(peer) == dict(kind="contentHeight", **source, rows=1)
+                    press = dict(revision=3, at=dict(row=0, run=1), button=0, alt=False, shift=False, ctrl=True)
+                    assert event(peer) == dict(kind="attachedPress", **source, press=press)
+                alpha = dict(generation=generation, attachment="alpha-1", session="alpha")
+                command(peer, "detachPanel", dict(alpha, generation="retired"))
+                command(peer, "detachPanel", alpha)
+                # stdin is ordered. Reusing the ID proves detachment completed.
+                command(peer, "attachPanel", alpha)
+                assert event(peer) == dict(kind="contentHeight", **alpha, rows=1)
+                assert event(peer)["kind"] == "attachedPress"
+                for name in ("alpha", "beta"):
+                    command(peer, "detachPanel", dict(generation=generation, attachment=name + "-1", session=name))
+                conn.sendall(b'{ "kind": "terminal", "n": 100 }\n')
+                assert stream.readline() == b'{ "kind": "terminal", "n": 100 }\n'
+                conn.shutdown(socket.SHUT_RDWR)
+                assert event(peer) == dict(kind="unavailable", reason="Renderer socket closed")
+                assert peer.wait(timeout=10) == 1
+        finally:
+            if peer.poll() is None:
+                peer.kill()
+
+
+with tempfile.TemporaryDirectory(dir="/tmp") as scratch, socket.socket(socket.AF_UNIX) as listener:
+    assets = Path(scratch) / "page"
+    shutil.copytree(staged, assets)
+    shutil.copyfile(Path(__file__).resolve().parents[3] / "scripts/bar-web/bench/relay.js", assets / "echo.js")
+    page = assets / "index.html"
+    html = page.read_text()
+    assert "</head>" in html
+    page.write_text(html.replace("</head>", '<script defer src="echo.js"></script></head>'))
+    path = os.path.join(scratch, "peer.sock")
+    listener.bind(path)
+    listener.listen(1)
+    listener.settimeout(10)
+    for generation in ("first", "replacement"):
+        check_generation(listener, generation, page)
+print("Two WebKit generations preserved UTF-8 lines, attachment origins and detached terminal service.")

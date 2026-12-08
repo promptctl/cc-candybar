@@ -1,37 +1,106 @@
-import type { UnderlineKind } from "@promptctl/rich-js";
+import type { JTDDataType } from "ajv/dist/types/jtd-schema.js";
+import { windowMessages, windowRecords } from "./window-schema.js";
 
-// The follower and WebKit page exchange these values through the native panel.
-export interface PanelFrame {
-  readonly kind: "frame";
-  readonly revision: number;
-  readonly rows: ReadonlyArray<{
-    readonly runs: ReadonlyArray<{
-      readonly text: string;
-      readonly fg?: string;
-      readonly bg?: string;
-      readonly underline?: UnderlineKind;
-      readonly underlineColor?: string;
-      readonly attrs?: readonly string[];
-      readonly clickable: boolean;
-      readonly action?: string;
-    }>;
-  }>;
+type Records = typeof windowRecords;
+type Messages = typeof windowMessages;
+type Immutable<T> = T extends object
+  ? { readonly [K in keyof T]: Immutable<T[K]> }
+  : T;
+type RecordOf<N extends keyof Records> = Immutable<
+  JTDDataType<Records[N] & { definitions: Records }>
+>;
+type Tagged<K extends keyof Messages> = K extends keyof Messages
+  ? { readonly kind: K } & RecordOf<Messages[K]>
+  : never;
+
+export type PanelFrame = Tagged<"frame">;
+export type PanelEvent = Tagged<"presented" | "hover" | "press">;
+export type PanelLayout = Tagged<"layout">;
+export type NativeCommand = Tagged<"clients" | "layout" | "frame">;
+export type PanelAttachment = Tagged<"attachPanel" | "detachPanel">;
+export type PageCommand = Tagged<
+  "frame" | "metrics" | "rendererLine" | "attachPanel" | "detachPanel"
+>;
+export type PeerEvent = Tagged<
+  | "engineReady"
+  | "contentHeight"
+  | "attachedPress"
+  | "attachedHover"
+  | "attachedPresented"
+>;
+export type WindowEvent = Tagged<
+  | "owned"
+  | "ready"
+  | "hidden"
+  | "unavailable"
+  | "availability"
+  | "presented"
+  | "hover"
+  | "press"
+>;
+
+export const encodeWindow = (
+  message: NativeCommand | PeerEvent | PageCommand | WindowEvent,
+): string => JSON.stringify(message) + "\n";
+
+interface Schema {
+  readonly type?: string;
+  readonly metadata?: { readonly integer: boolean };
+  readonly ref?: keyof Records;
+  readonly elements?: Schema;
+  readonly enum?: readonly string[];
+  readonly nullable?: boolean;
+  readonly properties?: Readonly<Record<string, Schema>>;
+  readonly optionalProperties?: Readonly<Record<string, Schema>>;
 }
 
-interface Cell {
-  row: number;
-  run: number;
+function accepts(schema: Schema, value: unknown): boolean {
+  if (value === null) return schema.nullable === true;
+  if (schema.ref) return accepts(windowRecords[schema.ref], value);
+  if (schema.enum)
+    return typeof value === "string" && schema.enum.includes(value);
+  if (schema.elements) {
+    const element = schema.elements;
+    return (
+      Array.isArray(value) && value.every((item) => accepts(element, item))
+    );
+  }
+  if (schema.type === "float64")
+    return (
+      typeof value === "number" &&
+      (schema.metadata?.integer
+        ? Number.isSafeInteger(value)
+        : Number.isFinite(value))
+    );
+  if (schema.type) return typeof value === schema.type;
+  if (typeof value !== "object" || Array.isArray(value) || !schema.properties)
+    return false;
+  const fields = value as Record<string, unknown>;
+  return (
+    Object.entries(schema.properties).every(
+      ([key, field]) =>
+        Object.hasOwn(fields, key) && accepts(field, fields[key]),
+    ) &&
+    Object.entries(schema.optionalProperties ?? {}).every(
+      ([key, field]) =>
+        !Object.hasOwn(fields, key) || accepts(field, fields[key]),
+    )
+  );
 }
 
-export type PanelEvent =
-  | { kind: "presented"; revision: number }
-  | { kind: "hover"; revision: number; at: Cell | null }
-  | {
-      kind: "press";
-      revision: number;
-      at: Cell;
-      button: number;
-      ctrl: boolean;
-      alt: boolean;
-      shift: boolean;
-    };
+// WebKit's page CSP prohibits runtime code generation. Interpret the same
+// small schema that emits Swift's Codable records at the build boundary.
+export function windowMessageOf<K extends keyof Messages>(
+  value: unknown,
+  direction: readonly K[],
+  description: string,
+): Tagged<K> {
+  const tag =
+    typeof value === "object" && value !== null && "kind" in value
+      ? value.kind
+      : undefined;
+  const kind = direction.find((allowed) => allowed === tag);
+  if (!kind || !accepts(windowRecords[windowMessages[kind]], value))
+    throw new Error(`Invalid ${description}: ${String(tag)}`);
+  return value as Tagged<K>;
+}
