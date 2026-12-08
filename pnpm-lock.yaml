@@ -4,7 +4,7 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-packageExtensionsChecksum: sha256-dYeiTJSgbEiYUUmmQcuN5jgsq1YNd1BCDZY7Xu0I8e8=
+packageExtensionsChecksum: sha256-ZjEL89crsfPMYwqAiLhWhcPgkSj9+WTnU9J7LoQvVdc=
 
 patchedDependencies:
   '@formatjs/intl-datetimeformat@8.2.2':
@@ -13,9 +13,9 @@ patchedDependencies:
   '@promptctl/go-template-js@0.14.0':
     hash: c89608c5068bdb247b84952051aded02174b92831b01dee44c3d73d5fd420c2d
     path: patches/@promptctl__go-template-js@0.14.0.patch
-  '@promptctl/rich-js@0.35.0':
+  '@promptctl/rich-js@0.35.1':
     hash: a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254ae156a8b8c23101
-    path: patches/@promptctl__rich-js@0.35.0.patch
+    path: patches/@promptctl__rich-js@0.35.1.patch
   hdr-histogram-js@3.0.1:
     hash: 8421c871f8720a94cbde7f91c4998e87f5d1fa5f499a1be5fc40a5913d649ca5
     path: patches/hdr-histogram-js@3.0.1.patch
@@ -49,8 +49,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.0(patch_hash=c89608c5068bdb247b84952051aded02174b92831b01dee44c3d73d5fd420c2d)
       '@promptctl/rich-js':
-        specifier: ^0.35.0
-        version: 0.35.0(patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254ae156a8b8c23101)(@promptctl/go-template-js@0.14.0(patch_hash=c89608c5068bdb247b84952051aded02174b92831b01dee44c3d73d5fd420c2d))(mobx@7.0.6)
+        specifier: ^0.35.1
+        version: 0.35.1(patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254ae156a8b8c23101)(@promptctl/go-template-js@0.14.0(patch_hash=c89608c5068bdb247b84952051aded02174b92831b01dee44c3d73d5fd420c2d))(mobx@7.0.6)
       '@semantic-release/changelog':
         specifier: ^6.0.3
         version: 6.0.3(semantic-release@25.0.3(typescript@5.9.3))
@@ -1082,8 +1082,8 @@ packages:
     resolution: {integrity: sha512-wT09TkvFSa2BkyTcgHhTiTgD81wmbSIFiMyQqT0b36+MBXjAhKmikANrolSMFlPLft+uu8p6TqEwMtBKzDVykA==}
     engines: {node: '>=20.19.0'}
 
-  '@promptctl/rich-js@0.35.0':
-    resolution: {integrity: sha512-wI+oJvVOKg3tVAtKCVSSp3/saaoiuq5g0mMaTed4SZjuprtbCHnVvYRmjgAfTLYC+Nf2SDpjEs3JYOBoeDtHNQ==}
+  '@promptctl/rich-js@0.35.1':
+    resolution: {integrity: sha512-EUcRpiyARIKpeavFOVV5astm+i8vWxH/W8v3AlPfhhpDwmI22EF08yEg1cWM99ixGTs+bVA1C+wGqajrQxe5Qw==}
     engines: {node: '>=20'}
     peerDependencies:
       '@promptctl/go-template-js': ^0.12.0
@@ -4609,7 +4609,7 @@ snapshots:
     dependencies:
       '@noble/hashes': 2.2.0
 
-  '@promptctl/rich-js@0.35.0(patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254ae156a8b8c23101)(@promptctl/go-template-js@0.14.0(patch_hash=c89608c5068bdb247b84952051aded02174b92831b01dee44c3d73d5fd420c2d))(mobx@7.0.6)':
+  '@promptctl/rich-js@0.35.1(patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254ae156a8b8c23101)(@promptctl/go-template-js@0.14.0(patch_hash=c89608c5068bdb247b84952051aded02174b92831b01dee44c3d73d5fd420c2d))(mobx@7.0.6)':
     dependencies:
       unicode-segmenter: 0.17.3
     optionalDependencies:

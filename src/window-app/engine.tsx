@@ -3,8 +3,7 @@ import { flushSync } from "react-dom";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useLayoutEffect } from "react";
-import { ALL_GESTURES, HOVER } from "../click/gesture.js";
-import type { PanelView } from "../bar-window/page-engine.js";
+import { WINDOW_GESTURES, type PanelView } from "../bar-window/page-engine.js";
 import { mountPrismWake } from "./prism-wake.js";
 import { preparePalette } from "./paint.js";
 import { FrameRows } from "./rows.js";
@@ -47,8 +46,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let pointer: { x: number; y: number } | undefined;
       let metrics: { width: number; height: number } | undefined;
       let displayed: PanelView | undefined;
-      const gestures = [...ALL_GESTURES, HOVER];
-      const read = () => engine.view(source.session, { gestures, hover });
+      const read = () =>
+        engine.view(source.session, { gestures: WINDOW_GESTURES, hover });
       const sample = () => {
         try {
           return { view: read() };
