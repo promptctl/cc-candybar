@@ -6,18 +6,11 @@
 //     `effect`: `bar` (follow the bar's) or one of the bar's own names. A
 //     placement's own value decorates it as the bar would under that value,
 //     and nothing beside it moves.
-//   - A placement's `seams` give the shape of each seam it leads, keyed by its
-//     right neighbour's id — so a seam is the pair it joins, and a segment
-//     between them showing or hiding never hands one pair's shape to another.
 //   - Configure mode picks a placement's variation, and save writes it.
 
 import { RichText, Style } from "@promptctl/rich-js";
 import { textOf, plainOf, type Frame } from "../../src/render/frame";
-import {
-  barSeams,
-  drawStripCells,
-  privateGlyphsIn,
-} from "../../src/render/strip";
+import { drawPlacedCells, drawStripCells } from "../../src/render/strip";
 import { resolvedStyle } from "../../src/render/rich-theme.js";
 import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
@@ -28,7 +21,6 @@ import {
   VARIATION_NAMES,
   listResolvablePaletteNames,
   type Endcaps,
-  type SeamShape,
 } from "../../src/themes/policy";
 import { settingsOf } from "../../src/config/dsl-types";
 import { buildRig } from "../helpers/rig";
@@ -180,87 +172,45 @@ const STRIP = {
   width: 80,
   padding: 0,
 } as const;
-const seamOf = (endcaps: Endcaps): string => {
-  const cells = [cell("AAA", "#101010"), cell("BBB", "#202020")];
-  const { lines } = drawStripCells(cells, barSeams(cells), {
-    ...STRIP,
-    endcaps,
-  });
-  return privateGlyphsIn(between(plainOf(lines.flat()), "AAA", "BBB"));
-};
+function endsOf(endcaps: Endcaps) {
+  const line = plainOf(
+    drawStripCells([cell("X", "#303030")], { ...STRIP, endcaps }).lines.flat(),
+  );
+  const [left, right] = line.split("X");
+  return { left, right };
+}
 
-describe("a placement's seams are keyed by the pair they join", () => {
-  const BAR = { endcaps: "powerline" } as const;
-  const SEAM = "flame";
+test("the wrench placement keeps its outgoing endcap across a hidden neighbour", () => {
+  const a = "{seg:'a',settings:{rightEndcap:'flame'}}";
+  const b = "{seg:'b',settings:{leftEndcap:'capsule'}}";
+  const expected = endsOf("flame").right! + endsOf("capsule").left!;
+  const hidden = lookBar(
+    configWith(`${a}, {seg:'x',when:'{{ eq 1 2 }}'}, ${b}`),
+  );
+  expect(between(textOf(hidden.render()), "AAA", "BBB")).toBe(expected);
+  const shown = textOf(lookBar(configWith(`${a}, 'x', ${b}`)).render());
+  expect(between(shown, "AAA", "XXX")).toBe(
+    endsOf("flame").right! + endsOf("powerline").left!,
+  );
+  expect(between(shown, "XXX", "BBB")).toBe(
+    endsOf("powerline").right! + endsOf("capsule").left!,
+  );
+});
 
-  test("the two shapes are told apart by their glyphs", () => {
-    expect(seamOf(SEAM)).not.toBe("");
-    expect(seamOf(SEAM)).not.toBe(seamOf(BAR.endcaps));
-  });
-
-  test("a seam wears its pair's shape only while that pair stands side by side", () => {
-    const seamed = `{ seg: 'a', seams: { b: '${SEAM}' } }`;
-    const hidden = lookBar(
-      configWith(`${seamed}, { seg: 'x', when: '{{ eq 1 2 }}' }, 'b'`),
-    );
-    const hiddenText = textOf(hidden.render(BAR));
-    expect(privateGlyphsIn(between(hiddenText, "AAA", "BBB"))).toBe(
-      seamOf(SEAM),
-    );
-    // With `x` shown, neither of its seams is the pair `a` keeps.
-    const shown = lookBar(configWith(`${seamed}, 'x', 'b'`));
-    const shownText = textOf(shown.render(BAR));
-    expect(privateGlyphsIn(between(shownText, "AAA", "XXX"))).toBe(
-      seamOf(BAR.endcaps),
-    );
-    expect(privateGlyphsIn(between(shownText, "XXX", "BBB"))).toBe(
-      seamOf(BAR.endcaps),
-    );
-  });
-
-  test("a seam's `bar` and a seam no entry names both follow the bar's endcaps", () => {
-    for (const seams of ["{ b: 'bar' }", "{ nobody: 'flame' }"]) {
-      const rt = lookBar(configWith(`{ seg: 'a', seams: ${seams} }, 'b'`));
-      for (const endcaps of ["powerline", "capsule"] as const) {
-        const text = textOf(rt.render({ endcaps }));
-        expect(privateGlyphsIn(between(text, "AAA", "BBB"))).toBe(
-          seamOf(endcaps),
-        );
-      }
-    }
-  });
-
-  test("a seam the row wraps at draws its own caps on both lines", () => {
-    const cells = [cell("AAAAAAAA", "#101010"), cell("BBBBBBBB", "#202020")];
-    const seams: readonly SeamShape[] = [SEAM];
-    const { lines } = drawStripCells(cells, seams, {
-      ...STRIP,
-      endcaps: "powerline",
-      wrap: true,
-      width: 14,
-    });
-    expect(lines).toHaveLength(2);
-    const [first, second] = lines.map(plainOf);
-    // A lone cell in `endcaps` draws exactly that shape's lead and tail.
-    const capsOf = (endcaps: Endcaps) => {
-      const lone = [cell("AAAAAAAA", "#101010")];
-      const drawn = plainOf(
-        drawStripCells(lone, [], { ...STRIP, endcaps }).lines.flat(),
-      );
-      return {
-        lead: drawn.slice(0, drawn.indexOf("A")),
-        tail: drawn.slice(drawn.lastIndexOf("A") + 1),
-      };
-    };
-    const seam = capsOf(SEAM);
-    const bar = capsOf("powerline");
-    expect(seam.tail).not.toBe(bar.tail);
-    // The row's own ends are the bar's; the broken seam's halves are its own.
-    expect(first!.startsWith(bar.lead)).toBe(true);
-    expect(first!.endsWith(seam.tail)).toBe(true);
-    expect(second!.startsWith(seam.lead)).toBe(true);
-    expect(second!.endsWith(bar.tail)).toBe(true);
-  });
+test("wrapping keeps both independently selected ends on each placement", () => {
+  const cells = [cell("AAAAAAAA", "#404040"), cell("BBBBBBBB", "#303030")];
+  const items = [
+    { placement: { leftEndcap: "capsule", rightEndcap: "flame" } },
+    { placement: { leftEndcap: "slant", rightEndcap: "plain" } },
+  ] as const;
+  const lines = drawPlacedCells(
+    items.map((item, i) => ({ ...item, owner: cells[i]! })),
+    { ...STRIP, width: 12, wrap: true, endcaps: "powerline" },
+  ).lines.map(plainOf);
+  expect(lines).toEqual([
+    endsOf("capsule").left! + "AAAAAAAA" + endsOf("flame").right!,
+    endsOf("slant").left! + "BBBBBBBB" + endsOf("plain").right!,
+  ]);
 });
 
 describe("load errors", () => {
@@ -288,41 +238,47 @@ describe("load errors", () => {
     ).toContain(`setting "shade" is one every placement already has`);
   });
 
-  test("a seam's shape outside the endcaps", () => {
+  test("an unknown left endcap", () => {
     expect(
-      refusal(configWith(`{ seg: 'a', seams: { b: 'zigzag' } }, 'b'`)),
-    ).toContain(`a seam's shape must be one of "bar", "powerline"`);
+      refusal(
+        configWith(`{ seg: 'a', settings: { leftEndcap: 'zigzag' } }, 'b'`),
+      ),
+    ).toContain(`sets "leftEndcap" to "zigzag"`);
   });
 });
 
 describe("configure mode picks a placement's variation", () => {
-  test("a pick from its list recolours that placement, and save writes it", async () => {
+  test.each([
+    ["variation", "duo"],
+    ["leftEndcap", "prism"],
+    ["rightEndcap", "flame"],
+  ])("save writes a %s pick from the wrench", async (setting, value) => {
     const src = configWith(`'a', 'b'`);
     durable.write(src);
     const rt = lookBar(src);
     configurePlacement(rt.ctx, SID, "default", "a");
     const key = placementDraftKey(
       { preset: "default", id: "a", segment: "a" },
-      "variation",
+      setting,
     );
     const open = linkUrls(rt.render()).find((u) =>
       (menuTriggerOf(rt.config, effectsOf(u))?.member ?? "").endsWith(
-        ".variation",
+        "." + setting,
       ),
     );
     expect(open).toBeDefined();
     await rt.click(open!);
     const pick = linkUrls(rt.render()).find((u) =>
-      effectsOf(u).some((e) => e.args[1] === key && e.args[2] === "duo"),
+      effectsOf(u).some((e) => e.args[1] === key && e.args[2] === value),
     );
     expect(pick).toBeDefined();
     await rt.click(pick!);
-    expect(rt.ctx.edits.view.get(SID, key)).toBe("duo");
+    expect(rt.ctx.edits.view.get(SID, key)).toBe(value);
 
     await CLICK_VERBS.get(VERB_SAVE)!(`${SID}/user`, rt.ctx);
     expect(rt.ctx.edits.view.get(SID, key)).toBeNull();
     expect(durable.text()).toContain(
-      `{ seg: "a", settings: { variation: "duo" } }`,
+      `{ seg: "a", settings: { ${setting}: "${value}" } }`,
     );
   });
 });

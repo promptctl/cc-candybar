@@ -398,7 +398,7 @@ describe("a render that throws leaves the last drawn frame to compare against", 
       id,
       effect: "bar",
       ground: DEFAULT_TERMINAL_THEME.backgroundColor,
-      seams: {},
+      leftEndcap: "bar", rightEndcap: "bar",
     },
   });
   const fades = {

@@ -73,7 +73,6 @@ import {
   type MotionLeft,
   type MotionSource,
   type RowKind,
-  rowSeams,
 } from "../render/effect.js";
 import {
   beginRecord,
@@ -1594,7 +1593,7 @@ export function drawDsl(
   };
 
   // [LAW:single-enforcer] The ONE draw pass: each composed line of cells runs
-  // through the strip joiner exactly once, here. drawStripCells may itself
+  // through the strip joiner exactly once, here. drawPlacedCells may itself
   // return several lines (FlexStrip width-overflow wrap); each is a Row of the
   // kind its composed line is, the one place that kind is known.
   // [LAW:no-defensive-null-guards] The active preset's compiled tree. By the

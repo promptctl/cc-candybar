@@ -575,19 +575,12 @@ export const ENDCAPS_SHAPES = Object.freeze(
 );
 export type Endcaps = (typeof ENDCAPS_SHAPES)[number];
 
-// What one seam a placement leads may hold: an endcaps shape, or `bar`,
-// which follows the bar's — so a seam's option list is the bar's plus the
-// one that defers, as each placement setting's is.
-export type SeamShape = typeof FOLLOW_BAR | Endcaps;
-export const SEAM_SHAPES: readonly SeamShape[] = [
-  FOLLOW_BAR,
-  ...ENDCAPS_SHAPES,
-];
-
-// [LAW:single-enforcer] The endcaps one seam draws in: its own, or the bar's
-// where it follows the bar.
-export function seamEndcaps(shape: SeamShape, bar: Endcaps): Endcaps {
-  return shape === FOLLOW_BAR ? bar : shape;
+// [LAW:one-source-of-truth] Placement controls share the global shape catalogue.
+export type Endcap = typeof FOLLOW_BAR | Endcaps;
+export const PLACEMENT_ENDCAPS = [FOLLOW_BAR, ...ENDCAPS_SHAPES] as const;
+export interface PlacementEndcaps {
+  readonly leftEndcap: Endcap;
+  readonly rightEndcap: Endcap;
 }
 
 // [LAW:types-are-the-program] The trust-boundary narrowing from a raw

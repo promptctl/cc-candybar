@@ -32,7 +32,7 @@ import {
   effectLoops,
   type EffectName,
   type PlacementEffect,
-  type SeamShape,
+  type PlacementEndcaps,
 } from "../themes/policy.js";
 import type { AnimationTime, Instant } from "../utils/instant.js";
 import { CLOSING_FLASH, flashBegins } from "../config/menu-timeout.js";
@@ -49,36 +49,13 @@ import type {
 // (`LaidCell.placement`). Its id keys the clock of the placement's own effect
 // and of its fade; its effect is the bar's (`FOLLOW_BAR`) or its own — `none`
 // included, a still cell on a moving bar; its ground is what it fades in from.
-export interface CellPlacement {
+export interface CellPlacement extends PlacementEndcaps {
   readonly id: string;
   readonly effect: PlacementEffect;
   // [LAW:one-source-of-truth] The placement's palette's `background`
   // (`groundOf`): the stand-in its `bg: "none"` cells' `{{ bgOf }}` answers
   // with for the terminal ground the detached daemon cannot see.
   readonly ground: ColorRgba;
-  // The seams it leads, by its right neighbour's placement id
-  // (SegmentNode.seams).
-  readonly seams: Readonly<Record<string, SeamShape>>;
-}
-
-// [LAW:one-source-of-truth] The shape of the seam where `left` meets
-// `right`: the one the left placement keeps for the pair, else the bar's.
-export function seamBetween(
-  left: CellPlacement,
-  right: CellPlacement,
-): SeamShape {
-  return left.seams[right.id] ?? FOLLOW_BAR;
-}
-
-// The shape of each seam a row's items meet at, in order. Read off the items
-// as they stand on the row, so a seam is the pair drawn side by side right
-// now, never a position in the layout.
-export function rowSeams(
-  items: ReadonlyArray<{ readonly placement: CellPlacement }>,
-): readonly SeamShape[] {
-  return items
-    .slice(1)
-    .map((right, k) => seamBetween(items[k]!.placement, right.placement));
 }
 
 // One item of a row's strip — the strip stamps its cells with the item itself,

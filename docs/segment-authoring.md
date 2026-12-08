@@ -858,7 +858,7 @@ The segment's `when`, `bg:` and `fg:` read the same `.settings` as its
 template. No variable may be named `settings` or `settings.<x>` — inside a
 segment that name is the placement's.
 
-Every placement also has four settings its segment never declares. `theme` is
+Every placement also has six settings its segment never declares. `theme` is
 the palette that placement renders in. It is `"bar"` (the bar's own theme,
 style included) or an installed theme name, which pins that placement to that
 theme whatever the bar's theme and style are. A segment's `palette:` is the
@@ -881,15 +881,12 @@ would be if the whole bar used that value, while every other cell keeps the
 bar's. A template can read these settings as `.settings.theme`,
 `.settings.effect`, `.settings.variation` and `.settings.shade`.
 
-A placement's `seams` set the shape of the seam it leads, keyed by its right
-neighbour's placement id: `seams: { clock: "flame" }` draws the seam between
-this placement and `clock` as `flame`, whatever `globals.endcaps` is. A seam
-is the pair it joins, not a position in the row. If a segment between the two
-shows, that seam is gone and the segment's own two seams follow the bar. When
-it hides again, the pair is back side by side and wears its shape again. An
-entry naming a placement that is not beside this one draws nothing, and is not
-an error. `"bar"` follows `globals.endcaps`, which is also what a seam with no
-entry wears. The row's two ends always wear the bar's endcaps.
+In the wrench panel, **left endcap** and **right endcap** choose the two ends
+of this placement. In config, write `settings.leftEndcap` and
+`settings.rightEndcap`. Each defaults to `"bar"` and follows the global
+endcaps. Matching shapes draw their usual join (including prism's repeats).
+Different shapes draw the first placement's tail followed by the next
+placement's lead. At a line break each placement keeps its own end.
 
 ```json5 check:pass
 {
@@ -901,8 +898,7 @@ entry wears. The row's two ends always wear the bar's endcaps.
     {
       seg: "modelTag",
       id: "barTag",
-      settings: { theme: "bar", effect: "wheel+pulse" },
-      seams: { duoTag: "flame" },
+      settings: { theme: "bar", effect: "wheel+pulse", rightEndcap: "flame" },
     },
     { seg: "modelTag", id: "duoTag", settings: { variation: "duo", shade: "muted" } },
   ] },
@@ -1846,7 +1842,7 @@ placement "modelTag" of segment "modelTag" sets "length" to "tiny", but it must 
 ```
 
 ```error
-Template reads ".settings.icon", but segment "modelTag" has no setting "icon" (it has: theme, effect, variation, shade)
+Template reads ".settings.icon", but segment "modelTag" has no setting "icon" (it has: theme, effect, variation, shade, leftEndcap, rightEndcap)
 ```
 
 ### A segment declaring `theme`

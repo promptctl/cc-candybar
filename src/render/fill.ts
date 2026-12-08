@@ -30,32 +30,20 @@ import {
   type LaidCell,
 } from "../template-engine/layout.js";
 import {
-  drawStripCells,
+  drawPlacedCells,
   prepareStrip,
   lineWidth,
-  stripChromeCols,
-  stripSeamCols,
+  capBudget,
+  joinAdjustment,
   WIDEST_GLYPH_COLS,
   type BuildLineOptions,
 } from "./strip.js";
 import { linkFromStyle } from "./link-style.js";
 import { plainOf } from "./frame.js";
 import {
-  rowSeams,
-  seamBetween,
   type CellPlacement,
   type RowItem,
 } from "./effect.js";
-import { seamEndcaps, type SeamShape } from "../themes/policy.js";
-
-// The joiner shape `shape` draws in on a row drawn with `options`.
-const shapedAs = (
-  options: BuildLineOptions,
-  shape: SeamShape,
-): BuildLineOptions => ({
-  ...options,
-  endcaps: seamEndcaps(shape, options.endcaps),
-});
 
 // The cells `item` joining `before` finds taken on its line. Measured through
 // the draw that will write them, as a fill's leftover is, and the seam it joins
@@ -69,29 +57,26 @@ function takenOnLine(
 ): number {
   const left = before.at(-1);
   if (left === undefined) return 0;
-  const { lines } = drawStripCells(
-    before.map(({ owner }) => owner),
-    rowSeams(before),
-    options,
-  );
+  const { lines } = drawPlacedCells(before, options);
   const last = cellLen(plainOf(lines[lines.length - 1]!));
-  const joining = shapedAs(
-    options,
-    seamBetween(left.placement, item.placement),
+  return Math.max(
+    0,
+    last +
+      joinAdjustment(
+        left.placement.rightEndcap,
+        item.placement.leftEndcap,
+        options,
+      ),
   );
-  return Math.max(0, last - stripChromeCols(options) + stripSeamCols(joining));
 }
 
 // Whether a cell stands as it is. One that clears a line does, however it is
 // painted. Past that, the caps are drawn only where the cell is painted, so what
 // decides is the cell measured through the draw that will write it.
-function fits(
-  cell: RichText,
-  line: number,
-  options: BuildLineOptions,
-): boolean {
+function fits(item: RowItem, line: number, options: BuildLineOptions): boolean {
+  const cell = item.owner;
   if (cell.cellLength <= line) return true;
-  const { lines } = drawStripCells([cell], [], {
+  const { lines } = drawPlacedCells([item], {
     ...options,
     width: Infinity,
   });
@@ -107,7 +92,7 @@ function dividedToLine(
   before: readonly RowItem[],
   options: BuildLineOptions,
 ): readonly RowItem[] {
-  if (fits(item.owner, line, options)) return [item];
+  if (fits(item, line, options)) return [item];
   const text = item.owner.expandTabs();
   const indent =
     text.plain.trim() === ""
@@ -166,12 +151,7 @@ function placeholderPieces(
  * fold has to stay finite. `autoWrap` off or an unbounded width make it Infinity,
  * a value under which no item divides.
  *
- * `stripChromeCols` is a painted cell's caps, the most a cell costs, so a piece
- * fits however it is painted — the widest caps of every shape the row can end
- * a line in: the bar's, and each of its seams', since a line it wraps at draws
- * that seam's caps. An unpainted cell that does divide wraps two
- * columns early and its pieces can share a line with no seam between them, so
- * a piece cropped of its word gap can touch the next.
+ * Each piece reserves its own painted endcaps, including on continuation lines.
  */
 export function fitRow(
   row: readonly LaidCell[],
@@ -180,17 +160,13 @@ export function fitRow(
   sizes?: Map<LaidCell, RichText>,
   origins?: number[],
 ): readonly RowItem[] {
-  const caps = Math.max(
-    ...[...rowSeams(row), options.endcaps].map((shape) =>
-      stripChromeCols(shapedAs(options, shape)),
-    ),
-  );
-  const line = Math.max(
-    WIDEST_GLYPH_COLS,
-    lineWidth(options) - caps - options.padding,
-  );
   const fitted: RowItem[] = [];
   filled(row, options, sizes).forEach((item, i) => {
+    const { placement } = item;
+    const line = Math.max(
+      WIDEST_GLYPH_COLS,
+      lineWidth(options) - capBudget(placement, options) - options.padding,
+    );
     const cell = row[i]!;
     const held =
       cell.pendingWidths && placeholderPieces(cell, cell.pendingWidths);
@@ -251,11 +227,7 @@ function filled(
   // measurement would have caught: FlexStrip FOLDS THE LINE at a zero-width cell,
   // so the probe row wrapped and reported the width of its first fragment (4
   // columns instead of 9), and every fill came out five columns too wide.
-  const natural = drawStripCells(
-    row.map(stripItem),
-    rowSeams(row),
-    options,
-  ).lines;
+  const natural = drawPlacedCells(items(), options).lines;
   // Already wrapping at its natural width: the row has no leftover to give, and
   // line 0 would under-report it anyway. The clamp case, reached honestly.
   if (natural.length > 1) return items();
@@ -321,18 +293,6 @@ function sameLayoutOptions(
   );
 }
 
-// [LAW:one-source-of-truth] A prepared strip's joiners are this one value map.
-function sameSeams(
-  a: CellPlacement["seams"],
-  b: CellPlacement["seams"],
-): boolean {
-  const entries = Object.entries(a);
-  return (
-    entries.length === Object.keys(b).length &&
-    entries.every(([id, shape]) => b[id] === shape)
-  );
-}
-
 // [LAW:one-source-of-truth] Placement-owned render metadata travels with the
 // cached row just as its text does; changing any of it requires a fresh strip.
 function samePlacement(a: CellPlacement, b: CellPlacement): boolean {
@@ -340,7 +300,8 @@ function samePlacement(a: CellPlacement, b: CellPlacement): boolean {
     a.id === b.id &&
     a.effect === b.effect &&
     a.ground === b.ground &&
-    sameSeams(a.seams, b.seams)
+    a.leftEndcap === b.leftEndcap &&
+    a.rightEndcap === b.rightEndcap
   );
 }
 
@@ -439,6 +400,6 @@ export function fittedRow(
       separator: options.separator,
       colorCompatibility: options.colorCompatibility,
     },
-    strip: prepareStrip(owners, rowSeams(items), options),
+    strip: prepareStrip(items, options),
   };
 }

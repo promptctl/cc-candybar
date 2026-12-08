@@ -34,13 +34,8 @@ import {
   type SettingValue,
   type VariableDecl,
 } from "../dsl-types.js";
-import {
-  placementIdSpec,
-  placementSeamsSpec,
-  placementSettingsSpec,
-} from "./settings.js";
+import { placementIdSpec, placementSettingsSpec } from "./settings.js";
 import { ROW_NAME_RE } from "../root.js";
-import type { SeamShape } from "../../themes/policy.js";
 import type { ActionDecl } from "../action.js";
 import {
   DISTRIBUTION_NAMES,
@@ -213,7 +208,6 @@ const SEGMENT_NODE_SCHEMA: RecordSchema<
     when: optionalStringSpec(),
     id: placementIdSpec(),
     settings: placementSettingsSpec(),
-    seams: placementSeamsSpec(),
   },
 };
 
@@ -256,7 +250,6 @@ interface SegArmNode {
   readonly when?: string;
   readonly id?: string;
   readonly settings?: Readonly<Record<string, SettingValue>>;
-  readonly seams?: Readonly<Record<string, SeamShape>>;
 }
 
 function segArmSpec(): FieldSpec<string> {
@@ -283,7 +276,6 @@ const SEG_ARM_SCHEMA: RecordSchema<SegArmNode> = {
     when: optionalStringSpec(),
     id: placementIdSpec(),
     settings: placementSettingsSpec(),
-    seams: placementSeamsSpec(),
   },
 };
 
@@ -416,7 +408,6 @@ export const validateRoot = (
       ...(arm.when !== undefined && { when: arm.when }),
       ...(arm.id !== undefined && { id: arm.id }),
       ...(arm.settings !== undefined && { settings: arm.settings }),
-      ...(arm.seams !== undefined && { seams: arm.seams }),
     };
   }
   if (hasH) {

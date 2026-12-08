@@ -1580,6 +1580,7 @@ const worn = (decor: Decor, wear: Wear): Decor => ({
  * placement and the menu it opens can't wear two variations.
  */
 export function wornRegion(region: Region, wear: Wear): Region {
+  if (!wear.variation && !wear.shade) return region;
   switch (region.kind) {
     case "bar":
       return { ...region, decor: worn(region.decor, wear) };

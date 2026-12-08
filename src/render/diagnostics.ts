@@ -44,7 +44,6 @@ import {
 } from "./drawn-link.js";
 import { styleWithLink } from "./link-style.js";
 import {
-  barSeams,
   drawStripCells,
   WIDEST_GLYPH_COLS,
   type BuildLineOptions,
@@ -580,7 +579,7 @@ const drawnRows = (
   cells: readonly RichText[],
   opts: BuildLineOptions,
 ): readonly Row[] =>
-  drawStripCells(cells, barSeams(cells), opts).lines.map((runs) => ({
+  drawStripCells(cells, opts).lines.map((runs) => ({
     kind: "diagnostic",
     runs,
   }));

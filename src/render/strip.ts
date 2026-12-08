@@ -13,11 +13,11 @@ import {
   type Renderable,
 } from "@promptctl/rich-js";
 import {
-  seamEndcaps,
+  type PlacementEndcaps,
   FOLLOW_BAR,
   type ColorCompatibility,
   type Endcaps,
-  type SeamShape,
+  type Endcap,
 } from "../themes/policy.js";
 import { RENDER_THEME } from "./rich-theme.js";
 import { STILL, type RowMotion } from "./effect.js";
@@ -166,7 +166,7 @@ function plainWith(separator: string): CellSeparator {
 // holds every one by the name `Endcaps` admits, so there is no arm per shape
 // to keep in step with the list. Plain alone reads the authored separator,
 // which is user data.
-function pickJoiner(endcaps: Endcaps, separator?: string): Separator {
+function pickJoiner(endcaps: Endcaps, separator?: string): CellSeparator {
   return endcaps === "plain" && separator !== undefined
     ? plainWith(separator)
     : SEPARATOR_STYLES[endcaps];
@@ -174,38 +174,66 @@ function pickJoiner(endcaps: Endcaps, separator?: string): Separator {
 
 type StripShape = Pick<BuildLineOptions, "endcaps" | "separator">;
 
-// [LAW:one-type-per-behavior] One row's joiner: each seam drawn in its own
-// shape (`seams`, one per pair of neighbours, in order) and the row's two ends
-// in the bar's. rich-js names every join by its place among the items
-// (`JoinContext.index`: the seam before item k is index k, a row's ends 0
-// and the item count), and a line the row wraps at draws that seam's caps,
-// so both halves of a broken seam keep its shape.
-function rowJoiner(
-  count: number,
-  seams: readonly SeamShape[],
-  options: StripShape,
-): Separator {
-  // [LAW:no-silent-failure] A seam list that is not one per neighbouring
-  // pair would draw some seam in another pair's shape.
-  if (seams.length !== Math.max(0, count - 1)) {
-    throw new Error(
-      `a row of ${count} cells has ${count - 1} seams, was given ${seams.length}`,
+// [LAW:one-source-of-truth] Matching ends share the catalogue join. A mixed
+// join draws the outgoing tail and incoming lead with their respective colours.
+const facing = { seam: [{ cap: "tail" }, { cap: "lead" }] } as const;
+const pairs = new WeakMap<
+  CellSeparator,
+  WeakMap<CellSeparator, CellSeparator>
+>();
+function facingEnds(a: CellSeparator, b: CellSeparator): CellSeparator {
+  if (a === b) return a;
+  let ends = pairs.get(a);
+  if (!ends) pairs.set(a, (ends = new WeakMap()));
+  let mixed = ends.get(b);
+  if (!mixed) {
+    mixed = new CellSeparator(
+      { glyph: facing, ascii: facing },
+      {
+        glyph: { tail: a.caps.glyph.tail, lead: b.caps.glyph.lead },
+        ascii: { tail: a.caps.ascii.tail, lead: b.caps.ascii.lead },
+      },
     );
+    ends.set(b, mixed);
   }
-  const shapes: readonly SeamShape[] = [FOLLOW_BAR, ...seams, FOLLOW_BAR];
-  const joiners = shapes.map((shape) =>
-    pickJoiner(seamEndcaps(shape, options.endcaps), options.separator),
-  );
-  return {
-    join: (left, right, context) =>
-      joiners[context.index]!.join(left, right, context),
-  };
+  return mixed;
 }
-
-// Every seam of a row of `cells` in the bar's shape: a row no placement keeps
-// a seam on.
-export function barSeams(cells: readonly unknown[]): readonly SeamShape[] {
-  return cells.slice(1).map(() => FOLLOW_BAR);
+function shapeOf(end: Endcap, options: StripShape): CellSeparator {
+  return pickJoiner(
+    end === FOLLOW_BAR ? options.endcaps : end,
+    options.separator,
+  );
+}
+interface Placed {
+  readonly placement: PlacementEndcaps;
+  readonly owner: RichText;
+}
+function rowJoiner(items: readonly Placed[], options: StripShape): Separator {
+  const bar = pickJoiner(options.endcaps, options.separator);
+  if (
+    items.every(
+      ({ placement: p }) =>
+        p.leftEndcap === FOLLOW_BAR && p.rightEndcap === FOLLOW_BAR,
+    )
+  )
+    return bar;
+  return {
+    join(left, right, ctx) {
+      const a = shapeOf(
+        items[ctx.index - 1]?.placement.rightEndcap ?? FOLLOW_BAR,
+        options,
+      );
+      const b = shapeOf(
+        items[ctx.index]?.placement.leftEndcap ?? FOLLOW_BAR,
+        options,
+      );
+      return (left === null ? b : right === null ? a : facingEnds(a, b)).join(
+        left,
+        right,
+        ctx,
+      );
+    },
+  };
 }
 
 // [LAW:single-enforcer] Strip geometry has one owner — this module builds every
@@ -214,28 +242,35 @@ export function barSeams(cells: readonly unknown[]): readonly SeamShape[] {
 // row rather than declared: a declared table restates rich-js's glyphs (and, for
 // plain, its private default separator) and has to be re-synced by hand every
 // time a joiner changes. Memoised per joiner shape: a render asks once per shape.
-const geometryMemo = new Map<string, { chrome: number; seam: number }>();
-function stripGeometry(options: StripShape): { chrome: number; seam: number } {
-  const key = JSON.stringify([options.endcaps, options.separator ?? null]);
-  const known = geometryMemo.get(key);
-  if (known !== undefined) return known;
-  const joiner = pickJoiner(options.endcaps, options.separator);
+interface Geometry {
+  lead: number;
+  tail: number;
+  seam: number;
+}
+const geometryMemo = new WeakMap<CellSeparator, Geometry>();
+function geometryOf(joiner: CellSeparator): Geometry {
+  const known = geometryMemo.get(joiner);
+  if (known) return known;
   const cell = (bgcolor: string): RichText =>
     new RichText("x", {
       end: "",
       overflow: "ignore",
       style: new Style({ bgcolor }),
     });
-  const width = (cells: RichText[]): number => {
-    const { lines } = draw(new Strip(cells, joiner), { colorSystem: null });
+  const l = cell("#101010"),
+    r = cell("#202020");
+  const width = (left: RichText | null, right: RichText | null) => {
+    const { lines } = draw(joiner.join(left, right, { index: 1 }), {
+      colorSystem: null,
+    });
     return new RichText(plainOf(lines.flat())).cellLength;
   };
-  const one = width([cell("#101010")]);
   const geometry = {
-    chrome: one - 1,
-    seam: width([cell("#101010"), cell("#202020")]) - one - 1,
+    lead: width(null, r),
+    tail: width(l, null),
+    seam: width(l, r),
   };
-  geometryMemo.set(key, geometry);
+  geometryMemo.set(joiner, geometry);
   return geometry;
 }
 
@@ -245,14 +280,35 @@ function stripGeometry(options: StripShape): { chrome: number; seam: number } {
 // full-width row's content can occupy only `width - chrome` — a width-fit widget
 // (the picker) reserves it so a packed row never wraps.
 export function stripChromeCols(options: StripShape): number {
-  return stripGeometry(options).chrome;
+  const { lead, tail } = geometryOf(shapeOf(FOLLOW_BAR, options));
+  return lead + tail;
 }
 
 // What one MORE cell costs a row beyond its own content: the seam the joiner
 // lays between it and its neighbour (powerline's arrow, capsule's facing caps
 // and the gap between them, plain's separator text).
 export function stripSeamCols(options: StripShape): number {
-  return stripGeometry(options).seam;
+  return geometryOf(shapeOf(FOLLOW_BAR, options)).seam;
+}
+
+// [LAW:single-enforcer] A broken line pays its own two endcaps. A joined
+// line replaces the facing caps with the very separator used by rowJoiner.
+export function capBudget(ends: PlacementEndcaps, options: StripShape): number {
+  return (
+    geometryOf(shapeOf(ends.leftEndcap, options)).lead +
+    geometryOf(shapeOf(ends.rightEndcap, options)).tail
+  );
+}
+export function joinAdjustment(
+  left: Endcap,
+  right: Endcap,
+  options: StripShape,
+): number {
+  const a = shapeOf(left, options),
+    b = shapeOf(right, options);
+  return (
+    geometryOf(facingEnds(a, b)).seam - geometryOf(a).tail - geometryOf(b).lead
+  );
 }
 
 // Unicode's three Private Use Areas: the code points no standard font draws,
@@ -308,23 +364,61 @@ export function lineWidth(
  */
 export function drawStripCells(
   cells: readonly RichText[],
-  seams: readonly SeamShape[],
   options: BuildLineOptions,
   motion: RowMotion = STILL,
 ): DrawnRow {
-  return drawPreparedStrip(prepareStrip(cells, seams, options), options, motion);
+  return drawCells(
+    cells,
+    options,
+    motion,
+    pickJoiner(options.endcaps, options.separator),
+  );
 }
 
+export function drawPlacedCells(
+  items: readonly Placed[],
+  options: BuildLineOptions,
+  motion: RowMotion = STILL,
+): DrawnRow {
+  return drawCells(items.map((item) => item.owner), options, motion, rowJoiner(items, options));
+}
+
+// [LAW:one-source-of-truth] The cached strip and the draw-only strip share this
+// constructor, so both use the same placement ends and wrapping policy.
 export function prepareStrip(
-  cells: readonly RichText[],
-  seams: readonly SeamShape[],
+  items: readonly Placed[],
   options: BuildLineOptions,
 ): Renderable | null {
-  if (cells.length === 0) return null;
-  const joiner = rowJoiner(cells.length, seams, options);
-  return Number.isFinite(lineWidth(options))
+  if (items.length === 0) return null;
+  return makeStrip(
+    items.map((item) => item.owner),
+    options,
+    rowJoiner(items, options),
+  );
+}
+
+function makeStrip(
+  cells: readonly RichText[],
+  options: BuildLineOptions,
+  joiner: Separator,
+): Renderable {
+  const flex = Number.isFinite(lineWidth(options));
+  return flex
     ? new FlexStrip([...cells], { separator: joiner })
     : new Strip([...cells], joiner);
+}
+
+function drawCells(
+  cells: readonly RichText[],
+  options: BuildLineOptions,
+  motion: RowMotion,
+  joiner: Separator,
+): DrawnRow {
+  return drawPreparedStrip(
+    cells.length === 0 ? null : makeStrip(cells, options, joiner),
+    options,
+    motion,
+  );
 }
 
 export function drawPreparedStrip(
@@ -360,7 +454,7 @@ export function renderStripCells(
   options: BuildLineOptions,
 ): string {
   return encodeAnsi(
-    drawStripCells(cells, barSeams(cells), options).lines,
+    drawStripCells(cells, options).lines,
     options.colorCompatibility,
   );
 }

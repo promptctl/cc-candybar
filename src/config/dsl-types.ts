@@ -38,7 +38,7 @@ import {
   EFFECT_DOMAIN,
   SHADE_NAMES,
   VARIATION_NAMES,
-  type SeamShape,
+  PLACEMENT_ENDCAPS,
   type StyleSet,
 } from "../themes/policy.js";
 
@@ -120,13 +120,6 @@ export interface SegmentNode {
   // default. The segment's templates read the resolved set as `.settings`,
   // so two placements of one segment never share a value.
   readonly settings?: Readonly<Record<string, SettingValue>>;
-  // The shape of each seam this placement leads: right neighbour's placement
-  // id → the endcaps drawn where the two meet. [LAW:types-are-the-program] A
-  // seam is the PAIR it joins, never a position in the row, so it keeps its
-  // identity while a segment between them shows and hides; a pair that does
-  // not stand side by side right now draws nothing of it, as a hidden
-  // placement draws nothing. A seam no entry names follows the bar's endcaps.
-  readonly seams?: Readonly<Record<string, SeamShape>>;
   // [LAW:dataflow-not-control-flow] Absent `when` ≡ always-rendered. A node-level
   // predicate, ANDed with the segment-decl's own `when` at render.
   readonly when?: string;
@@ -967,6 +960,8 @@ export const IMPLIED_SETTINGS = [
   EFFECT_SETTING,
   VARIATION_SETTING,
   SHADE_SETTING,
+  "leftEndcap",
+  "rightEndcap",
 ] as const;
 
 // [LAW:one-type-per-behavior] Every look a placement wears beside the bar's
@@ -1026,6 +1021,16 @@ export function settingsOf(
     [SHADE_SETTING]: {
       label: SHADE_SETTING,
       domain: PLACEMENT_SHADES,
+      default: FOLLOW_BAR,
+    },
+    leftEndcap: {
+      label: "left endcap",
+      domain: PLACEMENT_ENDCAPS,
+      default: FOLLOW_BAR,
+    },
+    rightEndcap: {
+      label: "right endcap",
+      domain: PLACEMENT_ENDCAPS,
       default: FOLLOW_BAR,
     },
   };

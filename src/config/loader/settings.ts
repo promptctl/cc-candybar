@@ -23,8 +23,6 @@ import {
 import {
   EFFECT_DOMAIN,
   FOLLOW_BAR,
-  SEAM_SHAPES,
-  type SeamShape,
   placementEffect,
 } from "../../themes/policy.js";
 import { isReservedName, RESERVED_NAMESPACES } from "../reserved-names.js";
@@ -210,6 +208,8 @@ export function isSettingValue(v: unknown): v is SettingValue {
 const IMPLIED_HINTS: Readonly<Record<ImpliedSetting, string>> = {
   theme: `its default for this segment is segments.<name>.palette, and a placement sets its own with settings: { ${THEME_SETTING}: "<theme>" }`,
   effect: `set it on the placement with settings: { ${EFFECT_SETTING}: "wheel+shimmer" }. It accepts ${EFFECT_DOMAIN.placement.description}`,
+  leftEndcap: "set settings.leftEndcap on the placement",
+  rightEndcap: "set settings.rightEndcap on the placement",
   variation: `set it on the placement with settings: { ${VARIATION_SETTING}: "duo" }, or "${FOLLOW_BAR}" to follow the bar's`,
   shade: `set it on the placement with settings: { ${SHADE_SETTING}: "light" }, or "${FOLLOW_BAR}" to follow the bar's`,
 };
@@ -301,58 +301,6 @@ export function placementIdSpec(): FieldSpec<string> {
         `${path}.${field}`,
         `a placement "id" ${layoutComponent.rule}, outside the reserved ${RESERVED_NAMESPACES.map((ns) => `"${ns}"`).join(", ")} namespaces, got ${describeValue(v)}`,
       );
-    },
-  };
-}
-
-// [LAW:parse-dont-validate] A placement's `seams`: right neighbour's
-// placement id → the shape drawn where the two meet. Every seam's domain is
-// the same, so it is resolved while reading the file. A key naming no
-// placement is no error: the pair is simply not side by side, as when a
-// `when` hides one of them, and a home config's seam may name a cell only
-// some repositories place.
-export function placementSeamsSpec(): FieldSpec<
-  Readonly<Record<string, SeamShape>>
-> {
-  const shapes = SEAM_SHAPES.map((s) => `"${s}"`).join(", ");
-  return {
-    required: false,
-    json: {
-      type: "object",
-      description:
-        "The shape of each seam this placement leads, by the placement id of its right neighbour.",
-      propertyNames: layoutComponent.json,
-      additionalProperties: { enum: [...SEAM_SHAPES] },
-    },
-    parse: (ctx, path, field, raw) => {
-      const v = raw[field];
-      if (v === undefined) return undefined;
-      const at = `${path}.${field}`;
-      if (!isPlainObject(v)) {
-        return issue(
-          ctx,
-          at,
-          `a placement's "seams" must be an object of neighbour id → endcaps, got ${describeType(v)}`,
-        );
-      }
-      const out = Object.create(null) as Record<string, SeamShape>;
-      for (const [neighbour, shape] of Object.entries(v)) {
-        if (layoutComponent.parse(neighbour) === null)
-          issue(
-            ctx,
-            `${at}.${neighbour}`,
-            `a seam is keyed by its neighbour's placement id, which ${layoutComponent.rule}`,
-          );
-        else if ((SEAM_SHAPES as readonly unknown[]).includes(shape))
-          out[neighbour] = shape as SeamShape;
-        else
-          issue(
-            ctx,
-            `${at}.${neighbour}`,
-            `a seam's shape must be one of ${shapes}, got ${describeValue(shape)}`,
-          );
-      }
-      return out;
     },
   };
 }
