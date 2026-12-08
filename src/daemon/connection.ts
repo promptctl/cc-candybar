@@ -647,9 +647,10 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
 
   sock.on("data", makeFrameReader(receivedFrame, unparsed));
   // A closed pipe is the client hanging up, which ends a connection and is no
-  // fault of the socket: a reply it hung up on is recorded as its request's
-  // delivery, and a stream it left ends as any stream ends. Any other error is
-  // the socket's own, and said.
+  // fault of the socket: a statusline reply it hung up on is recorded as its
+  // request's delivery, a stream it left ends as any stream ends, and any
+  // other client leaving is its own business. Any other error is the socket's
+  // own, and said.
   sock.on("error", (err: NodeJS.ErrnoException) => {
     if (!peerClosedPipe(err))
       daemon.log("warn", `socket error: ${err.message}`);
