@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c23f9b7ee6587a01993a1379a8ac557759e8ff86",
+      "timestamp": "2026-12-08T16:45:10.338Z",
+      "commits": [
+        {
+          "sha": "c23f9b7ee6587a01993a1379a8ac557759e8ff86",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:43:55-07:00",
+          "message": "test: probe WebKit renderer ownership across panel closure (#1063)\n\n* test: probe WebKit renderer ownership across panel closure\n\n* test: distinguish detached terminal wake from idle progress\n\n* test: wait for WindowServer to confirm panel visibility\n\n* docs: record measured WebKit scheduling and terminal wake times\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+        }
+      ]
+    },
+    {
       "version": "pr-1065",
       "ref": "refs/pull/1065/merge",
       "sha": "42965bf28bba5d22c3f38309e492e7f614d2b07d",
@@ -20,71 +35,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T09:40:41-07:00",
           "message": "refactor: carry typed window messages and renderer lines through WebKit\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1063",
-      "ref": "refs/pull/1063/merge",
-      "sha": "22bd786c17df9d85d4c78bdfeca6ba82746db356",
-      "timestamp": "2026-12-08T16:41:27.215Z",
-      "commits": [
-        {
-          "sha": "22bd786c17df9d85d4c78bdfeca6ba82746db356",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:40:05-07:00",
-          "message": "Merge 7b0eb7c7e42e6335583f3bd2d9f83ec63c6e82f2 into 5d5c69a80ee2be53817aac7bc82ffbe90671d39d\n"
-        },
-        {
-          "sha": "7b0eb7c7e42e6335583f3bd2d9f83ec63c6e82f2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:40:02-07:00",
-          "message": "Merge branch 'main' into codex/webkit-lifetime-probe"
-        },
-        {
-          "sha": "5e8d45f9c74678ba6edcbb786989457c27422ae8",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:25:44-07:00",
-          "message": "docs: record measured WebKit scheduling and terminal wake times\n"
-        },
-        {
-          "sha": "00a525caedd150378eaf64b0c68314b928af3a0d",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:19:38-07:00",
-          "message": "test: wait for WindowServer to confirm panel visibility\n"
-        },
-        {
-          "sha": "79b2553469f4773251d4adb38302ffadfb838439",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:11:31-07:00",
-          "message": "test: distinguish detached terminal wake from idle progress\n"
-        },
-        {
-          "sha": "f6d907fde18a64561d2d6bf9bd5ffb0f7f1e2b18",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:08:09-07:00",
-          "message": "test: probe WebKit renderer ownership across panel closure\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "5d5c69a80ee2be53817aac7bc82ffbe90671d39d",
-      "timestamp": "2026-12-08T16:34:37.182Z",
-      "commits": [
-        {
-          "sha": "5d5c69a80ee2be53817aac7bc82ffbe90671d39d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:33:18-07:00",
-          "message": "refactor: build the WebKit window as a typed React application (#1064)\n\n* refactor: build the WebKit window as a typed React application\n\n* fix: keep the window build and CLI source stamp synchronized\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
