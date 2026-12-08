@@ -118927,6 +118927,15 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     };
     stages.add("turn", turn.turnMs);
     stages.add("hop", turn.hopMs);
+    if (world.turnTrace?.hasSubscribers)
+      world.turnTrace.publish({
+        renderer: name,
+        kind: input.event.kind,
+        frames: frames.length,
+        queuedMs,
+        turnMs,
+        hopMs: turn.hopMs
+      });
     if (input.event.kind === "start")
       endedStart(
         turn.kind === "threw" ? turn : { kind: "answered", event: input.event }
@@ -122548,6 +122557,7 @@ function createDaemon(inputs) {
         }
       },
       {
+        turnTrace: inputs.turnTrace,
         authorizeRun: (request2, captures) => authorizeRun(linkSigner2, request2, captures),
         perform: (act, actsOn) => acts.perform(act, actsOn),
         stateDir: paths2.state,

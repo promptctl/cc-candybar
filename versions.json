@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1061",
-      "ref": "refs/pull/1061/merge",
-      "sha": "fee76ba4d875069e4c423c6fb221693e9820e059",
-      "timestamp": "2026-12-08T15:37:44.798Z",
-      "commits": [
-        {
-          "sha": "fee76ba4d875069e4c423c6fb221693e9820e059",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T15:36:32Z",
-          "message": "Merge 971eeebfa9204537d59e71dcaa30bbf189b8ea86 into ee21e67e521b039e846e1a976bffc3ec19dead17\n"
-        },
-        {
-          "sha": "971eeebfa9204537d59e71dcaa30bbf189b8ea86",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T08:36:17-07:00",
-          "message": "test: validate visible motion and account for incomplete samples\n"
-        },
-        {
-          "sha": "595c37e8662e208683a17f5bc4c5af5d1cea9eee",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T08:32:50-07:00",
-          "message": "test: scope the benchmark source snapshot to its inputs\n"
-        },
-        {
-          "sha": "f709c85120d567a6ec602b88dd641c6545e43491",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T08:30:49-07:00",
-          "message": "fix(bench): inject turn diagnostics from the Node daemon\n"
-        },
-        {
-          "sha": "1beacdde51cd56a652e5f4e302bdb248cf54890f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T08:24:55-07:00",
-          "message": "test: measure visible WebKit window presentation and renderer cost\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ee21e67e521b039e846e1a976bffc3ec19dead17",
-      "timestamp": "2026-12-08T13:25:01.233Z",
+      "sha": "8bc1b630e5796a217e86640a5c05138ce26f6b6a",
+      "timestamp": "2026-12-08T15:41:54.752Z",
       "commits": [
         {
-          "sha": "ee21e67e521b039e846e1a976bffc3ec19dead17",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-08T13:23:14Z",
-          "message": "chore(release): set `package.json` to 1.269.2\n\n## [1.269.2](https://github.com/promptctl/cc-candybar/compare/v1.269.1...v1.269.2) (2026-12-08)\n\n### Performance Improvements\n\n* reuse fitted statusline rows with immutable rich-js text ([#1060](https://github.com/promptctl/cc-candybar/issues/1060)) ([5445f26](https://github.com/promptctl/cc-candybar/commit/5445f26c871f7c6a3cd61bead7d5d13fe2239de7))\n"
+          "sha": "8bc1b630e5796a217e86640a5c05138ce26f6b6a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T08:40:22-07:00",
+          "message": "test: measure visible WebKit window presentation and renderer cost (#1061)\n\n* test: measure visible WebKit window presentation and renderer cost\n\n* fix(bench): inject turn diagnostics from the Node daemon\n\n* test: scope the benchmark source snapshot to its inputs\n\n* test: validate visible motion and account for incomplete samples\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
