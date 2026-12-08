@@ -331,11 +331,13 @@ type ConfigTurn = {
 // observe the same turns without loading a process-specific module.
 export interface TurnTrace {
   readonly hasSubscribers: boolean;
-  publish(detail: Pick<HostTurn, "queuedMs" | "turnMs" | "hopMs"> & {
-    readonly renderer: RendererName;
-    readonly kind: Event["kind"];
-    readonly frames: number;
-  }): void;
+  publish(
+    detail: Pick<HostTurn, "queuedMs" | "turnMs" | "hopMs"> & {
+      readonly renderer: RendererName;
+      readonly kind: Event["kind"];
+      readonly frames: number;
+    },
+  ): void;
 }
 
 export function rendererHost(

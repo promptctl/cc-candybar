@@ -15,10 +15,13 @@ if (( ${macos%%.*} < 14 )); then
   echo "the native display-link benchmark needs macOS 14 or newer" >&2
   exit 1
 fi
-# A private index records untracked fixture sources as well as tracked edits.
-# Capture before writing anything in the output directory.
+# Keep the baseline reproducible, including new fixture sources. Limit the
+# snapshot to the build and benchmark inputs so unrelated checkout files
+# never enter the results or Git's object database.
 GIT_INDEX_FILE="$scratch/index" git read-tree HEAD
-GIT_INDEX_FILE="$scratch/index" git add -A -- .
+GIT_INDEX_FILE="$scratch/index" git add -A -- src resources bar-window-native \
+  scripts/bench scripts/bar-web scripts/lib scripts/import-zones.mjs \
+  package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json tsdown.config.ts
 GIT_INDEX_FILE="$scratch/index" git diff --cached --binary HEAD >"$out/working.patch"
 native=()
 for file in bar-window-native/*.swift; do

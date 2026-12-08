@@ -82,7 +82,11 @@ import { authorizeRun } from "./foundations/run-authorization.js";
 import { publishingFrames } from "./foundations/frame-publication.js";
 import type { Asked } from "../utils/outcome.js";
 import { instantAt, type Instant } from "../utils/instant.js";
-import { rendererHost, type RendererHost, type TurnTrace } from "./renderer-host.js";
+import {
+  rendererHost,
+  type RendererHost,
+  type TurnTrace,
+} from "./renderer-host.js";
 import {
   RendererStores,
   SessionStores,
