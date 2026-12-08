@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "9cc94691e85c2af99d9c544e9f373920d6d3c024",
-      "timestamp": "2026-12-08T08:03:25.824Z",
+      "sha": "e493c0ed457c1452a8455d624091a2896ad3a272",
+      "timestamp": "2026-12-08T08:08:18.306Z",
       "commits": [
         {
-          "sha": "9cc94691e85c2af99d9c544e9f373920d6d3c024",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T01:01:44-07:00",
-          "message": "perf: a statusline request for a bar a lane draws runs no effects (#1056)\n\n* perf: a statusline request for a bar a lane draws runs no effects\n\nWhile a lane follows a session, the lane is where the bar moves: the juiced\nlauncher shows pushed frames, the pane puts the handoff row in the bar's\nplace, and under the window Claude Code's statusline copy would only jump at\neach poll. That request now draws still. A still frame leaves the session's\none motion untouched, so a still request accepted after a newer lane frame\ncannot rewind the lane's loops, and its event reports the effect it wore\n(none) and the lane that drew the bar (drewStill).\n\n* refactor: the draw decides once whether a render runs the session's effects\n\nReview pass 1 on #1056. drawRender decides from the request's client and\nthe renderer drawing the session, and hands the walk the session's effects\nor that memory run without them, so drawDsl carries no mode. The session's\nmotion is ordered among the frames that ran it, so a statusline frame\nconfirmed before a lane frame drawn earlier no longer drops the lane's\nmotion. A frame drawn without effects records its placements with nothing\nin flight, so the next frame that runs them compares against it.\n\n* refactor: one projection each for what a frame hands the motion and whether a client draws the bar itself\n\nReview pass 2 on #1056.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "e493c0ed457c1452a8455d624091a2896ad3a272",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-08T08:06:43Z",
+          "message": "chore(release): set `package.json` to 1.269.1\n\n## [1.269.1](https://github.com/promptctl/cc-candybar/compare/v1.269.0...v1.269.1) (2026-12-08)\n\n### Performance Improvements\n\n* a statusline request for a bar a lane draws runs no effects ([#1056](https://github.com/promptctl/cc-candybar/issues/1056)) ([9cc9469](https://github.com/promptctl/cc-candybar/commit/9cc94691e85c2af99d9c544e9f373920d6d3c024))\n"
         }
       ]
     },
