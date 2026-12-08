@@ -59775,6 +59775,19 @@ var SAYS_WHERE_POINTER_ACTS = {
   frame: true
 };
 
+// src/daemon/foundations/sighting-roles.ts
+init_globals();
+function answeredOf(window2) {
+  if (window2.kind !== "ok") return "unknown";
+  const usage = window2.value.current_usage;
+  return usage === null ? "no" : usage === void 0 ? "unknown" : "yes";
+}
+var roleOf = (client) => client?.kind === "frames" ? "frames" : "statusline";
+var DRAWS_BAR_ITSELF = {
+  statusline: false,
+  frames: true
+};
+
 // src/config/lanes.ts
 var IN_TMUX = 'ne .tmux.pane ""';
 var LANES = {
@@ -59855,7 +59868,7 @@ var WINDOW_PLACEMENTS = ["docked", "inset"];
 var DEFAULT_WINDOW_PLACEMENT = "inset";
 var ownsPointer = (lane) => SAYS_WHERE_POINTER_ACTS[LANES[lane].encoding];
 var MOVING_FPS = 30;
-var ANSWERING = { by: "request" };
+var runsEffects = (drawing2, drawnBy2) => drawing2.by === "feed" || DRAWS_BAR_ITSELF[drawing2.client] || RENDERERS[drawnBy2].lane === null;
 var DRAWING_VAR = "drawing";
 var drawingVar = (field2) => `${DRAWING_VAR}.${field2}`;
 var UNFOLLOWED = { subscribers: 0, fps: 0, shown: true };
@@ -66528,15 +66541,6 @@ init_globals();
 init_globals();
 var DRAWN_MOTIONS = ["moves", "can-move", "still"];
 
-// src/daemon/foundations/sighting-roles.ts
-init_globals();
-function answeredOf(window2) {
-  if (window2.kind !== "ok") return "unknown";
-  const usage = window2.value.current_usage;
-  return usage === null ? "no" : usage === void 0 ? "unknown" : "yes";
-}
-var roleOf = (client) => client?.kind === "frames" ? "frames" : "statusline";
-
 // src/daemon/foundations/sightings.ts
 var SIGHTINGS_KEPT = 64;
 function rateLimitsSeen(sections) {
@@ -67470,6 +67474,22 @@ function resolvedStyle(style) {
 
 // src/render/effect.ts
 init_globals();
+var handedMotion = (left) => left.kind === "ran" ? left.motion : null;
+var wornBy = (left) => left.kind === "ran" ? left.motion.frame : left.worn;
+var withoutEffects = (effects) => ({
+  clockAt: (at, speed2) => effects.clockAt(at, speed2),
+  motion: (_name, clock, given2) => ({
+    placed: (_id, lines2) => lines2,
+    row: () => STILL3,
+    memory: () => ({
+      motion: {
+        kind: "none",
+        worn: effectlessFrame(clock.timeline.rate, given2.source.revision)
+      },
+      passages: /* @__PURE__ */ new Map()
+    })
+  })
+});
 var STILL3 = { kind: "still" };
 var BAR_SCOPE = /* @__PURE__ */ Symbol("bar");
 function selected(name, at, origin, last2) {
@@ -67538,23 +67558,24 @@ function closingFlash(fill, text6, begins) {
   const idle = Animation.sequence(Animation.constant(dark), begins, holds3);
   return () => idle;
 }
+var effectlessFrame = (speed2, revision2) => ({
+  effect: EFFECT_FLOOR,
+  loopTimes: [],
+  speed: speed2,
+  made: 0,
+  reused: 0,
+  own: [],
+  basis: "off",
+  revision: revision2,
+  fades: [],
+  leaves: []
+});
 var NO_MOTION = {
   inForce: null,
   anchor: Timeline.play(0),
   placements: /* @__PURE__ */ new Map(),
   made: /* @__PURE__ */ new Map(),
-  frame: {
-    effect: EFFECT_FLOOR,
-    loopTimes: [],
-    speed: 1,
-    made: 0,
-    reused: 0,
-    own: [],
-    basis: "off",
-    revision: 0,
-    fades: [],
-    leaves: []
-  }
+  frame: effectlessFrame(1, 0)
 };
 var SessionEffects = class {
   constructor(key, kept3 = NO_MOTION) {
@@ -67572,10 +67593,9 @@ var SessionEffects = class {
   get heldCount() {
     return [...this.kept.made.values()].reduce((n, row) => n + row.size, 0);
   }
-  // [LAW:single-enforcer] The one writer: the turn that drew a frame keeps
-  // the motion it returned.
-  keep(motion) {
-    this.kept = motion;
+  // What a caller holding this memory across frames keeps of each one drawn.
+  keep(left) {
+    this.kept = handedMotion(left) ?? this.kept;
   }
   /**
    * The session's animation clock read at the wall instant `at`, running at
@@ -67804,7 +67824,10 @@ var SessionEffects = class {
       placed: basis === "off" ? (_id, lines2) => lines2 : reached,
       row,
       memory: () => ({
-        motion: { anchor: clock.timeline, inForce, placements, made, frame: frame2 },
+        motion: {
+          kind: "ran",
+          motion: { anchor: clock.timeline, inForce, placements, made, frame: frame2 }
+        },
         // A frame drawn with transitions off is kept as no frame at all:
         // nothing can be compared against it.
         passages: basis === "off" ? null : passages
@@ -74686,7 +74709,7 @@ var PAYLOAD_INPUTS = {
   [drawingVar("by")]: {
     kind: "input",
     path: drawingVar("by"),
-    default: ANSWERING.by
+    default: "request"
   },
   [drawingVar("fps")]: {
     kind: "input",
@@ -89294,7 +89317,9 @@ var PresentedFrames = class {
     const previous2 = prior.surfaces[by];
     if (previous2 !== void 0 && id2 <= previous2.id) return null;
     const latest = latestOf(prior.surfaces);
-    const { motion, menu, ...surface } = frame2;
+    const { motion: left, menu, ...surface } = frame2;
+    const handed = handedMotion(left);
+    const held = prior.motion;
     const next3 = { ...surface, id: id2, target };
     const newer = latest === void 0 || id2 > latest.id;
     const faults = faultsNote(
@@ -89305,8 +89330,11 @@ var PresentedFrames = class {
     this.store(session, {
       surfaces: { ...prior.surfaces, [by]: next3 },
       // [LAW:one-source-of-truth] Keep one motion cache, even when both
-      // surfaces retain their layout. An older receipt cannot rewind it.
-      motion: newer ? motion : prior.motion,
+      // surfaces retain their layout, ordered among the frames that ran it:
+      // an older receipt cannot rewind it, and a frame that ran no effect
+      // neither replaces it nor counts as newer, so a lane frame drawn before
+      // it and accepted after it still lands.
+      motion: handed !== null && (held === void 0 || id2 > held.id) ? { id: id2, motion: handed } : held,
       idle: newer ? idleAfterDraw(prior.idle, menu) : prior.idle
     });
     return { faults: faults === KEPT_FAULTS ? null : faults };
@@ -89337,7 +89365,10 @@ var PresentedFrames = class {
     );
   }
   effects(session) {
-    return new SessionEffects(session, this.sessions.get(session)?.motion);
+    return new SessionEffects(
+      session,
+      this.sessions.get(session)?.motion?.motion
+    );
   }
   copy(session, by, key) {
     return this.on(session, by)?.copies?.get(key);
@@ -89380,7 +89411,7 @@ var PresentedFrames = class {
     for (const held of this.sessions.values()) {
       if (held.motion !== void 0) {
         sessions++;
-        for (const effectsOfRow of held.motion.made.values())
+        for (const effectsOfRow of held.motion.motion.made.values())
           effects += effectsOfRow.size;
       }
       for (const by of SURFACES)
@@ -94842,7 +94873,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       record: { ...record3.record(left.passages), strip: drawOpts, wrapped: wrapped2 },
       motion: left.motion
     };
-    const armed = () => rendered.some((row) => row.kind === "menu") || parts.selections().effect.kind === "expression" || transitions || segmentsUnder(root).some(
+    const armed = () => wornBy(left.motion).effect !== effect.value || rendered.some((row) => row.kind === "menu") || parts.selections().effect.kind === "expression" || transitions || segmentsUnder(root).some(
       ({ settings }) => settings.effect !== FOLLOW_BAR && settings.effect !== EFFECT_FLOOR
     );
     const nextChange = Math.min(
@@ -97827,12 +97858,16 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
   const document = view.source.facts();
   const declared = declaredLane(effective);
   const drawnBy2 = drawingRenderer(declared, following);
+  const runs = runsEffects(drawing2, drawnBy2);
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
     // [LAW:nothing-unseen] The renderer drawing the session, whose speed the
     // animation clock runs at: the chosen one only while its lane draws.
     drawnBy: drawnBy2,
+    // Whether the draw ran the session's effects, which only the surface the
+    // bar moves on does.
+    runsEffects: String(runs),
     // Whether an attach launcher follows the session, which decides whether
     // the juiced statusline can be chosen.
     attached: String(payload.displays.attached),
@@ -98018,7 +98053,8 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
     feeds: feedsFact(projected.feeds)
   });
   const renderOpts = renderOptionsOf(effective, width);
-  const effects = presentations.effects(sessionId2);
+  const held = presentations.effects(sessionId2);
+  const effects = runs ? held : withoutEffects(held);
   const draw3 = () => drawDsl(
     state.config,
     state.compiled,
@@ -98075,7 +98111,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
     readings
   );
   const body = panel ? standIn2(frame2, panel.rows, panel.nextChange) : frame2;
-  const fx = memory.motion.frame;
+  const fx = wornBy(memory.motion);
   const loopTimes = (times) => times.map((t2) => t2.toFixed(3)).join("+") || "-";
   const own2 = fx.own.map((o) => `${o.placement}:${o.effect}@${loopTimes(o.loopTimes)}`).join(",") || "-";
   const passages = (frames) => frames.map((f) => `${f.placement}@${f.t.toFixed(3)}`).join(",") || "-";
@@ -98222,17 +98258,18 @@ function answerRequest(parts, req, presentation, facts) {
       facts,
       presentation
     ));
+    const client = roleOf(presentation.client ?? null);
+    const toStatusline = !DRAWS_BAR_ITSELF[client];
     const following = feeds.following(sessionId2);
     const { drawn, clickShown, eventsShown, declared, candidate, trouble } = drawRender(
       parts,
       setup,
-      ANSWERING,
+      { by: "request", client },
       following,
       feeds.feedsOf(sessionId2, time.tick),
       null
     );
     const elsewhere = handedOffTo(declared, following);
-    const toStatusline = roleOf(presentation.client ?? null) === "statusline";
     const { frame: frame2, waited } = toStatusline ? statuslineOf(setup, parts.sessionState, drawn, elsewhere) : { frame: drawn.body, waited: drawn.waited };
     noteFacts(facts, {
       handoff: (toStatusline ? elsewhere : null) ?? "-"
