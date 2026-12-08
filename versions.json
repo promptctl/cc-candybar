@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1060",
+      "ref": "refs/pull/1060/merge",
+      "sha": "0f9f261643fd1f92a8a4530274013515b3f2dff7",
+      "timestamp": "2026-12-08T13:09:05.938Z",
+      "commits": [
+        {
+          "sha": "0f9f261643fd1f92a8a4530274013515b3f2dff7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:07:49-07:00",
+          "message": "Merge 6b8612f3bdb273d8b0e4aa61975ebf5aa7f4db56 into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+        },
+        {
+          "sha": "6b8612f3bdb273d8b0e4aa61975ebf5aa7f4db56",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:07:31-07:00",
+          "message": "perf: reuse fitted statusline rows with immutable rich-js text\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1059",
       "ref": "refs/pull/1059/merge",
       "sha": "dec5086690e930b309469bc1270bf4d76b02f40b",
