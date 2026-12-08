@@ -1,3 +1,9 @@
+## [1.263.0](https://github.com/promptctl/cc-candybar/compare/v1.262.2...v1.263.0) (2026-12-08)
+
+### Features
+
+* **daemon:** statusline requests read too late to answer the bar show a ⚠ ([#1048](https://github.com/promptctl/cc-candybar/issues/1048)) ([460b0e3](https://github.com/promptctl/cc-candybar/commit/460b0e3b53bd30303c302d5cdd6e01940d94cd8b))
+
 ## [1.262.2](https://github.com/promptctl/cc-candybar/compare/v1.262.1...v1.262.2) (2026-12-07)
 
 ### Bug Fixes
