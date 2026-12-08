@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1052",
+      "ref": "refs/pull/1052/merge",
+      "sha": "0f484d914c934329809634da3276cab498aecf5a",
+      "timestamp": "2026-12-08T04:19:05.151Z",
+      "commits": [
+        {
+          "sha": "0f484d914c934329809634da3276cab498aecf5a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T04:17:37Z",
+          "message": "Merge d35a14c33e966d75dcf7211abac7e63267703eb5 into be595ba6e243c8bd849300f1bb88e93974ab766b\n"
+        },
+        {
+          "sha": "d35a14c33e966d75dcf7211abac7e63267703eb5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:17:24-07:00",
+          "message": "fix: a link drawn before its session moved still runs on the renderer that drew it\n\nThe admission refusal for a click on a bar another renderer drew before\nthe session moved was a second checkpoint for the session's hold, and a\nwider one than the hold: it also refused clicks that write nothing, such\nas a run of the data the earlier bar showed, which only the issuing\nrenderer holds. The process tier's named-renderer test caught it.\n\nThe hold has one enforcer, where a turn's writes are taken: a write from\na renderer that no longer holds the session is refused and said on the\nbar. The click goes to its issuing renderer again, and the in-worker test\nnow asserts the refused write on the bar and in the log.\n"
+        },
+        {
+          "sha": "ef05e5a2400814e6d09991f0bf62fde14aa8ff69",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:08:11-07:00",
+          "message": "fix: a click on a bar drawn before its session moved is refused, and a lost change is said on the bar\n\nLaw review pass 2 on the host-held session state.\n\n- A click on a bar another renderer drew before its session moved is\n  refused at admission, naming both renderers, before any renderer runs it.\n- A write from a renderer that no longer holds the session (an act it\n  issued finishing after the move) is said on the bar, not only logged.\n- Recording judges an open edit's mode and view keys by the bundled\n  vocabulary; a placement draft stays unknown.\n- An open edit's unreadable Back steps or undo history are dropped by name\n  and its unsaved work kept; a file or key written twice refuses it.\n- The open edit's file is written at once, as settings history is.\n- `handedState` is one total projection over the stored session's parts.\n- The design doc and comments restate the per-renderer profile as a\n  session's files.\n"
+        },
+        {
+          "sha": "acfb3d38c88f656af1729688d75d5d6212f95d9f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:49:22-07:00",
+          "message": "fix: a session's state is held by the renderer its requests go to\n\nLaw review pass 1 on the host-held session state.\n\n- One holder per session: the renderer the host routes its requests to.\n  Any other renderer an input names the session to (a link it drew before\n  the session moved, its own act finishing) is handed the files to answer\n  from, and its writes are refused in the log. A hold that moved with every\n  input bounced between renderers and dropped a running turn's writes.\n- Whether a continued session is new is the host's hold, whichever renderer\n  it is routed to.\n- A cold click's config lands where every offer does, and a cold click\n  discards an open edit handed in for another origin, as a context does.\n- The visits and edit files refuse what no renderer could write: a file\n  outside the pinned config, too many visits, a visit moving no key.\n- An open edit's own Back steps are owed to the host with the edit, and its\n  revision never repeats one the render cache saw.\n- Each turn says what its hand-offs brought (`handedState=`).\n- Profile vocabulary renamed to what it now is: session storage, a\n  renderer's stores, `DEFAULT_RENDERER_NAME`.\n"
+        },
+        {
+          "sha": "d0d815ff719e465dce49a01d9f44f70fecc431bb",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:03:35-07:00",
+          "message": "feat: a session's state is the host's, so any renderer that starts is handed it\n\nEvery renderer reads and writes one set of files per session: the\nper-name profile files are gone, and the default renderer name differs in\nnothing but being the default. A session's menu visits (Back) and its open\nedit, with its unsaved changes and its own undo and Back steps, are now\nstored state the host keeps in the session's directory, handed in with the\nsession and drained back by each turn, so a renderer restart, a switch of\nengine or a daemon restart draws what the person had. A continued session\ncopies every store. The recording privacy check holds both to the rules\ntheir values have.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1053",
       "ref": "refs/pull/1053/merge",
       "sha": "ad51960d5c7a8ecc539bcfb42ca8adf814770a82",
@@ -41,42 +84,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T19:20:32-07:00",
           "message": "build: rich-js 0.32.0, carrying the portable build's grapheme, output-target and wrap patch\n\nThe patch applies to 0.32.0's dist unchanged; the unit and worker tiers pass on it.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1052",
-      "ref": "refs/pull/1052/merge",
-      "sha": "e89e99653b12c1f2395a462c17fce5a25730ab63",
-      "timestamp": "2026-12-08T04:09:52.796Z",
-      "commits": [
-        {
-          "sha": "e89e99653b12c1f2395a462c17fce5a25730ab63",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T04:08:25Z",
-          "message": "Merge ef05e5a2400814e6d09991f0bf62fde14aa8ff69 into be595ba6e243c8bd849300f1bb88e93974ab766b\n"
-        },
-        {
-          "sha": "ef05e5a2400814e6d09991f0bf62fde14aa8ff69",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:08:11-07:00",
-          "message": "fix: a click on a bar drawn before its session moved is refused, and a lost change is said on the bar\n\nLaw review pass 2 on the host-held session state.\n\n- A click on a bar another renderer drew before its session moved is\n  refused at admission, naming both renderers, before any renderer runs it.\n- A write from a renderer that no longer holds the session (an act it\n  issued finishing after the move) is said on the bar, not only logged.\n- Recording judges an open edit's mode and view keys by the bundled\n  vocabulary; a placement draft stays unknown.\n- An open edit's unreadable Back steps or undo history are dropped by name\n  and its unsaved work kept; a file or key written twice refuses it.\n- The open edit's file is written at once, as settings history is.\n- `handedState` is one total projection over the stored session's parts.\n- The design doc and comments restate the per-renderer profile as a\n  session's files.\n"
-        },
-        {
-          "sha": "acfb3d38c88f656af1729688d75d5d6212f95d9f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:49:22-07:00",
-          "message": "fix: a session's state is held by the renderer its requests go to\n\nLaw review pass 1 on the host-held session state.\n\n- One holder per session: the renderer the host routes its requests to.\n  Any other renderer an input names the session to (a link it drew before\n  the session moved, its own act finishing) is handed the files to answer\n  from, and its writes are refused in the log. A hold that moved with every\n  input bounced between renderers and dropped a running turn's writes.\n- Whether a continued session is new is the host's hold, whichever renderer\n  it is routed to.\n- A cold click's config lands where every offer does, and a cold click\n  discards an open edit handed in for another origin, as a context does.\n- The visits and edit files refuse what no renderer could write: a file\n  outside the pinned config, too many visits, a visit moving no key.\n- An open edit's own Back steps are owed to the host with the edit, and its\n  revision never repeats one the render cache saw.\n- Each turn says what its hand-offs brought (`handedState=`).\n- Profile vocabulary renamed to what it now is: session storage, a\n  renderer's stores, `DEFAULT_RENDERER_NAME`.\n"
-        },
-        {
-          "sha": "d0d815ff719e465dce49a01d9f44f70fecc431bb",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T20:03:35-07:00",
-          "message": "feat: a session's state is the host's, so any renderer that starts is handed it\n\nEvery renderer reads and writes one set of files per session: the\nper-name profile files are gone, and the default renderer name differs in\nnothing but being the default. A session's menu visits (Back) and its open\nedit, with its unsaved changes and its own undo and Back steps, are now\nstored state the host keeps in the session's directory, handed in with the\nsession and drained back by each turn, so a renderer restart, a switch of\nengine or a daemon restart draws what the person had. A continued session\ncopies every store. The recording privacy check holds both to the rules\ntheir values have.\n"
         }
       ]
     },

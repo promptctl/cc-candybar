@@ -108990,12 +108990,6 @@ function routeClick(parts, read3, actsOn) {
   if (read3.kind === "refused") return refusedClick(read3.problem, read3.signed);
   const { source } = read3;
   if (source === void 0) return { ...read3, target: parts.renderer, actsOn };
-  const holder = parts.sessionRenderer(source.session);
-  if (holder !== source.renderer)
-    return refusedClick(
-      `this bar was drawn by renderer ${source.renderer} before session ${source.session} moved to renderer ${holder}: click the bar as it is drawn now`,
-      { link: read3.link, verb: read3.click.verb }
-    );
   const target = parts.rendererForClick(source.renderer);
   return target === void 0 ? {
     kind: "refused",
@@ -121716,7 +121710,6 @@ function createDaemon(inputs) {
     renderers: rendererStates,
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
     rendererForClick: (name) => renderers.get(name)?.renderer,
-    sessionRenderer: nameOf4,
     rendererFor
   };
   fileEvents.subscribe((notice) => {
