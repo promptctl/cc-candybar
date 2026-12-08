@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1048",
-      "ref": "refs/pull/1048/merge",
-      "sha": "7ec96555889c45616e584b1177be1421c49d419f",
-      "timestamp": "2026-12-08T00:38:28.868Z",
-      "commits": [
-        {
-          "sha": "7ec96555889c45616e584b1177be1421c49d419f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:37:11Z",
-          "message": "Merge 6adebddaf89387f245bc3cffce55698b34815cba into 10895573f7afaa51e03666c10aaaaa77ef283fc3\n"
-        },
-        {
-          "sha": "6adebddaf89387f245bc3cffce55698b34815cba",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T17:36:57-07:00",
-          "message": "docs(daemon): the socket error comment says which hang-ups a request records\n"
-        },
-        {
-          "sha": "b58efebfbc4d3357251bb7e7378d44009282a099",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T17:32:37-07:00",
-          "message": "fix(daemon): lateness read once from the checkpoint's deadline, a superseded reply its own delivery, and recurrences counted by late requests\n"
-        },
-        {
-          "sha": "4934eb3c0572ee891dc946c1e1aee3daca67b5e2",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T17:21:10-07:00",
-          "message": "fix(daemon): one verdict for a lost reply, lateness judged once over a window that ages, and a warning that states what it saw\n"
-        },
-        {
-          "sha": "635e854f2310cb45a9e7ab424934f43a0e4e211e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T17:03:43-07:00",
-          "message": "feat(daemon): a machine too busy to answer the bar in time shows a ⚠\n\nA render request that reaches the daemon after its client's deadline was\ndelayed before the daemon did any work on it, which only a starved machine\ndoes. When half of the last 20 renders arrive that late, every bar carries a\nwarning, held and counted like the daemon's other recurring events, whose\nviewer gives the counts. The renders that still land in time carry it.\n\nHang-ups alone do not raise it: after a restart the renderer's warm-up makes\nclients hang up on requests read in time, which is a slow daemon, not a busy\nmachine. A delivery now says whether its client hung up, the stats count late\narrivals and hang-ups, each render event records arrivedLate, and a hang-up no\nlonger writes its own `socket error` warn line.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "10895573f7afaa51e03666c10aaaaa77ef283fc3",
-      "timestamp": "2026-12-07T23:53:48.125Z",
+      "sha": "460b0e3b53bd30303c302d5cdd6e01940d94cd8b",
+      "timestamp": "2026-12-08T00:42:16.555Z",
       "commits": [
         {
-          "sha": "10895573f7afaa51e03666c10aaaaa77ef283fc3",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-07T23:52:25Z",
-          "message": "chore(release): set `package.json` to 1.262.2\n\n## [1.262.2](https://github.com/promptctl/cc-candybar/compare/v1.262.1...v1.262.2) (2026-12-07)\n\n### Bug Fixes\n\n* a slow but progressing shutdown finishes its close instead of being killed at 500 ms ([#1047](https://github.com/promptctl/cc-candybar/issues/1047)) ([2e60bf2](https://github.com/promptctl/cc-candybar/commit/2e60bf289ceba47eed86e2fa799ae47fd0650cf0))\n"
+          "sha": "460b0e3b53bd30303c302d5cdd6e01940d94cd8b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T17:41:03-07:00",
+          "message": "feat(daemon): statusline requests read too late to answer the bar show a ⚠ (#1048)\n\n* feat(daemon): a machine too busy to answer the bar in time shows a ⚠\n\nA render request that reaches the daemon after its client's deadline was\ndelayed before the daemon did any work on it, which only a starved machine\ndoes. When half of the last 20 renders arrive that late, every bar carries a\nwarning, held and counted like the daemon's other recurring events, whose\nviewer gives the counts. The renders that still land in time carry it.\n\nHang-ups alone do not raise it: after a restart the renderer's warm-up makes\nclients hang up on requests read in time, which is a slow daemon, not a busy\nmachine. A delivery now says whether its client hung up, the stats count late\narrivals and hang-ups, each render event records arrivedLate, and a hang-up no\nlonger writes its own `socket error` warn line.\n\n* fix(daemon): one verdict for a lost reply, lateness judged once over a window that ages, and a warning that states what it saw\n\n* fix(daemon): lateness read once from the checkpoint's deadline, a superseded reply its own delivery, and recurrences counted by late requests\n\n* docs(daemon): the socket error comment says which hang-ups a request records\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     }
