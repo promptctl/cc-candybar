@@ -7,6 +7,7 @@
 import {
   writeRevisions,
   type FileRewrite,
+  type StateFileWrite,
   type WriteConfigFile,
 } from "./file-rewrites.js";
 import {
@@ -29,7 +30,6 @@ import { ABSENT, ok, type Outcome } from "../utils/outcome.js";
 import path from "node:path";
 import { asError, resolvedTarget } from "../utils/atomic-write.js";
 import { directoryEntries } from "../utils/directory-entry.js";
-import type { Unread } from "./state-file.js";
 import type { StoreReport } from "./foundations/stored-file.js";
 
 const said = (read: Read | "object"): string =>
@@ -124,7 +124,7 @@ export function performChanges(
   const rewrites = new Map<string, FileRewrite>();
   // The files a local layer's change lands in: the ones git never shows.
   const local = new Set<string>();
-  let setAside: Unread | null = null;
+  let bookWrite: StateFileWrite | null = null;
   let answered: readonly string[] = [];
   // [LAW:no-silent-failure] An answer is for the repository its origin asks
   // about as discovery last found it, or none is recorded.
@@ -184,17 +184,9 @@ export function performChanges(
         rewrites.set(entryOf(excluded.value.file), excluded.value);
     }
     if (book !== null && book.answers.length > 0) {
-      const { write, said } = answeredBook(
-        book.stateDir,
-        book.answers,
-        files.readText,
-      );
-      answered = said;
-      if (write !== null) {
-        setAside = write.setAside;
-        const file = resolvedTarget(write.rewrite.file);
-        rewrites.set(entryOf(file), { ...write.rewrite, file });
-      }
+      const planned = answeredBook(book.stateDir, book.answers, files.readText);
+      bookWrite = planned.write;
+      answered = planned.said;
     }
   } catch (e) {
     return {
@@ -203,7 +195,7 @@ export function performChanges(
     };
   }
   const landed = writeRevisions(
-    { setAside, rewrites: rewrites.values() },
+    { rewrites: rewrites.values(), state: bookWrite },
     write,
   );
   if (landed.kind === "failed") {

@@ -27,11 +27,11 @@ test("a failed batch restores the contents and permissions of a removed file", (
   let removed = false;
   const result = writeRevisions(
     {
-      setAside: null,
       rewrites: [
         { file: privateFile, was: original, will: null },
         { file: blocked, was: null, will: "{}\n" },
       ],
+      state: null,
     },
     (file, text, mode) => {
       if (file === blocked) {
@@ -52,11 +52,11 @@ test("replacements keep permissions and new files take the umask", () => {
   const fresh = path.join(dir, "fresh.json5");
   fs.writeFileSync(existing, "before", { mode: 0o600 });
   const result = writeRevisions({
-    setAside: null,
     rewrites: [
       { file: existing, was: "before", will: "after" },
       { file: fresh, was: null, will: "new" },
     ],
+    state: null,
   });
   expect(result).toEqual({
     kind: "ok",
@@ -85,8 +85,8 @@ test("a set-aside lands before the rewrite, and a failed batch puts it back", ()
   const refused = new Error("the disk refused");
   const result = writeRevisions(
     {
-      setAside: unreadBook,
-      rewrites: [{ file: book, was: null, will: "{}\n" }],
+      rewrites: [],
+      state: { setAside: unreadBook, rewrite: { file: book, was: null, will: "{}\n" } },
     },
     (file, text, mode) => {
       seen.push(unread());
@@ -100,8 +100,8 @@ test("a set-aside lands before the rewrite, and a failed batch puts it back", ()
   expect(unread()).toEqual([]);
 
   const landed = writeRevisions({
-    setAside: unreadBook,
-    rewrites: [{ file: book, was: null, will: "{}\n" }],
+    rewrites: [],
+    state: { setAside: unreadBook, rewrite: { file: book, was: null, will: "{}\n" } },
   });
   const aside = path.join(dir, unread()[0]!);
   expect(landed).toEqual({
@@ -126,8 +126,8 @@ test("a set-aside that cannot be put back names the copy its bytes are in", () =
   const refused = new Error("the disk refused");
   const result = writeRevisions(
     {
-      setAside: { kind: "failed", reason: `${book} is not JSON`, file: book },
-      rewrites: [{ file: book, was: null, will: "{}\n" }],
+      rewrites: [],
+      state: { setAside: { kind: "failed", reason: `${book} is not JSON`, file: book }, rewrite: { file: book, was: null, will: "{}\n" } },
     },
     () => {
       // A directory with an entry now stands at the book's name, so the

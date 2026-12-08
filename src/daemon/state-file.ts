@@ -10,7 +10,7 @@
 // planned here and published by the shared file writer.
 
 import { asError } from "../utils/atomic-write.js";
-import type { FileRewrite } from "./file-rewrites.js";
+import type { StateFileWrite } from "./file-rewrites.js";
 import { ok, type Asked, type Ok } from "../utils/outcome.js";
 import { readTextIfPresent } from "../utils/regular-text.js";
 import {
@@ -33,17 +33,10 @@ export interface StateFile<T> {
   readonly plan: (next: (current: T) => T) => Planned<T>;
 }
 
-// [LAW:types-are-the-program] An update publishes nothing, or a rewrite of
-// the file, so a file set aside is always written again at its name.
+// An update publishes nothing, or the file's write.
 export interface Planned<T> {
   readonly value: T;
-  readonly write: StateWrite | null;
-}
-
-export interface StateWrite {
-  // A file that did not read, set aside before anything is written.
-  readonly setAside: Unread | null;
-  readonly rewrite: FileRewrite;
+  readonly write: StateFileWrite | null;
 }
 
 // [LAW:single-enforcer] What any write planned from an observation starts

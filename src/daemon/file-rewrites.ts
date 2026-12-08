@@ -59,15 +59,22 @@ export type RevisionWrite =
       readonly unrestored: readonly [UndoFailure, ...UndoFailure[]];
     };
 
-// One turn's batch: a state file that did not read, set aside before anything
-// is written, and the rewrites.
-export interface Revisions {
+// [LAW:types-are-the-program] A state file's write: its rewrite, and the
+// file that did not read there, set aside before anything is written. One
+// value, so a file set aside is always written again at its name.
+export interface StateFileWrite {
   readonly setAside: Unread | null;
+  readonly rewrite: FileRewrite;
+}
+
+// One turn's batch: the config rewrites, and a state file's write.
+export interface Revisions {
   readonly rewrites: Iterable<FileRewrite>;
+  readonly state: StateFileWrite | null;
 }
 
 export function writeRevisions(
-  { setAside: unread, rewrites }: Revisions,
+  { rewrites, state }: Revisions,
   write: WriteConfigFile = writeConfigFile,
 ): RevisionWrite {
   const log = new UndoLog();
@@ -75,6 +82,7 @@ export function writeRevisions(
   // [LAW:no-ambient-temporal-coupling] The set-aside lands first, so no
   // rewrite can touch the bytes it keeps, and it is undone last.
   let aside: SetAside | null = null;
+  const unread = state === null ? null : state.setAside;
   try {
     if (unread !== null) {
       const kept: SetAside = {
@@ -95,7 +103,9 @@ export function writeRevisions(
         }
       });
     }
-    for (const { file, was, will } of rewrites) {
+    for (const { file, was, will } of state === null
+      ? rewrites
+      : [...rewrites, state.rewrite]) {
       // [LAW:effects-at-boundaries] A removed file loses its mode with its
       // directory entry. Capture it before unlink so restoration can stage
       // the original permissions before making the file visible again.
