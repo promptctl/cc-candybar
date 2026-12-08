@@ -4,15 +4,22 @@
     {
       "version": "pr-1055",
       "ref": "refs/pull/1055/merge",
-      "sha": "076493c67d087456adf80583157b886585964e0f",
-      "timestamp": "2026-12-08T05:34:14.822Z",
+      "sha": "4ac0d68a454dbe3e94c4fec44bcdf4aa3203c5f7",
+      "timestamp": "2026-12-08T05:53:04.953Z",
       "commits": [
         {
-          "sha": "076493c67d087456adf80583157b886585964e0f",
+          "sha": "4ac0d68a454dbe3e94c4fec44bcdf4aa3203c5f7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:33:00-07:00",
-          "message": "Merge 7fb85594af9878ea9f5fea0b57a00540141204c7 into d19c23b6c47a7a2948a86f4133e041ac8227268f\n"
+          "timestamp": "2026-12-08T05:51:48Z",
+          "message": "Merge 85c7d083fa4e6cbb588722f2c4c1017e942072ae into d19c23b6c47a7a2948a86f4133e041ac8227268f\n"
+        },
+        {
+          "sha": "85c7d083fa4e6cbb588722f2c4c1017e942072ae",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:51:32-07:00",
+          "message": "fix: every renderer's speed is drawn on 🎨 look, so each can be seen and set in any session\n\nHiding all but the speed in force needed a control gate that multiplied the\nreset-all confirms (34 actions where 4 do), left a hidden speed's draft\ncounted and saved by 💾 but out of reach of ⟲ and •, and kept a renderer's\nspeed out of reach until that renderer could be chosen. Each speed is now an\nordinary always-drawn control named for its renderer, on the line under the\nrenderer, and the control gate is gone.\n"
         },
         {
           "sha": "7fb85594af9878ea9f5fea0b57a00540141204c7",

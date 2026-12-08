@@ -59900,15 +59900,13 @@ var verbatimSelection = (spec) => ({
 var control = (label2, place, {
   line = 0,
   previews = [],
-  unavailable: unavailable2,
-  when: when2
+  unavailable: unavailable2
 } = {}) => ({
   label: label2,
   place,
   line,
   previews,
-  ...unavailable2 === void 0 ? {} : { unavailable: unavailable2 },
-  ...when2 === void 0 ? {} : { when: when2 }
+  ...unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
 });
 var enumValues = (members, optionDomain, { labelOf, library } = {}) => {
   const parse3 = (raw) => members.find((member2) => member2 === raw) ?? null;
@@ -60081,14 +60079,13 @@ var SPEED_FIELDS = Object.fromEntries(
     enumSetting(
       ANIMATION_SPEED_NAMES,
       "1x",
-      control("speed", "look", {
-        line: 3,
-        when: `(eq .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(renderer)})`
-      })
+      control(`${renderer} speed`, "look", { line: 4 })
     )
   ])
-  // [LAW:types-are-the-program] The one place the totality over RENDERERS
-  // that `Object.fromEntries` cannot see is asserted.
+  // [LAW:types-are-the-program] exception: `Object.fromEntries` cannot carry a
+  // mapped key type. The keys are total by construction: RENDERER_NAMES is
+  // every renderer, and `speedSettingOf`'s return type pins each key's
+  // spelling.
 );
 var GLOBAL_FIELDS = {
   // The config default for the base theme: a theme NAME, or a rule choosing
@@ -81754,13 +81751,7 @@ var controlRow = (name, row) => `${SETTINGS_NS}list.${name}.${row}`;
 var controlResettable = (name) => `${SETTINGS_NS}resettable.${name}`;
 var DRIFT_MARK = " \u2022";
 var controlUnavailable = (name) => `${SETTINGS_NS}unavailable.control.${name}`;
-var availableWhen = (c) => {
-  const gates = [
-    ...c.when === void 0 ? [] : [c.when],
-    ...c.unavailable === void 0 ? [] : [`(eq .${controlUnavailable(c.name)} "")`]
-  ];
-  return gates.length === 0 ? "true" : `(and ${gates.join(" ")})`;
-};
+var availableWhen = (c) => c.unavailable === void 0 ? "true" : `(eq .${controlUnavailable(c.name)} "")`;
 var anyResettable = (controls) => controls.length === 0 ? "false" : `(or ${controls.map((c) => `(and ${availableWhen(c)} .${controlResettable(c.name)})`).join(" ")})`;
 var HELP_ARTIFACTS = {
   variables: {},
@@ -82258,8 +82249,7 @@ function declareSettingControls(artifacts) {
     const whyCell = c.unavailable === void 0 ? "" : `{{ with .${controlUnavailable(c.name)} }} {{ . }}{{ end }}`;
     artifacts.segments[controlSeg(c.name)] = {
       ...MENU_CONTROL_STYLE,
-      template: `${c.control.template}${TRAIL[c.name] ?? ""}${resetCell}${whyCell}`,
-      ...c.when === void 0 ? {} : { when: `{{ ${c.when} }}` }
+      template: `${c.control.template}${TRAIL[c.name] ?? ""}${resetCell}${whyCell}`
     };
     if (c.control.kind === "picker") {
       [
