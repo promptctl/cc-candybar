@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1053",
+      "ref": "refs/pull/1053/merge",
+      "sha": "c8f8e123fafe7d8f61f82ec65e82cf48a48ffc2e",
+      "timestamp": "2026-12-08T04:05:00.391Z",
+      "commits": [
+        {
+          "sha": "c8f8e123fafe7d8f61f82ec65e82cf48a48ffc2e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T04:02:49Z",
+          "message": "Merge 6c8423be1cb6262f5786fb60e83652f2671dfe08 into be595ba6e243c8bd849300f1bb88e93974ab766b\n"
+        },
+        {
+          "sha": "6c8423be1cb6262f5786fb60e83652f2671dfe08",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:02:26-07:00",
+          "message": "build: write the lockfile with pnpm 10, the version CI installs with\n"
+        },
+        {
+          "sha": "1c04233a8d6aa8c1d2fdaca7c6f0764a1da725d2",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T20:54:52-07:00",
+          "message": "feat: harmony hues of any theme hue are palette names a segment can use\n\nrich-js 0.33.0 answers <hue>-complement, <hue>-split-1|2 and <hue>-fan-<spread>-<count>-<n> (with the usual -darken/-lighten/-muted suffixes and text- prefix) from any palette, styled ones included. The bar resolves bg:, fg: and template colours through that one palette, so this moves the pins and the portable build's patch to 0.33.0, documents the names, and tests that bg: and {{ color }} draw the session's own theme and style.\n"
+        },
+        {
+          "sha": "656c64bd0b52a398ff66c8e5af477f034c1a5140",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:20:32-07:00",
+          "message": "build: rich-js 0.32.0, carrying the portable build's grapheme, output-target and wrap patch\n\nThe patch applies to 0.32.0's dist unchanged; the unit and worker tiers pass on it.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1054",
       "ref": "refs/pull/1054/merge",
       "sha": "024103102e6fd16220544063ae7256d97fafa2c0",
