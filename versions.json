@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1065",
+      "ref": "refs/pull/1065/merge",
+      "sha": "8ca8a18e3ab3a8067c7305be5398e0faa9c837a7",
+      "timestamp": "2026-12-08T16:47:27.325Z",
+      "commits": [
+        {
+          "sha": "8ca8a18e3ab3a8067c7305be5398e0faa9c837a7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T16:45:52Z",
+          "message": "Merge 1c7f8f71fac28e9f7f277951533fea07bb710efe into c23f9b7ee6587a01993a1379a8ac557759e8ff86\n"
+        },
+        {
+          "sha": "1c7f8f71fac28e9f7f277951533fea07bb710efe",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:45:37-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/webkit-window-wire\n"
+        },
+        {
+          "sha": "77cdfa96d2a615c47838c8ef936790f7a4c10a63",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:45:37-07:00",
+          "message": "fix: preserve opaque renderer lines and isolate panel control backpressure\n"
+        },
+        {
+          "sha": "125779dec0f4164e1bc2ac60a3eced02cca2d004",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:40:41-07:00",
+          "message": "refactor: carry typed window messages and renderer lines through WebKit\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "c23f9b7ee6587a01993a1379a8ac557759e8ff86",
@@ -13,28 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-08T09:43:55-07:00",
           "message": "test: probe WebKit renderer ownership across panel closure (#1063)\n\n* test: probe WebKit renderer ownership across panel closure\n\n* test: distinguish detached terminal wake from idle progress\n\n* test: wait for WindowServer to confirm panel visibility\n\n* docs: record measured WebKit scheduling and terminal wake times\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        }
-      ]
-    },
-    {
-      "version": "pr-1065",
-      "ref": "refs/pull/1065/merge",
-      "sha": "42965bf28bba5d22c3f38309e492e7f614d2b07d",
-      "timestamp": "2026-12-08T16:43:02.956Z",
-      "commits": [
-        {
-          "sha": "42965bf28bba5d22c3f38309e492e7f614d2b07d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:41:42-07:00",
-          "message": "Merge 125779dec0f4164e1bc2ac60a3eced02cca2d004 into 5d5c69a80ee2be53817aac7bc82ffbe90671d39d\n"
-        },
-        {
-          "sha": "125779dec0f4164e1bc2ac60a3eced02cca2d004",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:40:41-07:00",
-          "message": "refactor: carry typed window messages and renderer lines through WebKit\n"
         }
       ]
     },
