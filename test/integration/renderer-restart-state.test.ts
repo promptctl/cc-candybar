@@ -9,7 +9,11 @@ import os from "node:os";
 import path from "node:path";
 
 import { textOf } from "../../src/render/frame";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import {
+  CONFIRMATION,
+  RESTART_CONFIG as CONFIG,
+  UNSAVED_EDIT,
+} from "../fixtures/renderer-restart";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import type { RendererPort } from "../../src/daemon/renderer-process";
 import {
@@ -21,21 +25,6 @@ import { startDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";
 
 jest.setTimeout(60_000);
-
-// A segment with a setting and an author's menu, placed by its name.
-const CONFIG = `{
-  actions: { applyStyle: { set: "style", from: "styles" } },
-  segments: {
-    clock: {
-      description: "a clock",
-      template: 'c{{ .settings.n }} {{ menu "applyStyle" "▸" "▾" }}',
-      settings: { n: { label: 'n', domain: { min: 1, max: 3 }, default: 1 } },
-    },
-    plain: { template: 'plain' },
-  },
-  root: { h: ['plain', 'clock'] },
-}
-`;
 
 let dir: string;
 let bar: Bar | undefined;
@@ -131,8 +120,8 @@ test("picks, an open menu, an armed confirmation, undo and Back draw the same af
   const b = await barOf(CONFIG);
   const frames = await sameAcrossRestart(
     b,
-    [["▸"], [DOOR_GLYPH], ["⚙ config"], ["▶"], ["⟲"]],
-    [["↶"], ["◁"]],
+    CONFIRMATION.before,
+    CONFIRMATION.after,
   );
   // What was held through the restart: the armed confirm, the pick, the
   // open menu; then the undone pick, and Back closed the config panel.
@@ -147,8 +136,8 @@ test("an open edit with its unsaved change and its own undo draws the same after
   const b = await barOf(CONFIG);
   const frames = await sameAcrossRestart(
     b,
-    [["▸"], [DOOR_GLYPH], ["✎ arrange"], ["☐ Live View"], ["✖", 2]],
-    [["↶"], ["✓ done"]],
+    UNSAVED_EDIT.before,
+    UNSAVED_EDIT.after,
   );
   expect(frames[5]).toBe(frames[4]);
   expect(frames[6]).toContain("↷");
