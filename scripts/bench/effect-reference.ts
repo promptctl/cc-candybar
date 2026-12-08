@@ -1,6 +1,8 @@
 // Run each case in a fresh process, e.g.
 // pnpm exec tsx scripts/bench/effect-reference.ts --menu --loops four --mode retained
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Oklch } from "@promptctl/rich-js";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
@@ -18,10 +20,11 @@ import {
   LOOP_NAMES,
   namedEffect,
 } from "../../src/themes/policy";
+import { sourceDigest } from "../../src/source-digest";
 import { instantOf } from "../../src/utils/instant";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { VariableStore } from "../../src/var-system/store";
-import { bindSample } from "../lib/draw-fixtures/draw-payload";
+import { bindSample, segmentErrorsOf } from "../lib/draw-fixtures/draw-payload";
 import { parseAndValidate } from "../lib/draw-fixtures/parse-and-validate";
 import { sessionOfPayload } from "../lib/draw-fixtures/payload-session";
 import { samplePayload } from "../lib/draw-fixtures/sample-payload";
@@ -32,6 +35,26 @@ import { captureEnvironment } from "./environment";
 import { distributionOf } from "./stats";
 
 const environment = captureEnvironment();
+// Hash the resolved distribution, including the consumer's installed patches.
+const distributionRoot = new URL(
+  "./",
+  import.meta.resolve("@promptctl/rich-js"),
+);
+const distributionPath = fileURLToPath(distributionRoot);
+const manifest = JSON.parse(
+  readFileSync(new URL("../package.json", distributionRoot), "utf8"),
+);
+if (
+  manifest.name !== "@promptctl/rich-js" ||
+  typeof manifest.version !== "string"
+)
+  throw Error(
+    "The resolved rich-js distribution has no matching package manifest",
+  );
+const richJs = {
+  version: manifest.version,
+  distSha256: sourceDigest(distributionPath),
+};
 const { values } = parseArgs({
   options: {
     menu: { type: "boolean", default: false },
@@ -95,7 +118,7 @@ const draw = bindSample(
   compiled,
   store,
   registry,
-  { ...payload, drawing: { by: "feed", fps: MOVING_FPS } },
+  { ...payload, drawing: { by: "feed", fps: MOVING_FPS, surface: "window" } },
   {
     endcaps: "powerline",
     colorCompatibility: depth,
@@ -118,9 +141,10 @@ const draw = bindSample(
 // Collect caller and exact input counts only in a separate diagnostic process.
 // [LAW:verifiable-goals] Capturing stacks or hashing rows inside the timing
 // would make the measurement a cost of the observer.
-type Kind = "firstDraw" | "warmDraw" | "sample" | "refit";
+type Kind = "firstDraw" | "firstAdvance" | "warmDraw" | "sample" | "refit";
 const costs: Record<Kind, number[]> = {
   firstDraw: [],
+  firstAdvance: [],
   warmDraw: [],
   sample: [],
   refit: [],
@@ -133,9 +157,7 @@ if (searches)
   Oklch.bracketLuminance = function trace(color, luminance, shift = 0) {
     const stack = new Error().stack
       ?.split("\n")
-      .filter(
-        (line) => line.includes("/rich-js/") || line.includes("/rich-js@"),
-      );
+      .filter((line) => line.includes(distributionPath));
     const caller =
       stack
         ?.slice(0, 2)
@@ -154,23 +176,32 @@ try {
   const answer = createHash("sha256");
   const observed: number[] = [];
   const warmup = 15;
+  let firstAdvancePath: "sample" | "draw" | undefined;
   for (let index = 0; index < frames + warmup + 1; index++) {
     const at = instant(index);
-    warming = index > 0 && index <= warmup;
+    warming = index > 1 && index <= warmup;
     const started = performance.now();
-    kind = "sample";
+    kind = index === 1 ? "firstAdvance" : "sample";
     const sampled = scene?.(at);
     let result;
+    let warnings;
     if (sampled) {
       result = sampled;
     } else {
-      kind = index === 0 ? "firstDraw" : mode === "full" ? "warmDraw" : "refit";
+      if (index === 0) kind = "firstDraw";
+      else if (index !== 1) kind = mode === "full" ? "warmDraw" : "refit";
       const drawn = draw(at);
+      warnings = drawn.warnings;
       result = drawn.frame;
       scene = drawn.sample;
     }
     const elapsed = performance.now() - started;
-    if (index === 0 || index > warmup) costs[kind].push(elapsed);
+    if (warnings) {
+      const errors = segmentErrorsOf(warnings);
+      if (errors.length) throw Error(`Frame ${index}: ${errors.join("; ")}`);
+    }
+    if (index === 1) firstAdvancePath = sampled ? "sample" : "draw";
+    if (!warming) costs[kind].push(elapsed);
     // Compare all rows, including styled glyphs, links and cell attributes,
     // at identical instants on both releases and both draw paths.
     answer.update(JSON.stringify(result.rows)).update("\n");
@@ -197,6 +228,9 @@ try {
     JSON.stringify(
       {
         environment,
+        richJs,
+        surface: "window",
+        firstAdvancePath,
         mode,
         menu,
         width,
