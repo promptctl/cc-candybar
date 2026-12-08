@@ -4,15 +4,22 @@
     {
       "version": "pr-1067",
       "ref": "refs/pull/1067/merge",
-      "sha": "d10408e5a48991f53c5a6ab57399c7b8b392f67d",
-      "timestamp": "2026-12-08T21:51:27.219Z",
+      "sha": "49663380a6259797de56d2300e4cd4b069dd0c0c",
+      "timestamp": "2026-12-08T22:03:36.004Z",
       "commits": [
         {
-          "sha": "d10408e5a48991f53c5a6ab57399c7b8b392f67d",
+          "sha": "49663380a6259797de56d2300e4cd4b069dd0c0c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T21:50:17Z",
-          "message": "Merge abf87aae4f8aac6db0055b84cdf5218162c66292 into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+          "timestamp": "2026-12-08T22:02:13Z",
+          "message": "Merge 152fc78a9641fea4ebbe26fcba0bb046625f6b62 into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+        },
+        {
+          "sha": "152fc78a9641fea4ebbe26fcba0bb046625f6b62",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T15:02:08-07:00",
+          "message": "Replay accepted WebKit window frames in Chrome (#1071)\n\n* Replay accepted WebKit window frames from live session input in Chrome\n\n* Verify accepted paints, pointer scheduling and measured row bounds in replay\n\n* Verify the fitted palette and native input at the replay boundary\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         },
         {
           "sha": "abf87aae4f8aac6db0055b84cdf5218162c66292",
