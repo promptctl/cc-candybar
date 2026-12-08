@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1054",
+      "ref": "refs/pull/1054/merge",
+      "sha": "96633c4fdfcfa4c53db08a319693a627b1defeb6",
+      "timestamp": "2026-12-08T04:30:59.093Z",
+      "commits": [
+        {
+          "sha": "96633c4fdfcfa4c53db08a319693a627b1defeb6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T04:29:34Z",
+          "message": "Merge 8a01f51d5d6e2f8f795ef491f6263bb3e110c8fb into 2d9f8e08ec4a349a129f774e27067faf79af9415\n"
+        },
+        {
+          "sha": "8a01f51d5d6e2f8f795ef491f6263bb3e110c8fb",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:29:21-07:00",
+          "message": "fix: folds of a growing transcript share its windows' parses, and daemon-stats counts the parses\n\nA window is named by its file's device and inode and the range it reads, so\nfolds whose first reads saw a live transcript at two sizes share every whole\nwindow instead of parsing each once per fold. Each caller records its own\nstat, never an older read's.\n\nThe parse port takes an owned ArrayBuffer and answers a worker that cannot\nstart or a window it cannot post as a failed parse. A worker's end has a\ntyped cause. A throw in the worker ends it, failing the parses it held, so\nthe reply has one shape. The worker's heap cap has a floor an isolate can\nstart in. Entries carry their timestamp as epoch milliseconds, so a fold\ncannot change one another fold shares.\n"
+        },
+        {
+          "sha": "dd49545fd27e3bed65298c94d48ca78a7aee0990",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T21:01:56-07:00",
+          "message": "fix: after a daemon restart, bars answer in budget once the renderer is up, because transcripts parse once and off the host's loop\n\nThe host hands a renderer one input at a time, so every input costs at least\none turn of the host's event loop. After a restart with ~20 sessions open,\nthat loop was parsing transcripts: each session's transcript four times (the\nusage store and the context, metrics and activity folds) plus the today seed,\ninline. Inputs queued behind the parses, the mailbox wait reached seconds,\nclients hung up after their 150 ms budget, and bars showed the timeout mark\nfor several seconds after the renderer was up.\n\nA transcript window is now read and parsed once for every fold of it (the\nshared observation the forward reads already had, now carrying the parse),\nand the parse runs on a worker thread. The worker loads only the line parse,\nembedded in the bundle at build time; a run from source has it load the\nsource under tsx. Its heap is capped, and a worker that dies fails the parses\nit held, loudly, and the next parse starts another. Tests and the site parse\nin process through the same port.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1052",
       "ref": "refs/pull/1052/merge",
       "sha": "2509b88b0399ff32f266cdee713436f405756b34",
@@ -63,28 +92,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-08T04:24:56Z",
           "message": "chore(release): set `package.json` to 1.266.0\n\n## [1.266.0](https://github.com/promptctl/cc-candybar/compare/v1.265.0...v1.266.0) (2026-12-08)\n\n### Features\n\n* harmony hues of any theme hue are palette names a segment can use ([#1053](https://github.com/promptctl/cc-candybar/issues/1053)) ([4e0a6fc](https://github.com/promptctl/cc-candybar/commit/4e0a6fc5a107f5b674b78a421312d02951088285))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1054",
-      "ref": "refs/pull/1054/merge",
-      "sha": "024103102e6fd16220544063ae7256d97fafa2c0",
-      "timestamp": "2026-12-08T04:04:11.459Z",
-      "commits": [
-        {
-          "sha": "024103102e6fd16220544063ae7256d97fafa2c0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:02:11-07:00",
-          "message": "Merge dd49545fd27e3bed65298c94d48ca78a7aee0990 into be595ba6e243c8bd849300f1bb88e93974ab766b\n"
-        },
-        {
-          "sha": "dd49545fd27e3bed65298c94d48ca78a7aee0990",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T21:01:56-07:00",
-          "message": "fix: after a daemon restart, bars answer in budget once the renderer is up, because transcripts parse once and off the host's loop\n\nThe host hands a renderer one input at a time, so every input costs at least\none turn of the host's event loop. After a restart with ~20 sessions open,\nthat loop was parsing transcripts: each session's transcript four times (the\nusage store and the context, metrics and activity folds) plus the today seed,\ninline. Inputs queued behind the parses, the mailbox wait reached seconds,\nclients hung up after their 150 ms budget, and bars showed the timeout mark\nfor several seconds after the renderer was up.\n\nA transcript window is now read and parsed once for every fold of it (the\nshared observation the forward reads already had, now carrying the parse),\nand the parse runs on a worker thread. The worker loads only the line parse,\nembedded in the bundle at build time; a run from source has it load the\nsource under tsx. Its heap is capped, and a worker that dies fails the parses\nit held, loudly, and the next parse starts another. Tests and the site parse\nin process through the same port.\n"
         }
       ]
     }

@@ -39828,7 +39828,7 @@ function turnOpenAfter(open2, entry) {
 }
 var CLAUDE_CODE_TEXT = /^<(?:command-name|local-command-std(?:out|err)|bash-(?:input|stdout|stderr))>/;
 function firstBlockType(msg) {
-  const content = msg?.content;
+  const content = msg.content;
   return Array.isArray(content) && typeof content[0] === "object" && content[0] ? content[0].type : void 0;
 }
 var NO_ENTRY = { kind: "none" };
@@ -39869,8 +39869,8 @@ function entryOf(parsed2) {
   const usage = read3.kind === "counts" ? read3.counts : void 0;
   if (parsed2.timestamp === void 0 || parsed2.timestamp === null)
     return dropped("is a message with no timestamp");
-  const timestamp = typeof parsed2.timestamp === "string" ? new Date(parsed2.timestamp) : void 0;
-  if (timestamp === void 0 || Number.isNaN(timestamp.getTime()))
+  const timestampMs = typeof parsed2.timestamp === "string" ? Date.parse(parsed2.timestamp) : NaN;
+  if (Number.isNaN(timestampMs))
     return dropped("has a timestamp that is not a date");
   const kind = messageKindOf(type3, parsed2, msg);
   const id2 = typeof msg.id === "string" ? msg.id : void 0;
@@ -39878,7 +39878,7 @@ function entryOf(parsed2) {
   return {
     kind: "entry",
     entry: {
-      timestamp,
+      timestampMs,
       kind,
       message: {
         id: id2,
@@ -39922,8 +39922,8 @@ function lineReadOf(read3) {
 
 // src/utils/transcript-window.ts
 var UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
-var NO_HEAD = { kind: "none" };
-function headOf(read3) {
+var NO_LINE = { kind: "none" };
+function firstLineOf(read3) {
   switch (read3.kind) {
     case "blank":
       return { kind: "blank" };
@@ -39941,13 +39941,13 @@ function headOf(read3) {
 function parseLines(bytes) {
   const entries2 = [];
   const pieces = UTF8.decode(bytes).split("\n");
-  const lines2 = pieces.length - 1;
+  pieces.pop();
   let first2 = null;
   let droppedLines = 0;
-  let head2 = NO_HEAD;
-  for (let index = 0; index < lines2; index++) {
-    const json2 = jsonLine(pieces[index]);
-    if (index === 0) head2 = headOf(json2);
+  let firstLine2 = NO_LINE;
+  for (const [index, piece] of pieces.entries()) {
+    const json2 = jsonLine(piece);
+    if (index === 0) firstLine2 = firstLineOf(json2);
     const read3 = lineReadOf(json2);
     switch (read3.kind) {
       case "entry":
@@ -39962,7 +39962,7 @@ function parseLines(bytes) {
     }
   }
   const dropped2 = first2 === null ? null : { lines: droppedLines, firstIndex: first2.index, reason: first2.reason };
-  return { entries: entries2, lines: lines2, dropped: dropped2, head: head2 };
+  return { entries: entries2, lines: pieces.length, dropped: dropped2, firstLine: firstLine2 };
 }
 function droppedThrough(prior, after, window2) {
   if (window2 === null) return prior;
@@ -39974,19 +39974,18 @@ function droppedThrough(prior, after, window2) {
 }
 
 // src/utils/transcript-parser.ts
-function parseFailure(thrown2) {
-  return failed(
-    `transcript parse threw: ${thrown2 instanceof Error ? thrown2.message : String(thrown2)}`,
-    "parse"
-  );
-}
 function inProcessParser() {
   return {
     parse: (bytes) => {
       try {
-        return Promise.resolve(ok(parseLines(bytes)));
+        return Promise.resolve(ok(parseLines(new Uint8Array(bytes))));
       } catch (thrown2) {
-        return Promise.resolve(parseFailure(thrown2));
+        return Promise.resolve(
+          failed(
+            `transcript parse threw: ${thrown2 instanceof Error ? thrown2.message : String(thrown2)}`,
+            "parse"
+          )
+        );
       }
     },
     close: () => Promise.resolve()
@@ -40598,10 +40597,10 @@ function memberDomain(options) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/cells.js
 init_globals();
 
 // node_modules/.pnpm/unicode-segmenter@0.17.3/node_modules/unicode-segmenter/grapheme.js
@@ -40766,7 +40765,7 @@ function* graphemeSegments(input) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
 init_globals();
 var RANGES = [
   [0, 31, 0],
@@ -41469,7 +41468,7 @@ function widensToEmoji(codePoint) {
   return NARROW_TO_WIDE.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/control-codes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/control-codes.js
 init_globals();
 var strip = (first2, last2) => ({ first: first2, last: last2, disposition: "strip" });
 var keep = (first2, last2) => ({ first: first2, last: last2, disposition: "keep" });
@@ -41592,7 +41591,7 @@ function rowOf(codePoint) {
   return void 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
 init_globals();
 var PREPEND = /* @__PURE__ */ new Set([
   1536,
@@ -41628,7 +41627,7 @@ function isPrependCodePoint(codePoint) {
   return PREPEND.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/memo.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/memo.js
 init_globals();
 var MEMO_MAX = 4096;
 var Memo = class {
@@ -41659,7 +41658,7 @@ var WeakMemo = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/pattern.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/pattern.js
 init_globals();
 function pattern(re) {
   if (re.global || re.sticky) {
@@ -41668,7 +41667,7 @@ function pattern(re) {
   return re;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/cells.js
 var cellLenMemo = new Memo();
 var ZWJ = 8205;
 var ZWJ_CHARACTER = String.fromCodePoint(ZWJ);
@@ -42013,16 +42012,16 @@ function expandTabs(text6, tabSize) {
   return { text: expanded, offsetOf };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/color.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/color.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/text-order.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/text-order.js
 init_globals();
 function laidOutVisually(order3) {
   return order3 === "visual" || order3 === "words";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/color.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/color.js
 function hex2(byte) {
   return byte.toString(16).padStart(2, "0");
 }
@@ -43053,7 +43052,7 @@ var ANSI_COLOR_NAMES = withGrayAliases({
 });
 var COLOR_NAMES = ["default", ...Object.keys(ANSI_COLOR_NAMES)];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/oklch.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/oklch.js
 init_globals();
 var _a;
 var OKLCH_AXES = ["l", "c", "h", "alpha"];
@@ -43294,40 +43293,16 @@ var Oklch = class {
 };
 _a = Oklch;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/palette.js
-init_globals();
-var Palette = class {
-  name;
-  dark;
-  vars;
-  constructor(name, dark, roles) {
-    this.name = name;
-    this.dark = dark;
-    const draw3 = drawnOn(name, roles.background);
-    this.vars = new Map(Object.entries(roles).map(([role, color]) => [role, draw3(color)]));
-  }
-  get(role) {
-    return this.vars.get(role);
-  }
-  /** This palette's roles, each put through `color`: what a new palette is built from. */
-  mapRoles(color) {
-    return Object.fromEntries([...this.vars].map(([role, was]) => [role, color(was, role)]));
-  }
-};
-function drawnOn(name, background) {
-  if (background.alpha !== 1) {
-    throw new RangeError(`palette ${JSON.stringify(name)}: background is the surface its translucent colors are drawn on, so it must be opaque; got ${background.hex}`);
-  }
-  return (color) => color.alpha === 0 ? color : color.compositeOver(background);
-}
-
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/palette.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/text-on.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/harmony.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
+init_globals();
+
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
 init_globals();
 var LEVEL_STEP = 0.1;
 function rgbToHsl(c) {
@@ -43488,7 +43463,8 @@ function ensureContrastToward(fg, bg, minRatio, toward) {
   return new Oklch(pass, lab.c, lab.h, lab.alpha).toRgba();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/text-on.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/text-on.js
+init_globals();
 var DRAWN_AT_TRUECOLOR = { depth: ColorDepth.TRUECOLOR };
 function readsOn(fg, ground, floor3, drawnAt = DRAWN_AT_TRUECOLOR) {
   return drawnContrast(fg, ground, drawnAt) >= floor3;
@@ -43676,7 +43652,131 @@ function slotted(palette, text6, ground, fit, drawnAt, terminal, table) {
   return chosen === void 0 ? { color: over2[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
+var ACCENT_KEYS = ["primary", "secondary", "accent", "success", "warning", "error"];
+var MUTED_BLEND = 0.7;
+var TEXT_ALPHA = 0.66;
+var LADDER_STEP = 0.075;
+function ladder2(root, rung) {
+  const rungs = ["darken", "lighten"].flatMap((direction) => [1, 2, 3].map((n) => {
+    return [`${root}-${direction}-${n}`, rung((direction === "darken" ? -n : n) * LADDER_STEP)];
+  }));
+  return Object.fromEntries(rungs);
+}
+var lightness = (root) => ladder2(root, (step4) => (at) => shiftLightness(at(root), step4));
+function accentRules(accent2) {
+  return {
+    ...lightness(accent2),
+    [`${accent2}-muted`]: ((at) => blendRgb(at(accent2), at("background"), MUTED_BLEND)),
+    [`text-${accent2}`]: ((at) => alphaBlend(at(accent2), contrastFor(at("background")), TEXT_ALPHA))
+  };
+}
+function heldOn(color, grounds, floor3, side) {
+  return grounds.reduce((held, ground) => ensureContrastToward(held, ground, floor3(ground), side), color);
+}
+var textGrounds = (at) => ["background", "surface", "panel"].map((role) => at(role).compositeOver(at("background")));
+function heldAccentText(at, accent2) {
+  const muted = at(`${accent2}-muted`).compositeOver(at("background"));
+  return heldOn(at(`text-${accent2}`), [...textGrounds(at), muted], () => textFloor(`text-${accent2}`), contrastFor(at("background")));
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/harmony.js
+var NAMED = {
+  complement: { spread: 0, count: 1, n: 1 },
+  "split-1": { spread: 60, count: 2, n: 1 },
+  "split-2": { spread: 60, count: 2, n: 2 }
+};
+var FAMILIES = {
+  primary: accentRules("primary"),
+  secondary: accentRules("secondary"),
+  accent: accentRules("accent"),
+  success: accentRules("success"),
+  warning: accentRules("warning"),
+  error: accentRules("error")
+};
+function familyRule(hue, role) {
+  const rules = FAMILIES[hue];
+  return Object.hasOwn(rules, role) ? rules[role] : void 0;
+}
+var turnOf = ({ spread, count, n }) => 180 + (n - 1 - (count - 1) / 2) * (spread / Math.max(count - 1, 1));
+var FAN_SHAPE = "a fan is fan-<spread>-<count>-<n>";
+var FAN_RULES = [
+  [(fan) => [fan.spread, fan.count, fan.n].every(Number.isSafeInteger), `${FAN_SHAPE}, three integers no larger than ${Number.MAX_SAFE_INTEGER}`],
+  [({ count, n }) => n >= 1 && n <= count, `${FAN_SHAPE} and n runs from 1 to count`],
+  [({ spread }) => spread <= 360, `${FAN_SHAPE} and spread is at most 360`],
+  [({ spread, count }) => count === 1 || spread > 0 && spread < 360, `a fan of more than one hue spreads over more than 0\xB0 and less than 360\xB0, so no two of its hues meet`]
+];
+var PLAIN_INT = pattern(/^(0|[1-9]\d*)$/);
+function fanOf(word) {
+  if (Object.hasOwn(NAMED, word))
+    return NAMED[word];
+  const [head2, ...numbers] = word.split("-");
+  return head2 === "fan" && numbers.length === 3 && numbers.every((number3) => PLAIN_INT.test(number3)) ? { spread: Number(numbers[0]), count: Number(numbers[1]), n: Number(numbers[2]) } : `${JSON.stringify(word)} is not a harmony hue: one of ${Object.keys(NAMED).join(", ")}, or ${FAN_SHAPE}, three integers written plainly`;
+}
+var HARMONY_WORDS = [...new Set([...Object.keys(NAMED), "fan"].map((name) => name.replace(/-.*$/, "")))];
+var HARMONY_NAME = pattern(new RegExp(`^(?<text>text-)?(?<accent>${ACCENT_KEYS.join("|")})-(?<word>(?:${HARMONY_WORDS.join("|")})(?:-[^a-z-][^-]*)*)(?<rest>-.*)?$`));
+function readHarmony(name) {
+  const groups = HARMONY_NAME.exec(name)?.groups;
+  if (groups === void 0)
+    return { kind: "other" };
+  const { text: text6 = "", accent: accent2, word, rest: rest3 = "" } = groups;
+  const fan = fanOf(word);
+  if (typeof fan === "string")
+    return { kind: "miss", reason: fan };
+  const broken = FAN_RULES.find(([holds3]) => !holds3(fan));
+  if (broken !== void 0)
+    return { kind: "miss", reason: broken[1] };
+  const member = `${text6}${accent2}${rest3}`;
+  const isMember = (role) => role === accent2 || familyRule(accent2, role) !== void 0;
+  if (!isMember(member))
+    return { kind: "miss", reason: `a harmony hue takes the suffixes ${accent2} takes: ${suffixesOf(accent2)}` };
+  return { kind: "hue", harmony: { hue: accent2, turn: turnOf(fan), member } };
+}
+var suffixesOf = (accent2) => Object.keys(FAMILIES[accent2]).map((role) => role.startsWith(accent2) ? role.slice(accent2.length) : role.slice(0, -accent2.length)).join(", ");
+function harmonyHint(name) {
+  const read3 = readHarmony(name);
+  return read3.kind === "miss" ? ` \u2014 as a harmony name: ${read3.reason}` : "";
+}
+function harmonyColor(palette, { hue, turn, member }) {
+  const base = Oklch.fromRgba(palette.get(hue)).applyKey({ ...IDENTITY, hueShift: turn }).toRgba();
+  const at = (role) => role === hue ? base : familyRule(hue, role)?.(at, palette.dark) ?? palette.get(role);
+  return member === `text-${hue}` ? heldAccentText(at, hue) : at(member);
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/palette.js
+var Palette = class {
+  name;
+  dark;
+  vars;
+  #draw;
+  #harmonies = new Memo();
+  constructor(name, dark, roles) {
+    this.name = name;
+    this.dark = dark;
+    this.#draw = drawnOn(name, roles.background);
+    this.vars = new Map(Object.entries(roles).map(([role, color]) => [role, this.#draw(color)]));
+  }
+  get(role) {
+    return this.vars.get(role) ?? this.#harmony(role);
+  }
+  #harmony(name) {
+    const read3 = readHarmony(name);
+    return read3.kind === "hue" ? this.#harmonies.get(name, () => this.#draw(harmonyColor(this, read3.harmony))) : void 0;
+  }
+  /** This palette's roles, each put through `color`: what a new palette is built from. */
+  mapRoles(color) {
+    return Object.fromEntries([...this.vars].map(([role, was]) => [role, color(was, role)]));
+  }
+};
+function drawnOn(name, background) {
+  if (background.alpha !== 1) {
+    throw new RangeError(`palette ${JSON.stringify(name)}: background is the surface its translucent colors are drawn on, so it must be opaque; got ${background.hex}`);
+  }
+  return (color) => color.alpha === 0 ? color : color.compositeOver(background);
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
+init_globals();
 var ColorRefError = class extends Error {
   ref;
   constructor(ref, detail, options) {
@@ -43700,7 +43800,7 @@ function resolveColorRef(palette, ref) {
   }
   const hit = palette.get(trimmed2);
   if (hit === void 0) {
-    throw new ColorRefError(ref, `no such variable in palette ${JSON.stringify(palette.name)}` + (groundRelativeHint(trimmed2) || suggest(palette, trimmed2)));
+    throw new ColorRefError(ref, `no such variable in palette ${JSON.stringify(palette.name)}` + (groundRelativeHint(trimmed2) || harmonyHint(trimmed2) || suggest(palette, trimmed2)));
   }
   return hit;
 }
@@ -43710,12 +43810,9 @@ function suggest(palette, miss) {
   return near.length === 0 ? "" : `; did you mean: ${near.join(", ")}`;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
 init_globals();
-var MUTED_BLEND = 0.7;
-var TEXT_ALPHA = 0.66;
 var SURFACE_LIFT = 0.05;
-var LADDER_STEP = 0.075;
 var SURFACE_ACTIVE_LIFT = 0.06;
 var BORDER_BLUR_DROP = 0.025;
 var PANEL_TINT = 0.1;
@@ -43727,7 +43824,6 @@ var HOVER_ALPHA = 0.1;
 var SELECTION_ALPHA = 0.4;
 var SCROLLBAR_ALPHA = 0.4;
 var SCROLLBAR_HOVER_ALPHA = 0.5;
-var ACCENT_KEYS = ["primary", "secondary", "accent", "success", "warning", "error"];
 var TRANSPARENT = new ColorRgba(0, 0, 0, 0);
 var WHITE = new ColorRgba(255, 255, 255);
 var BLACK = new ColorRgba(0, 0, 0);
@@ -43766,21 +43862,7 @@ var componentRule = (role) => (at) => {
 var componentRules = Object.fromEntries(Object.keys(COMPONENT_TEXT).map((role) => [role, componentRule(role)]));
 var same = (role) => (at) => at(role);
 var none = () => TRANSPARENT;
-function ladder2(root, rung) {
-  const rungs = ["darken", "lighten"].flatMap((direction) => [1, 2, 3].map((n) => {
-    return [`${root}-${direction}-${n}`, rung((direction === "darken" ? -n : n) * LADDER_STEP)];
-  }));
-  return Object.fromEntries(rungs);
-}
-var lightness = (root) => ladder2(root, (step4) => (at) => shiftLightness(at(root), step4));
 var accentBackground = (accent2, step4) => (at, dark) => dark ? blendRgb(blendRgb(at("background"), at(accent2), BACKGROUND_TINT), WHITE, Math.max(0, BACKGROUND_TINT_LIFT + step4)) : shiftLightness(at(accent2), step4);
-function accentRules(accent2) {
-  return {
-    ...lightness(accent2),
-    [`${accent2}-muted`]: ((at) => blendRgb(at(accent2), at("background"), MUTED_BLEND)),
-    [`text-${accent2}`]: ((at) => alphaBlend(at(accent2), contrastFor(at("background")), TEXT_ALPHA))
-  };
-}
 var RULES = {
   ...componentRules,
   ...accentRules("primary"),
@@ -43850,14 +43932,10 @@ function buildPalette(name, dark, given2) {
     known.set(role, color);
     return color;
   };
-  const grounds = ["background", "surface", "panel"].map((role) => at(role).compositeOver(at("background")));
-  const side = contrastFor(at("background"));
-  for (const key of ACCENT_KEYS) {
-    const muted = at(`${key}-muted`).compositeOver(at("background"));
-    known.set(`text-${key}`, heldOn(at(`text-${key}`), [...grounds, muted], () => textFloor(`text-${key}`), side));
-  }
+  for (const key of ACCENT_KEYS)
+    known.set(`text-${key}`, heldAccentText(at, key));
   const mutedFloor = (ground) => floorOn("foreground-muted", at("foreground"), ground);
-  known.set("foreground-muted", heldOn(at("foreground-muted"), grounds, mutedFloor, side));
+  known.set("foreground-muted", heldOn(at("foreground-muted"), textGrounds(at), mutedFloor, contrastFor(at("background"))));
   return new Palette(name, dark, Object.fromEntries(PALETTE_ROLES.map((role) => [role, at(role)])));
 }
 var GROUND = {
@@ -43890,20 +43968,17 @@ function statedRoles(name, given2) {
   }
   return new Map(stated);
 }
-function heldOn(color, grounds, floor3, side) {
-  return grounds.reduce((held, ground) => ensureContrastToward(held, ground, floor3(ground), side), color);
-}
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/registry.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
 init_globals();
 var theme = {
   name: "atom-one-dark",
@@ -44082,7 +44157,7 @@ var theme = {
 };
 var atom_one_dark_default = theme;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
 init_globals();
 var theme2 = {
   name: "atom-one-light",
@@ -44261,7 +44336,7 @@ var theme2 = {
 };
 var atom_one_light_default = theme2;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
 init_globals();
 var theme3 = {
   name: "catppuccin-frappe",
@@ -44440,7 +44515,7 @@ var theme3 = {
 };
 var catppuccin_frappe_default = theme3;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
 init_globals();
 var theme4 = {
   name: "catppuccin-latte",
@@ -44619,7 +44694,7 @@ var theme4 = {
 };
 var catppuccin_latte_default = theme4;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
 init_globals();
 var theme5 = {
   name: "catppuccin-macchiato",
@@ -44798,7 +44873,7 @@ var theme5 = {
 };
 var catppuccin_macchiato_default = theme5;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
 init_globals();
 var theme6 = {
   name: "catppuccin-mocha",
@@ -44977,13 +45052,13 @@ var theme6 = {
 };
 var catppuccin_mocha_default = theme6;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/types.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/types.js
 init_globals();
 var ANSI_SLOTS = [
   "black",
@@ -45004,7 +45079,7 @@ var ANSI_SLOTS = [
   "brightWhite"
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 var VGA_ANSI = Object.fromEntries(ANSI_SLOTS.map((slot, n) => [slot, STANDARD_TABLE.get(n).hex]));
 var TEXTUAL_DARK_ANSI = {
   black: "#1A1A1A",
@@ -45043,7 +45118,7 @@ var TEXTUAL_LIGHT_ANSI = {
   brightWhite: "#F7F7F7"
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 var theme7 = {
   name: "cyberpunk",
   dark: true,
@@ -45222,7 +45297,7 @@ var theme7 = {
 };
 var cyberpunk_default = theme7;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/default.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/default.js
 init_globals();
 var theme8 = {
   name: "default",
@@ -45383,7 +45458,7 @@ var theme8 = {
 };
 var default_default = theme8;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
 init_globals();
 var theme9 = {
   name: "dracula",
@@ -45562,7 +45637,7 @@ var theme9 = {
 };
 var dracula_default = theme9;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
 init_globals();
 var theme10 = {
   name: "flexoki",
@@ -45741,7 +45816,7 @@ var theme10 = {
 };
 var flexoki_default = theme10;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
 init_globals();
 var theme11 = {
   name: "gruvbox",
@@ -45920,7 +45995,7 @@ var theme11 = {
 };
 var gruvbox_default = theme11;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
 init_globals();
 var theme12 = {
   name: "monokai",
@@ -46099,7 +46174,7 @@ var theme12 = {
 };
 var monokai_default = theme12;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
 init_globals();
 var theme13 = {
   name: "nord",
@@ -46278,7 +46353,7 @@ var theme13 = {
 };
 var nord_default = theme13;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
 init_globals();
 var theme14 = {
   name: "rose-pine",
@@ -46457,7 +46532,7 @@ var theme14 = {
 };
 var rose_pine_default = theme14;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
 init_globals();
 var theme15 = {
   name: "rose-pine-dawn",
@@ -46636,7 +46711,7 @@ var theme15 = {
 };
 var rose_pine_dawn_default = theme15;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
 init_globals();
 var theme16 = {
   name: "rose-pine-moon",
@@ -46815,7 +46890,7 @@ var theme16 = {
 };
 var rose_pine_moon_default = theme16;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
 init_globals();
 var theme17 = {
   name: "solarized-dark",
@@ -46994,7 +47069,7 @@ var theme17 = {
 };
 var solarized_dark_default = theme17;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
 init_globals();
 var theme18 = {
   name: "solarized-light",
@@ -47173,7 +47248,7 @@ var theme18 = {
 };
 var solarized_light_default = theme18;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
 init_globals();
 var theme19 = {
   name: "svg-export",
@@ -47352,7 +47427,7 @@ var theme19 = {
 };
 var svg_export_default = theme19;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
 init_globals();
 var theme20 = {
   name: "textual-ansi",
@@ -47373,7 +47448,7 @@ var theme20 = {
 };
 var textual_ansi_default = theme20;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
 init_globals();
 var theme21 = {
   name: "textual-dark",
@@ -47534,7 +47609,7 @@ var theme21 = {
 };
 var textual_dark_default = theme21;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
 init_globals();
 var theme22 = {
   name: "textual-light",
@@ -47695,7 +47770,7 @@ var theme22 = {
 };
 var textual_light_default = theme22;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
 init_globals();
 var theme23 = {
   name: "tokyo-night",
@@ -47874,7 +47949,7 @@ var theme23 = {
 };
 var tokyo_night_default = theme23;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 var THEMES = {
   "atom-one-dark": atom_one_dark_default,
   "atom-one-light": atom_one_light_default,
@@ -47901,7 +47976,7 @@ var THEMES = {
   "tokyo-night": tokyo_night_default
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/registry.js
 var THEME_NAMES = Object.freeze(Object.keys(THEMES).sort());
 var cache = new Memo();
 function listThemePalettes() {
@@ -47956,7 +48031,7 @@ function parseOpaqueHex(value, theme24, key) {
   return color;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 function defineTheme(name) {
   const palette = getThemePalette(name);
   const { ansi, ansiMuted } = getThemeBaseColors(name);
@@ -47986,7 +48061,7 @@ var TEXTUAL_DARK = defineTheme("textual-dark");
 var TEXTUAL_LIGHT = defineTheme("textual-light");
 var TEXTUAL_ANSI = defineTheme("textual-ansi");
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/adjust.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/adjust.js
 init_globals();
 var HUE_LOCKED_ROOTS = /* @__PURE__ */ new Set([
   "error",
@@ -48012,13 +48087,13 @@ function adjustPalette(palette, key, name) {
   return new Palette(name ?? palette.name, newDark, next3);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/animation.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/easing.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/easing.js
 init_globals();
 function cubicBezier(x1, y1, x2, y2) {
   for (const [name, v] of [["x1", x1], ["y1", y1], ["x2", x2], ["y2", y2]]) {
@@ -48325,16 +48400,16 @@ var WrapMode = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/measure.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/protocol.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/style.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/anchor.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/anchor.js
 init_globals();
 function shiftAnchor(anchor, cells) {
   return {
@@ -48354,7 +48429,7 @@ function levelOf(anchor, owner2) {
   return level;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/style.js
 var ATTRIBUTE_NAMES = [
   "bold",
   "dim",
@@ -49168,7 +49243,7 @@ function anchorsEqual(a, b) {
   return a.owner === b.owner && a.row === b.row && a.col === b.col && anchorsEqual(a.inner, b.inner);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/protocol.js
 var isAscii = (text6) => /^[\x00-\x7F]*$/.test(text6);
 function drawable(options, chosen, ascii2, glyphs = String) {
   return options.asciiOnly === true && !isAscii(glyphs(chosen)) ? ascii2 : chosen;
@@ -49284,7 +49359,7 @@ function isMeasurable(obj) {
   return typeof obj === "object" && obj !== null && "measure" in obj && typeof obj.measure === "function";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/measure.js
 var Measurement = class _Measurement {
   minimum;
   maximum;
@@ -49337,7 +49412,7 @@ var Measurement = class _Measurement {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/segment.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/segment.js
 init_globals();
 var ControlType;
 (function(ControlType2) {
@@ -49925,7 +50000,7 @@ function rowClusters(pieces) {
   return out;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/animation.js
 function shownAt(animation2, t2, motion) {
   const reduced = motion.reducedMotion === true;
   const drawn = reduced ? animation2.reduced() : animation2;
@@ -50184,7 +50259,7 @@ var Animation = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/tween.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/tween.js
 init_globals();
 function tween(from, to2, timing) {
   for (const [name, v] of [["from", from], ["to", to2]]) {
@@ -50210,7 +50285,7 @@ function tween(from, to2, timing) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 var ColorRamp = class _ColorRamp {
   ease;
   stops;
@@ -50221,8 +50296,8 @@ var ColorRamp = class _ColorRamp {
   constructor(ease, stops, scroll = 0, hue = 0) {
     this.ease = ease;
     this.stops = stops;
-    this.scroll = turnOf("scroll", scroll);
-    this.hue = turnOf("hue", hue);
+    this.scroll = turnOf2("scroll", scroll);
+    this.hue = turnOf2("hue", hue);
     if (stops.length === 0) {
       throw new RangeError("a ColorRamp needs at least one stop");
     }
@@ -50322,14 +50397,14 @@ var ColorRamp = class _ColorRamp {
     return Animation.map(Animation.all([motion.scroll ?? still, motion.hue ?? still]), ([scroll, hue]) => new _ColorRamp(this.ease, this.stops, this.scroll + scroll, this.hue + hue));
   }
 };
-function turnOf(what, v) {
+function turnOf2(what, v) {
   if (!Number.isFinite(v))
     throw new RangeError(`ColorRamp ${what} must be finite, got ${v}`);
   const into = v - Math.floor(v);
   return into < 1 ? into : 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/timeline.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/timeline.js
 init_globals();
 function finiteSeconds(what, seconds) {
   if (!Number.isFinite(seconds))
@@ -50438,13 +50513,13 @@ var Timeline = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/text.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/bidi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/bidi.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
 init_globals();
 var BIDI_CLASSES = ["R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON", "LRE", "LRO", "RLE", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"];
 var JOINING_TYPES = ["R", "L", "D", "C", "T"];
@@ -52319,7 +52394,7 @@ var PRESENTATION_FORMS = [
   [1747, 64432, 64433, 0, 0]
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/bidi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/bidi.js
 var REMOVED = -1;
 var MAX_DEPTH = 125;
 var MAX_OPEN_BRACKETS = 63;
@@ -52833,7 +52908,7 @@ function shaped(clusters) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/orient.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/orient.js
 init_globals();
 var TRAILING_WHITESPACE_RE = pattern(/\s+$/);
 var THROUGH_CONTENT = pattern(/^[^]*[^\s\p{Cf}]/u);
@@ -53001,7 +53076,7 @@ function ordered(text6, direction) {
   return visualOrder(lineLevels(text6, levels, level));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/wrap.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/wrap.js
 init_globals();
 var SOFT_HYPHEN = "\xAD";
 var ZWSP = "\u200B";
@@ -53088,10 +53163,10 @@ function divideLine(text6, width, options) {
   return breaks;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/osc8.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
 init_globals();
 var utf8 = new TextEncoder();
 function fnv1a(text6) {
@@ -53102,7 +53177,7 @@ function fnv1a(text6) {
   return (hash2 >>> 0).toString(16).padStart(8, "0");
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/osc8.js
 var ABORTS = "\\x18\\x1a";
 var STRING_STOPS = `\\x1b\\x07${ABORTS}\\x80-\\x9f`;
 function stripOscControls(text6) {
@@ -53123,7 +53198,7 @@ function osc8Sequences(text6) {
   }));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/state.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/state.js
 init_globals();
 var RenderWriteError = class extends Error {
   constructor() {
@@ -53170,7 +53245,7 @@ function refuseRenderWrite(owner2) {
     throw new RenderWriteError();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/text.js
 var STRIPPED = pattern(new RegExp(controlClass((disposition) => disposition === "strip"), "u"));
 var STOOD_IN_FOR = pattern(new RegExp(controlClass((disposition) => disposition === "line-break" || disposition === "pictured"), "u"));
 function standIn(character) {
@@ -54168,7 +54243,7 @@ function clustered(draft) {
   return { text: text6, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/strip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/strip.js
 init_globals();
 var JOIN = Object.freeze({ name: "join" });
 function drawJoin(separator, left, right, context) {
@@ -54556,10 +54631,10 @@ var SEPARATOR_STYLES2 = Object.freeze({
   plain: new CellSeparator(SEPARATORS.plain, END_CAPS.flat)
 });
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/render.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/seal.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/seal.js
 init_globals();
 var LRI = "\u2066";
 var RLI = "\u2067";
@@ -54783,7 +54858,7 @@ function* contained(segments, order3) {
   yield* flush();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/render.js
 function shownOn(segment, destination) {
   const style = destination.reducedMotion ? segment.style?.reduced() : segment.style;
   return style === segment.style ? segment : new Segment(segment.text, style, segment.control);
@@ -54806,7 +54881,7 @@ function segmentsToString(segments, destination) {
   return parts.join("");
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/ansi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/ansi.js
 init_globals();
 var BOLD = new Style({ bold: true });
 var UNDERLINED = new Style({ underline: true });
@@ -55415,7 +55490,7 @@ function assembled(cells) {
   return RichText.assemble(runs);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/renderables/embed.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/embed.js
 init_globals();
 function setIntoLine(text6) {
   text6.end = "";
@@ -55423,7 +55498,7 @@ function setIntoLine(text6) {
   return text6.expandTabs();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/renderables/effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/effect.js
 init_globals();
 function validityOver(anyCell, shown, t2) {
   return anyCell ? validityOf(shown, t2) : NEVER_CHANGES;
@@ -55787,10 +55862,10 @@ function sameColor(a, b) {
   return a.red === b.red && a.green === b.green && a.blue === b.blue && a.alpha === b.alpha;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/core/noise.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/core/noise.js
 init_globals();
 var P = (() => {
   const base = [
@@ -56103,7 +56178,7 @@ function smoothstep(a, b, x) {
   return t2 * t2 * (3 - 2 * t2);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 var LEGIBLE = 4.5;
 var LEVELS = 96;
 var STRENGTHS = Array.from({ length: LEVELS }, (_, i) => (i + 1) / LEVELS);
@@ -56720,7 +56795,7 @@ var EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
 init_globals();
 function placeGlyphs(segments, key) {
   let index = 0;
@@ -56783,7 +56858,7 @@ function standsApart(placed3, shown) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
 init_globals();
 function blank(glyph) {
   return " ".repeat(cellLen(glyph));
@@ -56958,7 +57033,7 @@ var GLYPH_EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/renderables/frames.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/frames.js
 init_globals();
 var FrameSequence = class {
   /** Which frame is in progress when: the steps are the frames' seconds, in order. */
@@ -57012,7 +57087,7 @@ var FrameSequence = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
 init_globals();
 function renderToBlock(r, options) {
   const segments = [...Segment.settled(render(r, { ...options, justify: void 0 }))];
@@ -59619,7 +59694,7 @@ function perLane(value) {
   );
 }
 var UNFOLLOWED_FEEDS = perLane(() => UNFOLLOWED);
-var answerOf = (answers, lane) => LANES[lane].handsOff ? answers.resp : answers.statusline;
+var answerOf = (answers2, lane) => LANES[lane].handsOff ? answers2.resp : answers2.statusline;
 function parseLane(raw) {
   return typeof raw === "string" && Object.hasOwn(LANES, raw) ? raw : null;
 }
@@ -66342,10 +66417,10 @@ function answerDir(d) {
   }
 }
 var answerOf2 = (book, dir) => Object.hasOwn(book, dir) ? book[dir] : null;
-function ruling(answers, d) {
+function ruling(answers2, d) {
   const key = answerDir(d);
   if (key === null) return { standing: "unread", under: d.dir };
-  const book = readOrEmpty(answers, {});
+  const book = readOrEmpty(answers2, {});
   const repo2 = answerOf2(book, key);
   if (repo2 !== null) return { standing: repo2, under: key };
   const legacy = answerOf2(book, d.dir);
@@ -66357,10 +66432,10 @@ var NO_PROJECT_ACCESS = {
   unread: null,
   unreadIdentity: null
 };
-function projectAccess(answers, project) {
-  const unread3 = answers.kind === "failed" ? answers.reason : null;
+function projectAccess(answers2, project) {
+  const unread3 = answers2.kind === "failed" ? answers2.reason : null;
   if (project === null) return { ...NO_PROJECT_ACCESS, unread: unread3 };
-  const { standing: standing2, under: under2 } = ruling(answers, project);
+  const { standing: standing2, under: under2 } = ruling(answers2, project);
   return {
     approved: standing2 === "approved" ? project.path : null,
     question: project.contributes ? {
@@ -72324,7 +72399,7 @@ function repoQuestions(question, sessionId2) {
   const awaiting = question?.standing === "awaiting" ? [question.dir] : [];
   return awaiting.map((dir) => {
     const message = `a cc-candybar config for ${dir} \u2014 run it?`;
-    const answers = REPO_ANSWERS.map(
+    const answers2 = REPO_ANSWERS.map(
       (answer2) => diagnosticSpan(`[${answer2 === "approved" ? "approve" : "decline"}]`, {
         kind: "repo-answer",
         session: sessionId2,
@@ -72332,7 +72407,7 @@ function repoQuestions(question, sessionId2) {
         answer: answer2
       })
     );
-    const line = [diagnosticSpan(message, null), ...answers];
+    const line = [diagnosticSpan(message, null), ...answers2];
     return {
       severity: APPROVAL_SEVERITY,
       about: aboutSubject("repo-question", dir),
@@ -80537,10 +80612,10 @@ function actionBindsTemplateValue(a) {
   return "from" in a || "int" in a || "toggleMember" in a || "insertSegmentFrom" in a || "save" in a && a.layer === "ask";
 }
 function bindsTemplateValue(actions, a) {
-  const head2 = headOf2(actions, a);
+  const head2 = headOf(actions, a);
   return head2 !== void 0 && actionBindsTemplateValue(head2);
 }
-function headOf2(actions, a) {
+function headOf(actions, a) {
   return "do" in a ? actions[a.do[0]] : a;
 }
 
@@ -80868,10 +80943,10 @@ function* callGraphBlocks(template, helpers, possibleEntries = []) {
   }
 }
 function perTemplate(answer2) {
-  const answers = /* @__PURE__ */ new Map();
+  const answers2 = /* @__PURE__ */ new Map();
   return (template) => {
-    if (!answers.has(template)) answers.set(template, answer2(template));
-    return answers.get(template);
+    if (!answers2.has(template)) answers2.set(template, answer2(template));
+    return answers2.get(template);
   };
 }
 var WALKS = /* @__PURE__ */ new WeakMap();
@@ -83422,16 +83497,18 @@ function unwrapDocument(name, doc) {
   }
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
 init_globals();
 function applyStyleToFragment(child, style) {
-  const fragment = asFragment(child);
+  return styleOver(asFragment(child), style);
+}
+function styleOver(fragment, style) {
   const result = fragment.copy();
   result.style = layerStyle(fragment.style, style);
   return result;
@@ -83443,7 +83520,7 @@ function asFragment(child) {
   return child;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 function attrFunc(style) {
   return {
     fn: ((child) => applyStyleToFragment(child, style)),
@@ -83507,7 +83584,7 @@ function richTextStyleFuncs() {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
 init_globals();
 function asColor(value, func) {
   let color;
@@ -83583,7 +83660,7 @@ function colorFuncs(drawnAt = () => DRAWN_AT_TRUECOLOR) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
 init_globals();
 function colorStops(tail, palette) {
   if (tail.length % 2 !== 0) {
@@ -83626,7 +83703,7 @@ function paletteFuncs(getPalette, place = {}) {
   return { color: colorFunc2, ramp: rampFunc, textOn: textOnFunc };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
 init_globals();
 var ValidityMark = class {
   validity;
@@ -83721,14 +83798,7 @@ function withAnimation(config, frame2, options = {}) {
     throw new RangeError(`withAnimation registers ${taken2.join(", ")}, already in config.funcs`);
   }
   const validityMarks = (marks) => [...marks].filter((mark2) => mark2 instanceof ValidityMark);
-  const stamped = (fragment, marks) => {
-    const marked2 = validityMarks(marks);
-    if (marked2.length === 0)
-      return fragment;
-    const result = fragment.copy();
-    result.style = marked2.reduce((style, mark2) => layerStyle(style, stampValidity(mark2.validity)), fragment.style);
-    return result;
-  };
+  const stamped = (fragment, marks) => validityMarks(marks).reduce((stamp, mark2) => styleOver(stamp, stampValidity(mark2.validity)), fragment);
   const told = (marks) => {
     for (const mark2 of validityMarks(marks))
       mark2.frame.onValidity?.(mark2.validity);
@@ -83751,7 +83821,7 @@ function withAnimation(config, frame2, options = {}) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.30.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_7db473e78676336b3eeb0c6929fac8ec/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.33.0_patch_hash=2a0da7472e124e8f3eb73e65036e7ce3ffb998e09a89af4eea_e6c24016ec245e519a41d89701d868f3/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 function richTextFuncs(drawnAt) {
   return { ...richTextStyleFuncs(), ...colorFuncs(drawnAt) };
 }
@@ -98909,7 +98979,7 @@ var ConfigWrites = class {
   // effects, and its consequence waits for them; a click that changed no file
   // and answered nothing has its consequence now.
   seal(effects, session, consequence) {
-    const answers = this.answers;
+    const answers2 = this.answers;
     this.answers = [];
     let written2;
     let origin = null;
@@ -98932,10 +99002,10 @@ var ConfigWrites = class {
       this.open.clear();
     }
     const files = written2.map(({ path: path36 }) => path36);
-    if (files.length === 0 && answers.length === 0) return consequence(effects);
+    if (files.length === 0 && answers2.length === 0) return consequence(effects);
     if (session === null)
       throw new Error(
-        `a click with no session wrote ${[...files, ...answers.map((a) => `the answer for ${a.dir}`)].join(", ")}`
+        `a click with no session wrote ${[...files, ...answers2.map((a) => `the answer for ${a.dir}`)].join(", ")}`
       );
     const landing2 = [
       ...written2.map(
@@ -98947,7 +99017,7 @@ var ConfigWrites = class {
           changes: list3
         })
       ),
-      ...answers.map(({ origin: origin2, dir, answer: answer2 }) => ({
+      ...answers2.map(({ origin: origin2, dir, answer: answer2 }) => ({
         kind: "approve-repo",
         id: this.mint(),
         session,
@@ -101384,7 +101454,7 @@ var stepConfig = (args, ctx) => {
 };
 function headFor(config, name) {
   const action2 = config.actions[name];
-  return action2 === void 0 ? void 0 : headOf2(config.actions, action2);
+  return action2 === void 0 ? void 0 : headOf(config.actions, action2);
 }
 function optionsOf2(config, head2) {
   if ("cycle" in head2) return head2.cycle;
@@ -101439,7 +101509,7 @@ function pageMapOfLink(verb, raw, options) {
   if (!parsed2.ok) throw new BadVerbArgs(`${verb}: ${parsed2.problem}`);
   return parsed2.map;
 }
-function turnOf2(verb, raw, options) {
+function turnOf3(verb, raw, options) {
   if (raw.length === 0) return void 0;
   const [key, layout, ...extra] = raw;
   if (!key || layout === void 0 || extra.length > 0)
@@ -101455,7 +101525,7 @@ function landRing(verb, ctx, name, twin, [stepRaw, ruled, unavailableRaw, ...tur
       `${verb}: a ring step is <step>/<ruled>/<unavailable>[/<pageKey>/<pageLayout>]`
     );
   const ring = ringOf(verb, ctx, name, twin);
-  const turn = turnOf2(verb, turnRaw, ring.options);
+  const turn = turnOf3(verb, turnRaw, ring.options);
   const from = held(ring) ?? ruled;
   const step4 = stepOf3(verb, stepRaw);
   const unavailable2 = unavailableOf(verb, unavailableRaw, ring.options);
@@ -107952,11 +108022,15 @@ var SingleFlight = class {
 // src/utils/transcript-fs.ts
 function statStamp(filePath2) {
   if (!filePath2) return "";
+  const stat3 = fileStat(filePath2);
+  return stat3 === null ? "" : transcriptVersion(stat3);
+}
+function fileStat(path36) {
   try {
-    const stat3 = statSync(filePath2, { bigint: true });
-    return stat3.isFile() ? transcriptVersion(stat3) : "";
+    const stat3 = statSync(path36, { bigint: true });
+    return stat3.isFile() ? stat3 : null;
   } catch {
-    return "";
+    return null;
   }
 }
 function transcriptVersion(stat3) {
@@ -108029,42 +108103,106 @@ function observedValue(found3) {
 }
 var tails = new Observations();
 var PARSES_IN_FLIGHT = 4;
+var WINDOWS_KEPT = TRANSCRIPT_FS_CONCURRENCY;
+function planOf(stat3, prior, until2) {
+  const size = Number(stat3.size);
+  const ino = Number(stat3.ino);
+  const reset = prior !== void 0 && (ino !== prior.ino || size < prior.offset);
+  const start = reset || prior === void 0 ? 0 : prior.offset;
+  const end = reset || until2 === void 0 ? size : Math.min(size, until2);
+  const span = end - start > FOLD_WINDOW_BYTES ? "window" : `to ${end}`;
+  return {
+    key: `${stat3.dev}:${ino} from ${start} ${span}`,
+    start,
+    end,
+    ino,
+    size,
+    stamp: transcriptVersion(stat3),
+    reset
+  };
+}
+function readAsPlanned(window2, plan) {
+  return !window2.reset && window2.size >= plan.end;
+}
+function answers(window2, made, plan) {
+  return readAsPlanned(window2, made) && (window2.longLine === 0 || made.end === plan.end);
+}
 var TranscriptWindows = class {
   constructor(parser) {
     this.parser = parser;
   }
   parser;
-  observed = new Observations();
+  pending = new SingleFlight();
+  kept = /* @__PURE__ */ new Map();
   parses = new Limiter(PARSES_IN_FLIGHT);
+  counts = { reads: 0, parsed: 0, failed: 0, waiting: 0 };
+  stats() {
+    return { ...this.counts };
+  }
   // The whole lines from `prior.offset` (the start when `prior` is undefined)
-  // up to `until`, as readAppended reads them, parsed.
-  read(path36, prior, until2) {
-    const range = JSON.stringify([prior?.offset, prior?.ino, until2]);
-    return this.observed.read(
-      path36,
-      range,
-      () => this.parses.run(async () => {
-        const read3 = await readAppended(path36, prior, until2);
-        if (read3.kind !== "ok") return read3;
-        const { info, bytes } = copied(read3.value);
-        const size = bytes.length;
-        const parsed2 = await this.parser.parse(bytes);
-        if (parsed2.kind !== "ok") return parsed2;
-        return ok({
-          stamp: info.stamp,
-          bytes: size,
-          value: { ...info, bytes: size, ...parsed2.value }
-        });
-      })
-    );
+  // up to `until`, as readAppended reads them, parsed. Each caller gets the
+  // stat it planned from, so the size and stamp its fold records are its own
+  // observation of the file, never an older read's.
+  async read(path36, prior, until2) {
+    this.counts.reads++;
+    const stat3 = fileStat(path36);
+    if (stat3 === null) return this.parsed(path36, prior, until2);
+    const plan = planOf(stat3, prior, until2);
+    const kept3 = this.kept.get(plan.key);
+    if (kept3 !== void 0) {
+      putNewest(this.kept, plan.key, kept3);
+      return ok(asPlanned(kept3, plan));
+    }
+    const shared = await this.pending.run(plan.key, async () => {
+      const read4 = await this.parsed(
+        path36,
+        { offset: plan.start, ino: plan.ino },
+        plan.end
+      );
+      if (read4.kind === "ok" && readAsPlanned(read4.value, plan) && read4.value.longLine === 0) {
+        putNewest(this.kept, plan.key, read4.value);
+        evictedPast(this.kept, WINDOWS_KEPT);
+      }
+      return { read: read4, made: plan };
+    });
+    const { read: read3, made } = shared;
+    if (read3.kind !== "ok") return read3;
+    return answers(read3.value, made, plan) ? ok(asPlanned(read3.value, plan)) : this.parsed(path36, prior, until2);
+  }
+  parsed(path36, prior, until2) {
+    this.counts.waiting++;
+    return this.parses.run(async () => {
+      const read3 = await readAppended(path36, prior, until2);
+      if (read3.kind !== "ok") return read3;
+      const { info, bytes } = copied(read3.value);
+      const size = bytes.byteLength;
+      this.counts.parsed++;
+      const parsed2 = await this.parser.parse(bytes);
+      if (parsed2.kind !== "ok") {
+        this.counts.failed++;
+        return parsed2;
+      }
+      return ok({ ...info, bytes: size, ...parsed2.value });
+    }).finally(() => {
+      this.counts.waiting--;
+    });
   }
 };
+function asPlanned(window2, plan) {
+  return {
+    ...window2,
+    size: plan.size,
+    stamp: plan.stamp,
+    ino: plan.ino,
+    reset: plan.reset
+  };
+}
 function copied(lent) {
   var _stack = [];
   try {
     const loan = __using(_stack, lent);
     const { lines: lines2, [Symbol.dispose]: _dispose, ...info } = loan;
-    return { info, bytes: new Uint8Array(lines2) };
+    return { info, bytes: new Uint8Array(lines2).buffer };
   } catch (_) {
     var _error = _, _hasError = true;
   } finally {
@@ -108489,7 +108627,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
     clock,
     frameFeeds,
     renderer,
-    payloadProviders: { gitProvider, usageStore },
+    payloadProviders: { gitProvider, usageStore, windows },
     fileEvents,
     runs,
     sourceRuns,
@@ -108566,6 +108704,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
         sourceRuns: sourceRuns.stats(),
         runs: runs.stats(),
         transcriptReads: transcriptReads(),
+        transcriptParses: windows.stats(),
         collector: parts.collector.stats(),
         frameFeeds: frameFeeds.getStats(),
         watchersActive: watcherRegistry.size(),
@@ -109768,7 +109907,7 @@ var BUNDLED = {
   "claude-sonnet-4-6": SONNET_4
 };
 var DEFAULT_MODEL = "claude-sonnet-4-5-20250929";
-var FAMILIES = [
+var FAMILIES2 = [
   { names: ["opus-4-6"], model: "claude-opus-4-6-20260205" },
   { names: ["opus-4-5"], model: "claude-opus-4-5-20251101" },
   { names: ["opus-4-1"], model: "claude-opus-4-1-20250805" },
@@ -109807,7 +109946,7 @@ var PriceTable = class {
     for (const [name, rates] of this.models) {
       if (name.toLowerCase() === lower2) return rates;
     }
-    for (const { names, model: family } of FAMILIES) {
+    for (const { names, model: family } of FAMILIES2) {
       const rates = this.models.get(family);
       if (rates !== void 0 && names.some((n) => lower2.includes(n))) {
         return rates;
@@ -110092,7 +110231,7 @@ async function findAgentTranscripts(windows, sessionId2, projectPath, verified) 
     if (read3.kind === "absent") continue;
     if (read3.kind === "failed") return read3;
     longLines = longLinesWith(longLines, filePath2, read3.value);
-    const owner2 = sidechainOwnerOf(read3.value.head, sessionId2);
+    const owner2 = sidechainOwnerOf(read3.value.firstLine, sessionId2);
     switch (owner2.kind) {
       case "this-session":
         paths2.push(filePath2);
@@ -110145,7 +110284,7 @@ async function foldAppended(windows, filePath2, prior, empty2, step4) {
       end?.size
     );
     if (read3.kind !== "ok") return read3;
-    const window2 = read3.value;
+    const { entries: entries2, ...window2 } = read3.value;
     const from = window2.reset || folded2 === void 0 ? { line: 0, value: empty2, dropped: null } : {
       line: folded2.cursor.line,
       value: folded2.value,
@@ -110162,7 +110301,7 @@ async function foldAppended(windows, filePath2, prior, empty2, step4) {
         stamp: end.stamp,
         ino: window2.ino
       },
-      value: await step4(from.value, window2.entries),
+      value: await step4(from.value, entries2),
       dropped: droppedThrough(from.dropped, from.line, window2.dropped)
     };
     if (window2.atEnd) return ok({ folded: folded2, longLines });
@@ -110288,7 +110427,7 @@ async function foldFile(state, entries2, prices, keep2, calendar) {
     breakdown.output += u.output_tokens || 0;
     breakdown.cacheCreation += u.cache_creation_input_tokens || 0;
     breakdown.cacheRead += u.cache_read_input_tokens || 0;
-    const key = calendar.dayKey(new Date(entry.timestamp));
+    const key = calendar.dayKey(new Date(entry.timestampMs));
     if (key < keep2) continue;
     days.record(key, response, {
       cost: priced,
@@ -111791,13 +111930,13 @@ function step2(state, entry) {
   };
 }
 function lastResponseTime(entries2) {
-  let lastUserTime = null;
+  let lastUserMs = null;
   let best = null;
   for (const entry of entries2) {
     if (entry.kind === "prompt" || entry.kind === "turn") {
-      lastUserTime = entry.timestamp;
-    } else if (entry.kind === "response" && lastUserTime) {
-      const elapsed = (entry.timestamp.getTime() - lastUserTime.getTime()) / 1e3;
+      lastUserMs = entry.timestampMs;
+    } else if (entry.kind === "response" && lastUserMs !== null) {
+      const elapsed = (entry.timestampMs - lastUserMs) / 1e3;
       if (elapsed > 0.1 && elapsed < 300) best = elapsed;
     }
   }
@@ -112268,7 +112407,7 @@ function cacheActivityTs(line) {
   if (read3.kind !== "entry") return null;
   const usage = read3.entry.message.usage;
   const positive2 = (usage?.cache_read_input_tokens ?? 0) > 0 || (usage?.cache_creation_input_tokens ?? 0) > 0;
-  return positive2 ? read3.entry.timestamp.getTime() : null;
+  return positive2 ? read3.entry.timestampMs : null;
 }
 var MAX_SESSIONS4 = 256;
 var CacheExpiryProvider = class {
@@ -112985,6 +113124,7 @@ function createPayloadProviders(opts) {
   return {
     ...lanes,
     ...owners,
+    windows,
     home: opts.host.home,
     sourceRuns: opts.sourceRuns,
     log: opts.logger,
@@ -113014,7 +113154,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.265.0";
+var PACKAGE_VERSION = "1.266.0";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -113244,6 +113384,7 @@ var RuntimeStats = class {
       fileEvents: extras.fileEvents,
       sourceRuns: extras.sourceRuns,
       transcriptReads: extras.transcriptReads,
+      transcriptParses: extras.transcriptParses,
       collector: extras.collector,
       runs: extras.runs,
       frameFeeds: extras.frameFeeds,
@@ -114573,10 +114714,10 @@ function encodeFeed(frame2, publish, source) {
     resp: bar,
     statusline: frame2.handoff === null ? bar : publish(frame2.handoff, source)
   };
-  const answers = /* @__PURE__ */ new Map();
+  const answers2 = /* @__PURE__ */ new Map();
   return {
     answer(lane) {
-      let answer2 = answers.get(lane);
+      let answer2 = answers2.get(lane);
       if (answer2 === void 0) {
         answer2 = {
           json: JSON.stringify(
@@ -114584,7 +114725,7 @@ function encodeFeed(frame2, publish, source) {
           ),
           displayedEvents: frame2.displayedEvents
         };
-        answers.set(lane, answer2);
+        answers2.set(lane, answer2);
       }
       return answer2;
     },
@@ -115716,8 +115857,8 @@ var ownQueries = (session) => [
   show(session, "status"),
   ...INDICES.map((i) => show(session, formatOption(i)))
 ];
-function ownOf(answers) {
-  const [listing = "", status = "", ...formats] = answers;
+function ownOf(answers2) {
+  const [listing = "", status = "", ...formats] = answers2;
   const names = listing.split("\n").map((line) => line.split(" ")[0] ?? "");
   const own2 = {};
   for (const i of INDICES)
@@ -115746,9 +115887,9 @@ var RESTORE_QUERIES = (session) => [
   ...ownQueries(session),
   show(session, WROTE_OPTION)
 ];
-function restorePlan(session, prior, answers) {
-  const own2 = ownOf(answers.slice(0, -1));
-  const wrote = answers.at(-1) ?? "";
+function restorePlan(session, prior, answers2) {
+  const own2 = ownOf(answers2.slice(0, -1));
+  const wrote = answers2.at(-1) ?? "";
   const commands = [];
   const kept3 = [];
   if (sameFormats(own2.formats, prior.wrote))
@@ -115857,10 +115998,10 @@ var RetiredTmuxStatus = class {
   }
   async ask(socket, queries) {
     const stdout2 = await this.command(socket, readChain(queries));
-    const answers = answersOf(stdout2, queries.length);
-    if (answers === null)
+    const answers2 = answersOf(stdout2, queries.length);
+    if (answers2 === null)
       throw new Error("tmux option response did not match its queries");
-    return answers;
+    return answers2;
   }
   async restore(socket) {
     const sessions = await this.command(socket, [
@@ -117215,10 +117356,10 @@ function answering(book, dir, answer2) {
     recorded: recorded3
   };
 }
-function answeredBook(stateDir2, answers, readText) {
+function answeredBook(stateDir2, answers2, readText) {
   const said3 = [];
   const planned = repoConfigs(stateDir2, readText).plan(
-    (current) => answers.reduce((book, { session, dir, answer: answer2 }) => {
+    (current) => answers2.reduce((book, { session, dir, answer: answer2 }) => {
       const answered = answering(book, dir, answer2);
       const { superseded, absent: absent2, unchecked } = answered.recorded;
       said3.push(
@@ -117751,10 +117892,10 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     const changes = output.effects.filter(
       (effect) => effect.kind === "change"
     );
-    const answers = output.effects.filter(
+    const answers2 = output.effects.filter(
       (effect) => effect.kind === "approve-repo"
     );
-    const landed = stages.time("land", () => landConfig(changes, answers));
+    const landed = stages.time("land", () => landConfig(changes, answers2));
     if (landed.kind === "ok")
       recordTaken("landed config report", () => world.reported(landed.reports));
     const configOutcome = configEffectOutcome(landed);
@@ -117865,17 +118006,17 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     for (const origin of unreceived) markUnreceived(origin);
     return { settled, configFailure };
   };
-  const landConfig = (changes, answers) => {
+  const landConfig = (changes, answers2) => {
     try {
       if (world.closing())
         return { kind: "closing", reason: "the daemon is closing" };
-      if (changes.length + answers.length === 0)
+      if (changes.length + answers2.length === 0)
         return { kind: "ok", files: [], reports: [] };
       return performChanges(
         changes,
         {
           stateDir: world.stateDir,
-          answers,
+          answers: answers2,
           said: (line) => void recordTaken("trust book record", () => log("info", line))
         },
         world.configs,
@@ -119899,10 +120040,10 @@ function readShared(world, source = diskFiles) {
   const files = discoveryFiles(source);
   const included = /* @__PURE__ */ new Map();
   const book = repoConfigs(world.stateDir, files.stateText);
-  let answers;
+  let answers2;
   return {
     locs: world.locations,
-    answers: () => answers ??= book.observe(),
+    answers: () => answers2 ??= book.observe(),
     installed: installedRoots(world.locations, files),
     files,
     // The same bytes can name different physical files relative to their
@@ -120015,8 +120156,8 @@ function snapshotOf(session, chain) {
   };
 }
 function discover(query, shared) {
-  const { locs, answers, files } = shared;
-  const search = searchConfig(locs, answers, query, files);
+  const { locs, answers: answers2, files } = shared;
+  const search = searchConfig(locs, answers2, query, files);
   const { resolution, repoRoot, locations: locations2, watchedFiles } = search;
   const { project } = resolution;
   const session = sessionPlugins(
