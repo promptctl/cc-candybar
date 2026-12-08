@@ -104360,8 +104360,9 @@ var SATURATION_WINDOW = 20;
 var SATURATION_THRESHOLD = 10;
 var SATURATION_SPAN_MS = 3e4;
 var Saturation = class {
-  // `saturated` hears every request heard while the threshold is crossed: its
-  // owner holds one warning and counts the rest.
+  // `saturated` hears every late request heard while the threshold is
+  // crossed: its owner holds one warning and counts the rest, so a recurrence
+  // is one more late request, and a stretch of requests read in time ends it.
   constructor(saturated) {
     this.saturated = saturated;
   }
@@ -104370,8 +104371,8 @@ var Saturation = class {
   // `SATURATION_WINDOW` of them.
   recent = [];
   // [LAW:single-enforcer] Each statusline request, once its reply's fate is
-  // known. One whose deadline was never read is no sample of the machine's
-  // timing, so it takes no place in the window.
+  // known, at the instant it arrived. One whose deadline was never read is no
+  // sample of the machine's timing, so it takes no place in the window.
   heard(at, lateness, hungUp) {
     if (lateness === "unknown") return;
     this.recent = [
@@ -104379,7 +104380,7 @@ var Saturation = class {
       { at, late: lateness === "late", hungUp }
     ].slice(-SATURATION_WINDOW);
     const late = this.recent.filter((r) => r.late).length;
-    if (late < SATURATION_THRESHOLD) return;
+    if (lateness !== "late" || late < SATURATION_THRESHOLD) return;
     this.saturated({
       requests: this.recent.length,
       late,
@@ -106544,9 +106545,8 @@ function parseClientDeadline(raw) {
     problem: `request 'deadline' is not epoch milliseconds: ${JSON.stringify(raw)}`
   };
 }
-var clientEndOf = (deadline, arrival) => deadline.kind === "stated" ? arrival.monoMs + (deadline.at - arrival.epochMs) : null;
 function renderDeadlines(deadline, acceptedMonoMs, arrival) {
-  const clientEndsAt = clientEndOf(deadline, arrival);
+  const clientEndsAt = deadline.kind === "stated" ? arrival.monoMs + (deadline.at - arrival.epochMs) : null;
   const sourceEnd = Math.min(
     acceptedMonoMs + REQUEST_TIMEOUT_MS,
     clientEndsAt ?? acceptedMonoMs + TOTAL_BUDGET_MS - CONNECT_TIMEOUT_MS
@@ -106554,10 +106554,7 @@ function renderDeadlines(deadline, acceptedMonoMs, arrival) {
   const waitEndsAt = arrival.monoMs + Math.round(sourceEnd - DRAW_RESERVE_MS - arrival.monoMs);
   return { waitEndsAt, clientEndsAt };
 }
-function latenessOf(deadline, arrival) {
-  const clientEndsAt = clientEndOf(deadline, arrival);
-  return clientEndsAt === null ? "unknown" : clientEndsAt <= arrival.monoMs ? "late" : "in-time";
-}
+var latenessOf = (deadline, arrival) => deadline?.kind !== "stated" ? "unknown" : deadline.at <= arrival.epochMs ? "late" : "in-time";
 
 // src/daemon/statusline-answer.ts
 var NOTHING_TO_SETTLE = (_delivery) => {
@@ -107064,6 +107061,7 @@ function parseRenderEncoding(raw) {
     problem: `request 'encoding' is not one of ${RENDER_ENCODINGS.join(", ")}: ${JSON.stringify(raw)}`
   };
 }
+var deadlineRead = (checked) => "need" in checked ? checked.deadline : checked.ok ? checked.req.deadline : checked.deadline;
 function checkRenderRequest(req, stats, log, home, lookup) {
   const { report: report2 } = validateHookData(req.hookData);
   const wireProblems = [];
@@ -107107,9 +107105,13 @@ function checkRenderRequest(req, stats, log, home, lookup) {
     req.deadline
   );
   if (deadline.kind === "refused")
-    return { ok: false, problems: [...wireProblems, deadline.problem] };
+    return {
+      ok: false,
+      problems: [...wireProblems, deadline.problem],
+      deadline: null
+    };
   if (wireProblems.length > 0 || !sessionId2.ok || !encoding.ok || presented.kind === "refused")
-    return { ok: false, problems: wireProblems };
+    return { ok: false, problems: wireProblems, deadline };
   let env2;
   if (presented.kind === "reference") {
     const previous2 = lookup?.reportedFor(sessionId2.id, presented.key);
@@ -107143,7 +107145,7 @@ function checkRenderRequest(req, stats, log, home, lookup) {
     hints.configEnv
   );
   if ("problem" in parsedArgs)
-    return { ok: false, problems: [parsedArgs.problem] };
+    return { ok: false, problems: [parsedArgs.problem], deadline };
   const { target, refusedArgs } = parsedArgs;
   for (const field2 of report2.unknownTopLevelFields) {
     if (stats.firstSightOfUnknownHookField(field2)) {
@@ -107743,13 +107745,13 @@ function renderRecord(rendered) {
     stated: rendered.stated
   };
 }
-function timed2(parts, lateness, delivery) {
+function timed2(parts, arrived2, delivery) {
   const hungUp = delivery.kind === "hung-up";
-  if (lateness === "late") parts.stats.requestsArrivedLate++;
+  if (arrived2.lateness === "late") parts.stats.requestsArrivedLate++;
   if (hungUp) parts.stats.requestsHungUpOn++;
-  parts.saturation.heard(parts.clock.monotonic(), lateness, hungUp);
+  parts.saturation.heard(arrived2.at, arrived2.lateness, hungUp);
 }
-function endedRender(parts, accepted, fate, facts, rendered, took, lateness) {
+function endedRender(parts, accepted, timedOut, facts, rendered, took, arrived2) {
   const { stats } = parts;
   const { reply } = rendered;
   if (rendered.outcome.kind !== "ok") stats.requestsErrored++;
@@ -107759,11 +107761,11 @@ function endedRender(parts, accepted, fate, facts, rendered, took, lateness) {
     ...reply,
     settled: (delivery) => {
       reply.settled(delivery);
-      timed2(parts, lateness, delivery);
+      timed2(parts, arrived2, delivery);
       noteFacts(facts, {
-        timedOut: fate.timedOut() ? "Y" : "N",
+        timedOut: timedOut() ? "Y" : "N",
         clientLeft: delivery.kind === "hung-up" ? "Y" : "N",
-        late: lateness,
+        late: arrived2.lateness,
         delivered: delivery.kind === "taken" ? "Y" : "N",
         ...delivery.kind === "taken" ? {} : { undelivered: delivery.lost }
       });
@@ -107808,12 +107810,12 @@ async function refuseClosingReply(parts, rawKind, accepted, fate) {
   return endedRender(
     parts,
     accepted,
-    fate,
+    fate.timedOut,
     [],
     { reply, outcome: failure2, clean: false, stated: null },
     elapsedMs(parts.clock, accepted.at),
     // Its deadline was never read.
-    "unknown"
+    { at: accepted.at, lateness: "unknown" }
   );
 }
 async function refuseClosingInbound(parts, inbound, accepted, fate) {
@@ -108078,11 +108080,11 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
       return endedRender(
         parts,
         accepted,
-        { timedOut, clientLeft },
+        timedOut,
         facts,
         rendered,
         elapsedMs(clock, t0),
-        lateness2
+        { at: t0, lateness: lateness2 }
       );
     };
     const failedDraw = (error, stated) => {
@@ -108105,13 +108107,13 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
       stats.requestsTotal++;
       return recorded3(failedDraw(error, null), "unknown");
     }
-    const lateness = "need" in checked ? latenessOf(checked.deadline, arrival) : checked.ok ? latenessOf(checked.req.deadline, arrival) : "unknown";
+    const lateness = latenessOf(deadlineRead(checked), arrival);
     if ("need" in checked) {
       stats.environmentMisses++;
       return replyOf(
         { ok: true, need: ENVIRONMENT_NEEDED },
         null,
-        (delivery) => timed2(parts, lateness, delivery)
+        (delivery) => timed2(parts, { at: t0, lateness }, delivery)
       );
     }
     stats.requestsTotal++;

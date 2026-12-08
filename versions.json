@@ -4,15 +4,22 @@
     {
       "version": "pr-1048",
       "ref": "refs/pull/1048/merge",
-      "sha": "60526994079c905fab25c697ba0835f6de44df31",
-      "timestamp": "2026-12-08T00:22:55.371Z",
+      "sha": "8e167cd8fedc4daff8f1e09357da756a519dd494",
+      "timestamp": "2026-12-08T00:34:05.339Z",
       "commits": [
         {
-          "sha": "60526994079c905fab25c697ba0835f6de44df31",
+          "sha": "8e167cd8fedc4daff8f1e09357da756a519dd494",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:21:37Z",
-          "message": "Merge 4934eb3c0572ee891dc946c1e1aee3daca67b5e2 into 10895573f7afaa51e03666c10aaaaa77ef283fc3\n"
+          "timestamp": "2026-12-08T00:32:51Z",
+          "message": "Merge b58efebfbc4d3357251bb7e7378d44009282a099 into 10895573f7afaa51e03666c10aaaaa77ef283fc3\n"
+        },
+        {
+          "sha": "b58efebfbc4d3357251bb7e7378d44009282a099",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T17:32:37-07:00",
+          "message": "fix(daemon): lateness read once from the checkpoint's deadline, a superseded reply its own delivery, and recurrences counted by late requests\n"
         },
         {
           "sha": "4934eb3c0572ee891dc946c1e1aee3daca67b5e2",
