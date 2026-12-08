@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1056",
+      "ref": "refs/pull/1056/merge",
+      "sha": "ad973c250035550ac32f6c3a523f564ea083b633",
+      "timestamp": "2026-12-08T07:22:54.811Z",
+      "commits": [
+        {
+          "sha": "ad973c250035550ac32f6c3a523f564ea083b633",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T07:21:36Z",
+          "message": "Merge 4f0904571a1627ef21e21c63f8f188b627b9fad6 into 4451c6c200d614579880c663eee41ee3bb9dea6b\n"
+        },
+        {
+          "sha": "4f0904571a1627ef21e21c63f8f188b627b9fad6",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:10:31-07:00",
+          "message": "perf: a statusline request for a bar a lane draws runs no effects\n\nWhile a lane follows a session, the lane is where the bar moves: the juiced\nlauncher shows pushed frames, the pane puts the handoff row in the bar's\nplace, and under the window Claude Code's statusline copy would only jump at\neach poll. That request now draws still. A still frame leaves the session's\none motion untouched, so a still request accepted after a newer lane frame\ncannot rewind the lane's loops, and its event reports the effect it wore\n(none) and the lane that drew the bar (drewStill).\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "4451c6c200d614579880c663eee41ee3bb9dea6b",
