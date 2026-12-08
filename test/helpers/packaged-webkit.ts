@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { eventually } from "./test-end";
+import { sendDaemonRequest } from "./daemon-request";
+import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
+import type { StatsSnapshot } from "../../src/daemon/foundations/stats-snapshot";
 import {
   manifestOf,
   rendererAssetName,
@@ -91,4 +94,34 @@ export function stagePanel(root: string, extraProbe = "") {
     return value;
   };
   return { assets, bundle, probe };
+}
+
+// A busy renderer may miss the public status command's bounded reply at a
+// menu or geometry change. Begin the paint interval with its actual counters.
+export async function windowStats(socket: string): Promise<StatsSnapshot> {
+  let snapshot: StatsSnapshot | undefined;
+  let waiting = "renderer counters";
+  await eventually(
+    async () => {
+      const reply = await sendDaemonRequest(socket, {
+        v: PROTOCOL_VERSION,
+        kind: "stats",
+      });
+      if (!reply.ok || !("stats" in reply)) throw Error(JSON.stringify(reply));
+      for (const renderer of reply.stats.renderers) {
+        if (
+          renderer.process.kind === "not-running" ||
+          renderer.stats.kind !== "failed"
+        )
+          continue;
+        waiting = renderer.name + ": " + renderer.stats.reason;
+        if (renderer.stats.reason.startsWith("no answer within ")) return false;
+        throw Error(waiting);
+      }
+      snapshot = reply.stats;
+      return true;
+    },
+    () => waiting,
+  );
+  return snapshot!;
 }

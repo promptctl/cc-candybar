@@ -9,13 +9,11 @@ import { execFileSync, spawn } from "node:child_process";
 import path from "node:path";
 import { daemonArgs } from "../../../src/daemon/acquire";
 import { TEST_ENV, tmuxReport } from "../../helpers/session-environment";
-import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { endpointOf } from "../../../scripts/lib/daemon/wire";
 import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
-import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
-import { stagePanel } from "../../helpers/packaged-webkit";
+import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
 
 (process.platform === "darwin" ? test : test.skip)(
   "the visible WebKit wheel paints between host inputs and accepts a speed click",
@@ -174,17 +172,12 @@ import { stagePanel } from "../../helpers/packaged-webkit";
       () => "the closed effect picker and three painted wheel samples",
     );
     const engines = async () => {
-      const response = await sendDaemonRequest(daemon.sockPath, {
-        v: PROTOCOL_VERSION,
-        kind: "stats",
-      });
-      if (!response.ok || !("stats" in response))
-        throw Error(JSON.stringify(response));
+      const snapshot = await windowStats(daemon.sockPath);
       return {
-        pushed: response.stats.frameFeeds.pushed,
-        feeds: response.stats.frameFeeds.subscribers,
+        pushed: snapshot.frameFeeds.pushed,
+        feeds: snapshot.frameFeeds.subscribers,
         drawn: Object.fromEntries(
-          response.stats.renderers.map((renderer) => {
+          snapshot.renderers.map((renderer) => {
             if (renderer.process.kind === "not-running")
               return [renderer.name, "stopped"];
             if (renderer.stats.kind === "failed")
