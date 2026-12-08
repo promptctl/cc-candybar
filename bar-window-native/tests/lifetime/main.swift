@@ -17,6 +17,7 @@ private final class Peer: NSObject, WKUIDelegate, WKScriptMessageHandler {
         super.init()
         let config = WKWebViewConfiguration()
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
+        #if HAS_INACTIVE_POLICY
         if #available(macOS 14, *) {
             switch policy {
             case "default": break
@@ -25,6 +26,9 @@ private final class Peer: NSObject, WKUIDelegate, WKScriptMessageHandler {
             default: throw LocationFailure("Unknown inactive scheduling policy")
             }
         } else if policy != "default" { throw LocationFailure("Inactive scheduling policy requires macOS 14") }
+        #else
+        guard policy == "default" else { throw LocationFailure("SDK has no inactive scheduling policy") }
+        #endif
         config.userContentController.add(self, name: "lifetime")
         owner = try WindowPanel(page: file, lockPath: lock, configuration: config)
         guard let panel = NSApp.windows.compactMap({ $0 as? NSPanel }).first(where: { $0.contentView is WKWebView }),
@@ -105,7 +109,7 @@ private final class Peer: NSObject, WKUIDelegate, WKScriptMessageHandler {
             return
         case "childRead":
             guard let child = related else { throw LocationFailure("No related view") }
-            evaluate(child, "return { value: document.body.textContent, revision: window.rendererStore.revision, opener: !!window.opener }", [:], id: id)
+            evaluate(child, "return { value: document.body.textContent, revision: window.rendererStore.revision, opener: !!window.opener, visibility: document.visibilityState }", [:], id: id)
             return
         case "separate":
             let other = WKWebView(frame: box, configuration: page.configuration)

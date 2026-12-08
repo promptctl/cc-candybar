@@ -19,18 +19,26 @@ class Peer:
         self.trace = trace
         self.sequence = 0
         self.messages = queue.Queue()
+        self.trace_lock = threading.Lock()
         self.process = subprocess.Popen([str(executable), str(HERE / 'page.html'), str(lock), policy, activity],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         def receive():
             try:
                 for line in self.process.stdout:
-                    self.messages.put(json.loads(line))
+                    arrived = time.monotonic_ns() / 1e6
+                    event = json.loads(line)
+                    self.record(arrived, reply=event)
+                    self.messages.put(event)
             except Exception as error:
                 self.messages.put(error)
             finally:
                 self.messages.put(None)
         self.reader = threading.Thread(target=receive, daemon=True)
         self.reader.start()
+
+    def record(self, ms, **message):
+        with self.trace_lock:
+            self.trace.write(json.dumps({'pid': self.process.pid, 'ms': ms, **message}) + '\n')
 
     def receive(self, match, timeout):
         deadline = time.monotonic() + timeout
@@ -45,14 +53,13 @@ class Peer:
                 raise event
             if 'fatal' in event:
                 raise RuntimeError(event['fatal'])
-            self.trace.write(json.dumps({'pid': self.process.pid, 'ms': time.monotonic_ns() / 1e6, 'reply': event}) + '\n')
             if match(event):
                 return event
 
     def ask(self, op, *, timeout=3, **args):
         self.sequence += 1
         request = {'id': self.sequence, 'op': op, 'nonce': str(self.sequence), **args}
-        self.trace.write(json.dumps({'pid': self.process.pid, 'ms': time.monotonic_ns() / 1e6, 'request': request}) + '\n')
+        self.record(time.monotonic_ns() / 1e6, request=request)
         self.process.stdin.write(json.dumps(request) + '\n')
         self.process.stdin.flush()
         answer = self.receive(lambda e: e.get('id') == self.sequence, timeout)
@@ -78,8 +85,8 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def run_case(executable, scratch, policy, activity, dwell, detached, trace):
-    result = {'policy': policy, 'activity': activity, 'phases': []}
+def run_case(executable, scratch, result, dwell, detached, trace):
+    policy, activity = result['policy'], result['activity']
     state = dict(STATE)
     def start():
         peer = Peer(executable, scratch / 'peer.lock', policy, activity, trace)
@@ -97,20 +104,21 @@ def run_case(executable, scratch, policy, activity, dwell, detached, trace):
     try:
         separate = peer.ask('separate')
         require(separate == {'opener': False, 'store': 'undefined'}, 'an independent WKWebView unexpectedly shared the global')
-        for index in range(2):
+        def attach_child():
             opened = peer.ask('child')
             require(opened['related'], 'related panel could not reference its owner store')
             state['revision'] += 1
             peer.ask('start', state=state)
             child = peer.ask('childRead')
             require(child['opener'] and child['revision'] == state['revision'] and child['value'] == f"{state['session']} {state['revision']} {state['value']}", 'related panel missed a live update')
+            result.setdefault('attachments', []).append({'owner': peer.ask('windowState'), 'child': child})
             peer.ask('closeChild')
             require(not peer.ask('read')['related'], 'closed child retained its browsing context')
-        result['relatedReattachments'] = 2
-        def read():
+        attach_child()
+        def read(**interval):
             try:
                 start_time = time.monotonic()
-                reading = peer.ask('read', timeout=1)
+                reading = peer.ask('read', timeout=1, **interval)
                 require(reading['identity'] == identity and reading['nonce'] == str(peer.sequence)
                         and all(reading[k] == v for k, v in state.items()), 'stale or foreign terminal reply')
                 return {**reading, 'latencyMs': round(1000 * (time.monotonic() - start_time), 2)}
@@ -122,21 +130,29 @@ def run_case(executable, scratch, policy, activity, dwell, detached, trace):
             window = peer.ask('windowState')
             first = read()
             # Native host does no polling while WebKit is idle in this interval.
+            begin_ms = time.time_ns() // 1_000_000
             time.sleep(detached if op == 'closed' else dwell)
             suppression = subprocess.check_output([executable, 'suppression', str(peer.process.pid)], text=True)
-            samples = [read() for _ in range(3)]
+            interval = {'fromMs': begin_ms, 'untilMs': time.time_ns() // 1_000_000}
+            samples = [read(**interval) for _ in range(3)]
             last = next((r for r in reversed(samples) if r), None)
-            phase = {'op': op, 'window': window, 'first': first, 'reads': samples,
+            phase = {'op': op, 'window': window, 'first': first, 'reads': samples, 'idle': interval,
+                     'coldAnswered': samples[0] is not None,
                      'guiSuppressedBeforeRead': json.loads(suppression)['suppressed'],
-                     'timerDelta': last['timers'] - first['timers'] if first and last else None,
-                     'rafDelta': last['frames'] - first['frames'] if first and last else None}
+                     'timerDelta': last['timers'] if last else None,
+                     'rafDelta': last['frames'] if last else None}
             result['phases'].append(phase)
             if op == 'closed':
                 require(not window['attached'] and not window['ordered'], 'closed owner still has a window')
+                attach_child()
+                require(not peer.ask('windowState')['attached'] and read() is not None,
+                        'auxiliary panel lost terminal service or reattached its detached owner')
+                result['relatedReattachments'] = 2
             if op == 'hidden':
                 require(window['attached'] and not window['ordered'], 'hidden owner must remain attached')
             if op in ('visible', 'reopen') or policy == 'none':
-                require(last is not None, f'{policy} {activity} failed terminal service while {op}')
+                if any(r is None for r in samples):
+                    result['failures'].append(f'{policy} {activity} {op} terminal request timed out')
         result['visibleVerified'] = all(not p['window']['screenLocked'] and p['window']['onScreen'] and not p['window']['occluded']
                                         and p['reads'][-1] and p['reads'][-1]['visibility'] == 'visible' and (p['rafDelta'] or 0) > 0
                                         for p in result['phases'] if p['op'] in ('visible', 'reopen'))
@@ -177,19 +193,28 @@ def main():
     report = {'os':platform.mac_ver(), 'revision':subprocess.check_output(['git','rev-parse','HEAD'],cwd=NATIVE,text=True).strip(),
               'power':subprocess.check_output(['pmset','-g','batt'],text=True).strip(), 'dwell':args.dwell,'detached':args.detached,
               'backgroundOnly':args.background_only,'cases':[]}
-    policies = ['default', 'throttle', 'none'] if int(platform.mac_ver()[0].split('.')[0]) >= 14 else ['default']
+    sdk = subprocess.check_output(['xcrun','--sdk','macosx','--show-sdk-version'], text=True).strip()
+    report['sdk'] = sdk
+    policy_available = min(int(platform.mac_ver()[0].split('.')[0]), int(sdk.split('.')[0])) >= 14
+    policies = ['default', 'throttle', 'none'] if policy_available else ['default']
     with tempfile.TemporaryDirectory() as tmp, (args.output / 'trace.jsonl').open('x', buffering=1) as trace:
         scratch = Path(tmp)
         executable = scratch / 'peer'
         sources = sorted(p for p in NATIVE.glob('*.swift') if p.name != 'main.swift')
-        subprocess.run(['swiftc','-O','-o',executable,*sources,HERE/'main.swift'],check=True)
+        defines = ['-D', 'HAS_INACTIVE_POLICY'] if policy_available else []
+        subprocess.run(['swiftc','-O',*defines,'-o',executable,*sources,HERE/'main.swift'],check=True)
         for policy in policies:
             for activity in ['normal','active']:
-                case = run_case(executable,scratch,policy,activity,args.dwell,args.detached,trace)
+                case = {'policy':policy, 'activity':activity, 'phases':[], 'failures':[]}
+                try:
+                    run_case(executable,scratch,case,args.dwell,args.detached,trace)
+                except (OSError, EOFError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+                    case['failures'].append(str(error))
                 report['cases'].append(case)
                 (args.output / 'report.json').write_text(json.dumps(report,indent=2)+'\n')
-                print(policy,activity,'visible / covered / hidden / closed / reopened',
+                print(policy, activity, case['failures'], 'visible / covered / hidden / closed / reopened',
                       [(p['op'],sum(s is not None for s in p['reads']),p['timerDelta'],p['rafDelta']) for p in case['phases']], flush=True)
+    require(all(not c['failures'] for c in report['cases']), 'failed service or ownership checks; see retained report')
     if not args.background_only:
         require(all(c['visibleVerified'] and c['coverVerified'] for c in report['cases']),
                 'visible or fully covered phase unverified; see retained report for window order, screen lock and page callbacks')

@@ -1,11 +1,12 @@
 <!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-fixture'">
 <title>Candybar renderer lifetime probe</title><p id="state">Waiting for session</p>
 <script nonce="fixture">
-const identity = crypto.randomUUID();
+const identity = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 const store = { session: '', revision: 0, value: '' };
-let timers = 0, frames = 0, child;
-setInterval(() => ++timers, 100);
-requestAnimationFrame(function count() { ++frames; requestAnimationFrame(count); });
+let child;
+const timers = [], frames = [];
+setInterval(() => timers.push(Date.now()), 100);
+requestAnimationFrame(function count() { frames.push(Date.now()); requestAnimationFrame(count); });
 function paint() {
   const value = store.session + ' ' + store.revision + ' ' + store.value;
   document.getElementById('state').textContent = value;
@@ -19,7 +20,8 @@ window.turn = function (input) {
     child.rendererStore = store;
   }
   if (input.op === 'start' || input.op === 'child') paint();
-  return { identity, ...store, nonce: input.nonce, timers, frames,
+  const inside = t => t > input.fromMs && t < input.untilMs;
+  return { identity, ...store, nonce: input.nonce, timers: timers.filter(inside).length, frames: frames.filter(inside).length,
     visibility: document.visibilityState, related: !!child && !child.closed && child.rendererStore === store };
 };
 window.webkit.messageHandlers.lifetime.postMessage({kind: 'pageReady', identity});
