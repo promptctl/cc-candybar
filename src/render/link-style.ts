@@ -107,8 +107,9 @@ export function authoredLinks(funcs: FuncMap): FuncMap {
     const url = base.link;
     if (url?.startsWith(MARKER)) {
       const quoted = styleWithLink(base, { kind: "href", url });
-      result.style =
-        layered instanceof Style ? quoted : { ...layered, over: quoted };
+      return result.withFormat({
+        style: layered instanceof Style ? quoted : { ...layered, over: quoted },
+      });
     }
     return result;
   };

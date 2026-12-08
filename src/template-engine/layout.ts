@@ -135,11 +135,10 @@ function collapseToCell(
   cells: readonly RichText[],
   baseStyle?: Style,
 ): RichText {
-  const merged = RichText.fromFragments(cells);
-  merged.end = "";
-  merged.overflow = "ignore";
-  if (baseStyle !== undefined && !baseStyle.isNull) merged.style = baseStyle;
-  return merged;
+  return RichText.fromFragments(cells).withFormat({
+    overflow: "ignore",
+    ...(baseStyle !== undefined && !baseStyle.isNull && { style: baseStyle }),
+  });
 }
 
 // [LAW:single-enforcer] The ONE sizing op: over a width, truncate with the
@@ -152,12 +151,17 @@ export interface CellSizing {
   readonly truncate: TruncateMode;
 }
 
-export function sizeCell(cell: RichText, width: number, how: CellSizing): void {
+export function sizeCell(
+  cell: RichText,
+  width: number,
+  how: CellSizing,
+): RichText {
   if (cell.cellLength > width) {
-    cell.truncate(width, { mode: how.truncate, marker: "…" });
+    return cell.truncate(width, { mode: how.truncate, marker: "…" });
   } else if (cell.cellLength < width) {
-    cell.align(how.justify, width);
+    return cell.align(how.justify, width);
   }
+  return cell;
 }
 
 // [LAW:types-are-the-program] What one segment line lays out to: the ONE strip
@@ -189,9 +193,8 @@ export interface LaidCell {
   readonly trail?: RichText;
 }
 
-// A laid cell's parts in drawing order — its lead, its sized text, its trail —
-// as the objects the row's fill sizing will still grow in place: a copy joined
-// now would record a fill cell at its natural width.
+// A laid cell's parts in drawing order. Callers projecting a fitted row supply
+// its fitted text so the lead and trail stay outside its padding.
 export function cellParts({ lead, text, trail }: LaidCell): RichText[] {
   return [
     ...(lead === undefined ? [] : [lead]),
@@ -201,9 +204,8 @@ export function cellParts({ lead, text, trail }: LaidCell): RichText[] {
 }
 
 // A laid cell as a placement leaving the bar replays it
-// (brandon-effects-2gka.3vt): sized as its row last drew it — the row's fill
-// grows a cell in place, so the copy keeps that width and asks the row for
-// nothing — and with every link and click handler removed, since a placement
+// (brandon-effects-2gka.3vt): the caller supplies the last fitted text.
+// Every link and click handler is removed, since a placement
 // on its way out offers nothing to click.
 export function heldCell({ text, placement, lead, trail }: LaidCell): LaidCell {
   return {
@@ -215,11 +217,13 @@ export function heldCell({ text, placement, lead, trail }: LaidCell): LaidCell {
 }
 
 function unlinked(text: RichText): RichText {
-  const copy = text.blankCopy(text.plain);
-  copy.style = resolvedStyle(text.style).clearMetaAndLinks();
+  const copy = text
+    .blankCopy(text.plain)
+    .withFormat({ style: resolvedStyle(text.style).clearMetaAndLinks() })
+    .toBuilder();
   for (const { start, end, style } of text.spans)
     copy.stylize(resolvedStyle(style).clearMetaAndLinks(), start, end);
-  return copy;
+  return copy.finish();
 }
 
 // The ONE strip item a laid cell serializes to: its parts, on the cell's own
@@ -227,8 +231,8 @@ function unlinked(text: RichText): RichText {
 export function stripItem(cell: LaidCell): RichText {
   const parts = cellParts(cell);
   if (parts.length === 1) return cell.text;
-  const joined = collapseToCell(parts);
-  joined.style = cell.text.style;
+  let joined = collapseToCell(parts);
+  joined = joined.withFormat({ style: cell.text.style });
   return joined;
 }
 
@@ -286,6 +290,5 @@ export function applySegmentLayout(
   // "fill" leaves the cell content-sized and states its demand; the row resolves
   // it, since the leftover depends on siblings this call cannot see.
   if (width === "fill") return [{ text: cell, fill: how, ...tail }];
-  sizeCell(cell, width, how);
-  return [{ text: cell, ...tail }];
+  return [{ text: sizeCell(cell, width, how), ...tail }];
 }

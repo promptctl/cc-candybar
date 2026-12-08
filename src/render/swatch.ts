@@ -34,7 +34,5 @@ export function swatch(palette: Palette): RichText {
         }),
     ),
   );
-  drawn.overflow = "ignore";
-  drawn.end = "";
-  return drawn;
+  return drawn.withFormat({ overflow: "ignore", end: "" });
 }

@@ -81,26 +81,15 @@ function buildCell(items: Resolved[], baseStyle?: Style): RichText {
   const base =
     baseStyle !== undefined && !baseStyle.isNull ? baseStyle : undefined;
   const layered = items.map((item) =>
-    withStyle(item.frag, base ? base.add(item.style) : item.style),
+    item.frag.withFormat({ style: base ? base.add(item.style) : item.style }),
   );
-  const cell = RichText.fromFragments(layered);
-  cell.end = "";
-  cell.overflow = "ignore";
   // [LAW:one-source-of-truth] For a single-fragment cell (a link cell, or a
   // single-styled non-link fragment), the cell's wrapping style IS that
   // fragment's effective style. This keeps the link / linked-region claim
   // structurally at cell level (where joiners and click dispatch read it)
   // and matches the old per-cell-style contract.
-  if (layered.length === 1) {
-    cell.style = layered[0]!.style;
-  } else if (base !== undefined) {
-    cell.style = base;
-  }
-  return cell;
-}
-
-function withStyle(frag: RichText, style: Style): RichText {
-  const copy = frag.copy();
-  copy.style = style;
-  return copy;
+  return RichText.fromFragments(layered).withFormat({
+    overflow: "ignore",
+    style: layered.length === 1 ? layered[0]!.style : base,
+  });
 }

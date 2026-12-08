@@ -37,8 +37,8 @@ export const blockLabel = (name: string): string =>
 // A block's label cut to `most` columns by the cell-aware truncation every
 // sized cell uses, the cut marked so a clipped name never reads as a whole one.
 const clippedLabel = (name: string, most: number): string => {
-  const label = new RichText(blockLabel(name));
-  label.truncate(most, { marker: "…" });
+  let label = new RichText(blockLabel(name));
+  label = label.truncate(most, { marker: "…" });
   return label.plain;
 };
 
@@ -92,9 +92,7 @@ export function renderLayoutPreview(
       i === 0 ? blocks : [new RichText("\n"), ...blocks],
     ),
   );
-  preview.overflow = "ignore";
-  preview.end = "";
-  return preview;
+  return preview.withFormat({ overflow: "ignore", end: "" });
 }
 
 // The function's name: a template calling it reads every gate of the layout

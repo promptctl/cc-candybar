@@ -169,9 +169,7 @@ export function assemble(frags: readonly RichText[]): RichText {
     spaced.push(frag);
   }
   const assembled = RichText.fromFragments(spaced);
-  assembled.overflow = "ignore";
-  assembled.end = "";
-  return assembled;
+  return assembled.withFormat({ overflow: "ignore", end: "" });
 }
 
 // [LAW:types-are-the-program] The page cursor a picker paginates by: the

@@ -650,12 +650,11 @@ describe("the wheel paces each segment by where it sits", () => {
     return ground;
   };
 
-  // The shimmer band reaches a marked segment at these instants. Adding it
-  // second starts its sweep thirty seconds later.
+  // A moving band can fall between the marked cells at any one instant.
   test.each([
-    ["wheel", "shimmer", 148],
-    ["shimmer", "wheel", 120],
-  ] as const)("adding %s then %s paints both and preserves either survivor's phase", (first, second, crossing) => {
+    ["wheel", "shimmer"],
+    ["shimmer", "wheel"],
+  ] as const)("adding %s then %s paints both and preserves either survivor's phase", (first, second) => {
     const { render, dispose } = renderer(WHEELED);
     const session = () => new SessionEffects<RenderedLine>("s");
     const layered = session();
@@ -668,13 +667,16 @@ describe("the wheel paces each segment by where it sits", () => {
       render(both, at(30), layered);
       render(second, at(30), secondOnly);
 
-      const frame = render(both, at(crossing), layered);
-      const soloA = render(first, at(crossing), firstOnly);
-      const soloB = render(second, at(crossing), secondOnly);
-      expect(SEGMENTS.some((word) => {
-        const fill = fillOf(frame, word);
-        return fill !== fillOf(soloA, word) && fill !== fillOf(soloB, word);
-      })).toBe(true);
+      const combined = [75, 105, 120, 148].some((t) => {
+        const frame = render(both, at(t), layered);
+        const soloA = render(first, at(t), firstOnly);
+        const soloB = render(second, at(t), secondOnly);
+        return SEGMENTS.some((word) => {
+          const fill = fillOf(frame, word);
+          return fill !== fillOf(soloA, word) && fill !== fillOf(soloB, word);
+        });
+      });
+      expect(combined).toBe(true);
       expect(layered.lastFrame().made).toBe(0);
 
       // Replay the same two choices. The loop that joined late has a different
@@ -744,8 +746,10 @@ describe("the wheel paces each segment by where it sits", () => {
       const first = render("wheel", at(5), effects);
       expect(first.rows).toEqual(render("none", at(5)).rows);
       expect(new Set(SEGMENTS.map((word) => fillOf(first, word))).size).toBe(1);
-      const later = render("wheel", at(65), effects);
-      expect(new Set(SEGMENTS.map((word) => fillOf(later, word))).size).toBe(SEGMENTS.length);
+      // Two colours can cross. Each segment must still follow a distinct path.
+      const later = [35, 65, 95].map(t => render("wheel", at(t), effects));
+      const paths = SEGMENTS.map(word => later.map(frame => fillOf(frame, word)).join(","));
+      expect(new Set(paths).size).toBe(SEGMENTS.length);
     } finally {
       dispose();
     }

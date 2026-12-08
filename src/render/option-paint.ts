@@ -31,9 +31,7 @@ export type ItemPaint = (
 
 const cell = (text: string | RichText, style?: Style): RichText => {
   const drawn = typeof text === "string" ? new RichText(text, { style }) : text;
-  drawn.overflow = "ignore";
-  drawn.end = "";
-  return drawn;
+  return drawn.withFormat({ overflow: "ignore", end: "" });
 };
 
 // The option in force reads as current: bold, on whatever it is drawn on.

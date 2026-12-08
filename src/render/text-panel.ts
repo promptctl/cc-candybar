@@ -102,10 +102,12 @@ function toolbar(
     controls.push(...(o.extraControls?.(compact) ?? []));
     return controls;
   }
-  const full = make(false).reduce(
-    (row, c) => row.append(" ").append(c),
-    o.background.blankCopy(),
-  );
+  const full = make(false)
+    .reduce(
+      (row, c) => row.append(" ").append(c),
+      o.background.blankCopy().toBuilder(),
+    )
+    .finish();
   if (full.cellLength <= width) return full;
   const compact = make(true);
   // Keep controls whole. Prefer the checkbox and the host's last action
@@ -122,7 +124,8 @@ function toolbar(
   }
   return compact
     .filter((c) => kept.has(c))
-    .reduce((row, c) => row.append(c), o.background.blankCopy());
+    .reduce((row, c) => row.append(c), o.background.blankCopy().toBuilder())
+    .finish();
 }
 
 // Only the toolbar row has a variable right edge. Break at source whitespace
@@ -239,12 +242,12 @@ export function textPanel(
       if (clipped) next = pastGrapheme(line!, from);
       if (ordered(nextLine, start) === 0) nextLine = next;
       if (paint) {
-        const row = o.background.blankCopy(" ".repeat(inset));
-        if (i === 0 && prefix) row.append(prefix);
-        if (clipped) row.append("…");
-        else if (read) row.append(line!.slice(from.offset, read.end));
-        row.padRight(Math.max(0, inset + lead + room - row.cellLength));
-        if (last) row.append(footer);
+        let row = o.background.blankCopy(" ".repeat(inset));
+        if (i === 0 && prefix) row = row.append(prefix);
+        if (clipped) row = row.append("…");
+        else if (read) row = row.append(line!.slice(from.offset, read.end));
+        row = row.padRight(Math.max(0, inset + lead + room - row.cellLength));
+        if (last) row = row.append(footer);
         paint.push(row);
       }
       if (last) break;
@@ -351,14 +354,15 @@ export function textPanel(
       );
     rows.forEach((row, i) => {
       if (i === 0 && (rows.length > 1 || forward === null))
-        row.append(gutter("▲", back));
-      else if (i === rows.length - 1) row.append(gutter("▼", forward));
+        rows[i] = row.append(gutter("▲", back));
+      else if (i === rows.length - 1)
+        rows[i] = row.append(gutter("▼", forward));
       else {
         const track = rows.length - 2;
         const fraction = track === 1 ? 0.5 : (i - 1) / (track - 1);
         const to =
           fraction === 1 ? end : starts[Math.round(fraction * rowOf(end))]!;
-        row.append(gutter("│", atTop(end) ? null : atText(to)));
+        rows[i] = row.append(gutter("│", atTop(end) ? null : atText(to)));
       }
     });
   }

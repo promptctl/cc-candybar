@@ -1,5 +1,5 @@
 diff --git a/dist/core/cells.js b/dist/core/cells.js
-index 1987acf56e2a73a11fe0a9bd8d15de4a5f335d21..170419045790f8a10a34c7949f3155258c469f0d 100644
+index 14a6296..d405e79 100644
 --- a/dist/core/cells.js
 +++ b/dist/core/cells.js
 @@ -1,3 +1,4 @@
@@ -7,10 +7,10 @@ index 1987acf56e2a73a11fe0a9bd8d15de4a5f335d21..170419045790f8a10a34c7949f315525
  /**
   * Terminal cell width calculation: Rich's `cell_len`, ported.
   */
-@@ -14,10 +15,6 @@ const VS16 = 0xfe0f;
- export const EXTENDER = `[\\p{Grapheme_Extend}\\p{Emoji_Modifier}${ZWJ_CHARACTER}]`;
- const SEPARATOR_STYLES = pattern(/[\u200d\ufe0f]/);
+@@ -16,10 +17,6 @@ const SEPARATOR_STYLES = pattern(/[\u200d\ufe0f]/);
  const PRINTABLE_ASCII = pattern(/^[ -~]*$/);
+ /** Each byte is a printable ASCII character occupying one independent cell. */
+ export const isPrintableAscii = (text) => PRINTABLE_ASCII.test(text);
 -// Segmented afresh on every call: a cursor's step costs a few microseconds
 -// even in 10k code units, and a cache of segmentations would hold native
 -// memory for every string it kept.
@@ -18,7 +18,7 @@ index 1987acf56e2a73a11fe0a9bd8d15de4a5f335d21..170419045790f8a10a34c7949f315525
  const WORD_JOINER = "\u2060";
  /**
   * Whether `character` is a Prepend (UAX #29 GB9b), which a segmenter joins to
-@@ -71,22 +68,26 @@ function* ownCells({ index, segment }) {
+@@ -73,22 +70,26 @@ function* ownCells({ index, segment }) {
  // segmenter made it.
  const leadsWithPrepend = (segment) => isPrependCodePoint(segment.codePointAt(0));
  function* clustersOf(text) {
@@ -55,10 +55,10 @@ index 1987acf56e2a73a11fe0a9bd8d15de4a5f335d21..170419045790f8a10a34c7949f315525
  }
  /**
   * `text` as written before `after`, a WORD JOINER after each Prepend that
-@@ -452,20 +453,21 @@ export function graphemes(text) {
-  * stops early pays only for the clusters it reads.
-  */
- export function* clustersFrom(text, start) {
+@@ -464,11 +465,9 @@ export function* clustersFrom(text, start) {
+             yield cluster.segment;
+         return;
+     }
 -    const segments = SEGMENTER.segment(text);
 -    for (let at = start, s = clusterContaining(segments, at); s; s = clusterContaining(segments, at)) {
 -        const end = s.index + s.segment.length;
@@ -70,7 +70,10 @@ index 1987acf56e2a73a11fe0a9bd8d15de4a5f335d21..170419045790f8a10a34c7949f315525
      }
  }
  /** `clustersFrom` backwards: the clusters of `text` before code unit `end`, nearest first. */
- export function* clustersBefore(text, end) {
+@@ -478,11 +477,14 @@ export function* clustersBefore(text, end) {
+             yield text[i - 1];
+         return;
+     }
 -    const segments = SEGMENTER.segment(text);
 -    for (let at = end; at > 0;) {
 -        const { index } = clusterContaining(segments, at - 1);
@@ -87,23 +90,27 @@ index 1987acf56e2a73a11fe0a9bd8d15de4a5f335d21..170419045790f8a10a34c7949f315525
      }
  }
  /**
-@@ -543,19 +545,19 @@ export function graphemeBoundary(s, cu) {
+@@ -560,19 +562,20 @@ export function graphemeBoundary(s, cu) {
  }
  /** The start of the grapheme cluster holding the code unit at `cu`. */
  export function clusterStart(s, cu) {
 -    const cluster = clusterContaining(SEGMENTER.segment(s), cu);
++    if (isPrintableAscii(s)) return asCodePoint(cu >= 0 && cu < s.length ? Math.floor(cu) : cu);
 +    const cluster = indexedClusters(s)(cu);
      return asCodePoint(cluster === undefined ? cu : cluster.index);
  }
  /** `graphemeBoundary` over one text for many offsets, segmenting it once. */
  export function graphemeBoundaries(s) {
      // Printable ASCII is one cluster per character, so every whole offset is a boundary.
-     const ascii = PRINTABLE_ASCII.test(s);
+-    const ascii = isPrintableAscii(s);
 -    const clusters = SEGMENTER.segment(s);
++    if (isPrintableAscii(s)) {
++        return (cu) => asCodePoint(cu < 0 ? cu : Math.min(Math.ceil(cu), s.length));
++    }
 +    const containing = indexedClusters(s);
      return (cu) => {
-         if (ascii && Number.isInteger(cu))
-             return asCodePoint(Math.min(cu, s.length));
+-        if (ascii && Number.isInteger(cu))
+-            return asCodePoint(Math.min(cu, s.length));
          const at = Math.min(cu, s.length);
 -        const cluster = clusterContaining(clusters, at);
 +        const cluster = containing(at);
@@ -111,10 +118,10 @@ index 1987acf56e2a73a11fe0a9bd8d15de4a5f335d21..170419045790f8a10a34c7949f315525
      };
  }
 diff --git a/dist/core/color.d.ts b/dist/core/color.d.ts
-index bfdb2f723ed9302fcf7519bcb62a1acf724086a5..ea27d5217a4bb10ece1ea3c9e9eefb73f9c2a2b6 100644
+index 2575f68..224871b 100644
 --- a/dist/core/color.d.ts
 +++ b/dist/core/color.d.ts
-@@ -224,6 +224,8 @@ export interface DestinationOptions extends DetectColorOptions {
+@@ -232,6 +232,8 @@ export interface DestinationOptions extends DetectColorOptions {
   * color preferences, leave them alone. A FORCE_COLOR that forces color on
   * declares the destination takes escapes, so it keeps links on a pipe too.
   */
@@ -124,10 +131,10 @@ index bfdb2f723ed9302fcf7519bcb62a1acf724086a5..ea27d5217a4bb10ece1ea3c9e9eefb73
  /**
   * Resolve a color system name into a `ColorDepth` (or `null` for no color).
 diff --git a/dist/core/color.js b/dist/core/color.js
-index 5eae66ab0a66613e242503ecfea4fb156428ed6e..9a04db86be9da4e9a7ae16ae00c1d37cd734bfc9 100644
+index 8948031..c964897 100644
 --- a/dist/core/color.js
 +++ b/dist/core/color.js
-@@ -394,6 +394,9 @@ const PLAIN_UNDERLINES = { styles: false, color: false };
+@@ -407,6 +407,9 @@ const PLAIN_UNDERLINES = { styles: false, color: false };
   * color preferences, leave them alone. A FORCE_COLOR that forces color on
   * declares the destination takes escapes, so it keeps links on a pipe too.
   */
@@ -137,7 +144,7 @@ index 5eae66ab0a66613e242503ecfea4fb156428ed6e..9a04db86be9da4e9a7ae16ae00c1d37c
  export function resolveOutputTarget(spec, options = {}) {
      const reducedMotion = options.reducedMotion ?? false;
      // Ahead of both arms: a color spec says nothing about order.
-@@ -401,14 +404,7 @@ export function resolveOutputTarget(spec, options = {}) {
+@@ -414,14 +417,7 @@ export function resolveOutputTarget(spec, options = {}) {
      const isTerminal = isTTYOf(options);
      const underlines = options.underlines ?? (isTerminal ? PLAIN_UNDERLINES : ALL_UNDERLINES);
      if (spec !== "auto") {
@@ -153,7 +160,7 @@ index 5eae66ab0a66613e242503ecfea4fb156428ed6e..9a04db86be9da4e9a7ae16ae00c1d37c
      }
      return {
          colorSystem: detectColorSystem(options),
-@@ -432,6 +428,9 @@ export function resolveOutputTarget(spec, options = {}) {
+@@ -445,6 +441,9 @@ export function resolveOutputTarget(spec, options = {}) {
  export function resolveColorSystem(spec, options) {
      if (spec === "auto")
          return detectColorSystem(options);
@@ -164,7 +171,7 @@ index 5eae66ab0a66613e242503ecfea4fb156428ed6e..9a04db86be9da4e9a7ae16ae00c1d37c
          return COLOR_SYSTEM_DEPTHS[spec];
      throw new ColorParseError(`Unknown color system name: ${JSON.stringify(spec)} (expected "auto", "truecolor", "256", "ansi", or "none")`);
 diff --git a/dist/core/wrap.js b/dist/core/wrap.js
-index e9beb6c7ec4ac6c108da84a79ba171e6aa7a3d10..eaf0718a3eb4d1eef19861009ac060b3c8467fdf 100644
+index e9beb6c..eaf0718 100644
 --- a/dist/core/wrap.js
 +++ b/dist/core/wrap.js
 @@ -29,12 +29,9 @@ import { asCellCol, asCodePoint, cellLen, chopCells } from "./cells.js";
@@ -198,7 +205,7 @@ index e9beb6c7ec4ac6c108da84a79ba171e6aa7a3d10..eaf0718a3eb4d1eef19861009ac060b3
      const end = THROUGH_LAST_GLYPH.exec(word)?.[0].length ?? 0;
      return [...found].filter((at) => at > start && at < end).sort((a, b) => a - b);
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 95ca4919f2cabdfd069b1e7e6bec1f515dad08a0..cf41bd31d2a17a98cc1f99c7ff92bc52d710ad31 100644
+index ecbeeb5..9d0a7ed 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -1,6 +1,6 @@
@@ -210,7 +217,7 @@ index 95ca4919f2cabdfd069b1e7e6bec1f515dad08a0..cf41bd31d2a17a98cc1f99c7ff92bc52
  export type { TextOrder } from "./core/text-order.js";
  export { Oklch, IDENTITY, INVERT_LIGHTNESS, isIdentityKey, } from "./core/oklch.js";
 diff --git a/dist/index.js b/dist/index.js
-index 320cffd50a28a782bca765411b4fadeb46736314..70a101617a950471729467d1a2201a0eb6c7309b 100644
+index e2565fa..52eaed0 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -1,6 +1,6 @@

@@ -2,6 +2,7 @@ import {
   AnsiDecoder,
   OSC8,
   RichText,
+  RichTextBuilder,
   type TextStyle,
 } from "@promptctl/rich-js";
 
@@ -14,7 +15,7 @@ const formatting = new RegExp(OSC8.source + "|\\x1b\\[[0-9;:]*m", "g");
 export function inputText(source: string): RichText {
   if (!source.includes("\x1b") && !source.includes("\x9d"))
     return new RichText(source);
-  const text = new RichText("");
+  const text = new RichTextBuilder();
   const decoder = new AnsiDecoder();
   let style: TextStyle | undefined;
   let start = 0;
@@ -34,5 +35,5 @@ export function inputText(source: string): RichText {
     span.end === text.plain.length
   )
     return new RichText(text.plain, { style: span.style });
-  return text;
+  return text.finish();
 }

@@ -453,12 +453,12 @@ export function diagnosticPanel(
       says,
     );
   const content = shown.lines.map((line) => {
-    const row = text("");
+    const row = text("").toBuilder();
     line.forEach((span, j) => {
       if (j) row.append(" ");
       row.append(text(span.text, span.link));
     });
-    return row;
+    return row.finish();
   });
   const panel = textPanel(content, {
     background: text(""),

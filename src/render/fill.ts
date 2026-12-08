@@ -14,7 +14,14 @@
 // Code draws each line of the bar truncated, so a line left over-wide loses its
 // right end where the bar cannot see it.
 
-import { asCellCol, cellFit, cellLen, type RichText } from "@promptctl/rich-js";
+import {
+  asCellCol,
+  cellFit,
+  cellLen,
+  RichText,
+  Style,
+  type TextStyle,
+} from "@promptctl/rich-js";
 
 import {
   sizeCell,
@@ -24,12 +31,14 @@ import {
 } from "../template-engine/layout.js";
 import {
   drawStripCells,
+  prepareStrip,
   lineWidth,
   stripChromeCols,
   stripSeamCols,
   WIDEST_GLYPH_COLS,
   type BuildLineOptions,
 } from "./strip.js";
+import { linkFromStyle } from "./link-style.js";
 import { plainOf } from "./frame.js";
 import type { RowItem } from "./effect.js";
 
@@ -73,12 +82,11 @@ function dividedToLine(
   options: BuildLineOptions,
 ): readonly RowItem[] {
   if (fits(item.owner, line, options)) return [item];
-  const text = item.owner.copy().expandTabs();
+  let text = item.owner.expandTabs();
   const indent =
     text.plain.trim() === "" ? 0 : Math.min(takenOnLine(before, options), line);
-  if (indent > 0) text.padLeft(1).padLeft(indent - 1, "x");
-  text.noWrap = false;
-  text.overflow = "fold";
+  if (indent > 0) text = text.padLeft(1).padLeft(indent - 1, "x");
+  text = text.withFormat({ noWrap: false, overflow: "fold" });
   const pieces = text.wrap({ maxWidth: line });
   return pieces.flatMap((wrapped, i) => {
     const piece = i === 0 && indent > 0 ? wrapped.slice(indent) : wrapped;
@@ -95,23 +103,21 @@ function placeholderPieces(
   widths: readonly number[],
 ): RowItem[] | undefined {
   const { text, placement, lead } = cell;
-  let trail = cell.trail?.copy().expandTabs();
+  let trail = cell.trail?.expandTabs();
   const tails = widths.map(() => text.blankCopy());
   for (let i = widths.length - 1; i >= 0 && trail?.plain; --i) {
-    const tail = trail
-      .copy()
-      .truncate(widths[i]!, { mode: "left", marker: "" });
+    const tail = trail.truncate(widths[i]!, { mode: "left", marker: "" });
     tails[i] = tail;
     trail = trail.slice(0, trail.plain.length - tail.plain.length);
   }
-  const head = stripItem({ text, placement, lead }).copy().expandTabs();
+  const head = stripItem({ text, placement, lead }).expandTabs();
   let at = 0;
   const pieces = widths.map((width, i) => {
     const tail = tails[i]!;
     const room = width - tail.cellLength;
     const end = at + cellFit(head.plain.slice(at), asCellCol(room)).length;
-    const owner = text.blankCopy().append(head.slice(at, end));
-    owner.padRight(room - owner.cellLength).append(tail);
+    let owner = text.blankCopy().append(head.slice(at, end));
+    owner = owner.padRight(room - owner.cellLength).append(tail);
     at = end;
     return { owner, placement };
   });
@@ -139,13 +145,15 @@ export function fitRow(
   row: readonly LaidCell[],
   options: BuildLineOptions,
   wrapped?: Map<LaidCell, readonly number[]>,
+  sizes?: Map<LaidCell, RichText>,
+  origins?: number[],
 ): readonly RowItem[] {
   const line = Math.max(
     WIDEST_GLYPH_COLS,
     lineWidth(options) - stripChromeCols(options) - options.padding,
   );
   const fitted: RowItem[] = [];
-  filled(row, options).forEach((item, i) => {
+  filled(row, options, sizes).forEach((item, i) => {
     const cell = row[i]!;
     const held =
       cell.pendingWidths && placeholderPieces(cell, cell.pendingWidths);
@@ -156,6 +164,8 @@ export function fitRow(
         pieces.map(({ owner }) => owner.cellLength),
       );
     fitted.push(...pieces);
+    if (origins)
+      for (let piece = 0; piece < pieces.length; piece++) origins.push(i);
   });
   return fitted;
 }
@@ -182,6 +192,7 @@ export function fitRow(
 function filled(
   row: readonly LaidCell[],
   options: BuildLineOptions,
+  sizes?: Map<LaidCell, RichText>,
 ): readonly RowItem[] {
   // The row's items as its cells stand: once sized, every fill's lead and trail
   // rejoin it here.
@@ -218,10 +229,118 @@ function filled(
   const remainder = deficit - share * demands.length;
   // The content grows, then its lead and trail rejoin: a left-justified fill
   // pads BEFORE the trail, never after it.
+  const sized = [...row];
   demands.forEach(({ at, how }, i) => {
     const grow = share + (i === demands.length - 1 ? remainder : 0);
     const { text } = row[at]!;
-    sizeCell(text, text.cellLength + grow, how);
+    if (grow === 0) return;
+    const value = sizeCell(text, text.cellLength + grow, how);
+    sized[at] = { ...row[at]!, text: value };
+    sizes?.set(row[at]!, value);
   });
-  return items();
+  return sized.map((cell) => ({
+    owner: stripItem(cell),
+    placement: cell.placement,
+  }));
+}
+
+// The last accepted frame owns a single fitted strip per visible row. Reuse its
+// owners for effect masks as well: the strip stamps each run with that identity.
+export interface FittedRow {
+  readonly cells: readonly LaidCell[];
+  readonly owners: readonly RichText[];
+  readonly origins: readonly number[];
+  readonly sized: ReadonlyMap<LaidCell, RichText>;
+  readonly wrapped: ReadonlyMap<LaidCell, readonly number[]>;
+  readonly strip: ReturnType<typeof prepareStrip>;
+}
+
+function sameStyle(a: TextStyle, b: TextStyle): boolean {
+  if (a === b) return true;
+  if (typeof a === "string" || typeof b === "string") return false;
+  if (!(a instanceof Style) || !(b instanceof Style))
+    return (
+      !(a instanceof Style) &&
+      !(b instanceof Style) &&
+      a.under === b.under &&
+      sameStyle(a.over, b.over)
+    );
+  // A link marker encodes its target. Only a marker with a matching proof
+  // can become an action; an authored string with the same bytes cannot.
+  return (
+    a.equals(b) &&
+    (a.meta === b.meta ||
+      (typeof linkFromStyle(a) === "object" &&
+        typeof linkFromStyle(b) === "object"))
+  );
+}
+
+function sameText(a: RichText | undefined, b: RichText | undefined): boolean {
+  if (a === b) return true;
+  return (
+    !!a &&
+    !!b &&
+    a.constructor === RichText &&
+    b.constructor === RichText &&
+    a.plain === b.plain &&
+    a.end === b.end &&
+    a.tabSize === b.tabSize &&
+    a.justify === b.justify &&
+    a.overflow === b.overflow &&
+    a.noWrap === b.noWrap &&
+    a.direction === b.direction &&
+    sameStyle(a.style, b.style) &&
+    a.spans.length === b.spans.length &&
+    a.spans.every((s, i) => {
+      const other = b.spans[i]!;
+      return (
+        s === other ||
+        (s.start === other.start &&
+          s.end === other.end &&
+          sameStyle(s.style, other.style))
+      );
+    })
+  );
+}
+
+function sameCell(a: LaidCell, b: LaidCell): boolean {
+  return (
+    a.fill?.justify === b.fill?.justify &&
+    a.fill?.truncate === b.fill?.truncate &&
+    (a.pendingWidths === b.pendingWidths ||
+      (!!a.pendingWidths &&
+        !!b.pendingWidths &&
+        a.pendingWidths.length === b.pendingWidths.length &&
+        a.pendingWidths.every((w, i) => w === b.pendingWidths![i]))) &&
+    sameText(a.text, b.text) &&
+    sameText(a.lead, b.lead) &&
+    sameText(a.trail, b.trail)
+  );
+}
+
+export function fittedRow(
+  cells: readonly LaidCell[],
+  options: BuildLineOptions,
+  previous?: FittedRow,
+): FittedRow {
+  if (
+    previous &&
+    previous.cells.length === cells.length &&
+    cells.every((cell, i) => sameCell(cell, previous.cells[i]!))
+  )
+    return previous;
+  const sized = new Map<LaidCell, RichText>();
+  const wrapped = new Map<LaidCell, readonly number[]>();
+  const origins: number[] = [];
+  const owners = fitRow(cells, options, wrapped, sized, origins).map(
+    (item) => item.owner,
+  );
+  return {
+    cells,
+    owners,
+    origins,
+    sized,
+    wrapped,
+    strip: prepareStrip(owners, options),
+  };
 }

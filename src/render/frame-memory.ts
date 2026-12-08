@@ -89,9 +89,7 @@ export interface FrameRecord<Line> {
 export interface FrameWrite<Line> {
   // Records what the bar shows of the placement `id`, and returns it.
   readonly placed: (id: string, lines: readonly Line[]) => readonly Line[];
-  // [LAW:no-ambient-temporal-coupling] Read after the rows serialize: a row's
-  // fill grows its cells in place, so a drawing is the width it was drawn at
-  // only then.
+  // The placements and passages to store alongside this frame's fitted rows.
   readonly record: (
     passages: ReadonlyMap<string, Passage> | null,
   ) => FrameRecord<Line>;
