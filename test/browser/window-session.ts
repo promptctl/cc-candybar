@@ -478,8 +478,15 @@ export function captureWindowSession() {
           layout,
         });
       }
+      // [LAW:no-ambient-temporal-coupling] Native code serializes this value
+      // after JavaScript returns. Later events may append to the live capture.
       return {
-        ...recording,
+        events: recording.events.slice(),
+        frames: recording.frames.slice(),
+        clock: recording.clock.slice(),
+        windows: recording.windows.slice(),
+        activations: recording.activations.slice(),
+        heights: recording.heights.slice(),
         end: {
           events: recording.events.length,
           frames: recording.frames.length,
