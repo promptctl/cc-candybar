@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1063",
+      "ref": "refs/pull/1063/merge",
+      "sha": "a7f12f946d6cbf860b5bec611d1f31bbd1fd51d3",
+      "timestamp": "2026-12-08T16:10:03.639Z",
+      "commits": [
+        {
+          "sha": "a7f12f946d6cbf860b5bec611d1f31bbd1fd51d3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:08:47-07:00",
+          "message": "Merge f6d907fde18a64561d2d6bf9bd5ffb0f7f1e2b18 into fee994ac968ce76b15b08d992bc01e930e7b40f9\n"
+        },
+        {
+          "sha": "f6d907fde18a64561d2d6bf9bd5ffb0f7f1e2b18",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:08:09-07:00",
+          "message": "test: probe WebKit renderer ownership across panel closure\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "fee994ac968ce76b15b08d992bc01e930e7b40f9",
