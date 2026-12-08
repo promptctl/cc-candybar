@@ -36,6 +36,10 @@ export class SpinnerStrip implements Renderable {
     return present ? new SpinnerStrip(strip) : strip;
   }
 
+  layoutSnapshot() {
+    return this.content.layoutSnapshot?.();
+  }
+
   *render(options: RenderOptions): Iterable<Segment> {
     const at = options.frame?.time ?? 0;
     for (const part of this.content.render(options)) {

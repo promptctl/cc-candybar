@@ -10,7 +10,7 @@ import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { textOf } from "../../src/render/frame";
 import {
-  DEFAULT_TERMINAL_THEME, RichText, Style, cellLen, type Renderable,
+  FlexStrip, DEFAULT_TERMINAL_THEME, RichText, Style, cellLen, type Renderable,
   EASES, EFFECT_CATALOGUE, GlyphEffected, Effected, typewriter, scramble,
 } from "@promptctl/rich-js";
 import { drawPreparedStrip, prepareStrip, type BuildLineOptions } from "../../src/render/strip";
@@ -361,7 +361,14 @@ describe.each(COLOR_COMPATIBILITIES)("retained glyphs at %s depth", colorCompati
     const strip = prepareStrip([label.append(spinnerText())], options);
     const scene = drawPreparedStrip(strip, options, {kind:"still"}, true, 0);
     expect(scene.layoutUntil!()).toBe(Infinity);
-    const after = scene.resample!(0.04);
+    const fit = jest.spyOn(FlexStrip.prototype, "render");
+    let after: ReturnType<typeof drawPreparedStrip>;
+    try {
+      after = scene.resample!(0.04);
+      scene.resample!(0.05);
+      scene.resample!(0.08);
+      expect(fit).not.toHaveBeenCalled();
+    } finally { fit.mockRestore(); }
     const fresh = drawPreparedStrip(strip, options, {kind:"still"}, false, 0.04);
     expect(after.lines).toEqual(fresh.lines);
     const content = (lines: typeof scene.lines) => lines.flat().map(run => run.text).join("");

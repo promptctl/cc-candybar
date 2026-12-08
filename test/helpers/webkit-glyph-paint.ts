@@ -111,5 +111,34 @@ export async function verifyGlyphPaint(
       await probe(marker, "glyphScene.close();return true");
     }
   }
+  const run = (text: string, bg: string) => ({
+    text,
+    bg,
+    fg: "white",
+    clickable: true,
+    action: "choose",
+  });
+  const view = (...runs: ReturnType<typeof run>[]) => ({
+    rows: [{ role: "bar", runs }],
+    nextChangeMs: 0,
+  });
+  for (const [first, next] of [
+    [view(run("A", "green"), run("B", "red")), view(run("👩‍💻", "blue"))],
+    [view(run("AB", "gray")), view(run("א", "red"), run("ב", "blue"))],
+  ]) {
+    await probe(
+      marker,
+      `window.glyphScene=opener.CandybarGlyphFixture.mount(document,${JSON.stringify(first)});return true`,
+    );
+    try {
+      const result = await probe(
+        marker,
+        `return glyphScene.paint(${JSON.stringify(next)})`,
+      );
+      expect(result).toMatchObject({ painted: false, text: "AB" });
+    } finally {
+      await probe(marker, "glyphScene.close();return true");
+    }
+  }
   return observations;
 }

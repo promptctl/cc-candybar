@@ -60,15 +60,23 @@ interface GlyphSlot {
   readonly emoji: boolean;
 }
 
+// A changed glyph in these Unicode blocks can change the visual order of its
+// neighbours. Let WebKit lay that line out again before retaining coordinates.
+// The block ranges are deliberately conservative for historical RTL scripts.
+const mayReorder =
+  /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff\u{10800}-\u{10fff}\u{1e800}-\u{1efff}\p{Bidi_Control}]/u;
+
 // [LAW:one-source-of-truth] Glyph effects preserve terminal columns. UTF-16
 // offsets can change when one wide glyph is replaced by two ASCII glyphs.
 function updateText(row: PlacedRow, text: string): boolean {
   if (row.text === text) return true;
+  if (mayReorder.test(text)) return false;
   const next = glyphs(text);
   const columns = new Map<number, number>([[0, 0]]);
   const values = row.slots.map(() => ({ text: "", emoji: false }));
   let column = 0,
-    index = 0;
+    index = 0,
+    runIndex = 0;
   for (const glyph of next) {
     while (index < row.slots.length && row.slots[index]!.until <= column)
       index++;
@@ -77,7 +85,13 @@ function updateText(row: PlacedRow, text: string): boolean {
     if (slot.text && slot.emoji !== glyph.emoji) return false;
     slot.text += glyph.text;
     slot.emoji = glyph.emoji;
+    while (row.runs[runIndex] && row.runs[runIndex]!.until <= column)
+      runIndex++;
     column += cellLen(glyph.text);
+    // A wide glyph spanning two separate DOM runs cannot keep both their
+    // backgrounds and the font's native advance. Reconcile their new runs.
+    const run = row.runs[runIndex];
+    if (!run || column > run.until) return false;
     columns.set(glyph.offset + glyph.text.length, column);
   }
   if (column !== row.edges.length - 1) return false;
@@ -108,6 +122,7 @@ function measure(
     width: number;
   }> = [];
   for (const [y, row] of source.entries()) {
+    if (row.runs.some((run) => mayReorder.test(run.text))) return;
     const line = bar.children[y];
     if (!line || line.children.length !== row.runs.length) return;
     const rect = line.getBoundingClientRect();

@@ -3,7 +3,7 @@
 import AppKit
 import WebKit
 
-private enum Operation: String, Decodable { case painted, reference, close, geometry }
+private enum Operation: String, Decodable { case painted, reference, close, geometry, processes }
 private struct Probe: Decodable {
     let marker: String
     let operation: Operation?
@@ -51,6 +51,21 @@ private final class Driver {
                         } else { throw LocationFailure("Missing painted reference") }
                     } catch { self.finish(["error":error.localizedDescription]) }
                 }
+                return
+            }
+            if probe.operation == .processes {
+                // These diagnostics belong to the test helper. Inspect this view's
+                // actual backing services; an unavailable selector yields no PID.
+                var pids = [String: Int]()
+                for (name, getter) in [("content", "_webProcessIdentifier"),
+                                       ("gpu", "_gpuProcessIdentifier"),
+                                       ("network", "_networkProcessIdentifier")] {
+                    if view.responds(to: NSSelectorFromString(getter)),
+                       let pid = view.value(forKey: getter) as? NSNumber, pid.intValue > 0 {
+                        pids[name] = pid.intValue
+                    }
+                }
+                self.finish(["value": pids])
                 return
             }
             if probe.operation == .geometry, let window = view.window {

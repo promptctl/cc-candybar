@@ -224,6 +224,14 @@ describe("the git label expires at its next visible age", () => {
     const literal=render(7201,{variables:{"git.timeSinceCommit":{kind:"literal",value:125}}});
     expect(literal.text).toContain("◷ 2m");
     expect(literal.until).toBe(Infinity);
+    const declaration = DEFAULT_DSL_CONFIG.variables["git.timeSinceCommit"];
+    const typed = render(7201, {variables:{"git.timeSinceCommit":{...declaration,type:"boolean"}}});
+    expect(typed.text).toContain('Cannot cast "7201"');
+    const fallback = render(7201, {variables:{
+      "git.committedAt":{kind:"input",path:"session_id",type:"number"},
+      "git.timeSinceCommit":{...declaration,default:125},
+    }});
+    expect(fallback.text).toContain("◷ 2m");
     const supplied = render(7201,{template:'{{ template "gitAge" (dict "settings" (dict "age" true) "git" (dict "timeSinceCommit" 125)) }}'});
     expect(supplied.text).toContain("◷ 2m");
     expect(supplied.until).toBe(Infinity);

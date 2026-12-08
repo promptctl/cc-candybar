@@ -22,9 +22,6 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
   "the visible WebKit wheel paints between host inputs and accepts a speed click",
   async () => {
     const metrics = process.env.CANDYBAR_WINDOW_METRICS_DIR;
-    const alreadyRunning = new Set(
-      metrics ? (await processes([])).map((row) => row.pid) : [],
-    );
     const root = testDir("ccb-wheel-");
     const { bundle, assets, probe } = stagePanel(
       root,
@@ -154,14 +151,22 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
         ((await probe(marker, "", "geometry")) as { visible: boolean }).visible,
       () => "the live wheel panel to order above its reserved terminal cells",
     );
+    for (const label of ["🍫", "🎨 look •"]) await click(label);
+    await eventually(
+      async () =>
+        (await show(
+          "const bar=document.querySelector('main'); return bar.clientHeight >= 3 * parseFloat(getComputedStyle(bar).lineHeight)",
+        )) === true,
+      () =>
+        "a menu viewport tall enough to capture all three glyph fixture rows",
+    );
     const glyphs = await verifyGlyphPaint(probe, marker);
     if (trace)
       fs.writeFileSync(
         path.join(trace, "glyphs.json"),
         JSON.stringify(glyphs, null, 2),
       );
-    for (const label of ["🍫", "🎨 look •", "✨ effect", "☐ wheel"])
-      await click(label);
+    for (const label of ["✨ effect", "☐ wheel"]) await click(label);
     await eventually(
       async () =>
         (await show(
@@ -412,13 +417,18 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
       () => "the local spinner and seven painted loops",
     );
     const stackHost = await engines();
-    const owned = [daemon.child.pid!, ...stackHost.rendererPids];
+    const hostProcesses = [daemon.child.pid!, ...stackHost.rendererPids];
+    const services = metrics
+      ? ((await probe(marker, "", "processes")) as Partial<
+          Record<"content" | "gpu" | "network", number>
+        >)
+      : {};
+    const measured = [
+      ...new Set([...hostProcesses, ...Object.values(services)]),
+    ];
     const usage = async () =>
-      (await processes(owned)).filter(
-        (row) =>
-          owned.includes(row.pid) ||
-          row.name === "WindowServer" ||
-          !alreadyRunning.has(row.pid),
+      (await processes(measured)).filter(
+        (row) => measured.includes(row.pid) || row.name === "WindowServer",
       );
     const beforeCpu = metrics ? await usage() : undefined;
     const all = await observePaint(metrics ? 2000 : 350);
@@ -437,7 +447,12 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
         JSON.stringify(
           {
             ordered,
-            owned,
+            hostProcesses,
+            webKitServices: services,
+            sharedServices: ["gpu", "network", "WindowServer"],
+            unobservedServices: ["content", "gpu", "network"].filter(
+              (key) => !(key in services),
+            ),
             beforeCpu,
             afterCpu,
             sample: all,

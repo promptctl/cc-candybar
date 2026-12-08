@@ -297,6 +297,42 @@ export function prepareStrip(
   return SpinnerStrip.place(strip, cells);
 }
 
+// Width, color depth and theme are fixed for a prepared scene. Keep the fitted
+// segments across spinner steps until their own validity or source changes.
+function fitSpinner(strip: SpinnerStrip, options: StripRenderOptions) {
+  let fitted:
+    | {
+        time: number;
+        result: ReturnType<typeof drawSegments>;
+        current?: () => boolean;
+      }
+    | undefined;
+  const layout = (time: number) => {
+    if (
+      !fitted ||
+      time < fitted.time ||
+      time >= fitted.result.nextChange ||
+      !fitted.current?.()
+    )
+      fitted = {
+        time,
+        result: drawSegments(strip.content, { ...options, time }),
+        current: strip.layoutSnapshot(),
+      };
+    return fitted.result;
+  };
+  const spinner = new SpinnerStrip({
+    layoutSnapshot: () => strip.layoutSnapshot(),
+    render(options) {
+      const time = options.frame?.time ?? 0;
+      const result = layout(time);
+      options.onValidity?.({ validFrom: time, validUntil: result.nextChange });
+      return result.segments;
+    },
+  });
+  return { spinner, layout };
+}
+
 export function drawPreparedStrip(
   strip: Renderable | null,
   options: BuildLineOptions,
@@ -312,7 +348,12 @@ export function drawPreparedStrip(
   // [LAW:single-enforcer] An effect wraps the whole composed strip, here, so a
   // powerline seam's ink — its left cell's fill — moves with that cell. The
   // effect reads the row's width off the frame it draws.
-  const placed = motion.kind === "moving" ? motion.wrap(strip) : strip;
+  const fitted =
+    retain && strip instanceof SpinnerStrip
+      ? fitSpinner(strip, drawn)
+      : undefined;
+  const source = fitted?.spinner ?? strip;
+  const placed = motion.kind === "moving" ? motion.wrap(source) : source;
   const time =
     motion.kind === "moving"
       ? motion.time
@@ -333,10 +374,8 @@ export function drawPreparedStrip(
       // The underlying strip also carries holds from template fragments.
       // Its validity excludes the continuous effect placed around the strip.
       layoutUntil: () =>
-        drawSegments(strip instanceof SpinnerStrip ? strip.content : strip, {
-          ...drawn,
-          time,
-        }).nextChange,
+        (fitted?.layout(time) ?? drawSegments(strip, { ...drawn, time }))
+          .nextChange,
       resample: (at) => draw(placed, { ...drawn, time: at }),
     };
   return row;

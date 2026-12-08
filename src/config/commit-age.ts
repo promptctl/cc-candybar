@@ -49,6 +49,8 @@ export function commitAgeHelpers(
   if (
     seconds?.kind !== "template" ||
     seconds.template !== commitSeconds ||
+    seconds.type !== "number" ||
+    seconds.default !== undefined ||
     config.helpers.gitAge !== commitAgeLabel ||
     config.helpers.formatTimeSince !== formatCommitAge
   )

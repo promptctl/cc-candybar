@@ -67,7 +67,7 @@ export function stagePanel(root: string, extraProbe = "") {
   const probe = async (
     marker: string,
     script: string,
-    operation?: "close" | "geometry" | "reference" | "painted",
+    operation?: "close" | "geometry" | "reference" | "painted" | "processes",
   ): Promise<unknown> => {
     let value: unknown;
     await eventually(

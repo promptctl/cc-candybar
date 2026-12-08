@@ -23,6 +23,10 @@ export function mount(doc: Document, initial: PanelPaint) {
       root.render(<FrameRows rows={view.rows} paintable={paintable} />),
     );
   render(initial, true);
+  const viewport = bar.getBoundingClientRect();
+  const lastRow = bar.lastElementChild?.getBoundingClientRect();
+  if (!lastRow || lastRow.height <= 0 || lastRow.bottom > viewport.bottom + 0.5)
+    throw Error("Glyph fixture rows extend outside the visible panel");
   const palette = preparePalette(
     bar,
     initial,
