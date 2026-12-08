@@ -4,41 +4,63 @@ import AppKit
 import WebKit
 
 private enum Operation: String, Decodable { case painted, reference, close, geometry, processes, placeTerminal }
-private struct PlacementRequest: Decodable {
-    enum State: String, Decodable { case visible, covered, hidden }
+private struct PlacementRequest: Codable {
+    enum State: String, Codable { case visible, covered, hidden }
     let dx: Int, dy: Int, columns: Int, rows: Int
     let state: State
 }
 private final class TestTerminal {
     let target: NSPanel
     let initial: NSRect
-    let cover: NSPanel
+    private let pose: URL
+    private var cover: (process: Process, input: FileHandle)?
 
-    init(_ target: NSPanel) {
+    init(_ target: NSPanel, folder: URL) throws {
         self.target = target
         initial = target.frame
-        cover = NSPanel(contentRect: initial, styleMask: [.borderless,.nonactivatingPanel], backing: .buffered,defer:false)
-        cover.hidesOnDeactivate = false
-        cover.isOpaque = true
-        cover.backgroundColor = .black
-        cover.level = .statusBar
+        pose = folder.appendingPathComponent("fixture-terminal-pose.json")
+        if FileManager.default.fileExists(atPath: pose.path) {
+            try apply(JSONDecoder().decode(PlacementRequest.self, from: Data(contentsOf: pose)))
+        }
     }
-    func place(_ request: PlacementRequest) {
+    func place(_ request: PlacementRequest) throws {
+        try apply(request)
+        try JSONEncoder().encode(request).write(to: pose, options: .atomic)
+    }
+    private func apply(_ request: PlacementRequest) throws {
         let box = NSRect(x: initial.minX + CGFloat(request.dx), y: initial.maxY + CGFloat(request.dy - request.rows * 16),
                          width: CGFloat(request.columns * 8), height: CGFloat(request.rows * 16))
         target.setFrame(box, display:true)
-        cover.orderOut(nil)
+        try cover?.input.close()
+        cover = nil
         if request.state == .hidden { target.orderOut(nil) }
         else { target.orderFrontRegardless() }
-        if request.state == .covered { cover.setFrame(box, display:true); cover.orderFrontRegardless() }
+        if request.state == .covered {
+            let app = Process()
+            app.executableURL = Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("fixture-cover")
+            // WindowServer may inset or scale an ordinary window at the screen
+            // edge. Use a larger cover, then check its actual compositor bounds.
+            app.arguments = [NSStringFromRect(box.insetBy(dx: -48, dy: -48))]
+            let lifetime = Pipe()
+            app.standardInput = lifetime
+            try app.run()
+            cover = (app, lifetime.fileHandleForWriting)
+        }
         NotificationCenter.default.post(name: FixtureTerminal.placed, object:target)
     }
     func covers(_ panel: NSWindow) -> Bool {
-        guard cover.isVisible, cover.frame.contains(panel.frame),
+        guard let cover, cover.process.isRunning, panel.level == .normal,
               let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]] else { return false }
-        let ids = windows.compactMap { $0[kCGWindowNumber as String] as? Int }
-        guard let c = ids.firstIndex(of:cover.windowNumber), let p = ids.firstIndex(of:panel.windowNumber) else { return false }
-        return c < p
+        let ids = windows.map { $0[kCGWindowNumber as String] as? Int }
+        guard let c = windows.firstIndex(where: {
+                  $0[kCGWindowOwnerPID as String] as? pid_t == cover.process.processIdentifier &&
+                  $0[kCGWindowLayer as String] as? Int == NSWindow.Level.normal.rawValue
+              }), let p = ids.firstIndex(of:panel.windowNumber), let t = ids.firstIndex(of:target.windowNumber),
+              let front = windows[c][kCGWindowBounds as String] as? [String: Any],
+              let behind = windows[p][kCGWindowBounds as String] as? [String: Any],
+              let coverBox = CGRect(dictionaryRepresentation: front as CFDictionary),
+              let panelBox = CGRect(dictionaryRepresentation: behind as CFDictionary) else { return false }
+        return c < p && p < t && coverBox.contains(panelBox)
     }
 }
 private struct Probe: Decodable {
@@ -64,7 +86,7 @@ private final class Driver {
             try FileManager.default.removeItem(at: request)
             if probe.operation == .placeTerminal {
                 guard let terminal, let request = probe.placement else { throw LocationFailure("Missing test terminal or placement") }
-                terminal.place(request)
+                try terminal.place(request)
                 finish(["value": true])
                 return
             }
@@ -181,7 +203,7 @@ do {
                              styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
         target.hidesOnDeactivate = false
         target.orderFrontRegardless()
-        terminal = TestTerminal(target)
+        terminal = try TestTerminal(target, folder: page.deletingLastPathComponent())
         peer = try RendererPeer(page: page, path:args[3], generation:args[4]) { _,_,report in
             FixtureTerminal(target,report)
         }

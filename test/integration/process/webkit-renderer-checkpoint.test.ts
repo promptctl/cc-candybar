@@ -1,6 +1,7 @@
 // The terminal is a real attached tmux PTY. The AppKit fixture supplies its
 // measured screen rectangle. The private daemon and both engines are packaged.
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { daemonArgs } from "../../../src/daemon/acquire";
@@ -52,6 +53,11 @@ interface Geometry {
       path.join(assets, "fixture-terminal"),
       "private AppKit terminal",
     );
+    execFileSync("swiftc", [
+      "bar-window-native/tests/cover/main.swift",
+      "-o",
+      path.join(root, "bin", "fixture-cover"),
+    ]);
     const config = path.join(root, "window.json"),
       remoteConfig = path.join(root, "remote.json");
     const variables = {
@@ -303,7 +309,7 @@ interface Geometry {
       expect([moved.width, moved.height]).toEqual([rest.width, rest.height]);
       await status("moved", moved);
       await place({ columns: 100 });
-      term.tty("resize-window", "-t", term.pane, "-x", "100", "-y", "36");
+      await term.resize(100, 36);
       await fresh(original);
       const narrow = await box(
         original,
@@ -362,10 +368,8 @@ interface Geometry {
           ),
         "successor copies the original session",
       );
-      await status(
-        "clear",
-        await box(successor, inReservedCells, "successor bar"),
-      );
+      const beforeQuit = await box(successor, inReservedCells, "successor bar");
+      await status("clear", beforeQuit);
       await eventually(() => {
         return (
           reservations().length === 1 &&
@@ -400,10 +404,23 @@ interface Geometry {
       }, "same configuration recovers");
       const replacement = await owner("checkpoint~webkit");
       expect(replacement).not.toBe(generation);
-      await status("GUI recovered", {
-        replacement,
-        geometry: await box(successor, inReservedCells, "recovered panel"),
-      });
+      const recovered = await box(
+        successor,
+        inReservedCells,
+        "recovered panel",
+      );
+      expect([
+        recovered.x,
+        recovered.y,
+        recovered.width,
+        recovered.height,
+      ]).toEqual([
+        beforeQuit.x,
+        beforeQuit.y,
+        beforeQuit.width,
+        beforeQuit.height,
+      ]);
+      await status("GUI recovered", { replacement, geometry: recovered });
       const sibling = await windowTerminal(
         testDir("ccb-sibling-"),
         "checkpoint",
@@ -412,6 +429,7 @@ interface Geometry {
           CLAUDE_CONFIG_DIR: claude,
         },
       );
+      await sibling.resize(pose.columns, pose.rows);
       const siblingPid = Number(
         sibling.tty("display-message", "-p", "-t", sibling.pane, "#{pane_pid}"),
       );
