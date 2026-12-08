@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1056",
+      "ref": "refs/pull/1056/merge",
+      "sha": "e2249742f8b61796f83366133d5057a00c8e078e",
+      "timestamp": "2026-12-08T07:49:34.171Z",
+      "commits": [
+        {
+          "sha": "e2249742f8b61796f83366133d5057a00c8e078e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T07:46:59Z",
+          "message": "Merge b7ae18b3dcfe6b503b150f80a558f1f420342f50 into 4451c6c200d614579880c663eee41ee3bb9dea6b\n"
+        },
+        {
+          "sha": "b7ae18b3dcfe6b503b150f80a558f1f420342f50",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:46:34-07:00",
+          "message": "refactor: the draw decides once whether a render runs the session's effects\n\nReview pass 1 on #1056. drawRender decides from the request's client and\nthe renderer drawing the session, and hands the walk the session's effects\nor that memory run without them, so drawDsl carries no mode. The session's\nmotion is ordered among the frames that ran it, so a statusline frame\nconfirmed before a lane frame drawn earlier no longer drops the lane's\nmotion. A frame drawn without effects records its placements with nothing\nin flight, so the next frame that runs them compares against it.\n"
+        },
+        {
+          "sha": "4f0904571a1627ef21e21c63f8f188b627b9fad6",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:10:31-07:00",
+          "message": "perf: a statusline request for a bar a lane draws runs no effects\n\nWhile a lane follows a session, the lane is where the bar moves: the juiced\nlauncher shows pushed frames, the pane puts the handoff row in the bar's\nplace, and under the window Claude Code's statusline copy would only jump at\neach poll. That request now draws still. A still frame leaves the session's\none motion untouched, so a still request accepted after a newer lane frame\ncannot rewind the lane's loops, and its event reports the effect it wore\n(none) and the lane that drew the bar (drewStill).\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1057",
       "ref": "refs/pull/1057/merge",
       "sha": "abdfde6ee65132eef299fae8725615a0ae8f2a65",
@@ -49,28 +78,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T00:27:25-07:00",
           "message": "refactor: statusline clients and the host speak only the environment snapshot\n\nA render carries its session's environment and the key it is named by,\nand the host derives every environmental hint from it. Both clients stop\nresending to a host that refuses the session render kind, which no host\nat this protocol version does, and stop reading a missing daemon version\nas 0. The host stops reading hints off a request without an environment.\n\nA session's ssh, tmux and terminal hints are now always known, so the\ntypes say so: the \"client too old to report\" states are gone from the\nhints, the payload's host.ssh and the tmux pane reading. The request\ncarries only what the live client observes (terminal size, parent pid,\nthe client itself), parsed at the one checkpoint.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1056",
-      "ref": "refs/pull/1056/merge",
-      "sha": "ad973c250035550ac32f6c3a523f564ea083b633",
-      "timestamp": "2026-12-08T07:22:54.811Z",
-      "commits": [
-        {
-          "sha": "ad973c250035550ac32f6c3a523f564ea083b633",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T07:21:36Z",
-          "message": "Merge 4f0904571a1627ef21e21c63f8f188b627b9fad6 into 4451c6c200d614579880c663eee41ee3bb9dea6b\n"
-        },
-        {
-          "sha": "4f0904571a1627ef21e21c63f8f188b627b9fad6",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:10:31-07:00",
-          "message": "perf: a statusline request for a bar a lane draws runs no effects\n\nWhile a lane follows a session, the lane is where the bar moves: the juiced\nlauncher shows pushed frames, the pane puts the handoff row in the bar's\nplace, and under the window Claude Code's statusline copy would only jump at\neach poll. That request now draws still. A still frame leaves the session's\none motion untouched, so a still request accepted after a newer lane frame\ncannot rewind the lane's loops, and its event reports the effect it wore\n(none) and the lane that drew the bar (drewStill).\n"
         }
       ]
     },

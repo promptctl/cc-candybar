@@ -59855,11 +59855,7 @@ var WINDOW_PLACEMENTS = ["docked", "inset"];
 var DEFAULT_WINDOW_PLACEMENT = "inset";
 var ownsPointer = (lane) => SAYS_WHERE_POINTER_ACTS[LANES[lane].encoding];
 var MOVING_FPS = 30;
-var answering = (motion) => ({
-  by: "request",
-  motion
-});
-var motionOf = (drawing2) => drawing2.by === "request" ? drawing2.motion : "live";
+var runsEffects = (drawing2, drawnBy2) => drawing2.by === "feed" || drawing2.client === "frames" || RENDERERS[drawnBy2].lane === null;
 var DRAWING_VAR = "drawing";
 var drawingVar = (field2) => `${DRAWING_VAR}.${field2}`;
 var UNFOLLOWED = { subscribers: 0, fps: 0, shown: true };
@@ -67474,14 +67470,19 @@ function resolvedStyle(style) {
 
 // src/render/effect.ts
 init_globals();
-var motionAfter = (left, held) => left.kind === "advanced" ? left.motion : held;
-var wornBy = (left) => left.kind === "advanced" ? left.motion.frame : left.frame;
-var stillMotion = (speed2, revision2) => ({
-  placed: (_id, lines2) => lines2,
-  row: () => STILL3,
-  memory: () => ({
-    motion: { kind: "kept", frame: { ...NO_MOTION.frame, speed: speed2, revision: revision2 } },
-    passages: null
+var wornBy = (left) => left.kind === "ran" ? left.motion.frame : left.worn;
+var withoutEffects = (effects) => ({
+  clockAt: (at, speed2) => effects.clockAt(at, speed2),
+  motion: (_name, clock, given2) => ({
+    placed: (_id, lines2) => lines2,
+    row: () => STILL3,
+    memory: () => ({
+      motion: {
+        kind: "none",
+        worn: effectlessFrame(clock.timeline.rate, given2.source.revision)
+      },
+      passages: /* @__PURE__ */ new Map()
+    })
   })
 });
 var STILL3 = { kind: "still" };
@@ -67552,23 +67553,24 @@ function closingFlash(fill, text6, begins) {
   const idle = Animation.sequence(Animation.constant(dark), begins, holds3);
   return () => idle;
 }
+var effectlessFrame = (speed2, revision2) => ({
+  effect: EFFECT_FLOOR,
+  loopTimes: [],
+  speed: speed2,
+  made: 0,
+  reused: 0,
+  own: [],
+  basis: "off",
+  revision: revision2,
+  fades: [],
+  leaves: []
+});
 var NO_MOTION = {
   inForce: null,
   anchor: Timeline.play(0),
   placements: /* @__PURE__ */ new Map(),
   made: /* @__PURE__ */ new Map(),
-  frame: {
-    effect: EFFECT_FLOOR,
-    loopTimes: [],
-    speed: 1,
-    made: 0,
-    reused: 0,
-    own: [],
-    basis: "off",
-    revision: 0,
-    fades: [],
-    leaves: []
-  }
+  frame: effectlessFrame(1, 0)
 };
 var SessionEffects = class {
   constructor(key, kept3 = NO_MOTION) {
@@ -67586,10 +67588,9 @@ var SessionEffects = class {
   get heldCount() {
     return [...this.kept.made.values()].reduce((n, row) => n + row.size, 0);
   }
-  // [LAW:single-enforcer] The one writer: the turn that drew a frame keeps
-  // the motion it returned.
+  // What a caller holding this memory across frames keeps of each one drawn.
   keep(left) {
-    this.kept = motionAfter(left, this.kept);
+    this.kept = left.kind === "ran" ? left.motion : this.kept;
   }
   /**
    * The session's animation clock read at the wall instant `at`, running at
@@ -67819,7 +67820,7 @@ var SessionEffects = class {
       row,
       memory: () => ({
         motion: {
-          kind: "advanced",
+          kind: "ran",
           motion: { anchor: clock.timeline, inForce, placements, made, frame: frame2 }
         },
         // A frame drawn with transitions off is kept as no frame at all:
@@ -89317,7 +89318,8 @@ var PresentedFrames = class {
     const previous2 = prior.surfaces[by];
     if (previous2 !== void 0 && id2 <= previous2.id) return null;
     const latest = latestOf(prior.surfaces);
-    const { motion, menu, ...surface } = frame2;
+    const { motion: left, menu, ...surface } = frame2;
+    const held = prior.motion;
     const next3 = { ...surface, id: id2, target };
     const newer = latest === void 0 || id2 > latest.id;
     const faults = faultsNote(
@@ -89328,9 +89330,11 @@ var PresentedFrames = class {
     this.store(session, {
       surfaces: { ...prior.surfaces, [by]: next3 },
       // [LAW:one-source-of-truth] Keep one motion cache, even when both
-      // surfaces retain their layout. An older receipt cannot rewind it.
-      // A still frame ran no effect and leaves the motion as it stands.
-      motion: newer ? motionAfter(motion, prior.motion) : prior.motion,
+      // surfaces retain their layout, ordered among the frames that ran it:
+      // an older receipt cannot rewind it, and a frame that ran no effect
+      // neither replaces it nor counts as newer, so a lane frame drawn before
+      // it and accepted after it still lands.
+      motion: left.kind === "ran" && (held === void 0 || id2 > held.id) ? { id: id2, motion: left.motion } : held,
       idle: newer ? idleAfterDraw(prior.idle, menu) : prior.idle
     });
     return { faults: faults === KEPT_FAULTS ? null : faults };
@@ -89361,7 +89365,10 @@ var PresentedFrames = class {
     );
   }
   effects(session) {
-    return new SessionEffects(session, this.sessions.get(session)?.motion);
+    return new SessionEffects(
+      session,
+      this.sessions.get(session)?.motion?.motion
+    );
   }
   copy(session, by, key) {
     return this.on(session, by)?.copies?.get(key);
@@ -89404,7 +89411,7 @@ var PresentedFrames = class {
     for (const held of this.sessions.values()) {
       if (held.motion !== void 0) {
         sessions++;
-        for (const effectsOfRow of held.motion.made.values())
+        for (const effectsOfRow of held.motion.motion.made.values())
           effects += effectsOfRow.size;
       }
       for (const by of SURFACES)
@@ -94758,7 +94765,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       fill: flashFill,
       text: textOn2(palette, flashFill, registry2.drawnAt())
     };
-    const motion = selection2.motion === "still" ? stillMotion(clock.timeline.rate, source.revision) : effects.motion(
+    const motion = effects.motion(
       effect.value,
       clock,
       {
@@ -94866,7 +94873,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       record: { ...record3.record(left.passages), strip: drawOpts, wrapped: wrapped2 },
       motion: left.motion
     };
-    const armed = () => selection2.motion === "still" && effect.name !== EFFECT_FLOOR || rendered.some((row) => row.kind === "menu") || parts.selections().effect.kind === "expression" || transitions || segmentsUnder(root).some(
+    const armed = () => wornBy(left.motion).effect !== effect.value || rendered.some((row) => row.kind === "menu") || parts.selections().effect.kind === "expression" || transitions || segmentsUnder(root).some(
       ({ settings }) => settings.effect !== FOLLOW_BAR && settings.effect !== EFFECT_FLOOR
     );
     const nextChange = Math.min(
@@ -97851,12 +97858,16 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
   const document = view.source.facts();
   const declared = declaredLane(effective);
   const drawnBy2 = drawingRenderer(declared, following);
+  const runs = runsEffects(drawing2, drawnBy2);
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
     // [LAW:nothing-unseen] The renderer drawing the session, whose speed the
     // animation clock runs at: the chosen one only while its lane draws.
     drawnBy: drawnBy2,
+    // Whether the draw ran the session's effects, which only the surface the
+    // bar moves on does.
+    runsEffects: String(runs),
     // Whether an attach launcher follows the session, which decides whether
     // the juiced statusline can be chosen.
     attached: String(payload.displays.attached),
@@ -98042,7 +98053,8 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
     feeds: feedsFact(projected.feeds)
   });
   const renderOpts = renderOptionsOf(effective, width);
-  const effects = presentations.effects(sessionId2);
+  const held = presentations.effects(sessionId2);
+  const effects = runs ? held : withoutEffects(held);
   const draw3 = () => drawDsl(
     state.config,
     state.compiled,
@@ -98061,8 +98073,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
       drawingRenderer: drawnBy2,
       effects,
       record: presentations.layout(sessionId2, drawing2.by, target)?.record,
-      idleSince: idleSince ?? void 0,
-      motion: motionOf(drawing2)
+      idleSince: idleSince ?? void 0
     }
   );
   const {
@@ -98247,13 +98258,13 @@ function answerRequest(parts, req, presentation, facts) {
       facts,
       presentation
     ));
-    const toStatusline = roleOf(presentation.client ?? null) === "statusline";
+    const client = roleOf(presentation.client ?? null);
+    const toStatusline = client === "statusline";
     const following = feeds.following(sessionId2);
-    const drawnBy2 = toStatusline ? RENDERERS[drawingRenderer(declaredLane(setup.view.source.effective()), following)].lane : null;
     const { drawn, clickShown, eventsShown, declared, candidate, trouble } = drawRender(
       parts,
       setup,
-      answering(drawnBy2 === null ? "live" : "still"),
+      { by: "request", client },
       following,
       feeds.feedsOf(sessionId2, time.tick),
       null
@@ -98261,9 +98272,7 @@ function answerRequest(parts, req, presentation, facts) {
     const elsewhere = handedOffTo(declared, following);
     const { frame: frame2, waited } = toStatusline ? statuslineOf(setup, parts.sessionState, drawn, elsewhere) : { frame: drawn.body, waited: drawn.waited };
     noteFacts(facts, {
-      handoff: (toStatusline ? elsewhere : null) ?? "-",
-      // The lane that drew the bar while this request drew it still.
-      drewStill: drawnBy2 ?? "-"
+      handoff: (toStatusline ? elsewhere : null) ?? "-"
     });
     const awaiting = awaitingOf(waited, drawn.document);
     noteFacts(facts, {
@@ -117688,7 +117697,7 @@ function parseRepoConfigBook(doc) {
   return ok(Object.fromEntries(book));
 }
 var repoConfigs = (dir, readText) => stateFile(repoConfigsPath(dir), {}, parseRepoConfigBook, readText);
-function answering2(book, dir, answer2) {
+function answering(book, dir, answer2) {
   const others = Object.keys(book).filter((d) => d !== dir).map((d) => ({ d, found: presence(d) }));
   const recorded3 = {
     superseded: others.filter(
@@ -117708,7 +117717,7 @@ function answeredBook(stateDir2, answers, readText) {
   const said3 = [];
   const planned = repoConfigs(stateDir2, readText).plan(
     (current) => answers.reduce((book, { session, dir, answer: answer2 }) => {
-      const answered = answering2(book, dir, answer2);
+      const answered = answering(book, dir, answer2);
       const { superseded, absent: absent2, unchecked } = answered.recorded;
       said3.push(
         `repo-config: ${dir} ${answer2} superseded=${superseded.join(",") || "-"} absent=${absent2.join(",") || "-"} unchecked=${unchecked.length === 0 ? "-" : JSON.stringify(unchecked)} (session=${session})`
