@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - 'bar-window-native/**'
+      - 'src/window-app/**'
+      - 'src/bar-window/**'
+      - 'scripts/bar-web/bench/relay.js'
+      - 'scripts/gen-window-wire.ts'
       - '.github/workflows/webkit-lifetime.yml'
 
 permissions:
@@ -13,7 +17,7 @@ jobs:
   probe:
     name: Verify visible, covered and detached WebKit service
     runs-on: macos-26
-    timeout-minutes: 4
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - name: Open, cover, hide, close and reopen real panels
@@ -25,3 +29,10 @@ jobs:
           name: webkit-lifetime
           path: ${{ runner.temp }}/lifetime
           if-no-files-found: error
+      - uses: ./.github/actions/node-setup
+        with:
+          cache: pnpm
+      - name: Load the staged window and relay renderer records through two WebKit generations
+        run: |
+          pnpm build
+          bar-window-native/check.sh --relay dist/bar-window
