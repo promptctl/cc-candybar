@@ -1,4 +1,4 @@
-import { dateBoundary, dateOf, type Instant } from "../utils/instant.js";
+import { dateBoundary } from "../utils/instant.js";
 import type { Clock } from "./clock.js";
 import { inputText, withoutInputFormatting } from "./input-text.js";
 import { calendarIn, type ZonedCalendar } from "../utils/calendar.js";
@@ -304,11 +304,7 @@ export function clockText(
 ): string {
   const calendar = calendarIn(timeZone);
   const frame = clock.frame();
-  const start = dateOf(frame.time as Instant).getTime();
-  // [LAW:no-ambient-temporal-coupling] If the calendar rejects this instant,
-  // its error must expire when a later draw supplies a representable one.
-  if (Number.isNaN(start))
-    frame.onValidity?.({ validFrom: frame.time, validUntil: frame.time });
+  const start = clock.civilDate().getTime();
   let at = start;
   let fields = calendar.partsAt(new Date(+at));
   let unit = Infinity;
@@ -333,9 +329,10 @@ export function clockText(
   if (unit === Infinity) {
     if (zoning) until = calendar.nextTransition(at, differs);
   } else {
-    // The local hour can repeat when daylight saving ends. Continue through
-    // a boundary at which the formatted answer stays the same.
-    for (;;) {
+    // A repeated hour can keep its text past one boundary. Dynamic ANSI can
+    // hide thousands of consecutive changes. Recheck on the second candidate
+    // instead of searching the entire hidden period during a single draw.
+    for (let probe = 0; probe < 2; probe++) {
       until = Math.min(
         nextCivil(at, fields, unit),
         calendar.nextTransition(at, usesZoneName ? () => true : undefined),
@@ -344,7 +341,7 @@ export function clockText(
         until = Infinity;
         break;
       }
-      if (differs(until)) break;
+      if (probe === 1 || differs(until)) break;
       at = until;
       fields = calendar.partsAt(new Date(+at));
     }
@@ -376,7 +373,7 @@ export function dateFunctions(timeZone: string, clock: Clock): FuncMap {
     return previous.calendar;
   };
   const sprig = sprigDatetimeIn(
-    () => dateOf(clock.frame().time as Instant),
+    () => clock.civilDate(),
     () => timeZone,
     (date, zone) => forZone(zone).partsAt(date),
     (text) => dateInput(text, calendar),

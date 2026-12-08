@@ -336,10 +336,28 @@ describe("what reads the instant is a projection, however it reaches the clock",
       root: { h: ["stamp"] },
     })));
     try {
+      expect(textOf(view.draw({}, A).frame)).toContain("recovered");
       expect(segmentErrorsOf(view.draw({}, 8640000000001 as Instant).warnings)).not.toHaveLength(0);
       const next = view.draw({}, A);
       expect(segmentErrorsOf(next.warnings)).toEqual([]);
       expect(textOf(next.frame)).toContain("recovered");
+    } finally {
+      view.registry.dispose();
+    }
+  });
+
+  test("a failed ago projection retries on a representable instant", () => {
+    const view = viewOf(parseAndValidate("<test>", JSON.stringify({
+      segments: { stamp: { template: 'age={{ ago "2024-06-12T00:00:00Z" }}' } },
+      root: { h: ["stamp"] },
+    })));
+    try {
+      const before = view.draw({}, A);
+      expect(segmentErrorsOf(before.warnings)).toEqual([]);
+      expect(segmentErrorsOf(view.draw({}, 8640000000001 as Instant).warnings)).not.toHaveLength(0);
+      const after = view.draw({}, A);
+      expect(segmentErrorsOf(after.warnings)).toEqual([]);
+      expect(textOf(after.frame)).toBe(textOf(before.frame));
     } finally {
       view.registry.dispose();
     }

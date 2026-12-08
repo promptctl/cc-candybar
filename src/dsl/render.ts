@@ -1675,7 +1675,8 @@ export function drawDsl(
   const sample: SceneSample | undefined =
     until > at
       ? (instant) => {
-          if (instant >= until) return undefined;
+          if (instant < at || instant >= until || !drawClock.validAt(instant))
+            return undefined;
           const sampled = rendered.map((row) => ({
             kind: row.kind,
             drawn: row.resample?.(instant) ?? row,

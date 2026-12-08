@@ -160,6 +160,14 @@ test("ANSI parameters and link targets do not wake a visible minute clock", () =
   expect(sampleAt("0\x1b[m5", "UTC", ms)).toEqual({text: "010", next: ms + 1000});
 });
 
+test("a Go layout that becomes ANSI after formatting bounds its search for visible changes", () => {
+  const ms = Date.parse("2024-06-14T12:00:00Z");
+  const sample = sampleAt("\x1b[_2;05mhello", "UTC", ms);
+  expect(sample.text).toBe("hello");
+  expect(sample.next).toBeGreaterThan(ms);
+  expect(sample.next).toBeLessThanOrEqual(ms + 2000);
+});
+
 test("Sprig ago and the configured clock see the same exact millisecond", () => {
   const at = Date.parse("2004-02-01T00:00:00.001Z");
   using draw = bindClock(instantOf(new Date(at)), Timeline.play(0));

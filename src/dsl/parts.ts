@@ -649,6 +649,7 @@ export class ViewParts {
       const { reads } = answer;
       if (
         reads.instant !== undefined ||
+        reads.requiresDate ||
         reads.timeline ||
         reads.validFrom > -Infinity ||
         reads.validUntil < Infinity

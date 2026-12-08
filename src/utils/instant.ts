@@ -22,6 +22,9 @@ export function clippedMilliseconds(at: number): number {
 
 export const dateOf = (at: Instant): Date => new Date(+clippedMilliseconds(at));
 
+export const isDateInstant = (at: Instant): boolean =>
+  Math.abs(clippedMilliseconds(at)) <= 8.64e15;
+
 // The first representable second whose Date reaches a whole millisecond.
 // Negative fractions clip toward zero, so a pre-epoch change can already
 // be visible during the preceding millisecond. The two domains also have

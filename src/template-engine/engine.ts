@@ -76,7 +76,7 @@ import {
 } from "./funcs.js";
 import type { Clock } from "./clock.js";
 import { clockText, DATE_CLOCK_FUNCTIONS, dateFunctions } from "./datetime.js";
-import { dateOf, type Instant } from "../utils/instant.js";
+import { dateOf, isDateInstant, type Instant } from "../utils/instant.js";
 import { inputText } from "./input-text.js";
 import { authoredLinks } from "../render/link-style.js";
 
@@ -102,6 +102,7 @@ export interface ClockReads {
   validFrom: number;
   validUntil: number;
   instant?: Instant;
+  requiresDate?: true;
   timeline?: Timeline;
 }
 const forever = (): ClockReads => ({
@@ -141,6 +142,7 @@ export function hearClockReads(reads: ClockReads): void {
   if (!into) return;
   hear(into, reads);
   if (reads.instant !== undefined) into.instant = reads.instant;
+  if (reads.requiresDate) into.requiresDate = true;
   if (reads.timeline) into.timeline = reads.timeline;
 }
 
@@ -152,6 +154,7 @@ export function validClockReads(
   const old = reads.timeline;
   return (
     (reads.instant === undefined || reads.instant === at) &&
+    (!reads.requiresDate || isDateInstant(at)) &&
     at >= reads.validFrom &&
     at < reads.validUntil &&
     (!old ||
@@ -166,6 +169,7 @@ export function validClockReads(
 // is done, the soonest moment a hold told to it ends — Infinity when none was.
 export interface BoundClock extends Disposable {
   heard(): number;
+  validAt(at: Instant): boolean;
 }
 
 // [LAW:no-ambient-temporal-coupling] The instant and the session's animation
@@ -193,6 +197,7 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
   drawing = bound;
   return {
     heard: () => bound.reads.instant ?? bound.reads.validUntil,
+    validAt: (next) => validClockReads(bound.reads, next, timeline),
     [disposeSymbol]: () => {
       drawing = null;
     },
@@ -244,6 +249,14 @@ function drawInProgress(read: string): Drawing {
 // reads it only by being built by a ClockFactory the engine invokes, so a
 // function passed in `extraFuncs` cannot capture a clock — none is in reach.
 const CLOCK: Clock = {
+  civilDate: () => {
+    const bound = drawInProgress("civil date");
+    const reads = collecting?.reads ?? bound.reads;
+    const date = dateOf(bound.at);
+    if (Number.isNaN(date.getTime())) reads.instant = bound.at;
+    else reads.requiresDate = true;
+    return date;
+  },
   now: () => {
     const bound = drawInProgress("now");
     (collecting?.reads ?? bound.reads).instant = bound.at;
