@@ -40271,9 +40271,9 @@ function memberDomain(options) {
   ) || new Set(singletons).size !== singletons.length)
     throw new Error(`Invalid member domain: ${JSON.stringify(singletons)}`);
   const word = `(?:${members.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`;
-  const repeated = `(?:${word}\\+)*(${word})(?:\\+${word})*\\+\\1(?:\\+|$)`;
+  const repeated2 = `(?:${word}\\+)*(${word})(?:\\+${word})*\\+\\1(?:\\+|$)`;
   const compound = new RegExp(
-    `^(?!${repeated})${word}(?:\\+${word})+(?![\\s\\S])`
+    `^(?!${repeated2})${word}(?:\\+${word})+(?![\\s\\S])`
   );
   const known = new Set(members);
   const isMember = (name) => known.has(name);
@@ -103041,19 +103041,24 @@ function build(booted) {
         // [LAW:one-source-of-truth] Everything the session holds comes from
         // the host as it is handed, so a renderer that starts, or takes the
         // session over, draws what the last one left.
-        handed: (session, { picks, config, history, navigation, edit }) => {
+        handed: (session, stored) => {
+          const { picks, config, history, navigation, edit } = stored;
           store.take(session, picks, config);
           settingsHistory.take(session, history);
           navigationHistory.take(session, navigation);
           const offered = edit !== null && renderCache.holdsConfig(edit.origin) ? renderCache.snapshotFor(edit.origin) : null;
           edits.take(session, edit, offered);
-          const took = [
-            picks === null ? [] : ["picks"],
-            config === null ? [] : ["config"],
-            history === null ? [] : ["history"],
-            navigation === null ? [] : [`visits=${navigation.visits.length}`],
-            edit === null ? [] : [offered === null ? "edit-over-pinned" : "edit-over-offer"]
-          ].flat();
+          const said3 = {
+            picks: () => "picks",
+            config: () => "config",
+            history: () => "history",
+            navigation: ({ visits }) => `visits=${visits.length}`,
+            edit: () => offered === null ? "edit-over-pinned" : "edit-over-offer"
+          };
+          const took = Object.keys(said3).flatMap((part) => {
+            const held = stored[part];
+            return held === null ? [] : [said3[part](held)];
+          });
           return took.length === 0 ? "nothing" : took.join(",");
         },
         configured: (session, text6) => store.configured(session, text6),
@@ -108985,6 +108990,12 @@ function routeClick(parts, read3, actsOn) {
   if (read3.kind === "refused") return refusedClick(read3.problem, read3.signed);
   const { source } = read3;
   if (source === void 0) return { ...read3, target: parts.renderer, actsOn };
+  const holder = parts.sessionRenderer(source.session);
+  if (holder !== source.renderer)
+    return refusedClick(
+      `this bar was drawn by renderer ${source.renderer} before session ${source.session} moved to renderer ${holder}: click the bar as it is drawn now`,
+      { link: read3.link, verb: read3.click.verb }
+    );
   const target = parts.rendererForClick(source.renderer);
   return target === void 0 ? {
     kind: "refused",
@@ -119307,12 +119318,19 @@ var RendererStores = class {
     runEach(
       writes2.map((write) => () => {
         const refusal2 = this.refusal(write.key);
-        if (refusal2 === null) this.put(write);
-        else
-          this.hearing.log(
-            refusal2.level,
-            `renderer ${this.name}'s ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal2.why}`
-          );
+        if (refusal2 === null) {
+          this.put(write);
+          return;
+        }
+        const text6 = `renderer ${this.name}'s ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal2.why}`;
+        switch (refusal2.said) {
+          case "log":
+            this.hearing.log(refusal2.level, text6);
+            return;
+          case "bar":
+            this.hearing.lost(text6);
+            return;
+        }
       })
     );
   }
@@ -119331,23 +119349,30 @@ var RendererStores = class {
   }
   // Why a write of the session is not taken, or null for one that is.
   // [LAW:no-silent-failure] A write of a session the renderer was never
-  // handed is the host's defect, so it is an error; the others are the way
-  // of a move, a removal and a close.
+  // handed is the host's defect, so it is an error in the log; a removal and
+  // a close are their way. A write the session's move cost is the person's
+  // change, so it is said on the bar.
   refusal(session) {
     if (this.closed)
       return {
+        said: "log",
         level: "warn",
         why: "it was written after the daemon's close, so it reached no file"
       };
     if (!this.holding.has(session))
-      return { level: "error", why: "the renderer was never handed it" };
+      return {
+        said: "log",
+        level: "error",
+        why: "the renderer was never handed it"
+      };
     const hold2 = this.stores.holding(session);
     if (hold2?.holder !== this)
       return {
-        level: "warn",
-        why: `its requests go to renderer ${this.stores.ownerOf(session)}, which holds its state, so this would land over what that one writes`
+        said: "bar",
+        why: `the session moved to renderer ${this.stores.ownerOf(session)}, which holds its state, before this change landed; make it again on the bar as it is drawn now`
       };
     return hold2.leaving ? {
+      said: "log",
       level: "info",
       why: "its directory was removed before its renderer heard, so it is lost on purpose"
     } : null;
@@ -119528,8 +119553,10 @@ function recordingOutputProblem(output) {
   ) ? ACTION_ENVIRONMENT : null;
 }
 function knownPick(gate2, unrestricted, key, value) {
-  const { kind } = sessionKeyKind(key);
-  if (kind === "plain" || kind === "record" || kind === "edit") return false;
+  const keyKind = sessionKeyKind(key);
+  const { kind } = keyKind;
+  if (kind === "plain" || kind === "record" || keyKind.kind === "edit" && keyKind.part === "draft")
+    return false;
   if (key === HOVER_KEY) return value === NO_HOVER;
   if (unrestricted.has(key)) {
     if (kind === "viewer") return value === DIAGNOSTICS_CLOSED;
@@ -121439,6 +121466,12 @@ function createDaemon(inputs) {
   function prepareRenderer(name, reported2, entry) {
     const stores = new RendererStores(name, sessionStores, {
       log,
+      // [LAW:single-enforcer] Said on every bar as a store's dropped load is,
+      // with the log line beside it.
+      lost: (text6) => {
+        log("warn", text6);
+        storeLoads.occur({ file: `renderer ${name}'s writes`, text: text6 });
+      },
       // Called only as a session is handed, which is after the collector is
       // built: nothing is handed before a renderer serves.
       handed: (session) => collector.handed(session)
@@ -121683,6 +121716,7 @@ function createDaemon(inputs) {
     renderers: rendererStates,
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
     rendererForClick: (name) => renderers.get(name)?.renderer,
+    sessionRenderer: nameOf4,
     rendererFor
   };
   fileEvents.subscribe((notice) => {
@@ -122892,11 +122926,33 @@ function storedEdit(edit) {
       kind: "failed",
       reason: `writes ${JSON.stringify(stray.path)}, which is no layer of the config it pinned`
     };
+  const twice = repeated(edit.files.map(({ path: path36 }) => path36)) ?? repeated(edit.writes.map(({ key }) => key));
+  if (twice !== void 0)
+    return {
+      kind: "failed",
+      reason: `writes ${JSON.stringify(twice)} twice, so what a save would write is unknown`
+    };
   const history = decodedHistory(edit.history);
-  if (history.kind === "failed")
-    return { kind: "failed", reason: `history ${history.reason}` };
   const navigation = edit.navigation === null ? null : storedNavigation(edit.navigation);
-  return navigation?.kind === "failed" ? { kind: "failed", reason: `navigation ${navigation.reason}` } : { kind: "ok", value: edit };
+  return kept(
+    {
+      ...edit,
+      history: history.kind === "ok" ? history.value : { past: [], future: [] },
+      navigation: navigation?.kind === "ok" ? navigation.value : null
+    },
+    [
+      ...history.kind === "failed" ? [{ part: "history", why: history.reason }] : [],
+      ...navigation?.kind === "failed" ? [{ part: "navigation", why: navigation.reason }] : []
+    ]
+  );
+}
+function repeated(names) {
+  const seen = /* @__PURE__ */ new Set();
+  return names.find((name) => {
+    if (seen.has(name)) return true;
+    seen.add(name);
+    return false;
+  });
 }
 
 // src/daemon/open-state-files.ts
@@ -122911,7 +122967,7 @@ var EDIT_FILE = wireKind(
   "edit",
   SESSION_FILES.edit,
   readStoredEdit,
-  (value) => whole(storedEdit(value))
+  storedEdit
 );
 
 // src/daemon/file-storage.ts
@@ -122923,7 +122979,7 @@ function fileStorage(log, clock, dirs) {
     config: sessionConfigFiles(dirs),
     history: sessionFileAtOnce(HISTORY_FILE.name, dirs.file(HISTORY_FILE), log),
     navigation: behind2(NAVIGATION_FILE),
-    edit: behind2(EDIT_FILE)
+    edit: sessionFileAtOnce(EDIT_FILE.name, dirs.file(EDIT_FILE), log)
   };
 }
 
