@@ -62,6 +62,9 @@ jobs:
         run: |
           command -v tmux >/dev/null || brew install tmux
           bar-window-native/build.sh bin/cc-candybar-window
+          # [LAW:verifiable-goals] Compile once outside the timed panel interactions.
+          export CANDYBAR_TEST_PANEL_BINARY="$RUNNER_TEMP/candybar-test-panel"
+          sh bar-window-native/tests/direct-panel/build.sh "$CANDYBAR_TEST_PANEL_BINARY"
           pnpm test:process --runInBand --testPathPatterns=webkit-renderer
 
       - name: Save all-loop paint timing and process CPU observations

@@ -60,17 +60,9 @@ export function stagePanel(root: string, extraProbe = "") {
   );
   const bin = path.join(root, "bin", "cc-candybar-window");
   fs.mkdirSync(path.dirname(bin));
-  const swift = fs
-    .readdirSync("bar-window-native")
-    .filter((name) => name.endsWith(".swift") && name !== "main.swift");
-  execFileSync("swiftc", [
-    "-o",
-    bin,
-    ...swift.map((name) => path.join("bar-window-native", name)),
-    "scripts/bench/visible-window/native/FixtureTerminal.swift",
-    "scripts/bench/visible-window/native/MarkerCapture.swift",
-    "bar-window-native/tests/direct-panel/main.swift",
-  ]);
+  const built = process.env.CANDYBAR_TEST_PANEL_BINARY;
+  if (built) fs.copyFileSync(built, bin);
+  else execFileSync("sh", ["bar-window-native/tests/direct-panel/build.sh", bin]);
   const probe = async (
     marker: string,
     script: string,
