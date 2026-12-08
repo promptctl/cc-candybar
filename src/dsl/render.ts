@@ -1674,20 +1674,33 @@ export function drawDsl(
           ...rendered.map((row) => row.layoutUntil?.() ?? row.nextChange),
         )
       : at;
+  // One held paint per fitted row. A rewind can still reuse the initial
+  // paint or ask the original sampler for the earlier interval.
+  const heldRows =
+    until > at
+      ? rendered.map((row) => ({
+          from: at,
+          rows: row.rows,
+          nextChange: row.nextChange,
+        }))
+      : [];
   const sample: SceneSample | undefined =
     until > at
       ? (instant) => {
           if (instant < at || instant >= until || !drawClock.validAt(instant))
             return undefined;
-          const sampled = rendered.map((row) => {
+          const sampled = rendered.map((row, index) => {
             // [LAW:one-source-of-truth] The row's own hold covers its glyphs,
             // colours and links, including each wrapped physical line.
             if (!row.resample || instant < row.nextChange) return row;
+            const held = heldRows[index]!;
+            if (instant >= held.from && instant < held.nextChange) return held;
             const drawn = row.resample(instant);
-            return {
+            return (heldRows[index] = {
+              from: instant,
               rows: drawn.lines.map((runs) => ({ kind: row.kind, runs })),
               nextChange: drawn.nextChange,
-            };
+            });
           });
           return {
             rows: sampled.flatMap((row) => row.rows),
