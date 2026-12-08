@@ -5,7 +5,8 @@
 // turn.
 //
 // [LAW:one-source-of-truth] These facts live inside `message.content[]`, which
-// `makeEntry` deliberately does NOT retain — those arrays are the multi-MB LLM
+// the line parse's entry (src/utils/transcript-line.ts) deliberately does NOT
+// retain — those arrays are the multi-MB LLM
 // text the pruning exists to drop. So this module is a PROJECTION run at the one
 // parse site, in exactly the shape the rest of the pruned entry takes:
 // project the bounded scalars, never the array. A tool call keeps its id and
@@ -13,7 +14,26 @@
 // its list (bounded by the list), and a slash command keeps its name. The
 // content arrays stay unreachable from here on, as before.
 
-import type { MessageKind } from "./transcript-line";
+// What a message is, read from the marks Claude Code writes. An assistant
+// message is Claude's `response`. A user message is one of five:
+// - `prompt`: input Claude answers, a person's or an SDK caller's — the input
+//   Claude Code's own `turnPosition.promptIndex` counts.
+// - `turn`: Claude Code opening another turn of the same prompt (an `origin`
+//   other than human: a task notification, an auto-continuation).
+// - `interrupt`: the marker Claude Code leaves when a person stops a turn.
+// - `tool-result`: a tool's answer echoed back.
+// - `claude-code`: what passes between the person and Claude Code without
+//   reaching Claude as input — what Claude Code writes on its own (`isMeta`: a
+//   skill's expanded body, a command caveat; a compaction summary; a command's
+//   output) and what a person addresses to Claude Code itself (a built-in
+//   command such as `/clear` or `/model`, a `!` shell command).
+export type MessageKind =
+  | "response"
+  | "prompt"
+  | "turn"
+  | "interrupt"
+  | "tool-result"
+  | "claude-code";
 
 // One tool call, as the transcript names it. The id is retained for exactly one
 // reason: it is the only thing that pairs a `tool_result` back to the call it

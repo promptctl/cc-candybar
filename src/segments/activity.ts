@@ -13,8 +13,8 @@
 //
 // The fold keeps its own cursor over the session's transcript, beside the
 // usage store's and the metrics fold's, so the store's cursor and sums still
-// change together. Independence costs only the step: the daemon's forward
-// reads read and parse each window once for every fold of it.
+// change together. Independence costs little more than the step: the folds
+// that read a window together share its read and parse.
 
 import type { ParsedEntry } from "../utils/transcript-line";
 import type { TranscriptWindows } from "../utils/transcript-fs";

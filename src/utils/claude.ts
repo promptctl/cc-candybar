@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { failed, ok, type Failed, type Ok, type Outcome } from "./outcome";
 import type { DroppedLines, UnownedSidechain } from "./transcript-loss";
 import type { ParsedEntry } from "./transcript-line";
-import { droppedThrough, type LineHead } from "./transcript-window";
+import { droppedThrough, type FirstLine } from "./transcript-window";
 
 export interface ClaudeHookData {
   // Claude Code names the hook; nothing here reads it.
@@ -229,7 +229,7 @@ export async function findAgentTranscripts(
     if (read.kind === "absent") continue;
     if (read.kind === "failed") return read;
     longLines = longLinesWith(longLines, filePath, read.value);
-    const owner = sidechainOwnerOf(read.value.head, sessionId);
+    const owner = sidechainOwnerOf(read.value.firstLine, sessionId);
     switch (owner.kind) {
       case "this-session":
         paths.push(filePath);
@@ -260,8 +260,9 @@ type SidechainOwner =
   | { readonly kind: "unwritten" }
   | { readonly kind: "unknown"; readonly reason: string };
 
-// [LAW:parse-dont-validate] `head` is the first line of the file's start.
-function sidechainOwnerOf(head: LineHead, sessionId: string): SidechainOwner {
+// [LAW:parse-dont-validate] `head` is the first line of a window read from the
+// file's start.
+function sidechainOwnerOf(head: FirstLine, sessionId: string): SidechainOwner {
   switch (head.kind) {
     case "none":
       return { kind: "unwritten" };
@@ -336,8 +337,8 @@ export interface Folded<S> {
 // `empty` when there is no prior), one window at a time: each window's
 // entries are folded by `step` and dropped before the next is read, so a fold
 // holds one window, never the file. A cold fold is the same path from offset
-// 0; a warm one costs O(bytes appended). A window is read and parsed once for
-// every fold of it at once (`windows`).
+// 0; a warm one costs O(bytes appended). The folds of one file that read a
+// window together share its read and parse (`windows`).
 //
 // The fold ends at the size the first window's stat saw — every later read
 // is capped there — so a file growing faster than it is read cannot hold it
@@ -366,7 +367,9 @@ export async function foldAppended<S>(
       end?.size,
     );
     if (read.kind !== "ok") return read;
-    const window = read.value;
+    // Destructured, so the fold does not hold the entries across the next
+    // window's I/O.
+    const { entries, ...window } = read.value;
     // [LAW:one-source-of-truth] What this window folds onto: the fold so far,
     // or — on a first read, or a reset, which discards the fold whole in one
     // step — the file's start, as a first read folds it. The long lines read
@@ -390,7 +393,7 @@ export async function foldAppended<S>(
         stamp: end.stamp,
         ino: window.ino,
       },
-      value: await step(from.value, window.entries),
+      value: await step(from.value, entries),
       dropped: droppedThrough(from.dropped, from.line, window.dropped),
     };
     if (window.atEnd) return ok({ folded, longLines });

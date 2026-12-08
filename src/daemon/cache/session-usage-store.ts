@@ -301,7 +301,7 @@ async function foldFile(
     breakdown.output += u.output_tokens || 0;
     breakdown.cacheCreation += u.cache_creation_input_tokens || 0;
     breakdown.cacheRead += u.cache_read_input_tokens || 0;
-    const key = calendar.dayKey(new Date(entry.timestamp));
+    const key = calendar.dayKey(new Date(entry.timestampMs));
     if (key < keep) continue;
     // [LAW:one-source-of-truth] Day cost uses the PRICED value, same as session
     // cost — the old path mutated entry.costUSD to the priced cost before
@@ -969,9 +969,10 @@ export class SessionUsageStore {
     // out of `newFiles`, so a rewritten/renamed file cannot linger in the merge.
     // Pass the prior file set so already-verified agent sidechains skip their
     // first-line re-read — per-render agent discovery is O(new sidechains).
-    // [LAW:one-source-of-truth] The main transcript's fold starts with the
-    // listing rather than after it, so its windows are the very reads the
-    // session's other folds start in the same turn, parsed once for all.
+    // [LAW:dataflow-not-control-flow] The main transcript's fold needs
+    // nothing from the listing, so the two run at once, and the main fold
+    // starts with the session's other folds, sharing their windows' reads and
+    // parses. Every file is then taken in one order, the main one first.
     const [main, found] = await Promise.all([
       foldOf(transcriptPath),
       findAgentTranscripts(

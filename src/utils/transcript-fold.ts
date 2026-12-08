@@ -1,12 +1,12 @@
 // [LAW:one-source-of-truth] The ONE incremental per-session transcript fold.
 //
-// Two providers maintain a running projection of a session's transcript that
-// must be O(bytes appended since the last render), not O(transcript): the
-// metrics message count and the activity record (brandon-activity-ue7). Both
+// The providers that keep a running projection of a session's transcript that
+// must be O(bytes appended since the last render), not O(transcript) — the
+// context, the metrics and the activity record — fold through here. All
 // need the same four non-obvious policies — the stamp fast path, the LRU-capped
 // session map, the `reset` arm that re-folds from empty when a /compact rewrote
 // the file, and "a missing transcript is a real empty fold, not a failure" —
-// and two independently-written copies of those four WOULD drift, the reset arm
+// and independently-written copies of those four WOULD drift, the reset arm
 // first, because it is the one no ordinary session exercises.
 //
 // So the machinery lives here once and the variability is the fold VALUE:

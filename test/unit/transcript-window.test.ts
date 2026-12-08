@@ -71,17 +71,17 @@ describe("parseLines — one window's lines as the folds read them", () => {
   });
 
   test("the first line's head says whose file it is", () => {
-    expect(parseLines(bytes("")).head).toEqual({ kind: "none" });
-    expect(parseLines(bytes("\n")).head).toEqual({ kind: "blank" });
-    expect(parseLines(bytes("nope\n")).head).toEqual({
+    expect(parseLines(bytes("")).firstLine).toEqual({ kind: "none" });
+    expect(parseLines(bytes("\n")).firstLine).toEqual({ kind: "blank" });
+    expect(parseLines(bytes("nope\n")).firstLine).toEqual({
       kind: "unparsed",
       reason: expect.stringMatching(/^is not JSON/),
     });
-    expect(parseLines(bytes('{"sessionId":"s-1"}\n')).head).toEqual({
+    expect(parseLines(bytes('{"sessionId":"s-1"}\n')).firstLine).toEqual({
       kind: "object",
       sessionId: "s-1",
     });
-    expect(parseLines(bytes('{"sessionId":7}\n')).head).toEqual({
+    expect(parseLines(bytes('{"sessionId":7}\n')).firstLine).toEqual({
       kind: "object",
       sessionId: null,
     });
@@ -91,10 +91,6 @@ describe("parseLines — one window's lines as the folds read them", () => {
     const parsed = parseLines(bytes(prompt + response("m3") + "bad\n"));
     const cloned = structuredClone(parsed);
     expect(cloned).toEqual(parsed);
-    // A Date of the clone's realm, which Jest's sandbox is not.
-    expect(Object.prototype.toString.call(cloned.entries[0]?.timestamp)).toBe(
-      "[object Date]",
-    );
     expect(Object.keys(cloned.entries[1]?.message ?? {})).toEqual(
       Object.keys(parsed.entries[1]?.message ?? {}),
     );

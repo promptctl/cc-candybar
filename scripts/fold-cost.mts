@@ -35,10 +35,12 @@ const sampler = setInterval(() => {
   peak.ext = Math.max(peak.ext, m.external);
 }, 1);
 
+// One set of forward reads for every fold, as the daemon has.
+const windows = new TranscriptWindows(inProcessParser());
 const folds = await Promise.all(
   Array.from({ length: concurrency }, () =>
     foldAppended(
-      new TranscriptWindows(inProcessParser()),
+      windows,
       file,
       undefined,
       0,

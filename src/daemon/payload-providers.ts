@@ -65,7 +65,8 @@ export function createPayloadProviders(opts: {
 }) {
   const { launcher, clock, logger, ledger } = opts;
   // [LAW:one-source-of-truth] One set of forward reads for every transcript
-  // fold, so the folds of one file share each window's read and parse.
+  // fold, so the folds of one file that read a window together share its
+  // read and parse.
   const windows = new TranscriptWindows(opts.parser);
   // [LAW:one-source-of-truth] The owners the transcript lanes refresh are the
   // ones the payload reads.
@@ -122,6 +123,7 @@ export function createPayloadProviders(opts: {
   return {
     ...lanes,
     ...owners,
+    windows,
     home: opts.host.home,
     sourceRuns: opts.sourceRuns,
     log: opts.logger,
@@ -138,7 +140,10 @@ export function createPayloadProviders(opts: {
       ["hostService close", () => owners.hostService.close()],
       ["managedStorage close", () => owners.managedStorage.close()],
     ],
-  } satisfies RenderPayloadDeps & { readonly closes: readonly TeardownStep[] };
+  } satisfies RenderPayloadDeps & {
+    readonly closes: readonly TeardownStep[];
+    readonly windows: TranscriptWindows;
+  };
 }
 
 // The owners the daemon builds, each its whole class.

@@ -4,6 +4,7 @@ import {
   RSS_LIMIT_ENV,
   memoryLimitMb,
   heapCapMb,
+  parseWorkerHeapMb,
 } from "../../../src/daemon/limits";
 
 // [LAW:one-source-of-truth] These vector tables are the SAME tables
@@ -45,6 +46,12 @@ describe("memoryLimitMb / heapCapMb (the memory-budget grammar)", () => {
   test.each(ACCEPT)("accepts %j as %i MB", (raw, mb) => {
     expect(memoryLimitMb(env(raw))).toBe(mb);
     expect(heapCapMb(env(raw))).toBe(mb * HEAP_CAP_OVER_RSS);
+  });
+
+  test("the parse worker's cap is a quarter of the budget, never less than an isolate starts in", () => {
+    expect(parseWorkerHeapMb(env(undefined))).toBe(DEFAULT_RSS_LIMIT_MB / 4);
+    expect(parseWorkerHeapMb(env("2"))).toBe(64);
+    expect(parseWorkerHeapMb(env("400"))).toBe(100);
   });
 
   test.each(REJECT)("rejects %j loudly rather than defaulting", (raw) => {

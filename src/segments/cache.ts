@@ -69,7 +69,7 @@ function cacheActivityTs(line: string): number | null {
   const positive =
     (usage?.cache_read_input_tokens ?? 0) > 0 ||
     (usage?.cache_creation_input_tokens ?? 0) > 0;
-  return positive ? read.entry.timestamp.getTime() : null;
+  return positive ? read.entry.timestampMs : null;
 }
 
 // One entry per session that rendered; bounded like the transcript folds.

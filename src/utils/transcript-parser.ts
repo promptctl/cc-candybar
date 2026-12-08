@@ -8,9 +8,10 @@ import type { DaemonLogger } from "./logger";
 import { parseLines, type ParsedLines } from "./transcript-window";
 
 export interface TranscriptParser {
-  // The bytes are the parser's from the call on: a worker takes them by
-  // transfer, so the caller hands over a copy it keeps no view of.
-  parse(bytes: Uint8Array): Promise<Ok<ParsedLines> | Failed>;
+  // [LAW:types-are-the-program] The buffer is the parser's from the call on:
+  // a worker takes it by transfer, which detaches it, so the caller hands
+  // over a buffer of its own that nothing else views.
+  parse(bytes: ArrayBuffer): Promise<Ok<ParsedLines> | Failed>;
   close(): Promise<void>;
 }
 
@@ -20,22 +21,20 @@ export type TranscriptParserPort = (own: {
   readonly log: DaemonLogger;
 }) => TranscriptParser;
 
-// [LAW:one-source-of-truth] A parse that throws is the daemon's own defect,
-// failed as the fold's parse, in place as in the worker.
-export function parseFailure(thrown: unknown): Failed {
-  return failed(
-    `transcript parse threw: ${thrown instanceof Error ? thrown.message : String(thrown)}`,
-    "parse",
-  );
-}
-
 export function inProcessParser(): TranscriptParser {
   return {
     parse: (bytes) => {
+      // [LAW:no-silent-failure] A parse that throws is the daemon's own
+      // defect, failed as the fold's parse, as a worker that dies fails it.
       try {
-        return Promise.resolve(ok(parseLines(bytes)));
+        return Promise.resolve(ok(parseLines(new Uint8Array(bytes))));
       } catch (thrown) {
-        return Promise.resolve(parseFailure(thrown));
+        return Promise.resolve(
+          failed(
+            `transcript parse threw: ${thrown instanceof Error ? thrown.message : String(thrown)}`,
+            "parse",
+          ),
+        );
       }
     },
     close: () => Promise.resolve(),

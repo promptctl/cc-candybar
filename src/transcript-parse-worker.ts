@@ -1,6 +1,6 @@
 // The parse worker: a thread of the daemon's process that turns each window's
-// bytes into its parsed lines, so the host's event loop never parses a
-// transcript. It loads only the line parse (the bundle embeds this graph
+// bytes into its parsed lines, so the host's event loop parses no window a
+// fold reads. It loads only the line parse (the bundle embeds this graph
 // alone), and answers every request it is posted, in order.
 
 import { parentPort } from "node:worker_threads";
@@ -16,16 +16,9 @@ const port = parentPort;
 if (port === null)
   throw new Error("the transcript parse worker runs only as a worker thread");
 
+// [LAW:no-silent-failure] A parse that throws ends the worker, as any defect
+// in it does: the host fails every parse the worker held, with the error.
 port.on("message", ({ id, bytes }: ParseRequest) => {
-  let reply: ParseReply;
-  try {
-    reply = { id, kind: "parsed", parsed: parseLines(bytes) };
-  } catch (thrown) {
-    reply = {
-      id,
-      kind: "threw",
-      reason: thrown instanceof Error ? thrown.message : String(thrown),
-    };
-  }
+  const reply: ParseReply = { id, parsed: parseLines(new Uint8Array(bytes)) };
   port.postMessage(reply);
 });

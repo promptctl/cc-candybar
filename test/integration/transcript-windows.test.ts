@@ -1,8 +1,15 @@
 // The daemon's forward reads: a transcript window is read and parsed once for
-// every fold of it, which is what keeps a restart's folds (four per session,
-// plus the today seed) from parsing each transcript four times.
+// the folds that read it together, which keeps a restart's folds of one
+// transcript from parsing it once per fold.
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SessionUsageStore } from "../../src/daemon/cache/session-usage-store";
@@ -25,10 +32,7 @@ import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js"
 import { HOST } from "../../scripts/lib/host";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { settledPrices } from "../helpers/prices";
-import {
-  mainChain,
-  transcriptRecords,
-} from "../helpers/transcript-records";
+import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 
 const SID = sessionIdOf("windows-session");
 const at = new Date("2026-12-07T10:00:00.000Z");
@@ -142,6 +146,49 @@ describe("TranscriptWindows — each window parsed once for every fold of it", (
     }
   });
 
+  test("folds whose first reads saw the transcript at two sizes share its whole windows, and each ends at its own size", async () => {
+    const t = join(dir, `${SID}.jsonl`);
+    const padding = "x".repeat(4096);
+    const lines: string[] = [];
+    for (let i = 0; lines.join("").length < FOLD_WINDOW_BYTES * 2.5; i++)
+      lines.push(response(mainChain, i, padding));
+    writeFileSync(t, lines.join(""));
+    const windowCount = await windowsOf(t);
+    const before = statSync(t).size;
+
+    const counted = countingParser();
+    const windows = new TranscriptWindows(counted.parser);
+    const fold = () =>
+      foldAppended(
+        windows,
+        t,
+        undefined,
+        0,
+        (n, entries) => n + entries.length,
+      );
+    // The first fold's first read is in flight when the session writes a
+    // line and the second fold starts.
+    const first = fold();
+    appendFileSync(t, response(mainChain, 9999));
+    const second = fold();
+    const [a, b] = await Promise.all([first, second]);
+    if (a.kind !== "ok" || b.kind !== "ok") throw new Error("a fold failed");
+
+    // Every window both read once, and the last window, which ends where
+    // each fold's own first stat saw the file end, once for each.
+    expect(counted.parses()).toBe(windowCount + 1);
+    expect(a.value.folded.cursor.offset).toBe(before);
+    expect(b.value.folded.cursor.offset).toBe(statSync(t).size);
+    expect(b.value.folded.value).toBe(a.value.folded.value + 1);
+    expect(a.value.folded.cursor.stamp).not.toBe(b.value.folded.cursor.stamp);
+    expect(windows.stats()).toEqual({
+      reads: 2 * windowCount,
+      parsed: windowCount + 1,
+      failed: 0,
+      waiting: 0,
+    });
+  });
+
   test("a sidechain's ownership check and its fold share one parse", async () => {
     const t = join(dir, `${SID}.jsonl`);
     writeFileSync(t, response(mainChain, 0));
@@ -199,7 +246,10 @@ describe("TranscriptWindows — each window parsed once for every fold of it", (
     const kept = join(dir, "kept.jsonl");
     const long = join(dir, "long.jsonl");
     writeFileSync(kept, response(mainChain, 0));
-    writeFileSync(long, response(mainChain, 1, "y".repeat(FOLD_WINDOW_BYTES + 10)));
+    writeFileSync(
+      long,
+      response(mainChain, 1, "y".repeat(FOLD_WINDOW_BYTES + 10)),
+    );
     const counted = countingParser();
     const windows = new TranscriptWindows(counted.parser);
     const foldTwice = async (path: string) => {

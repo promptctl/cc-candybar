@@ -78,6 +78,7 @@ export function emptyStats(): StatsSnapshot {
     },
     sourceRuns: { shell: NO_RUNS, file: NO_RUNS, watches: 0 },
     transcriptReads: { reads: 0, bytes: 0, longLines: 0, largestLine: 0 },
+    transcriptParses: { reads: 0, parsed: 0, failed: 0, waiting: 0 },
     collector: { sessions: 0, retiring: 0 },
     runs: { started: 0, failed: 0, timedOut: 0, refused: 0, running: 0 },
     frameFeeds: {

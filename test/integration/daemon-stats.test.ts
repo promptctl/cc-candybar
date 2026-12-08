@@ -133,6 +133,7 @@ const EXTRAS: Parameters<RuntimeStats["snapshot"]>[0] = {
   fileEvents: FILE_EVENTS,
   sourceRuns: SOURCE_RUNS,
   transcriptReads: { reads: 0, bytes: 0, longLines: 0, largestLine: 0 },
+  transcriptParses: { reads: 0, parsed: 0, failed: 0, waiting: 0 },
   collector: { sessions: 1, retiring: 0 },
   runs: { started: 3, failed: 1, timedOut: 1, refused: 0, running: 0 },
   frameFeeds: {
@@ -602,6 +603,7 @@ describe("formatStats", () => {
       fileEvents: FILE_EVENTS,
       sourceRuns: SOURCE_RUNS,
       transcriptReads: { reads: 0, bytes: 0, longLines: 0, largestLine: 0 },
+  transcriptParses: { reads: 0, parsed: 0, failed: 0, waiting: 0 },
       collector: { sessions: 1, retiring: 0 },
       runs: { started: 3, failed: 1, timedOut: 1, refused: 0, running: 0 },
       frameFeeds: {
@@ -909,6 +911,7 @@ describe("formatStats", () => {
       fileEvents: emptyStats().fileEvents,
       sourceRuns: emptyStats().sourceRuns,
       transcriptReads: { reads: 0, bytes: 0, longLines: 0, largestLine: 0 },
+  transcriptParses: { reads: 0, parsed: 0, failed: 0, waiting: 0 },
       collector: { sessions: 1, retiring: 0 },
       runs: { started: 0, failed: 0, timedOut: 0, refused: 0, running: 0 },
       frameFeeds: {

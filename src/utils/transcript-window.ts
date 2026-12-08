@@ -18,23 +18,24 @@ export interface WindowDrops {
   readonly reason: string;
 }
 
-// [LAW:types-are-the-program] What a window's first line says of whose file
-// it is: no whole line yet, a blank line, a line that is no JSON object (and
-// why), or an object naming its session, or none.
-export type LineHead =
+// [LAW:types-are-the-program] What a window's first line is: none (no whole
+// line), a blank line, a line that is no JSON object (and why), or an object
+// naming its session, or none. Of a window read from the file's start, it is
+// the line that says whose file it is.
+export type FirstLine =
   | { readonly kind: "none" }
   | { readonly kind: "blank" }
   | { readonly kind: "unparsed"; readonly reason: string }
   | { readonly kind: "object"; readonly sessionId: string | null };
 
 // A window's lines as the folds read them: its entries, how many whole lines
-// it held, the lines among them the folds cannot read, and its first line's
-// head. Structured-cloneable, so it crosses from the worker as it is.
+// it held, the lines among them the folds cannot read, and its first line.
+// Structured-cloneable, so it crosses from the worker as it is.
 export interface ParsedLines {
   readonly entries: readonly ParsedEntry[];
   readonly lines: number;
   readonly dropped: WindowDrops | null;
-  readonly head: LineHead;
+  readonly firstLine: FirstLine;
 }
 
 // [LAW:one-source-of-truth] Decoded as the host's `Buffer#toString("utf8")`
@@ -42,9 +43,9 @@ export interface ParsedLines {
 // becomes U+FFFD.
 const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
 
-const NO_HEAD: LineHead = { kind: "none" };
+const NO_LINE: FirstLine = { kind: "none" };
 
-function headOf(read: JsonLine): LineHead {
+function firstLineOf(read: JsonLine): FirstLine {
   switch (read.kind) {
     case "blank":
       return { kind: "blank" };
@@ -61,20 +62,19 @@ function headOf(read: JsonLine): LineHead {
 }
 
 // [LAW:one-source-of-truth] The one line→entry loop: every window a fold reads
-// is parsed here, once, whichever fold asked for it. `bytes` is whole lines,
-// each ending in a newline.
+// is parsed here. `bytes` is whole lines, each ending in a newline.
 export function parseLines(bytes: Uint8Array): ParsedLines {
   const entries: ParsedEntry[] = [];
-  // Whole lines end in a newline, so the last piece is the empty rest.
   const pieces = UTF8.decode(bytes).split("\n");
-  const lines = pieces.length - 1;
+  // Whole lines end in a newline, so the last piece is the empty rest.
+  pieces.pop();
   // The first line the folds cannot read, and how many they cannot.
   let first: { readonly index: number; readonly reason: string } | null = null;
   let droppedLines = 0;
-  let head = NO_HEAD;
-  for (let index = 0; index < lines; index++) {
-    const json = jsonLine(pieces[index] as string);
-    if (index === 0) head = headOf(json);
+  let firstLine = NO_LINE;
+  for (const [index, piece] of pieces.entries()) {
+    const json = jsonLine(piece);
+    if (index === 0) firstLine = firstLineOf(json);
     const read = lineReadOf(json);
     switch (read.kind) {
       case "entry":
@@ -92,7 +92,7 @@ export function parseLines(bytes: Uint8Array): ParsedLines {
     first === null
       ? null
       : { lines: droppedLines, firstIndex: first.index, reason: first.reason };
-  return { entries, lines, dropped, head };
+  return { entries, lines: pieces.length, dropped, firstLine };
 }
 
 // A fold's dropped lines once a window is read: the fold's own so far, with
@@ -113,14 +113,14 @@ export function droppedThrough(
     : { ...prior, lines: prior.lines + window.lines };
 }
 
-// The parse worker's wire: a window's bytes in, its parse or the parse's throw
-// out, matched by `id`.
+// The parse worker's wire: a window's bytes in, its parse out, matched by
+// `id`.
 export interface ParseRequest {
   readonly id: number;
-  readonly bytes: Uint8Array;
+  readonly bytes: ArrayBuffer;
 }
 
-export type ParseReply = { readonly id: number } & (
-  | { readonly kind: "parsed"; readonly parsed: ParsedLines }
-  | { readonly kind: "threw"; readonly reason: string }
-);
+export interface ParseReply {
+  readonly id: number;
+  readonly parsed: ParsedLines;
+}

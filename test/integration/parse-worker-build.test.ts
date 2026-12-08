@@ -71,9 +71,9 @@ test("the worker's bundled code parses a window as parseLines does", async () =>
       stopReason: "end_turn",
       content: [{ type: "text", text: "done ✓" }],
     });
-  const bytes = () => new TextEncoder().encode(text);
+  const bytes = () => new TextEncoder().encode(text).buffer;
   expect(await parser.parse(bytes())).toEqual({
     kind: "ok",
-    value: parseLines(bytes()),
+    value: parseLines(new Uint8Array(bytes())),
   });
 });

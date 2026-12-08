@@ -25,7 +25,7 @@ const text =
     stopReason: "end_turn",
     content: [{ type: "text", text: "done ✓" }],
   });
-const bytesOf = (s: string) => new TextEncoder().encode(s);
+const bytesOf = (s: string) => new TextEncoder().encode(s).buffer;
 
 function parserOver(script: string): {
   readonly parser: TranscriptParser;
@@ -44,11 +44,10 @@ function parserOver(script: string): {
 const EXITS_ON_MARK = `
   const { parentPort } = require("node:worker_threads");
   parentPort.on("message", ({ id, bytes }) => {
-    if (bytes[0] === 0x21) process.exit(7);
+    if (new Uint8Array(bytes)[0] === 0x21) process.exit(7);
     parentPort.postMessage({
       id,
-      kind: "parsed",
-      parsed: { entries: [], lines: 0, dropped: null, head: { kind: "none" } },
+      parsed: { entries: [], lines: 0, dropped: null, firstLine: { kind: "none" } },
     });
   });
 `;
@@ -59,7 +58,10 @@ describe("workerParserPort — the transcript parse on a thread of its own", () 
       parseWorkerScript(path.join(REPO, "src", "index.ts")),
     );
     const parsed = await parser.parse(bytesOf(text));
-    expect(parsed).toEqual({ kind: "ok", value: parseLines(bytesOf(text)) });
+    expect(parsed).toEqual({
+      kind: "ok",
+      value: parseLines(new TextEncoder().encode(text)),
+    });
   });
 
   test("a worker that dies fails every parse it held, and the next parse starts another", async () => {
@@ -81,8 +83,43 @@ describe("workerParserPort — the transcript parse on a thread of its own", () 
     const next = await parser.parse(bytesOf("{}\n"));
     expect(next.kind).toBe("ok");
     expect(
-      logged.filter((line) => line.startsWith("info transcript parse worker started")),
+      logged.filter((line) =>
+        line.startsWith("info transcript parse worker started"),
+      ),
     ).toHaveLength(2);
+  });
+
+  test("the worker runs under the heap cap it is given", async () => {
+    // A worker that answers with its own old-generation cap as the line count.
+    const { parser } = parserOver(`
+      const { parentPort, resourceLimits } = require("node:worker_threads");
+      parentPort.on("message", ({ id }) => {
+        parentPort.postMessage({
+          id,
+          parsed: {
+            entries: [],
+            lines: resourceLimits.maxOldGenerationSizeMb,
+            dropped: null,
+            firstLine: { kind: "none" },
+          },
+        });
+      });
+    `);
+    const parsed = await parser.parse(bytesOf("{}\n"));
+    expect(parsed.kind === "ok" && parsed.value.lines).toBe(64);
+  });
+
+  test("a buffer the parser already took fails its next parse instead of throwing", async () => {
+    const { parser } = parserOver(
+      parseWorkerScript(path.join(REPO, "src", "index.ts")),
+    );
+    const bytes = bytesOf(text);
+    expect((await parser.parse(bytes)).kind).toBe("ok");
+    expect(await parser.parse(bytes)).toEqual({
+      kind: "failed",
+      failedAt: "parse",
+      reason: expect.stringMatching(/^transcript parse not posted: /),
+    });
   });
 
   test("a close fails the parses in flight and refuses every later one", async () => {

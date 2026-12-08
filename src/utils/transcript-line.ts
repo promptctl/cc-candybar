@@ -7,6 +7,7 @@ import {
   entryActivity,
   turnText,
   type EntryActivity,
+  type MessageKind,
 } from "./transcript-activity";
 
 interface UsageCounts {
@@ -23,7 +24,9 @@ type MessageType = "user" | "assistant";
 // [LAW:types-are-the-program] Readonly throughout: one window's parse is
 // shared by every fold that reads it, so an entry is never a fold's to change.
 export interface ParsedEntry {
-  readonly timestamp: Date;
+  // Epoch milliseconds: a number, which no fold sharing the entry can change
+  // as it could a Date.
+  readonly timestampMs: number;
   // [LAW:one-source-of-truth] The pruned projection carries every scalar any
   // consumer reads, and nothing else: holding a line's parsed JSON (its
   // content arrays hold whole responses) costs hundreds of MB of heap churn
@@ -48,27 +51,6 @@ export interface ParsedEntry {
   // response whose blocks Claude Code writes as a run of entries.
   readonly requestId?: string;
 }
-
-// What a message is, read from the marks Claude Code writes. An assistant
-// message is Claude's `response`. A user message is one of five:
-// - `prompt`: input Claude answers, a person's or an SDK caller's — the input
-//   Claude Code's own `turnPosition.promptIndex` counts.
-// - `turn`: Claude Code opening another turn of the same prompt (an `origin`
-//   other than human: a task notification, an auto-continuation).
-// - `interrupt`: the marker Claude Code leaves when a person stops a turn.
-// - `tool-result`: a tool's answer echoed back.
-// - `claude-code`: what passes between the person and Claude Code without
-//   reaching Claude as input — what Claude Code writes on its own (`isMeta`: a
-//   skill's expanded body, a command caveat; a compaction summary; a command's
-//   output) and what a person addresses to Claude Code itself (a built-in
-//   command such as `/clear` or `/model`, a `!` shell command).
-export type MessageKind =
-  | "response"
-  | "prompt"
-  | "turn"
-  | "interrupt"
-  | "tool-result"
-  | "claude-code";
 
 // [LAW:one-source-of-truth] Classified once, at the parse site, from the
 // record's type and the marks Claude Code writes — the message count, the
@@ -132,8 +114,8 @@ const CLAUDE_CODE_TEXT =
 
 // The first content block's `type`; the array (full LLM text) is never
 // retained. Text content (a bare string) has no block type.
-function firstBlockType(msg: Record<string, unknown> | undefined): unknown {
-  const content = msg?.content;
+function firstBlockType(msg: Record<string, unknown>): unknown {
+  const content = msg.content;
   return Array.isArray(content) && typeof content[0] === "object" && content[0]
     ? (content[0] as { type?: unknown }).type
     : undefined;
@@ -215,11 +197,9 @@ function entryOf(parsed: Record<string, unknown>): LineRead {
   // out, so either is no timestamp.
   if (parsed.timestamp === undefined || parsed.timestamp === null)
     return dropped("is a message with no timestamp");
-  const timestamp =
-    typeof parsed.timestamp === "string"
-      ? new Date(parsed.timestamp)
-      : undefined;
-  if (timestamp === undefined || Number.isNaN(timestamp.getTime()))
+  const timestampMs =
+    typeof parsed.timestamp === "string" ? Date.parse(parsed.timestamp) : NaN;
+  if (Number.isNaN(timestampMs))
     return dropped("has a timestamp that is not a date");
   const kind = messageKindOf(type, parsed, msg);
   const id = typeof msg.id === "string" ? msg.id : undefined;
@@ -227,7 +207,7 @@ function entryOf(parsed: Record<string, unknown>): LineRead {
   return {
     kind: "entry",
     entry: {
-      timestamp,
+      timestampMs,
       kind,
       message: {
         id,
@@ -271,10 +251,11 @@ export function jsonLine(line: string): JsonLine {
   }
 }
 
-// [LAW:one-source-of-truth] The one reading of a transcript line: every fold
-// and the cache timer's tail scan read a line through here. A projection
+// [LAW:one-source-of-truth] One line read as a fold reads it, for a reader
+// of single lines (the cache timer's tail scan); a window's lines are read
+// through the same two steps (src/utils/transcript-window.ts). A projection
 // that throws is a defect of the daemon's own, not of the line, so it goes
-// up as the fold's fault rather than counting as a line dropped.
+// up as the reader's fault rather than counting as a line dropped.
 export function lineOf(line: string): LineRead {
   return lineReadOf(jsonLine(line));
 }
