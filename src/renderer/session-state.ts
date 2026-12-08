@@ -32,8 +32,8 @@ import {
   picksOf,
   problemsOf,
   readSessionConfig,
-  refusalOf,
   refusedPick,
+  sessionConfigTaking,
   sessionConfigWith,
   settingFieldOf,
   settingPicksOf,
@@ -345,28 +345,18 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     return writes;
   }
 
-  // [LAW:single-enforcer] The text of the session's layer once it holds
-  // `settings` over the ones it has, or a throw that says why it cannot: the
-  // layer did not read, or a pick is no value of its setting.
+  // The text of the session's layer once it holds `settings` over the ones it
+  // has, or a throw that says why it cannot.
   private layerWith(
     session: Session,
     settings: ReadonlyArray<{ key: string; value: string }>,
   ): string | null {
-    if (settings.length === 0) return session.config.text;
-    const refusal = refusalOf(session.config);
-    if (refusal !== null)
-      throw new Error(
-        `this session's config cannot take a setting until it reads: ${refusal}`,
-      );
-    const picks = settingPicksOf([
-      ...picksOf(session.config),
-      ...settings.map(({ key, value }): [string, string] => [key, value]),
-    ]);
-    for (const { key, value } of settings) {
-      const refused = refusedPick(key, value);
-      if (refused !== null) throw new Error(refused);
-    }
-    return sessionConfigWith(session.config, picks);
+    const taken = sessionConfigTaking(
+      session.config,
+      settings.map(({ key, value }): [string, string] => [key, value]),
+    );
+    if ("refused" in taken) throw new Error(taken.refused);
+    return taken.text;
   }
 
   // The session's layer is `text` from here, and the host is owed it.

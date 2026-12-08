@@ -64,17 +64,31 @@ test("cndy schema, run through a global bin link, prints the package's schema", 
   }
 });
 
-// `! cndy web` at a Claude Code prompt, on a machine with no daemon: the
-// session's config file holds the choice for the next draw to read.
+// `! cndy web` at a Claude Code prompt: the session's config file, in the
+// directory its daemon keeps for it, holds the choice for the daemon to hear.
 test("a renderer's name, run in a Claude Code session, writes that session's config file and exits 0", () => {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), "cndy-renderer-"));
   try {
     const session = "5d0c7a8e-2f4b-4a51-9c3e-7b1d2e3f4a5b";
+    const dir = path.join(state, "cc-candybar", "sessions", session);
+    fs.mkdirSync(dir, { recursive: true });
     const r = runAt(ENTRY, ["web"], { XDG_STATE_HOME: state, CLAUDE_CODE_SESSION_ID: session });
     expect(r.stderr).not.toContain("cc-candybar web:");
     expect(r.status).toBe(0);
-    const file = path.join(state, "cc-candybar", "sessions", session, "config.json5");
-    expect(fs.readFileSync(file, "utf8")).toMatch(/renderer: "web"/);
+    expect(fs.readFileSync(path.join(dir, "config.json5"), "utf8")).toMatch(/renderer: "web"/);
+  } finally {
+    fs.rmSync(state, { recursive: true, force: true });
+  }
+});
+
+test("a session with no directory under the shell's state directory exits non-zero and makes none", () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), "cndy-renderer-"));
+  try {
+    const session = "5d0c7a8e-2f4b-4a51-9c3e-7b1d2e3f4a5b";
+    const r = runAt(ENTRY, ["web"], { XDG_STATE_HOME: state, CLAUDE_CODE_SESSION_ID: session });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/XDG_STATE_HOME/);
+    expect(fs.readdirSync(state)).toEqual([]);
   } finally {
     fs.rmSync(state, { recursive: true, force: true });
   }

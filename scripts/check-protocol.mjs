@@ -106,8 +106,8 @@ function nativeNamesNodeLacks() {
   )();
   const node = memberSet(
     TS_ENTRY,
-    /const SUBCOMMANDS: [^=]+= \{[\s\S]*?\n\};/,
-    /^ {2}"?([a-z][a-z-]*)"?: async/gm,
+    /const SUBCOMMANDS = commandTable\(\n {2}\{[\s\S]*?\n {2}\},/,
+    /^ {4}"?([a-z][a-z-]*)"?: async/gm,
   )();
   const debug = memberSet(
     TS_DEBUG_TYPES,

@@ -222,9 +222,10 @@ export const moduleOwnership = {
       ],
       "A daemon is handed its paths: take the value you are given.",
     ),
-    // A command run at a session's prompt finds the sessions' directory as a
-    // daemon spawned from the user's shells does, from XDG_STATE_HOME or the
-    // home directory, and asks the daemon nothing (src/renderer-cli.ts).
+    // A command run at a session's prompt finds the sessions' directory from
+    // its own shell and asks the daemon nothing (src/renderer-cli.ts). It
+    // writes only into a session directory the daemon made, so a shell whose
+    // XDG_STATE_HOME is not the daemon's is refused, never written past.
     named(
       paths,
       ["sessionsDir"],

@@ -18,20 +18,27 @@ import {
 } from "../../src/renderer-cli";
 
 const SESSION = "0b6a3c55-4f43-4a8e-9a43-6a1f0c3d2e11";
-const FILE = `/state/sessions/${SESSION}/config.json5`;
+const DIR = `/state/sessions/${SESSION}`;
+const FILE = `${DIR}/config.json5`;
 
-// The session's layer as a file on a map: every write the command makes, in
-// order, and the file as it stands.
-function layerFile(text: string | null) {
+// The session's directory and layer as files on a map: every write the
+// command makes, in order, and the file as it stands. A session the daemon
+// has drawn has its directory.
+function layerFile(text: string | null, kept = true) {
   const files = new Map<string, string>();
   if (text !== null) files.set(FILE, text);
   const writes: string[] = [];
+  const fileOf = (session: SessionId) =>
+    `/state/sessions/${session}/config.json5`;
   const port: SessionConfigFile = {
-    fileOf: (session: SessionId) => `/state/sessions/${session}/config.json5`,
-    read: (file) => files.get(file) ?? null,
-    write: (file, written) => {
-      writes.push(file);
-      files.set(file, written);
+    dirOf: (session) => `/state/sessions/${session}`,
+    fileOf,
+    kept: () => kept,
+    read: (session) => files.get(fileOf(session)) ?? null,
+    write: (session, written) => {
+      writes.push(fileOf(session));
+      if (written === null) files.delete(fileOf(session));
+      else files.set(fileOf(session), written);
     },
   };
   return { port, writes, text: () => files.get(FILE) ?? null };
@@ -57,6 +64,8 @@ test.each(RENDERER_NAMES)(
     expect(rendererIn(file.text())).toBe(renderer);
     expect(plan.stdout).toContain(RENDERERS[renderer].label);
     expect(plan.stdout).toContain(FILE);
+    // It says what it did, a write, and not that the bar has moved.
+    expect(plan.stdout).toContain("config now picks");
   },
 );
 
@@ -119,4 +128,15 @@ test("a layer that does not parse is left as its author wrote it, and the comman
   expect(plan.stderr).toContain("the renderer was not written");
   expect(file.writes).toEqual([]);
   expect(file.text()).toBe(broken);
+});
+
+test("a session with no directory under this shell's state directory gets none made, and is told why nothing was written", () => {
+  const file = layerFile(null, false);
+  const plan = run("native", file);
+  expect(plan.code).toBe(1);
+  expect(plan.stdout).toBe("");
+  expect(plan.stderr).toContain(DIR);
+  expect(plan.stderr).toContain("XDG_STATE_HOME");
+  expect(plan.stderr).toContain("nothing was written");
+  expect(file.writes).toEqual([]);
 });

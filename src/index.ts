@@ -113,93 +113,111 @@ function showHelpText(host: Host): void {
 // The native client handles its own subcommands before dispatching here.
 // scripts/check-protocol.mjs holds the two sets apart.
 type Subcommand = (args: readonly string[]) => Promise<void>;
-const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
-  install: async (args) => {
-    process.exit(
-      await runInstall(
-        args,
+type Subcommands = Readonly<Record<string, Subcommand>>;
+
+// [LAW:no-silent-failure] The commands of every table as one. A name two
+// tables give is a broken build, refused as it loads, never one command
+// silently standing in for the other.
+function commandTable(...tables: readonly Subcommands[]): Subcommands {
+  const table: Record<string, Subcommand> = {};
+  for (const part of tables)
+    for (const [name, run] of Object.entries(part)) {
+      if (Object.hasOwn(table, name))
+        throw new Error(`two subcommands are named ${JSON.stringify(name)}`);
+      table[name] = run;
+    }
+  return table;
+}
+
+const SUBCOMMANDS = commandTable(
+  {
+    install: async (args) => {
+      process.exit(
+        await runInstall(
+          args,
+          RUNNING_BUNDLE,
+          recordingWorld(),
+          process.platform,
+        ),
+      );
+    },
+    "record-host-bundle": async () => {
+      process.exit(
+        recordingFails(await recordIfInstall(RUNNING_BUNDLE, recordingWorld()))
+          ? 1
+          : 0,
+      );
+    },
+    "install-url-handler": async () => {
+      await runInstallUrlHandler(
         RUNNING_BUNDLE,
-        recordingWorld(),
+        commandWorld(),
         process.platform,
-      ),
-    );
-  },
-  "record-host-bundle": async () => {
-    process.exit(
-      recordingFails(await recordIfInstall(RUNNING_BUNDLE, recordingWorld()))
-        ? 1
-        : 0,
-    );
-  },
-  "install-url-handler": async () => {
-    await runInstallUrlHandler(
-      RUNNING_BUNDLE,
-      commandWorld(),
-      process.platform,
-    );
-    process.exit(0);
-  },
-  "ssh-config": async (args) => {
-    await exitWith(sshConfigPlan(args, await sshConfigFacts(commandWorld())));
-  },
-  "tmux-clicks": async () => {
-    // [LAW:effects-at-boundaries] Quote paths for the shell and escape literal
-    // hashes for tmux's format pass. tmux quotes the live link at click time.
-    const cli = [process.execPath, RUNNING_BUNDLE]
-      .map((path) => shellWord(path.replaceAll("#", "##")))
-      .join(" ");
-    const click = singleQuoted(`${cli} url-handle #{q:mouse_hyperlink}`);
-    process.stdout.write(
-      "bind-key -T root MouseDown1Pane if-shell -F '#{m:cc-candybar://dispatch/*,#{mouse_hyperlink}}' {\n" +
-        `  run-shell -b ${click}\n` +
-        "} { select-pane -t = ; send-keys -M }\n",
-    );
-  },
-  "url-handle": async (args) => {
-    await runUrlHandle(args[0], commandWorld());
-  },
-  // The daemon owns its own lifecycle. What any of its tasks throws shows on
-  // every bar; every other command's world ends on a throw.
-  daemon: async () => {
-    runDaemon(debugged(daemonWorld()));
-  },
-  // A renderer's own process, which its daemon starts and talks to over its
-  // stdio; it ends when its stdin does.
-  renderer: async () => {
-    runRenderer(() => machineReadings.monotonic());
-  },
-  "daemon-stats": async (args) => {
-    await exitWith(await daemonStatsPlan(commandWorld(), args));
-  },
-  record: async (args) => {
-    await exitWith(await recordPlan(commandWorld(), process.cwd(), args));
-  },
-  replay: async (args) => {
-    await exitWith(await replayPlan(args, replayRecording));
-  },
-  // The stream owns its own lifecycle.
-  frames: async () => {
-    await runFrames(process.argv, RUNNING_BUNDLE, commandWorld());
-  },
-  plugin: async (args) => {
-    process.exit(await runPlugin(args, commandWorld()));
-  },
-  schema: async () => {
-    await exitWith(schemaPlan(RUNNING_BUNDLE));
-  },
-  // Runs until the pane closes.
-  "bar-window": async (args) => {
-    process.exit(await runBarWindow(args, RUNNING_BUNDLE, commandWorld()));
-  },
-  "tmux-observer": async (args) => {
-    await runTmuxObserver(commandWorld().launcher, args);
-  },
-  "bar-pane": async (args) => {
-    process.exit(await runBarPane(args, commandWorld()));
+      );
+      process.exit(0);
+    },
+    "ssh-config": async (args) => {
+      await exitWith(sshConfigPlan(args, await sshConfigFacts(commandWorld())));
+    },
+    "tmux-clicks": async () => {
+      // [LAW:effects-at-boundaries] Quote paths for the shell and escape literal
+      // hashes for tmux's format pass. tmux quotes the live link at click time.
+      const cli = [process.execPath, RUNNING_BUNDLE]
+        .map((path) => shellWord(path.replaceAll("#", "##")))
+        .join(" ");
+      const click = singleQuoted(`${cli} url-handle #{q:mouse_hyperlink}`);
+      process.stdout.write(
+        "bind-key -T root MouseDown1Pane if-shell -F '#{m:cc-candybar://dispatch/*,#{mouse_hyperlink}}' {\n" +
+          `  run-shell -b ${click}\n` +
+          "} { select-pane -t = ; send-keys -M }\n",
+      );
+    },
+    "url-handle": async (args) => {
+      await runUrlHandle(args[0], commandWorld());
+    },
+    // The daemon owns its own lifecycle. What any of its tasks throws shows on
+    // every bar; every other command's world ends on a throw.
+    daemon: async () => {
+      runDaemon(debugged(daemonWorld()));
+    },
+    // A renderer's own process, which its daemon starts and talks to over its
+    // stdio; it ends when its stdin does.
+    renderer: async () => {
+      runRenderer(() => machineReadings.monotonic());
+    },
+    "daemon-stats": async (args) => {
+      await exitWith(await daemonStatsPlan(commandWorld(), args));
+    },
+    record: async (args) => {
+      await exitWith(await recordPlan(commandWorld(), process.cwd(), args));
+    },
+    replay: async (args) => {
+      await exitWith(await replayPlan(args, replayRecording));
+    },
+    // The stream owns its own lifecycle.
+    frames: async () => {
+      await runFrames(process.argv, RUNNING_BUNDLE, commandWorld());
+    },
+    plugin: async (args) => {
+      process.exit(await runPlugin(args, commandWorld()));
+    },
+    schema: async () => {
+      await exitWith(schemaPlan(RUNNING_BUNDLE));
+    },
+    // Runs until the pane closes.
+    "bar-window": async (args) => {
+      process.exit(await runBarWindow(args, RUNNING_BUNDLE, commandWorld()));
+    },
+    "tmux-observer": async (args) => {
+      await runTmuxObserver(commandWorld().launcher, args);
+    },
+    "bar-pane": async (args) => {
+      process.exit(await runBarPane(args, commandWorld()));
+    },
   },
   // [LAW:one-source-of-truth] A renderer's name is its command, from the one
   // table of renderers.
-  ...Object.fromEntries(
+  Object.fromEntries(
     RENDERER_NAMES.map((renderer): [string, Subcommand] => [
       renderer,
       async (args) => {
@@ -215,7 +233,7 @@ const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
       },
     ]),
   ),
-  ...Object.fromEntries(
+  Object.fromEntries(
     DEBUG_WHATS.map((what): [string, Subcommand] => [
       what,
       async (args) => {
@@ -223,7 +241,7 @@ const SUBCOMMANDS: Readonly<Record<string, Subcommand>> = {
       },
     ]),
   ),
-};
+);
 
 async function main(): Promise<void> {
   // A process asked which bundle it runs answers that and nothing else, before

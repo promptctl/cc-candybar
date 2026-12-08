@@ -334,6 +334,12 @@ describe("tmux panes follow effective display settings", () => {
     await renderIn(sid);
     await renderIn(other);
     const files = sessionConfigFileOn(hostOf(env));
+    // The command writes only into a directory the daemon made for the
+    // session, which its first draw's context write makes.
+    await eventually(
+      async () => existsSync(path.join(sessionsDir(hostOf(env)), sid)),
+      "the session's directory, made by its first draw",
+    );
     const run = (renderer: Renderer) =>
       rendererPlan(renderer, [], sid, files);
     const heard = (what: string, held: () => boolean) =>
