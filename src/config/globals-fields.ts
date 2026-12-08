@@ -481,7 +481,7 @@ const SPEED_FIELDS = Object.fromEntries(
     enumSetting(
       ANIMATION_SPEED_NAMES,
       "1x",
-      control(`${RENDERERS[renderer].label} speed`, "look", { line: 4 }),
+      control(`${RENDERERS[renderer].label} speed`, "look", { line: 2 }),
     ),
   ]),
   // [LAW:types-are-the-program] exception: `Object.fromEntries` cannot carry a
@@ -529,14 +529,6 @@ export const GLOBAL_FIELDS = {
     control("◐ style", "gear", { previews: ["palette"] }),
     { themeDefault: true },
   ),
-  // The looping EFFECT the whole bar wears (brandon-effects-2gka.d2i): `none`
-  // or a selection of rich-js catalogue loops, or a rule rendering one.
-  effect: selection(
-    "effect",
-    effectOrRuleSpec,
-    { multiple: EFFECT_DOMAIN.global },
-    control("✨ effect", "look", { line: 1 }),
-  ),
   // The powerline cap/separator SHAPE — one of rich-js's bundled joiners.
   endcaps: enumSetting(
     ENDCAPS_SHAPES,
@@ -545,6 +537,14 @@ export const GLOBAL_FIELDS = {
     {
       optionDomain: "endcaps",
     },
+  ),
+  // The looping EFFECT the whole bar wears (brandon-effects-2gka.d2i): `none`
+  // or a selection of rich-js catalogue loops, or a rule rendering one.
+  effect: selection(
+    "effect",
+    effectOrRuleSpec,
+    { multiple: EFFECT_DOMAIN.global },
+    control("✨ effect", "look"),
   ),
   // Which theme role each ROW of the closed bar wears, in order — a named
   // entry of VARIATIONS (src/themes/decor.ts): rows in `secondary`, then
@@ -581,7 +581,7 @@ export const GLOBAL_FIELDS = {
   // Whether a placement that appears mid-session fades in over 20 s
   // (brandon-effects-2gka.631) and one that leaves dissolves out over 30 s
   // (brandon-effects-2gka.3vt). Off: a bloom is a look somebody chooses.
-  transitions: boolSetting(false, control("fade in/out", "look", { line: 2 })),
+  transitions: boolSetting(false, control("fade in/out", "look")),
   // Whether a root row that exceeds the usable width soft-wraps, between
   // cells and through a cell wider than a line (the legacy display.autoWrap).
   // False renders each row as one unbounded line, overflow off-screen.
@@ -610,7 +610,7 @@ export const GLOBAL_FIELDS = {
   renderer: enumSetting(
     RENDERER_NAMES,
     DEFAULT_RENDERER,
-    control(RENDERER_LABEL, "look", { line: 3 }),
+    control(RENDERER_LABEL, "look", { line: 1 }),
     {
       optionDomain: "renderers",
       labelOf: (option) => RENDERERS[option].label,
@@ -631,7 +631,7 @@ export const GLOBAL_FIELDS = {
     WINDOW_PLACEMENTS,
     DEFAULT_WINDOW_PLACEMENT,
     control("window placement", "look", {
-      line: 3,
+      line: 1,
       unavailable: {
         kind: "template",
         template: `{{ if ne .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))} }}needs ${RENDERER_LABEL} set to ${RENDERERS[rendererOf("window")].label}{{ end }}`,

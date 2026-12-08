@@ -14,23 +14,17 @@ import {
 } from "./setting-projections.js";
 import { RENDERERS, RENDERER_SETTING, rendererOf, type Lane } from "./lanes.js";
 
-// The tabs the door opens onto, and the line of the menu each one's trigger
-// leads from: the first line, beside ◁, holds what the menu is most often
-// opened for, and the strip under it the rest. Each line lists its tabs in
-// this order, and every tab is one accordion whichever line it sits on.
-export type TabLine = "first" | "strip";
+// The tabs the door opens onto, in the order its one line leads them. Every
+// tab is one accordion, and the line soft-wraps at the bar's width like any row.
 export const TABS = [
-  { member: "look", label: "🎨 look", line: "first" },
-  { member: "presets", label: "📚 saves & presets", line: "first" },
-  { member: "session", label: "⚡ session", line: "strip" },
-  { member: "config", label: "⚙ config", line: "strip" },
+  { member: "look", label: "🎨 look" },
+  { member: "presets", label: "📚 saves & presets" },
+  { member: "session", label: "⚡ session" },
+  { member: "config", label: "⚙ config" },
 ] as const satisfies ReadonlyArray<{
   readonly member: string;
   readonly label: string;
-  readonly line: TabLine;
 }>;
-export const tabsOnLine = (line: TabLine) =>
-  TABS.filter((tab) => tab.line === line);
 export type TabName = (typeof TABS)[number]["member"];
 // [LAW:types-are-the-program] Total over TABS: the one place the totality
 // `Object.fromEntries` cannot see is asserted.

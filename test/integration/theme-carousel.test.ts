@@ -800,25 +800,17 @@ describe("colour depth is set in the config file, not the menu", () => {
   });
 });
 
-// The preview's rows, as the labels each draws: the lines after the list of
-// presets (the body's first row, under the control's ◀ label ▶), up to the
-// preset actions or the menu's tab strip below the body.
-function previewLabels(rendered: Frame): string[][] {
-  const lines = textOf(rendered).split("\n");
-  const ring = lines.findIndex((l) => l.includes(PRESET_CONTROL));
-  const rows: string[][] = [];
-  for (const line of lines.slice(ring + 2)) {
-    // The preview's rows end where the ring's body goes on to the preset
-    // actions (brandon-save-undo-bwi.o6u), or where the body ends: the
-    // menu's tab strip is the next line.
-    if (
-      line.includes(`${PRESET_DELETE_GLYPH} delete`) ||
-      line.includes("⚡ session")
-    )
-      break;
-    rows.push(line.split(/\s+/).filter((word) => /\w/.test(word)));
-  }
-  return rows;
+// The preview's rows, as the labels each draws: the segment under the list of
+// presets draws one cell per row of the arrangement. Read from the cells a
+// fresh draw gives the preview, so the rows are the preview's own, wherever the
+// menu around it puts them.
+function previewLabels(rt: ReturnType<typeof rig>): string[][] {
+  rt.render();
+  const preview = rt.segments().get("candybar.list.preset.1");
+  if (preview === undefined) throw new Error("no preview drawn");
+  return preview.map((cell) =>
+    cell.plain.split(/\s+/).filter((word) => /\w/.test(word)),
+  );
 }
 
 describe("the preset control's list carries the layout beneath it", () => {
@@ -980,7 +972,7 @@ describe("the preset control's list carries the layout beneath it", () => {
         barRows[line]!.push(blockLabel(name));
       }
       await openPicker(rt, "preset");
-      const labels = previewLabels(rt.render());
+      const labels = previewLabels(rt);
       expect(labels).toEqual(barRows);
       // Each block wears what its segment wears on the closed bar; every
       // segment here authors no `bg:` under this payload's calm values.
@@ -1003,7 +995,7 @@ describe("the preset control's list carries the layout beneath it", () => {
   test("Arrange hides the preset picker and its preview in both views", async () => {
     const rt = rig(`{ root: { h: ['model', { seg: 'model', id: 'model-2' }] } }`);
     await openPicker(rt, "preset");
-    const before = previewLabels(rt.render());
+    const before = previewLabels(rt);
     expect(before.flat().filter((name) => name === "model")).toHaveLength(2);
     rt.sessionState.set(SID, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
     expect(textOf(rt.render())).toContain("model-2");
@@ -1012,7 +1004,7 @@ describe("the preset control's list carries the layout beneath it", () => {
     expect(textOf(rt.render())).toContain("Opus 4.7");
     expect(rt.segments().has("candybar.list.preset.1")).toBe(false);
     rt.sessionState.clear(SID, EDIT_MODE_KEY);
-    expect(previewLabels(rt.render())).toEqual(before);
+    expect(previewLabels(rt)).toEqual(before);
     rt.dispose();
   });
 
@@ -1025,7 +1017,7 @@ describe("the preset control's list carries the layout beneath it", () => {
     for (let i = 0; i < names.length; i++) {
       await rt.click(rt.linkOn("preset", CAROUSEL_NEXT).url);
       seen.push(rt.sessionState.get(SID, "preset")!);
-      rowCounts.push(previewLabels(rt.render()).length);
+      rowCounts.push(previewLabels(rt).length);
     }
     // ▶ steps through the domain in order and wraps back to where it started.
     expect(seen).toEqual([...names.slice(1), names[0]]);

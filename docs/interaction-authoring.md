@@ -1601,25 +1601,22 @@ stays on the bar while the menu is open. Beside it sits the click-mode toggle
 ```
 
 Opening it shows the always-available functionality. The menu opens
-**above** the bar: two lines stacked over the bar's rows, each with the body
-of its open tab below it. The door rises with it — now `✖`, it leads the
-menu's first line and closes the menu, and the bar's row closes up where it
-was. The first line holds the `🎨 look` and `📚 saves & presets` tabs, the
-second the `⚡ session` and `⚙ config` tabs; one tab is open at a time,
-whichever line it sits on, and the open one wears its state colour. Closing
+**above** the bar: one line over the bar's rows, wrapping when the bar is
+too narrow for it, with the body of its open tab below it. The door rises
+with it — now `✖`, it leads the menu's line and closes the menu, and the
+bar's row closes up where it was. The line holds the `🎨 look`,
+`📚 saves & presets`, `⚡ session` and `⚙ config` tabs; one tab is open at a
+time, and the open one wears its state colour. Closing
 the menu closes its tab, so the menu always reopens with none open. Here the
 theme and style are picked in this session and not yet saved, and the
 theme's `⚙` is open:
 
 ```
-✖ ◁ ▾ 🎨 look •   📚 saves & presets   ✎ arrange   💾 save 2 ↶ ⟲
-✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶
+✖ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↶ ⟲
+✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶   ✨ effect   ☐ fade in/out
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
-  ✨ effect
-  ☐ fade in/out
-  ◀ 📺 renderer ▶  (?)  ◀ window placement ▶ needs 📺 renderer set to WebKit window
-  ◀ native statusline speed ▶  ◀ juiced statusline speed ▶  ◀ tmux pane speed ▶  ◀ WebKit window speed ▶
-  ⚡ session   ⚙ config
+  ◀ 📺 renderer ▶ (?)   ◀ window placement ▶ needs 📺 renderer set to WebKit window
+  ◀ native statusline speed ▶   ◀ juiced statusline speed ▶   ◀ tmux pane speed ▶   ◀ WebKit window speed ▶
 polled   host   directory   gitaculous    ← the bar, less the door
 ```
 
@@ -1630,7 +1627,7 @@ carries the `✕` of the innermost disclosure it belongs to, and a picker line
 keeps the picker's own. This is true of every disclosure on the bar (a group
 body, a `(?)` line), not only this menu; no author writes it and no author can
 decline it. The menu opens above the bar and its door rises with it: the menu's
-first line leads with the door itself, wearing `✖`, then `◁ back` (muted while
+line leads with the door itself, wearing `✖`, then `◁ back` (muted while
 there is nothing to go back to), and the bar's row closes up where the door was.
 
 - **`⚡ session`** holds, on one row, **`⎘ id ⎘ resume ↗ proj ↗ log ↗ repo ↗ config`**, the quick actions: copy the session id
@@ -1643,18 +1640,18 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   second row is `/compact /model /clear`, typed into this session's prompt.
 - **Every setting in the menu changes this session only**, at once. While any
   of them differs from your config file, `💾 save N` sits at the end of the
-  menu's first line, counting them; clicking it writes them all to the config file and
+  menu's line, counting them; clicking it writes them all to the config file and
   the part disappears (see "Drafts and `save`" above). Beside it, `↶` and `↷`
   undo and redo every one of those changes, saves included, and `⟲` resets
   every setting to the bundled default — a second click, `⟲ reset all?`,
   confirms. Each part shows only while it has something to do: `⟲` whenever a
   setting holds a draft or your config file holds a value for it.
-- **`🎨 look`** holds, row by row, the theme picker with its `⚙` (style,
+- **`🎨 look`** holds, on its first row, the theme picker with its `⚙` (style,
   variation, shade, and `⤓ default for <theme>` while the look differs from
-  the theme's default) and the endcaps; then the effect; then fade in/out;
-  then `📺 renderer`, how the bar is drawn (`globals.renderer`: `native`,
+  the theme's default), the endcaps, the effect and fade in/out; on its
+  second, `📺 renderer`, how the bar is drawn (`globals.renderer`: `native`,
   `juiced`, `tmux` or `web`), with the window placement beside it, which
-  acts only while the WebKit window is chosen; then each renderer's
+  acts only while the WebKit window is chosen; on its third, each renderer's
   animation speed (`globals.nativeSpeed`, `juicedSpeed`, `tmuxSpeed`,
   `webSpeed`: `1x`, `5x`, `10x` or `20x`; the bundled default draws the
   native statusline at `1x`, which its slow polling draws smoothly, and the

@@ -108,13 +108,11 @@ import {
   SUBMENU_NAMES,
   TABS,
   settingRows,
-  tabsOnLine,
   isSubmenu,
   within,
   type Place,
   type PreviewName,
   type SubmenuName,
-  type TabLine,
   type TabName,
 } from "./menu-places.js";
 import {
@@ -158,8 +156,8 @@ const seg = (name: string): LayoutNode => ({ kind: "segment", name });
 
 // ─── The tabs (brandon-menu-tabs-wnu.qqz) ───────────────────────────────────
 //
-// [LAW:one-type-per-behavior] The door's two lines share one open tab, whose
-// body drops below the line of its trigger. Every
+// [LAW:one-type-per-behavior] The door's tabs share one open tab, whose
+// body drops below the door's line. Every
 // tab is a disclosure trigger on ONE key, which holds the open tab's name, so
 // opening one closes the rest and the open one wears its state colour like any
 // open trigger. The key starts closed, and closing the door returns it there, as
@@ -240,7 +238,7 @@ const DOOR_TOGGLE = `${SETTINGS_ANCHOR}.toggle`;
 const UNDO_ACTION = `${SETTINGS_NS}undo`;
 // [LAW:one-source-of-truth] `◁` restores what the session's last navigating
 // click opened or closed (src/renderer/navigation-history.ts). It leads the
-// menu's first line, right after the risen door, and is always drawn — quiet
+// menu's line, right after the risen door, and is always drawn — quiet
 // and inert while there is nothing to go back to — so nothing after it moves.
 const BACK_ACTION = `${SETTINGS_NS}back`;
 const BACK_STEP = `${BACK_ACTION}.step`;
@@ -665,7 +663,7 @@ const controlParts = (parts: readonly SavePart[]): SegmentDecl => ({
 // door every one, a tab click every one that sits in a tab — so a confirm is
 // only ever made in the view its arming click was made in, however it left
 // view (a body's ✕ only closes), and one that never leaves view (`⟲` on the
-// door's first line) stays armed across tab clicks.
+// door's line) stays armed across tab clicks.
 const CONFIRMS = [
   { step: RESET_ALL, place: "door" },
   { step: COMMANDS, place: "session" },
@@ -838,8 +836,9 @@ const PLACE_BODY: Readonly<Record<Place, PlaceBody>> = {
     ],
     after: [],
   },
-  // The theme with its gear and the endcaps, then what moves — the effect and
-  // its speed — then the rest, each on its own row.
+  // The look of the bar on one row (the theme with its gear, the endcaps, the
+  // effect, fade in/out), then how and where it is drawn, then each renderer's
+  // speed.
   look: { direction: "vertical", content: [], after: [] },
   // The preset, then the cell that saves the bar as a new one.
   presets: { direction: "horizontal", content: [], after: [seg(PRESET_SAVE)] },
@@ -911,33 +910,27 @@ function expandAnchor(node: AnchoredRoot | LayoutNode): LayoutNode {
   return expandContainer(node);
 }
 
-// The tabs whose triggers lead from `line`, each with its body dropped below
-// that line.
-const tabsOn = (line: TabLine): LayoutNode[] =>
-  tabsOnLine(line).map(({ member }) =>
-    disclosureNode(tabSeg(member), tabRef(member), placeBody(member), "drop"),
-  );
-
-// Two lines stacked over the bar, each with its open tab's body below it. The
-// first line holds `◁ back`, the tabs the menu is most often opened for,
-// arranging the bar, and the save cell whenever it has something to do. The
-// second is the tab strip.
+// One line over the bar: `◁ back`, every tab with its body dropped below the
+// line, arranging the bar, and the save cell whenever it has something to do.
+// The save cell comes and goes, so it sits last and moves nothing. The line
+// soft-wraps at the bar's width like any row, and an open tab's body drops
+// below the whole line, wrapped or not.
 function doorBody(): ContainerNode {
   return {
     kind: "container",
-    direction: "vertical",
+    direction: "horizontal",
     children: [
-      {
-        kind: "container",
-        direction: "horizontal",
-        children: [
-          seg(BACK_SEG),
-          ...tabsOn("first"),
-          seg(EDIT_SEG),
-          seg(SAVE_SEG),
-        ],
-      },
-      { kind: "container", direction: "horizontal", children: tabsOn("strip") },
+      seg(BACK_SEG),
+      ...TABS.map(({ member }) =>
+        disclosureNode(
+          tabSeg(member),
+          tabRef(member),
+          placeBody(member),
+          "drop",
+        ),
+      ),
+      seg(EDIT_SEG),
+      seg(SAVE_SEG),
     ],
   };
 }

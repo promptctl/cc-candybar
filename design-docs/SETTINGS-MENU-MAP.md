@@ -6,19 +6,18 @@ The settings menu's structure, for brandon-menu-ia-q30.1ws. Quotes are Brandon's
 
 The menu opens above the bar and leaves the bar as it was: "Opening the candy menu (the top level menu) should show the menus ABOVE the existing bar rather than replacing it."
 
-The door opens two lines above the bar. Each tab opens its body directly below its own line. Both lines share one accordion, so selecting a second tab closes the first one and its nested pickers.
+The door opens one line above the bar, which wraps when the bar is too narrow for it. A tab opens its body directly below that line. The tabs share one accordion, so selecting a second tab closes the first one and its nested pickers.
 
 ```
-✖  ◁  🎨 look  📚 saves & presets  ✎ arrange
-   ⚡ session  ⚙ config
+✖  ◁  🎨 look  📚 saves & presets  ⚡ session  ⚙ config  ✎ arrange
 host  directory  gitaculous
 ```
 
-The save cell follows arrange. It shows `💾 save` and a count for pending drafts, undo and redo for available history, and `⟲` when resetting would change a draft or a saved setting. A fresh session with customized settings can show `⟲` alone.
+The save cell follows arrange, last, so its coming and going moves nothing. It shows `💾 save` and a count for pending drafts, undo and redo for available history, and `⟲` when resetting would change a draft or a saved setting. A fresh session with customized settings can show `⟲` alone.
 
 | Tab | Controls in display order |
 |---|---|
-| 🎨 look | Theme picker, theme gear and endcaps on the first row. Effect and animation speed on the second row. Fade in/out on the third row. 📺 renderer on the fourth row: its list names native statusline, juiced statusline, tmux pane and WebKit window, each with what it is, and a choice the session cannot use yet says what it needs instead of taking a click. The renderer has its own help and shows its lane's feed activity; its ◀ ▶ step over the choices the session can use. Window placement sits beside it, and while WebKit window is not chosen its arrows and list take no click and it says that is what it needs. The gear expands below the first row with style, variation and shade. |
+| 🎨 look | Theme picker, theme gear, endcaps, effect and fade in/out on the first row, which wraps when the bar is too narrow. 📺 renderer on the second row: its list names native statusline, juiced statusline, tmux pane and WebKit window, each with what it is, and a choice the session cannot use yet says what it needs instead of taking a click. The renderer has its own help and shows its lane's feed activity; its ◀ ▶ step over the choices the session can use. Window placement sits beside it, and while WebKit window is not chosen its arrows and list take no click and it says that is what it needs. Each renderer's animation speed, named for its renderer, sits on the third row. The gear expands below the first row with style, variation and shade. |
 | 📚 saves & presets | Preset picker and `+ preset`. The picker previews the selected layout and offers delete for a user-created preset. |
 | ⚡ session | Session ID and resume links, project, log, repository and config links where available, followed by the commands typed into Claude Code (/compact, /model, /clear) and the auto-compact window's − + ↺. Outside tmux those take no click and say they need a tmux pane. |
 | ⚙ config | Wrap, padding and menu timeout. |
@@ -72,10 +71,10 @@ The theme label opens the swatch row with previous, random, next and page contro
 Select `none` to switch them all off.
 
 ```
-🎨 theme ▀▀▀  ⚙  ◀ ✦ endcaps ▶
+🎨 theme ▀▀▀  ⚙  ◀ ✦ endcaps ▶  ✨ effect  ☐ fade in/out
    ◀ ◐ style ▀▀▀ ▶  ◀ 🎼 variation ▶  ◀ 🔆 shade ▶
-✨ effect  ◀ speed ▶
-☐ fade in/out
+📺 renderer  ◀ window placement ▶
+◀ native statusline speed ▶  ◀ juiced statusline speed ▶  ◀ tmux pane speed ▶  ◀ WebKit window speed ▶
 ```
 
 ## Renames

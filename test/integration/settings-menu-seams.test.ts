@@ -53,9 +53,10 @@ function menuSeams(
     for (const tab of tabs) {
       bar.pick(`${SETTINGS_NS}tab`, tab);
       const { lines: rows } = render();
-      // The menu opens ABOVE the bar: its rows are the ones over the bar's.
+      // The menu opens ABOVE the bar: its rows are the ones over the bar's,
+      // the door's line and at least one row of the open tab's body.
       const menu = rows.slice(0, rows.length - barRows);
-      expect(menu.length).toBeGreaterThan(2);
+      expect(menu.length).toBeGreaterThan(1);
       for (const row of menu) arrows += row.split(POWERLINE.glyph).length - 1;
       for (const row of rows)
         if (row.includes(DIVIDER))

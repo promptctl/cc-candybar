@@ -11,9 +11,8 @@ describe("HELP_TEXT", () => {
   // again here — a renamed anchor must break this loudly.
   test("points at the settings menu, with the glyph the bar actually renders", () => {
     expect(HELP_TEXT).toMatch(
-      /first line holds ◁ back, the tabs\s+🎨 look, 📚 saves & presets,/,
+      /one line holds ◁ back, the tabs\s+🎨 look, 📚 saves & presets, ⚡ session, ⚙ config,/,
     );
-    expect(HELP_TEXT).toMatch(/the tabs ⚡ session, ⚙ config;/);
     expect(HELP_TEXT).toContain(DOOR_GLYPH);
     expect(HELP_TEXT).toMatch(/💾 save/);
   });
