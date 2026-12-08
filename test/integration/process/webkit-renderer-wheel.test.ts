@@ -115,7 +115,7 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
       await eventually(
         async () =>
           (await show(
-            `const el=Array.from(document.querySelectorAll('[role=button]')).find(e=>e.textContent.trim()===${JSON.stringify(text)});if(!el)return false;el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
+            `const el=opener.wheelButton(document,${JSON.stringify(text)});if(!el)return false;el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
           )) === true,
         () => "clickable " + text,
       );
@@ -382,7 +382,7 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
     await eventually(
       async () =>
         (await show(`
-      const next=[...document.querySelectorAll('[role=button]')].find(el=>el.textContent.trim()==="☐ sparkle");
+      const next=opener.wheelButton(document,"☐ sparkle");
       if(!next)return false;
       next.dispatchEvent(new PointerEvent("pointerup",{bubbles:true,button:0}));
       next.dispatchEvent(new MouseEvent("click",{bubbles:true,button:0})); return true;`)) ===
@@ -397,7 +397,7 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
       await eventually(
         async () =>
           (await show(
-            `return [...document.querySelectorAll('[role=button]')].some(el=>el.textContent.trim()===${JSON.stringify(selected)})`,
+            `return Boolean(opener.wheelButton(document,${JSON.stringify(selected)}))`,
           )) === true,
         () => "accepted " + selected,
       );

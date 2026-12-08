@@ -81,3 +81,19 @@ window.receiveWindow = (message) => {
   }
   return pageInput(message);
 };
+
+// A single clickable label can cross many differently colored rich runs.
+// Locate the visible label in its row and press the run under its middle.
+window.wheelButton = (doc, label) => {
+  for (const row of doc.querySelectorAll("main .row")) {
+    const start = row.textContent.indexOf(label);
+    if (start < 0) continue;
+    const at = start + Math.floor(label.length / 2);
+    let end = 0;
+    for (const run of row.children) {
+      end += run.textContent.length;
+      if (end > at) return run.matches('[role="button"]') ? run : null;
+    }
+  }
+  return null;
+};
