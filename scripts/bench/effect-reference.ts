@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Oklch } from "@promptctl/rich-js";
+import { WINDOW_GESTURES } from "../../src/bar-window/page-engine";
+import { DEFAULT_CLICK_MODE } from "../../src/config/click-mode";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/door";
 import { MOVING_FPS } from "../../src/config/lanes";
@@ -13,6 +15,7 @@ import { registerDslConfig, type SceneSample } from "../../src/dsl/render";
 import { NOTHING_READ } from "../../src/dsl/view-source";
 import { SessionEffects } from "../../src/render/effect";
 import { cellWidth } from "../../src/render/picker";
+import { pointerFacts } from "../../src/render/pointer-facts";
 import { parseSessionPicks } from "../../src/renderer-interface/stored-state";
 import { SessionState } from "../../src/renderer/session-state";
 import {
@@ -64,9 +67,11 @@ const { values } = parseArgs({
     width: { type: "string", default: "146" },
     frames: { type: "string", default: "120" },
     searches: { type: "boolean", default: false },
+    verify: { type: "boolean", default: false },
   },
 });
-const { menu, loops, mode, depth, searches } = values;
+const { menu, loops, mode, depth, searches, verify } = values;
+if (verify && searches) throw Error("Run --verify and --searches separately");
 const width = Number(values.width),
   frames = Number(values.frames);
 if (
@@ -118,7 +123,15 @@ const draw = bindSample(
   compiled,
   store,
   registry,
-  { ...payload, drawing: { by: "feed", fps: MOVING_FPS, surface: "window" } },
+  {
+    ...payload,
+    drawing: { by: "feed", fps: MOVING_FPS, surface: "window" },
+    ...pointerFacts(
+      { gestures: WINDOW_GESTURES, hover: null },
+      DEFAULT_CLICK_MODE,
+      null,
+    ),
+  },
   {
     endcaps: "powerline",
     colorCompatibility: depth,
@@ -157,7 +170,7 @@ if (searches)
   Oklch.bracketLuminance = function trace(color, luminance, shift = 0) {
     const stack = new Error().stack
       ?.split("\n")
-      .filter((line) => line.includes(distributionPath));
+      .filter((line) => line.includes(distributionRoot.href));
     const caller =
       stack
         ?.slice(0, 2)
@@ -173,7 +186,7 @@ if (searches)
 
 try {
   let scene: SceneSample | undefined;
-  const answer = createHash("sha256");
+  const answer = verify ? createHash("sha256") : undefined;
   const observed: number[] = [];
   const warmup = 15;
   let firstAdvancePath: "sample" | "draw" | undefined;
@@ -204,7 +217,7 @@ try {
     if (!warming) costs[kind].push(elapsed);
     // Compare all rows, including styled glyphs, links and cell attributes,
     // at identical instants on both releases and both draw paths.
-    answer.update(JSON.stringify(result.rows)).update("\n");
+    answer?.update(JSON.stringify(result.rows)).update("\n");
     if (index === 0) {
       for (const row of result.rows)
         observed.push(cellWidth(row.runs.map((run) => run.text).join("")));
@@ -239,8 +252,11 @@ try {
         frames,
         warmup,
         firstRowWidths: observed,
-        rowsSha256: answer.digest("hex"),
-        ...(searches ? { byCaller } : { milliseconds: distribution }),
+        ...(answer
+          ? { rowsSha256: answer.digest("hex") }
+          : searches
+            ? { byCaller }
+            : { milliseconds: distribution }),
       },
       null,
       2,

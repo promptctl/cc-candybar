@@ -1,5 +1,8 @@
-import type { Pointer } from "../click/gesture.js";
+import { ALL_GESTURES, HOVER, type Pointer } from "../click/gesture.js";
 import type { PanelEvent, PanelFrame } from "./panel-protocol.js";
+
+// [LAW:one-source-of-truth] The window can deliver every button chord and hover.
+export const WINDOW_GESTURES: Pointer["gestures"] = [...ALL_GESTURES, HOVER];
 
 // This is the browser-visible API of the closed renderer asset. The page
 // supplies clock and IO, and borrows rows derived from its owner's live heap.
