@@ -126,20 +126,13 @@ const config = parseAndValidate(
 const state = new SessionState();
 const store = new VariableStore(systemTimekeeper);
 const registry = new SourceRegistry(store, SAMPLE_REGION, "", state);
-const warmup = 15;
-// Keep activation and its first advance contiguous. The steady measurements
-// take short 120 Hz bursts across active phases of the long-running loops.
-const steady = { firstSecond: 3, burstFrames: 15, burstIntervalSeconds: 2 };
-const instant = (i: number) => {
-  const step = i - warmup - 1;
-  const seconds =
-    step < 0
-      ? i / 120
-      : steady.firstSecond +
-        Math.floor(step / steady.burstFrames) * steady.burstIntervalSeconds +
-        (step % steady.burstFrames) / 120;
-  return instantOf(new Date(1800000000000 + Math.round(seconds * 1000)));
-};
+// Feed every display tick to the renderer. Neighboring palette bins and held
+// rows depend on the preceding sample, including during the settling period.
+const hz = 120;
+const warmup = 3 * hz;
+const epochMs = 1800000000000;
+const instant = (index: number) =>
+  instantOf(new Date(epochMs + Math.round((index * 1000) / hz)));
 const payload = samplePayload(config, globalsFor(config), null, instant(0));
 const look = parseSessionPicks({
   [SETTINGS_ANCHOR]: SETTINGS_OPEN,
@@ -187,20 +180,20 @@ const draw = bindSample(
 // Collect caller and exact input counts only in a separate diagnostic process.
 // [LAW:verifiable-goals] Capturing stacks or hashing rows inside the timing
 // would make the measurement a cost of the observer.
-type Kind = "firstDraw" | "firstAdvance" | "warmDraw" | "sample" | "refit";
+type Kind = "firstDraw" | "warmDraw" | "sample" | "refit";
 const costs: Record<Kind, number[]> = {
   firstDraw: [],
-  firstAdvance: [],
   warmDraw: [],
   sample: [],
   refit: [],
 };
 const calls = new Map<string, Map<string, number>>();
 let kind: Kind = "firstDraw";
-let warming = false;
+let traceFrame = true;
 const original = Oklch.bracketLuminance;
 if (searches)
   Oklch.bracketLuminance = function trace(color, luminance, shift = 0) {
+    if (!traceFrame) return original.call(this, color, luminance, shift);
     const stack = new Error().stack
       ?.split("\n")
       .filter((line) => line.includes(distributionRoot.href));
@@ -209,7 +202,7 @@ if (searches)
         ?.slice(0, 2)
         .map((line) => line.trim().replace(/^.*\/dist\//, ""))
         .join(" <- ") || "unresolved";
-    const key = (warming ? "preheat " : "") + kind + " " + caller;
+    const key = kind + " " + caller;
     let frequencies = calls.get(key);
     if (!frequencies) calls.set(key, (frequencies = new Map()));
     const input = JSON.stringify([color.hex, color.alpha, luminance, shift]);
@@ -220,13 +213,18 @@ if (searches)
 try {
   let scene: SceneSample | undefined;
   const answer = verify ? createHash("sha256") : undefined;
+  const steadyAnswer = verify ? createHash("sha256") : undefined;
   const observed: number[] = [];
-  let firstAdvancePath: "sample" | "draw" | undefined;
+  let due = Infinity;
+  type EarlyFrame = { index: number; path: "sample" | "draw"; ms: number };
+  let firstTick: EarlyFrame | null = null;
+  let firstDue: EarlyFrame | null = null;
   for (let index = 0; index < frames + warmup + 1; index++) {
     const at = instant(index);
-    warming = index > 1 && index <= warmup;
+    const isDue = index > 0 && !firstDue && at >= due;
+    traceFrame = index === 0 || index > warmup;
     const started = performance.now();
-    kind = index === 1 ? "firstAdvance" : "sample";
+    kind = "sample";
     const sampled = scene?.(at);
     let result;
     let fitted;
@@ -234,7 +232,7 @@ try {
       result = sampled;
     } else {
       if (index === 0) kind = "firstDraw";
-      else if (index !== 1) kind = mode === "full" ? "warmDraw" : "refit";
+      else kind = mode === "full" ? "warmDraw" : "refit";
       const drawn = draw(at);
       fitted = drawn;
       result = drawn.frame;
@@ -246,14 +244,39 @@ try {
         `Incomplete frame ${index}: ${JSON.stringify({ warnings: fitted.warnings, pending: fitted.frame.pending })}`,
       );
     }
-    if (index === 1) firstAdvancePath = sampled ? "sample" : "draw";
-    if (!warming) costs[kind].push(elapsed);
+    if (index === 1 || isDue) {
+      const early: EarlyFrame = {
+        index,
+        path: sampled ? "sample" : "draw",
+        ms: elapsed,
+      };
+      if (index === 1) firstTick = early;
+      if (isDue) firstDue = early;
+    }
+    if (index === 0 || index > warmup) costs[kind].push(elapsed);
     // Compare all rows, including styled glyphs, links and cell attributes,
     // at identical instants on both releases and both draw paths.
-    answer?.update(JSON.stringify(result.rows)).update("\n");
+    if (answer) {
+      const rows = JSON.stringify(result.rows) + "\n";
+      answer.update(rows);
+      if (index > warmup) steadyAnswer?.update(rows);
+    }
     if (index === 0) {
+      due = result.nextChange;
       for (const row of result.rows)
         observed.push(cellWidth(row.runs.map((run) => run.text).join("")));
+      if (
+        textLength !== undefined &&
+        (observed.length !== 1 ||
+          !result.rows[0]?.runs
+            .map((run) => run.text)
+            .join("")
+            .includes("x".repeat(textLength)))
+      ) {
+        throw Error(
+          "The text-length control must fit its whole segment and chrome on one row",
+        );
+      }
     }
   }
   const distribution = Object.fromEntries(
@@ -277,7 +300,7 @@ try {
         mobxNodeEnv: process.env.NODE_ENV,
         richJs,
         surface: "window",
-        firstAdvancePath,
+        initialDueMs: Number.isFinite(due) ? (due - instant(0)) * 1000 : null,
         mode,
         menu,
         width,
@@ -286,13 +309,16 @@ try {
         loops: effect.name,
         frames,
         warmup,
-        steady,
+        hz,
         firstRowWidths: observed,
         ...(answer
-          ? { rowsSha256: answer.digest("hex") }
+          ? {
+              rowsSha256: answer.digest("hex"),
+              steadyRowsSha256: steadyAnswer!.digest("hex"),
+            }
           : searches
             ? { byCaller }
-            : { milliseconds: distribution }),
+            : { milliseconds: distribution, firstTick, firstDue }),
       },
       null,
       2,
