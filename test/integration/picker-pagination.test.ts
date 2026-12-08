@@ -97,7 +97,7 @@ describe("brandon-menu-abg — paged menu fits every page within term.cols", () 
         style: new Style({ bgcolor: "#445566", color: "#ffffff" }),
       });
       const out = plainOf(
-        drawStripCells([cell], {
+        drawStripCells([cell], [], {
           endcaps: style,
           colorCompatibility: "truecolor",
           wrap: true,

@@ -12,7 +12,13 @@ import {
   type SeamForm,
   type Renderable,
 } from "@promptctl/rich-js";
-import type { ColorCompatibility, Endcaps } from "../themes/policy.js";
+import {
+  seamEndcaps,
+  FOLLOW_BAR,
+  type ColorCompatibility,
+  type Endcaps,
+  type SeamShape,
+} from "../themes/policy.js";
 import { RENDER_THEME } from "./rich-theme.js";
 import { STILL, type RowMotion } from "./effect.js";
 import { encodeAnsi, plainOf, runLines, type Run } from "./frame.js";
@@ -168,6 +174,40 @@ function pickJoiner(endcaps: Endcaps, separator?: string): Separator {
 
 type StripShape = Pick<BuildLineOptions, "endcaps" | "separator">;
 
+// [LAW:one-type-per-behavior] One row's joiner: each seam drawn in its own
+// shape (`seams`, one per pair of neighbours, in order) and the row's two ends
+// in the bar's. rich-js names every join by its place among the items
+// (`JoinContext.index`: the seam before item k is index k, a row's ends 0
+// and the item count), and a line the row wraps at draws that seam's caps,
+// so both halves of a broken seam keep its shape.
+function rowJoiner(
+  count: number,
+  seams: readonly SeamShape[],
+  options: StripShape,
+): Separator {
+  // [LAW:no-silent-failure] A seam list that is not one per neighbouring
+  // pair would draw some seam in another pair's shape.
+  if (seams.length !== Math.max(0, count - 1)) {
+    throw new Error(
+      `a row of ${count} cells has ${count - 1} seams, was given ${seams.length}`,
+    );
+  }
+  const shapes: readonly SeamShape[] = [FOLLOW_BAR, ...seams, FOLLOW_BAR];
+  const joiners = shapes.map((shape) =>
+    pickJoiner(seamEndcaps(shape, options.endcaps), options.separator),
+  );
+  return {
+    join: (left, right, context) =>
+      joiners[context.index]!.join(left, right, context),
+  };
+}
+
+// Every seam of a row of `cells` in the bar's shape: a row no placement keeps
+// a seam on.
+export function barSeams(cells: readonly unknown[]): readonly SeamShape[] {
+  return cells.slice(1).map(() => FOLLOW_BAR);
+}
+
 // [LAW:single-enforcer] Strip geometry has one owner — this module builds every
 // joiner (pickJoiner), so it alone measures what a styled row costs beyond its
 // content. Both costs below are MEASURED through the joiner that will draw the
@@ -268,18 +308,20 @@ export function lineWidth(
  */
 export function drawStripCells(
   cells: readonly RichText[],
+  seams: readonly SeamShape[],
   options: BuildLineOptions,
   motion: RowMotion = STILL,
 ): DrawnRow {
-  return drawPreparedStrip(prepareStrip(cells, options), options, motion);
+  return drawPreparedStrip(prepareStrip(cells, seams, options), options, motion);
 }
 
 export function prepareStrip(
   cells: readonly RichText[],
+  seams: readonly SeamShape[],
   options: BuildLineOptions,
 ): Renderable | null {
   if (cells.length === 0) return null;
-  const joiner = pickJoiner(options.endcaps, options.separator);
+  const joiner = rowJoiner(cells.length, seams, options);
   return Number.isFinite(lineWidth(options))
     ? new FlexStrip([...cells], { separator: joiner })
     : new Strip([...cells], joiner);
@@ -318,7 +360,7 @@ export function renderStripCells(
   options: BuildLineOptions,
 ): string {
   return encodeAnsi(
-    drawStripCells(cells, options).lines,
+    drawStripCells(cells, barSeams(cells), options).lines,
     options.colorCompatibility,
   );
 }

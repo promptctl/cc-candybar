@@ -858,7 +858,7 @@ The segment's `when`, `bg:` and `fg:` read the same `.settings` as its
 template. No variable may be named `settings` or `settings.<x>` — inside a
 segment that name is the placement's.
 
-Every placement also has two settings its segment never declares. `theme` is
+Every placement also has four settings its segment never declares. `theme` is
 the palette that placement renders in. It is `"bar"` (the bar's own theme,
 style included) or an installed theme name, which pins that placement to that
 theme whatever the bar's theme and style are. A segment's `palette:` is the
@@ -873,8 +873,23 @@ placement's effect menu, `bar` marks inheritance and the checked loops, each
 numbered by the order it paints in, show what the cell currently wears.
 Toggling one of those loops gives the placement its own selection. The
 loops it keeps continue from the same point in their animation. Select
-`bar` again to rejoin the global animation at its current phase. A template
-can read these settings as `.settings.theme` and `.settings.effect`.
+`bar` again to rejoin the global animation at its current phase. `variation`
+and `shade` default to `"bar"` and follow `globals.variation` and
+`globals.shade`. Set either to one of the bar's own names (`variation: "duo"`,
+`shade: "muted"`) and that placement's cells are coloured exactly as they
+would be if the whole bar used that value, while every other cell keeps the
+bar's. A template can read these settings as `.settings.theme`,
+`.settings.effect`, `.settings.variation` and `.settings.shade`.
+
+A placement's `seams` set the shape of the seam it leads, keyed by its right
+neighbour's placement id: `seams: { clock: "flame" }` draws the seam between
+this placement and `clock` as `flame`, whatever `globals.endcaps` is. A seam
+is the pair it joins, not a position in the row. If a segment between the two
+shows, that seam is gone and the segment's own two seams follow the bar. When
+it hides again, the pair is back side by side and wears its shape again. An
+entry naming a placement that is not beside this one draws nothing, and is not
+an error. `"bar"` follows `globals.endcaps`, which is also what a seam with no
+entry wears. The row's two ends always wear the bar's endcaps.
 
 ```json5 check:pass
 {
@@ -883,13 +898,19 @@ can read these settings as `.settings.theme` and `.settings.effect`.
   },
   root: { h: [
     "modelTag",
-    { seg: "modelTag", id: "barTag", settings: { theme: "bar", effect: "wheel+pulse" } },
+    {
+      seg: "modelTag",
+      id: "barTag",
+      settings: { theme: "bar", effect: "wheel+pulse" },
+      seams: { duoTag: "flame" },
+    },
+    { seg: "modelTag", id: "duoTag", settings: { variation: "duo", shade: "muted" } },
   ] },
 }
 ```
 
 A setting is also changeable from the bar. In edit mode every placement
-carries a `🔧` after its name (every placement has `theme` and `effect`); clicking it
+carries a `🔧` after its name (every placement has `theme`, `effect`, `variation` and `shade`); clicking it
 configures that one placement: the `+`/`-` chrome goes away and one control
 per setting hangs below the cell, one row each (a toggle for `"bool"`, a `◀ label ▶` control over a list for a word
 list, a `◀ ▶` stepper for `{ min, max }`, a list of loop toggles for `effect`, and for `theme` the theme picker,
@@ -1825,7 +1846,7 @@ placement "modelTag" of segment "modelTag" sets "length" to "tiny", but it must 
 ```
 
 ```error
-Template reads ".settings.icon", but segment "modelTag" has no setting "icon" (it has: theme, effect)
+Template reads ".settings.icon", but segment "modelTag" has no setting "icon" (it has: theme, effect, variation, shade)
 ```
 
 ### A segment declaring `theme`

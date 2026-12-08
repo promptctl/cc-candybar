@@ -99,6 +99,7 @@ test("named style overlays keep the original safe href and a held placement carr
       id: "menu",
       effect: "none",
       ground: ColorSpec.parse("#000000").getTruecolor(),
+      seams: {},
     },
   });
   expect(runs([held.text])).toEqual([{ text: CLOSE }]);

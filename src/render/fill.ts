@@ -40,23 +40,46 @@ import {
 } from "./strip.js";
 import { linkFromStyle } from "./link-style.js";
 import { plainOf } from "./frame.js";
-import type { RowItem } from "./effect.js";
+import {
+  rowSeams,
+  seamBetween,
+  type CellPlacement,
+  type RowItem,
+} from "./effect.js";
+import { seamEndcaps, type SeamShape } from "../themes/policy.js";
 
-// The cells an item joining `before` finds taken on its line. Measured through
-// the draw that will write them, as a fill's leftover is. An unpainted line draws
-// no caps to take back, so this reads two short of it, and a piece that doesn't
-// fit there takes the next line as any strip item does.
+// The joiner shape `shape` draws in on a row drawn with `options`.
+const shapedAs = (
+  options: BuildLineOptions,
+  shape: SeamShape,
+): BuildLineOptions => ({
+  ...options,
+  endcaps: seamEndcaps(shape, options.endcaps),
+});
+
+// The cells `item` joining `before` finds taken on its line. Measured through
+// the draw that will write them, as a fill's leftover is, and the seam it joins
+// at in that seam's own shape. An unpainted line draws no caps to take back, so
+// this reads two short of it, and a piece that doesn't fit there takes the next
+// line as any strip item does.
 function takenOnLine(
   before: readonly RowItem[],
+  item: RowItem,
   options: BuildLineOptions,
 ): number {
-  if (before.length === 0) return 0;
+  const left = before.at(-1);
+  if (left === undefined) return 0;
   const { lines } = drawStripCells(
     before.map(({ owner }) => owner),
+    rowSeams(before),
     options,
   );
   const last = cellLen(plainOf(lines[lines.length - 1]!));
-  return Math.max(0, last - stripChromeCols(options) + stripSeamCols(options));
+  const joining = shapedAs(
+    options,
+    seamBetween(left.placement, item.placement),
+  );
+  return Math.max(0, last - stripChromeCols(options) + stripSeamCols(joining));
 }
 
 // Whether a cell stands as it is. One that clears a line does, however it is
@@ -68,7 +91,10 @@ function fits(
   options: BuildLineOptions,
 ): boolean {
   if (cell.cellLength <= line) return true;
-  const { lines } = drawStripCells([cell], { ...options, width: Infinity });
+  const { lines } = drawStripCells([cell], [], {
+    ...options,
+    width: Infinity,
+  });
   return cellLen(plainOf(lines.flat())) <= options.width;
 }
 
@@ -82,12 +108,16 @@ function dividedToLine(
   options: BuildLineOptions,
 ): readonly RowItem[] {
   if (fits(item.owner, line, options)) return [item];
-  let text = item.owner.expandTabs();
+  const text = item.owner.expandTabs();
   const indent =
-    text.plain.trim() === "" ? 0 : Math.min(takenOnLine(before, options), line);
-  if (indent > 0) text = text.padLeft(1).padLeft(indent - 1, "x");
-  text = text.withFormat({ noWrap: false, overflow: "fold" });
-  const pieces = text.wrap({ maxWidth: line });
+    text.plain.trim() === ""
+      ? 0
+      : Math.min(takenOnLine(before, item, options), line);
+  const divided = (indent > 0
+    ? text.padLeft(1).padLeft(indent - 1, "x")
+    : text
+  ).withFormat({ noWrap: false, overflow: "fold" });
+  const pieces = divided.wrap({ maxWidth: line });
   return pieces.flatMap((wrapped, i) => {
     const piece = i === 0 && indent > 0 ? wrapped.slice(indent) : wrapped;
     if (pieces.length > 1 && piece.plain.trim() === "") return [];
@@ -137,7 +167,9 @@ function placeholderPieces(
  * a value under which no item divides.
  *
  * `stripChromeCols` is a painted cell's caps, the most a cell costs, so a piece
- * fits however it is painted. An unpainted cell that does divide wraps two
+ * fits however it is painted — the widest caps of every shape the row can end
+ * a line in: the bar's, and each of its seams', since a line it wraps at draws
+ * that seam's caps. An unpainted cell that does divide wraps two
  * columns early and its pieces can share a line with no seam between them, so
  * a piece cropped of its word gap can touch the next.
  */
@@ -148,9 +180,14 @@ export function fitRow(
   sizes?: Map<LaidCell, RichText>,
   origins?: number[],
 ): readonly RowItem[] {
+  const caps = Math.max(
+    ...[...rowSeams(row), options.endcaps].map((shape) =>
+      stripChromeCols(shapedAs(options, shape)),
+    ),
+  );
   const line = Math.max(
     WIDEST_GLYPH_COLS,
-    lineWidth(options) - stripChromeCols(options) - options.padding,
+    lineWidth(options) - caps - options.padding,
   );
   const fitted: RowItem[] = [];
   filled(row, options, sizes).forEach((item, i) => {
@@ -214,7 +251,11 @@ function filled(
   // measurement would have caught: FlexStrip FOLDS THE LINE at a zero-width cell,
   // so the probe row wrapped and reported the width of its first fragment (4
   // columns instead of 9), and every fill came out five columns too wide.
-  const natural = drawStripCells(row.map(stripItem), options).lines;
+  const natural = drawStripCells(
+    row.map(stripItem),
+    rowSeams(row),
+    options,
+  ).lines;
   // Already wrapping at its natural width: the row has no leftover to give, and
   // line 0 would under-report it anyway. The clamp case, reached honestly.
   if (natural.length > 1) return items();
@@ -252,7 +293,55 @@ export interface FittedRow {
   readonly origins: readonly number[];
   readonly sized: ReadonlyMap<LaidCell, RichText>;
   readonly wrapped: ReadonlyMap<LaidCell, readonly number[]>;
+  readonly layoutOptions: Pick<
+    BuildLineOptions,
+    | "width"
+    | "wrap"
+    | "padding"
+    | "endcaps"
+    | "separator"
+    | "colorCompatibility"
+  >;
   readonly strip: ReturnType<typeof prepareStrip>;
+}
+
+// [LAW:one-source-of-truth] A prepared strip represents this exact geometry and
+// draw depth; if any input changes, reuse would show the previous layout.
+function sameLayoutOptions(
+  a: FittedRow["layoutOptions"],
+  b: BuildLineOptions,
+): boolean {
+  return (
+    a.width === b.width &&
+    a.wrap === b.wrap &&
+    a.padding === b.padding &&
+    a.endcaps === b.endcaps &&
+    a.separator === b.separator &&
+    a.colorCompatibility === b.colorCompatibility
+  );
+}
+
+// [LAW:one-source-of-truth] A prepared strip's joiners are this one value map.
+function sameSeams(
+  a: CellPlacement["seams"],
+  b: CellPlacement["seams"],
+): boolean {
+  const entries = Object.entries(a);
+  return (
+    entries.length === Object.keys(b).length &&
+    entries.every(([id, shape]) => b[id] === shape)
+  );
+}
+
+// [LAW:one-source-of-truth] Placement-owned render metadata travels with the
+// cached row just as its text does; changing any of it requires a fresh strip.
+function samePlacement(a: CellPlacement, b: CellPlacement): boolean {
+  return (
+    a.id === b.id &&
+    a.effect === b.effect &&
+    a.ground === b.ground &&
+    sameSeams(a.seams, b.seams)
+  );
 }
 
 function sameStyle(a: TextStyle, b: TextStyle): boolean {
@@ -314,7 +403,8 @@ function sameCell(a: LaidCell, b: LaidCell): boolean {
         a.pendingWidths.every((w, i) => w === b.pendingWidths![i]))) &&
     sameText(a.text, b.text) &&
     sameText(a.lead, b.lead) &&
-    sameText(a.trail, b.trail)
+    sameText(a.trail, b.trail) &&
+    samePlacement(a.placement, b.placement)
   );
 }
 
@@ -325,6 +415,7 @@ export function fittedRow(
 ): FittedRow {
   if (
     previous &&
+    sameLayoutOptions(previous.layoutOptions, options) &&
     previous.cells.length === cells.length &&
     cells.every((cell, i) => sameCell(cell, previous.cells[i]!))
   )
@@ -332,15 +423,22 @@ export function fittedRow(
   const sized = new Map<LaidCell, RichText>();
   const wrapped = new Map<LaidCell, readonly number[]>();
   const origins: number[] = [];
-  const owners = fitRow(cells, options, wrapped, sized, origins).map(
-    (item) => item.owner,
-  );
+  const items = fitRow(cells, options, wrapped, sized, origins);
+  const owners = items.map((item) => item.owner);
   return {
     cells,
     owners,
     origins,
     sized,
     wrapped,
-    strip: prepareStrip(owners, options),
+    layoutOptions: {
+      width: options.width,
+      wrap: options.wrap,
+      padding: options.padding,
+      endcaps: options.endcaps,
+      separator: options.separator,
+      colorCompatibility: options.colorCompatibility,
+    },
+    strip: prepareStrip(owners, rowSeams(items), options),
   };
 }

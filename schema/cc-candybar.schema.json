@@ -3194,7 +3194,9 @@
             "not": {
               "enum": [
                 "theme",
-                "effect"
+                "effect",
+                "variation",
+                "shade"
               ]
             }
           },
@@ -3842,7 +3844,9 @@
             "not": {
               "enum": [
                 "theme",
-                "effect"
+                "effect",
+                "variation",
+                "shade"
               ]
             }
           },
@@ -4044,6 +4048,34 @@
                   }
                 ]
               }
+            },
+            "seams": {
+              "type": "object",
+              "description": "The shape of each seam this placement leads, by the placement id of its right neighbour.",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n:]+(?![\\s\\S])"
+              },
+              "additionalProperties": {
+                "enum": [
+                  "bar",
+                  "powerline",
+                  "prism",
+                  "slant",
+                  "backslant",
+                  "flame",
+                  "pixel",
+                  "ice",
+                  "bubble",
+                  "capsule",
+                  "wrapper",
+                  "metro",
+                  "stitch",
+                  "torn",
+                  "plain"
+                ]
+              }
             }
           },
           "required": [
@@ -4174,6 +4206,34 @@
                   {
                     "type": "integer"
                   }
+                ]
+              }
+            },
+            "seams": {
+              "type": "object",
+              "description": "The shape of each seam this placement leads, by the placement id of its right neighbour.",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n:]+(?![\\s\\S])"
+              },
+              "additionalProperties": {
+                "enum": [
+                  "bar",
+                  "powerline",
+                  "prism",
+                  "slant",
+                  "backslant",
+                  "flame",
+                  "pixel",
+                  "ice",
+                  "bubble",
+                  "capsule",
+                  "wrapper",
+                  "metro",
+                  "stitch",
+                  "torn",
+                  "plain"
                 ]
               }
             }

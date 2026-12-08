@@ -60,7 +60,7 @@ import { memberDomainOf, type SettingRow } from "../config/setting-table.js";
 import type { MemberDomain } from "../config/member-domain.js";
 import type { ExpressionSlot } from "../themes/policy.js";
 import { encodeLayoutOp, type LayoutOp } from "../config/layout-ops.js";
-import type { Decor } from "../themes/decor.js";
+import type { Decor, Wear } from "../themes/decor.js";
 import {
   configWriteEffect,
   VERB_APPLY_LAYOUT_OP,
@@ -471,6 +471,7 @@ export function bindRender(
 /** A segment the layout places, with the palette it renders in. */
 export interface PreviewSegment extends Omit<PlacedSegment, "settings"> {
   readonly palette: Palette;
+  readonly wear: Wear;
 }
 
 /** The layout's rows, top to bottom, each its segments left to right. */

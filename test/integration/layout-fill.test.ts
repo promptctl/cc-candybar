@@ -32,6 +32,7 @@ import {
 
 import { fitRow, fittedRow } from "../../src/render/fill";
 import { drawStripCells } from "../../src/render/strip";
+import { rowSeams } from "../../src/render/effect";
 import type { CellSizing, LaidCell } from "../../src/template-engine/layout";
 import type { BuildLineOptions } from "../../src/render/strip";
 import {
@@ -70,6 +71,7 @@ const fixed = (text: string): LaidCell => ({
     id: text,
     effect: "bar",
     ground: DEFAULT_TERMINAL_THEME.backgroundColor,
+    seams: {},
   },
 });
 const fill = (text: string): LaidCell => ({ ...fixed(text), fill: SIZING });
@@ -78,8 +80,10 @@ function serialize(
   cells: readonly LaidCell[],
   options: BuildLineOptions,
 ): string[] {
+  const items = fitRow(cells, options);
   return drawStripCells(
-    fitRow(cells, options).map((item) => item.owner),
+    items.map((item) => item.owner),
+    rowSeams(items),
     options,
   ).lines.map(plainOf);
 }
@@ -228,6 +232,26 @@ describe("a cell wider than a line wraps across lines", () => {
       }
     });
   });
+
+  // A line the row breaks at a seam ends and starts in that seam's caps, so a
+  // seam whose caps are wider than the bar's has to be inside the budget a
+  // divided cell's pieces are cut to.
+  test.each(ENDCAPS_SHAPES.map((seam) => [seam] as const))(
+    "beside a %s seam on a plain bar, draws within the width",
+    (seam) => {
+      const lead: LaidCell = {
+        ...painted("AAAA"),
+        placement: { ...painted("AAAA").placement, seams: { [SENTENCE]: seam } },
+      };
+      for (let width = 5; width <= 40; width++) {
+        const lines = serialize(
+          [lead, painted(SENTENCE)],
+          opts({ endcaps: "plain", width }),
+        );
+        expect(lines.filter((line) => cellLen(line) > width)).toEqual([]);
+      }
+    },
+  );
 
   test("its lead and trail wrap with it", () => {
     const lines = serialize(

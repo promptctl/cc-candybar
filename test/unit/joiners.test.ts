@@ -1,6 +1,7 @@
 import { plainOf, type Run } from "../../src/render/frame";
 import { SEPARATOR_STYLES, cellLen } from "@promptctl/rich-js";
 import {
+  barSeams,
   drawStripCells,
   stripChromeCols,
   stripSeamCols,
@@ -19,6 +20,7 @@ const cells = [
 const row = (endcaps: Endcaps, separator?: string): readonly Run[] =>
   drawStripCells(
     cells.map((cell) => stripCell(cell, PADDING)),
+    barSeams(cells),
     {
       endcaps,
       separator,

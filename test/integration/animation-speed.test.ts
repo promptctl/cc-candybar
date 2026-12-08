@@ -108,6 +108,7 @@ describe("a fade runs at the session's animation speed", () => {
       id,
       effect: "bar",
       ground: DEFAULT_TERMINAL_THEME.backgroundColor,
+      seams: {},
     },
   });
   const fades = {

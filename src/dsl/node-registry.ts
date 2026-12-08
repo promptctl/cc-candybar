@@ -45,19 +45,34 @@ import {
 import type { PlacementIdentity } from "../config/placement-identity.js";
 import { isEditNamespaced } from "../config/reserved-names.js";
 import { placementRow, type PlacementRow } from "../config/setting-table.js";
-import { placementPalette } from "../themes/palette-resolvers.js";
+import {
+  placementPalette,
+  placementWear,
+} from "../themes/palette-resolvers.js";
 import { groundOf } from "../template-engine/colors.js";
-import { FOLLOW_BAR, type PlacementEffect } from "../themes/policy.js";
+import {
+  FOLLOW_BAR,
+  type PlacementEffect,
+  type SeamShape,
+} from "../themes/policy.js";
+
+// A placement that keeps no seam of its own: every one it leads is the bar's.
+const NO_SEAMS: Readonly<Record<string, SeamShape>> = Object.freeze(
+  Object.create(null) as Record<string, SeamShape>,
+);
 import { disclosureGate } from "../config/disclosure.js";
 import { splitCellsIntoLines } from "../render/split-lines.js";
 import type { Drop } from "../render/active-segment.js";
 import type { RowName } from "../render/effect.js";
 import {
   placedBy,
+  wornRegion,
   type Address,
   type AddressStep,
   type Disclosure,
   type Region,
+  type ShadeName,
+  type VariationName,
 } from "../themes/decor.js";
 import {
   fragmentsToCells,
@@ -92,6 +107,8 @@ export interface CompiledSegmentNode {
   // setting present, the placement's value else the default — so the render
   // reads a finished object, never a fallback.
   readonly settings: PlacementSettings;
+  // The seams it leads (SegmentNode.seams), none where it keeps none.
+  readonly seams: Readonly<Record<string, SeamShape>>;
   // The settings a session may pick for it (SegmentNode.drafts): what a
   // drawn placement reports, so a stale pick it wears is warned of.
   readonly slots: readonly PlacementRow[];
@@ -240,10 +257,13 @@ export interface NodeCompileCtx {
 // What a placement's templates read as `.settings`: a frozen, null-prototype
 // record, so no inherited name resolves as a setting. The implied settings are
 // always there (settingsOf), each a member of the domain it resolves against:
-// `theme` a theme's name or `bar`, `effect` an effect's name or `bar`.
+// `theme` a theme's name or `bar`, `effect` an effect's name or `bar`, and
+// `variation` and `shade` one of the bar's own names or `bar`.
 export type PlacementSettings = Readonly<Record<string, SettingValue>> & {
   readonly theme: string;
   readonly effect: PlacementEffect;
+  readonly variation: VariationName | typeof FOLLOW_BAR;
+  readonly shade: ShadeName | typeof FOLLOW_BAR;
 };
 
 // [LAW:types-are-the-program] A node's own `when` as the driver evaluated it,
@@ -569,6 +589,10 @@ export interface NodeType<K extends NodeKind> {
     node: Extract<CompiledNode, { kind: K }>,
     ctx: NodeRenderCtx,
   ): RenderedLines;
+  // The region the node draws in, given the one it was placed in: a
+  // placement's own decor over its place's (`wornRegion`), a container's
+  // place as it stands.
+  region(node: Extract<CompiledNode, { kind: K }>, placed: Region): Region;
 }
 
 // [LAW:one-source-of-truth] THE address step of a container's `index`th child,
@@ -692,6 +716,7 @@ function placeChildren(
 }
 
 const containerType: NodeType<"container"> = {
+  region: (_node, placed) => placed,
   compile(node, cctx) {
     const steps = placeChildren(node, cctx.at);
     return {
@@ -754,6 +779,13 @@ const OPEN_LEAD: Record<
 };
 
 const segmentType: NodeType<"segment"> = {
+  // [LAW:dataflow-not-control-flow] Read per render, as `theme` is: a
+  // configure pick lands on the next frame.
+  region: (node, placed) =>
+    wornRegion(
+      placed,
+      placementWear(node.settings.variation, node.settings.shade),
+    ),
   compile(node, cctx) {
     return {
       kind: "segment",
@@ -761,6 +793,7 @@ const segmentType: NodeType<"segment"> = {
       name: node.name,
       placement: placementIdentityOf(cctx.preset, node),
       settings: cctx.placementSettings(node),
+      seams: node.seams ?? NO_SEAMS,
       slots: Object.values(node.drafts ?? {}).map(placementRow),
       // [LAW:one-source-of-truth] The body's openness is the ref, spelled as a
       // predicate by the one `disclosureGate` every disclosure reads through.
@@ -865,6 +898,7 @@ function drawSegment(
     const placement = {
       id: node.placement.id,
       effect: node.settings.effect,
+      seams: node.seams,
       ground: groundOf(palette),
     };
     const layoutOf = (baseStyle: Style) =>
@@ -1196,6 +1230,7 @@ function brokenSegment(
             id: node.placement.id,
             effect: FOLLOW_BAR,
             ground: groundOf(ctx.palette),
+            seams: node.seams,
           },
           lead: errorAffix(node.lead, node, scope, ctx),
           trail: errorAffix(node.trail, node, scope, ctx),

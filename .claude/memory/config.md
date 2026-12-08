@@ -95,5 +95,6 @@ A segment declaration is a definition. Each node in a layout is a placement, ide
 - Edit chrome is named by the placement and preset it serves, each spelled injectively, because a name keyed on walk position hands an open menu or list to a neighbour on every add, and the identifier collapse would merge names that differ only in punctuation.
 - Configuring is a level inside arranging and is held in its own key, so configuring two placements at once can't be represented, and leaving edit mode by any control clears it.
 - No variable may live under `settings`, because that name holds the placement's settings.
-- Every placement has a theme setting and an effect setting without declaring them, and a segment that declares either is an error.
+- Every placement has a theme, effect, variation and shade setting without declaring them, and a segment that declares any of them is an error. These are every look a deal can leave, so a dealt look is an ordinary placement setting that saves, undoes and layers like a hand-picked one, and a later deal may overwrite it.
+- A seam's shape is kept by the placement on its left, keyed by the id of the placement on its right, never by position: a key by index hands a seam's shape to another pair whenever a segment between them shows or hides. An entry naming a placement that is not beside it now is data, like a false `when`, because a home config's seam may name a cell only some repositories place.
 - If a helper reads a setting, the segment that calls it must declare that setting.

@@ -18,7 +18,7 @@
 import { RichText } from "@promptctl/rich-js";
 import type { ColorDepth } from "@promptctl/rich-js";
 import type { FuncMap } from "@promptctl/go-template-js";
-import { decorationFor, type Decor } from "../themes/decor.js";
+import { decorationFor, wornRegion, type Decor } from "../themes/decor.js";
 import {
   renderLayout,
   renderLook,
@@ -73,11 +73,10 @@ export function renderLayoutPreview(
   const lines = rows.map((row) => {
     const blocks: RichText[] = [];
     let width = 0;
-    for (const { name, address, palette } of row) {
+    for (const { name, address, palette, wear } of row) {
+      const region = wornRegion({ kind: "bar", decor, address }, wear);
       const block = new RichText(` ${clippedLabel(name, most)} `, {
-        style: decoratedCell(
-          decorationFor(palette, { kind: "bar", decor, address }, drawnAt),
-        ),
+        style: decoratedCell(decorationFor(palette, region, drawnAt)),
       });
       width += block.cellLength;
       if (width > available) break;

@@ -48,6 +48,7 @@ const PLACEMENT = {
   id: "seg",
   effect: "bar",
   ground: DEFAULT_TERMINAL_THEME.backgroundColor,
+  seams: {},
 } as const;
 
 const autoOptions = {

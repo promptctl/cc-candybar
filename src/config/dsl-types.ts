@@ -36,6 +36,9 @@ import {
   parseSessionBoolean,
   parseSessionInt,
   EFFECT_DOMAIN,
+  SHADE_NAMES,
+  VARIATION_NAMES,
+  type SeamShape,
   type StyleSet,
 } from "../themes/policy.js";
 
@@ -117,6 +120,13 @@ export interface SegmentNode {
   // default. The segment's templates read the resolved set as `.settings`,
   // so two placements of one segment never share a value.
   readonly settings?: Readonly<Record<string, SettingValue>>;
+  // The shape of each seam this placement leads: right neighbour's placement
+  // id → the endcaps drawn where the two meet. [LAW:types-are-the-program] A
+  // seam is the PAIR it joins, never a position in the row, so it keeps its
+  // identity while a segment between them shows and hides; a pair that does
+  // not stand side by side right now draws nothing of it, as a hidden
+  // placement draws nothing. A seam no entry names follows the bar's endcaps.
+  readonly seams?: Readonly<Record<string, SeamShape>>;
   // [LAW:dataflow-not-control-flow] Absent `when` ≡ always-rendered. A node-level
   // predicate, ANDed with the segment-decl's own `when` at render.
   readonly when?: string;
@@ -950,12 +960,29 @@ export const IMPLIED_MEMBER_DOMAINS = {
 // The settings every placement has without its segment declaring them.
 export const THEME_SETTING = "theme";
 export const EFFECT_SETTING = "effect";
-export const IMPLIED_SETTINGS = [THEME_SETTING, EFFECT_SETTING] as const;
+export const VARIATION_SETTING = "variation";
+export const SHADE_SETTING = "shade";
+export const IMPLIED_SETTINGS = [
+  THEME_SETTING,
+  EFFECT_SETTING,
+  VARIATION_SETTING,
+  SHADE_SETTING,
+] as const;
+
+// [LAW:one-type-per-behavior] Every look a placement wears beside the bar's
+// is the bar's own vocabulary plus `bar`, which follows it — the theme's and
+// effect's domains, and these.
+export const PLACEMENT_VARIATIONS: readonly string[] = [
+  FOLLOW_BAR,
+  ...VARIATION_NAMES,
+];
+export const PLACEMENT_SHADES: readonly string[] = [FOLLOW_BAR, ...SHADE_NAMES];
 export type ImpliedSetting = (typeof IMPLIED_SETTINGS)[number];
 
 // [LAW:single-enforcer] THE settings a segment's placements have: what its
 // definition declares, plus the IMPLIED_SETTINGS every placement has — `theme`
-// (brandon-settings-menu-6c5) and `effect` (brandon-effects-2gka.bm1) — so the
+// (brandon-settings-menu-6c5), `effect` (brandon-effects-2gka.bm1), and the
+// `variation` and `shade` its cells are decorated by — so the
 // loader's placement check, configure mode's controls, the render's
 // resolution, and save all read one set. The definition's `palette:` is the
 // theme's default for every copy; every copy follows the bar's effect unless
@@ -989,6 +1016,16 @@ export function settingsOf(
     [EFFECT_SETTING]: {
       label: EFFECT_SETTING,
       domain: "effects",
+      default: FOLLOW_BAR,
+    },
+    [VARIATION_SETTING]: {
+      label: VARIATION_SETTING,
+      domain: PLACEMENT_VARIATIONS,
+      default: FOLLOW_BAR,
+    },
+    [SHADE_SETTING]: {
+      label: SHADE_SETTING,
+      domain: PLACEMENT_SHADES,
       default: FOLLOW_BAR,
     },
   };

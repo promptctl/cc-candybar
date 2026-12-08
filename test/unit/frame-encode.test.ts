@@ -329,7 +329,7 @@ describe("a run", () => {
 
 describe("a row of no cells", () => {
   test.each(DEPTHS)("is one line of no runs at %s", (colorCompatibility) => {
-    const { lines } = drawStripCells([], {
+    const { lines } = drawStripCells([], [], {
       endcaps: "powerline",
       colorCompatibility,
       wrap: true,
@@ -352,7 +352,7 @@ test("a strip that draws no line is loud, not a row gone from the frame", () => 
     padding: 0,
     width: 80,
   } as const;
-  expect(() => drawStripCells([cell], options, nothing)).toThrow(
+  expect(() => drawStripCells([cell], [], options, nothing)).toThrow(
     "drew no line",
   );
 });

@@ -73,6 +73,7 @@ import {
   type MotionLeft,
   type MotionSource,
   type RowKind,
+  rowSeams,
 } from "../render/effect.js";
 import {
   beginRecord,
@@ -950,9 +951,9 @@ export function compileDslConfig({
             : foldedRead(draft, name),
       });
     }
-    // settingsOf always declares `theme` and `effect`, over domains whose
-    // values are names (an effect's, the placement effects) — the one cast from
-    // the record to what it provably holds.
+    // settingsOf always declares `theme`, `effect`, `variation` and
+    // `shade`, over domains whose values are names — the one cast from the
+    // record to what it provably holds.
     return Object.freeze(out) as PlacementSettings;
   };
   // [LAW:one-source-of-truth] A tree is compiled for the preset that renders
@@ -1503,8 +1504,9 @@ export function drawDsl(
   const renderNode = (
     node: CompiledNode,
     parent: Visibility,
-    region: Region,
+    placed: Region,
   ): RenderedLines => {
+    const region = nodeType(node.kind).region(node, placed);
     // A hidden parent's child is hidden without its `when` being asked; under
     // a parent not answered yet it is as `within` says.
     const evaluated =
@@ -1621,9 +1623,7 @@ export function drawDsl(
       const row = fittedRow(
         line.cells,
         drawOpts,
-        priorLayout?.strip.colorCompatibility === drawOpts.colorCompatibility
-          ? priorLayout.fitted.get(line.row)
-          : undefined,
+        priorLayout?.fitted.get(line.row),
       );
       fitted.set(line.row, row);
       row.cells.forEach((cell, i) => {

@@ -1556,6 +1556,41 @@ const sameBandRegion = sameBy<Extract<Region, { kind: "band" }>>({
   address: sameAddress,
 });
 
+/**
+ * What a placement wears of the decor in place of its region's: its own
+ * variation and shade, each absent where it follows the bar's. Both are
+ * entries of VARIATIONS and SHADES, so a region it wears is one place with
+ * every other region dealt the same entries (`sameDecor`).
+ */
+export interface Wear {
+  readonly variation?: Variation;
+  readonly shade?: Shade;
+}
+
+const worn = (decor: Decor, wear: Wear): Decor => ({
+  variation: wear.variation ?? decor.variation,
+  shade: wear.shade ?? decor.shade,
+});
+
+/**
+ * [LAW:one-source-of-truth] The region a placement draws in: the one it was
+ * placed in, under its own decor. Every read of the placement's colours —
+ * its closed cell, its band items, and the band it opens, which takes its
+ * lineage from the decor it opens under — goes through this one region, so a
+ * placement and the menu it opens can't wear two variations.
+ */
+export function wornRegion(region: Region, wear: Wear): Region {
+  switch (region.kind) {
+    case "bar":
+      return { ...region, decor: worn(region.decor, wear) };
+    case "band":
+      return {
+        ...region,
+        band: { ...region.band, decor: worn(region.band.decor, wear) },
+      };
+  }
+}
+
 /** The bar's root under `decor`: the top of the layout tree, before any step. */
 export const barRoot = (decor: Decor): Region => ({
   kind: "bar",
