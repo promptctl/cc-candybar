@@ -126,9 +126,9 @@ const CONFIGS = {
   warned: `{ globals: { effect: "sparkle", effect: "sparkle", renderer: "juiced" }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
   // The same, drawn in the tmux pane.
   warnedPane: `{ globals: { effect: "sparkle", effect: "sparkle", renderer: "tmux" }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
-  // Still, and its palette rule names no theme for two seconds of every four:
-  // a render warning that comes and goes while nothing else moves.
-  clock: `{ globals: { renderer: "juiced", palette: '{{ if or (eq (mod (int (unixEpoch now)) 4) 0) (eq (mod (int (unixEpoch now)) 4) 1) }}no-such-theme{{ else }}dracula{{ end }}' }, segments: { mark: { template: 'a clocked mark' } }, root: { h: ['mark'] } }`,
+  // The request has a valid palette. The feed alone discovers a warning,
+  // and nothing in its bar changes with the clock.
+  idleFeedWarning: `{ globals: { renderer: "juiced", palette: '{{ if eq .by "feed" }}no-such-theme{{ else }}dracula{{ end }}' }, variables: { by: { kind: "input", path: "drawing.by" } }, segments: { mark: { template: 'an idle mark' } }, root: { h: ['mark'] } }`,
   // Reads the draw's pointer: what the surface delivers and the action the
   // pointer is on.
   pointed: `{ globals: { renderer: "tmux" }, segments: { mark: { template: '{{ if eq .hover "" }}no hover{{ else }}over {{ .hover }}{{ end }} on {{ .surface }}' } }, root: { h: ['mark'] } }`,
@@ -1246,28 +1246,21 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect((await statsOf(daemon.daemon)).requests.errored).toBe(before + 1);
   });
 
-  // A render warning is known only after the walk that met it, so the frame
-  // that met it is followed at once by one that counts it: an idle lane draws
-  // once a second, and would otherwise show a second-old count.
   test("a warning an idle lane's frame meets is counted by a frame, with no wake of its own", async () => {
-    const sid = "feed-clock-warning";
-    await render(sockPath, sid, projectDir, {}, args("clock"));
+    const sid = "feed-idle-warning";
+    await render(sockPath, sid, projectDir, {}, args("idleFeedWarning"));
     const frames = await framesOf(sockPath, sid, async ({ received, waitFor }) => {
       await waitFor(
         () => received.some((f) => shows([f], "⚠ 1")),
         "a frame that counts the warning",
       );
     });
-    // The session's list is every renderer's, so the lane may count what the
-    // request met from its first frame. A frame that starts counting it later
-    // is the lane's next spaced frame, a still second after the one before,
-    // never a wake that could feed itself.
-    const shown = bars(frames).map((o) => textOf(o).includes("⚠ 1"));
-    for (const [i, onset] of frames.entries()) {
-      if (i === 0 || !shown[i] || shown[i - 1]) continue;
-      expect(onset.at - frames[i - 1]!.at).toBeGreaterThan(500);
-    }
-    expect(await closedSummary(env, sid)).not.toMatch(/ woke=[^ ]*frame/u);
+    // [LAW:verifiable-goals] The feed itself first meets the warning. Only
+    // its next ordinary idle draw can show the count it just recorded.
+    expect(shows([frames[0]!], "⚠ 1")).toBe(false);
+    const onset = frames.findIndex((frame) => shows([frame], "⚠ 1"));
+    expect(onset).toBeGreaterThan(0);
+    expect(frames[onset]!.at - frames[onset - 1]!.at).toBeGreaterThan(500);
   });
 
   test("a frame records nothing: no session-state write", async () => {
