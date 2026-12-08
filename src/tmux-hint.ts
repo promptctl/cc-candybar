@@ -96,12 +96,10 @@ export type TmuxState = TmuxHint | null | MalformedTmux;
 export const isMalformedTmux = (state: TmuxState): state is MalformedTmux =>
   state !== null && "malformed" in state;
 
-// The hint a state names, `null` when it names none: outside tmux, malformed,
-// or no request heard to say.
-export const paneHint = (state: TmuxState | undefined): TmuxHint | null =>
-  state === null || state === undefined || isMalformedTmux(state)
-    ? null
-    : state;
+// The hint a state names, `null` when it names none: outside tmux, or
+// malformed.
+export const paneHint = (state: TmuxState): TmuxHint | null =>
+  state === null || isMalformedTmux(state) ? null : state;
 
 // [LAW:single-enforcer] The one wording for a `$TMUX` that names no server.
 // It is the session's own environment, which reinstalling the client does not

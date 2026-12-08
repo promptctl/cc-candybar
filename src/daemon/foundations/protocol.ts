@@ -50,6 +50,12 @@ import type { JsonValue } from "../../var-system/types";
 // Don't bump for growth.
 export const PROTOCOL_VERSION = 5;
 export const SESSION_RENDER_KIND = "render-session";
+// [LAW:single-enforcer] The one reading of a reply's `daemonV`, for every
+// client that reads one: a protocol version is a positive integer. Mirrored by
+// the Rust client, so both runtimes reach the same verdict on the same reply.
+export const isProtocolVersion = (v: unknown): v is number =>
+  Number.isSafeInteger(v) && (v as number) > 0 && (v as number) <= 0xffff_ffff;
+
 export const ENVIRONMENT_NEEDED = "environment";
 
 // [LAW:one-source-of-truth] A statusline client's budgets: how long its
@@ -61,7 +67,11 @@ export const ENVIRONMENT_NEEDED = "environment";
 export const CONNECT_TIMEOUT_MS = 50;
 export const TOTAL_BUDGET_MS = 150;
 
-export interface RenderRequest {
+// [LAW:single-enforcer] What the live client observes (ObservedHints) rides
+// on the request itself: facts no environment snapshot holds. Every observed
+// field arrives as untrusted JSON, and the host routes them through
+// parseObservedHints at the receive boundary, never reads them directly.
+export interface RenderRequest extends ObservedHints {
   v: number;
   kind: "render";
   hookData: RenderHookData;
@@ -84,16 +94,6 @@ export interface RenderRequest {
   // (keys and tokens).
   env: Record<string, string>;
   envKey: string;
-  // ─── What the live client observes ───────────────────────────────────────
-  // [LAW:single-enforcer] Facts no environment snapshot holds: the terminal
-  // the client's stderr is attached to, the program that ran it, and the
-  // client itself. Every field below arrives as untrusted JSON: the host
-  // routes them through parseObservedHints at the receive boundary, never
-  // reads them directly.
-  parentPid?: number;
-  termCols?: number;
-  termRows?: number;
-  client?: ClientHint;
 }
 
 // [LAW:types-are-the-program] A render as a script or harness asks for it.
@@ -114,10 +114,7 @@ export type SessionRenderRequest = Pick<
   | "cwd"
   | "deadline"
   | "encoding"
-  | "parentPid"
-  | "termCols"
-  | "termRows"
-  | "client"
+  | keyof ObservedHints
 > & { kind: typeof SESSION_RENDER_KIND; envKey: string };
 
 // [LAW:locality-or-seam] The seam for "a fact the daemon cannot observe about
@@ -125,16 +122,16 @@ export type SessionRenderRequest = Pick<
 // each addition a field rather than another parameter threaded through the
 // render path.
 //
-// [LAW:parse-dont-validate] This is the stamped type: the host derives the
-// environmental facts from the session's reported environment and parses the
-// observed ones off the request (`ObservedHints`), so nothing downstream
-// re-checks them.
+// [LAW:parse-dont-validate] This is the stamped type, and its two halves
+// partition it: the host derives `EnvironmentHints` from the session's
+// reported environment and parses `ObservedHints` off the request, so each
+// fact has one writer and nothing downstream re-checks it.
 //
 // [LAW:types-are-the-program] Each field is the strongest true theorem for
 // its own fact, and an optional one is absent for one reason only:
-//   • `termCols` / `termRows` absent — neither the client nor the reported
-//     environment could determine that extent (no COLUMNS/LINES, no TTY on
-//     stderr): no cap from the client, so the daemon's own ceiling applies.
+//   • `termCols` / `termRows` absent — the client could not determine that
+//     extent (no COLUMNS/LINES, no TTY on stderr): no cap from the client, so
+//     the daemon's own ceiling applies.
 //   • `ssh` — whether the session's environment carries a variable sshd sets.
 //   • `tmux` — `null` outside tmux, `{malformed}` when the session's `$TMUX`
 //     names no server, else the tmux facts (src/tmux-hint.ts) an act reads to
@@ -162,7 +159,11 @@ export type SessionRenderRequest = Pick<
 //   • `client` absent — the client could not name the bundle it runs.
 //     Present, it is total: the client's kind, the bundle it runs, its build
 //     stamp (src/client-hint.ts).
-export interface ClientHints extends ObservedHints {
+export interface ClientHints extends EnvironmentHints, ObservedHints {}
+
+// The hints the session's reported environment holds (environmentHints,
+// src/client-hints.ts).
+export interface EnvironmentHints {
   readonly ssh: boolean;
   readonly tmux: TmuxState;
   readonly configEnv?: string;
@@ -284,7 +285,7 @@ export function refusedHintsError(
             .map(({ hint, sent }) => `${hint}=${JSON.stringify(sent)}`)
             .join(
               ", ",
-            )} — is the statusline client older than the daemon? Reinstall it (\`cc-candybar install\`, or \`just install-rust\` in a checkout).`,
+            )} — the statusline client sent values the daemon does not accept, so the bar is drawn without them.`,
         ]),
     ...refused.flatMap((r) =>
       r.why === "malformed-tmux" ? [malformedTmuxError(r.sent)] : [],
@@ -573,8 +574,7 @@ export type Response =
   // [LAW:types-are-the-program] `daemonV` is the daemon's own
   // PROTOCOL_VERSION, echoed on every error response so the client can render
   // a meaningful diagnostic on VERSION_MISMATCH without parsing the human
-  // message. Optional for back-compat: older daemons (or test stubs) that
-  // omit it are still parseable by current clients.
+  // message.
   // A TIMEOUT also carries `request`, the request's id: a TIMEOUT abandons
   // the reply, not the work, and a render's or a click's event records the
   // id where its outcome is told. Other kinds write no event, and nor does a
@@ -584,13 +584,13 @@ export type Response =
       ok: false;
       error: string;
       code: Exclude<ErrorCode, "TIMEOUT">;
-      daemonV?: number;
+      daemonV: number;
     }
   | {
       ok: false;
       error: string;
       code: "TIMEOUT";
-      daemonV?: number;
+      daemonV: number;
       request: RequestId;
     };
 

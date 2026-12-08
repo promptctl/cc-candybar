@@ -17,9 +17,9 @@ import {
 import os from "node:os";
 import path from "node:path";
 
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 import {
   classifyInbound,
-  PROTOCOL_VERSION,
   type Request,
 } from "../../src/daemon/foundations/protocol";
 import type { DaemonLogger } from "../../src/utils/logger";
@@ -66,10 +66,8 @@ describe("a daemon built while a closed one's work unwinds", () => {
   };
 
   const renderOf = (sessionId: string): Record<string, unknown> => ({
-    v: PROTOCOL_VERSION,
-    kind: "render",
+    ...renderRequestOf(renderBody(sessionId, projectDir)),
     deadline: Date.now() + REPLY_BUDGET_MS,
-    ...renderBody(sessionId, projectDir),
   });
 
   // What the pass asked `git`, each call by its subcommand.

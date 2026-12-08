@@ -53,7 +53,8 @@ import { heldClock, type HeldClock } from "../helpers/held-clock";
 import { clockOver } from "../../src/time";
 import { ABSENT, failed } from "../../src/utils/outcome";
 import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
-import { keyedEnvironment } from "../helpers/session-environment";
+import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
+import { nothingHeard } from "../helpers/session-environment";
 
 const SESSION = sessionIdOf("a-session");
 const REQUEST = 3 as RequestId;
@@ -77,7 +78,7 @@ const CHECKED = checkRenderRequest(
   },
   { firstSightOfUnknownHookField: () => false },
   () => {},
-  "/home/test",
+  nothingHeard("/home/test"),
 );
 if (!CHECKED.ok) throw new Error(CHECKED.problems.join("; "));
 const REQ = CHECKED.req;

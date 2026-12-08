@@ -1013,6 +1013,7 @@ describe("a connection over a stream", () => {
         ok: false,
         error: "the lane is off",
         code: "SWITCHED_OFF",
+        daemonV: PROTOCOL_VERSION,
       };
       subscriptions[0]!.refused(refusal);
       await settled();
@@ -1026,6 +1027,7 @@ describe("a connection over a stream", () => {
         ok: false,
         error: "the lane is off",
         code: "SWITCHED_OFF",
+        daemonV: PROTOCOL_VERSION,
       };
       const daemon = subscribing({
         subscribe: (_sessionId, subscriber) => {
@@ -1090,6 +1092,7 @@ describe("a connection over a stream", () => {
         ok: false,
         error: "the lane is off",
         code: "SWITCHED_OFF",
+        daemonV: PROTOCOL_VERSION,
       };
       const log = jest.fn();
       const daemon = subscribing({

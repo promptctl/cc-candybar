@@ -31,7 +31,7 @@ interface Cases {
           readonly code: string;
           readonly daemonV?: Version;
         };
-    readonly then: { readonly kind: string };
+    readonly then: { readonly kind: string; readonly why?: string };
   }[];
   readonly worthSaying: readonly {
     readonly last: Said;
@@ -97,7 +97,10 @@ test.each(CASES.message)(
 
 test.each(CASES.streamEnd)("stream end %j", ({ end, then }) => {
   const next = afterStreamEnd(endOf(end));
-  expect({ kind: next.kind }).toEqual(then);
+  expect(next.kind).toBe(then.kind);
+  const why = then.why ?? "";
+  const reason = "reason" in next ? next.reason : "";
+  expect(reason.slice(0, why.length)).toBe(why);
 });
 
 test.each(CASES.worthSaying)("worth saying %j", ({ last, next, says }) => {

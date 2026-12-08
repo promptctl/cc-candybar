@@ -34,6 +34,7 @@ import { environmentKey } from "../../../src/daemon/foundations/session-env";
 import { heardRequest } from "../../helpers/click";
 import { takenRequestOf } from "../../../src/renderer/world-states";
 import { ok } from "../../../src/utils/outcome";
+import { nothingHeard } from "../../helpers/session-environment";
 
 // A renderer that answers with a diagnostic. Its turns
 // take no time, so both ends time them alike.
@@ -519,7 +520,7 @@ test("a request as the checkpoint made it crosses to the renderer whole", () => 
     } as never,
     { firstSightOfUnknownHookField: () => false },
     () => {},
-    "/nowhere/home",
+    nothingHeard("/nowhere/home"),
   );
   if (!checked.ok) throw new Error(checked.problems.join("; "));
   const context = checked.req;

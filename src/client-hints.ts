@@ -1,10 +1,13 @@
 // [LAW:single-enforcer] The one derivation of a session's hints from the
-// environment its client reported. Terminal dimensions are observed on the
-// client too, because the host has no access to its tty.
+// environment its client reported, and the client's own observation of its
+// terminal, which the host cannot make: it has no access to the client's tty.
 
 import type { Host } from "./host";
 import type { UserHome } from "./utils/user-path";
-import type { ClientHints } from "./daemon/foundations/protocol";
+import type {
+  EnvironmentHints,
+  ObservedHints,
+} from "./daemon/foundations/protocol";
 import { detectAttachPid } from "./attach-hint";
 import { detectClaudeConfigDir } from "./claude-settings";
 import { detectConfigEnv } from "./config-hint";
@@ -28,23 +31,20 @@ export const SSH_ENV_VARS = [
 export function terminalObservation(
   env: Readonly<NodeJS.ProcessEnv>,
   tty: { readonly columns?: number; readonly rows?: number },
-): Pick<ClientHints, "termCols" | "termRows"> {
+): Pick<ObservedHints, "termCols" | "termRows"> {
   return {
     termCols: detectTermExtent(env.COLUMNS, tty.columns),
     termRows: detectTermExtent(env.LINES, tty.rows),
   };
 }
 
-// Every hint a session's environment holds. The terminal extents here are the
-// reported COLUMNS and LINES, which a request's own observation of its tty
-// overrides.
+// Every hint a session's environment holds.
 export function environmentHints(
   host: Pick<Host, "env"> & { readonly home: UserHome },
   cwd: string,
-): Omit<ClientHints, "parentPid" | "client"> {
+): EnvironmentHints {
   const { env } = host;
   return {
-    ...terminalObservation(env, {}),
     // Stamped here and nowhere else: the environment is the only place a
     // session's tmux server is named.
     tmux: readTmux(env),
@@ -52,7 +52,7 @@ export function environmentHints(
     // name is a data edit. TOTAL, unlike the extents: "no SSH var set" is the
     // affirmative answer "local".
     ssh: SSH_ENV_VARS.some((name) => (env[name] ?? "") !== ""),
-    // Conditional like termCols: absent IS "no override", so the daemon
+    // Conditional: absent IS "no override", so the daemon
     // resolves the precedence chain.
     configEnv: detectConfigEnv(host, cwd),
     // Conditional too: absent is the default directory. The daemon reads

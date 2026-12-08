@@ -154,7 +154,7 @@ export function heardRequest(
     }),
     { firstSightOfUnknownHookField: () => false },
     () => {},
-    "/nowhere/home",
+    nothingHeard("/nowhere/home"),
   );
   if (!checked.ok) throw new Error(checked.problems.join("; "));
   return checked.req;
@@ -340,6 +340,7 @@ export function testVerbContext(
 }
 
 import type { DecodedEffect } from "../../src/click/read";
+import { nothingHeard } from "./session-environment";
 export { effectsOf, type DecodedEffect } from "../../src/click/read";
 
 // The key a ring-step effect writes, and the action head it steps through, from

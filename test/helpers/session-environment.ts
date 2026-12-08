@@ -4,12 +4,12 @@
 // session's request.
 
 import {
-  environmentKey,
   variableOf,
   type Environment,
   type SessionEnvironment,
 } from "../../src/daemon/foundations/session-env";
 import { tmuxEnvOf, type TmuxHint } from "../../src/tmux-hint";
+import type { EnvironmentLookup } from "../../src/daemon/render-checkpoint";
 import type { ObservedHints } from "../../src/daemon/foundations/protocol";
 import { NOTHING_READ, type HostReadings } from "../../src/dsl/view-source";
 import { instantOf } from "../../src/utils/instant";
@@ -36,14 +36,6 @@ export type ReportedHints = ObservedHints & {
   readonly env?: Environment;
   readonly tmux?: TmuxHint;
 };
-
-// A reported environment as a request carries it: whole, with its key.
-export const keyedEnvironment = (
-  env: Environment,
-): { readonly env: Environment; readonly envKey: string } => ({
-  env,
-  envKey: environmentKey(env),
-});
 
 // [LAW:one-source-of-truth] The environment of a session in the tmux pane a
 // case states, the way a client reports it: the host takes a pane, server
@@ -76,3 +68,9 @@ export function readingsIn(env: Environment): HostReadings {
     env: (name) => ({ ...variableOf(env, name), at: instantOf(new Date()) }),
   };
 }
+
+// A host that has heard no session yet, on an account whose home is `home`.
+export const nothingHeard = (home: string): EnvironmentLookup => ({
+  reportedFor: () => null,
+  accountHome: () => home,
+});

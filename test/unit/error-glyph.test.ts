@@ -10,7 +10,7 @@ import {
   encodeFrame,
   makeFrameReader,
 } from "../../src/daemon/foundations/protocol";
-import { keyedEnvironment } from "../helpers/session-environment";
+import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 
 // [LAW:behavior-not-structure] These tests assert the contract — the glyph's
 // visible text, single-line shape, prefix, and reset tail — not the

@@ -24,6 +24,15 @@ export function environmentKey(env: Environment): string {
   return digestOf(entries.map(({ pair }) => pair));
 }
 
+// [LAW:one-source-of-truth] An environment as a full render carries it:
+// whole, with the key a later request names it by.
+export const keyedEnvironment = (
+  env: Environment,
+): { readonly env: Environment; readonly envKey: string } => ({
+  env,
+  envKey: environmentKey(env),
+});
+
 // A full report that the host has verified for this session. The projection
 // can be reused while the session's project and Claude Code directories agree.
 export interface RegisteredEnvironment {
@@ -78,9 +87,9 @@ export interface SessionFacts {
   readonly claudeConfigDir: string | undefined;
 }
 
-// The session's facts over its reported environment. The client resolved the
+// The session's facts over its reported environment. The host resolved the
 // Claude Code directory to an absolute path, which wins over the variable it
-// read; a default directory is the variable unset.
+// was read from; a default directory is the variable unset.
 export function sessionEnvironment(
   reported: Environment,
   facts: SessionFacts,

@@ -3,8 +3,8 @@
 // [LAW:no-ambient-temporal-coupling] Held in memory. A new request replaces
 // its role's record, and a session that stops rendering only ages. Two
 // clients such as the statusline and frames retain separate sightings.
-// The native statusline, its Node fallback and an older client that did
-// not report its identity share the statusline's role.
+// The native statusline, its Node fallback and a client whose identity the
+// checkpoint refused share the statusline's role.
 
 import type { SessionId } from "./foundations/session-id.js";
 import type { Instant } from "../utils/instant.js";

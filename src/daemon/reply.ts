@@ -728,7 +728,7 @@ export async function replyTo(
     };
     let checked: ReturnType<typeof checkRenderRequest>;
     try {
-      checked = checkRenderRequest(req, stats, parts.log, parts.home, {
+      checked = checkRenderRequest(req, stats, parts.log, {
         reportedFor: (session, key) =>
           parts.sessionBook.reportedFor(session, key),
         accountHome: parts.accountHome,

@@ -1,14 +1,13 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
-import { environmentKey } from "../../../src/daemon/foundations/session-env";
 import { TEST_ENV } from "../../helpers/session-environment";
 import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { answerRepo } from "../../helpers/repo-approval";
 import { configFlag, hookData, render, renderBody, runRealClient } from "../../helpers/daemon-e2e";
 import { prepareIsolatedDaemonEnv, spawnDaemonWithEnv } from "../../helpers/spawn-isolated-daemon";
 import { testDir } from "../../helpers/test-end";
+import { renderRequestOf } from "../../../scripts/lib/daemon/requests";
 
 jest.setTimeout(30_000);
 
@@ -139,10 +138,7 @@ describe("brandon-config-5g8: a real client's config reaches a running daemon", 
       ["cc-candybar", ...args],
     );
     const response = await sendDaemonRequest(sockPath, {
-      v: PROTOCOL_VERSION,
-      kind: "render",
-      ...body,
-      envKey: environmentKey(body.env),
+      ...renderRequestOf(body),
     });
     expect(response).toMatchObject({ ok: false, error: expect.stringContaining(problem) });
   });

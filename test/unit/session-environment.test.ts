@@ -35,7 +35,6 @@ function check(
     } as never,
     { firstSightOfUnknownHookField: () => false },
     () => {},
-    "/nowhere/home",
     { reportedFor: () => null, accountHome },
   );
 }
@@ -187,17 +186,33 @@ describe("a reported environment", () => {
     }
   });
 
-  test("a malformed, missing or mismatched full report cannot register an environment", () => {
-    for (const [env, envKey] of [
-      [{}, "X".repeat(64)],
-      [undefined, environmentKey({})],
-      [{ VALUE: "private-test-value" }, environmentKey({})],
-    ]) {
-      const checked = check(env, { envKey });
-      expect(checked).toMatchObject({
-        ok: false,
-        problems: [expect.stringContaining("envKey")],
-      });
+  test("the terminal's size is only what the client observed, and a size it sent that was refused is said", () => {
+    const env = { COLUMNS: "4294967295", LINES: "40" };
+    const checked = check(env, { envKey: environmentKey(env), termCols: -3 });
+    if (!checked.ok) throw new Error(checked.problems.join("; "));
+    expect(checked.req.hints).not.toHaveProperty("termCols");
+    expect(checked.req.hints).not.toHaveProperty("termRows");
+    expect(checked.req.refusedHints).toEqual([
+      { why: "unaccepted", hint: "termCols", sent: -3 },
+    ]);
+  });
+  test("a full render without its environment, its key, or a key that names it is refused", () => {
+    for (const [env, extra, problem] of [
+      [{}, {}, "request 'envKey' is not a SHA-256 digest"],
+      [{}, { envKey: "X".repeat(64) }, "request 'envKey' is not a SHA-256 digest"],
+      [
+        undefined,
+        { envKey: environmentKey({}) },
+        "request 'envKey' has no accompanying environment",
+      ],
+      [
+        { VALUE: "private-test-value" },
+        { envKey: environmentKey({}) },
+        "request 'envKey' does not match its environment",
+      ],
+    ] as const) {
+      const checked = check(env, extra);
+      expect(checked).toMatchObject({ ok: false, problems: [problem] });
       expect(JSON.stringify(checked)).not.toContain("private-test-value");
     }
   });

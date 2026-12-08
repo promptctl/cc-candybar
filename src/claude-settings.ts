@@ -2,7 +2,8 @@ import path from "path-browserify";
 import { resolveFrom } from "./utils/user-path.js";
 
 // [LAW:one-source-of-truth] The variable that moves Claude Code's
-// configuration directory.
+// configuration directory, named here for every reader of a session's
+// environment.
 export const CLAUDE_CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR";
 
 // [LAW:single-enforcer] Only the statusline CLIENT can observe this: Claude
@@ -21,8 +22,8 @@ export function detectClaudeConfigDir(
   return first === "" ? undefined : resolveFrom(cwd, first);
 }
 
-// Claude Code's configuration directory: the one a client detected, else the
-// default, ~/.claude.
+// Claude Code's configuration directory: the one the session's environment
+// names, else the default, ~/.claude.
 export function claudeConfigDir(
   detected: string | undefined,
   home: string,

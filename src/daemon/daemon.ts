@@ -758,8 +758,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const acts = new Acts({
     detach: clock.detach,
     programsFor: (session) => {
-      // Fixed desktop tools also serve sessionless links, old clients and
-      // links opened before a restarted host hears from the session again.
+      // Fixed desktop tools also serve sessionless links and links opened
+      // before a restarted host hears from the session again.
       // Runs and SourceRuns require a report for user-configured programs.
       const context =
         session === null ? null : sessionBook.programContextOf(session);
@@ -851,7 +851,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
       // An evicted session's request is gone, which is no word from it.
-      const pane = paneHint(req?.hints.tmux);
+      const pane = req ? paneHint(req.hints.tmux) : null;
       if (pane) windowFollowers.heardFrom(session, pane);
       reconcileTmux(pane?.socket, req ?? undefined);
     },
@@ -944,7 +944,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const sources = new Map<string, TmuxHint>();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
     for (const sid of sessionsUsingTerminalPanes) {
-      const pane = paneHint(frameFeeds.latest(sid)?.hints.tmux);
+      const latest = frameFeeds.latest(sid);
+      const pane = latest ? paneHint(latest.hints.tmux) : null;
       if (pane) sources.set(paneKey(pane), pane);
     }
     const previous = interestedSources;
@@ -980,7 +981,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         if (pane && !previous.has(paneKey(pane))) reportSource(req);
       }
     }
-    const changedPane = paneHint(changed?.hints.tmux);
+    const changedPane = changed ? paneHint(changed.hints.tmux) : null;
     if (changed && changedPane && previous.has(paneKey(changedPane)))
       reportSource(changed, true);
   }

@@ -13,7 +13,7 @@ import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { rendererStatsOf } from "../../../src/daemon/foundations/stats-snapshot";
 import { WORKTREE_MODEL } from "../../fixtures/named-renderer-payload";
 import { click, findUrl, frameRequest, hookData, observePane, renderBody, renderRequest, urlWriting, urlsOfAnsi } from "../../helpers/daemon-e2e";
-import { saidOf } from "../../../scripts/lib/daemon/requests";
+import { renderRequestOf, saidOf } from "../../../scripts/lib/daemon/requests";
 import { clickAnswer } from "../../helpers/daemon-e2e";
 import {
   VERB_APPLY_LAYOUT_OP,
@@ -386,15 +386,15 @@ test("two named renderer processes draw separately and share config, transcript 
     const conflict = await sendDaemonRequest(
       isolated.sockPath,
       {
-        ...renderBody("conflicting-session", root, {}, args),
-        v: PROTOCOL_VERSION,
-        kind: "render",
-        env: { ...TEST_ENV, CC_CANDYBAR_NAME: selected.name },
-        client: {
-          kind: "node",
-          bundle: path.join(process.cwd(), "dist", "index.mjs"),
-          source: null,
-        },
+        ...renderRequestOf({
+          ...renderBody("conflicting-session", root, {}, args),
+          env: { ...TEST_ENV, CC_CANDYBAR_NAME: selected.name },
+          client: {
+            kind: "node",
+            bundle: path.join(process.cwd(), "dist", "index.mjs"),
+            source: null,
+          },
+        }),
       },
       1000,
     );

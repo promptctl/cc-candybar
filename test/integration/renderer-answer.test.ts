@@ -130,7 +130,8 @@ import {
 import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
 import { mainChain } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
-import { keyedEnvironment } from "../helpers/session-environment";
+import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
+import { nothingHeard } from "../helpers/session-environment";
 
 const LIVE_REQUEST: Drawing = { by: "request", client: "statusline" };
 
@@ -294,7 +295,7 @@ function checked(
     },
     { firstSightOfUnknownHookField: () => false },
     () => {},
-    dir,
+    nothingHeard(dir),
   );
   if (!result.ok) throw new Error(result.problems.join("; "));
   return result.req;

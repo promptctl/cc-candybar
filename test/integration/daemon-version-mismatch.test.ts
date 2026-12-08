@@ -16,7 +16,7 @@ import { exchangeOutcome } from "../../src/daemon/client-transport";
 import type { TransientOutcome } from "../../src/daemon/client-transport";
 import type { PermanentOutcome } from "../../src/daemon/foundations/protocol";
 import { planOutcome } from "../../src/outcome-plan";
-import { keyedEnvironment } from "../helpers/session-environment";
+import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 
 // [LAW:behavior-not-structure] These tests assert the contract — what a
 // version-mismatched client sees and how the daemon responds — not the

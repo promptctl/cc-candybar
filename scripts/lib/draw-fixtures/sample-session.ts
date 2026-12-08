@@ -1,6 +1,8 @@
 // A sample Claude Code session with populated git, transcript, and rate-limit data.
 import { SAMPLE_CALENDAR } from "./sample-region.js";
 import type { ClientHints } from "../../../src/daemon/foundations/protocol.js";
+import { environmentHints } from "../../../src/client-hints.js";
+import { tmuxEnvOf } from "../../../src/tmux-hint.js";
 import type { SessionId } from "../../../src/daemon/foundations/session-id.js";
 import type { Lanes } from "../../../src/daemon/readings.js";
 import type { DaySums } from "../../../src/daemon/cache/session-usage-store.js";
@@ -13,21 +15,32 @@ import type { AutoCompactWindow } from "../../../src/segments/autocompact.js";
 import type { Instant } from "../../../src/utils/instant.js";
 import { ABSENT, ok } from "../../../src/utils/outcome.js";
 
-// The fixture session's hints: in tmux pane `%0`, and `ssh: true` for the
-// same reason `tmux.session` is populated — this fixture deliberately
-// satisfies every gate so a when-gated segment RENDERS and its template gets
-// checked. A local-looking fixture would gate the host segment off and let a
-// typo inside it ship.
-export const SAMPLE_HINTS = {
-  tmux: { socket: "/tmp/tmux.sock", server: 1, pane: "%0", truecolor: null },
-  ssh: true,
-  terminalEnv: {},
-} as const satisfies ClientHints;
-
 // [LAW:verifiable-goals] The faked session's home. Not the user's: a directory segment abbreviates a
 // path by what is on disk there, so a real home draws a different bar on every
 // machine. The config is still discovered from the user's own home.
 export const SAMPLE_HOME = "/home/tester";
+
+// The fixture session's hints, derived as the host derives a real session's
+// from the environment it reports: in tmux pane `%0`, and over ssh for the
+// same reason `tmux.session` is populated — this fixture deliberately
+// satisfies every gate so a when-gated segment RENDERS and its template gets
+// checked. A local-looking fixture would gate the host segment off and let a
+// typo inside it ship.
+export const SAMPLE_HINTS: ClientHints = environmentHints(
+  {
+    env: {
+      ...tmuxEnvOf({
+        socket: "/tmp/tmux.sock",
+        server: 1,
+        pane: "%0",
+        truecolor: null,
+      }),
+      SSH_CONNECTION: "10.0.0.2 50000 10.0.0.1 22",
+    },
+    home: SAMPLE_HOME,
+  },
+  SAMPLE_HOME,
+);
 
 // The hook the fixture's client sends for `session`, from a checkout under
 // the fixture's home, with its project at `projectDir`: the directory the

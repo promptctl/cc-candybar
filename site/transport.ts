@@ -10,7 +10,7 @@ import { systemRegion } from "../src/utils/region.js";
 import { inProcessParser } from "../src/utils/transcript-parser";
 import { inProcessRenderer } from "../src/in-process-renderer";
 import {
-  environmentKey,
+  keyedEnvironment,
   plainEnvironment,
 } from "../src/daemon/foundations/session-env";
 import { VERB_COPY } from "../src/click/wire";
@@ -314,8 +314,7 @@ async function frame(size: Size): Promise<Frame> {
     v: PROTOCOL_VERSION,
     kind: "render",
     encoding: "frame",
-    env: SESSION_ENV,
-    envKey: environmentKey(SESSION_ENV),
+    ...keyedEnvironment(SESSION_ENV),
     hookData: hookData(),
     args: ["cc-candybar"],
     cwd: REPO,

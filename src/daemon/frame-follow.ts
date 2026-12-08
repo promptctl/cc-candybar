@@ -11,6 +11,7 @@ import {
   type StreamEnd,
 } from "./client-frames";
 import {
+  isProtocolVersion,
   PROTOCOL_VERSION,
   type OwnerFacts,
   type Response,
@@ -83,15 +84,22 @@ export function afterStreamEnd(
           kind: "reconnect",
           reason: `the daemon does not take subscribe (${end.resp.error})`,
         };
-      if (
-        end.resp.code === "VERSION_MISMATCH" &&
-        end.resp.daemonV !== undefined &&
-        end.resp.daemonV < PROTOCOL_VERSION
-      )
-        return {
-          kind: "reconnect",
-          reason: `the daemon is older than this client (${end.resp.error})`,
-        };
+      // [LAW:no-silent-failure] Every daemon says its version on a mismatch;
+      // one that does not is a malformed reply, as the one-shot clients read
+      // it (interpretResponse, client-transport.ts).
+      if (end.resp.code === "VERSION_MISMATCH") {
+        const { daemonV } = end.resp;
+        if (!isProtocolVersion(daemonV))
+          return {
+            kind: "exit",
+            reason: `malformed daemon response: version mismatch without the daemon's version: ${end.resp.error}`,
+          };
+        if (daemonV < PROTOCOL_VERSION)
+          return {
+            kind: "reconnect",
+            reason: `the daemon is older than this client (${end.resp.error})`,
+          };
+      }
       return {
         kind: "exit",
         reason: `the daemon refused the stream: ${end.resp.code}: ${end.resp.error}`,

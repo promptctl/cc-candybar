@@ -58,12 +58,7 @@ import {
   observePane as observePaneWithin,
   urlsOfAnsi,
 } from "../../scripts/lib/pane-observer";
-import {
-  TEST_ENV,
-  inPane,
-  keyedEnvironment,
-  type ReportedHints,
-} from "./session-environment";
+import { TEST_ENV, inPane, type ReportedHints } from "./session-environment";
 
 // The argv a client sends: binary path first, as parseRenderArgs expects.
 export const configFlag = (p: string): string[] => [
@@ -126,21 +121,23 @@ export const frameRequest = (
 
 export type { ReportedHints } from "./session-environment";
 
-// The body of a status-line render request, as Claude Code's client sends it:
-// its environment with the key that names it. `args` is the client's argv
-// (binary path first, as parseRenderArgs expects), empty for a bare render.
+// The ask of a status-line render, as Claude Code's client makes it: its
+// environment, which `renderRequestOf` names by its key as it is sent, so an
+// ask whose environment a case changes cannot carry another's key. `args` is
+// the client's argv (binary path first, as parseRenderArgs expects), empty for
+// a bare render.
 export function renderBody(
   sessionId: string,
   cwd: string,
   hints: ReportedHints = {},
   args: string[] = [],
-): RenderAsk & { readonly envKey: string } {
+): RenderAsk {
   const { env, tmux, ...observed } = hints;
   return {
     hookData: hookData(sessionId, cwd),
     args,
     cwd,
-    ...keyedEnvironment(inPane(tmux, env)),
+    env: inPane(tmux, env),
     ...observed,
   };
 }

@@ -23,7 +23,7 @@ import {
   type Response,
 } from "./foundations/protocol";
 import { REQUEST_TIMEOUT_MS } from "./foundations/request-deadline";
-import { environmentKey, plainEnvironment } from "./foundations/session-env";
+import { keyedEnvironment, plainEnvironment } from "./foundations/session-env";
 
 export const RENDER_BUDGETS: RoundTripBudgets = {
   connectMs: CONNECT_TIMEOUT_MS,
@@ -79,19 +79,8 @@ export async function tryRenderViaDaemon(
   // The environment Claude Code gave this client, which the host runs the
   // session's programs in (src/daemon/foundations/session-env.ts).
   const expiresAt = world.clock.now() + budgets.budgetMs;
-  const env = plainEnvironment(world.host.env);
-  const envKey = environmentKey(env);
-  const { termCols, termRows, client, parentPid } = observed;
-  const fields = {
-    hookData,
-    args,
-    cwd,
-    envKey,
-    termCols,
-    termRows,
-    client,
-    parentPid,
-  };
+  const { env, envKey } = keyedEnvironment(plainEnvironment(world.host.env));
+  const fields = { hookData, args, cwd, envKey, ...observed };
   const needed = Symbol("environment");
   const first = await requestOutcome<string | typeof needed>(
     world,

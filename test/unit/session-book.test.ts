@@ -22,6 +22,7 @@ import type {
   CheckedRenderRequest,
   DurableContext,
 } from "../../src/renderer-interface/request-context";
+import { nothingHeard } from "../helpers/session-environment";
 
 const S1 = sessionIdOf("s1");
 const S2 = sessionIdOf("s2");
@@ -53,7 +54,7 @@ function checked(
     },
     { firstSightOfUnknownHookField: () => false },
     () => {},
-    "/nowhere/home",
+    nothingHeard("/nowhere/home"),
   );
   if (!checked.ok) throw new Error(checked.problems.join("; "));
   return checked;
@@ -341,7 +342,7 @@ describe("the book", () => {
       },
       { firstSightOfUnknownHookField: () => false },
       () => {},
-      "/nowhere/home",
+      nothingHeard("/nowhere/home"),
     );
     expect(refused).toEqual({
       ok: false,

@@ -330,8 +330,10 @@ fn environment_key(environment: &SessionEnvironment) -> serde_json::Result<Strin
     Ok(format!("{:x}", Sha256::digest(encoded)))
 }
 
-// A host that has not heard this environment asks for it before drawing
-// anything, and derives the session's hints from it.
+// [LAW:no-ambient-temporal-coupling] A host that has not heard this
+// environment asks for it before drawing anything, so sending it whole is the
+// one retry that cannot draw twice. The host derives the session's hints from
+// it. Mirrors tryRenderViaDaemon in src/daemon/client.ts.
 fn asks_for_environment(response: &serde_json::Value) -> bool {
     response.get("ok").and_then(|v| v.as_bool()) == Some(true)
         && response.get("need").and_then(|v| v.as_str()) == Some(ENVIRONMENT_NEEDED)
@@ -425,6 +427,13 @@ fn exchange_render(
     })
 }
 
+// [LAW:single-enforcer] The one reading of a reply's `daemonV`, for the
+// statusline and the follower: a protocol version is a positive integer.
+// Mirrors isProtocolVersion in src/daemon/foundations/protocol.ts.
+fn protocol_version(raw: Option<u64>) -> Option<u32> {
+    raw.and_then(|n| u32::try_from(n).ok()).filter(|n| *n > 0)
+}
+
 // [LAW:types-are-the-program] One place that turns a wire-level response
 // into a typed outcome — mirrors interpretResponse() in src/daemon/client-transport.ts.
 // Every non-ok wire code maps to exactly one variant; TIMEOUT is Busy: the
@@ -452,12 +461,7 @@ fn interpret_response(resp: serde_json::Value) -> RenderOutcome {
         // [LAW:no-silent-failure] Every daemon says its version on a
         // mismatch; one that does not answered with no outcome a client can
         // name. Mirrors interpretResponse in src/daemon/client-transport.ts.
-        "VERSION_MISMATCH" => match resp
-            .get("daemonV")
-            .and_then(|v| v.as_u64())
-            .and_then(|n| u32::try_from(n).ok())
-            .filter(|n| *n > 0)
-        {
+        "VERSION_MISMATCH" => match protocol_version(resp.get("daemonV").and_then(|v| v.as_u64())) {
             Some(daemon_v) => RenderOutcome::Permanent(PermanentCause::VersionMismatch {
                 client_v: PROTOCOL_VERSION,
                 daemon_v,
@@ -1179,7 +1183,7 @@ mod tests {
             (json!({"ok": true, "output": "render"}), false),
             (json!({"ok": true, "need": "other"}), false),
             (
-                json!({"ok": false, "code": "BAD_REQUEST", "error": "unknown kind"}),
+                json!({"ok": false, "code": "BAD_REQUEST", "error": "what"}),
                 false,
             ),
             (
@@ -1330,6 +1334,39 @@ mod tests {
                 }
                 other => panic!("expected Permanent(MalformedResponse), got: {other:?}"),
             }
+        }
+    }
+
+    // Mirrors client-transport.test.ts: every daemon says its version on a
+    // mismatch, so one that does not answered with nothing a client can name.
+    #[test]
+    fn a_version_mismatch_that_names_no_daemon_version_is_malformed() {
+        use serde_json::json;
+        let mismatch = |daemon_v: Option<serde_json::Value>| {
+            let mut resp = json!({
+                "ok": false,
+                "code": "VERSION_MISMATCH",
+                "error": "protocol v5 not supported",
+            });
+            if let Some(v) = daemon_v {
+                resp["daemonV"] = v;
+            }
+            interpret_response(resp)
+        };
+        for daemon_v in [None, Some(json!(0)), Some(json!(-1)), Some(json!(1.5)), Some(json!("5"))] {
+            match mismatch(daemon_v.clone()) {
+                RenderOutcome::Permanent(PermanentCause::MalformedResponse(msg)) => assert_eq!(
+                    msg,
+                    "version mismatch without the daemon's version: protocol v5 not supported"
+                ),
+                other => panic!("daemonV {daemon_v:?}: expected MalformedResponse, got {other:?}"),
+            }
+        }
+        match mismatch(Some(json!(4))) {
+            RenderOutcome::Permanent(PermanentCause::VersionMismatch { client_v, daemon_v }) => {
+                assert_eq!((client_v, daemon_v), (PROTOCOL_VERSION, 4))
+            }
+            other => panic!("expected VersionMismatch, got {other:?}"),
         }
     }
 

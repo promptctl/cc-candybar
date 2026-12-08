@@ -16,7 +16,7 @@
 // client asks for, so no series measures it.
 
 import {
-  environmentKey,
+  keyedEnvironment,
   plainEnvironment,
 } from "../../src/daemon/foundations/session-env.js";
 import { spawn } from "node:child_process";
@@ -287,8 +287,7 @@ async function startWorld(
       (deadline) => ({
         kind: "render",
         encoding: "frame",
-        env: reported,
-        envKey: environmentKey(reported),
+        ...keyedEnvironment(reported),
         hookData: hookDataOf(session, n),
         args: [BUNDLE],
         cwd: session.cwd,

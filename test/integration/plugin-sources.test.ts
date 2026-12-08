@@ -108,7 +108,8 @@ import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
 import { inProcessParser } from "../../src/utils/transcript-parser";
 import { drawnSelection } from "../../scripts/lib/draw-fixtures/selection";
-import { keyedEnvironment } from "../helpers/session-environment";
+import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
+import { nothingHeard } from "../helpers/session-environment";
 
 const S1 = sessionIdOf("s1");
 
@@ -891,7 +892,7 @@ function statusline(r: Rig, configFile: string) {
       },
       { firstSightOfUnknownHookField: () => false },
       () => {},
-      dir,
+      nothingHeard(dir),
     );
     if (!checked.ok) throw new Error(checked.problems.join("; "));
     const facts: RequestFacts = [];

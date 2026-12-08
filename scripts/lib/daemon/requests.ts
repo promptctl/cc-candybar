@@ -15,7 +15,7 @@ import {
   type SessionRenderRequest,
 } from "../../../src/daemon/foundations/protocol";
 import {
-  environmentKey,
+  keyedEnvironment,
   type Environment,
 } from "../../../src/daemon/foundations/session-env";
 import { logLines } from "../../../src/daemon/log";
@@ -126,7 +126,7 @@ export const renderRequestOf = (request: RenderAsk): ReaderRenderRequest => ({
   v: PROTOCOL_VERSION,
   ...request,
   kind: "render",
-  envKey: environmentKey(request.env),
+  ...keyedEnvironment(request.env),
 });
 
 // The Frame of a render, as a reader of one render's answer asks for it:

@@ -146,9 +146,12 @@ type CheckedRender =
 type CheckInputs = [
   stats: Pick<RuntimeStats, "firstSightOfUnknownHookField">,
   log: DaemonLogger,
-  home: string,
+  lookup: EnvironmentLookup,
 ];
-interface EnvironmentLookup {
+// What the host has heard of its sessions: the environment a session reported
+// under a key, and the account's home, which a session whose environment sets
+// no HOME resolves against.
+export interface EnvironmentLookup {
   readonly reportedFor: (
     session: SessionId,
     key: string,
@@ -175,18 +178,17 @@ export const deadlineRead = (
 // once its hook, arguments, session id and deadline have crossed this checkpoint.
 export function checkRenderRequest(
   req: ReaderRenderRequest,
-  ...inputs: [...CheckInputs, lookup?: EnvironmentLookup]
+  ...inputs: CheckInputs
 ): CheckedRender;
 export function checkRenderRequest(
   req: ReaderRenderRequest | SessionRenderRequest,
-  ...inputs: [...CheckInputs, lookup: EnvironmentLookup]
+  ...inputs: CheckInputs
 ): CheckedRender | EnvironmentChallenge;
 export function checkRenderRequest(
   req: ReaderRenderRequest | SessionRenderRequest,
   stats: CheckInputs[0],
   log: DaemonLogger,
-  home: string,
-  lookup?: EnvironmentLookup,
+  lookup: EnvironmentLookup,
 ): CheckedRender | EnvironmentChallenge {
   // [LAW:single-enforcer] One trust-boundary check for incoming hookData.
   // The validator reports missing/wrong-typed required fields and unknown
@@ -274,29 +276,25 @@ export function checkRenderRequest(
     presented.kind === "refused"
   )
     return { ok: false, problems: wireProblems, deadline };
-  let env: Reported;
+  let reported: Reported;
   if (presented.kind === "reference") {
-    const previous = lookup?.reportedFor(sessionId.id, presented.key);
-    if (!previous) return { need: ENVIRONMENT_NEEDED, deadline };
-    env = {
-      kind: "reported",
-      env: previous.reported,
-      key: previous.key,
-      previous,
-    };
+    const registration = lookup.reportedFor(sessionId.id, presented.key);
+    if (!registration) return { need: ENVIRONMENT_NEEDED, deadline };
+    reported = { kind: "heard", registration };
   } else {
-    env = presented;
+    reported = presented;
   }
+  const { env } = sentOf(reported);
   // HOME may be relative to the live client. If it is unset, expand a tilde
   // using the account's home, independent of the shell that started the host.
-  const { HOME } = env.env;
+  const { HOME } = env;
   const clientHome = (): string =>
-    HOME ? resolve(req.cwd, HOME) : (lookup?.accountHome() ?? home);
+    HOME ? resolve(req.cwd, HOME) : lookup.accountHome();
   // [LAW:parse-dont-validate] The reported environment is the source of the
   // session's hints. The physical terminal and the program that sent the
   // request are live observations, parsed off the request.
   const hints: ClientHints = {
-    ...environmentHints({ env: env.env, home: clientHome }, req.cwd),
+    ...environmentHints({ env, home: clientHome }, req.cwd),
     ...parseObservedHints(req),
   };
   // [LAW:dataflow-not-control-flow] The *request's* cwd, not the daemon's
@@ -350,7 +348,7 @@ export function checkRenderRequest(
   };
   return {
     ok: true,
-    registration: registrationFor(env, {
+    registration: registrationFor(reported, {
       sessionId: sessionId.id,
       projectDir: workspace.project_dir,
       claudeConfigDir: hints.claudeConfigDir,
@@ -398,18 +396,31 @@ export function checkedHook(
 const asJson = (value: object): { readonly [field: string]: JsonValue } =>
   value as { readonly [field: string]: JsonValue };
 
-// [LAW:parse-dont-validate] The environment a request reported, with the
-// digest it is named by: sent whole, or the one the host heard for the
-// session under that digest.
-interface Reported {
-  readonly kind: "reported";
+// An environment a request sent whole, with the digest it is named by.
+interface SentEnvironment {
+  readonly kind: "sent";
   readonly env: Environment;
   readonly key: string;
-  readonly previous?: RegisteredEnvironment;
 }
+// [LAW:parse-dont-validate] The environment a render runs in: sent whole, or
+// the registration the host heard for the session under the digest the
+// request names.
+type Reported =
+  | SentEnvironment
+  | { readonly kind: "heard"; readonly registration: RegisteredEnvironment };
 type PresentedEnvironment =
-  | Reported
+  | SentEnvironment
   | { readonly kind: "refused"; readonly problem: string };
+
+// The variables a report holds and their digest, however it came.
+const sentOf = (report: Reported): SentEnvironment =>
+  report.kind === "sent"
+    ? report
+    : {
+        kind: "sent",
+        env: report.registration.reported,
+        key: report.registration.key,
+      };
 
 const validKey = (key: unknown): key is string =>
   typeof key === "string" && key.length === 64 && !/[^a-f0-9]/.test(key);
@@ -418,22 +429,22 @@ const validKey = (key: unknown): key is string =>
 // under the same digest while the session's project and Claude Code
 // directories agree, else this report's projection.
 function registrationFor(
-  env: Reported,
+  report: Reported,
   facts: SessionFacts,
 ): RegisteredEnvironment {
-  const { previous } = env;
   if (
-    previous &&
-    previous.projectDir === facts.projectDir &&
-    previous.claudeConfigDir === facts.claudeConfigDir
+    report.kind === "heard" &&
+    report.registration.projectDir === facts.projectDir &&
+    report.registration.claudeConfigDir === facts.claudeConfigDir
   )
-    return previous;
+    return report.registration;
+  const { env, key } = sentOf(report);
   return {
-    key: env.key,
-    reported: env.env,
+    key,
+    reported: env,
     projectDir: facts.projectDir,
     claudeConfigDir: facts.claudeConfigDir,
-    execution: sessionEnvironment(env.env, facts),
+    execution: sessionEnvironment(env, facts),
   };
 }
 
@@ -469,5 +480,5 @@ function readEnvironment(
       kind: "refused",
       problem: "request 'envKey' does not match its environment",
     };
-  return { kind: "reported", env, key };
+  return { kind: "sent", env, key };
 }

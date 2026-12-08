@@ -86,7 +86,7 @@ import { ok } from "../../src/utils/outcome";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
 import type { HandledRequest } from "../../src/daemon/reply";
 import { mainChain } from "../helpers/transcript-records";
-import { keyedEnvironment } from "../helpers/session-environment";
+import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 
 const VALUE_REFUSED = sessionIdOf("value-refused");
 const WORKTREE = rendererNameOf("worktree");

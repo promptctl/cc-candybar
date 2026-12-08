@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
-use crate::{read_frame, socket_path, write_frame, PROTOCOL_VERSION};
+use crate::{protocol_version, read_frame, socket_path, write_frame, PROTOCOL_VERSION};
 
 // [LAW:one-source-of-truth] Mirrors LANES in src/config/lanes.ts.
 const LANE_NAMES: [&str; 3] = ["statusline", "pane", "window"];
@@ -90,8 +90,9 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
 
 // [LAW:parse-dont-validate] The fields of a message the follower decides by,
 // read off it whole; the rest it relays unread. A refusal is this head, its
-// sentence, and the protocol the daemon speaks (absent from a daemon too old
-// to echo it). A message that says no `ok` is not ok, as isRefusal reads it.
+// sentence, and the protocol the daemon speaks (a mismatch without it is a
+// malformed reply). A message that says no `ok` is not ok, as isRefusal reads
+// it.
 #[derive(Debug, Deserialize)]
 struct Head {
     #[serde(default)]
@@ -152,12 +153,23 @@ fn after_stream_end(end: &StreamEnd) -> AfterEnd {
             "BAD_REQUEST" => {
                 AfterEnd::Reconnect(format!("the daemon does not take subscribe ({})", r.error))
             }
-            "VERSION_MISMATCH" if r.daemon_v.is_some_and(|v| v < u64::from(PROTOCOL_VERSION)) => {
-                AfterEnd::Reconnect(format!(
+            // [LAW:no-silent-failure] Every daemon says its version on a
+            // mismatch; one that does not is a malformed reply, as the
+            // statusline reads it (interpret_response).
+            "VERSION_MISMATCH" => match protocol_version(r.daemon_v) {
+                None => AfterEnd::Exit(format!(
+                    "malformed daemon response: version mismatch without the daemon's version: {}",
+                    r.error
+                )),
+                Some(v) if v < PROTOCOL_VERSION => AfterEnd::Reconnect(format!(
                     "the daemon is older than this client ({})",
                     r.error
-                ))
-            }
+                )),
+                Some(_) => AfterEnd::Exit(format!(
+                    "the daemon refused the stream: {}: {}",
+                    r.code, r.error
+                )),
+            },
             _ => AfterEnd::Exit(format!(
                 "the daemon refused the stream: {}: {}",
                 r.code, r.error
@@ -415,11 +427,13 @@ mod tests {
                 other => panic!("no StreamEnd {other}"),
             };
             let then = &case["then"];
-            match (after_stream_end(&end), then["kind"].as_str().unwrap()) {
-                (AfterEnd::Reconnect(_), "reconnect") => {}
-                (AfterEnd::Off, "off") | (AfterEnd::Exit(_), "exit") => {}
+            let why = then["why"].as_str().unwrap_or("");
+            let reason = match (after_stream_end(&end), then["kind"].as_str().unwrap()) {
+                (AfterEnd::Reconnect(reason), "reconnect") | (AfterEnd::Exit(reason), "exit") => reason,
+                (AfterEnd::Off, "off") => String::new(),
                 (got, _) => panic!("{case}: got {got:?}"),
-            }
+            };
+            assert!(reason.starts_with(why), "{case}: said {reason:?}");
         }
     }
 

@@ -1,5 +1,5 @@
 {
-  "//": "The frame follower's four decisions, asserted by both runtimes: test/contract/unit/frame-follow-cases.test.ts (src/daemon/frame-follow.ts, src/daemon/client-frames.ts, src/frames-cli.ts) and rust-client/src/follow.rs. A daemonV of \"older\" or \"newer\" is the runtime's own PROTOCOL_VERSION minus or plus one.",
+  "//": "The frame follower's four decisions, asserted by both runtimes: test/contract/unit/frame-follow-cases.test.ts (src/daemon/frame-follow.ts, src/daemon/client-frames.ts, src/frames-cli.ts) and rust-client/src/follow.rs. A daemonV of \"older\" or \"newer\" is the runtime's own PROTOCOL_VERSION minus or plus one. A stream end's `why`, where given, is how the follower's reason begins.",
   "message": [
     { "resp": { "ok": true, "output": "bar\n" }, "refusal": false },
     { "resp": { "ok": true, "band": [] }, "refusal": false },
@@ -16,9 +16,9 @@
     { "end": { "kind": "refused", "code": "SWITCHED_OFF" }, "then": { "kind": "off" } },
     { "end": { "kind": "refused", "code": "TIMEOUT" }, "then": { "kind": "reconnect" } },
     { "end": { "kind": "refused", "code": "BAD_REQUEST" }, "then": { "kind": "reconnect" } },
-    { "end": { "kind": "refused", "code": "VERSION_MISMATCH", "daemonV": "older" }, "then": { "kind": "reconnect" } },
-    { "end": { "kind": "refused", "code": "VERSION_MISMATCH", "daemonV": "newer" }, "then": { "kind": "exit" } },
-    { "end": { "kind": "refused", "code": "VERSION_MISMATCH" }, "then": { "kind": "exit" } }
+    { "end": { "kind": "refused", "code": "VERSION_MISMATCH", "daemonV": "older" }, "then": { "kind": "reconnect", "why": "the daemon is older than this client" } },
+    { "end": { "kind": "refused", "code": "VERSION_MISMATCH", "daemonV": "newer" }, "then": { "kind": "exit", "why": "the daemon refused the stream" } },
+    { "end": { "kind": "refused", "code": "VERSION_MISMATCH" }, "then": { "kind": "exit", "why": "malformed daemon response" } }
   ],
   "worthSaying": [
     { "last": { "kind": "none" }, "next": { "kind": "frame" }, "says": true },

@@ -266,12 +266,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     // `last_error` so `cc-candybar vars` can still tell the two apart.
     "host.name": { kind: "input", path: "host.name", default: "" },
     "host.user": { kind: "input", path: "host.user", default: "" },
-    "host.ssh": {
-      kind: "input",
-      path: "host.ssh",
-      type: "boolean",
-      default: false,
-    },
+    "host.ssh": { kind: "input", path: "host.ssh", type: "boolean" },
 
     // Git — every field flows from the daemon's projected GitInfo payload.
     "git.repoName": {

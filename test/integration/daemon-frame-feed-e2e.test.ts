@@ -57,6 +57,7 @@ import {
   urlWriting,
   drawnLink,
 } from "../helpers/daemon-e2e";
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 import { sendDaemonRequest } from "../helpers/daemon-request";
 import { HANDOFF_BUTTON } from "../../src/renderer/lane-handoff";
 import { linksOf } from "../../src/click/read";
@@ -936,7 +937,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     // A reply whose deadline is already past records an attempt without a draw.
     const expired = await sendDaemonRequest(
       sockPath,
-      { ...body, v: PROTOCOL_VERSION, kind: "render", deadline: 1 },
+      { ...renderRequestOf(body), deadline: 1 },
       5_000,
     );
     if (expired.ok || expired.code !== "TIMEOUT" || expired.request === undefined)
@@ -1228,12 +1229,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const before = (await statsOf(daemon.daemon)).requests.errored;
     const resp = await sendDaemonRequest(
       sockPath,
-      {
-        v: PROTOCOL_VERSION,
-        kind: "render",
-        ...renderBody("feed-bad-cwd", projectDir),
-        cwd: 42,
-      },
+      { ...renderRequestOf(renderBody("feed-bad-cwd", projectDir)), cwd: 42 },
       5000,
     );
     expect(resp).toMatchObject({

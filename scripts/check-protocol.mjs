@@ -153,6 +153,15 @@ const rustHintKeys = memberSet(
   /^fn client_hints\([\s\S]+?^\}/m,
   /request\["(\w+)"\]/g,
 );
+// The keys RenderRequest declares, then the observed hints it inherits.
+function renderRequestTsKeys() {
+  const own = memberSet(
+    TS_PROTOCOL,
+    /export interface RenderRequest extends ObservedHints \{[\s\S]+?\n\}/,
+    /^ {2}(\w+)\??:/gm,
+  )();
+  return reads.union(own, observedHintKeys());
+}
 function renderRequestRustKeys() {
   const own = memberSet(
     RS_MAIN,
@@ -465,15 +474,11 @@ const CHECKS = [
   // Every wire key the shipped clients send on a render request, hints
   // included; a key only a script sends sits on ReaderRenderRequest. A key the
   // native client stops sending degrades the same silent way: a `deadline`
-  // spelled differently reads as a client too old to state one, and every
+  // spelled differently reads as a client that states none, and every
   // answer waits by the guessed budget instead of its client's.
   {
     label: "render request wire keys",
-    ts: memberSet(
-      TS_PROTOCOL,
-      /export interface RenderRequest \{[\s\S]+?\n\}/,
-      /^ {2}(\w+)\??:/gm,
-    ),
+    ts: renderRequestTsKeys,
     rust: renderRequestRustKeys,
   },
   // What the native client says it is: the field names of the `client` hint.

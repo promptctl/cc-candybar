@@ -18,6 +18,7 @@ import type { World } from "../host";
 import { socketPath } from "./paths";
 import {
   ClientTimeoutError,
+  isProtocolVersion,
   PROTOCOL_VERSION,
   ProtocolError,
   sendOne,
@@ -181,15 +182,6 @@ export type ClientWorld = Pick<World, "host" | "clock">;
 // "non-negative integer") would weaken the type [LAW:types-are-the-program].
 function asString(v: unknown, fallback: string): string {
   return typeof v === "string" ? v : fallback;
-}
-
-// [LAW:one-type-per-behavior] Mirrors the Rust client's reading of
-// `daemonV`: a protocol version is a positive integer, so both runtimes
-// derive the same PermanentOutcome from the same wire payload.
-function isProtocolVersion(v: unknown): v is number {
-  return (
-    Number.isSafeInteger(v) && (v as number) > 0 && (v as number) <= 0xffff_ffff
-  );
 }
 
 export function interpretResponse<T>(

@@ -62,7 +62,8 @@ import { TEST_SIGNER } from "../helpers/link-signer";
 import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
 import { handedOf, type StatedSession } from "../helpers/stored-state";
 import { diffChanges } from "../../src/config/config-changes";
-import { keyedEnvironment } from "../helpers/session-environment";
+import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
+import { nothingHeard } from "../helpers/session-environment";
 
 const SESSION = sessionIdOf("recording-privacy");
 const ROOT = "/nowhere/project";
@@ -114,7 +115,7 @@ function checked({
     },
     { firstSightOfUnknownHookField: () => false },
     () => {},
-    BOOT.locations.home,
+    nothingHeard(BOOT.locations.home),
   );
   if (!result.ok) throw new Error(result.problems.join("; "));
   return result;

@@ -39,7 +39,7 @@ import { eventually } from "../../helpers/test-end";
 import { hookData } from "../../helpers/daemon-e2e";
 import { heldClock } from "../../helpers/held-clock";
 import { buildDaemon, frameOf, statsOf } from "../../helpers/in-worker-daemon";
-import { keyedEnvironment } from "../../helpers/session-environment";
+import { keyedEnvironment } from "../../../src/daemon/foundations/session-env";
 
 jest.setTimeout(60_000);
 

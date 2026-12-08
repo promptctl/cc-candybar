@@ -43,6 +43,7 @@ import { NO_LAYERS } from "../helpers/history-step";
 import { TEST_ENV } from "../helpers/session-environment";
 import { environmentKey } from "../../src/daemon/foundations/session-env";
 import { NOT_HEARD } from "../helpers/held-storage";
+import { nothingHeard } from "../helpers/session-environment";
 
 // The sessions in the order they are written, oldest first: number-like ids
 // that are no array index among UUIDs, then as many more as a bound needs.
@@ -156,7 +157,7 @@ describe("the session book's file", () => {
       },
       { firstSightOfUnknownHookField: () => false },
       () => {},
-      "/nowhere/home",
+      nothingHeard("/nowhere/home"),
     );
     if (!checked.ok) throw new Error(checked.problems.join("; "));
     book.heard(checked.req, checked.registration);

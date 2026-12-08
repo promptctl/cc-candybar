@@ -179,8 +179,8 @@ export interface RenderPayloadOf<P>
   // input-var fallback chain fills in the default.
 
   readonly git?: GitPayloadOf<P> | P;
-  // [LAW:one-source-of-truth] The tmux pane this session's CLIENT reported
-  // (ClientHints.tmux) — the same hint a `slash` click types into, so
+  // [LAW:one-source-of-truth] The tmux pane this session's reported
+  // environment names (ClientHints.tmux) — the same hint a `slash` click types into, so
   // `slash.unavailable`, derived from it, withholds a slash click exactly
   // where it has no pane to reach. Missing when the session is not in tmux;
   // the detached daemon's own environment is never consulted.
