@@ -33,6 +33,7 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import { collectedRuns } from "../../scripts/lib/draw-fixtures/referenced-runs";
 import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { drawnSelection } from "../../scripts/lib/draw-fixtures/selection";
 
 const AT = instantOf(new Date(2026, 9, 25, 12, 0, 0));
 const RUN_WITHIN_MS = 5_000;
@@ -87,9 +88,16 @@ function viewOver(
     arrive: (next: Record<string, unknown>) =>
       runInAction(() => answer.set(next)),
     draw: () =>
-      drawDsl(config, compiled, store, registry, {}, AT, OPTS, {
-        ...selections,
-      }),
+      drawDsl(
+        config,
+        compiled,
+        store,
+        registry,
+        {},
+        AT,
+        OPTS,
+        drawnSelection(selections),
+      ),
     runs: (): number =>
       fs.existsSync(runs)
         ? fs.readFileSync(runs, "utf8").split("\n").filter(Boolean).length

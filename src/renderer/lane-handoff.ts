@@ -14,6 +14,7 @@ import { presetGlobalsKey } from "../config/loader/persist-target.js";
 import { presetByName, presetNames } from "../config/presets.js";
 import {
   DEFAULT_RENDERER,
+  drawingRenderer,
   LANES,
   RENDERERS,
   RENDERER_SETTING,
@@ -34,14 +35,14 @@ import {
 // selects, when it draws the bar elsewhere and a subscriber follows it now — a
 // choice alone draws nothing, and a lane whose setup failed or has yet to
 // start leaves the bar here.
+// [LAW:one-source-of-truth] The lane of the renderer drawing the session
+// (`drawingRenderer`), when that lane draws the bar elsewhere.
 export function handedOffTo(
   declared: DeclaredLane,
   following: ReadonlySet<Lane>,
 ): Lane | null {
-  const { lane } = declared;
-  return lane !== null && LANES[lane].handsOff && following.has(lane)
-    ? lane
-    : null;
+  const { lane } = RENDERERS[drawingRenderer(declared, following)];
+  return lane !== null && LANES[lane].handsOff ? lane : null;
 }
 
 // The way back: it resets the renderer, so the statusline draws the bar again.

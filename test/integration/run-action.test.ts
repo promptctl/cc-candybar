@@ -87,6 +87,7 @@ import {
   originOf,
 } from "../helpers/config-host";
 import { inProcessParser } from "../../src/utils/transcript-parser";
+import { drawnSelection } from "../../scripts/lib/draw-fixtures/selection";
 
 const S2 = sessionIdOf("s2");
 const S9 = sessionIdOf("s9");
@@ -329,7 +330,7 @@ function draw(view: SessionView<SessionSource>): {
     { drawing: { by: "request" }, feeds: UNFOLLOWED_FEEDS, today: undefined },
     instantOf(new Date()),
     renderOptionsOf(effective, 200),
-    effective,
+    drawnSelection(effective),
   );
   const errors = segmentErrorsOf(warnings);
   return {

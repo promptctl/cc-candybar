@@ -10,6 +10,7 @@ import {
   RENDERER_SETTING,
   type Renderer,
 } from "../lanes.js";
+import { speedSettingOf } from "../globals-fields.js";
 import { noteRetired, type FieldSpec } from "./validate-core.js";
 
 // Each retired switch, by the renderer that draws what it turned on.
@@ -24,6 +25,16 @@ export const RETIRED_SWITCH_NAMES = Object.keys(
 ) as readonly RetiredSwitch[];
 export const isRetiredSwitch = (key: string): key is RetiredSwitch =>
   Object.hasOwn(RETIRED_SWITCHES, key);
+
+// [LAW:one-source-of-truth] The one session-wide animation speed, replaced by
+// each renderer's own: it has no renderer to belong to. A config that still
+// writes it loads with a ⚠ naming the settings to write instead, and a
+// session's stored pick of it is dropped by name.
+export const RETIRED_SPEED = "animationSpeed";
+export const RETIRED_SPEED_DESCRIPTION =
+  "Replaced by each renderer's own speed.";
+export const retiredSpeedFix = (): string =>
+  `set the speed of each renderer it should apply to instead: ${RENDERER_NAMES.map(speedSettingOf).join(", ")}`;
 
 // The renderer spellings that name a renderer under another name now.
 const RETIRED_RENDERERS = {

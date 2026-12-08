@@ -130,7 +130,7 @@ describe("a daemon render's event names the effect it wore", () => {
     const fast = path.join(projectDir, "fast.json5");
     writeFileSync(
       fast,
-      `{ globals: { effect: "shimmer", animationSpeed: "20x" }, segments: { a: { template: 'steady' } }, root: { h: ['a'] } }`,
+      `{ globals: { effect: "shimmer", nativeSpeed: "20x" }, segments: { a: { template: 'steady' } }, root: { h: ['a'] } }`,
     );
     const argv = ["cc-candybar", "--config", fast];
     await render(daemon, sessionId, projectDir, {}, argv);

@@ -13,7 +13,12 @@ import {
   laneHandoff,
 } from "../../src/renderer/lane-handoff";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { LANE_NAMES, RENDERER_NAMES } from "../../src/config/lanes";
+import {
+  drawingRenderer,
+  LANE_NAMES,
+  RENDERER_NAMES,
+  RENDERERS,
+} from "../../src/config/lanes";
 
 const S1 = sessionIdOf("s1");
 
@@ -51,6 +56,22 @@ test.each(
   expect(handedOffTo(declared, new Set([following]))).toBe(
     renderer === "tmux" && following === "pane" ? "pane" : null,
   );
+});
+
+// [LAW:behavior-not-structure] The renderer drawing the session, whose speed
+// the bar animates at: the chosen one while its own lane draws, and the native
+// statusline whenever it does not, whichever other lanes draw.
+test.each(
+  RENDERER_NAMES.flatMap((renderer) =>
+    [[], ...LANE_NAMES.map((lane) => [lane])].map(
+      (following) => [renderer, following] as const,
+    ),
+  ),
+)("renderer %s with %j drawing is drawn by its own renderer only while its lane draws", (renderer, following) => {
+  const { lane } = RENDERERS[renderer];
+  expect(
+    drawingRenderer(declaredLane(effective({ renderer })), new Set(following)),
+  ).toBe(lane !== null && following.includes(lane) ? renderer : "native");
 });
 
 describe("laneHandoff", () => {

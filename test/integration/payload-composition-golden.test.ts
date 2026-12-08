@@ -24,6 +24,7 @@ import { ansiOf } from "../../src/render/frame";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { AT, openSettled, sessionRig } from "../helpers/session-rig";
+import { drawnSelection } from "../../scripts/lib/draw-fixtures/selection";
 
 const COLS = 120;
 
@@ -59,7 +60,7 @@ async function drawnUnder(preset: string | null) {
     },
     AT,
     renderOptionsOf(effective, COLS),
-    effective,
+    drawnSelection(effective),
   );
   // The temporary directory is the one thing a run names that differs.
   const unnamed = (text: string): string => text.split(dir).join("<dir>");

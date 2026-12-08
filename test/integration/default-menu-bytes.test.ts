@@ -59,12 +59,7 @@ const PAYLOAD = {
   },
   theme: { effective: "textual-dark" },
   style: { effective: "none" },
-  endcaps: { effective: "powerline" },
-  variation: { effective: "accent" },
   preset: { effective: "default" },
-  colorCompatibility: { effective: "truecolor" },
-  autoWrap: { effective: true },
-  padding: { effective: 1 },
 };
 
 // [LAW:dataflow-not-control-flow] A menu's trigger identifies itself in its own

@@ -171,7 +171,6 @@ const PIN_AND_PICK: Record<PinnedSetting, { pin: string; pick: string }> = {
   theme: { pin: "'nord'", pick: "gruvbox" },
   style: { pin: "'dim'", pick: "vivid" },
   effect: { pin: "'pulse'", pick: "wheel+shimmer" },
-  animationSpeed: { pin: "'5x'", pick: "20x" },
   endcaps: { pin: "'capsule'", pick: "plain" },
   variation: { pin: "'mono'", pick: "duo" },
   shade: { pin: "'muted'", pick: "brightest" },
@@ -181,6 +180,10 @@ const PIN_AND_PICK: Record<PinnedSetting, { pin: string; pick: string }> = {
   transitions: { pin: "true", pick: "false" },
   renderer: { pin: "'tmux'", pick: "web" },
   windowPlacement: { pin: "'inset'", pick: "docked" },
+  nativeSpeed: { pin: "'5x'", pick: "20x" },
+  juicedSpeed: { pin: "'10x'", pick: "1x" },
+  tmuxSpeed: { pin: "'20x'", pick: "5x" },
+  webSpeed: { pin: "'1x'", pick: "10x" },
 };
 
 describe("a save under a preset that pins the field lands where it renders", () => {

@@ -241,7 +241,6 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "ahead",
   "aheadBehind",
   "anchor",
-  "animationSpeed",
   "answer",
   "answered",
   "arg",
@@ -391,6 +390,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "integers",
   "joined",
   "json",
+  "juicedSpeed",
   "justify",
   "key",
   "kind",
@@ -434,6 +434,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "name",
   "named",
   "names",
+  "nativeSpeed",
   "navigation",
   "negative",
   "never",
@@ -589,6 +590,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "timeZone",
   "timestampMs",
   "tmux",
+  "tmuxSpeed",
   "to",
   "today",
   "todos",
@@ -633,6 +635,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "was",
   "watch",
   "watch_file",
+  "webSpeed",
   "what",
   "when",
   "why",
@@ -1170,6 +1173,15 @@ const C273 = new Set([
   "helpers",
 ]);
 const C274 = new Set([
+  "windowPlacement",
+  "colorCompatibility",
+  "default_empty_value",
+  "default_separator",
+  "menuGlyph",
+  "nativeSpeed",
+  "tmuxSpeed",
+  "juicedSpeed",
+  "webSpeed",
   "palette",
   "preset",
   "style",
@@ -1178,18 +1190,14 @@ const C274 = new Set([
   "variation",
   "shade",
   "transitions",
-  "animationSpeed",
   "autoWrap",
   "padding",
   "menuTimeout",
   "renderer",
-  "windowPlacement",
-  "colorCompatibility",
-  "default_empty_value",
-  "default_separator",
-  "menuGlyph",
 ]);
-const C275 = w.oneOf(
+const C275 = w.oneOf("docked", "inset");
+const C276 = w.oneOf("1x", "5x", "10x", "20x");
+const C277 = w.oneOf(
   "powerline",
   "prism",
   "slant",
@@ -1205,7 +1213,7 @@ const C275 = w.oneOf(
   "torn",
   "plain",
 );
-const C276 = w.oneOf(
+const C278 = w.oneOf(
   "accent",
   "duo",
   "mono",
@@ -1223,7 +1231,7 @@ const C276 = w.oneOf(
   "ends-primary",
   "ends-alternate",
 );
-const C277 = w.oneOf(
+const C279 = w.oneOf(
   "muted",
   "wide",
   "widest",
@@ -1235,9 +1243,7 @@ const C277 = w.oneOf(
   "brighter",
   "brightest",
 );
-const C278 = w.oneOf("1x", "5x", "10x", "20x");
-const C279 = w.oneOf("native", "tmux", "juiced", "web");
-const C280 = w.oneOf("docked", "inset");
+const C280 = w.oneOf("native", "tmux", "juiced", "web");
 const C281 = new Set(["kind", "value", "default"]);
 const C282 = w.literal("literal");
 const C283 = new Set(["kind", "path", "type", "default"]);
@@ -4062,27 +4068,30 @@ function read_readonly_what_segments_readonly_segments(v: unknown) {
     segments: w.field(o, "segments", read_readonly_SegmentSnapshot),
   };
 }
-function read_GlobalsOf_readonly_palette_SelectionRow_(v: unknown) {
+function read_GlobalsOf_readonly_windowPlacement_Sessi(v: unknown) {
   const o = w.closedFields(v, C274);
   return {
-    ...w.optional(o, "palette", w.string),
-    ...w.optional(o, "preset", w.string),
-    ...w.optional(o, "style", w.string),
-    ...w.optional(o, "effect", w.string),
-    ...w.optional(o, "endcaps", C275),
-    ...w.optional(o, "variation", C276),
-    ...w.optional(o, "shade", C277),
-    ...w.optional(o, "transitions", w.boolean),
-    ...w.optional(o, "animationSpeed", C278),
-    ...w.optional(o, "autoWrap", w.boolean),
-    ...w.optional(o, "padding", w.number),
-    ...w.optional(o, "menuTimeout", w.number),
-    ...w.optional(o, "renderer", C279),
-    ...w.optional(o, "windowPlacement", C280),
+    ...w.optional(o, "windowPlacement", C275),
     ...w.optional(o, "colorCompatibility", C211),
     ...w.optional(o, "default_empty_value", w.string),
     ...w.optional(o, "default_separator", w.string),
     ...w.optional(o, "menuGlyph", w.string),
+    ...w.optional(o, "nativeSpeed", C276),
+    ...w.optional(o, "tmuxSpeed", C276),
+    ...w.optional(o, "juicedSpeed", C276),
+    ...w.optional(o, "webSpeed", C276),
+    ...w.optional(o, "palette", w.string),
+    ...w.optional(o, "preset", w.string),
+    ...w.optional(o, "style", w.string),
+    ...w.optional(o, "effect", w.string),
+    ...w.optional(o, "endcaps", C277),
+    ...w.optional(o, "variation", C278),
+    ...w.optional(o, "shade", C279),
+    ...w.optional(o, "transitions", w.boolean),
+    ...w.optional(o, "autoWrap", w.boolean),
+    ...w.optional(o, "padding", w.number),
+    ...w.optional(o, "menuTimeout", w.number),
+    ...w.optional(o, "renderer", C280),
   };
 }
 function read_string_number_boolean(v: unknown) {
@@ -4846,7 +4855,7 @@ function read_PresetDecl(v: unknown): PresetDecl {
   const o = w.closedFields(v, C367);
   return {
     ...w.optional(o, "root", read_RootFragment_undefined),
-    ...w.optional(o, "globals", read_GlobalsOf_readonly_palette_SelectionRow_),
+    ...w.optional(o, "globals", read_GlobalsOf_readonly_windowPlacement_Sessi),
   };
 }
 function read_Readonly_Record_string_PresetDecl(v: unknown) {
@@ -4855,12 +4864,12 @@ function read_Readonly_Record_string_PresetDecl(v: unknown) {
     ...w.rest(o, C19, (k: string) => k, read_PresetDecl),
   };
 }
-function read_Partial_Pick_GlobalsOf_readonly_palette_(v: unknown) {
+function read_Partial_Pick_GlobalsOf_readonly_windowPl(v: unknown) {
   const o = w.closedFields(v, C368);
   return {
     ...w.optional(o, "style", w.string),
-    ...w.optional(o, "variation", C276),
-    ...w.optional(o, "shade", C277),
+    ...w.optional(o, "variation", C278),
+    ...w.optional(o, "shade", C279),
   };
 }
 function read_Readonly_Record_string_Partial_Pick_Glob(v: unknown) {
@@ -4870,31 +4879,34 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v: unknown) {
       o,
       C19,
       (k: string) => k,
-      read_Partial_Pick_GlobalsOf_readonly_palette_,
+      read_Partial_Pick_GlobalsOf_readonly_windowPl,
     ),
   };
 }
-function read_Partial_GlobalsOf_readonly_palette_Selec(v: unknown) {
+function read_Partial_GlobalsOf_readonly_windowPlaceme(v: unknown) {
   const o = w.closedFields(v, C274);
   return {
-    ...w.optional(o, "palette", w.string),
-    ...w.optional(o, "preset", w.string),
-    ...w.optional(o, "style", w.string),
-    ...w.optional(o, "effect", w.string),
-    ...w.optional(o, "endcaps", C275),
-    ...w.optional(o, "variation", C276),
-    ...w.optional(o, "shade", C277),
-    ...w.optional(o, "transitions", w.boolean),
-    ...w.optional(o, "animationSpeed", C278),
-    ...w.optional(o, "autoWrap", w.boolean),
-    ...w.optional(o, "padding", w.number),
-    ...w.optional(o, "menuTimeout", w.number),
-    ...w.optional(o, "renderer", C279),
-    ...w.optional(o, "windowPlacement", C280),
+    ...w.optional(o, "windowPlacement", C275),
     ...w.optional(o, "colorCompatibility", C211),
     ...w.optional(o, "default_empty_value", w.string),
     ...w.optional(o, "default_separator", w.string),
     ...w.optional(o, "menuGlyph", w.string),
+    ...w.optional(o, "nativeSpeed", C276),
+    ...w.optional(o, "tmuxSpeed", C276),
+    ...w.optional(o, "juicedSpeed", C276),
+    ...w.optional(o, "webSpeed", C276),
+    ...w.optional(o, "palette", w.string),
+    ...w.optional(o, "preset", w.string),
+    ...w.optional(o, "style", w.string),
+    ...w.optional(o, "effect", w.string),
+    ...w.optional(o, "endcaps", C277),
+    ...w.optional(o, "variation", C278),
+    ...w.optional(o, "shade", C279),
+    ...w.optional(o, "transitions", w.boolean),
+    ...w.optional(o, "autoWrap", w.boolean),
+    ...w.optional(o, "padding", w.number),
+    ...w.optional(o, "menuTimeout", w.number),
+    ...w.optional(o, "renderer", C280),
   };
 }
 function read_DslConfig(v: unknown): DslConfig {
@@ -4903,7 +4915,7 @@ function read_DslConfig(v: unknown): DslConfig {
     globals: w.field(
       o,
       "globals",
-      read_GlobalsOf_readonly_palette_SelectionRow_,
+      read_GlobalsOf_readonly_windowPlacement_Sessi,
     ),
     variables: w.field(
       o,
@@ -4923,7 +4935,7 @@ function read_DslConfig(v: unknown): DslConfig {
     editGlobals: w.field(
       o,
       "editGlobals",
-      read_Partial_GlobalsOf_readonly_palette_Selec,
+      read_Partial_GlobalsOf_readonly_windowPlaceme,
     ),
     helpers: w.field(o, "helpers", read_Readonly_Record_string_string),
   };
@@ -5278,7 +5290,7 @@ function read_readonly_lane_window_readonly_windowPlac(v: unknown) {
   const o = w.closedFields(v, C399);
   return {
     lane: w.field(o, "lane", C400),
-    windowPlacement: w.field(o, "windowPlacement", C280),
+    windowPlacement: w.field(o, "windowPlacement", C275),
   };
 }
 function read_DeclaredLane(v: unknown): DeclaredLane {

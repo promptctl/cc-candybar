@@ -132,11 +132,18 @@ export type ValuedInputs = {
 // [LAW:one-source-of-truth] All labels read the same projection of the effective globals.
 export type EffectiveInputs = ValuedInputs & Pick<RenderPayload, "preset">;
 
+// [LAW:one-source-of-truth] Every valued global's `.effective`, read off the
+// resolution: a draw's payload never states one the resolution does not.
+export const valuedInputs = (
+  effective: Pick<EffectiveGlobals, ValuedField>,
+): ValuedInputs =>
+  Object.fromEntries(
+    VALUED_FIELDS.map((field) => [field, { effective: effective[field] }]),
+  ) as ValuedInputs;
+
 export function effectiveInputs(effective: EffectiveGlobals): EffectiveInputs {
   return {
-    ...(Object.fromEntries(
-      VALUED_FIELDS.map((field) => [field, { effective: effective[field] }]),
-    ) as ValuedInputs),
+    ...valuedInputs(effective),
     preset: {
       effective: effective.preset,
       customized: effective.presetCustomized,

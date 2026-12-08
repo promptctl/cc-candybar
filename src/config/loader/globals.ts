@@ -5,12 +5,18 @@
 
 import type { Globals, ThemeDefault } from "../dsl-types.js";
 import { GLOBAL_FIELDS, THEME_DEFAULT_FIELDS } from "../globals-fields.js";
-import { isExpression, oneOf, retiredThemeNote } from "../../themes/policy.js";
+import {
+  ANIMATION_SPEED_NAMES,
+  isExpression,
+  oneOf,
+  retiredThemeNote,
+} from "../../themes/policy.js";
 import {
   describeType,
   isPlainObject,
   noteRetired,
   optionalBooleanSpec,
+  optionalEnumSpec,
   record,
   recordJson,
   type FieldSpec,
@@ -22,8 +28,11 @@ import {
 import { findKeyLine } from "./diagnostics.js";
 import {
   acceptingRetiredRenderers,
+  RETIRED_SPEED,
+  RETIRED_SPEED_DESCRIPTION,
   RETIRED_SWITCH_DESCRIPTION,
   RETIRED_SWITCH_NAMES,
+  retiredSpeedFix,
   retiredSwitchFix,
 } from "./retired-renderer.js";
 
@@ -79,6 +88,11 @@ const GLOBALS_FIELDS = {
   experimentalBand: retired(
     optionalBooleanSpec(),
     "Obsolete Claude Code band mod.",
+  ),
+  [RETIRED_SPEED]: retired(
+    optionalEnumSpec(ANIMATION_SPEED_NAMES),
+    RETIRED_SPEED_DESCRIPTION,
+    retiredSpeedFix,
   ),
   experimentalTmuxStatus: retired(
     optionalBooleanSpec(),

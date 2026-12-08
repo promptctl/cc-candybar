@@ -69,6 +69,9 @@ import {
   type LaneFeeds,
 } from "../../src/config/lanes";
 import { RENDERER_HELP } from "../../src/help-text";
+import { speedSettingOf } from "../../src/config/globals-fields";
+import { ANIMATION_SPEED_NAMES } from "../../src/themes/policy";
+import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { settingMenuPath } from "../../src/config/menu-places";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { layerFlags } from "../../src/config/layer-role";
@@ -490,9 +493,9 @@ describe("the config menu, reached from a user config whose root is one row", ()
   });
 
   // 🎨 look and 📚 saves & presets lead the first line, before ✎ arrange;
-  // look opens onto theme, its gear and the endcaps, then the effect and its
-  // speed, then the rest; saves & presets holds the preset; wrap and padding
-  // are in ⚙ config.
+  // look opens onto theme, its gear and the endcaps, then the effect, then
+  // the rest, the renderer above each renderer's speed; saves & presets holds
+  // the preset; wrap and padding are in ⚙ config.
   test("look and saves & presets lead the first line; each holds its own controls", async () => {
     const lines = (): string[] => textOf(r.render()).split("\n");
     // The cells of `line`, left to right, are `cells` in that order.
@@ -508,8 +511,13 @@ describe("the config menu, reached from a user config whose root is one row", ()
     await showTab(r, "look");
     const look = lines();
     inOrder(look[1], ["🎨 theme ▀▀▀", "⚙", "◀ ✦ endcaps ▶"]);
-    inOrder(look[2], ["✨ effect", "◀ speed ▶"]);
+    expect(look[2]).toContain("✨ effect");
     expect(look[3]).toContain("☐ fade in/out");
+    expect(look[4]).toContain("📺 renderer");
+    inOrder(
+      look[5],
+      RENDERER_NAMES.map((n) => `◀ ${RENDERERS[n].label} speed ▶`),
+    );
     expect(look.join("\n")).not.toMatch(/▦ preset|wrap|padding/);
     await showTab(r, "presets");
     const presets = lines();
@@ -935,6 +943,19 @@ describe("reset returns settings to the bundled default", () => {
       expect(r.sessionState.get(SID, "windowPlacement")).toBe(after);
     },
   );
+
+  // Every renderer's speed is drawn in every session, so a reset all resets
+  // each of them, the renderers not drawing the session included.
+  test("reset all resets every renderer's speed", async () => {
+    r.sessionState.set(SID, "renderer", "tmux");
+    for (const renderer of RENDERER_NAMES)
+      r.sessionState.set(SID, speedSettingOf(renderer), "10x");
+    await r.click(labelled("⟲")!);
+    await r.click(labelled("⟲ reset all?")!);
+    expect(
+      RENDERER_NAMES.map((n) => r.sessionState.get(SID, speedSettingOf(n))),
+    ).toEqual(RENDERER_NAMES.map(() => null));
+  });
 
   test("the armed reset all offers a ✕ that disarms it without resetting", async () => {
     const before = durable.text();
@@ -1853,8 +1874,11 @@ describe("the renderer", () => {
     textOf(frame)
       .split("\n")
       .find((l) => l.includes(`${RENDERERS[renderer].label}  `))!;
+  // A renderer's option in the open list: its label, then what it is.
   const linkOf = (frame: Frame, renderer: Renderer) =>
-    linksOf(frame).find((l) => l.text.startsWith(RENDERERS[renderer].label));
+    linksOf(frame).find((l) =>
+      l.text.startsWith(`${RENDERERS[renderer].label}  `),
+    );
   const EVERYWHERE = {
     tmuxPane: "%1",
     displays: { ...NO_DISPLAY_ISSUES, attached: true },
@@ -1935,16 +1959,58 @@ describe("the renderer", () => {
   });
 
   const PLACEMENT_NEEDS = `window placement ▶ needs 📺 renderer set to ${RENDERERS.web.label}`;
-  // Window placement's ◀ ▶: the step links of its own apply action.
-  const placementSteps = (frame: Frame) =>
+  // A setting's ◀ ▶: the step links of the apply action writing it.
+  const stepsWriting = (frame: Frame, setting: string) =>
     linksOf(frame).filter(
       (l) =>
         (l.text === "◀" || l.text === "▶") &&
         effectsOf(l.url).some(
-          (e) =>
-            e.verb === "ring-state" && e.args[1]!.includes("windowPlacement"),
+          (e) => e.verb === "ring-state" && e.args[1]!.includes(setting),
         ),
     );
+  test("under every renderer each renderer's speed is drawn, and its arrows step that renderer's speed alone", async () => {
+    const { r } = await openRenderer(EVERYWHERE);
+    // Each renderer's speed one step past the one the config starts it at.
+    const started = globalsFor(r.config);
+    const stepped = RENDERER_NAMES.map(
+      (n) =>
+        ANIMATION_SPEED_NAMES[
+          ANIMATION_SPEED_NAMES.indexOf(started[speedSettingOf(n)]) + 1
+        ],
+    );
+    try {
+      for (const [i, name] of RENDERER_NAMES.entries()) {
+        await r.click(linkOf(r.render(), name)!.url);
+        const frame = r.render();
+        await r.click(
+          stepsWriting(frame, speedSettingOf(name)).find((l) => l.text === "▶")!
+            .url,
+        );
+        // Each renderer, once in force, stepped its own speed one step: the
+        // speeds of the renderers not yet chosen are untouched.
+        expect({
+          name,
+          speeds: RENDERER_NAMES.map((n) =>
+            textOf(frame).includes(`◀ ${RENDERERS[n].label} speed ▶`),
+          ),
+          steps: RENDERER_NAMES.map(
+            (n) => stepsWriting(frame, speedSettingOf(n)).length,
+          ),
+          picked: RENDERER_NAMES.map((n) =>
+            r.sessionState.get(SID, speedSettingOf(n)),
+          ),
+        }).toEqual({
+          name,
+          speeds: RENDERER_NAMES.map(() => true),
+          steps: RENDERER_NAMES.map(() => 2),
+          picked: stepped.map((speed, j) => (j <= i ? speed : null)),
+        });
+      }
+    } finally {
+      r.dispose();
+    }
+  });
+
   test("window placement is always drawn, and its arrows step only while the WebKit window is chosen", async () => {
     const { r } = await openRenderer(EVERYWHERE);
     try {
@@ -1955,7 +2021,7 @@ describe("the renderer", () => {
           name,
           needs: textOf(frame).includes(PLACEMENT_NEEDS),
           drawn: textOf(frame).includes("◀ window placement ▶"),
-          steps: placementSteps(frame).length,
+          steps: stepsWriting(frame, "windowPlacement").length,
         }).toEqual({
           name,
           needs: name !== "web",

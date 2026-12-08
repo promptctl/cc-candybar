@@ -2,7 +2,8 @@
 // at any speed above 1x every decorative animation — the bar's loop, a fade, a
 // template's `frames` — runs that many times faster than at 1x, a change of
 // speed moves no loop to another phase, and a readout of real time
-// (`realtimeFrames`) keeps real time.
+// (`realtimeFrames`) keeps real time. Each renderer has its own speed, and the
+// bar runs at the speed of the renderer drawing it.
 import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
@@ -25,6 +26,8 @@ import {
   type AnimationSpeedName,
 } from "../../src/themes";
 import type { Instant } from "../../src/utils/instant";
+import { RENDERER_NAMES, type Renderer } from "../../src/config/lanes";
+import { speedSettingOf } from "../../src/config/globals-fields";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 
@@ -186,9 +189,14 @@ describe("a template's frames run at the session's animation speed; realtimeFram
     DEFAULT_DSL_CONFIG,
   );
 
+  // Every renderer's speed, the renderer drawing the session, and the one its
+  // settings choose, which is the one drawing unless a test says otherwise.
+  type Speeds = Readonly<Record<Renderer, AnimationSpeedName>>;
   const drawn = (
-    speed: AnimationSpeedName,
+    drawing: Renderer,
+    speeds: Speeds,
     seconds: readonly number[],
+    chosen: Renderer = drawing,
   ): string => {
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
@@ -212,7 +220,14 @@ describe("a template's frames run at the session's animation speed; realtimeFram
                 padding: 1,
                 width: 160,
               },
-              selectionFor(CONFIG, { animationSpeed: speed, effects }),
+              selectionFor(CONFIG, {
+                renderer: chosen,
+                drawingRenderer: drawing,
+                ...Object.fromEntries(
+                  RENDERER_NAMES.map((r) => [speedSettingOf(r), speeds[r]]),
+                ),
+                effects,
+              }),
             ).frame,
           ),
         )
@@ -232,8 +247,36 @@ describe("a template's frames run at the session's animation speed; realtimeFram
       "20x": [0.4, "anim=i", "real=a"],
     }),
   )("at %s, %d s later draws %s and %s", (speed, later, anim, real) => {
-    const bar = drawn(speed, [0, later]);
+    const bar = drawn(
+      "native",
+      { native: speed, juiced: "1x", tmux: "1x", web: "1x" },
+      [0, later],
+    );
     expect(bar).toContain(anim);
     expect(bar).toContain(real);
   });
+
+  // Each renderer at its own speed: 0.4 s later is 0.4, 2, 4 and 8 animation
+  // seconds, the first, third, fifth and ninth glyph.
+  const OWN: Speeds = { native: "1x", juiced: "5x", tmux: "10x", web: "20x" };
+  test.each([
+    ["native", "anim=a"],
+    ["juiced", "anim=c"],
+    ["tmux", "anim=e"],
+    ["web", "anim=i"],
+  ] as const satisfies ReadonlyArray<readonly [Renderer, string]>)(
+    "drawn by %s, the bar runs at that renderer's speed: %s",
+    (renderer, anim) => {
+      expect(drawn(renderer, OWN, [0, 0.4])).toContain(anim);
+    },
+  );
+
+  // A renderer chosen whose lane does not draw the session leaves the bar to
+  // the native statusline, which draws it at its own speed.
+  test.each(["juiced", "tmux", "web"] as const)(
+    "with %s chosen and the native statusline drawing, the bar runs at the native speed",
+    (chosen) => {
+      expect(drawn("native", OWN, [0, 0.4], chosen)).toContain("anim=a");
+    },
+  );
 });

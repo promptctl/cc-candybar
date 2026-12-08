@@ -7,11 +7,12 @@ import {
   type RenderWarning,
 } from "../../../src/dsl/render";
 import { bindView } from "../../../src/dsl/parts";
+import { valuedInputs } from "../../../src/renderer/render-payload";
 import type { BuildLineOptions } from "../../../src/render/strip";
 import type { Instant } from "../../../src/utils/instant";
 import type { SourceRegistry } from "../../../src/var-system/sources";
 import type { VariableStore } from "../../../src/var-system/store";
-import { globalsFor, type RenderSelection } from "./selection";
+import { drawnSelection, globalsFor, type RenderSelection } from "./selection";
 import { sessionOfPayload } from "./payload-session";
 import {
   fixedSource,
@@ -37,8 +38,12 @@ export function bindSample(
   selection: RenderSelection,
   readings: HostReadings,
 ): (at: Instant) => DrawnFrame {
+  // [LAW:one-source-of-truth] The valued `.effective` fields are the
+  // selection's, as the daemon publishes them, so a hand-made payload cannot
+  // draw a state no session reaches by leaving one out.
   const projected = {
     ...(payload as object),
+    ...valuedInputs(selection),
     term: { cols: opts.width },
     colorCompatibility: { effective: opts.colorCompatibility },
   };
@@ -50,10 +55,19 @@ export function bindSample(
   );
   bindView(compiled, store, registry, source);
   return (at) => {
-    const frame = drawDsl(config, compiled, store, registry, projected, at, opts, {
-      ...selection,
-      record: selection.record ?? records.get(store),
-    });
+    const frame = drawDsl(
+      config,
+      compiled,
+      store,
+      registry,
+      projected,
+      at,
+      opts,
+      {
+        ...drawnSelection(selection),
+        record: selection.record ?? records.get(store),
+      },
+    );
     records.set(store, frame.memory.record);
     selection.effects?.keep(frame.memory.motion);
     return frame;

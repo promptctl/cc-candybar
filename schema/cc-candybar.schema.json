@@ -96,14 +96,6 @@
         "transitions": {
           "type": "boolean"
         },
-        "animationSpeed": {
-          "enum": [
-            "1x",
-            "5x",
-            "10x",
-            "20x"
-          ]
-        },
         "autoWrap": {
           "type": "boolean"
         },
@@ -132,6 +124,38 @@
               "deprecated": true,
               "description": "Replaced by renderer: \"native\"."
             }
+          ]
+        },
+        "nativeSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
+          ]
+        },
+        "juicedSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
+          ]
+        },
+        "tmuxSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
+          ]
+        },
+        "webSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
           ]
         },
         "windowPlacement": {
@@ -185,6 +209,16 @@
           "type": "boolean",
           "deprecated": true,
           "description": "Obsolete Claude Code band mod."
+        },
+        "animationSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
+          ],
+          "deprecated": true,
+          "description": "Replaced by each renderer's own speed."
         },
         "experimentalTmuxStatus": {
           "type": "boolean",
@@ -1833,14 +1867,6 @@
               "transitions": {
                 "type": "boolean"
               },
-              "animationSpeed": {
-                "enum": [
-                  "1x",
-                  "5x",
-                  "10x",
-                  "20x"
-                ]
-              },
               "autoWrap": {
                 "type": "boolean"
               },
@@ -1869,6 +1895,38 @@
                     "deprecated": true,
                     "description": "Replaced by renderer: \"native\"."
                   }
+                ]
+              },
+              "nativeSpeed": {
+                "enum": [
+                  "1x",
+                  "5x",
+                  "10x",
+                  "20x"
+                ]
+              },
+              "juicedSpeed": {
+                "enum": [
+                  "1x",
+                  "5x",
+                  "10x",
+                  "20x"
+                ]
+              },
+              "tmuxSpeed": {
+                "enum": [
+                  "1x",
+                  "5x",
+                  "10x",
+                  "20x"
+                ]
+              },
+              "webSpeed": {
+                "enum": [
+                  "1x",
+                  "5x",
+                  "10x",
+                  "20x"
                 ]
               },
               "windowPlacement": {
@@ -1919,6 +1977,16 @@
                 "type": "boolean",
                 "deprecated": true,
                 "description": "Obsolete Claude Code band mod."
+              },
+              "animationSpeed": {
+                "enum": [
+                  "1x",
+                  "5x",
+                  "10x",
+                  "20x"
+                ],
+                "deprecated": true,
+                "description": "Replaced by each renderer's own speed."
               },
               "experimentalTmuxStatus": {
                 "type": "boolean",
@@ -2033,14 +2101,6 @@
         "transitions": {
           "type": "boolean"
         },
-        "animationSpeed": {
-          "enum": [
-            "1x",
-            "5x",
-            "10x",
-            "20x"
-          ]
-        },
         "autoWrap": {
           "type": "boolean"
         },
@@ -2069,6 +2129,38 @@
               "deprecated": true,
               "description": "Replaced by renderer: \"native\"."
             }
+          ]
+        },
+        "nativeSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
+          ]
+        },
+        "juicedSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
+          ]
+        },
+        "tmuxSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
+          ]
+        },
+        "webSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
           ]
         },
         "windowPlacement": {
@@ -2119,6 +2211,16 @@
           "type": "boolean",
           "deprecated": true,
           "description": "Obsolete Claude Code band mod."
+        },
+        "animationSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
+          ],
+          "deprecated": true,
+          "description": "Replaced by each renderer's own speed."
         },
         "experimentalTmuxStatus": {
           "type": "boolean",

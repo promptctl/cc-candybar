@@ -54,7 +54,7 @@ const GOOD: ReadonlyArray<readonly [string, string]> = [
   [
     "retired display and update settings still load",
     `{
-      globals: { updateNotice: false, experimentalBand: true, renderer: "tmux" },
+      globals: { updateNotice: false, experimentalBand: true, renderer: "tmux", animationSpeed: "5x", tmuxSpeed: "10x" },
       editGlobals: { updateNotice: true, experimentalBand: false },
       presets: { old: { globals: { updateNotice: false, renderer: "claude", experimentalTmuxStatus: true } } },
     }`,

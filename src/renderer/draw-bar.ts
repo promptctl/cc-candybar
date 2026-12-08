@@ -58,6 +58,7 @@ import {
 } from "../config/effective-globals.js";
 import type { PassageFrame } from "../render/effect.js";
 import {
+  drawingRenderer,
   feedsFact,
   ANSWERING,
   type Drawing,
@@ -175,7 +176,7 @@ export function renderFrame(
     using setup = setUpFrame(parts, sessionId, readings, facts);
     if (setup === null) return null;
     const { drawn, evaluated, cellBreaks, declared, candidate, eventsShown } =
-      drawRender(parts, setup, { by: "feed", fps }, feeds, pointer);
+      drawRender(parts, setup, { by: "feed", fps }, following, feeds, pointer);
     const bar = drawn.body;
     const { frame: statusline } = statuslineOf(
       setup,
@@ -433,6 +434,8 @@ export function drawRender(
   parts: RendererParts,
   setup: RenderSetup,
   drawing: Drawing,
+  // Which lanes follow the session and draw it now, as the feed knows them.
+  following: ReadonlySet<Lane>,
   // What each lane following the session was sent of late, as the bar's rate
   // cell shows it.
   feeds: LaneFeeds,
@@ -484,9 +487,13 @@ export function drawRender(
   const document = view.source.facts();
   // The lane the session's renderer selects, as drawn.
   const declared = declaredLane(effective);
+  const drawnBy = drawingRenderer(declared, following);
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
+    // [LAW:nothing-unseen] The renderer drawing the session, whose speed the
+    // animation clock runs at: the chosen one only while its lane draws.
+    drawnBy,
     // Whether an attach launcher follows the session, which decides whether
     // the juiced statusline can be chosen.
     attached: String(payload.displays.attached),
@@ -752,6 +759,7 @@ export function drawRender(
       // fields read.
       {
         ...effective,
+        drawingRenderer: drawnBy,
         effects,
         record: presentations.layout(sessionId, drawing.by, target)?.record,
         idleSince: idleSince ?? undefined,
@@ -1142,15 +1150,17 @@ export function answerRequest(
     facts,
     presentation,
   );
+  const following = feeds.following(sessionId);
   const { drawn, clickShown, eventsShown, declared, candidate, trouble } =
     drawRender(
       parts,
       setup,
       ANSWERING,
+      following,
       feeds.feedsOf(sessionId, time.tick),
       null,
     );
-  const elsewhere = handedOffTo(declared, feeds.following(sessionId));
+  const elsewhere = handedOffTo(declared, following);
   // A `frames` display draws the bar itself; Claude Code's statusline hands
   // it to the lanes drawing it elsewhere.
   const toStatusline = roleOf(presentation.client ?? null) === "statusline";

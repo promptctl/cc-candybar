@@ -30,6 +30,7 @@
 import {
   ANIMATION_SPEED_NAMES,
   COLOR_COMPATIBILITIES,
+  type AnimationSpeedName,
   EFFECT_DOMAIN,
   ENDCAPS_SHAPES,
   PADDING_RANGE,
@@ -455,11 +456,44 @@ const menuGlyphSpec: FieldSpec<string> = {
 // value under this name, and the settings table publishes it under the same.
 export const effectiveVarOf = (name: string): string => `${name}.effective`;
 
+const RENDERER_LABEL = `${RENDERER_GLYPH} renderer`;
 // The variable the settings menu declares for why a session cannot choose a
 // renderer, "" when it can (src/config/settings-menu.ts).
-const RENDERER_LABEL = `${RENDERER_GLYPH} renderer`;
 export const rendererUnavailableVar = (renderer: Renderer): string =>
   `${SETTINGS_NS}unavailable.${RENDERER_SETTING}.${renderer}`;
+
+// [LAW:one-source-of-truth] The setting holding how fast a renderer's bar
+// animates: the rate the session's animation clock advances against the wall
+// clock (`ANIMATION_SPEEDS`), for every decorative animation — the effects,
+// fades and dissolves, and a template's `frames`/`stepped` — while that
+// renderer draws the session (src/dsl/render.ts).
+export const speedSettingOf = <R extends Renderer>(renderer: R): `${R}Speed` =>
+  `${renderer}Speed`;
+// [LAW:one-type-per-behavior] One speed row per renderer, on the line under
+// the renderer control. [LAW:domain-language] Each is named by the renderer's
+// own label, the name the renderer list shows. [LAW:dataflow-not-control-flow] Every speed
+// is drawn and can act in every session: a renderer not drawing the session
+// keeps its speed for when it does, and the speed in force is the one named
+// for the renderer in force.
+const SPEED_FIELDS = Object.fromEntries(
+  RENDERER_NAMES.map((renderer) => [
+    speedSettingOf(renderer),
+    enumSetting(
+      ANIMATION_SPEED_NAMES,
+      "1x",
+      control(`${RENDERERS[renderer].label} speed`, "look", { line: 4 }),
+    ),
+  ]),
+  // [LAW:types-are-the-program] exception: `Object.fromEntries` cannot carry a
+  // mapped key type. The keys are total by construction: RENDERER_NAMES is
+  // every renderer, and `speedSettingOf`'s return type pins each key's
+  // spelling.
+) as {
+  readonly [R in Renderer as `${R}Speed`]: SessionRow<
+    AnimationSpeedName,
+    false
+  >;
+};
 
 // Row order is the order the settings carry everywhere they are listed — the
 // menu's controls within a place, the drafts a save writes, the schema's keys.
@@ -548,15 +582,6 @@ export const GLOBAL_FIELDS = {
   // (brandon-effects-2gka.631) and one that leaves dissolves out over 30 s
   // (brandon-effects-2gka.3vt). Off: a bloom is a look somebody chooses.
   transitions: boolSetting(false, control("fade in/out", "look", { line: 2 })),
-  // How fast every decorative animation runs — the effects above, fades and
-  // dissolves, and a template's `frames`/`stepped` (brandon-menus-sjhy.nt2):
-  // the rate the session's animation clock advances against the wall clock
-  // (`ANIMATION_SPEEDS`, src/render/effect.ts `SessionEffects.clockAt`).
-  animationSpeed: enumSetting(
-    ANIMATION_SPEED_NAMES,
-    "1x",
-    control("speed", "look", { line: 1 }),
-  ),
   // Whether a root row that exceeds the usable width soft-wraps, between
   // cells and through a cell wider than a line (the legacy display.autoWrap).
   // False renders each row as one unbounded line, overflow off-screen.
@@ -599,6 +624,7 @@ export const GLOBAL_FIELDS = {
       },
     },
   ),
+  ...SPEED_FIELDS,
   // Where the WebKit window sits over the session's terminal: it acts only
   // while the session's renderer is that window.
   windowPlacement: enumSetting(
