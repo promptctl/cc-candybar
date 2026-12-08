@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1051",
+      "ref": "refs/pull/1051/merge",
+      "sha": "85cf6ae2f6a7f8e082d38fff13733a7f8446e448",
+      "timestamp": "2026-12-08T02:42:28.871Z",
+      "commits": [
+        {
+          "sha": "85cf6ae2f6a7f8e082d38fff13733a7f8446e448",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:41:11Z",
+          "message": "Merge f954beea5cf715d65bcecabd93611d266fe175b1 into b67d1c367e3bcc40b6274d8e269afe17c8cc704a\n"
+        },
+        {
+          "sha": "f954beea5cf715d65bcecabd93611d266fe175b1",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:40:53-07:00",
+          "message": "refactor(daemon): a turn's batch takes a state file's write whole\n\nThe batch writer takes the config rewrites and a state file's write, the\nset-aside and its rewrite together, so a file set aside is always written\nagain at its name.\n"
+        },
+        {
+          "sha": "e5188f858210e5320dea31a148f830c3cb8683f7",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:29:23-07:00",
+          "message": "refactor(daemon): a state file's plan writes nothing or one rewrite\n\nA plan is its value and either no write or a rewrite of the file, so a file\nset aside is always written again at its name. The link-chain helper with\nno outside caller is folded into the one that resolves a write's target,\nand its tests now cover the hop list a watcher polls. A book kept as a link\nkeeps its link when an answer lands. The design doc speaks of one answer\nfile.\n"
+        },
+        {
+          "sha": "7b74b73859af9508f5ef8a9d2d5fe1a136146e0f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:12:54-07:00",
+          "message": "refactor(daemon): read the repository trust book from its folder only\n\nThe trust book is read only from its own folder. The file kept directly in\nthe state directory before the book had a folder is no longer read,\npromoted into the folder, or renamed aside at the next decision. A state\nfile now has one path, so planning a write to it cannot fail: the only\nfailure was inspecting the older file.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1049",
       "ref": "refs/pull/1049/merge",
       "sha": "5d64ea6323b0e9f8c3a1b0314c58ce11f2257bcf",
@@ -49,35 +85,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-08T02:36:01Z",
           "message": "chore(release): set `package.json` to 1.264.0\n\n## [1.264.0](https://github.com/promptctl/cc-candybar/compare/v1.263.0...v1.264.0) (2026-12-08)\n\n### Features\n\n* cc-candybar native|juiced|tmux|web sets the session's renderer ([#1050](https://github.com/promptctl/cc-candybar/issues/1050)) ([408e0c3](https://github.com/promptctl/cc-candybar/commit/408e0c38ebfd0015ddf6037e29d70aebe7815f36))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1051",
-      "ref": "refs/pull/1051/merge",
-      "sha": "d8cd91703ec4d1a5fb1fdc7bf425b72e9d77247f",
-      "timestamp": "2026-12-08T02:30:57.636Z",
-      "commits": [
-        {
-          "sha": "d8cd91703ec4d1a5fb1fdc7bf425b72e9d77247f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T02:29:37Z",
-          "message": "Merge e5188f858210e5320dea31a148f830c3cb8683f7 into 822fa923deaaac22b0918c6955ad5045abeb4baf\n"
-        },
-        {
-          "sha": "e5188f858210e5320dea31a148f830c3cb8683f7",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:29:23-07:00",
-          "message": "refactor(daemon): a state file's plan writes nothing or one rewrite\n\nA plan is its value and either no write or a rewrite of the file, so a file\nset aside is always written again at its name. The link-chain helper with\nno outside caller is folded into the one that resolves a write's target,\nand its tests now cover the hop list a watcher polls. A book kept as a link\nkeeps its link when an answer lands. The design doc speaks of one answer\nfile.\n"
-        },
-        {
-          "sha": "7b74b73859af9508f5ef8a9d2d5fe1a136146e0f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:12:54-07:00",
-          "message": "refactor(daemon): read the repository trust book from its folder only\n\nThe trust book is read only from its own folder. The file kept directly in\nthe state directory before the book had a folder is no longer read,\npromoted into the folder, or renamed aside at the next decision. A state\nfile now has one path, so planning a write to it cannot fail: the only\nfailure was inspecting the older file.\n"
         }
       ]
     }
