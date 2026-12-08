@@ -98813,6 +98813,24 @@ function sessionConfigWith(config, settings) {
     );
   return applied3.text !== null && holdsNothing(applied3.text) ? null : applied3.text;
 }
+function sessionConfigTaking(config, settings) {
+  if (settings.length === 0) return { text: config.text };
+  const refusal2 = refusalOf2(config);
+  if (refusal2 !== null)
+    return {
+      refused: `this session's config cannot take a setting until it reads: ${refusal2}`
+    };
+  for (const [key, pick2] of settings) {
+    const refused2 = refusedPick(key, pick2);
+    if (refused2 !== null) return { refused: refused2 };
+  }
+  return {
+    text: sessionConfigWith(
+      config,
+      settingPicksOf([...picksOf(config), ...settings])
+    )
+  };
+}
 function sessionConfigLanded(file, was, wrote) {
   const before = picksOf(readSessionConfig(was));
   const after = picksOf(readSessionConfig(wrote));
@@ -99051,25 +99069,15 @@ var SessionState = class {
     this.rewritten.clear();
     return writes2;
   }
-  // [LAW:single-enforcer] The text of the session's layer once it holds
-  // `settings` over the ones it has, or a throw that says why it cannot: the
-  // layer did not read, or a pick is no value of its setting.
+  // The text of the session's layer once it holds `settings` over the ones it
+  // has, or a throw that says why it cannot.
   layerWith(session, settings) {
-    if (settings.length === 0) return session.config.text;
-    const refusal2 = refusalOf2(session.config);
-    if (refusal2 !== null)
-      throw new Error(
-        `this session's config cannot take a setting until it reads: ${refusal2}`
-      );
-    const picks = settingPicksOf([
-      ...picksOf(session.config),
-      ...settings.map(({ key, value }) => [key, value])
-    ]);
-    for (const { key, value } of settings) {
-      const refused2 = refusedPick(key, value);
-      if (refused2 !== null) throw new Error(refused2);
-    }
-    return sessionConfigWith(session.config, picks);
+    const taken2 = sessionConfigTaking(
+      session.config,
+      settings.map(({ key, value }) => [key, value])
+    );
+    if ("refused" in taken2) throw new Error(taken2.refused);
+    return taken2.text;
   }
   // The session's layer is `text` from here, and the host is owed it.
   layered(sessionId2, session, text6) {

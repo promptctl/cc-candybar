@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1050",
+      "ref": "refs/pull/1050/merge",
+      "sha": "fa946bb0f09907f5979b9d4562d5c123fad8681a",
+      "timestamp": "2026-12-08T02:17:26.993Z",
+      "commits": [
+        {
+          "sha": "fa946bb0f09907f5979b9d4562d5c123fad8681a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:16:04Z",
+          "message": "Merge be80a350cc28e061c33d0b7b96b4312291c53724 into 822fa923deaaac22b0918c6955ad5045abeb4baf\n"
+        },
+        {
+          "sha": "be80a350cc28e061c33d0b7b96b4312291c53724",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:15:33-07:00",
+          "message": "fix: cndy <renderer> writes only into a session directory its daemon made, through the one layer edit\n\nReview pass 1 on #1050: the command shared no layer edit with the bar's own\nsetting writes, made session directories beside the one maker that keeps\ntheir bound, and wrote silently where a daemon with another XDG_STATE_HOME\nnever looks. The layer edit is now one pure function both writers call; the\ncommand refuses a session with no directory and makes none; its success line\nsays it wrote a file; two subcommands of one name fail at load.\n"
+        },
+        {
+          "sha": "2baa2c40b2c694bd2a1da0e18abd60b895d41291",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T19:05:02-07:00",
+          "message": "feat: cc-candybar native|juiced|tmux|web sets the session's renderer\n\n`! cndy tmux` at a Claude Code prompt writes `renderer` into that session's\nown config layer, which the host already watches, so the bar switches as it\nwould for a hand edit. It asks no daemon anything, so it works over plain SSH\nwhere the bar cannot be clicked, and with no daemon running.\n\nTicket: brandon-up-next-1t27.ibe\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1051",
       "ref": "refs/pull/1051/merge",
       "sha": "68a6ef76aa4a5366b461e6b370a2173586bc5dbf",
@@ -49,28 +78,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T18:28:58-07:00",
           "message": "fix: a config's files load once for every directory, so a restart no longer backs ticks up for seconds\n\nAfter a daemon restart every session's directory opens a render-cache\nentry at once, and the renderer serves them one by one. Each entry\nloaded the whole config again (parse, merge, validate, key, compile\nkey, gates), because a plugin's `data: { checkout }` path was resolved\ninto the loaded config, which made the load differ per directory.\n\nA load now reads only the config's files and plugin definitions. The\ncheckout-relative path stays relative (`SourcePath`) and is joined to\nthe directory's checkout where its variable is declared. The cache\nkeeps one load per set of files, beside its compiles and with the same\nlifecycle, and builds each directory's state from it: store, registry\nand declarations only.\n\n`path: { checkout }` and `watch_file: { checkout }` are part of the\n`file` variable's authored form, with one rule for staying inside the\ncheckout. One calendar per time zone serves every registry and engine.\n\nMeasured in an isolated daemon over a real user config, eight new\ndirectories one after another: a new directory's renderer turn went\nfrom ~60 ms to ~8 ms, and `took` from 80–90 ms to 21–25 ms.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1050",
-      "ref": "refs/pull/1050/merge",
-      "sha": "5ed1a80f2e7e36075106630f18a8ea4c0ca691be",
-      "timestamp": "2026-12-08T02:06:54.724Z",
-      "commits": [
-        {
-          "sha": "5ed1a80f2e7e36075106630f18a8ea4c0ca691be",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:05:33-07:00",
-          "message": "Merge 2baa2c40b2c694bd2a1da0e18abd60b895d41291 into 822fa923deaaac22b0918c6955ad5045abeb4baf\n"
-        },
-        {
-          "sha": "2baa2c40b2c694bd2a1da0e18abd60b895d41291",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T19:05:02-07:00",
-          "message": "feat: cc-candybar native|juiced|tmux|web sets the session's renderer\n\n`! cndy tmux` at a Claude Code prompt writes `renderer` into that session's\nown config layer, which the host already watches, so the bar switches as it\nwould for a hand edit. It asks no daemon anything, so it works over plain SSH\nwhere the bar cannot be clicked, and with no daemon running.\n\nTicket: brandon-up-next-1t27.ibe\n"
         }
       ]
     },
