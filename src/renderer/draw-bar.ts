@@ -522,7 +522,8 @@ export function drawRender(
   const { at } = readings;
   // [LAW:one-source-of-truth] When the idle period of the menus the session's
   // last draw showed began, on this draw's wall: what its flash is drawn from.
-  const idleSince = presentations.menuIdle.since(sessionId, readings);
+  const idle = presentations.menuIdle.period(sessionId, readings);
+  const idleSince = idle?.wall ?? null;
   // [LAW:no-ambient-temporal-coupling] The picks this draw settles in its own
   // turn, the one its slots and payload are read in: a pick that moved during
   // a request's wait is drawn as one snapshot of the new one.
@@ -805,13 +806,12 @@ export function drawRender(
     prior.inputs === retainScene &&
     prior.viewInputs === view.inputs() &&
     prior.renderer === drawnBy &&
-    prior.idleSince === idleSince &&
     prior.drawn.memory.record.source.width === width &&
     prior.drawn.memory.record.source.revision ===
       view.registry.stateRevision() &&
     wornBy(prior.drawn.memory.motion) === held.lastFrame() &&
     prior.fitsProjection(projected)
-      ? sampleFeedScene(prior, at)
+      ? sampleFeedScene(prior, at, idle, effective.menuTimeout)
       : undefined;
   // [LAW:dataflow-not-control-flow] The walk draws the motion it is handed.
   const effects = runs ? held : withoutEffects(held);
@@ -858,7 +858,7 @@ export function drawRender(
           viewInputs: view.inputs(),
           at,
           renderer: drawnBy,
-          idleSince,
+          idle: sampled ? prior!.idle : idle,
           drawn: result,
           fitsProjection: sampled
             ? prior!.fitsProjection
@@ -1019,7 +1019,7 @@ export function drawRender(
   // Some values age outside the template clock. Reproject them at the same
   // boundaries as a full draw, even when no host input arrives.
   const projectedUntil =
-    sample && !panel
+    retainScene === true && sample && !panel
       ? Math.min(
           clickHold.kind === "held"
             ? eventExpiresAt(clickHold.error, CLICK_ERROR_HOLD_S)

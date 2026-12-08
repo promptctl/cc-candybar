@@ -1,7 +1,9 @@
 import type { DrawnFrame } from "../dsl/render.js";
 import type { Renderer } from "../config/lanes.js";
+import { flashBoundary } from "../config/menu-timeout.js";
 import { sampledMotion } from "../render/effect.js";
-import type { Instant } from "../utils/instant.js";
+import { isDateInstant, type Instant } from "../utils/instant.js";
+import type { MenuIdle } from "./menu-idle.js";
 
 // The fitted work owned by one delivered feed frame. The host's receipt
 // decides whether it becomes a baseline, just as it does for placement fades.
@@ -10,7 +12,7 @@ export interface FeedScene {
   readonly viewInputs: readonly unknown[];
   readonly at: Instant;
   readonly renderer: Renderer;
-  readonly idleSince: Instant | null;
+  readonly idle: ReturnType<MenuIdle["period"]>;
   readonly fitsProjection: (next: unknown) => boolean;
   readonly drawn: DrawnFrame;
 }
@@ -18,9 +20,26 @@ export interface FeedScene {
 export function sampleFeedScene(
   scene: FeedScene,
   at: Instant,
+  idle: FeedScene["idle"],
+  timeout: number,
 ): DrawnFrame | undefined {
   const { drawn } = scene;
-  if (at < scene.at || drawn.memory.record.passages?.size) return undefined;
+  if (
+    at < scene.at ||
+    drawn.memory.record.passages?.size ||
+    isDateInstant(at) !== isDateInstant(scene.at) ||
+    idle?.start !== scene.idle?.start
+  )
+    return undefined;
+  let flashUntil = Infinity;
+  if (idle && scene.idle && idle.wall !== scene.idle.wall) {
+    // Date.now() rounds the wall to whole milliseconds. Keep the fitted
+    // flash only while both projections land in the same authored hold.
+    if (Math.abs(idle.wall - scene.idle.wall) > 0.001) return undefined;
+    const end = flashBoundary(at - idle.wall, timeout);
+    if (end !== flashBoundary(at - scene.idle.wall, timeout)) return undefined;
+    flashUntil = idle.wall + end;
+  }
   let frame = drawn.frame;
   if (at >= frame.nextChange) {
     const paint = drawn.sample?.(at);
@@ -28,6 +47,8 @@ export function sampleFeedScene(
     if (!paint || !Number.isFinite(paint.nextChange)) return undefined;
     frame = { ...frame, ...paint };
   }
+  if (flashUntil < frame.nextChange)
+    frame = { ...frame, nextChange: flashUntil };
   return {
     ...drawn,
     frame,
