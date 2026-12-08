@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1055",
+      "ref": "refs/pull/1055/merge",
+      "sha": "076493c67d087456adf80583157b886585964e0f",
+      "timestamp": "2026-12-08T05:34:14.822Z",
+      "commits": [
+        {
+          "sha": "076493c67d087456adf80583157b886585964e0f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:33:00-07:00",
+          "message": "Merge 7fb85594af9878ea9f5fea0b57a00540141204c7 into d19c23b6c47a7a2948a86f4133e041ac8227268f\n"
+        },
+        {
+          "sha": "7fb85594af9878ea9f5fea0b57a00540141204c7",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-07T22:32:44-07:00",
+          "message": "feat: each renderer animates at its own speed, set beside it on 🎨 look\n\nThe native statusline, juiced statusline, tmux pane and WebKit window each\nkeep their own animation speed (globals.nativeSpeed, juicedSpeed, tmuxSpeed,\nwebSpeed), and the bar animates at the speed of the renderer drawing it.\n🎨 look draws the speed of the renderer in force beside 📺 renderer; a\ncontrol's when hides the others, and a control that is not drawn is skipped\nby reset all and the • count. The session-wide globals.animationSpeed is\nretired with a ⚠ naming the four settings that replace it.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "d19c23b6c47a7a2948a86f4133e041ac8227268f",
