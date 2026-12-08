@@ -32,7 +32,7 @@ import {
   type SessionReference,
   type SessionView,
 } from "./render-cache";
-import { roleOf } from "../daemon/foundations/sighting-roles";
+import { DRAWS_BAR_ITSELF, roleOf } from "../daemon/foundations/sighting-roles";
 import { partsOf } from "../dsl/parts.js";
 import { drawDsl, type RenderWarning } from "../dsl/render.js";
 import { standIn, type Frame } from "../render/frame.js";
@@ -1156,10 +1156,8 @@ export function answerRequest(
     facts,
     presentation,
   );
-  // A `frames` display draws the bar itself; Claude Code's statusline hands
-  // it to the lanes drawing it elsewhere.
   const client = roleOf(presentation.client ?? null);
-  const toStatusline = client === "statusline";
+  const toStatusline = !DRAWS_BAR_ITSELF[client];
   const following = feeds.following(sessionId);
   const { drawn, clickShown, eventsShown, declared, candidate, trouble } =
     drawRender(

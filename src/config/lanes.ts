@@ -5,7 +5,10 @@ import {
   type FeedEncoding,
 } from "../render/encodings.js";
 import type { TemplateVarDecl } from "./dsl-types.js";
-import type { SightingRole } from "../daemon/foundations/sighting-roles.js";
+import {
+  DRAWS_BAR_ITSELF,
+  type SightingRole,
+} from "../daemon/foundations/sighting-roles.js";
 
 // [LAW:one-source-of-truth] The one spelling of "this session runs in a tmux
 // pane", as a template expression over the client's tmux hint: the pane a
@@ -221,10 +224,10 @@ export type Drawing =
 // where the bar moves. While a lane draws the session, the lane is where it
 // moves, so Claude Code's statusline shows the bar without them: polled
 // between the lane's frames, its effects would only jump. A lane's frames, and
-// a `frames` display's, always run them.
+// a client's that draws the bar itself, always run them.
 export const runsEffects = (drawing: Drawing, drawnBy: Renderer): boolean =>
   drawing.by === "feed" ||
-  drawing.client === "frames" ||
+  DRAWS_BAR_ITSELF[drawing.client] ||
   RENDERERS[drawnBy].lane === null;
 export const DRAWING_VAR = "drawing";
 export const drawingVar = (field: "by" | "fps"): `drawing.${typeof field}` =>

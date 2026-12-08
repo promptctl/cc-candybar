@@ -22,3 +22,11 @@ export const SIGHTING_ROLES = ["statusline", "frames"] as const;
 export type SightingRole = (typeof SIGHTING_ROLES)[number];
 export const roleOf = (client: ClientHint | null): SightingRole =>
   client?.kind === "frames" ? "frames" : "statusline";
+
+// [LAW:one-source-of-truth] Whether a client draws the bar itself: a `frames`
+// display does, where Claude Code's statusline hands it to the lanes drawing
+// it elsewhere.
+export const DRAWS_BAR_ITSELF: Readonly<Record<SightingRole, boolean>> = {
+  statusline: false,
+  frames: true,
+};

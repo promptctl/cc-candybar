@@ -2,7 +2,11 @@ import type { Drawing } from "../config/lanes.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { RenderedLine } from "../dsl/node-registry.js";
 import type { DrawnFrame } from "../dsl/render.js";
-import { SessionEffects, type SessionMotion } from "../render/effect.js";
+import {
+  handedMotion,
+  SessionEffects,
+  type SessionMotion,
+} from "../render/effect.js";
 import type { RichText } from "@promptctl/rich-js";
 import type { EffectId } from "../renderer-interface/interface.js";
 import { faultsNote, KEPT_FAULTS } from "../renderer-interface/noted-faults.js";
@@ -132,6 +136,7 @@ export class PresentedFrames {
     if (previous !== undefined && id <= previous.id) return null;
     const latest = latestOf(prior.surfaces);
     const { motion: left, menu, ...surface } = frame;
+    const handed = handedMotion(left);
     const held = prior.motion;
     const next: AcceptedFrame = { ...surface, id, target };
     const newer = latest === undefined || id > latest.id;
@@ -150,8 +155,8 @@ export class PresentedFrames {
       // neither replaces it nor counts as newer, so a lane frame drawn before
       // it and accepted after it still lands.
       motion:
-        left.kind === "ran" && (held === undefined || id > held.id)
-          ? { id, motion: left.motion }
+        handed !== null && (held === undefined || id > held.id)
+          ? { id, motion: handed }
           : held,
       idle: newer ? idleAfterDraw(prior.idle, menu) : prior.idle,
     });

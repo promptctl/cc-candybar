@@ -64,7 +64,7 @@ import { drawDsl } from "../../src/dsl/render";
 import { segmentErrorsOf } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { VariableStore } from "../../src/var-system/store";
 import { resolvePath, SourceRegistry } from "../../src/var-system/sources";
-import { UNFOLLOWED_FEEDS } from "../../src/config/lanes";
+import { UNFOLLOWED_FEEDS, type Drawing } from "../../src/config/lanes";
 import { renderConfig, type ConfigDraw } from "../helpers/config-fixture";
 import { instantOf } from "../../src/utils/instant";
 import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
@@ -351,7 +351,7 @@ function draw(view: SessionView<SessionSource>): {
     view.state.compiled,
     view.store,
     view.registry,
-    { drawing: { by: "request" }, feeds: UNFOLLOWED_FEEDS, today: undefined },
+    { drawing: { by: "request", client: "statusline" } satisfies Drawing, feeds: UNFOLLOWED_FEEDS, today: undefined },
     instantOf(new Date()),
     renderOptionsOf(effective, 200),
     drawnSelection(effective),

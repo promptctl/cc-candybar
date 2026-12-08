@@ -113,6 +113,11 @@ export type MotionLeft =
   | { readonly kind: "ran"; readonly motion: SessionMotion }
   | { readonly kind: "none"; readonly worn: EffectFrame };
 
+// [LAW:one-source-of-truth] The motion a frame that left `left` hands the
+// session: the one it ran forward, or none from a frame that ran no effect.
+export const handedMotion = (left: MotionLeft): SessionMotion | null =>
+  left.kind === "ran" ? left.motion : null;
+
 // [LAW:nothing-unseen] What a frame that left `left` wore, for its render's
 // event.
 export const wornBy = (left: MotionLeft): EffectFrame =>
@@ -513,7 +518,7 @@ export class SessionEffects<Line> {
 
   // What a caller holding this memory across frames keeps of each one drawn.
   keep(left: MotionLeft): void {
-    this.kept = left.kind === "ran" ? left.motion : this.kept;
+    this.kept = handedMotion(left) ?? this.kept;
   }
 
   /**

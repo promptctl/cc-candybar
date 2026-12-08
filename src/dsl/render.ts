@@ -1206,8 +1206,10 @@ export interface DrawnFrame {
   readonly waited: readonly PendingRead[];
   // [LAW:effects-at-boundaries] What the frame leaves, which the draw writes
   // nowhere: the surface's record of it (handed to its next draw as
-  // `DrawSelection.record`) and the session's motion (`SessionEffects.keep`).
-  // A caller drawing one frame keeps neither.
+  // `DrawSelection.record`) and what it leaves the session's motion, which the
+  // renderer keeps with the frames its clients were delivered
+  // (src/renderer/presented-frames.ts). A caller drawing one frame keeps
+  // neither.
   readonly memory: {
     readonly record: LayoutRecord;
     readonly motion: MotionLeft;

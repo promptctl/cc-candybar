@@ -16,7 +16,7 @@ import path from "node:path";
 import { samplePayload } from "../../scripts/lib/draw-fixtures/sample-payload";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
-import { UNFOLLOWED_FEEDS } from "../../src/config/lanes";
+import { UNFOLLOWED_FEEDS, type Drawing } from "../../src/config/lanes";
 import { presetNames } from "../../src/config/presets";
 import { renderOptionsOf, todayOf } from "../../src/renderer/render-payload";
 import { drawDsl } from "../../src/dsl/render";
@@ -54,7 +54,7 @@ async function drawnUnder(preset: string | null) {
     view.store,
     view.registry,
     {
-      drawing: { by: "request" },
+      drawing: { by: "request", client: "statusline" } satisfies Drawing,
       feeds: UNFOLLOWED_FEEDS,
       today: todayOf(view.source.facts().builtins.today, AT, SAMPLE_CALENDAR),
     },
