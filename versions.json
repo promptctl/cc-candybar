@@ -2,39 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1064",
-      "ref": "refs/pull/1064/merge",
-      "sha": "25df2228b27e9f4385c14fb1feae5b13e139a529",
-      "timestamp": "2026-12-08T16:22:44.068Z",
-      "commits": [
-        {
-          "sha": "25df2228b27e9f4385c14fb1feae5b13e139a529",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:20:20-07:00",
-          "message": "Merge 92ca5d881c9ce7f9ceedb28e80f80d2b53c0ace3 into fee994ac968ce76b15b08d992bc01e930e7b40f9\n"
-        },
-        {
-          "sha": "92ca5d881c9ce7f9ceedb28e80f80d2b53c0ace3",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T09:19:56-07:00",
-          "message": "refactor: build the WebKit window as a typed React application\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1063",
       "ref": "refs/pull/1063/merge",
-      "sha": "aded4d17618e2eed42dc82bc661ad5cfb5cb7825",
-      "timestamp": "2026-12-08T16:22:19.312Z",
+      "sha": "e1980b4dddb2f0806c22d74685116a6e4343338b",
+      "timestamp": "2026-12-08T16:27:17.301Z",
       "commits": [
         {
-          "sha": "aded4d17618e2eed42dc82bc661ad5cfb5cb7825",
+          "sha": "e1980b4dddb2f0806c22d74685116a6e4343338b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T16:19:51Z",
-          "message": "Merge 00a525caedd150378eaf64b0c68314b928af3a0d into fee994ac968ce76b15b08d992bc01e930e7b40f9\n"
+          "timestamp": "2026-12-08T16:25:59Z",
+          "message": "Merge 5e8d45f9c74678ba6edcbb786989457c27422ae8 into fee994ac968ce76b15b08d992bc01e930e7b40f9\n"
+        },
+        {
+          "sha": "5e8d45f9c74678ba6edcbb786989457c27422ae8",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:25:44-07:00",
+          "message": "docs: record measured WebKit scheduling and terminal wake times\n"
         },
         {
           "sha": "00a525caedd150378eaf64b0c68314b928af3a0d",
@@ -56,6 +41,28 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T09:08:09-07:00",
           "message": "test: probe WebKit renderer ownership across panel closure\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1064",
+      "ref": "refs/pull/1064/merge",
+      "sha": "25df2228b27e9f4385c14fb1feae5b13e139a529",
+      "timestamp": "2026-12-08T16:22:44.068Z",
+      "commits": [
+        {
+          "sha": "25df2228b27e9f4385c14fb1feae5b13e139a529",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:20:20-07:00",
+          "message": "Merge 92ca5d881c9ce7f9ceedb28e80f80d2b53c0ace3 into fee994ac968ce76b15b08d992bc01e930e7b40f9\n"
+        },
+        {
+          "sha": "92ca5d881c9ce7f9ceedb28e80f80d2b53c0ace3",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T09:19:56-07:00",
+          "message": "refactor: build the WebKit window as a typed React application\n"
         }
       ]
     },
