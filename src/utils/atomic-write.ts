@@ -176,15 +176,9 @@ export function filePermissions(file: string): number | undefined {
 // write creates), so whoever removes what a write created removes the same
 // file. The tmp sits beside the file, in whichever directory that is.
 export function resolvedTarget(at: string): string {
-  return linkChain(at).at(-1)!;
-}
-
-// The writer's view of `walkLinks`: the whole chain, or the reason it could
-// not be walked.
-export function linkChain(at: string): readonly string[] {
   const { hops, stopped } = walkLinks(at);
   if (stopped !== null) throw stopped;
-  return hops;
+  return hops.at(-1)!;
 }
 
 // [LAW:types-are-the-program] How far a walk down a link chain got: every

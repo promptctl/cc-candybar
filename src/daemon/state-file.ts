@@ -3,17 +3,14 @@
 // the store's empty value, anything else must read, and nothing is written
 // over a file that does not: a write planned from a read that failed sets the
 // file aside first (`setAside` in file-rewrites.ts) and starts from the empty
-// value — so the policy is this one store, and each file supplies its
-// locations, empty value and parser.
+// value — so the policy is this one store, and each file supplies its path,
+// empty value and parser.
 //
 // [LAW:effects-at-boundaries] The parsers are pure; the file is read and
 // planned here and published by the shared file writer.
 
-import fs from "node:fs";
-import { randomUUID } from "node:crypto";
-import path from "node:path";
-import { asError, linkChain } from "../utils/atomic-write.js";
-import type { FileRetirement, FileRewrite } from "./file-rewrites.js";
+import { asError } from "../utils/atomic-write.js";
+import type { StateFileWrite } from "./file-rewrites.js";
 import { ok, type Asked, type Ok } from "../utils/outcome.js";
 import { readTextIfPresent } from "../utils/regular-text.js";
 import {
@@ -25,24 +22,21 @@ export type { Unread } from "./foundations/stored-file.js";
 
 export interface StateObservation<T> {
   readonly result: Ok<T> | Unread;
-  readonly paths: readonly string[];
-  // The location supplying the result, or null when neither file exists.
-  readonly source: string | null;
+  // The file this result stands for, absent or not: what a watch follows.
+  readonly file: string;
 }
 
 export interface StateFile<T> {
   readonly observe: () => StateObservation<T>;
   readonly read: () => Asked<T>;
   // The observed bytes and the changes an explicit update would publish.
-  readonly plan: (next: (current: T) => T) => Asked<Planned<T>>;
+  readonly plan: (next: (current: T) => T) => Planned<T>;
 }
 
+// An update publishes nothing, or the file's write.
 export interface Planned<T> {
-  // A file that did not read, set aside before anything is written.
-  readonly setAside: Unread | null;
-  readonly rewrite: FileRewrite | null;
-  readonly retire: FileRetirement | null;
   readonly value: T;
+  readonly write: StateFileWrite | null;
 }
 
 // [LAW:single-enforcer] What any write planned from an observation starts
@@ -65,74 +59,53 @@ export function writeBase<T>(
 const textOf = (value: unknown): string =>
   `${JSON.stringify(value, null, 2)}\n`;
 
-// [LAW:one-source-of-truth] Only absence advances to an older location.
-// The paths actually consulted are the watch dependencies of this result.
-// Writes always use the current location and carry forward the old contents.
 export function stateFile<T>(
-  locations: readonly [current: string, previous?: string],
+  file: string,
   empty: T,
   parse: (doc: unknown) => Asked<T>,
   readText: (file: string) => string | null = readTextIfPresent,
 ): StateFile<T> {
-  const [file, previous] = locations;
-  const candidates = previous === undefined ? [file] : [file, previous];
   // The observed bytes ride along for the plan's restore.
   const observe = (): StateObservation<T> & {
     readonly text: string | null;
   } => {
-    const paths: string[] = [];
-    for (const candidate of candidates) {
-      paths.push(candidate);
-      let text: string | null;
-      try {
-        text = readText(candidate);
-      } catch (e) {
-        const result: Unread = {
-          kind: "failed",
-          reason: asError(e).message,
-          file: candidate,
-        };
-        return { result, paths, source: candidate, text: null };
-      }
-      if (text === null) continue;
-      return {
-        result: documentAt(candidate, text, parse),
-        paths,
-        source: candidate,
-        text,
+    let text: string | null;
+    try {
+      text = readText(file);
+    } catch (e) {
+      const result: Unread = {
+        kind: "failed",
+        reason: asError(e).message,
+        file,
       };
+      return { result, file, text: null };
     }
-    return { result: ok(empty), paths, source: null, text: null };
+    return {
+      result: text === null ? ok(empty) : documentAt(file, text, parse),
+      file,
+      text,
+    };
   };
-  const plan = (next: (current: T) => T): Asked<Planned<T>> => {
+  const plan = (next: (current: T) => T): Planned<T> => {
     const observed = observe();
     const { current, setAside } = writeBase(observed, empty);
-    const { source } = observed;
-    const text = observed.result.kind === "ok" ? observed.text : null;
     const value = next(current);
     // [LAW:one-source-of-truth] The same observation supplies both the
     // value and the precise bytes to restore if another write fails. A file
     // set aside is gone from its name before the write, so it restores as
     // absent there and the set-aside is undone after it.
-    const promote = source !== null && source !== file;
-    const rewrite =
-      promote || setAside !== null || value !== current
-        ? { file, was: source === file ? text : null, will: textOf(value) }
+    const write =
+      setAside !== null || value !== current
+        ? {
+            setAside,
+            rewrite: {
+              file,
+              was: setAside === null ? observed.text : null,
+              will: textOf(value),
+            },
+          }
         : null;
-    try {
-      // A former file that is the one set aside is already out of the way.
-      const old = previousName(file, previous, source);
-      const retire =
-        old === null || old === setAside?.file
-          ? null
-          : { from: old, to: `${old}.migrated-${randomUUID()}` };
-      return ok({ setAside, rewrite, retire, value });
-    } catch (e) {
-      return {
-        kind: "failed",
-        reason: `cannot inspect the former state file ${previous}: ${asError(e).message}`,
-      };
-    }
+    return { value, write };
   };
   return {
     observe: () => {
@@ -142,35 +115,6 @@ export function stateFile<T>(
     read: () => observe().result,
     plan,
   };
-}
-
-// [LAW:single-enforcer] An explicit update retires a leftover legacy name.
-// A name the current book resolves through is still its backing file.
-// Compare directory entries without following a final symlink at that entry.
-function previousName(
-  file: string,
-  previous: string | undefined,
-  source: string | null,
-): string | null {
-  if (previous === undefined) return null;
-  if (source === previous) return previous;
-  const old = fs.lstatSync(previous, { throwIfNoEntry: false });
-  if (!old?.isFile() && !old?.isSymbolicLink()) return null;
-  const entry = (at: string): string | null => {
-    try {
-      return path.join(
-        fs.realpathSync.native(path.dirname(at)),
-        path.basename(at),
-      );
-    } catch (cause) {
-      if ((cause as NodeJS.ErrnoException).code === "ENOENT") return null;
-      throw cause;
-    }
-  };
-  const oldEntry = entry(previous);
-  return linkChain(file).some((hop) => entry(hop) === oldEntry)
-    ? null
-    : previous;
 }
 
 function documentAt<T>(

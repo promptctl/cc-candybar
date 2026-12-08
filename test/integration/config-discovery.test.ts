@@ -224,7 +224,7 @@ test("an answer to the trust book moves every origin with a repository to ask ab
   discovery.follow(origins);
   expect(standings()).toEqual(["awaiting", "awaiting"]);
 
-  expect(recordAnswer(repoConfigs(state), dir, "approved").kind).toBe("ok");
+  recordAnswer(repoConfigs(state), dir, "approved");
   clock.advance(POLL_MS + DEBOUNCE_MS);
 
   expect([...moved].sort()).toEqual(origins.map(originKey).sort());
@@ -282,30 +282,26 @@ test.each(["landed", "polled"] as const)(
   },
 );
 
-test("a layered renderer follows the older repository book until the first answer promotes it", () => {
-  const state = project("migration");
-  const old = path.join(state, "repo-configs.json");
+test("a layered renderer follows a hand edit of the repository book, and its removal", () => {
+  const state = project("hand-edit");
+  const book = repoConfigsPath(state);
   const dir = project("project");
   fs.writeFileSync(path.join(dir, ".cc-candybar.json5"), "{}");
   const origin = originOf(dir, dir);
   const clock = heldClock(new Date());
   const { discovery, moved } = discoveryRig(diskFiles, clock, state);
-  fs.writeFileSync(old, JSON.stringify({ [dir]: "declined" }));
+  writeStatePlan(repoConfigs(state).plan(() => ({ [dir]: "declined" })));
   discovery.follow([origin]);
   const standing = () => discovery.snapshotOf(origin)?.repo?.standing;
   expect(standing()).toBe("declined");
 
-  fs.writeFileSync(old, JSON.stringify({ [dir]: "approved" }));
+  fs.writeFileSync(book, JSON.stringify({ [dir]: "approved" }));
   clock.advance(POLL_MS + DEBOUNCE_MS);
   expect(standing()).toBe("approved");
-  writeStatePlan(repoConfigs(state).plan(() => ({ [dir]: "declined" })));
-  clock.advance(POLL_MS + DEBOUNCE_MS);
-  expect(standing()).toBe("declined");
-  expect(fs.existsSync(old)).toBe(false);
-  fs.unlinkSync(repoConfigsPath(state));
+  fs.unlinkSync(book);
   clock.advance(POLL_MS + DEBOUNCE_MS);
   expect(standing()).toBe("awaiting");
-  expect(moved).toEqual([originKey(origin), originKey(origin), originKey(origin)]);
+  expect(moved).toEqual([originKey(origin), originKey(origin)]);
 });
 
 test.each([
@@ -1339,7 +1335,7 @@ test("a plugin installed, renamed and removed in the shared root reaches each or
   const approved = repo("approved", "own");
   const awaiting = repo("awaiting", "theirs");
   const state = path.join(root, "state");
-  expect(recordAnswer(repoConfigs(state), approved.dir, "approved").kind).toBe("ok");
+  recordAnswer(repoConfigs(state), approved.dir, "approved");
   // What discovery observed, in order: each opened file and listed folder,
   // and the line that ends each batch.
   const observed: string[] = [];

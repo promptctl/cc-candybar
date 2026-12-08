@@ -331,34 +331,21 @@ test("the question captures its session, directory and decision on each answer",
   ]);
 });
 
-// An answer kept where the book used to live, directly in the state
-// directory, still holds once the book has a folder of its own.
-describe("the book in the state directory", () => {
+describe("the book's file", () => {
   const state = (): string => path.join(root, "state");
-  const loose = (): string => path.join(state(), "repo-configs.json");
+  const file = (): string => repoConfigsPath(state());
   const other = (): string => path.join(root, "other");
-  const write = (file: string, book: object): void => {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(book));
+  const write = (book: object): void => {
+    fs.mkdirSync(path.dirname(file()), { recursive: true });
+    fs.writeFileSync(file(), JSON.stringify(book));
   };
-
-  test("is read while the folder holds no book", () => {
-    write(loose(), { [project]: "approved" });
-    expect(repoConfigs(state()).read()).toEqual({
-      kind: "ok",
-      value: { [project]: "approved" },
-    });
-  });
 
   test.each([true, false])(
     "an exact project key keeps the existing decision in either order (%s)",
     (exactFirst) => {
       const exact = [project, "declined"];
       const alias = [project + path.sep, "approved"];
-      write(
-        loose(),
-        Object.fromEntries(exactFirst ? [exact, alias] : [alias, exact]),
-      );
+      write(Object.fromEntries(exactFirst ? [exact, alias] : [alias, exact]));
       expect(repoConfigs(state()).read()).toEqual(
         book({ [project]: "declined" }),
       );
@@ -367,7 +354,7 @@ describe("the book in the state directory", () => {
 
   test("equivalent entries with the same decision give one project key", () => {
     const filesystemRoot = path.parse(project).root;
-    write(loose(), {
+    write({
       [project + "/."]: "approved",
       [project + "//"]: "approved",
       [filesystemRoot]: "declined",
@@ -387,32 +374,26 @@ describe("the book in the state directory", () => {
   ])(
     "an update sets the stored bytes aside when the answer file has %s",
     (_name, entries) => {
-      write(loose(), entries);
-      const before = fs.readFileSync(loose(), "utf8");
+      write(entries);
+      const before = fs.readFileSync(file(), "utf8");
       const store = repoConfigs(state());
       expect(store.read()).toMatchObject({
         kind: "failed",
-        reason: expect.stringContaining(loose()),
+        reason: expect.stringContaining(file()),
       });
       const planned = store.plan((book) => ({
         ...book,
         [other()]: "declined",
       }));
-      expect(writeStatePlan(planned)).toEqual({
-        kind: "ok",
-        value: { [other()]: "declined" },
-      });
-      expect(planned.kind === "ok" && planned.value.setAside).toMatchObject({
-        file: loose(),
-      });
+      expect(writeStatePlan(planned)).toEqual({ [other()]: "declined" });
+      expect(planned.write?.setAside).toMatchObject({ file: file() });
       const kept = fs
-        .readdirSync(path.dirname(loose()))
-        .filter((name) => name.startsWith(`${path.basename(loose())}.unread-`));
+        .readdirSync(path.dirname(file()))
+        .filter((name) => name.startsWith(`${path.basename(file())}.unread-`));
       expect(kept).toHaveLength(1);
       expect(
-        fs.readFileSync(path.join(path.dirname(loose()), kept[0]!), "utf8"),
+        fs.readFileSync(path.join(path.dirname(file()), kept[0]!), "utf8"),
       ).toBe(before);
-      expect(fs.existsSync(loose())).toBe(false);
       expect(store.read()).toEqual({
         kind: "ok",
         value: { [other()]: "declined" },
@@ -420,111 +401,26 @@ describe("the book in the state directory", () => {
     },
   );
 
-  test("the first answer recorded writes it into the folder, with the answer", () => {
-    write(loose(), { [project]: "approved" });
-    writeStatePlan(
-      repoConfigs(state()).plan((book) => ({ ...book, [other()]: "declined" })),
-    );
-    const filed = {
-      kind: "ok",
-      value: { [project]: "approved", [other()]: "declined" },
-    };
-    expect(repoConfigs(state()).read()).toEqual(filed);
-    expect(
-      JSON.parse(fs.readFileSync(repoConfigsPath(state()), "utf8")),
-    ).toEqual(filed.value);
-  });
-
-  test("retiring an imported symlink leaves its target and makes a deliberate reset stick", () => {
-    const external = path.join(root, "archived-answers.json");
-    write(external, { [project]: "approved" });
-    fs.mkdirSync(state());
-    fs.symlinkSync(external, loose());
+  // A book kept elsewhere (dotfiles) and linked into its folder stays the
+  // answers: an answer lands in the link's target and the link stays a link.
+  test("a book that is a link takes an answer in its target and stays a link", () => {
+    const kept = path.join(root, "dotfiles", "answers.json");
+    fs.mkdirSync(path.dirname(kept), { recursive: true });
+    fs.writeFileSync(kept, JSON.stringify({ [project]: "approved" }));
+    fs.mkdirSync(path.dirname(file()), { recursive: true });
+    fs.symlinkSync(kept, file());
     const store = repoConfigs(state());
     writeStatePlan(store.plan((book) => ({ ...book, [other()]: "declined" })));
-    expect(fs.lstatSync(loose(), { throwIfNoEntry: false })).toBeUndefined();
-    expect(JSON.parse(fs.readFileSync(external, "utf8"))).toEqual({
+    expect(fs.lstatSync(file()).isSymbolicLink()).toBe(true);
+    expect(JSON.parse(fs.readFileSync(kept, "utf8"))).toEqual({
       [project]: "approved",
+      [other()]: "declined",
     });
-    fs.unlinkSync(repoConfigsPath(state()));
-    expect(store.read()).toEqual({ kind: "ok", value: {} });
   });
 
-  test("an explicit write retires the leftover loose copy from an earlier upgrade", () => {
-    write(loose(), { [project]: "approved" });
-    write(repoConfigsPath(state()), { [project]: "declined" });
-    const store = repoConfigs(state());
-    expect(store.read()).toEqual({
-      kind: "ok",
-      value: { [project]: "declined" },
-    });
-    expect(fs.existsSync(loose())).toBe(true);
-    writeStatePlan(store.plan((book) => ({ ...book, [other()]: "approved" })));
-    const backups = fs
-      .readdirSync(state())
-      .filter((name) => name.startsWith("repo-configs.json.migrated-"));
-    expect(backups).toHaveLength(1);
-    expect(
-      JSON.parse(fs.readFileSync(path.join(state(), backups[0]!), "utf8")),
-    ).toEqual({ [project]: "approved" });
-    fs.unlinkSync(repoConfigsPath(state()));
-    expect(store.read()).toEqual({ kind: "ok", value: {} });
-  });
-
-  // A folder book that does not read is set aside, and the loose copy is
-  // still the leftover it was: retired, so a reset cannot revive it.
-  test("a write over a folder book that does not read sets it aside and retires the loose copy", () => {
-    write(loose(), { [project]: "approved" });
-    fs.mkdirSync(path.dirname(repoConfigsPath(state())), { recursive: true });
-    fs.writeFileSync(repoConfigsPath(state()), "{ not json");
-    const store = repoConfigs(state());
-    writeStatePlan(store.plan((book) => ({ ...book, [other()]: "declined" })));
-    expect(store.read()).toEqual({
-      kind: "ok",
-      value: { [other()]: "declined" },
-    });
-    expect(fs.existsSync(loose())).toBe(false);
-    fs.unlinkSync(repoConfigsPath(state()));
-    expect(store.read()).toEqual({ kind: "ok", value: {} });
-  });
-
-  test("a dangling legacy link cannot revive an answer after the current book is reset", () => {
+  test("a failure reaching the book is reported by a read, and an update writes nothing", () => {
     fs.mkdirSync(state());
-    const target = path.join(root, "offline-answers.json");
-    fs.symlinkSync(target, loose());
-    const store = repoConfigs(state());
-    writeStatePlan(store.plan(() => ({ [project]: "declined" })));
-    expect(fs.lstatSync(loose(), { throwIfNoEntry: false })).toBeUndefined();
-    write(target, { [project]: "approved" });
-    fs.unlinkSync(repoConfigsPath(state()));
-    expect(store.read()).toEqual({ kind: "ok", value: {} });
-  });
-
-  test("a current book explicitly linked to the older name keeps its backing file", () => {
-    write(loose(), { [project]: "approved" });
-    fs.mkdirSync(path.dirname(repoConfigsPath(state())));
-    fs.symlinkSync(loose(), repoConfigsPath(state()));
-    const store = repoConfigs(state());
-    writeStatePlan(store.plan((book) => ({ ...book, [other()]: "declined" })));
-    expect(store.read()).toEqual({
-      kind: "ok",
-      value: { [project]: "approved", [other()]: "declined" },
-    });
-    expect(fs.lstatSync(repoConfigsPath(state())).isSymbolicLink()).toBe(true);
-  });
-
-  test("is not read once the folder holds a book", () => {
-    write(loose(), { [project]: "approved" });
-    write(repoConfigsPath(state()), { [project]: "declined" });
-    expect(repoConfigs(state()).read()).toEqual({
-      kind: "ok",
-      value: { [project]: "declined" },
-    });
-  });
-
-  test("a failure reaching the current book is reported by a read, and an update writes nothing", () => {
-    write(loose(), { [project]: "approved" });
-    fs.writeFileSync(path.dirname(repoConfigsPath(state())), "ordinary file");
+    fs.writeFileSync(path.dirname(file()), "ordinary file");
     const store = repoConfigs(state());
     expect(store.read()).toMatchObject({
       kind: "failed",
@@ -532,9 +428,7 @@ describe("the book in the state directory", () => {
     });
     // Setting aside what cannot be reached fails too, so nothing is written.
     expect(() => writeStatePlan(store.plan(() => ({})))).toThrow(/ENOTDIR/);
-    expect(JSON.parse(fs.readFileSync(loose(), "utf8"))).toEqual({
-      [project]: "approved",
-    });
+    expect(fs.readFileSync(path.dirname(file()), "utf8")).toBe("ordinary file");
   });
 });
 
@@ -614,7 +508,7 @@ describe("a repository's worktrees answer as the repository", () => {
         [{ session: SID_1, dir: project, answer }],
         readTextIfPresent,
       );
-      expect(writeStatePlan(change)).toEqual(book({ [project]: answer }));
+      expect(writeStatePlan(change)).toEqual({ [project]: answer });
       expect(JSON.parse(fs.readFileSync(file, "utf8"))).toEqual({
         [project]: answer,
       });
@@ -649,7 +543,7 @@ describe("a repository's worktrees answer as the repository", () => {
       standing: "awaiting",
     });
     const state = repoConfigs(path.join(root, "state"));
-    expect(recordAnswer(state, project, "approved").kind).toBe("ok");
+    recordAnswer(state, project, "approved");
     const answers = state.read() as RepoAnswers;
     expect(layersAt(answers, wt)).toEqual([
       path.join(wt, ".cc-candybar.json5"),
@@ -681,10 +575,7 @@ describe("a repository's worktrees answer as the repository", () => {
 
     const state = repoConfigs(path.join(root, "state"));
     writeStatePlan(state.plan(() => legacy));
-    expect(recordAnswer(state, project, "approved")).toEqual({
-      kind: "ok",
-      value: { superseded: [wt], absent: [], unchecked: [] },
-    });
+    expect(recordAnswer(state, project, "approved")).toEqual({ superseded: [wt], absent: [], unchecked: [] });
     expect(state.read()).toEqual({
       kind: "ok",
       value: { [project]: "approved" },
@@ -695,10 +586,7 @@ describe("a repository's worktrees answer as the repository", () => {
     const gone = path.join(root, "removed-worktree");
     const state = repoConfigs(path.join(root, "state"));
     writeStatePlan(state.plan(() => ({ [gone]: "approved" })));
-    expect(recordAnswer(state, project, "declined")).toEqual({
-      kind: "ok",
-      value: { superseded: [], absent: [gone], unchecked: [] },
-    });
+    expect(recordAnswer(state, project, "declined")).toEqual({ superseded: [], absent: [gone], unchecked: [] });
     expect(state.read()).toEqual({
       kind: "ok",
       value: { [gone]: "approved", [project]: "declined" },
@@ -738,9 +626,6 @@ describe("a repository's worktrees answer as the repository", () => {
         },
       },
     );
-    expect(recordAnswer(state, project, "approved")).toEqual({
-      kind: "ok",
-      value: { superseded: [], absent: [], unchecked: [] },
-    });
+    expect(recordAnswer(state, project, "approved")).toEqual({ superseded: [], absent: [], unchecked: [] });
   });
 });
