@@ -4,32 +4,32 @@
     {
       "version": "pr-1051",
       "ref": "refs/pull/1051/merge",
-      "sha": "85cf6ae2f6a7f8e082d38fff13733a7f8446e448",
-      "timestamp": "2026-12-08T02:42:28.871Z",
+      "sha": "0f01554fe10821cf9c171a93772bc297e89bed6d",
+      "timestamp": "2026-12-08T02:43:51.674Z",
       "commits": [
         {
-          "sha": "85cf6ae2f6a7f8e082d38fff13733a7f8446e448",
+          "sha": "0f01554fe10821cf9c171a93772bc297e89bed6d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T02:41:11Z",
-          "message": "Merge f954beea5cf715d65bcecabd93611d266fe175b1 into b67d1c367e3bcc40b6274d8e269afe17c8cc704a\n"
+          "timestamp": "2026-12-08T02:42:13Z",
+          "message": "Merge 58c97cc2b9b15266db45487a1194109b7e1e0956 into b67d1c367e3bcc40b6274d8e269afe17c8cc704a\n"
         },
         {
-          "sha": "f954beea5cf715d65bcecabd93611d266fe175b1",
+          "sha": "58c97cc2b9b15266db45487a1194109b7e1e0956",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T19:40:53-07:00",
           "message": "refactor(daemon): a turn's batch takes a state file's write whole\n\nThe batch writer takes the config rewrites and a state file's write, the\nset-aside and its rewrite together, so a file set aside is always written\nagain at its name.\n"
         },
         {
-          "sha": "e5188f858210e5320dea31a148f830c3cb8683f7",
+          "sha": "5b9292901754e9d7710a7dca1f20b8e37e9c1295",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T19:29:23-07:00",
           "message": "refactor(daemon): a state file's plan writes nothing or one rewrite\n\nA plan is its value and either no write or a rewrite of the file, so a file\nset aside is always written again at its name. The link-chain helper with\nno outside caller is folded into the one that resolves a write's target,\nand its tests now cover the hop list a watcher polls. A book kept as a link\nkeeps its link when an answer lands. The design doc speaks of one answer\nfile.\n"
         },
         {
-          "sha": "7b74b73859af9508f5ef8a9d2d5fe1a136146e0f",
+          "sha": "5b06a5f1db0d98856f0922e09cc9378a69ebdcb5",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-07T19:12:54-07:00",
