@@ -2,39 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1060",
-      "ref": "refs/pull/1060/merge",
-      "sha": "0f9f261643fd1f92a8a4530274013515b3f2dff7",
-      "timestamp": "2026-12-08T13:09:05.938Z",
-      "commits": [
-        {
-          "sha": "0f9f261643fd1f92a8a4530274013515b3f2dff7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:07:49-07:00",
-          "message": "Merge 6b8612f3bdb273d8b0e4aa61975ebf5aa7f4db56 into e493c0ed457c1452a8455d624091a2896ad3a272\n"
-        },
-        {
-          "sha": "6b8612f3bdb273d8b0e4aa61975ebf5aa7f4db56",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:07:31-07:00",
-          "message": "perf: reuse fitted statusline rows with immutable rich-js text\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1059",
       "ref": "refs/pull/1059/merge",
-      "sha": "dec5086690e930b309469bc1270bf4d76b02f40b",
-      "timestamp": "2026-12-08T12:52:49.206Z",
+      "sha": "c4eb5e7732d42c09eec4ecf40e0ccb101cdd1674",
+      "timestamp": "2026-12-08T13:09:12.031Z",
       "commits": [
         {
-          "sha": "dec5086690e930b309469bc1270bf4d76b02f40b",
+          "sha": "c4eb5e7732d42c09eec4ecf40e0ccb101cdd1674",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:51:27-07:00",
-          "message": "Merge 50937916f18809c97e652c4df50e7af3a6b9255a into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+          "timestamp": "2026-12-08T13:07:54Z",
+          "message": "Merge 629d968000c93a29972f04e77b29d430a22b8e1c into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+        },
+        {
+          "sha": "629d968000c93a29972f04e77b29d430a22b8e1c",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:05:59-07:00",
+          "message": "design: keep settling by regrouping matching endcaps\n"
         },
         {
           "sha": "50937916f18809c97e652c4df50e7af3a6b9255a",
@@ -63,6 +48,28 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T01:27:31-07:00",
           "message": "feat: a placement's variation, shade and the seams it leads are settings, so any look a deal leaves saves and undoes like a hand-picked one\n\nEvery placement gains implied variation and shade settings (bar, or one of the bar's own names) and a seams map keyed by its right neighbour's placement id, never by row position. The row joiner draws each seam in its own shape by rich-js's join index, and fitRow budgets the widest caps a row can break a line in.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1060",
+      "ref": "refs/pull/1060/merge",
+      "sha": "0f9f261643fd1f92a8a4530274013515b3f2dff7",
+      "timestamp": "2026-12-08T13:09:05.938Z",
+      "commits": [
+        {
+          "sha": "0f9f261643fd1f92a8a4530274013515b3f2dff7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:07:49-07:00",
+          "message": "Merge 6b8612f3bdb273d8b0e4aa61975ebf5aa7f4db56 into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+        },
+        {
+          "sha": "6b8612f3bdb273d8b0e4aa61975ebf5aa7f4db56",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:07:31-07:00",
+          "message": "perf: reuse fitted statusline rows with immutable rich-js text\n"
         }
       ]
     },
