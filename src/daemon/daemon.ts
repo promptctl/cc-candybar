@@ -785,7 +785,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // A physical follower can reconnect before a new renderer declaration.
   // Retain the server until its last physical or rendering consumer leaves.
   const physical = new Map<TmuxHint, number>();
-  let enabledPanes = new Set<SessionId>();
+  let sessionsUsingTerminalPanes = new Set<SessionId>();
   const confirmedLocations = new Map<SessionId, TmuxHint>();
   let interestedSources = new Map<string, TmuxHint>();
   const declaredSurfaces = new DeclaredSurfaces({
@@ -816,7 +816,16 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     subscribe: (session, subscriber, replaces) =>
       frameFeeds.subscribe(session, subscriber, replaces),
     announce: () => frameFeeds.announce(),
-    windows: (desired) => windowFollowers.declare(desired),
+    windows: (desired) => {
+      windowFollowers.declare(desired);
+      // A confirmed successor in the same physical pane owns both the
+      // reservation and the attached view. Its predecessor can still answer.
+      for (const [name, runtime] of renderers)
+        if (runtime.engine === "webkit")
+          runtime.link.panels?.(
+            [...desired.keys()].filter((id) => nameOf(id) === name),
+          );
+    },
     clock,
     log,
   });
@@ -937,7 +946,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     if (!serving()) return;
     const sources = new Map<string, TmuxHint>();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
-    for (const sid of enabledPanes) {
+    for (const sid of sessionsUsingTerminalPanes) {
       const pane = paneHint(frameFeeds.latest(sid)?.hints.tmux);
       if (pane) sources.set(paneKey(pane), pane);
     }
@@ -952,7 +961,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             pane,
             paneVisibility.unavailable(pane.socket),
           ),
-        ].some((sid) => enabledPanes.has(sid))
+        ].some((sid) => sessionsUsingTerminalPanes.has(sid))
       )
         sources.set(key, pane);
     }
@@ -1077,18 +1086,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     }
     managedStorage.follow(folders);
     collector.subscribed({ sources });
-    enabledPanes = new Set(
+    sessionsUsingTerminalPanes = new Set(
       (Object.keys(lanes) as SessionId[]).filter(
-        (sid) => lanes[sid]?.lane === "pane",
+        (sid) => lanes[sid]?.lane === "pane" || lanes[sid]?.lane === "window",
       ),
     );
-    for (const [name, runtime] of renderers)
-      if (runtime.engine === "webkit") {
-        const sessions = (Object.keys(lanes) as SessionId[]).filter(
-          (id) => nameOf(id) === name && lanes[id]?.lane === "window",
-        );
-        runtime.link.panels?.(sessions);
-      }
     declaredSurfaces.declare(lanes);
     frameFeeds.switched(lanes);
     reconcileTmux();

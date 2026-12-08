@@ -61,7 +61,7 @@ type PointerMotion = {
   row?: number;
   run?: number;
 };
-type WindowEvent = { viewport?: Viewport } & (
+type WindowEvent = { surface?: number; viewport?: Viewport } & (
   | {
       kind: "display";
       event: "visibilitychange" | "motionchange";
@@ -97,12 +97,12 @@ type Browser = Window & typeof globalThis;
 export interface Observation {
   opened(child: Window): void;
   clock(now: () => number): number;
-  command(command: unknown, viewport?: Viewport): void;
-  press(press: Press, viewport?: Viewport): void;
+  command(command: unknown, child?: Window): void;
+  press(press: Press, child: Window): void;
   activation(message: Extract<PanelInput, { kind: "panelActivate" }>): void;
   height(rows: number): void;
-  present(frame: Presentation): void;
-  watchTasks(owner: Browser, viewport: () => Viewport | undefined): void;
+  present(frame: Presentation, child: Window): void;
+  watchTasks(owner: Browser, current: () => Window | undefined): void;
 }
 function trailVisible(doc: Document): boolean {
   const canvas = doc.querySelector<HTMLCanvasElement>("#prism-wake");
@@ -139,11 +139,17 @@ export function panelLayout(panel: Window): Layout {
 // Installed after the production page scripts and before DOMContentLoaded in
 // the private native fixture. The replay feeds the same page entry points.
 export function observeWindowSession(owner: Browser, sink: Observation) {
-  let child: Window | null;
+  let latest: Window | undefined;
+  let opening: string | undefined;
+  const panels = new Map<string, Window>();
+
   const open = owner.open.bind(owner);
   owner.open = (...args) => {
-    child = open(...args);
+    const child = open(...args);
     if (!child) throw Error("Could not open the test panel");
+    if (!opening) throw Error("Missing panel attachment session");
+    panels.set(opening, child);
+    latest = child;
     sink.opened(child);
     const port = child.webkit.messageHandlers.renderer;
     const post = port.postMessage.bind(port);
@@ -168,24 +174,29 @@ export function observeWindowSession(owner: Browser, sink: Observation) {
               altKey: event.altKey,
               shiftKey: event.shiftKey,
             },
-            viewport(),
+            child,
           );
       },
       true,
     );
     return child;
   };
-  const viewport = (): Viewport | undefined =>
-    child ? [child.innerWidth, child.innerHeight] : undefined;
   const receive = owner.receiveWindow;
   owner.receiveWindow = (command) => {
-    sink.command(command, viewport());
-    return receive(command);
+    const packet = command as { kind: string; session?: string };
+    const previous = packet.session ? panels.get(packet.session) : latest;
+    sink.command(command, previous);
+    opening = packet.kind === "attachPanel" ? packet.session : undefined;
+    try {
+      return receive(command);
+    } finally {
+      opening = undefined;
+      if (packet.kind === "detachPanel" && packet.session)
+        panels.delete(packet.session);
+    }
   };
 
-  // The engine posts a MessageChannel task when semantic input first changes.
-  // Capture the browser's coalescing decision as a source event.
-  sink.watchTasks(owner, viewport);
+  sink.watchTasks(owner, () => latest);
   const api = owner.CandybarRenderer;
   const factory: WindowEngineFactory = (ports) => {
     const engine = api.windowEngineOf({
@@ -195,9 +206,12 @@ export function observeWindowSession(owner: Browser, sink: Observation) {
     return {
       ...engine,
       view(session, pointer) {
+        const child = panels.get(session);
+        if (!child) throw Error("Missing observed child for " + session);
+        const panel = child;
         const view = engine.view(session, pointer);
         function present(accepted: PanelPaint, kind: Presentation["kind"]) {
-          const bar = child!.document.querySelector("main")!;
+          const bar = panel.document.querySelector("main")!;
           const targets = view.rows.map((row, y) =>
             row.runs.map((run, x) => {
               if (!run.clickable) return null;
@@ -236,20 +250,23 @@ export function observeWindowSession(owner: Browser, sink: Observation) {
               }),
             ),
           );
-          sink.present({
-            session,
-            rowHeights: Array.from(
-              bar.children,
-              (row) => row.getBoundingClientRect().height,
-            ),
-            rows: accepted.rows,
-            kind,
-            targets,
-            dom,
-            viewport: viewport(),
-            lineHeight: bar.style.lineHeight,
-            fontSize: bar.style.fontSize,
-          });
+          sink.present(
+            {
+              session,
+              rowHeights: Array.from(
+                bar.children,
+                (row) => row.getBoundingClientRect().height,
+              ),
+              rows: accepted.rows,
+              kind,
+              targets,
+              dom,
+              viewport: [panel.innerWidth, panel.innerHeight],
+              lineHeight: bar.style.lineHeight,
+              fontSize: bar.style.fontSize,
+            },
+            panel,
+          );
         }
         return {
           ...view,
@@ -290,30 +307,37 @@ export function captureWindowSession() {
     heights: [],
   };
   const write = (event: WindowEvent) => recording.events.push(event);
-  let panel: Window;
+  let latest: Window;
+  const indices = new WeakMap<Window, number>();
+  const location = (child?: Window) =>
+    child
+      ? {
+          surface: indices.get(child),
+          viewport: [child.innerWidth, child.innerHeight] as Viewport,
+        }
+      : {};
   const sink: Observation = {
     opened(child) {
-      panel = child;
-      const viewport = (): Viewport => [child.innerWidth, child.innerHeight];
-      child.addEventListener("resize", () =>
-        write({ kind: "resize", viewport: viewport() }),
-      );
+      latest = child;
+      indices.set(child, recording.windows.length);
+      const writeChild = (event: WindowEvent) =>
+        write({ ...event, ...location(child) });
+
+      child.addEventListener("resize", () => writeChild({ kind: "resize" }));
       const doc = child.document;
       doc.addEventListener("visibilitychange", () =>
-        write({
+        writeChild({
           kind: "display",
           event: "visibilitychange",
-          viewport: viewport(),
           state: displayState(child),
         }),
       );
       child
         .matchMedia("(prefers-reduced-motion: reduce)")
         .addEventListener("change", () =>
-          write({
+          writeChild({
             kind: "display",
             event: "motionchange",
-            viewport: viewport(),
             state: displayState(child),
           }),
         );
@@ -331,10 +355,9 @@ export function captureWindowSession() {
             if (name === "pointerleave" && target !== doc.querySelector("main"))
               return;
             const el = target?.closest?.<HTMLElement>("[data-run]");
-            write({
+            writeChild({
               kind: "pointer",
               state: displayState(child),
-              viewport: viewport(),
               motion: {
                 name,
                 insideBar: !!target?.closest?.("main"),
@@ -362,7 +385,7 @@ export function captureWindowSession() {
         const id = ++sequence;
         const run = (time: number) => {
           pendingFrames.delete(handle);
-          write({ kind: "callback", id, values: [time], viewport: viewport() });
+          writeChild({ kind: "callback", id, values: [time] });
           callback(time);
         };
         const handle = raf(run);
@@ -389,12 +412,12 @@ export function captureWindowSession() {
           throw Error("The window scheduled a non-function timer");
         const id = ++sequence;
         return timer(() => {
-          write({ kind: "callback", id, values: [], viewport: viewport() });
+          writeChild({ kind: "callback", id, values: [] });
           callback(...args);
         }, delay);
       };
       recording.windows.push({
-        viewport: viewport(),
+        viewport: [child.innerWidth, child.innerHeight],
         state: displayState(child),
       });
     },
@@ -403,11 +426,11 @@ export function captureWindowSession() {
       recording.clock.push(t);
       return t;
     },
-    command(command, viewport) {
-      write({ kind: "command", command, viewport });
+    command(command, child) {
+      write({ kind: "command", command, ...location(child) });
     },
-    press(press, viewport) {
-      write({ kind: "press", press, viewport });
+    press(press, child) {
+      write({ kind: "press", press, ...location(child) });
     },
     height(rows) {
       recording.heights.push({ step: recording.events.length, rows });
@@ -418,15 +441,16 @@ export function captureWindowSession() {
     present(frame) {
       recording.frames.push({ step: recording.events.length, ...frame });
     },
-    watchTasks(owner, viewport) {
+    watchTasks(owner, current) {
       const Channel = owner.MessageChannel;
       let sequence = 0;
       owner.MessageChannel = class extends Channel {
         constructor() {
           super();
           const channel = sequence++;
+          const child = current();
           this.port1.addEventListener("message", () =>
-            write({ kind: "refresh", channel, viewport: viewport() }),
+            write({ kind: "refresh", channel, ...location(child) }),
           );
         }
       };
@@ -434,7 +458,7 @@ export function captureWindowSession() {
   };
   observeWindowSession(window, sink);
   Object.assign(window, {
-    recordedSession(label?: string) {
+    recordedSession(label?: string, panel = latest) {
       if (label) {
         const layout = panelLayout(panel);
         if (
@@ -450,7 +474,7 @@ export function captureWindowSession() {
           kind: "checkpoint",
           label,
           frames: recording.frames.length,
-          viewport: [panel.innerWidth, panel.innerHeight],
+          ...location(panel),
           layout,
         });
       }

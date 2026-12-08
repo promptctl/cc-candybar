@@ -57,3 +57,18 @@ Run `pnpm build`, then `pnpm test:process --runInBand --testPathPatterns=window-
 On macOS, set `CANDYBAR_SESSION_CAPTURE` to a new gzip file and run the process test matching `webkit-renderer-recording` to capture a private WebKit session. Set `CANDYBAR_REPLAY_INPUT` to its path for the Chrome test. The fixture exercises pending content in a narrow pane, menu fitting, local color changes, a visible pointer trail and two menu presses. A locked Mac can advance a pending display callback for this correctness check. The capture preserves that callback's timestamp. The paint benchmark measures natural display cadence.
 
 The player checks fitted rows, glyph targets, accepted local paints, native activation messages and requested heights against the recording. Chrome uses its own font advances to check the pending cell. It also checks the final row against the viewport and the published CSS images against the palette canvases. The suite exercises both standard and double display scale.
+
+### Follow a live terminal across a window change
+
+On macOS, run `pnpm build` and the following commands from this checkout. Use a new directory for the two native captures and the report.
+
+```sh
+CANDYBAR_CHECKPOINT_DIR="$(mktemp -d)"
+export CANDYBAR_CHECKPOINT_DIR
+CANDYBAR_RESTART_SSH=localhost pnpm test:process --runInBand --testPathPatterns=webkit-renderer-checkpoint
+pnpm test:process --runInBand --testPathPatterns=window-session-replay
+```
+
+The test creates a private daemon and a tmux server with its own attached PTY. The private AppKit window supplies the terminal's screen location and 8 × 16 point cells. It checks the production panel against the reserved pane, moves it, resizes from 146 to 100 columns, covers and hides it, and detaches and reattaches tmux. An interactive process record models the conversation change on `/clear`. The successor inherits the clicked setting and gets the single reservation. The test terminates the GUI, observes the selected engine become unavailable, restores it under the same config, and switches the terminal to Node. The independent shell requests a different marker at every stage.
+
+The localhost run requires an existing noninteractive SSH login and a trusted localhost host key. Omitting `CANDYBAR_RESTART_SSH` uses a controlled shell with SSH environment hints in CI. The report names the transport and records the host, renderer processes, measured rectangles, screen-lock state, request times and replies. Chrome replays the captures from before detach and after GUI recovery. The second capture includes two simultaneously attached sessions with distinct marker text. Each view, timer and pointer event belongs to its own window. A physical Space switch and visible high-refresh timing require separate display observations.

@@ -52,6 +52,7 @@ jobs:
           bar-window-native/check.sh --relay dist/bar-window
       - name: Serve terminals through the staged WKWebView and recover its process
         env:
+          CANDYBAR_CHECKPOINT_DIR: ${{ runner.temp }}/live-checkpoint
           CANDYBAR_SESSION_CAPTURE: ${{ runner.temp }}/window-session.json.gz
           CANDYBAR_WINDOW_METRICS_DIR: ${{ runner.temp }}/window-metrics
         run: |
@@ -66,6 +67,14 @@ jobs:
           name: webkit-window-metrics
           path: ${{ runner.temp }}/window-metrics
           if-no-files-found: warn
+
+      - name: Save live geometry, terminal replies and both renderer generations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-live-checkpoint
+          path: ${{ runner.temp }}/live-checkpoint
+          if-no-files-found: error
 
       - name: Save the live window session
         uses: actions/upload-artifact@v4
@@ -87,8 +96,12 @@ jobs:
         with:
           name: webkit-window-session
           path: ${{ runner.temp }}/window-session
+      - uses: actions/download-artifact@v4
+        with:
+          name: webkit-live-checkpoint
+          path: ${{ runner.temp }}/live-checkpoint
       - name: Replay the checked-in fixture and this build's live recording
         run: |
           pnpm build
-          pnpm test:process --runInBand --testPathPatterns=window-session-replay
+          CANDYBAR_CHECKPOINT_DIR="$RUNNER_TEMP/live-checkpoint" pnpm test:process --runInBand --testPathPatterns=window-session-replay
           CANDYBAR_REPLAY_INPUT="$RUNNER_TEMP/window-session/window-session.json.gz" pnpm test:process --runInBand --testPathPatterns=window-session-replay

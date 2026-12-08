@@ -27,6 +27,13 @@ export function stageBundle(root: string): string {
   return bundle;
 }
 
+export type TestTerminalPlacement = {
+  dx: number;
+  dy: number;
+  columns: number;
+  rows: number;
+  state: "visible" | "covered" | "hidden";
+};
 export function stagePanel(root: string, extraProbe = "") {
   const bundle = stageBundle(root);
   const assets = path.join(root, "dist/bar-window");
@@ -67,7 +74,13 @@ export function stagePanel(root: string, extraProbe = "") {
   const probe = async (
     marker: string,
     script: string,
-    operation?: "close" | "geometry" | "reference" | "painted" | "processes",
+    operation?:
+      | "close"
+      | "geometry"
+      | "reference"
+      | "painted"
+      | "processes"
+      | TestTerminalPlacement,
   ): Promise<unknown> => {
     let value: unknown;
     await eventually(
@@ -76,7 +89,13 @@ export function stagePanel(root: string, extraProbe = "") {
           reply = path.join(assets, "reply.json");
         fs.writeFileSync(
           request + ".new",
-          JSON.stringify({ marker, script, operation }),
+          JSON.stringify({
+            marker,
+            script,
+            ...(typeof operation === "object"
+              ? { operation: "placeTerminal", placement: operation }
+              : { operation }),
+          }),
         );
         fs.renameSync(request + ".new", request);
         await eventually(
