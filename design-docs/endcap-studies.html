@@ -7,7 +7,7 @@
 <div class="screen"><small>WORK</small><div class="bar" id="work"></div><small>USAGE</small><div class="bar" id="usage"></div></div>
 <div class="controls"><button class="primary" id="step"></button><button id="undo">Undo step</button><button id="restart">Try another deal</button></div>
 <output aria-live="polite" id="result"></output><small id="upcoming"></small><p id="matches"></p>
-<p>Keep clicking to try another alignment. Watch a matched group change shape together. Stop on any step you like.</p></section>
+<p>Keep clicking to try another alignment. Occasionally one more join follows its neighbours. Undo and replay to compare.</p></section>
 <section><h2>One glyph, three cells.</h2><p>Follow the blue edge into the gold. Prism repeats a Powerline arrow. The two studies use the same colour steps with a slant or a half-circle.</p><div class="samples" id="samples"></div></section>
 <footer><small>Interactive sketches · terminal glyphs and colour depth vary.</small></footer></main>
 <script>
@@ -20,17 +20,36 @@ const rightShape={plain:"100% 100%,100% 0",capsule:"100% 100%,100% 0",slant:"86%
 // [LAW:types-are-the-program] A join number here identifies an adjacent
 // pair in this fixed two-row specimen. Only the two placement settings are written.
 const joinStarts = [0,1,2,3,4,6,7,8,9,10];
-const groupings = [[
-  {joins:[0,2,4], label:'Alternate work joins'},
-  {joins:[5,6], label:'First two usage joins'},
-  {joins:[1,3], label:'Remaining work joins'},
-  {joins:[7,8,9], label:'Last three usage joins'},
-],[
-  {joins:[0,1,2], label:'First three work joins'},
-  {joins:[3,4,5,6], label:'Work tail and usage lead'},
-  {joins:[7,9], label:'Alternate usage joins'},
-  {joins:[8], label:'One usage accent'},
-]];
+const groupings = [
+  [[0,2,4], [5,6], [1,3], [7,8,9]],
+  [[0,1,2], [3,4,5,6], [7,9], [8]],
+];
+// A possible transfer is [join, receiving group]. All moves cross a
+// neighbouring boundary within one row and leave the donor group nonempty.
+const transfers = [
+  [[1,0], [3,0], [4,2], [7,1], [6,3]],
+  [[2,1], [3,0], [6,2], [7,3], [9,3]],
+];
+function seedForDeal(){
+  return crypto.getRandomValues(new Uint32Array(1))[0];
+}
+// [LAW:effects-at-boundaries] Sample once per deal. Deriving the small
+// variation from its round keeps preview, replay, and Undo in agreement.
+function roundDraw(seed,round){
+  let word=seed+Math.imul(round+1,0x9e3779b9);
+  word=Math.imul(word^(word>>>16),0x21f0aaad);
+  word=Math.imul(word^(word>>>15),0x735a2d97);
+  return (word^(word>>>15))>>>0;
+}
+function joinsFor(group,round,seed){
+  const layout=round%groupings.length;
+  const base=groupings[layout][group];
+  const draw=roundDraw(seed,round);
+  if(draw%2===0)return base;
+  const options=transfers[layout];
+  const [join,recipient]=options[(draw>>>1)%options.length];
+  return group===recipient ? [...base,join].sort((a,b)=>a-b) : base.filter(j=>j!==join);
+}
 const patterns = [
   ['powerline','slant','slant','powerline'],
   ['capsule','plain','capsule','plain'],
@@ -38,13 +57,13 @@ const patterns = [
   ['plain','capsule','plain','capsule'],
 ];
 const movesPerRound=groupings[0].length;
-let dealIndex=0, turn=0;
+let dealIndex=0, turn=0, dealSeed=seedForDeal();
 function alignmentMove(t) {
  const round = Math.floor(t / movesPerRound);
- const groups = groupings[round % groupings.length];
  const group = t % movesPerRound;
  const shape = patterns[(dealIndex + round) % patterns.length][group];
- const {joins,label} = groups[group];
+ const joins = joinsFor(group,round,dealSeed);
+ const label = "Joins after " + joins.map(j=>names[joinStarts[j]]).join(", ");
  return {label:label+' · '+shape, writes:joins.flatMap(j=>{
    const id=joinStarts[j];
    return [{id,field:'right',value:shape},{id:id+1,field:'left',value:shape}];
@@ -94,7 +113,7 @@ function draw(){
 }
 el('step').onclick=()=>{turn++;draw()};
 el('undo').onclick=()=>{turn--;draw()};
-el('restart').onclick=()=>{dealIndex=(dealIndex+1)%deals.length;turn=0;draw()};
+el('restart').onclick=()=>{dealIndex=(dealIndex+1)%deals.length;turn=0;dealSeed=seedForDeal();draw()};
 // Outlines from the named Powerline glyphs in JetBrainsMono Nerd Font Mono.
 const specimens = [
   ['Prism', 'E0B0', 'M-36 1026H6L599 360L6 -306H-36Z'],
