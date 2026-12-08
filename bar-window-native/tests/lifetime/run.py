@@ -85,6 +85,21 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def settled_window(peer, op):
+    deadline = time.monotonic() + 4
+    while True:
+        snapshot = peer.ask('windowState')
+        if op in ('visible', 'reopen'):
+            settled = snapshot['onScreen'] and not snapshot['occluded']
+        elif op == 'covered':
+            settled = snapshot['covered'] and snapshot['occluded']
+        else:
+            settled = not snapshot['onScreen']
+        if settled or snapshot['screenLocked'] or time.monotonic() >= deadline:
+            return snapshot
+        time.sleep(0.05)
+
+
 def run_case(executable, scratch, result, dwell, detached, trace):
     policy, activity = result['policy'], result['activity']
     state = dict(STATE)
@@ -126,8 +141,8 @@ def run_case(executable, scratch, result, dwell, detached, trace):
                 return None
         for op in ['visible', 'covered', 'hidden', 'closed', 'reopen']:
             peer.ask(op)
-            time.sleep(0.25)  # allow asynchronous occlusion notification
-            window = peer.ask('windowState')
+            # AppKit posts occlusion changes asynchronously; observe the actual transition.
+            window = settled_window(peer, op)
             first = read()
             # Native host does no polling while WebKit is idle in this interval.
             begin_ms = time.time_ns() // 1_000_000
