@@ -1,0 +1,27 @@
+name: WebKit panel lifetime
+
+on:
+  pull_request:
+    paths:
+      - 'bar-window-native/**'
+      - '.github/workflows/webkit-lifetime.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Verify visible, covered and detached WebKit service
+    runs-on: macos-26
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open, cover, hide, close and reopen real panels
+        run: python3 bar-window-native/tests/lifetime/run.py "$RUNNER_TEMP/lifetime" --dwell 0.5 --detached 1.5
+      - name: Save the WebKit observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-lifetime
+          path: ${{ runner.temp }}/lifetime
+          if-no-files-found: error

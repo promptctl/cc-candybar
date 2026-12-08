@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-fixture'">
+<title>Candybar renderer lifetime probe</title><p id="state">Waiting for session</p>
+<script nonce="fixture">
+const identity = crypto.randomUUID();
+const store = { session: '', revision: 0, value: '' };
+let timers = 0, frames = 0, child;
+setInterval(() => ++timers, 100);
+requestAnimationFrame(function count() { ++frames; requestAnimationFrame(count); });
+function paint() {
+  const value = store.session + ' ' + store.revision + ' ' + store.value;
+  document.getElementById('state').textContent = value;
+  if (child && !child.closed) child.document.body.textContent = value;
+}
+window.turn = function (input) {
+  if (input.op === 'start') Object.assign(store, input.state);
+  if (input.op === 'child') {
+    child = window.open('about:blank', '_blank');
+    if (!child) throw new Error('WebKit refused the related panel');
+    child.rendererStore = store;
+  }
+  if (input.op === 'start' || input.op === 'child') paint();
+  return { identity, ...store, nonce: input.nonce, timers, frames,
+    visibility: document.visibilityState, related: !!child && !child.closed && child.rendererStore === store };
+};
+window.webkit.messageHandlers.lifetime.postMessage({kind: 'pageReady', identity});
+</script>
