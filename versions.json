@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "eda9782c7368fd7f216872fa5106e8c76455e40e",
-      "timestamp": "2026-12-08T07:51:49.660Z",
+      "sha": "34a120f695161a56c0c4419b2cf0113a2544777d",
+      "timestamp": "2026-12-08T07:56:10.034Z",
       "commits": [
         {
-          "sha": "eda9782c7368fd7f216872fa5106e8c76455e40e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:50:28-07:00",
-          "message": "feat: the settings menu's tabs share one line, and the look tab puts what the bar looks like on one row (#1057)\n\n* feat: the settings menu's tabs share one line, and the look tab puts what the bar looks like on one row\n\nThe door's tabs (look, saves & presets, session, config), arrange and save\nnow sit on one line above the bar, which soft-wraps like any row when the bar\nis too narrow; an open tab's body drops below the whole line. The look tab\ndraws theme, its gear, endcaps, effect and fade in/out on one row, renderer\nwith window placement on the next, and each renderer's speed under them.\n\nThe click-does walk now walks the door's line and then each tab's body in\nturn, so what it reaches no longer depends on the order the draw puts the\ntabs and bodies in.\n\nTicket: brandon-menus-sjhy.65d\n\n* test: the click walk fails when a part still has links to click, and names the menu's actions from their declarations\n\nA part of the walk that spent its clicks with fresh links left ended as if it\nhad covered everything; it now fails and names what it never reached. The\npatterns that tell the walk what leaves a part are built from the action names\nthe settings menu declares. The narrow-bar test holds every cell of the door's\nline, arrange included, above the open body. Stale 'strip' and 'first line'\ncomments now say the door's line.\n\nTicket: brandon-menus-sjhy.65d\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "34a120f695161a56c0c4419b2cf0113a2544777d",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-08T07:54:52Z",
+          "message": "chore(release): set `package.json` to 1.269.0\n\n## [1.269.0](https://github.com/promptctl/cc-candybar/compare/v1.268.0...v1.269.0) (2026-12-08)\n\n### Features\n\n* the settings menu's tabs share one line, and the look tab puts what the bar looks like on one row ([#1057](https://github.com/promptctl/cc-candybar/issues/1057)) ([eda9782](https://github.com/promptctl/cc-candybar/commit/eda9782c7368fd7f216872fa5106e8c76455e40e))\n"
         }
       ]
     },
