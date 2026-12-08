@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1060",
+      "ref": "refs/pull/1060/merge",
+      "sha": "82ae6f4e3a7b344494881ebfd1b2336d80b7f235",
+      "timestamp": "2026-12-08T13:16:01.292Z",
+      "commits": [
+        {
+          "sha": "82ae6f4e3a7b344494881ebfd1b2336d80b7f235",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T13:14:49Z",
+          "message": "Merge 2bf22c2a2c1d90c55acbdafa221053e8eec50bfb into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+        },
+        {
+          "sha": "2bf22c2a2c1d90c55acbdafa221053e8eec50bfb",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:14:35-07:00",
+          "message": "test: pin the fading wheel at a cross-runtime stable colour\n"
+        },
+        {
+          "sha": "6b8612f3bdb273d8b0e4aa61975ebf5aa7f4db56",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:07:31-07:00",
+          "message": "perf: reuse fitted statusline rows with immutable rich-js text\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1059",
       "ref": "refs/pull/1059/merge",
       "sha": "7db0ca0f85030b669607dba0c5b5a4d38e0ea109",
@@ -62,28 +91,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T01:27:31-07:00",
           "message": "feat: a placement's variation, shade and the seams it leads are settings, so any look a deal leaves saves and undoes like a hand-picked one\n\nEvery placement gains implied variation and shade settings (bar, or one of the bar's own names) and a seams map keyed by its right neighbour's placement id, never by row position. The row joiner draws each seam in its own shape by rich-js's join index, and fitRow budgets the widest caps a row can break a line in.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1060",
-      "ref": "refs/pull/1060/merge",
-      "sha": "0f9f261643fd1f92a8a4530274013515b3f2dff7",
-      "timestamp": "2026-12-08T13:09:05.938Z",
-      "commits": [
-        {
-          "sha": "0f9f261643fd1f92a8a4530274013515b3f2dff7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:07:49-07:00",
-          "message": "Merge 6b8612f3bdb273d8b0e4aa61975ebf5aa7f4db56 into e493c0ed457c1452a8455d624091a2896ad3a272\n"
-        },
-        {
-          "sha": "6b8612f3bdb273d8b0e4aa61975ebf5aa7f4db56",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:07:31-07:00",
-          "message": "perf: reuse fitted statusline rows with immutable rich-js text\n"
         }
       ]
     },
