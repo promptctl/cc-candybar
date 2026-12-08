@@ -1364,7 +1364,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     renderers: rendererStates,
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
     rendererForClick: (name) => renderers.get(name)?.renderer,
-    sessionRenderer: nameOf,
     rendererFor,
   };
 

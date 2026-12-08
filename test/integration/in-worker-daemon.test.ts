@@ -50,9 +50,7 @@ import {
   refusedClick,
   drawnLink,
   urlWriting,
-  clickAnswer,
 } from "../helpers/daemon-e2e";
-import { saidOf } from "../../scripts/lib/daemon/requests";
 import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/door";
 import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import { loggedLines, renderLines } from "../helpers/logged-lines";
@@ -493,9 +491,9 @@ describe("a daemon in this worker", () => {
 
   // [LAW:single-enforcer] One renderer holds a session at a time, the one
   // its requests go to: a session drawn by another renderer is handed what
-  // the last one wrote, and a click on a bar the first drew is refused, said
-  // where it was made.
-  test("a session moving to another named renderer draws what the last one wrote, and a click on a bar the first drew is refused", async () => {
+  // the last one wrote, and what a click on a bar the first drew writes is
+  // refused, said on the bar.
+  test("a session moving to another named renderer draws what the last one wrote, and a write from a click on a bar the first drew is refused on the bar", async () => {
     const session = "moving-session";
     const bundle = path.join(projectDir, "other.mjs");
     writeFileSync(bundle, "// in-process fixture bundle");
@@ -524,13 +522,26 @@ describe("a daemon in this worker", () => {
     );
     expect(textOf(await frameRequest(daemon, asOther))).toBe(textOf(closed));
 
-    // A link the first renderer drew before the session moved is refused
-    // before any renderer runs it, and the session draws as the second left it.
-    const refused = await clickAnswer(daemon, openOnMain);
-    expect(refused.ok ? "ok" : saidOf(refused)).toContain(
-      `this bar was drawn by renderer main before session ${session} moved to renderer other`,
+    // A link the first renderer drew before the session moved goes to that
+    // renderer, which is handed the files to answer from. What it writes is
+    // not taken: the session stays as the second left it, and the bar says
+    // the change was lost.
+    await click(daemon, openOnMain);
+    await eventually(
+      async () =>
+        indicatorOf(await frameRequest(daemon!, asOther)) === "⚠ 1",
+      "the lost write said on the bar",
     );
-    expect(textOf(await frameRequest(daemon, asOther))).toBe(textOf(closed));
+    urlWriting(await frameRequest(daemon, asOther), SETTINGS_ANCHOR, SETTINGS_OPEN);
+    await eventually(
+      () =>
+        logLines(daemon!.log).some((line) =>
+          line.includes(
+            `renderer main's session-state write of session "${session}" was not taken: the session moved to renderer other`,
+          ),
+        ),
+      "the lost write said in the log",
+    );
   });
 
   test("a named copy uses its drawing session and an earlier desktop link keeps fallback", async () => {

@@ -41,13 +41,6 @@ const toldAtOnce = (answered: Extract<HandledRequest, { kind: "url" }>) => {
   return answered.told.verdict;
 };
 
-// The renderer every session's requests go to: the one that drew the link,
-// unless a case moves them.
-let routed = rendererNameOf("worktree");
-beforeEach(() => {
-  routed = rendererNameOf("worktree");
-});
-
 function host(
   copying: Promise<void> = Promise.resolve(),
   copies: LaunchResult = {
@@ -82,8 +75,6 @@ function host(
     payloadProviders: {},
     frameFeeds: { latest: () => null },
     rendererForClick: () => undefined,
-    // Every session's requests go to `routed`.
-    sessionRenderer: () => routed,
     log: (_level: string, line: string) => events.push(line),
     ...clickParts(verbCtx, undefined, world),
   } as unknown as DaemonParts;
@@ -150,28 +141,6 @@ test("a click bench's link is refused for its verb before any renderer, on an ev
   expect(event.get("link")).toBe(link);
   expect(event.get("problems")).toBe("unknown click verb: bench-run-0");
   expect(event.has("mailbox")).toBe(false);
-});
-
-// [LAW:single-enforcer] A bar drawn by a renderer its session has since
-// moved from holds none of the session's state: its click is refused before
-// any renderer runs it, and the forwarder hears why.
-test("a click on a bar drawn before its session moved to another renderer is refused before any renderer", async () => {
-  const h = host();
-  routed = rendererNameOf("juiced");
-  const url = TEST_SIGNER.signLink(COPY, {
-    renderer: rendererNameOf("worktree"),
-    session: sessionIdOf("drawn"),
-  });
-  const answered = await h.frame(url);
-  expect(toldAtOnce(answered)).toMatchObject({
-    ok: false,
-    error: expect.stringContaining(
-      "this bar was drawn by renderer worktree before session drawn moved to renderer juiced",
-    ),
-  });
-  await answered.told.land();
-  expect(h.copied).toEqual([]);
-  expect(h.events[0]).not.toContain("mailbox=");
 });
 
 test("the forwarder hears that the issuing renderer has no bundle before promising delivery", async () => {
