@@ -214,11 +214,7 @@ export class DeclaredSurfaces {
       const owner =
         target.kind === "pane" &&
         this.sources.get(paneKey(target.hint))?.session;
-      if (!owner || owner === sid)
-        windows.set(sid, {
-          target,
-          placement: declared.windowPlacement,
-        });
+      if (!owner || owner === sid) windows.set(sid, { target });
     }
     this.deps.windows(windows);
   }

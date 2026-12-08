@@ -92,12 +92,12 @@ export type EffectiveGlobals = ValuedGlobals & {
 export function declaredLane(
   effective: Pick<
     EffectiveGlobals,
-    "renderer" | "windowPlacement" | `${keyof typeof RENDERERS}Engine`
+    "renderer" | `${keyof typeof RENDERERS}Engine`
   >,
 ): DeclaredLane {
   const { lane } = RENDERERS[effective.renderer];
   return lane === "window"
-    ? { lane, windowPlacement: effective.windowPlacement, engine: "webkit" }
+    ? { lane, engine: "webkit", windowPlacement: "inset" }
     : effective[`${effective.renderer}Engine`] === "webkit"
       ? { lane, engine: "webkit" }
       : { lane };

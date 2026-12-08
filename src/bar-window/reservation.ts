@@ -59,7 +59,7 @@ export async function holdReservation(dir: string): Promise<HeldReservation> {
 export function reservationPredicate(title: string): string {
   if (!/^cc-candybar-window-[a-zA-Z0-9-]+$/.test(title))
     throw new Error("Invalid reservation title");
-  return `#{==:#{pane_title},${title}}`;
+  return `#{m:/bin/sh -c * ${title} *,#{pane_start_command}}`;
 }
 
 // The reservation pane's process. Its first act turns `remain-on-exit` off
@@ -73,7 +73,7 @@ export function reservationCommand(
     "/bin/sh",
     "-c",
     '"$2" -S "$3" set-option -pt "$TMUX_PANE" remain-on-exit off && exec /usr/bin/nc -d -U "$1"',
-    "cc-candybar-reservation",
+    reservation.title,
     reservation.holder,
     tmux.executable,
     tmux.socket,

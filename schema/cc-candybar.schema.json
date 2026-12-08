@@ -184,12 +184,6 @@
             "webkit"
           ]
         },
-        "windowPlacement": {
-          "enum": [
-            "docked",
-            "inset"
-          ]
-        },
         "colorCompatibility": {
           "enum": [
             "truecolor",
@@ -210,6 +204,14 @@
           "not": {
             "pattern": "^(?:✖|✕)[\\uFE0E\\uFE0F]?$"
           }
+        },
+        "windowPlacement": {
+          "enum": [
+            "docked",
+            "inset"
+          ],
+          "deprecated": true,
+          "description": "The WebKit window fits its reserved tmux rows automatically."
         },
         "experimentalStatusline": {
           "type": "boolean",
@@ -1981,12 +1983,6 @@
                   "webkit"
                 ]
               },
-              "windowPlacement": {
-                "enum": [
-                  "docked",
-                  "inset"
-                ]
-              },
               "colorCompatibility": {
                 "enum": [
                   "truecolor",
@@ -2004,6 +2000,14 @@
               "menuGlyph": {
                 "not": {},
                 "description": "not allowed here — a preset cannot change the settings menu glyph"
+              },
+              "windowPlacement": {
+                "enum": [
+                  "docked",
+                  "inset"
+                ],
+                "deprecated": true,
+                "description": "The WebKit window fits its reserved tmux rows automatically."
               },
               "experimentalStatusline": {
                 "type": "boolean",
@@ -2241,12 +2245,6 @@
             "webkit"
           ]
         },
-        "windowPlacement": {
-          "enum": [
-            "docked",
-            "inset"
-          ]
-        },
         "colorCompatibility": {
           "enum": [
             "truecolor",
@@ -2264,6 +2262,14 @@
         "menuGlyph": {
           "not": {},
           "description": "not allowed here — the editGlobals fragment cannot change the settings menu glyph"
+        },
+        "windowPlacement": {
+          "enum": [
+            "docked",
+            "inset"
+          ],
+          "deprecated": true,
+          "description": "The WebKit window fits its reserved tmux rows automatically."
         },
         "experimentalStatusline": {
           "type": "boolean",

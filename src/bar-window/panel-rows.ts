@@ -11,8 +11,12 @@ function color(
     : ColorSpec.parse(value).getTruecolor(undefined, !background).hex;
 }
 
-export function panelRows<Link>(frame: WireFrame<Link>): PanelFrame["rows"] {
+export function panelRows<Link>(
+  frame: WireFrame<Link>,
+  actionOf?: (link: Link) => string | undefined,
+): PanelFrame["rows"] {
   return frame.rows.map((row) => ({
+    role: row.kind,
     runs: row.runs.map((run) => ({
       text: run.text,
       fg: color(run.fg, false),
@@ -21,7 +25,9 @@ export function panelRows<Link>(frame: WireFrame<Link>): PanelFrame["rows"] {
       underline: run.underline,
       underlineColor: color(run.underlineColor, false),
       clickable: run.link !== undefined,
-      action: run.region?.name,
+      action:
+        run.region?.name ??
+        (run.link === undefined ? undefined : actionOf?.(run.link)),
     })),
   }));
 }

@@ -10,6 +10,9 @@ import {
   RUNTIME_MANIFEST,
 } from "../../../src/install/renderer-asset";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
+import { ALL_GESTURES, HOVER } from "../../../src/click/gesture.js";
+import { openFrameStream } from "../../../src/daemon/client-frames.js";
+import { panelRows } from "../../../src/bar-window/panel-rows.js";
 import { linksOf } from "../../../src/click/read";
 import { textOf } from "../../../src/render/frame";
 import { endpointOf } from "../../../scripts/lib/daemon/wire";
@@ -39,6 +42,244 @@ function stageBundle(root: string): string {
     fs.copyFileSync(path.resolve("dist", name), path.join(root, "dist", name));
   return bundle;
 }
+
+(process.platform === "darwin" ? test : test.skip)(
+  "direct WebKit panels capture the displayed link and update the right session",
+  async () => {
+    const root = testDir("ccb-direct-panel-");
+    const bundle = stageBundle(root);
+    const assets = path.join(root, "dist/bar-window");
+    fs.cpSync(path.resolve("dist/bar-window"), assets, { recursive: true });
+    const html = path.join(assets, "index.html");
+    fs.writeFileSync(
+      path.join(assets, "probe-scope.js"),
+      `const receive = window.receiveWindow;
+      window.testAttachments = new Map();
+      window.receiveWindow = command => {
+        if (command.kind === 'attachPanel') window.testAttachments.set(command.session, command);
+        return receive(command);
+      };`,
+    );
+    fs.writeFileSync(
+      html,
+      fs
+        .readFileSync(html, "utf8")
+        .replace(
+          "</head>",
+          '<script defer src="probe-scope.js"></script></head>',
+        ),
+    );
+    const bin = path.join(root, "bin", "cc-candybar-window");
+    fs.mkdirSync(path.dirname(bin));
+    const swift = fs
+      .readdirSync("bar-window-native")
+      .filter((name) => name.endsWith(".swift") && name !== "main.swift");
+    execFileSync("swiftc", [
+      "-o",
+      bin,
+      ...swift.map((name) => path.join("bar-window-native", name)),
+      "bar-window-native/tests/direct-panel/main.swift",
+    ]);
+    const config = path.join(root, "panel.json");
+    fs.writeFileSync(
+      config,
+      JSON.stringify({
+        globals: { renderer: "web" },
+        variables: {
+          marker: { kind: "input", path: "model.display_name" },
+          picked: { kind: "state", key: "picked", default: "untouched" },
+          trap: { kind: "state", key: "trap", default: "clean" },
+        },
+        actions: {
+          choose: { set: "picked", to: "plain", on: { "alt+left": "modify" } },
+          modify: { set: "picked", to: "modified" },
+        },
+        segments: {
+          mark: {
+            template:
+              '{{ .marker }} {{ action "choose" "choose" }} {{ .picked }} {{ .trap }} {{ if eq .hover "choose" }}over-item{{ end }}',
+          },
+        },
+        root: { h: ["mark"] },
+      }),
+    );
+    const daemon = await spawnIsolatedDaemon("ccb-direct-host", (env) => ({
+      bin: process.execPath,
+      args: daemonArgs(path.resolve("dist/index.mjs"), env),
+    }));
+    const draw = (sid: string) => {
+      const body = renderBody(sid, root, {}, [
+        "cc-candybar",
+        "--config",
+        config,
+      ]);
+      return frameRequest(daemon.sockPath, {
+        ...body,
+        client: { kind: "node", bundle, source: null },
+        env: { ...TEST_ENV, CC_CANDYBAR_NAME: "direct" },
+        hookData: {
+          ...body.hookData,
+          model: { id: "test", display_name: sid },
+        },
+      });
+    };
+    const probe = async (
+      marker: string,
+      script: string,
+      lose = false,
+    ): Promise<unknown> => {
+      let value: unknown;
+      await eventually(
+        async () => {
+          const request = path.join(assets, "probe.json"),
+            reply = path.join(assets, "reply.json");
+          fs.writeFileSync(
+            request + ".new",
+            JSON.stringify({ marker, script, lose }),
+          );
+          fs.renameSync(request + ".new", request);
+          await eventually(
+            () => fs.existsSync(reply),
+            () => "the WebKit fixture to answer " + marker,
+          );
+          const result = JSON.parse(fs.readFileSync(reply, "utf8"));
+          fs.unlinkSync(reply);
+          if (result.error) throw new Error(result.error);
+          value = result.value;
+          return result.missing !== true;
+        },
+        () => "a child WebKit view containing " + marker,
+      );
+      return value;
+    };
+    const a = "alpha-private-bar",
+      b = "beta-private-bar";
+    // Compare the actual direct DOM to the published window frame used by
+    // the legacy page, including styles and gesture roles. Close the
+    // reference subscription before dispatching any pointer event.
+    const projection =
+      "return Array.from(document.querySelectorAll('.row'),row=>Array.from(row.children,el=>({text:el.textContent,action:el.dataset.action ?? null, clickable:el.matches('[role=button]'),color:el.style.color,background:el.style.backgroundColor,attrs:el.className})))";
+    const reference = async (sid: string) => {
+      const answer = Promise.withResolvers<ReturnType<typeof panelRows>>();
+      const stream = openFrameStream(
+        daemon.sockPath,
+        sid,
+        "window",
+        (response) => {
+          if (response.ok && "frame" in response)
+            answer.resolve(panelRows(response.frame));
+          else answer.reject(new Error(JSON.stringify(response)));
+        },
+        (end) => answer.reject(new Error(JSON.stringify(end))),
+        { id: "legacy-test", gestures: [...ALL_GESTURES, HOVER], hover: null },
+      );
+      try {
+        return await answer.promise;
+      } finally {
+        stream.close();
+      }
+    };
+    const parity = async (sid: string) => {
+      const expected = await reference(sid);
+      // Normalize CSS colours with the same WebKit CSSOM that reads both
+      // sides. Compare every projected glyph, action, style and attribute.
+      const old = await probe(
+        sid,
+        `const style = document.createElement("span").style; const color = value => {style.color=value;return style.color};return ${JSON.stringify(expected)}.map(row=>row.runs.map(run=>{const reverse=run.attrs?.includes("reverse");return {text:run.text,action:run.action??null,clickable:run.clickable,attrs:(run.attrs??[]).join(" "),color:color(reverse?(run.bg||"Canvas"):(run.fg||"CanvasText")),background:color(reverse?(run.fg||"CanvasText"):(run.bg||"transparent"))}}))`,
+      );
+      expect(await probe(sid, projection)).toEqual(old);
+      return expected.length;
+    };
+    try {
+      await draw(a);
+      await draw(b);
+      const rest = await parity(a);
+      await parity(b);
+      expect(
+        await probe(
+          a,
+          `const fonts=await document.fonts.load('12px "Candybar Powerline"','\uE0B0');return {font:fonts.length>0,layout:getComputedStyle(document.querySelector("main")).whiteSpace};`,
+        ),
+      ).toEqual({ font: true, layout: "pre" });
+      const choose = "document.querySelector('[data-action=choose]')";
+      const move = `const el=${choose}, box=el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:box.x+1,clientY:box.y+1}));return true;`;
+      expect(await probe(a, move)).toBe(true);
+      await eventually(
+        async () =>
+          (await probe(
+            a,
+            "return document.body.textContent.includes('over-item')",
+          )) === true,
+        () => "hover to redraw the local session",
+      );
+      await probe(
+        a,
+        "document.querySelector('main').dispatchEvent(new PointerEvent('pointerleave')); return true",
+      );
+      const door =
+        "Array.from(document.querySelectorAll('[role=button]')).find(el=>el.textContent.includes('🍫'))";
+      expect(
+        await probe(
+          a,
+          `window.markNode=Array.from(document.querySelectorAll('[data-run]')).find(el=>el.textContent.includes('${a}')); const door=${door}; door.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0})); return !!window.markNode;`,
+        ),
+      ).toBe(true);
+      await eventually(
+        async () => (await draw(a)).rows.length > rest,
+        () => "the host to commit the direct panel menu click",
+      );
+      expect(await parity(a)).toBeGreaterThan(rest);
+      expect(await probe(a, "return window.markNode.isConnected")).toBe(true);
+      expect(await parity(b)).toBe(rest);
+
+      // Reject a replay, a retired attachment, an old generation and an input
+      // claiming the sibling's scope. The next genuine modified press is an
+      // ordered barrier on the same control stream.
+      await probe(
+        a,
+        `const source=opener.testAttachments.get('${a}'), other=opener.testAttachments.get('${b}');
+        const target=JSON.stringify({kind:"action",effects:[{verb:"set-state",args:['${a}',"trap","BAD"]}]});
+        const send=(scope,sequence)=>webkit.messageHandlers.renderer.postMessage({...scope,kind:"panelActivate",revision:1,sequence,target});
+        send(source,1);send({...source,attachment:"retired"},2);send({...source,generation:"old"},2);send(other,2);
+        const el=${choose};el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,altKey:true}));return true;`,
+      );
+      await eventually(
+        async () => textOf(await draw(a)).includes("modified clean"),
+        () => "the modified action to arrive once in the right session",
+      );
+      expect(textOf(await draw(b))).toContain("untouched clean");
+
+      const scope = (sid: string) =>
+        `return opener.testAttachments.get('${sid}').attachment`;
+      const previousA = await probe(a, scope(a)),
+        previousB = await probe(b, scope(b));
+      await probe(
+        b,
+        "window.originalBar=document.querySelector('main');return true",
+      );
+      expect(await probe(a, "", true)).toBe(true);
+      await eventually(
+        async () => (await probe(a, scope(a))) !== previousA,
+        () => "a new attachment after child failure",
+      );
+      expect(await probe(b, scope(b))).toBe(previousB);
+      expect(
+        await probe(
+          b,
+          "return window.originalBar===document.querySelector('main')",
+        ),
+      ).toBe(true);
+      expect(textOf(await draw(a))).toContain("modified clean");
+    } catch (error) {
+      throw new Error(
+        String(error) +
+          "\n" +
+          fs.readFileSync(endpointOf(daemon.sockPath).log, "utf8").slice(-4000),
+        { cause: error },
+      );
+    }
+  },
+);
 
 (process.platform === "darwin" ? test : test.skip)(
   "one named bundle serves two WebKit terminals and a Node terminal across GUI replacement and a live engine change",

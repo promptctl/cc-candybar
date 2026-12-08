@@ -411,7 +411,7 @@ test("a snapshot's unfinished discovery can consume a report verified during its
 test("a window follows its session's pane only while the host sees that server at the socket", () => {
   const demands: Array<ReadonlyMap<SessionId, WindowDemand>> = [];
   const r = rig(undefined, (desired) => demands.push(desired));
-  r.surfaces.declare({ [a]: { lane: "window", windowPlacement: "inset" } });
+  r.surfaces.declare({ [a]: { lane: "window" } });
   const demanded = () => demands.at(-1)!.get(a)!.target;
   r.surfaces.observed(source.socket, { serverPid: 10, panes: new Map() });
   expect(demanded()).toEqual({ kind: "pane", hint: source });

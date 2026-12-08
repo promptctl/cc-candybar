@@ -2,6 +2,7 @@ import type { WindowEngineFactory } from "../bar-window/page-engine.js";
 import type {
   PageCommand,
   PanelEvent,
+  PanelInput,
   PanelFrame,
   PeerEvent,
 } from "../bar-window/panel-protocol.js";
@@ -17,6 +18,7 @@ declare global {
           postMessage(
             message:
               | PanelEvent
+              | PanelInput
               | Extract<PageCommand, { kind: "rendererLine" }>
               | Extract<PeerEvent, { kind: "contentHeight" }>,
           ): void;

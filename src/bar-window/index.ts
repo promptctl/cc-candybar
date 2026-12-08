@@ -1,47 +1,35 @@
 import path from "node:path";
+import { compareStructural, observable, reaction, runInAction } from "mobx";
 import { SOURCE_PANE_CLOSED } from "./exit.js";
-import { createHash, randomUUID } from "node:crypto";
 import type { World } from "../host.js";
-import { windowHelper } from "../install/window-runtime.js";
-import { reportPointer } from "../bar-pane/report.js";
-import { singleFlight } from "../bar-pane/single-flight.js";
-import { ALL_GESTURES, HOVER } from "../click/gesture.js";
-import { isBarLink } from "../click/wire.js";
 import { socketPath, checkOwnedPrivateDir } from "../daemon/paths.js";
-import { describeFailure } from "../daemon/client-transport.js";
-import { tryClickViaDaemon, tryPointerViaDaemon } from "../daemon/client.js";
-import { followFrames, type FrameFollower } from "../daemon/frame-follow.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
-import { OWNER_CONTEXT, whyFailed } from "../proc/launcher.js";
 import { tmuxExecutable } from "../proc/tmux.js";
-import type { WindowPlacement } from "../config/lanes.js";
 import { parseBarWindowArgv } from "./args.js";
 import { WindowLayout } from "./layout.js";
 import { LayoutReads } from "./layout-reads.js";
 import { holdReservation } from "./reservation.js";
 import { WindowIssues } from "./issues.js";
-import { clientKey, type Availability, type Client } from "./availability.js";
-import { renderFailedFrame } from "../render/frame.js";
 import {
-  Presentation,
-  readNativeMessage,
-  type NativeEvent,
-} from "./presentation.js";
+  clientKey,
+  readAvailability,
+  type Availability,
+  type Client,
+} from "./availability.js";
+import type { PanelLayout } from "./panel-protocol.js";
 import {
-  encodeWindow,
-  type NativeCommand,
-  type PanelLayout,
-} from "./panel-protocol.js";
-import { encodeFollowerStatus, readHostCommand } from "./wire.js";
+  encodeFollowerStatus,
+  readHostCommand,
+  type FollowerStatus,
+} from "./wire.js";
 
 export async function runBarWindow(
   argv: readonly string[],
-  bundle: string,
   world: World,
 ): Promise<number> {
   // The host names the server this follower is for (the hint's), so what it
   // lays out from is never another server's pane.
-  const { session, target, placement } = parseBarWindowArgv(argv);
+  const { target } = parseBarWindowArgv(argv);
   if (process.platform !== "darwin")
     throw new Error("The window surface requires macOS");
   const hostSocket = socketPath(world.host);
@@ -52,8 +40,6 @@ export async function runBarWindow(
   try {
     return await follow(
       world,
-      bundle,
-      { session, hostSocket, dir, placement },
       new WindowLayout(world.launcher, target, held.reservation, executable),
     );
   } finally {
@@ -61,286 +47,133 @@ export async function runBarWindow(
   }
 }
 
-async function follow(
-  world: World,
-  bundle: string,
-  start: {
-    readonly session: string;
-    readonly hostSocket: string;
-    readonly dir: string;
-    readonly placement: WindowPlacement;
-  },
-  layout: WindowLayout,
-): Promise<number> {
-  const { session, hostSocket, dir } = start;
-  const key = createHash("sha256")
-    .update(JSON.stringify([hostSocket, session]))
-    .digest("hex")
-    .slice(0, 32);
-  let placement = start.placement;
-  let height = 1;
-  let target: Client | undefined;
-  let owned = false;
-  let closed = false;
-  let feed: FrameFollower | undefined;
-  let feedMode: "draw" | "measure" | undefined;
-  let hover: string | null = null;
-  const wire = { attached: false };
-  const observations = new Map<string, Availability>();
-  let watching = new Set<string>();
-  let observedClients = "";
-  let sourceRetired = false;
-  let following = false;
-  let appliedLayout = "";
-  let layoutCanDraw = false;
-  const reads = new LayoutReads(world.clock, {
-    read: readLayout,
-    failed: layoutFailed,
-    open: () => owned && !closed,
-  });
-  let stopped!: () => void;
-  const stopping = new Promise<void>((resolve) => {
-    stopped = resolve;
-  });
-  const owner = randomUUID();
-  const facts = () => ({
-    id: owner,
-    gestures: [...ALL_GESTURES, HOVER],
-    hover,
-  });
-  const issues = new WindowIssues((reason) => {
-    process.stdout.write(encodeFollowerStatus({ kind: "issue", reason }));
-  });
-  const writeStatus = (reason: string) => issues.setSurface(reason);
-  function stop() {
-    if (!closed) {
-      closed = true;
-      stopped();
-    }
-  }
-  function unsubscribe() {
-    feed?.close();
-    feed = undefined;
-    feedMode = undefined;
-    wire.attached = false;
-    hover = null;
-  }
-  const out = lineSplitter((line) => {
-    try {
-      native(readNativeMessage(line));
-    } catch (error) {
-      writeStatus(String(error));
-      stop();
-    }
-  });
-  const panel = world.launcher.launchChannel({
-    ...OWNER_CONTEXT,
-    bin: windowHelper(bundle),
-    args: [
-      "panel",
-      path.resolve(path.dirname(bundle), "../dist/bar-window/index.html"),
-      path.join(dir, `window-${key}.lock`),
-    ],
-    category: "bar-window.panel",
-    heard: { stdout: out.push, stderr: (text) => process.stderr.write(text) },
-  });
-  const send = (message: NativeCommand) => panel.write(encodeWindow(message));
-  const displaying = new Presentation(send);
-  const panelEnd = panel.ended.then((result) => {
-    out.end();
-    if (!closed) {
-      writeStatus(result.ok ? "Native window ended" : whyFailed(result));
-      stop();
-    }
-  });
-  function updateHeight(rows: number) {
-    const next = Math.max(1, rows);
-    if (height !== next) {
-      height = next;
-      if (placement === "inset") reads.wake();
-    }
-  }
-  const subscribe = (mode: "draw" | "measure") => {
-    if (feedMode === mode || closed) return;
-    unsubscribe();
-    feedMode = mode;
-    feed = followFrames(world, hostSocket, session, "window", {
-      ...(mode === "measure" ? { measureWindow: true } : { owner: facts }),
-      frame(response) {
-        if (feedMode !== mode) return;
-        if (mode === "measure") {
-          if (response.ok && "frame" in response)
-            updateHeight(response.frame.rows.length);
-          return;
-        }
-        if (!wire.attached) {
-          wire.attached = true;
-          report();
-        }
-        const frame = !response.ok
-          ? renderFailedFrame(response.error)
-          : "frame" in response
-            ? response.frame
-            : undefined;
-        if (!frame)
-          throw new Error("Window subscription received a non-frame response");
-        writeStatus(response.ok ? "" : response.error);
-        displaying.offer(frame);
-        updateHeight(frame.rows.length);
-      },
-      off: () => stop(),
-      fault: (reason) => {
-        wire.attached = false;
-        writeStatus(reason);
-      },
-      exit: (reason) => {
-        writeStatus(reason);
-        stop();
-      },
-    });
-  };
-  let presses = Promise.resolve();
-  const report = singleFlight(
-    () =>
-      reportPointer(
-        { sessionId: session, wire },
-        (sid, owned) => tryPointerViaDaemon(world, sid, owned),
-        facts,
-        writeStatus,
-      ),
-    (error) => {
-      writeStatus(String(error));
-      stop();
-    },
+async function follow(world: World, layout: WindowLayout): Promise<number> {
+  const send = (status: FollowerStatus) =>
+    process.stdout.write(encodeFollowerStatus(status));
+  const issues = new WindowIssues((reason) => send({ kind: "issue", reason }));
+  const observations = observable.map<string, Availability>(
+    {},
+    { deep: false },
   );
-  function native(message: NativeEvent) {
-    if (closed) return;
-    switch (message.kind) {
-      case "owned":
-        owned = true;
-        reads.wake();
-        break;
-      case "availability": {
-        const observation = message;
-        const key = clientKey(observation);
-        if (watching.has(key)) {
-          observations.set(key, observation);
-          reads.wake();
-        }
-        break;
+  const contentRows = observable.box(0);
+  const tmuxRevision = observable.box(0);
+  const attachment = observable.box(0);
+  const geometry = observable.box<
+    { clients: readonly Client[]; layout: PanelLayout } | undefined
+  >(undefined, { deep: false });
+  let target: Client | undefined;
+  let sourceRetired = false;
+  let found = false;
+  let closed = false;
+  const stopped = Promise.withResolvers<void>();
+  const stop = () => {
+    closed = true;
+    stopped.resolve();
+  };
+
+  // Native placement follows the latest successful tmux measurement. Each
+  // channel writes only when its own value changes. Reset clears the sample
+  // until this attachment has supplied its own observations.
+  const sendClients = reaction(
+    () => geometry.get()?.clients,
+    (clients) => {
+      if (clients) send({ kind: "clients", clients });
+    },
+    { equals: compareStructural },
+  );
+  const sendLayout = reaction(
+    () => geometry.get()?.layout,
+    (box) => {
+      if (box) send(box);
+    },
+    { equals: compareStructural },
+  );
+  const reads = new LayoutReads(world.clock, {
+    open: () => !closed,
+    read: async () => {
+      const current = attachment.get();
+      const next = await layout.locate(
+        contentRows.get(),
+        target,
+        new Map(observations),
+      );
+      if (closed || current !== attachment.get()) return;
+      target =
+        next.selected ??
+        next.clients.find(
+          (client) => target && clientKey(client) === clientKey(target),
+        );
+      if (!next.closed && !found) {
+        found = true;
+        send({ kind: "following" });
       }
-      case "ready":
-        if (layoutCanDraw) {
-          writeStatus("");
-          subscribe("draw");
-        }
-        break;
-      case "hidden":
-        if (feedMode !== "measure") unsubscribe();
-        writeStatus("");
-        break;
-      case "unavailable":
-        if (feedMode !== "measure") unsubscribe();
-        writeStatus(String(message.reason));
-        break;
-      case "presented":
-        displaying.presented(message.revision);
-        break;
-      case "hover": {
-        const next = displaying.run(message)?.region?.name ?? null;
-        if (next === hover) break;
-        hover = next;
-        report();
-        break;
+      issues.setLayout(next.issue ?? "");
+      runInAction(() => {
+        geometry.set({ clients: next.clients, layout: next.layout });
+        const watching = new Set(next.clients.map(clientKey));
+        for (const key of observations.keys())
+          if (!watching.has(key)) observations.delete(key);
+      });
+      if (next.closed) {
+        sourceRetired = true;
+        stop();
       }
-      case "press": {
-        const link = displaying.link(message);
-        if (!link || !wire.attached) break;
-        presses = presses
-          .then(async () => {
-            if (isBarLink(link)) {
-              const result = await tryClickViaDaemon(world, link);
-              if (result.kind !== "ok") writeStatus(describeFailure(result));
-            } else {
-              const url = new URL(link);
-              const result = await world.launcher.launch({
-                ...OWNER_CONTEXT,
-                bin: "/usr/bin/open",
-                args: ["-u", url.href],
-                category: "click.open",
-                timeoutMs: 2000,
-              });
-              // [LAW:one-type-per-behavior] A launch the rate limit swallowed
-              // finishes here as it does in `clickLaunch`.
-              if (!result.ok && result.reason !== "rate-limited")
-                writeStatus(whyFailed(result));
-            }
-          })
-          .catch((error) => writeStatus(String(error)));
-        break;
-      }
-      default:
-        throw new Error("Unknown native window event");
-    }
-  }
-  async function readLayout(): Promise<void> {
-    const requested = placement;
-    const next = await layout.locate(requested, height, target, observations);
-    if (next.closed) sourceRetired = true;
-    else if (!following) {
-      // The host paces this session's next follower by whether this one
-      // ever found Claude's pane.
-      following = true;
-      process.stdout.write(encodeFollowerStatus({ kind: "following" }));
-    }
-    // A placement that moved during the read has woken another.
-    if (requested !== placement || closed) return;
-    watching = new Set(next.clients.map(clientKey));
-    for (const key of observations.keys())
-      if (!watching.has(key)) observations.delete(key);
-    const clients = JSON.stringify(next.clients);
-    if (clients !== observedClients) {
-      observedClients = clients;
-      send({ kind: "clients", clients: next.clients });
-    }
-    if (next.selected) target = next.selected;
-    else if (target && !watching.has(clientKey(target))) target = undefined;
-    layoutCanDraw = next.selected !== undefined;
-    issues.setLayout(next.issue ?? "");
-    if (next.measureHeight) subscribe("measure");
-    else if (!layoutCanDraw || feedMode === "measure") unsubscribe();
-    const encoded = JSON.stringify(next.layout);
-    if (encoded !== appliedLayout) {
-      send(next.layout);
-      appliedLayout = encoded;
-    }
-    if (next.closed) stop();
-  }
-  function layoutFailed(error: unknown) {
-    layoutCanDraw = false;
-    issues.setLayout(String(error));
-    unsubscribe();
-    const hidden: PanelLayout = { kind: "layout", placement: "hidden" };
-    const encoded = JSON.stringify(hidden);
-    if (encoded !== appliedLayout) send(hidden);
-    appliedLayout = encoded;
-  }
+    },
+    failed: (error) => {
+      issues.setLayout(String(error));
+      runInAction(() =>
+        geometry.set({
+          clients: geometry.get()?.clients ?? [],
+          layout: { kind: "layout", placement: "hidden" },
+        }),
+      );
+    },
+  });
+  const readWhenChanged = reaction(
+    () => [
+      tmuxRevision.get(),
+      attachment.get(),
+      contentRows.get(),
+      [...observations],
+    ],
+    () => reads.wake(),
+    { equals: compareStructural, fireImmediately: true },
+  );
   const commands = lineSplitter((line) => {
     try {
       const command = readHostCommand(line);
-      if (command.kind === "placement") placement = command.value;
-      // [LAW:single-enforcer] The host's one observer of this tmux server
-      // says when what this follower lays out from may have moved; this
-      // follower installs nothing on the server to hear it.
-      // [LAW:escape-local-minima] exception: the host has already read those
-      // facts, and this follower reads them again, so each layout change on
-      // the server costs a tmux read per follower. Handing them over instead
-      // would order the host's reads against this follower's own splits; the
-      // escape deletes the per-session follower and its reservation
-      // (brandon-window-apps-tz22.8j7).
-      reads.wake();
+      runInAction(() => {
+        switch (command.kind) {
+          case "tmux":
+            tmuxRevision.set(tmuxRevision.get() + 1);
+            break;
+          case "reset":
+            attachment.set(attachment.get() + 1);
+            geometry.set(undefined);
+            target = undefined;
+            observations.clear();
+            contentRows.set(0);
+            issues.setSurface("");
+            break;
+          case "contentHeight":
+            if (command.rows < 0)
+              throw new Error("Negative panel content height");
+            contentRows.set(command.rows);
+            break;
+          case "panelAvailability": {
+            const value = readAvailability(command.availability);
+            observations.set(clientKey(value), value);
+            break;
+          }
+          case "panelState":
+            issues.setSurface(
+              command.state === "unavailable" ? command.reason : "",
+            );
+            return;
+        }
+      });
     } catch (error) {
-      writeStatus(String(error));
+      issues.setSurface(String(error));
       stop();
     }
   });
@@ -350,17 +183,14 @@ async function follow(
     .once("end", stop)
     .resume();
   try {
-    await stopping;
+    await stopped.promise;
+    await reads.settled();
   } finally {
-    unsubscribe();
-    try {
-      await reads.settled();
-    } finally {
-      reads.close();
-      panel.end();
-      await panelEnd;
-      process.stdin.off("data", commands.push).pause();
-    }
+    readWhenChanged();
+    sendClients();
+    sendLayout();
+    reads.close();
+    process.stdin.off("data", commands.push).off("end", stop).pause();
   }
   return sourceRetired ? SOURCE_PANE_CLOSED : 0;
 }

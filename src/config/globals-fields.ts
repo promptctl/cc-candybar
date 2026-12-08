@@ -61,13 +61,10 @@ import {
   DEFAULT_RENDERER,
   ENGINE_NAMES,
   type RendererEngine,
-  DEFAULT_WINDOW_PLACEMENT,
   RENDERERS,
   RENDERER_NAMES,
   RENDERER_GLYPH,
   RENDERER_SETTING,
-  rendererOf,
-  WINDOW_PLACEMENTS,
   type Renderer,
 } from "./lanes.js";
 import type {
@@ -640,19 +637,6 @@ export const GLOBAL_FIELDS = {
   juicedEngine: engineField(ENGINE_NAMES, "node"),
   tmuxEngine: engineField(ENGINE_NAMES, "node"),
   webEngine: engineField(["webkit"], "webkit"),
-  // Where the WebKit window sits over the session's terminal: it acts only
-  // while the session's renderer is that window.
-  windowPlacement: enumSetting(
-    WINDOW_PLACEMENTS,
-    DEFAULT_WINDOW_PLACEMENT,
-    control("window placement", "look", {
-      line: 1,
-      unavailable: {
-        kind: "template",
-        template: `{{ if ne .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))} }}needs ${RENDERER_LABEL} set to ${RENDERERS[rendererOf("window")].label}{{ end }}`,
-      },
-    }),
-  ),
   // The color depth rich-js downsamples output to (the legacy
   // display.colorCompatibility) — truecolor by default, deliberately NOT the
   // legacy "auto", which the detached daemon cannot honour (see

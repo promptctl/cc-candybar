@@ -136,18 +136,16 @@ describe("a hint's pane on a server that replaced its own", () => {
         { title: "cc-candybar-window-test", holder: "/fixture/holder" },
         "/fixture/tmux",
       );
-    for (const placement of ["docked", "inset"] as const) {
       expect(
-        await layoutOn(first).locate(placement, 1, undefined, new Map()),
+        await layoutOn(first).locate(1, undefined, new Map()),
       ).toMatchObject({
         closed: true,
         issue: expect.stringContaining(SERVER_REPLACED),
       });
       expect(accepted).toEqual([]);
-    }
     // The same layout on the server it is for reads the pane, not a closed one.
     expect(
-      await layoutOn(second).locate("docked", 1, undefined, new Map()),
+      await layoutOn(second).locate(1, undefined, new Map()),
     ).not.toHaveProperty("closed", true);
   });
 

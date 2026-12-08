@@ -9,7 +9,6 @@ import { runTmuxAsync, type Commands } from "../proc/tmux.js";
 import type { PanelLayout } from "./panel-protocol.js";
 import { clientKey, type Client, type Availability } from "./availability.js";
 
-import type { WindowPlacement } from "../config/lanes.js";
 import type { TmuxHint } from "../tmux-hint.js";
 
 // The pane Claude runs in, on the server the host started this follower for.
@@ -20,7 +19,6 @@ interface LayoutResult {
   layout: PanelLayout;
   issue?: string;
   closed?: boolean;
-  measureHeight?: boolean;
 }
 
 class InsetHeightError extends Error {}
@@ -36,8 +34,8 @@ const closed: LayoutResult = {
   issue: CLOSED,
 };
 
-// tmux sets a reserved pane's title in the same operation as the split.
-// Require this follower's title before resizing or removing a pane.
+// The split embeds its unique owner in the pane's immutable start command.
+// A title set later could race the first read or change during a user's session.
 const panesFormat = (mine: string) => `${PANE_LAYOUT}|${mine}`;
 // A client's activity only orders clients. It moves on every keystroke, which
 // tmux reports no event for, so nothing wakes a follower when it alone moves.
@@ -148,8 +146,6 @@ export class WindowLayout {
           "-v",
           "-l",
           String(height),
-          "-T",
-          this.reservation.title,
           "-t",
           this.target.pane,
           "-P",
@@ -177,13 +173,12 @@ export class WindowLayout {
   }
 
   async locate(
-    placement: WindowPlacement,
     height: number,
     preferred: Client | undefined,
     observations: ReadonlyMap<string, Availability>,
   ): Promise<LayoutResult> {
     try {
-      return await this.place(placement, height, preferred, observations);
+      return await this.place(height, preferred, observations);
     } catch (error) {
       // A server that ended took Claude's pane with it; one replaced at the
       // socket says so, so the session's ⚠ names the real cause.
@@ -194,7 +189,6 @@ export class WindowLayout {
   }
 
   private async place(
-    placement: WindowPlacement,
     height: number,
     preferred: Client | undefined,
     observations: ReadonlyMap<string, Availability>,
@@ -207,7 +201,6 @@ export class WindowLayout {
     // fails the later one and the two never describe different servers.
     const source = panes.filter((row) => row[0] === this.target.pane);
     const owned = panes.filter((row) => this.mine(row));
-    if (placement === "docked") this.rejectedGeometry = undefined;
     const hidden: PanelLayout = { kind: "layout", placement: "hidden" };
     // A pane kept after Claude's process exited holds no Claude.
     if (source[0]?.[9] !== "1") return closed;
@@ -238,12 +231,11 @@ export class WindowLayout {
     const reservation = owned.find((row) => row[2] === original[2]);
     const zoomed = original[7] === "1";
     const sourceVisible = !zoomed || original[8] === "1";
-    let keep = placement === "inset" ? reservation : undefined;
+    let keep = reservation;
     await this.remove(owned.filter((row) => !keep || row[0] !== keep[0]));
     // [LAW:single-enforcer] The same client that supplies the viewport
     // supplies its pan offsets and status rows. Neither is portable to peers.
     let issue: string | undefined;
-    let measureHeight = false;
     for (const { row, client, observation } of attached) {
       if (
         !observation ||
@@ -256,12 +248,6 @@ export class WindowLayout {
         continue;
       }
       if (!sourceVisible) continue;
-      if (placement === "docked")
-        return {
-          clients,
-          selected: client,
-          layout: { kind: "layout", placement, ...client },
-        };
       if (observation.state === "remeasuring") continue;
       if (!("columns" in observation)) {
         issue ??= observation.reason;
@@ -284,31 +270,26 @@ export class WindowLayout {
         box.row + box.height <= observation.rows;
       const anchor = keep ?? original;
       const bottom = count(anchor[4]) + count(anchor[6]);
-      const prospective = bounds(anchor, bottom - height, height);
-      // Only a bar that could actually fit at a smaller height needs
-      // frames to detect that change. Hidden or horizontally clipped
-      // attachments never acquire a measurement subscription.
-      const shorterFits =
-        height > 1 &&
-        (keep !== undefined || count(original[6]) >= 3) &&
-        fits(bounds(anchor, bottom - 1, 1));
-      if (!keep && count(original[6]) < height + 2) {
-        issue ??= "Claude's tmux pane is too small for the inset reservation";
-        measureHeight ||= shorterFits;
+      // Include rows we already reserved so repeated observations have the
+      // same limit. One divider separates the bar from Claude's pane.
+      const usable = count(original[6]) + (keep ? count(keep[6]) : -1);
+      const reserved = Math.min(height, Math.floor(usable / 2));
+      if (reserved < 1) {
+        if (height > 0)
+          issue ??= "Claude's tmux pane is too small for the inset reservation";
         continue;
       }
+      const prospective = bounds(anchor, bottom - reserved, reserved);
       if (!fits(prospective)) {
         issue ??= "Reserved pane is outside the terminal viewport";
-        measureHeight ||= shorterFits;
         continue;
       }
       let actual: string[];
       try {
-        actual = await this.reserve(keep, height, original);
+        actual = await this.reserve(keep, reserved, original);
       } catch (error) {
         if (!(error instanceof InsetHeightError)) throw error;
         issue ??= error.message;
-        measureHeight ||= shorterFits;
         keep = undefined;
         continue;
       }
@@ -318,7 +299,7 @@ export class WindowLayout {
         return {
           clients,
           selected: client,
-          layout: { kind: "layout", placement, ...client, ...box },
+          layout: { kind: "layout", placement: "inset", ...client, ...box },
         };
       issue ??= "Reserved pane is outside the terminal viewport";
     }
@@ -338,6 +319,6 @@ export class WindowLayout {
         );
       if (!pending && !zoom) await this.remove([keep]);
     }
-    return { clients, layout: hidden, issue, measureHeight };
+    return { clients, layout: hidden, issue };
   }
 }

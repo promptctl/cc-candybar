@@ -8,11 +8,14 @@ import {
   type PanelEvent,
   type PanelFrame,
 } from "../bar-window/panel-protocol.js";
-import "./prism-wake.js";
+import { mountPrismWake } from "./prism-wake.js";
 import { FrameRows } from "./rows.js";
 import { bindWebKitEngine } from "./engine.js";
 import { RendererBridge } from "./renderer-bridge.js";
 
+const legacyCanvas = document.querySelector<HTMLCanvasElement>("#prism-wake");
+if (legacyCanvas && !window.webkit?.messageHandlers.renderer)
+  mountPrismWake(window, legacyCanvas);
 const bar = document.querySelector("main");
 if (!bar) throw new Error("Missing main element in the bar window");
 
@@ -83,7 +86,16 @@ window.addEventListener(
 window.receiveWindow = (value) => {
   const message = windowMessageOf(
     value,
-    ["frame", "metrics", "rendererLine", "attachPanel", "detachPanel"],
+    [
+      "frame",
+      "metrics",
+      "rendererLine",
+      "attachPanel",
+      "detachPanel",
+      "panelPointer",
+      "panelMetrics",
+      "panelState",
+    ],
     "page command",
   );
   if (message.kind === "frame") window.present(message);

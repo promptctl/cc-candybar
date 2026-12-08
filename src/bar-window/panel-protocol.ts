@@ -17,18 +17,36 @@ export type PanelFrame = Tagged<"frame">;
 export type PanelEvent = Tagged<"presented" | "hover" | "press">;
 export type PanelLayout = Tagged<"layout">;
 export type NativeCommand = Tagged<"clients" | "layout" | "frame">;
+export type PanelControl = Tagged<
+  "panelClients" | "panelLayout" | "panelPointer"
+>;
+export type PanelInput = Tagged<"panelActivate" | "panelPointer">;
+export type PanelGeometry = Tagged<
+  "contentHeight" | "panelAvailability" | "panelState"
+>;
 export type PanelAttachment = Tagged<"attachPanel" | "detachPanel">;
 export type PageCommand = Tagged<
-  "frame" | "metrics" | "rendererLine" | "attachPanel" | "detachPanel"
+  | "frame"
+  | "metrics"
+  | "rendererLine"
+  | "attachPanel"
+  | "detachPanel"
+  | "panelMetrics"
+  | "panelPointer"
+  | "panelState"
 >;
-export type PeerEvent = Tagged<
-  | "engineReady"
-  | "panelDetached"
-  | "contentHeight"
-  | "attachedPress"
-  | "attachedHover"
-  | "attachedPresented"
->;
+export type PeerEvent =
+  | PanelGeometry
+  | PanelInput
+  | Tagged<
+      | "engineReady"
+      | "panelLost"
+      | "panelDetached"
+      | "contentHeight"
+      | "attachedPress"
+      | "attachedHover"
+      | "attachedPresented"
+    >;
 export type WindowEvent = Tagged<
   | "owned"
   | "ready"
@@ -41,7 +59,7 @@ export type WindowEvent = Tagged<
 >;
 
 export const encodeWindow = (
-  message: NativeCommand | PeerEvent | PageCommand | WindowEvent,
+  message: NativeCommand | PanelControl | PeerEvent | PageCommand | WindowEvent,
 ): string => JSON.stringify(message) + "\n";
 
 interface Schema {

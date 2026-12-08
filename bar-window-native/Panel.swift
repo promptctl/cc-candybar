@@ -1,13 +1,12 @@
 import AppKit
 import WebKit
 
-private final class BarPanel: NSPanel {
+final class BarPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }
 
 private enum Placement {
-    case docked
     case inset(column: Int, row: Int, width: Int, height: Int)
     case hidden
 }
@@ -42,10 +41,12 @@ private final class WatchedViewer {
 final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     private let panel: NSPanel
     private lazy var stacking = PanelStacking(panel) { [weak self] kind, reason in self?.state(kind, reason) }
-    private let page: URL
+    private let page: URL?
     private let web: WKWebView
     private let observeTerminal: ObserveTerminal
-    private let lock: Int32
+    private var lock: Int32 = -1
+    private var emit: (WindowWire) -> Void = writeWindow
+    private var relatedMetrics: ((WindowMetrics) -> Void)?
     private var viewers = [Viewer: WatchedViewer]()
     private var selected: Viewer?
     private var observation: TerminalObservation {
@@ -54,18 +55,9 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
     private var placement: Placement = .hidden
     private var loaded = false
-    private var rowCount = 1
     private var revision = 0
     private var lastState = ""
     private var metrics = CGSize.zero
-    // Docked windows use their own font when the terminal supplies no grid.
-    // Inset placement always requires actual measured terminal cells.
-    private let dockFontSize: CGSize = {
-        let font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-        return CGSize(width: ("0" as NSString).size(withAttributes: [.font: font]).width,
-                      height: NSLayoutManager().defaultLineHeight(for: font))
-    }()
-
     init(page: URL, lockPath: String, configuration: WKWebViewConfiguration = WKWebViewConfiguration(),
          observeTerminal: @escaping ObserveTerminal = { pid, tty, report in
         try WindowObserver(client: AttachedClient(pid: pid, tty: tty), report: report)
@@ -84,19 +76,49 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         panel = BarPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                          backing: .buffered, defer: false)
         super.init()
+        preparePanel()
+        web.navigationDelegate = self
+        configuration.userContentController.add(self, name: "panel")
+        web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
+        writeWindow(.owned(WindowOwned()))
+    }
+
+    // The related child already owns its DOM and navigation policy. Both
+    // kinds of panel use the same WindowServer ordering and terminal grid.
+    init(related web: WKWebView, observeTerminal: @escaping ObserveTerminal,
+         emit: @escaping (WindowWire) -> Void, metrics: @escaping (WindowMetrics) -> Void) {
+        self.web = web
+        self.page = nil
+        self.observeTerminal = observeTerminal
+        self.emit = emit
+        self.relatedMetrics = metrics
+        panel = BarPanel(contentRect: web.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        super.init()
+        preparePanel()
+    }
+
+    private func preparePanel() {
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.hasShadow = false
         panel.animationBehavior = .none
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
         panel.contentView = web
-        web.navigationDelegate = self
-        configuration.userContentController.add(self, name: "panel")
-        web.loadFileURL(self.page, allowingReadAccessTo: self.page.deletingLastPathComponent())
-        writeWindow(.owned(WindowOwned()))
     }
 
-    deinit { close(lock) }
+    func contentPresented() {
+        guard !loaded else { return }
+        loaded = true
+        align()
+    }
+
+    func retire() {
+        stacking.hide()
+        viewers.removeAll()
+        panel.close()
+    }
+
+    deinit { if lock >= 0 { Darwin.close(lock) } }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -129,7 +151,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
 
     private func fail(_ reason: String) {
         panel.orderOut(nil)
-        writeWindow(.unavailable(WindowUnavailable(reason: reason)))
+        emit(.unavailable(WindowUnavailable(reason: reason)))
         exit(EXIT_FAILURE)
     }
 
@@ -138,9 +160,9 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         guard token != lastState else { return }
         lastState = token
         switch kind {
-        case "ready": writeWindow(.ready(WindowReady()))
-        case "hidden": writeWindow(.hidden(WindowHidden(reason: reason)))
-        case "unavailable": writeWindow(.unavailable(WindowUnavailable(reason: reason)))
+        case "ready": emit(.ready(WindowReady()))
+        case "hidden": emit(.hidden(WindowHidden(reason: reason)))
+        case "unavailable": emit(.unavailable(WindowUnavailable(reason: reason)))
         default: fail("Unknown window state " + kind)
         }
     }
@@ -155,42 +177,29 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         case .locating: hide("hidden", "Locating terminal tab")
         case let .hidden(reason): hide("hidden", reason)
         case let .unavailable(reason): hide("unavailable", reason)
-        case let .visible(id, window, grid):
-            let cell: CGSize
-            if case let .measured(cells) = grid { cell = cells.firstCell.size }
-            else { cell = dockFontSize }
-            let frame: CGRect
-            switch placement {
-            case .hidden: hide("hidden", "Claude's tmux pane is not on screen"); return
-            case .docked:
-                guard let primary = NSScreen.screens.first else { hide("unavailable", "No active display"); return }
-                let screens = NSScreen.screens.map {
-                    CGRect(x: $0.frame.minX, y: primary.frame.maxY - $0.frame.maxY, width: $0.frame.width, height: $0.frame.height)
-                }
-                guard let dock = dockedFrame(window: window, height: cell.height * CGFloat(rowCount), screens: screens) else {
-                    hide("hidden", "Terminal is outside the active displays")
-                    return
-                }
-                frame = dock
-            case let .inset(x, y, width, height):
-                switch grid {
-                case let .remeasuring(reason): hide("hidden", reason); return
-                case let .unavailable(reason): hide("unavailable", reason); return
-                case let .measured(cells):
-                    guard let box = cells.frame(column: x, row: y, width: width, height: height) else {
-                        hide("hidden", "Reserved pane is outside the terminal viewport"); return
-                    }
-                    frame = box
-                }
+        case let .visible(id, _, grid):
+            guard case let .inset(x, y, width, height) = placement else {
+                hide("hidden", "Claude's tmux pane is not on screen"); return
             }
+            let cells: CellGrid
+            switch grid {
+            case let .remeasuring(reason): hide("hidden", reason); return
+            case let .unavailable(reason): hide("unavailable", reason); return
+            case let .measured(value): cells = value
+            }
+            guard let frame = cells.frame(column: x, row: y, width: width, height: height) else {
+                hide("hidden", "Reserved pane is outside the terminal viewport"); return
+            }
+            let cell = cells.firstCell.size
             guard let primary = NSScreen.screens.first else { hide("unavailable", "No active display"); return }
             let native = CGRect(x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
             if panel.frame != native { panel.setFrame(native, display: true, animate: false) }
             if cell != metrics {
                 metrics = cell
-                deliver(.metrics(WindowMetrics(height: cell.height, width: cell.width)))
+                let value = WindowMetrics(height: cell.height, width: cell.width)
+                if let relatedMetrics { relatedMetrics(value) } else { deliver(.metrics(value)) }
             }
-            stacking.attach(to: id)
+            stacking.attach(to: id, contentReady: relatedMetrics != nil)
         }
     }
 
@@ -233,7 +242,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
                                          reason: reason, columns: columns, rows: rows)
         if watched.announced != message {
             watched.announced = message
-            writeWindow(.availability(message))
+            emit(.availability(message))
         }
         if selected == viewer { align() }
     }
@@ -256,7 +265,6 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             selected = value.placement == .hidden ? nil : try Viewer(pid: value.pid, tty: value.tty)
             switch value.placement {
             case .hidden: placement = .hidden
-            case .docked: placement = .docked
             case .inset:
                 guard let x = value.column, let y = value.row, let width = value.width, let height = value.height,
                       x >= 0, y >= 0, width > 0, height > 0 else { throw LocationFailure("Invalid reserved tmux pane bounds") }
@@ -266,11 +274,6 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         case let .frame(frame):
             guard loaded, frame.revision > revision else { throw LocationFailure("Invalid presentation frame") }
             revision = frame.revision
-            let nextHeight = max(frame.rows.count, 1)
-            if rowCount != nextHeight {
-                rowCount = nextHeight
-                align()
-            }
             deliver(.frame(frame))
         default: throw LocationFailure("Unknown panel command")
         }
