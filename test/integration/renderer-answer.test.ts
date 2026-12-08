@@ -187,7 +187,7 @@ function renderer(
       verbs,
     }),
     feeds: new Feeds({
-      draw: (session, fps, readings, following, lanes, pointer, prepare) =>
+      draw: (session, fps, readings, following, lanes, pointer, prepare, inputs) =>
         renderFrame(
           parts,
           session,
@@ -197,6 +197,7 @@ function renderer(
           lanes,
           pointer,
           prepare,
+          inputs,
         ),
       pin: (session) => rig.cache.pin(session),
       log: (level, message) => logged.push(`${level} ${message}`),
@@ -1242,6 +1243,47 @@ describe("a statusline request for a bar a lane draws", () => {
     at: (READ.at + elapsed) as Instant,
     tick: (READ.tick + elapsed) as Tick,
   });
+  test("terminal motion samples only a delivered fit and refreshes at a clock or input change", async () => {
+    const t = renderer();
+    const context = checked("%1");
+    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
+      globals: { renderer: "tmux", effect: "wheel", transitions: false },
+      actions: { choose: { set: "choice", to: "a" } },
+      segments: { a: { template: '{{ action "choose" "é 界" }} {{ elapsedSeconds 0 }}' } },
+      root: { h: ["a"] },
+    }));
+    answered(await request(t, READ, context));
+    const epoch = Symbol();
+    const draw = (seconds: number, inputs: symbol) => {
+      const deliveries: Delivery[] = [];
+      const result = renderFrame(t.parts, SESSION, MOVING_FPS, at(seconds),
+        new Set(["pane"]), UNFOLLOWED_FEEDS, null, (candidate) => {
+          deliveries.push(candidate);
+          return t.parts.mint();
+        }, inputs);
+      expect(result?.failure).toBeNull();
+      if (result?.frame.kind !== "drawn") throw Error("Expected a terminal frame");
+      const delivery = deliveries[0]!;
+      return { frame: result.frame.bar, fit: delivery.candidate.frame.layout.record,
+        accept: () => t.rig.cache.acceptFrame(delivery.order, delivery.candidate) };
+    };
+    const first = draw(0, epoch);
+    const pending = draw(0.1, epoch);
+    expect(pending.fit).not.toBe(first.fit);
+    first.accept();
+    const moving = draw(0.25, epoch);
+    expect(moving.fit).toBe(first.fit);
+    expect(moving.frame).toEqual(draw(0.25, Symbol()).frame);
+    expect(linksOf(moving.frame).length).toBeGreaterThan(0);
+    moving.accept();
+    expect(pending.accept()).toBeNull();
+    expect(draw(0.5, epoch).fit).toBe(first.fit);
+    expect(draw(0.5, Symbol()).fit).not.toBe(first.fit);
+    const expired = draw(1, epoch);
+    expect(expired.fit).not.toBe(first.fit);
+    expect(textOf(expired.frame)).not.toBe(textOf(first.frame));
+  });
+
   test.each(["click", "daemon"] as const)(
     "a retained wheel releases the frame at its %s error deadline",
     async (source) => {
