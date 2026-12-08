@@ -86,6 +86,9 @@ export interface DaemonParts {
     readonly process: RendererProcessState;
   }>;
   readonly rendererForClick: (name: RendererName) => RendererHost | undefined;
+  // [LAW:one-source-of-truth] The renderer a session's requests go to, which
+  // holds its state (src/daemon/session-stores.ts).
+  readonly sessionRenderer: (session: SessionId) => RendererName;
   readonly rendererFor?: (
     request: CheckedRenderRequest,
     environment: SessionEnvironment,

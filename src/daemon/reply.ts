@@ -1282,6 +1282,16 @@ function routeClick(
 
   const { source } = read;
   if (source === undefined) return { ...read, target: parts.renderer, actsOn };
+  // [LAW:single-enforcer] A bar drawn before its session moved to another
+  // renderer is refused before its click runs: the renderer that drew it
+  // holds none of the session's state, so whatever the click changed would
+  // be lost, and the refusal is told where the click was made.
+  const holder = parts.sessionRenderer(source.session);
+  if (holder !== source.renderer)
+    return refusedClick(
+      `this bar was drawn by renderer ${source.renderer} before session ${source.session} moved to renderer ${holder}: click the bar as it is drawn now`,
+      { link: read.link, verb: read.click.verb },
+    );
   const target = parts.rendererForClick(source.renderer);
   return target === undefined
     ? {

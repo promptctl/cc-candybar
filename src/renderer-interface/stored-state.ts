@@ -68,14 +68,14 @@ export function parseSessionPicks(value: unknown): Asked<SessionPicks> {
 
 // Why this build reads nothing of a stored pick, or undefined for one a
 // render can read. A key no current spelling mints is never read again and
-// never cleared, so it would sit in the profile for good; a click error that
+// never cleared, so it would sit in the session's file for good; a click error that
 // does not parse would throw in every render of its session.
 function retiredBecause(key: string, value: string): string | undefined {
   if (isEditModeKey(key))
     return "edit mode's keys are an open edit's, never the session's picks";
   // [LAW:one-source-of-truth] Keep the key/value pairs the old releases saved.
   // Both keys still serve other members. Changing today's shared-menu key
-  // encoder cannot change the spelling on an old profile's disk.
+  // encoder cannot change the spelling on an old session file.
   if (
     (key === "candybar.tab" && value === "layout") ||
     (key === "menus._candybarZ00002epickers" &&

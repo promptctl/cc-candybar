@@ -67,6 +67,9 @@ export interface RendererHearing {
   // collector's sweep once nothing draws it, whatever handed it: a click, an
   // act's outcome or a request.
   readonly handed: (session: SessionId) => void;
+  // [LAW:no-silent-failure] A change the person made that did not land, said
+  // on the bar, so they can make it again.
+  readonly lost: (text: string) => void;
 }
 
 // [LAW:one-source-of-truth] What a renderer holds of a session moves only
@@ -373,12 +376,19 @@ export class RendererStores {
     runEach(
       writes.map((write) => () => {
         const refusal = this.refusal(write.key);
-        if (refusal === null) this.put(write);
-        else
-          this.hearing.log(
-            refusal.level,
-            `renderer ${this.name}'s ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal.why}`,
-          );
+        if (refusal === null) {
+          this.put(write);
+          return;
+        }
+        const text = `renderer ${this.name}'s ${write.store} write of session ${JSON.stringify(write.key)} was not taken: ${refusal.why}`;
+        switch (refusal.said) {
+          case "log":
+            this.hearing.log(refusal.level, text);
+            return;
+          case "bar":
+            this.hearing.lost(text);
+            return;
+        }
       }),
     );
   }
@@ -400,24 +410,31 @@ export class RendererStores {
 
   // Why a write of the session is not taken, or null for one that is.
   // [LAW:no-silent-failure] A write of a session the renderer was never
-  // handed is the host's defect, so it is an error; the others are the way
-  // of a move, a removal and a close.
+  // handed is the host's defect, so it is an error in the log; a removal and
+  // a close are their way. A write the session's move cost is the person's
+  // change, so it is said on the bar.
   private refusal(session: SessionId): Refusal | null {
     if (this.closed)
       return {
+        said: "log",
         level: "warn",
         why: "it was written after the daemon's close, so it reached no file",
       };
     if (!this.holding.has(session))
-      return { level: "error", why: "the renderer was never handed it" };
+      return {
+        said: "log",
+        level: "error",
+        why: "the renderer was never handed it",
+      };
     const hold = this.stores.holding(session);
     if (hold?.holder !== this)
       return {
-        level: "warn",
-        why: `its requests go to renderer ${this.stores.ownerOf(session)}, which holds its state, so this would land over what that one writes`,
+        said: "bar",
+        why: `the session moved to renderer ${this.stores.ownerOf(session)}, which holds its state, before this change landed; make it again on the bar as it is drawn now`,
       };
     return hold.leaving
       ? {
+          said: "log",
           level: "info",
           why: "its directory was removed before its renderer heard, so it is lost on purpose",
         }
@@ -445,10 +462,15 @@ export class RendererStores {
   }
 }
 
-interface Refusal {
-  readonly level: "info" | "warn" | "error";
-  readonly why: string;
-}
+// [LAW:types-are-the-program] Where a refusal is said: the log, at its
+// level, or the bar.
+type Refusal =
+  | {
+      readonly said: "log";
+      readonly level: "info" | "warn" | "error";
+      readonly why: string;
+    }
+  | { readonly said: "bar"; readonly why: string };
 
 // What an input's move hands the renderer and lets it go of.
 type Moved = Pick<EventInput, "released" | "handed">;

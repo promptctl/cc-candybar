@@ -40,7 +40,10 @@ import {
   type DaemonVerbContext,
   type MainRendererParts,
 } from "./verbs/port.js";
-import type { StoreWrite } from "../renderer-interface/stored-state.js";
+import type {
+  StoreWrite,
+  StoredSession,
+} from "../renderer-interface/stored-state.js";
 import {
   unknownsIn,
   type UnknownAt,
@@ -920,7 +923,8 @@ function build(booted: Booted): Renderer {
         // [LAW:one-source-of-truth] Everything the session holds comes from
         // the host as it is handed, so a renderer that starts, or takes the
         // session over, draws what the last one left.
-        handed: (session, { picks, config, history, navigation, edit }) => {
+        handed: (session, stored) => {
+          const { picks, config, history, navigation, edit } = stored;
           store.take(session, picks, config);
           settingsHistory.take(session, history);
           navigationHistory.take(session, navigation);
@@ -929,15 +933,28 @@ function build(booted: Booted): Renderer {
               ? renderCache.snapshotFor(edit.origin)
               : null;
           edits.take(session, edit, offered);
-          const took = [
-            picks === null ? [] : ["picks"],
-            config === null ? [] : ["config"],
-            history === null ? [] : ["history"],
-            navigation === null ? [] : [`visits=${navigation.visits.length}`],
-            edit === null
+          // [LAW:types-are-the-program] One word for every stored part, so a
+          // part added to the session fails to compile until it is said.
+          const said: {
+            readonly [K in keyof StoredSession]: (
+              held: NonNullable<StoredSession[K]>,
+            ) => string;
+          } = {
+            picks: () => "picks",
+            config: () => "config",
+            history: () => "history",
+            navigation: ({ visits }) => `visits=${visits.length}`,
+            edit: () =>
+              offered === null ? "edit-over-pinned" : "edit-over-offer",
+          };
+          const took = (
+            Object.keys(said) as Array<keyof StoredSession>
+          ).flatMap(<K extends keyof StoredSession>(part: K) => {
+            const held = stored[part];
+            return held === null
               ? []
-              : [offered === null ? "edit-over-pinned" : "edit-over-offer"],
-          ].flat();
+              : [said[part](held as NonNullable<StoredSession[K]>)];
+          });
           return took.length === 0 ? "nothing" : took.join(",");
         },
         configured: (session, text) => store.configured(session, text),

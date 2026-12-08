@@ -175,20 +175,23 @@ describe("a session two renderers are handed", () => {
       sessions: new Map([[S1, picksOf({ pick: "a" })]]),
     });
     const logged: string[] = [];
+    const lost: string[] = [];
     const log = (_level: unknown, text: string) => void logged.push(text);
+    const hearing = { log, lost: (text: string) => void lost.push(text) };
     let route = "main";
     const shared = files({ session: session.storage }, { log }, () => route);
     return {
       session,
       logged,
+      lost,
       routeTo: (name: string) => (route = name),
-      main: rendererOver(shared, { log }, "main"),
-      juiced: rendererOver(shared, { log }, "juiced"),
+      main: rendererOver(shared, hearing, "main"),
+      juiced: rendererOver(shared, hearing, "juiced"),
     };
   };
 
   test("lands only the writes of the renderer its requests go to", () => {
-    const { session, logged, routeTo, main, juiced } = rig();
+    const { session, logged, lost, routeTo, main, juiced } = rig();
     handOff(main, S1);
     routeTo("juiced");
     expect(handOff(juiced, S1)?.stored.picks).toEqual(picksOf({ pick: "a" }));
@@ -197,10 +200,11 @@ describe("a session two renderers are handed", () => {
     expect(session.puts.map(({ value }) => value)).toEqual([
       picksOf({ pick: "b" }),
     ]);
-    expect(logged).toEqual([
-      'session "s1" moved from renderer main to juiced',
+    expect(logged).toEqual(['session "s1" moved from renderer main to juiced']);
+    // The person's change that did not land is said on the bar.
+    expect(lost).toEqual([
       expect.stringMatching(
-        /^renderer main's session-state write of session "s1" was not taken: its requests go to renderer juiced/,
+        /^renderer main's session-state write of session "s1" was not taken: the session moved to renderer juiced/,
       ),
     ]);
   });

@@ -34,6 +34,6 @@ export function fileStorage(
     config: sessionConfigFiles(dirs),
     history: sessionFileAtOnce(HISTORY_FILE.name, dirs.file(HISTORY_FILE), log),
     navigation: behind(NAVIGATION_FILE),
-    edit: behind(EDIT_FILE),
+    edit: sessionFileAtOnce(EDIT_FILE.name, dirs.file(EDIT_FILE), log),
   };
 }

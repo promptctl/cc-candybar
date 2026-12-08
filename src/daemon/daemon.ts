@@ -1062,6 +1062,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   ) {
     const stores = new RendererStores(name, sessionStores, {
       log,
+      // [LAW:single-enforcer] Said on every bar as a store's dropped load is,
+      // with the log line beside it.
+      lost: (text) => {
+        log("warn", text);
+        storeLoads.occur({ file: `renderer ${name}'s writes`, text });
+      },
       // Called only as a session is handed, which is after the collector is
       // built: nothing is handed before a renderer serves.
       handed: (session) => collector.handed(session),
@@ -1358,6 +1364,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     renderers: rendererStates,
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
     rendererForClick: (name) => renderers.get(name)?.renderer,
+    sessionRenderer: nameOf,
     rendererFor,
   };
 

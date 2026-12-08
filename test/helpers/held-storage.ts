@@ -97,4 +97,5 @@ export const NOT_HEARD: StoreHearing & RendererHearing = {
   told: () => {},
   reported: () => {},
   handed: () => {},
+  lost: () => {},
 };

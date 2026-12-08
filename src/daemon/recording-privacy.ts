@@ -254,8 +254,18 @@ function knownPick(
   key: string,
   value: string,
 ): boolean {
-  const { kind } = sessionKeyKind(key);
-  if (kind === "plain" || kind === "record" || kind === "edit") return false;
+  const keyKind = sessionKeyKind(key);
+  const { kind } = keyKind;
+  // Edit mode's own state (its mode, its view) is bundled vocabulary, held by
+  // every open edit's writes, and judged as any menu's is. A placement's
+  // draft holds a value from the session's own config, so its origin is
+  // unknown.
+  if (
+    kind === "plain" ||
+    kind === "record" ||
+    (keyKind.kind === "edit" && keyKind.part === "draft")
+  )
+    return false;
   if (key === HOVER_KEY) return value === NO_HOVER;
   // An integer action accepts arbitrary strings of digits. Admit only the
   // fixed public markers of its owner. A newly introduced integer action

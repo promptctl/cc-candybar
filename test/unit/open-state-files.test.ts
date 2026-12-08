@@ -118,9 +118,43 @@ describe("a session's open edit", () => {
     ).toBe('writes "/elsewhere.json5", which is no layer of the config it pinned');
   });
 
-  test("is refused when its Back steps would be refused on their own", () => {
+  // [LAW:no-silent-failure] The unsaved work outlives a convenience that
+  // does not read: the Back steps are dropped, named, and the work kept.
+  test("keeps its unsaved work and drops, named, Back steps that would be refused on their own", () => {
+    const work = { files: [{ path: USER, text: "{ x: 1 }" }] };
     expect(
-      reasonOf(EDIT_FILE.parse(edit({ navigation: { visits: [opened], cursor: 5 } }))),
-    ).toBe("navigation its cursor 5 stands outside its 1 visits");
+      EDIT_FILE.parse(
+        edit({ ...work, navigation: { visits: [opened], cursor: 5 } }),
+      ),
+    ).toEqual({
+      kind: "ok",
+      value: {
+        value: edit({ ...work, navigation: null }),
+        dropped: [
+          {
+            part: "navigation",
+            why: "its cursor 5 stands outside its 1 visits",
+          },
+        ],
+      },
+    });
+  });
+
+  test.each([
+    ["a file", { files: [{ path: USER, text: "a" }, { path: USER, text: null }] }, USER],
+    [
+      "a key",
+      {
+        writes: [
+          { key: "padding", value: "1" },
+          { key: "padding", value: null },
+        ],
+      },
+      "padding",
+    ],
+  ])("is refused when it writes %s twice, so a save's write is unknown", (_, twice, name) => {
+    expect(reasonOf(EDIT_FILE.parse(edit(twice as Partial<StoredEdit>)))).toBe(
+      `writes ${JSON.stringify(name)} twice, so what a save would write is unknown`,
+    );
   });
 });

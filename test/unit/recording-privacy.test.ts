@@ -1,4 +1,9 @@
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
+import {
+  EDIT_MODE_KEY,
+  PLACEMENT_DRAFT_NS,
+} from "../../src/config/reserved-names";
+import { EDIT_MODE_ARRANGE } from "../../src/config/loader/edit-mode";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import type {
@@ -706,7 +711,12 @@ test("a hand-off's menu visits and open edit are refused as their values are", (
   const edit = {
     origin: { projectDir: "/p", cwd: "/p", target: { source: "search" as const } },
     base: base("{}"),
-    writes: [{ key: "padding", value: "2" }],
+    // As the click that opens an edit hands it its first writes: edit
+    // mode's own keys, then what the session wrote inside it.
+    writes: [
+      { key: EDIT_MODE_KEY, value: EDIT_MODE_ARRANGE },
+      { key: "padding", value: "2" },
+    ],
     files: [{ path: "/home/config.json5", text: "{ globals: { padding: 2 } }" }],
     history: { past: [], future: [] },
     navigation: visitTo(DISCLOSURE_OPEN),
@@ -731,6 +741,18 @@ test("a hand-off's menu visits and open edit are refused as their values are", (
     [
       "its own Back steps",
       { ...edit, navigation: visitTo(SECRET) },
+      /saved state contains values of unknown origin/,
+    ],
+    // A draft's value comes from the session's own config.
+    [
+      "a placement's draft",
+      {
+        ...edit,
+        writes: [
+          ...edit.writes,
+          { key: `${PLACEMENT_DRAFT_NS}default.clock.clock.label`, value: SECRET },
+        ],
+      },
       /saved state contains values of unknown origin/,
     ],
   ];

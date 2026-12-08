@@ -37,11 +37,13 @@ export const NAVIGATION_FILE: SessionFileKind<StoredNavigation> = wireKind(
   (value) => whole(storedNavigation(value)),
 );
 
-// An edit's unsaved changes are written behind too: what reaches its file
-// is what a renderer that starts takes up.
+// An edit's unsaved changes: what reaches its file is what a renderer that
+// starts takes up. Its storage writes at once, as the settings history's
+// does: its file texts are the person's unsaved work, and a write behind
+// would lose the last change to a kill inside its window.
 export const EDIT_FILE: SessionFileKind<StoredEdit> = wireKind(
   "edit",
   SESSION_FILES.edit,
   readStoredEdit,
-  (value) => whole(storedEdit(value)),
+  storedEdit,
 );

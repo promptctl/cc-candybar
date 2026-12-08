@@ -50,7 +50,9 @@ import {
   refusedClick,
   drawnLink,
   urlWriting,
+  clickAnswer,
 } from "../helpers/daemon-e2e";
+import { saidOf } from "../../scripts/lib/daemon/requests";
 import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/door";
 import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import { loggedLines, renderLines } from "../helpers/logged-lines";
@@ -491,9 +493,9 @@ describe("a daemon in this worker", () => {
 
   // [LAW:single-enforcer] One renderer holds a session at a time, the one
   // its requests go to: a session drawn by another renderer is handed what
-  // the last one wrote, and a click on a link the first drew writes nothing
-  // over what the second holds.
-  test("a session moving to another named renderer draws what the last one wrote, and a link the first drew writes nothing over it", async () => {
+  // the last one wrote, and a click on a bar the first drew is refused, said
+  // where it was made.
+  test("a session moving to another named renderer draws what the last one wrote, and a click on a bar the first drew is refused", async () => {
     const session = "moving-session";
     const bundle = path.join(projectDir, "other.mjs");
     writeFileSync(bundle, "// in-process fixture bundle");
@@ -522,20 +524,13 @@ describe("a daemon in this worker", () => {
     );
     expect(textOf(await frameRequest(daemon, asOther))).toBe(textOf(closed));
 
-    // A link the first renderer drew before the session moved: that one is
-    // handed the files to answer from, and what it writes lands over
-    // nothing the session's renderer holds, said in the log.
-    await click(daemon, openOnMain);
-    expect(textOf(await frameRequest(daemon, asOther))).toBe(textOf(closed));
-    await eventually(
-      () =>
-        logLines(daemon!.log).some((line) =>
-          line.includes(
-            `renderer main's session-state write of session "${session}" was not taken: its requests go to renderer other`,
-          ),
-        ),
-      "the dropped write of the renderer the session moved from to be said",
+    // A link the first renderer drew before the session moved is refused
+    // before any renderer runs it, and the session draws as the second left it.
+    const refused = await clickAnswer(daemon, openOnMain);
+    expect(refused.ok ? "ok" : saidOf(refused)).toContain(
+      `this bar was drawn by renderer main before session ${session} moved to renderer other`,
     );
+    expect(textOf(await frameRequest(daemon, asOther))).toBe(textOf(closed));
   });
 
   test("a named copy uses its drawing session and an earlier desktop link keeps fallback", async () => {

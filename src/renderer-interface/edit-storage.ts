@@ -5,6 +5,7 @@
 import type { RenderOrigin } from "../config-hint";
 import { layerAtPath, type ConfigSnapshot } from "../config/config-snapshot";
 import type { Asked } from "../utils/outcome";
+import { kept, type Kept } from "../daemon/foundations/stored-file";
 import { decodedHistory, type SessionHistory } from "./history-storage";
 import { storedNavigation, type StoredNavigation } from "./navigation-storage";
 
@@ -34,11 +35,13 @@ export interface StoredEdit {
   readonly navigation: StoredNavigation | null;
 }
 
-// [LAW:parse-dont-validate] What the shape cannot say: each file it wrote is
-// a layer of the config it pinned, which is all a save can write, each
-// setting text an undo step carries decodes, and the Back steps stand as any
-// session's do.
-export function storedEdit(edit: StoredEdit): Asked<StoredEdit> {
+// [LAW:parse-dont-validate] What the shape cannot say. The unsaved work must
+// be what a save can write, unambiguously: each file a layer of the config it
+// pinned, and each file and key written once, else the edit is refused. Its
+// own undo and Back steps are conveniences: a part of them that does not read
+// (a setting text that does not decode, Back steps no renderer could have
+// left) is dropped, named, and the work is kept.
+export function storedEdit(edit: StoredEdit): Asked<Kept<StoredEdit>> {
   const stray = edit.files.find(
     ({ path }) => layerAtPath(edit.base.chain, path) === undefined,
   );
@@ -47,12 +50,40 @@ export function storedEdit(edit: StoredEdit): Asked<StoredEdit> {
       kind: "failed",
       reason: `writes ${JSON.stringify(stray.path)}, which is no layer of the config it pinned`,
     };
+  const twice =
+    repeated(edit.files.map(({ path }) => path)) ??
+    repeated(edit.writes.map(({ key }) => key));
+  if (twice !== undefined)
+    return {
+      kind: "failed",
+      reason: `writes ${JSON.stringify(twice)} twice, so what a save would write is unknown`,
+    };
   const history = decodedHistory(edit.history);
-  if (history.kind === "failed")
-    return { kind: "failed", reason: `history ${history.reason}` };
   const navigation =
     edit.navigation === null ? null : storedNavigation(edit.navigation);
-  return navigation?.kind === "failed"
-    ? { kind: "failed", reason: `navigation ${navigation.reason}` }
-    : { kind: "ok", value: edit };
+  return kept(
+    {
+      ...edit,
+      history: history.kind === "ok" ? history.value : { past: [], future: [] },
+      navigation: navigation?.kind === "ok" ? navigation.value : null,
+    },
+    [
+      ...(history.kind === "failed"
+        ? [{ part: "history", why: history.reason }]
+        : []),
+      ...(navigation?.kind === "failed"
+        ? [{ part: "navigation", why: navigation.reason }]
+        : []),
+    ],
+  );
+}
+
+// The first name a list holds twice, if any.
+function repeated(names: readonly string[]): string | undefined {
+  const seen = new Set<string>();
+  return names.find((name) => {
+    if (seen.has(name)) return true;
+    seen.add(name);
+    return false;
+  });
 }
