@@ -1,4 +1,4 @@
-import type { PanelEvent, PanelFrame } from "../../src/bar-window/panel-protocol.js";
+import type { PanelEvent, PanelFrame } from "../bar-window/panel-protocol.js";
 
 declare global {
   interface Window {

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { publishByRename } from "../../src/utils/atomic-write.ts";
 import path from "node:path";
 import { isBuiltin } from "node:module";
-import { build } from "esbuild";
+import { build, transform } from "esbuild";
 import { checkRendererEnvironment } from "./renderer-environment.ts";
 import type { TsdownPlugin } from "tsdown";
 import { mayImport, zoneOf } from "../import-zones.mjs";
@@ -27,6 +27,7 @@ export async function bundleRenderer(root: string) {
     stdin: {
       contents: Object.entries(runtimeModules)
         .map(([module, name]) => `export { ${name} } from "./${module}";`)
+        .concat('export { _getGlobalState, getDependencyTree, Reaction, observable, runInAction } from "mobx"')
         .join("\n"),
       resolveDir: root,
     },
@@ -133,7 +134,7 @@ export function portableRenderer(root: string): TsdownPlugin {
           : null;
       },
     },
-    generateBundle(_options, output) {
+    async generateBundle(_options, output) {
       // A new consumer or import spelling must not silently bundle a Node copy.
       const cli = output["index.mjs"];
       if (
@@ -154,6 +155,11 @@ export function portableRenderer(root: string): TsdownPlugin {
         ? manifestOf(fs.readFileSync(manifest, "utf8"))?.renderer
         : undefined;
       publishByRename(path.join(dist, file), bytes, 0o644);
+      // [LAW:one-source-of-truth] WebKit's local page loads classic scripts.
+      // Wrap the already audited ES module once. Its MobX exports are the
+      // same objects used by the renderer and imported by React's observer.
+      const classic = await transform(bytes, { format: "iife", globalName: "CandybarRenderer", target: "safari15", minify: true });
+      this.emitFile({ type: "asset", fileName: "bar-window/renderer.js", source: classic.code });
       this.emitFile({
         type: "asset",
         fileName: RUNTIME_MANIFEST,
@@ -163,6 +169,7 @@ export function portableRenderer(root: string): TsdownPlugin {
       });
     },
     writeBundle() {
+      fs.rmSync(path.join(dist, "bar-window", "prism-wake.js"), { force: true });
       for (const obsolete of obsoleteRendererFiles(
         fs.readdirSync(dist),
         previous,

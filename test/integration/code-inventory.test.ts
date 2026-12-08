@@ -25,7 +25,7 @@ test("inventory checks the working tree and normal lint names an unowned source"
     write("src/.hidden/thing [1].cts");
     write("src/renderer.ts");
     write("src/renderer/main.cjs");
-    write("resources/bar-window/bridge.d.ts");
+    write("src/window-app/bridge.d.ts");
     write("scripts/bar-web/server.ts");
     write("scripts/bar-web/transport.js");
     write("bin/cc-candybar", "#!/usr/bin/env node\n", 0o755);
@@ -76,9 +76,9 @@ test("inventory checks the working tree and normal lint names an unowned source"
           environment: "node",
         },
         {
-          path: "resources/bar-window/bridge.d.ts",
-          row: "resources/bar-window/",
-          zone: "tools",
+          path: "src/window-app/bridge.d.ts",
+          row: "src/window-app/",
+          zone: "window-app",
           environment: "browser",
         },
         {
@@ -181,7 +181,7 @@ test("normal lint requires a named exemption for a source with all its code disa
     execFileSync("git", ["init", "-q"], { cwd: root });
 
     write(
-      "resources/bar-window/page.js",
+      "src/window-app/page.js",
       'export const text = "/* eslint-disable */";\n',
     );
     write(

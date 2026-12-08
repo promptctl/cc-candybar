@@ -87,8 +87,21 @@ export default defineConfig([{
 	// install stages dist/cc-extra with dist/index.mjs.
 	copy: [
         { from: 'vendor/cc-extra', to: 'dist', flatten: false },
-        { from: ['resources/bar-window/*', 'scripts/bar-web/rich-powerline.woff2', 'scripts/bar-web/FONT-LICENSE'], to: 'dist/bar-window' },
+        { from: ['src/window-app/index.html', 'src/window-app/panel.css', 'scripts/bar-web/rich-powerline.woff2', 'scripts/bar-web/FONT-LICENSE'], to: 'dist/bar-window' },
     ],
+}, {
+    entry: { panel: 'src/window-app/panel.tsx' },
+    platform: 'browser',
+    target: 'safari15',
+    format: 'iife',
+    outDir: 'dist/bar-window',
+    outExtensions: () => ({ js: '.js' }),
+    tsconfig: 'tsconfig.browser.json',
+    clean: false,
+    minify: true,
+    define: { 'process.env.NODE_ENV': '"production"' },
+    deps: { neverBundle: ['mobx'], alwaysBundle: [/^(?!mobx$).+/] },
+    outputOptions: { entryFileNames: '[name].js', globals: { mobx: 'CandybarRenderer' } },
 }, {
 	// The preload `BUN_OPTIONS='--preload <dist>/attach-preload.cjs' claude`
 	// runs inside Claude Code to start it under that launcher
