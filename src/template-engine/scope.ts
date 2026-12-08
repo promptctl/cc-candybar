@@ -23,9 +23,12 @@ export function buildScope(store: VariableStore): object {
 // [LAW:types-are-the-program] Only the bar's root carries this identity.
 const BAR_ROOT = Symbol("Candybar template root");
 
+export function isBarRoot(data: unknown): data is object {
+  return typeof data === "object" && data !== null && BAR_ROOT in data;
+}
+
 export function pluginContext(data: unknown, namespace: string): unknown {
-  if (typeof data !== "object" || data === null || !(BAR_ROOT in data))
-    return data;
+  if (!isBarRoot(data)) return data;
   const [scope, plugin] = namespace.split(".");
   const plugins: unknown = Reflect.get(data, scope!);
   return typeof plugins === "object" && plugins !== null && plugin! in plugins

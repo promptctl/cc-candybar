@@ -36,6 +36,8 @@ main {
   background-size: var(--palette-size);
 }
 .painted [data-run] {
+  display: inline-block;
+  width: var(--palette-width);
   background-color: transparent !important;
   background-image: -webkit-canvas(candybar-paper);
 }

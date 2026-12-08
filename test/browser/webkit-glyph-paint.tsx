@@ -1,0 +1,71 @@
+// Test entry bundled into the private WebKit fixture. Exercise the same React
+// rows and measured painter as the visible panel at controlled effect instants.
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { FrameRows } from "../../src/window-app/rows";
+import { preparePalette } from "../../src/window-app/paint";
+import type { PanelPaint } from "../../src/bar-window/page-engine";
+
+export function mount(doc: Document, initial: PanelPaint) {
+  const bar = doc.createElement("main");
+  const source = doc.querySelector("main")!;
+  const style = doc.defaultView!.getComputedStyle(source);
+  Object.assign(bar.style, {
+    position: "fixed",
+    inset: "0",
+    fontSize: style.fontSize,
+    lineHeight: style.lineHeight,
+  });
+  doc.body.append(bar);
+  const root = createRoot(bar);
+  const render = (view: PanelPaint, paintable: boolean) =>
+    flushSync(() =>
+      root.render(<FrameRows rows={view.rows} paintable={paintable} />),
+    );
+  render(initial, true);
+  const palette = preparePalette(
+    bar,
+    initial,
+    doc.defaultView!.devicePixelRatio,
+  );
+  if (!palette) throw Error("Glyph fixture did not measure its initial rows");
+  const buttons = Array.from(
+    bar.querySelectorAll<HTMLElement>("[role=button]"),
+  );
+  const targets = () =>
+    buttons.map((el) => {
+      const rect = el.getBoundingClientRect();
+      return [el.dataset.action, rect.x, rect.width];
+    });
+  const before = targets();
+  return {
+    paint(next: PanelPaint) {
+      const observer = new MutationObserver(() => {});
+      observer.observe(bar, { childList: true, subtree: true });
+      try {
+        const painted = palette.paint(next);
+        const added = observer
+          .takeRecords()
+          .reduce((sum, record) => sum + record.addedNodes.length, 0);
+        return {
+          painted,
+          added,
+          retained: buttons.length > 0 && buttons.every((el) => el.isConnected),
+          before,
+          after: targets(),
+          text: bar.textContent,
+        };
+      } finally {
+        observer.disconnect();
+      }
+    },
+    reference(next: PanelPaint) {
+      palette.restore();
+      render(next, false);
+    },
+    close() {
+      root.unmount();
+      bar.remove();
+    },
+  };
+}

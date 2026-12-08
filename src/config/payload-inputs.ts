@@ -139,6 +139,11 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
     path: drawingVar("by"),
     default: "request" satisfies Drawing["by"],
   },
+  [drawingVar("surface")]: {
+    kind: "input",
+    path: drawingVar("surface"),
+    default: "",
+  },
   [drawingVar("fps")]: {
     kind: "input",
     path: drawingVar("fps"),

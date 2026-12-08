@@ -1,3 +1,4 @@
+import { commitAgeHelpers } from "../config/commit-age.js";
 import {
   compileHelpers,
   parseInScope,
@@ -638,7 +639,7 @@ export function compileInputOf(
     region,
     config: {
       actions: config.actions,
-      helpers: config.helpers,
+      helpers: commitAgeHelpers(config),
       root: config.root,
       segments: config.segments,
       styles: config.styles,
@@ -672,7 +673,7 @@ export function declareDslVariables(
 ): readonly Advisory[] {
   const scopeOf = variableScopes(config);
   const projections = projectionsOf(config);
-  const helpers = sharedHelpers(config.helpers);
+  const helpers = sharedHelpers(commitAgeHelpers(config));
   // [LAW:dataflow-not-control-flow] One variable failing to declare does not
   // abort the rest. Errors are data (accumulated in loadWarnings); the store
   // simply lacks the broken variable. Segments that reference it get a
@@ -1655,6 +1656,7 @@ export function drawDsl(
           drawOpts,
           motion.row(line.row, kind, items),
           retain,
+          at,
         ),
       };
     });

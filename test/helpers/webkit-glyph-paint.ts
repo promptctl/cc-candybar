@@ -1,0 +1,115 @@
+import { buildSync } from "esbuild";
+import {
+  EASES,
+  EFFECT_CATALOGUE,
+  Effected,
+  GlyphEffected,
+  RichText,
+  Style,
+  scramble,
+  type Renderable,
+} from "@promptctl/rich-js";
+import {
+  drawPreparedStrip,
+  prepareStrip,
+  type BuildLineOptions,
+} from "../../src/render/strip";
+import { panelRows } from "../../src/bar-window/panel-rows";
+import type { stagePanel } from "./packaged-webkit";
+
+export const glyphProbe = () =>
+  buildSync({
+    entryPoints: ["test/browser/webkit-glyph-paint.tsx"],
+    bundle: true,
+    write: false,
+    define: { "process.env.NODE_ENV": '"production"' },
+    jsx: "automatic",
+    format: "iife",
+    globalName: "CandybarGlyphFixture",
+  }).outputFiles[0]!.text;
+
+export async function verifyGlyphPaint(
+  probe: ReturnType<typeof stagePanel>["probe"],
+  marker: string,
+) {
+  const options: BuildLineOptions = {
+    colorCompatibility: "truecolor",
+    width: 80,
+    wrap: true,
+    padding: 1,
+    endcaps: "powerline",
+  };
+  const cells = [
+    new RichText(" é 界 👩‍💻 ab  🟢 ", {
+      style: Style.parse("white on blue").withLink(
+        "https://example.org/action",
+      ),
+    }),
+    new RichText("next", { style: "white on red" }),
+  ];
+  const wrap = (row: Renderable) =>
+    new Effected(
+      new GlyphEffected(
+        row,
+        scramble({ seconds: 2, ease: EASES.linear }, 13).effect,
+        { key: "bar" },
+      ),
+      EFFECT_CATALOGUE.loops.wheel({ z: 7 }),
+      { key: "bar" },
+    );
+  const draw = (time: number) => {
+    const { lines } = drawPreparedStrip(prepareStrip(cells, options), options, {
+      kind: "moving",
+      time,
+      wrap,
+    });
+    return {
+      rows: panelRows(
+        { rows: lines.map((runs) => ({ kind: "bar", runs })) },
+        () => "choose",
+      ),
+      nextChangeMs: 0,
+    };
+  };
+  const observations = [];
+  for (const [from, to] of [
+    [2, 0.375],
+    [0.375, 2],
+  ] as const) {
+    const initial = draw(from),
+      next = draw(to);
+    await probe(
+      marker,
+      `window.glyphScene=opener.CandybarGlyphFixture.mount(document,${JSON.stringify(initial)}); return true;`,
+    );
+    try {
+      const result = (await probe(
+        marker,
+        `return glyphScene.paint(${JSON.stringify(next)})`,
+      )) as {
+        painted: boolean;
+        added: number;
+        retained: boolean;
+        before: unknown;
+        after: unknown;
+        text: string;
+      };
+      expect(result).toMatchObject({ painted: true, added: 0, retained: true });
+      expect(result.after).toEqual(result.before);
+      expect(result.text).toBe(
+        next.rows.flatMap((row) => row.runs.map((run) => run.text)).join(""),
+      );
+      await probe(marker, "", "painted");
+      await probe(
+        marker,
+        `glyphScene.reference(${JSON.stringify(next)});return true`,
+      );
+      const meanRgbError = await probe(marker, "", "reference");
+      expect(meanRgbError).toBeLessThan(0.01);
+      observations.push({ from, to, meanRgbError, ...result });
+    } finally {
+      await probe(marker, "glyphScene.close();return true");
+    }
+  }
+  return observations;
+}

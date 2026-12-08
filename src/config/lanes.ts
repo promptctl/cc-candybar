@@ -222,7 +222,7 @@ export type LaneFeeds = Readonly<Record<Lane, LaneFeed>>;
 // `drawing`, read through `drawing.by` and `drawing.fps`.
 export type Drawing =
   | { readonly by: "request"; readonly client: SightingRole }
-  | { readonly by: "feed"; readonly fps: number };
+  | { readonly by: "feed"; readonly fps: number; readonly surface?: "window" };
 // [LAW:one-source-of-truth] Whether a render runs the session's effects: only
 // where the bar moves. While a lane draws the session, the lane is where it
 // moves, so Claude Code's statusline shows the bar without them: polled
@@ -233,8 +233,9 @@ export const runsEffects = (drawing: Drawing, drawnBy: Renderer): boolean =>
   DRAWS_BAR_ITSELF[drawing.client] ||
   RENDERERS[drawnBy].lane === null;
 export const DRAWING_VAR = "drawing";
-export const drawingVar = (field: "by" | "fps"): `drawing.${typeof field}` =>
-  `${DRAWING_VAR}.${field}`;
+export const drawingVar = (
+  field: "by" | "fps" | "surface",
+): `drawing.${typeof field}` => `${DRAWING_VAR}.${field}`;
 
 // A session no lane follows.
 export const UNFOLLOWED: LaneFeed = { subscribers: 0, fps: 0, shown: true };

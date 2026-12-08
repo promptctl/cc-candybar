@@ -530,6 +530,8 @@ describe("ccCandybarFuncs registry", () => {
       "dirname",
       "endcaps",
       "int",
+      "isBarRoot",
+      "rendererSpinner",
       "sparkline",
       "string",
       "themes",

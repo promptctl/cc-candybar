@@ -392,17 +392,20 @@ interface MenuControl extends SettingProjection {
 // behind (its socket keeps only the newest frame) or the bar is polled. The
 // bundled effects move about one visible step a second, so a pushed bar and a
 // polled one look alike without it.
-const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+const LOCAL_WINDOW = `eq .${drawingVar("surface")} "window"`;
 const laneReadout = (lane: Lane): string => {
   const feed = (field: "subscribers" | "fps" | "shown") =>
     `.${laneFeedVar(lane, field)}`;
-  const spinner = SPINNER.map((glyph) => `${1 / MOVING_FPS} "${glyph}"`).join(
-    " ",
-  );
+  const direct =
+    lane === "window"
+      ? `{{ if ${LOCAL_WINDOW} }}{{ rendererSpinner }} local display{{ else }}`
+      : "";
   return (
-    `{{ if ${feed("subscribers")} }}{{ realtimeFrames ${spinner} }} {{ ${feed("fps")} }} fps` +
+    direct +
+    `{{ if ${feed("subscribers")} }}{{ rendererSpinner }} {{ ${feed("fps")} }} fps` +
     `{{ if not ${feed("shown")} }} · off screen{{ end }}` +
-    `{{ else }}no subscriber{{ end }}`
+    `{{ else }}no subscriber{{ end }}` +
+    (direct ? "{{ end }}" : "")
   );
 };
 // [LAW:dataflow-not-control-flow] The renderer's readout is its lane's, read
@@ -478,7 +481,7 @@ const RATE_WIDTH = Math.max(
   AT_MOST.length + String(MOVING_FPS).length + FPS_UNIT.length,
 );
 const FRAME_RATE =
-  `{{ if eq .${drawingVar("by")} "${"feed" satisfies Drawing["by"]}" }}` +
+  `{{ if ${LOCAL_WINDOW} }}${"display".padStart(RATE_WIDTH)}{{ else if eq .${drawingVar("by")} "${"feed" satisfies Drawing["by"]}" }}` +
   `{{ printf "%${RATE_WIDTH - FPS_UNIT.length}s" (printf "${AT_MOST}%d" (int .${drawingVar("fps")})) }}${FPS_UNIT}` +
   `{{ else }}${POLLED.padStart(RATE_WIDTH)}{{ end }}`;
 

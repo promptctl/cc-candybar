@@ -10,11 +10,14 @@ import {
   type TemplateFunc,
 } from "@promptctl/go-template-js";
 import { RichText } from "@promptctl/rich-js";
+import { isBarRoot } from "./scope.js";
+import { ageUnitSeconds } from "../config/commit-age.js";
+import { spinnerText } from "../render/spinner.js";
 import {
   formatInteger,
   type IntegerPresentation,
 } from "../utils/integer-presentation.js";
-import type { ClockFactory } from "./clock.js";
+import type { ClockFactory, Clock } from "./clock.js";
 import {
   toNumber,
   toString,
@@ -100,6 +103,12 @@ const ENDCAPS_LIST: readonly string[] = [...ENDCAPS_SHAPES];
 // Go builtins cover: printf, eq/ne/lt/gt/le/ge, and/or/not.
 export function ccCandybarFuncs(): FuncMap {
   return {
+    isBarRoot: { fn: isBarRoot, argTypes: ["value"], arity: { kind: "exact" } },
+    rendererSpinner: {
+      fn: spinnerText,
+      argTypes: [],
+      arity: { kind: "exact" },
+    },
     // Path operations absent from sprig in this package.
     basename: {
       fn: (s: string) => path.basename(s),
@@ -271,17 +280,60 @@ export function etaMinutes(
 // projection for. The payload stores instants (epoch seconds: a reset, a
 // commit), so a frame drawn between two reads reads them against its own
 // instant.
+// [LAW:no-ambient-temporal-coupling] Numeric time projections tell the draw
+// when the answer it actually read can change, on the same host clock as frames.
+function clockValue(
+  clock: Clock,
+  read: (nowMs: number) => { value: number; untilMs: number },
+): number {
+  const frame = clock.frame();
+  const { value, untilMs } = read(Math.trunc(frame.time * 1000));
+  frame.onValidity?.({ validFrom: frame.time, validUntil: untilMs / 1000 });
+  return value;
+}
+
 export const relativeTimeFuncs: ClockFactory = (clock) => ({
   // Epoch-seconds → whole minutes until that instant, clamped at 0 for a past
   // expiry: round(max(0, epoch*1000 − now)/60000). Consumed by the
   // `formatResetCountdown` helper (block/weekly, which adds the minute in
   // progress) and the cacheTimer warmth countdown (numeric `le` thresholds,
   // 0 = cold).
+  displayElapsedSeconds: {
+    fn: (epochSeconds: number) =>
+      clockValue(clock, (nowMs) => {
+        if (epochSeconds <= 0) return { value: 0, untilMs: Infinity };
+        const age = Math.floor(nowMs / 1000) - epochSeconds;
+        if (age <= 0) return { value: 0, untilMs: (epochSeconds + 1) * 1000 };
+        const unit = ageUnitSeconds(age);
+        const displayed = Math.floor(age / unit) * unit;
+        return {
+          value: displayed,
+          untilMs: (epochSeconds + displayed + unit) * 1000,
+        };
+      }),
+    argTypes: ["int"],
+    arity: { kind: "exact" },
+  },
+  elapsedSeconds: {
+    fn: (epochSeconds: number) =>
+      clockValue(clock, (nowMs) => {
+        const second = Math.floor(nowMs / 1000);
+        return { value: second - epochSeconds, untilMs: (second + 1) * 1000 };
+      }),
+    argTypes: ["int"],
+    arity: { kind: "exact" },
+  },
   minutesUntilReset: {
     fn: (epochSeconds: number) =>
-      Math.round(
-        Math.max(0, epochSeconds * 1000 - clock.now().getTime()) / 60000,
-      ),
+      clockValue(clock, (nowMs) => {
+        const reset = epochSeconds * 1000;
+        const value = Math.round(Math.max(0, reset - nowMs) / 60000);
+        // At exactly half a minute Math.round still chooses the larger value.
+        return {
+          value,
+          untilMs: value === 0 ? Infinity : reset - (value - 0.5) * 60000 + 1,
+        };
+      }),
     // [LAW:types-are-the-program] An epoch is integer-valued; `int` rejects a
     // fractional or precision-losing carrier at the gate.
     argTypes: ["int"],
@@ -291,7 +343,29 @@ export const relativeTimeFuncs: ClockFactory = (clock) => ({
   // `block.etaMinutes`/`weekly.etaMinutes` variables.
   etaMinutes: {
     fn: (used: number, resetsAt: number, windowMinutes: number) =>
-      etaMinutes(used, resetsAt, windowMinutes, clock.now().getTime()),
+      clockValue(clock, (nowMs) => {
+        const value = etaMinutes(used, resetsAt, windowMinutes, nowMs);
+        if (used <= 0) return { value, untilMs: Infinity };
+        const start = resetsAt * 1000 - windowMinutes * 60000;
+        if (value < 0)
+          return { value, untilMs: start + MIN_PROJECTABLE_ELAPSED_MS };
+        if (used >= 100) return { value, untilMs: Infinity };
+        // Invert the half-minute boundary; the forward projection settles a
+        // floating-point tie on the same millisecond as its next full draw.
+        const crossing = Math.max(
+          nowMs + 1,
+          Math.ceil(start + ((value + 0.5) * 60000 * used) / (100 - used)),
+        );
+        const changed = (ms: number) =>
+          etaMinutes(used, resetsAt, windowMinutes, ms) !== value;
+        const untilMs =
+          crossing - 1 > nowMs && changed(crossing - 1)
+            ? crossing - 1
+            : changed(crossing)
+              ? crossing
+              : crossing + 1;
+        return { value, untilMs };
+      }),
     argTypes: ["float", "int", "int"],
     arity: { kind: "exact" },
   },

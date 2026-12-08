@@ -181,7 +181,7 @@ export function windowFrame(
     const { drawn, candidate, sample } = drawRender(
       parts,
       setup,
-      { by: "feed", fps: MOVING_FPS },
+      { by: "feed", fps: MOVING_FPS, surface: "window" },
       following,
       lanes,
       pointer,

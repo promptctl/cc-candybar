@@ -7,6 +7,7 @@
   },
   "include": [
     "src/window-app/**/*",
+    "test/browser/webkit-glyph-paint.tsx",
     "scripts/bar-web/**/*.js", "scripts/bar-web/**/*.jsx",
     "scripts/bar-web/**/*.mjs", "scripts/bar-web/**/*.cjs",
     "scripts/bar-web/**/*.d.ts", "scripts/bar-web/**/*.d.mts", "scripts/bar-web/**/*.d.cts"

@@ -10,6 +10,8 @@ on:
       - 'test/integration/process/webkit-renderer*.test.ts'
       - 'test/helpers/packaged-webkit.ts'
       - 'test/fixtures/webkit-wheel-probe.js'
+      - 'test/browser/webkit-glyph-paint.tsx'
+      - 'test/helpers/webkit-glyph-paint.ts'
       - 'test/fixtures/attached-terminal.py'
       - 'scripts/bench/visible-window/native/**'
       - 'src/bar-window/**'
@@ -44,7 +46,17 @@ jobs:
           pnpm build
           bar-window-native/check.sh --relay dist/bar-window
       - name: Serve terminals through the staged WKWebView and recover its process
+        env:
+          CANDYBAR_WINDOW_METRICS_DIR: ${{ runner.temp }}/window-metrics
         run: |
           command -v tmux >/dev/null || brew install tmux
           bar-window-native/build.sh bin/cc-candybar-window
           pnpm test:process --runInBand --testPathPatterns=webkit-renderer
+
+      - name: Save all-loop paint timing and process CPU observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-window-metrics
+          path: ${{ runner.temp }}/window-metrics
+          if-no-files-found: warn
