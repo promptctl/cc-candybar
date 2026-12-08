@@ -51,6 +51,8 @@ export const LANES = {
   >
 >;
 
+export const ENGINE_NAMES = ["node", "webkit"] as const;
+export type RendererEngine = (typeof ENGINE_NAMES)[number];
 export type Lane = keyof typeof LANES;
 export const LANE_NAMES = Object.keys(LANES) as readonly Lane[];
 
@@ -184,8 +186,15 @@ export const DEFAULT_WINDOW_PLACEMENT = "inset" satisfies WindowPlacement;
 // renderer declares it to the host: none for the native statusline, and the
 // window's placement only beside the window, the one lane that has one.
 export type DeclaredLane =
-  | { readonly lane: Exclude<Lane, "window"> | null }
-  | { readonly lane: "window"; readonly windowPlacement: WindowPlacement };
+  | {
+      readonly lane: Exclude<Lane, "window"> | null;
+      readonly engine?: RendererEngine;
+    }
+  | {
+      readonly lane: "window";
+      readonly windowPlacement: WindowPlacement;
+      readonly engine?: "webkit";
+    };
 
 // [LAW:one-source-of-truth] Whether a lane's follower may own the session's
 // pointer: only one whose frames say where a pointer can act, since the hover

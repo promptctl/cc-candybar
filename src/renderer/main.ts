@@ -20,6 +20,7 @@ import {
   openSession,
   contextFacts,
   renderFrame,
+  windowFrame,
   retireSession,
   viewLanes,
   type Delivery,
@@ -726,9 +727,16 @@ function closeIdleMenus(
 }
 
 // [LAW:single-enforcer] The main renderer is built from its supplied state.
-export function mainRendererOf(boot: RendererBoot): RendererConstruction {
+export type WindowReader = (
+  session: Parameters<typeof windowFrame>[1],
+  readings: Parameters<typeof windowFrame>[2],
+) => ReturnType<typeof windowFrame>;
+export function mainRendererOf(
+  boot: RendererBoot,
+  attached?: (read: WindowReader) => void,
+): RendererConstruction {
   try {
-    return { kind: "built", renderer: build(bootedOf(boot)) };
+    return { kind: "built", renderer: build(bootedOf(boot), attached) };
   } catch (thrown) {
     return { kind: "refused", failure: rendererFailureOf(thrown) };
   }
@@ -763,7 +771,10 @@ function bootedOf(boot: RendererBoot): Booted {
   };
 }
 
-function build(booted: Booted): Renderer {
+function build(
+  booted: Booted,
+  attached?: (read: WindowReader) => void,
+): Renderer {
   const { store, settingsHistory } = booted;
   const turnLog = new TurnLog();
   // Configs compiled by this renderer determine which action values it accepts.
@@ -882,6 +893,7 @@ function build(booted: Booted): Renderer {
     unknownBoot: booted.unknownBoot,
     sessionConfigProblems: (session) => store.configProblems(session),
   };
+  attached?.((session, readings) => windowFrame(parts, session, readings));
   const verbCtx: DaemonVerbContext = {
     tick: () => time.tick,
     gates,

@@ -9,6 +9,8 @@
 // [LAW:no-ambient-temporal-coupling] Its life is a state, `idle → starting →
 // live → down → starting …`, and every input asks the state where it goes.
 
+import type { RendererEngine } from "../config/lanes.js";
+import { webkitChannel, type WindowChannel } from "./webkit-channel.js";
 import { channel as diagnosticChannel } from "node:diagnostics_channel";
 import { backedOffMs } from "../utils/period.js";
 import { streamedToFile } from "./streamed-file.js";
@@ -68,6 +70,7 @@ export interface RendererLink {
   close(): Promise<void>;
   // The renderer's own process as the memory backstop and the stats see it.
   process(): RendererProcessState;
+  panels?(sessions: readonly string[]): void;
 }
 
 // [LAW:types-are-the-program] Where a renderer's memory is: in the host's
@@ -85,6 +88,7 @@ export interface RendererProcess {
   readonly generation: number;
   readonly pid: number;
   readonly usage: OwnUsage;
+  readonly engine?: RendererEngine;
   // A breach's heap snapshot of this process once it is live, never of a
   // renderer started since: one starting or ended writes none and says so.
   heapSnapshot(file: string): Promise<void>;
@@ -101,6 +105,7 @@ export interface RendererProcess {
 export type RendererPort = (prepared: {
   // The renderer's name, which every line its link says carries.
   readonly name: RendererName;
+  readonly engine?: RendererEngine;
   // Read for each spawn so a replacement receives the current profile.
   readonly boot: () => RendererBoot;
   readonly recording?: () => RendererRecording | undefined;
@@ -113,9 +118,18 @@ export type RendererPort = (prepared: {
 export function processPort(
   run: Pick<ProcessOwner, "launcher" | "cwd" | "heapCapMb">,
 ): RendererPort {
-  return ({ name, boot, node, entry, recording }) => ({
+  return ({ name, engine, boot, node, entry, recording }) => ({
     start: (own) =>
-      processRenderer({ ...own, ...run, name, node, entry, boot, recording }),
+      processRenderer({
+        ...own,
+        ...run,
+        name,
+        engine,
+        node,
+        entry,
+        boot,
+        recording,
+      }),
   });
 }
 
@@ -142,6 +156,7 @@ export interface LinkOwner {
 // the renderer before the renderer's own close steps; how to run it; and the
 // boot it sends.
 export interface ProcessOwner extends LinkOwner {
+  readonly engine?: RendererEngine;
   readonly launcher: Pick<Launcher, "launchChannel">;
   // The node that runs the host, with its flags.
   readonly node: readonly string[];
@@ -326,6 +341,9 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     }
   };
 
+  let windowPeer: WindowChannel | undefined;
+  let windowSessions: readonly string[] = [];
+
   const spawn = (): void => {
     const generationOf = ++generation;
     const boot = own.boot();
@@ -337,19 +355,29 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     const stderr = lineSplitter((text) =>
       log("warn", `renderer ${name}[${generationOf}]: ${text}`),
     );
-    const channel = own.launcher.launchChannel({
-      environment: INHERIT_FROM_OWNER,
-      bin: own.node[0] as string,
-      args: [
-        ...rendererNodeArgs(own.node.slice(1), own.heapCapMb),
-        own.entry,
-        "renderer",
-      ],
-      cwd: own.cwd,
-      category: "renderer",
-      signal: kill.signal,
-      heard: { stdout: stdout.push, stderr: stderr.push },
-    });
+    const channel =
+      own.engine === "webkit"
+        ? (windowPeer = webkitChannel({
+            launcher: own.launcher,
+            entry: own.entry,
+            cwd: own.cwd,
+            signal: kill.signal,
+            heard: { stdout: stdout.push, stderr: stderr.push },
+          }))
+        : own.launcher.launchChannel({
+            environment: INHERIT_FROM_OWNER,
+            bin: own.node[0] as string,
+            args: [
+              ...rendererNodeArgs(own.node.slice(1), own.heapCapMb),
+              own.entry,
+              "renderer",
+            ],
+            cwd: own.cwd,
+            category: "renderer",
+            signal: kill.signal,
+            heard: { stdout: stdout.push, stderr: stderr.push },
+          });
+    windowPeer?.panels(windowSessions);
     const recording = own.recording?.();
     // [LAW:single-enforcer] The one report of this generation's exit, which a
     // restart that finds it ending waits for.
@@ -606,7 +634,13 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     link.pingSentAt = clock.monotonic();
     link.lines.ping().then(
       (sizes) => {
-        link.usage = { kind: "read", sizes };
+        link.usage =
+          sizes === null
+            ? {
+                kind: "unread",
+                why: "WebKit does not publish a JavaScript heap size; the host measures its process group",
+              }
+            : { kind: "read", sizes };
         link.pingSentAt = null;
       },
       (thrown: unknown) => {
@@ -804,6 +838,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
         generation: link.generation,
         pid,
         usage: link.usage,
+        engine: own.engine,
         heapSnapshot: (file) =>
           phase.kind === "live" && phase.link === link
             ? streamedToFile(file, (write) => link.lines.heapSnapshot(write))
@@ -843,6 +878,10 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       phase = { kind: "closed", ended };
       stopPings();
       await ended;
+    },
+    panels: (sessions) => {
+      windowSessions = sessions;
+      windowPeer?.panels(sessions);
     },
     process: (): RendererProcessState => {
       switch (phase.kind) {

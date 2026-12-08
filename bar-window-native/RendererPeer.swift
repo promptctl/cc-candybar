@@ -147,7 +147,11 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
 
     private func deliver(_ message: WindowWire, _ done: @escaping () -> Void) {
         message.deliver(to: web) { result in
-            if case let .failure(error) = result { self.fail(error.localizedDescription); return }
+            if case let .failure(error) = result {
+                let detail = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String
+                self.fail(detail ?? error.localizedDescription)
+                return
+            }
             done()
         }
     }

@@ -14,6 +14,8 @@ import { processLauncher } from "../helpers/host";
 import {
   chargeProbe,
   footprintCharge,
+  domainServices,
+  webkitFootprint,
   memoryReport,
   physFootprintsOf,
   platformProbes,
@@ -314,5 +316,81 @@ describe("the memory charge", () => {
       { kind: "charged", measure: "phys_footprint", bytes: 19628272 },
       { kind: "charged", measure: "phys_footprint", bytes: 335119776 },
     ]);
+  });
+});
+
+describe("WebKit memory ownership", () => {
+  const helper: ReadProcess = {
+    pid: 25,
+    engine: "webkit",
+    usage: { kind: "unread", why: "JavaScriptCore heap size unavailable" },
+  };
+  const node: ReadProcess = {
+    pid: 20,
+    usage: { kind: "unread", why: "no ping" },
+  };
+  const table = (contentPid: number) =>
+    domainServices(
+      [
+        "pid/25 = {",
+        "  services = {",
+        "     51 - com.apple.WebKit.Networking.A1",
+        "     52 - com.apple.WebKit.GPU.A2",
+        `     ${contentPid} - com.apple.WebKit.WebContent.A3`,
+        "     90 - another.app",
+        "  }",
+        "  environment = {",
+        "  91 - com.apple.WebKit.WebContent.A4",
+        "  }",
+        "}",
+      ].join("\n"),
+    );
+  const charge: ChargeProbe = async (processes) => (process) => {
+    if (!processes.some((p) => p.pid === process.pid))
+      throw new Error("unknown pid");
+    return {
+      kind: "charged",
+      measure: "phys_footprint",
+      bytes: process.pid * 100,
+    };
+  };
+  test("only the owner's own helper and running WebKit services contribute to the cap", async () => {
+    const measured = await webkitFootprint(charge, async () => table(53))([
+      helper,
+      node,
+    ]);
+    expect(measured(helper)).toEqual({
+      kind: "charged",
+      measure: "webkit_phys_footprint",
+      bytes: 18100,
+    });
+    expect(measured(node)).toEqual({
+      kind: "charged",
+      measure: "phys_footprint",
+      bytes: 2000,
+    });
+  });
+  test("a replaced service, a missing charge and an unidentifiable owner cannot yield partial totals", async () => {
+    const domains = [table(53), table(54)];
+    const changed = await webkitFootprint(
+      charge,
+      async () => domains.shift()!,
+    )([helper]);
+    expect(changed(helper)).toMatchObject({ kind: "unread" });
+    const missing = await webkitFootprint(
+      async () => () => ({ kind: "unread", unread: "denied" }),
+      async () => table(53),
+    )([helper]);
+    expect(missing(helper)).toMatchObject({
+      kind: "unread",
+      unread: expect.stringContaining("denied"),
+    });
+    const gone = await webkitFootprint(charge, async () =>
+      domainServices("services = {}"),
+    )([helper]);
+    expect(gone(helper)).toMatchObject({
+      kind: "unread",
+      unread: expect.stringContaining("WebContent"),
+    });
   });
 });

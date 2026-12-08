@@ -406,6 +406,11 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     };
   }
 
+  currentDocument(session: SessionId): WorldState | undefined {
+    const record = this.records.get(session);
+    return record?.phase.kind === "live" ? record.stamped.document : undefined;
+  }
+
   // [LAW:one-source-of-truth] Every session the collector reads has its
   // request at the keys of its latest stamp. Restarting reads that pair
   // without reactivating a session or handing the renderer its environment.

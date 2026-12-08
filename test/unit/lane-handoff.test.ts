@@ -37,7 +37,7 @@ test.each([
   ["native", { lane: null }],
   ["juiced", { lane: "statusline" }],
   ["tmux", { lane: "pane" }],
-  ["web", { lane: "window", windowPlacement: "docked" }],
+  ["web", { lane: "window", windowPlacement: "docked", engine: "webkit" }],
 ])("the %s renderer declares exactly its own lane", (renderer, declared) => {
   expect(
     declaredLane(effective({ renderer, windowPlacement: "docked" })),

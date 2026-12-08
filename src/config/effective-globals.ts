@@ -90,12 +90,17 @@ export type EffectiveGlobals = ValuedGlobals & {
 // [LAW:single-enforcer] The lane a session's renderer selects admits its
 // feed, however that renderer was chosen: a click, a config file or a preset.
 export function declaredLane(
-  effective: Pick<EffectiveGlobals, "renderer" | "windowPlacement">,
+  effective: Pick<
+    EffectiveGlobals,
+    "renderer" | "windowPlacement" | `${keyof typeof RENDERERS}Engine`
+  >,
 ): DeclaredLane {
   const { lane } = RENDERERS[effective.renderer];
   return lane === "window"
-    ? { lane, windowPlacement: effective.windowPlacement }
-    : { lane };
+    ? { lane, windowPlacement: effective.windowPlacement, engine: "webkit" }
+    : effective[`${effective.renderer}Engine`] === "webkit"
+      ? { lane, engine: "webkit" }
+      : { lane };
 }
 
 export function editGlobalsOf(

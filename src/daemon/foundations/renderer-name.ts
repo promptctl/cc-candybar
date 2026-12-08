@@ -28,3 +28,24 @@ export function parsedRendererName(raw: string): RendererName | null {
     ? (raw as RendererName)
     : null;
 }
+
+// The host's execution identity is also the presentation origin. A reserved
+// suffix keeps both engines of one bundle distinct in links and diagnostics.
+const WEBKIT_SUFFIX = "~webkit";
+export const engineInstance = (
+  bundle: RendererName,
+  engine: "node" | "webkit",
+): RendererName =>
+  engine === "webkit" ? (`${bundle}${WEBKIT_SUFFIX}` as RendererName) : bundle;
+
+export function parsedRendererInstance(raw: string): RendererName | null {
+  if (!raw.endsWith(WEBKIT_SUFFIX)) return parsedRendererName(raw);
+  const bundle = parsedRendererName(raw.slice(0, -WEBKIT_SUFFIX.length));
+  return bundle === null ? null : engineInstance(bundle, "webkit");
+}
+
+export function rendererInstanceOf(raw: string): RendererName {
+  const instance = parsedRendererInstance(raw);
+  if (instance !== null) return instance;
+  return rendererNameOf(raw);
+}

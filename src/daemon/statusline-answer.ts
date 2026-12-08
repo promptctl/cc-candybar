@@ -157,13 +157,21 @@ function recorded(facts: RequestFacts, delivered: TurnOutcome): void {
   facts.push(...delivered.record);
 }
 
+export type SelectedAfterContext = (
+  session: CheckedRenderRequest["hookData"]["session_id"],
+  initial: RendererHost,
+  result: HostTurn,
+  context: () => Made,
+) => Promise<RendererHost>;
+
 export async function answerStatusline(
   host: RendererHost,
   publish: PublishFrame,
   collector: Pick<
     Collector<CheckedRenderRequest>,
     "requested" | "referenceSession" | "moved"
-  >,
+  > &
+    Partial<Pick<Collector<CheckedRenderRequest>, "currentDocument">>,
   clock: Pick<Timekeeper, "monotonic" | "now" | "after" | "failed">,
   // The daemon's close, which ends the request's wait.
   closing: AbortSignal,
@@ -176,6 +184,7 @@ export async function answerStatusline(
     readonly gone: () => boolean;
   },
   facts: RequestFacts,
+  selectedAfterContext?: SelectedAfterContext,
 ): Promise<StatuslineAnswer> {
   const { req, error: checkoutError } = located(arrived, locate);
   const session = req.hookData.session_id;
@@ -397,9 +406,33 @@ export async function answerStatusline(
       // wait is the host's, between the two turns, and holds no place in the
       // mailbox: another input's turn that lands meanwhile, one that evicts
       // the session's view included, moves what the wait covers.
-      configured = await host.answer(
-        unlessClosing({ kind: "context", context: req, worldState }),
-      );
+      const context = unlessClosing({
+        kind: "context",
+        context: req,
+        worldState,
+      });
+      configured = await host.answer(context);
+      if (selectedAfterContext && !closing.aborted) {
+        const selected = await selectedAfterContext(
+          session,
+          host,
+          configured,
+          context,
+        );
+        if (selected !== host) {
+          host = selected;
+          // The new owner may already have received its start or newer world
+          // events during admission. Pair the request with the current stamp.
+          const latest = collector.currentDocument?.(session) ?? worldState;
+          configured = await host.answer(
+            unlessClosing({
+              kind: "context",
+              context: req,
+              worldState: latest,
+            }),
+          );
+        }
+      }
       // [LAW:nothing-unseen] The context turn's record leads: it opens with the
       // session, which the event's readers key on (`render sid=`), and says
       // what the context was, whether or not a request turn runs after it.

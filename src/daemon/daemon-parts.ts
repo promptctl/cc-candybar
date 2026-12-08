@@ -1,3 +1,4 @@
+import type { SelectedAfterContext } from "./statusline-answer.js";
 import type { Saturation } from "./saturation.js";
 import type { TmuxSourceAuthority } from "./tmux-source-authority.js";
 import type { SessionBook } from "./session-book.js";
@@ -85,7 +86,11 @@ export interface DaemonParts {
     readonly renderer: RendererHost;
     readonly process: RendererProcessState;
   }>;
-  readonly rendererForClick: (name: RendererName) => RendererHost | undefined;
+  readonly rendererForClick: (
+    name: RendererName,
+    session: SessionId,
+  ) => RendererHost | string | undefined;
+  readonly selectedAfterContext?: SelectedAfterContext;
   readonly rendererFor?: (
     request: CheckedRenderRequest,
     environment: SessionEnvironment,

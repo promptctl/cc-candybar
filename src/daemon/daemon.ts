@@ -107,7 +107,9 @@ import {
 } from "./environment-output.js";
 import { RendererRecordings } from "./renderer-recording.js";
 import type { RecordingFile } from "./recording-file.js";
+import type { RendererEngine } from "../config/lanes.js";
 import {
+  engineInstance,
   rendererNameOf,
   type RendererName,
 } from "./foundations/renderer-name.js";
@@ -640,7 +642,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // the renderer that receives its subsequent world state and viewer inputs.
   const routes = new Map<
     SessionId,
-    { readonly name: RendererName; readonly order: RequestId }
+    {
+      readonly bundle: RendererName;
+      readonly name: RendererName;
+      readonly order: RequestId;
+    }
   >();
   const nameOf = (session: SessionId): RendererName =>
     routes.get(session)?.name ?? inputs.rendererName;
@@ -1008,6 +1014,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
 
   interface RendererRuntime {
+    readonly bundleName: RendererName;
+    readonly engine: RendererEngine;
     readonly reported: string;
     readonly entry: string;
     readonly stores: RendererStores;
@@ -1048,6 +1056,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         (sid) => lanes[sid]?.lane === "pane",
       ),
     );
+    for (const [name, runtime] of renderers)
+      if (runtime.engine === "webkit") {
+        const sessions = (Object.keys(lanes) as SessionId[]).filter(
+          (id) => nameOf(id) === name && lanes[id]?.lane === "window",
+        );
+        runtime.link.panels?.(sessions);
+      }
     declaredSurfaces.declare(lanes);
     frameFeeds.switched(lanes);
     reconcileTmux();
@@ -1070,6 +1085,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     name: RendererName,
     reported: string,
     entry: string,
+    engine: RendererEngine = "node",
+    bundleName: RendererName = name,
   ) {
     const stores = new RendererStores(name, sessionStores, {
       log,
@@ -1094,14 +1111,17 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       name,
       entry,
       boot,
+      engine,
       recording: () => recordings?.generation(name),
       node: bundle.node,
     });
-    return { name, reported, entry, stores, prepared };
+    return { name, bundleName, engine, reported, entry, stores, prepared };
   }
 
   const connectRenderer = ({
     name,
+    bundleName,
+    engine,
     reported,
     entry,
     stores,
@@ -1166,6 +1186,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             managedFolders,
             lanes: subscriptions.lanes,
           });
+          for (const [id, lane] of Object.entries(subscriptions.lanes)) {
+            const session = id as SessionId;
+            const route = routes.get(session);
+            if (route?.name === name && (lane.engine ?? "node") !== engine)
+              changeEngine(session, route, lane.engine ?? "node");
+          }
           aggregate();
         },
         frames: (frames, settled) => {
@@ -1229,7 +1255,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           [["why", "session-removed"]],
         ),
     });
-    return { reported, entry, stores, link, renderer };
+    return { bundleName, engine, reported, entry, stores, link, renderer };
   };
 
   const primary = connectRenderer(primaryPrepared);
@@ -1253,6 +1279,68 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     }
   };
 
+  type Route = NonNullable<ReturnType<typeof routes.get>>;
+  function routeTo(session: SessionId, next: Route): void {
+    const former = routes.get(session);
+    routes.set(session, next);
+    if (!former || former.name === next.name) return;
+    aggregate();
+    const previous = renderers.get(former.name);
+    if (previous)
+      clock.detach(`renderer ${former.name} retire ${session}`, () =>
+        nameOf(session) === former.name
+          ? undefined
+          : retireFrom(previous, session, [["why", "renderer-moved"]]),
+      );
+    frameFeeds.handedIn(null);
+    frameFeeds.announce();
+  }
+
+  // A declaration arrives after the same turn's committed store writes. The
+  // next owner reads those writes through the ordinary context/start handoff.
+  function changeEngine(
+    session: SessionId,
+    route: Route,
+    engine: RendererEngine,
+  ): void {
+    if (routes.get(session) !== route || !serving()) return;
+    const name = engineInstance(route.bundle, engine);
+    if (name === route.name) return;
+    const source = renderers.get(route.name);
+    if (!source) throw new Error(`missing current renderer ${route.name}`);
+    let next = renderers.get(name);
+    const fresh = next === undefined;
+    if (!next) {
+      next = connectRenderer(
+        prepareRenderer(
+          name,
+          source.reported,
+          source.entry,
+          engine,
+          route.bundle,
+        ),
+      );
+      next.link.serve();
+      renderers.set(name, next);
+    }
+    routeTo(session, { ...route, name });
+    if (fresh && phase.kind === "armed") next.link.arm();
+    else {
+      const target = next;
+      const live = collector
+        .liveSessions()
+        .find(({ worldState }) => worldState.session === session);
+      if (live)
+        clock.detach(`renderer ${name} receives ${session}`, async () => {
+          if (nameOf(session) !== name) return;
+          await target.renderer.answer(() => ({
+            kind: "event",
+            event: { kind: "context", ...live },
+          }));
+        });
+    }
+  }
+
   const rendererFor = (
     request: CheckedRenderRequest,
     environment: SessionEnvironment,
@@ -1270,7 +1358,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // frames client continues drawing the session it is following.
     let name =
       client?.kind === "frames" && route !== undefined
-        ? route.name
+        ? route.bundle
         : inputs.rendererName;
     if (asked?.kind === "ok") {
       try {
@@ -1279,7 +1367,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         throw new BadVerbArgs(`CC_CANDYBAR_NAME: ${String(error)}`);
       }
     }
-    if (route !== undefined && route.name !== name && route.order > order)
+    if (route !== undefined && route.bundle !== name && route.order > order)
       throw new BadVerbArgs(
         `session ${session} has already moved to renderer ${route.name}`,
       );
@@ -1309,22 +1397,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     }
 
     if (route === undefined || order >= route.order) {
-      routes.set(session, { name, order });
-      if (route !== undefined && route.name !== name) {
-        // Routing changes the aggregate even when neither renderer's
-        // declarations moved. Apply the existing plans under the new owner.
-        aggregate();
-        const former = renderers.get(route.name);
-        if (former !== undefined)
-          clock.detach(
-            `renderer ${former.renderer.name} retire ${session}`,
-            () => retireFrom(former, session, [["why", "renderer-moved"]]),
-          );
-        frameFeeds.handedIn(null);
-        frameFeeds.announce();
-      }
+      const current = route?.bundle === name ? route.name : name;
+      routeTo(session, { bundle: name, name: current, order });
+      return (renderers.get(current) ?? target).renderer;
     }
-    return target.renderer;
+    return (renderers.get(route.name) ?? target).renderer;
   };
 
   const parts: DaemonParts = {
@@ -1375,8 +1452,49 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     renderer: primary.renderer,
     renderers: rendererStates,
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
-    rendererForClick: (name) => renderers.get(name)?.renderer,
+    rendererForClick: (name, session) => {
+      const publisher = renderers.get(name);
+      const route = routes.get(session);
+      if (
+        route &&
+        publisher?.bundleName === route.bundle &&
+        name !== route.name
+      )
+        return `session ${session} switched from renderer ${name} to ${route.name}; use the currently displayed bar`;
+      return publisher?.renderer;
+    },
     rendererFor,
+    selectedAfterContext: async (session, first, turn, context) => {
+      const previous = renderers.get(first.name);
+      const route = routes.get(session);
+      if (!previous || !route || route.bundle !== previous.bundleName)
+        return first;
+      if (
+        route.name === first.name &&
+        previous.engine === "webkit" &&
+        turn.kind === "threw" &&
+        turn.failure.kind === "down"
+      ) {
+        // The detached GUI cannot hear a config edit. Its bundle's Node peer
+        // can resolve the same committed context while the WebKit choice
+        // remains authoritative for the terminal draw.
+        const node = renderers.get(route.bundle);
+        if (node) {
+          const probe = await node.renderer.answer(context);
+          const lane = declared.get(route.bundle)?.lanes[session];
+          if (
+            probe.kind !== "threw" &&
+            !probe.configFailure &&
+            lane &&
+            routes.get(session) === route
+          )
+            changeEngine(session, route, lane.engine ?? "node");
+          if (nameOf(session) !== route.bundle)
+            await retireFrom(node, session, [["why", "engine-config-probe"]]);
+        }
+      }
+      return renderers.get(nameOf(session))?.renderer ?? first;
+    },
   };
 
   // [LAW:no-silent-failure] An edit made while file events went unheard is

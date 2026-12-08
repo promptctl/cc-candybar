@@ -1,5 +1,5 @@
 import { readAvailability, type Availability } from "./availability.js";
-import { ColorSpec } from "@promptctl/rich-js";
+import { panelRows } from "./panel-rows.js";
 import {
   BUTTONS,
   MODIFIERS,
@@ -83,15 +83,6 @@ export function readNativeMessage(line: string): NativeEvent {
   throw new Error(`Invalid native window event: ${event.kind}`);
 }
 
-function color(
-  value: string | undefined,
-  background: boolean,
-): string | undefined {
-  return value === undefined
-    ? undefined
-    : ColorSpec.parse(value).getTruecolor(undefined, !background).hex;
-}
-
 // [LAW:no-ambient-temporal-coupling] Retain the displayed frame and the one
 // crossing into WebKit. A slow view coalesces later draws without changing
 // what a press on either of those two frames means.
@@ -113,18 +104,7 @@ export class Presentation {
     this.write({
       kind: "frame",
       revision: number,
-      rows: frame.rows.map((row) => ({
-        runs: row.runs.map((run) => ({
-          text: run.text,
-          fg: color(run.fg, false),
-          bg: color(run.bg, true),
-          attrs: run.attrs,
-          underline: run.underline,
-          underlineColor: color(run.underlineColor, false),
-          clickable: run.link !== undefined,
-          action: run.region?.name,
-        })),
-      })),
+      rows: panelRows(frame),
     } satisfies PanelFrame);
   }
 

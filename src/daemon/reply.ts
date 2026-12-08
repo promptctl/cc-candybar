@@ -867,6 +867,7 @@ export async function replyTo(
               (clientEndsAt !== null && clock.monotonic() >= clientEndsAt),
           },
           facts,
+          parts.selectedAfterContext,
         );
         noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
         const rendered = renderRecord(answered);
@@ -1287,7 +1288,9 @@ function routeClick(
   // after its session moved: only that renderer holds what the link
   // captured. Whether what its click writes lands is the session's hold,
   // decided where the write is taken (src/daemon/session-stores.ts).
-  const target = parts.rendererForClick(source.renderer);
+  const target = parts.rendererForClick(source.renderer, source.session);
+  if (typeof target === "string")
+    return refusedClick(target, { link: read.link, verb: read.click.verb });
   return target === undefined
     ? {
         kind: "refused",

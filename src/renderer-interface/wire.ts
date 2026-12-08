@@ -15,7 +15,6 @@ import {
   CrossedFailure,
   rendererFailureOf,
 } from "../daemon/foundations/verb-error.js";
-import { failureOf } from "../daemon/foundations/host-failure.js";
 import {
   type RendererBoot,
   type RendererOutput,
@@ -76,7 +75,11 @@ export type RendererLine =
   // An input whose answer rejected: nothing of its turn is taken, so the
   // host's caller hears it as the turn's failure.
   | { readonly kind: "rejected"; readonly n: number; readonly failure: Failure }
-  | { readonly kind: "ping"; readonly n: number; readonly usage: MemorySizes }
+  | {
+      readonly kind: "ping";
+      readonly n: number;
+      readonly usage: MemorySizes | null;
+    }
   // [LAW:effects-at-boundaries] A heap snapshot's next piece of text, which
   // the host writes: the renderer process opens no file.
   | { readonly kind: "heap-chunk"; readonly n: number; readonly chunk: string }
@@ -123,7 +126,7 @@ export function lineSplitter(heard: (line: string) => void): {
 // `ended` rejects whatever is still owed, with why.
 export interface RendererOverLines {
   readonly renderer: TimedRenderer;
-  readonly ping: () => Promise<MemorySizes>;
+  readonly ping: () => Promise<MemorySizes | null>;
   // Settles once the snapshot has ended, each chunk handed to `write` as it
   // came.
   readonly heapSnapshot: (write: (chunk: string) => void) => Promise<void>;
@@ -301,7 +304,7 @@ export function rendererOverLines(deps: {
   return {
     renderer: { answer },
     ping: () =>
-      owe<MemorySizes>(
+      owe<MemorySizes | null>(
         "a ping",
         (n) => ({ kind: "ping", n }),
         (heard, resolve) => {
@@ -350,7 +353,7 @@ export function rendererOverLines(deps: {
 export function serveRenderer(deps: {
   readonly renderer: TimedRenderer;
   readonly send: (line: RendererLine) => void;
-  readonly memory: () => MemorySizes;
+  readonly memory: () => MemorySizes | null;
   // The process's heap as text, each piece handed to `chunk` in order.
   readonly heapSnapshot: (chunk: (text: string) => void) => Promise<void>;
   // A line this renderer cannot read that names no number to answer by:
@@ -395,7 +398,7 @@ export function serveRenderer(deps: {
               send({
                 kind: "heap-snapshot",
                 n,
-                taken: { kind: "failed", failure: failureOf(thrown) },
+                taken: { kind: "failed", failure: rendererFailureOf(thrown) },
               }),
           );
         return;

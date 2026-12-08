@@ -59,6 +59,8 @@ import { findKeyLine } from "./loader/diagnostics.js";
 import { DISCLOSURE_GLYPH_CLOSE, DOOR_CLOSE_GLYPH } from "./disclosure.js";
 import {
   DEFAULT_RENDERER,
+  ENGINE_NAMES,
+  type RendererEngine,
   DEFAULT_WINDOW_PLACEMENT,
   RENDERERS,
   RENDERER_NAMES,
@@ -495,6 +497,15 @@ const SPEED_FIELDS = Object.fromEntries(
   >;
 };
 
+// Engine is a property of the selected output. A direct window always runs
+// its bundle in WebKit. Terminal outputs can use either execution environment.
+function engineField<T extends RendererEngine>(
+  allowed: readonly T[],
+  floor: NoInfer<T>,
+): ConfigRow<T> {
+  return { kind: "config", ...enumValues(allowed), floor };
+}
+
 // Row order is the order the settings carry everywhere they are listed — the
 // menu's controls within a place, the drafts a save writes, the schema's keys.
 export const GLOBAL_FIELDS = {
@@ -625,6 +636,10 @@ export const GLOBAL_FIELDS = {
     },
   ),
   ...SPEED_FIELDS,
+  nativeEngine: engineField(ENGINE_NAMES, "node"),
+  juicedEngine: engineField(ENGINE_NAMES, "node"),
+  tmuxEngine: engineField(ENGINE_NAMES, "node"),
+  webEngine: engineField(["webkit"], "webkit"),
   // Where the WebKit window sits over the session's terminal: it acts only
   // while the session's renderer is that window.
   windowPlacement: enumSetting(
