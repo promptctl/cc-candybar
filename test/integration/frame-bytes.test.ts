@@ -140,7 +140,9 @@ const REACH_FRAMES = [
   { seconds: 10, shown: false },
   { seconds: 15, shown: true },
   { seconds: 25, shown: true },
-  { seconds: 40, shown: false },
+  // Sample the departure before the wheel reaches an RGB rounding boundary
+  // where supported Node versions differ by one channel level.
+  { seconds: 35, shown: false },
   { seconds: 45, shown: false },
   { seconds: 50, shown: false, open: true },
   { seconds: 55, shown: false, open: true },
@@ -206,7 +208,7 @@ describe("the reach of the config these bytes are drawn from", () => {
     const fading = frames.filter(({ passing }) => passing.fades.length > 0);
     const leaving = frames.filter(({ passing }) => passing.leaves.length > 0);
     expect(fading.map(({ seconds }) => seconds)).toEqual([15, 25]);
-    expect(leaving.map(({ seconds }) => seconds)).toEqual([40, 45]);
+    expect(leaving.map(({ seconds }) => seconds)).toEqual([35, 45]);
   });
 });
 
