@@ -13,7 +13,6 @@ import {
 } from "../../src/daemon/config-discovery/repo-configs";
 import { stateDir } from "../../src/daemon/paths";
 import type { StateFile } from "../../src/daemon/state-file";
-import { ok, type Asked } from "../../src/utils/outcome";
 import type { RepoAnswer, RepoConfigBook } from "../../src/config/loader/repo-gate";
 
 export function answerRepo(
@@ -21,24 +20,23 @@ export function answerRepo(
   answer: RepoAnswer = "approved",
   env: NodeJS.ProcessEnv = process.env,
 ): void {
-  const filed = recordAnswer(
+  recordAnswer(
     repoConfigs(stateDir(hostOf(env))),
     fs.realpathSync.native(dir),
     answer,
   );
-  if (filed.kind === "failed") throw new Error(filed.reason);
 }
 
 export function recordAnswer(
   store: StateFile<RepoConfigBook>,
   dir: string,
   answer: RepoAnswer,
-): Asked<Recorded> {
+): Recorded {
   let recorded: Recorded = { superseded: [], absent: [], unchecked: [] };
-  const filed = writeStatePlan(store.plan((book) => {
+  writeStatePlan(store.plan((book) => {
     const answered = answering(book, dir, answer);
     recorded = answered.recorded;
     return answered.book;
   }));
-  return filed.kind === "failed" ? filed : ok(recorded);
+  return recorded;
 }

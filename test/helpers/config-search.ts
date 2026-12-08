@@ -10,8 +10,7 @@ import type { StateObservation } from "../../src/daemon/state-file";
 // A failed book names the file that did not read, as a real observation does.
 export const observedAnswers = (result: RepoAnswers): StateObservation<RepoConfigBook> => ({
   result: result.kind === "ok" ? result : { ...result, file: "repo-configs.json" },
-  paths: [],
-  source: null,
+  file: "repo-configs.json",
 });
 
 export const resolutionOf = (

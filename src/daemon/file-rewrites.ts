@@ -18,14 +18,6 @@ export interface FileRewrite {
   readonly will: string | null;
 }
 
-// A superseded file goes to an unsearched name in its own directory. A
-// separately edited older copy keeps its bytes, and a relative symlink
-// continues pointing at the same destination.
-export interface FileRetirement {
-  readonly from: string;
-  readonly to: string;
-}
-
 // [LAW:effects-at-boundaries] A publication replaces one file or leaves its
 // prior bytes in place. Restoration uses the same operation as publication.
 export type WriteConfigFile = (
@@ -44,7 +36,7 @@ export const writeConfigFile: WriteConfigFile = (file, text, mode) =>
 // link's target, which is the file a write through the link would replace,
 // and it goes to an unsearched name beside itself. So the link stays a link,
 // and the next write creates a fresh target. Returns where the bytes went.
-export function setAside(file: string): FileRetirement {
+export function setAside(file: string): Pick<SetAside, "from" | "to"> {
   const from = resolvedTarget(file);
   const to = `${from}.unread-${randomUUID()}`;
   fs.renameSync(from, to);
@@ -68,15 +60,14 @@ export type RevisionWrite =
     };
 
 // One turn's batch: a state file that did not read, set aside before anything
-// is written, the rewrites, and a superseded file retired after them.
+// is written, and the rewrites.
 export interface Revisions {
   readonly setAside: Unread | null;
   readonly rewrites: Iterable<FileRewrite>;
-  readonly retire: FileRetirement | null;
 }
 
 export function writeRevisions(
-  { setAside: unread, rewrites, retire }: Revisions,
+  { setAside: unread, rewrites }: Revisions,
   write: WriteConfigFile = writeConfigFile,
 ): RevisionWrite {
   const log = new UndoLog();
@@ -115,12 +106,6 @@ export function writeRevisions(
       // Removing a file already absent leaves no previous entry to restore.
       if (will !== null || removedMode !== undefined)
         log.landed(file, () => write(file, was, removedMode));
-    }
-    if (retire !== null) {
-      // [LAW:single-enforcer] Retire the directory entry itself, even a
-      // symlink. Nothing else can fail after this entry goes away.
-      fs.renameSync(retire.from, retire.to);
-      files.push(retire.from, retire.to);
     }
     return { kind: "ok", files, setAside: aside };
   } catch (cause) {

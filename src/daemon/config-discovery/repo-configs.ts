@@ -84,20 +84,12 @@ function parseRepoConfigBook(doc: unknown): Asked<RepoConfigBook> {
   return ok(Object.fromEntries(book));
 }
 
-// [LAW:one-source-of-truth] The book in its folder is the answers. One kept
-// directly in the state directory, where the book used to live, is read
-// only while the folder holds none, and the first answer recorded writes it
-// into the folder with that answer and retires the older name.
+// [LAW:one-source-of-truth] The book in its folder is the answers.
 export const repoConfigs = (
   dir: string,
   readText?: (file: string) => string | null,
 ): StateFile<RepoConfigBook> =>
-  stateFile(
-    [repoConfigsPath(dir), path.join(dir, REPO_CONFIGS_FILE)],
-    {},
-    parseRepoConfigBook,
-    readText,
-  );
+  stateFile(repoConfigsPath(dir), {}, parseRepoConfigBook, readText);
 
 // What recording an answer did to the book's other entries: the worktrees'
 // own answers it superseded, and the entries no key can be proven for, which
@@ -154,7 +146,7 @@ export function answeredBook(
   stateDir: string,
   answers: readonly Answer[],
   readText: (file: string) => string | null,
-): Asked<Planned<RepoConfigBook> & { readonly said: readonly string[] }> {
+): Planned<RepoConfigBook> & { readonly said: readonly string[] } {
   const said: string[] = [];
   const planned = repoConfigs(stateDir, readText).plan((current) =>
     answers.reduce((book, { session, dir, answer }) => {
@@ -166,11 +158,5 @@ export function answeredBook(
       return answered.book;
     }, current),
   );
-  if (planned.kind === "failed") return planned;
-  // [LAW:nothing-unseen] Identify the archive after a completed migration.
-  if (planned.value.retire !== null)
-    said.push(
-      `repo-config: retired ${planned.value.retire.from} to ${planned.value.retire.to} after updating ${repoConfigsPath(stateDir)}`,
-    );
-  return ok({ ...planned.value, said });
+  return { ...planned, said };
 }

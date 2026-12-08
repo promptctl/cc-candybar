@@ -32,7 +32,6 @@ test("a failed batch restores the contents and permissions of a removed file", (
         { file: privateFile, was: original, will: null },
         { file: blocked, was: null, will: "{}\n" },
       ],
-      retire: null,
     },
     (file, text, mode) => {
       if (file === blocked) {
@@ -58,7 +57,6 @@ test("replacements keep permissions and new files take the umask", () => {
       { file: existing, was: "before", will: "after" },
       { file: fresh, was: null, will: "new" },
     ],
-    retire: null,
   });
   expect(result).toEqual({
     kind: "ok",
@@ -89,7 +87,6 @@ test("a set-aside lands before the rewrite, and a failed batch puts it back", ()
     {
       setAside: unreadBook,
       rewrites: [{ file: book, was: null, will: "{}\n" }],
-      retire: null,
     },
     (file, text, mode) => {
       seen.push(unread());
@@ -105,7 +102,6 @@ test("a set-aside lands before the rewrite, and a failed batch puts it back", ()
   const landed = writeRevisions({
     setAside: unreadBook,
     rewrites: [{ file: book, was: null, will: "{}\n" }],
-    retire: null,
   });
   const aside = path.join(dir, unread()[0]!);
   expect(landed).toEqual({
@@ -132,7 +128,6 @@ test("a set-aside that cannot be put back names the copy its bytes are in", () =
     {
       setAside: { kind: "failed", reason: `${book} is not JSON`, file: book },
       rewrites: [{ file: book, was: null, will: "{}\n" }],
-      retire: null,
     },
     () => {
       // A directory with an entry now stands at the book's name, so the

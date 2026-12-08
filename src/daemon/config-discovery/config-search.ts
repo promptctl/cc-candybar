@@ -159,7 +159,7 @@ export function searchConfig(
     resolution,
     repoRoot: listedRepoRoot(project.approved, seen.entries),
     locations,
-    watchedFiles: [...candidates, ...(book?.paths ?? [])],
+    watchedFiles: book === null ? candidates : [...candidates, book.file],
   };
 }
 

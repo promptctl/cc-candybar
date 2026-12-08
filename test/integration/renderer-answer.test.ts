@@ -599,9 +599,7 @@ describe("a statusline request", () => {
     fs.writeFileSync(file, '{ root: { h: ["repo.p.marker"] } }');
     const state = stateDir({ env: {}, home: dir, tmp: dir });
     const book = repoConfigs(state);
-    expect(
-      writeStatePlan(book.plan(() => ({ [dir]: "approved" }))),
-    ).toMatchObject({ kind: "ok" });
+    writeStatePlan(book.plan(() => ({ [dir]: "approved" })));
     const { discovery, published, draw, reload, replace, entry, reference } =
       await restartableRendererHost(context);
     expect(discovery.snapshotOf(origin)?.repo).toMatchObject({
@@ -618,9 +616,7 @@ describe("a statusline request", () => {
 
     {
       using drawing = reference();
-      expect(writeStatePlan(book.plan(() => ({})))).toMatchObject({
-        kind: "ok",
-      });
+      writeStatePlan(book.plan(() => ({})));
       await reload(repoConfigsPath(state));
       expect(discovery.snapshotOf(origin)?.repo).toMatchObject({
         dir,
@@ -677,9 +673,7 @@ describe("a statusline request", () => {
 
     const state = stateDir({ env: {}, home: dir, tmp: dir });
     const book = repoConfigs(state);
-    expect(
-      writeStatePlan(book.plan(() => ({ [dir]: "approved" }))),
-    ).toMatchObject({ kind: "ok" });
+    writeStatePlan(book.plan(() => ({ [dir]: "approved" })));
     const recorded = book.read();
     await reload(repoConfigsPath(state));
     expect(discovery.snapshotOf(context.requested)?.repo).toMatchObject({

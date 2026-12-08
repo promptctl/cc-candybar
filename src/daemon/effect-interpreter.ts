@@ -7,7 +7,6 @@
 import {
   writeRevisions,
   type FileRewrite,
-  type FileRetirement,
   type WriteConfigFile,
 } from "./file-rewrites.js";
 import {
@@ -125,7 +124,6 @@ export function performChanges(
   const rewrites = new Map<string, FileRewrite>();
   // The files a local layer's change lands in: the ones git never shows.
   const local = new Set<string>();
-  let retire: FileRetirement | null = null;
   let setAside: Unread | null = null;
   let answered: readonly string[] = [];
   // [LAW:no-silent-failure] An answer is for the repository its origin asks
@@ -187,15 +185,9 @@ export function performChanges(
     }
     if (book !== null && book.answers.length > 0) {
       const planned = answeredBook(book.stateDir, book.answers, files.readText);
-      if (planned.kind === "failed")
-        return {
-          kind: "failed",
-          reason: `the repository answers were not recorded: ${planned.reason} — nothing was written`,
-        };
-      const { rewrite } = planned.value;
-      retire = planned.value.retire;
-      setAside = planned.value.setAside;
-      answered = planned.value.said;
+      const { rewrite } = planned;
+      setAside = planned.setAside;
+      answered = planned.said;
       if (rewrite !== null) {
         const file = resolvedTarget(rewrite.file);
         rewrites.set(entryOf(file), { ...rewrite, file });
@@ -208,7 +200,7 @@ export function performChanges(
     };
   }
   const landed = writeRevisions(
-    { setAside, rewrites: rewrites.values(), retire },
+    { setAside, rewrites: rewrites.values() },
     write,
   );
   if (landed.kind === "failed") {
