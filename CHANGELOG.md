@@ -1,3 +1,9 @@
+## [1.268.0](https://github.com/promptctl/cc-candybar/compare/v1.267.1...v1.268.0) (2026-12-08)
+
+### Features
+
+* each renderer animates at its own speed, set on 🎨 look ([#1055](https://github.com/promptctl/cc-candybar/issues/1055)) ([3e2ba8e](https://github.com/promptctl/cc-candybar/commit/3e2ba8eb00f8dd87d08b5e1bd35fae0e933258f5))
+
 ## [1.267.1](https://github.com/promptctl/cc-candybar/compare/v1.267.0...v1.267.1) (2026-12-08)
 
 ### Bug Fixes
