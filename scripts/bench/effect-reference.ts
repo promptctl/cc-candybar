@@ -1,0 +1,218 @@
+// Run each case in a fresh process, e.g.
+// pnpm exec tsx scripts/bench/effect-reference.ts --menu --loops four --mode retained
+import { createHash } from "node:crypto";
+import { parseArgs } from "node:util";
+import { Oklch } from "@promptctl/rich-js";
+import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/door";
+import { MOVING_FPS } from "../../src/config/lanes";
+import type { RenderedLine } from "../../src/dsl/node-registry";
+import { registerDslConfig, type SceneSample } from "../../src/dsl/render";
+import { NOTHING_READ } from "../../src/dsl/view-source";
+import { SessionEffects } from "../../src/render/effect";
+import { cellWidth } from "../../src/render/picker";
+import { parseSessionPicks } from "../../src/renderer-interface/stored-state";
+import { SessionState } from "../../src/renderer/session-state";
+import {
+  isColorCompatibility,
+  LOOP_NAMES,
+  namedEffect,
+} from "../../src/themes/policy";
+import { instantOf } from "../../src/utils/instant";
+import { SourceRegistry } from "../../src/var-system/sources";
+import { VariableStore } from "../../src/var-system/store";
+import { bindSample } from "../lib/draw-fixtures/draw-payload";
+import { parseAndValidate } from "../lib/draw-fixtures/parse-and-validate";
+import { sessionOfPayload } from "../lib/draw-fixtures/payload-session";
+import { samplePayload } from "../lib/draw-fixtures/sample-payload";
+import { SAMPLE_REGION } from "../lib/draw-fixtures/sample-region";
+import { globalsFor, selectionFor } from "../lib/draw-fixtures/selection";
+import { systemTimekeeper } from "../lib/system-clock";
+import { captureEnvironment } from "./environment";
+import { distributionOf } from "./stats";
+
+const environment = captureEnvironment();
+const { values } = parseArgs({
+  options: {
+    menu: { type: "boolean", default: false },
+    loops: { type: "string", default: "four" },
+    mode: { type: "string", default: "full" },
+    depth: { type: "string", default: "truecolor" },
+    width: { type: "string", default: "146" },
+    frames: { type: "string", default: "120" },
+    searches: { type: "boolean", default: false },
+  },
+});
+const { menu, loops, mode, depth, searches } = values;
+const width = Number(values.width),
+  frames = Number(values.frames);
+if (
+  !Number.isSafeInteger(frames) ||
+  frames < 2 ||
+  !Number.isSafeInteger(width) ||
+  width < 1
+)
+  throw Error("Expected at least two frames and a positive column count");
+if (mode !== "full" && mode !== "retained")
+  throw Error("Expected --mode full or retained");
+if (!isColorCompatibility(depth))
+  throw Error("Unknown terminal color depth: " + depth);
+const effect = namedEffect(
+  loops === "four"
+    ? "shimmer+pulse+sparkle+wheel"
+    : loops === "all"
+      ? LOOP_NAMES.join("+")
+      : loops,
+);
+if (!effect) throw Error("Unknown effect selection: " + loops);
+
+// [LAW:one-source-of-truth] Both cases consume the bundled configuration and
+// the same fitted draw that serves the window. No effect is reimplemented here.
+const config = parseAndValidate(
+  "<effect-reference>",
+  "{}",
+  undefined,
+  DEFAULT_DSL_CONFIG,
+);
+const state = new SessionState();
+const store = new VariableStore(systemTimekeeper);
+const registry = new SourceRegistry(store, SAMPLE_REGION, "", state);
+const instant = (i: number) =>
+  instantOf(new Date(1800000000000 + Math.round((i * 1000) / 120)));
+const payload = samplePayload(config, globalsFor(config), null, instant(0));
+const look = parseSessionPicks({
+  [SETTINGS_ANCHOR]: SETTINGS_OPEN,
+  "candybar.tab": "look",
+});
+if (look.kind !== "ok") throw Error(look.reason);
+state.take(sessionOfPayload(payload), menu ? look.value : null, null);
+const compiled = registerDslConfig(config, registry, {
+  cwd: "/tmp",
+  checkout: null,
+});
+const draw = bindSample(
+  config,
+  compiled,
+  store,
+  registry,
+  { ...payload, drawing: { by: "feed", fps: MOVING_FPS } },
+  {
+    endcaps: "powerline",
+    colorCompatibility: depth,
+    wrap: true,
+    padding: 1,
+    width,
+  },
+  selectionFor(config, {
+    effect,
+    effects: new SessionEffects<RenderedLine>("bench"),
+    transitions: false,
+    renderer: "web",
+    drawingRenderer: "web",
+    webSpeed: "20x",
+    retainScene: mode === "retained",
+  }),
+  NOTHING_READ,
+);
+
+// Collect caller and exact input counts only in a separate diagnostic process.
+// [LAW:verifiable-goals] Capturing stacks or hashing rows inside the timing
+// would make the measurement a cost of the observer.
+type Kind = "firstDraw" | "warmDraw" | "sample" | "refit";
+const costs: Record<Kind, number[]> = {
+  firstDraw: [],
+  warmDraw: [],
+  sample: [],
+  refit: [],
+};
+const calls = new Map<string, Map<string, number>>();
+let kind: Kind = "firstDraw";
+let warming = false;
+const original = Oklch.bracketLuminance;
+if (searches)
+  Oklch.bracketLuminance = function trace(color, luminance, shift = 0) {
+    const stack = new Error().stack
+      ?.split("\n")
+      .filter(
+        (line) => line.includes("/rich-js/") || line.includes("/rich-js@"),
+      );
+    const caller =
+      stack
+        ?.slice(0, 2)
+        .map((line) => line.trim().replace(/^.*\/dist\//, ""))
+        .join(" <- ") || "unresolved";
+    const key = (warming ? "preheat " : "") + kind + " " + caller;
+    let frequencies = calls.get(key);
+    if (!frequencies) calls.set(key, (frequencies = new Map()));
+    const input = JSON.stringify([color.hex, color.alpha, luminance, shift]);
+    frequencies.set(input, (frequencies.get(input) ?? 0) + 1);
+    return original.call(this, color, luminance, shift);
+  };
+
+try {
+  let scene: SceneSample | undefined;
+  const answer = createHash("sha256");
+  const observed: number[] = [];
+  const warmup = 15;
+  for (let index = 0; index < frames + warmup + 1; index++) {
+    const at = instant(index);
+    warming = index > 0 && index <= warmup;
+    const started = performance.now();
+    kind = "sample";
+    const sampled = scene?.(at);
+    let result;
+    if (sampled) {
+      result = sampled;
+    } else {
+      kind = index === 0 ? "firstDraw" : mode === "full" ? "warmDraw" : "refit";
+      const drawn = draw(at);
+      result = drawn.frame;
+      scene = drawn.sample;
+    }
+    const elapsed = performance.now() - started;
+    if (index === 0 || index > warmup) costs[kind].push(elapsed);
+    // Compare all rows, including styled glyphs, links and cell attributes,
+    // at identical instants on both releases and both draw paths.
+    answer.update(JSON.stringify(result.rows)).update("\n");
+    if (index === 0) {
+      for (const row of result.rows)
+        observed.push(cellWidth(row.runs.map((run) => run.text).join("")));
+    }
+  }
+  const distribution = Object.fromEntries(
+    Object.entries(costs).map(([name, ms]) => [
+      name,
+      ms.length ? distributionOf(ms) : null,
+    ]),
+  );
+  const byCaller = Array.from(calls, ([caller, counts]) => ({
+    caller,
+    calls: Array.from(counts.values()).reduce((sum, n) => sum + n, 0),
+    distinctInputs: counts.size,
+    commonInputs: Array.from(counts, ([input, count]) => ({ input, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 3),
+  }));
+  console.log(
+    JSON.stringify(
+      {
+        environment,
+        mode,
+        menu,
+        width,
+        depth,
+        loops: effect.name,
+        frames,
+        warmup,
+        firstRowWidths: observed,
+        rowsSha256: answer.digest("hex"),
+        ...(searches ? { byCaller } : { milliseconds: distribution }),
+      },
+      null,
+      2,
+    ),
+  );
+} finally {
+  Oklch.bracketLuminance = original;
+  registry.dispose();
+}
