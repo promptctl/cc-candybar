@@ -17,6 +17,7 @@ import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
 import { mainChain } from "../helpers/transcript-records";
+import { transcriptWindows } from "../helpers/transcript-windows";
 
 describe("Metrics Provider", () => {
   let tempDir: string;
@@ -26,7 +27,7 @@ describe("Metrics Provider", () => {
   beforeEach(() => {
     tempDir = mkdtempSync(join(tmpdir(), "metrics-test-"));
     ledger = new RefreshLedger();
-    metricsProvider = new MetricsProvider({ ledger, clock: systemTimekeeper });
+    metricsProvider = new MetricsProvider({ windows: transcriptWindows(), ledger, clock: systemTimekeeper });
   });
 
   afterEach(() => {

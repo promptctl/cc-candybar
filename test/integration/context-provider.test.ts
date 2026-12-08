@@ -20,6 +20,7 @@ import type { Outcome } from "../../src/utils/outcome";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
+import { transcriptWindows } from "../helpers/transcript-windows";
 
 // The hook's context window, as the checkpoint parsed it from the hook.
 function hookWindow(
@@ -173,7 +174,7 @@ describe("ContextProvider transcript fallback", () => {
   it("reads the newest main-chain usage entry, skipping sidechains", async () => {
     const t = join(dir, "t.jsonl");
     writeFileSync(t, entry(1000) + entry(2000) + entryOn(transcriptRecords({ isSidechain: true, sessionId: "fb" }), 9999));
-    const tokens = await new ContextProvider({ ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), t, "change");
+    const tokens = await new ContextProvider({ windows: transcriptWindows(), ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), t, "change");
     expect(tokens).toEqual(ok(2015));
     // With no window from the hook, the ratio is against the 200k floor.
     expect(contextOver(tokens, hookWindow())).toEqual({
@@ -190,7 +191,7 @@ describe("ContextProvider transcript fallback", () => {
   it("is absent for a transcript with no usage-bearing entry", async () => {
     const t = join(dir, "t.jsonl");
     writeFileSync(t, mainChain.user({ at: new Date("2026-05-31T00:00:00.000Z"), content: "go" }));
-    const outcome = await new ContextProvider({ ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), t, "change");
+    const outcome = await new ContextProvider({ windows: transcriptWindows(), ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), t, "change");
     expect(outcome.kind).toBe("absent");
   });
 
@@ -198,7 +199,7 @@ describe("ContextProvider transcript fallback", () => {
     const t = join(dir, "t.jsonl");
     writeFileSync(t, entry(1000));
     const ledger = new RefreshLedger();
-    const provider = new ContextProvider({ ledger, clock: systemTimekeeper });
+    const provider = new ContextProvider({ windows: transcriptWindows(), ledger, clock: systemTimekeeper });
     expect(await provider.refresh(sessionIdOf("fb"), t, "change")).toEqual(ok(1015));
 
     appendFileSync(t, entry(50_000));
@@ -212,7 +213,7 @@ describe("ContextProvider transcript fallback", () => {
   });
 
   it("is failed when the transcript cannot be read", async () => {
-    const outcome = await new ContextProvider({ ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), dir, "change");
+    const outcome = await new ContextProvider({ windows: transcriptWindows(), ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), dir, "change");
     expect(outcome.kind).toBe("failed");
   });
 });

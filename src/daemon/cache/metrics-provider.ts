@@ -1,7 +1,9 @@
 import type { SessionId } from "../foundations/session-id.js";
 import type { MetricsFold } from "../../segments/metrics.js";
 import type { Timekeeper } from "../../time.js";
-import type { MessageKind, ParsedEntry } from "../../utils/claude.js";
+import type { MessageKind } from "../../utils/transcript-activity.js";
+import type { ParsedEntry } from "../../utils/transcript-line.js";
+import type { TranscriptWindows } from "../../utils/transcript-fs.js";
 import { debug, quietLogger, type DaemonLogger } from "../../utils/logger.js";
 import { failed, ok, type Outcome, type Reading } from "../../utils/outcome.js";
 import type {
@@ -55,17 +57,16 @@ function step(state: MetricsState, entry: ParsedEntry): MetricsState {
 }
 
 function lastResponseTime(entries: readonly ParsedEntry[]): number | null {
-  let lastUserTime: Date | null = null;
+  let lastUserMs: number | null = null;
   let best: number | null = null;
 
   for (const entry of entries) {
     // The clock starts where a turn does — a prompt, or Claude Code opening
     // another turn of it; a skill's body written mid-turn does not restart it.
     if (entry.kind === "prompt" || entry.kind === "turn") {
-      lastUserTime = entry.timestamp;
-    } else if (entry.kind === "response" && lastUserTime) {
-      const elapsed =
-        (entry.timestamp.getTime() - lastUserTime.getTime()) / 1000;
+      lastUserMs = entry.timestampMs;
+    } else if (entry.kind === "response" && lastUserMs !== null) {
+      const elapsed = (entry.timestampMs - lastUserMs) / 1000;
       if (elapsed > 0.1 && elapsed < 300) best = elapsed;
     }
   }
@@ -77,12 +78,14 @@ export class MetricsProvider {
   private readonly fold: TranscriptFold<MetricsState>;
 
   constructor(opts: {
+    readonly windows: TranscriptWindows;
     readonly clock: Pick<Timekeeper, "monotonic">;
     readonly logger?: DaemonLogger;
     readonly ledger: RefreshLedger;
   }) {
     const logger = opts.logger ?? quietLogger;
     this.fold = new TranscriptFold<MetricsState>(
+      opts.windows,
       EMPTY,
       step,
       opts.ledger.declare<RefreshTrigger>({

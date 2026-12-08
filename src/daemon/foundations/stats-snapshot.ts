@@ -1,7 +1,10 @@
 // The shapes of the daemon's stats reply: what each owner reports of itself,
 // as the stats client prints it.
 
-import type { TranscriptReads } from "../../utils/transcript-fs";
+import type {
+  TranscriptParses,
+  TranscriptReads,
+} from "../../utils/transcript-fs";
 
 import type { SourceRecord, SourceScope } from "../../utils/refresh-ledger";
 
@@ -149,6 +152,11 @@ export interface StatsSnapshot {
   // the longest of them — what bounds a fold's memory beyond its window
   // (brandon-unfiled-3248.bfnj).
   transcriptReads: TranscriptReads;
+  // [LAW:nothing-unseen] What the forward reads asked of the parse worker:
+  // windows asked for, those another read answered, those parsed and those
+  // that ended before a parse, the parses that failed, and reads waiting on
+  // a parse now.
+  transcriptParses: TranscriptParses;
   // Sessions the host's collector reads, and those whose retire is on its way
   // to the renderer: `sessions` climbing with no requests is a session the
   // sweep never retires.

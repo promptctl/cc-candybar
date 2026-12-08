@@ -8,6 +8,7 @@ import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/director
 // through is daemon-e2e's helpers, which take this in place of a socket path.
 
 import { systemRegion } from "../../src/utils/region";
+import { inProcessParser } from "../../src/utils/transcript-parser";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import { HOST } from "../../scripts/lib/host";
 import fs from "node:fs";
@@ -163,6 +164,7 @@ export function prepareDaemon(
       }),
       fetchPricing: repoPricing,
       renderer: inProcessRenderer(),
+      transcriptParser: () => inProcessParser(),
       bundle: bundleAt(path.join(paths.state, "checkout")),
       host: HOST,
       memoryLimitBytes: memoryLimitBytes(process.env),

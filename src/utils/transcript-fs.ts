@@ -12,6 +12,8 @@ import { SingleFlight } from "./single-flight";
 import { ABSENT, failed, ok, type Outcome } from "./outcome";
 import { debug } from "./logger";
 import { evictedPast, putNewest } from "./recency";
+import type { TranscriptParser } from "./transcript-parser";
+import type { ParsedLines } from "./transcript-window";
 
 // [LAW:single-enforcer] The one per-render freshness probe: a SYNC single-file
 // stat's stamp. Sync by design — the gate must resolve before deciding whether
@@ -144,10 +146,10 @@ export type AppendedLines = WholeLines & Disposable;
 // to find, and at most TRANSCRIPT_FS_CONCURRENCY are kept (4 MiB): a burst can
 // lend a few more — a woken waiter takes one before the reader it followed
 // has decoded — and those the collector takes back (brandon-unfiled-3248.bfnj).
-const windows: Buffer[] = [];
+const pool: Buffer[] = [];
 
 function giveBack(window: Buffer): void {
-  if (windows.length < TRANSCRIPT_FS_CONCURRENCY) windows.push(window);
+  if (pool.length < TRANSCRIPT_FS_CONCURRENCY) pool.push(window);
 }
 
 // [LAW:single-enforcer] The forward complement of readTail, through the SAME
@@ -187,7 +189,7 @@ export async function readAppended(
   until: number | undefined,
 ): Promise<Outcome<AppendedLines>> {
   return gate.run(async () => {
-    const window = windows.pop() ?? Buffer.allocUnsafe(FOLD_WINDOW_BYTES);
+    const window = pool.pop() ?? Buffer.allocUnsafe(FOLD_WINDOW_BYTES);
     const read = await readWholeLines(path, prior, until, window);
     if (read.kind !== "ok") {
       giveBack(window);
@@ -206,10 +208,6 @@ export async function readAppended(
   });
 }
 
-type ForwardText = Omit<WholeLines, "lines"> & {
-  readonly text: string;
-  readonly bytes: number;
-};
 interface TailText {
   readonly text: string;
   readonly fromStart: boolean;
@@ -220,20 +218,25 @@ interface Observed<T> {
   readonly bytes: number;
 }
 
+// The observations a pool keeps, each of a window's bytes or fewer: a bound
+// on memory, apart from the gate's bound on reads in flight.
+const OBSERVATIONS_KEPT = 8;
+
 // [LAW:no-shared-mutable-globals] The transcript filesystem owns these
-// short-lived immutable windows. Sessions keep their own projections.
+// short-lived immutable observations. Sessions keep their own projections.
 // Only a successful observation of the same regular file version and range
-// can join or hit. Each pool keeps eight windows of up to 512 KiB of input.
+// can join or hit. `stamp` is the version the caller reads: the file's as
+// a stat finds it, or one an earlier read saw that the caller reads up to.
 class Observations<T> {
   private readonly pending = new SingleFlight();
   private readonly recent = new Map<string, T>();
 
   async read(
     path: string,
+    stamp: string,
     range: string,
     read: () => Promise<Outcome<Observed<T>>>,
   ): Promise<Outcome<T>> {
-    const stamp = statStamp(path);
     if (stamp === "") return observedValue(await read());
     const key = `${stamp}|${range}`;
     const recent = this.recent.get(key);
@@ -250,7 +253,7 @@ class Observations<T> {
       ) {
         // [LAW:single-enforcer] The window used longest ago goes first.
         putNewest(this.recent, key, observed.value.value);
-        evictedPast(this.recent, TRANSCRIPT_FS_CONCURRENCY);
+        evictedPast(this.recent, OBSERVATIONS_KEPT);
       }
       return { observed, originalPath: path };
     });
@@ -269,34 +272,134 @@ function observedValue<T>(found: Outcome<Observed<T>>): Outcome<T> {
   return found.kind === "ok" ? ok(found.value.value) : found;
 }
 
-const forward = new Observations<ForwardText>();
 const tails = new Observations<TailText>();
 
-export function readAppendedText(
-  path: string,
-  prior: { offset: number; ino: number } | undefined,
-  until: number | undefined,
-): Promise<Outcome<ForwardText>> {
-  const range = JSON.stringify([prior?.offset, prior?.ino, until]);
-  return forward.read(path, range, async () => {
-    const read = await readAppended(path, prior, until);
-    if (read.kind !== "ok") return read;
-    using lent = read.value;
-    const { lines, [Symbol.dispose]: _dispose, ...info } = lent;
-    const bytes = lines.length;
-    return ok({
-      stamp: info.stamp,
-      bytes,
-      value: { ...info, bytes, text: lines.toString("utf8") },
-    });
-  });
+// The whole lines of one forward read, parsed: the read's stat and where it
+// began and ended (a read's `WholeLines` less its bytes), how many bytes it
+// took, and what those lines say.
+export type ParsedWindow = Omit<WholeLines, "lines"> & {
+  readonly bytes: number;
+} & ParsedLines;
+
+// [LAW:nothing-unseen] What the daemon's forward reads have cost since it
+// started: `reads` windows asked for, `shared` of them answered by another
+// read (one kept, or one in flight), and of the rest, those `parsed` and
+// those `unread` (absent, or failed to read before a parse); `parseFailed`
+// of the parses, and `waiting` reads on or in a parse now. daemon-stats
+// reports it as `transcriptParses`.
+export interface TranscriptParses {
+  readonly reads: number;
+  readonly shared: number;
+  readonly parsed: number;
+  readonly unread: number;
+  readonly parseFailed: number;
+  readonly waiting: number;
+}
+
+// Forward reads whose bytes wait on or sit in the parse worker. The bytes a
+// read copies out of its lent window are held until their parse answers, so
+// this bounds them, while one window parses and the next ones are read.
+const PARSES_IN_FLIGHT = 4;
+
+// [LAW:one-source-of-truth] The daemon's forward reads of transcripts, each
+// named by the file version it reads. A fold's first read reads the file as
+// a stat finds it; every later read reads up to the size of the version the
+// first one saw, so it is named by that version, however the file has grown
+// since. The folds of one session's transcript (its usage, context, metrics
+// and activity) start together, so they share their first read and from it
+// every later one. A window is parsed by the daemon's parser, off the host's
+// event loop in the daemon's process.
+export class TranscriptWindows {
+  private readonly observed = new Observations<ParsedWindow>();
+  private readonly parses = new Limiter(PARSES_IN_FLIGHT);
+  private readonly counts = {
+    reads: 0,
+    own: 0,
+    parsed: 0,
+    unread: 0,
+    parseFailed: 0,
+    waiting: 0,
+  };
+
+  constructor(private readonly parser: TranscriptParser) {}
+
+  stats(): TranscriptParses {
+    const { own, ...counts } = this.counts;
+    return { ...counts, shared: counts.reads - own };
+  }
+
+  // The whole lines from `from.offset` (the start when `from` is undefined)
+  // up to `end.size` (the end of the file when `end` is undefined), as
+  // readAppended reads them, parsed.
+  read(
+    path: string,
+    from: { offset: number; ino: number } | undefined,
+    end: { readonly size: number; readonly stamp: string } | undefined,
+  ): Promise<Outcome<ParsedWindow>> {
+    this.counts.reads++;
+    return this.observed.read(
+      path,
+      end?.stamp ?? statStamp(path),
+      JSON.stringify(from),
+      async () => {
+        const read = await this.parsed(path, from, end?.size);
+        if (read.kind !== "ok") return read;
+        const window = read.value;
+        // A read up to `end` is of the version `end` names, unless the file
+        // was replaced or truncated under it, when it read the file anew.
+        const stamp =
+          end === undefined || window.reset ? window.stamp : end.stamp;
+        return ok({ value: window, stamp, bytes: window.bytes });
+      },
+    );
+  }
+
+  private parsed(
+    path: string,
+    from: { offset: number; ino: number } | undefined,
+    until: number | undefined,
+  ): Promise<Outcome<ParsedWindow>> {
+    this.counts.own++;
+    this.counts.waiting++;
+    return this.parses
+      .run(async () => {
+        const read = await readAppended(path, from, until);
+        if (read.kind !== "ok") {
+          this.counts.unread++;
+          return read;
+        }
+        // The lent window goes back before the parse: the parser takes a copy
+        // it owns.
+        const { info, bytes } = copied(read.value);
+        const size = bytes.byteLength;
+        this.counts.parsed++;
+        const parsed = await this.parser.parse(bytes);
+        if (parsed.kind !== "ok") {
+          this.counts.parseFailed++;
+          return parsed;
+        }
+        return ok({ ...info, bytes: size, ...parsed.value });
+      })
+      .finally(() => {
+        this.counts.waiting--;
+      });
+  }
+}
+
+function copied(lent: AppendedLines): {
+  readonly info: Omit<WholeLines, "lines">;
+  readonly bytes: ArrayBuffer;
+} {
+  using loan = lent;
+  const { lines, [Symbol.dispose]: _dispose, ...info } = loan;
+  return { info, bytes: new Uint8Array(lines).buffer };
 }
 
 export function readTailText(
   path: string,
   maxBytes: number,
 ): Promise<Outcome<TailText>> {
-  return tails.read(path, String(maxBytes), async () => {
+  return tails.read(path, statStamp(path), String(maxBytes), async () => {
     const read = await readTail(path, maxBytes);
     if (read.kind !== "ok") return read;
     const { stamp, fromStart, buf } = read.value;

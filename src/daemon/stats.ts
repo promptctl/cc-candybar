@@ -17,7 +17,7 @@ import {
   type SourceSnapshots,
   type StatsSnapshot,
 } from "./foundations/stats-snapshot.js";
-import type { TranscriptReads } from "../utils/transcript-fs";
+import type { TranscriptParses, TranscriptReads } from "../utils/transcript-fs";
 import type { RenderSighting } from "./foundations/sightings";
 import type { Verdict } from "./stated-troubles";
 import type { LaunchCategory } from "../proc/launcher";
@@ -261,6 +261,7 @@ export class RuntimeStats {
     fileEvents: FileEventsStats;
     sourceRuns: SourceRunsStats;
     transcriptReads: TranscriptReads;
+    transcriptParses: TranscriptParses;
     collector: StatsSnapshot["collector"];
     runs: RunStats;
     frameFeeds: FeedStats;
@@ -309,6 +310,7 @@ export class RuntimeStats {
       fileEvents: extras.fileEvents,
       sourceRuns: extras.sourceRuns,
       transcriptReads: extras.transcriptReads,
+      transcriptParses: extras.transcriptParses,
       collector: extras.collector,
       runs: extras.runs,
       frameFeeds: extras.frameFeeds,

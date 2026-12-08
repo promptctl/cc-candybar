@@ -14,11 +14,10 @@ import {
   findAgentTranscripts,
   foldAppended,
   longLineLog,
-  turnOpenAfter,
   unlessGone,
   type Folded,
-  type ParsedEntry,
 } from "../../utils/claude";
+import { turnOpenAfter, type ParsedEntry } from "../../utils/transcript-line";
 // [LAW:single-enforcer] The once-per-day seed's directory walk shares the same
 // in-flight-I/O budget (gn4.2) as every other transcript scan.
 import {
@@ -26,6 +25,7 @@ import {
   stat as gatedStat,
   statStamp,
   transcriptVersion,
+  type TranscriptWindows,
 } from "../../utils/transcript-fs";
 import { SingleFlight } from "../../utils/single-flight";
 import { parseSessionId, type SessionId } from "../foundations/session-id";
@@ -301,7 +301,7 @@ async function foldFile(
     breakdown.output += u.output_tokens || 0;
     breakdown.cacheCreation += u.cache_creation_input_tokens || 0;
     breakdown.cacheRead += u.cache_read_input_tokens || 0;
-    const key = calendar.dayKey(new Date(entry.timestamp));
+    const key = calendar.dayKey(new Date(entry.timestampMs));
     if (key < keep) continue;
     // [LAW:one-source-of-truth] Day cost uses the PRICED value, same as session
     // cost — the old path mutated entry.costUSD to the priced cost before
@@ -516,10 +516,13 @@ export class SessionUsageStore {
     Timekeeper,
     "now" | "monotonic" | "after" | "every" | "detach"
   >;
+  private readonly windows: TranscriptWindows;
 
   constructor(opts: {
     timeZone: string;
     host: Host;
+    // The daemon's forward reads, shared with the session's other folds.
+    windows: TranscriptWindows;
     // What an entry without a cost is priced by.
     prices: Prices;
     // [LAW:effects-at-boundaries] The daemon's clock: the sweep and the scans'
@@ -536,6 +539,7 @@ export class SessionUsageStore {
   }) {
     this.calendar = calendarIn(opts.timeZone);
     this.host = opts.host;
+    this.windows = opts.windows;
     this.prices = opts.prices;
     this.clock = opts.clock;
     this.log = opts.logger ?? quietLogger;
@@ -944,19 +948,6 @@ export class SessionUsageStore {
     transcriptPath: string,
     prior: SessionRecord | undefined,
   ): Promise<Outcome<Refolded>> {
-    // File set for this fold: the main transcript plus the session's current
-    // agent sidechains. Files no longer in the set (a removed sidechain) drop
-    // out of `newFiles`, so a rewritten/renamed file cannot linger in the merge.
-    // Pass the prior file set so already-verified agent sidechains skip their
-    // first-line re-read — per-render agent discovery is O(new sidechains).
-    const found = await findAgentTranscripts(
-      sessionId,
-      dirname(transcriptPath),
-      prior === undefined ? undefined : new Set(prior.files.keys()),
-    );
-    if (found.kind === "failed") return found;
-    const agents = found.value;
-    for (const line of longLineLog(agents.longLines)) this.log("info", line);
     // [LAW:effects-at-boundaries] A refold shares one table across its files
     // and windows, and asks only if a usage entry needs a calculated cost.
     let table: Promise<PriceTable> | undefined;
@@ -964,6 +955,36 @@ export class SessionUsageStore {
     const keep = this.calendar.dayKey(
       new Date(this.calendar.previousMidnight(this.clock.now())),
     );
+    const foldOf = (filePath: string) =>
+      foldAppended(
+        this.windows,
+        filePath,
+        prior?.files.get(filePath),
+        EMPTY_FILE_FOLD,
+        (state, entries) =>
+          foldFile(state, entries, prices, keep, this.calendar),
+      );
+    // File set for this fold: the main transcript plus the session's current
+    // agent sidechains. Files no longer in the set (a removed sidechain) drop
+    // out of `newFiles`, so a rewritten/renamed file cannot linger in the merge.
+    // Pass the prior file set so already-verified agent sidechains skip their
+    // first-line re-read — per-render agent discovery is O(new sidechains).
+    // [LAW:dataflow-not-control-flow] The main transcript's fold needs
+    // nothing from the listing, so the two run at once, and the main fold
+    // starts with the session's other folds, sharing their windows' reads and
+    // parses. Every file is then taken in one order, the main one first.
+    const [main, found] = await Promise.all([
+      foldOf(transcriptPath),
+      findAgentTranscripts(
+        this.windows,
+        sessionId,
+        dirname(transcriptPath),
+        prior === undefined ? undefined : new Set(prior.files.keys()),
+      ),
+    ]);
+    if (found.kind === "failed") return found;
+    const agents = found.value;
+    for (const line of longLineLog(agents.longLines)) this.log("info", line);
     const newFiles = new Map<string, Folded<FileFold>>();
     let mainStamp = "";
     // [LAW:no-ambient-temporal-coupling] What each file is when it reads
@@ -972,17 +993,19 @@ export class SessionUsageStore {
     // re-attempts rather than caching an empty read. A sidechain gone is out
     // of the session whether it went before the listing or after it.
     const files = [
-      { path: transcriptPath, keptIfAbsent: prior?.files.get(transcriptPath) },
-      ...agents.paths.map((path) => ({ path, keptIfAbsent: undefined })),
+      {
+        path: transcriptPath,
+        keptIfAbsent: prior?.files.get(transcriptPath),
+        folded: () => Promise.resolve(main),
+      },
+      ...agents.paths.map((path) => ({
+        path,
+        keptIfAbsent: undefined,
+        folded: () => foldOf(path),
+      })),
     ];
-    for (const { path: filePath, keptIfAbsent } of files) {
-      const read = await foldAppended(
-        filePath,
-        prior?.files.get(filePath),
-        EMPTY_FILE_FOLD,
-        (state, entries) =>
-          foldFile(state, entries, prices, keep, this.calendar),
-      );
+    for (const { path: filePath, keptIfAbsent, folded: folding } of files) {
+      const read = await folding();
       if (read.kind === "failed") return read;
       if (read.kind === "absent") {
         if (keptIfAbsent) newFiles.set(filePath, keptIfAbsent);

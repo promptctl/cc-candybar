@@ -42,6 +42,7 @@ import {
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { mainChain } from "../helpers/transcript-records";
+import { transcriptWindows } from "../helpers/transcript-windows";
 
 const SID = sessionIdOf("hook-split");
 const AT = instantOf(new Date(1_700_000_000_000));
@@ -117,7 +118,7 @@ afterEach(() => {
 function inputsOf(hook: Pick<ViewFacts, "hookData" | "sections">) {
   const owners = absentOwners(TEST_ENVIRONMENT);
   const { ledger } = owners;
-  const usageStore = new SessionUsageStore({
+  const usageStore = new SessionUsageStore({ windows: transcriptWindows(),
     ledger,
     timeZone: SAMPLE_REGION.timeZone,
     prices: settledPrices,
@@ -129,8 +130,8 @@ function inputsOf(hook: Pick<ViewFacts, "hookData" | "sections">) {
   const deps = withTranscriptLanes({
     ...owners,
     usageStore,
-    contextProvider: new ContextProvider({ ledger, clock: systemTimekeeper }),
-    metricsProvider: new MetricsProvider({ ledger, clock: systemTimekeeper }),
+    contextProvider: new ContextProvider({ windows: transcriptWindows(), ledger, clock: systemTimekeeper }),
+    metricsProvider: new MetricsProvider({ windows: transcriptWindows(), ledger, clock: systemTimekeeper }),
     log: () => {},
   } satisfies FixtureOwners);
   return { ...hook, deps, cwd: "/tmp", hints: {} } satisfies PayloadInputs;

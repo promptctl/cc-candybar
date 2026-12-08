@@ -56,6 +56,9 @@ const ZONE_ROWS = {
   "src/index.ts": "root",
   // The renderer process's composition root, the counterpart of the daemon's.
   "src/renderer-process.ts": "renderer-process",
+  // The parse worker's entry: a thread of the daemon that loads the line
+  // parse and nothing of the host.
+  "src/transcript-parse-worker.ts": "parse-worker",
   "test/": "test",
   // The nightly audits run under Jest, over the suite's helpers.
   "audits/": "test",
@@ -73,13 +76,22 @@ const ZONE_ROWS = {
 const rendererDependencies = ["renderer", "start", "shared"];
 // Every zone of the app in src, which its root and everything outside src may
 // import.
-const APP = ["renderer", "start", "shared", "rest", "root", "renderer-process"];
+const APP = [
+  "renderer",
+  "start",
+  "shared",
+  "rest",
+  "root",
+  "renderer-process",
+  "parse-worker",
+];
 export const ZONE_IMPORTS = {
   renderer: rendererDependencies,
   start: rendererDependencies,
   shared: ["shared"],
   rest: ["rest", "start", "shared"],
   "renderer-process": rendererDependencies,
+  "parse-worker": ["shared"],
   root: APP,
   lib: [...APP, "lib"],
   tools: [...APP, "lib", "tools"],

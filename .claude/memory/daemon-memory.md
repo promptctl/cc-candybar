@@ -6,6 +6,8 @@ The memory backstop judges each process on what the OS charges it alone: the hos
 
 On macOS the footprint comes from a subprocess. It is read asynchronously once a minute, and each reading is scheduled only after the previous one answers. When a reading fails, RSS stands in, minus the gap between RSS and the footprint at the last good reading. That gap holds steady from minute to minute, and judging a failed reading on raw RSS kills healthy daemons too. The gap is each process's own, and a reading that measures no new one carries the last. A process whose footprint has never been read beside an RSS of its own has none and is judged on RSS.
 
+The transcript parse worker is a thread of the host, so its heap is the host's charge. Unlike the process's heap cap, which sits over the limit, the worker's old generation is capped under it, because a worker that runs out ends alone and its parses fail loudly, while one allowed past the limit would take the daemon with it. The cap has a floor: an isolate capped below what its own startup allocates aborts the whole process, with no log line. The worker loads the line parse and nothing else, because a worker that ran the whole bundle would load the renderer too.
+
 The env override for the limit keeps "RSS" in its name. It's a published contract, so don't rename it.
 
 ## A breach leaves a post-mortem of each kind

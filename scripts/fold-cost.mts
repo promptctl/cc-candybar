@@ -8,11 +8,17 @@
 // millisecond. The fold's step only counts entries, so what is measured is the
 // read itself.
 import { foldAppended } from "../src/utils/claude.js";
-import { transcriptReads } from "../src/utils/transcript-fs.js";
+import {
+  TranscriptWindows,
+  transcriptReads,
+} from "../src/utils/transcript-fs.js";
+import { inProcessParser } from "../src/utils/transcript-parser.js";
 
 const [file, n = "1"] = process.argv.slice(2);
 if (file === undefined) {
-  console.error("usage: tsx --expose-gc scripts/fold-cost.mts <transcript.jsonl> [concurrency]");
+  console.error(
+    "usage: tsx --expose-gc scripts/fold-cost.mts <transcript.jsonl> [concurrency]",
+  );
   process.exit(2);
 }
 const concurrency = Number(n);
@@ -29,9 +35,17 @@ const sampler = setInterval(() => {
   peak.ext = Math.max(peak.ext, m.external);
 }, 1);
 
+// One set of forward reads for every fold, as the daemon has.
+const windows = new TranscriptWindows(inProcessParser());
 const folds = await Promise.all(
   Array.from({ length: concurrency }, () =>
-    foldAppended(file, undefined, 0, (count, entries) => count + entries.length),
+    foldAppended(
+      windows,
+      file,
+      undefined,
+      0,
+      (count, entries) => count + entries.length,
+    ),
   ),
 );
 clearInterval(sampler);
@@ -39,7 +53,9 @@ const after = process.memoryUsage();
 
 const first = folds[0]!;
 if (first.kind !== "ok") {
-  console.error(`fold ${first.kind}${first.kind === "failed" ? `: ${first.reason}` : ""}`);
+  console.error(
+    `fold ${first.kind}${first.kind === "failed" ? `: ${first.reason}` : ""}`,
+  );
   process.exit(1);
 }
 const { folded } = first.value;

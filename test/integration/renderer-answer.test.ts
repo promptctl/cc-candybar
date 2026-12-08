@@ -120,6 +120,7 @@ import {
 } from "../helpers/renderers";
 import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
 import { mainChain } from "../helpers/transcript-records";
+import { transcriptWindows } from "../helpers/transcript-windows";
 
 let dir: string;
 let cleanups: Array<() => void>;
@@ -861,7 +862,7 @@ describe("a statusline request", () => {
         mainChain.user({ at, content: "go", isMeta: true }),
         mainChain.user({ at, content: "go", origin: { kind: "task-notification" } }),
       ].join(""));
-      const provider = new MetricsProvider({ ledger: t.rig.providers.ledger, clock: systemTimekeeper });
+      const provider = new MetricsProvider({ windows: transcriptWindows(), ledger: t.rig.providers.ledger, clock: systemTimekeeper });
       const fold = await provider.refresh(SESSION, transcript, "change");
       t.rig.providers.metricsProvider = fakeMetrics(() => fold);
       await t.rig.providers.metricsProvider.refresh(SESSION, transcript);

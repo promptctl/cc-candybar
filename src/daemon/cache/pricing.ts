@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import type { ParsedEntry } from "../../utils/claude.js";
+import type { ParsedEntry } from "../../utils/transcript-line.js";
 import { publishByRenameAsync } from "../../utils/atomic-write";
 import type { DaemonLogger } from "../../utils/logger";
 import { valueOf } from "../../utils/logfmt";

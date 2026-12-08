@@ -1,14 +1,12 @@
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import {
-  findAgentTranscripts,
-  lineOf,
-  longLineLog,
-  type MessageKind,
-} from "../../src/utils/claude";
+import { findAgentTranscripts, longLineLog } from "../../src/utils/claude";
+import type { MessageKind } from "../../src/utils/transcript-activity";
+import { lineOf } from "../../src/utils/transcript-line";
 import { FOLD_WINDOW_BYTES } from "../../src/utils/transcript-fs";
 import { mainChain, type UserRecord } from "../helpers/transcript-records";
+import { transcriptWindows } from "../helpers/transcript-windows";
 
 describe("findAgentTranscripts", () => {
   let tempDir: string;
@@ -29,7 +27,7 @@ describe("findAgentTranscripts", () => {
 
   // The listing, which these cases expect to succeed.
   async function listed(sessionId: string, dir: string) {
-    const found = await findAgentTranscripts(sessionId, dir);
+    const found = await findAgentTranscripts(transcriptWindows(), sessionId, dir);
     if (found.kind !== "ok") throw new Error(`listing failed: ${found.reason}`);
     return found.value;
   }
@@ -152,7 +150,7 @@ describe("findAgentTranscripts", () => {
     mkdirSync(join(tempDir, sessionId));
     writeFileSync(join(tempDir, sessionId, "subagents"), "");
 
-    const found = await findAgentTranscripts(sessionId, tempDir);
+    const found = await findAgentTranscripts(transcriptWindows(), sessionId, tempDir);
 
     expect(found).toEqual({
       kind: "failed",
@@ -166,7 +164,7 @@ describe("findAgentTranscripts", () => {
     const subagentsDir = makeSubagentsDir(sessionId);
     mkdirSync(join(subagentsDir, "agent-dir.jsonl"));
 
-    const found = await findAgentTranscripts(sessionId, tempDir);
+    const found = await findAgentTranscripts(transcriptWindows(), sessionId, tempDir);
 
     expect(found).toEqual({
       kind: "failed",

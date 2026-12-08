@@ -2,15 +2,16 @@ import { existsSync } from "node:fs";
 // [LAW:single-enforcer] readdir and the forward read come from the gated
 // transcript-fs owner, not node:fs/promises — the in-flight-I/O bound lives at
 // one seam.
-import { readAppendedText, readdir, type WholeLines } from "./transcript-fs";
+import {
+  readdir,
+  type TranscriptWindows,
+  type WholeLines,
+} from "./transcript-fs";
 import { join } from "node:path";
 import { failed, ok, type Failed, type Ok, type Outcome } from "./outcome";
 import type { DroppedLines, UnownedSidechain } from "./transcript-loss";
-import {
-  entryActivity,
-  turnText,
-  type EntryActivity,
-} from "./transcript-activity";
+import type { ParsedEntry } from "./transcript-line";
+import { droppedThrough, type FirstLine } from "./transcript-window";
 
 export interface ClaudeHookData {
   // Claude Code names the hook; nothing here reads it.
@@ -181,6 +182,7 @@ export interface AgentTranscripts {
 }
 
 export async function findAgentTranscripts(
+  windows: TranscriptWindows,
   sessionId: string,
   projectPath: string,
   // [LAW:one-source-of-truth] Agent-file session identity is IMMUTABLE — a file
@@ -218,15 +220,16 @@ export async function findAgentTranscripts(
       paths.push(filePath);
       continue;
     }
-    // The first line only: one forward read from the file start (a file with
-    // no complete line yet is read again next time).
-    const read = await readAppendedText(filePath, undefined, undefined);
+    // The first line only: the forward read from the file start, which the
+    // sidechain's fold then folds from the same parse (a file with no
+    // complete line yet is read again next time).
+    const read = await windows.read(filePath, undefined, undefined);
     // [LAW:no-silent-failure] A sidechain gone since the listing is one the
     // listing would not have named; one that cannot be read fails the fold.
     if (read.kind === "absent") continue;
     if (read.kind === "failed") return read;
     longLines = longLinesWith(longLines, filePath, read.value);
-    const owner = sidechainOwnerOf(read.value.text, sessionId);
+    const owner = sidechainOwnerOf(read.value.firstLine, sessionId);
     switch (owner.kind) {
       case "this-session":
         paths.push(filePath);
@@ -257,341 +260,23 @@ type SidechainOwner =
   | { readonly kind: "unwritten" }
   | { readonly kind: "unknown"; readonly reason: string };
 
-// [LAW:parse-dont-validate] `text` is whole lines from the file's start.
-function sidechainOwnerOf(text: string, sessionId: string): SidechainOwner {
-  const end = text.indexOf("\n");
-  if (end < 0) return { kind: "unwritten" };
-  const line = jsonLine(text.slice(0, end));
-  switch (line.kind) {
+// [LAW:parse-dont-validate] `head` is the first line of a window read from the
+// file's start.
+function sidechainOwnerOf(head: FirstLine, sessionId: string): SidechainOwner {
+  switch (head.kind) {
+    case "none":
+      return { kind: "unwritten" };
     case "blank":
       return { kind: "unknown", reason: "is blank" };
     case "unparsed":
-      return { kind: "unknown", reason: line.reason };
-    case "object": {
-      const owner = line.value.sessionId;
-      if (typeof owner !== "string")
+      return { kind: "unknown", reason: head.reason };
+    case "object":
+      if (head.sessionId === null)
         return { kind: "unknown", reason: "names no session" };
-      return owner === sessionId
+      return head.sessionId === sessionId
         ? { kind: "this-session" }
         : { kind: "another-session" };
-    }
   }
-}
-
-interface UsageCounts {
-  input_tokens?: number;
-  output_tokens?: number;
-  cache_creation_input_tokens?: number;
-  cache_read_input_tokens?: number;
-}
-
-// [LAW:types-are-the-program] The records that are the conversation's
-// messages, the only records a fold reads.
-type MessageType = "user" | "assistant";
-
-export interface ParsedEntry {
-  timestamp: Date;
-  // [LAW:one-source-of-truth] The pruned projection carries every scalar any
-  // consumer reads, and nothing else: holding a line's parsed JSON (its
-  // content arrays hold whole responses) costs hundreds of MB of heap churn
-  // per re-parse. `kind` is the one classification the folds read.
-  kind: MessageKind;
-  message: {
-    id?: string;
-    usage?: UsageCounts;
-    model?: string;
-    // Why an assistant message stopped: `tool_use` while its turn goes on.
-    stopReason?: string;
-  };
-  costUSD?: number;
-  isSidechain?: boolean;
-  // [LAW:one-source-of-truth] What this entry says Claude is DOING, projected
-  // here rather than by a second scanner (src/utils/transcript-activity.ts).
-  // Same discipline as `kind`: bounded scalars out of `message.content[]`,
-  // never the array. Undefined for every entry that contributes no activity,
-  // which is most of them.
-  activity?: EntryActivity;
-  // The API request a response answered; with the message's id, it names the
-  // response whose blocks Claude Code writes as a run of entries.
-  requestId?: string;
-}
-
-// What a message is, read from the marks Claude Code writes. An assistant
-// message is Claude's `response`. A user message is one of five:
-// - `prompt`: input Claude answers, a person's or an SDK caller's — the input
-//   Claude Code's own `turnPosition.promptIndex` counts.
-// - `turn`: Claude Code opening another turn of the same prompt (an `origin`
-//   other than human: a task notification, an auto-continuation).
-// - `interrupt`: the marker Claude Code leaves when a person stops a turn.
-// - `tool-result`: a tool's answer echoed back.
-// - `claude-code`: what passes between the person and Claude Code without
-//   reaching Claude as input — what Claude Code writes on its own (`isMeta`: a
-//   skill's expanded body, a command caveat; a compaction summary; a command's
-//   output) and what a person addresses to Claude Code itself (a built-in
-//   command such as `/clear` or `/model`, a `!` shell command).
-export type MessageKind =
-  | "response"
-  | "prompt"
-  | "turn"
-  | "interrupt"
-  | "tool-result"
-  | "claude-code";
-
-// [LAW:one-source-of-truth] Classified once, at the parse site, from the
-// record's type and the marks Claude Code writes — the message count, the
-// response clock, the turn and the activity fold all read the one value.
-function messageKindOf(
-  type: MessageType,
-  parsed: Record<string, unknown>,
-  msg: Record<string, unknown>,
-): MessageKind {
-  if (type === "assistant") return "response";
-  if (firstBlockType(msg) === "tool_result") return "tool-result";
-  const origin =
-    typeof parsed.origin === "object" && parsed.origin !== null
-      ? (parsed.origin as { kind?: unknown }).kind
-      : undefined;
-  if (origin !== undefined && origin !== "human") return "turn";
-  // Claude Code marks the rest only by the fixed text it writes. A skill
-  // command, which Claude answers, leads with `<command-message>`; a built-in
-  // command leads with `<command-name>`.
-  const text = turnText(msg.content).trimStart();
-  if (text.startsWith("[Request interrupted by user")) return "interrupt";
-  return parsed.isMeta === true ||
-    parsed.isCompactSummary === true ||
-    CLAUDE_CODE_TEXT.test(text)
-    ? "claude-code"
-    : "prompt";
-}
-
-// The stop reasons that leave Claude working on its turn: a tool call, and the
-// server pausing a long turn. A block of a response still streaming states
-// none. Any other reason ends the turn, one the API adds later included, so
-// an unknown stop ends a rate rather than holding it.
-const TURN_GOES_ON: ReadonlySet<string | undefined> = new Set([
-  undefined,
-  "tool_use",
-  "pause_turn",
-]);
-
-// [LAW:one-source-of-truth] Whether the session's turn is open after `entry`:
-// input Claude answers opens one, an interrupt or a final response ends it,
-// and everything else (a tool's answer, what Claude Code writes on its own, a
-// subagent's sidechain) leaves it as it was.
-export function turnOpenAfter(open: boolean, entry: ParsedEntry): boolean {
-  if (entry.isSidechain) return open;
-  switch (entry.kind) {
-    case "prompt":
-    case "turn":
-      return true;
-    case "interrupt":
-      return false;
-    case "tool-result":
-    case "claude-code":
-      return open;
-    case "response":
-      return TURN_GOES_ON.has(entry.message.stopReason);
-  }
-}
-
-const CLAUDE_CODE_TEXT =
-  /^<(?:command-name|local-command-std(?:out|err)|bash-(?:input|stdout|stderr))>/;
-
-// The first content block's `type`; the array (full LLM text) is never
-// retained. Text content (a bare string) has no block type.
-function firstBlockType(msg: Record<string, unknown> | undefined): unknown {
-  const content = msg?.content;
-  return Array.isArray(content) && typeof content[0] === "object" && content[0]
-    ? (content[0] as { type?: unknown }).type
-    : undefined;
-}
-
-// [LAW:types-are-the-program] What one line gives a fold: its entry, for a
-// user or assistant message; nothing, for a blank line or any other record
-// (Claude Code's own: a title, a mode, an attachment, a copy of an API
-// request, whose message repeats the conversation's), since a fold reads only
-// the conversation; or a line the folds drop, and why (`reason` says what the
-// line is: "is not JSON (…)").
-export type LineRead =
-  | { readonly kind: "entry"; readonly entry: ParsedEntry }
-  | { readonly kind: "none" }
-  | { readonly kind: "dropped"; readonly reason: string };
-
-const NO_ENTRY: LineRead = { kind: "none" };
-const dropped = (reason: string): LineRead => ({ kind: "dropped", reason });
-
-// The token counts the folds read off a message's usage.
-const USAGE_COUNTS = [
-  "input_tokens",
-  "output_tokens",
-  "cache_creation_input_tokens",
-  "cache_read_input_tokens",
-] as const;
-
-// [LAW:parse-dont-validate] A message's usage as the folds read it: none,
-// when it writes no count (no usage, a null one, or one with none of the
-// counts), since a fold counts a response only for the tokens it gives; its
-// counts; or malformed, when a count it gives is not a number.
-type Usage =
-  | { readonly kind: "none" }
-  | { readonly kind: "counts"; readonly counts: UsageCounts }
-  | { readonly kind: "malformed" };
-
-const NO_USAGE: Usage = { kind: "none" };
-
-function usageOf(usage: unknown): Usage {
-  if (usage === undefined || usage === null) return NO_USAGE;
-  if (typeof usage !== "object" || Array.isArray(usage))
-    return { kind: "malformed" };
-  const given = usage as Record<string, unknown>;
-  const counts: UsageCounts = {};
-  for (const key of USAGE_COUNTS) {
-    const count = given[key];
-    if (count === undefined || count === null) continue;
-    if (typeof count !== "number" || !Number.isFinite(count))
-      return { kind: "malformed" };
-    counts[key] = count;
-  }
-  return Object.keys(counts).length === 0
-    ? NO_USAGE
-    : { kind: "counts", counts };
-}
-
-// [LAW:parse-dont-validate] The one parse of a line's object into the entry
-// the folds read, keeping only the fields they use: the full object (whose
-// message.content arrays hold complete LLM response text) is dropped straight
-// away, so the GC reclaims it instead of pinning it via raw. A line whose
-// usage or timestamp the folds cannot read is dropped, never an entry the
-// folds count wrongly or silently skip.
-// [LAW:one-source-of-truth] All callers go through here; no second parse path.
-function entryOf(parsed: Record<string, unknown>): LineRead {
-  // Claude Code writes a `type` on every record, so a record without one is
-  // not one the folds can place.
-  const type = parsed.type;
-  if (typeof type !== "string") return dropped("names no record type");
-  if (type !== "user" && type !== "assistant") return NO_ENTRY;
-  const message = parsed.message;
-  if (typeof message !== "object" || message === null || Array.isArray(message))
-    return dropped("has no message");
-  const msg = message as Record<string, unknown>;
-  const read = usageOf(msg.usage);
-  if (read.kind === "malformed")
-    return dropped("has usage whose counts are not numbers");
-  const usage = read.kind === "counts" ? read.counts : undefined;
-  // A JSON writer spells an absent field as null as readily as by leaving it
-  // out, so either is no timestamp.
-  if (parsed.timestamp === undefined || parsed.timestamp === null)
-    return dropped("is a message with no timestamp");
-  const timestamp =
-    typeof parsed.timestamp === "string"
-      ? new Date(parsed.timestamp)
-      : undefined;
-  if (timestamp === undefined || Number.isNaN(timestamp.getTime()))
-    return dropped("has a timestamp that is not a date");
-  const kind = messageKindOf(type, parsed, msg);
-  const id = typeof msg.id === "string" ? msg.id : undefined;
-  const model = typeof msg.model === "string" ? msg.model : undefined;
-  return {
-    kind: "entry",
-    entry: {
-      timestamp,
-      kind,
-      message: {
-        id,
-        model,
-        usage,
-        stopReason:
-          typeof msg.stop_reason === "string" ? msg.stop_reason : undefined,
-      },
-      costUSD: typeof parsed.costUSD === "number" ? parsed.costUSD : undefined,
-      isSidechain: parsed.isSidechain === true,
-      activity: entryActivity(msg, kind),
-      requestId:
-        typeof parsed.requestId === "string" ? parsed.requestId : undefined,
-    },
-  };
-}
-
-// [LAW:one-source-of-truth] The one JSON reading of a transcript line: blank
-// lines are none, and a line that is not a JSON object is `unparsed`.
-// Per line, so no reader holds more than one line's full object at once —
-// the entry parse drops it straight away. `reason` says what the line is.
-// [LAW:effects-at-boundaries] Pure: a reader that wants the reason logs it.
-export type JsonLine =
-  | { readonly kind: "blank" }
-  | { readonly kind: "object"; readonly value: Record<string, unknown> }
-  | { readonly kind: "unparsed"; readonly reason: string };
-
-export function jsonLine(line: string): JsonLine {
-  const trimmed = line.trim();
-  if (!trimmed) return { kind: "blank" };
-  try {
-    const value: unknown = JSON.parse(trimmed);
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? { kind: "object", value: value as Record<string, unknown> }
-      : { kind: "unparsed", reason: "is not a JSON object" };
-  } catch (parseError) {
-    return {
-      kind: "unparsed",
-      reason: `is not JSON (${parseError instanceof Error ? parseError.message : String(parseError)})`,
-    };
-  }
-}
-
-// [LAW:one-source-of-truth] The one reading of a transcript line: every fold
-// and the cache timer's tail scan read a line through here. A projection
-// that throws is a defect of the daemon's own, not of the line, so it goes
-// up as the fold's fault rather than counting as a line dropped.
-export function lineOf(line: string): LineRead {
-  const read = jsonLine(line);
-  switch (read.kind) {
-    case "blank":
-      return NO_ENTRY;
-    case "unparsed":
-      return dropped(read.reason);
-    case "object":
-      return entryOf(read.value);
-  }
-}
-
-// What a window's lines gave a fold: their entries, how many lines the
-// window held, and the fold's dropped lines with the window's own counted in.
-interface WindowLines {
-  readonly entries: readonly ParsedEntry[];
-  readonly lines: number;
-  readonly dropped: DroppedLines | null;
-}
-
-// [LAW:one-source-of-truth] The one line→entry loop over text in hand: every
-// window foldAppended reads goes through here. `text` is whole lines, the
-// first of them line `after + 1` of its file; `dropped` is what the fold had
-// dropped before them.
-function parseJsonlLines(
-  text: string,
-  after: number,
-  dropped: DroppedLines | null,
-): WindowLines {
-  const entries: ParsedEntry[] = [];
-  // Whole lines end in a newline, so the last piece is the empty rest.
-  const lines = text.split("\n");
-  let lost = dropped;
-  for (const [index, line] of lines.entries()) {
-    const read = lineOf(line);
-    switch (read.kind) {
-      case "entry":
-        entries.push(read.entry);
-        break;
-      case "dropped":
-        lost =
-          lost === null
-            ? { lines: 1, firstLine: after + index + 1, reason: read.reason }
-            : { ...lost, lines: lost.lines + 1 };
-        break;
-      case "none":
-        break;
-    }
-  }
-  return { entries, lines: lines.length - 1, dropped: lost };
 }
 
 // A byte cursor into an append-only transcript: the offset consumed through the
@@ -651,8 +336,9 @@ export interface Folded<S> {
 // appended to an append-only transcript since `prior` into `prior.value` (into
 // `empty` when there is no prior), one window at a time: each window's
 // entries are folded by `step` and dropped before the next is read, so a fold
-// holds one window, never the file (brandon-unfiled-3248.bfnj). A cold fold
-// is the same path from offset 0; a warm one costs O(bytes appended).
+// holds one window, never the file. A cold fold is the same path from offset
+// 0; a warm one costs O(bytes appended). The folds of one file that start
+// together share every window's read and parse (`windows`).
 //
 // The fold ends at the size the first window's stat saw — every later read
 // is capped there — so a file growing faster than it is read cannot hold it
@@ -663,6 +349,7 @@ export interface Folded<S> {
 // fold over from `empty`, capped at its own stat. Absent and failed pass
 // straight through.
 export async function foldAppended<S>(
+  windows: TranscriptWindows,
   filePath: string,
   prior: Folded<S> | undefined,
   empty: S,
@@ -672,15 +359,17 @@ export async function foldAppended<S>(
   let folded = prior;
   let end: { size: number; stamp: string } | undefined;
   for (;;) {
-    const read = await readAppendedText(
+    const read = await windows.read(
       filePath,
       folded === undefined
         ? undefined
         : { offset: folded.cursor.offset, ino: folded.cursor.ino },
-      end?.size,
+      end,
     );
     if (read.kind !== "ok") return read;
-    const window = read.value;
+    // Destructured, so the fold does not hold the entries across the next
+    // window's I/O.
+    const { entries, ...window } = read.value;
     // [LAW:one-source-of-truth] What this window folds onto: the fold so far,
     // or — on a first read, or a reset, which discards the fold whole in one
     // step — the file's start, as a first read folds it. The long lines read
@@ -697,22 +386,15 @@ export async function foldAppended<S>(
     if (end === undefined || window.reset) {
       end = { size: window.size, stamp: window.stamp };
     }
-    // Destructured, so the fold does not hold the entries across the next
-    // window's I/O.
-    const { entries, lines, dropped } = parseJsonlLines(
-      window.text,
-      from.line,
-      from.dropped,
-    );
     folded = {
       cursor: {
         offset: window.start + window.bytes,
-        line: from.line + lines,
+        line: from.line + window.lines,
         stamp: end.stamp,
         ino: window.ino,
       },
       value: await step(from.value, entries),
-      dropped,
+      dropped: droppedThrough(from.dropped, from.line, window.dropped),
     };
     if (window.atEnd) return ok({ folded, longLines });
   }

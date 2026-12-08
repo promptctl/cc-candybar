@@ -275,6 +275,14 @@ export const STATS_SHAPE: Shape<StatsSnapshot> = object<StatsSnapshot>({
     longLines: number,
     largestLine: number,
   }),
+  transcriptParses: object({
+    reads: number,
+    shared: number,
+    parsed: number,
+    unread: number,
+    parseFailed: number,
+    waiting: number,
+  }),
   collector: object({ sessions: number, retiring: number }),
   runs: object({
     started: number,

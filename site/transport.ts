@@ -7,6 +7,7 @@
 // reads a real one, and the scenario (scenario.ts) moves that machine.
 
 import { systemRegion } from "../src/utils/region.js";
+import { inProcessParser } from "../src/utils/transcript-parser";
 import { inProcessRenderer } from "../src/in-process-renderer";
 import { plainEnvironment } from "../src/daemon/foundations/session-env";
 import { VERB_COPY } from "../src/click/wire";
@@ -118,6 +119,7 @@ const pageDaemon = createDaemon({
   region: systemRegion(),
   ...adapters,
   renderer: inProcessRenderer(),
+  transcriptParser: () => inProcessParser(),
   paths,
   host: HOST,
   bundle: {

@@ -253,6 +253,14 @@ export function formatStats(s: StatsSnapshot): string {
   lines.push(`  long lines    ${s.transcriptReads.longLines}`);
   lines.push(`  largest line  ${fmtBytes(s.transcriptReads.largestLine)}`);
   lines.push(``);
+  lines.push(`transcriptParses`);
+  lines.push(`  reads         ${s.transcriptParses.reads}`);
+  lines.push(`  shared        ${s.transcriptParses.shared}`);
+  lines.push(`  parsed        ${s.transcriptParses.parsed}`);
+  lines.push(`  unread        ${s.transcriptParses.unread}`);
+  lines.push(`  parse failed  ${s.transcriptParses.parseFailed}`);
+  lines.push(`  waiting       ${s.transcriptParses.waiting}`);
+  lines.push(``);
   lines.push(`collector`);
   lines.push(`  sessions      ${s.collector.sessions}`);
   lines.push(`  retiring      ${s.collector.retiring}`);

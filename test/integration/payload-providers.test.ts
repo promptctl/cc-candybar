@@ -14,6 +14,7 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { runTeardown } from "../../src/utils/teardown";
 import { HOST } from "../../scripts/lib/host";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
+import { inProcessParser } from "../../src/utils/transcript-parser";
 
 function providers() {
   const log = () => {};
@@ -23,7 +24,7 @@ function providers() {
     logger: log,
   });
   const ledger = new RefreshLedger(log);
-  const built = createPayloadProviders({
+  const built = createPayloadProviders({ parser: inProcessParser(),
     timeZone: SAMPLE_REGION.timeZone,
     prices: settledPrices,
     clock: systemTimekeeper,

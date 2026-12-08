@@ -37,7 +37,7 @@ import type {
 import type { SourceStats } from "../utils/keyed-source.js";
 import { valueOf } from "../utils/logfmt.js";
 import { readTailText, statStamp } from "../utils/transcript-fs.js";
-import { lineOf } from "../utils/claude.js";
+import { lineOf } from "../utils/transcript-line.js";
 import { elapsedMs, type Timekeeper } from "../time.js";
 
 // Anthropic prompt cache TTL. A const, not a knob: it is a property of the
@@ -69,7 +69,7 @@ function cacheActivityTs(line: string): number | null {
   const positive =
     (usage?.cache_read_input_tokens ?? 0) > 0 ||
     (usage?.cache_creation_input_tokens ?? 0) > 0;
-  return positive ? read.entry.timestamp.getTime() : null;
+  return positive ? read.entry.timestampMs : null;
 }
 
 // One entry per session that rendered; bounded like the transcript folds.

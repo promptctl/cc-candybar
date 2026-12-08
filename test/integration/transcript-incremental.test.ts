@@ -25,11 +25,8 @@ import { HOST } from "../../scripts/lib/host";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  foldAppended,
-  type Folded,
-  type ParsedEntry,
-} from "../../src/utils/claude";
+import { foldAppended, type Folded } from "../../src/utils/claude";
+import type { ParsedEntry } from "../../src/utils/transcript-line";
 import {
   FOLD_WINDOW_BYTES,
   readAppended,
@@ -46,6 +43,7 @@ import { testChanges } from "../helpers/test-end";
 import { usageFold } from "../helpers/usage-fold";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
+import { transcriptWindows } from "../helpers/transcript-windows";
 
 const INC_2 = sessionIdOf("INC");
 const FULL_2 = sessionIdOf("FULL");
@@ -111,12 +109,16 @@ const collect = (
 ): readonly ParsedEntry[] => [...state, ...entries];
 const NONE: readonly ParsedEntry[] = [];
 
+// One set of forward reads for the file's folds, as the daemon shares one
+// across every fold of a transcript.
+const windows = transcriptWindows();
+
 async function foldOf(
   path: string,
   prior?: Folded<readonly ParsedEntry[]>,
   step = collect,
 ) {
-  const r = await foldAppended(path, prior, NONE, step);
+  const r = await foldAppended(windows, path, prior, NONE, step);
   if (r.kind !== "ok") throw new Error(`expected ok, got ${r.kind}`);
   return r.value;
 }
@@ -387,7 +389,7 @@ describe("foldAppended — the windowed fold", () => {
   });
 
   test("absent file (fresh session) is the absent outcome, not an error", async () => {
-    const res = await foldAppended(
+    const res = await foldAppended(transcriptWindows(), 
       join(dir, "missing.jsonl"),
       undefined,
       NONE,
@@ -397,7 +399,7 @@ describe("foldAppended — the windowed fold", () => {
   });
 
   test("an unreadable path is failed, with its reason", async () => {
-    const res = await foldAppended(dir, undefined, NONE, collect);
+    const res = await foldAppended(transcriptWindows(), dir, undefined, NONE, collect);
     expect(res.kind).toBe("failed");
   });
 
@@ -613,7 +615,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     // Incremental: append one line per "render", ingesting between each.
     const incPath = join(dir, "inc.jsonl");
     writeFileSync(incPath, "");
-    const incStore = new SessionUsageStore({
+    const incStore = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -635,7 +637,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     // From-scratch: the same final file read once by a cold store.
     const fullPath = join(dir, "full.jsonl");
     writeFileSync(fullPath, contents.join(""));
-    const freshStore = new SessionUsageStore({
+    const freshStore = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -676,7 +678,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     const l2 = line(new Date(), 0.02, 200, 40);
     const l3 = line(new Date(), 0.03, 300, 60);
 
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -707,7 +709,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
 
       const fullPath = join(dir, "Rfull.jsonl");
       writeFileSync(fullPath, l1 + l2 + l3);
-      const fresh = new SessionUsageStore({
+      const fresh = new SessionUsageStore({ windows: transcriptWindows(),
         ledger: new RefreshLedger(),
         timeZone: SAMPLE_REGION.timeZone,
         prices: settledPrices,
@@ -739,7 +741,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
   // the session's next request.
   test("a newer fold that lands after an older one is still the one stored", async () => {
     const t = join(dir, "N.jsonl");
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -798,7 +800,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     const logger: DaemonLogger = (level, message) => {
       if (level === "warn") logged.push(message);
     };
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -860,7 +862,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       responseOn(sidechainOf(sid), new Date(), 0.02, 1, 1),
     );
 
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -896,7 +898,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     const logger: DaemonLogger = (level, line) => {
       if (level === "warn") logged.push(line);
     };
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(logger),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -948,7 +950,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       join(subagents, "agent-1.jsonl"),
       responseOn(sidechainOf(sid), new Date(), 0.1),
     );
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
@@ -1013,7 +1015,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
           content: [],
         }),
       );
-      const store = new SessionUsageStore({
+      const store = new SessionUsageStore({ windows: transcriptWindows(),
         ledger: new RefreshLedger(),
         timeZone: SAMPLE_REGION.timeZone,
         prices: settledPrices,
@@ -1050,7 +1052,7 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       t,
       line(new Date(), 0.01) + line(new Date(), 0.02) + line(new Date(), 0.03),
     );
-    const store = new SessionUsageStore({
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
       ledger: new RefreshLedger(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
