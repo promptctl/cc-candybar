@@ -4,15 +4,22 @@
     {
       "version": "pr-1059",
       "ref": "refs/pull/1059/merge",
-      "sha": "d8332c43f795311f07842d5a32ccb1eb6aeef190",
-      "timestamp": "2026-12-08T13:12:04.462Z",
+      "sha": "7db0ca0f85030b669607dba0c5b5a4d38e0ea109",
+      "timestamp": "2026-12-08T13:14:04.938Z",
       "commits": [
         {
-          "sha": "d8332c43f795311f07842d5a32ccb1eb6aeef190",
+          "sha": "7db0ca0f85030b669607dba0c5b5a4d38e0ea109",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T13:10:54Z",
-          "message": "Merge 5dba3eab9bf099eb78cd62d90eb2f4a15ceadc6a into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+          "timestamp": "2026-12-08T06:12:42-07:00",
+          "message": "Merge 2b32dcd8a324bb7ecf7dd010be031ae987f3680f into e493c0ed457c1452a8455d624091a2896ad3a272\n"
+        },
+        {
+          "sha": "2b32dcd8a324bb7ecf7dd010be031ae987f3680f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:12:18-07:00",
+          "message": "design: use one alignment-biased draw for every settle click\n"
         },
         {
           "sha": "5dba3eab9bf099eb78cd62d90eb2f4a15ceadc6a",
