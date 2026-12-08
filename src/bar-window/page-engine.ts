@@ -11,12 +11,15 @@ export interface WindowEnginePorts {
   changed(session: string): void;
 }
 export interface PanelPaint {
+  // A sampled paint can acknowledge acceptance just as a fitted view can.
+  // A sample rejected by the painter never commits.
+  commit?(): void;
   readonly rows: PanelFrame["rows"];
   readonly nextChangeMs: number;
 }
 export interface PanelView extends PanelPaint {
   readonly sample?: () => PanelPaint | undefined;
-  commit(): void;
+  commit(reason?: "presentation" | "press"): void;
   target(press: Extract<PanelEvent, { kind: "press" }>): string | undefined;
 }
 export interface WindowEngine {

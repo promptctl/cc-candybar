@@ -49,3 +49,11 @@ The fixture attaches a real PTY to a private tmux server and supplies a known te
 The all-loop test counts writes to the two named WebKit canvas images. Each accepted palette publishes one foreground and one background image after all run rectangles have been drawn into detached canvases. The stats command retains its public 100 ms wait. When the WebKit response misses it, the fixture records the numbered stats response at the renderer relay and its actual draw count in `lateCounters`.
 
 The glyph comparison opens its own document in the test panel so the live menu and comparison never write to the same WebKit canvases. Ordinary rows share the two palette images across their glyphs. A run with independent opacity or visibility keeps its own clipping. A resize still has to deliver a fresh terminal frame under the normal host deadline.
+
+### Replay the native window in Chrome
+
+Run `pnpm build`, then `pnpm test:process --runInBand --testPathPatterns=window-session-replay`. To inspect the same recording in DevTools, run `pnpm exec tsx test/helpers/stage-window-replay.ts test/fixtures/window-session.json.gz NEW_DIRECTORY` and open the resulting HTML. It contains the packaged page, renderer and recorded inputs. It runs with the daemon and terminal stopped.
+
+On macOS, set `CANDYBAR_SESSION_CAPTURE` to a new gzip file and run the process test matching `webkit-renderer-recording` to capture a private WebKit session. Set `CANDYBAR_REPLAY_INPUT` to its path for the Chrome test. The fixture exercises pending content in a narrow pane, menu fitting, local color changes, a visible pointer trail and two menu presses. A locked Mac can advance a pending display callback for this correctness check. The capture preserves that callback's timestamp. The paint benchmark measures natural display cadence.
+
+The player checks fitted rows, glyph targets, accepted local paints, native activation messages and requested heights against the recording. Chrome uses its own font advances to check the pending cell. It also checks the final row against the viewport and the published CSS images against the palette canvases. The suite exercises both standard and double display scale.

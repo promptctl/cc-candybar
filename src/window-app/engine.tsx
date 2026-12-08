@@ -87,8 +87,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         const tick = () => {
           if (pending) return;
           const frame = paint && displayed?.sample?.();
-          if (frame && paint?.paint(frame)) animate(frame.nextChangeMs);
-          else refresh();
+          if (frame && paint?.paint(frame)) {
+            frame.commit?.();
+            animate(frame.nextChangeMs);
+          } else refresh();
         };
         const onDisplay = () => {
           animation = child.requestAnimationFrame(tick);
@@ -100,6 +102,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         if (!metrics || height < 1 || !bar.clientHeight) return;
         const scale = Math.min(1, bar.clientHeight / (height * metrics.height));
         bar.style.lineHeight = metrics.height * scale + "px";
+        bar.style.setProperty("--panel-row-height", bar.style.lineHeight);
         bar.style.fontSize = (metrics.width / 0.60205) * scale + "px";
       };
       const reportPointer = () => {
@@ -127,7 +130,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           installPalette();
           reportPointer();
           if (visible && displayed) {
-            displayed.commit();
+            displayed.commit("presentation");
             animate(displayed.nextChangeMs);
           }
         }, [result]);
@@ -186,7 +189,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           );
           if (!item?.parentElement || !displayed) return;
           event.preventDefault();
-          displayed.commit();
+          displayed.commit("press");
           const target = displayed.target({
             kind: "press",
             revision,

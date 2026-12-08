@@ -1,0 +1,189 @@
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { gzipSync } from "node:zlib";
+import { sendRender } from "../../../scripts/lib/daemon/requests";
+import { daemonArgs } from "../../../src/daemon/acquire";
+import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
+import { sessionProbe } from "../../helpers/stage-window-replay";
+import { stagePanel } from "../../helpers/packaged-webkit";
+import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
+import { eventually, testDir } from "../../helpers/test-end";
+import { windowTerminal } from "../../helpers/window-terminal";
+
+(process.platform === "darwin" ? test : test.skip)(
+  "record a live narrow pending cell and a menu shrunk to the reserved rows",
+  async () => {
+    const root = testDir("ccb-replay-");
+    const marker = "REPLAY";
+    const { bundle, assets, probe } = stagePanel(
+      root,
+      sessionProbe("window-session") +
+        "\nCandybarSession.captureWindowSession();",
+    );
+    fs.writeFileSync(
+      path.join(assets, "fixture-terminal"),
+      "146 columns, 36 rows",
+    );
+    const config = path.join(root, "replay.json");
+    const pipe = path.join(root, "source");
+    execFileSync("mkfifo", [pipe]);
+    fs.writeFileSync(
+      config,
+      JSON.stringify({
+        globals: { renderer: "web", transitions: false, menuTimeout: 120 },
+        variables: {
+          phase: { kind: "input", path: "model.display_name" },
+          delayed: {
+            kind: "shell",
+            command: "cat " + JSON.stringify(pipe),
+            cache: { never: true },
+          },
+        },
+        segments: {
+          mark: { template: marker },
+          value: {
+            template:
+              '{{ if eq .phase "pending" }}{{ .delayed }}{{ else }}held-width{{ end }}',
+          },
+          end: { template: '{{ link "https://example.org/replay" "END" }}' },
+        },
+        root: {
+          h: [{ seg: "mark", settings: { effect: "wheel" } }, "value", "end"],
+        },
+      }),
+    );
+    const terminal = await windowTerminal(root, "replay");
+    const { tty, pane } = terminal;
+    tty("split-window", "-d", "-h", "-l", "83", "-t", pane, "sleep 900");
+    tty("split-window", "-d", "-v", "-l", "26", "-t", pane, "sleep 900");
+    const columns = Number(
+      tty("display-message", "-p", "-t", pane, "#{pane_width}"),
+    );
+    const daemon = await spawnIsolatedDaemon("rp", (env) => ({
+      bin: process.execPath,
+      args: daemonArgs(path.resolve("dist/index.mjs"), env),
+    }));
+    const base = renderBody(
+      "replay-session",
+      root,
+      { termCols: columns, termRows: 36 },
+      ["cc-candybar", "--config", config],
+    );
+    const request = (phase: string) => ({
+      ...base,
+      ...terminal.hints,
+      client: { kind: "node" as const, bundle, source: null },
+      hookData: {
+        ...base.hookData,
+        model: { id: "fixture", display_name: phase },
+      },
+    });
+    const show = (script: string) => probe(marker, script);
+    const mark = async (name: string, condition: string) => {
+      await eventually(
+        async () => (await show(condition)) === true,
+        () => "live checkpoint " + name,
+      );
+      return await show(
+        `opener.recordedSession(${JSON.stringify(name)}); return opener.recordedSession().events.at(-1).layout.endRunX;`,
+      );
+    };
+    await frameRequest(daemon.sockPath, request("ready"));
+    const before = await mark(
+      "narrow-ready",
+      "return opener.recordedSession().frames.some(f=>f.dom.flat().some(r=>r.text.includes('held-width'))) && document.querySelector('main').textContent.includes('held-width')",
+    );
+    // Exercise a real hover trail and retained color paints without depending
+    // on whether this native window is on an active physical display.
+    await show(
+      `const el=document.querySelector('[data-run]'); for(const x of [1,12]) el.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:2}));return true`,
+    );
+    await eventually(
+      async () =>
+        (await show(`window.stepRecordedDisplay();
+      const frames=opener.recordedSession().frames.filter(f=>f.kind==="paint");
+      return new Set(frames.map(f=>JSON.stringify(f.rows))).size>=2;`)) ===
+        true,
+      "two distinct live local color paints",
+    );
+    // Exercise the positive trail case on a locked or reduced-motion Mac.
+    // The recording includes these display inputs and real canvas pixels.
+    expect(
+      await show(`
+      const query = Object.getOwnPropertyDescriptor(MediaQueryList.prototype,"matches");
+      const hidden = Object.getOwnPropertyDescriptor(document,"hidden");
+      Object.defineProperty(document,"hidden",{configurable:true,value:false});
+      Object.defineProperty(MediaQueryList.prototype,"matches",{...query, get(){
+        return this.media === "(prefers-reduced-motion: reduce)" ? false : query.get.call(this);
+      }});
+      try {
+        document.dispatchEvent(new Event("visibilitychange"));
+        const bar = document.querySelector("main");
+        for(const x of [1,30]) bar.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:4}));
+        window.stepRecordedDisplay();
+        return opener.recordedSession("pointer-trail").events.at(-1).layout.trailPainted;
+      } finally {
+        if(hidden)Object.defineProperty(document,"hidden",hidden);else delete document.hidden;
+        Object.defineProperty(MediaQueryList.prototype,"matches",query);
+        document.dispatchEvent(new Event("visibilitychange"));
+      }`),
+    ).toBe(true);
+    const answer = await sendRender(
+      daemon.sockPath,
+      request("pending"),
+      "frame",
+    );
+    expect(answer).toMatchObject({ ok: true, frame: {} });
+    const waiting = await mark(
+      "narrow-pending",
+      "return document.querySelector('main').textContent.includes('…')",
+    );
+    expect(before).toEqual(expect.any(Number));
+    expect(waiting).toEqual(expect.any(Number));
+    expect(Math.abs(Number(waiting) - Number(before))).toBeLessThanOrEqual(
+      1 / 32,
+    );
+    await eventually(() => {
+      let descriptor: number;
+      try {
+        descriptor = fs.openSync(
+          pipe,
+          fs.constants.O_WRONLY | fs.constants.O_NONBLOCK,
+        );
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENXIO") return false;
+        throw error;
+      }
+      try {
+        fs.writeFileSync(descriptor, "recovered");
+      } finally {
+        fs.closeSync(descriptor);
+      }
+      return true;
+    }, "the pending source reader");
+    await mark(
+      "recovered",
+      "return document.querySelector('main').textContent.includes('recovered')",
+    );
+    for (const label of ["🍫", "🎨 look •"]) {
+      await eventually(
+        async () =>
+          (await show(
+            `const el=Array.from(document.querySelectorAll('[role=button]')).find(n=>n.textContent.trim()===${JSON.stringify(label)}); if(!el)return false;el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
+          )) === true,
+        () => "the menu control " + label,
+      );
+    }
+    await mark(
+      "fitted-menu",
+      "const bar=document.querySelector('main');const rows=bar.children.length;return rows===9 && bar.clientHeight===80 && Math.abs(rows*parseFloat(bar.style.lineHeight)-bar.clientHeight)<0.1;",
+    );
+    const recording = await show("return opener.recordedSession()");
+    const encoded = gzipSync(JSON.stringify(recording));
+    const output = process.env.CANDYBAR_SESSION_CAPTURE;
+    if (output) fs.writeFileSync(output, encoded);
+    expect(encoded.length).toBeGreaterThan(0);
+  },
+  75000,
+);
