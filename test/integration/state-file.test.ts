@@ -75,7 +75,7 @@ describe("a stored JSON document", () => {
     fs.writeFileSync(file, "junk");
     const planned = stateFile(file, [], numbers).plan((ns) => [...ns, 1]);
     expect(writeStatePlan(planned)).toEqual([1]);
-    expect(planned.setAside).toMatchObject({
+    expect(planned.write?.setAside).toMatchObject({
       file,
     });
     const kept = fs

@@ -22,7 +22,7 @@ export type { Unread } from "./foundations/stored-file.js";
 
 export interface StateObservation<T> {
   readonly result: Ok<T> | Unread;
-  // The file the result was read from: what a watch of the result follows.
+  // The file this result stands for, absent or not: what a watch follows.
   readonly file: string;
 }
 
@@ -33,11 +33,17 @@ export interface StateFile<T> {
   readonly plan: (next: (current: T) => T) => Planned<T>;
 }
 
+// [LAW:types-are-the-program] An update publishes nothing, or a rewrite of
+// the file, so a file set aside is always written again at its name.
 export interface Planned<T> {
+  readonly value: T;
+  readonly write: StateWrite | null;
+}
+
+export interface StateWrite {
   // A file that did not read, set aside before anything is written.
   readonly setAside: Unread | null;
-  readonly rewrite: FileRewrite | null;
-  readonly value: T;
+  readonly rewrite: FileRewrite;
 }
 
 // [LAW:single-enforcer] What any write planned from an observation starts
@@ -95,15 +101,18 @@ export function stateFile<T>(
     // value and the precise bytes to restore if another write fails. A file
     // set aside is gone from its name before the write, so it restores as
     // absent there and the set-aside is undone after it.
-    const rewrite =
+    const write =
       setAside !== null || value !== current
         ? {
-            file,
-            was: setAside === null ? observed.text : null,
-            will: textOf(value),
+            setAside,
+            rewrite: {
+              file,
+              was: setAside === null ? observed.text : null,
+              will: textOf(value),
+            },
           }
         : null;
-    return { setAside, rewrite, value };
+    return { value, write };
   };
   return {
     observe: () => {

@@ -386,7 +386,7 @@ describe("the book's file", () => {
         [other()]: "declined",
       }));
       expect(writeStatePlan(planned)).toEqual({ [other()]: "declined" });
-      expect(planned.setAside).toMatchObject({ file: file() });
+      expect(planned.write?.setAside).toMatchObject({ file: file() });
       const kept = fs
         .readdirSync(path.dirname(file()))
         .filter((name) => name.startsWith(`${path.basename(file())}.unread-`));
@@ -400,6 +400,23 @@ describe("the book's file", () => {
       });
     },
   );
+
+  // A book kept elsewhere (dotfiles) and linked into its folder stays the
+  // answers: an answer lands in the link's target and the link stays a link.
+  test("a book that is a link takes an answer in its target and stays a link", () => {
+    const kept = path.join(root, "dotfiles", "answers.json");
+    fs.mkdirSync(path.dirname(kept), { recursive: true });
+    fs.writeFileSync(kept, JSON.stringify({ [project]: "approved" }));
+    fs.mkdirSync(path.dirname(file()), { recursive: true });
+    fs.symlinkSync(kept, file());
+    const store = repoConfigs(state());
+    writeStatePlan(store.plan((book) => ({ ...book, [other()]: "declined" })));
+    expect(fs.lstatSync(file()).isSymbolicLink()).toBe(true);
+    expect(JSON.parse(fs.readFileSync(kept, "utf8"))).toEqual({
+      [project]: "approved",
+      [other()]: "declined",
+    });
+  });
 
   test("a failure reaching the book is reported by a read, and an update writes nothing", () => {
     fs.mkdirSync(state());

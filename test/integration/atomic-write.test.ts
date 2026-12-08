@@ -4,11 +4,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  linkChain,
   publishByLink,
   publishByRename,
   publishByRenameAsync,
   resolvedTarget,
+  walkLinks,
   writeAtomic,
 } from "../../src/utils/atomic-write.js";
 
@@ -269,16 +269,16 @@ describe("writeAtomic through symbolic links", () => {
 
 // The chain is every place a change to the path can appear: a watcher needs
 // each hop, because re-pointing any one link changes what the path reads.
-describe("linkChain", () => {
+describe("walkLinks", () => {
   test("a plain path, present or absent, is one place", () => {
     const plain = path.join(dir, "config.json5");
     fs.writeFileSync(plain, "");
-    expect(linkChain(plain)).toEqual([plain]);
+    expect(walkLinks(plain)).toEqual({ hops: [plain], stopped: null });
     const absent = path.join(dir, "absent.json5");
-    expect(linkChain(absent)).toEqual([absent]);
+    expect(walkLinks(absent)).toEqual({ hops: [absent], stopped: null });
     // An ancestor that is a regular file: the path does not exist either.
     const underFile = path.join(plain, "config.json5");
-    expect(linkChain(underFile)).toEqual([underFile]);
+    expect(walkLinks(underFile)).toEqual({ hops: [underFile], stopped: null });
   });
 
   test("a link lists itself and its target, a dangling target included", () => {
@@ -286,9 +286,9 @@ describe("linkChain", () => {
     const target = path.join(fs.realpathSync(dir), "dotfiles", "config.json5");
     const link = path.join(dir, "config.json5");
     fs.symlinkSync(target, link);
-    expect(linkChain(link)).toEqual([link, target]);
+    expect(walkLinks(link)).toEqual({ hops: [link, target], stopped: null });
     fs.writeFileSync(target, "");
-    expect(linkChain(link)).toEqual([link, target]);
+    expect(walkLinks(link)).toEqual({ hops: [link, target], stopped: null });
   });
 
   test("a chain lists every hop in order, so a middle link re-pointed is heard", () => {
@@ -298,14 +298,14 @@ describe("linkChain", () => {
     const link = path.join(dir, "config.json5");
     fs.symlinkSync(profile, current);
     fs.symlinkSync(current, link);
-    expect(linkChain(link)).toEqual([link, current, profile]);
+    expect(walkLinks(link)).toEqual({ hops: [link, current, profile], stopped: null });
     expect(resolvedTarget(link)).toBe(profile);
   });
 
   test("a loop throws", () => {
     fs.symlinkSync(path.join(dir, "b"), path.join(dir, "a"));
     fs.symlinkSync(path.join(dir, "a"), path.join(dir, "b"));
-    expect(() => linkChain(path.join(dir, "a"))).toThrow(
+    expect(walkLinks(path.join(dir, "a")).stopped?.message).toMatch(
       /more than 40 symbolic links/,
     );
   });

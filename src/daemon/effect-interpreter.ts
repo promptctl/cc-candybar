@@ -184,13 +184,16 @@ export function performChanges(
         rewrites.set(entryOf(excluded.value.file), excluded.value);
     }
     if (book !== null && book.answers.length > 0) {
-      const planned = answeredBook(book.stateDir, book.answers, files.readText);
-      const { rewrite } = planned;
-      setAside = planned.setAside;
-      answered = planned.said;
-      if (rewrite !== null) {
-        const file = resolvedTarget(rewrite.file);
-        rewrites.set(entryOf(file), { ...rewrite, file });
+      const { write, said } = answeredBook(
+        book.stateDir,
+        book.answers,
+        files.readText,
+      );
+      answered = said;
+      if (write !== null) {
+        setAside = write.setAside;
+        const file = resolvedTarget(write.rewrite.file);
+        rewrites.set(entryOf(file), { ...write.rewrite, file });
       }
     }
   } catch (e) {
