@@ -5,6 +5,7 @@
 // a click, an undo — and a reload draw from another source, so nothing they
 // reveal fades.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -92,7 +93,7 @@ function renderer(
   handedIn(session, SID_S);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
-  declareDslVariables(cfg, registry, { cwd: "/tmp", checkout: null }, EVERY_SCOPE);
+  declareDslVariables(cfg, registry, withoutCheckout("/tmp"), EVERY_SCOPE);
   const opts = {
     endcaps: "powerline" as const,
     colorCompatibility: "truecolor" as const,

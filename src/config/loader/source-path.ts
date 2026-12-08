@@ -1,6 +1,6 @@
 // [LAW:types-are-the-program] Where a file source reads or watches, as
-// authored: an absolute path string, or `{ checkout }`, a path relative to the
-// root of the checkout the session works in. One parser for every field that
+// authored: a path string, or `{ checkout }`, a path relative to the root of
+// the checkout the session works in. One parser for every field that
 // takes one (a `file` variable's `path`, a `watch_file` policy), and one rule
 // for what a checkout-relative path may name.
 
@@ -16,9 +16,11 @@ import {
   type ValidateCtx,
 } from "./validate-core.js";
 
-// [LAW:single-enforcer] Inside the checkout, always: one definition or config
-// reads every checkout's own file, never a path that leaves it. A plugin's
-// `data.checkout` and a source path's `checkout` are both held to it.
+// [LAW:single-enforcer] Inside the checkout, as written: one definition or
+// config reads every checkout's own file, never a path that names its way out.
+// The rule is lexical, so a symlink inside the checkout is followed wherever it
+// points, as the checkout's owner set it. A plugin's `data.checkout` and a
+// source path's `checkout` are both held to it.
 export function checkoutPathProblem(rel: string): string | null {
   return rel === "" ||
     path.isAbsolute(rel) ||
@@ -41,6 +43,18 @@ export const SOURCE_PATH_JSON: JsonNode = {
   ],
 };
 
+// [LAW:single-enforcer] The one recognizer of the checkout-relative form, for
+// every field that takes it.
+export function isCheckoutForm(
+  value: unknown,
+): value is { readonly checkout: string } {
+  return (
+    isPlainObject(value) &&
+    Object.keys(value).length === 1 &&
+    typeof value.checkout === "string"
+  );
+}
+
 // `label` is the field as its messages name it; `at` is where it sits, for the
 // line.
 export function parseSourcePath(
@@ -50,11 +64,7 @@ export function parseSourcePath(
   value: unknown,
 ): SourcePath | null {
   if (typeof value === "string") return value;
-  if (
-    isPlainObject(value) &&
-    Object.keys(value).length === 1 &&
-    typeof value.checkout === "string"
-  ) {
+  if (isCheckoutForm(value)) {
     const rel = value.checkout;
     const problem = checkoutPathProblem(rel);
     return problem === null

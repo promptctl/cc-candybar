@@ -9,6 +9,7 @@
 // two functions the daemon and check call — not a synthetic in-process
 // transform.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -84,8 +85,7 @@ function renderDirRaw(paths: DirPaths): Frame {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   try {
-    const compiled = registerDslConfig(parsed, registry, {
-      cwd: paths.current_dir, checkout: null });
+    const compiled = registerDslConfig(parsed, registry, withoutCheckout(paths.current_dir));
     const basePalette = getThemePalette("textual-dark"!);
     const payload = {
       hook_event_name: "Status",
@@ -234,8 +234,7 @@ describe("configurability seam: user template override restores full path", () =
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
     try {
-      const compiled = registerDslConfig(overridden, registry, {
-        cwd: "/Users/bmf/code/cc-candybar", checkout: null });
+      const compiled = registerDslConfig(overridden, registry, withoutCheckout("/Users/bmf/code/cc-candybar"));
       const basePalette = getThemePalette("textual-dark"!);
       const line = textOf(drawPayload(
         overridden,

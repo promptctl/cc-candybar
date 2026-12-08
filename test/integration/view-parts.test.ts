@@ -4,6 +4,7 @@
 // the parts that read it; and a view kept across changes draws exactly what a
 // view made fresh for each draws.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { reaction } from "mobx";
 import { partsOf } from "../../src/dsl/parts";
@@ -46,8 +47,7 @@ const B = instantOf(new Date(2026, 5, 4, 12, 34, 57));
 function viewOf(config: ValidatedConfig, sessionState = new SessionState()) {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp", checkout: null });
+  const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   const errors: string[] = [];
   const warnings: RenderWarning[] = [];
   const draw = (

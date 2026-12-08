@@ -1,3 +1,4 @@
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import type { Frame } from "../../src/render/frame";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -316,8 +317,7 @@ describe("globals.palette as an expression — a theme chosen by data", () => {
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
     try {
-      const compiled = registerDslConfig(config, registry, {
-        cwd: process.cwd(), checkout: null });
+      const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
       const drawn = drawPayload(
         config,
         compiled,
@@ -343,8 +343,7 @@ describe("globals.palette as an expression — a theme chosen by data", () => {
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
     try {
-      const compiled = registerDslConfig(config, registry, {
-        cwd: process.cwd(), checkout: null });
+      const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
       const drawn = drawPayload(
         config,
         compiled,
@@ -408,7 +407,7 @@ describe("globals.palette as an expression — loader", () => {
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
     try {
       expect(() =>
-        registerDslConfig(config, registry, { cwd: process.cwd(), checkout: null }),
+        registerDslConfig(config, registry, withoutCheckout(process.cwd())),
       ).toThrow(/globals\.palette is not a valid template/);
     } finally {
       registry.dispose();
@@ -535,8 +534,7 @@ describe("a rule inside a preset's globals", () => {
 
   test("the active preset's rule is evaluated per render, for both the theme and the style", () => {
     withRegistry(presetSrc(RULE), (config, registry, store) => {
-      const compiled = registerDslConfig(config, registry, {
-        cwd: process.cwd(), checkout: null });
+      const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
       const effective = resolveEffectiveGlobals(
         config,
         (key) => (key === "preset" ? "ruled" : null),
@@ -579,7 +577,7 @@ describe("a rule inside a preset's globals", () => {
       presetSrc("{{ if ge (int .ctx.pct) 50 }}nord"),
       (config, registry) => {
         expect(() =>
-          registerDslConfig(config, registry, { cwd: process.cwd(), checkout: null }),
+          registerDslConfig(config, registry, withoutCheckout(process.cwd())),
         ).toThrow(/presets\.ruled\.globals\.palette is not a valid template/);
       },
     );
@@ -587,8 +585,7 @@ describe("a rule inside a preset's globals", () => {
 
   test("a caller picking only a preset renders the ACTIVE preset's rule, not the config's top-level palette", () => {
     withRegistry(presetSrc(RULE), (config, registry, store) => {
-      const compiled = registerDslConfig(config, registry, {
-        cwd: process.cwd(), checkout: null });
+      const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
       const frame = drawPayload(
         config,
         compiled,
@@ -607,8 +604,7 @@ describe("a rule inside a preset's globals", () => {
     withRegistry(
       presetSrc("{{ if true }}no-such-theme{{ end }}"),
       (config, registry, store) => {
-        const compiled = registerDslConfig(config, registry, {
-          cwd: process.cwd(), checkout: null });
+        const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
         const said = drawPayload(
           config,
           compiled,
@@ -635,8 +631,7 @@ describe("a rule inside a preset's globals", () => {
   test("one text written in both slots is two rules — the theme report names only the palette", () => {
     const shared = "{{ if true }}none{{ end }}";
     withRegistry(presetSrc(shared, shared), (config, registry, store) => {
-      const compiled = registerDslConfig(config, registry, {
-        cwd: process.cwd(), checkout: null });
+      const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
       const said = drawPayload(
         config,
         compiled,

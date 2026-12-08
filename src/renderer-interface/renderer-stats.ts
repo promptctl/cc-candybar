@@ -15,8 +15,8 @@ export interface RenderCacheStats {
   // Distinct compiles the cache holds — below `size` exactly when entries
   // share them.
   readonly compiles: number;
-  // Distinct loads the cache holds — below `size` exactly when entries draw
-  // one set of config files in different directories.
+  // Distinct loads the cache holds, one per key: below `size` when entries
+  // draw one set of config files in different directories.
   readonly loads: number;
   // Sessions' views served now: one per session at most.
   readonly views: number;

@@ -291,7 +291,7 @@ function sourcePathAt(source: SourcePath, at: WorkingDirectory): string {
   const joined = joinedSourcePath(source, at.checkout);
   if (joined === null)
     throw new Error(
-      `${JSON.stringify(source)} is read from the session's checkout, and ${at.cwd} has no usable checkout root`,
+      `${JSON.stringify(source)} is read from the session's checkout, and ${at.cwd} has no usable checkout root: its checkout could not be read, and the "Checkout could not be read" warning says why`,
     );
   return joined;
 }
@@ -488,10 +488,9 @@ export function registerDslConfig(
   at: WorkingDirectory,
 ): RegisteredConfig {
   const { compiled, loadWarnings } = registerCompiled(
-    config,
+    compileIdentityOf(config, registry.region),
     registry,
     at,
-    compileIdentityOf(config, registry.region),
     compileAlone,
     EVERY_SCOPE,
   );
@@ -511,16 +510,16 @@ export const compileAlone: CompileProvider = (_key, input) =>
 /** A config composed into a registry: its compile, and its store's declarations. */
 export interface Registration {
   readonly compiled: CompiledConfig;
-  // [LAW:one-source-of-truth] The identity of `compiled`: what it was compiled
-  // from, so registrations carrying one key may carry one compile.
-  readonly compileKey: string;
   readonly loadWarnings: readonly Advisory[];
 }
 
-// What a config compiles from, and that input's identity: a fact of the config
-// and the region alone, so a render cache derives it once per load and every
-// directory drawn under that load registers with it.
+// [LAW:types-are-the-program] A config with what it compiles from and that
+// input's identity, derived together, so nothing pairs a config with another's
+// identity. A fact of the config and the region alone, so a render cache
+// derives it once per load and every directory drawn under that load
+// registers with it.
 export interface CompileIdentity {
+  readonly config: ValidatedConfig;
   readonly key: string;
   readonly input: CompileInput;
 }
@@ -530,7 +529,7 @@ export function compileIdentityOf(
   region: RegionalSettings,
 ): CompileIdentity {
   const input = compileInputOf(config, region);
-  return { key: compileKey(input), input };
+  return { config, key: compileKey(input), input };
 }
 
 // [LAW:single-enforcer] The one composition of a config into a registry, which
@@ -540,17 +539,15 @@ export function compileIdentityOf(
 // directory's alone for a render cache entry, whose sessions each declare a
 // view.
 export function registerCompiled(
-  config: ValidatedConfig,
+  identity: CompileIdentity,
   registry: SourceRegistry,
   at: WorkingDirectory,
-  identity: CompileIdentity,
   compile: CompileProvider,
   scopes: ReadonlySet<VarScope> = EVERY_SCOPE,
 ): Registration {
   return {
     compiled: compile(identity.key, identity.input),
-    compileKey: identity.key,
-    loadWarnings: declareDslVariables(config, registry, at, scopes),
+    loadWarnings: declareDslVariables(identity.config, registry, at, scopes),
   };
 }
 

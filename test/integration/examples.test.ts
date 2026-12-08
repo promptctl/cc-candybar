@@ -7,6 +7,7 @@
 // no validation error and no error cell (⚠) in the output — so any future drift
 // fails CI, not a user's status line.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
@@ -68,8 +69,7 @@ describe("shipped examples load and render through the real cascade", () => {
     const { launcher, spawner } = fixtureFakeLauncher(systemTimekeeper, {});
     spawner.program(() => true, hangs());
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-    const compiled = registerDslConfig(config, registry, {
-      cwd: process.cwd(), checkout: null });
+    const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
     // [LAW:no-silent-failure] A variable that fails to declare is collected, not
     // thrown — surface it here so a broken example var fails the test loudly.
     expect(compiled.loadWarnings).toEqual([]);

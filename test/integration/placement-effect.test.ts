@@ -1,3 +1,4 @@
+import { withoutCheckout } from "../helpers/working-directory";
 import { EFFECT_CATALOGUE } from "@promptctl/rich-js";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { plainOf, textOf, type Frame, type Run } from "../../src/render/frame";
@@ -84,7 +85,7 @@ function renderer(
   session.take(S, null, null);
   for (const [key, value] of Object.entries(state)) session.set(S, key, value);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp", checkout: null });
+  const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   const opts = {
     endcaps: "powerline" as const,
     colorCompatibility: "truecolor" as const,

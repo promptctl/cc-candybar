@@ -13,7 +13,7 @@ test("the portable build rejects static and computed dependencies inside a packa
     fs.mkdirSync(pkg, { recursive: true });
     const shared = path.join(root, "src/utils");
     fs.mkdirSync(shared, { recursive: true });
-    fs.writeFileSync(path.join(shared, "calendar.ts"), "export class ZonedCalendar {}");
+    fs.writeFileSync(path.join(shared, "calendar.ts"), "export function calendarIn() {}");
     fs.writeFileSync(path.join(src, "main.ts"), 'export { mainRendererOf } from "sample";');
     fs.writeFileSync(path.join(pkg, "package.json"), '{"type":"module","main":"index.js"}');
     const builder = pathToFileURL(path.resolve("scripts/lib/portable-renderer.ts")).href;

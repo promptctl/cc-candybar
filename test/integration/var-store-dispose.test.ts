@@ -7,6 +7,7 @@
 // long as the daemon, so before this, every reload or eviction left the whole
 // disposed store reachable from that atom — 2,500 observers against 12 live
 // entries in the breach snapshot of 2026-10-19 — until the RSS backstop fired.
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -65,7 +66,7 @@ function renderedEntry(
   );
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj", checkout: null });
+  const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
   if (drawn) {
     drawPayload(
       config,
@@ -147,7 +148,7 @@ describe("VariableStore.dispose releases every computed's subscriptions", () => 
         DEFAULT_DSL_CONFIG,
       ),
       registry,
-      { cwd: "/tmp/proj", checkout: null },
+      withoutCheckout("/tmp/proj"),
     );
     expect(sessionState.observers()).toBe(0);
     registry.dispose();

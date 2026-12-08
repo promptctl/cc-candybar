@@ -1,3 +1,4 @@
+import { withoutCheckout } from "../helpers/working-directory";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import {
@@ -630,8 +631,7 @@ describe("the bundled activity segment renders the payload", () => {
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
     try {
-      const compiled = registerDslConfig(narrowed, registry, {
-        cwd: process.cwd(), checkout: null });
+      const compiled = registerDslConfig(narrowed, registry, withoutCheckout(process.cwd()));
       return drawPayload(
         narrowed,
         compiled,

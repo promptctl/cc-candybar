@@ -1,3 +1,4 @@
+import { revisionOf } from "../../src/config/config-snapshot";
 import { watchClock } from "../helpers/watch-clock";
 import { systemWatchDirectory } from "../../src/daemon/cache/watchers";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -49,7 +50,6 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { clockOver, systemTimers } from "../../src/time";
 import { withRegularTextFile } from "../../src/utils/regular-text";
 import { ConfigText } from "../../src/daemon/config-discovery/config-text";
-import { digestOf } from "../../src/utils/plain";
 import { performChanges } from "../../src/daemon/effect-interpreter";
 import { writeConfigFile } from "../../src/daemon/file-rewrites";
 import { diffChanges } from "../../src/config/config-changes";
@@ -494,8 +494,8 @@ test("renderers hold only their own selected shared config observations", () => 
   second.follow([origin]);
   const original = first.snapshotOf(origin);
   if (original === null) throw new Error("missing first observation");
-  first.selected([{ origin, digest: digestOf(original) }], () => original);
-  second.selected([{ origin, digest: digestOf(original) }], () => original);
+  first.selected([{ origin, digest: revisionOf(original).digest }], () => original);
+  second.selected([{ origin, digest: revisionOf(original).digest }], () => original);
   expect(first.retainedOf(origin)).toBe("current");
 
   fs.writeFileSync(file, "{ globals: { padding: 4 } }");
@@ -505,10 +505,10 @@ test("renderers hold only their own selected shared config observations", () => 
   expect(second.snapshotOf(origin)).toBe(current);
   expect(first.retainedOf(origin)).toBe(original);
   expect(second.retainedOf(origin)).toBe(original);
-  expect(() => first.selected([{ origin, digest: digestOf(current) }], () => original))
+  expect(() => first.selected([{ origin, digest: revisionOf(current).digest }], () => original))
     .toThrow("selected config revision was not delivered");
   expect(first.retainedOf(origin)).toBe(original);
-  second.selected([{ origin, digest: digestOf(current) }], () => current);
+  second.selected([{ origin, digest: revisionOf(current).digest }], () => current);
   expect(second.retainedOf(origin)).toBe("current");
   expect(first.retainedOf(origin)).toBe(original);
 
@@ -541,7 +541,7 @@ test("a previously selected project input cannot be restored after approval is w
   if (previous === null) throw new Error("missing approved input");
   expect(previous.repo).toMatchObject({ dir, standing: "approved" });
   expect(previous.plugins.map(({ scope }) => scope)).toContain("repo");
-  discovery.selected([{ origin: layered, digest: digestOf(previous) }], () => previous);
+  discovery.selected([{ origin: layered, digest: revisionOf(previous).digest }], () => previous);
   expect(discovery.retainedOf(isolated)).toBeUndefined();
 
   for (const answers of [{ [dir]: "declined" as const }, {}]) {
@@ -922,7 +922,7 @@ test("managed folders are admitted by each renderer's own discoveries and remain
 
   if (observed === null) throw new Error("main config was not discovered");
   main.selected(
-    [{ origin: a.origin, digest: digestOf(observed) }],
+    [{ origin: a.origin, digest: revisionOf(observed).digest }],
     () => observed,
   );
   fs.writeFileSync(a.file, "{ broken");

@@ -664,9 +664,11 @@ export interface EnvVarDecl {
   readonly default?: string;
 }
 
-// [LAW:types-are-the-program] Where a file source reads or watches: an
-// absolute path, or `{ checkout }`, a path relative to the root of the checkout
-// the session works in. The config is the same for every directory; the
+// [LAW:types-are-the-program] Where a file source reads or watches: a path as
+// written, which the host reads only when it is absolute (another draws the
+// variable's default beside a warning, as the run is subscribed), or
+// `{ checkout }`, a path relative to the root of the checkout the session
+// works in. The config is the same for every directory; the
 // checkout-relative form is joined to a directory's checkout when its variable
 // is declared, so one load serves every directory a config is drawn in.
 export type SourcePath = string | { readonly checkout: string };

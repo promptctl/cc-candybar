@@ -17,6 +17,7 @@
 // closure are two different theorems — the bleed defect satisfied the first and
 // broke the second, so closure needs its own guard.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -71,7 +72,7 @@ function render(src: string, opts: BuildLineOptions): Frame {
   const sessionState = new SessionState();
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, { cwd: process.cwd(), checkout: null });
+  const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   return drawPayload(config, compiled, store, registry, {}, instantOf(new Date()), opts).frame;
 }
 

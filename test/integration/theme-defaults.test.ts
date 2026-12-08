@@ -16,6 +16,7 @@
 // [LAW:single-enforcer] Everything runs the real spine: parse → merge →
 // validate, resolveEffectiveGlobals, registerDslConfig + drawDsl.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -264,7 +265,7 @@ function cellBg(source: string): { daemon: string; compileOnly: string } {
   const config = load(source);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  const compiled = registerDslConfig(config, registry, { cwd: "/tmp", checkout: null });
+  const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   const bg = (segments: ReadonlyMap<string, readonly RichText[]>): string => {
     const cells = segments.get("cell");
     if (cells === undefined) throw new Error(`segment "cell" did not render`);

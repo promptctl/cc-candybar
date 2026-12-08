@@ -26,6 +26,7 @@
 //      SAME padding/style pipeline as hand-authored segments, no
 //      special-cased chrome path.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -192,8 +193,7 @@ function buildEditRuntime(src: string, sessionId = S1) {
   let loaded = src;
   let authored = config;
   let registry = new SourceRegistry(store, SAMPLE_REGION, "", base.edits.view);
-  let compiled = registerDslConfig(config, registry, {
-    cwd: process.cwd(), checkout: null });
+  let compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   const effective = () => {
     const draft = draftText();
     const text = draft?.kind === "text" ? draft.text : durable.text() ?? "{}";
@@ -203,8 +203,7 @@ function buildEditRuntime(src: string, sessionId = S1) {
       registry.dispose();
       store = new VariableStore(systemTimekeeper);
       registry = new SourceRegistry(store, SAMPLE_REGION, "", base.edits.view);
-      compiled = registerDslConfig(authored, registry, {
-        cwd: process.cwd(), checkout: null });
+      compiled = registerDslConfig(authored, registry, withoutCheckout(process.cwd()));
     }
     return authored;
   };
@@ -977,8 +976,7 @@ describe("edit chrome is ordinary segment data — no special-cased render path"
     sessionState.take(S1, null, null);
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-    const compiled = registerDslConfig(config, registry, {
-      cwd: process.cwd(), checkout: null });
+    const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
     const basePalette = getThemePalette("textual-dark"!);
     sessionState.set(S1, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
     const renderWith = (padding: number): Frame =>

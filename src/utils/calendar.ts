@@ -14,7 +14,8 @@ const DATE_LIMIT_MS = 8.64e15;
 
 // [LAW:effects-at-boundaries] Read offsets only at supplied instants in the
 // supplied zone. Native Date never interprets an unzoned timestamp itself.
-export class ZonedCalendar {
+// [LAW:single-enforcer] Made only by `calendarIn`, so a zone has one.
+class ZonedCalendar {
   private readonly shortName: InstanceType<typeof DateTimeFormat>;
   private longName?: InstanceType<typeof DateTimeFormat>;
 
@@ -88,12 +89,15 @@ export class ZonedCalendar {
   }
 }
 
-// [LAW:no-shared-mutable-globals] One calendar per time zone for the process:
-// a calendar is a pure function of its zone (its one lazy formatter is made
-// alike whoever makes it), and building one builds a formatter, which every
-// registry and template engine would otherwise repeat for the same zone. A
-// zone the runtime refuses throws here, as the constructor does, and is not
-// kept.
+export type { ZonedCalendar };
+
+// [LAW:no-shared-mutable-globals] One calendar per time zone for the process,
+// owned here: a calendar is a pure function of its zone (its one lazy
+// formatter is made alike whoever makes it), and building one builds a
+// formatter, which every registry and template engine would otherwise repeat
+// for the same zone. It holds only spellings the runtime accepts, a finite set
+// of zone names and fixed offsets: a zone the runtime refuses throws here, as
+// the constructor does, and is not kept.
 const calendars = new Map<string, ZonedCalendar>();
 
 export function calendarIn(timeZone: string): ZonedCalendar {

@@ -7,6 +7,7 @@
 // [LAW:single-enforcer] Drives the real spine — parse/merge/validate, then
 // registerDslConfig + drawDsl.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -54,7 +55,7 @@ function runtime(source: string) {
   );
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  const compiled = registerDslConfig(config, registry, { cwd: process.cwd(), checkout: null });
+  const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   const warnings: RenderWarning[] = [];
   const segmentErrors: Array<readonly [string, string]> = [];
   const render = (pct = 0): string => {

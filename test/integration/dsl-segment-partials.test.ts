@@ -4,6 +4,7 @@
 // onto the config's shared `helpers` so a partial may call a helper, but
 // never reachable from another segment's templates.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { EMPTY_DEFAULT } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
@@ -50,8 +51,7 @@ function build(source: string, dflt: DslConfig = EMPTY_DEFAULT) {
     "",
     new SessionState(),
   );
-  const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp", checkout: null });
+  const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   return { config, compiled, store, registry };
 }
 

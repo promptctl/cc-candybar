@@ -10,6 +10,7 @@
 // reach is asserted too: a config that stops drawing a blank row, a wrapped
 // row, a ColorBlend, a moving effect or a fade fails here, not silently.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -78,8 +79,7 @@ function rig(
   sessionState.take(SID, null, null);
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp/proj", checkout: null });
+  const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
   const effects = new SessionEffects<RenderedLine>(SID);
   return {
     effects,

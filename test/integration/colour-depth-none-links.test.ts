@@ -4,6 +4,7 @@
 // the bar draws no SGR yet keeps every link it draws in colour, and the open
 // tab still reads as open.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -55,7 +56,7 @@ test("colour depth none keeps every link the bar draws in colour", async () => {
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   recordRender(sessionState, S1);
   try {
-    const compiled = registerDslConfig(config, registry, { cwd: "/tmp/proj", checkout: null });
+    const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
     const ctx = testVerbContext(sessionState, undefined, config);
     // [LAW:one-source-of-truth] The daemon's own resolution: session picks fold
     // into the effective globals, which feed both the payload's `.effective`

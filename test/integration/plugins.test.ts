@@ -24,6 +24,8 @@ import { memoryLimitBytes } from "../../src/daemon/limits";
 import { revisionOf } from "../../src/config/config-snapshot";
 import {
   loadOrigin,
+  LoadTable,
+  openView,
   pluginLoadLine,
   RenderCache,
   renderCacheBudget,
@@ -951,7 +953,14 @@ describe("an installed plugin", () => {
       stateDir: stateDir(host),
     });
     const served = loaded.state!;
-    const again = loadOrigin(main, revisionOf(loaded.snapshot), deps, served);
+    const loads = new LoadTable(deps);
+    const again = loadOrigin(
+      main,
+      revisionOf(loaded.snapshot),
+      deps,
+      served,
+      loads,
+    );
     const moved = loadOrigin(
       main,
       revisionOf({
@@ -960,6 +969,7 @@ describe("an installed plugin", () => {
       }),
       deps,
       served,
+      loads,
     );
     try {
       expect(again).toMatchObject({ kind: "kept", state: served });
@@ -978,7 +988,7 @@ describe("an installed plugin", () => {
   // notice is on the bar), a checkout-relative path names no file: its
   // variable fails to declare, saying why, and no other file is read in its
   // place.
-  test("with no checkout root, a { checkout } data variable fails to declare, naming why", () => {
+  test("with no checkout root, a { checkout } data variable fails to declare, naming why, and its segment draws the error", () => {
     install("data", "lit", CHECKOUT_DEFINITION);
     fs.mkdirSync(path.join(dir, "main/.git"), { recursive: true });
     const main = path.join(dir, "main");
@@ -999,6 +1009,8 @@ describe("an installed plugin", () => {
       main,
       revisionOf({ ...snapshot, checkout: null }),
       deps,
+      null,
+      new LoadTable(deps),
     );
     try {
       expect(unread.error).toBeNull();
@@ -1012,6 +1024,37 @@ describe("an installed plugin", () => {
       expect(pluginLoadLine(unread.layers, unread.state!)).toContain(
         " checkout=- ",
       );
+      // The plugin stays placed, and its segment draws as any segment over a
+      // variable that failed to declare.
+      const view = openView(unread.state!, viewFacts(main, "s"), {
+        source: SOURCES_NOTHING,
+        changed: () => {},
+        log: () => {},
+      });
+      try {
+        const s = unread.state!;
+        expect(textOf(
+          drawPayload(
+            s.config,
+            s.compiled,
+            view.store,
+            view.registry,
+            { session_id: "s", project_dir: main },
+            instantOf(new Date()),
+            {
+              endcaps: "powerline",
+              colorCompatibility: "truecolor",
+              wrap: true,
+              padding: 1,
+              width: 200,
+            },
+          ).frame,
+        )).toContain(
+          `⚠ plugins.lit.ticket: field "plugins.lit.data.id" not found`,
+        );
+      } finally {
+        view.dispose();
+      }
     } finally {
       unread.state?.registry.dispose();
     }

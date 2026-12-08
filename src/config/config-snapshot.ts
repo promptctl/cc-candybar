@@ -44,11 +44,25 @@ export interface ConfigRevision {
   readonly load: string;
 }
 
+// The config's text is hashed once: the whole snapshot's digest is the load's
+// over what the load does not read, the absent layers' paths among it.
 export function revisionOf(snapshot: ConfigSnapshot): ConfigRevision {
+  const load = loadDigestOf(snapshot);
+  const { chain, repo, checkout, notices, watch } = snapshot;
   return {
     snapshot,
-    digest: digestOf(snapshot),
-    load: loadDigestOf(snapshot),
+    digest: digestOf({
+      load,
+      paths: chain.map((layer) => layer.path),
+      repo,
+      checkout,
+      notices,
+      watch,
+    } satisfies Record<
+      Exclude<keyof ConfigSnapshot, keyof LoadSource> | "load" | "paths",
+      unknown
+    >),
+    load,
   };
 }
 

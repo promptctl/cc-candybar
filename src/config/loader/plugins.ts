@@ -45,7 +45,7 @@ import {
 import { refuseMintedKeys } from "./authored-keys.js";
 import { checkMenuDecls } from "./menu-synth.js";
 import { resolveUserPath } from "../../utils/user-path.js";
-import { checkoutPathProblem } from "./source-path.js";
+import { checkoutPathProblem, isCheckoutForm } from "./source-path.js";
 import type { PluginFile } from "../config-snapshot.js";
 import {
   isPlainObject,
@@ -1202,12 +1202,7 @@ function dataPathOf(
   if (typeof data === "string" && data !== "") {
     return resolveUserPath(path.dirname(file), data, home);
   }
-  if (
-    isPlainObject(data) &&
-    Object.keys(data).length === 1 &&
-    typeof data.checkout === "string" &&
-    data.checkout !== ""
-  ) {
+  if (isCheckoutForm(data)) {
     const rel = data.checkout;
     const problem = checkoutPathProblem(rel);
     if (problem !== null) {

@@ -1,3 +1,4 @@
+import { withoutCheckout } from "../helpers/working-directory";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualWatcherRegistry } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -54,8 +55,7 @@ function viewOver(
 ) {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  const compiled = registerDslConfig(config, registry, {
-    cwd: os.tmpdir(), checkout: null });
+  const compiled = registerDslConfig(config, registry, withoutCheckout(os.tmpdir()));
   const answer = observable.box(payload, { deep: false });
   const ledger = new RefreshLedger();
   const sourceRuns = new SourceRuns({

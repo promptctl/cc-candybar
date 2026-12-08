@@ -14,6 +14,7 @@
 //      (and under that style): the closed cells' tints, the open state and its
 //      plane, the alerts.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -111,8 +112,7 @@ function rig(
   const sessionState = new SessionState();
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
-  const compiled = registerDslConfig(config, registry, {
-    cwd: "/tmp", checkout: null });
+  const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   recordRender(sessionState, SID);
   const ctx = testVerbContext(sessionState, undefined, config);
   // The cells of the latest draw, read through `segments` after a render.
@@ -833,8 +833,7 @@ describe("the preset control's list carries the layout beneath it", () => {
       new VariableStore(systemTimekeeper), SAMPLE_REGION,
       "",
     );
-    const compiled = registerDslConfig(config, registry, {
-      cwd: "/tmp", checkout: null });
+    const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
     // Every segment but edit mode's chrome, which edit mode alone shows.
     const content = (node: CompiledNode): boolean =>
       node.kind === "container" || !node.name.startsWith(EDIT_NS);

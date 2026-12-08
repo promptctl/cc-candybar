@@ -356,9 +356,10 @@ const EMPTY_INPUT = { string: "", number: 0, boolean: false } as const;
 
 // ─── SourceRegistry ───────────────────────────────────────────────────────────
 
-// [LAW:single-enforcer] One SourceRegistry per daemon, sharing one
-// VariableStore. Multiple registries on the same store would produce
-// duplicate box definitions for input-kind variables.
+// [LAW:single-enforcer] One SourceRegistry per VariableStore: a render-cache
+// state's over its directory store, and each session view's over the view's
+// own. Two registries on one store would produce duplicate box definitions for
+// input-kind variables.
 
 export class SourceRegistry {
   readonly calendar: ZonedCalendar;

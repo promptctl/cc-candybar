@@ -226,7 +226,10 @@ function apply(spec: FuncMap, name: string, ...args: unknown[]): unknown {
 
 export function dateFunctions(timeZone: string, clock: () => Date): FuncMap {
   const calendar = calendarIn(timeZone);
-  const forZone = (zone: string): ZonedCalendar => {
+  // The last destination zone and its calendar, so a template that names a
+  // zone the runtime refuses pays for the refusal once, not on every draw.
+  let previous: { zone: string; calendar: ZonedCalendar } | undefined;
+  const destination = (zone: string): ZonedCalendar => {
     try {
       return calendarIn(zone);
     } catch (error) {
@@ -234,6 +237,11 @@ export function dateFunctions(timeZone: string, clock: () => Date): FuncMap {
       // Sprig formats an unknown destination zone in UTC.
       return calendarIn("UTC");
     }
+  };
+  const forZone = (zone: string): ZonedCalendar => {
+    if (previous?.zone !== zone)
+      previous = { zone, calendar: destination(zone) };
+    return previous.calendar;
   };
   const sprig = sprigDatetimeIn(
     clock,

@@ -16,6 +16,7 @@
 // Jest gives each test FILE its own module registry, so the sharing below spans
 // the rigs one file builds, never two files.
 
+import { withoutCheckout } from "./working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import type { DslConfig, ValidatedConfig } from "../../src/config/dsl-types";
@@ -236,10 +237,9 @@ export function buildRig(init: RigInit = {}): Rig {
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", view, null);
   const readings = readingsIn(init.env ?? {});
   const registered = registerCompiled(
-    drawn,
-    registry,
-    { cwd, checkout: null },
     compileIdentityOf(drawn, SAMPLE_REGION),
+    registry,
+    withoutCheckout(cwd),
     sharedCompile,
     EVERY_SCOPE,
   );

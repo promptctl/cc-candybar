@@ -2,6 +2,7 @@
 // what the store does with its answer: a projection is derived again by every
 // read, at the draw in progress; anything else is cached.
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { HOST } from "../../scripts/lib/host";
 import { locs } from "../helpers/host";
@@ -95,7 +96,7 @@ test("a date function of its arguments alone reads no clock", () => {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION);
   try {
-    declareDslVariables(cfg, registry, { cwd: process.cwd(), checkout: null }, EVERY_SCOPE);
+    declareDslVariables(cfg, registry, withoutCheckout(process.cwd()), EVERY_SCOPE);
     // Read with no draw bound: neither reaches the clock.
     expect(store.read("took")).toBe("1m30s");
     expect(store.read("day")).toMatch(/^2023-11-1[45]$/);
@@ -112,7 +113,7 @@ test("a value reaching the instant by a name it does not spell is refused, never
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION);
   try {
-    declareDslVariables(cfg, registry, { cwd: process.cwd(), checkout: null }, EVERY_SCOPE);
+    declareDslVariables(cfg, registry, withoutCheckout(process.cwd()), EVERY_SCOPE);
     // The fold cannot see the read, so `hidden` keeps its answer.
     expect(store.getNode("hidden").kind).toBe("computed");
     using _draw = drawingAt(new Date(2026, 0, 1, 9, 0, 0));
@@ -132,7 +133,7 @@ test("a value that keeps its answer is told why, drawn or not", () => {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION);
   try {
-    declareDslVariables(cfg, registry, { cwd: process.cwd(), checkout: null }, EVERY_SCOPE);
+    declareDslVariables(cfg, registry, withoutCheckout(process.cwd()), EVERY_SCOPE);
     expect(() => store.read("hidden")).toThrow(
       /clock was read by a value that keeps its answer/,
     );
@@ -180,7 +181,7 @@ test("a projection is derived at each draw; a derived template is cached", () =>
     const failed = declareDslVariables(
       cfg,
       registry,
-      { cwd: process.cwd(), checkout: null },
+      withoutCheckout(process.cwd()),
       EVERY_SCOPE,
     );
     expect(failed.filter((w) => /"(clock|label|shown)"/.test(w.message))).toEqual([]);

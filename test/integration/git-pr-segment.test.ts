@@ -4,6 +4,7 @@
 // forge outcome produces, and that an open PR draws one link region.
 
 
+import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -66,7 +67,7 @@ function renderGitPr(git: Record<string, unknown>): Frame {
   const store = new VariableStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   try {
-    const compiled = registerDslConfig(parsed, registry, { cwd: "/tmp", checkout: null });
+    const compiled = registerDslConfig(parsed, registry, withoutCheckout("/tmp"));
     const payload = {
       hook_event_name: "Status",
       session_id: "deadbeef-1234-5678-9abc-def012345678",

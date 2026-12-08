@@ -30,6 +30,7 @@ import type { SessionId } from "../../src/daemon/foundations/session-id";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import {
   loadOrigin,
+  LoadTable,
   RenderCache,
   type CacheEntry,
   type LoadOutcome,
@@ -143,7 +144,7 @@ export function loadDiscovered(
     },
     readShared({ locations: deps.locations, stateDir }),
   );
-  return { ...loadOrigin(cwd, revisionOf(snapshot), deps), snapshot };
+  return { ...loadOrigin(cwd, revisionOf(snapshot), deps, null, new LoadTable(deps)), snapshot };
 }
 
 // [LAW:locality-or-seam] A render cache whose every origin is followed by a

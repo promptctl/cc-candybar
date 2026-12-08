@@ -1563,7 +1563,8 @@ describe("RenderCache frames and pins", () => {
         log: (_level, line) => logs.push(line),
         source,
       },
-      // Room for four entries over one compile, and the view of one.
+      // Room for four entries over one load and one compile, and the view of
+      // one.
       { budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES) },
     );
     const configs = configHost(cache, {

@@ -1,3 +1,4 @@
+import { withoutCheckout } from "../helpers/working-directory";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -172,7 +173,7 @@ class ProbeStore extends VariableStore {}
 const drawAlone = (config: ValidatedConfig, compiled: CompiledConfig): ProbeStore => {
   const store = new ProbeStore(systemTimekeeper);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-  declareDslVariables(config, registry, { cwd: dir, checkout: null }, EVERY_SCOPE);
+  declareDslVariables(config, registry, withoutCheckout(dir), EVERY_SCOPE);
   drawPayload(
     config,
     compiled,
@@ -276,6 +277,53 @@ describe("entries share a compile exactly when their configs compile alike", () 
     for (const s of states) expect(nextOf(s)).toBe("alpha");
   });
 
+  // A comment or whitespace edit moves the digest of the files without moving
+  // what they load to. The first entry to reload resolves the edited files;
+  // every other entry reaches the load their states already carry, and every
+  // state is kept.
+  test("an edit that loads alike resolves once across its entries and keeps every state", () => {
+    const { cache, originAt, configs, lines } = makeCache(64 * COMPILE_BYTES);
+    const text = carouselConfig("mode", "alpha");
+    const cfg = file("config.json5", text);
+    const dirs = ["a", "b", "c"].map((d) => path.join(dir, d));
+    const before = dirs.map((d) => {
+      fs.mkdirSync(d);
+      return cache.getOrCreate(originAt(d, d, cfg)).state;
+    });
+    const resolves = () =>
+      lines.filter((l) => l.startsWith("render-cache load "));
+    expect(resolves()).toHaveLength(1);
+    fs.writeFileSync(cfg, `// a note\n${text}`);
+    configs.again();
+    const after = dirs.map((d) => cache.getOrCreate(originAt(d, d, cfg)).state);
+    expect(after).toEqual(before);
+    expect(resolves()).toHaveLength(2);
+    expect(resolves()[1]).toMatch(/ shared=Y /);
+    // A directory first drawn after the edit is built from the same load.
+    const later = path.join(dir, "d");
+    fs.mkdirSync(later);
+    expect(cache.getOrCreate(originAt(later, later, cfg)).state.load).toBe(
+      before[0]!.load,
+    );
+    expect(cache.stats).toMatchObject({ size: 4, compiles: 1, loads: 1 });
+  });
+
+  // A config that fails to load fails alike in every directory, so a restart
+  // with many sessions open over it refuses it once, not once per directory.
+  test("a config that fails to load is resolved once across its entries", () => {
+    const { cache, originAt, lines } = makeCache(64 * COMPILE_BYTES);
+    const broken = file("broken.json5", `{ variables: { x: { kind: "bogus" } } }`);
+    const entries = ["a", "b", "c"].map((d) => {
+      const cwd = path.join(dir, d);
+      fs.mkdirSync(cwd);
+      return cache.getOrCreate(originAt(cwd, cwd, broken));
+    });
+    for (const e of entries) expect(e.lastError).not.toBeNull();
+    expect(
+      lines.filter((l) => l.startsWith("render-cache load failed ")),
+    ).toHaveLength(1);
+  });
+
   // [LAW:types-are-the-program] The one per-entry fact a compile reads is
   // which variable reads a session key back. Two configs differing only there
   // must not share: the second's carousel would read a variable its store
@@ -304,9 +352,10 @@ test("a load that fails after compiling leaves no compile behind", () => {
   );
   const entry = cache.getOrCreate(originAt(dir, dir, clash));
   expect(entry.lastError).toMatch(/key "k" is an integer spec/);
-  // The entry draws the bundled default: its compile and load are the only
-  // ones held.
-  expect(cache.stats).toMatchObject({ size: 1, compiles: 1, loads: 1 });
+  // The entry draws the bundled default: its compile is the only one held.
+  // The refused config's load stays while the entry names it, so another
+  // directory refuses it without resolving it again.
+  expect(cache.stats).toMatchObject({ size: 1, compiles: 1, loads: 2 });
 });
 
 test("a load reports an action that claims a daemon-held key before its first click", () => {
