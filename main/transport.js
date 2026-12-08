@@ -59850,6 +59850,7 @@ var LANE_RENDERERS = {
 var rendererOf = (lane) => LANE_RENDERERS[lane];
 var LANELESS = "native";
 var declaredRenderer = ({ lane }) => lane === null ? LANELESS : rendererOf(lane);
+var drawingRenderer = ({ lane }, following) => lane !== null && following.has(lane) ? rendererOf(lane) : LANELESS;
 var WINDOW_PLACEMENTS = ["docked", "inset"];
 var DEFAULT_WINDOW_PLACEMENT = "inset";
 var ownsPointer = (lane) => SAYS_WHERE_POINTER_ACTS[LANES[lane].encoding];
@@ -60072,6 +60073,21 @@ var menuGlyphSpec = {
 var effectiveVarOf = (name) => `${name}.effective`;
 var RENDERER_LABEL = `${RENDERER_GLYPH} renderer`;
 var rendererUnavailableVar = (renderer) => `${SETTINGS_NS}unavailable.${RENDERER_SETTING}.${renderer}`;
+var speedSettingOf = (renderer) => `${renderer}Speed`;
+var SPEED_FIELDS = Object.fromEntries(
+  RENDERER_NAMES.map((renderer) => [
+    speedSettingOf(renderer),
+    enumSetting(
+      ANIMATION_SPEED_NAMES,
+      "1x",
+      control(`${RENDERERS[renderer].label} speed`, "look", { line: 4 })
+    )
+  ])
+  // [LAW:types-are-the-program] exception: `Object.fromEntries` cannot carry a
+  // mapped key type. The keys are total by construction: RENDERER_NAMES is
+  // every renderer, and `speedSettingOf`'s return type pins each key's
+  // spelling.
+);
 var GLOBAL_FIELDS = {
   // The config default for the base theme: a theme NAME, or a rule choosing
   // one per render (brandon-themes-dzl). A placement's `theme` setting other
@@ -60157,15 +60173,6 @@ var GLOBAL_FIELDS = {
   // (brandon-effects-2gka.631) and one that leaves dissolves out over 30 s
   // (brandon-effects-2gka.3vt). Off: a bloom is a look somebody chooses.
   transitions: boolSetting(false, control("fade in/out", "look", { line: 2 })),
-  // How fast every decorative animation runs — the effects above, fades and
-  // dissolves, and a template's `frames`/`stepped` (brandon-menus-sjhy.nt2):
-  // the rate the session's animation clock advances against the wall clock
-  // (`ANIMATION_SPEEDS`, src/render/effect.ts `SessionEffects.clockAt`).
-  animationSpeed: enumSetting(
-    ANIMATION_SPEED_NAMES,
-    "1x",
-    control("speed", "look", { line: 1 })
-  ),
   // Whether a root row that exceeds the usable width soft-wraps, between
   // cells and through a cell wider than a line (the legacy display.autoWrap).
   // False renders each row as one unbounded line, overflow off-screen.
@@ -60208,6 +60215,7 @@ var GLOBAL_FIELDS = {
       }
     }
   ),
+  ...SPEED_FIELDS,
   // Where the WebKit window sits over the session's terminal: it acts only
   // while the session's renderer is that window.
   windowPlacement: enumSetting(
@@ -60761,6 +60769,9 @@ var RETIRED_SWITCH_NAMES = Object.keys(
   RETIRED_SWITCHES
 );
 var isRetiredSwitch = (key) => Object.hasOwn(RETIRED_SWITCHES, key);
+var RETIRED_SPEED = "animationSpeed";
+var RETIRED_SPEED_DESCRIPTION = "Replaced by each renderer's own speed.";
+var retiredSpeedFix = () => `set the speed of each renderer it should apply to instead: ${RENDERER_NAMES.map(speedSettingOf).join(", ")}`;
 var RETIRED_RENDERERS = {
   claude: "native"
 };
@@ -60829,6 +60840,8 @@ function retiredBecause(key, value) {
     return `the "${value}" settings menu was retired and now starts closed`;
   if (isRetiredSwitch(key))
     return `the "${key}" switch was replaced by the renderer setting`;
+  if (key === RETIRED_SPEED)
+    return `the session-wide "${key}" was replaced by each renderer's own speed`;
   if (isMenuStateKey(key) && menuOfKey(key) === void 0)
     return "no menu is keyed that way in this build";
   if (key === CLICK_ERROR_KEY && !isClickErrorRecord(value))
@@ -60930,7 +60943,6 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "ahead",
   "aheadBehind",
   "anchor",
-  "animationSpeed",
   "answer",
   "answered",
   "arg",
@@ -61080,6 +61092,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "integers",
   "joined",
   "json",
+  "juicedSpeed",
   "justify",
   "key",
   "kind",
@@ -61123,6 +61136,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "name",
   "named",
   "names",
+  "nativeSpeed",
   "navigation",
   "negative",
   "never",
@@ -61278,6 +61292,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "timeZone",
   "timestampMs",
   "tmux",
+  "tmuxSpeed",
   "to",
   "today",
   "todos",
@@ -61322,6 +61337,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "was",
   "watch",
   "watch_file",
+  "webSpeed",
   "what",
   "when",
   "why",
@@ -61858,6 +61874,15 @@ var C273 = /* @__PURE__ */ new Set([
   "helpers"
 ]);
 var C274 = /* @__PURE__ */ new Set([
+  "windowPlacement",
+  "colorCompatibility",
+  "default_empty_value",
+  "default_separator",
+  "menuGlyph",
+  "nativeSpeed",
+  "tmuxSpeed",
+  "juicedSpeed",
+  "webSpeed",
   "palette",
   "preset",
   "style",
@@ -61866,18 +61891,14 @@ var C274 = /* @__PURE__ */ new Set([
   "variation",
   "shade",
   "transitions",
-  "animationSpeed",
   "autoWrap",
   "padding",
   "menuTimeout",
-  "renderer",
-  "windowPlacement",
-  "colorCompatibility",
-  "default_empty_value",
-  "default_separator",
-  "menuGlyph"
+  "renderer"
 ]);
-var C275 = oneOf2(
+var C275 = oneOf2("docked", "inset");
+var C276 = oneOf2("1x", "5x", "10x", "20x");
+var C277 = oneOf2(
   "powerline",
   "prism",
   "slant",
@@ -61893,7 +61914,7 @@ var C275 = oneOf2(
   "torn",
   "plain"
 );
-var C276 = oneOf2(
+var C278 = oneOf2(
   "accent",
   "duo",
   "mono",
@@ -61911,7 +61932,7 @@ var C276 = oneOf2(
   "ends-primary",
   "ends-alternate"
 );
-var C277 = oneOf2(
+var C279 = oneOf2(
   "muted",
   "wide",
   "widest",
@@ -61923,9 +61944,7 @@ var C277 = oneOf2(
   "brighter",
   "brightest"
 );
-var C278 = oneOf2("1x", "5x", "10x", "20x");
-var C279 = oneOf2("native", "tmux", "juiced", "web");
-var C280 = oneOf2("docked", "inset");
+var C280 = oneOf2("native", "tmux", "juiced", "web");
 var C281 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
 var C282 = literal("literal");
 var C283 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
@@ -64723,27 +64742,30 @@ function read_readonly_what_segments_readonly_segments(v) {
     segments: field(o, "segments", read_readonly_SegmentSnapshot)
   };
 }
-function read_GlobalsOf_readonly_palette_SelectionRow_(v) {
+function read_GlobalsOf_readonly_windowPlacement_Sessi(v) {
   const o = closedFields(v, C274);
   return {
+    ...optional(o, "windowPlacement", C275),
+    ...optional(o, "colorCompatibility", C211),
+    ...optional(o, "default_empty_value", string),
+    ...optional(o, "default_separator", string),
+    ...optional(o, "menuGlyph", string),
+    ...optional(o, "nativeSpeed", C276),
+    ...optional(o, "tmuxSpeed", C276),
+    ...optional(o, "juicedSpeed", C276),
+    ...optional(o, "webSpeed", C276),
     ...optional(o, "palette", string),
     ...optional(o, "preset", string),
     ...optional(o, "style", string),
     ...optional(o, "effect", string),
-    ...optional(o, "endcaps", C275),
-    ...optional(o, "variation", C276),
-    ...optional(o, "shade", C277),
+    ...optional(o, "endcaps", C277),
+    ...optional(o, "variation", C278),
+    ...optional(o, "shade", C279),
     ...optional(o, "transitions", boolean),
-    ...optional(o, "animationSpeed", C278),
     ...optional(o, "autoWrap", boolean),
     ...optional(o, "padding", number),
     ...optional(o, "menuTimeout", number),
-    ...optional(o, "renderer", C279),
-    ...optional(o, "windowPlacement", C280),
-    ...optional(o, "colorCompatibility", C211),
-    ...optional(o, "default_empty_value", string),
-    ...optional(o, "default_separator", string),
-    ...optional(o, "menuGlyph", string)
+    ...optional(o, "renderer", C280)
   };
 }
 function read_string_number_boolean(v) {
@@ -65507,7 +65529,7 @@ function read_PresetDecl(v) {
   const o = closedFields(v, C367);
   return {
     ...optional(o, "root", read_RootFragment_undefined),
-    ...optional(o, "globals", read_GlobalsOf_readonly_palette_SelectionRow_)
+    ...optional(o, "globals", read_GlobalsOf_readonly_windowPlacement_Sessi)
   };
 }
 function read_Readonly_Record_string_PresetDecl(v) {
@@ -65516,12 +65538,12 @@ function read_Readonly_Record_string_PresetDecl(v) {
     ...rest(o, C19, (k) => k, read_PresetDecl)
   };
 }
-function read_Partial_Pick_GlobalsOf_readonly_palette_(v) {
+function read_Partial_Pick_GlobalsOf_readonly_windowPl(v) {
   const o = closedFields(v, C368);
   return {
     ...optional(o, "style", string),
-    ...optional(o, "variation", C276),
-    ...optional(o, "shade", C277)
+    ...optional(o, "variation", C278),
+    ...optional(o, "shade", C279)
   };
 }
 function read_Readonly_Record_string_Partial_Pick_Glob(v) {
@@ -65531,31 +65553,34 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v) {
       o,
       C19,
       (k) => k,
-      read_Partial_Pick_GlobalsOf_readonly_palette_
+      read_Partial_Pick_GlobalsOf_readonly_windowPl
     )
   };
 }
-function read_Partial_GlobalsOf_readonly_palette_Selec(v) {
+function read_Partial_GlobalsOf_readonly_windowPlaceme(v) {
   const o = closedFields(v, C274);
   return {
+    ...optional(o, "windowPlacement", C275),
+    ...optional(o, "colorCompatibility", C211),
+    ...optional(o, "default_empty_value", string),
+    ...optional(o, "default_separator", string),
+    ...optional(o, "menuGlyph", string),
+    ...optional(o, "nativeSpeed", C276),
+    ...optional(o, "tmuxSpeed", C276),
+    ...optional(o, "juicedSpeed", C276),
+    ...optional(o, "webSpeed", C276),
     ...optional(o, "palette", string),
     ...optional(o, "preset", string),
     ...optional(o, "style", string),
     ...optional(o, "effect", string),
-    ...optional(o, "endcaps", C275),
-    ...optional(o, "variation", C276),
-    ...optional(o, "shade", C277),
+    ...optional(o, "endcaps", C277),
+    ...optional(o, "variation", C278),
+    ...optional(o, "shade", C279),
     ...optional(o, "transitions", boolean),
-    ...optional(o, "animationSpeed", C278),
     ...optional(o, "autoWrap", boolean),
     ...optional(o, "padding", number),
     ...optional(o, "menuTimeout", number),
-    ...optional(o, "renderer", C279),
-    ...optional(o, "windowPlacement", C280),
-    ...optional(o, "colorCompatibility", C211),
-    ...optional(o, "default_empty_value", string),
-    ...optional(o, "default_separator", string),
-    ...optional(o, "menuGlyph", string)
+    ...optional(o, "renderer", C280)
   };
 }
 function read_DslConfig(v) {
@@ -65564,7 +65589,7 @@ function read_DslConfig(v) {
     globals: field(
       o,
       "globals",
-      read_GlobalsOf_readonly_palette_SelectionRow_
+      read_GlobalsOf_readonly_windowPlacement_Sessi
     ),
     variables: field(
       o,
@@ -65584,7 +65609,7 @@ function read_DslConfig(v) {
     editGlobals: field(
       o,
       "editGlobals",
-      read_Partial_GlobalsOf_readonly_palette_Selec
+      read_Partial_GlobalsOf_readonly_windowPlaceme
     ),
     helpers: field(o, "helpers", read_Readonly_Record_string_string)
   };
@@ -65939,7 +65964,7 @@ function read_readonly_lane_window_readonly_windowPlac(v) {
   const o = closedFields(v, C399);
   return {
     lane: field(o, "lane", C400),
-    windowPlacement: field(o, "windowPlacement", C280)
+    windowPlacement: field(o, "windowPlacement", C275)
   };
 }
 function read_DeclaredLane(v) {
@@ -73233,6 +73258,11 @@ var GLOBALS_FIELDS = {
   experimentalBand: retired(
     optionalBooleanSpec(),
     "Obsolete Claude Code band mod."
+  ),
+  [RETIRED_SPEED]: retired(
+    optionalEnumSpec(ANIMATION_SPEED_NAMES),
+    RETIRED_SPEED_DESCRIPTION,
+    retiredSpeedFix
   ),
   experimentalTmuxStatus: retired(
     optionalBooleanSpec(),
@@ -87320,7 +87350,13 @@ var RAW_DEFAULT_DSL_CONFIG = {
     // through the settings menu's theme picker: it stays legible where
     // warmer bases (gruvbox, dracula) drifted toward mud and the pastel
     // ones (rose-pine, atom-one) washed out at this contrast.
-    palette: "tokyo-night"
+    palette: "tokyo-night",
+    // Claude Code polls the native statusline slowly, so its animations read
+    // smooth at 1x; the renderers that push their own frames draw often
+    // enough to run them faster.
+    juicedSpeed: "5x",
+    tmuxSpeed: "5x",
+    webSpeed: "5x"
   },
   // ─── Variables ─────────────────────────────────────────────────────────────
   // Every value the segment templates read. Sources:
@@ -88997,8 +89033,8 @@ function retainsConfig(target, selected2, current) {
 // src/renderer/lane-handoff.ts
 init_globals();
 function handedOffTo(declared, following) {
-  const { lane } = declared;
-  return lane !== null && LANES[lane].handsOff && following.has(lane) ? lane : null;
+  const { lane } = RENDERERS[drawingRenderer(declared, following)];
+  return lane !== null && LANES[lane].handsOff ? lane : null;
 }
 var HANDOFF_BUTTON = "[\u27F2 statusline]";
 function laneDefaultsAfterReset(config, bundled, project) {
@@ -94640,8 +94676,11 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
     const warn = (warning) => void warnings.push(warning);
     const drawnSlots = [];
     const segments = /* @__PURE__ */ new Map();
-    const effects = selection2.effects ?? new SessionEffects("");
-    const clock = effects.clockAt(at, ANIMATION_SPEEDS[selection2.animationSpeed]);
+    const { effects } = selection2;
+    const clock = effects.clockAt(
+      at,
+      ANIMATION_SPEEDS[selection2[speedSettingOf(selection2.drawingRenderer)]]
+    );
     const drawClock = __using(_stack, bindClock(at, clock.timeline));
     const parts = partsOf(compiled, store);
     const drawOpts = {
@@ -97049,11 +97088,12 @@ function renderOptionsOf(effective, width) {
     width
   };
 }
+var valuedInputs = (effective) => Object.fromEntries(
+  VALUED_FIELDS.map((field2) => [field2, { effective: effective[field2] }])
+);
 function effectiveInputs(effective) {
   return {
-    ...Object.fromEntries(
-      VALUED_FIELDS.map((field2) => [field2, { effective: effective[field2] }])
-    ),
+    ...valuedInputs(effective),
     preset: {
       effective: effective.preset,
       customized: effective.presetCustomized,
@@ -97633,7 +97673,7 @@ function renderFrame(parts, sessionId2, fps, readings, following, feeds, pointer
     try {
       const setup = __using(_stack, setUpFrame(parts, sessionId2, readings, facts));
       if (setup === null) return null;
-      const { drawn, evaluated: evaluated2, cellBreaks, declared, candidate, eventsShown } = drawRender(parts, setup, { by: "feed", fps }, feeds, pointer);
+      const { drawn, evaluated: evaluated2, cellBreaks, declared, candidate, eventsShown } = drawRender(parts, setup, { by: "feed", fps }, following, feeds, pointer);
       const bar = drawn.body;
       const { frame: statusline } = statuslineOf(
         setup,
@@ -97779,7 +97819,7 @@ function setUpDraw(parts, reference, req, hintsError, readings, facts, terminal)
     throw e;
   }
 }
-function drawRender(parts, setup, drawing2, feeds, pointer) {
+function drawRender(parts, setup, drawing2, following, feeds, pointer) {
   const {
     sessionState,
     renderCache: { presentations }
@@ -97792,9 +97832,13 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
   const failure2 = view.source.failure();
   const document = view.source.facts();
   const declared = declaredLane(effective);
+  const drawnBy2 = drawingRenderer(declared, following);
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
+    // [LAW:nothing-unseen] The renderer drawing the session, whose speed the
+    // animation clock runs at: the chosen one only while its lane draws.
+    drawnBy: drawnBy2,
     // Whether an attach launcher follows the session, which decides whether
     // the juiced statusline can be chosen.
     attached: String(payload.displays.attached),
@@ -97996,6 +98040,7 @@ function drawRender(parts, setup, drawing2, feeds, pointer) {
     // fields read.
     {
       ...effective,
+      drawingRenderer: drawnBy2,
       effects,
       record: presentations.layout(sessionId2, drawing2.by, target)?.record,
       idleSince: idleSince ?? void 0
@@ -98183,14 +98228,16 @@ function answerRequest(parts, req, presentation, facts) {
       facts,
       presentation
     ));
+    const following = feeds.following(sessionId2);
     const { drawn, clickShown, eventsShown, declared, candidate, trouble } = drawRender(
       parts,
       setup,
       ANSWERING,
+      following,
       feeds.feedsOf(sessionId2, time.tick),
       null
     );
-    const elsewhere = handedOffTo(declared, feeds.following(sessionId2));
+    const elsewhere = handedOffTo(declared, following);
     const toStatusline = roleOf(presentation.client ?? null) === "statusline";
     const { frame: frame2, waited } = toStatusline ? statuslineOf(setup, parts.sessionState, drawn, elsewhere) : { frame: drawn.body, waited: drawn.waited };
     noteFacts(facts, {

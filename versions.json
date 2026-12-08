@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1055",
-      "ref": "refs/pull/1055/merge",
-      "sha": "1eaab3de3f94ac99a6ab2711e2fe8de7a2be298b",
-      "timestamp": "2026-12-08T06:54:26.658Z",
-      "commits": [
-        {
-          "sha": "1eaab3de3f94ac99a6ab2711e2fe8de7a2be298b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:53:13Z",
-          "message": "Merge 5826b387ca66ad251f5d1011b1cd977180104dc6 into d19c23b6c47a7a2948a86f4133e041ac8227268f\n"
-        },
-        {
-          "sha": "5826b387ca66ad251f5d1011b1cd977180104dc6",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T23:52:49-07:00",
-          "message": "refactor: the statusline hands off to the lane of the renderer drawing the session\n\nThe hand-off and the speed asked separately whether the chosen lane is\nfollowing; the hand-off now reads the renderer drawing the session and adds\nonly its own question, whether that lane draws the bar elsewhere.\n"
-        },
-        {
-          "sha": "da59bfe7011422a36464be068e49109e824568d0",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T23:41:49-07:00",
-          "message": "feat: the renderers that push their own frames animate at 5x by default\n\nClaude Code polls the native statusline slowly, so its animations read smooth\nat 1x; the juiced statusline, tmux pane and WebKit window draw often enough to\nrun them faster. The bundled default sets their speeds, so a config sees and\noverrides them like any other setting, and no renderer's speed is fixed in\ncode.\n"
-        },
-        {
-          "sha": "476190fc9a460e59f7771fd949aabaa3be9a289a",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T23:26:27-07:00",
-          "message": "fix: the bar animates at the speed of the renderer drawing it, not the one chosen\n\nA chosen renderer whose lane does not draw the session (a tmux pane outside\ntmux, a lane still starting) leaves the bar to the native statusline, which\nnow draws it at the native speed: the draw takes the renderer drawing the\nsession, decided once from the declared lane and the lanes following it, and\nrecords it on the render event beside the speed.\n\nA session's stored animationSpeed pick is dropped by name, read from the same\nretired-key constant as the config loader's warning. Each speed is labelled\nwith its renderer's own name. A draw fixture's valued .effective fields are\nderived from its selection as the daemon publishes them, and the draw requires\nits effect memory, which only a fixture leaves for its seam to supply.\n"
-        },
-        {
-          "sha": "85c7d083fa4e6cbb588722f2c4c1017e942072ae",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:51:32-07:00",
-          "message": "fix: every renderer's speed is drawn on 🎨 look, so each can be seen and set in any session\n\nHiding all but the speed in force needed a control gate that multiplied the\nreset-all confirms (34 actions where 4 do), left a hidden speed's draft\ncounted and saved by 💾 but out of reach of ⟲ and •, and kept a renderer's\nspeed out of reach until that renderer could be chosen. Each speed is now an\nordinary always-drawn control named for its renderer, on the line under the\nrenderer, and the control gate is gone.\n"
-        },
-        {
-          "sha": "7fb85594af9878ea9f5fea0b57a00540141204c7",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-07T22:32:44-07:00",
-          "message": "feat: each renderer animates at its own speed, set beside it on 🎨 look\n\nThe native statusline, juiced statusline, tmux pane and WebKit window each\nkeep their own animation speed (globals.nativeSpeed, juicedSpeed, tmuxSpeed,\nwebSpeed), and the bar animates at the speed of the renderer drawing it.\n🎨 look draws the speed of the renderer in force beside 📺 renderer; a\ncontrol's when hides the others, and a control that is not drawn is skipped\nby reset all and the • count. The session-wide globals.animationSpeed is\nretired with a ⚠ naming the four settings that replace it.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "d19c23b6c47a7a2948a86f4133e041ac8227268f",
-      "timestamp": "2026-12-08T05:10:14.296Z",
+      "sha": "3e2ba8eb00f8dd87d08b5e1bd35fae0e933258f5",
+      "timestamp": "2026-12-08T07:02:57.796Z",
       "commits": [
         {
-          "sha": "d19c23b6c47a7a2948a86f4133e041ac8227268f",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-08T05:08:56Z",
-          "message": "chore(release): set `package.json` to 1.267.1\n\n## [1.267.1](https://github.com/promptctl/cc-candybar/compare/v1.267.0...v1.267.1) (2026-12-08)\n\n### Bug Fixes\n\n* after a daemon restart, bars answer in budget once the renderer is up, because transcripts parse once and off the host's loop ([#1054](https://github.com/promptctl/cc-candybar/issues/1054)) ([202f4d5](https://github.com/promptctl/cc-candybar/commit/202f4d502e73fb1fe94ab4073f257ce82e7a0cd9))\n"
+          "sha": "3e2ba8eb00f8dd87d08b5e1bd35fae0e933258f5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:01:25-07:00",
+          "message": "feat: each renderer animates at its own speed, set on 🎨 look (#1055)\n\n* feat: each renderer animates at its own speed, set beside it on 🎨 look\n\nThe native statusline, juiced statusline, tmux pane and WebKit window each\nkeep their own animation speed (globals.nativeSpeed, juicedSpeed, tmuxSpeed,\nwebSpeed), and the bar animates at the speed of the renderer drawing it.\n🎨 look draws the speed of the renderer in force beside 📺 renderer; a\ncontrol's when hides the others, and a control that is not drawn is skipped\nby reset all and the • count. The session-wide globals.animationSpeed is\nretired with a ⚠ naming the four settings that replace it.\n\n* fix: every renderer's speed is drawn on 🎨 look, so each can be seen and set in any session\n\nHiding all but the speed in force needed a control gate that multiplied the\nreset-all confirms (34 actions where 4 do), left a hidden speed's draft\ncounted and saved by 💾 but out of reach of ⟲ and •, and kept a renderer's\nspeed out of reach until that renderer could be chosen. Each speed is now an\nordinary always-drawn control named for its renderer, on the line under the\nrenderer, and the control gate is gone.\n\n* fix: the bar animates at the speed of the renderer drawing it, not the one chosen\n\nA chosen renderer whose lane does not draw the session (a tmux pane outside\ntmux, a lane still starting) leaves the bar to the native statusline, which\nnow draws it at the native speed: the draw takes the renderer drawing the\nsession, decided once from the declared lane and the lanes following it, and\nrecords it on the render event beside the speed.\n\nA session's stored animationSpeed pick is dropped by name, read from the same\nretired-key constant as the config loader's warning. Each speed is labelled\nwith its renderer's own name. A draw fixture's valued .effective fields are\nderived from its selection as the daemon publishes them, and the draw requires\nits effect memory, which only a fixture leaves for its seam to supply.\n\n* feat: the renderers that push their own frames animate at 5x by default\n\nClaude Code polls the native statusline slowly, so its animations read smooth\nat 1x; the juiced statusline, tmux pane and WebKit window draw often enough to\nrun them faster. The bundled default sets their speeds, so a config sees and\noverrides them like any other setting, and no renderer's speed is fixed in\ncode.\n\n* refactor: the statusline hands off to the lane of the renderer drawing the session\n\nThe hand-off and the speed asked separately whether the chosen lane is\nfollowing; the hand-off now reads the renderer drawing the session and adds\nonly its own question, whether that lane draws the bar elsewhere.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     }
