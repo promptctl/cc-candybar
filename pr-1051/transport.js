@@ -102994,12 +102994,9 @@ function filePermissions(file) {
   return mode === void 0 ? void 0 : mode & 511;
 }
 function resolvedTarget(at) {
-  return linkChain(at).at(-1);
-}
-function linkChain(at) {
   const { hops, stopped: stopped2 } = walkLinks(at);
   if (stopped2 !== null) throw stopped2;
-  return hops;
+  return hops.at(-1);
 }
 function walkLinks(at) {
   const hops = [at];
@@ -116788,12 +116785,15 @@ function stateFile(file, empty2, parse3, readText = readTextIfPresent) {
     const observed2 = observe2();
     const { current, setAside: setAside2 } = writeBase(observed2, empty2);
     const value = next3(current);
-    const rewrite = setAside2 !== null || value !== current ? {
-      file,
-      was: setAside2 === null ? observed2.text : null,
-      will: textOf2(value)
+    const write = setAside2 !== null || value !== current ? {
+      setAside: setAside2,
+      rewrite: {
+        file,
+        was: setAside2 === null ? observed2.text : null,
+        will: textOf2(value)
+      }
     } : null;
-    return { setAside: setAside2, rewrite, value };
+    return { value, write };
   };
   return {
     observe: () => {
@@ -117002,13 +117002,16 @@ function performChanges(changes, book, files, write) {
         rewrites.set(entryOf4(excluded.value.file), excluded.value);
     }
     if (book !== null && book.answers.length > 0) {
-      const planned = answeredBook(book.stateDir, book.answers, files.readText);
-      const { rewrite } = planned;
-      setAside2 = planned.setAside;
-      answered = planned.said;
-      if (rewrite !== null) {
-        const file = resolvedTarget(rewrite.file);
-        rewrites.set(entryOf4(file), { ...rewrite, file });
+      const { write: write2, said: said3 } = answeredBook(
+        book.stateDir,
+        book.answers,
+        files.readText
+      );
+      answered = said3;
+      if (write2 !== null) {
+        setAside2 = write2.setAside;
+        const file = resolvedTarget(write2.rewrite.file);
+        rewrites.set(entryOf4(file), { ...write2.rewrite, file });
       }
     }
   } catch (e) {
