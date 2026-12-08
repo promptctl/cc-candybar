@@ -98,7 +98,10 @@ export function stagePanel(root: string, extraProbe = "") {
 
 // A busy renderer may miss the public status command's bounded reply at a
 // menu or geometry change. Begin the paint interval with its actual counters.
-export async function windowStats(socket: string): Promise<StatsSnapshot> {
+export async function windowStats(
+  socket: string,
+  receivedLate?: (renderer: string) => Promise<boolean>,
+): Promise<StatsSnapshot> {
   let snapshot: StatsSnapshot | undefined;
   let waiting = "renderer counters";
   await eventually(
@@ -115,7 +118,10 @@ export async function windowStats(socket: string): Promise<StatsSnapshot> {
         )
           continue;
         waiting = renderer.name + ": " + renderer.stats.reason;
-        if (renderer.stats.reason.startsWith("no answer within ")) return false;
+        if (renderer.stats.reason.startsWith("no answer within ")) {
+          if (await receivedLate?.(renderer.name)) continue;
+          return false;
+        }
         throw Error(waiting);
       }
       snapshot = reply.stats;

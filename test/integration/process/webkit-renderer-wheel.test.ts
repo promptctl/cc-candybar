@@ -199,8 +199,24 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
         ((await stats()) as WheelStats).samples >= initialSamples + 3,
       () => "the closed effect picker and three painted wheel samples",
     );
+    const lateCounters: { n: number; drawn: number }[] = [];
     const engines = async () => {
-      const snapshot = await windowStats(daemon.sockPath);
+      // The host reports a missed 100 ms public stats deadline. The same
+      // numbered renderer answer can still reach the relay after that.
+      const previous = Number(
+        await show("return opener.wheelCounterReply?.n ?? -1"),
+      );
+      let late: { n: number; drawn: number } | undefined;
+      const snapshot = await windowStats(daemon.sockPath, async (name) => {
+        if (name !== "wheel~webkit") return false;
+        const reply = (await show(
+          "return opener.wheelCounterReply ?? null",
+        )) as typeof late | null;
+        if (!reply || reply.n <= previous) return false;
+        late = reply;
+        lateCounters.push(reply);
+        return true;
+      });
       return {
         rendererPids: snapshot.renderers.flatMap((renderer) =>
           renderer.process.kind === "process"
@@ -213,8 +229,11 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
           snapshot.renderers.map((renderer) => {
             if (renderer.process.kind === "not-running")
               return [renderer.name, "stopped"];
-            if (renderer.stats.kind === "failed")
+            if (renderer.stats.kind === "failed") {
+              if (renderer.name === "wheel~webkit" && late)
+                return [renderer.name, late.drawn];
               throw Error(renderer.name + ": " + renderer.stats.reason);
+            }
             return [renderer.name, renderer.stats.value.framesDrawn];
           }),
         ),
@@ -334,6 +353,9 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
       attributes: 0,
       retained: true,
     });
+    expect(observed.end.paletteWrites - observed.start.paletteWrites).toBe(
+      2 * (observed.end.samples - observed.start.samples),
+    );
     expect(observed.end.views - observed.start.views).toBe(0);
     expect(observed.end.frames - observed.start.frames).toBe(0);
     expect(observed.end.frameBytes - observed.start.frameBytes).toBe(0);
@@ -438,6 +460,9 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
     const afterCpu = metrics ? await usage() : undefined;
     expect(await engines()).toEqual(stackHost);
     expect(all).toMatchObject({ added: 0, attributes: 0, retained: true });
+    expect(all.end.paletteWrites - all.start.paletteWrites).toBe(
+      2 * (all.end.samples - all.start.samples),
+    );
     expect(all.end.samples - all.start.samples).toBeGreaterThan(2);
     expect(all.end.changed - all.start.changed).toBeGreaterThan(0);
     expect(all.end.views - all.start.views).toBe(0);
@@ -460,6 +485,7 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
             afterCpu,
             sample: all,
             engines: stackHost,
+            lateCounters,
             glyphs,
             sampleClock: "WebKit local paint",
             cpuClock: "process accumulators in milliseconds",
@@ -551,6 +577,7 @@ import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
 interface WheelStats {
   readonly views: number;
   readonly samples: number;
+  paletteWrites: number;
   readonly changed: number;
   readonly activations: number;
   readonly frames: number;

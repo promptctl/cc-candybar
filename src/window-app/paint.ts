@@ -210,18 +210,31 @@ export function preparePalette(
   if (!doc.getCSSCanvasContext || !width || !height) return;
   const rows = measure(bar, view.rows);
   if (!rows) return;
-  const canvas = (name: string) =>
-    doc.getCSSCanvasContext!(
+  const pixelsWide = Math.ceil(width * scale),
+    pixelsHigh = Math.ceil(height * scale);
+  function layer(name: string) {
+    const canvas = doc.createElement("canvas");
+    canvas.width = pixelsWide;
+    canvas.height = pixelsHigh;
+    const ink = canvas.getContext("2d");
+    const displayed = doc.getCSSCanvasContext!(
       "2d",
       name,
-      Math.ceil(width * scale),
-      Math.ceil(height * scale),
+      pixelsWide,
+      pixelsHigh,
     );
-  const ink = canvas("candybar-ink");
-  const paper = canvas("candybar-paper");
-  if (!ink || !paper) return;
-  ink.setTransform(scale, 0, 0, scale, 0, 0);
-  paper.setTransform(scale, 0, 0, scale, 0, 0);
+    if (!ink || !displayed) return;
+    ink.setTransform(scale, 0, 0, scale, 0, 0);
+    displayed.globalCompositeOperation = "copy";
+    return { ink, publish: () => displayed.drawImage(canvas, 0, 0) };
+  }
+  // A write to a named CSS canvas invalidates the elements using its image.
+  // Build the complete palette offscreen before publishing it to those runs.
+  const foreground = layer("candybar-ink"),
+    background = layer("candybar-paper");
+  if (!foreground || !background) return;
+  const ink = foreground.ink,
+    paper = background.ink;
   bar.style.setProperty("--palette-size", width + "px " + height + "px");
   const defaults = bar.ownerDocument.defaultView!.getComputedStyle(bar);
   const defaultInk = defaults.color,
@@ -285,6 +298,8 @@ export function preparePalette(
       }
       if (offset !== position.text.length) return false;
     }
+    background.publish();
+    foreground.publish();
     return true;
   };
   if (!paint(view)) return;
