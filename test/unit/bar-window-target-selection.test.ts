@@ -10,6 +10,8 @@ const reservation = {
 };
 
 test.each(["compact", "JSON"])("one panel follows a visible attachment and retires only its unusable reservation using %s layouts", async (format) => {
+  let floatingSource = false;
+  let floatBorder = "";
   const a = { tty: "/dev/ttys001", pid: 1001 },
     b = { tty: "/dev/ttys002", pid: 1002 };
   const observations = new Map<string, Availability>();
@@ -70,15 +72,16 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
             });
             const original = tile("%0", 1, 0, height);
             const layout = format === "compact" ? "1234," + compact : JSON.stringify({
-              V: 2, L: reservedRows ? {t: "v", c: [original, tile("%2", 0, height + 1, reservedRows)]} : original,
+              V: 2, L: reservedRows ? {t: "v", c: [original, tile("%2", 0, height + 1, reservedRows), ...(floatBorder ? [{...tile("%3", 3, height - 1, 2), w: 8, z: 0}] : [])]} : original,
             });
-            const rows = ["%8|$1|@1|0|0|80|24|0|1|1|0"];
+            const rows = ["%8|$1|@1|0|0|80|24|0|1|1||0"];
             if (source !== "gone")
               rows.push(
-                `%0|$0|@0|0|0|${textColumns}|${height}|0|1|${Number(source === "live")}|0|${layout}`,
+                `%0|$0|@0|0|0|${textColumns}|${height}|0|1|${Number(source === "live")}|${floatingSource ? "single" : ""}|0|${layout}`,
               );
             if (reservedRows)
-              rows.push(`%2|$0|@0|0|${height + 1}|80|${reservedRows}|0|0|1|1`);
+              rows.push(`%2|$0|@0|0|${height + 1}|80|${reservedRows}|0|0|1||1`);
+            if (floatBorder) rows.push(`%3|$0|@0|0|${height - 1}|8|2|0|1|1|${floatBorder}|0|`);
             stdout = rows.join("\n");
             break;
           }
@@ -159,6 +162,21 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
     height: 2,
   });
   expect(reservedRows).toBe(2);
+  if (format === "JSON") {
+    const beforeCover = writes;
+    floatBorder = "single";
+    expect((await locate()).layout.placement).toBe("hidden");
+    expect(writes).toBe(beforeCover);
+    floatBorder = "none";
+    expect((await locate()).layout.placement).toBe("inset");
+    expect(writes).toBe(beforeCover);
+    floatBorder = "";
+    floatingSource = true;
+    expect((await locate()).issue).toMatch(/tiled tmux pane/);
+    expect(reservedRows).toBe(0);
+    floatingSource = false;
+    expect((await locate()).layout.placement).toBe("inset");
+  }
   // The counter sees the split that reserved those rows.
   expect(writes).toBeGreaterThan(0);
   observations.set(clientKey(a), {

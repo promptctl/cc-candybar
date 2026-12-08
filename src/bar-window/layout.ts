@@ -99,8 +99,7 @@ function layoutTiles(layout: string): Tile[] {
   );
 }
 
-function tilesBelow(layout: string, pane: string): Set<string> {
-  const tiles = layoutTiles(layout);
+function tilesBelow(tiles: Tile[], pane: string): Set<string> {
   const source = tiles.find((tile) => tile.pane === pane);
   if (!source) throw new Error("tmux layout is missing the source pane");
   const below = source.top + source.height + 1;
@@ -170,7 +169,7 @@ export class WindowLayout {
     );
   }
   private mine(row: string[]): boolean {
-    return row[10] === "1";
+    return row[11] === "1";
   }
 
   private async changeReservation(
@@ -315,10 +314,27 @@ export class WindowLayout {
     // [LAW:one-source-of-truth] The reserved strip follows the source pane's
     // columns. A user split can leave the old strip under two neighbours.
     // Zoom temporarily hides the real tiled geometry until the pane unzooms.
+    // A split of a floating pane makes another independently positioned
+    // floating pane. It cannot reserve rows in the terminal's tiled layout.
+    if (original[10]) {
+      await this.remove(owned);
+      return {
+        clients,
+        layout: hidden,
+        issue: "The window inset needs a tiled tmux pane",
+      };
+    }
+    const floating = new Map(
+      panes
+        .filter((row) => row[2] === original[2] && row[10])
+        .map((row) => [row[0]!, row[10] === "none" ? 0 : 1] as const),
+    );
+    const tiles =
+      !zoomed && (owned.length || floating.size)
+        ? layoutTiles(original[12]!)
+        : [];
     const below =
-      owned.length && !zoomed
-        ? tilesBelow(original[11]!, this.target.pane)
-        : undefined;
+      owned.length && !zoomed ? tilesBelow(tiles, this.target.pane) : undefined;
     const reservation = owned.find(
       (row) => row[2] === original[2] && (zoomed || below?.has(row[0]!)),
     );
@@ -376,6 +392,21 @@ export class WindowLayout {
         issue ??= "Reserved pane is outside the terminal viewport";
         continue;
       }
+      // A native panel floats above the entire terminal window. Its inset
+      // must yield even when only the border of a floating tmux pane covers it.
+      const covered = tiles.some((tile) => {
+        const border = floating.get(tile.pane);
+        if (border === undefined) return false;
+        const left = prospective.column + xOffset,
+          top = prospective.row + yOffset;
+        return (
+          left < tile.left + tile.width + border &&
+          tile.left - border < left + prospective.width &&
+          top < tile.top + tile.height + border &&
+          tile.top - border < top + prospective.height
+        );
+      });
+      if (covered) return { clients, selected: client, layout: hidden };
       let actual: string[];
       try {
         actual = await this.reserve(keep, reserved, original);

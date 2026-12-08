@@ -102,6 +102,8 @@ Saving the file triggers a hot-reload of every active session.
 
 In a local tmux session, open **🎨 look → 📺 renderer** and choose **WebKit window** (`globals.renderer: "web"` in a config file). The choice applies to this session immediately. Use **Save** to keep it in the configuration file. Claude Code continues to draw its own statusline above the reserved rows. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Choose **native statusline** to close the window.
 
+The window reserves space beneath a tiled tmux pane. If a floating tmux pane covers those rows, Candybar hides the window until they are visible again. A session running inside a floating tmux pane keeps its statusline.
+
 Sweep the pointer across the window to draw a **prism wake**. Three strands of light braid behind the pointer and dissolve when it stops. The window respects the macOS Reduce Motion setting.
 
 The **WebKit window** follows Claude’s tmux pane and draws the bar from the renderer running inside WebKit. It reserves up to half the pane’s usable rows and scales taller menus to fit. The helper uses macOS Accessibility to measure terminal cells. When a window cannot be placed, Claude Code keeps its interactive bar and diagnostics show the reason. Existing configs can remove `windowPlacement`.
