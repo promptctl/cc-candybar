@@ -4,12 +4,7 @@
 // (src/config/globals-fields.ts); this file derives its schema from the rows.
 
 import type { Globals, ThemeDefault } from "../dsl-types.js";
-import {
-  GLOBAL_FIELDS,
-  speedSettingOf,
-  THEME_DEFAULT_FIELDS,
-} from "../globals-fields.js";
-import { RENDERER_NAMES } from "../lanes.js";
+import { GLOBAL_FIELDS, THEME_DEFAULT_FIELDS } from "../globals-fields.js";
 import {
   ANIMATION_SPEED_NAMES,
   isExpression,
@@ -33,8 +28,11 @@ import {
 import { findKeyLine } from "./diagnostics.js";
 import {
   acceptingRetiredRenderers,
+  RETIRED_SPEED,
+  RETIRED_SPEED_DESCRIPTION,
   RETIRED_SWITCH_DESCRIPTION,
   RETIRED_SWITCH_NAMES,
+  retiredSpeedFix,
   retiredSwitchFix,
 } from "./retired-renderer.js";
 
@@ -91,13 +89,10 @@ const GLOBALS_FIELDS = {
     optionalBooleanSpec(),
     "Obsolete Claude Code band mod.",
   ),
-  // Speed is each renderer's own now: the one session-wide speed has no
-  // renderer to belong to.
-  animationSpeed: retired(
+  [RETIRED_SPEED]: retired(
     optionalEnumSpec(ANIMATION_SPEED_NAMES),
-    "Replaced by each renderer's own speed.",
-    () =>
-      `set the speed of each renderer it should apply to instead: ${RENDERER_NAMES.map(speedSettingOf).join(", ")}`,
+    RETIRED_SPEED_DESCRIPTION,
+    retiredSpeedFix,
   ),
   experimentalTmuxStatus: retired(
     optionalBooleanSpec(),

@@ -107,6 +107,7 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
 import { inProcessParser } from "../../src/utils/transcript-parser";
+import { drawnSelection } from "../../scripts/lib/draw-fixtures/selection";
 
 const S1 = sessionIdOf("s1");
 
@@ -353,7 +354,7 @@ function draw(view: SessionView<SessionSource>): {
     { drawing: { by: "request" }, feeds: UNFOLLOWED_FEEDS, today: undefined },
     instantOf(new Date()),
     renderOptionsOf(effective, 200),
-    effective,
+    drawnSelection(effective),
   );
   const errors = segmentErrorsOf(warnings);
   return { text: textOf(frame), errors };

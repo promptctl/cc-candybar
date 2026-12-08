@@ -1618,7 +1618,7 @@ theme's `⚙` is open:
   ✨ effect
   ☐ fade in/out
   ◀ 📺 renderer ▶  (?)  ◀ window placement ▶ needs 📺 renderer set to WebKit window
-  ◀ native speed ▶  ◀ juiced speed ▶  ◀ tmux speed ▶  ◀ web speed ▶
+  ◀ native statusline speed ▶  ◀ juiced statusline speed ▶  ◀ tmux pane speed ▶  ◀ WebKit window speed ▶
   ⚡ session   ⚙ config
 polled   host   directory   gitaculous    ← the bar, less the door
 ```
@@ -1658,7 +1658,9 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   animation speed (`globals.nativeSpeed`, `juicedSpeed`, `tmuxSpeed`,
   `webSpeed`: `1x`, `5x`, `10x` or `20x`). The bar animates at the speed of
   the renderer drawing it, and a renderer not drawing it keeps its speed for
-  when it does.
+  when it does. A renderer chosen whose lane is not drawing the session (a
+  tmux pane outside tmux, or one still starting) leaves the bar to the native
+  statusline, which draws it at `nativeSpeed`.
 - **`📚 saves & presets`** holds the preset switcher and `+ preset`, which
   keeps the bar as a new preset and switches to it. Under the preset control,
   `🚮 delete <name>` removes the preset you are in when you made it (see

@@ -514,7 +514,7 @@ describe("the config menu, reached from a user config whose root is one row", ()
     expect(look[4]).toContain("📺 renderer");
     inOrder(
       look[5],
-      RENDERER_NAMES.map((n) => `◀ ${n} speed ▶`),
+      RENDERER_NAMES.map((n) => `◀ ${RENDERERS[n].label} speed ▶`),
     );
     expect(look.join("\n")).not.toMatch(/▦ preset|wrap|padding/);
     await showTab(r, "presets");
@@ -1872,8 +1872,11 @@ describe("the renderer", () => {
     textOf(frame)
       .split("\n")
       .find((l) => l.includes(`${RENDERERS[renderer].label}  `))!;
+  // A renderer's option in the open list: its label, then what it is.
   const linkOf = (frame: Frame, renderer: Renderer) =>
-    linksOf(frame).find((l) => l.text.startsWith(RENDERERS[renderer].label));
+    linksOf(frame).find((l) =>
+      l.text.startsWith(`${RENDERERS[renderer].label}  `),
+    );
   const EVERYWHERE = {
     tmuxPane: "%1",
     displays: { ...NO_DISPLAY_ISSUES, attached: true },
@@ -1978,7 +1981,7 @@ describe("the renderer", () => {
         expect({
           name,
           speeds: RENDERER_NAMES.map((n) =>
-            textOf(frame).includes(`◀ ${n} speed ▶`),
+            textOf(frame).includes(`◀ ${RENDERERS[n].label} speed ▶`),
           ),
           steps: RENDERER_NAMES.map(
             (n) => stepsWriting(frame, speedSettingOf(n)).length,

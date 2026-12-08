@@ -12,7 +12,10 @@ import { isEditModeKey } from "../config/session-key";
 import { menuOfKey } from "../config/menu-keys";
 import { CLICK_ERROR_KEY, isMenuStateKey } from "../config/reserved-names";
 import { isClickErrorRecord } from "../daemon/foundations/click-error";
-import { isRetiredSwitch } from "../config/loader/retired-renderer";
+import {
+  isRetiredSwitch,
+  RETIRED_SPEED,
+} from "../config/loader/retired-renderer";
 import type { SessionHistory } from "./history-storage";
 import type { StoredNavigation } from "./navigation-storage";
 import type { StoredEdit } from "./edit-storage";
@@ -84,6 +87,8 @@ function retiredBecause(key: string, value: string): string | undefined {
     return `the "${value}" settings menu was retired and now starts closed`;
   if (isRetiredSwitch(key))
     return `the "${key}" switch was replaced by the renderer setting`;
+  if (key === RETIRED_SPEED)
+    return `the session-wide "${key}" was replaced by each renderer's own speed`;
   if (isMenuStateKey(key) && menuOfKey(key) === undefined)
     return "no menu is keyed that way in this build";
   if (key === CLICK_ERROR_KEY && !isClickErrorRecord(value))

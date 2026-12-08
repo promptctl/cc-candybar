@@ -32,6 +32,8 @@ test("a session's picks load without each key this build reads nothing of, and n
     "menus.edit_default_insertSeg": "x",
     // A record of a failed click no build wrote.
     [CLICK_ERROR_KEY]: "x",
+    // The session-wide speed an older build's 🎨 look picked.
+    animationSpeed: "5x",
     [live]: "applyTheme",
     theme: "nord",
   });
@@ -52,6 +54,10 @@ test("a session's picks load without each key this build reads nothing of, and n
         {
           part: CLICK_ERROR_KEY,
           why: "not a record of a failed click this build reads",
+        },
+        {
+          part: "animationSpeed",
+          why: `the session-wide "animationSpeed" was replaced by each renderer's own speed`,
         },
       ],
     },

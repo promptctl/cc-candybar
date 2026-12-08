@@ -9,13 +9,36 @@
 // `over` field, or its theme default and the preset's globals would not follow.
 import type { DslConfig } from "../../../src/config/dsl-types";
 import {
+  declaredLane,
   resolveEffectiveGlobals,
   type EffectiveGlobals,
 } from "../../../src/config/effective-globals";
+import { drawingRenderer } from "../../../src/config/lanes";
 import type { DrawSelection } from "../../../src/dsl/render";
+import type { RenderedLine } from "../../../src/dsl/node-registry";
+import { SessionEffects } from "../../../src/render/effect";
 import type { Selections } from "../../../src/dsl/view-source";
 
-export type RenderSelection = DrawSelection & Selections;
+// A fixture's selection: a draw's, whose renderer drawing it and effect
+// memory a fixture states only when it varies them.
+export type RenderSelection = Omit<
+  DrawSelection,
+  "drawingRenderer" | "effects"
+> &
+  Partial<Pick<DrawSelection, "drawingRenderer" | "effects">> &
+  Selections;
+
+// [LAW:one-source-of-truth] The draw's selection for a fixture's. A fixture's
+// session is followed by no lane, so the renderer drawing it is the one
+// `drawingRenderer` names for a session no lane follows; and one holding no
+// effect memory draws with a fresh one, the effect's calm first frame.
+export const drawnSelection = (selection: RenderSelection): DrawSelection => ({
+  ...selection,
+  drawingRenderer:
+    selection.drawingRenderer ??
+    drawingRenderer(declaredLane(selection), new Set()),
+  effects: selection.effects ?? new SessionEffects<RenderedLine>(""),
+});
 
 // [LAW:one-source-of-truth] A config's globals as the daemon resolves them
 // for a session (none picked by default): what a fixture hands the payload

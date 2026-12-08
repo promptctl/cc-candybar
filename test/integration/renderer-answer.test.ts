@@ -100,6 +100,7 @@ import {
   VERB_UNDO,
 } from "../../src/click/wire";
 import type { DaemonFacts, WorldState } from "../../src/facts/world-state";
+import type { RequestFacts } from "../../src/daemon/foundations/request-event";
 import { DAEMON_EVENT_HOLD_S, joinedEvent } from "../../src/utils/event-hold";
 import {
   repoConfigs,
@@ -1117,6 +1118,7 @@ describe("a draw", () => {
         parts,
         setup,
         ANSWERING,
+        new Set(),
         UNFOLLOWED_FEEDS,
         null,
       );
@@ -1152,11 +1154,43 @@ describe("a draw", () => {
       parts,
       setup,
       ANSWERING,
+      new Set(),
       UNFOLLOWED_FEEDS,
       null,
     );
     expect(candidate.frame.menu.shown).toBe(shown);
   });
+
+  // The renderer a session chooses draws it only once its lane follows; until
+  // then the native statusline draws the bar, at the native speed.
+  test.each([
+    [[], "native", "1x"],
+    [["pane"], "tmux", "20x"],
+    [["statusline"], "native", "1x"],
+  ] as const)(
+    "with tmux chosen and %j following, the bar is drawn by %s at %s",
+    async (following, drawnBy, speed) => {
+      const { r, parts, rig } = renderer();
+      await request({ r, rig });
+      rig.sessionState.set(SESSION, "renderer", "tmux");
+      rig.sessionState.set(SESSION, "tmuxSpeed", "20x");
+      const facts: RequestFacts = [];
+      using setup = setUpRender(parts, takenRequestOf(checked()), READ, facts);
+      drawRender(
+        parts,
+        setup,
+        ANSWERING,
+        new Set(following),
+        UNFOLLOWED_FEEDS,
+        null,
+      );
+      const noted = new Map(facts);
+      expect([noted.get("drawnBy"), noted.get("speed")]).toEqual([
+        drawnBy,
+        speed,
+      ]);
+    },
+  );
 });
 
 describe("a feed's frame", () => {
@@ -2240,6 +2274,7 @@ test("diagnostics use the requesting client's rows or its own default ceiling", 
       t.parts,
       setup,
       ANSWERING,
+      new Set(),
       UNFOLLOWED_FEEDS,
       null,
     );

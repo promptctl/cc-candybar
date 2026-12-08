@@ -469,8 +469,9 @@ export const rendererUnavailableVar = (renderer: Renderer): string =>
 // renderer draws the session (src/dsl/render.ts).
 export const speedSettingOf = <R extends Renderer>(renderer: R): `${R}Speed` =>
   `${renderer}Speed`;
-// [LAW:one-type-per-behavior] One speed row per renderer, named by it, on the
-// line under the renderer control. [LAW:dataflow-not-control-flow] Every speed
+// [LAW:one-type-per-behavior] One speed row per renderer, on the line under
+// the renderer control. [LAW:domain-language] Each is named by the renderer's
+// own label, the name the renderer list shows. [LAW:dataflow-not-control-flow] Every speed
 // is drawn and can act in every session: a renderer not drawing the session
 // keeps its speed for when it does, and the speed in force is the one named
 // for the renderer in force.
@@ -480,7 +481,7 @@ const SPEED_FIELDS = Object.fromEntries(
     enumSetting(
       ANIMATION_SPEED_NAMES,
       "1x",
-      control(`${renderer} speed`, "look", { line: 4 }),
+      control(`${RENDERERS[renderer].label} speed`, "look", { line: 4 }),
     ),
   ]),
   // [LAW:types-are-the-program] exception: `Object.fromEntries` cannot carry a

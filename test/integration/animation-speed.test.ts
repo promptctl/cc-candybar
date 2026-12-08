@@ -189,12 +189,14 @@ describe("a template's frames run at the session's animation speed; realtimeFram
     DEFAULT_DSL_CONFIG,
   );
 
-  // Every renderer's speed, and the renderer drawing the session.
+  // Every renderer's speed, the renderer drawing the session, and the one its
+  // settings choose, which is the one drawing unless a test says otherwise.
   type Speeds = Readonly<Record<Renderer, AnimationSpeedName>>;
   const drawn = (
-    renderer: Renderer,
+    drawing: Renderer,
     speeds: Speeds,
     seconds: readonly number[],
+    chosen: Renderer = drawing,
   ): string => {
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
@@ -219,7 +221,8 @@ describe("a template's frames run at the session's animation speed; realtimeFram
                 width: 160,
               },
               selectionFor(CONFIG, {
-                renderer,
+                renderer: chosen,
+                drawingRenderer: drawing,
                 ...Object.fromEntries(
                   RENDERER_NAMES.map((r) => [speedSettingOf(r), speeds[r]]),
                 ),
@@ -265,6 +268,15 @@ describe("a template's frames run at the session's animation speed; realtimeFram
     "drawn by %s, the bar runs at that renderer's speed: %s",
     (renderer, anim) => {
       expect(drawn(renderer, OWN, [0, 0.4])).toContain(anim);
+    },
+  );
+
+  // A renderer chosen whose lane does not draw the session leaves the bar to
+  // the native statusline, which draws it at its own speed.
+  test.each(["juiced", "tmux", "web"] as const)(
+    "with %s chosen and the native statusline drawing, the bar runs at the native speed",
+    (chosen) => {
+      expect(drawn("native", OWN, [0, 0.4], chosen)).toContain("anim=a");
     },
   );
 });

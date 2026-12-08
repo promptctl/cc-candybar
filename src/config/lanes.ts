@@ -162,6 +162,16 @@ const LANELESS: OnlyDrawsThrough<null> = "native";
 export const declaredRenderer = ({ lane }: DeclaredLane): Renderer =>
   lane === null ? LANELESS : rendererOf(lane);
 
+// [LAW:one-source-of-truth] The renderer drawing a session's bar: the one its
+// settings choose while a subscriber of that lane draws the session, and
+// Claude Code polling its statusline otherwise — a choice alone draws nothing,
+// so a lane that has yet to start, or cannot, leaves the bar to the statusline.
+export const drawingRenderer = (
+  { lane }: DeclaredLane,
+  following: ReadonlySet<Lane>,
+): Renderer =>
+  lane !== null && following.has(lane) ? rendererOf(lane) : LANELESS;
+
 export const WINDOW_PLACEMENTS = ["docked", "inset"] as const;
 export type WindowPlacement = (typeof WINDOW_PLACEMENTS)[number];
 export const DEFAULT_WINDOW_PLACEMENT = "inset" satisfies WindowPlacement;

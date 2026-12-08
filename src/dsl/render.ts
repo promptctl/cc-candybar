@@ -67,11 +67,11 @@ import {
 } from "../render/strip.js";
 import { fitRow } from "../render/fill.js";
 import type { Frame } from "../render/frame.js";
-import {
+import type {
+  MenuFlash,
+  RowKind,
   SessionEffects,
-  type MenuFlash,
-  type RowKind,
-  type SessionMotion,
+  SessionMotion,
 } from "../render/effect.js";
 import {
   beginRecord,
@@ -117,6 +117,7 @@ import {
   type SettingName,
   type ValuedField,
 } from "../config/globals-fields.js";
+import type { Renderer } from "../config/lanes.js";
 import {
   staleWarnings,
   type StalePick,
@@ -1296,11 +1297,14 @@ export type DrawSelection = Pick<
   EffectiveGlobals,
   ValuedField | "preset" | "decidedBy"
 > & {
+  // The renderer drawing the session (`drawingRenderer`,
+  // src/config/lanes.ts), whose speed the session's animation clock runs at.
+  // It is the chosen renderer only while that renderer's lane draws.
+  readonly drawingRenderer: Renderer;
   // The session's effect memory: when its effect came into force (the effect's
   // own t = 0) and the effects already made for its rows. The daemon hands
-  // each session its own; an omitting caller draws with a fresh one, so its
-  // render is the effect's calm first frame.
-  readonly effects?: SessionEffects<RenderedLine>;
+  // each session its own.
+  readonly effects: SessionEffects<RenderedLine>;
   // The record of the last frame the drawing surface kept of the view: what
   // each placement drew and the transitions in flight. An omitting caller
   // draws a first frame, so nothing in it fades in or dissolves out and no
@@ -1338,10 +1342,10 @@ export function drawDsl(
   // render's instant: its templates' `frames` run through this timeline, and
   // the effects below through the same one (brandon-menus-sjhy.nt2). It runs
   // at the speed of the renderer drawing the session.
-  const effects = selection.effects ?? new SessionEffects<RenderedLine>("");
+  const { effects } = selection;
   const clock = effects.clockAt(
     at,
-    ANIMATION_SPEEDS[selection[speedSettingOf(selection.renderer)]],
+    ANIMATION_SPEEDS[selection[speedSettingOf(selection.drawingRenderer)]],
   );
   // [LAW:one-source-of-truth] The instant this render draws at, bound to the
   // engines' one clock for the walk and unbound on every exit: every time read
