@@ -137,6 +137,29 @@ export async function verifyGlyphPaint(
     rows: [{ role: "bar", runs }],
     nextChangeMs: 0,
   });
+  // Let the ellipse occupy enough of the panel for its corners to be visible.
+  const ellipse = (bg: string) =>
+    view(Object.assign(run(" ".repeat(50), bg), { attrs: ["encircle"] }));
+  const nextEllipse = ellipse("white");
+  await probe(
+    marker,
+    `window.glyphScene=await opener.CandybarGlyphFixture.mount(document,${JSON.stringify(ellipse("black"))});return true`,
+  );
+  try {
+    const result = await probe(
+      marker,
+      `return glyphScene.paint(${JSON.stringify(nextEllipse)})`,
+    );
+    expect(result).toMatchObject({ painted: true, added: 0, retained: true });
+    await probe(marker, "", "painted");
+    await probe(
+      marker,
+      `glyphScene.reference(${JSON.stringify(nextEllipse)});return true`,
+    );
+    expect(await probe(marker, "", "reference")).toBeLessThan(0.002);
+  } finally {
+    await probe(marker, "glyphScene.close();return true");
+  }
   for (const [first, next] of [
     [view(run("A", "green"), run("B", "red")), view(run("👩‍💻", "blue"))],
     [view(run("AB", "gray")), view(run("א", "red"), run("ב", "blue"))],

@@ -18,7 +18,7 @@ import type { Environment } from "../../../src/daemon/foundations/session-env";
 import { logLines } from "../../../src/daemon/log";
 import { parseFrame, type Frame } from "../../../src/render/frame";
 import type { RenderEncoding } from "../../../src/render/encodings";
-import type { Condition, What } from "../until";
+import { holdsWithin, withBudget, type Condition, type What } from "../until";
 
 import {
   answeredRenders,
@@ -178,14 +178,20 @@ async function askForFrame(
             replyBudgetMs,
             REQUEST_TIMEOUT_MS * 2 ** (attempt - 1),
           );
-          const nextTick = performance.now() + delay;
-          await waitForLog(
-            () =>
-              performance.now() >= nextTick ||
-              renderEventsOf(logLines(log).slice(linesBefore), sessionId).some(
-                (line) => fieldsOf(line).get("req") === String(resp.request),
+          await withBudget(
+            (tick) =>
+              holdsWithin(
+                () =>
+                  renderEventsOf(
+                    logLines(log).slice(linesBefore),
+                    sessionId,
+                  ).some(
+                    (line) =>
+                      fieldsOf(line).get("req") === String(resp.request),
+                  ),
+                AbortSignal.any([end, tick]),
               ),
-            `render ${resp.request} to settle or the next retry tick`,
+            delay,
           );
         }
         continue;

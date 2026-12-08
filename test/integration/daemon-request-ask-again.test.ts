@@ -11,6 +11,7 @@ import {
   type RenderAsk,
 } from "../../scripts/lib/daemon/requests";
 import type { DaemonEndpoint } from "../../scripts/lib/daemon/wire";
+import { until } from "../../scripts/lib/until";
 import { testDir } from "../helpers/test-end";
 import {
   PROTOCOL_VERSION,
@@ -58,7 +59,7 @@ test("a render whose first ask spent its whole budget busy is asked again and an
     endpoint,
     ASK,
     BUDGET_MS,
-    NO_LOG_WAIT,
+    (reached, what) => until(reached, what, BUDGET_MS),
     new AbortController().signal,
   );
   expect(frame.pending).toEqual([]);
