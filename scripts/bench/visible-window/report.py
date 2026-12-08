@@ -40,6 +40,9 @@ def summarize(directory):
     offers = [e for e in during if e["kind"] == "offer"]
     sends = [e for e in during if e["kind"] == "send"]
     captures = [e for e in events if e["kind"] == "compositor"]
+    def captured_at(e):
+        return e["ms"] + offset if "ms" in e else e["receivedMs"]
+    timed_captures = [e for e in captures if start <= captured_at(e) <= stop]
     shown = {}
     last_seen = 0
     for event in captures:
@@ -57,6 +60,8 @@ def summarize(directory):
         last_seen = rev
     presented = [ms for ms in shown.values() if start <= ms <= stop]
     callbacks = [ms + offset for e in events if e["kind"] == "displayLink" for ms in e["ms"] if start <= ms + offset <= stop]
+    raf = [interval for e in events if e["kind"] == "raf" for unix_ms, interval in e["samples"]
+           if begin["unixMs"] <= unix_ms <= end["unixMs"]]
     cold = []
     for event in events:
         if event["kind"] != "action":
@@ -92,7 +97,11 @@ def summarize(directory):
             "renderer" if p["name"] == "node" else p["name"])
         usage.append({"role": role, "pid": p["pid"], "attribution": attribution,
                       "cpuMsPerSecond": (p["cpuMs"] - before["cpuMs"]) / span_seconds, "endRssKiB": p["rssKiB"]})
-    colours = {e["colours"] for e in offers if e.get("colours")}
+    # An offer can be coalesced before send, and a sent revision can be
+    # superseded before capture. Sample motion only on the visible ones.
+    sampled = {e["offer"]: e["colours"] for e in events if e["kind"] == "offer" and e.get("colours")}
+    colours = {sampled[sent[rev]["offer"]] for rev, ms in shown.items()
+               if start <= ms <= stop and sent[rev]["offer"] in sampled}
     moving = begin["fixture"]["effect"] != "none"
     expected = round(seconds * display["maxHz"])
     host_samples = [b["ms"] for file in directory.glob("daemon-*.jsonl") for b in records(file)]
@@ -103,6 +112,17 @@ def summarize(directory):
         errors.append("sent and acknowledged revisions disagree at teardown")
     if not shown or not callbacks or (moving and len(presented) < 2):
         errors.append("insufficient compositor or active refresh samples")
+    # SCFrameStatus.complete and .idle cover a healthy stream. An idle
+    # capture can retain the known warm-up revision throughout a still case.
+    if (not timed_captures or any(e["status"] not in (0, 1) or
+            (e["status"] == 0 and "revision" not in e) for e in timed_captures)
+            or (sends and not presented)):
+        errors.append("compositor did not observe the window throughout the timed interval")
+    expected_view = "look" if begin["fixture"]["menu"] else "closed"
+    if any(e["view"] != expected_view for e in offers):
+        errors.append("the window changed view during measurement")
+    if not raf:
+        errors.append("no WebKit animation callback in the measured interval")
     if moving and len(colours) < 2:
         errors.append("the sampled bar colours did not change")
     if any(item["inputToFirstPresentationMs"] is None for item in cold):
@@ -112,13 +132,16 @@ def summarize(directory):
         if offers or sends:
             errors.append("host transport timings or bytes missing during active frames")
     status = {}
-    for e in captures:
+    for e in timed_captures:
         k = str(e["status"])
         status[k] = status.get(k, 0) + 1
+    matched = [p for p in usage if p["attribution"] == "lifetime-matched WebKit"]
+    webkit_cpu = (sum(p["cpuMsPerSecond"] for p in matched)
+                  if any(p["role"].startswith("com.apple.WebKit.WebContent") for p in matched) else None)
     return {
         "fixture": begin["fixture"], "errors": errors, "measuredSeconds": seconds,
         "displayMaxHz": display["maxHz"], "scale": display["scale"], "refreshCallbackMs": distribution(intervals(callbacks)),
-        "webkitRafMs": distribution([interval for e in events if e["kind"] == "raf" for unix_ms, interval in e["samples"] if begin["unixMs"] <= unix_ms <= end["unixMs"]]),
+        "webkitRafMs": distribution(raf),
         "targetRefreshSlots": expected, "displayLinkCallbacks": len(callbacks),
         "observedNewRevisions": len(presented), "observedPresentationIntervalsMs": distribution(intervals(presented)),
         "targetSlotsWithoutObservedNewRevision": max(0, expected - len(presented)) if moving and shown and callbacks else None,
@@ -136,7 +159,7 @@ def summarize(directory):
         "menuRows": sorted({e["rows"] for e in offers}), "colourSamplesDistinct": len(colours),
         "gpuBusyPercentSystemWide": distribution([e["gpu"] for e in info if e["gpu"] is not None]),
         "resourceIntervalSeconds": span_seconds, "processes": usage,
-        "estimatedWebKitCpuMsPerSecond": sum(p["cpuMsPerSecond"] for p in usage if p["attribution"] == "lifetime-matched WebKit"),
+        "estimatedWebKitCpuMsPerSecond": webkit_cpu,
         "attributedCpuMsPerSecond": sum(p["cpuMsPerSecond"] for p in usage if p["role"] != "display sampler" and p["attribution"] == "owned"),
     }
 
@@ -147,7 +170,8 @@ def main(root):
     for name, case in results.items():
         baseline = results["closed" if name == "closed" else "open"]
         case["incrementalCpuMsPerSecond"] = case["attributedCpuMsPerSecond"] - baseline["attributedCpuMsPerSecond"]
-        case["estimatedIncrementalWebKitCpuMsPerSecond"] = case["estimatedWebKitCpuMsPerSecond"] - baseline["estimatedWebKitCpuMsPerSecond"]
+        webkit, control = case["estimatedWebKitCpuMsPerSecond"], baseline["estimatedWebKitCpuMsPerSecond"]
+        case["estimatedIncrementalWebKitCpuMsPerSecond"] = webkit - control if webkit is not None and control is not None else None
         rate = case["observedNewRevisions"] / case["measuredSeconds"]
         case["incrementalCpuMsPerObservedRevision"] = case["incrementalCpuMsPerSecond"] / rate if rate and not case["errors"] else None
     report = {"cases": results, "revision": (root / "revision").read_text().strip()}

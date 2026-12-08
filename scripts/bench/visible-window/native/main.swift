@@ -73,8 +73,16 @@ private func run() throws {
     }, ended: {
         launch.invalidate()
         lifetime.fileHandleForWriting.closeFile()
-        if observer.isRunning { observer.waitUntilExit() }
-        exit(observer.processIdentifier > 0 ? observer.terminationStatus : 0)
+        web.callAsyncJavaScript("return window.benchmarkDrainClock()", arguments: [:], in: nil, in: .page) { result in
+            do {
+                guard let samples = try result.get() as? [[Double]] else {
+                    throw LocationFailure("WebKit did not return its remaining clock samples")
+                }
+                writeMessage(["kind": "raf", "samples": samples])
+                if observer.isRunning { observer.waitUntilExit() }
+                exit(observer.processIdentifier > 0 ? observer.terminationStatus : 0)
+            } catch { fail(error) }
+        }
     })
     withExtendedLifetime((target, panel, pageClock)) { app.run() }
 }

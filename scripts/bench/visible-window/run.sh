@@ -19,7 +19,7 @@ fi
 # snapshot to the build and benchmark inputs so unrelated checkout files
 # never enter the results or Git's object database.
 GIT_INDEX_FILE="$scratch/index" git read-tree HEAD
-GIT_INDEX_FILE="$scratch/index" git add -A -- src resources bar-window-native \
+GIT_INDEX_FILE="$scratch/index" git add -A -- src resources bar-window-native patches \
   scripts/bench scripts/bar-web scripts/lib scripts/import-zones.mjs \
   package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json tsdown.config.ts
 GIT_INDEX_FILE="$scratch/index" git diff --cached --binary HEAD >"$out/working.patch"

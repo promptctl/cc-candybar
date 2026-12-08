@@ -36,6 +36,8 @@ function sample(now) {
   requestAnimationFrame(sample);
 }
 requestAnimationFrame(sample);
+// The native fixture drains the final, possibly partial batch before exit.
+Reflect.set(window, "benchmarkDrainClock", () => intervals.splice(0));
 
 // Exercise the actual event handler and hit target in the frame on screen.
 // Styled runs may split one control's label into several spans.

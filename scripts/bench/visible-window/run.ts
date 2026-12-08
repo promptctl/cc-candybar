@@ -13,6 +13,11 @@ import { PARENT_PID_ENV } from "../../../src/daemon/parent-watchdog";
 import { ALL_GESTURES, HOVER } from "../../../src/click/gesture";
 import { isBarLink } from "../../../src/click/wire";
 import { DOOR_GLYPH } from "../../../src/config/disclosure";
+import {
+  CLOSING_FLASH_SECONDS,
+  MENU_TIMEOUT_DEFAULT,
+  MENU_TIMEOUT_RANGE,
+} from "../../../src/config/menu-timeout";
 import { sendClick } from "../../lib/daemon/requests";
 import { TAB_LABEL } from "../../../src/config/menu-places";
 import {
@@ -58,12 +63,23 @@ async function runCase(
   seconds: number,
 ) {
   const dir = path.join(result, fixture.name);
+  // Allow time for cold actions and the settled interval before the first
+  // closing flash. The report also checks the view through the interval.
+  const menuTimeout = Math.max(
+    MENU_TIMEOUT_DEFAULT,
+    Math.ceil(
+      (seconds + CLOSING_FLASH_SECONDS + 15) / MENU_TIMEOUT_RANGE.step,
+    ) * MENU_TIMEOUT_RANGE.step,
+  );
+  if (menuTimeout > MENU_TIMEOUT_RANGE.max)
+    throw new Error("measurement exceeds the supported open-menu timeout");
   fs.mkdirSync(dir);
   const config = path.join(dir, "config.json");
   fs.writeFileSync(
     config,
     JSON.stringify({
       globals: {
+        menuTimeout,
         renderer: "web",
         webSpeed: "20x",
         effect: fixture.name === "wheel" ? "none" : fixture.effect,
