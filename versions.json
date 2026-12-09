@@ -2,81 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1078",
-      "ref": "refs/pull/1078/merge",
-      "sha": "078700734bad453cb1e0b53eb773f4f5242355ef",
-      "timestamp": "2026-12-09T13:16:50.409Z",
-      "commits": [
-        {
-          "sha": "078700734bad453cb1e0b53eb773f4f5242355ef",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T06:15:47-07:00",
-          "message": "Merge fcd6fd49f641accc6357311215d3a9a355433942 into fe18976a644ca1ef3338516b0672fa097a9e2caf\n"
-        },
-        {
-          "sha": "fcd6fd49f641accc6357311215d3a9a355433942",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T06:13:09-07:00",
-          "message": "Stop reusing fitted rows past the sample's own window, keep their broken-cell count, and paint whole when the pane height is unmeasured\n"
-        },
-        {
-          "sha": "fdd6afb53aa2419d885bae24129a0ba607abc1b7",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T17:42:55-07:00",
-          "message": "Repaint only the terminal rows that fit in the pane\n"
-        },
-        {
-          "sha": "26340ec544f5b6f521a48d0b5d01819c4a22776f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T17:18:36-07:00",
-          "message": "Reuse signed terminal rows and let tmux place width-sensitive text\n"
-        },
-        {
-          "sha": "d47777254ebac2fa81d7ab51500281c1633194d3",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T17:06:20-07:00",
-          "message": "Write the changed terminal cells while a delivered pane keeps its geometry\n"
-        },
-        {
-          "sha": "4e50042d13682494997efce70ac7e1d6ec4d3ee2",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T16:56:07-07:00",
-          "message": "Retain observed projections and row holds across terminal feed ticks\n"
-        },
-        {
-          "sha": "5eed7227053baeb426681f316553e3700e6ff14e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T16:40:50-07:00",
-          "message": "Sample the delivered feed layout while its view and projected inputs still match\n"
-        },
-        {
-          "sha": "7dd6fa3a6852d4804aee8d3adf87c7ff957347f4",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T16:28:57-07:00",
-          "message": "Keep fitted rows and their resolved click targets until their own paint changes\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "fe18976a644ca1ef3338516b0672fa097a9e2caf",
-      "timestamp": "2026-12-09T12:58:15.759Z",
+      "sha": "fb99c11ccff16b1850ff8679edaea700e72aaf96",
+      "timestamp": "2026-12-09T13:24:52.197Z",
       "commits": [
         {
-          "sha": "fe18976a644ca1ef3338516b0672fa097a9e2caf",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-09T12:56:59Z",
-          "message": "chore(release): set `package.json` to 1.271.0\n\n## [1.271.0](https://github.com/promptctl/cc-candybar/compare/v1.270.0...v1.271.0) (2026-12-09)\n\n### Features\n\n* **bench:** measure re-show and theme-change cold actions in the visible-window bench ([#1077](https://github.com/promptctl/cc-candybar/issues/1077)) ([e1d2dd4](https://github.com/promptctl/cc-candybar/commit/e1d2dd4691497a4589b033ad0de131a64462cfd8))\n"
+          "sha": "fb99c11ccff16b1850ff8679edaea700e72aaf96",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-09T06:23:34-07:00",
+          "message": "feat(renderer): reuse the last delivered layout for terminal animation (#1078)\n\n* Keep fitted rows and their resolved click targets until their own paint changes\n\n* Sample the delivered feed layout while its view and projected inputs still match\n\n* Retain observed projections and row holds across terminal feed ticks\n\n* Write the changed terminal cells while a delivered pane keeps its geometry\n\n* Reuse signed terminal rows and let tmux place width-sensitive text\n\n* Repaint only the terminal rows that fit in the pane\n\n* Stop reusing fitted rows past the sample's own window, keep their broken-cell count, and paint whole when the pane height is unmeasured\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },

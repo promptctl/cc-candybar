@@ -60614,6 +60614,15 @@ var MENU_TIMEOUT_RANGE = { min: 15, max: 600, step: 15 };
 var MENU_TIMEOUT_DEFAULT = 120;
 var closesAt = (since, timeoutS) => since + timeoutS;
 var flashBegins = (timeoutS) => timeoutS - CLOSING_FLASH_SECONDS;
+function flashBoundary(elapsed, timeoutS) {
+  let end = flashBegins(timeoutS);
+  if (elapsed < end) return end;
+  for (const hold2 of CLOSING_FLASH) {
+    end += hold2.seconds;
+    if (elapsed < end) return end;
+  }
+  return Infinity;
+}
 
 // src/config/globals-fields.ts
 var verbatimSelection = (spec) => ({
@@ -68397,6 +68406,31 @@ var animationAt = (clock) => Timeline.at(clock.timeline, clock.wall);
 function selectionFrame({ name, loops }, at) {
   return { effect: name, loopTimes: loops.map(({ since }) => at - since) };
 }
+function sampledMotion(left, wall) {
+  if (left.kind === "none" || !left.motion.inForce) return left;
+  const { motion } = left;
+  const { frame: frame2 } = motion;
+  const at = animationAt({ wall, timeline: motion.anchor });
+  return {
+    kind: "ran",
+    motion: {
+      ...motion,
+      frame: {
+        ...frame2,
+        ...selectionFrame(left.motion.inForce, at),
+        own: frame2.own.map(({ placement }) => ({
+          placement,
+          ...selectionFrame(motion.placements.get(placement), at)
+        })),
+        made: 0,
+        reused: frame2.made + frame2.reused,
+        basis: frame2.basis === "off" ? "off" : "compared",
+        fades: [],
+        leaves: []
+      }
+    }
+  };
+}
 function isMoving(part) {
   return part.selection.loops.length > 0;
 }
@@ -73057,6 +73091,25 @@ function ansiOf(frame2) {
 }
 function composeBar(frame2) {
   return ansiOf(frame2) + "\n";
+}
+var sameLook = (a, b) => a.fg === b.fg && a.bg === b.bg && a.underline === b.underline && a.underlineColor === b.underlineColor && compareStructural(a.link, b.link) && a.attrs?.join() === b.attrs?.join();
+function retainedTerminalBar() {
+  let depth;
+  let previous2 = [];
+  return (frame2) => {
+    const next3 = frame2.rows.map(({ runs }, index) => {
+      const prior = previous2[index];
+      if (frame2.depth === depth && prior?.runs.length === runs.length && runs.every((run2, i) => {
+        const old = prior.runs[i];
+        return run2.text === old.text && sameLook(run2, old);
+      }))
+        return prior;
+      return { runs, ansi: encodeAnsi([runs], frame2.depth) };
+    });
+    previous2 = next3;
+    depth = frame2.depth;
+    return next3.map((row) => row.ansi).join("\n") + "\n";
+  };
 }
 function plainOf(runs) {
   return runs.map((run2) => run2.text).join("");
@@ -90379,9 +90432,12 @@ var MenuIdle = class {
   // that appears now has only begun.
   // [LAW:one-source-of-truth] Derived from the period's tick, so the flash
   // the draw shows ends where the close lands however the wall has stepped.
-  since(sessionId2, { at, tick }) {
+  period(sessionId2, { at, tick }) {
     const idle = this.sessions.get(sessionId2);
-    return idle?.shown === true ? at - (tick - idle.since) : null;
+    return idle?.shown === true ? { start: idle.since, wall: at - (tick - idle.since) } : null;
+  }
+  since(sessionId2, readings) {
+    return this.period(sessionId2, readings)?.wall ?? null;
   }
   retire(sessionId2) {
     this.sessions.delete(sessionId2);
@@ -94920,7 +94976,7 @@ function unwrap2(answer2) {
   throw answer2.error;
 }
 var always = (value) => ({ read: () => value });
-var sameLook = sameBy({
+var sameLook2 = sameBy({
   basePalette: is,
   palette: is,
   decor: sameDecor
@@ -95012,7 +95068,7 @@ var ViewParts = class {
   facts;
   look = observable.box(void 0, {
     deep: false,
-    equals: (a, b) => a !== void 0 && b !== void 0 && sameLook(a, b)
+    equals: (a, b) => a !== void 0 && b !== void 0 && sameLook2(a, b)
   });
   layout;
   // [LAW:no-ambient-temporal-coupling] A globals rule is evaluated before the
@@ -95060,8 +95116,29 @@ var ViewParts = class {
   // instant answers.
   drawInputs = /* @__PURE__ */ new Map();
   timedParts = /* @__PURE__ */ new Map();
+  fittedPaths = /* @__PURE__ */ new Set();
+  readingPaths = this.fittedPaths;
+  fittedRules = /* @__PURE__ */ new Map();
+  // [LAW:one-source-of-truth] Only the draw projections requested by this
+  // view can change what a fitted scene shows between feed wakes.
+  fittedProjections() {
+    const held = Array.from(
+      this.fittedPaths,
+      (path36) => [path36, this.drawInputs.get(path36).get()]
+    );
+    const rules = Array.from(this.fittedRules, ([slot, rule]) => {
+      const read3 = () => this.slots[slot].worn(rule);
+      const settled = read3();
+      return () => settled === read3();
+    });
+    return (next3) => rules.every((current) => current()) && held.every(
+      ([path36, prior]) => compareStructural(prior, resolvePath(next3, path36))
+    );
+  }
   draw(facts, projected, at, timeline) {
     this.projected = projected;
+    this.fittedPaths.clear();
+    this.fittedRules.clear();
     runInAction(() => {
       Object.assign(this.facts, facts);
       for (const [path36, input] of this.drawInputs)
@@ -95082,6 +95159,7 @@ var ViewParts = class {
     if (slot !== void 0) return found2(this.slotName(slot));
     if (drawProjectionAt(path36) !== void 0) {
       requireDrawInput(path36);
+      this.readingPaths.add(path36);
       let input = this.drawInputs.get(path36);
       if (!input) {
         input = observable.box(resolvePath(this.projected, path36), {
@@ -95110,6 +95188,7 @@ var ViewParts = class {
   }
   // Settles a slot's per-draw rule at the draw in progress.
   drawSlot(slot, rule) {
+    this.fittedRules.set(slot, rule);
     return this.slots[slot].draw(rule);
   }
   // [LAW:one-source-of-truth] A selection slot's parts: a decided selection
@@ -95246,12 +95325,29 @@ var ViewParts = class {
   // A globals rule also serves source keys outside a draw. Only a declared
   // per-draw rule may observe draw inputs, through its tracked clock reader.
   derive(name, readsInstant, deriver) {
+    const paths2 = /* @__PURE__ */ new Set();
     const counted3 = () => {
       this.evaluated++;
-      return deriver();
+      const parent = this.readingPaths;
+      this.readingPaths = paths2;
+      paths2.clear();
+      try {
+        return deriver();
+      } finally {
+        this.readingPaths = parent;
+      }
     };
+    const withPaths = (part2) => ({
+      read: () => {
+        try {
+          return part2.read();
+        } finally {
+          for (const path36 of paths2) this.readingPaths.add(path36);
+        }
+      }
+    });
     if (!readsInstant)
-      return this.store.derive(`part ${name}`, "computed", counted3);
+      return withPaths(this.store.derive(`part ${name}`, "computed", counted3));
     const version = observable.box(0);
     let generation = 0;
     const expire = () => version.set(++generation);
@@ -95264,13 +95360,13 @@ var ViewParts = class {
       else this.timedParts.delete(expire);
       return answer2;
     });
-    return {
+    return withPaths({
       read() {
         const { value, reads } = part.read();
         hearClockReads(reads);
         return unwrap2(value);
       }
-    };
+    });
   }
   // [LAW:one-source-of-truth] The walk's visibility less edit chrome, which
   // the rows a layout lays out are drawn by: a node's `when`, then a
@@ -96184,16 +96280,18 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
         placement: line.cells[row.origins[i]].placement
       }));
       const kind = line.band === "deeper" ? "menu" : "bar";
+      const drawn = drawPreparedStrip(
+        row.strip,
+        drawOpts,
+        motion.row(line.row, kind, items2),
+        retain,
+        at
+      );
       return {
+        ...drawn,
         kind,
-        cellBreaks: items2.length - line.cells.length,
-        ...drawPreparedStrip(
-          row.strip,
-          drawOpts,
-          motion.row(line.row, kind, items2),
-          retain,
-          at
-        )
+        rows: drawn.lines.map((runs) => ({ kind, runs })),
+        cellBreaks: items2.length - line.cells.length
       };
     });
     const left = motion.memory();
@@ -96201,20 +96299,30 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
       templateUntil,
       ...rendered.map((row) => row.layoutUntil?.() ?? row.nextChange)
     ) : at;
+    const heldRows = until2 > at ? rendered.map((row) => ({
+      from: at,
+      rows: row.rows,
+      nextChange: row.nextChange
+    })) : [];
     const sample = until2 > at ? (instant) => {
       if (instant < at || instant >= until2 || !drawClock.validAt(instant))
         return void 0;
-      const sampled = rendered.map((row) => ({
-        kind: row.kind,
-        drawn: row.resample?.(instant) ?? row
-      }));
+      const sampled = rendered.map((row, index) => {
+        if (!row.resample || instant < row.nextChange) return row;
+        const held = heldRows[index];
+        if (instant >= held.from && instant < held.nextChange) return held;
+        const drawn = row.resample(instant);
+        return heldRows[index] = {
+          from: instant,
+          rows: drawn.lines.map((runs) => ({ kind: row.kind, runs })),
+          nextChange: drawn.nextChange
+        };
+      });
       return {
-        rows: sampled.flatMap(
-          ({ kind, drawn }) => drawn.lines.map((runs) => ({ kind, runs }))
-        ),
+        rows: sampled.flatMap((row) => row.rows),
         nextChange: Math.min(
           until2,
-          ...sampled.map(({ drawn }) => drawn.nextChange)
+          ...sampled.map((row) => row.nextChange)
         )
       };
     } : void 0;
@@ -96281,9 +96389,7 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
       sample,
       frame: {
         depth: drawOpts.colorCompatibility,
-        rows: rendered.flatMap(
-          ({ kind, lines: lines3 }) => lines3.map((runs) => ({ kind, runs }))
-        ),
+        rows: rendered.flatMap((row) => row.rows),
         nextChange,
         motion: frameMotion,
         pending: pendingReads.map(({ variable }) => variable)
@@ -97168,16 +97274,19 @@ function openView(state, facts, {
     registry2.dispose();
     throw e;
   }
-  const stopChanged = reaction(
+  const inputs = computed(
     () => [
       source2.payload(),
       source2.selections(),
       registry2.published(),
       state.registry.published()
     ],
+    { equals: compareShallow }
+  );
+  const stopChanged = reaction(
+    () => inputs.get(),
     () => changed(sessionId2),
     {
-      equals: compareShallow,
       fireImmediately: true,
       onError: (e) => log(
         "error",
@@ -97191,6 +97300,7 @@ function openView(state, facts, {
     store: registry2.variableStore,
     registry: registry2,
     configAccess,
+    inputs: () => inputs.get(),
     source: source2,
     requested: request2.update,
     facts: request2.read,
@@ -98997,14 +99107,57 @@ function runIn2(run2, mode) {
     })
   };
 }
+var projectedRows = /* @__PURE__ */ new WeakMap();
+function rowInMode(row, mode) {
+  const modes = projectedRows.get(row);
+  const known = modes?.[mode];
+  if (known) return known;
+  const runs = row.runs.map((run2) => runIn2(run2, mode));
+  const projected = runs.every((run2, i) => run2 === row.runs[i]) ? row : { ...row, runs };
+  if (modes) modes[mode] = projected;
+  else projectedRows.set(row, { [mode]: projected });
+  return projected;
+}
 function rowsInClickMode(rows, mode) {
-  return rows.map((row) => ({
-    ...row,
-    runs: row.runs.map((run2) => runIn2(run2, mode))
-  }));
+  return rows.map((row) => rowInMode(row, mode));
 }
 function inClickMode(frame2, mode) {
   return { ...frame2, rows: rowsInClickMode(frame2.rows, mode) };
+}
+
+// src/renderer/feed-scene.ts
+init_globals();
+function sampleFeedScene(scene, at, idle, timeout) {
+  const { drawn } = scene;
+  if (at < scene.at || drawn.memory.record.passages?.size || isDateInstant(at) !== isDateInstant(scene.at) || idle?.start !== scene.idle?.start)
+    return void 0;
+  let flashUntil = Infinity;
+  if (idle && scene.idle && idle.wall !== scene.idle.wall && drawn.frame.rows.some((row) => row.kind === "menu")) {
+    if (Math.abs(idle.wall - scene.idle.wall) > 1e-3) return void 0;
+    const end = flashBoundary(at - idle.wall, timeout);
+    if (end !== flashBoundary(at - scene.idle.wall, timeout)) return void 0;
+    flashUntil = idle.wall + end;
+  }
+  let frame2 = drawn.frame;
+  const paint = drawn.sample?.(at);
+  if (drawn.sample && !paint) return void 0;
+  if (at >= frame2.nextChange) {
+    if (!paint || !Number.isFinite(paint.nextChange)) return void 0;
+    frame2 = { ...frame2, ...paint };
+  }
+  if (flashUntil < frame2.nextChange)
+    frame2 = { ...frame2, nextChange: flashUntil };
+  return {
+    ...drawn,
+    frame: frame2,
+    memory: {
+      record: drawn.memory.record,
+      motion: sampledMotion(drawn.memory.motion, at)
+    },
+    evaluated: 0,
+    // A strip resample cannot change the fitted layout's broken cells.
+    cellBreaks: drawn.cellBreaks
+  };
 }
 
 // src/daemon/foundations/request-event.ts
@@ -99087,7 +99240,7 @@ function windowFrame(parts, session, readings, pointer) {
     }
   });
 }
-function renderFrame(parts, sessionId2, fps, readings, following, feeds, pointer, prepare2) {
+function renderFrame(parts, sessionId2, fps, readings, following, feeds, pointer, prepare2, inputs) {
   const facts = [];
   try {
     var _stack = [];
@@ -99096,7 +99249,15 @@ function renderFrame(parts, sessionId2, fps, readings, following, feeds, pointer
       if (setup === null) return null;
       if (setup.view.source.facts().displays.windowShown)
         following = /* @__PURE__ */ new Set([...following, "window"]);
-      const { drawn, evaluated: evaluated2, cellBreaks, declared, candidate, eventsShown } = drawRender(parts, setup, { by: "feed", fps }, following, feeds, pointer);
+      const { drawn, evaluated: evaluated2, cellBreaks, declared, candidate, eventsShown } = drawRender(
+        parts,
+        setup,
+        { by: "feed", fps },
+        following,
+        feeds,
+        pointer,
+        inputs
+      );
       const bar = drawn.body;
       const { frame: statusline } = statuslineOf(
         setup,
@@ -99250,7 +99411,8 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   } = parts;
   const { req, readings, facts, sessionId: sessionId2, entry, state, view, hintsError } = setup;
   const { at } = readings;
-  const idleSince = presentations.menuIdle.since(sessionId2, readings);
+  const idle = presentations.menuIdle.period(sessionId2, readings);
+  const idleSince = idle?.wall ?? null;
   const payload = view.source.payload();
   const effective = view.source.effective();
   const failure2 = view.source.failure();
@@ -99453,6 +99615,10 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   });
   const renderOpts = renderOptionsOf(effective, width);
   const held = presentations.effects(sessionId2);
+  const layout = presentations.layout(sessionId2, drawing2.by, target);
+  const viewParts = partsOf(state.compiled, view.store);
+  const prior = layout?.feedScene;
+  const sampled = prior && prior.inputs === retainScene && prior.viewInputs === view.inputs() && prior.renderer === drawnBy2 && prior.drawn.memory.record.source.width === width && prior.drawn.memory.record.source.revision === view.registry.stateRevision() && wornBy(prior.drawn.memory.motion) === held.lastFrame() && prior.fitsProjection(projected) ? sampleFeedScene(prior, at, idle, effective.menuTimeout) : void 0;
   const effects = runs ? held : withoutEffects(held);
   const draw3 = () => drawDsl(
     state.config,
@@ -99469,13 +99635,23 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     // fields read.
     {
       ...effective,
-      retainScene,
+      retainScene: retainScene !== false,
       drawingRenderer: drawnBy2,
       effects,
-      record: presentations.layout(sessionId2, drawing2.by, target)?.record,
+      record: layout?.record,
       idleSince: idleSince ?? void 0
     }
   );
+  const result = sampled ?? (width === payload.term.cols ? draw3() : viewParts.withTerminalWidth(width, draw3));
+  const feedScene = typeof retainScene === "symbol" ? {
+    inputs: retainScene,
+    viewInputs: view.inputs(),
+    at,
+    renderer: drawnBy2,
+    idle: sampled ? prior.idle : idle,
+    drawn: result,
+    fitsProjection: sampled ? prior.fitsProjection : viewParts.fittedProjections()
+  } : void 0;
   const {
     frame: drawnFrame,
     sample,
@@ -99486,7 +99662,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     evaluated: evaluated2,
     cellBreaks,
     rules
-  } = width === payload.term.cols ? draw3() : partsOf(state.compiled, view.store).withTerminalWidth(width, draw3);
+  } = result;
   const copies = diagnosticCopies(diagnostics);
   const frame2 = inClickMode(drawnFrame, mode);
   noteFacts(facts, {
@@ -99578,7 +99754,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     // The message the viewer showed in the body's place, `-` while closed.
     viewer: viewing === null ? "-" : `${viewing.index}/${diagnostics.length}@${panel.top.line + 1}+${panel.top.offset}`
   });
-  const projectedUntil = sample && !panel ? Math.min(
+  const projectedUntil = retainScene === true && sample && !panel ? Math.min(
     clickHold.kind === "held" ? eventExpiresAt(clickHold.error, CLICK_ERROR_HOLD_S) : Infinity,
     ...daemonEvents.map(
       ({ shown, hold: hold2 }) => hold2 === "held" ? eventExpiresAt(shown.event, DAEMON_EVENT_HOLD_S) : Infinity
@@ -99619,7 +99795,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
       target,
       frame: {
         config,
-        layout: { record: memory.record, segments },
+        layout: { record: memory.record, segments, feedScene },
         motion: memory.motion,
         diagnostics: diagnosticsRecord,
         copies,
@@ -100047,6 +100223,7 @@ var Feeds = class {
   wake(sessionId2, cause, tick) {
     const feed2 = this.feeds.get(sessionId2);
     if (feed2 === void 0) return;
+    feed2.inputs = /* @__PURE__ */ Symbol();
     feed2.woke[cause]++;
     const { kind, next: next3 } = feed2.schedule;
     const soonest = cause === "interaction" && feed2.viewers.shown ? tick : Math.max(tick, feed2.last + this.spacingOf(feed2));
@@ -100129,6 +100306,7 @@ var Feeds = class {
     const feed2 = {
       sessionId: sessionId2,
       viewers,
+      inputs: /* @__PURE__ */ Symbol(),
       schedule: { kind: "frame", next: tick, change: null },
       last: -Infinity,
       frame: null,
@@ -100194,7 +100372,8 @@ var Feeds = class {
       this.following(feed2.sessionId),
       this.feedsOf(feed2.sessionId, tick),
       this.pointerOf(feed2.sessionId),
-      prepare2
+      prepare2,
+      feed2.inputs
     );
     if (drawn === null) {
       feed2.noView++;
@@ -104817,7 +104996,7 @@ function build(booted, attached) {
     };
   };
   const feeds = new Feeds({
-    draw: (sessionId2, fps, readings, following, laneFeeds, pointer, prepare2) => renderFrame(
+    draw: (sessionId2, fps, readings, following, laneFeeds, pointer, prepare2, inputs) => renderFrame(
       parts,
       sessionId2,
       fps,
@@ -104825,7 +105004,8 @@ function build(booted, attached) {
       following,
       laneFeeds,
       pointer,
-      prepare2
+      prepare2,
+      inputs
     ),
     pin,
     log,
@@ -107477,18 +107657,26 @@ var failedWith = (message) => ({
   daemonV: PROTOCOL_VERSION
 });
 var renderFailed = (err) => failedWith(failureOf(err).message);
+var ansiAnswer = (frame2, compose = composeBar) => ({
+  ok: true,
+  output: compose(frame2)
+});
 var RENDER_ANSWERS = {
-  ansi: (frame2) => ({ ok: true, output: composeBar(frame2) }),
+  ansi: ansiAnswer,
   frame: (frame2) => ({ ok: true, frame: frame2 })
 };
-var FEED_ANSWERS = {
-  ...RENDER_ANSWERS,
-  "hit-mapped": (frame2) => ({
-    ok: true,
-    output: composeBar(frame2),
-    hits: hitMapOf(frame2)
-  })
-};
+function feedAnswers() {
+  const statusline = retainedTerminalBar();
+  const pane = retainedTerminalBar();
+  return {
+    ansi: (frame2) => ansiAnswer(frame2, statusline),
+    frame: RENDER_ANSWERS.frame,
+    "hit-mapped": (frame2) => ({
+      ...ansiAnswer(frame2, pane),
+      hits: hitMapOf(frame2)
+    })
+  };
+}
 
 // src/daemon/reply.ts
 init_globals();
@@ -116585,7 +116773,7 @@ function settleWrite(write, delivered) {
   write.done = void 0;
   done?.(delivered);
 }
-function encodeFeed(frame2, publish, source2) {
+function encodeFeed(frame2, publish, source2, encode) {
   if (frame2.kind === "failed") return failedFeed(failedWith(frame2.message));
   const bar = publish(frame2.bar, source2);
   const shown = {
@@ -116599,7 +116787,7 @@ function encodeFeed(frame2, publish, source2) {
       if (answer2 === void 0) {
         answer2 = {
           json: JSON.stringify(
-            FEED_ANSWERS[LANES[lane].encoding](answerOf(shown, lane))
+            encode[LANES[lane].encoding](answerOf(shown, lane))
           ),
           displayedEvents: frame2.displayedEvents
         };
@@ -116686,6 +116874,7 @@ var FrameFeeds = class {
     let watched = this.watched.get(sessionId2);
     if (watched === void 0) {
       watched = {
+        encode: feedAnswers(),
         followers: /* @__PURE__ */ new Map(),
         last: null,
         frameDemand: 0,
@@ -116883,10 +117072,12 @@ var FrameFeeds = class {
       let encoded2;
       let drawn = frame2.kind === "drawn";
       try {
-        encoded2 = encodeFeed(frame2, this.deps.publishFrame, {
-          renderer,
-          session
-        });
+        encoded2 = encodeFeed(
+          frame2,
+          this.deps.publishFrame,
+          { renderer, session },
+          watched.encode
+        );
         for (const { lane } of watched.followers.keys()) encoded2.answer(lane);
       } catch (error) {
         const refused2 = renderFailed(error);
