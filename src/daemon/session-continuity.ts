@@ -72,7 +72,7 @@ export class SessionContinuity {
     const configDir = req.sourceConfigDir;
     if (pid === undefined || configDir === undefined)
       return fresh ? { kind: "none", why: "process-not-reported" } : undefined;
-    const session = req.hookData.session_id;
+    const session = req.sighting.sessionId;
     const before = this.shown.get(pid);
     // The steady state: no file read. The process keeps its place as one
     // still heard.

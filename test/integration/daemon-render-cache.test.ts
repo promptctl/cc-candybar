@@ -1735,9 +1735,9 @@ describe("RenderCache frames and pins", () => {
         // The live session's facts can move while the view is absent.
         latest = {
           ...latest,
-          hookData: {
-            ...latest.hookData,
-            model: { id: "new", display_name: "New" },
+          sighting: {
+            ...latest.sighting,
+            model: { id: "new", displayName: "New" },
           },
         };
         {

@@ -169,10 +169,10 @@ interface StampInputs {
 }
 
 const locatorOf = ({
-  context: { hookData, cwd, hints },
+  context: { sighting, cwd, hints },
   environment,
 }: CollectedRequest<LaneKeys>): Locator => ({
-  hookData,
+  sighting,
   cwd,
   hints,
   environment,
@@ -267,7 +267,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   // a retiring session makes it live again.
   requested(context: Context, environment: SessionEnvironment): WorldState {
     const request = { context, environment };
-    const sessionId = context.hookData.session_id;
+    const sessionId = context.sighting.sessionId;
     this.named(sessionId);
     const document = runInAction(() => {
       const held = this.records.get(sessionId);

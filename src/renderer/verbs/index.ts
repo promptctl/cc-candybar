@@ -1751,6 +1751,13 @@ const slash: VerbHandler = (args, ctx) => {
     throw new BadVerbArgs(
       `${line} was not typed: the daemon holds no request of session ${sid}, so its pane is not known until its next request`,
     );
+  // [LAW:single-enforcer] The feeder's declared actions, enforced where the
+  // typing is asked for: a session whose agent did not declare pane actions
+  // is never typed into, and the click says why.
+  if (live.sighting.capabilities.actions !== "pane")
+    throw new BadVerbArgs(
+      `${line} was not typed: ${live.sighting.agent} sessions do not take typed input through candybar (their feeder declared ${JSON.stringify(live.sighting.capabilities.actions)} actions)`,
+    );
   const pane = tmuxPaneOf(live.hints.tmux);
   if (pane.kind === "refused")
     throw new BadVerbArgs(`${line} was not typed: ${pane.reason}`);

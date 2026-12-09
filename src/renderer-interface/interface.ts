@@ -153,7 +153,7 @@ export function holdingMoveOf(event: Event): HoldingMove {
       return {
         kind: "restart",
         sessions: event.sessions.map(
-          ({ context }) => context.hookData.session_id,
+          ({ context }) => context.sighting.sessionId,
         ),
       };
     case "retire":
@@ -186,7 +186,7 @@ export function sessionOfEvent(event: Event): SessionId | null {
   switch (event.kind) {
     case "context":
     case "request":
-      return event.context.hookData.session_id;
+      return event.context.sighting.sessionId;
     case "world-state":
       return event.worldState.session;
     case "click":

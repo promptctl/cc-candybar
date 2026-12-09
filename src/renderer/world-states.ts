@@ -10,17 +10,18 @@ import {
 } from "../renderer-interface/request-context.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { WorldState } from "../facts/world-state.js";
-import { hookSectionsOf } from "../daemon/foundations/hook-sections.js";
+import { sectionsOfSighting } from "../daemon/foundations/session-sighting.js";
 
 // [LAW:parse-dont-validate] A request as this renderer took it: as the host
-// passed it on, and the hook's sections, read here once by this build's own
-// reader, so how the bar reads Claude Code's hook is the renderer's alone.
+// passed it on, and the sections its sighting carries, rebuilt here once
+// (sectionsOfSighting), so what the bar reads of a session's facts is the
+// sighting's alone.
 export type TakenRequest = CheckedRenderRequest & Pick<ViewFacts, "sections">;
 export const takenRequestOf = (
   context: CheckedRenderRequest,
 ): TakenRequest => ({
   ...context,
-  sections: hookSectionsOf(context.hookData),
+  sections: sectionsOfSighting(context.sighting),
 });
 
 // [LAW:one-source-of-truth] A session's context and document have one
@@ -38,7 +39,7 @@ export class WorldStates {
   });
 
   open(context: CheckedRenderRequest, document: WorldState): void {
-    const session = context.hookData.session_id;
+    const session = context.sighting.sessionId;
     if (document.session !== session)
       throw new Error(
         `world state for session ${JSON.stringify(document.session)} arrived with context for ${JSON.stringify(session)}`,

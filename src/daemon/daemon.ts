@@ -908,22 +908,31 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const configDir = req.sourceConfigDir;
     // A claim names its invoker. A parentPid the checkpoint refused is
     // shown in the bar by the refused-hints report; one never sent names
-    // no invoker, so no claim is made and no source confirms.
+    // no invoker, so no claim is made and no source confirms — unless the
+    // sighting names its agent's process, which claims the pane by that
+    // process instead, with no Claude record to read and no config dir.
     if (
       pane &&
-      parentPid !== undefined &&
-      configDir !== undefined &&
+      ((parentPid !== undefined && configDir !== undefined) ||
+        req.sighting.pid !== undefined) &&
       interestedSources.has(paneKey(pane))
     ) {
       clock.detach(`confirm source ${pane.pane}`, () =>
-        authority.report(pane, req.hookData.session_id, parentPid, configDir),
+        authority.report(
+          pane,
+          req.sighting.sessionId,
+          parentPid,
+          configDir ?? "",
+          req.sighting.pid,
+        ),
       );
       if (incoming)
-        declaredSurfaces.retryOnReport(pane, req.hookData.session_id, () =>
+        declaredSurfaces.retryOnReport(pane, req.sighting.sessionId, () =>
           authority.verifies(pane, {
-            sid: req.hookData.session_id,
-            parentPid,
-            configDir,
+            sid: req.sighting.sessionId,
+            ...(parentPid !== undefined && { parentPid }),
+            configDir: configDir ?? "",
+            ...(req.sighting.pid !== undefined && { pid: req.sighting.pid }),
           }),
         );
     }
@@ -1474,7 +1483,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     environment: Environment,
     order: RequestId,
   ): RendererHost => {
-    const session = request.hookData.session_id;
+    const session = request.sighting.sessionId;
     const route = routes.get(session);
     const asked = variableOf(environment, "CC_CANDYBAR_NAME");
     const client = request.hints.client;

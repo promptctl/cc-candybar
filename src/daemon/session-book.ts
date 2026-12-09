@@ -105,7 +105,7 @@ export class SessionBook {
   // The session's newest request: what it says the session is, saved when
   // it moved.
   heard(req: CheckedRenderRequest, environment: RegisteredEnvironment): void {
-    const session = req.hookData.session_id;
+    const session = req.sighting.sessionId;
     this.environments.set(session, environment);
     this.book.take([{ kind: "put", key: session, value: durableOf(req) }]);
   }

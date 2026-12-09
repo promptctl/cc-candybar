@@ -4,19 +4,29 @@
 
 import type { ClaudeHookData } from "../../src/utils/claude.js";
 import type { ViewFacts } from "../../src/renderer-interface/request-context.js";
-import { checkedHook as checkpointHook } from "../../src/daemon/render-checkpoint.js";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id.js";
 import { hookSectionsOf } from "../../src/daemon/foundations/hook-sections.js";
+import {
+  sectionsOfSighting,
+  sightingOfHook,
+} from "../../src/daemon/foundations/session-sighting.js";
 
 export const BAR_SESSION_ID = "bar0a1b2-c3d4-4e5f-8a7b-8c9d0e1f2a3b";
 
-// A hook as a renderer holds it: as the checkpoint passes it on, and the
-// sections the renderer reads of that, as it takes the request.
+// A hook as a renderer holds it: the sighting the checkpoint translates it
+// into, and the sections that sighting carries, as the renderer rebuilds
+// them (sectionsOfSighting).
 export const checkedHook = (
   hook: ClaudeHookData,
-): Pick<ViewFacts, "hookData" | "sections"> => {
-  const hookData = checkpointHook(hook, sessionIdOf(hook.session_id), hook.cwd);
-  return { hookData, sections: hookSectionsOf(hookData) };
+): Pick<ViewFacts, "sighting" | "sections"> => {
+  const sighting = sightingOfHook(
+    hook,
+    sessionIdOf(hook.session_id),
+    hookSectionsOf(hook),
+    undefined,
+    hook.cwd,
+  );
+  return { sighting, sections: sectionsOfSighting(sighting) };
 };
 
 // The fields every Status tick carries, for session `sessionId` in `cwd`. A

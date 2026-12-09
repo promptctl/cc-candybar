@@ -218,6 +218,15 @@ const SUBCOMMANDS = commandTable(
     "bar-pane": async (args) => {
       process.exit(await runBarPane(args, commandWorld()));
     },
+    // Feeds Muse sessions to the daemon from their logs. Runs until killed.
+    "muse-feed": async (args) => {
+      const { runMuseFeed, museFeedOptions } = await import("./muse-feed/index.js");
+      await runMuseFeed(
+        museFeedOptions(args, process.env, RUNNING_BUNDLE, (level, message) =>
+          console.error(`[${level}] ${message}`),
+        ),
+      );
+    },
   },
   // [LAW:one-source-of-truth] A renderer's name is its command, from the one
   // table of renderers.

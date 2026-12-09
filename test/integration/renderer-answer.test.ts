@@ -812,6 +812,7 @@ describe("a statusline request", () => {
     const theirs: CheckedRenderRequest = {
       ...mine,
       hookData: { ...mine.hookData, session_id: second },
+      sighting: { ...mine.sighting, sessionId: second },
     };
     await configure(t, mine);
     answered(
@@ -906,6 +907,7 @@ describe("a statusline request", () => {
     const theirs: CheckedRenderRequest = {
       ...mine,
       hookData: { ...mine.hookData, session_id: other },
+      sighting: { ...mine.sighting, sessionId: other },
     };
     rig.cache.configs.follow(mine.requested);
     const config = rig.cache.configs.discovery.snapshotOf(mine.requested);
@@ -1798,6 +1800,10 @@ describe("a feed's frame", () => {
         ...context.hookData,
         model: { id: "fixture", display_name: "expanded" },
       },
+      sighting: {
+        ...context.sighting,
+        model: { id: "fixture", displayName: "expanded" },
+      },
     });
     const next = await dueFrame(t.r, 2);
     expect(textOf(parseFrame(next.bar))).toContain("ADDED");
@@ -2251,7 +2257,7 @@ describe("the session's config, ahead of its request", () => {
         encoding: "frame",
       });
       const clicked = heardRequest("clicked", waiting.requested.cwd);
-      const session = clicked.hookData.session_id;
+      const session = clicked.sighting.sessionId;
       const time = heldClock(new Date(0));
       let refuseFirstSnapshot = true;
       const host = rendererHost(
@@ -2282,7 +2288,7 @@ describe("the session's config, ahead of its request", () => {
           event: {
             kind: "context",
             context,
-            worldState: worldStateOf(context.hookData.session_id),
+            worldState: worldStateOf(context.sighting.sessionId),
           },
         }));
       if (target === "a session already open elsewhere")

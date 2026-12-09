@@ -76,7 +76,7 @@ function transcript(path: string): void {
 function hookAt(
   path: string,
   n: number,
-): Pick<ViewFacts, "hookData" | "sections"> {
+): Pick<ViewFacts, "sighting" | "sections"> {
   return checkedHook({
     hook_event_name: "Status",
     session_id: SID,
@@ -116,7 +116,7 @@ afterEach(() => {
 
 // A request under `hook` over owners of its own, so what one hook's
 // refresh stores cannot reach the other's document.
-function inputsOf(hook: Pick<ViewFacts, "hookData" | "sections">) {
+function inputsOf(hook: Pick<ViewFacts, "sighting" | "sections">) {
   const owners = absentOwners(TEST_ENVIRONMENT);
   const { ledger } = owners;
   const usageStore = new SessionUsageStore({ windows: transcriptWindows(),
@@ -185,7 +185,7 @@ test("two hooks that differ only in their instantaneous fields read one document
     composePayload(
       document,
       {
-        hookData: inputs.hookData,
+        sighting: inputs.sighting,
         sections: inputs.sections,
         hints: inputs.hints,
         home: inputs.deps.home,

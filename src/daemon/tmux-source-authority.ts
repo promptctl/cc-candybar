@@ -14,11 +14,17 @@ interface ServerView {
 
 // [LAW:types-are-the-program] A claim names the process that ran the
 // statusline: a current client always sends it, and the checkpoint's
-// refusal of it is shown in the bar instead of a claim that confirms nothing.
+// refusal of it is shown in the bar instead of a claim that confirms
+// nothing. A feeder claim may name no invoker: it is decided by the
+// agent process it reports (`pid`) standing in the pane instead.
 export interface SourceClaim {
   readonly sid: SessionId;
-  readonly parentPid: number;
+  readonly parentPid?: number;
   readonly configDir: string;
+  // The agent process a feeder reports for its session (a sighting's pid):
+  // the pane is confirmed by that process standing in its foreground, where
+  // a Claude claim is confirmed by its process record instead.
+  readonly pid?: number;
 }
 
 export type SourceProof = (
@@ -35,8 +41,8 @@ export interface SourceEdges {
   watch(file: string, changed: () => void): () => void;
 }
 
-const claimKey = ({ sid, parentPid, configDir }: SourceClaim) =>
-  JSON.stringify([sid, parentPid, configDir]);
+const claimKey = ({ sid, parentPid, configDir, pid }: SourceClaim) =>
+  JSON.stringify([sid, parentPid, configDir, pid]);
 // Two servers at one socket can each hold a pane %0; a log line names which.
 const describe = ({ socket, server, pane }: TmuxHint) =>
   `pane ${pane} on ${socket} (server ${server})`;
@@ -118,8 +124,9 @@ export class TmuxSourceAuthority {
   report(
     source: TmuxHint,
     sid: SessionId,
-    parentPid: number,
+    parentPid: number | undefined,
     configDir: string,
+    pid?: number,
   ): Promise<void> {
     if (this.closed) return Promise.resolve();
     const key = paneKey(source);
@@ -139,7 +146,12 @@ export class TmuxSourceAuthority {
       this.held.set(key, held);
       this.locate(held, this.views.get(source.socket) ?? null);
     }
-    const claim = { sid, parentPid, configDir };
+    const claim = {
+      sid,
+      ...(parentPid !== undefined && { parentPid }),
+      configDir,
+      ...(pid !== undefined && { pid }),
+    };
     const id = claimKey(claim);
     if (held.claims.has(id)) {
       if (held.running) return held.running;

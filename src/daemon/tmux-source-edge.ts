@@ -232,12 +232,36 @@ export function createTmuxSourceEdges(
         return unknown(`source tty lookup failed: ${result.reason}`);
       const members = foregroundMembers(pane, result.stdout);
       const table = new Map(members.map((p) => [p.pid, p]));
-      const outside = claims.filter((c) => !table.has(c.parentPid));
+      const outside = claims.filter(
+        (c) => c.parentPid !== undefined && !table.has(c.parentPid),
+      );
+      // [LAW:one-source-of-truth] A feeder-reported agent process confirms
+      // its session by standing in the pane's foreground — the same proof
+      // Claude's process record gives, from the feeder's own record.
+      const byPid = claims.filter(
+        (c) => c.pid !== undefined && table.has(c.pid),
+      );
+      if (byPid.length === 1)
+        return { kind: "confirmed", sid: byPid[0]!.sid, outside };
+      if (byPid.length > 1)
+        return {
+          ...unknown("ambiguous feeder-reported processes in the source pane"),
+          outside,
+        };
+      // A feeder that reported a process has made its claim decidable by
+      // that process alone: no match is a refusal of this claim, not a
+      // reason to go read another agent's records for it.
+      if (byPid.length === 0 && claims.some((c) => c.pid !== undefined))
+        return {
+          ...unknown("no feeder-reported process in the source pane foreground"),
+          outside,
+        };
       const candidates = new Map<string, Member>();
       // The invoker narrows the record read to that process and its
       // foreground ancestors.
       for (const claim of claims) {
         if (outside.includes(claim)) continue;
+        if (claim.parentPid === undefined) continue;
         for (const member of members) {
           if (!rooted(claim.parentPid, member.pid, table)) continue;
           candidates.set(

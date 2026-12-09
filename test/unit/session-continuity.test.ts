@@ -17,7 +17,7 @@ const request = (
   sourceConfigDir?: string,
 ): CheckedRenderRequest =>
   ({
-    hookData: { session_id: sessionIdOf(session) },
+    sighting: { sessionId: sessionIdOf(session) },
     hints: { parentPid },
     sourceConfigDir,
   }) as unknown as CheckedRenderRequest;

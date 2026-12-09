@@ -9,9 +9,9 @@ export function composePayload(
 ): ReturnType<typeof compose> {
   return compose(facts, {
     ...inputs,
-    hookData: {
-      ...inputs.hookData,
-      model: { ...inputs.hookData.model, display_name: WORKTREE_MODEL },
+    sighting: {
+      ...inputs.sighting,
+      model: { ...inputs.sighting.model, displayName: WORKTREE_MODEL },
     },
   }, draw);
 }

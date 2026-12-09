@@ -1247,7 +1247,7 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
 ): SessionView<S, F> {
   // [LAW:one-source-of-truth] The session is the one the request's checkpoint
   // parsed: a later request of the view's names the same one.
-  const sessionId = facts.hookData.session_id;
+  const sessionId = facts.sighting.sessionId;
   const request =
     currentRequest === undefined
       ? standaloneRequest(facts)
@@ -1661,7 +1661,7 @@ export class RenderCache<
   // view draws by it from here, opened (openView) or kept (`requested`), so
   // no view is drawn for another request.
   referenceSession(origin: RenderOrigin, facts: F): SessionReference<S, F> {
-    const entry = this.getOrCreate(origin, facts.hookData.session_id);
+    const entry = this.getOrCreate(origin, facts.sighting.sessionId);
     const reference = this.referenceState(entry, entry.state);
     let view: SessionView<S, F>;
     let lease: ViewReferences;
@@ -1800,7 +1800,7 @@ export class RenderCache<
     facts: F,
     by: ViewOpening,
   ): SessionView<S, F> {
-    const sessionId = facts.hookData.session_id;
+    const sessionId = facts.sighting.sessionId;
     const current = this.views.get(sessionId);
     if (current?.state === state) {
       // Move to end (most recently used), as getOrCreate does an entry.
@@ -1838,7 +1838,7 @@ export class RenderCache<
     facts: F,
     by: ViewOpening,
   ): SessionView<S, F> {
-    const sessionId = facts.hookData.session_id;
+    const sessionId = facts.sighting.sessionId;
     const { currentRequest } = this.deps;
     let view: SessionView<S, F>;
     try {

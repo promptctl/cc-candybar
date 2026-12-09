@@ -68,7 +68,8 @@ import {
   transcriptSaid,
   type FrameSeen,
 } from "./foundations/sightings";
-import { hookSectionsOf, type HookSections } from "./foundations/hook-sections";
+import { type HookSections } from "./foundations/hook-sections";
+import { sectionsOfSighting } from "./foundations/session-sighting";
 import { claudeConfigDir } from "../claude-settings";
 import { DEBUG_WHATS, isDebugWhat } from "./foundations/debug-types";
 import { recordingCommandOf } from "./foundations/recording-command.js";
@@ -664,7 +665,7 @@ export async function replyTo(
       frame: FrameSeen,
     ): void =>
       renderSightings.see(
-        req.hookData.session_id,
+        req.sighting.sessionId,
         {
           client: req.hints.client ?? null,
           termCols: req.hints.termCols ?? null,
@@ -674,7 +675,10 @@ export async function replyTo(
             parts.home,
           ),
           projectDir: req.requested.projectDir,
-          transcript: transcriptSaid(req.hookData.transcript_path, sections),
+          transcript: transcriptSaid(
+            req.sighting.transcript?.path ?? "",
+            sections,
+          ),
           frame,
         },
         at,
@@ -745,10 +749,10 @@ export async function replyTo(
             checked.registration.execution,
             order,
           ) ?? parts.renderer;
-        // [LAW:parse-dont-validate] What the host reads of the hook's
+        // [LAW:parse-dont-validate] What the host reads of the sighting's
         // sections, its sightings' marks, read once where it takes the
         // request. The renderer reads its own where it takes it.
-        const sections = hookSectionsOf(checked.req.hookData);
+        const sections = sectionsOfSighting(checked.req.sighting);
         sighted(checked.req, sections, "drawing");
         // [LAW:one-source-of-truth] A request past the checkpoint is the
         // session's data from now on; a followed session's next frame is drawn
@@ -756,14 +760,14 @@ export async function replyTo(
         // own client's, drawn for a request and never pushed: its `encoding`
         // says how that answer is spelled, and no feed reads it
         // (src/daemon/frame-feed.ts).
-        frameFeeds.note(checked.req.hookData.session_id, checked.req, order);
+        frameFeeds.note(checked.req.sighting.sessionId, checked.req, order);
         // [LAW:one-source-of-truth] The book keeps what the newest request says,
         // never one that arrived behind it.
         // Before the book hears it: a session the book holds nothing of is
         // new to the host, and may continue the one its process showed.
         const continuity = parts.continuity.heard(
           checked.req,
-          !parts.sessionBook.holds(checked.req.hookData.session_id),
+          !parts.sessionBook.holds(checked.req.sighting.sessionId),
         );
         // [LAW:one-source-of-truth] A session that continues another starts
         // from a copy of its files, made before its context is queued: its
@@ -774,7 +778,7 @@ export async function replyTo(
           continuity?.kind === "continues"
             ? parts.continueSession(
                 continuity.session,
-                checked.req.hookData.session_id,
+                checked.req.sighting.sessionId,
               )
             : null;
         // [LAW:nothing-unseen] A session new to the host is said once, with
@@ -786,14 +790,14 @@ export async function replyTo(
           parts.log(
             "info",
             eventLine("session new", [
-              ["sid", checked.req.hookData.session_id],
+              ["sid", checked.req.sighting.sessionId],
               ...Object.entries(continuityFacts(continuity)),
               ...(continued === null
                 ? []
                 : [["continued", continued] as const]),
             ]),
           );
-        if (frameFeeds.latest(checked.req.hookData.session_id) === checked.req)
+        if (frameFeeds.latest(checked.req.sighting.sessionId) === checked.req)
           parts.sessionBook.heard(checked.req, checked.registration);
         const { waitEndsAt, clientEndsAt } = renderDeadlines(
           checked.req.deadline,
@@ -811,7 +815,7 @@ export async function replyTo(
           // [LAW:one-source-of-truth] The book's, the newest request's, so a
           // request that arrived behind a newer one runs nothing in its older
           // environment.
-          parts.sessionBook.environmentOf(checked.req.hookData.session_id),
+          parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
           order,
           {
             waitEndsAt,

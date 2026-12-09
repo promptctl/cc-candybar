@@ -33,6 +33,8 @@ import type {
 } from "../renderer-interface/request-context.js";
 import type { JsonValue } from "../var-system/types";
 import type { RenderHookData } from "../utils/claude";
+import { hookSectionsOf } from "./foundations/hook-sections.js";
+import { sightingOfHook } from "./foundations/session-sighting.js";
 import {
   parseClientDeadline,
   type ClientDeadline,
@@ -323,13 +325,33 @@ export function checkRenderRequest(
   }
   const hookData = checkedHook(req.hookData, sessionId.id, req.cwd);
   const { workspace } = hookData;
+  // [LAW:locality-or-seam] The one translation of a Claude hook into the
+  // agent-blind sighting, at the checkpoint that checked it. Everything
+  // downstream reads identity, workspace, model and facts from the sighting.
+  const tmuxPane = paneHint(hints.tmux);
+  const sighting = sightingOfHook(
+    req.hookData,
+    sessionId.id,
+    hookSectionsOf(req.hookData),
+    tmuxPane
+      ? {
+          socket: tmuxPane.socket,
+          server: tmuxPane.server,
+          paneId: tmuxPane.pane,
+        }
+      : undefined,
+    req.cwd,
+    hints.parentPid,
+  );
   // [LAW:types-are-the-program] Every field the record holds, made by its
   // type here.
   const checked: CheckedRequestFields = {
     cwd: req.cwd,
     hookData,
-    // [LAW:effects-at-boundaries] Where the session's Claude Code keeps its
-    // process records, for a request with a record to read: a source pane is
+    sighting,
+    // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
+    // own HOME too. Where the session's Claude Code keeps its process
+    // records, for a request with a record to read: a source pane is
     // confirmed by one, and a session new to the host is tied by its
     // process's to the session that process showed before.
     ...((paneHint(hints.tmux) || hints.parentPid !== undefined) && {

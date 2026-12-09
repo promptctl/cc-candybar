@@ -252,7 +252,7 @@ describe("a frame's payload", () => {
     await request();
     const before = reads["today"];
     owners.faults.refreshed(
-      HOOK.hookData.session_id,
+      HOOK.sighting.sessionId,
       "session",
       "ingest threw",
     );
@@ -267,7 +267,7 @@ describe("a frame's payload", () => {
     await request();
     const other = {
       ...inputs(),
-      hookData: { ...HOOK.hookData, session_id: sessionIdOf("other") },
+      sighting: { ...HOOK.sighting, sessionId: sessionIdOf("other") },
     };
     expect(payloadOf(other, DRAW).autocompact).toEqual(pendingOf("unread"));
     expect(payloadOf(inputs(), DRAW).autocompact).not.toEqual(
@@ -321,7 +321,7 @@ describe("a frame's payload", () => {
     owners.contextProvider.refresh = refresh;
     await request();
     expect(
-      owners.faults.of(HOOK.hookData.session_id, "context"),
+      owners.faults.of(HOOK.sighting.sessionId, "context"),
     ).toBeUndefined();
   });
 

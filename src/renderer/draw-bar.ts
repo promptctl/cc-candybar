@@ -329,7 +329,7 @@ interface RenderSetup extends Disposable {
 
 // What a render notes of the context it draws by.
 export function contextFacts(req: TakenRequest, facts: RequestFacts): void {
-  noteFacts(facts, { sid: req.hookData.session_id });
+  noteFacts(facts, { sid: req.sighting.sessionId });
   const { hints } = req;
   noteFacts(facts, {
     termCols: String(hints.termCols ?? "?"),
@@ -477,7 +477,7 @@ function setUpDraw(
       req,
       readings,
       facts,
-      sessionId: req.hookData.session_id,
+      sessionId: req.sighting.sessionId,
       entry,
       state,
       view,
@@ -1329,7 +1329,7 @@ export function answerRequest(
   facts: RequestFacts,
 ): RequestAnswer {
   const { time, feeds } = parts;
-  const sessionId = req.hookData.session_id;
+  const sessionId = req.sighting.sessionId;
   using setup = setUpRender(
     parts,
     req,

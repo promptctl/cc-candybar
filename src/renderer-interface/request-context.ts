@@ -16,6 +16,7 @@ import type { HookSections } from "../daemon/foundations/hook-sections";
 import type { CheckoutLocation } from "../utils/git-root";
 import type { JsonValue } from "../var-system/types";
 import type { Judged } from "../daemon/foundations/judge-run.js";
+import type { SessionSighting } from "../daemon/foundations/session-sighting.js";
 
 // [LAW:types-are-the-program] Claude Code's hook payload past the checkpoint,
 // as templates read it: the fields it checked, with their types, and every
@@ -60,6 +61,10 @@ declare const CHECKED: unique symbol;
 export interface CheckedRenderRequest {
   readonly cwd: string;
   readonly hookData: CheckedHookData;
+  // The agent-blind sighting the checkpoint translated this request's hook
+  // into (session-sighting.ts). Downstream of the checkpoint, identity,
+  // workspace, model and facts are read from here, not from the hook shape.
+  readonly sighting: SessionSighting;
   readonly location?: CheckoutLocation;
   // Where the session's Claude Code keeps its process records, for a request
   // that reports a source pane or its parent process: the client's own
@@ -111,7 +116,7 @@ export function durableOf(req: CheckedRenderRequest): DurableContext {
 // A session as a request heard now names it, live.
 export function heardContextOf(req: CheckedRenderRequest): SessionContext {
   return {
-    session: req.hookData.session_id,
+    session: req.sighting.sessionId,
     durable: durableOf(req),
     live: req,
   };
@@ -121,7 +126,7 @@ export function heardContextOf(req: CheckedRenderRequest): SessionContext {
 // reads every keyed lane at, the session among them, and the hook's sections
 // its payload composes, as the renderer read them where it took the request.
 export interface ViewFacts {
-  readonly hookData: CheckedHookData;
+  readonly sighting: SessionSighting;
   readonly sections: HookSections;
   readonly location?: CheckoutLocation;
   readonly cwd: string | undefined;
