@@ -207,6 +207,11 @@ export const moduleOwnership = {
       "src/daemon/daemon.ts",
       "src/daemon/tmux-server-observer.ts",
       "src/daemon/tmux-observer-hooks.ts",
+      // The Muse feeder's discovery, handed to it by the process main: a
+      // Muse log names a pane and its socket but no server pid, so no hint
+      // exists to guard; the call at the socket discovers the server and
+      // session the feeder's TMUX value must name.
+      "src/index.ts",
     ),
     named(
       "src/daemon/link-key",

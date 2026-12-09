@@ -42,6 +42,8 @@ import {
   MIN_ATTACH_BUN_VERSION,
   attachCommandLine,
 } from "./attach-launcher";
+import { runTmuxAtSocket } from "./proc/tmux.js";
+import { OWNER_CONTEXT } from "./proc/launcher.js";
 import fs from "node:fs";
 import { RENDERER_NAMES, RENDERERS } from "./config/lanes";
 import { NODE_FLAGS, PRINT_BUNDLE_ENV, printedBundle } from "./cli-flags";
@@ -220,10 +222,31 @@ const SUBCOMMANDS = commandTable(
     },
     // Feeds Muse sessions to the daemon from their logs. Runs until killed.
     "muse-feed": async (args) => {
-      const { runMuseFeed, museFeedOptions } = await import("./muse-feed/index.js");
+      const { runMuseFeed, museFeedOptions } =
+        await import("./muse-feed/index.js");
+      const { tmuxEnvValue } = await import("./muse-feed/parse.js");
+      const world = commandWorld();
       await runMuseFeed(
-        museFeedOptions(args, process.env, RUNNING_BUNDLE, (level, message) =>
-          console.error(`[${level}] ${message}`),
+        world,
+        museFeedOptions(
+          args,
+          world.host,
+          RUNNING_BUNDLE,
+          process.execPath,
+          process.execArgv,
+          async (socketPath, paneId) => {
+            const run = await runTmuxAtSocket(
+              world.launcher,
+              socketPath,
+              "tmux",
+              ["display-message", "-p", "-t", paneId, "#{pid}|#{session_id}"],
+            );
+            return run.kind === "ok"
+              ? tmuxEnvValue(socketPath, run.stdout)
+              : undefined;
+          },
+          OWNER_CONTEXT,
+          (level, message) => console.error(`[${level}] ${message}`),
         ),
       );
     },

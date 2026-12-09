@@ -2,6 +2,7 @@ import {
   hookOf,
   musePaneId,
   parseMuseSession,
+  tmuxEnvValue,
   translatedTranscript,
 } from "../../src/muse-feed/parse";
 
@@ -141,5 +142,19 @@ describe("musePaneId", () => {
   it("takes the pane id from Muse's spelling", () => {
     expect(musePaneId("$3:@5.%5")).toBe("%5");
     expect(musePaneId("none")).toBeUndefined();
+  });
+});
+
+describe("tmuxEnvValue", () => {
+  it("spells socket,pid,session from tmux's answer", () => {
+    expect(tmuxEnvValue("/tmp/tmux-501/default", "93491|$3\n")).toBe(
+      "/tmp/tmux-501/default,93491,3",
+    );
+  });
+
+  it("names no server when the answer is empty or sessionless", () => {
+    expect(tmuxEnvValue("/tmp/tmux-501/default", "")).toBeUndefined();
+    expect(tmuxEnvValue("/tmp/tmux-501/default", "93491|")).toBeUndefined();
+    expect(tmuxEnvValue("/tmp/tmux-501/default", "93491")).toBeUndefined();
   });
 });

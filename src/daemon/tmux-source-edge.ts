@@ -253,7 +253,9 @@ export function createTmuxSourceEdges(
       // reason to go read another agent's records for it.
       if (byPid.length === 0 && claims.some((c) => c.pid !== undefined))
         return {
-          ...unknown("no feeder-reported process in the source pane foreground"),
+          ...unknown(
+            "no feeder-reported process in the source pane foreground",
+          ),
           outside,
         };
       const candidates = new Map<string, Member>();

@@ -4,12 +4,14 @@
 // exactly where its user is looking at it.
 //
 // [LAW:effects-at-boundaries] This module is all boundary: file reads, tmux
-// questions, client spawns, a clock. What the records mean is parse.ts.
+// questions, client spawns, a clock. What the records mean is parse.ts. The
+// machine arrives as the handed World: its host facts name the files, its
+// probe answers process life, its launcher spawns, its clock paces.
 
-import { spawn } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
+import type { Host, World } from "../host.js";
+import type { LaunchContext } from "../proc/launcher.js";
 import {
   hookOf,
   musePaneId,
@@ -26,11 +28,28 @@ export interface MuseFeedOptions {
   // The client entry to deliver through: this same binary, run as the
   // statusline client (stdin carries the payload, stdout is discarded).
   readonly clientEntry: string;
+  // The interpreter and its leading arguments for that entry, named by the
+  // process main: a bundled run is plain node, a checkout run carries its
+  // loader flags.
+  readonly clientBin: string;
+  readonly clientPreArgs: readonly string[];
   // A config the deliveries name (`--config` to the client), so a Muse
   // session can be drawn on the pane lane whatever the user's own
   // statusline config selects.
   readonly configPath?: string;
   readonly once?: boolean;
+  // The TMUX environment value for a session's pane, asked of the tmux
+  // server at its socket by the process main: a Muse log names the pane
+  // and socket but no server, so the feeder holds no tmux hint of its own
+  // to address the pane with.
+  readonly tmuxEnvForPane: (
+    socketPath: string,
+    paneId: string,
+  ) => Promise<string | undefined>;
+  // The launch context deliveries spawn under, named by the process main:
+  // the owner's own working directory and environment, so a delivery's
+  // client reads the same machine facts this feeder's process reads.
+  readonly launchContext: LaunchContext;
   readonly log: (level: "info" | "warn", message: string) => void;
 }
 
@@ -44,11 +63,20 @@ interface Tracked {
   usageWritten: number; // usage entries already in the translated transcript
 }
 
-const sessionsRootOf = (env: NodeJS.ProcessEnv): string =>
+const sessionsRootOf = (host: Host): string =>
   path.join(
-    env.XDG_DATA_HOME ?? path.join(os.homedir(), ".local", "share"),
+    host.env.XDG_DATA_HOME ?? path.join(host.home, ".local", "share"),
     "muse",
     "sessions",
+  );
+
+// Where translated transcripts live: the feeder's own cache, one file per
+// Muse session, named by its session id.
+const transcriptDirOf = (host: Host): string =>
+  path.join(
+    host.env.XDG_CACHE_HOME ?? path.join(host.home, ".cache"),
+    "cc-candybar",
+    "muse-feed",
   );
 
 function sessionFiles(root: string): string[] {
@@ -70,170 +98,162 @@ function sessionFiles(root: string): string[] {
   return found;
 }
 
-const alive = (pid: number | undefined): boolean => {
-  if (pid === undefined) return true; // not yet known: give it the log's word
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-// The TMUX environment value for a pane: socket,pid,session — the pid and
-// session id are tmux's to say, asked at the boundary.
-function tmuxEnvFor(
-  socketPath: string,
-  paneId: string,
-): Promise<string | undefined> {
-  return new Promise((resolve) => {
-    const child = spawn(
-      "tmux",
-      ["-S", socketPath, "display-message", "-p", "-t", paneId, "#{pid}|#{session_id}"],
-      { stdio: ["ignore", "pipe", "ignore"] },
-    );
-    let out = "";
-    child.stdout.on("data", (chunk) => (out += chunk));
-    child.on("error", () => resolve(undefined));
-    child.on("close", () => {
-      const [pid, session] = out.trim().split("|");
-      const sessionNum = session?.replace(/^\$/, "");
-      resolve(
-        pid !== undefined && sessionNum
-          ? `${socketPath},${pid},${sessionNum}`
-          : undefined,
-      );
-    });
-  });
-}
-
 function deliver(
-  entry: string,
+  world: World,
+  opts: MuseFeedOptions,
   hook: Record<string, unknown>,
-  env: NodeJS.ProcessEnv,
-  log: MuseFeedOptions["log"],
-  configPath?: string,
+  tmuxEnv: string | undefined,
+  paneId: string | undefined,
 ): void {
-  const child = spawn(
-    process.execPath,
-    [
-      ...process.execArgv,
-      entry,
-      ...(configPath !== undefined ? ["--config", configPath] : []),
-    ],
-    { env, stdio: ["pipe", "pipe", "pipe"] },
-  );
-  let err = "";
-  child.stderr.on("data", (chunk) => (err += chunk));
-  child.on("error", (e) => log("warn", `muse-feed: delivery spawn failed: ${e.message}`));
-  child.on("close", (code) => {
-    if (code !== 0)
-      log("warn", `muse-feed: delivery exited ${code}: ${err.trim().slice(0, 200)}`);
-  });
-  child.stdin.end(JSON.stringify(hook));
+  void world.launcher
+    .launch({
+      ...opts.launchContext,
+      bin: opts.clientBin,
+      args: [
+        ...opts.clientPreArgs,
+        opts.clientEntry,
+        ...(opts.configPath !== undefined ? ["--config", opts.configPath] : []),
+      ],
+      envOverlay:
+        tmuxEnv !== undefined && paneId !== undefined
+          ? { TMUX: tmuxEnv, TMUX_PANE: paneId }
+          : { TMUX: null, TMUX_PANE: null },
+      stdinInput: JSON.stringify(hook),
+      category: "muse-feed.client",
+    })
+    .then(
+      (result) => {
+        if (!result.ok)
+          opts.log(
+            "warn",
+            `muse-feed: delivery failed (${result.reason}): ${result.stderr.trim().slice(0, 200)}`,
+          );
+      },
+      (error: unknown) =>
+        opts.log(
+          "warn",
+          `muse-feed: delivery spawn failed: ${error instanceof Error ? error.message : String(error)}`,
+        ),
+    );
 }
 
-// Where translated transcripts live: the feeder's own cache, one file per
-// Muse session, named by its session id.
-const transcriptDirOf = (env: NodeJS.ProcessEnv): string =>
-  path.join(
-    env.XDG_CACHE_HOME ?? path.join(os.homedir(), ".cache"),
-    "cc-candybar",
-    "muse-feed",
-  );
-
-export async function runMuseFeed(opts: MuseFeedOptions): Promise<void> {
-  const transcriptDir = transcriptDirOf(process.env);
+export async function runMuseFeed(
+  world: World,
+  opts: MuseFeedOptions,
+): Promise<void> {
+  const transcriptDir = transcriptDirOf(world.host);
   fs.mkdirSync(transcriptDir, { recursive: true });
   const tracked = new Map<string, Tracked>();
+  let ticking = false;
   const tick = async (): Promise<void> => {
-    for (const file of sessionFiles(opts.sessionsRoot)) {
-      const sessionId = path.basename(path.dirname(file));
-      let text: string;
-      try {
-        text = fs.readFileSync(file, "utf8");
-      } catch {
-        continue;
-      }
-      const state = parseMuseSession(text.split("\n"));
-      const held = tracked.get(sessionId);
-      if (!alive(state.pid)) {
-        if (held !== undefined) {
-          tracked.delete(sessionId);
-          opts.log("info", `muse-feed: session ${sessionId} ended; its bar retires with the daemon's sweep`);
+    if (ticking) return; // a slow pass finishes before the next begins
+    ticking = true;
+    try {
+      for (const file of sessionFiles(opts.sessionsRoot)) {
+        const sessionId = path.basename(path.dirname(file));
+        let text: string;
+        try {
+          text = fs.readFileSync(file, "utf8");
+        } catch {
+          continue;
         }
-        continue;
+        const state = parseMuseSession(text.split("\n"));
+        const held = tracked.get(sessionId);
+        // Not yet known (undefined pid): give it the log's word.
+        if (state.pid !== undefined && !world.probe.alive(state.pid)) {
+          if (held !== undefined) {
+            tracked.delete(sessionId);
+            opts.log(
+              "info",
+              `muse-feed: session ${sessionId} ended; its bar retires with the daemon's sweep`,
+            );
+          }
+          continue;
+        }
+        // Keep the translated transcript current before delivering, so the
+        // daemon's folds read this delivery's usage with the delivery.
+        const transcriptPath = path.join(transcriptDir, `${sessionId}.jsonl`);
+        if (
+          state.usage.length > 0 &&
+          state.usage.length !== held?.usageWritten
+        ) {
+          fs.writeFileSync(transcriptPath, translatedTranscript(state) + "\n");
+        }
+        const hook = hookOf(
+          state,
+          sessionId,
+          state.usage.length > 0 ? transcriptPath : "",
+        );
+        if (hook === null) continue;
+        const json = JSON.stringify(hook);
+        const now = world.clock.now();
+        if (
+          held !== undefined &&
+          held.deliveredJson === json &&
+          now - held.deliveredAt < HEARTBEAT_MS
+        )
+          continue;
+        // The session's tmux environment: from its recorded pane, refreshed
+        // when the pane first appears.
+        let tmuxEnv = held?.tmuxEnv;
+        const paneId = state.pane ? musePaneId(state.pane.pane) : undefined;
+        if (
+          paneId !== undefined &&
+          state.pane !== undefined &&
+          tmuxEnv === undefined
+        )
+          tmuxEnv = await opts.tmuxEnvForPane(state.pane.socketPath, paneId);
+        deliver(world, opts, hook, tmuxEnv, paneId);
+        tracked.set(sessionId, {
+          path: file,
+          sessionId,
+          state,
+          deliveredJson: json,
+          deliveredAt: now,
+          tmuxEnv,
+          usageWritten: state.usage.length,
+        });
+        if (held === undefined)
+          opts.log(
+            "info",
+            `muse-feed: sighted Muse session ${sessionId} (${state.name ?? "unnamed"}) in ${state.workspaceRoot ?? state.cwd ?? "?"}`,
+          );
       }
-      // Keep the translated transcript current before delivering, so the
-      // daemon's folds read this delivery's usage with the delivery.
-      const transcriptPath = path.join(transcriptDir, `${sessionId}.jsonl`);
-      if (state.usage.length > 0 && state.usage.length !== held?.usageWritten) {
-        fs.writeFileSync(transcriptPath, translatedTranscript(state) + "\n");
-      }
-      const hook = hookOf(
-        state,
-        sessionId,
-        state.usage.length > 0 ? transcriptPath : "",
-      );
-      if (hook === null) continue;
-      const json = JSON.stringify(hook);
-      const now = Date.now();
-      if (
-        held !== undefined &&
-        held.deliveredJson === json &&
-        now - held.deliveredAt < HEARTBEAT_MS
-      )
-        continue;
-      // The session's tmux environment: from its recorded pane, refreshed
-      // when the pane first appears.
-      let tmuxEnv = held?.tmuxEnv;
-      const paneId = state.pane ? musePaneId(state.pane.pane) : undefined;
-      if (paneId !== undefined && state.pane !== undefined && tmuxEnv === undefined)
-        tmuxEnv = await tmuxEnvFor(state.pane.socketPath, paneId);
-      const env: NodeJS.ProcessEnv = { ...process.env };
-      if (tmuxEnv !== undefined && paneId !== undefined) {
-        env.TMUX = tmuxEnv;
-        env.TMUX_PANE = paneId;
-      } else {
-        delete env.TMUX;
-        delete env.TMUX_PANE;
-      }
-      deliver(opts.clientEntry, hook, env, opts.log, opts.configPath);
-      tracked.set(sessionId, {
-        path: file,
-        sessionId,
-        state,
-        deliveredJson: json,
-        deliveredAt: now,
-        tmuxEnv,
-        usageWritten: state.usage.length,
-      });
-      if (held === undefined)
-        opts.log("info", `muse-feed: sighted Muse session ${sessionId} (${state.name ?? "unnamed"}) in ${state.workspaceRoot ?? state.cwd ?? "?"}`);
+    } finally {
+      ticking = false;
     }
   };
   await tick();
   if (opts.once) return;
-  setInterval(() => void tick(), POLL_MS);
+  world.clock.every("muse-feed poll", POLL_MS, () => void tick());
   // Runs until the pane or terminal that owns it closes.
   await new Promise<void>(() => {});
 }
 
 export const museFeedOptions = (
   args: readonly string[],
-  env: NodeJS.ProcessEnv,
+  host: Host,
   clientEntry: string,
+  clientBin: string,
+  clientPreArgs: readonly string[],
+  tmuxEnvForPane: MuseFeedOptions["tmuxEnvForPane"],
+  launchContext: LaunchContext,
   log: MuseFeedOptions["log"],
 ): MuseFeedOptions => ({
   sessionsRoot:
-    args.find((a) => a.startsWith("--sessions-root="))?.slice("--sessions-root=".length) ??
-    sessionsRootOf(env),
+    args
+      .find((a) => a.startsWith("--sessions-root="))
+      ?.slice("--sessions-root=".length) ?? sessionsRootOf(host),
   configPath:
     args.find((a) => a.startsWith("--config="))?.slice("--config=".length) ??
     (args.indexOf("--config") === -1
       ? undefined
       : args[args.indexOf("--config") + 1]),
   clientEntry,
+  clientBin,
+  clientPreArgs,
+  tmuxEnvForPane,
+  launchContext,
   once: args.includes("--once"),
   log,
 });

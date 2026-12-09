@@ -29,7 +29,9 @@ export interface MuseSessionState {
   readonly name: string | undefined;
   readonly workspaceRoot: string | undefined;
   readonly cwd: string | undefined;
-  readonly model: { readonly id: string; readonly displayName: string } | undefined;
+  readonly model:
+    | { readonly id: string; readonly displayName: string }
+    | undefined;
   readonly pid: number | undefined;
   readonly pane: MusePaneFacts | undefined;
   // A run has started and not yet reached its terminal record.
@@ -62,8 +64,9 @@ const text = (value: unknown): string | undefined =>
 // [LAW:dataflow-not-control-flow] One fold over the log's lines: each record
 // kind updates the state it names, in the order the log wrote them.
 export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
-  let state: { -readonly [K in keyof MuseSessionState]: MuseSessionState[K] } =
-    { ...EMPTY };
+  const state: {
+    -readonly [K in keyof MuseSessionState]: MuseSessionState[K];
+  } = { ...EMPTY };
   const usage: MuseUsageEntry[] = [];
   const openRuns = new Set<string>();
   for (const line of lines) {
@@ -85,8 +88,7 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
       }
       case "runtime.session.route_facts": {
         state.cwd = text(inner.cwd) ?? state.cwd;
-        state.pid =
-          typeof inner.pid === "number" ? inner.pid : state.pid;
+        state.pid = typeof inner.pid === "number" ? inner.pid : state.pid;
         const socketPath = text(inner.tmux_socket_path);
         const pane = text(inner.tmux_pane);
         if (socketPath !== undefined && pane !== undefined)
@@ -182,6 +184,21 @@ export function translatedTranscript(state: MuseSessionState): string {
 export const musePaneId = (pane: string): string | undefined => {
   const at = pane.lastIndexOf(".");
   return at === -1 ? undefined : pane.slice(at + 1) || undefined;
+};
+
+// The TMUX environment value for a pane, from tmux's own answer to
+// "#{pid}|#{session_id}" asked at the pane's socket: socket,pid,session —
+// the spelling the client's tmux hint parses (src/tmux-hint.ts). Undefined
+// when the answer names no server or no session.
+export const tmuxEnvValue = (
+  socketPath: string,
+  answer: string,
+): string | undefined => {
+  const [pid, session] = answer.trim().split("|");
+  const sessionNum = session?.replace(/^\$/, "");
+  return pid !== undefined && sessionNum
+    ? `${socketPath},${pid},${sessionNum}`
+    : undefined;
 };
 
 // The delivery payload for a session, in the shape the statusline client

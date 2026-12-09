@@ -56,6 +56,14 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
     await tmux("kill-server").catch(() => {});
   });
   await tmux("new-session", "-d", "-s", "proof", "-x", "100", "-y", "30", "-c", workspace);
+  // A client on the session, so its window is shown: the bar paints only
+  // for panes a person could see, and a detached test session is offscreen.
+  const client = spawn("tmux", ["-L", TMUX_SERVER, "-C", "attach-session", "-t", "proof"], {
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  atTestEnd("the proof tmux client", async () => {
+    client.kill("SIGKILL");
+  });
   await tmux("send-keys", "-t", "proof", "exec sleep 600", "Enter");
   const paneId = await tmux("list-panes", "-t", "proof", "-F", "#{pane_id}");
   const panePid = Number(
@@ -128,23 +136,23 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
     const log = fs.existsSync(logPath)
       ? fs.readFileSync(logPath, "utf8").split("\n").slice(-40).join("\n")
       : "(no daemon log)";
-    const ps = await run("ps", ["aux"]).then((r) =>
-      r.stdout
-        .split("\n")
-        .filter((l) => /tmux-observer|index\.ts daemon/.test(l))
-        .join("\n"),
-    );
-    feederErr += `\nprocesses:\n${ps}`;
-    await run("cp", ["-R", daemonEnv.stateDir, "/tmp/muse-feed-debug-state"]).catch(
-      () => {},
-    );
+
     throw new Error(`${e.message}; feeder said: ${feederErr.slice(-400)}; daemon said:\n${log}`);
   });
 
-  const panes = (await tmux("list-panes", "-t", "proof", "-F", "#{pane_id}"))
+  // The bar pane is the one running node; the daemon also splits short-lived
+  // bridge panes (nc) beside it, which are not the bar.
+  const paneRows = (
+    await tmux("list-panes", "-t", "proof", "-F", "#{pane_id} #{pane_current_command}")
+  )
     .split("\n")
-    .filter(Boolean);
-  const barPane = panes.find((p) => p !== paneId)!;
+    .filter(Boolean)
+    .map((row) => row.split(" "));
+  const barPane = paneRows.find(
+    ([id, command]) => id !== paneId && command === "node",
+  )?.[0];
+  if (barPane === undefined)
+    throw new Error(`no node bar pane among ${JSON.stringify(paneRows)}`);
   await until("the bar to draw the Muse session's model", async () => {
     const text = await tmux("capture-pane", "-p", "-t", barPane);
     return text.includes("Wonder");
