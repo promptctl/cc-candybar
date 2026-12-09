@@ -38,18 +38,19 @@ export const paintedLines = (frame: string): string[] =>
 // row, and the first rows stay where they are. Clear before writing while
 // synchronized output is active. With autowrap disabled an erase after the
 // rightmost glyph could erase that glyph, too.
-export function paint(frame: string): Paint {
+export function paint(frame: string, paneRows: number): Paint {
   const lines = paintedLines(frame);
+  const writes = [];
+  const shown = Math.min(lines.length, paneRows);
+  for (let row = 1; row <= shown; row++) {
+    const source = lineAtRow(row, paneRows, lines.length)!;
+    writes.push(`\x1b[${row}H${ERASE_RIGHT}${lines[source]}`);
+  }
+  // tmux can treat erase-to-end-of-display from home as a scrollback clear.
+  // Start below the content only when such a row exists in the physical pane.
+  if (shown < paneRows) writes.push(`\x1b[${shown + 1}H${ERASE_BELOW}`);
   return {
-    bytes:
-      FRAME_START +
-      lines
-        .map(
-          (line, i) =>
-            `\x1b[${i + 1}H${i === lines.length - 1 ? ERASE_BELOW : ERASE_RIGHT}${line}`,
-        )
-        .join("") +
-      FRAME_END,
+    bytes: FRAME_START + writes.join("") + FRAME_END,
     rows: lines.length,
   };
 }
@@ -67,14 +68,14 @@ export function paintChanges(
   const before = paintedLines(previous);
   const after = paintedLines(frame);
   if (before.length !== after.length || after.length > rows || !(columns > 0))
-    return paint(frame).bytes;
+    return paint(frame, rows).bytes;
   const writes = [];
   for (const [i, line] of after.entries()) {
     const prior = before[i]!;
     if (prior === line) continue;
     const whole = `\x1b[${i + 1}H${ERASE_RIGHT}${line}`;
     const edits = changedCells(prior, line, i + 1, columns, whole);
-    if (edits === undefined) return paint(frame).bytes;
+    if (edits === undefined) return paint(frame, rows).bytes;
     writes.push(
       Buffer.byteLength(edits) < Buffer.byteLength(whole) ? edits : whole,
     );

@@ -13,17 +13,24 @@ import type { Monotonic } from "../../src/time";
 
 describe("bar-pane paint", () => {
   it("places each bar line on its own row and erases what is below", () => {
-    expect(paint("row one\nrow two")).toEqual({
+    expect(paint("row one\nrow two", 4)).toEqual({
       bytes:
-        "\x1b[?2026h\x1b[1H\x1b[0m\x1b[Krow one\x1b[2H\x1b[0m\x1b[Jrow two\x1b[?2026l",
+        "\x1b[?2026h\x1b[1H\x1b[0m\x1b[Krow one\x1b[2H\x1b[0m\x1b[Krow two\x1b[3H\x1b[0m\x1b[J\x1b[?2026l",
       rows: 2,
     });
   });
 
   // A newline at the pane's bottom row would scroll its first line away.
   it("writes no newline, whatever newlines the frame ends with", () => {
-    expect(paint("only\n\n")).toEqual(paint("only"));
-    expect(paint("a\nb\nc").bytes).not.toMatch(/[\r\n]/);
+    expect(paint("only\n\n", 2)).toEqual(paint("only", 2));
+    expect(paint("a\nb\nc", 2).bytes).not.toMatch(/[\r\n]/);
+  });
+
+  it("a one-row pane receives just the visible source line and never clears from home to the end of the screen", () => {
+    expect(paint("first\nhidden\nlast", 1)).toEqual({
+      rows: 3,
+      bytes: "\x1b[?2026h\x1b[1H\x1b[0m\x1b[Klast\x1b[?2026l",
+    });
   });
 
   it("replaces one linked cell while keeping its style", () => {
@@ -47,7 +54,7 @@ describe("bar-pane paint", () => {
   });
 
   it("keeps the last printable column and erases a shortened tail", () => {
-    expect(paint("prefix7X").bytes.endsWith("prefix7X\x1b[?2026l")).toBe(true);
+    expect(paint("prefix7X", 1).bytes.endsWith("prefix7X\x1b[?2026l")).toBe(true);
     expect(paintChanges("prefix7", "prefix7X", 1, 8)).toContain("\x1b[1;8HX");
     expect(paintChanges("prefix7X", "prefix7", 1, 8)).toContain("\x1b[1;8H\x1b[0m\x1b[K");
   });
@@ -58,7 +65,7 @@ describe("bar-pane paint", () => {
       ["top\nbottom", "short", 2, 80],
       ["left\x1b[2Cright", "left\x1b[2Cnext", 1, 80],
     ] as const)
-      expect(paintChanges(before, after, rows, cols)).toBe(paint(after).bytes);
+      expect(paintChanges(before, after, rows, cols)).toBe(paint(after, rows).bytes);
   });
 });
 
