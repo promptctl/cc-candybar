@@ -4,7 +4,7 @@
 
 import { tmuxPatience } from "../../src/bar-pane";
 import { parseBarPaneArgv as parseArgs } from "../../src/bar-pane/args";
-import { paint } from "../../src/bar-pane/paint";
+import { paint, paintChanges } from "../../src/bar-pane/paint";
 import { reportPointer } from "../../src/bar-pane/report";
 import { singleFlight } from "../../src/bar-pane/single-flight";
 import type { ClientOutcome } from "../../src/daemon/client";
@@ -24,6 +24,35 @@ describe("bar-pane paint", () => {
   it("writes no newline, whatever newlines the frame ends with", () => {
     expect(paint("only\n\n")).toEqual(paint("only"));
     expect(paint("a\nb\nc").bytes).not.toMatch(/[\r\n]/);
+  });
+
+  it("replaces one linked glyph at its cell after a wide and combining cluster", () => {
+    const link = "\x1b]8;id=target;https://example.org/target\x1b\\";
+    const close = "\x1b]8;;\x1b\\";
+    const style = "\x1b[38;2;12;34;56m";
+    const row = (spinner: string) =>
+      "preserved\n界é" + link + style + spinner + "\x1b[0m" + close + " following cells";
+    const update = paintChanges(row("⠋"), row("⠙"), 2, 80);
+    expect(update).toBe("\x1b[?2026h\x1b[2;4H" + link + style + "⠙\x1b[0m" + close + "\x1b[?2026l");
+    expect(paintChanges(row("⠙"), row("⠙"), 2, 80)).toBe("");
+  });
+
+  it("overwrites a wide glyph's old tail and erases shortened rows", () => {
+    const prefix = "a long unchanged prefix ";
+    const update = paintChanges(prefix + "界xy", prefix + "abx", 1, 80);
+    expect(update).toContain(`\x1b[1;${prefix.length + 1}Hab`);
+    expect(update).toContain(`\x1b[1;${prefix.length + 4}H\x1b[0m\x1b[K`);
+  });
+
+  it("replays full geometry for clipping, a row-count change or an unfamiliar control", () => {
+    for (const [before, after, rows, cols] of [
+      ["top\na\nb", "top\nc\nb", 2, 80],
+      ["xx界", "xxab", 1, 3],
+      ["top\nbottom", "short", 2, 80],
+      ["left\x1b[2Cright", "left\x1b[2Cnext", 1, 80],
+      ["a", "e\x1b[34ḿ\x1b[0m", 1, 80],
+    ] as const)
+      expect(paintChanges(before, after, rows, cols)).toBe(paint(after).bytes);
   });
 });
 

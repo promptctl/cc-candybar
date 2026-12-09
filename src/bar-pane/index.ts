@@ -22,7 +22,7 @@ import { parseBarPaneArgv } from "./args";
 import type { World } from "../host";
 import { type Timekeeper } from "../time";
 import { runTmuxAsync, type TmuxRun } from "../proc/tmux";
-import { DRAWING, RESTORED, paint, paintedLines } from "./paint";
+import { DRAWING, RESTORED, paint, paintChanges, paintedLines } from "./paint";
 import { readMouse } from "./mouse";
 import { reportPointer, type Followed } from "./report";
 import { singleFlight } from "./single-flight";
@@ -170,15 +170,15 @@ async function drawBarPane(
 
   // What the pane last painted. A resize disturbs the pane, and makes the next
   // draw paint the frame whole.
-  let painted = "";
+  let painted: { text: string; rows: number; columns: number } | null = null;
   const resizeAnswered = tmuxPatience(world.clock);
   // The pane's height follows the frame's, except while the bar pane is the
   // zoomed pane, which a resize would unzoom. The height compared is the
   // pane's own, so an unzoom or a hand resize is put right too.
   const drawOnce = async (): Promise<void> => {
     if (!placement?.shown) return;
-    const next = paint(text());
-    if (next.rows !== process.stdout.rows && !placement.zoomed)
+    const desiredRows = paintedLines(text()).length;
+    if (desiredRows !== process.stdout.rows && !placement.zoomed)
       // Missed: the pane keeps its height, and the next draw asks again.
       resizeAnswered(
         await runTmuxAsync(world.launcher, tmux, "bar-pane.tmux", [
@@ -188,19 +188,26 @@ async function drawBarPane(
             "-t",
             tmux.pane,
             "#{==:#{window_zoomed_flag},0}",
-            `resize-pane -t ${tmux.pane} -y ${next.rows}`,
+            `resize-pane -t ${tmux.pane} -y ${desiredRows}`,
           ],
         ]),
       );
-    if (next.bytes !== painted) process.stdout.write(next.bytes);
-    painted = next.bytes;
+    if (!placement?.shown) return;
+    const current = text();
+    const { rows, columns } = process.stdout;
+    const bytes =
+      painted && painted.rows === rows && painted.columns === columns
+        ? paintChanges(painted.text, current, rows, columns)
+        : paint(current).bytes;
+    if (bytes) process.stdout.write(bytes);
+    painted = { text: current, rows, columns };
   };
   // [LAW:no-ambient-temporal-coupling] One draw at a time: a frame arriving
   // while one is drawn is drawn after it, the newest only, so no frame is
   // written over a newer one and no two resizes race.
   const redraw = singleFlight(drawOnce, die);
   process.stdout.on("resize", () => {
-    painted = "";
+    painted = null;
     redraw();
   });
 
@@ -274,7 +281,7 @@ async function drawBarPane(
           frame = null;
           status = "waiting for pane " + pane + "'s bar";
         }
-        if (!placement?.shown && next.shown) painted = "";
+        if (changed || (!placement?.shown && next.shown)) painted = null;
         placement = next;
         following = { sessionId: next.session, wire: { attached: next.shown } };
         if (pointerChanged) {
@@ -293,6 +300,7 @@ async function drawBarPane(
       },
       (reason) => {
         if (following) following.wire.attached = false;
+        painted = null;
         fail(reason);
       },
       (reason) => {
