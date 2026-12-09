@@ -2225,8 +2225,8 @@ var require_buffer = __commonJS({
       }
       return str;
     }
-    function utf8ToBytes2(string2, units) {
-      units = units || Infinity;
+    function utf8ToBytes2(string2, units2) {
+      units2 = units2 || Infinity;
       let codePoint;
       const length = string2.length;
       let leadSurrogate = null;
@@ -2236,43 +2236,43 @@ var require_buffer = __commonJS({
         if (codePoint > 55295 && codePoint < 57344) {
           if (!leadSurrogate) {
             if (codePoint > 56319) {
-              if ((units -= 3) > -1) bytes.push(239, 191, 189);
+              if ((units2 -= 3) > -1) bytes.push(239, 191, 189);
               continue;
             } else if (i + 1 === length) {
-              if ((units -= 3) > -1) bytes.push(239, 191, 189);
+              if ((units2 -= 3) > -1) bytes.push(239, 191, 189);
               continue;
             }
             leadSurrogate = codePoint;
             continue;
           }
           if (codePoint < 56320) {
-            if ((units -= 3) > -1) bytes.push(239, 191, 189);
+            if ((units2 -= 3) > -1) bytes.push(239, 191, 189);
             leadSurrogate = codePoint;
             continue;
           }
           codePoint = (leadSurrogate - 55296 << 10 | codePoint - 56320) + 65536;
         } else if (leadSurrogate) {
-          if ((units -= 3) > -1) bytes.push(239, 191, 189);
+          if ((units2 -= 3) > -1) bytes.push(239, 191, 189);
         }
         leadSurrogate = null;
         if (codePoint < 128) {
-          if ((units -= 1) < 0) break;
+          if ((units2 -= 1) < 0) break;
           bytes.push(codePoint);
         } else if (codePoint < 2048) {
-          if ((units -= 2) < 0) break;
+          if ((units2 -= 2) < 0) break;
           bytes.push(
             codePoint >> 6 | 192,
             codePoint & 63 | 128
           );
         } else if (codePoint < 65536) {
-          if ((units -= 3) < 0) break;
+          if ((units2 -= 3) < 0) break;
           bytes.push(
             codePoint >> 12 | 224,
             codePoint >> 6 & 63 | 128,
             codePoint & 63 | 128
           );
         } else if (codePoint < 1114112) {
-          if ((units -= 4) < 0) break;
+          if ((units2 -= 4) < 0) break;
           bytes.push(
             codePoint >> 18 | 240,
             codePoint >> 12 & 63 | 128,
@@ -2292,11 +2292,11 @@ var require_buffer = __commonJS({
       }
       return byteArray;
     }
-    function utf16leToBytes(str, units) {
+    function utf16leToBytes(str, units2) {
       let c, hi, lo;
       const byteArray = [];
       for (let i = 0; i < str.length; ++i) {
-        if ((units -= 2) < 0) break;
+        if ((units2 -= 2) < 0) break;
         c = str.charCodeAt(i);
         hi = c >> 8;
         lo = c % 256;
@@ -12730,10 +12730,10 @@ var require_inspect = __commonJS({
             if (keys3.length === 0)
               return base;
           } else {
-            const style = (0, inspectBrand_1.prefixOf)(constructor, tag2, constructor === null ? "Object" : "");
+            const style2 = (0, inspectBrand_1.prefixOf)(constructor, tag2, constructor === null ? "Object" : "");
             if (keys3.length === 0)
-              return style + "{}";
-            braces[0] = style + "{";
+              return style2 + "{}";
+            braces[0] = style2 + "{";
           }
         }
       }
@@ -16384,13 +16384,13 @@ var require_glob = __commonJS({
           (0, validators_1.validateString)(pattern2, "patterns");
           patterns2 = [pattern2];
         }
-        const compiled = [];
+        const compiled2 = [];
         for (let i = 0; i < patterns2.length; i++) {
           const [set2, globParts] = compile(patterns2[i]);
           for (let j = 0; j < set2.length; j++)
-            compiled.push(new Pattern(set2[j], globParts[j], /* @__PURE__ */ new Set([0]), /* @__PURE__ */ new Set()));
+            compiled2.push(new Pattern(set2[j], globParts[j], /* @__PURE__ */ new Set([0]), /* @__PURE__ */ new Set()));
         }
-        this.patterns = compiled;
+        this.patterns = compiled2;
       }
       *walk() {
         const queue = this.queue;
@@ -28817,7 +28817,7 @@ init_globals();
 // src/utils/calendar.ts
 init_globals();
 
-// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=cc68215339cc8626c203cc54331bcc8ca1daeb50d1b5c01a82c7b76d410bfadc/node_modules/@formatjs/intl-datetimeformat/index.js
+// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=d3eeb5749e10a6c3569bb549c912b7461565764d13d64c1c7d3fdff3ca8d4dd2/node_modules/@formatjs/intl-datetimeformat/index.js
 init_globals();
 
 // node_modules/.pnpm/@formatjs+intl-localematcher@0.10.3/node_modules/@formatjs/intl-localematcher/index.js
@@ -31708,7 +31708,7 @@ function FilterLocales(availableLocales, requestedLocales, matcher, includeHostL
   return subset;
 }
 
-// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=cc68215339cc8626c203cc54331bcc8ca1daeb50d1b5c01a82c7b76d410bfadc/node_modules/@formatjs/intl-datetimeformat/index.js
+// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=d3eeb5749e10a6c3569bb549c912b7461565764d13d64c1c7d3fdff3ca8d4dd2/node_modules/@formatjs/intl-datetimeformat/index.js
 var fallbackRealm = globalThis;
 var fallbackDescription = "IntlLegacyConstructedSymbol";
 var fallbackStorageName = "@formatjs/intlFallbackSymbol";
@@ -32909,7 +32909,7 @@ function NearestTimeZoneLocalAfter(local, data) {
 var instantLimitMilliseconds = 864e13;
 var gregorianCycleMilliseconds = 146097 * 864e5;
 var nearbyMilliseconds = 316224e5;
-function TimeZoneTransition(instant, direction, data) {
+function TimeZoneTransition(instant, direction, data, change) {
   const next3 = direction === "next";
   const millisecond = bigIntFrom(1e6);
   let milliseconds = instant / millisecond;
@@ -32918,7 +32918,10 @@ function TimeZoneTransition(instant, direction, data) {
   const lower2 = -864e13 - 1;
   const upper2 = instantLimitMilliseconds;
   const cutoff = data[data.length - 1][0] * 1e3;
-  const changesOffset = (boundary) => TimeZoneOffset(boundary, data)[0] !== TimeZoneOffset(boundary - 1, data)[0];
+  const changesOffset = (boundary) => {
+    const after = TimeZoneOffset(boundary, data), before = TimeZoneOffset(boundary - 1, data);
+    return change ? (after[0] !== before[0] || after[1] !== before[1]) && change(boundary) : after[0] !== before[0];
+  };
   const scanExplicit = () => {
     const first2 = transitionIndex(origin / 1e3, data) + numberFrom(next3);
     const step4 = next3 ? 1 : -1;
@@ -33054,7 +33057,7 @@ function getDayPeriodName(data, time, width = "short", format) {
   const names = ownField(ownField(data, "dayPeriods"), width);
   return rule && ownField(names, rule.name) || (time.hour < 12 ? data.am : data.pm);
 }
-function offsetToGmtString(gmtFormat, hourFormat, offsetInMs, style, { nf, nf2 }) {
+function offsetToGmtString(gmtFormat, hourFormat, offsetInMs, style2, { nf, nf2 }) {
   const absoluteSeconds = mathAbs(mathTrunc(offsetInMs / 1e3));
   const seconds = absoluteSeconds % 60;
   const mins = floor(absoluteSeconds / 60) % 60;
@@ -33070,15 +33073,15 @@ function offsetToGmtString(gmtFormat, hourFormat, offsetInMs, style, { nf, nf2 }
   let hourEnd = hourStart + 1;
   while (hourEnd < pattern2.length && pattern2[hourEnd] === "H") hourEnd++;
   const minuteStart = stringIndexOf2(pattern2, "m");
-  if (minuteStart < 0 ? style === "long" || mins !== 0 || seconds !== 0 : minuteStart < hourEnd) return void 0;
-  const formatHours = style === "long" ? nf2 : nf;
+  if (minuteStart < 0 ? style2 === "long" || mins !== 0 || seconds !== 0 : minuteStart < hourEnd) return void 0;
+  const formatHours = style2 === "long" ? nf2 : nf;
   let offset = stringSlice2(pattern2, 0, hourStart) + formatHours(hours);
   if (minuteStart < 0) offset += stringSlice2(pattern2, hourEnd);
   else {
     let minuteEnd = minuteStart + 1;
     while (minuteEnd < pattern2.length && pattern2[minuteEnd] === "m") minuteEnd++;
     const separator = stringSlice2(pattern2, hourEnd, minuteStart);
-    if (style === "long" || mins || seconds) offset += separator + nf2(mins);
+    if (style2 === "long" || mins || seconds) offset += separator + nf2(mins);
     if (seconds) offset += separator + nf2(seconds);
     offset += stringSlice2(pattern2, minuteEnd);
   }
@@ -34187,8 +34190,8 @@ function styleConnectors(data) {
   return (HasOwnProperty(data, "dateTimeFormatAtTime") ? data.dateTimeFormatAtTime : void 0) ?? data.dateTimeFormat;
 }
 function DateWithTimeZoneFormat(date, timeZoneName, data) {
-  const style = date.month === "long" ? date.weekday ? "full" : "long" : date.month === "short" ? "medium" : "short";
-  const connector = styleConnectors(data)[style];
+  const style2 = date.month === "long" ? date.weekday ? "full" : "long" : date.month === "short" ? "medium" : "short";
+  const connector = styleConnectors(data)[style2];
   const pattern2 = replaceStyleToken(replaceStyleToken(connector, "{0}", "{timeZoneName}"), "{1}", date.pattern);
   const format = {
     __proto__: null,
@@ -35286,6 +35289,12 @@ DateTimeFormat.getDefaultTimeZone = getDefaultTimeZone;
 function getDefaultTimeZone() {
   throw new RangeError("An explicit time zone is required");
 }
+function nextZoneChange(formatter, epoch, change) {
+  const zone = temporalTimeZoneData(formatter);
+  if (!zone?.length) return Infinity;
+  const next3 = TimeZoneTransition(BigInt(epoch) * 1000000n, "next", zone, change);
+  return next3 == null ? Infinity : Number(next3 / 1000000n);
+}
 function zoneOffsetMilliseconds(formatter, epoch) {
   const { dataTimeZone } = getInternalSlots(formatter);
   return getApplicableZoneData(epoch, dataTimeZone, DateTimeFormat.tzData)[0] / 1e6;
@@ -35631,13 +35640,13 @@ try {
 } catch {
 }
 
-// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=cc68215339cc8626c203cc54331bcc8ca1daeb50d1b5c01a82c7b76d410bfadc/node_modules/@formatjs/intl-datetimeformat/locale-data/en.js
+// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=d3eeb5749e10a6c3569bb549c912b7461565764d13d64c1c7d3fdff3ca8d4dd2/node_modules/@formatjs/intl-datetimeformat/locale-data/en.js
 init_globals();
 var loadEnglish = () => (function(data) {
   DateTimeFormat.__addLocaleData(data);
 })(JSON.parse(`{"data":{"am":"AM","pm":"PM","dayPeriods":{"narrow":{"midnight":"mi","am":"a","am-alt-variant":"am","noon":"n","pm":"p","pm-alt-variant":"pm","morning1":"in the morning","afternoon1":"in the afternoon","evening1":"in the evening","night1":"at night"},"short":{"midnight":"midnight","am":"AM","am-alt-variant":"am","noon":"noon","pm":"PM","pm-alt-variant":"pm","morning1":"in the morning","afternoon1":"in the afternoon","evening1":"in the evening","night1":"at night"},"long":{"midnight":"midnight","am":"AM","am-alt-variant":"am","noon":"noon","pm":"PM","pm-alt-variant":"pm","morning1":"in the morning","afternoon1":"in the afternoon","evening1":"in the evening","night1":"at night"}},"dayPeriodRules":[{"name":"afternoon1","from":43200000,"before":64800000},{"name":"evening1","from":64800000,"before":75600000},{"name":"morning1","from":0,"before":43200000},{"name":"night1","from":75600000,"before":86400000},{"name":"noon","at":43200000}],"weekday":{"narrow":["S","M","T","W","T","F","S"],"short":["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],"long":["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]},"era":{"narrow":{"BC":"B","AD":"A"},"short":{"BC":"BC","AD":"AD"},"long":{"BC":"Before Christ","AD":"Anno Domini"}},"month":{"narrow":["J","F","M","A","M","J","J","A","S","O","N","D"],"short":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"long":["January","February","March","April","May","June","July","August","September","October","November","December"]},"timeZoneName":{"Africa/Abidjan":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"C\xF4te d\u2019Ivoire Time"},"Africa/Accra":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Ghana Time"},"Africa/Addis_Ababa":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Ethiopia Time"},"Africa/Algiers":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Algeria Time"},"Africa/Asmera":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Eritrea Time"},"Africa/Bamako":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Mali Time"},"Africa/Bangui":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Central African Republic Time"},"Africa/Banjul":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Banjul Time"},"Africa/Bissau":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Guinea-Bissau Time"},"Africa/Blantyre":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Malawi Time"},"Africa/Brazzaville":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Congo - Brazzaville Time"},"Africa/Bujumbura":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Burundi Time"},"Africa/Cairo":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Egypt Time"},"Africa/Casablanca":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Morocco Time"},"Africa/Ceuta":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Ceuta Time"},"Africa/Conakry":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Guinea Time"},"Africa/Dakar":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Senegal Time"},"Africa/Dar_es_Salaam":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Tanzania Time"},"Africa/Djibouti":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Djibouti Time"},"Africa/Douala":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Cameroon Time"},"Africa/El_Aaiun":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Western Sahara Time"},"Africa/Freetown":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Sierra Leone Time"},"Africa/Gaborone":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Botswana Time"},"Africa/Harare":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Zimbabwe Time"},"Africa/Johannesburg":{"long":["South Africa Standard Time","South Africa Standard Time"],"longGeneric":"South Africa Standard Time","shortGeneric":"South Africa Time"},"Africa/Juba":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"South Sudan Time"},"Africa/Kampala":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Uganda Time"},"Africa/Khartoum":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Sudan Time"},"Africa/Kigali":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Rwanda Time"},"Africa/Kinshasa":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Kinshasa Time"},"Africa/Lagos":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Nigeria Time"},"Africa/Libreville":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Gabon Time"},"Africa/Lome":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Togo Time"},"Africa/Luanda":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Angola Time"},"Africa/Lubumbashi":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Lubumbashi Time"},"Africa/Lusaka":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Zambia Time"},"Africa/Malabo":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Equatorial Guinea Time"},"Africa/Maputo":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Mozambique Time"},"Africa/Maseru":{"long":["South Africa Standard Time","South Africa Standard Time"],"longGeneric":"South Africa Standard Time","shortGeneric":"Lesotho Time"},"Africa/Mbabane":{"long":["South Africa Standard Time","South Africa Standard Time"],"longGeneric":"South Africa Standard Time","shortGeneric":"Eswatini Time"},"Africa/Mogadishu":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Somalia Time"},"Africa/Monrovia":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Liberia Time"},"Africa/Nairobi":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Kenya Time"},"Africa/Ndjamena":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Chad Time"},"Africa/Niamey":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Niger Time"},"Africa/Nouakchott":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Mauritania Time"},"Africa/Ouagadougou":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Burkina Faso Time"},"Africa/Porto-Novo":{"long":["West Africa Time","West Africa Time"],"longGeneric":"West Africa Time","shortGeneric":"Benin Time"},"Africa/Sao_Tome":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"S\xE3o Tom\xE9 & Pr\xEDncipe Time"},"Africa/Tripoli":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Libya Time"},"Africa/Tunis":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Tunisia Time"},"Africa/Windhoek":{"long":["Central Africa Time","Central Africa Time"],"longGeneric":"Central Africa Time","shortGeneric":"Namibia Time"},"America/Adak":{"long":["Hawaii-Aleutian Standard Time","Hawaii-Aleutian Daylight Time"],"short":["HAST","HADT"],"longGeneric":"Hawaii-Aleutian Time","shortGeneric":"HAT"},"America/Anchorage":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"America/Anguilla":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Antigua":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Araguaina":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Aragua\xEDna Time"},"America/Aruba":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Asuncion":{"long":["Paraguay Standard Time","Paraguay Summer Time"],"longGeneric":"Paraguay Time","shortGeneric":"Paraguay Time"},"America/Bahia":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Bahia Time"},"America/Bahia_Banderas":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Barbados":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Belem":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Bel\xE9m Time"},"America/Belize":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Blanc-Sablon":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Boa_Vista":{"long":["Amazon Standard Time","Amazon Summer Time"],"longGeneric":"Amazon Time","shortGeneric":"Boa Vista Time"},"America/Bogota":{"long":["Colombia Standard Time","Colombia Summer Time"],"longGeneric":"Colombia Time","shortGeneric":"Colombia Time"},"America/Boise":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Buenos_Aires":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Buenos Aires Time"},"America/Cambridge_Bay":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Campo_Grande":{"long":["Amazon Standard Time","Amazon Summer Time"],"longGeneric":"Amazon Time","shortGeneric":"Campo Grande Time"},"America/Cancun":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Caracas":{"long":["Venezuela Time","Venezuela Time"],"longGeneric":"Venezuela Time","shortGeneric":"Venezuela Time"},"America/Catamarca":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Catamarca Time"},"America/Cayenne":{"long":["French Guiana Time","French Guiana Time"],"longGeneric":"French Guiana Time","shortGeneric":"French Guiana Time"},"America/Cayman":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Chicago":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Chihuahua":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Ciudad_Juarez":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Coral_Harbour":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Cordoba":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"C\xF3rdoba Time"},"America/Costa_Rica":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Coyhaique":{"long":["Chile Standard Time","Chile Summer Time"],"longGeneric":"Chile Time","shortGeneric":"Coyhaique Time"},"America/Creston":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Cuiaba":{"long":["Amazon Standard Time","Amazon Summer Time"],"longGeneric":"Amazon Time","shortGeneric":"Cuiab\xE1 Time"},"America/Curacao":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Danmarkshavn":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Danmarkshavn Time"},"America/Dawson":{"long":["Yukon Time","Yukon Time"],"longGeneric":"Yukon Time","shortGeneric":"Dawson Time"},"America/Dawson_Creek":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Denver":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Detroit":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Dominica":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Edmonton":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Eirunepe":{"long":["Acre Standard Time","Acre Summer Time"],"longGeneric":"Acre Time","shortGeneric":"Eirunep\xE9 Time"},"America/El_Salvador":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Fort_Nelson":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Fortaleza":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Fortaleza Time"},"America/Glace_Bay":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Godthab":{"long":["Greenland Standard Time","Greenland Summer Time"],"longGeneric":"Greenland Time","shortGeneric":"Nuuk Time"},"America/Goose_Bay":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Grand_Turk":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Grenada":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Guadeloupe":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Guatemala":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Guayaquil":{"long":["Ecuador Time","Ecuador Time"],"longGeneric":"Ecuador Time","shortGeneric":"Ecuador Time"},"America/Guyana":{"long":["Guyana Time","Guyana Time"],"longGeneric":"Guyana Time","shortGeneric":"Guyana Time"},"America/Halifax":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Havana":{"long":["Cuba Standard Time","Cuba Daylight Time"],"longGeneric":"Cuba Time","shortGeneric":"Cuba Time"},"America/Hermosillo":{"long":["Mexican Pacific Standard Time","Mexican Pacific Daylight Time"],"longGeneric":"Mexican Pacific Time","shortGeneric":"Hermosillo Time"},"America/Indianapolis":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Inuvik":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Iqaluit":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Jamaica":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Jujuy":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Jujuy Time"},"America/Juneau":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"America/Kralendijk":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/La_Paz":{"long":["Bolivia Time","Bolivia Time"],"longGeneric":"Bolivia Time","shortGeneric":"Bolivia Time"},"America/Lima":{"long":["Peru Standard Time","Peru Summer Time"],"longGeneric":"Peru Time","shortGeneric":"Peru Time"},"America/Los_Angeles":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"America/Louisville":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Lower_Princes":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Maceio":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Macei\xF3 Time"},"America/Managua":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Manaus":{"long":["Amazon Standard Time","Amazon Summer Time"],"longGeneric":"Amazon Time","shortGeneric":"Manaus Time"},"America/Marigot":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Martinique":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Matamoros":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Mazatlan":{"long":["Mexican Pacific Standard Time","Mexican Pacific Daylight Time"],"longGeneric":"Mexican Pacific Time","shortGeneric":"Mazatl\xE1n Time"},"America/Mendoza":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Mendoza Time"},"America/Menominee":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Merida":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Metlakatla":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"America/Mexico_City":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Miquelon":{"long":["St. Pierre & Miquelon Standard Time","St. Pierre & Miquelon Daylight Time"],"longGeneric":"St. Pierre & Miquelon Time","shortGeneric":"St. Pierre & Miquelon Time"},"America/Moncton":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Monterrey":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Montevideo":{"long":["Uruguay Standard Time","Uruguay Summer Time"],"longGeneric":"Uruguay Time","shortGeneric":"Uruguay Time"},"America/Montserrat":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Nassau":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/New_York":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Nome":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"America/Noronha":{"long":["Fernando de Noronha Standard Time","Fernando de Noronha Summer Time"],"longGeneric":"Fernando de Noronha Time","shortGeneric":"Fernando de Noronha Time"},"America/Ojinaga":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Panama":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Paramaribo":{"long":["Suriname Time","Suriname Time"],"longGeneric":"Suriname Time","shortGeneric":"Suriname Time"},"America/Phoenix":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Port_of_Spain":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Port-au-Prince":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Porto_Velho":{"long":["Amazon Standard Time","Amazon Summer Time"],"longGeneric":"Amazon Time","shortGeneric":"Porto Velho Time"},"America/Puerto_Rico":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Punta_Arenas":{"long":["Chile Standard Time","Chile Summer Time"],"longGeneric":"Chile Time","shortGeneric":"Punta Arenas Time"},"America/Rankin_Inlet":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Recife":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Recife Time"},"America/Regina":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Resolute":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Rio_Branco":{"long":["Acre Standard Time","Acre Summer Time"],"longGeneric":"Acre Time","shortGeneric":"Rio Branco Time"},"America/Santarem":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"Santar\xE9m Time"},"America/Santiago":{"long":["Chile Standard Time","Chile Summer Time"],"longGeneric":"Chile Time","shortGeneric":"Chile Time"},"America/Santo_Domingo":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Sao_Paulo":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"S\xE3o Paulo Time"},"America/Scoresbysund":{"long":["Greenland Standard Time","Greenland Summer Time"],"longGeneric":"Greenland Time","shortGeneric":"Ittoqqortoormiit Time"},"America/Sitka":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"America/St_Barthelemy":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/St_Johns":{"long":["Newfoundland Standard Time","Newfoundland Daylight Time"],"longGeneric":"Newfoundland Time","shortGeneric":"St. John\u2019s Time"},"America/St_Kitts":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/St_Lucia":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/St_Thomas":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/St_Vincent":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Swift_Current":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Tegucigalpa":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Thule":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Tijuana":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"America/Toronto":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Tortola":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Vancouver":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"America/Whitehorse":{"long":["Yukon Time","Yukon Time"],"longGeneric":"Yukon Time","shortGeneric":"Whitehorse Time"},"America/Winnipeg":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Yakutat":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"Antarctica/Casey":{"long":["Australian Western Standard Time","Australian Western Daylight Time"],"longGeneric":"Australian Western Time","shortGeneric":"Casey Station Time"},"Antarctica/Davis":{"long":["Davis Time","Davis Time"],"longGeneric":"Davis Time","shortGeneric":"Davis Time"},"Antarctica/DumontDUrville":{"long":["Dumont d\u2019Urville Time","Dumont d\u2019Urville Time"],"longGeneric":"Dumont d\u2019Urville Time","shortGeneric":"Dumont d\u2019Urville Station Time"},"Antarctica/Macquarie":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Macquarie Island Time"},"Antarctica/Mawson":{"long":["Mawson Time","Mawson Time"],"longGeneric":"Mawson Time","shortGeneric":"Mawson Station Time"},"Antarctica/McMurdo":{"long":["New Zealand Standard Time","New Zealand Daylight Time"],"longGeneric":"New Zealand Time","shortGeneric":"McMurdo Station Time"},"Antarctica/Palmer":{"long":["Chile Standard Time","Chile Summer Time"],"longGeneric":"Chile Time","shortGeneric":"Palmer Land Time"},"Antarctica/Rothera":{"long":["Rothera Time","Rothera Time"],"longGeneric":"Rothera Time","shortGeneric":"Rothera Station Time"},"Antarctica/Syowa":{"long":["Syowa Time","Syowa Time"],"longGeneric":"Syowa Time","shortGeneric":"Showa Station Time"},"Antarctica/Troll":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Troll Station Time"},"Antarctica/Vostok":{"long":["Vostok Time","Vostok Time"],"longGeneric":"Vostok Time","shortGeneric":"Vostok Station Time"},"Arctic/Longyearbyen":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Svalbard & Jan Mayen Time"},"Asia/Aden":{"long":["Arabian Standard Time","Arabian Daylight Time"],"longGeneric":"Arabian Time","shortGeneric":"Yemen Time"},"Asia/Almaty":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Almaty Time"},"Asia/Amman":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Jordan Time"},"Asia/Anadyr":{"long":["Kamchatka Standard Time","Kamchatka Summer Time"],"longGeneric":"Kamchatka Time","shortGeneric":"Anadyr Time"},"Asia/Aqtau":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Aktau Time"},"Asia/Aqtobe":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Aqtobe Time"},"Asia/Ashgabat":{"long":["Turkmenistan Standard Time","Turkmenistan Summer Time"],"longGeneric":"Turkmenistan Time","shortGeneric":"Turkmenistan Time"},"Asia/Atyrau":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Atyrau Time"},"Asia/Baghdad":{"long":["Arabian Standard Time","Arabian Daylight Time"],"longGeneric":"Arabian Time","shortGeneric":"Iraq Time"},"Asia/Bahrain":{"long":["Arabian Standard Time","Arabian Daylight Time"],"longGeneric":"Arabian Time","shortGeneric":"Bahrain Time"},"Asia/Baku":{"long":["Azerbaijan Standard Time","Azerbaijan Summer Time"],"longGeneric":"Azerbaijan Time","shortGeneric":"Azerbaijan Time"},"Asia/Bangkok":{"long":["Indochina Time","Indochina Time"],"longGeneric":"Indochina Time","shortGeneric":"Thailand Time"},"Asia/Barnaul":{"long":["Krasnoyarsk Standard Time","Krasnoyarsk Summer Time"],"longGeneric":"Krasnoyarsk Time","shortGeneric":"Barnaul Time"},"Asia/Beirut":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Lebanon Time"},"Asia/Bishkek":{"long":["Kyrgyzstan Time","Kyrgyzstan Time"],"longGeneric":"Kyrgyzstan Time","shortGeneric":"Kyrgyzstan Time"},"Asia/Brunei":{"long":["Brunei Time","Brunei Time"],"longGeneric":"Brunei Time","shortGeneric":"Brunei Time"},"Asia/Calcutta":{"long":["India Standard Time","India Standard Time"],"longGeneric":"India Standard Time","shortGeneric":"India Time"},"Asia/Chita":{"long":["Yakutsk Standard Time","Yakutsk Summer Time"],"longGeneric":"Yakutsk Time","shortGeneric":"Chita Time"},"Asia/Colombo":{"long":["India Standard Time","India Standard Time"],"longGeneric":"India Standard Time","shortGeneric":"Sri Lanka Time"},"Asia/Damascus":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Syria Time"},"Asia/Dhaka":{"long":["Bangladesh Standard Time","Bangladesh Summer Time"],"longGeneric":"Bangladesh Time","shortGeneric":"Bangladesh Time"},"Asia/Dili":{"long":["Timor-Leste Time","Timor-Leste Time"],"longGeneric":"Timor-Leste Time","shortGeneric":"Timor-Leste Time"},"Asia/Dubai":{"long":["Gulf Standard Time","Gulf Standard Time"],"longGeneric":"Gulf Standard Time","shortGeneric":"United Arab Emirates Time"},"Asia/Dushanbe":{"long":["Tajikistan Time","Tajikistan Time"],"longGeneric":"Tajikistan Time","shortGeneric":"Tajikistan Time"},"Asia/Famagusta":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Famagusta Time"},"Asia/Gaza":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Gaza Time"},"Asia/Hebron":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Hebron Time"},"Asia/Hong_Kong":{"long":["Hong Kong Standard Time","Hong Kong Summer Time"],"longGeneric":"Hong Kong Time","shortGeneric":"Hong Kong SAR China Time"},"Asia/Hovd":{"long":["Khovd Standard Time","Khovd Summer Time"],"longGeneric":"Khovd Time","shortGeneric":"Khovd Time"},"Asia/Irkutsk":{"long":["Irkutsk Standard Time","Irkutsk Summer Time"],"longGeneric":"Irkutsk Time","shortGeneric":"Irkutsk Time"},"Asia/Jakarta":{"long":["Western Indonesia Time","Western Indonesia Time"],"longGeneric":"Western Indonesia Time","shortGeneric":"Jakarta Time"},"Asia/Jayapura":{"long":["Eastern Indonesia Time","Eastern Indonesia Time"],"longGeneric":"Eastern Indonesia Time","shortGeneric":"Jayapura Time"},"Asia/Jerusalem":{"long":["Israel Standard Time","Israel Daylight Time"],"longGeneric":"Israel Time","shortGeneric":"Israel Time"},"Asia/Kabul":{"long":["Afghanistan Time","Afghanistan Time"],"longGeneric":"Afghanistan Time","shortGeneric":"Afghanistan Time"},"Asia/Kamchatka":{"long":["Kamchatka Standard Time","Kamchatka Summer Time"],"longGeneric":"Kamchatka Time","shortGeneric":"Kamchatka Time"},"Asia/Karachi":{"long":["Pakistan Standard Time","Pakistan Summer Time"],"longGeneric":"Pakistan Time","shortGeneric":"Pakistan Time"},"Asia/Katmandu":{"long":["Nepal Time","Nepal Time"],"longGeneric":"Nepal Time","shortGeneric":"Nepal Time"},"Asia/Khandyga":{"long":["Yakutsk Standard Time","Yakutsk Summer Time"],"longGeneric":"Yakutsk Time","shortGeneric":"Khandyga Time"},"Asia/Krasnoyarsk":{"long":["Krasnoyarsk Standard Time","Krasnoyarsk Summer Time"],"longGeneric":"Krasnoyarsk Time","shortGeneric":"Krasnoyarsk Time"},"Asia/Kuala_Lumpur":{"long":["Malaysia Time","Malaysia Time"],"longGeneric":"Malaysia Time","shortGeneric":"Malaysia Time"},"Asia/Kuching":{"long":["Malaysia Time","Malaysia Time"],"longGeneric":"Malaysia Time","shortGeneric":"Kuching Time"},"Asia/Kuwait":{"long":["Arabian Standard Time","Arabian Daylight Time"],"longGeneric":"Arabian Time","shortGeneric":"Kuwait Time"},"Asia/Macau":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"Macao SAR China Time"},"Asia/Magadan":{"long":["Magadan Standard Time","Magadan Summer Time"],"longGeneric":"Magadan Time","shortGeneric":"Magadan Time"},"Asia/Makassar":{"long":["Central Indonesia Time","Central Indonesia Time"],"longGeneric":"Central Indonesia Time","shortGeneric":"Makassar Time"},"Asia/Manila":{"long":["Philippine Standard Time","Philippine Summer Time"],"longGeneric":"Philippine Time","shortGeneric":"Philippines Time"},"Asia/Muscat":{"long":["Gulf Standard Time","Gulf Standard Time"],"longGeneric":"Gulf Standard Time","shortGeneric":"Oman Time"},"Asia/Nicosia":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Nicosia Time"},"Asia/Novokuznetsk":{"long":["Krasnoyarsk Standard Time","Krasnoyarsk Summer Time"],"longGeneric":"Krasnoyarsk Time","shortGeneric":"Novokuznetsk Time"},"Asia/Novosibirsk":{"long":["Krasnoyarsk Standard Time","Krasnoyarsk Summer Time"],"longGeneric":"Krasnoyarsk Time","shortGeneric":"Novosibirsk Time"},"Asia/Omsk":{"long":["Omsk Standard Time","Omsk Summer Time"],"longGeneric":"Omsk Time","shortGeneric":"Omsk Time"},"Asia/Oral":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Oral Time"},"Asia/Phnom_Penh":{"long":["Indochina Time","Indochina Time"],"longGeneric":"Indochina Time","shortGeneric":"Cambodia Time"},"Asia/Pontianak":{"long":["Western Indonesia Time","Western Indonesia Time"],"longGeneric":"Western Indonesia Time","shortGeneric":"Pontianak Time"},"Asia/Pyongyang":{"long":["Korean Standard Time","Korean Daylight Time"],"longGeneric":"Korean Time","shortGeneric":"North Korea Time"},"Asia/Qatar":{"long":["Arabian Standard Time","Arabian Daylight Time"],"longGeneric":"Arabian Time","shortGeneric":"Qatar Time"},"Asia/Qostanay":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Kostanay Time"},"Asia/Qyzylorda":{"long":["Kazakhstan Time","Kazakhstan Time"],"longGeneric":"Kazakhstan Time","shortGeneric":"Kyzylorda Time"},"Asia/Rangoon":{"long":["Myanmar Time","Myanmar Time"],"longGeneric":"Myanmar Time","shortGeneric":"Myanmar (Burma) Time"},"Asia/Riyadh":{"long":["Arabian Standard Time","Arabian Daylight Time"],"longGeneric":"Arabian Time","shortGeneric":"Saudi Arabia Time"},"Asia/Saigon":{"long":["Indochina Time","Indochina Time"],"longGeneric":"Indochina Time","shortGeneric":"Vietnam Time"},"Asia/Sakhalin":{"long":["Magadan Standard Time","Magadan Summer Time"],"longGeneric":"Magadan Time","shortGeneric":"Sakhalin Time"},"Asia/Samarkand":{"long":["Uzbekistan Standard Time","Uzbekistan Summer Time"],"longGeneric":"Uzbekistan Time","shortGeneric":"Samarkand Time"},"Asia/Seoul":{"long":["Korean Standard Time","Korean Daylight Time"],"longGeneric":"Korean Time","shortGeneric":"South Korea Time"},"Asia/Shanghai":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"China Time"},"Asia/Singapore":{"long":["Singapore Standard Time","Singapore Standard Time"],"longGeneric":"Singapore Standard Time","shortGeneric":"Singapore Time"},"Asia/Srednekolymsk":{"long":["Magadan Standard Time","Magadan Summer Time"],"longGeneric":"Magadan Time","shortGeneric":"Srednekolymsk Time"},"Asia/Taipei":{"long":["Taiwan Standard Time","Taiwan Daylight Time"],"longGeneric":"Taiwan Time","shortGeneric":"Taiwan Time"},"Asia/Tashkent":{"long":["Uzbekistan Standard Time","Uzbekistan Summer Time"],"longGeneric":"Uzbekistan Time","shortGeneric":"Uzbekistan Time"},"Asia/Tbilisi":{"long":["Georgia Standard Time","Georgia Summer Time"],"longGeneric":"Georgia Time","shortGeneric":"Georgia Time"},"Asia/Tehran":{"long":["Iran Standard Time","Iran Daylight Time"],"longGeneric":"Iran Time","shortGeneric":"Iran Time"},"Asia/Thimphu":{"long":["Bhutan Time","Bhutan Time"],"longGeneric":"Bhutan Time","shortGeneric":"Bhutan Time"},"Asia/Tokyo":{"long":["Japan Standard Time","Japan Daylight Time"],"longGeneric":"Japan Time","shortGeneric":"Japan Time"},"Asia/Tomsk":{"long":["Krasnoyarsk Standard Time","Krasnoyarsk Summer Time"],"longGeneric":"Krasnoyarsk Time","shortGeneric":"Tomsk Time"},"Asia/Ulaanbaatar":{"long":["Ulaanbaatar Standard Time","Ulaanbaatar Summer Time"],"longGeneric":"Ulaanbaatar Time","shortGeneric":"Ulaanbaatar Time"},"Asia/Urumqi":{"long":["\xDCr\xFCmqi Time","\xDCr\xFCmqi Time"],"longGeneric":"\xDCr\xFCmqi Time","shortGeneric":"\xDCr\xFCmqi Time"},"Asia/Ust-Nera":{"long":["Vladivostok Standard Time","Vladivostok Summer Time"],"longGeneric":"Vladivostok Time","shortGeneric":"Ust-Nera Time"},"Asia/Vientiane":{"long":["Indochina Time","Indochina Time"],"longGeneric":"Indochina Time","shortGeneric":"Laos Time"},"Asia/Vladivostok":{"long":["Vladivostok Standard Time","Vladivostok Summer Time"],"longGeneric":"Vladivostok Time","shortGeneric":"Vladivostok Time"},"Asia/Yakutsk":{"long":["Yakutsk Standard Time","Yakutsk Summer Time"],"longGeneric":"Yakutsk Time","shortGeneric":"Yakutsk Time"},"Asia/Yekaterinburg":{"long":["Yekaterinburg Standard Time","Yekaterinburg Summer Time"],"longGeneric":"Yekaterinburg Time","shortGeneric":"Yekaterinburg Time"},"Asia/Yerevan":{"long":["Armenia Standard Time","Armenia Summer Time"],"longGeneric":"Armenia Time","shortGeneric":"Armenia Time"},"Atlantic/Azores":{"long":["Azores Standard Time","Azores Summer Time"],"longGeneric":"Azores Time","shortGeneric":"Azores Time"},"Atlantic/Bermuda":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"Atlantic/Canary":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Canaries Time"},"Atlantic/Cape_Verde":{"long":["Cape Verde Standard Time","Cape Verde Summer Time"],"longGeneric":"Cape Verde Time","shortGeneric":"Cape Verde Time"},"Atlantic/Faeroe":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Faroe Islands Time"},"Atlantic/Madeira":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Madeira Time"},"Atlantic/Reykjavik":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Iceland Time"},"Atlantic/South_Georgia":{"long":["South Georgia Time","South Georgia Time"],"longGeneric":"South Georgia Time","shortGeneric":"South Georgia & South Sandwich Islands Time"},"Atlantic/St_Helena":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"St. Helena, Ascension & Tristan da Cunha Time"},"Atlantic/Stanley":{"long":["Falkland Islands Standard Time","Falkland Islands Summer Time"],"longGeneric":"Falkland Islands Time","shortGeneric":"Falkland Islands Time"},"Australia/Adelaide":{"long":["Australian Central Standard Time","Australian Central Daylight Time"],"longGeneric":"Australian Central Time","shortGeneric":"Adelaide Time"},"Australia/Brisbane":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Brisbane Time"},"Australia/Broken_Hill":{"long":["Australian Central Standard Time","Australian Central Daylight Time"],"longGeneric":"Australian Central Time","shortGeneric":"Broken Hill Time"},"Australia/Darwin":{"long":["Australian Central Standard Time","Australian Central Daylight Time"],"longGeneric":"Australian Central Time","shortGeneric":"Darwin Time"},"Australia/Eucla":{"long":["Australian Central Western Standard Time","Australian Central Western Daylight Time"],"longGeneric":"Australian Central Western Time","shortGeneric":"Eucla Time"},"Australia/Hobart":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Hobart Time"},"Australia/Lindeman":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Lindeman Time"},"Australia/Lord_Howe":{"long":["Lord Howe Standard Time","Lord Howe Daylight Time"],"longGeneric":"Lord Howe Time","shortGeneric":"Lord Howe Island Time"},"Australia/Melbourne":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Melbourne Time"},"Australia/Perth":{"long":["Australian Western Standard Time","Australian Western Daylight Time"],"longGeneric":"Australian Western Time","shortGeneric":"Perth Time"},"Australia/Sydney":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Sydney Time"},"Etc/GMT":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"Europe/Amsterdam":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Netherlands Time"},"Europe/Andorra":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Andorra Time"},"Europe/Astrakhan":{"long":["Samara Standard Time","Samara Summer Time"],"longGeneric":"Samara Time","shortGeneric":"Astrakhan Time"},"Europe/Athens":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Greece Time"},"Europe/Belgrade":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Serbia Time"},"Europe/Berlin":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Germany Time"},"Europe/Bratislava":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Slovakia Time"},"Europe/Brussels":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Belgium Time"},"Europe/Bucharest":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Romania Time"},"Europe/Budapest":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Hungary Time"},"Europe/Busingen":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"B\xFCsingen Time"},"Europe/Chisinau":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Moldova Time"},"Europe/Copenhagen":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Denmark Time"},"Europe/Dublin":{"long":["Greenwich Mean Time","Irish Standard Time"],"longGeneric":"Irish Time","shortGeneric":"Ireland Time","longDaylight":"Irish Standard Time"},"Europe/Gibraltar":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Gibraltar Time"},"Europe/Guernsey":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"Guernsey Time","longDaylight":"British Summer Time"},"Europe/Helsinki":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Finland Time"},"Europe/Isle_of_Man":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"Isle of Man Time","longDaylight":"British Summer Time"},"Europe/Istanbul":{"long":["T\xFCrkiye Standard Time","T\xFCrkiye Summer Time"],"longGeneric":"T\xFCrkiye Time","shortGeneric":"T\xFCrkiye Time"},"Europe/Jersey":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"Jersey Time","longDaylight":"British Summer Time"},"Europe/Kaliningrad":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Kaliningrad Time"},"Europe/Kiev":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Ukraine Time"},"Europe/Kirov":{"long":["Moscow Standard Time","Moscow Summer Time"],"longGeneric":"Moscow Time","shortGeneric":"Kirov Time"},"Europe/Lisbon":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Portugal Time"},"Europe/Ljubljana":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Slovenia Time"},"Europe/London":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"United Kingdom Time","longDaylight":"British Summer Time"},"Europe/Luxembourg":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Luxembourg Time"},"Europe/Madrid":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Spain Time"},"Europe/Malta":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Malta Time"},"Europe/Mariehamn":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"\xC5land Islands Time"},"Europe/Minsk":{"long":["Moscow Standard Time","Moscow Summer Time"],"longGeneric":"Moscow Time","shortGeneric":"Belarus Time"},"Europe/Monaco":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Monaco Time"},"Europe/Moscow":{"long":["Moscow Standard Time","Moscow Summer Time"],"longGeneric":"Moscow Time","shortGeneric":"Moscow Time"},"Europe/Oslo":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Norway Time"},"Europe/Paris":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"France Time"},"Europe/Podgorica":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Montenegro Time"},"Europe/Prague":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Czechia Time"},"Europe/Riga":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Latvia Time"},"Europe/Rome":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Italy Time"},"Europe/Samara":{"long":["Samara Standard Time","Samara Summer Time"],"longGeneric":"Samara Time","shortGeneric":"Samara Time"},"Europe/San_Marino":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"San Marino Time"},"Europe/Sarajevo":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Bosnia & Herzegovina Time"},"Europe/Saratov":{"long":["Samara Standard Time","Samara Summer Time"],"longGeneric":"Samara Time","shortGeneric":"Saratov Time"},"Europe/Simferopol":{"long":["Moscow Standard Time","Moscow Summer Time"],"longGeneric":"Moscow Time","shortGeneric":"Simferopol Time"},"Europe/Skopje":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"North Macedonia Time"},"Europe/Sofia":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Bulgaria Time"},"Europe/Stockholm":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Sweden Time"},"Europe/Tallinn":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Estonia Time"},"Europe/Tirane":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Albania Time"},"Europe/Ulyanovsk":{"long":["Samara Standard Time","Samara Summer Time"],"longGeneric":"Samara Time","shortGeneric":"Ulyanovsk Time"},"Europe/Vaduz":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Liechtenstein Time"},"Europe/Vatican":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Vatican City Time"},"Europe/Vienna":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Austria Time"},"Europe/Vilnius":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Lithuania Time"},"Europe/Volgograd":{"long":["Moscow Standard Time","Moscow Summer Time"],"longGeneric":"Moscow Time","shortGeneric":"Volgograd Time"},"Europe/Warsaw":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Poland Time"},"Europe/Zagreb":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Croatia Time"},"Europe/Zurich":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Switzerland Time"},"Indian/Antananarivo":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Madagascar Time"},"Indian/Chagos":{"long":["Indian Ocean Time","Indian Ocean Time"],"longGeneric":"Indian Ocean Time","shortGeneric":"British Indian Ocean Territory Time"},"Indian/Christmas":{"long":["Christmas Island Time","Christmas Island Time"],"longGeneric":"Christmas Island Time","shortGeneric":"Christmas Island Time"},"Indian/Cocos":{"long":["Cocos Islands Time","Cocos Islands Time"],"longGeneric":"Cocos Islands Time","shortGeneric":"Cocos (Keeling) Islands Time"},"Indian/Comoro":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Comoros Time"},"Indian/Kerguelen":{"long":["French Southern Territories Time","French Southern Territories Time"],"longGeneric":"French Southern Territories Time","shortGeneric":"French Southern and Antarctic Lands Time"},"Indian/Mahe":{"long":["Seychelles Time","Seychelles Time"],"longGeneric":"Seychelles Time","shortGeneric":"Seychelles Time"},"Indian/Maldives":{"long":["Maldives Time","Maldives Time"],"longGeneric":"Maldives Time","shortGeneric":"Maldives Time"},"Indian/Mauritius":{"long":["Mauritius Standard Time","Mauritius Summer Time"],"longGeneric":"Mauritius Time","shortGeneric":"Mauritius Time"},"Indian/Mayotte":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Mayotte Time"},"Indian/Reunion":{"long":["R\xE9union Time","R\xE9union Time"],"longGeneric":"R\xE9union Time","shortGeneric":"R\xE9union Time"},"Pacific/Apia":{"long":["West Samoa Standard Time","West Samoa Daylight Time"],"longGeneric":"West Samoa Time","shortGeneric":"Samoa Time"},"Pacific/Auckland":{"long":["New Zealand Standard Time","New Zealand Daylight Time"],"longGeneric":"New Zealand Time","shortGeneric":"New Zealand Time"},"Pacific/Bougainville":{"long":["Papua New Guinea Time","Papua New Guinea Time"],"longGeneric":"Papua New Guinea Time","shortGeneric":"Bougainville Time"},"Pacific/Chatham":{"long":["Chatham Standard Time","Chatham Daylight Time"],"longGeneric":"Chatham Time","shortGeneric":"Chatham Islands Time"},"Pacific/Easter":{"long":["Easter Island Standard Time","Easter Island Summer Time"],"longGeneric":"Easter Island Time","shortGeneric":"Easter Island Time"},"Pacific/Efate":{"long":["Vanuatu Standard Time","Vanuatu Summer Time"],"longGeneric":"Vanuatu Time","shortGeneric":"Vanuatu Time"},"Pacific/Enderbury":{"long":["Phoenix Islands Time","Phoenix Islands Time"],"longGeneric":"Phoenix Islands Time","shortGeneric":"Canton Island Time"},"Pacific/Fakaofo":{"long":["Tokelau Time","Tokelau Time"],"longGeneric":"Tokelau Time","shortGeneric":"Tokelau Time"},"Pacific/Fiji":{"long":["Fiji Standard Time","Fiji Summer Time"],"longGeneric":"Fiji Time","shortGeneric":"Fiji Time"},"Pacific/Funafuti":{"long":["Tuvalu Time","Tuvalu Time"],"longGeneric":"Tuvalu Time","shortGeneric":"Tuvalu Time"},"Pacific/Galapagos":{"long":["Galapagos Time","Galapagos Time"],"longGeneric":"Galapagos Time","shortGeneric":"Gal\xE1pagos Islands Time"},"Pacific/Gambier":{"long":["Gambier Time","Gambier Time"],"longGeneric":"Gambier Time","shortGeneric":"Gambier Time"},"Pacific/Guadalcanal":{"long":["Solomon Islands Time","Solomon Islands Time"],"longGeneric":"Solomon Islands Time","shortGeneric":"Solomon Islands Time"},"Pacific/Guam":{"long":["Chamorro Standard Time","Chamorro Standard Time"],"longGeneric":"Chamorro Standard Time","shortGeneric":"Guam Time"},"Pacific/Honolulu":{"long":["Hawaii Time","Hawaii Time"],"short":["HST","HST"],"longGeneric":"Hawaii Time","shortGeneric":"Honolulu Time"},"Pacific/Kiritimati":{"long":["Line Islands Time","Line Islands Time"],"longGeneric":"Line Islands Time","shortGeneric":"Kiritimati Time"},"Pacific/Kosrae":{"long":["Kosrae Time","Kosrae Time"],"longGeneric":"Kosrae Time","shortGeneric":"Kosrae Time"},"Pacific/Kwajalein":{"long":["Marshall Islands Time","Marshall Islands Time"],"longGeneric":"Marshall Islands Time","shortGeneric":"Kwajalein Atoll Time"},"Pacific/Majuro":{"long":["Marshall Islands Time","Marshall Islands Time"],"longGeneric":"Marshall Islands Time","shortGeneric":"Marshall Islands Time"},"Pacific/Marquesas":{"long":["Marquesas Time","Marquesas Time"],"longGeneric":"Marquesas Time","shortGeneric":"Marquesas Islands Time"},"Pacific/Midway":{"long":["American Samoa Time","American Samoa Time"],"longGeneric":"American Samoa Time","shortGeneric":"Midway Atoll Time"},"Pacific/Nauru":{"long":["Nauru Time","Nauru Time"],"longGeneric":"Nauru Time","shortGeneric":"Nauru Time"},"Pacific/Niue":{"long":["Niue Time","Niue Time"],"longGeneric":"Niue Time","shortGeneric":"Niue Time"},"Pacific/Norfolk":{"long":["Norfolk Island Standard Time","Norfolk Island Daylight Time"],"longGeneric":"Norfolk Island Time","shortGeneric":"Norfolk Island Time"},"Pacific/Noumea":{"long":["New Caledonia Standard Time","New Caledonia Summer Time"],"longGeneric":"New Caledonia Time","shortGeneric":"New Caledonia Time"},"Pacific/Pago_Pago":{"long":["American Samoa Time","American Samoa Time"],"longGeneric":"American Samoa Time","shortGeneric":"American Samoa Time"},"Pacific/Palau":{"long":["Palau Time","Palau Time"],"longGeneric":"Palau Time","shortGeneric":"Palau Time"},"Pacific/Pitcairn":{"long":["Pitcairn Time","Pitcairn Time"],"longGeneric":"Pitcairn Time","shortGeneric":"Pitcairn Islands Time"},"Pacific/Ponape":{"long":["Pohnpei Time","Pohnpei Time"],"longGeneric":"Pohnpei Time","shortGeneric":"Pohnpei Time"},"Pacific/Port_Moresby":{"long":["Papua New Guinea Time","Papua New Guinea Time"],"longGeneric":"Papua New Guinea Time","shortGeneric":"Port Moresby Time"},"Pacific/Rarotonga":{"long":["Cook Islands Standard Time","Cook Islands Summer Time"],"longGeneric":"Cook Islands Time","shortGeneric":"Cook Islands Time"},"Pacific/Saipan":{"long":["Chamorro Standard Time","Chamorro Standard Time"],"longGeneric":"Chamorro Standard Time","shortGeneric":"Northern Mariana Islands Time"},"Pacific/Tahiti":{"long":["Tahiti Time","Tahiti Time"],"longGeneric":"Tahiti Time","shortGeneric":"Tahiti Time"},"Pacific/Tarawa":{"long":["Gilbert Islands Time","Gilbert Islands Time"],"longGeneric":"Gilbert Islands Time","shortGeneric":"Tarawa Time"},"Pacific/Tongatapu":{"long":["Tonga Standard Time","Tonga Summer Time"],"longGeneric":"Tonga Time","shortGeneric":"Tonga Time"},"Pacific/Truk":{"long":["Chuuk Time","Chuuk Time"],"longGeneric":"Chuuk Time","shortGeneric":"Chuuk Time"},"Pacific/Wake":{"long":["Wake Island Time","Wake Island Time"],"longGeneric":"Wake Island Time","shortGeneric":"Wake Island Time"},"Pacific/Wallis":{"long":["Wallis & Futuna Time","Wallis & Futuna Time"],"longGeneric":"Wallis & Futuna Time","shortGeneric":"Wallis & Futuna Time"},"Antarctica/South_Pole":{"long":["New Zealand Standard Time","New Zealand Daylight Time"],"longGeneric":"New Zealand Time","shortGeneric":"McMurdo Station Time"},"America/Argentina/Buenos_Aires":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Buenos Aires Time"},"America/Argentina/Cordoba":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"C\xF3rdoba Time"},"America/Rosario":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"C\xF3rdoba Time"},"America/Argentina/Catamarca":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Catamarca Time"},"America/Argentina/ComodRivadavia":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Catamarca Time"},"America/Argentina/Jujuy":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Jujuy Time"},"America/Argentina/Mendoza":{"long":["Argentina Standard Time","Argentina Summer Time"],"longGeneric":"Argentina Time","shortGeneric":"Mendoza Time"},"Pacific/Samoa":{"long":["American Samoa Time","American Samoa Time"],"longGeneric":"American Samoa Time","shortGeneric":"American Samoa Time"},"US/Samoa":{"long":["American Samoa Time","American Samoa Time"],"longGeneric":"American Samoa Time","shortGeneric":"American Samoa Time"},"Australia/South":{"long":["Australian Central Standard Time","Australian Central Daylight Time"],"longGeneric":"Australian Central Time","shortGeneric":"Adelaide Time"},"Australia/Yancowinna":{"long":["Australian Central Standard Time","Australian Central Daylight Time"],"longGeneric":"Australian Central Time","shortGeneric":"Broken Hill Time"},"Australia/Queensland":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Brisbane Time"},"Australia/North":{"long":["Australian Central Standard Time","Australian Central Daylight Time"],"longGeneric":"Australian Central Time","shortGeneric":"Darwin Time"},"Australia/Tasmania":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Hobart Time"},"Australia/Currie":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Hobart Time"},"Australia/LHI":{"long":["Lord Howe Standard Time","Lord Howe Daylight Time"],"longGeneric":"Lord Howe Time","shortGeneric":"Lord Howe Island Time"},"Australia/Victoria":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Melbourne Time"},"Australia/West":{"long":["Australian Western Standard Time","Australian Western Daylight Time"],"longGeneric":"Australian Western Time","shortGeneric":"Perth Time"},"Australia/ACT":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Sydney Time"},"Australia/Canberra":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Sydney Time"},"Australia/NSW":{"long":["Australian Eastern Standard Time","Australian Eastern Daylight Time"],"longGeneric":"Australian Eastern Time","shortGeneric":"Sydney Time"},"Asia/Dacca":{"long":["Bangladesh Standard Time","Bangladesh Summer Time"],"longGeneric":"Bangladesh Time","shortGeneric":"Bangladesh Time"},"CET":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Belgium Time"},"MET":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Belgium Time"},"Brazil/DeNoronha":{"long":["Fernando de Noronha Standard Time","Fernando de Noronha Summer Time"],"longGeneric":"Fernando de Noronha Time","shortGeneric":"Fernando de Noronha Time"},"Brazil/West":{"long":["Amazon Standard Time","Amazon Summer Time"],"longGeneric":"Amazon Time","shortGeneric":"Manaus Time"},"America/Porto_Acre":{"long":["Acre Standard Time","Acre Summer Time"],"longGeneric":"Acre Time","shortGeneric":"Rio Branco Time"},"Brazil/Acre":{"long":["Acre Standard Time","Acre Summer Time"],"longGeneric":"Acre Time","shortGeneric":"Rio Branco Time"},"Brazil/East":{"long":["Brasilia Standard Time","Brasilia Summer Time"],"longGeneric":"Brasilia Time","shortGeneric":"S\xE3o Paulo Time"},"Asia/Thimbu":{"long":["Bhutan Time","Bhutan Time"],"longGeneric":"Bhutan Time","shortGeneric":"Bhutan Time"},"Canada/Mountain":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Yellowknife":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"Canada/Atlantic":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"America/Pangnirtung":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"Canada/East-Saskatchewan":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"Canada/Saskatchewan":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"Canada/Newfoundland":{"long":["Newfoundland Standard Time","Newfoundland Daylight Time"],"longGeneric":"Newfoundland Time","shortGeneric":"St. John\u2019s Time"},"America/Montreal":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"Canada/Eastern":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Nipigon":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Thunder_Bay":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"Canada/Pacific":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"Canada/Central":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Rainy_River":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"Canada/Yukon":{"long":["Yukon Time","Yukon Time"],"longGeneric":"Yukon Time","shortGeneric":"Whitehorse Time"},"America/Atikokan":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"Chile/EasterIsland":{"long":["Easter Island Standard Time","Easter Island Summer Time"],"longGeneric":"Easter Island Time","shortGeneric":"Easter Island Time"},"Chile/Continental":{"long":["Chile Standard Time","Chile Summer Time"],"longGeneric":"Chile Time","shortGeneric":"Chile Time"},"Asia/Chongqing":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"China Time"},"Asia/Chungking":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"China Time"},"Asia/Harbin":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"China Time"},"PRC":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"China Time"},"Asia/Kashgar":{"long":["\xDCr\xFCmqi Time","\xDCr\xFCmqi Time"],"longGeneric":"\xDCr\xFCmqi Time","shortGeneric":"\xDCr\xFCmqi Time"},"Cuba":{"long":["Cuba Standard Time","Cuba Daylight Time"],"longGeneric":"Cuba Time","shortGeneric":"Cuba Time"},"Europe/Nicosia":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Nicosia Time"},"Egypt":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Egypt Time"},"Africa/Asmara":{"long":["East Africa Time","East Africa Time"],"longGeneric":"East Africa Time","shortGeneric":"Eritrea Time"},"Pacific/Pohnpei":{"long":["Pohnpei Time","Pohnpei Time"],"longGeneric":"Pohnpei Time","shortGeneric":"Pohnpei Time"},"Pacific/Chuuk":{"long":["Chuuk Time","Chuuk Time"],"longGeneric":"Chuuk Time","shortGeneric":"Chuuk Time"},"Pacific/Yap":{"long":["Chuuk Time","Chuuk Time"],"longGeneric":"Chuuk Time","shortGeneric":"Chuuk Time"},"Atlantic/Faroe":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Faroe Islands Time"},"Europe/Belfast":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"United Kingdom Time","longDaylight":"British Summer Time"},"GB":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"United Kingdom Time","longDaylight":"British Summer Time"},"GB-Eire":{"long":["Greenwich Mean Time","British Summer Time"],"longGeneric":"British Time","shortGeneric":"United Kingdom Time","longDaylight":"British Summer Time"},"America/Nuuk":{"long":["Greenland Standard Time","Greenland Summer Time"],"longGeneric":"Greenland Time","shortGeneric":"Nuuk Time"},"Etc/GMT+0":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"Etc/GMT-0":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"Etc/GMT0":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"Etc/Greenwich":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"GMT":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"GMT+0":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"GMT-0":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"GMT0":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"Greenwich":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"GMT Time"},"EET":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Greece Time"},"Hongkong":{"long":["Hong Kong Standard Time","Hong Kong Summer Time"],"longGeneric":"Hong Kong Time","shortGeneric":"Hong Kong SAR China Time"},"Asia/Ujung_Pandang":{"long":["Central Indonesia Time","Central Indonesia Time"],"longGeneric":"Central Indonesia Time","shortGeneric":"Makassar Time"},"Eire":{"long":["Greenwich Mean Time","Irish Standard Time"],"longGeneric":"Irish Time","shortGeneric":"Ireland Time","longDaylight":"Irish Standard Time"},"Asia/Kolkata":{"long":["India Standard Time","India Standard Time"],"longGeneric":"India Standard Time","shortGeneric":"India Time"},"Iran":{"long":["Iran Standard Time","Iran Daylight Time"],"longGeneric":"Iran Time","shortGeneric":"Iran Time"},"Iceland":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Iceland Time"},"Asia/Tel_Aviv":{"long":["Israel Standard Time","Israel Daylight Time"],"longGeneric":"Israel Time","shortGeneric":"Israel Time"},"Israel":{"long":["Israel Standard Time","Israel Daylight Time"],"longGeneric":"Israel Time","shortGeneric":"Israel Time"},"Jamaica":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"Japan":{"long":["Japan Standard Time","Japan Daylight Time"],"longGeneric":"Japan Time","shortGeneric":"Japan Time"},"Pacific/Kanton":{"long":["Phoenix Islands Time","Phoenix Islands Time"],"longGeneric":"Phoenix Islands Time","shortGeneric":"Canton Island Time"},"ROK":{"long":["Korean Standard Time","Korean Daylight Time"],"longGeneric":"Korean Time","shortGeneric":"South Korea Time"},"Libya":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Libya Time"},"Europe/Tiraspol":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Moldova Time"},"Kwajalein":{"long":["Marshall Islands Time","Marshall Islands Time"],"longGeneric":"Marshall Islands Time","shortGeneric":"Kwajalein Atoll Time"},"Africa/Timbuktu":{"long":["Greenwich Mean Time","Greenwich Mean Time"],"short":["GMT","GMT"],"longGeneric":"Greenwich Mean Time","shortGeneric":"Mali Time"},"Asia/Yangon":{"long":["Myanmar Time","Myanmar Time"],"longGeneric":"Myanmar Time","shortGeneric":"Myanmar (Burma) Time"},"Asia/Ulan_Bator":{"long":["Ulaanbaatar Standard Time","Ulaanbaatar Summer Time"],"longGeneric":"Ulaanbaatar Time","shortGeneric":"Ulaanbaatar Time"},"Asia/Choibalsan":{"long":["Ulaanbaatar Standard Time","Ulaanbaatar Summer Time"],"longGeneric":"Ulaanbaatar Time","shortGeneric":"Ulaanbaatar Time"},"Asia/Macao":{"long":["China Standard Time","China Daylight Time"],"longGeneric":"China Time","shortGeneric":"Macao SAR China Time"},"Mexico/General":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"Mexico/BajaSur":{"long":["Mexican Pacific Standard Time","Mexican Pacific Daylight Time"],"longGeneric":"Mexican Pacific Time","shortGeneric":"Mazatl\xE1n Time"},"America/Ensenada":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"Mexico/BajaNorte":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"America/Santa_Isabel":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"Asia/Kathmandu":{"long":["Nepal Time","Nepal Time"],"longGeneric":"Nepal Time","shortGeneric":"Nepal Time"},"NZ":{"long":["New Zealand Standard Time","New Zealand Daylight Time"],"longGeneric":"New Zealand Time","shortGeneric":"New Zealand Time"},"NZ-CHAT":{"long":["Chatham Standard Time","Chatham Daylight Time"],"longGeneric":"Chatham Time","shortGeneric":"Chatham Islands Time"},"EST":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"Poland":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Poland Time"},"Portugal":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Portugal Time"},"WET":{"long":["Western European Standard Time","Western European Summer Time"],"longGeneric":"Western European Time","shortGeneric":"Portugal Time"},"W-SU":{"long":["Moscow Standard Time","Moscow Summer Time"],"longGeneric":"Moscow Time","shortGeneric":"Moscow Time"},"Singapore":{"long":["Singapore Standard Time","Singapore Standard Time"],"longGeneric":"Singapore Standard Time","shortGeneric":"Singapore Time"},"Atlantic/Jan_Mayen":{"long":["Central European Standard Time","Central European Summer Time"],"longGeneric":"Central European Time","shortGeneric":"Svalbard & Jan Mayen Time"},"Asia/Ashkhabad":{"long":["Turkmenistan Standard Time","Turkmenistan Summer Time"],"longGeneric":"Turkmenistan Time","shortGeneric":"Turkmenistan Time"},"Asia/Istanbul":{"long":["T\xFCrkiye Standard Time","T\xFCrkiye Summer Time"],"longGeneric":"T\xFCrkiye Time","shortGeneric":"T\xFCrkiye Time"},"Turkey":{"long":["T\xFCrkiye Standard Time","T\xFCrkiye Summer Time"],"longGeneric":"T\xFCrkiye Time","shortGeneric":"T\xFCrkiye Time"},"ROC":{"long":["Taiwan Standard Time","Taiwan Daylight Time"],"longGeneric":"Taiwan Time","shortGeneric":"Taiwan Time"},"Europe/Kyiv":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Ukraine Time"},"Europe/Zaporozhye":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Ukraine Time"},"Europe/Uzhgorod":{"long":["Eastern European Standard Time","Eastern European Summer Time"],"longGeneric":"Eastern European Time","shortGeneric":"Ukraine Time"},"America/Atka":{"long":["Hawaii-Aleutian Standard Time","Hawaii-Aleutian Daylight Time"],"short":["HAST","HADT"],"longGeneric":"Hawaii-Aleutian Time","shortGeneric":"HAT"},"US/Aleutian":{"long":["Hawaii-Aleutian Standard Time","Hawaii-Aleutian Daylight Time"],"short":["HAST","HADT"],"longGeneric":"Hawaii-Aleutian Time","shortGeneric":"HAT"},"US/Alaska":{"long":["Alaska Standard Time","Alaska Daylight Time"],"short":["AKST","AKDT"],"longGeneric":"Alaska Time","shortGeneric":"AKT"},"US/Central":{"long":["Central Standard Time","Central Daylight Time"],"short":["CST","CDT"],"longGeneric":"Central Time","shortGeneric":"CT"},"America/Shiprock":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"Navajo":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"US/Mountain":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"US/Michigan":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"US/Hawaii":{"long":["Hawaii Time","Hawaii Time"],"short":["HST","HST"],"longGeneric":"Hawaii Time","shortGeneric":"Honolulu Time"},"Pacific/Johnston":{"long":["Hawaii Time","Hawaii Time"],"short":["HST","HST"],"longGeneric":"Hawaii Time","shortGeneric":"Honolulu Time"},"HST":{"long":["Hawaii Time","Hawaii Time"],"short":["HST","HST"],"longGeneric":"Hawaii Time","shortGeneric":"Honolulu Time"},"America/Fort_Wayne":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"America/Indiana/Indianapolis":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"US/East-Indiana":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"US/Pacific":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"US/Pacific-New":{"long":["Pacific Standard Time","Pacific Daylight Time"],"short":["PST","PDT"],"longGeneric":"Pacific Time","shortGeneric":"PT"},"America/Kentucky/Louisville":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"US/Eastern":{"long":["Eastern Standard Time","Eastern Daylight Time"],"short":["EST","EDT"],"longGeneric":"Eastern Time","shortGeneric":"ET"},"US/Arizona":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"MST":{"long":["Mountain Standard Time","Mountain Daylight Time"],"short":["MST","MDT"],"longGeneric":"Mountain Time","shortGeneric":"MT"},"America/Virgin":{"long":["Atlantic Standard Time","Atlantic Daylight Time"],"short":["AST","ADT"],"longGeneric":"Atlantic Time","shortGeneric":"AT"},"Asia/Ho_Chi_Minh":{"long":["Indochina Time","Indochina Time"],"longGeneric":"Indochina Time","shortGeneric":"Vietnam Time"},"UTC":{"long":["Coordinated Universal Time","Coordinated Universal Time"],"short":["UTC","UTC"]}},"gmtFormat":"GMT{0}","hourFormat":"+HH:mm;-HH:mm","dateFormat":{"full":"EEEE, MMMM d, y","long":"MMMM d, y","medium":"MMM d, y","short":"M/d/yy"},"timeFormat":{"full":"h:mm:ss\u202Fa zzzz","long":"h:mm:ss\u202Fa z","medium":"h:mm:ss\u202Fa","short":"h:mm\u202Fa"},"dateTimeFormat":{"full":"{1}, {0}","long":"{1}, {0}","medium":"{1}, {0}","short":"{1}, {0}"},"dateTimeFormatAtTime":{"full":"{1} 'at' {0}","long":"{1} 'at' {0}","medium":"{1}, {0}","short":"{1}, {0}"},"intervalFormats":{"intervalFormatRanges":{"mixed":"{0}\u2009\u2013\u2009{1}","non-numeric":"{0}\u2009\u2013\u2009{1}","numeric":"{0}\u2013{1}"},"intervalFormatFallback":"{0}\u2009\u2013\u2009{1}","Bh":{"B":"h B\u2009\u2013\u2009h B","h":"h\u2009\u2013\u2009h B","date":"M/d/y, h B\u2009\u2013\u2009M/d/y, h B"},"Bhm":{"B":"h:mm B\u2009\u2013\u2009h:mm B","h":"h:mm\u2009\u2013\u2009h:mm B","m":"h:mm\u2009\u2013\u2009h:mm B","date":"M/d/y, h:mm B\u2009\u2013\u2009M/d/y, h:mm B"},"d":{"d":"d\u2009\u2013\u2009d"},"Gy":{"G":"y G\u2009\u2013\u2009y G","y":"y\u2009\u2013\u2009y G"},"GyM":{"G":"M/y G\u2009\u2013\u2009M/y G","M":"M/y\u2009\u2013\u2009M/y G","y":"M/y\u2009\u2013\u2009M/y G"},"GyMd":{"d":"M/d/y\u2009\u2013\u2009M/d/y G","G":"M/d/y G\u2009\u2013\u2009M/d/y G","M":"M/d/y\u2009\u2013\u2009M/d/y G","y":"M/d/y\u2009\u2013\u2009M/d/y G"},"GyMEd":{"d":"E, M/d/y\u2009\u2013\u2009E, M/d/y G","G":"E, M/d/y G\u2009\u2013\u2009E, M/d/y G","M":"E, M/d/y\u2009\u2013\u2009E, M/d/y G","y":"E, M/d/y\u2009\u2013\u2009E, M/d/y G"},"GyMMM":{"G":"MMM y G\u2009\u2013\u2009MMM y G","M":"MMM\u2009\u2013\u2009MMM y G","y":"MMM y\u2009\u2013\u2009MMM y G"},"GyMMMd":{"d":"MMM d\u2009\u2013\u2009d, y G","G":"MMM d, y G\u2009\u2013\u2009MMM d, y G","M":"MMM d\u2009\u2013\u2009MMM d, y G","y":"MMM d, y\u2009\u2013\u2009MMM d, y G"},"GyMMMEd":{"d":"E, MMM d\u2009\u2013\u2009E, MMM d, y G","G":"E, MMM d, y G\u2009\u2013\u2009E, MMM d, y G","M":"E, MMM d\u2009\u2013\u2009E, MMM d, y G","y":"E, MMM d, y\u2009\u2013\u2009E, MMM d, y G"},"h":{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa","h":"h\u2009\u2013\u2009h\u202Fa","date":"M/d/y, h\u202Fa\u2009\u2013\u2009M/d/y, h\u202Fa"},"H":{"H":"HH\u2009\u2013\u2009HH","date":"M/d/y, HH\u2009\u2013\u2009M/d/y, HH"},"hm":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa","date":"M/d/y, h:mm\u202Fa\u2009\u2013\u2009M/d/y, h:mm\u202Fa"},"Hm":{"H":"HH:mm\u2009\u2013\u2009HH:mm","m":"HH:mm\u2009\u2013\u2009HH:mm","date":"M/d/y, HH:mm\u2009\u2013\u2009M/d/y, HH:mm"},"hmv":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa v\u2009\u2013\u2009M/d/y, h:mm\u202Fa v"},"Hmv":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm v\u2009\u2013\u2009M/d/y, HH:mm v"},"hv":{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa v","h":"h\u2009\u2013\u2009h\u202Fa v","date":"M/d/y, h\u202Fa v\u2009\u2013\u2009M/d/y, h\u202Fa v"},"Hv":{"H":"HH\u2009\u2013\u2009HH v","date":"M/d/y, HH v\u2009\u2013\u2009M/d/y, HH v"},"M":{"M":"M\u2009\u2013\u2009M"},"Md":{"d":"M/d\u2009\u2013\u2009M/d","M":"M/d\u2009\u2013\u2009M/d"},"MEd":{"d":"E, M/d\u2009\u2013\u2009E, M/d","M":"E, M/d\u2009\u2013\u2009E, M/d"},"MMM":{"M":"MMM\u2009\u2013\u2009MMM"},"MMMd":{"d":"MMM d\u2009\u2013\u2009d","M":"MMM d\u2009\u2013\u2009MMM d"},"MMMEd":{"d":"E, MMM d\u2009\u2013\u2009E, MMM d","M":"E, MMM d\u2009\u2013\u2009E, MMM d"},"MMMMd":{"d":"MMMM d\u2009\u2013\u2009d","M":"MMMM d\u2009\u2013\u2009MMMM d"},"y":{"y":"y\u2009\u2013\u2009y"},"yM":{"M":"M/y\u2009\u2013\u2009M/y","y":"M/y\u2009\u2013\u2009M/y"},"yMd":{"d":"M/d/y\u2009\u2013\u2009M/d/y","M":"M/d/y\u2009\u2013\u2009M/d/y","y":"M/d/y\u2009\u2013\u2009M/d/y"},"yMEd":{"d":"E, M/d/y\u2009\u2013\u2009E, M/d/y","M":"E, M/d/y\u2009\u2013\u2009E, M/d/y","y":"E, M/d/y\u2009\u2013\u2009E, M/d/y"},"yMMM":{"M":"MMM\u2009\u2013\u2009MMM y","y":"MMM y\u2009\u2013\u2009MMM y"},"yMMMd":{"d":"MMM d\u2009\u2013\u2009d, y","M":"MMM d\u2009\u2013\u2009MMM d, y","y":"MMM d, y\u2009\u2013\u2009MMM d, y"},"yMMMEd":{"d":"E, MMM d\u2009\u2013\u2009E, MMM d, y","M":"E, MMM d\u2009\u2013\u2009E, MMM d, y","y":"E, MMM d, y\u2009\u2013\u2009E, MMM d, y"},"yMMMM":{"M":"MMMM\u2009\u2013\u2009MMMM y","y":"MMMM y\u2009\u2013\u2009MMMM y"},"B":{"date":"M/d/y, B\u2009\u2013\u2009M/d/y, B"},"BBBB":{"date":"M/d/y, BBBB\u2009\u2013\u2009M/d/y, BBBB"},"BBBBB":{"date":"M/d/y, BBBBB\u2009\u2013\u2009M/d/y, BBBBB"},"m":{"date":"M/d/y, m\u2009\u2013\u2009M/d/y, m"},"s":{"date":"M/d/y, s\u2009\u2013\u2009M/d/y, s"},"S":{"date":"M/d/y, S\u2009\u2013\u2009M/d/y, S"},"SS":{"date":"M/d/y, SS\u2009\u2013\u2009M/d/y, SS"},"SSS":{"date":"M/d/y, SSS\u2009\u2013\u2009M/d/y, SSS"},"h:mm:ss\u202Fa zzzz":{"date":"M/d/y, h:mm:ss\u202Fa zzzz\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa zzzz"},"h:mm:ss\u202Fa z":{"date":"M/d/y, h:mm:ss\u202Fa z\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa z"},"h:mm:ss\u202Fa":{"date":"M/d/y, h:mm:ss\u202Fa\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa"},"h:mm\u202Fa":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa","date":"M/d/y, h:mm\u202Fa\u2009\u2013\u2009M/d/y, h:mm\u202Fa"},"Bhms":{"date":"M/d/y, h:mm:ss B\u2009\u2013\u2009M/d/y, h:mm:ss B"},"hms":{"date":"M/d/y, h:mm:ss\u202Fa\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa"},"Hms":{"date":"M/d/y, HH:mm:ss\u2009\u2013\u2009M/d/y, HH:mm:ss"},"hmsv":{"date":"M/d/y, h:mm:ss\u202Fa v\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa v"},"Hmsv":{"date":"M/d/y, HH:mm:ss v\u2009\u2013\u2009M/d/y, HH:mm:ss v"},"ms":{"date":"M/d/y, mm:ss\u2009\u2013\u2009M/d/y, mm:ss"},"hmmz":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa z\u2009\u2013\u2009M/d/y, h:mm\u202Fa z"},"hmmzzzz":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa zzzz\u2009\u2013\u2009M/d/y, h:mm\u202Fa zzzz"},"hmmv":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa v\u2009\u2013\u2009M/d/y, h:mm\u202Fa v"},"hmmvvvv":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa vvvv\u2009\u2013\u2009M/d/y, h:mm\u202Fa vvvv"},"hmmO":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa O\u2009\u2013\u2009M/d/y, h:mm\u202Fa O"},"hmmOOOO":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","date":"M/d/y, h:mm\u202Fa OOOO\u2009\u2013\u2009M/d/y, h:mm\u202Fa OOOO"},"Hmmz":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm z\u2009\u2013\u2009M/d/y, HH:mm z"},"Hmmzzzz":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm zzzz\u2009\u2013\u2009M/d/y, HH:mm zzzz"},"Hmmv":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm v\u2009\u2013\u2009M/d/y, HH:mm v"},"Hmmvvvv":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm vvvv\u2009\u2013\u2009M/d/y, HH:mm vvvv"},"HmmO":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm O\u2009\u2013\u2009M/d/y, HH:mm O"},"HmmOOOO":{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","date":"M/d/y, HH:mm OOOO\u2009\u2013\u2009M/d/y, HH:mm OOOO"},"hmmssz":{"date":"M/d/y, h:mm:ss\u202Fa z\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa z"},"hmmsszzzz":{"date":"M/d/y, h:mm:ss\u202Fa zzzz\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa zzzz"},"hmmssv":{"date":"M/d/y, h:mm:ss\u202Fa v\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa v"},"hmmssvvvv":{"date":"M/d/y, h:mm:ss\u202Fa vvvv\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa vvvv"},"hmmssO":{"date":"M/d/y, h:mm:ss\u202Fa O\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa O"},"hmmssOOOO":{"date":"M/d/y, h:mm:ss\u202Fa OOOO\u2009\u2013\u2009M/d/y, h:mm:ss\u202Fa OOOO"},"Hmmssz":{"date":"M/d/y, HH:mm:ss z\u2009\u2013\u2009M/d/y, HH:mm:ss z"},"Hmmsszzzz":{"date":"M/d/y, HH:mm:ss zzzz\u2009\u2013\u2009M/d/y, HH:mm:ss zzzz"},"Hmmssv":{"date":"M/d/y, HH:mm:ss v\u2009\u2013\u2009M/d/y, HH:mm:ss v"},"Hmmssvvvv":{"date":"M/d/y, HH:mm:ss vvvv\u2009\u2013\u2009M/d/y, HH:mm:ss vvvv"},"HmmssO":{"date":"M/d/y, HH:mm:ss O\u2009\u2013\u2009M/d/y, HH:mm:ss O"},"HmmssOOOO":{"date":"M/d/y, HH:mm:ss OOOO\u2009\u2013\u2009M/d/y, HH:mm:ss OOOO"}},"intervalFormatTemplates":{"dates":[["d","d","{1}, {0}","{1}, {0}"],["E","ccc","{1}, {0}","{1}, {0}"],["Ed","d E","{1}, {0}","{1}, {0}"],["Gy","y G","{1}, {0}","{1}, {0}"],["GyM","M/y G","{1}, {0}","{1}, {0}"],["GyMd","M/d/y G","{1}, {0}","{1}, {0}"],["GyMEd","E, M/d/y G","{1}, {0}","{1}, {0}"],["GyMMM","MMM y G","{1}, {0}","{1}, {0}"],["GyMMMd","MMM d, y G","{1}, {0}","{1}, {0}"],["GyMMMddd","MMM ddd, y G","{1}, {0}","{1}, {0}"],["GyMMMEd","E, MMM d, y G","{1}, {0}","{1}, {0}"],["GyMMMEddd","E, MMM ddd, y G","{1}, {0}","{1}, {0}"],["GyMMMM","MMMM y G","{1}, {0}","{1} 'at' {0}"],["GyMMMMd","MMMM d, y G","{1}, {0}","{1} 'at' {0}"],["GyMMMMddd","MMMM ddd, y G","{1}, {0}","{1} 'at' {0}"],["GyMMMMEd","E, MMMM d, y G","{1}, {0}","{1} 'at' {0}"],["GyMMMMEddd","E, MMMM ddd, y G","{1}, {0}","{1} 'at' {0}"],["M","L","{1}, {0}","{1}, {0}"],["Md","M/d","{1}, {0}","{1}, {0}"],["MEd","E, M/d","{1}, {0}","{1}, {0}"],["MMM","LLL","{1}, {0}","{1}, {0}"],["MMMd","MMM d","{1}, {0}","{1}, {0}"],["MMMddd","MMM ddd","{1}, {0}","{1}, {0}"],["MMMEd","E, MMM d","{1}, {0}","{1}, {0}"],["MMMEddd","E, MMM ddd","{1}, {0}","{1}, {0}"],["MMMMd","MMMM d","{1}, {0}","{1} 'at' {0}"],["MMMMddd","MMMM ddd","{1}, {0}","{1} 'at' {0}"],["MMMMEd","E, MMMM d","{1}, {0}","{1} 'at' {0}"],["MMMMEddd","E, MMMM ddd","{1}, {0}","{1} 'at' {0}"],["y","y","{1}, {0}","{1}, {0}"],["yM","M/y","{1}, {0}","{1}, {0}"],["yMd","M/d/y","{1}, {0}","{1}, {0}"],["yMEd","E, M/d/y","{1}, {0}","{1}, {0}"],["yMMM","MMM y","{1}, {0}","{1}, {0}"],["yMMMd","MMM d, y","{1}, {0}","{1}, {0}"],["yMMMddd","MMM ddd, y","{1}, {0}","{1}, {0}"],["yMMMEd","E, MMM d, y","{1}, {0}","{1}, {0}"],["yMMMEddd","E, MMM ddd, y","{1}, {0}","{1}, {0}"],["yMMMM","MMMM y","{1}, {0}","{1} 'at' {0}"],["yMMMMd","MMMM d, y","{1}, {0}","{1} 'at' {0}"],["yMMMMddd","MMMM ddd, y","{1}, {0}","{1} 'at' {0}"],["yMMMMEd","E, MMMM d, y","{1}, {0}","{1} 'at' {0}"],["yMMMMEddd","E, MMMM ddd, y","{1}, {0}","{1} 'at' {0}"],["yy","\u2019yy","{1}, {0}","{1}, {0}"],["yyMMM","MMM \u2019yy","{1}, {0}","{1}, {0}"],["yyMMMd","MMM d, \u2019yy","{1}, {0}","{1}, {0}"],["EEEE, MMMM d, y","EEEE, MMMM d, y","{1}, {0}","{1} 'at' {0}"],["MMMM d, y","MMMM d, y","{1}, {0}","{1} 'at' {0}"],["MMM d, y","MMM d, y","{1}, {0}","{1}, {0}"],["M/d/yy","M/d/yy","{1}, {0}","{1}, {0}"]],"times":[["h:mm:ss\u202Fa zzzz","h:mm:ss\u202Fa zzzz",{"fallback":"h:mm:ss\u202Fa zzzz\u2009\u2013\u2009h:mm:ss\u202Fa zzzz"}],["h:mm:ss\u202Fa z","h:mm:ss\u202Fa z",{"fallback":"h:mm:ss\u202Fa z\u2009\u2013\u2009h:mm:ss\u202Fa z"}],["h:mm:ss\u202Fa","h:mm:ss\u202Fa",{"fallback":"h:mm:ss\u202Fa\u2009\u2013\u2009h:mm:ss\u202Fa"}],["h:mm\u202Fa","h:mm\u202Fa",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa","fallback":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa"}],["Bh","h B",{"B":"h B\u2009\u2013\u2009h B","h":"h\u2009\u2013\u2009h B","fallback":"h B\u2009\u2013\u2009h B"}],["Bhm","h:mm B",{"B":"h:mm B\u2009\u2013\u2009h:mm B","h":"h:mm\u2009\u2013\u2009h:mm B","m":"h:mm\u2009\u2013\u2009h:mm B","fallback":"h:mm B\u2009\u2013\u2009h:mm B"}],["Bhms","h:mm:ss B",{"fallback":"h:mm:ss B\u2009\u2013\u2009h:mm:ss B"}],["h","h\u202Fa",{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa","h":"h\u2009\u2013\u2009h\u202Fa","fallback":"h\u202Fa\u2009\u2013\u2009h\u202Fa"}],["H","HH",{"H":"HH\u2009\u2013\u2009HH","fallback":"HH\u2009\u2013\u2009HH"}],["hm","h:mm\u202Fa",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa","fallback":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa"}],["Hm","HH:mm",{"H":"HH:mm\u2009\u2013\u2009HH:mm","m":"HH:mm\u2009\u2013\u2009HH:mm","fallback":"HH:mm\u2009\u2013\u2009HH:mm"}],["hms","h:mm:ss\u202Fa",{"fallback":"h:mm:ss\u202Fa\u2009\u2013\u2009h:mm:ss\u202Fa"}],["Hms","HH:mm:ss",{"fallback":"HH:mm:ss\u2009\u2013\u2009HH:mm:ss"}],["hmsv","h:mm:ss\u202Fa v",{"fallback":"h:mm:ss\u202Fa v\u2009\u2013\u2009h:mm:ss\u202Fa v"}],["Hmsv","HH:mm:ss v",{"fallback":"HH:mm:ss v\u2009\u2013\u2009HH:mm:ss v"}],["hmv","h:mm\u202Fa v",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa v\u2009\u2013\u2009h:mm\u202Fa v"}],["Hmv","HH:mm v",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm v\u2009\u2013\u2009HH:mm v"}],["hv","h\u202Fa v",{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa v","h":"h\u2009\u2013\u2009h\u202Fa v","fallback":"h\u202Fa v\u2009\u2013\u2009h\u202Fa v"}],["Hv","HH v",{"H":"HH\u2009\u2013\u2009HH v","fallback":"HH v\u2009\u2013\u2009HH v"}],["ms","mm:ss",{"fallback":"mm:ss\u2009\u2013\u2009mm:ss"}],["hmmz","h:mm\u202Fa z",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa z\u2009\u2013\u2009h:mm\u202Fa z"}],["hmmzzzz","h:mm\u202Fa zzzz",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa zzzz\u2009\u2013\u2009h:mm\u202Fa zzzz"}],["hmmv","h:mm\u202Fa v",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa v\u2009\u2013\u2009h:mm\u202Fa v"}],["hmmvvvv","h:mm\u202Fa vvvv",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa vvvv\u2009\u2013\u2009h:mm\u202Fa vvvv"}],["hmmO","h:mm\u202Fa O",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa O\u2009\u2013\u2009h:mm\u202Fa O"}],["hmmOOOO","h:mm\u202Fa OOOO",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","m":"h:mm\u2009\u2013\u2009h:mm\u202Fa v","fallback":"h:mm\u202Fa OOOO\u2009\u2013\u2009h:mm\u202Fa OOOO"}],["Hmmz","HH:mm z",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm z\u2009\u2013\u2009HH:mm z"}],["Hmmzzzz","HH:mm zzzz",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm zzzz\u2009\u2013\u2009HH:mm zzzz"}],["Hmmv","HH:mm v",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm v\u2009\u2013\u2009HH:mm v"}],["Hmmvvvv","HH:mm vvvv",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm vvvv\u2009\u2013\u2009HH:mm vvvv"}],["HmmO","HH:mm O",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm O\u2009\u2013\u2009HH:mm O"}],["HmmOOOO","HH:mm OOOO",{"H":"HH:mm\u2009\u2013\u2009HH:mm v","m":"HH:mm\u2009\u2013\u2009HH:mm v","fallback":"HH:mm OOOO\u2009\u2013\u2009HH:mm OOOO"}],["hmmssz","h:mm:ss\u202Fa z",{"fallback":"h:mm:ss\u202Fa z\u2009\u2013\u2009h:mm:ss\u202Fa z"}],["hmmsszzzz","h:mm:ss\u202Fa zzzz",{"fallback":"h:mm:ss\u202Fa zzzz\u2009\u2013\u2009h:mm:ss\u202Fa zzzz"}],["hmmssv","h:mm:ss\u202Fa v",{"fallback":"h:mm:ss\u202Fa v\u2009\u2013\u2009h:mm:ss\u202Fa v"}],["hmmssvvvv","h:mm:ss\u202Fa vvvv",{"fallback":"h:mm:ss\u202Fa vvvv\u2009\u2013\u2009h:mm:ss\u202Fa vvvv"}],["hmmssO","h:mm:ss\u202Fa O",{"fallback":"h:mm:ss\u202Fa O\u2009\u2013\u2009h:mm:ss\u202Fa O"}],["hmmssOOOO","h:mm:ss\u202Fa OOOO",{"fallback":"h:mm:ss\u202Fa OOOO\u2009\u2013\u2009h:mm:ss\u202Fa OOOO"}],["Hmmssz","HH:mm:ss z",{"fallback":"HH:mm:ss z\u2009\u2013\u2009HH:mm:ss z"}],["Hmmsszzzz","HH:mm:ss zzzz",{"fallback":"HH:mm:ss zzzz\u2009\u2013\u2009HH:mm:ss zzzz"}],["Hmmssv","HH:mm:ss v",{"fallback":"HH:mm:ss v\u2009\u2013\u2009HH:mm:ss v"}],["Hmmssvvvv","HH:mm:ss vvvv",{"fallback":"HH:mm:ss vvvv\u2009\u2013\u2009HH:mm:ss vvvv"}],["HmmssO","HH:mm:ss O",{"fallback":"HH:mm:ss O\u2009\u2013\u2009HH:mm:ss O"}],["HmmssOOOO","HH:mm:ss OOOO",{"fallback":"HH:mm:ss OOOO\u2009\u2013\u2009HH:mm:ss OOOO"}]]},"hourCycle":"h12","hourCycle12":"h12","hourCycle24":"h23","nu":["latn","adlm","ahom","arab","arabext","bali","beng","bhks","brah","cakm","cham","deva","diak","fullwide","gara","gong","gonm","gujr","gukh","guru","hanidec","hmng","hmnp","java","kali","kawi","khmr","knda","krai","lana","lanatham","laoo","lepc","limb","mathbold","mathdbl","mathmono","mathsanb","mathsans","mlym","modi","mong","mroo","mtei","mymr","mymrepka","mymrpao","mymrshan","mymrtlng","nagm","newa","nkoo","olck","onao","orya","osma","outlined","rohg","saur","segment","shrd","sind","sinh","sora","sund","sunu","takr","talu","tamldec","telu","thai","tibt","tirh","tnsa","tols","vaii","wara","wcho"],"ca":["gregory","iso8601","buddhist","chinese","coptic","dangi","ethioaa","ethiopic","hebrew","indian","islamic-civil","islamic-tbla","islamic-umalqura","japanese","persian","roc"],"hc":[null,"h11","h12","h23","h24"],"calendarData":{"iso8601":{"era":{"narrow":{"BC":"B","AD":"A"},"short":{"BC":"BC","AD":"AD"},"long":{"BC":"Before Christ","AD":"Anno Domini"}},"month":{"narrow":["J","F","M","A","M","J","J","A","S","O","N","D"],"short":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"long":["January","February","March","April","May","June","July","August","September","October","November","December"]},"monthStandalone":{"narrow":["J","F","M","A","M","J","J","A","S","O","N","D"],"short":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"long":["January","February","March","April","May","June","July","August","September","October","November","December"]},"dateFormat":{"full":"y MMMM d, EEEE","long":"y MMMM d","medium":"y MMM d","short":"y-MM-dd"},"timeFormat":{"full":"HH:mm:ss zzzz","long":"HH:mm:ss z","medium":"HH:mm:ss","short":"HH:mm"},"dateTimeFormat":{"full":"{1} {0}","long":"{1} {0}","medium":"{1} {0}","short":"{1} {0}"},"dateTimeFormatAtTime":{"full":"{1} {0}","long":"{1} {0}","medium":"{1} {0}","short":"{1} {0}"},"intervalFormats":{"intervalFormatFallback":"{0}\u2009\u2013\u2009{1}","Bh":{"B":"h B\u2009\u2013\u2009h B","h":"h\u2013h B","date":"y-MM-dd h B\u2009\u2013\u2009y-MM-dd h B"},"Bhm":{"B":"h:mm B\u2009\u2013\u2009h:mm B","h":"h:mm\u2013h:mm B","m":"h:mm\u2013h:mm B","date":"y-MM-dd h:mm B\u2009\u2013\u2009y-MM-dd h:mm B"},"d":{"d":"d\u2013d"},"Gy":{"G":"G y\u2009\u2013\u2009G y","y":"y\u2013y"},"GyM":{"G":"G y-MM\u2009\u2013\u2009G y-MM","M":"G y-MM\u2009\u2013\u2009y-MM","y":"G y-MM\u2009\u2013\u2009y-MM"},"GyMd":{"d":"G y-MM-dd\u2009\u2013\u2009y-MM-dd","G":"G y-MM-dd\u2009\u2013\u2009G y-MM-dd","M":"G y-MM-dd\u2009\u2013\u2009y-MM-dd","y":"G y-MM-dd\u2009\u2013\u2009y-MM-dd"},"GyMEd":{"d":"G y-MM-dd, E\u2009\u2013\u2009y-MM-dd, E","G":"G y-MM-dd, E\u2009\u2013\u2009G y-MM-dd, E","M":"G y-MM-dd, E\u2009\u2013\u2009y-MM-dd, E","y":"G y-MM-dd, E\u2009\u2013\u2009y-MM-dd, E"},"GyMMM":{"G":"G y MMM\u2009\u2013\u2009G y MMM","M":"G y MMM\u2013MMM","y":"G y MMM\u2009\u2013\u2009y MMM"},"GyMMMd":{"d":"G y MMM d\u2013d","G":"G y MMM d\u2009\u2013\u2009G y MMM d","M":"G y MMM d\u2009\u2013\u2009MMM d","y":"G y MMM d\u2009\u2013\u2009y MMM d"},"GyMMMEd":{"d":"G y MMM d, E\u2009\u2013\u2009MMM d, E","G":"G y MMM d, E\u2009\u2013\u2009G y MMM d, E","M":"G y MMM d, E\u2009\u2013\u2009MMM d, E","y":"G y MMM d, E\u2009\u2013\u2009y MMM d, E"},"h":{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa","h":"h\u2013h\u202Fa","date":"y-MM-dd h\u202Fa\u2009\u2013\u2009y-MM-dd h\u202Fa"},"H":{"H":"HH\u2013HH","date":"y-MM-dd HH\u2009\u2013\u2009y-MM-dd HH"},"hm":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa","h":"h:mm\u2013h:mm\u202Fa","m":"h:mm\u2013h:mm\u202Fa","date":"y-MM-dd h:mm\u202Fa\u2009\u2013\u2009y-MM-dd h:mm\u202Fa"},"Hm":{"H":"HH:mm\u2013HH:mm","m":"HH:mm\u2013HH:mm","date":"y-MM-dd HH:mm\u2009\u2013\u2009y-MM-dd HH:mm"},"hmv":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa v\u2009\u2013\u2009y-MM-dd h:mm\u202Fa v"},"Hmv":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm v\u2009\u2013\u2009y-MM-dd HH:mm v"},"hv":{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa v","h":"h\u2013h\u202Fa v"},"Hv":{"H":"HH\u2013HH v"},"M":{"M":"MM\u2013MM"},"Md":{"d":"MM-dd\u2009\u2013\u2009MM-dd","M":"MM-dd\u2009\u2013\u2009MM-dd"},"MEd":{"d":"MM-dd, E\u2009\u2013\u2009MM-dd, E","M":"MM-dd, E\u2009\u2013\u2009MM-dd, E"},"MMM":{"M":"LLL\u2013LLL"},"MMMd":{"d":"MMM d\u2013d","M":"MMM d\u2009\u2013\u2009MMM d"},"MMMEd":{"d":"MMM d, E\u2009\u2013\u2009MMM d, E","M":"MMM d, E\u2009\u2013\u2009MMM d, E"},"y":{"y":"y\u2013y"},"yM":{"M":"y-MM\u2009\u2013\u2009y-MM","y":"y-MM\u2009\u2013\u2009y-MM"},"yMd":{"d":"y-MM-dd\u2009\u2013\u2009y-MM-dd","M":"y-MM-dd\u2009\u2013\u2009y-MM-dd","y":"y-MM-dd\u2009\u2013\u2009y-MM-dd"},"yMEd":{"d":"y-MM-dd, E\u2009\u2013\u2009y-MM-dd, E","M":"y-MM-dd, E\u2009\u2013\u2009y-MM-dd, E","y":"y-MM-dd, E\u2009\u2013\u2009y-MM-dd, E"},"yMMM":{"M":"y MMM\u2013MMM","y":"y MMM\u2009\u2013\u2009y MMM"},"yMMMd":{"d":"y MMM d\u2013d","M":"y MMM d\u2009\u2013\u2009MMM d","y":"y MMM d\u2009\u2013\u2009y MMM d"},"yMMMEd":{"d":"y MMM d, E\u2009\u2013\u2009MMM d, E","M":"y MMM d, E\u2009\u2013\u2009MMM d, E","y":"y MMM d, E\u2009\u2013\u2009y MMM d, E"},"yMMMM":{"M":"y MMMM\u2013MMMM","y":"y MMMM\u2009\u2013\u2009y MMMM"},"B":{"date":"y-MM-dd B\u2009\u2013\u2009y-MM-dd B"},"BBBB":{"date":"y-MM-dd BBBB\u2009\u2013\u2009y-MM-dd BBBB"},"BBBBB":{"date":"y-MM-dd BBBBB\u2009\u2013\u2009y-MM-dd BBBBB"},"m":{"date":"y-MM-dd m\u2009\u2013\u2009y-MM-dd m"},"s":{"date":"y-MM-dd s\u2009\u2013\u2009y-MM-dd s"},"S":{"date":"y-MM-dd S\u2009\u2013\u2009y-MM-dd S"},"SS":{"date":"y-MM-dd SS\u2009\u2013\u2009y-MM-dd SS"},"SSS":{"date":"y-MM-dd SSS\u2009\u2013\u2009y-MM-dd SSS"},"HH:mm:ss zzzz":{"date":"y-MM-dd HH:mm:ss zzzz\u2009\u2013\u2009y-MM-dd HH:mm:ss zzzz"},"HH:mm:ss z":{"date":"y-MM-dd HH:mm:ss z\u2009\u2013\u2009y-MM-dd HH:mm:ss z"},"HH:mm:ss":{"date":"y-MM-dd HH:mm:ss\u2009\u2013\u2009y-MM-dd HH:mm:ss"},"HH:mm":{"H":"HH:mm\u2013HH:mm","m":"HH:mm\u2013HH:mm","date":"y-MM-dd HH:mm\u2009\u2013\u2009y-MM-dd HH:mm"},"Bhms":{"date":"y-MM-dd h:mm:ss B\u2009\u2013\u2009y-MM-dd h:mm:ss B"},"hms":{"date":"y-MM-dd h:mm:ss\u202Fa\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa"},"Hms":{"date":"y-MM-dd HH:mm:ss\u2009\u2013\u2009y-MM-dd HH:mm:ss"},"hmsv":{"date":"y-MM-dd h:mm:ss\u202Fa v\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa v"},"Hmsv":{"date":"y-MM-dd HH:mm:ss v\u2009\u2013\u2009y-MM-dd HH:mm:ss v"},"ms":{"date":"y-MM-dd mm:ss\u2009\u2013\u2009y-MM-dd mm:ss"},"hmmz":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa z\u2009\u2013\u2009y-MM-dd h:mm\u202Fa z"},"hmmzzzz":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa zzzz\u2009\u2013\u2009y-MM-dd h:mm\u202Fa zzzz"},"hmmv":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa v\u2009\u2013\u2009y-MM-dd h:mm\u202Fa v"},"hmmvvvv":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa vvvv\u2009\u2013\u2009y-MM-dd h:mm\u202Fa vvvv"},"hmmO":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa O\u2009\u2013\u2009y-MM-dd h:mm\u202Fa O"},"hmmOOOO":{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","date":"y-MM-dd h:mm\u202Fa OOOO\u2009\u2013\u2009y-MM-dd h:mm\u202Fa OOOO"},"Hmmz":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm z\u2009\u2013\u2009y-MM-dd HH:mm z"},"Hmmzzzz":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm zzzz\u2009\u2013\u2009y-MM-dd HH:mm zzzz"},"Hmmv":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm v\u2009\u2013\u2009y-MM-dd HH:mm v"},"Hmmvvvv":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm vvvv\u2009\u2013\u2009y-MM-dd HH:mm vvvv"},"HmmO":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm O\u2009\u2013\u2009y-MM-dd HH:mm O"},"HmmOOOO":{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","date":"y-MM-dd HH:mm OOOO\u2009\u2013\u2009y-MM-dd HH:mm OOOO"},"hmmssz":{"date":"y-MM-dd h:mm:ss\u202Fa z\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa z"},"hmmsszzzz":{"date":"y-MM-dd h:mm:ss\u202Fa zzzz\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa zzzz"},"hmmssv":{"date":"y-MM-dd h:mm:ss\u202Fa v\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa v"},"hmmssvvvv":{"date":"y-MM-dd h:mm:ss\u202Fa vvvv\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa vvvv"},"hmmssO":{"date":"y-MM-dd h:mm:ss\u202Fa O\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa O"},"hmmssOOOO":{"date":"y-MM-dd h:mm:ss\u202Fa OOOO\u2009\u2013\u2009y-MM-dd h:mm:ss\u202Fa OOOO"},"Hmmssz":{"date":"y-MM-dd HH:mm:ss z\u2009\u2013\u2009y-MM-dd HH:mm:ss z"},"Hmmsszzzz":{"date":"y-MM-dd HH:mm:ss zzzz\u2009\u2013\u2009y-MM-dd HH:mm:ss zzzz"},"Hmmssv":{"date":"y-MM-dd HH:mm:ss v\u2009\u2013\u2009y-MM-dd HH:mm:ss v"},"Hmmssvvvv":{"date":"y-MM-dd HH:mm:ss vvvv\u2009\u2013\u2009y-MM-dd HH:mm:ss vvvv"},"HmmssO":{"date":"y-MM-dd HH:mm:ss O\u2009\u2013\u2009y-MM-dd HH:mm:ss O"},"HmmssOOOO":{"date":"y-MM-dd HH:mm:ss OOOO\u2009\u2013\u2009y-MM-dd HH:mm:ss OOOO"}},"intervalFormatTemplates":{"dates":[["d","d","{1} {0}","{1} {0}"],["E","ccc","{1} {0}","{1} {0}"],["Ed","d, E","{1} {0}","{1} {0}"],["Gy","G y","{1} {0}","{1} {0}"],["GyMd","G y-MM-dd","{1} {0}","{1} {0}"],["GyMMM","G y MMM","{1} {0}","{1} {0}"],["GyMMMd","G y MMM d","{1} {0}","{1} {0}"],["GyMMMEd","G y MMM d, E","{1} {0}","{1} {0}"],["M","L","{1} {0}","{1} {0}"],["Md","MM-dd","{1} {0}","{1} {0}"],["MEd","MM-dd, E","{1} {0}","{1} {0}"],["MMM","LLL","{1} {0}","{1} {0}"],["MMMd","MMM d","{1} {0}","{1} {0}"],["MMMEd","MMM d, E","{1} {0}","{1} {0}"],["MMMMd","MMMM d","{1} {0}","{1} {0}"],["y","y","{1} {0}","{1} {0}"],["yM","y-MM","{1} {0}","{1} {0}"],["yMd","y-MM-dd","{1} {0}","{1} {0}"],["yMEd","y-MM-dd, E","{1} {0}","{1} {0}"],["yMMM","y MMM","{1} {0}","{1} {0}"],["yMMMd","y MMM d","{1} {0}","{1} {0}"],["yMMMEd","y MMM d, E","{1} {0}","{1} {0}"],["yMMMM","y MMMM","{1} {0}","{1} {0}"],["y MMMM d, EEEE","y MMMM d, EEEE","{1} {0}","{1} {0}"],["y MMMM d","y MMMM d","{1} {0}","{1} {0}"],["y MMM d","y MMM d","{1} {0}","{1} {0}"],["y-MM-dd","y-MM-dd","{1} {0}","{1} {0}"]],"times":[["HH:mm:ss zzzz","HH:mm:ss zzzz",{"fallback":"HH:mm:ss zzzz\u2009\u2013\u2009HH:mm:ss zzzz"}],["HH:mm:ss z","HH:mm:ss z",{"fallback":"HH:mm:ss z\u2009\u2013\u2009HH:mm:ss z"}],["HH:mm:ss","HH:mm:ss",{"fallback":"HH:mm:ss\u2009\u2013\u2009HH:mm:ss"}],["HH:mm","HH:mm",{"H":"HH:mm\u2013HH:mm","m":"HH:mm\u2013HH:mm","fallback":"HH:mm\u2009\u2013\u2009HH:mm"}],["Bh","h B",{"B":"h B\u2009\u2013\u2009h B","h":"h\u2013h B","fallback":"h B\u2009\u2013\u2009h B"}],["Bhm","h:mm B",{"B":"h:mm B\u2009\u2013\u2009h:mm B","h":"h:mm\u2013h:mm B","m":"h:mm\u2013h:mm B","fallback":"h:mm B\u2009\u2013\u2009h:mm B"}],["Bhms","h:mm:ss B",{"fallback":"h:mm:ss B\u2009\u2013\u2009h:mm:ss B"}],["h","h\u202Fa",{"a":"h\u202Fa\u2009\u2013\u2009h\u202Fa","h":"h\u2013h\u202Fa","fallback":"h\u202Fa\u2009\u2013\u2009h\u202Fa"}],["H","HH",{"H":"HH\u2013HH","fallback":"HH\u2009\u2013\u2009HH"}],["hm","h:mm\u202Fa",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa","h":"h:mm\u2013h:mm\u202Fa","m":"h:mm\u2013h:mm\u202Fa","fallback":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa"}],["Hm","HH:mm",{"H":"HH:mm\u2013HH:mm","m":"HH:mm\u2013HH:mm","fallback":"HH:mm\u2009\u2013\u2009HH:mm"}],["hms","h:mm:ss\u202Fa",{"fallback":"h:mm:ss\u202Fa\u2009\u2013\u2009h:mm:ss\u202Fa"}],["Hms","HH:mm:ss",{"fallback":"HH:mm:ss\u2009\u2013\u2009HH:mm:ss"}],["hmsv","h:mm:ss\u202Fa v",{"fallback":"h:mm:ss\u202Fa v\u2009\u2013\u2009h:mm:ss\u202Fa v"}],["Hmsv","HH:mm:ss v",{"fallback":"HH:mm:ss v\u2009\u2013\u2009HH:mm:ss v"}],["hmv","h:mm\u202Fa v",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa v\u2009\u2013\u2009h:mm\u202Fa v"}],["Hmv","HH:mm v",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm v\u2009\u2013\u2009HH:mm v"}],["ms","mm:ss",{"fallback":"mm:ss\u2009\u2013\u2009mm:ss"}],["hmmz","h:mm\u202Fa z",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa z\u2009\u2013\u2009h:mm\u202Fa z"}],["hmmzzzz","h:mm\u202Fa zzzz",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa zzzz\u2009\u2013\u2009h:mm\u202Fa zzzz"}],["hmmv","h:mm\u202Fa v",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa v\u2009\u2013\u2009h:mm\u202Fa v"}],["hmmvvvv","h:mm\u202Fa vvvv",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa vvvv\u2009\u2013\u2009h:mm\u202Fa vvvv"}],["hmmO","h:mm\u202Fa O",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa O\u2009\u2013\u2009h:mm\u202Fa O"}],["hmmOOOO","h:mm\u202Fa OOOO",{"a":"h:mm\u202Fa\u2009\u2013\u2009h:mm\u202Fa v","h":"h:mm\u2013h:mm\u202Fa v","m":"h:mm\u2013h:mm\u202Fa v","fallback":"h:mm\u202Fa OOOO\u2009\u2013\u2009h:mm\u202Fa OOOO"}],["Hmmz","HH:mm z",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm z\u2009\u2013\u2009HH:mm z"}],["Hmmzzzz","HH:mm zzzz",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm zzzz\u2009\u2013\u2009HH:mm zzzz"}],["Hmmv","HH:mm v",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm v\u2009\u2013\u2009HH:mm v"}],["Hmmvvvv","HH:mm vvvv",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm vvvv\u2009\u2013\u2009HH:mm vvvv"}],["HmmO","HH:mm O",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm O\u2009\u2013\u2009HH:mm O"}],["HmmOOOO","HH:mm OOOO",{"H":"HH:mm\u2013HH:mm v","m":"HH:mm\u2013HH:mm v","fallback":"HH:mm OOOO\u2009\u2013\u2009HH:mm OOOO"}],["hmmssz","h:mm:ss\u202Fa z",{"fallback":"h:mm:ss\u202Fa z\u2009\u2013\u2009h:mm:ss\u202Fa z"}],["hmmsszzzz","h:mm:ss\u202Fa zzzz",{"fallback":"h:mm:ss\u202Fa zzzz\u2009\u2013\u2009h:mm:ss\u202Fa zzzz"}],["hmmssv","h:mm:ss\u202Fa v",{"fallback":"h:mm:ss\u202Fa v\u2009\u2013\u2009h:mm:ss\u202Fa v"}],["hmmssvvvv","h:mm:ss\u202Fa vvvv",{"fallback":"h:mm:ss\u202Fa vvvv\u2009\u2013\u2009h:mm:ss\u202Fa vvvv"}],["hmmssO","h:mm:ss\u202Fa O",{"fallback":"h:mm:ss\u202Fa O\u2009\u2013\u2009h:mm:ss\u202Fa O"}],["hmmssOOOO","h:mm:ss\u202Fa OOOO",{"fallback":"h:mm:ss\u202Fa OOOO\u2009\u2013\u2009h:mm:ss\u202Fa OOOO"}],["Hmmssz","HH:mm:ss z",{"fallback":"HH:mm:ss z\u2009\u2013\u2009HH:mm:ss z"}],["Hmmsszzzz","HH:mm:ss zzzz",{"fallback":"HH:mm:ss zzzz\u2009\u2013\u2009HH:mm:ss zzzz"}],["Hmmssv","HH:mm:ss v",{"fallback":"HH:mm:ss v\u2009\u2013\u2009HH:mm:ss v"}],["Hmmssvvvv","HH:mm:ss vvvv",{"fallback":"HH:mm:ss vvvv\u2009\u2013\u2009HH:mm:ss vvvv"}],["HmmssO","HH:mm:ss O",{"fallback":"HH:mm:ss O\u2009\u2013\u2009HH:mm:ss O"}],["HmmssOOOO","HH:mm:ss OOOO",{"fallback":"HH:mm:ss OOOO\u2009\u2013\u2009HH:mm:ss OOOO"}]]}}},"formats":{"gregory":{"Bh":"h B","Bhm":"h:mm B","Bhms":"h:mm:ss B","d":"d","E":"ccc","EBh":"E h B","EBhm":"E h:mm B","EBhms":"E h:mm:ss B","Ed":"d E","Eh":"E h\u202Fa","Ehm":"E h:mm\u202Fa","EHm":"E HH:mm","Ehms":"E h:mm:ss\u202Fa","EHms":"E HH:mm:ss","Gy":"y G","GyM":"M/y G","GyMd":"M/d/y G","GyMEd":"E, M/d/y G","GyMMM":"MMM y G","GyMMMd":"MMM d, y G","GyMMMddd":"MMM ddd, y G","GyMMMEd":"E, MMM d, y G","GyMMMEddd":"E, MMM ddd, y G","GyMMMM":"MMMM y G","GyMMMMd":"MMMM d, y G","GyMMMMddd":"MMMM ddd, y G","GyMMMMEd":"E, MMMM d, y G","GyMMMMEddd":"E, MMMM ddd, y G","h":"h\u202Fa","H":"HH","hm":"h:mm\u202Fa","Hm":"HH:mm","hms":"h:mm:ss\u202Fa","Hms":"HH:mm:ss","hmsv":"h:mm:ss\u202Fa v","Hmsv":"HH:mm:ss v","hmv":"h:mm\u202Fa v","Hmv":"HH:mm v","hv":"h\u202Fa v","Hv":"HH v","M":"L","Md":"M/d","MEd":"E, M/d","MMM":"LLL","MMMd":"MMM d","MMMddd":"MMM ddd","MMMEd":"E, MMM d","MMMEddd":"E, MMM ddd","MMMMd":"MMMM d","MMMMddd":"MMMM ddd","MMMMEd":"E, MMMM d","MMMMEddd":"E, MMMM ddd","ms":"mm:ss","y":"y","yM":"M/y","yMd":"M/d/y","yMEd":"E, M/d/y","yMMM":"MMM y","yMMMd":"MMM d, y","yMMMddd":"MMM ddd, y","yMMMEd":"E, MMM d, y","yMMMEddd":"E, MMM ddd, y","yMMMM":"MMMM y","yMMMMd":"MMMM d, y","yMMMMddd":"MMMM ddd, y","yMMMMEd":"E, MMMM d, y","yMMMMEddd":"E, MMMM ddd, y","yy":"\u2019yy","yyMMM":"MMM \u2019yy","yyMMMd":"MMM d, \u2019yy","EEEE, MMMM d, y":"EEEE, MMMM d, y","MMMM d, y":"MMMM d, y","MMM d, y":"MMM d, y","M/d/yy":"M/d/yy","h:mm:ss\u202Fa zzzz":"h:mm:ss\u202Fa zzzz","h:mm:ss\u202Fa z":"h:mm:ss\u202Fa z","h:mm:ss\u202Fa":"h:mm:ss\u202Fa","h:mm\u202Fa":"h:mm\u202Fa","B":"B","BBBB":"BBBB","BBBBB":"BBBBB","m":"m","s":"s","S":"S","SS":"SS","SSS":"SSS","hmmz":"h:mm\u202Fa z","hmmzzzz":"h:mm\u202Fa zzzz","hmmv":"h:mm\u202Fa v","hmmvvvv":"h:mm\u202Fa vvvv","hmmO":"h:mm\u202Fa O","hmmOOOO":"h:mm\u202Fa OOOO","Hmmz":"HH:mm z","Hmmzzzz":"HH:mm zzzz","Hmmv":"HH:mm v","Hmmvvvv":"HH:mm vvvv","HmmO":"HH:mm O","HmmOOOO":"HH:mm OOOO","hmmssz":"h:mm:ss\u202Fa z","hmmsszzzz":"h:mm:ss\u202Fa zzzz","hmmssv":"h:mm:ss\u202Fa v","hmmssvvvv":"h:mm:ss\u202Fa vvvv","hmmssO":"h:mm:ss\u202Fa O","hmmssOOOO":"h:mm:ss\u202Fa OOOO","Hmmssz":"HH:mm:ss z","Hmmsszzzz":"HH:mm:ss zzzz","Hmmssv":"HH:mm:ss v","Hmmssvvvv":"HH:mm:ss vvvv","HmmssO":"HH:mm:ss O","HmmssOOOO":"HH:mm:ss OOOO","d, h:mm:ss\u202Fa zzzz":"d, h:mm:ss\u202Fa zzzz","E, h:mm:ss\u202Fa zzzz":"ccc, h:mm:ss\u202Fa zzzz","Ed, h:mm:ss\u202Fa zzzz":"d E, h:mm:ss\u202Fa zzzz","Gy, h:mm:ss\u202Fa zzzz":"y G, h:mm:ss\u202Fa zzzz","GyM, h:mm:ss\u202Fa zzzz":"M/y G, h:mm:ss\u202Fa zzzz","GyMd, h:mm:ss\u202Fa zzzz":"M/d/y G, h:mm:ss\u202Fa zzzz","GyMEd, h:mm:ss\u202Fa zzzz":"E, M/d/y G, h:mm:ss\u202Fa zzzz","GyMMM, h:mm:ss\u202Fa zzzz":"MMM y G, h:mm:ss\u202Fa zzzz","GyMMMd, h:mm:ss\u202Fa zzzz":"MMM d, y G, h:mm:ss\u202Fa zzzz","GyMMMddd, h:mm:ss\u202Fa zzzz":"MMM ddd, y G, h:mm:ss\u202Fa zzzz","GyMMMEd, h:mm:ss\u202Fa zzzz":"E, MMM d, y G, h:mm:ss\u202Fa zzzz","GyMMMEddd, h:mm:ss\u202Fa zzzz":"E, MMM ddd, y G, h:mm:ss\u202Fa zzzz","GyMMMM, h:mm:ss\u202Fa zzzz":"MMMM y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMd, h:mm:ss\u202Fa zzzz":"MMMM d, y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMddd, h:mm:ss\u202Fa zzzz":"MMMM ddd, y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMEd, h:mm:ss\u202Fa zzzz":"E, MMMM d, y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMEddd, h:mm:ss\u202Fa zzzz":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa zzzz","M, h:mm:ss\u202Fa zzzz":"L, h:mm:ss\u202Fa zzzz","Md, h:mm:ss\u202Fa zzzz":"M/d, h:mm:ss\u202Fa zzzz","MEd, h:mm:ss\u202Fa zzzz":"E, M/d, h:mm:ss\u202Fa zzzz","MMM, h:mm:ss\u202Fa zzzz":"LLL, h:mm:ss\u202Fa zzzz","MMMd, h:mm:ss\u202Fa zzzz":"MMM d, h:mm:ss\u202Fa zzzz","MMMddd, h:mm:ss\u202Fa zzzz":"MMM ddd, h:mm:ss\u202Fa zzzz","MMMEd, h:mm:ss\u202Fa zzzz":"E, MMM d, h:mm:ss\u202Fa zzzz","MMMEddd, h:mm:ss\u202Fa zzzz":"E, MMM ddd, h:mm:ss\u202Fa zzzz","MMMMd, h:mm:ss\u202Fa zzzz":"MMMM d 'at' h:mm:ss\u202Fa zzzz","MMMMddd, h:mm:ss\u202Fa zzzz":"MMMM ddd 'at' h:mm:ss\u202Fa zzzz","MMMMEd, h:mm:ss\u202Fa zzzz":"E, MMMM d 'at' h:mm:ss\u202Fa zzzz","MMMMEddd, h:mm:ss\u202Fa zzzz":"E, MMMM ddd 'at' h:mm:ss\u202Fa zzzz","y, h:mm:ss\u202Fa zzzz":"y, h:mm:ss\u202Fa zzzz","yM, h:mm:ss\u202Fa zzzz":"M/y, h:mm:ss\u202Fa zzzz","yMd, h:mm:ss\u202Fa zzzz":"M/d/y, h:mm:ss\u202Fa zzzz","yMEd, h:mm:ss\u202Fa zzzz":"E, M/d/y, h:mm:ss\u202Fa zzzz","yMMM, h:mm:ss\u202Fa zzzz":"MMM y, h:mm:ss\u202Fa zzzz","yMMMd, h:mm:ss\u202Fa zzzz":"MMM d, y, h:mm:ss\u202Fa zzzz","yMMMddd, h:mm:ss\u202Fa zzzz":"MMM ddd, y, h:mm:ss\u202Fa zzzz","yMMMEd, h:mm:ss\u202Fa zzzz":"E, MMM d, y, h:mm:ss\u202Fa zzzz","yMMMEddd, h:mm:ss\u202Fa zzzz":"E, MMM ddd, y, h:mm:ss\u202Fa zzzz","yMMMM, h:mm:ss\u202Fa zzzz":"MMMM y 'at' h:mm:ss\u202Fa zzzz","yMMMMd, h:mm:ss\u202Fa zzzz":"MMMM d, y 'at' h:mm:ss\u202Fa zzzz","yMMMMddd, h:mm:ss\u202Fa zzzz":"MMMM ddd, y 'at' h:mm:ss\u202Fa zzzz","yMMMMEd, h:mm:ss\u202Fa zzzz":"E, MMMM d, y 'at' h:mm:ss\u202Fa zzzz","yMMMMEddd, h:mm:ss\u202Fa zzzz":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa zzzz","yy, h:mm:ss\u202Fa zzzz":"\u2019yy, h:mm:ss\u202Fa zzzz","yyMMM, h:mm:ss\u202Fa zzzz":"MMM \u2019yy, h:mm:ss\u202Fa zzzz","yyMMMd, h:mm:ss\u202Fa zzzz":"MMM d, \u2019yy, h:mm:ss\u202Fa zzzz","EEEE, MMMM d, y, h:mm:ss\u202Fa zzzz":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa zzzz","MMMM d, y, h:mm:ss\u202Fa zzzz":"MMMM d, y 'at' h:mm:ss\u202Fa zzzz","MMM d, y, h:mm:ss\u202Fa zzzz":"MMM d, y, h:mm:ss\u202Fa zzzz","M/d/yy, h:mm:ss\u202Fa zzzz":"M/d/yy, h:mm:ss\u202Fa zzzz","d, h:mm:ss\u202Fa z":"d, h:mm:ss\u202Fa z","E, h:mm:ss\u202Fa z":"ccc, h:mm:ss\u202Fa z","Ed, h:mm:ss\u202Fa z":"d E, h:mm:ss\u202Fa z","Gy, h:mm:ss\u202Fa z":"y G, h:mm:ss\u202Fa z","GyM, h:mm:ss\u202Fa z":"M/y G, h:mm:ss\u202Fa z","GyMd, h:mm:ss\u202Fa z":"M/d/y G, h:mm:ss\u202Fa z","GyMEd, h:mm:ss\u202Fa z":"E, M/d/y G, h:mm:ss\u202Fa z","GyMMM, h:mm:ss\u202Fa z":"MMM y G, h:mm:ss\u202Fa z","GyMMMd, h:mm:ss\u202Fa z":"MMM d, y G, h:mm:ss\u202Fa z","GyMMMddd, h:mm:ss\u202Fa z":"MMM ddd, y G, h:mm:ss\u202Fa z","GyMMMEd, h:mm:ss\u202Fa z":"E, MMM d, y G, h:mm:ss\u202Fa z","GyMMMEddd, h:mm:ss\u202Fa z":"E, MMM ddd, y G, h:mm:ss\u202Fa z","GyMMMM, h:mm:ss\u202Fa z":"MMMM y G 'at' h:mm:ss\u202Fa z","GyMMMMd, h:mm:ss\u202Fa z":"MMMM d, y G 'at' h:mm:ss\u202Fa z","GyMMMMddd, h:mm:ss\u202Fa z":"MMMM ddd, y G 'at' h:mm:ss\u202Fa z","GyMMMMEd, h:mm:ss\u202Fa z":"E, MMMM d, y G 'at' h:mm:ss\u202Fa z","GyMMMMEddd, h:mm:ss\u202Fa z":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa z","M, h:mm:ss\u202Fa z":"L, h:mm:ss\u202Fa z","Md, h:mm:ss\u202Fa z":"M/d, h:mm:ss\u202Fa z","MEd, h:mm:ss\u202Fa z":"E, M/d, h:mm:ss\u202Fa z","MMM, h:mm:ss\u202Fa z":"LLL, h:mm:ss\u202Fa z","MMMd, h:mm:ss\u202Fa z":"MMM d, h:mm:ss\u202Fa z","MMMddd, h:mm:ss\u202Fa z":"MMM ddd, h:mm:ss\u202Fa z","MMMEd, h:mm:ss\u202Fa z":"E, MMM d, h:mm:ss\u202Fa z","MMMEddd, h:mm:ss\u202Fa z":"E, MMM ddd, h:mm:ss\u202Fa z","MMMMd, h:mm:ss\u202Fa z":"MMMM d 'at' h:mm:ss\u202Fa z","MMMMddd, h:mm:ss\u202Fa z":"MMMM ddd 'at' h:mm:ss\u202Fa z","MMMMEd, h:mm:ss\u202Fa z":"E, MMMM d 'at' h:mm:ss\u202Fa z","MMMMEddd, h:mm:ss\u202Fa z":"E, MMMM ddd 'at' h:mm:ss\u202Fa z","y, h:mm:ss\u202Fa z":"y, h:mm:ss\u202Fa z","yM, h:mm:ss\u202Fa z":"M/y, h:mm:ss\u202Fa z","yMd, h:mm:ss\u202Fa z":"M/d/y, h:mm:ss\u202Fa z","yMEd, h:mm:ss\u202Fa z":"E, M/d/y, h:mm:ss\u202Fa z","yMMM, h:mm:ss\u202Fa z":"MMM y, h:mm:ss\u202Fa z","yMMMd, h:mm:ss\u202Fa z":"MMM d, y, h:mm:ss\u202Fa z","yMMMddd, h:mm:ss\u202Fa z":"MMM ddd, y, h:mm:ss\u202Fa z","yMMMEd, h:mm:ss\u202Fa z":"E, MMM d, y, h:mm:ss\u202Fa z","yMMMEddd, h:mm:ss\u202Fa z":"E, MMM ddd, y, h:mm:ss\u202Fa z","yMMMM, h:mm:ss\u202Fa z":"MMMM y 'at' h:mm:ss\u202Fa z","yMMMMd, h:mm:ss\u202Fa z":"MMMM d, y 'at' h:mm:ss\u202Fa z","yMMMMddd, h:mm:ss\u202Fa z":"MMMM ddd, y 'at' h:mm:ss\u202Fa z","yMMMMEd, h:mm:ss\u202Fa z":"E, MMMM d, y 'at' h:mm:ss\u202Fa z","yMMMMEddd, h:mm:ss\u202Fa z":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa z","yy, h:mm:ss\u202Fa z":"\u2019yy, h:mm:ss\u202Fa z","yyMMM, h:mm:ss\u202Fa z":"MMM \u2019yy, h:mm:ss\u202Fa z","yyMMMd, h:mm:ss\u202Fa z":"MMM d, \u2019yy, h:mm:ss\u202Fa z","EEEE, MMMM d, y, h:mm:ss\u202Fa z":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa z","MMMM d, y, h:mm:ss\u202Fa z":"MMMM d, y 'at' h:mm:ss\u202Fa z","MMM d, y, h:mm:ss\u202Fa z":"MMM d, y, h:mm:ss\u202Fa z","M/d/yy, h:mm:ss\u202Fa z":"M/d/yy, h:mm:ss\u202Fa z","d, h:mm:ss\u202Fa":"d, h:mm:ss\u202Fa","E, h:mm:ss\u202Fa":"ccc, h:mm:ss\u202Fa","Ed, h:mm:ss\u202Fa":"d E, h:mm:ss\u202Fa","Gy, h:mm:ss\u202Fa":"y G, h:mm:ss\u202Fa","GyM, h:mm:ss\u202Fa":"M/y G, h:mm:ss\u202Fa","GyMd, h:mm:ss\u202Fa":"M/d/y G, h:mm:ss\u202Fa","GyMEd, h:mm:ss\u202Fa":"E, M/d/y G, h:mm:ss\u202Fa","GyMMM, h:mm:ss\u202Fa":"MMM y G, h:mm:ss\u202Fa","GyMMMd, h:mm:ss\u202Fa":"MMM d, y G, h:mm:ss\u202Fa","GyMMMddd, h:mm:ss\u202Fa":"MMM ddd, y G, h:mm:ss\u202Fa","GyMMMEd, h:mm:ss\u202Fa":"E, MMM d, y G, h:mm:ss\u202Fa","GyMMMEddd, h:mm:ss\u202Fa":"E, MMM ddd, y G, h:mm:ss\u202Fa","GyMMMM, h:mm:ss\u202Fa":"MMMM y G 'at' h:mm:ss\u202Fa","GyMMMMd, h:mm:ss\u202Fa":"MMMM d, y G 'at' h:mm:ss\u202Fa","GyMMMMddd, h:mm:ss\u202Fa":"MMMM ddd, y G 'at' h:mm:ss\u202Fa","GyMMMMEd, h:mm:ss\u202Fa":"E, MMMM d, y G 'at' h:mm:ss\u202Fa","GyMMMMEddd, h:mm:ss\u202Fa":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa","M, h:mm:ss\u202Fa":"L, h:mm:ss\u202Fa","Md, h:mm:ss\u202Fa":"M/d, h:mm:ss\u202Fa","MEd, h:mm:ss\u202Fa":"E, M/d, h:mm:ss\u202Fa","MMM, h:mm:ss\u202Fa":"LLL, h:mm:ss\u202Fa","MMMd, h:mm:ss\u202Fa":"MMM d, h:mm:ss\u202Fa","MMMddd, h:mm:ss\u202Fa":"MMM ddd, h:mm:ss\u202Fa","MMMEd, h:mm:ss\u202Fa":"E, MMM d, h:mm:ss\u202Fa","MMMEddd, h:mm:ss\u202Fa":"E, MMM ddd, h:mm:ss\u202Fa","MMMMd, h:mm:ss\u202Fa":"MMMM d 'at' h:mm:ss\u202Fa","MMMMddd, h:mm:ss\u202Fa":"MMMM ddd 'at' h:mm:ss\u202Fa","MMMMEd, h:mm:ss\u202Fa":"E, MMMM d 'at' h:mm:ss\u202Fa","MMMMEddd, h:mm:ss\u202Fa":"E, MMMM ddd 'at' h:mm:ss\u202Fa","y, h:mm:ss\u202Fa":"y, h:mm:ss\u202Fa","yM, h:mm:ss\u202Fa":"M/y, h:mm:ss\u202Fa","yMd, h:mm:ss\u202Fa":"M/d/y, h:mm:ss\u202Fa","yMEd, h:mm:ss\u202Fa":"E, M/d/y, h:mm:ss\u202Fa","yMMM, h:mm:ss\u202Fa":"MMM y, h:mm:ss\u202Fa","yMMMd, h:mm:ss\u202Fa":"MMM d, y, h:mm:ss\u202Fa","yMMMddd, h:mm:ss\u202Fa":"MMM ddd, y, h:mm:ss\u202Fa","yMMMEd, h:mm:ss\u202Fa":"E, MMM d, y, h:mm:ss\u202Fa","yMMMEddd, h:mm:ss\u202Fa":"E, MMM ddd, y, h:mm:ss\u202Fa","yMMMM, h:mm:ss\u202Fa":"MMMM y 'at' h:mm:ss\u202Fa","yMMMMd, h:mm:ss\u202Fa":"MMMM d, y 'at' h:mm:ss\u202Fa","yMMMMddd, h:mm:ss\u202Fa":"MMMM ddd, y 'at' h:mm:ss\u202Fa","yMMMMEd, h:mm:ss\u202Fa":"E, MMMM d, y 'at' h:mm:ss\u202Fa","yMMMMEddd, h:mm:ss\u202Fa":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa","yy, h:mm:ss\u202Fa":"\u2019yy, h:mm:ss\u202Fa","yyMMM, h:mm:ss\u202Fa":"MMM \u2019yy, h:mm:ss\u202Fa","yyMMMd, h:mm:ss\u202Fa":"MMM d, \u2019yy, h:mm:ss\u202Fa","EEEE, MMMM d, y, h:mm:ss\u202Fa":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa","MMMM d, y, h:mm:ss\u202Fa":"MMMM d, y 'at' h:mm:ss\u202Fa","MMM d, y, h:mm:ss\u202Fa":"MMM d, y, h:mm:ss\u202Fa","M/d/yy, h:mm:ss\u202Fa":"M/d/yy, h:mm:ss\u202Fa","d, h:mm\u202Fa":"d, h:mm\u202Fa","E, h:mm\u202Fa":"ccc, h:mm\u202Fa","Ed, h:mm\u202Fa":"d E, h:mm\u202Fa","Gy, h:mm\u202Fa":"y G, h:mm\u202Fa","GyM, h:mm\u202Fa":"M/y G, h:mm\u202Fa","GyMd, h:mm\u202Fa":"M/d/y G, h:mm\u202Fa","GyMEd, h:mm\u202Fa":"E, M/d/y G, h:mm\u202Fa","GyMMM, h:mm\u202Fa":"MMM y G, h:mm\u202Fa","GyMMMd, h:mm\u202Fa":"MMM d, y G, h:mm\u202Fa","GyMMMddd, h:mm\u202Fa":"MMM ddd, y G, h:mm\u202Fa","GyMMMEd, h:mm\u202Fa":"E, MMM d, y G, h:mm\u202Fa","GyMMMEddd, h:mm\u202Fa":"E, MMM ddd, y G, h:mm\u202Fa","GyMMMM, h:mm\u202Fa":"MMMM y G 'at' h:mm\u202Fa","GyMMMMd, h:mm\u202Fa":"MMMM d, y G 'at' h:mm\u202Fa","GyMMMMddd, h:mm\u202Fa":"MMMM ddd, y G 'at' h:mm\u202Fa","GyMMMMEd, h:mm\u202Fa":"E, MMMM d, y G 'at' h:mm\u202Fa","GyMMMMEddd, h:mm\u202Fa":"E, MMMM ddd, y G 'at' h:mm\u202Fa","M, h:mm\u202Fa":"L, h:mm\u202Fa","Md, h:mm\u202Fa":"M/d, h:mm\u202Fa","MEd, h:mm\u202Fa":"E, M/d, h:mm\u202Fa","MMM, h:mm\u202Fa":"LLL, h:mm\u202Fa","MMMd, h:mm\u202Fa":"MMM d, h:mm\u202Fa","MMMddd, h:mm\u202Fa":"MMM ddd, h:mm\u202Fa","MMMEd, h:mm\u202Fa":"E, MMM d, h:mm\u202Fa","MMMEddd, h:mm\u202Fa":"E, MMM ddd, h:mm\u202Fa","MMMMd, h:mm\u202Fa":"MMMM d 'at' h:mm\u202Fa","MMMMddd, h:mm\u202Fa":"MMMM ddd 'at' h:mm\u202Fa","MMMMEd, h:mm\u202Fa":"E, MMMM d 'at' h:mm\u202Fa","MMMMEddd, h:mm\u202Fa":"E, MMMM ddd 'at' h:mm\u202Fa","y, h:mm\u202Fa":"y, h:mm\u202Fa","yM, h:mm\u202Fa":"M/y, h:mm\u202Fa","yMd, h:mm\u202Fa":"M/d/y, h:mm\u202Fa","yMEd, h:mm\u202Fa":"E, M/d/y, h:mm\u202Fa","yMMM, h:mm\u202Fa":"MMM y, h:mm\u202Fa","yMMMd, h:mm\u202Fa":"MMM d, y, h:mm\u202Fa","yMMMddd, h:mm\u202Fa":"MMM ddd, y, h:mm\u202Fa","yMMMEd, h:mm\u202Fa":"E, MMM d, y, h:mm\u202Fa","yMMMEddd, h:mm\u202Fa":"E, MMM ddd, y, h:mm\u202Fa","yMMMM, h:mm\u202Fa":"MMMM y 'at' h:mm\u202Fa","yMMMMd, h:mm\u202Fa":"MMMM d, y 'at' h:mm\u202Fa","yMMMMddd, h:mm\u202Fa":"MMMM ddd, y 'at' h:mm\u202Fa","yMMMMEd, h:mm\u202Fa":"E, MMMM d, y 'at' h:mm\u202Fa","yMMMMEddd, h:mm\u202Fa":"E, MMMM ddd, y 'at' h:mm\u202Fa","yy, h:mm\u202Fa":"\u2019yy, h:mm\u202Fa","yyMMM, h:mm\u202Fa":"MMM \u2019yy, h:mm\u202Fa","yyMMMd, h:mm\u202Fa":"MMM d, \u2019yy, h:mm\u202Fa","EEEE, MMMM d, y, h:mm\u202Fa":"EEEE, MMMM d, y 'at' h:mm\u202Fa","MMMM d, y, h:mm\u202Fa":"MMMM d, y 'at' h:mm\u202Fa","MMM d, y, h:mm\u202Fa":"MMM d, y, h:mm\u202Fa","M/d/yy, h:mm\u202Fa":"M/d/yy, h:mm\u202Fa","d, Bh":"d, h B","E, Bh":"ccc, h B","Ed, Bh":"d E, h B","Gy, Bh":"y G, h B","GyM, Bh":"M/y G, h B","GyMd, Bh":"M/d/y G, h B","GyMEd, Bh":"E, M/d/y G, h B","GyMMM, Bh":"MMM y G, h B","GyMMMd, Bh":"MMM d, y G, h B","GyMMMddd, Bh":"MMM ddd, y G, h B","GyMMMEd, Bh":"E, MMM d, y G, h B","GyMMMEddd, Bh":"E, MMM ddd, y G, h B","GyMMMM, Bh":"MMMM y G 'at' h B","GyMMMMd, Bh":"MMMM d, y G 'at' h B","GyMMMMddd, Bh":"MMMM ddd, y G 'at' h B","GyMMMMEd, Bh":"E, MMMM d, y G 'at' h B","GyMMMMEddd, Bh":"E, MMMM ddd, y G 'at' h B","M, Bh":"L, h B","Md, Bh":"M/d, h B","MEd, Bh":"E, M/d, h B","MMM, Bh":"LLL, h B","MMMd, Bh":"MMM d, h B","MMMddd, Bh":"MMM ddd, h B","MMMEd, Bh":"E, MMM d, h B","MMMEddd, Bh":"E, MMM ddd, h B","MMMMd, Bh":"MMMM d 'at' h B","MMMMddd, Bh":"MMMM ddd 'at' h B","MMMMEd, Bh":"E, MMMM d 'at' h B","MMMMEddd, Bh":"E, MMMM ddd 'at' h B","y, Bh":"y, h B","yM, Bh":"M/y, h B","yMd, Bh":"M/d/y, h B","yMEd, Bh":"E, M/d/y, h B","yMMM, Bh":"MMM y, h B","yMMMd, Bh":"MMM d, y, h B","yMMMddd, Bh":"MMM ddd, y, h B","yMMMEd, Bh":"E, MMM d, y, h B","yMMMEddd, Bh":"E, MMM ddd, y, h B","yMMMM, Bh":"MMMM y 'at' h B","yMMMMd, Bh":"MMMM d, y 'at' h B","yMMMMddd, Bh":"MMMM ddd, y 'at' h B","yMMMMEd, Bh":"E, MMMM d, y 'at' h B","yMMMMEddd, Bh":"E, MMMM ddd, y 'at' h B","yy, Bh":"\u2019yy, h B","yyMMM, Bh":"MMM \u2019yy, h B","yyMMMd, Bh":"MMM d, \u2019yy, h B","EEEE, MMMM d, y, Bh":"EEEE, MMMM d, y 'at' h B","MMMM d, y, Bh":"MMMM d, y 'at' h B","MMM d, y, Bh":"MMM d, y, h B","M/d/yy, Bh":"M/d/yy, h B","d, Bhm":"d, h:mm B","E, Bhm":"ccc, h:mm B","Ed, Bhm":"d E, h:mm B","Gy, Bhm":"y G, h:mm B","GyM, Bhm":"M/y G, h:mm B","GyMd, Bhm":"M/d/y G, h:mm B","GyMEd, Bhm":"E, M/d/y G, h:mm B","GyMMM, Bhm":"MMM y G, h:mm B","GyMMMd, Bhm":"MMM d, y G, h:mm B","GyMMMddd, Bhm":"MMM ddd, y G, h:mm B","GyMMMEd, Bhm":"E, MMM d, y G, h:mm B","GyMMMEddd, Bhm":"E, MMM ddd, y G, h:mm B","GyMMMM, Bhm":"MMMM y G 'at' h:mm B","GyMMMMd, Bhm":"MMMM d, y G 'at' h:mm B","GyMMMMddd, Bhm":"MMMM ddd, y G 'at' h:mm B","GyMMMMEd, Bhm":"E, MMMM d, y G 'at' h:mm B","GyMMMMEddd, Bhm":"E, MMMM ddd, y G 'at' h:mm B","M, Bhm":"L, h:mm B","Md, Bhm":"M/d, h:mm B","MEd, Bhm":"E, M/d, h:mm B","MMM, Bhm":"LLL, h:mm B","MMMd, Bhm":"MMM d, h:mm B","MMMddd, Bhm":"MMM ddd, h:mm B","MMMEd, Bhm":"E, MMM d, h:mm B","MMMEddd, Bhm":"E, MMM ddd, h:mm B","MMMMd, Bhm":"MMMM d 'at' h:mm B","MMMMddd, Bhm":"MMMM ddd 'at' h:mm B","MMMMEd, Bhm":"E, MMMM d 'at' h:mm B","MMMMEddd, Bhm":"E, MMMM ddd 'at' h:mm B","y, Bhm":"y, h:mm B","yM, Bhm":"M/y, h:mm B","yMd, Bhm":"M/d/y, h:mm B","yMEd, Bhm":"E, M/d/y, h:mm B","yMMM, Bhm":"MMM y, h:mm B","yMMMd, Bhm":"MMM d, y, h:mm B","yMMMddd, Bhm":"MMM ddd, y, h:mm B","yMMMEd, Bhm":"E, MMM d, y, h:mm B","yMMMEddd, Bhm":"E, MMM ddd, y, h:mm B","yMMMM, Bhm":"MMMM y 'at' h:mm B","yMMMMd, Bhm":"MMMM d, y 'at' h:mm B","yMMMMddd, Bhm":"MMMM ddd, y 'at' h:mm B","yMMMMEd, Bhm":"E, MMMM d, y 'at' h:mm B","yMMMMEddd, Bhm":"E, MMMM ddd, y 'at' h:mm B","yy, Bhm":"\u2019yy, h:mm B","yyMMM, Bhm":"MMM \u2019yy, h:mm B","yyMMMd, Bhm":"MMM d, \u2019yy, h:mm B","EEEE, MMMM d, y, Bhm":"EEEE, MMMM d, y 'at' h:mm B","MMMM d, y, Bhm":"MMMM d, y 'at' h:mm B","MMM d, y, Bhm":"MMM d, y, h:mm B","M/d/yy, Bhm":"M/d/yy, h:mm B","d, Bhms":"d, h:mm:ss B","E, Bhms":"ccc, h:mm:ss B","Ed, Bhms":"d E, h:mm:ss B","Gy, Bhms":"y G, h:mm:ss B","GyM, Bhms":"M/y G, h:mm:ss B","GyMd, Bhms":"M/d/y G, h:mm:ss B","GyMEd, Bhms":"E, M/d/y G, h:mm:ss B","GyMMM, Bhms":"MMM y G, h:mm:ss B","GyMMMd, Bhms":"MMM d, y G, h:mm:ss B","GyMMMddd, Bhms":"MMM ddd, y G, h:mm:ss B","GyMMMEd, Bhms":"E, MMM d, y G, h:mm:ss B","GyMMMEddd, Bhms":"E, MMM ddd, y G, h:mm:ss B","GyMMMM, Bhms":"MMMM y G 'at' h:mm:ss B","GyMMMMd, Bhms":"MMMM d, y G 'at' h:mm:ss B","GyMMMMddd, Bhms":"MMMM ddd, y G 'at' h:mm:ss B","GyMMMMEd, Bhms":"E, MMMM d, y G 'at' h:mm:ss B","GyMMMMEddd, Bhms":"E, MMMM ddd, y G 'at' h:mm:ss B","M, Bhms":"L, h:mm:ss B","Md, Bhms":"M/d, h:mm:ss B","MEd, Bhms":"E, M/d, h:mm:ss B","MMM, Bhms":"LLL, h:mm:ss B","MMMd, Bhms":"MMM d, h:mm:ss B","MMMddd, Bhms":"MMM ddd, h:mm:ss B","MMMEd, Bhms":"E, MMM d, h:mm:ss B","MMMEddd, Bhms":"E, MMM ddd, h:mm:ss B","MMMMd, Bhms":"MMMM d 'at' h:mm:ss B","MMMMddd, Bhms":"MMMM ddd 'at' h:mm:ss B","MMMMEd, Bhms":"E, MMMM d 'at' h:mm:ss B","MMMMEddd, Bhms":"E, MMMM ddd 'at' h:mm:ss B","y, Bhms":"y, h:mm:ss B","yM, Bhms":"M/y, h:mm:ss B","yMd, Bhms":"M/d/y, h:mm:ss B","yMEd, Bhms":"E, M/d/y, h:mm:ss B","yMMM, Bhms":"MMM y, h:mm:ss B","yMMMd, Bhms":"MMM d, y, h:mm:ss B","yMMMddd, Bhms":"MMM ddd, y, h:mm:ss B","yMMMEd, Bhms":"E, MMM d, y, h:mm:ss B","yMMMEddd, Bhms":"E, MMM ddd, y, h:mm:ss B","yMMMM, Bhms":"MMMM y 'at' h:mm:ss B","yMMMMd, Bhms":"MMMM d, y 'at' h:mm:ss B","yMMMMddd, Bhms":"MMMM ddd, y 'at' h:mm:ss B","yMMMMEd, Bhms":"E, MMMM d, y 'at' h:mm:ss B","yMMMMEddd, Bhms":"E, MMMM ddd, y 'at' h:mm:ss B","yy, Bhms":"\u2019yy, h:mm:ss B","yyMMM, Bhms":"MMM \u2019yy, h:mm:ss B","yyMMMd, Bhms":"MMM d, \u2019yy, h:mm:ss B","EEEE, MMMM d, y, Bhms":"EEEE, MMMM d, y 'at' h:mm:ss B","MMMM d, y, Bhms":"MMMM d, y 'at' h:mm:ss B","MMM d, y, Bhms":"MMM d, y, h:mm:ss B","M/d/yy, Bhms":"M/d/yy, h:mm:ss B","d, h":"d, h\u202Fa","E, h":"ccc, h\u202Fa","Ed, h":"d E, h\u202Fa","Gy, h":"y G, h\u202Fa","GyM, h":"M/y G, h\u202Fa","GyMd, h":"M/d/y G, h\u202Fa","GyMEd, h":"E, M/d/y G, h\u202Fa","GyMMM, h":"MMM y G, h\u202Fa","GyMMMd, h":"MMM d, y G, h\u202Fa","GyMMMddd, h":"MMM ddd, y G, h\u202Fa","GyMMMEd, h":"E, MMM d, y G, h\u202Fa","GyMMMEddd, h":"E, MMM ddd, y G, h\u202Fa","GyMMMM, h":"MMMM y G 'at' h\u202Fa","GyMMMMd, h":"MMMM d, y G 'at' h\u202Fa","GyMMMMddd, h":"MMMM ddd, y G 'at' h\u202Fa","GyMMMMEd, h":"E, MMMM d, y G 'at' h\u202Fa","GyMMMMEddd, h":"E, MMMM ddd, y G 'at' h\u202Fa","M, h":"L, h\u202Fa","Md, h":"M/d, h\u202Fa","MEd, h":"E, M/d, h\u202Fa","MMM, h":"LLL, h\u202Fa","MMMd, h":"MMM d, h\u202Fa","MMMddd, h":"MMM ddd, h\u202Fa","MMMEd, h":"E, MMM d, h\u202Fa","MMMEddd, h":"E, MMM ddd, h\u202Fa","MMMMd, h":"MMMM d 'at' h\u202Fa","MMMMddd, h":"MMMM ddd 'at' h\u202Fa","MMMMEd, h":"E, MMMM d 'at' h\u202Fa","MMMMEddd, h":"E, MMMM ddd 'at' h\u202Fa","y, h":"y, h\u202Fa","yM, h":"M/y, h\u202Fa","yMd, h":"M/d/y, h\u202Fa","yMEd, h":"E, M/d/y, h\u202Fa","yMMM, h":"MMM y, h\u202Fa","yMMMd, h":"MMM d, y, h\u202Fa","yMMMddd, h":"MMM ddd, y, h\u202Fa","yMMMEd, h":"E, MMM d, y, h\u202Fa","yMMMEddd, h":"E, MMM ddd, y, h\u202Fa","yMMMM, h":"MMMM y 'at' h\u202Fa","yMMMMd, h":"MMMM d, y 'at' h\u202Fa","yMMMMddd, h":"MMMM ddd, y 'at' h\u202Fa","yMMMMEd, h":"E, MMMM d, y 'at' h\u202Fa","yMMMMEddd, h":"E, MMMM ddd, y 'at' h\u202Fa","yy, h":"\u2019yy, h\u202Fa","yyMMM, h":"MMM \u2019yy, h\u202Fa","yyMMMd, h":"MMM d, \u2019yy, h\u202Fa","EEEE, MMMM d, y, h":"EEEE, MMMM d, y 'at' h\u202Fa","MMMM d, y, h":"MMMM d, y 'at' h\u202Fa","MMM d, y, h":"MMM d, y, h\u202Fa","M/d/yy, h":"M/d/yy, h\u202Fa","d, H":"d, HH","E, H":"ccc, HH","Ed, H":"d E, HH","Gy, H":"y G, HH","GyM, H":"M/y G, HH","GyMd, H":"M/d/y G, HH","GyMEd, H":"E, M/d/y G, HH","GyMMM, H":"MMM y G, HH","GyMMMd, H":"MMM d, y G, HH","GyMMMddd, H":"MMM ddd, y G, HH","GyMMMEd, H":"E, MMM d, y G, HH","GyMMMEddd, H":"E, MMM ddd, y G, HH","GyMMMM, H":"MMMM y G 'at' HH","GyMMMMd, H":"MMMM d, y G 'at' HH","GyMMMMddd, H":"MMMM ddd, y G 'at' HH","GyMMMMEd, H":"E, MMMM d, y G 'at' HH","GyMMMMEddd, H":"E, MMMM ddd, y G 'at' HH","M, H":"L, HH","Md, H":"M/d, HH","MEd, H":"E, M/d, HH","MMM, H":"LLL, HH","MMMd, H":"MMM d, HH","MMMddd, H":"MMM ddd, HH","MMMEd, H":"E, MMM d, HH","MMMEddd, H":"E, MMM ddd, HH","MMMMd, H":"MMMM d 'at' HH","MMMMddd, H":"MMMM ddd 'at' HH","MMMMEd, H":"E, MMMM d 'at' HH","MMMMEddd, H":"E, MMMM ddd 'at' HH","y, H":"y, HH","yM, H":"M/y, HH","yMd, H":"M/d/y, HH","yMEd, H":"E, M/d/y, HH","yMMM, H":"MMM y, HH","yMMMd, H":"MMM d, y, HH","yMMMddd, H":"MMM ddd, y, HH","yMMMEd, H":"E, MMM d, y, HH","yMMMEddd, H":"E, MMM ddd, y, HH","yMMMM, H":"MMMM y 'at' HH","yMMMMd, H":"MMMM d, y 'at' HH","yMMMMddd, H":"MMMM ddd, y 'at' HH","yMMMMEd, H":"E, MMMM d, y 'at' HH","yMMMMEddd, H":"E, MMMM ddd, y 'at' HH","yy, H":"\u2019yy, HH","yyMMM, H":"MMM \u2019yy, HH","yyMMMd, H":"MMM d, \u2019yy, HH","EEEE, MMMM d, y, H":"EEEE, MMMM d, y 'at' HH","MMMM d, y, H":"MMMM d, y 'at' HH","MMM d, y, H":"MMM d, y, HH","M/d/yy, H":"M/d/yy, HH","d, hm":"d, h:mm\u202Fa","E, hm":"ccc, h:mm\u202Fa","Ed, hm":"d E, h:mm\u202Fa","Gy, hm":"y G, h:mm\u202Fa","GyM, hm":"M/y G, h:mm\u202Fa","GyMd, hm":"M/d/y G, h:mm\u202Fa","GyMEd, hm":"E, M/d/y G, h:mm\u202Fa","GyMMM, hm":"MMM y G, h:mm\u202Fa","GyMMMd, hm":"MMM d, y G, h:mm\u202Fa","GyMMMddd, hm":"MMM ddd, y G, h:mm\u202Fa","GyMMMEd, hm":"E, MMM d, y G, h:mm\u202Fa","GyMMMEddd, hm":"E, MMM ddd, y G, h:mm\u202Fa","GyMMMM, hm":"MMMM y G 'at' h:mm\u202Fa","GyMMMMd, hm":"MMMM d, y G 'at' h:mm\u202Fa","GyMMMMddd, hm":"MMMM ddd, y G 'at' h:mm\u202Fa","GyMMMMEd, hm":"E, MMMM d, y G 'at' h:mm\u202Fa","GyMMMMEddd, hm":"E, MMMM ddd, y G 'at' h:mm\u202Fa","M, hm":"L, h:mm\u202Fa","Md, hm":"M/d, h:mm\u202Fa","MEd, hm":"E, M/d, h:mm\u202Fa","MMM, hm":"LLL, h:mm\u202Fa","MMMd, hm":"MMM d, h:mm\u202Fa","MMMddd, hm":"MMM ddd, h:mm\u202Fa","MMMEd, hm":"E, MMM d, h:mm\u202Fa","MMMEddd, hm":"E, MMM ddd, h:mm\u202Fa","MMMMd, hm":"MMMM d 'at' h:mm\u202Fa","MMMMddd, hm":"MMMM ddd 'at' h:mm\u202Fa","MMMMEd, hm":"E, MMMM d 'at' h:mm\u202Fa","MMMMEddd, hm":"E, MMMM ddd 'at' h:mm\u202Fa","y, hm":"y, h:mm\u202Fa","yM, hm":"M/y, h:mm\u202Fa","yMd, hm":"M/d/y, h:mm\u202Fa","yMEd, hm":"E, M/d/y, h:mm\u202Fa","yMMM, hm":"MMM y, h:mm\u202Fa","yMMMd, hm":"MMM d, y, h:mm\u202Fa","yMMMddd, hm":"MMM ddd, y, h:mm\u202Fa","yMMMEd, hm":"E, MMM d, y, h:mm\u202Fa","yMMMEddd, hm":"E, MMM ddd, y, h:mm\u202Fa","yMMMM, hm":"MMMM y 'at' h:mm\u202Fa","yMMMMd, hm":"MMMM d, y 'at' h:mm\u202Fa","yMMMMddd, hm":"MMMM ddd, y 'at' h:mm\u202Fa","yMMMMEd, hm":"E, MMMM d, y 'at' h:mm\u202Fa","yMMMMEddd, hm":"E, MMMM ddd, y 'at' h:mm\u202Fa","yy, hm":"\u2019yy, h:mm\u202Fa","yyMMM, hm":"MMM \u2019yy, h:mm\u202Fa","yyMMMd, hm":"MMM d, \u2019yy, h:mm\u202Fa","EEEE, MMMM d, y, hm":"EEEE, MMMM d, y 'at' h:mm\u202Fa","MMMM d, y, hm":"MMMM d, y 'at' h:mm\u202Fa","MMM d, y, hm":"MMM d, y, h:mm\u202Fa","M/d/yy, hm":"M/d/yy, h:mm\u202Fa","d, Hm":"d, HH:mm","E, Hm":"ccc, HH:mm","Ed, Hm":"d E, HH:mm","Gy, Hm":"y G, HH:mm","GyM, Hm":"M/y G, HH:mm","GyMd, Hm":"M/d/y G, HH:mm","GyMEd, Hm":"E, M/d/y G, HH:mm","GyMMM, Hm":"MMM y G, HH:mm","GyMMMd, Hm":"MMM d, y G, HH:mm","GyMMMddd, Hm":"MMM ddd, y G, HH:mm","GyMMMEd, Hm":"E, MMM d, y G, HH:mm","GyMMMEddd, Hm":"E, MMM ddd, y G, HH:mm","GyMMMM, Hm":"MMMM y G 'at' HH:mm","GyMMMMd, Hm":"MMMM d, y G 'at' HH:mm","GyMMMMddd, Hm":"MMMM ddd, y G 'at' HH:mm","GyMMMMEd, Hm":"E, MMMM d, y G 'at' HH:mm","GyMMMMEddd, Hm":"E, MMMM ddd, y G 'at' HH:mm","M, Hm":"L, HH:mm","Md, Hm":"M/d, HH:mm","MEd, Hm":"E, M/d, HH:mm","MMM, Hm":"LLL, HH:mm","MMMd, Hm":"MMM d, HH:mm","MMMddd, Hm":"MMM ddd, HH:mm","MMMEd, Hm":"E, MMM d, HH:mm","MMMEddd, Hm":"E, MMM ddd, HH:mm","MMMMd, Hm":"MMMM d 'at' HH:mm","MMMMddd, Hm":"MMMM ddd 'at' HH:mm","MMMMEd, Hm":"E, MMMM d 'at' HH:mm","MMMMEddd, Hm":"E, MMMM ddd 'at' HH:mm","y, Hm":"y, HH:mm","yM, Hm":"M/y, HH:mm","yMd, Hm":"M/d/y, HH:mm","yMEd, Hm":"E, M/d/y, HH:mm","yMMM, Hm":"MMM y, HH:mm","yMMMd, Hm":"MMM d, y, HH:mm","yMMMddd, Hm":"MMM ddd, y, HH:mm","yMMMEd, Hm":"E, MMM d, y, HH:mm","yMMMEddd, Hm":"E, MMM ddd, y, HH:mm","yMMMM, Hm":"MMMM y 'at' HH:mm","yMMMMd, Hm":"MMMM d, y 'at' HH:mm","yMMMMddd, Hm":"MMMM ddd, y 'at' HH:mm","yMMMMEd, Hm":"E, MMMM d, y 'at' HH:mm","yMMMMEddd, Hm":"E, MMMM ddd, y 'at' HH:mm","yy, Hm":"\u2019yy, HH:mm","yyMMM, Hm":"MMM \u2019yy, HH:mm","yyMMMd, Hm":"MMM d, \u2019yy, HH:mm","EEEE, MMMM d, y, Hm":"EEEE, MMMM d, y 'at' HH:mm","MMMM d, y, Hm":"MMMM d, y 'at' HH:mm","MMM d, y, Hm":"MMM d, y, HH:mm","M/d/yy, Hm":"M/d/yy, HH:mm","d, hms":"d, h:mm:ss\u202Fa","E, hms":"ccc, h:mm:ss\u202Fa","Ed, hms":"d E, h:mm:ss\u202Fa","Gy, hms":"y G, h:mm:ss\u202Fa","GyM, hms":"M/y G, h:mm:ss\u202Fa","GyMd, hms":"M/d/y G, h:mm:ss\u202Fa","GyMEd, hms":"E, M/d/y G, h:mm:ss\u202Fa","GyMMM, hms":"MMM y G, h:mm:ss\u202Fa","GyMMMd, hms":"MMM d, y G, h:mm:ss\u202Fa","GyMMMddd, hms":"MMM ddd, y G, h:mm:ss\u202Fa","GyMMMEd, hms":"E, MMM d, y G, h:mm:ss\u202Fa","GyMMMEddd, hms":"E, MMM ddd, y G, h:mm:ss\u202Fa","GyMMMM, hms":"MMMM y G 'at' h:mm:ss\u202Fa","GyMMMMd, hms":"MMMM d, y G 'at' h:mm:ss\u202Fa","GyMMMMddd, hms":"MMMM ddd, y G 'at' h:mm:ss\u202Fa","GyMMMMEd, hms":"E, MMMM d, y G 'at' h:mm:ss\u202Fa","GyMMMMEddd, hms":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa","M, hms":"L, h:mm:ss\u202Fa","Md, hms":"M/d, h:mm:ss\u202Fa","MEd, hms":"E, M/d, h:mm:ss\u202Fa","MMM, hms":"LLL, h:mm:ss\u202Fa","MMMd, hms":"MMM d, h:mm:ss\u202Fa","MMMddd, hms":"MMM ddd, h:mm:ss\u202Fa","MMMEd, hms":"E, MMM d, h:mm:ss\u202Fa","MMMEddd, hms":"E, MMM ddd, h:mm:ss\u202Fa","MMMMd, hms":"MMMM d 'at' h:mm:ss\u202Fa","MMMMddd, hms":"MMMM ddd 'at' h:mm:ss\u202Fa","MMMMEd, hms":"E, MMMM d 'at' h:mm:ss\u202Fa","MMMMEddd, hms":"E, MMMM ddd 'at' h:mm:ss\u202Fa","y, hms":"y, h:mm:ss\u202Fa","yM, hms":"M/y, h:mm:ss\u202Fa","yMd, hms":"M/d/y, h:mm:ss\u202Fa","yMEd, hms":"E, M/d/y, h:mm:ss\u202Fa","yMMM, hms":"MMM y, h:mm:ss\u202Fa","yMMMd, hms":"MMM d, y, h:mm:ss\u202Fa","yMMMddd, hms":"MMM ddd, y, h:mm:ss\u202Fa","yMMMEd, hms":"E, MMM d, y, h:mm:ss\u202Fa","yMMMEddd, hms":"E, MMM ddd, y, h:mm:ss\u202Fa","yMMMM, hms":"MMMM y 'at' h:mm:ss\u202Fa","yMMMMd, hms":"MMMM d, y 'at' h:mm:ss\u202Fa","yMMMMddd, hms":"MMMM ddd, y 'at' h:mm:ss\u202Fa","yMMMMEd, hms":"E, MMMM d, y 'at' h:mm:ss\u202Fa","yMMMMEddd, hms":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa","yy, hms":"\u2019yy, h:mm:ss\u202Fa","yyMMM, hms":"MMM \u2019yy, h:mm:ss\u202Fa","yyMMMd, hms":"MMM d, \u2019yy, h:mm:ss\u202Fa","EEEE, MMMM d, y, hms":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa","MMMM d, y, hms":"MMMM d, y 'at' h:mm:ss\u202Fa","MMM d, y, hms":"MMM d, y, h:mm:ss\u202Fa","M/d/yy, hms":"M/d/yy, h:mm:ss\u202Fa","d, Hms":"d, HH:mm:ss","E, Hms":"ccc, HH:mm:ss","Ed, Hms":"d E, HH:mm:ss","Gy, Hms":"y G, HH:mm:ss","GyM, Hms":"M/y G, HH:mm:ss","GyMd, Hms":"M/d/y G, HH:mm:ss","GyMEd, Hms":"E, M/d/y G, HH:mm:ss","GyMMM, Hms":"MMM y G, HH:mm:ss","GyMMMd, Hms":"MMM d, y G, HH:mm:ss","GyMMMddd, Hms":"MMM ddd, y G, HH:mm:ss","GyMMMEd, Hms":"E, MMM d, y G, HH:mm:ss","GyMMMEddd, Hms":"E, MMM ddd, y G, HH:mm:ss","GyMMMM, Hms":"MMMM y G 'at' HH:mm:ss","GyMMMMd, Hms":"MMMM d, y G 'at' HH:mm:ss","GyMMMMddd, Hms":"MMMM ddd, y G 'at' HH:mm:ss","GyMMMMEd, Hms":"E, MMMM d, y G 'at' HH:mm:ss","GyMMMMEddd, Hms":"E, MMMM ddd, y G 'at' HH:mm:ss","M, Hms":"L, HH:mm:ss","Md, Hms":"M/d, HH:mm:ss","MEd, Hms":"E, M/d, HH:mm:ss","MMM, Hms":"LLL, HH:mm:ss","MMMd, Hms":"MMM d, HH:mm:ss","MMMddd, Hms":"MMM ddd, HH:mm:ss","MMMEd, Hms":"E, MMM d, HH:mm:ss","MMMEddd, Hms":"E, MMM ddd, HH:mm:ss","MMMMd, Hms":"MMMM d 'at' HH:mm:ss","MMMMddd, Hms":"MMMM ddd 'at' HH:mm:ss","MMMMEd, Hms":"E, MMMM d 'at' HH:mm:ss","MMMMEddd, Hms":"E, MMMM ddd 'at' HH:mm:ss","y, Hms":"y, HH:mm:ss","yM, Hms":"M/y, HH:mm:ss","yMd, Hms":"M/d/y, HH:mm:ss","yMEd, Hms":"E, M/d/y, HH:mm:ss","yMMM, Hms":"MMM y, HH:mm:ss","yMMMd, Hms":"MMM d, y, HH:mm:ss","yMMMddd, Hms":"MMM ddd, y, HH:mm:ss","yMMMEd, Hms":"E, MMM d, y, HH:mm:ss","yMMMEddd, Hms":"E, MMM ddd, y, HH:mm:ss","yMMMM, Hms":"MMMM y 'at' HH:mm:ss","yMMMMd, Hms":"MMMM d, y 'at' HH:mm:ss","yMMMMddd, Hms":"MMMM ddd, y 'at' HH:mm:ss","yMMMMEd, Hms":"E, MMMM d, y 'at' HH:mm:ss","yMMMMEddd, Hms":"E, MMMM ddd, y 'at' HH:mm:ss","yy, Hms":"\u2019yy, HH:mm:ss","yyMMM, Hms":"MMM \u2019yy, HH:mm:ss","yyMMMd, Hms":"MMM d, \u2019yy, HH:mm:ss","EEEE, MMMM d, y, Hms":"EEEE, MMMM d, y 'at' HH:mm:ss","MMMM d, y, Hms":"MMMM d, y 'at' HH:mm:ss","MMM d, y, Hms":"MMM d, y, HH:mm:ss","M/d/yy, Hms":"M/d/yy, HH:mm:ss","d, hmsv":"d, h:mm:ss\u202Fa v","E, hmsv":"ccc, h:mm:ss\u202Fa v","Ed, hmsv":"d E, h:mm:ss\u202Fa v","Gy, hmsv":"y G, h:mm:ss\u202Fa v","GyM, hmsv":"M/y G, h:mm:ss\u202Fa v","GyMd, hmsv":"M/d/y G, h:mm:ss\u202Fa v","GyMEd, hmsv":"E, M/d/y G, h:mm:ss\u202Fa v","GyMMM, hmsv":"MMM y G, h:mm:ss\u202Fa v","GyMMMd, hmsv":"MMM d, y G, h:mm:ss\u202Fa v","GyMMMddd, hmsv":"MMM ddd, y G, h:mm:ss\u202Fa v","GyMMMEd, hmsv":"E, MMM d, y G, h:mm:ss\u202Fa v","GyMMMEddd, hmsv":"E, MMM ddd, y G, h:mm:ss\u202Fa v","GyMMMM, hmsv":"MMMM y G 'at' h:mm:ss\u202Fa v","GyMMMMd, hmsv":"MMMM d, y G 'at' h:mm:ss\u202Fa v","GyMMMMddd, hmsv":"MMMM ddd, y G 'at' h:mm:ss\u202Fa v","GyMMMMEd, hmsv":"E, MMMM d, y G 'at' h:mm:ss\u202Fa v","GyMMMMEddd, hmsv":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa v","M, hmsv":"L, h:mm:ss\u202Fa v","Md, hmsv":"M/d, h:mm:ss\u202Fa v","MEd, hmsv":"E, M/d, h:mm:ss\u202Fa v","MMM, hmsv":"LLL, h:mm:ss\u202Fa v","MMMd, hmsv":"MMM d, h:mm:ss\u202Fa v","MMMddd, hmsv":"MMM ddd, h:mm:ss\u202Fa v","MMMEd, hmsv":"E, MMM d, h:mm:ss\u202Fa v","MMMEddd, hmsv":"E, MMM ddd, h:mm:ss\u202Fa v","MMMMd, hmsv":"MMMM d 'at' h:mm:ss\u202Fa v","MMMMddd, hmsv":"MMMM ddd 'at' h:mm:ss\u202Fa v","MMMMEd, hmsv":"E, MMMM d 'at' h:mm:ss\u202Fa v","MMMMEddd, hmsv":"E, MMMM ddd 'at' h:mm:ss\u202Fa v","y, hmsv":"y, h:mm:ss\u202Fa v","yM, hmsv":"M/y, h:mm:ss\u202Fa v","yMd, hmsv":"M/d/y, h:mm:ss\u202Fa v","yMEd, hmsv":"E, M/d/y, h:mm:ss\u202Fa v","yMMM, hmsv":"MMM y, h:mm:ss\u202Fa v","yMMMd, hmsv":"MMM d, y, h:mm:ss\u202Fa v","yMMMddd, hmsv":"MMM ddd, y, h:mm:ss\u202Fa v","yMMMEd, hmsv":"E, MMM d, y, h:mm:ss\u202Fa v","yMMMEddd, hmsv":"E, MMM ddd, y, h:mm:ss\u202Fa v","yMMMM, hmsv":"MMMM y 'at' h:mm:ss\u202Fa v","yMMMMd, hmsv":"MMMM d, y 'at' h:mm:ss\u202Fa v","yMMMMddd, hmsv":"MMMM ddd, y 'at' h:mm:ss\u202Fa v","yMMMMEd, hmsv":"E, MMMM d, y 'at' h:mm:ss\u202Fa v","yMMMMEddd, hmsv":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa v","yy, hmsv":"\u2019yy, h:mm:ss\u202Fa v","yyMMM, hmsv":"MMM \u2019yy, h:mm:ss\u202Fa v","yyMMMd, hmsv":"MMM d, \u2019yy, h:mm:ss\u202Fa v","EEEE, MMMM d, y, hmsv":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa v","MMMM d, y, hmsv":"MMMM d, y 'at' h:mm:ss\u202Fa v","MMM d, y, hmsv":"MMM d, y, h:mm:ss\u202Fa v","M/d/yy, hmsv":"M/d/yy, h:mm:ss\u202Fa v","d, Hmsv":"d, HH:mm:ss v","E, Hmsv":"ccc, HH:mm:ss v","Ed, Hmsv":"d E, HH:mm:ss v","Gy, Hmsv":"y G, HH:mm:ss v","GyM, Hmsv":"M/y G, HH:mm:ss v","GyMd, Hmsv":"M/d/y G, HH:mm:ss v","GyMEd, Hmsv":"E, M/d/y G, HH:mm:ss v","GyMMM, Hmsv":"MMM y G, HH:mm:ss v","GyMMMd, Hmsv":"MMM d, y G, HH:mm:ss v","GyMMMddd, Hmsv":"MMM ddd, y G, HH:mm:ss v","GyMMMEd, Hmsv":"E, MMM d, y G, HH:mm:ss v","GyMMMEddd, Hmsv":"E, MMM ddd, y G, HH:mm:ss v","GyMMMM, Hmsv":"MMMM y G 'at' HH:mm:ss v","GyMMMMd, Hmsv":"MMMM d, y G 'at' HH:mm:ss v","GyMMMMddd, Hmsv":"MMMM ddd, y G 'at' HH:mm:ss v","GyMMMMEd, Hmsv":"E, MMMM d, y G 'at' HH:mm:ss v","GyMMMMEddd, Hmsv":"E, MMMM ddd, y G 'at' HH:mm:ss v","M, Hmsv":"L, HH:mm:ss v","Md, Hmsv":"M/d, HH:mm:ss v","MEd, Hmsv":"E, M/d, HH:mm:ss v","MMM, Hmsv":"LLL, HH:mm:ss v","MMMd, Hmsv":"MMM d, HH:mm:ss v","MMMddd, Hmsv":"MMM ddd, HH:mm:ss v","MMMEd, Hmsv":"E, MMM d, HH:mm:ss v","MMMEddd, Hmsv":"E, MMM ddd, HH:mm:ss v","MMMMd, Hmsv":"MMMM d 'at' HH:mm:ss v","MMMMddd, Hmsv":"MMMM ddd 'at' HH:mm:ss v","MMMMEd, Hmsv":"E, MMMM d 'at' HH:mm:ss v","MMMMEddd, Hmsv":"E, MMMM ddd 'at' HH:mm:ss v","y, Hmsv":"y, HH:mm:ss v","yM, Hmsv":"M/y, HH:mm:ss v","yMd, Hmsv":"M/d/y, HH:mm:ss v","yMEd, Hmsv":"E, M/d/y, HH:mm:ss v","yMMM, Hmsv":"MMM y, HH:mm:ss v","yMMMd, Hmsv":"MMM d, y, HH:mm:ss v","yMMMddd, Hmsv":"MMM ddd, y, HH:mm:ss v","yMMMEd, Hmsv":"E, MMM d, y, HH:mm:ss v","yMMMEddd, Hmsv":"E, MMM ddd, y, HH:mm:ss v","yMMMM, Hmsv":"MMMM y 'at' HH:mm:ss v","yMMMMd, Hmsv":"MMMM d, y 'at' HH:mm:ss v","yMMMMddd, Hmsv":"MMMM ddd, y 'at' HH:mm:ss v","yMMMMEd, Hmsv":"E, MMMM d, y 'at' HH:mm:ss v","yMMMMEddd, Hmsv":"E, MMMM ddd, y 'at' HH:mm:ss v","yy, Hmsv":"\u2019yy, HH:mm:ss v","yyMMM, Hmsv":"MMM \u2019yy, HH:mm:ss v","yyMMMd, Hmsv":"MMM d, \u2019yy, HH:mm:ss v","EEEE, MMMM d, y, Hmsv":"EEEE, MMMM d, y 'at' HH:mm:ss v","MMMM d, y, Hmsv":"MMMM d, y 'at' HH:mm:ss v","MMM d, y, Hmsv":"MMM d, y, HH:mm:ss v","M/d/yy, Hmsv":"M/d/yy, HH:mm:ss v","d, hmv":"d, h:mm\u202Fa v","E, hmv":"ccc, h:mm\u202Fa v","Ed, hmv":"d E, h:mm\u202Fa v","Gy, hmv":"y G, h:mm\u202Fa v","GyM, hmv":"M/y G, h:mm\u202Fa v","GyMd, hmv":"M/d/y G, h:mm\u202Fa v","GyMEd, hmv":"E, M/d/y G, h:mm\u202Fa v","GyMMM, hmv":"MMM y G, h:mm\u202Fa v","GyMMMd, hmv":"MMM d, y G, h:mm\u202Fa v","GyMMMddd, hmv":"MMM ddd, y G, h:mm\u202Fa v","GyMMMEd, hmv":"E, MMM d, y G, h:mm\u202Fa v","GyMMMEddd, hmv":"E, MMM ddd, y G, h:mm\u202Fa v","GyMMMM, hmv":"MMMM y G 'at' h:mm\u202Fa v","GyMMMMd, hmv":"MMMM d, y G 'at' h:mm\u202Fa v","GyMMMMddd, hmv":"MMMM ddd, y G 'at' h:mm\u202Fa v","GyMMMMEd, hmv":"E, MMMM d, y G 'at' h:mm\u202Fa v","GyMMMMEddd, hmv":"E, MMMM ddd, y G 'at' h:mm\u202Fa v","M, hmv":"L, h:mm\u202Fa v","Md, hmv":"M/d, h:mm\u202Fa v","MEd, hmv":"E, M/d, h:mm\u202Fa v","MMM, hmv":"LLL, h:mm\u202Fa v","MMMd, hmv":"MMM d, h:mm\u202Fa v","MMMddd, hmv":"MMM ddd, h:mm\u202Fa v","MMMEd, hmv":"E, MMM d, h:mm\u202Fa v","MMMEddd, hmv":"E, MMM ddd, h:mm\u202Fa v","MMMMd, hmv":"MMMM d 'at' h:mm\u202Fa v","MMMMddd, hmv":"MMMM ddd 'at' h:mm\u202Fa v","MMMMEd, hmv":"E, MMMM d 'at' h:mm\u202Fa v","MMMMEddd, hmv":"E, MMMM ddd 'at' h:mm\u202Fa v","y, hmv":"y, h:mm\u202Fa v","yM, hmv":"M/y, h:mm\u202Fa v","yMd, hmv":"M/d/y, h:mm\u202Fa v","yMEd, hmv":"E, M/d/y, h:mm\u202Fa v","yMMM, hmv":"MMM y, h:mm\u202Fa v","yMMMd, hmv":"MMM d, y, h:mm\u202Fa v","yMMMddd, hmv":"MMM ddd, y, h:mm\u202Fa v","yMMMEd, hmv":"E, MMM d, y, h:mm\u202Fa v","yMMMEddd, hmv":"E, MMM ddd, y, h:mm\u202Fa v","yMMMM, hmv":"MMMM y 'at' h:mm\u202Fa v","yMMMMd, hmv":"MMMM d, y 'at' h:mm\u202Fa v","yMMMMddd, hmv":"MMMM ddd, y 'at' h:mm\u202Fa v","yMMMMEd, hmv":"E, MMMM d, y 'at' h:mm\u202Fa v","yMMMMEddd, hmv":"E, MMMM ddd, y 'at' h:mm\u202Fa v","yy, hmv":"\u2019yy, h:mm\u202Fa v","yyMMM, hmv":"MMM \u2019yy, h:mm\u202Fa v","yyMMMd, hmv":"MMM d, \u2019yy, h:mm\u202Fa v","EEEE, MMMM d, y, hmv":"EEEE, MMMM d, y 'at' h:mm\u202Fa v","MMMM d, y, hmv":"MMMM d, y 'at' h:mm\u202Fa v","MMM d, y, hmv":"MMM d, y, h:mm\u202Fa v","M/d/yy, hmv":"M/d/yy, h:mm\u202Fa v","d, Hmv":"d, HH:mm v","E, Hmv":"ccc, HH:mm v","Ed, Hmv":"d E, HH:mm v","Gy, Hmv":"y G, HH:mm v","GyM, Hmv":"M/y G, HH:mm v","GyMd, Hmv":"M/d/y G, HH:mm v","GyMEd, Hmv":"E, M/d/y G, HH:mm v","GyMMM, Hmv":"MMM y G, HH:mm v","GyMMMd, Hmv":"MMM d, y G, HH:mm v","GyMMMddd, Hmv":"MMM ddd, y G, HH:mm v","GyMMMEd, Hmv":"E, MMM d, y G, HH:mm v","GyMMMEddd, Hmv":"E, MMM ddd, y G, HH:mm v","GyMMMM, Hmv":"MMMM y G 'at' HH:mm v","GyMMMMd, Hmv":"MMMM d, y G 'at' HH:mm v","GyMMMMddd, Hmv":"MMMM ddd, y G 'at' HH:mm v","GyMMMMEd, Hmv":"E, MMMM d, y G 'at' HH:mm v","GyMMMMEddd, Hmv":"E, MMMM ddd, y G 'at' HH:mm v","M, Hmv":"L, HH:mm v","Md, Hmv":"M/d, HH:mm v","MEd, Hmv":"E, M/d, HH:mm v","MMM, Hmv":"LLL, HH:mm v","MMMd, Hmv":"MMM d, HH:mm v","MMMddd, Hmv":"MMM ddd, HH:mm v","MMMEd, Hmv":"E, MMM d, HH:mm v","MMMEddd, Hmv":"E, MMM ddd, HH:mm v","MMMMd, Hmv":"MMMM d 'at' HH:mm v","MMMMddd, Hmv":"MMMM ddd 'at' HH:mm v","MMMMEd, Hmv":"E, MMMM d 'at' HH:mm v","MMMMEddd, Hmv":"E, MMMM ddd 'at' HH:mm v","y, Hmv":"y, HH:mm v","yM, Hmv":"M/y, HH:mm v","yMd, Hmv":"M/d/y, HH:mm v","yMEd, Hmv":"E, M/d/y, HH:mm v","yMMM, Hmv":"MMM y, HH:mm v","yMMMd, Hmv":"MMM d, y, HH:mm v","yMMMddd, Hmv":"MMM ddd, y, HH:mm v","yMMMEd, Hmv":"E, MMM d, y, HH:mm v","yMMMEddd, Hmv":"E, MMM ddd, y, HH:mm v","yMMMM, Hmv":"MMMM y 'at' HH:mm v","yMMMMd, Hmv":"MMMM d, y 'at' HH:mm v","yMMMMddd, Hmv":"MMMM ddd, y 'at' HH:mm v","yMMMMEd, Hmv":"E, MMMM d, y 'at' HH:mm v","yMMMMEddd, Hmv":"E, MMMM ddd, y 'at' HH:mm v","yy, Hmv":"\u2019yy, HH:mm v","yyMMM, Hmv":"MMM \u2019yy, HH:mm v","yyMMMd, Hmv":"MMM d, \u2019yy, HH:mm v","EEEE, MMMM d, y, Hmv":"EEEE, MMMM d, y 'at' HH:mm v","MMMM d, y, Hmv":"MMMM d, y 'at' HH:mm v","MMM d, y, Hmv":"MMM d, y, HH:mm v","M/d/yy, Hmv":"M/d/yy, HH:mm v","d, hv":"d, h\u202Fa v","E, hv":"ccc, h\u202Fa v","Ed, hv":"d E, h\u202Fa v","Gy, hv":"y G, h\u202Fa v","GyM, hv":"M/y G, h\u202Fa v","GyMd, hv":"M/d/y G, h\u202Fa v","GyMEd, hv":"E, M/d/y G, h\u202Fa v","GyMMM, hv":"MMM y G, h\u202Fa v","GyMMMd, hv":"MMM d, y G, h\u202Fa v","GyMMMddd, hv":"MMM ddd, y G, h\u202Fa v","GyMMMEd, hv":"E, MMM d, y G, h\u202Fa v","GyMMMEddd, hv":"E, MMM ddd, y G, h\u202Fa v","GyMMMM, hv":"MMMM y G 'at' h\u202Fa v","GyMMMMd, hv":"MMMM d, y G 'at' h\u202Fa v","GyMMMMddd, hv":"MMMM ddd, y G 'at' h\u202Fa v","GyMMMMEd, hv":"E, MMMM d, y G 'at' h\u202Fa v","GyMMMMEddd, hv":"E, MMMM ddd, y G 'at' h\u202Fa v","M, hv":"L, h\u202Fa v","Md, hv":"M/d, h\u202Fa v","MEd, hv":"E, M/d, h\u202Fa v","MMM, hv":"LLL, h\u202Fa v","MMMd, hv":"MMM d, h\u202Fa v","MMMddd, hv":"MMM ddd, h\u202Fa v","MMMEd, hv":"E, MMM d, h\u202Fa v","MMMEddd, hv":"E, MMM ddd, h\u202Fa v","MMMMd, hv":"MMMM d 'at' h\u202Fa v","MMMMddd, hv":"MMMM ddd 'at' h\u202Fa v","MMMMEd, hv":"E, MMMM d 'at' h\u202Fa v","MMMMEddd, hv":"E, MMMM ddd 'at' h\u202Fa v","y, hv":"y, h\u202Fa v","yM, hv":"M/y, h\u202Fa v","yMd, hv":"M/d/y, h\u202Fa v","yMEd, hv":"E, M/d/y, h\u202Fa v","yMMM, hv":"MMM y, h\u202Fa v","yMMMd, hv":"MMM d, y, h\u202Fa v","yMMMddd, hv":"MMM ddd, y, h\u202Fa v","yMMMEd, hv":"E, MMM d, y, h\u202Fa v","yMMMEddd, hv":"E, MMM ddd, y, h\u202Fa v","yMMMM, hv":"MMMM y 'at' h\u202Fa v","yMMMMd, hv":"MMMM d, y 'at' h\u202Fa v","yMMMMddd, hv":"MMMM ddd, y 'at' h\u202Fa v","yMMMMEd, hv":"E, MMMM d, y 'at' h\u202Fa v","yMMMMEddd, hv":"E, MMMM ddd, y 'at' h\u202Fa v","yy, hv":"\u2019yy, h\u202Fa v","yyMMM, hv":"MMM \u2019yy, h\u202Fa v","yyMMMd, hv":"MMM d, \u2019yy, h\u202Fa v","EEEE, MMMM d, y, hv":"EEEE, MMMM d, y 'at' h\u202Fa v","MMMM d, y, hv":"MMMM d, y 'at' h\u202Fa v","MMM d, y, hv":"MMM d, y, h\u202Fa v","M/d/yy, hv":"M/d/yy, h\u202Fa v","d, Hv":"d, HH v","E, Hv":"ccc, HH v","Ed, Hv":"d E, HH v","Gy, Hv":"y G, HH v","GyM, Hv":"M/y G, HH v","GyMd, Hv":"M/d/y G, HH v","GyMEd, Hv":"E, M/d/y G, HH v","GyMMM, Hv":"MMM y G, HH v","GyMMMd, Hv":"MMM d, y G, HH v","GyMMMddd, Hv":"MMM ddd, y G, HH v","GyMMMEd, Hv":"E, MMM d, y G, HH v","GyMMMEddd, Hv":"E, MMM ddd, y G, HH v","GyMMMM, Hv":"MMMM y G 'at' HH v","GyMMMMd, Hv":"MMMM d, y G 'at' HH v","GyMMMMddd, Hv":"MMMM ddd, y G 'at' HH v","GyMMMMEd, Hv":"E, MMMM d, y G 'at' HH v","GyMMMMEddd, Hv":"E, MMMM ddd, y G 'at' HH v","M, Hv":"L, HH v","Md, Hv":"M/d, HH v","MEd, Hv":"E, M/d, HH v","MMM, Hv":"LLL, HH v","MMMd, Hv":"MMM d, HH v","MMMddd, Hv":"MMM ddd, HH v","MMMEd, Hv":"E, MMM d, HH v","MMMEddd, Hv":"E, MMM ddd, HH v","MMMMd, Hv":"MMMM d 'at' HH v","MMMMddd, Hv":"MMMM ddd 'at' HH v","MMMMEd, Hv":"E, MMMM d 'at' HH v","MMMMEddd, Hv":"E, MMMM ddd 'at' HH v","y, Hv":"y, HH v","yM, Hv":"M/y, HH v","yMd, Hv":"M/d/y, HH v","yMEd, Hv":"E, M/d/y, HH v","yMMM, Hv":"MMM y, HH v","yMMMd, Hv":"MMM d, y, HH v","yMMMddd, Hv":"MMM ddd, y, HH v","yMMMEd, Hv":"E, MMM d, y, HH v","yMMMEddd, Hv":"E, MMM ddd, y, HH v","yMMMM, Hv":"MMMM y 'at' HH v","yMMMMd, Hv":"MMMM d, y 'at' HH v","yMMMMddd, Hv":"MMMM ddd, y 'at' HH v","yMMMMEd, Hv":"E, MMMM d, y 'at' HH v","yMMMMEddd, Hv":"E, MMMM ddd, y 'at' HH v","yy, Hv":"\u2019yy, HH v","yyMMM, Hv":"MMM \u2019yy, HH v","yyMMMd, Hv":"MMM d, \u2019yy, HH v","EEEE, MMMM d, y, Hv":"EEEE, MMMM d, y 'at' HH v","MMMM d, y, Hv":"MMMM d, y 'at' HH v","MMM d, y, Hv":"MMM d, y, HH v","M/d/yy, Hv":"M/d/yy, HH v","d, ms":"d, mm:ss","E, ms":"ccc, mm:ss","Ed, ms":"d E, mm:ss","Gy, ms":"y G, mm:ss","GyM, ms":"M/y G, mm:ss","GyMd, ms":"M/d/y G, mm:ss","GyMEd, ms":"E, M/d/y G, mm:ss","GyMMM, ms":"MMM y G, mm:ss","GyMMMd, ms":"MMM d, y G, mm:ss","GyMMMddd, ms":"MMM ddd, y G, mm:ss","GyMMMEd, ms":"E, MMM d, y G, mm:ss","GyMMMEddd, ms":"E, MMM ddd, y G, mm:ss","GyMMMM, ms":"MMMM y G 'at' mm:ss","GyMMMMd, ms":"MMMM d, y G 'at' mm:ss","GyMMMMddd, ms":"MMMM ddd, y G 'at' mm:ss","GyMMMMEd, ms":"E, MMMM d, y G 'at' mm:ss","GyMMMMEddd, ms":"E, MMMM ddd, y G 'at' mm:ss","M, ms":"L, mm:ss","Md, ms":"M/d, mm:ss","MEd, ms":"E, M/d, mm:ss","MMM, ms":"LLL, mm:ss","MMMd, ms":"MMM d, mm:ss","MMMddd, ms":"MMM ddd, mm:ss","MMMEd, ms":"E, MMM d, mm:ss","MMMEddd, ms":"E, MMM ddd, mm:ss","MMMMd, ms":"MMMM d 'at' mm:ss","MMMMddd, ms":"MMMM ddd 'at' mm:ss","MMMMEd, ms":"E, MMMM d 'at' mm:ss","MMMMEddd, ms":"E, MMMM ddd 'at' mm:ss","y, ms":"y, mm:ss","yM, ms":"M/y, mm:ss","yMd, ms":"M/d/y, mm:ss","yMEd, ms":"E, M/d/y, mm:ss","yMMM, ms":"MMM y, mm:ss","yMMMd, ms":"MMM d, y, mm:ss","yMMMddd, ms":"MMM ddd, y, mm:ss","yMMMEd, ms":"E, MMM d, y, mm:ss","yMMMEddd, ms":"E, MMM ddd, y, mm:ss","yMMMM, ms":"MMMM y 'at' mm:ss","yMMMMd, ms":"MMMM d, y 'at' mm:ss","yMMMMddd, ms":"MMMM ddd, y 'at' mm:ss","yMMMMEd, ms":"E, MMMM d, y 'at' mm:ss","yMMMMEddd, ms":"E, MMMM ddd, y 'at' mm:ss","yy, ms":"\u2019yy, mm:ss","yyMMM, ms":"MMM \u2019yy, mm:ss","yyMMMd, ms":"MMM d, \u2019yy, mm:ss","EEEE, MMMM d, y, ms":"EEEE, MMMM d, y 'at' mm:ss","MMMM d, y, ms":"MMMM d, y 'at' mm:ss","MMM d, y, ms":"MMM d, y, mm:ss","M/d/yy, ms":"M/d/yy, mm:ss","d, hmmz":"d, h:mm\u202Fa z","E, hmmz":"ccc, h:mm\u202Fa z","Ed, hmmz":"d E, h:mm\u202Fa z","Gy, hmmz":"y G, h:mm\u202Fa z","GyM, hmmz":"M/y G, h:mm\u202Fa z","GyMd, hmmz":"M/d/y G, h:mm\u202Fa z","GyMEd, hmmz":"E, M/d/y G, h:mm\u202Fa z","GyMMM, hmmz":"MMM y G, h:mm\u202Fa z","GyMMMd, hmmz":"MMM d, y G, h:mm\u202Fa z","GyMMMddd, hmmz":"MMM ddd, y G, h:mm\u202Fa z","GyMMMEd, hmmz":"E, MMM d, y G, h:mm\u202Fa z","GyMMMEddd, hmmz":"E, MMM ddd, y G, h:mm\u202Fa z","GyMMMM, hmmz":"MMMM y G 'at' h:mm\u202Fa z","GyMMMMd, hmmz":"MMMM d, y G 'at' h:mm\u202Fa z","GyMMMMddd, hmmz":"MMMM ddd, y G 'at' h:mm\u202Fa z","GyMMMMEd, hmmz":"E, MMMM d, y G 'at' h:mm\u202Fa z","GyMMMMEddd, hmmz":"E, MMMM ddd, y G 'at' h:mm\u202Fa z","M, hmmz":"L, h:mm\u202Fa z","Md, hmmz":"M/d, h:mm\u202Fa z","MEd, hmmz":"E, M/d, h:mm\u202Fa z","MMM, hmmz":"LLL, h:mm\u202Fa z","MMMd, hmmz":"MMM d, h:mm\u202Fa z","MMMddd, hmmz":"MMM ddd, h:mm\u202Fa z","MMMEd, hmmz":"E, MMM d, h:mm\u202Fa z","MMMEddd, hmmz":"E, MMM ddd, h:mm\u202Fa z","MMMMd, hmmz":"MMMM d 'at' h:mm\u202Fa z","MMMMddd, hmmz":"MMMM ddd 'at' h:mm\u202Fa z","MMMMEd, hmmz":"E, MMMM d 'at' h:mm\u202Fa z","MMMMEddd, hmmz":"E, MMMM ddd 'at' h:mm\u202Fa z","y, hmmz":"y, h:mm\u202Fa z","yM, hmmz":"M/y, h:mm\u202Fa z","yMd, hmmz":"M/d/y, h:mm\u202Fa z","yMEd, hmmz":"E, M/d/y, h:mm\u202Fa z","yMMM, hmmz":"MMM y, h:mm\u202Fa z","yMMMd, hmmz":"MMM d, y, h:mm\u202Fa z","yMMMddd, hmmz":"MMM ddd, y, h:mm\u202Fa z","yMMMEd, hmmz":"E, MMM d, y, h:mm\u202Fa z","yMMMEddd, hmmz":"E, MMM ddd, y, h:mm\u202Fa z","yMMMM, hmmz":"MMMM y 'at' h:mm\u202Fa z","yMMMMd, hmmz":"MMMM d, y 'at' h:mm\u202Fa z","yMMMMddd, hmmz":"MMMM ddd, y 'at' h:mm\u202Fa z","yMMMMEd, hmmz":"E, MMMM d, y 'at' h:mm\u202Fa z","yMMMMEddd, hmmz":"E, MMMM ddd, y 'at' h:mm\u202Fa z","yy, hmmz":"\u2019yy, h:mm\u202Fa z","yyMMM, hmmz":"MMM \u2019yy, h:mm\u202Fa z","yyMMMd, hmmz":"MMM d, \u2019yy, h:mm\u202Fa z","EEEE, MMMM d, y, hmmz":"EEEE, MMMM d, y 'at' h:mm\u202Fa z","MMMM d, y, hmmz":"MMMM d, y 'at' h:mm\u202Fa z","MMM d, y, hmmz":"MMM d, y, h:mm\u202Fa z","M/d/yy, hmmz":"M/d/yy, h:mm\u202Fa z","d, hmmzzzz":"d, h:mm\u202Fa zzzz","E, hmmzzzz":"ccc, h:mm\u202Fa zzzz","Ed, hmmzzzz":"d E, h:mm\u202Fa zzzz","Gy, hmmzzzz":"y G, h:mm\u202Fa zzzz","GyM, hmmzzzz":"M/y G, h:mm\u202Fa zzzz","GyMd, hmmzzzz":"M/d/y G, h:mm\u202Fa zzzz","GyMEd, hmmzzzz":"E, M/d/y G, h:mm\u202Fa zzzz","GyMMM, hmmzzzz":"MMM y G, h:mm\u202Fa zzzz","GyMMMd, hmmzzzz":"MMM d, y G, h:mm\u202Fa zzzz","GyMMMddd, hmmzzzz":"MMM ddd, y G, h:mm\u202Fa zzzz","GyMMMEd, hmmzzzz":"E, MMM d, y G, h:mm\u202Fa zzzz","GyMMMEddd, hmmzzzz":"E, MMM ddd, y G, h:mm\u202Fa zzzz","GyMMMM, hmmzzzz":"MMMM y G 'at' h:mm\u202Fa zzzz","GyMMMMd, hmmzzzz":"MMMM d, y G 'at' h:mm\u202Fa zzzz","GyMMMMddd, hmmzzzz":"MMMM ddd, y G 'at' h:mm\u202Fa zzzz","GyMMMMEd, hmmzzzz":"E, MMMM d, y G 'at' h:mm\u202Fa zzzz","GyMMMMEddd, hmmzzzz":"E, MMMM ddd, y G 'at' h:mm\u202Fa zzzz","M, hmmzzzz":"L, h:mm\u202Fa zzzz","Md, hmmzzzz":"M/d, h:mm\u202Fa zzzz","MEd, hmmzzzz":"E, M/d, h:mm\u202Fa zzzz","MMM, hmmzzzz":"LLL, h:mm\u202Fa zzzz","MMMd, hmmzzzz":"MMM d, h:mm\u202Fa zzzz","MMMddd, hmmzzzz":"MMM ddd, h:mm\u202Fa zzzz","MMMEd, hmmzzzz":"E, MMM d, h:mm\u202Fa zzzz","MMMEddd, hmmzzzz":"E, MMM ddd, h:mm\u202Fa zzzz","MMMMd, hmmzzzz":"MMMM d 'at' h:mm\u202Fa zzzz","MMMMddd, hmmzzzz":"MMMM ddd 'at' h:mm\u202Fa zzzz","MMMMEd, hmmzzzz":"E, MMMM d 'at' h:mm\u202Fa zzzz","MMMMEddd, hmmzzzz":"E, MMMM ddd 'at' h:mm\u202Fa zzzz","y, hmmzzzz":"y, h:mm\u202Fa zzzz","yM, hmmzzzz":"M/y, h:mm\u202Fa zzzz","yMd, hmmzzzz":"M/d/y, h:mm\u202Fa zzzz","yMEd, hmmzzzz":"E, M/d/y, h:mm\u202Fa zzzz","yMMM, hmmzzzz":"MMM y, h:mm\u202Fa zzzz","yMMMd, hmmzzzz":"MMM d, y, h:mm\u202Fa zzzz","yMMMddd, hmmzzzz":"MMM ddd, y, h:mm\u202Fa zzzz","yMMMEd, hmmzzzz":"E, MMM d, y, h:mm\u202Fa zzzz","yMMMEddd, hmmzzzz":"E, MMM ddd, y, h:mm\u202Fa zzzz","yMMMM, hmmzzzz":"MMMM y 'at' h:mm\u202Fa zzzz","yMMMMd, hmmzzzz":"MMMM d, y 'at' h:mm\u202Fa zzzz","yMMMMddd, hmmzzzz":"MMMM ddd, y 'at' h:mm\u202Fa zzzz","yMMMMEd, hmmzzzz":"E, MMMM d, y 'at' h:mm\u202Fa zzzz","yMMMMEddd, hmmzzzz":"E, MMMM ddd, y 'at' h:mm\u202Fa zzzz","yy, hmmzzzz":"\u2019yy, h:mm\u202Fa zzzz","yyMMM, hmmzzzz":"MMM \u2019yy, h:mm\u202Fa zzzz","yyMMMd, hmmzzzz":"MMM d, \u2019yy, h:mm\u202Fa zzzz","EEEE, MMMM d, y, hmmzzzz":"EEEE, MMMM d, y 'at' h:mm\u202Fa zzzz","MMMM d, y, hmmzzzz":"MMMM d, y 'at' h:mm\u202Fa zzzz","MMM d, y, hmmzzzz":"MMM d, y, h:mm\u202Fa zzzz","M/d/yy, hmmzzzz":"M/d/yy, h:mm\u202Fa zzzz","d, hmmv":"d, h:mm\u202Fa v","E, hmmv":"ccc, h:mm\u202Fa v","Ed, hmmv":"d E, h:mm\u202Fa v","Gy, hmmv":"y G, h:mm\u202Fa v","GyM, hmmv":"M/y G, h:mm\u202Fa v","GyMd, hmmv":"M/d/y G, h:mm\u202Fa v","GyMEd, hmmv":"E, M/d/y G, h:mm\u202Fa v","GyMMM, hmmv":"MMM y G, h:mm\u202Fa v","GyMMMd, hmmv":"MMM d, y G, h:mm\u202Fa v","GyMMMddd, hmmv":"MMM ddd, y G, h:mm\u202Fa v","GyMMMEd, hmmv":"E, MMM d, y G, h:mm\u202Fa v","GyMMMEddd, hmmv":"E, MMM ddd, y G, h:mm\u202Fa v","GyMMMM, hmmv":"MMMM y G 'at' h:mm\u202Fa v","GyMMMMd, hmmv":"MMMM d, y G 'at' h:mm\u202Fa v","GyMMMMddd, hmmv":"MMMM ddd, y G 'at' h:mm\u202Fa v","GyMMMMEd, hmmv":"E, MMMM d, y G 'at' h:mm\u202Fa v","GyMMMMEddd, hmmv":"E, MMMM ddd, y G 'at' h:mm\u202Fa v","M, hmmv":"L, h:mm\u202Fa v","Md, hmmv":"M/d, h:mm\u202Fa v","MEd, hmmv":"E, M/d, h:mm\u202Fa v","MMM, hmmv":"LLL, h:mm\u202Fa v","MMMd, hmmv":"MMM d, h:mm\u202Fa v","MMMddd, hmmv":"MMM ddd, h:mm\u202Fa v","MMMEd, hmmv":"E, MMM d, h:mm\u202Fa v","MMMEddd, hmmv":"E, MMM ddd, h:mm\u202Fa v","MMMMd, hmmv":"MMMM d 'at' h:mm\u202Fa v","MMMMddd, hmmv":"MMMM ddd 'at' h:mm\u202Fa v","MMMMEd, hmmv":"E, MMMM d 'at' h:mm\u202Fa v","MMMMEddd, hmmv":"E, MMMM ddd 'at' h:mm\u202Fa v","y, hmmv":"y, h:mm\u202Fa v","yM, hmmv":"M/y, h:mm\u202Fa v","yMd, hmmv":"M/d/y, h:mm\u202Fa v","yMEd, hmmv":"E, M/d/y, h:mm\u202Fa v","yMMM, hmmv":"MMM y, h:mm\u202Fa v","yMMMd, hmmv":"MMM d, y, h:mm\u202Fa v","yMMMddd, hmmv":"MMM ddd, y, h:mm\u202Fa v","yMMMEd, hmmv":"E, MMM d, y, h:mm\u202Fa v","yMMMEddd, hmmv":"E, MMM ddd, y, h:mm\u202Fa v","yMMMM, hmmv":"MMMM y 'at' h:mm\u202Fa v","yMMMMd, hmmv":"MMMM d, y 'at' h:mm\u202Fa v","yMMMMddd, hmmv":"MMMM ddd, y 'at' h:mm\u202Fa v","yMMMMEd, hmmv":"E, MMMM d, y 'at' h:mm\u202Fa v","yMMMMEddd, hmmv":"E, MMMM ddd, y 'at' h:mm\u202Fa v","yy, hmmv":"\u2019yy, h:mm\u202Fa v","yyMMM, hmmv":"MMM \u2019yy, h:mm\u202Fa v","yyMMMd, hmmv":"MMM d, \u2019yy, h:mm\u202Fa v","EEEE, MMMM d, y, hmmv":"EEEE, MMMM d, y 'at' h:mm\u202Fa v","MMMM d, y, hmmv":"MMMM d, y 'at' h:mm\u202Fa v","MMM d, y, hmmv":"MMM d, y, h:mm\u202Fa v","M/d/yy, hmmv":"M/d/yy, h:mm\u202Fa v","d, hmmvvvv":"d, h:mm\u202Fa vvvv","E, hmmvvvv":"ccc, h:mm\u202Fa vvvv","Ed, hmmvvvv":"d E, h:mm\u202Fa vvvv","Gy, hmmvvvv":"y G, h:mm\u202Fa vvvv","GyM, hmmvvvv":"M/y G, h:mm\u202Fa vvvv","GyMd, hmmvvvv":"M/d/y G, h:mm\u202Fa vvvv","GyMEd, hmmvvvv":"E, M/d/y G, h:mm\u202Fa vvvv","GyMMM, hmmvvvv":"MMM y G, h:mm\u202Fa vvvv","GyMMMd, hmmvvvv":"MMM d, y G, h:mm\u202Fa vvvv","GyMMMddd, hmmvvvv":"MMM ddd, y G, h:mm\u202Fa vvvv","GyMMMEd, hmmvvvv":"E, MMM d, y G, h:mm\u202Fa vvvv","GyMMMEddd, hmmvvvv":"E, MMM ddd, y G, h:mm\u202Fa vvvv","GyMMMM, hmmvvvv":"MMMM y G 'at' h:mm\u202Fa vvvv","GyMMMMd, hmmvvvv":"MMMM d, y G 'at' h:mm\u202Fa vvvv","GyMMMMddd, hmmvvvv":"MMMM ddd, y G 'at' h:mm\u202Fa vvvv","GyMMMMEd, hmmvvvv":"E, MMMM d, y G 'at' h:mm\u202Fa vvvv","GyMMMMEddd, hmmvvvv":"E, MMMM ddd, y G 'at' h:mm\u202Fa vvvv","M, hmmvvvv":"L, h:mm\u202Fa vvvv","Md, hmmvvvv":"M/d, h:mm\u202Fa vvvv","MEd, hmmvvvv":"E, M/d, h:mm\u202Fa vvvv","MMM, hmmvvvv":"LLL, h:mm\u202Fa vvvv","MMMd, hmmvvvv":"MMM d, h:mm\u202Fa vvvv","MMMddd, hmmvvvv":"MMM ddd, h:mm\u202Fa vvvv","MMMEd, hmmvvvv":"E, MMM d, h:mm\u202Fa vvvv","MMMEddd, hmmvvvv":"E, MMM ddd, h:mm\u202Fa vvvv","MMMMd, hmmvvvv":"MMMM d 'at' h:mm\u202Fa vvvv","MMMMddd, hmmvvvv":"MMMM ddd 'at' h:mm\u202Fa vvvv","MMMMEd, hmmvvvv":"E, MMMM d 'at' h:mm\u202Fa vvvv","MMMMEddd, hmmvvvv":"E, MMMM ddd 'at' h:mm\u202Fa vvvv","y, hmmvvvv":"y, h:mm\u202Fa vvvv","yM, hmmvvvv":"M/y, h:mm\u202Fa vvvv","yMd, hmmvvvv":"M/d/y, h:mm\u202Fa vvvv","yMEd, hmmvvvv":"E, M/d/y, h:mm\u202Fa vvvv","yMMM, hmmvvvv":"MMM y, h:mm\u202Fa vvvv","yMMMd, hmmvvvv":"MMM d, y, h:mm\u202Fa vvvv","yMMMddd, hmmvvvv":"MMM ddd, y, h:mm\u202Fa vvvv","yMMMEd, hmmvvvv":"E, MMM d, y, h:mm\u202Fa vvvv","yMMMEddd, hmmvvvv":"E, MMM ddd, y, h:mm\u202Fa vvvv","yMMMM, hmmvvvv":"MMMM y 'at' h:mm\u202Fa vvvv","yMMMMd, hmmvvvv":"MMMM d, y 'at' h:mm\u202Fa vvvv","yMMMMddd, hmmvvvv":"MMMM ddd, y 'at' h:mm\u202Fa vvvv","yMMMMEd, hmmvvvv":"E, MMMM d, y 'at' h:mm\u202Fa vvvv","yMMMMEddd, hmmvvvv":"E, MMMM ddd, y 'at' h:mm\u202Fa vvvv","yy, hmmvvvv":"\u2019yy, h:mm\u202Fa vvvv","yyMMM, hmmvvvv":"MMM \u2019yy, h:mm\u202Fa vvvv","yyMMMd, hmmvvvv":"MMM d, \u2019yy, h:mm\u202Fa vvvv","EEEE, MMMM d, y, hmmvvvv":"EEEE, MMMM d, y 'at' h:mm\u202Fa vvvv","MMMM d, y, hmmvvvv":"MMMM d, y 'at' h:mm\u202Fa vvvv","MMM d, y, hmmvvvv":"MMM d, y, h:mm\u202Fa vvvv","M/d/yy, hmmvvvv":"M/d/yy, h:mm\u202Fa vvvv","d, hmmO":"d, h:mm\u202Fa O","E, hmmO":"ccc, h:mm\u202Fa O","Ed, hmmO":"d E, h:mm\u202Fa O","Gy, hmmO":"y G, h:mm\u202Fa O","GyM, hmmO":"M/y G, h:mm\u202Fa O","GyMd, hmmO":"M/d/y G, h:mm\u202Fa O","GyMEd, hmmO":"E, M/d/y G, h:mm\u202Fa O","GyMMM, hmmO":"MMM y G, h:mm\u202Fa O","GyMMMd, hmmO":"MMM d, y G, h:mm\u202Fa O","GyMMMddd, hmmO":"MMM ddd, y G, h:mm\u202Fa O","GyMMMEd, hmmO":"E, MMM d, y G, h:mm\u202Fa O","GyMMMEddd, hmmO":"E, MMM ddd, y G, h:mm\u202Fa O","GyMMMM, hmmO":"MMMM y G 'at' h:mm\u202Fa O","GyMMMMd, hmmO":"MMMM d, y G 'at' h:mm\u202Fa O","GyMMMMddd, hmmO":"MMMM ddd, y G 'at' h:mm\u202Fa O","GyMMMMEd, hmmO":"E, MMMM d, y G 'at' h:mm\u202Fa O","GyMMMMEddd, hmmO":"E, MMMM ddd, y G 'at' h:mm\u202Fa O","M, hmmO":"L, h:mm\u202Fa O","Md, hmmO":"M/d, h:mm\u202Fa O","MEd, hmmO":"E, M/d, h:mm\u202Fa O","MMM, hmmO":"LLL, h:mm\u202Fa O","MMMd, hmmO":"MMM d, h:mm\u202Fa O","MMMddd, hmmO":"MMM ddd, h:mm\u202Fa O","MMMEd, hmmO":"E, MMM d, h:mm\u202Fa O","MMMEddd, hmmO":"E, MMM ddd, h:mm\u202Fa O","MMMMd, hmmO":"MMMM d 'at' h:mm\u202Fa O","MMMMddd, hmmO":"MMMM ddd 'at' h:mm\u202Fa O","MMMMEd, hmmO":"E, MMMM d 'at' h:mm\u202Fa O","MMMMEddd, hmmO":"E, MMMM ddd 'at' h:mm\u202Fa O","y, hmmO":"y, h:mm\u202Fa O","yM, hmmO":"M/y, h:mm\u202Fa O","yMd, hmmO":"M/d/y, h:mm\u202Fa O","yMEd, hmmO":"E, M/d/y, h:mm\u202Fa O","yMMM, hmmO":"MMM y, h:mm\u202Fa O","yMMMd, hmmO":"MMM d, y, h:mm\u202Fa O","yMMMddd, hmmO":"MMM ddd, y, h:mm\u202Fa O","yMMMEd, hmmO":"E, MMM d, y, h:mm\u202Fa O","yMMMEddd, hmmO":"E, MMM ddd, y, h:mm\u202Fa O","yMMMM, hmmO":"MMMM y 'at' h:mm\u202Fa O","yMMMMd, hmmO":"MMMM d, y 'at' h:mm\u202Fa O","yMMMMddd, hmmO":"MMMM ddd, y 'at' h:mm\u202Fa O","yMMMMEd, hmmO":"E, MMMM d, y 'at' h:mm\u202Fa O","yMMMMEddd, hmmO":"E, MMMM ddd, y 'at' h:mm\u202Fa O","yy, hmmO":"\u2019yy, h:mm\u202Fa O","yyMMM, hmmO":"MMM \u2019yy, h:mm\u202Fa O","yyMMMd, hmmO":"MMM d, \u2019yy, h:mm\u202Fa O","EEEE, MMMM d, y, hmmO":"EEEE, MMMM d, y 'at' h:mm\u202Fa O","MMMM d, y, hmmO":"MMMM d, y 'at' h:mm\u202Fa O","MMM d, y, hmmO":"MMM d, y, h:mm\u202Fa O","M/d/yy, hmmO":"M/d/yy, h:mm\u202Fa O","d, hmmOOOO":"d, h:mm\u202Fa OOOO","E, hmmOOOO":"ccc, h:mm\u202Fa OOOO","Ed, hmmOOOO":"d E, h:mm\u202Fa OOOO","Gy, hmmOOOO":"y G, h:mm\u202Fa OOOO","GyM, hmmOOOO":"M/y G, h:mm\u202Fa OOOO","GyMd, hmmOOOO":"M/d/y G, h:mm\u202Fa OOOO","GyMEd, hmmOOOO":"E, M/d/y G, h:mm\u202Fa OOOO","GyMMM, hmmOOOO":"MMM y G, h:mm\u202Fa OOOO","GyMMMd, hmmOOOO":"MMM d, y G, h:mm\u202Fa OOOO","GyMMMddd, hmmOOOO":"MMM ddd, y G, h:mm\u202Fa OOOO","GyMMMEd, hmmOOOO":"E, MMM d, y G, h:mm\u202Fa OOOO","GyMMMEddd, hmmOOOO":"E, MMM ddd, y G, h:mm\u202Fa OOOO","GyMMMM, hmmOOOO":"MMMM y G 'at' h:mm\u202Fa OOOO","GyMMMMd, hmmOOOO":"MMMM d, y G 'at' h:mm\u202Fa OOOO","GyMMMMddd, hmmOOOO":"MMMM ddd, y G 'at' h:mm\u202Fa OOOO","GyMMMMEd, hmmOOOO":"E, MMMM d, y G 'at' h:mm\u202Fa OOOO","GyMMMMEddd, hmmOOOO":"E, MMMM ddd, y G 'at' h:mm\u202Fa OOOO","M, hmmOOOO":"L, h:mm\u202Fa OOOO","Md, hmmOOOO":"M/d, h:mm\u202Fa OOOO","MEd, hmmOOOO":"E, M/d, h:mm\u202Fa OOOO","MMM, hmmOOOO":"LLL, h:mm\u202Fa OOOO","MMMd, hmmOOOO":"MMM d, h:mm\u202Fa OOOO","MMMddd, hmmOOOO":"MMM ddd, h:mm\u202Fa OOOO","MMMEd, hmmOOOO":"E, MMM d, h:mm\u202Fa OOOO","MMMEddd, hmmOOOO":"E, MMM ddd, h:mm\u202Fa OOOO","MMMMd, hmmOOOO":"MMMM d 'at' h:mm\u202Fa OOOO","MMMMddd, hmmOOOO":"MMMM ddd 'at' h:mm\u202Fa OOOO","MMMMEd, hmmOOOO":"E, MMMM d 'at' h:mm\u202Fa OOOO","MMMMEddd, hmmOOOO":"E, MMMM ddd 'at' h:mm\u202Fa OOOO","y, hmmOOOO":"y, h:mm\u202Fa OOOO","yM, hmmOOOO":"M/y, h:mm\u202Fa OOOO","yMd, hmmOOOO":"M/d/y, h:mm\u202Fa OOOO","yMEd, hmmOOOO":"E, M/d/y, h:mm\u202Fa OOOO","yMMM, hmmOOOO":"MMM y, h:mm\u202Fa OOOO","yMMMd, hmmOOOO":"MMM d, y, h:mm\u202Fa OOOO","yMMMddd, hmmOOOO":"MMM ddd, y, h:mm\u202Fa OOOO","yMMMEd, hmmOOOO":"E, MMM d, y, h:mm\u202Fa OOOO","yMMMEddd, hmmOOOO":"E, MMM ddd, y, h:mm\u202Fa OOOO","yMMMM, hmmOOOO":"MMMM y 'at' h:mm\u202Fa OOOO","yMMMMd, hmmOOOO":"MMMM d, y 'at' h:mm\u202Fa OOOO","yMMMMddd, hmmOOOO":"MMMM ddd, y 'at' h:mm\u202Fa OOOO","yMMMMEd, hmmOOOO":"E, MMMM d, y 'at' h:mm\u202Fa OOOO","yMMMMEddd, hmmOOOO":"E, MMMM ddd, y 'at' h:mm\u202Fa OOOO","yy, hmmOOOO":"\u2019yy, h:mm\u202Fa OOOO","yyMMM, hmmOOOO":"MMM \u2019yy, h:mm\u202Fa OOOO","yyMMMd, hmmOOOO":"MMM d, \u2019yy, h:mm\u202Fa OOOO","EEEE, MMMM d, y, hmmOOOO":"EEEE, MMMM d, y 'at' h:mm\u202Fa OOOO","MMMM d, y, hmmOOOO":"MMMM d, y 'at' h:mm\u202Fa OOOO","MMM d, y, hmmOOOO":"MMM d, y, h:mm\u202Fa OOOO","M/d/yy, hmmOOOO":"M/d/yy, h:mm\u202Fa OOOO","d, Hmmz":"d, HH:mm z","E, Hmmz":"ccc, HH:mm z","Ed, Hmmz":"d E, HH:mm z","Gy, Hmmz":"y G, HH:mm z","GyM, Hmmz":"M/y G, HH:mm z","GyMd, Hmmz":"M/d/y G, HH:mm z","GyMEd, Hmmz":"E, M/d/y G, HH:mm z","GyMMM, Hmmz":"MMM y G, HH:mm z","GyMMMd, Hmmz":"MMM d, y G, HH:mm z","GyMMMddd, Hmmz":"MMM ddd, y G, HH:mm z","GyMMMEd, Hmmz":"E, MMM d, y G, HH:mm z","GyMMMEddd, Hmmz":"E, MMM ddd, y G, HH:mm z","GyMMMM, Hmmz":"MMMM y G 'at' HH:mm z","GyMMMMd, Hmmz":"MMMM d, y G 'at' HH:mm z","GyMMMMddd, Hmmz":"MMMM ddd, y G 'at' HH:mm z","GyMMMMEd, Hmmz":"E, MMMM d, y G 'at' HH:mm z","GyMMMMEddd, Hmmz":"E, MMMM ddd, y G 'at' HH:mm z","M, Hmmz":"L, HH:mm z","Md, Hmmz":"M/d, HH:mm z","MEd, Hmmz":"E, M/d, HH:mm z","MMM, Hmmz":"LLL, HH:mm z","MMMd, Hmmz":"MMM d, HH:mm z","MMMddd, Hmmz":"MMM ddd, HH:mm z","MMMEd, Hmmz":"E, MMM d, HH:mm z","MMMEddd, Hmmz":"E, MMM ddd, HH:mm z","MMMMd, Hmmz":"MMMM d 'at' HH:mm z","MMMMddd, Hmmz":"MMMM ddd 'at' HH:mm z","MMMMEd, Hmmz":"E, MMMM d 'at' HH:mm z","MMMMEddd, Hmmz":"E, MMMM ddd 'at' HH:mm z","y, Hmmz":"y, HH:mm z","yM, Hmmz":"M/y, HH:mm z","yMd, Hmmz":"M/d/y, HH:mm z","yMEd, Hmmz":"E, M/d/y, HH:mm z","yMMM, Hmmz":"MMM y, HH:mm z","yMMMd, Hmmz":"MMM d, y, HH:mm z","yMMMddd, Hmmz":"MMM ddd, y, HH:mm z","yMMMEd, Hmmz":"E, MMM d, y, HH:mm z","yMMMEddd, Hmmz":"E, MMM ddd, y, HH:mm z","yMMMM, Hmmz":"MMMM y 'at' HH:mm z","yMMMMd, Hmmz":"MMMM d, y 'at' HH:mm z","yMMMMddd, Hmmz":"MMMM ddd, y 'at' HH:mm z","yMMMMEd, Hmmz":"E, MMMM d, y 'at' HH:mm z","yMMMMEddd, Hmmz":"E, MMMM ddd, y 'at' HH:mm z","yy, Hmmz":"\u2019yy, HH:mm z","yyMMM, Hmmz":"MMM \u2019yy, HH:mm z","yyMMMd, Hmmz":"MMM d, \u2019yy, HH:mm z","EEEE, MMMM d, y, Hmmz":"EEEE, MMMM d, y 'at' HH:mm z","MMMM d, y, Hmmz":"MMMM d, y 'at' HH:mm z","MMM d, y, Hmmz":"MMM d, y, HH:mm z","M/d/yy, Hmmz":"M/d/yy, HH:mm z","d, Hmmzzzz":"d, HH:mm zzzz","E, Hmmzzzz":"ccc, HH:mm zzzz","Ed, Hmmzzzz":"d E, HH:mm zzzz","Gy, Hmmzzzz":"y G, HH:mm zzzz","GyM, Hmmzzzz":"M/y G, HH:mm zzzz","GyMd, Hmmzzzz":"M/d/y G, HH:mm zzzz","GyMEd, Hmmzzzz":"E, M/d/y G, HH:mm zzzz","GyMMM, Hmmzzzz":"MMM y G, HH:mm zzzz","GyMMMd, Hmmzzzz":"MMM d, y G, HH:mm zzzz","GyMMMddd, Hmmzzzz":"MMM ddd, y G, HH:mm zzzz","GyMMMEd, Hmmzzzz":"E, MMM d, y G, HH:mm zzzz","GyMMMEddd, Hmmzzzz":"E, MMM ddd, y G, HH:mm zzzz","GyMMMM, Hmmzzzz":"MMMM y G 'at' HH:mm zzzz","GyMMMMd, Hmmzzzz":"MMMM d, y G 'at' HH:mm zzzz","GyMMMMddd, Hmmzzzz":"MMMM ddd, y G 'at' HH:mm zzzz","GyMMMMEd, Hmmzzzz":"E, MMMM d, y G 'at' HH:mm zzzz","GyMMMMEddd, Hmmzzzz":"E, MMMM ddd, y G 'at' HH:mm zzzz","M, Hmmzzzz":"L, HH:mm zzzz","Md, Hmmzzzz":"M/d, HH:mm zzzz","MEd, Hmmzzzz":"E, M/d, HH:mm zzzz","MMM, Hmmzzzz":"LLL, HH:mm zzzz","MMMd, Hmmzzzz":"MMM d, HH:mm zzzz","MMMddd, Hmmzzzz":"MMM ddd, HH:mm zzzz","MMMEd, Hmmzzzz":"E, MMM d, HH:mm zzzz","MMMEddd, Hmmzzzz":"E, MMM ddd, HH:mm zzzz","MMMMd, Hmmzzzz":"MMMM d 'at' HH:mm zzzz","MMMMddd, Hmmzzzz":"MMMM ddd 'at' HH:mm zzzz","MMMMEd, Hmmzzzz":"E, MMMM d 'at' HH:mm zzzz","MMMMEddd, Hmmzzzz":"E, MMMM ddd 'at' HH:mm zzzz","y, Hmmzzzz":"y, HH:mm zzzz","yM, Hmmzzzz":"M/y, HH:mm zzzz","yMd, Hmmzzzz":"M/d/y, HH:mm zzzz","yMEd, Hmmzzzz":"E, M/d/y, HH:mm zzzz","yMMM, Hmmzzzz":"MMM y, HH:mm zzzz","yMMMd, Hmmzzzz":"MMM d, y, HH:mm zzzz","yMMMddd, Hmmzzzz":"MMM ddd, y, HH:mm zzzz","yMMMEd, Hmmzzzz":"E, MMM d, y, HH:mm zzzz","yMMMEddd, Hmmzzzz":"E, MMM ddd, y, HH:mm zzzz","yMMMM, Hmmzzzz":"MMMM y 'at' HH:mm zzzz","yMMMMd, Hmmzzzz":"MMMM d, y 'at' HH:mm zzzz","yMMMMddd, Hmmzzzz":"MMMM ddd, y 'at' HH:mm zzzz","yMMMMEd, Hmmzzzz":"E, MMMM d, y 'at' HH:mm zzzz","yMMMMEddd, Hmmzzzz":"E, MMMM ddd, y 'at' HH:mm zzzz","yy, Hmmzzzz":"\u2019yy, HH:mm zzzz","yyMMM, Hmmzzzz":"MMM \u2019yy, HH:mm zzzz","yyMMMd, Hmmzzzz":"MMM d, \u2019yy, HH:mm zzzz","EEEE, MMMM d, y, Hmmzzzz":"EEEE, MMMM d, y 'at' HH:mm zzzz","MMMM d, y, Hmmzzzz":"MMMM d, y 'at' HH:mm zzzz","MMM d, y, Hmmzzzz":"MMM d, y, HH:mm zzzz","M/d/yy, Hmmzzzz":"M/d/yy, HH:mm zzzz","d, Hmmv":"d, HH:mm v","E, Hmmv":"ccc, HH:mm v","Ed, Hmmv":"d E, HH:mm v","Gy, Hmmv":"y G, HH:mm v","GyM, Hmmv":"M/y G, HH:mm v","GyMd, Hmmv":"M/d/y G, HH:mm v","GyMEd, Hmmv":"E, M/d/y G, HH:mm v","GyMMM, Hmmv":"MMM y G, HH:mm v","GyMMMd, Hmmv":"MMM d, y G, HH:mm v","GyMMMddd, Hmmv":"MMM ddd, y G, HH:mm v","GyMMMEd, Hmmv":"E, MMM d, y G, HH:mm v","GyMMMEddd, Hmmv":"E, MMM ddd, y G, HH:mm v","GyMMMM, Hmmv":"MMMM y G 'at' HH:mm v","GyMMMMd, Hmmv":"MMMM d, y G 'at' HH:mm v","GyMMMMddd, Hmmv":"MMMM ddd, y G 'at' HH:mm v","GyMMMMEd, Hmmv":"E, MMMM d, y G 'at' HH:mm v","GyMMMMEddd, Hmmv":"E, MMMM ddd, y G 'at' HH:mm v","M, Hmmv":"L, HH:mm v","Md, Hmmv":"M/d, HH:mm v","MEd, Hmmv":"E, M/d, HH:mm v","MMM, Hmmv":"LLL, HH:mm v","MMMd, Hmmv":"MMM d, HH:mm v","MMMddd, Hmmv":"MMM ddd, HH:mm v","MMMEd, Hmmv":"E, MMM d, HH:mm v","MMMEddd, Hmmv":"E, MMM ddd, HH:mm v","MMMMd, Hmmv":"MMMM d 'at' HH:mm v","MMMMddd, Hmmv":"MMMM ddd 'at' HH:mm v","MMMMEd, Hmmv":"E, MMMM d 'at' HH:mm v","MMMMEddd, Hmmv":"E, MMMM ddd 'at' HH:mm v","y, Hmmv":"y, HH:mm v","yM, Hmmv":"M/y, HH:mm v","yMd, Hmmv":"M/d/y, HH:mm v","yMEd, Hmmv":"E, M/d/y, HH:mm v","yMMM, Hmmv":"MMM y, HH:mm v","yMMMd, Hmmv":"MMM d, y, HH:mm v","yMMMddd, Hmmv":"MMM ddd, y, HH:mm v","yMMMEd, Hmmv":"E, MMM d, y, HH:mm v","yMMMEddd, Hmmv":"E, MMM ddd, y, HH:mm v","yMMMM, Hmmv":"MMMM y 'at' HH:mm v","yMMMMd, Hmmv":"MMMM d, y 'at' HH:mm v","yMMMMddd, Hmmv":"MMMM ddd, y 'at' HH:mm v","yMMMMEd, Hmmv":"E, MMMM d, y 'at' HH:mm v","yMMMMEddd, Hmmv":"E, MMMM ddd, y 'at' HH:mm v","yy, Hmmv":"\u2019yy, HH:mm v","yyMMM, Hmmv":"MMM \u2019yy, HH:mm v","yyMMMd, Hmmv":"MMM d, \u2019yy, HH:mm v","EEEE, MMMM d, y, Hmmv":"EEEE, MMMM d, y 'at' HH:mm v","MMMM d, y, Hmmv":"MMMM d, y 'at' HH:mm v","MMM d, y, Hmmv":"MMM d, y, HH:mm v","M/d/yy, Hmmv":"M/d/yy, HH:mm v","d, Hmmvvvv":"d, HH:mm vvvv","E, Hmmvvvv":"ccc, HH:mm vvvv","Ed, Hmmvvvv":"d E, HH:mm vvvv","Gy, Hmmvvvv":"y G, HH:mm vvvv","GyM, Hmmvvvv":"M/y G, HH:mm vvvv","GyMd, Hmmvvvv":"M/d/y G, HH:mm vvvv","GyMEd, Hmmvvvv":"E, M/d/y G, HH:mm vvvv","GyMMM, Hmmvvvv":"MMM y G, HH:mm vvvv","GyMMMd, Hmmvvvv":"MMM d, y G, HH:mm vvvv","GyMMMddd, Hmmvvvv":"MMM ddd, y G, HH:mm vvvv","GyMMMEd, Hmmvvvv":"E, MMM d, y G, HH:mm vvvv","GyMMMEddd, Hmmvvvv":"E, MMM ddd, y G, HH:mm vvvv","GyMMMM, Hmmvvvv":"MMMM y G 'at' HH:mm vvvv","GyMMMMd, Hmmvvvv":"MMMM d, y G 'at' HH:mm vvvv","GyMMMMddd, Hmmvvvv":"MMMM ddd, y G 'at' HH:mm vvvv","GyMMMMEd, Hmmvvvv":"E, MMMM d, y G 'at' HH:mm vvvv","GyMMMMEddd, Hmmvvvv":"E, MMMM ddd, y G 'at' HH:mm vvvv","M, Hmmvvvv":"L, HH:mm vvvv","Md, Hmmvvvv":"M/d, HH:mm vvvv","MEd, Hmmvvvv":"E, M/d, HH:mm vvvv","MMM, Hmmvvvv":"LLL, HH:mm vvvv","MMMd, Hmmvvvv":"MMM d, HH:mm vvvv","MMMddd, Hmmvvvv":"MMM ddd, HH:mm vvvv","MMMEd, Hmmvvvv":"E, MMM d, HH:mm vvvv","MMMEddd, Hmmvvvv":"E, MMM ddd, HH:mm vvvv","MMMMd, Hmmvvvv":"MMMM d 'at' HH:mm vvvv","MMMMddd, Hmmvvvv":"MMMM ddd 'at' HH:mm vvvv","MMMMEd, Hmmvvvv":"E, MMMM d 'at' HH:mm vvvv","MMMMEddd, Hmmvvvv":"E, MMMM ddd 'at' HH:mm vvvv","y, Hmmvvvv":"y, HH:mm vvvv","yM, Hmmvvvv":"M/y, HH:mm vvvv","yMd, Hmmvvvv":"M/d/y, HH:mm vvvv","yMEd, Hmmvvvv":"E, M/d/y, HH:mm vvvv","yMMM, Hmmvvvv":"MMM y, HH:mm vvvv","yMMMd, Hmmvvvv":"MMM d, y, HH:mm vvvv","yMMMddd, Hmmvvvv":"MMM ddd, y, HH:mm vvvv","yMMMEd, Hmmvvvv":"E, MMM d, y, HH:mm vvvv","yMMMEddd, Hmmvvvv":"E, MMM ddd, y, HH:mm vvvv","yMMMM, Hmmvvvv":"MMMM y 'at' HH:mm vvvv","yMMMMd, Hmmvvvv":"MMMM d, y 'at' HH:mm vvvv","yMMMMddd, Hmmvvvv":"MMMM ddd, y 'at' HH:mm vvvv","yMMMMEd, Hmmvvvv":"E, MMMM d, y 'at' HH:mm vvvv","yMMMMEddd, Hmmvvvv":"E, MMMM ddd, y 'at' HH:mm vvvv","yy, Hmmvvvv":"\u2019yy, HH:mm vvvv","yyMMM, Hmmvvvv":"MMM \u2019yy, HH:mm vvvv","yyMMMd, Hmmvvvv":"MMM d, \u2019yy, HH:mm vvvv","EEEE, MMMM d, y, Hmmvvvv":"EEEE, MMMM d, y 'at' HH:mm vvvv","MMMM d, y, Hmmvvvv":"MMMM d, y 'at' HH:mm vvvv","MMM d, y, Hmmvvvv":"MMM d, y, HH:mm vvvv","M/d/yy, Hmmvvvv":"M/d/yy, HH:mm vvvv","d, HmmO":"d, HH:mm O","E, HmmO":"ccc, HH:mm O","Ed, HmmO":"d E, HH:mm O","Gy, HmmO":"y G, HH:mm O","GyM, HmmO":"M/y G, HH:mm O","GyMd, HmmO":"M/d/y G, HH:mm O","GyMEd, HmmO":"E, M/d/y G, HH:mm O","GyMMM, HmmO":"MMM y G, HH:mm O","GyMMMd, HmmO":"MMM d, y G, HH:mm O","GyMMMddd, HmmO":"MMM ddd, y G, HH:mm O","GyMMMEd, HmmO":"E, MMM d, y G, HH:mm O","GyMMMEddd, HmmO":"E, MMM ddd, y G, HH:mm O","GyMMMM, HmmO":"MMMM y G 'at' HH:mm O","GyMMMMd, HmmO":"MMMM d, y G 'at' HH:mm O","GyMMMMddd, HmmO":"MMMM ddd, y G 'at' HH:mm O","GyMMMMEd, HmmO":"E, MMMM d, y G 'at' HH:mm O","GyMMMMEddd, HmmO":"E, MMMM ddd, y G 'at' HH:mm O","M, HmmO":"L, HH:mm O","Md, HmmO":"M/d, HH:mm O","MEd, HmmO":"E, M/d, HH:mm O","MMM, HmmO":"LLL, HH:mm O","MMMd, HmmO":"MMM d, HH:mm O","MMMddd, HmmO":"MMM ddd, HH:mm O","MMMEd, HmmO":"E, MMM d, HH:mm O","MMMEddd, HmmO":"E, MMM ddd, HH:mm O","MMMMd, HmmO":"MMMM d 'at' HH:mm O","MMMMddd, HmmO":"MMMM ddd 'at' HH:mm O","MMMMEd, HmmO":"E, MMMM d 'at' HH:mm O","MMMMEddd, HmmO":"E, MMMM ddd 'at' HH:mm O","y, HmmO":"y, HH:mm O","yM, HmmO":"M/y, HH:mm O","yMd, HmmO":"M/d/y, HH:mm O","yMEd, HmmO":"E, M/d/y, HH:mm O","yMMM, HmmO":"MMM y, HH:mm O","yMMMd, HmmO":"MMM d, y, HH:mm O","yMMMddd, HmmO":"MMM ddd, y, HH:mm O","yMMMEd, HmmO":"E, MMM d, y, HH:mm O","yMMMEddd, HmmO":"E, MMM ddd, y, HH:mm O","yMMMM, HmmO":"MMMM y 'at' HH:mm O","yMMMMd, HmmO":"MMMM d, y 'at' HH:mm O","yMMMMddd, HmmO":"MMMM ddd, y 'at' HH:mm O","yMMMMEd, HmmO":"E, MMMM d, y 'at' HH:mm O","yMMMMEddd, HmmO":"E, MMMM ddd, y 'at' HH:mm O","yy, HmmO":"\u2019yy, HH:mm O","yyMMM, HmmO":"MMM \u2019yy, HH:mm O","yyMMMd, HmmO":"MMM d, \u2019yy, HH:mm O","EEEE, MMMM d, y, HmmO":"EEEE, MMMM d, y 'at' HH:mm O","MMMM d, y, HmmO":"MMMM d, y 'at' HH:mm O","MMM d, y, HmmO":"MMM d, y, HH:mm O","M/d/yy, HmmO":"M/d/yy, HH:mm O","d, HmmOOOO":"d, HH:mm OOOO","E, HmmOOOO":"ccc, HH:mm OOOO","Ed, HmmOOOO":"d E, HH:mm OOOO","Gy, HmmOOOO":"y G, HH:mm OOOO","GyM, HmmOOOO":"M/y G, HH:mm OOOO","GyMd, HmmOOOO":"M/d/y G, HH:mm OOOO","GyMEd, HmmOOOO":"E, M/d/y G, HH:mm OOOO","GyMMM, HmmOOOO":"MMM y G, HH:mm OOOO","GyMMMd, HmmOOOO":"MMM d, y G, HH:mm OOOO","GyMMMddd, HmmOOOO":"MMM ddd, y G, HH:mm OOOO","GyMMMEd, HmmOOOO":"E, MMM d, y G, HH:mm OOOO","GyMMMEddd, HmmOOOO":"E, MMM ddd, y G, HH:mm OOOO","GyMMMM, HmmOOOO":"MMMM y G 'at' HH:mm OOOO","GyMMMMd, HmmOOOO":"MMMM d, y G 'at' HH:mm OOOO","GyMMMMddd, HmmOOOO":"MMMM ddd, y G 'at' HH:mm OOOO","GyMMMMEd, HmmOOOO":"E, MMMM d, y G 'at' HH:mm OOOO","GyMMMMEddd, HmmOOOO":"E, MMMM ddd, y G 'at' HH:mm OOOO","M, HmmOOOO":"L, HH:mm OOOO","Md, HmmOOOO":"M/d, HH:mm OOOO","MEd, HmmOOOO":"E, M/d, HH:mm OOOO","MMM, HmmOOOO":"LLL, HH:mm OOOO","MMMd, HmmOOOO":"MMM d, HH:mm OOOO","MMMddd, HmmOOOO":"MMM ddd, HH:mm OOOO","MMMEd, HmmOOOO":"E, MMM d, HH:mm OOOO","MMMEddd, HmmOOOO":"E, MMM ddd, HH:mm OOOO","MMMMd, HmmOOOO":"MMMM d 'at' HH:mm OOOO","MMMMddd, HmmOOOO":"MMMM ddd 'at' HH:mm OOOO","MMMMEd, HmmOOOO":"E, MMMM d 'at' HH:mm OOOO","MMMMEddd, HmmOOOO":"E, MMMM ddd 'at' HH:mm OOOO","y, HmmOOOO":"y, HH:mm OOOO","yM, HmmOOOO":"M/y, HH:mm OOOO","yMd, HmmOOOO":"M/d/y, HH:mm OOOO","yMEd, HmmOOOO":"E, M/d/y, HH:mm OOOO","yMMM, HmmOOOO":"MMM y, HH:mm OOOO","yMMMd, HmmOOOO":"MMM d, y, HH:mm OOOO","yMMMddd, HmmOOOO":"MMM ddd, y, HH:mm OOOO","yMMMEd, HmmOOOO":"E, MMM d, y, HH:mm OOOO","yMMMEddd, HmmOOOO":"E, MMM ddd, y, HH:mm OOOO","yMMMM, HmmOOOO":"MMMM y 'at' HH:mm OOOO","yMMMMd, HmmOOOO":"MMMM d, y 'at' HH:mm OOOO","yMMMMddd, HmmOOOO":"MMMM ddd, y 'at' HH:mm OOOO","yMMMMEd, HmmOOOO":"E, MMMM d, y 'at' HH:mm OOOO","yMMMMEddd, HmmOOOO":"E, MMMM ddd, y 'at' HH:mm OOOO","yy, HmmOOOO":"\u2019yy, HH:mm OOOO","yyMMM, HmmOOOO":"MMM \u2019yy, HH:mm OOOO","yyMMMd, HmmOOOO":"MMM d, \u2019yy, HH:mm OOOO","EEEE, MMMM d, y, HmmOOOO":"EEEE, MMMM d, y 'at' HH:mm OOOO","MMMM d, y, HmmOOOO":"MMMM d, y 'at' HH:mm OOOO","MMM d, y, HmmOOOO":"MMM d, y, HH:mm OOOO","M/d/yy, HmmOOOO":"M/d/yy, HH:mm OOOO","d, hmmssz":"d, h:mm:ss\u202Fa z","E, hmmssz":"ccc, h:mm:ss\u202Fa z","Ed, hmmssz":"d E, h:mm:ss\u202Fa z","Gy, hmmssz":"y G, h:mm:ss\u202Fa z","GyM, hmmssz":"M/y G, h:mm:ss\u202Fa z","GyMd, hmmssz":"M/d/y G, h:mm:ss\u202Fa z","GyMEd, hmmssz":"E, M/d/y G, h:mm:ss\u202Fa z","GyMMM, hmmssz":"MMM y G, h:mm:ss\u202Fa z","GyMMMd, hmmssz":"MMM d, y G, h:mm:ss\u202Fa z","GyMMMddd, hmmssz":"MMM ddd, y G, h:mm:ss\u202Fa z","GyMMMEd, hmmssz":"E, MMM d, y G, h:mm:ss\u202Fa z","GyMMMEddd, hmmssz":"E, MMM ddd, y G, h:mm:ss\u202Fa z","GyMMMM, hmmssz":"MMMM y G 'at' h:mm:ss\u202Fa z","GyMMMMd, hmmssz":"MMMM d, y G 'at' h:mm:ss\u202Fa z","GyMMMMddd, hmmssz":"MMMM ddd, y G 'at' h:mm:ss\u202Fa z","GyMMMMEd, hmmssz":"E, MMMM d, y G 'at' h:mm:ss\u202Fa z","GyMMMMEddd, hmmssz":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa z","M, hmmssz":"L, h:mm:ss\u202Fa z","Md, hmmssz":"M/d, h:mm:ss\u202Fa z","MEd, hmmssz":"E, M/d, h:mm:ss\u202Fa z","MMM, hmmssz":"LLL, h:mm:ss\u202Fa z","MMMd, hmmssz":"MMM d, h:mm:ss\u202Fa z","MMMddd, hmmssz":"MMM ddd, h:mm:ss\u202Fa z","MMMEd, hmmssz":"E, MMM d, h:mm:ss\u202Fa z","MMMEddd, hmmssz":"E, MMM ddd, h:mm:ss\u202Fa z","MMMMd, hmmssz":"MMMM d 'at' h:mm:ss\u202Fa z","MMMMddd, hmmssz":"MMMM ddd 'at' h:mm:ss\u202Fa z","MMMMEd, hmmssz":"E, MMMM d 'at' h:mm:ss\u202Fa z","MMMMEddd, hmmssz":"E, MMMM ddd 'at' h:mm:ss\u202Fa z","y, hmmssz":"y, h:mm:ss\u202Fa z","yM, hmmssz":"M/y, h:mm:ss\u202Fa z","yMd, hmmssz":"M/d/y, h:mm:ss\u202Fa z","yMEd, hmmssz":"E, M/d/y, h:mm:ss\u202Fa z","yMMM, hmmssz":"MMM y, h:mm:ss\u202Fa z","yMMMd, hmmssz":"MMM d, y, h:mm:ss\u202Fa z","yMMMddd, hmmssz":"MMM ddd, y, h:mm:ss\u202Fa z","yMMMEd, hmmssz":"E, MMM d, y, h:mm:ss\u202Fa z","yMMMEddd, hmmssz":"E, MMM ddd, y, h:mm:ss\u202Fa z","yMMMM, hmmssz":"MMMM y 'at' h:mm:ss\u202Fa z","yMMMMd, hmmssz":"MMMM d, y 'at' h:mm:ss\u202Fa z","yMMMMddd, hmmssz":"MMMM ddd, y 'at' h:mm:ss\u202Fa z","yMMMMEd, hmmssz":"E, MMMM d, y 'at' h:mm:ss\u202Fa z","yMMMMEddd, hmmssz":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa z","yy, hmmssz":"\u2019yy, h:mm:ss\u202Fa z","yyMMM, hmmssz":"MMM \u2019yy, h:mm:ss\u202Fa z","yyMMMd, hmmssz":"MMM d, \u2019yy, h:mm:ss\u202Fa z","EEEE, MMMM d, y, hmmssz":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa z","MMMM d, y, hmmssz":"MMMM d, y 'at' h:mm:ss\u202Fa z","MMM d, y, hmmssz":"MMM d, y, h:mm:ss\u202Fa z","M/d/yy, hmmssz":"M/d/yy, h:mm:ss\u202Fa z","d, hmmsszzzz":"d, h:mm:ss\u202Fa zzzz","E, hmmsszzzz":"ccc, h:mm:ss\u202Fa zzzz","Ed, hmmsszzzz":"d E, h:mm:ss\u202Fa zzzz","Gy, hmmsszzzz":"y G, h:mm:ss\u202Fa zzzz","GyM, hmmsszzzz":"M/y G, h:mm:ss\u202Fa zzzz","GyMd, hmmsszzzz":"M/d/y G, h:mm:ss\u202Fa zzzz","GyMEd, hmmsszzzz":"E, M/d/y G, h:mm:ss\u202Fa zzzz","GyMMM, hmmsszzzz":"MMM y G, h:mm:ss\u202Fa zzzz","GyMMMd, hmmsszzzz":"MMM d, y G, h:mm:ss\u202Fa zzzz","GyMMMddd, hmmsszzzz":"MMM ddd, y G, h:mm:ss\u202Fa zzzz","GyMMMEd, hmmsszzzz":"E, MMM d, y G, h:mm:ss\u202Fa zzzz","GyMMMEddd, hmmsszzzz":"E, MMM ddd, y G, h:mm:ss\u202Fa zzzz","GyMMMM, hmmsszzzz":"MMMM y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMd, hmmsszzzz":"MMMM d, y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMddd, hmmsszzzz":"MMMM ddd, y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMEd, hmmsszzzz":"E, MMMM d, y G 'at' h:mm:ss\u202Fa zzzz","GyMMMMEddd, hmmsszzzz":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa zzzz","M, hmmsszzzz":"L, h:mm:ss\u202Fa zzzz","Md, hmmsszzzz":"M/d, h:mm:ss\u202Fa zzzz","MEd, hmmsszzzz":"E, M/d, h:mm:ss\u202Fa zzzz","MMM, hmmsszzzz":"LLL, h:mm:ss\u202Fa zzzz","MMMd, hmmsszzzz":"MMM d, h:mm:ss\u202Fa zzzz","MMMddd, hmmsszzzz":"MMM ddd, h:mm:ss\u202Fa zzzz","MMMEd, hmmsszzzz":"E, MMM d, h:mm:ss\u202Fa zzzz","MMMEddd, hmmsszzzz":"E, MMM ddd, h:mm:ss\u202Fa zzzz","MMMMd, hmmsszzzz":"MMMM d 'at' h:mm:ss\u202Fa zzzz","MMMMddd, hmmsszzzz":"MMMM ddd 'at' h:mm:ss\u202Fa zzzz","MMMMEd, hmmsszzzz":"E, MMMM d 'at' h:mm:ss\u202Fa zzzz","MMMMEddd, hmmsszzzz":"E, MMMM ddd 'at' h:mm:ss\u202Fa zzzz","y, hmmsszzzz":"y, h:mm:ss\u202Fa zzzz","yM, hmmsszzzz":"M/y, h:mm:ss\u202Fa zzzz","yMd, hmmsszzzz":"M/d/y, h:mm:ss\u202Fa zzzz","yMEd, hmmsszzzz":"E, M/d/y, h:mm:ss\u202Fa zzzz","yMMM, hmmsszzzz":"MMM y, h:mm:ss\u202Fa zzzz","yMMMd, hmmsszzzz":"MMM d, y, h:mm:ss\u202Fa zzzz","yMMMddd, hmmsszzzz":"MMM ddd, y, h:mm:ss\u202Fa zzzz","yMMMEd, hmmsszzzz":"E, MMM d, y, h:mm:ss\u202Fa zzzz","yMMMEddd, hmmsszzzz":"E, MMM ddd, y, h:mm:ss\u202Fa zzzz","yMMMM, hmmsszzzz":"MMMM y 'at' h:mm:ss\u202Fa zzzz","yMMMMd, hmmsszzzz":"MMMM d, y 'at' h:mm:ss\u202Fa zzzz","yMMMMddd, hmmsszzzz":"MMMM ddd, y 'at' h:mm:ss\u202Fa zzzz","yMMMMEd, hmmsszzzz":"E, MMMM d, y 'at' h:mm:ss\u202Fa zzzz","yMMMMEddd, hmmsszzzz":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa zzzz","yy, hmmsszzzz":"\u2019yy, h:mm:ss\u202Fa zzzz","yyMMM, hmmsszzzz":"MMM \u2019yy, h:mm:ss\u202Fa zzzz","yyMMMd, hmmsszzzz":"MMM d, \u2019yy, h:mm:ss\u202Fa zzzz","EEEE, MMMM d, y, hmmsszzzz":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa zzzz","MMMM d, y, hmmsszzzz":"MMMM d, y 'at' h:mm:ss\u202Fa zzzz","MMM d, y, hmmsszzzz":"MMM d, y, h:mm:ss\u202Fa zzzz","M/d/yy, hmmsszzzz":"M/d/yy, h:mm:ss\u202Fa zzzz","d, hmmssv":"d, h:mm:ss\u202Fa v","E, hmmssv":"ccc, h:mm:ss\u202Fa v","Ed, hmmssv":"d E, h:mm:ss\u202Fa v","Gy, hmmssv":"y G, h:mm:ss\u202Fa v","GyM, hmmssv":"M/y G, h:mm:ss\u202Fa v","GyMd, hmmssv":"M/d/y G, h:mm:ss\u202Fa v","GyMEd, hmmssv":"E, M/d/y G, h:mm:ss\u202Fa v","GyMMM, hmmssv":"MMM y G, h:mm:ss\u202Fa v","GyMMMd, hmmssv":"MMM d, y G, h:mm:ss\u202Fa v","GyMMMddd, hmmssv":"MMM ddd, y G, h:mm:ss\u202Fa v","GyMMMEd, hmmssv":"E, MMM d, y G, h:mm:ss\u202Fa v","GyMMMEddd, hmmssv":"E, MMM ddd, y G, h:mm:ss\u202Fa v","GyMMMM, hmmssv":"MMMM y G 'at' h:mm:ss\u202Fa v","GyMMMMd, hmmssv":"MMMM d, y G 'at' h:mm:ss\u202Fa v","GyMMMMddd, hmmssv":"MMMM ddd, y G 'at' h:mm:ss\u202Fa v","GyMMMMEd, hmmssv":"E, MMMM d, y G 'at' h:mm:ss\u202Fa v","GyMMMMEddd, hmmssv":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa v","M, hmmssv":"L, h:mm:ss\u202Fa v","Md, hmmssv":"M/d, h:mm:ss\u202Fa v","MEd, hmmssv":"E, M/d, h:mm:ss\u202Fa v","MMM, hmmssv":"LLL, h:mm:ss\u202Fa v","MMMd, hmmssv":"MMM d, h:mm:ss\u202Fa v","MMMddd, hmmssv":"MMM ddd, h:mm:ss\u202Fa v","MMMEd, hmmssv":"E, MMM d, h:mm:ss\u202Fa v","MMMEddd, hmmssv":"E, MMM ddd, h:mm:ss\u202Fa v","MMMMd, hmmssv":"MMMM d 'at' h:mm:ss\u202Fa v","MMMMddd, hmmssv":"MMMM ddd 'at' h:mm:ss\u202Fa v","MMMMEd, hmmssv":"E, MMMM d 'at' h:mm:ss\u202Fa v","MMMMEddd, hmmssv":"E, MMMM ddd 'at' h:mm:ss\u202Fa v","y, hmmssv":"y, h:mm:ss\u202Fa v","yM, hmmssv":"M/y, h:mm:ss\u202Fa v","yMd, hmmssv":"M/d/y, h:mm:ss\u202Fa v","yMEd, hmmssv":"E, M/d/y, h:mm:ss\u202Fa v","yMMM, hmmssv":"MMM y, h:mm:ss\u202Fa v","yMMMd, hmmssv":"MMM d, y, h:mm:ss\u202Fa v","yMMMddd, hmmssv":"MMM ddd, y, h:mm:ss\u202Fa v","yMMMEd, hmmssv":"E, MMM d, y, h:mm:ss\u202Fa v","yMMMEddd, hmmssv":"E, MMM ddd, y, h:mm:ss\u202Fa v","yMMMM, hmmssv":"MMMM y 'at' h:mm:ss\u202Fa v","yMMMMd, hmmssv":"MMMM d, y 'at' h:mm:ss\u202Fa v","yMMMMddd, hmmssv":"MMMM ddd, y 'at' h:mm:ss\u202Fa v","yMMMMEd, hmmssv":"E, MMMM d, y 'at' h:mm:ss\u202Fa v","yMMMMEddd, hmmssv":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa v","yy, hmmssv":"\u2019yy, h:mm:ss\u202Fa v","yyMMM, hmmssv":"MMM \u2019yy, h:mm:ss\u202Fa v","yyMMMd, hmmssv":"MMM d, \u2019yy, h:mm:ss\u202Fa v","EEEE, MMMM d, y, hmmssv":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa v","MMMM d, y, hmmssv":"MMMM d, y 'at' h:mm:ss\u202Fa v","MMM d, y, hmmssv":"MMM d, y, h:mm:ss\u202Fa v","M/d/yy, hmmssv":"M/d/yy, h:mm:ss\u202Fa v","d, hmmssvvvv":"d, h:mm:ss\u202Fa vvvv","E, hmmssvvvv":"ccc, h:mm:ss\u202Fa vvvv","Ed, hmmssvvvv":"d E, h:mm:ss\u202Fa vvvv","Gy, hmmssvvvv":"y G, h:mm:ss\u202Fa vvvv","GyM, hmmssvvvv":"M/y G, h:mm:ss\u202Fa vvvv","GyMd, hmmssvvvv":"M/d/y G, h:mm:ss\u202Fa vvvv","GyMEd, hmmssvvvv":"E, M/d/y G, h:mm:ss\u202Fa vvvv","GyMMM, hmmssvvvv":"MMM y G, h:mm:ss\u202Fa vvvv","GyMMMd, hmmssvvvv":"MMM d, y G, h:mm:ss\u202Fa vvvv","GyMMMddd, hmmssvvvv":"MMM ddd, y G, h:mm:ss\u202Fa vvvv","GyMMMEd, hmmssvvvv":"E, MMM d, y G, h:mm:ss\u202Fa vvvv","GyMMMEddd, hmmssvvvv":"E, MMM ddd, y G, h:mm:ss\u202Fa vvvv","GyMMMM, hmmssvvvv":"MMMM y G 'at' h:mm:ss\u202Fa vvvv","GyMMMMd, hmmssvvvv":"MMMM d, y G 'at' h:mm:ss\u202Fa vvvv","GyMMMMddd, hmmssvvvv":"MMMM ddd, y G 'at' h:mm:ss\u202Fa vvvv","GyMMMMEd, hmmssvvvv":"E, MMMM d, y G 'at' h:mm:ss\u202Fa vvvv","GyMMMMEddd, hmmssvvvv":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa vvvv","M, hmmssvvvv":"L, h:mm:ss\u202Fa vvvv","Md, hmmssvvvv":"M/d, h:mm:ss\u202Fa vvvv","MEd, hmmssvvvv":"E, M/d, h:mm:ss\u202Fa vvvv","MMM, hmmssvvvv":"LLL, h:mm:ss\u202Fa vvvv","MMMd, hmmssvvvv":"MMM d, h:mm:ss\u202Fa vvvv","MMMddd, hmmssvvvv":"MMM ddd, h:mm:ss\u202Fa vvvv","MMMEd, hmmssvvvv":"E, MMM d, h:mm:ss\u202Fa vvvv","MMMEddd, hmmssvvvv":"E, MMM ddd, h:mm:ss\u202Fa vvvv","MMMMd, hmmssvvvv":"MMMM d 'at' h:mm:ss\u202Fa vvvv","MMMMddd, hmmssvvvv":"MMMM ddd 'at' h:mm:ss\u202Fa vvvv","MMMMEd, hmmssvvvv":"E, MMMM d 'at' h:mm:ss\u202Fa vvvv","MMMMEddd, hmmssvvvv":"E, MMMM ddd 'at' h:mm:ss\u202Fa vvvv","y, hmmssvvvv":"y, h:mm:ss\u202Fa vvvv","yM, hmmssvvvv":"M/y, h:mm:ss\u202Fa vvvv","yMd, hmmssvvvv":"M/d/y, h:mm:ss\u202Fa vvvv","yMEd, hmmssvvvv":"E, M/d/y, h:mm:ss\u202Fa vvvv","yMMM, hmmssvvvv":"MMM y, h:mm:ss\u202Fa vvvv","yMMMd, hmmssvvvv":"MMM d, y, h:mm:ss\u202Fa vvvv","yMMMddd, hmmssvvvv":"MMM ddd, y, h:mm:ss\u202Fa vvvv","yMMMEd, hmmssvvvv":"E, MMM d, y, h:mm:ss\u202Fa vvvv","yMMMEddd, hmmssvvvv":"E, MMM ddd, y, h:mm:ss\u202Fa vvvv","yMMMM, hmmssvvvv":"MMMM y 'at' h:mm:ss\u202Fa vvvv","yMMMMd, hmmssvvvv":"MMMM d, y 'at' h:mm:ss\u202Fa vvvv","yMMMMddd, hmmssvvvv":"MMMM ddd, y 'at' h:mm:ss\u202Fa vvvv","yMMMMEd, hmmssvvvv":"E, MMMM d, y 'at' h:mm:ss\u202Fa vvvv","yMMMMEddd, hmmssvvvv":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa vvvv","yy, hmmssvvvv":"\u2019yy, h:mm:ss\u202Fa vvvv","yyMMM, hmmssvvvv":"MMM \u2019yy, h:mm:ss\u202Fa vvvv","yyMMMd, hmmssvvvv":"MMM d, \u2019yy, h:mm:ss\u202Fa vvvv","EEEE, MMMM d, y, hmmssvvvv":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa vvvv","MMMM d, y, hmmssvvvv":"MMMM d, y 'at' h:mm:ss\u202Fa vvvv","MMM d, y, hmmssvvvv":"MMM d, y, h:mm:ss\u202Fa vvvv","M/d/yy, hmmssvvvv":"M/d/yy, h:mm:ss\u202Fa vvvv","d, hmmssO":"d, h:mm:ss\u202Fa O","E, hmmssO":"ccc, h:mm:ss\u202Fa O","Ed, hmmssO":"d E, h:mm:ss\u202Fa O","Gy, hmmssO":"y G, h:mm:ss\u202Fa O","GyM, hmmssO":"M/y G, h:mm:ss\u202Fa O","GyMd, hmmssO":"M/d/y G, h:mm:ss\u202Fa O","GyMEd, hmmssO":"E, M/d/y G, h:mm:ss\u202Fa O","GyMMM, hmmssO":"MMM y G, h:mm:ss\u202Fa O","GyMMMd, hmmssO":"MMM d, y G, h:mm:ss\u202Fa O","GyMMMddd, hmmssO":"MMM ddd, y G, h:mm:ss\u202Fa O","GyMMMEd, hmmssO":"E, MMM d, y G, h:mm:ss\u202Fa O","GyMMMEddd, hmmssO":"E, MMM ddd, y G, h:mm:ss\u202Fa O","GyMMMM, hmmssO":"MMMM y G 'at' h:mm:ss\u202Fa O","GyMMMMd, hmmssO":"MMMM d, y G 'at' h:mm:ss\u202Fa O","GyMMMMddd, hmmssO":"MMMM ddd, y G 'at' h:mm:ss\u202Fa O","GyMMMMEd, hmmssO":"E, MMMM d, y G 'at' h:mm:ss\u202Fa O","GyMMMMEddd, hmmssO":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa O","M, hmmssO":"L, h:mm:ss\u202Fa O","Md, hmmssO":"M/d, h:mm:ss\u202Fa O","MEd, hmmssO":"E, M/d, h:mm:ss\u202Fa O","MMM, hmmssO":"LLL, h:mm:ss\u202Fa O","MMMd, hmmssO":"MMM d, h:mm:ss\u202Fa O","MMMddd, hmmssO":"MMM ddd, h:mm:ss\u202Fa O","MMMEd, hmmssO":"E, MMM d, h:mm:ss\u202Fa O","MMMEddd, hmmssO":"E, MMM ddd, h:mm:ss\u202Fa O","MMMMd, hmmssO":"MMMM d 'at' h:mm:ss\u202Fa O","MMMMddd, hmmssO":"MMMM ddd 'at' h:mm:ss\u202Fa O","MMMMEd, hmmssO":"E, MMMM d 'at' h:mm:ss\u202Fa O","MMMMEddd, hmmssO":"E, MMMM ddd 'at' h:mm:ss\u202Fa O","y, hmmssO":"y, h:mm:ss\u202Fa O","yM, hmmssO":"M/y, h:mm:ss\u202Fa O","yMd, hmmssO":"M/d/y, h:mm:ss\u202Fa O","yMEd, hmmssO":"E, M/d/y, h:mm:ss\u202Fa O","yMMM, hmmssO":"MMM y, h:mm:ss\u202Fa O","yMMMd, hmmssO":"MMM d, y, h:mm:ss\u202Fa O","yMMMddd, hmmssO":"MMM ddd, y, h:mm:ss\u202Fa O","yMMMEd, hmmssO":"E, MMM d, y, h:mm:ss\u202Fa O","yMMMEddd, hmmssO":"E, MMM ddd, y, h:mm:ss\u202Fa O","yMMMM, hmmssO":"MMMM y 'at' h:mm:ss\u202Fa O","yMMMMd, hmmssO":"MMMM d, y 'at' h:mm:ss\u202Fa O","yMMMMddd, hmmssO":"MMMM ddd, y 'at' h:mm:ss\u202Fa O","yMMMMEd, hmmssO":"E, MMMM d, y 'at' h:mm:ss\u202Fa O","yMMMMEddd, hmmssO":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa O","yy, hmmssO":"\u2019yy, h:mm:ss\u202Fa O","yyMMM, hmmssO":"MMM \u2019yy, h:mm:ss\u202Fa O","yyMMMd, hmmssO":"MMM d, \u2019yy, h:mm:ss\u202Fa O","EEEE, MMMM d, y, hmmssO":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa O","MMMM d, y, hmmssO":"MMMM d, y 'at' h:mm:ss\u202Fa O","MMM d, y, hmmssO":"MMM d, y, h:mm:ss\u202Fa O","M/d/yy, hmmssO":"M/d/yy, h:mm:ss\u202Fa O","d, hmmssOOOO":"d, h:mm:ss\u202Fa OOOO","E, hmmssOOOO":"ccc, h:mm:ss\u202Fa OOOO","Ed, hmmssOOOO":"d E, h:mm:ss\u202Fa OOOO","Gy, hmmssOOOO":"y G, h:mm:ss\u202Fa OOOO","GyM, hmmssOOOO":"M/y G, h:mm:ss\u202Fa OOOO","GyMd, hmmssOOOO":"M/d/y G, h:mm:ss\u202Fa OOOO","GyMEd, hmmssOOOO":"E, M/d/y G, h:mm:ss\u202Fa OOOO","GyMMM, hmmssOOOO":"MMM y G, h:mm:ss\u202Fa OOOO","GyMMMd, hmmssOOOO":"MMM d, y G, h:mm:ss\u202Fa OOOO","GyMMMddd, hmmssOOOO":"MMM ddd, y G, h:mm:ss\u202Fa OOOO","GyMMMEd, hmmssOOOO":"E, MMM d, y G, h:mm:ss\u202Fa OOOO","GyMMMEddd, hmmssOOOO":"E, MMM ddd, y G, h:mm:ss\u202Fa OOOO","GyMMMM, hmmssOOOO":"MMMM y G 'at' h:mm:ss\u202Fa OOOO","GyMMMMd, hmmssOOOO":"MMMM d, y G 'at' h:mm:ss\u202Fa OOOO","GyMMMMddd, hmmssOOOO":"MMMM ddd, y G 'at' h:mm:ss\u202Fa OOOO","GyMMMMEd, hmmssOOOO":"E, MMMM d, y G 'at' h:mm:ss\u202Fa OOOO","GyMMMMEddd, hmmssOOOO":"E, MMMM ddd, y G 'at' h:mm:ss\u202Fa OOOO","M, hmmssOOOO":"L, h:mm:ss\u202Fa OOOO","Md, hmmssOOOO":"M/d, h:mm:ss\u202Fa OOOO","MEd, hmmssOOOO":"E, M/d, h:mm:ss\u202Fa OOOO","MMM, hmmssOOOO":"LLL, h:mm:ss\u202Fa OOOO","MMMd, hmmssOOOO":"MMM d, h:mm:ss\u202Fa OOOO","MMMddd, hmmssOOOO":"MMM ddd, h:mm:ss\u202Fa OOOO","MMMEd, hmmssOOOO":"E, MMM d, h:mm:ss\u202Fa OOOO","MMMEddd, hmmssOOOO":"E, MMM ddd, h:mm:ss\u202Fa OOOO","MMMMd, hmmssOOOO":"MMMM d 'at' h:mm:ss\u202Fa OOOO","MMMMddd, hmmssOOOO":"MMMM ddd 'at' h:mm:ss\u202Fa OOOO","MMMMEd, hmmssOOOO":"E, MMMM d 'at' h:mm:ss\u202Fa OOOO","MMMMEddd, hmmssOOOO":"E, MMMM ddd 'at' h:mm:ss\u202Fa OOOO","y, hmmssOOOO":"y, h:mm:ss\u202Fa OOOO","yM, hmmssOOOO":"M/y, h:mm:ss\u202Fa OOOO","yMd, hmmssOOOO":"M/d/y, h:mm:ss\u202Fa OOOO","yMEd, hmmssOOOO":"E, M/d/y, h:mm:ss\u202Fa OOOO","yMMM, hmmssOOOO":"MMM y, h:mm:ss\u202Fa OOOO","yMMMd, hmmssOOOO":"MMM d, y, h:mm:ss\u202Fa OOOO","yMMMddd, hmmssOOOO":"MMM ddd, y, h:mm:ss\u202Fa OOOO","yMMMEd, hmmssOOOO":"E, MMM d, y, h:mm:ss\u202Fa OOOO","yMMMEddd, hmmssOOOO":"E, MMM ddd, y, h:mm:ss\u202Fa OOOO","yMMMM, hmmssOOOO":"MMMM y 'at' h:mm:ss\u202Fa OOOO","yMMMMd, hmmssOOOO":"MMMM d, y 'at' h:mm:ss\u202Fa OOOO","yMMMMddd, hmmssOOOO":"MMMM ddd, y 'at' h:mm:ss\u202Fa OOOO","yMMMMEd, hmmssOOOO":"E, MMMM d, y 'at' h:mm:ss\u202Fa OOOO","yMMMMEddd, hmmssOOOO":"E, MMMM ddd, y 'at' h:mm:ss\u202Fa OOOO","yy, hmmssOOOO":"\u2019yy, h:mm:ss\u202Fa OOOO","yyMMM, hmmssOOOO":"MMM \u2019yy, h:mm:ss\u202Fa OOOO","yyMMMd, hmmssOOOO":"MMM d, \u2019yy, h:mm:ss\u202Fa OOOO","EEEE, MMMM d, y, hmmssOOOO":"EEEE, MMMM d, y 'at' h:mm:ss\u202Fa OOOO","MMMM d, y, hmmssOOOO":"MMMM d, y 'at' h:mm:ss\u202Fa OOOO","MMM d, y, hmmssOOOO":"MMM d, y, h:mm:ss\u202Fa OOOO","M/d/yy, hmmssOOOO":"M/d/yy, h:mm:ss\u202Fa OOOO","d, Hmmssz":"d, HH:mm:ss z","E, Hmmssz":"ccc, HH:mm:ss z","Ed, Hmmssz":"d E, HH:mm:ss z","Gy, Hmmssz":"y G, HH:mm:ss z","GyM, Hmmssz":"M/y G, HH:mm:ss z","GyMd, Hmmssz":"M/d/y G, HH:mm:ss z","GyMEd, Hmmssz":"E, M/d/y G, HH:mm:ss z","GyMMM, Hmmssz":"MMM y G, HH:mm:ss z","GyMMMd, Hmmssz":"MMM d, y G, HH:mm:ss z","GyMMMddd, Hmmssz":"MMM ddd, y G, HH:mm:ss z","GyMMMEd, Hmmssz":"E, MMM d, y G, HH:mm:ss z","GyMMMEddd, Hmmssz":"E, MMM ddd, y G, HH:mm:ss z","GyMMMM, Hmmssz":"MMMM y G 'at' HH:mm:ss z","GyMMMMd, Hmmssz":"MMMM d, y G 'at' HH:mm:ss z","GyMMMMddd, Hmmssz":"MMMM ddd, y G 'at' HH:mm:ss z","GyMMMMEd, Hmmssz":"E, MMMM d, y G 'at' HH:mm:ss z","GyMMMMEddd, Hmmssz":"E, MMMM ddd, y G 'at' HH:mm:ss z","M, Hmmssz":"L, HH:mm:ss z","Md, Hmmssz":"M/d, HH:mm:ss z","MEd, Hmmssz":"E, M/d, HH:mm:ss z","MMM, Hmmssz":"LLL, HH:mm:ss z","MMMd, Hmmssz":"MMM d, HH:mm:ss z","MMMddd, Hmmssz":"MMM ddd, HH:mm:ss z","MMMEd, Hmmssz":"E, MMM d, HH:mm:ss z","MMMEddd, Hmmssz":"E, MMM ddd, HH:mm:ss z","MMMMd, Hmmssz":"MMMM d 'at' HH:mm:ss z","MMMMddd, Hmmssz":"MMMM ddd 'at' HH:mm:ss z","MMMMEd, Hmmssz":"E, MMMM d 'at' HH:mm:ss z","MMMMEddd, Hmmssz":"E, MMMM ddd 'at' HH:mm:ss z","y, Hmmssz":"y, HH:mm:ss z","yM, Hmmssz":"M/y, HH:mm:ss z","yMd, Hmmssz":"M/d/y, HH:mm:ss z","yMEd, Hmmssz":"E, M/d/y, HH:mm:ss z","yMMM, Hmmssz":"MMM y, HH:mm:ss z","yMMMd, Hmmssz":"MMM d, y, HH:mm:ss z","yMMMddd, Hmmssz":"MMM ddd, y, HH:mm:ss z","yMMMEd, Hmmssz":"E, MMM d, y, HH:mm:ss z","yMMMEddd, Hmmssz":"E, MMM ddd, y, HH:mm:ss z","yMMMM, Hmmssz":"MMMM y 'at' HH:mm:ss z","yMMMMd, Hmmssz":"MMMM d, y 'at' HH:mm:ss z","yMMMMddd, Hmmssz":"MMMM ddd, y 'at' HH:mm:ss z","yMMMMEd, Hmmssz":"E, MMMM d, y 'at' HH:mm:ss z","yMMMMEddd, Hmmssz":"E, MMMM ddd, y 'at' HH:mm:ss z","yy, Hmmssz":"\u2019yy, HH:mm:ss z","yyMMM, Hmmssz":"MMM \u2019yy, HH:mm:ss z","yyMMMd, Hmmssz":"MMM d, \u2019yy, HH:mm:ss z","EEEE, MMMM d, y, Hmmssz":"EEEE, MMMM d, y 'at' HH:mm:ss z","MMMM d, y, Hmmssz":"MMMM d, y 'at' HH:mm:ss z","MMM d, y, Hmmssz":"MMM d, y, HH:mm:ss z","M/d/yy, Hmmssz":"M/d/yy, HH:mm:ss z","d, Hmmsszzzz":"d, HH:mm:ss zzzz","E, Hmmsszzzz":"ccc, HH:mm:ss zzzz","Ed, Hmmsszzzz":"d E, HH:mm:ss zzzz","Gy, Hmmsszzzz":"y G, HH:mm:ss zzzz","GyM, Hmmsszzzz":"M/y G, HH:mm:ss zzzz","GyMd, Hmmsszzzz":"M/d/y G, HH:mm:ss zzzz","GyMEd, Hmmsszzzz":"E, M/d/y G, HH:mm:ss zzzz","GyMMM, Hmmsszzzz":"MMM y G, HH:mm:ss zzzz","GyMMMd, Hmmsszzzz":"MMM d, y G, HH:mm:ss zzzz","GyMMMddd, Hmmsszzzz":"MMM ddd, y G, HH:mm:ss zzzz","GyMMMEd, Hmmsszzzz":"E, MMM d, y G, HH:mm:ss zzzz","GyMMMEddd, Hmmsszzzz":"E, MMM ddd, y G, HH:mm:ss zzzz","GyMMMM, Hmmsszzzz":"MMMM y G 'at' HH:mm:ss zzzz","GyMMMMd, Hmmsszzzz":"MMMM d, y G 'at' HH:mm:ss zzzz","GyMMMMddd, Hmmsszzzz":"MMMM ddd, y G 'at' HH:mm:ss zzzz","GyMMMMEd, Hmmsszzzz":"E, MMMM d, y G 'at' HH:mm:ss zzzz","GyMMMMEddd, Hmmsszzzz":"E, MMMM ddd, y G 'at' HH:mm:ss zzzz","M, Hmmsszzzz":"L, HH:mm:ss zzzz","Md, Hmmsszzzz":"M/d, HH:mm:ss zzzz","MEd, Hmmsszzzz":"E, M/d, HH:mm:ss zzzz","MMM, Hmmsszzzz":"LLL, HH:mm:ss zzzz","MMMd, Hmmsszzzz":"MMM d, HH:mm:ss zzzz","MMMddd, Hmmsszzzz":"MMM ddd, HH:mm:ss zzzz","MMMEd, Hmmsszzzz":"E, MMM d, HH:mm:ss zzzz","MMMEddd, Hmmsszzzz":"E, MMM ddd, HH:mm:ss zzzz","MMMMd, Hmmsszzzz":"MMMM d 'at' HH:mm:ss zzzz","MMMMddd, Hmmsszzzz":"MMMM ddd 'at' HH:mm:ss zzzz","MMMMEd, Hmmsszzzz":"E, MMMM d 'at' HH:mm:ss zzzz","MMMMEddd, Hmmsszzzz":"E, MMMM ddd 'at' HH:mm:ss zzzz","y, Hmmsszzzz":"y, HH:mm:ss zzzz","yM, Hmmsszzzz":"M/y, HH:mm:ss zzzz","yMd, Hmmsszzzz":"M/d/y, HH:mm:ss zzzz","yMEd, Hmmsszzzz":"E, M/d/y, HH:mm:ss zzzz","yMMM, Hmmsszzzz":"MMM y, HH:mm:ss zzzz","yMMMd, Hmmsszzzz":"MMM d, y, HH:mm:ss zzzz","yMMMddd, Hmmsszzzz":"MMM ddd, y, HH:mm:ss zzzz","yMMMEd, Hmmsszzzz":"E, MMM d, y, HH:mm:ss zzzz","yMMMEddd, Hmmsszzzz":"E, MMM ddd, y, HH:mm:ss zzzz","yMMMM, Hmmsszzzz":"MMMM y 'at' HH:mm:ss zzzz","yMMMMd, Hmmsszzzz":"MMMM d, y 'at' HH:mm:ss zzzz","yMMMMddd, Hmmsszzzz":"MMMM ddd, y 'at' HH:mm:ss zzzz","yMMMMEd, Hmmsszzzz":"E, MMMM d, y 'at' HH:mm:ss zzzz","yMMMMEddd, Hmmsszzzz":"E, MMMM ddd, y 'at' HH:mm:ss zzzz","yy, Hmmsszzzz":"\u2019yy, HH:mm:ss zzzz","yyMMM, Hmmsszzzz":"MMM \u2019yy, HH:mm:ss zzzz","yyMMMd, Hmmsszzzz":"MMM d, \u2019yy, HH:mm:ss zzzz","EEEE, MMMM d, y, Hmmsszzzz":"EEEE, MMMM d, y 'at' HH:mm:ss zzzz","MMMM d, y, Hmmsszzzz":"MMMM d, y 'at' HH:mm:ss zzzz","MMM d, y, Hmmsszzzz":"MMM d, y, HH:mm:ss zzzz","M/d/yy, Hmmsszzzz":"M/d/yy, HH:mm:ss zzzz","d, Hmmssv":"d, HH:mm:ss v","E, Hmmssv":"ccc, HH:mm:ss v","Ed, Hmmssv":"d E, HH:mm:ss v","Gy, Hmmssv":"y G, HH:mm:ss v","GyM, Hmmssv":"M/y G, HH:mm:ss v","GyMd, Hmmssv":"M/d/y G, HH:mm:ss v","GyMEd, Hmmssv":"E, M/d/y G, HH:mm:ss v","GyMMM, Hmmssv":"MMM y G, HH:mm:ss v","GyMMMd, Hmmssv":"MMM d, y G, HH:mm:ss v","GyMMMddd, Hmmssv":"MMM ddd, y G, HH:mm:ss v","GyMMMEd, Hmmssv":"E, MMM d, y G, HH:mm:ss v","GyMMMEddd, Hmmssv":"E, MMM ddd, y G, HH:mm:ss v","GyMMMM, Hmmssv":"MMMM y G 'at' HH:mm:ss v","GyMMMMd, Hmmssv":"MMMM d, y G 'at' HH:mm:ss v","GyMMMMddd, Hmmssv":"MMMM ddd, y G 'at' HH:mm:ss v","GyMMMMEd, Hmmssv":"E, MMMM d, y G 'at' HH:mm:ss v","GyMMMMEddd, Hmmssv":"E, MMMM ddd, y G 'at' HH:mm:ss v","M, Hmmssv":"L, HH:mm:ss v","Md, Hmmssv":"M/d, HH:mm:ss v","MEd, Hmmssv":"E, M/d, HH:mm:ss v","MMM, Hmmssv":"LLL, HH:mm:ss v","MMMd, Hmmssv":"MMM d, HH:mm:ss v","MMMddd, Hmmssv":"MMM ddd, HH:mm:ss v","MMMEd, Hmmssv":"E, MMM d, HH:mm:ss v","MMMEddd, Hmmssv":"E, MMM ddd, HH:mm:ss v","MMMMd, Hmmssv":"MMMM d 'at' HH:mm:ss v","MMMMddd, Hmmssv":"MMMM ddd 'at' HH:mm:ss v","MMMMEd, Hmmssv":"E, MMMM d 'at' HH:mm:ss v","MMMMEddd, Hmmssv":"E, MMMM ddd 'at' HH:mm:ss v","y, Hmmssv":"y, HH:mm:ss v","yM, Hmmssv":"M/y, HH:mm:ss v","yMd, Hmmssv":"M/d/y, HH:mm:ss v","yMEd, Hmmssv":"E, M/d/y, HH:mm:ss v","yMMM, Hmmssv":"MMM y, HH:mm:ss v","yMMMd, Hmmssv":"MMM d, y, HH:mm:ss v","yMMMddd, Hmmssv":"MMM ddd, y, HH:mm:ss v","yMMMEd, Hmmssv":"E, MMM d, y, HH:mm:ss v","yMMMEddd, Hmmssv":"E, MMM ddd, y, HH:mm:ss v","yMMMM, Hmmssv":"MMMM y 'at' HH:mm:ss v","yMMMMd, Hmmssv":"MMMM d, y 'at' HH:mm:ss v","yMMMMddd, Hmmssv":"MMMM ddd, y 'at' HH:mm:ss v","yMMMMEd, Hmmssv":"E, MMMM d, y 'at' HH:mm:ss v","yMMMMEddd, Hmmssv":"E, MMMM ddd, y 'at' HH:mm:ss v","yy, Hmmssv":"\u2019yy, HH:mm:ss v","yyMMM, Hmmssv":"MMM \u2019yy, HH:mm:ss v","yyMMMd, Hmmssv":"MMM d, \u2019yy, HH:mm:ss v","EEEE, MMMM d, y, Hmmssv":"EEEE, MMMM d, y 'at' HH:mm:ss v","MMMM d, y, Hmmssv":"MMMM d, y 'at' HH:mm:ss v","MMM d, y, Hmmssv":"MMM d, y, HH:mm:ss v","M/d/yy, Hmmssv":"M/d/yy, HH:mm:ss v","d, Hmmssvvvv":"d, HH:mm:ss vvvv","E, Hmmssvvvv":"ccc, HH:mm:ss vvvv","Ed, Hmmssvvvv":"d E, HH:mm:ss vvvv","Gy, Hmmssvvvv":"y G, HH:mm:ss vvvv","GyM, Hmmssvvvv":"M/y G, HH:mm:ss vvvv","GyMd, Hmmssvvvv":"M/d/y G, HH:mm:ss vvvv","GyMEd, Hmmssvvvv":"E, M/d/y G, HH:mm:ss vvvv","GyMMM, Hmmssvvvv":"MMM y G, HH:mm:ss vvvv","GyMMMd, Hmmssvvvv":"MMM d, y G, HH:mm:ss vvvv","GyMMMddd, Hmmssvvvv":"MMM ddd, y G, HH:mm:ss vvvv","GyMMMEd, Hmmssvvvv":"E, MMM d, y G, HH:mm:ss vvvv","GyMMMEddd, Hmmssvvvv":"E, MMM ddd, y G, HH:mm:ss vvvv","GyMMMM, Hmmssvvvv":"MMMM y G 'at' HH:mm:ss vvvv","GyMMMMd, Hmmssvvvv":"MMMM d, y G 'at' HH:mm:ss vvvv","GyMMMMddd, Hmmssvvvv":"MMMM ddd, y G 'at' HH:mm:ss vvvv","GyMMMMEd, Hmmssvvvv":"E, MMMM d, y G 'at' HH:mm:ss vvvv","GyMMMMEddd, Hmmssvvvv":"E, MMMM ddd, y G 'at' HH:mm:ss vvvv","M, Hmmssvvvv":"L, HH:mm:ss vvvv","Md, Hmmssvvvv":"M/d, HH:mm:ss vvvv","MEd, Hmmssvvvv":"E, M/d, HH:mm:ss vvvv","MMM, Hmmssvvvv":"LLL, HH:mm:ss vvvv","MMMd, Hmmssvvvv":"MMM d, HH:mm:ss vvvv","MMMddd, Hmmssvvvv":"MMM ddd, HH:mm:ss vvvv","MMMEd, Hmmssvvvv":"E, MMM d, HH:mm:ss vvvv","MMMEddd, Hmmssvvvv":"E, MMM ddd, HH:mm:ss vvvv","MMMMd, Hmmssvvvv":"MMMM d 'at' HH:mm:ss vvvv","MMMMddd, Hmmssvvvv":"MMMM ddd 'at' HH:mm:ss vvvv","MMMMEd, Hmmssvvvv":"E, MMMM d 'at' HH:mm:ss vvvv","MMMMEddd, Hmmssvvvv":"E, MMMM ddd 'at' HH:mm:ss vvvv","y, Hmmssvvvv":"y, HH:mm:ss vvvv","yM, Hmmssvvvv":"M/y, HH:mm:ss vvvv","yMd, Hmmssvvvv":"M/d/y, HH:mm:ss vvvv","yMEd, Hmmssvvvv":"E, M/d/y, HH:mm:ss vvvv","yMMM, Hmmssvvvv":"MMM y, HH:mm:ss vvvv","yMMMd, Hmmssvvvv":"MMM d, y, HH:mm:ss vvvv","yMMMddd, Hmmssvvvv":"MMM ddd, y, HH:mm:ss vvvv","yMMMEd, Hmmssvvvv":"E, MMM d, y, HH:mm:ss vvvv","yMMMEddd, Hmmssvvvv":"E, MMM ddd, y, HH:mm:ss vvvv","yMMMM, Hmmssvvvv":"MMMM y 'at' HH:mm:ss vvvv","yMMMMd, Hmmssvvvv":"MMMM d, y 'at' HH:mm:ss vvvv","yMMMMddd, Hmmssvvvv":"MMMM ddd, y 'at' HH:mm:ss vvvv","yMMMMEd, Hmmssvvvv":"E, MMMM d, y 'at' HH:mm:ss vvvv","yMMMMEddd, Hmmssvvvv":"E, MMMM ddd, y 'at' HH:mm:ss vvvv","yy, Hmmssvvvv":"\u2019yy, HH:mm:ss vvvv","yyMMM, Hmmssvvvv":"MMM \u2019yy, HH:mm:ss vvvv","yyMMMd, Hmmssvvvv":"MMM d, \u2019yy, HH:mm:ss vvvv","EEEE, MMMM d, y, Hmmssvvvv":"EEEE, MMMM d, y 'at' HH:mm:ss vvvv","MMMM d, y, Hmmssvvvv":"MMMM d, y 'at' HH:mm:ss vvvv","MMM d, y, Hmmssvvvv":"MMM d, y, HH:mm:ss vvvv","M/d/yy, Hmmssvvvv":"M/d/yy, HH:mm:ss vvvv","d, HmmssO":"d, HH:mm:ss O","E, HmmssO":"ccc, HH:mm:ss O","Ed, HmmssO":"d E, HH:mm:ss O","Gy, HmmssO":"y G, HH:mm:ss O","GyM, HmmssO":"M/y G, HH:mm:ss O","GyMd, HmmssO":"M/d/y G, HH:mm:ss O","GyMEd, HmmssO":"E, M/d/y G, HH:mm:ss O","GyMMM, HmmssO":"MMM y G, HH:mm:ss O","GyMMMd, HmmssO":"MMM d, y G, HH:mm:ss O","GyMMMddd, HmmssO":"MMM ddd, y G, HH:mm:ss O","GyMMMEd, HmmssO":"E, MMM d, y G, HH:mm:ss O","GyMMMEddd, HmmssO":"E, MMM ddd, y G, HH:mm:ss O","GyMMMM, HmmssO":"MMMM y G 'at' HH:mm:ss O","GyMMMMd, HmmssO":"MMMM d, y G 'at' HH:mm:ss O","GyMMMMddd, HmmssO":"MMMM ddd, y G 'at' HH:mm:ss O","GyMMMMEd, HmmssO":"E, MMMM d, y G 'at' HH:mm:ss O","GyMMMMEddd, HmmssO":"E, MMMM ddd, y G 'at' HH:mm:ss O","M, HmmssO":"L, HH:mm:ss O","Md, HmmssO":"M/d, HH:mm:ss O","MEd, HmmssO":"E, M/d, HH:mm:ss O","MMM, HmmssO":"LLL, HH:mm:ss O","MMMd, HmmssO":"MMM d, HH:mm:ss O","MMMddd, HmmssO":"MMM ddd, HH:mm:ss O","MMMEd, HmmssO":"E, MMM d, HH:mm:ss O","MMMEddd, HmmssO":"E, MMM ddd, HH:mm:ss O","MMMMd, HmmssO":"MMMM d 'at' HH:mm:ss O","MMMMddd, HmmssO":"MMMM ddd 'at' HH:mm:ss O","MMMMEd, HmmssO":"E, MMMM d 'at' HH:mm:ss O","MMMMEddd, HmmssO":"E, MMMM ddd 'at' HH:mm:ss O","y, HmmssO":"y, HH:mm:ss O","yM, HmmssO":"M/y, HH:mm:ss O","yMd, HmmssO":"M/d/y, HH:mm:ss O","yMEd, HmmssO":"E, M/d/y, HH:mm:ss O","yMMM, HmmssO":"MMM y, HH:mm:ss O","yMMMd, HmmssO":"MMM d, y, HH:mm:ss O","yMMMddd, HmmssO":"MMM ddd, y, HH:mm:ss O","yMMMEd, HmmssO":"E, MMM d, y, HH:mm:ss O","yMMMEddd, HmmssO":"E, MMM ddd, y, HH:mm:ss O","yMMMM, HmmssO":"MMMM y 'at' HH:mm:ss O","yMMMMd, HmmssO":"MMMM d, y 'at' HH:mm:ss O","yMMMMddd, HmmssO":"MMMM ddd, y 'at' HH:mm:ss O","yMMMMEd, HmmssO":"E, MMMM d, y 'at' HH:mm:ss O","yMMMMEddd, HmmssO":"E, MMMM ddd, y 'at' HH:mm:ss O","yy, HmmssO":"\u2019yy, HH:mm:ss O","yyMMM, HmmssO":"MMM \u2019yy, HH:mm:ss O","yyMMMd, HmmssO":"MMM d, \u2019yy, HH:mm:ss O","EEEE, MMMM d, y, HmmssO":"EEEE, MMMM d, y 'at' HH:mm:ss O","MMMM d, y, HmmssO":"MMMM d, y 'at' HH:mm:ss O","MMM d, y, HmmssO":"MMM d, y, HH:mm:ss O","M/d/yy, HmmssO":"M/d/yy, HH:mm:ss O","d, HmmssOOOO":"d, HH:mm:ss OOOO","E, HmmssOOOO":"ccc, HH:mm:ss OOOO","Ed, HmmssOOOO":"d E, HH:mm:ss OOOO","Gy, HmmssOOOO":"y G, HH:mm:ss OOOO","GyM, HmmssOOOO":"M/y G, HH:mm:ss OOOO","GyMd, HmmssOOOO":"M/d/y G, HH:mm:ss OOOO","GyMEd, HmmssOOOO":"E, M/d/y G, HH:mm:ss OOOO","GyMMM, HmmssOOOO":"MMM y G, HH:mm:ss OOOO","GyMMMd, HmmssOOOO":"MMM d, y G, HH:mm:ss OOOO","GyMMMddd, HmmssOOOO":"MMM ddd, y G, HH:mm:ss OOOO","GyMMMEd, HmmssOOOO":"E, MMM d, y G, HH:mm:ss OOOO","GyMMMEddd, HmmssOOOO":"E, MMM ddd, y G, HH:mm:ss OOOO","GyMMMM, HmmssOOOO":"MMMM y G 'at' HH:mm:ss OOOO","GyMMMMd, HmmssOOOO":"MMMM d, y G 'at' HH:mm:ss OOOO","GyMMMMddd, HmmssOOOO":"MMMM ddd, y G 'at' HH:mm:ss OOOO","GyMMMMEd, HmmssOOOO":"E, MMMM d, y G 'at' HH:mm:ss OOOO","GyMMMMEddd, HmmssOOOO":"E, MMMM ddd, y G 'at' HH:mm:ss OOOO","M, HmmssOOOO":"L, HH:mm:ss OOOO","Md, HmmssOOOO":"M/d, HH:mm:ss OOOO","MEd, HmmssOOOO":"E, M/d, HH:mm:ss OOOO","MMM, HmmssOOOO":"LLL, HH:mm:ss OOOO","MMMd, HmmssOOOO":"MMM d, HH:mm:ss OOOO","MMMddd, HmmssOOOO":"MMM ddd, HH:mm:ss OOOO","MMMEd, HmmssOOOO":"E, MMM d, HH:mm:ss OOOO","MMMEddd, HmmssOOOO":"E, MMM ddd, HH:mm:ss OOOO","MMMMd, HmmssOOOO":"MMMM d 'at' HH:mm:ss OOOO","MMMMddd, HmmssOOOO":"MMMM ddd 'at' HH:mm:ss OOOO","MMMMEd, HmmssOOOO":"E, MMMM d 'at' HH:mm:ss OOOO","MMMMEddd, HmmssOOOO":"E, MMMM ddd 'at' HH:mm:ss OOOO","y, HmmssOOOO":"y, HH:mm:ss OOOO","yM, HmmssOOOO":"M/y, HH:mm:ss OOOO","yMd, HmmssOOOO":"M/d/y, HH:mm:ss OOOO","yMEd, HmmssOOOO":"E, M/d/y, HH:mm:ss OOOO","yMMM, HmmssOOOO":"MMM y, HH:mm:ss OOOO","yMMMd, HmmssOOOO":"MMM d, y, HH:mm:ss OOOO","yMMMddd, HmmssOOOO":"MMM ddd, y, HH:mm:ss OOOO","yMMMEd, HmmssOOOO":"E, MMM d, y, HH:mm:ss OOOO","yMMMEddd, HmmssOOOO":"E, MMM ddd, y, HH:mm:ss OOOO","yMMMM, HmmssOOOO":"MMMM y 'at' HH:mm:ss OOOO","yMMMMd, HmmssOOOO":"MMMM d, y 'at' HH:mm:ss OOOO","yMMMMddd, HmmssOOOO":"MMMM ddd, y 'at' HH:mm:ss OOOO","yMMMMEd, HmmssOOOO":"E, MMMM d, y 'at' HH:mm:ss OOOO","yMMMMEddd, HmmssOOOO":"E, MMMM ddd, y 'at' HH:mm:ss OOOO","yy, HmmssOOOO":"\u2019yy, HH:mm:ss OOOO","yyMMM, HmmssOOOO":"MMM \u2019yy, HH:mm:ss OOOO","yyMMMd, HmmssOOOO":"MMM d, \u2019yy, HH:mm:ss OOOO","EEEE, MMMM d, y, HmmssOOOO":"EEEE, MMMM d, y 'at' HH:mm:ss OOOO","MMMM d, y, HmmssOOOO":"MMMM d, y 'at' HH:mm:ss OOOO","MMM d, y, HmmssOOOO":"MMM d, y, HH:mm:ss OOOO","M/d/yy, HmmssOOOO":"M/d/yy, HH:mm:ss OOOO"},"iso8601":{"Bh":"h B","Bhm":"h:mm B","Bhms":"h:mm:ss B","d":"d","E":"ccc","EBhm":"E h:mm B","EBhms":"E h:mm:ss B","Ed":"d, E","Ehm":"E h:mm\u202Fa","EHm":"E HH:mm","Ehms":"E h:mm:ss\u202Fa","EHms":"E HH:mm:ss","Gy":"G y","GyMd":"G y-MM-dd","GyMMM":"G y MMM","GyMMMd":"G y MMM d","GyMMMEd":"G y MMM d, E","h":"h\u202Fa","H":"HH","hm":"h:mm\u202Fa","Hm":"HH:mm","hms":"h:mm:ss\u202Fa","Hms":"HH:mm:ss","hmsv":"h:mm:ss\u202Fa v","Hmsv":"HH:mm:ss v","hmv":"h:mm\u202Fa v","Hmv":"HH:mm v","M":"L","Md":"MM-dd","MEd":"MM-dd, E","MMM":"LLL","MMMd":"MMM d","MMMEd":"MMM d, E","MMMMd":"MMMM d","ms":"mm:ss","y":"y","yM":"y-MM","yMd":"y-MM-dd","yMEd":"y-MM-dd, E","yMMM":"y MMM","yMMMd":"y MMM d","yMMMEd":"y MMM d, E","yMMMM":"y MMMM","y MMMM d, EEEE":"y MMMM d, EEEE","y MMMM d":"y MMMM d","y MMM d":"y MMM d","y-MM-dd":"y-MM-dd","HH:mm:ss zzzz":"HH:mm:ss zzzz","HH:mm:ss z":"HH:mm:ss z","HH:mm:ss":"HH:mm:ss","HH:mm":"HH:mm","B":"B","BBBB":"BBBB","BBBBB":"BBBBB","m":"m","s":"s","S":"S","SS":"SS","SSS":"SSS","hmmz":"h:mm\u202Fa z","hmmzzzz":"h:mm\u202Fa zzzz","hmmv":"h:mm\u202Fa v","hmmvvvv":"h:mm\u202Fa vvvv","hmmO":"h:mm\u202Fa O","hmmOOOO":"h:mm\u202Fa OOOO","Hmmz":"HH:mm z","Hmmzzzz":"HH:mm zzzz","Hmmv":"HH:mm v","Hmmvvvv":"HH:mm vvvv","HmmO":"HH:mm O","HmmOOOO":"HH:mm OOOO","hmmssz":"h:mm:ss\u202Fa z","hmmsszzzz":"h:mm:ss\u202Fa zzzz","hmmssv":"h:mm:ss\u202Fa v","hmmssvvvv":"h:mm:ss\u202Fa vvvv","hmmssO":"h:mm:ss\u202Fa O","hmmssOOOO":"h:mm:ss\u202Fa OOOO","Hmmssz":"HH:mm:ss z","Hmmsszzzz":"HH:mm:ss zzzz","Hmmssv":"HH:mm:ss v","Hmmssvvvv":"HH:mm:ss vvvv","HmmssO":"HH:mm:ss O","HmmssOOOO":"HH:mm:ss OOOO","d HH:mm:ss zzzz":"d HH:mm:ss zzzz","E HH:mm:ss zzzz":"ccc HH:mm:ss zzzz","Ed HH:mm:ss zzzz":"d, E HH:mm:ss zzzz","Gy HH:mm:ss zzzz":"G y HH:mm:ss zzzz","GyMd HH:mm:ss zzzz":"G y-MM-dd HH:mm:ss zzzz","GyMMM HH:mm:ss zzzz":"G y MMM HH:mm:ss zzzz","GyMMMd HH:mm:ss zzzz":"G y MMM d HH:mm:ss zzzz","GyMMMEd HH:mm:ss zzzz":"G y MMM d, E HH:mm:ss zzzz","M HH:mm:ss zzzz":"L HH:mm:ss zzzz","Md HH:mm:ss zzzz":"MM-dd HH:mm:ss zzzz","MEd HH:mm:ss zzzz":"MM-dd, E HH:mm:ss zzzz","MMM HH:mm:ss zzzz":"LLL HH:mm:ss zzzz","MMMd HH:mm:ss zzzz":"MMM d HH:mm:ss zzzz","MMMEd HH:mm:ss zzzz":"MMM d, E HH:mm:ss zzzz","MMMMd HH:mm:ss zzzz":"MMMM d HH:mm:ss zzzz","y HH:mm:ss zzzz":"y HH:mm:ss zzzz","yM HH:mm:ss zzzz":"y-MM HH:mm:ss zzzz","yMd HH:mm:ss zzzz":"y-MM-dd HH:mm:ss zzzz","yMEd HH:mm:ss zzzz":"y-MM-dd, E HH:mm:ss zzzz","yMMM HH:mm:ss zzzz":"y MMM HH:mm:ss zzzz","yMMMd HH:mm:ss zzzz":"y MMM d HH:mm:ss zzzz","yMMMEd HH:mm:ss zzzz":"y MMM d, E HH:mm:ss zzzz","yMMMM HH:mm:ss zzzz":"y MMMM HH:mm:ss zzzz","y MMMM d, EEEE HH:mm:ss zzzz":"y MMMM d, EEEE HH:mm:ss zzzz","y MMMM d HH:mm:ss zzzz":"y MMMM d HH:mm:ss zzzz","y MMM d HH:mm:ss zzzz":"y MMM d HH:mm:ss zzzz","y-MM-dd HH:mm:ss zzzz":"y-MM-dd HH:mm:ss zzzz","d HH:mm:ss z":"d HH:mm:ss z","E HH:mm:ss z":"ccc HH:mm:ss z","Ed HH:mm:ss z":"d, E HH:mm:ss z","Gy HH:mm:ss z":"G y HH:mm:ss z","GyMd HH:mm:ss z":"G y-MM-dd HH:mm:ss z","GyMMM HH:mm:ss z":"G y MMM HH:mm:ss z","GyMMMd HH:mm:ss z":"G y MMM d HH:mm:ss z","GyMMMEd HH:mm:ss z":"G y MMM d, E HH:mm:ss z","M HH:mm:ss z":"L HH:mm:ss z","Md HH:mm:ss z":"MM-dd HH:mm:ss z","MEd HH:mm:ss z":"MM-dd, E HH:mm:ss z","MMM HH:mm:ss z":"LLL HH:mm:ss z","MMMd HH:mm:ss z":"MMM d HH:mm:ss z","MMMEd HH:mm:ss z":"MMM d, E HH:mm:ss z","MMMMd HH:mm:ss z":"MMMM d HH:mm:ss z","y HH:mm:ss z":"y HH:mm:ss z","yM HH:mm:ss z":"y-MM HH:mm:ss z","yMd HH:mm:ss z":"y-MM-dd HH:mm:ss z","yMEd HH:mm:ss z":"y-MM-dd, E HH:mm:ss z","yMMM HH:mm:ss z":"y MMM HH:mm:ss z","yMMMd HH:mm:ss z":"y MMM d HH:mm:ss z","yMMMEd HH:mm:ss z":"y MMM d, E HH:mm:ss z","yMMMM HH:mm:ss z":"y MMMM HH:mm:ss z","y MMMM d, EEEE HH:mm:ss z":"y MMMM d, EEEE HH:mm:ss z","y MMMM d HH:mm:ss z":"y MMMM d HH:mm:ss z","y MMM d HH:mm:ss z":"y MMM d HH:mm:ss z","y-MM-dd HH:mm:ss z":"y-MM-dd HH:mm:ss z","d HH:mm:ss":"d HH:mm:ss","E HH:mm:ss":"ccc HH:mm:ss","Ed HH:mm:ss":"d, E HH:mm:ss","Gy HH:mm:ss":"G y HH:mm:ss","GyMd HH:mm:ss":"G y-MM-dd HH:mm:ss","GyMMM HH:mm:ss":"G y MMM HH:mm:ss","GyMMMd HH:mm:ss":"G y MMM d HH:mm:ss","GyMMMEd HH:mm:ss":"G y MMM d, E HH:mm:ss","M HH:mm:ss":"L HH:mm:ss","Md HH:mm:ss":"MM-dd HH:mm:ss","MEd HH:mm:ss":"MM-dd, E HH:mm:ss","MMM HH:mm:ss":"LLL HH:mm:ss","MMMd HH:mm:ss":"MMM d HH:mm:ss","MMMEd HH:mm:ss":"MMM d, E HH:mm:ss","MMMMd HH:mm:ss":"MMMM d HH:mm:ss","y HH:mm:ss":"y HH:mm:ss","yM HH:mm:ss":"y-MM HH:mm:ss","yMd HH:mm:ss":"y-MM-dd HH:mm:ss","yMEd HH:mm:ss":"y-MM-dd, E HH:mm:ss","yMMM HH:mm:ss":"y MMM HH:mm:ss","yMMMd HH:mm:ss":"y MMM d HH:mm:ss","yMMMEd HH:mm:ss":"y MMM d, E HH:mm:ss","yMMMM HH:mm:ss":"y MMMM HH:mm:ss","y MMMM d, EEEE HH:mm:ss":"y MMMM d, EEEE HH:mm:ss","y MMMM d HH:mm:ss":"y MMMM d HH:mm:ss","y MMM d HH:mm:ss":"y MMM d HH:mm:ss","y-MM-dd HH:mm:ss":"y-MM-dd HH:mm:ss","d HH:mm":"d HH:mm","E HH:mm":"ccc HH:mm","Ed HH:mm":"d, E HH:mm","Gy HH:mm":"G y HH:mm","GyMd HH:mm":"G y-MM-dd HH:mm","GyMMM HH:mm":"G y MMM HH:mm","GyMMMd HH:mm":"G y MMM d HH:mm","GyMMMEd HH:mm":"G y MMM d, E HH:mm","M HH:mm":"L HH:mm","Md HH:mm":"MM-dd HH:mm","MEd HH:mm":"MM-dd, E HH:mm","MMM HH:mm":"LLL HH:mm","MMMd HH:mm":"MMM d HH:mm","MMMEd HH:mm":"MMM d, E HH:mm","MMMMd HH:mm":"MMMM d HH:mm","y HH:mm":"y HH:mm","yM HH:mm":"y-MM HH:mm","yMd HH:mm":"y-MM-dd HH:mm","yMEd HH:mm":"y-MM-dd, E HH:mm","yMMM HH:mm":"y MMM HH:mm","yMMMd HH:mm":"y MMM d HH:mm","yMMMEd HH:mm":"y MMM d, E HH:mm","yMMMM HH:mm":"y MMMM HH:mm","y MMMM d, EEEE HH:mm":"y MMMM d, EEEE HH:mm","y MMMM d HH:mm":"y MMMM d HH:mm","y MMM d HH:mm":"y MMM d HH:mm","y-MM-dd HH:mm":"y-MM-dd HH:mm","d Bh":"d h B","E Bh":"ccc h B","Ed Bh":"d, E h B","Gy Bh":"G y h B","GyMd Bh":"G y-MM-dd h B","GyMMM Bh":"G y MMM h B","GyMMMd Bh":"G y MMM d h B","GyMMMEd Bh":"G y MMM d, E h B","M Bh":"L h B","Md Bh":"MM-dd h B","MEd Bh":"MM-dd, E h B","MMM Bh":"LLL h B","MMMd Bh":"MMM d h B","MMMEd Bh":"MMM d, E h B","MMMMd Bh":"MMMM d h B","y Bh":"y h B","yM Bh":"y-MM h B","yMd Bh":"y-MM-dd h B","yMEd Bh":"y-MM-dd, E h B","yMMM Bh":"y MMM h B","yMMMd Bh":"y MMM d h B","yMMMEd Bh":"y MMM d, E h B","yMMMM Bh":"y MMMM h B","y MMMM d, EEEE Bh":"y MMMM d, EEEE h B","y MMMM d Bh":"y MMMM d h B","y MMM d Bh":"y MMM d h B","y-MM-dd Bh":"y-MM-dd h B","d Bhm":"d h:mm B","E Bhm":"ccc h:mm B","Ed Bhm":"d, E h:mm B","Gy Bhm":"G y h:mm B","GyMd Bhm":"G y-MM-dd h:mm B","GyMMM Bhm":"G y MMM h:mm B","GyMMMd Bhm":"G y MMM d h:mm B","GyMMMEd Bhm":"G y MMM d, E h:mm B","M Bhm":"L h:mm B","Md Bhm":"MM-dd h:mm B","MEd Bhm":"MM-dd, E h:mm B","MMM Bhm":"LLL h:mm B","MMMd Bhm":"MMM d h:mm B","MMMEd Bhm":"MMM d, E h:mm B","MMMMd Bhm":"MMMM d h:mm B","y Bhm":"y h:mm B","yM Bhm":"y-MM h:mm B","yMd Bhm":"y-MM-dd h:mm B","yMEd Bhm":"y-MM-dd, E h:mm B","yMMM Bhm":"y MMM h:mm B","yMMMd Bhm":"y MMM d h:mm B","yMMMEd Bhm":"y MMM d, E h:mm B","yMMMM Bhm":"y MMMM h:mm B","y MMMM d, EEEE Bhm":"y MMMM d, EEEE h:mm B","y MMMM d Bhm":"y MMMM d h:mm B","y MMM d Bhm":"y MMM d h:mm B","y-MM-dd Bhm":"y-MM-dd h:mm B","d Bhms":"d h:mm:ss B","E Bhms":"ccc h:mm:ss B","Ed Bhms":"d, E h:mm:ss B","Gy Bhms":"G y h:mm:ss B","GyMd Bhms":"G y-MM-dd h:mm:ss B","GyMMM Bhms":"G y MMM h:mm:ss B","GyMMMd Bhms":"G y MMM d h:mm:ss B","GyMMMEd Bhms":"G y MMM d, E h:mm:ss B","M Bhms":"L h:mm:ss B","Md Bhms":"MM-dd h:mm:ss B","MEd Bhms":"MM-dd, E h:mm:ss B","MMM Bhms":"LLL h:mm:ss B","MMMd Bhms":"MMM d h:mm:ss B","MMMEd Bhms":"MMM d, E h:mm:ss B","MMMMd Bhms":"MMMM d h:mm:ss B","y Bhms":"y h:mm:ss B","yM Bhms":"y-MM h:mm:ss B","yMd Bhms":"y-MM-dd h:mm:ss B","yMEd Bhms":"y-MM-dd, E h:mm:ss B","yMMM Bhms":"y MMM h:mm:ss B","yMMMd Bhms":"y MMM d h:mm:ss B","yMMMEd Bhms":"y MMM d, E h:mm:ss B","yMMMM Bhms":"y MMMM h:mm:ss B","y MMMM d, EEEE Bhms":"y MMMM d, EEEE h:mm:ss B","y MMMM d Bhms":"y MMMM d h:mm:ss B","y MMM d Bhms":"y MMM d h:mm:ss B","y-MM-dd Bhms":"y-MM-dd h:mm:ss B","d h":"d h\u202Fa","E h":"ccc h\u202Fa","Ed h":"d, E h\u202Fa","Gy h":"G y h\u202Fa","GyMd h":"G y-MM-dd h\u202Fa","GyMMM h":"G y MMM h\u202Fa","GyMMMd h":"G y MMM d h\u202Fa","GyMMMEd h":"G y MMM d, E h\u202Fa","M h":"L h\u202Fa","Md h":"MM-dd h\u202Fa","MEd h":"MM-dd, E h\u202Fa","MMM h":"LLL h\u202Fa","MMMd h":"MMM d h\u202Fa","MMMEd h":"MMM d, E h\u202Fa","MMMMd h":"MMMM d h\u202Fa","y h":"y h\u202Fa","yM h":"y-MM h\u202Fa","yMd h":"y-MM-dd h\u202Fa","yMEd h":"y-MM-dd, E h\u202Fa","yMMM h":"y MMM h\u202Fa","yMMMd h":"y MMM d h\u202Fa","yMMMEd h":"y MMM d, E h\u202Fa","yMMMM h":"y MMMM h\u202Fa","y MMMM d, EEEE h":"y MMMM d, EEEE h\u202Fa","y MMMM d h":"y MMMM d h\u202Fa","y MMM d h":"y MMM d h\u202Fa","y-MM-dd h":"y-MM-dd h\u202Fa","d H":"d HH","E H":"ccc HH","Ed H":"d, E HH","Gy H":"G y HH","GyMd H":"G y-MM-dd HH","GyMMM H":"G y MMM HH","GyMMMd H":"G y MMM d HH","GyMMMEd H":"G y MMM d, E HH","M H":"L HH","Md H":"MM-dd HH","MEd H":"MM-dd, E HH","MMM H":"LLL HH","MMMd H":"MMM d HH","MMMEd H":"MMM d, E HH","MMMMd H":"MMMM d HH","y H":"y HH","yM H":"y-MM HH","yMd H":"y-MM-dd HH","yMEd H":"y-MM-dd, E HH","yMMM H":"y MMM HH","yMMMd H":"y MMM d HH","yMMMEd H":"y MMM d, E HH","yMMMM H":"y MMMM HH","y MMMM d, EEEE H":"y MMMM d, EEEE HH","y MMMM d H":"y MMMM d HH","y MMM d H":"y MMM d HH","y-MM-dd H":"y-MM-dd HH","d hm":"d h:mm\u202Fa","E hm":"ccc h:mm\u202Fa","Ed hm":"d, E h:mm\u202Fa","Gy hm":"G y h:mm\u202Fa","GyMd hm":"G y-MM-dd h:mm\u202Fa","GyMMM hm":"G y MMM h:mm\u202Fa","GyMMMd hm":"G y MMM d h:mm\u202Fa","GyMMMEd hm":"G y MMM d, E h:mm\u202Fa","M hm":"L h:mm\u202Fa","Md hm":"MM-dd h:mm\u202Fa","MEd hm":"MM-dd, E h:mm\u202Fa","MMM hm":"LLL h:mm\u202Fa","MMMd hm":"MMM d h:mm\u202Fa","MMMEd hm":"MMM d, E h:mm\u202Fa","MMMMd hm":"MMMM d h:mm\u202Fa","y hm":"y h:mm\u202Fa","yM hm":"y-MM h:mm\u202Fa","yMd hm":"y-MM-dd h:mm\u202Fa","yMEd hm":"y-MM-dd, E h:mm\u202Fa","yMMM hm":"y MMM h:mm\u202Fa","yMMMd hm":"y MMM d h:mm\u202Fa","yMMMEd hm":"y MMM d, E h:mm\u202Fa","yMMMM hm":"y MMMM h:mm\u202Fa","y MMMM d, EEEE hm":"y MMMM d, EEEE h:mm\u202Fa","y MMMM d hm":"y MMMM d h:mm\u202Fa","y MMM d hm":"y MMM d h:mm\u202Fa","y-MM-dd hm":"y-MM-dd h:mm\u202Fa","d Hm":"d HH:mm","E Hm":"ccc HH:mm","Ed Hm":"d, E HH:mm","Gy Hm":"G y HH:mm","GyMd Hm":"G y-MM-dd HH:mm","GyMMM Hm":"G y MMM HH:mm","GyMMMd Hm":"G y MMM d HH:mm","GyMMMEd Hm":"G y MMM d, E HH:mm","M Hm":"L HH:mm","Md Hm":"MM-dd HH:mm","MEd Hm":"MM-dd, E HH:mm","MMM Hm":"LLL HH:mm","MMMd Hm":"MMM d HH:mm","MMMEd Hm":"MMM d, E HH:mm","MMMMd Hm":"MMMM d HH:mm","y Hm":"y HH:mm","yM Hm":"y-MM HH:mm","yMd Hm":"y-MM-dd HH:mm","yMEd Hm":"y-MM-dd, E HH:mm","yMMM Hm":"y MMM HH:mm","yMMMd Hm":"y MMM d HH:mm","yMMMEd Hm":"y MMM d, E HH:mm","yMMMM Hm":"y MMMM HH:mm","y MMMM d, EEEE Hm":"y MMMM d, EEEE HH:mm","y MMMM d Hm":"y MMMM d HH:mm","y MMM d Hm":"y MMM d HH:mm","y-MM-dd Hm":"y-MM-dd HH:mm","d hms":"d h:mm:ss\u202Fa","E hms":"ccc h:mm:ss\u202Fa","Ed hms":"d, E h:mm:ss\u202Fa","Gy hms":"G y h:mm:ss\u202Fa","GyMd hms":"G y-MM-dd h:mm:ss\u202Fa","GyMMM hms":"G y MMM h:mm:ss\u202Fa","GyMMMd hms":"G y MMM d h:mm:ss\u202Fa","GyMMMEd hms":"G y MMM d, E h:mm:ss\u202Fa","M hms":"L h:mm:ss\u202Fa","Md hms":"MM-dd h:mm:ss\u202Fa","MEd hms":"MM-dd, E h:mm:ss\u202Fa","MMM hms":"LLL h:mm:ss\u202Fa","MMMd hms":"MMM d h:mm:ss\u202Fa","MMMEd hms":"MMM d, E h:mm:ss\u202Fa","MMMMd hms":"MMMM d h:mm:ss\u202Fa","y hms":"y h:mm:ss\u202Fa","yM hms":"y-MM h:mm:ss\u202Fa","yMd hms":"y-MM-dd h:mm:ss\u202Fa","yMEd hms":"y-MM-dd, E h:mm:ss\u202Fa","yMMM hms":"y MMM h:mm:ss\u202Fa","yMMMd hms":"y MMM d h:mm:ss\u202Fa","yMMMEd hms":"y MMM d, E h:mm:ss\u202Fa","yMMMM hms":"y MMMM h:mm:ss\u202Fa","y MMMM d, EEEE hms":"y MMMM d, EEEE h:mm:ss\u202Fa","y MMMM d hms":"y MMMM d h:mm:ss\u202Fa","y MMM d hms":"y MMM d h:mm:ss\u202Fa","y-MM-dd hms":"y-MM-dd h:mm:ss\u202Fa","d Hms":"d HH:mm:ss","E Hms":"ccc HH:mm:ss","Ed Hms":"d, E HH:mm:ss","Gy Hms":"G y HH:mm:ss","GyMd Hms":"G y-MM-dd HH:mm:ss","GyMMM Hms":"G y MMM HH:mm:ss","GyMMMd Hms":"G y MMM d HH:mm:ss","GyMMMEd Hms":"G y MMM d, E HH:mm:ss","M Hms":"L HH:mm:ss","Md Hms":"MM-dd HH:mm:ss","MEd Hms":"MM-dd, E HH:mm:ss","MMM Hms":"LLL HH:mm:ss","MMMd Hms":"MMM d HH:mm:ss","MMMEd Hms":"MMM d, E HH:mm:ss","MMMMd Hms":"MMMM d HH:mm:ss","y Hms":"y HH:mm:ss","yM Hms":"y-MM HH:mm:ss","yMd Hms":"y-MM-dd HH:mm:ss","yMEd Hms":"y-MM-dd, E HH:mm:ss","yMMM Hms":"y MMM HH:mm:ss","yMMMd Hms":"y MMM d HH:mm:ss","yMMMEd Hms":"y MMM d, E HH:mm:ss","yMMMM Hms":"y MMMM HH:mm:ss","y MMMM d, EEEE Hms":"y MMMM d, EEEE HH:mm:ss","y MMMM d Hms":"y MMMM d HH:mm:ss","y MMM d Hms":"y MMM d HH:mm:ss","y-MM-dd Hms":"y-MM-dd HH:mm:ss","d hmsv":"d h:mm:ss\u202Fa v","E hmsv":"ccc h:mm:ss\u202Fa v","Ed hmsv":"d, E h:mm:ss\u202Fa v","Gy hmsv":"G y h:mm:ss\u202Fa v","GyMd hmsv":"G y-MM-dd h:mm:ss\u202Fa v","GyMMM hmsv":"G y MMM h:mm:ss\u202Fa v","GyMMMd hmsv":"G y MMM d h:mm:ss\u202Fa v","GyMMMEd hmsv":"G y MMM d, E h:mm:ss\u202Fa v","M hmsv":"L h:mm:ss\u202Fa v","Md hmsv":"MM-dd h:mm:ss\u202Fa v","MEd hmsv":"MM-dd, E h:mm:ss\u202Fa v","MMM hmsv":"LLL h:mm:ss\u202Fa v","MMMd hmsv":"MMM d h:mm:ss\u202Fa v","MMMEd hmsv":"MMM d, E h:mm:ss\u202Fa v","MMMMd hmsv":"MMMM d h:mm:ss\u202Fa v","y hmsv":"y h:mm:ss\u202Fa v","yM hmsv":"y-MM h:mm:ss\u202Fa v","yMd hmsv":"y-MM-dd h:mm:ss\u202Fa v","yMEd hmsv":"y-MM-dd, E h:mm:ss\u202Fa v","yMMM hmsv":"y MMM h:mm:ss\u202Fa v","yMMMd hmsv":"y MMM d h:mm:ss\u202Fa v","yMMMEd hmsv":"y MMM d, E h:mm:ss\u202Fa v","yMMMM hmsv":"y MMMM h:mm:ss\u202Fa v","y MMMM d, EEEE hmsv":"y MMMM d, EEEE h:mm:ss\u202Fa v","y MMMM d hmsv":"y MMMM d h:mm:ss\u202Fa v","y MMM d hmsv":"y MMM d h:mm:ss\u202Fa v","y-MM-dd hmsv":"y-MM-dd h:mm:ss\u202Fa v","d Hmsv":"d HH:mm:ss v","E Hmsv":"ccc HH:mm:ss v","Ed Hmsv":"d, E HH:mm:ss v","Gy Hmsv":"G y HH:mm:ss v","GyMd Hmsv":"G y-MM-dd HH:mm:ss v","GyMMM Hmsv":"G y MMM HH:mm:ss v","GyMMMd Hmsv":"G y MMM d HH:mm:ss v","GyMMMEd Hmsv":"G y MMM d, E HH:mm:ss v","M Hmsv":"L HH:mm:ss v","Md Hmsv":"MM-dd HH:mm:ss v","MEd Hmsv":"MM-dd, E HH:mm:ss v","MMM Hmsv":"LLL HH:mm:ss v","MMMd Hmsv":"MMM d HH:mm:ss v","MMMEd Hmsv":"MMM d, E HH:mm:ss v","MMMMd Hmsv":"MMMM d HH:mm:ss v","y Hmsv":"y HH:mm:ss v","yM Hmsv":"y-MM HH:mm:ss v","yMd Hmsv":"y-MM-dd HH:mm:ss v","yMEd Hmsv":"y-MM-dd, E HH:mm:ss v","yMMM Hmsv":"y MMM HH:mm:ss v","yMMMd Hmsv":"y MMM d HH:mm:ss v","yMMMEd Hmsv":"y MMM d, E HH:mm:ss v","yMMMM Hmsv":"y MMMM HH:mm:ss v","y MMMM d, EEEE Hmsv":"y MMMM d, EEEE HH:mm:ss v","y MMMM d Hmsv":"y MMMM d HH:mm:ss v","y MMM d Hmsv":"y MMM d HH:mm:ss v","y-MM-dd Hmsv":"y-MM-dd HH:mm:ss v","d hmv":"d h:mm\u202Fa v","E hmv":"ccc h:mm\u202Fa v","Ed hmv":"d, E h:mm\u202Fa v","Gy hmv":"G y h:mm\u202Fa v","GyMd hmv":"G y-MM-dd h:mm\u202Fa v","GyMMM hmv":"G y MMM h:mm\u202Fa v","GyMMMd hmv":"G y MMM d h:mm\u202Fa v","GyMMMEd hmv":"G y MMM d, E h:mm\u202Fa v","M hmv":"L h:mm\u202Fa v","Md hmv":"MM-dd h:mm\u202Fa v","MEd hmv":"MM-dd, E h:mm\u202Fa v","MMM hmv":"LLL h:mm\u202Fa v","MMMd hmv":"MMM d h:mm\u202Fa v","MMMEd hmv":"MMM d, E h:mm\u202Fa v","MMMMd hmv":"MMMM d h:mm\u202Fa v","y hmv":"y h:mm\u202Fa v","yM hmv":"y-MM h:mm\u202Fa v","yMd hmv":"y-MM-dd h:mm\u202Fa v","yMEd hmv":"y-MM-dd, E h:mm\u202Fa v","yMMM hmv":"y MMM h:mm\u202Fa v","yMMMd hmv":"y MMM d h:mm\u202Fa v","yMMMEd hmv":"y MMM d, E h:mm\u202Fa v","yMMMM hmv":"y MMMM h:mm\u202Fa v","y MMMM d, EEEE hmv":"y MMMM d, EEEE h:mm\u202Fa v","y MMMM d hmv":"y MMMM d h:mm\u202Fa v","y MMM d hmv":"y MMM d h:mm\u202Fa v","y-MM-dd hmv":"y-MM-dd h:mm\u202Fa v","d Hmv":"d HH:mm v","E Hmv":"ccc HH:mm v","Ed Hmv":"d, E HH:mm v","Gy Hmv":"G y HH:mm v","GyMd Hmv":"G y-MM-dd HH:mm v","GyMMM Hmv":"G y MMM HH:mm v","GyMMMd Hmv":"G y MMM d HH:mm v","GyMMMEd Hmv":"G y MMM d, E HH:mm v","M Hmv":"L HH:mm v","Md Hmv":"MM-dd HH:mm v","MEd Hmv":"MM-dd, E HH:mm v","MMM Hmv":"LLL HH:mm v","MMMd Hmv":"MMM d HH:mm v","MMMEd Hmv":"MMM d, E HH:mm v","MMMMd Hmv":"MMMM d HH:mm v","y Hmv":"y HH:mm v","yM Hmv":"y-MM HH:mm v","yMd Hmv":"y-MM-dd HH:mm v","yMEd Hmv":"y-MM-dd, E HH:mm v","yMMM Hmv":"y MMM HH:mm v","yMMMd Hmv":"y MMM d HH:mm v","yMMMEd Hmv":"y MMM d, E HH:mm v","yMMMM Hmv":"y MMMM HH:mm v","y MMMM d, EEEE Hmv":"y MMMM d, EEEE HH:mm v","y MMMM d Hmv":"y MMMM d HH:mm v","y MMM d Hmv":"y MMM d HH:mm v","y-MM-dd Hmv":"y-MM-dd HH:mm v","d ms":"d mm:ss","E ms":"ccc mm:ss","Ed ms":"d, E mm:ss","Gy ms":"G y mm:ss","GyMd ms":"G y-MM-dd mm:ss","GyMMM ms":"G y MMM mm:ss","GyMMMd ms":"G y MMM d mm:ss","GyMMMEd ms":"G y MMM d, E mm:ss","M ms":"L mm:ss","Md ms":"MM-dd mm:ss","MEd ms":"MM-dd, E mm:ss","MMM ms":"LLL mm:ss","MMMd ms":"MMM d mm:ss","MMMEd ms":"MMM d, E mm:ss","MMMMd ms":"MMMM d mm:ss","y ms":"y mm:ss","yM ms":"y-MM mm:ss","yMd ms":"y-MM-dd mm:ss","yMEd ms":"y-MM-dd, E mm:ss","yMMM ms":"y MMM mm:ss","yMMMd ms":"y MMM d mm:ss","yMMMEd ms":"y MMM d, E mm:ss","yMMMM ms":"y MMMM mm:ss","y MMMM d, EEEE ms":"y MMMM d, EEEE mm:ss","y MMMM d ms":"y MMMM d mm:ss","y MMM d ms":"y MMM d mm:ss","y-MM-dd ms":"y-MM-dd mm:ss","d hmmz":"d h:mm\u202Fa z","E hmmz":"ccc h:mm\u202Fa z","Ed hmmz":"d, E h:mm\u202Fa z","Gy hmmz":"G y h:mm\u202Fa z","GyMd hmmz":"G y-MM-dd h:mm\u202Fa z","GyMMM hmmz":"G y MMM h:mm\u202Fa z","GyMMMd hmmz":"G y MMM d h:mm\u202Fa z","GyMMMEd hmmz":"G y MMM d, E h:mm\u202Fa z","M hmmz":"L h:mm\u202Fa z","Md hmmz":"MM-dd h:mm\u202Fa z","MEd hmmz":"MM-dd, E h:mm\u202Fa z","MMM hmmz":"LLL h:mm\u202Fa z","MMMd hmmz":"MMM d h:mm\u202Fa z","MMMEd hmmz":"MMM d, E h:mm\u202Fa z","MMMMd hmmz":"MMMM d h:mm\u202Fa z","y hmmz":"y h:mm\u202Fa z","yM hmmz":"y-MM h:mm\u202Fa z","yMd hmmz":"y-MM-dd h:mm\u202Fa z","yMEd hmmz":"y-MM-dd, E h:mm\u202Fa z","yMMM hmmz":"y MMM h:mm\u202Fa z","yMMMd hmmz":"y MMM d h:mm\u202Fa z","yMMMEd hmmz":"y MMM d, E h:mm\u202Fa z","yMMMM hmmz":"y MMMM h:mm\u202Fa z","y MMMM d, EEEE hmmz":"y MMMM d, EEEE h:mm\u202Fa z","y MMMM d hmmz":"y MMMM d h:mm\u202Fa z","y MMM d hmmz":"y MMM d h:mm\u202Fa z","y-MM-dd hmmz":"y-MM-dd h:mm\u202Fa z","d hmmzzzz":"d h:mm\u202Fa zzzz","E hmmzzzz":"ccc h:mm\u202Fa zzzz","Ed hmmzzzz":"d, E h:mm\u202Fa zzzz","Gy hmmzzzz":"G y h:mm\u202Fa zzzz","GyMd hmmzzzz":"G y-MM-dd h:mm\u202Fa zzzz","GyMMM hmmzzzz":"G y MMM h:mm\u202Fa zzzz","GyMMMd hmmzzzz":"G y MMM d h:mm\u202Fa zzzz","GyMMMEd hmmzzzz":"G y MMM d, E h:mm\u202Fa zzzz","M hmmzzzz":"L h:mm\u202Fa zzzz","Md hmmzzzz":"MM-dd h:mm\u202Fa zzzz","MEd hmmzzzz":"MM-dd, E h:mm\u202Fa zzzz","MMM hmmzzzz":"LLL h:mm\u202Fa zzzz","MMMd hmmzzzz":"MMM d h:mm\u202Fa zzzz","MMMEd hmmzzzz":"MMM d, E h:mm\u202Fa zzzz","MMMMd hmmzzzz":"MMMM d h:mm\u202Fa zzzz","y hmmzzzz":"y h:mm\u202Fa zzzz","yM hmmzzzz":"y-MM h:mm\u202Fa zzzz","yMd hmmzzzz":"y-MM-dd h:mm\u202Fa zzzz","yMEd hmmzzzz":"y-MM-dd, E h:mm\u202Fa zzzz","yMMM hmmzzzz":"y MMM h:mm\u202Fa zzzz","yMMMd hmmzzzz":"y MMM d h:mm\u202Fa zzzz","yMMMEd hmmzzzz":"y MMM d, E h:mm\u202Fa zzzz","yMMMM hmmzzzz":"y MMMM h:mm\u202Fa zzzz","y MMMM d, EEEE hmmzzzz":"y MMMM d, EEEE h:mm\u202Fa zzzz","y MMMM d hmmzzzz":"y MMMM d h:mm\u202Fa zzzz","y MMM d hmmzzzz":"y MMM d h:mm\u202Fa zzzz","y-MM-dd hmmzzzz":"y-MM-dd h:mm\u202Fa zzzz","d hmmv":"d h:mm\u202Fa v","E hmmv":"ccc h:mm\u202Fa v","Ed hmmv":"d, E h:mm\u202Fa v","Gy hmmv":"G y h:mm\u202Fa v","GyMd hmmv":"G y-MM-dd h:mm\u202Fa v","GyMMM hmmv":"G y MMM h:mm\u202Fa v","GyMMMd hmmv":"G y MMM d h:mm\u202Fa v","GyMMMEd hmmv":"G y MMM d, E h:mm\u202Fa v","M hmmv":"L h:mm\u202Fa v","Md hmmv":"MM-dd h:mm\u202Fa v","MEd hmmv":"MM-dd, E h:mm\u202Fa v","MMM hmmv":"LLL h:mm\u202Fa v","MMMd hmmv":"MMM d h:mm\u202Fa v","MMMEd hmmv":"MMM d, E h:mm\u202Fa v","MMMMd hmmv":"MMMM d h:mm\u202Fa v","y hmmv":"y h:mm\u202Fa v","yM hmmv":"y-MM h:mm\u202Fa v","yMd hmmv":"y-MM-dd h:mm\u202Fa v","yMEd hmmv":"y-MM-dd, E h:mm\u202Fa v","yMMM hmmv":"y MMM h:mm\u202Fa v","yMMMd hmmv":"y MMM d h:mm\u202Fa v","yMMMEd hmmv":"y MMM d, E h:mm\u202Fa v","yMMMM hmmv":"y MMMM h:mm\u202Fa v","y MMMM d, EEEE hmmv":"y MMMM d, EEEE h:mm\u202Fa v","y MMMM d hmmv":"y MMMM d h:mm\u202Fa v","y MMM d hmmv":"y MMM d h:mm\u202Fa v","y-MM-dd hmmv":"y-MM-dd h:mm\u202Fa v","d hmmvvvv":"d h:mm\u202Fa vvvv","E hmmvvvv":"ccc h:mm\u202Fa vvvv","Ed hmmvvvv":"d, E h:mm\u202Fa vvvv","Gy hmmvvvv":"G y h:mm\u202Fa vvvv","GyMd hmmvvvv":"G y-MM-dd h:mm\u202Fa vvvv","GyMMM hmmvvvv":"G y MMM h:mm\u202Fa vvvv","GyMMMd hmmvvvv":"G y MMM d h:mm\u202Fa vvvv","GyMMMEd hmmvvvv":"G y MMM d, E h:mm\u202Fa vvvv","M hmmvvvv":"L h:mm\u202Fa vvvv","Md hmmvvvv":"MM-dd h:mm\u202Fa vvvv","MEd hmmvvvv":"MM-dd, E h:mm\u202Fa vvvv","MMM hmmvvvv":"LLL h:mm\u202Fa vvvv","MMMd hmmvvvv":"MMM d h:mm\u202Fa vvvv","MMMEd hmmvvvv":"MMM d, E h:mm\u202Fa vvvv","MMMMd hmmvvvv":"MMMM d h:mm\u202Fa vvvv","y hmmvvvv":"y h:mm\u202Fa vvvv","yM hmmvvvv":"y-MM h:mm\u202Fa vvvv","yMd hmmvvvv":"y-MM-dd h:mm\u202Fa vvvv","yMEd hmmvvvv":"y-MM-dd, E h:mm\u202Fa vvvv","yMMM hmmvvvv":"y MMM h:mm\u202Fa vvvv","yMMMd hmmvvvv":"y MMM d h:mm\u202Fa vvvv","yMMMEd hmmvvvv":"y MMM d, E h:mm\u202Fa vvvv","yMMMM hmmvvvv":"y MMMM h:mm\u202Fa vvvv","y MMMM d, EEEE hmmvvvv":"y MMMM d, EEEE h:mm\u202Fa vvvv","y MMMM d hmmvvvv":"y MMMM d h:mm\u202Fa vvvv","y MMM d hmmvvvv":"y MMM d h:mm\u202Fa vvvv","y-MM-dd hmmvvvv":"y-MM-dd h:mm\u202Fa vvvv","d hmmO":"d h:mm\u202Fa O","E hmmO":"ccc h:mm\u202Fa O","Ed hmmO":"d, E h:mm\u202Fa O","Gy hmmO":"G y h:mm\u202Fa O","GyMd hmmO":"G y-MM-dd h:mm\u202Fa O","GyMMM hmmO":"G y MMM h:mm\u202Fa O","GyMMMd hmmO":"G y MMM d h:mm\u202Fa O","GyMMMEd hmmO":"G y MMM d, E h:mm\u202Fa O","M hmmO":"L h:mm\u202Fa O","Md hmmO":"MM-dd h:mm\u202Fa O","MEd hmmO":"MM-dd, E h:mm\u202Fa O","MMM hmmO":"LLL h:mm\u202Fa O","MMMd hmmO":"MMM d h:mm\u202Fa O","MMMEd hmmO":"MMM d, E h:mm\u202Fa O","MMMMd hmmO":"MMMM d h:mm\u202Fa O","y hmmO":"y h:mm\u202Fa O","yM hmmO":"y-MM h:mm\u202Fa O","yMd hmmO":"y-MM-dd h:mm\u202Fa O","yMEd hmmO":"y-MM-dd, E h:mm\u202Fa O","yMMM hmmO":"y MMM h:mm\u202Fa O","yMMMd hmmO":"y MMM d h:mm\u202Fa O","yMMMEd hmmO":"y MMM d, E h:mm\u202Fa O","yMMMM hmmO":"y MMMM h:mm\u202Fa O","y MMMM d, EEEE hmmO":"y MMMM d, EEEE h:mm\u202Fa O","y MMMM d hmmO":"y MMMM d h:mm\u202Fa O","y MMM d hmmO":"y MMM d h:mm\u202Fa O","y-MM-dd hmmO":"y-MM-dd h:mm\u202Fa O","d hmmOOOO":"d h:mm\u202Fa OOOO","E hmmOOOO":"ccc h:mm\u202Fa OOOO","Ed hmmOOOO":"d, E h:mm\u202Fa OOOO","Gy hmmOOOO":"G y h:mm\u202Fa OOOO","GyMd hmmOOOO":"G y-MM-dd h:mm\u202Fa OOOO","GyMMM hmmOOOO":"G y MMM h:mm\u202Fa OOOO","GyMMMd hmmOOOO":"G y MMM d h:mm\u202Fa OOOO","GyMMMEd hmmOOOO":"G y MMM d, E h:mm\u202Fa OOOO","M hmmOOOO":"L h:mm\u202Fa OOOO","Md hmmOOOO":"MM-dd h:mm\u202Fa OOOO","MEd hmmOOOO":"MM-dd, E h:mm\u202Fa OOOO","MMM hmmOOOO":"LLL h:mm\u202Fa OOOO","MMMd hmmOOOO":"MMM d h:mm\u202Fa OOOO","MMMEd hmmOOOO":"MMM d, E h:mm\u202Fa OOOO","MMMMd hmmOOOO":"MMMM d h:mm\u202Fa OOOO","y hmmOOOO":"y h:mm\u202Fa OOOO","yM hmmOOOO":"y-MM h:mm\u202Fa OOOO","yMd hmmOOOO":"y-MM-dd h:mm\u202Fa OOOO","yMEd hmmOOOO":"y-MM-dd, E h:mm\u202Fa OOOO","yMMM hmmOOOO":"y MMM h:mm\u202Fa OOOO","yMMMd hmmOOOO":"y MMM d h:mm\u202Fa OOOO","yMMMEd hmmOOOO":"y MMM d, E h:mm\u202Fa OOOO","yMMMM hmmOOOO":"y MMMM h:mm\u202Fa OOOO","y MMMM d, EEEE hmmOOOO":"y MMMM d, EEEE h:mm\u202Fa OOOO","y MMMM d hmmOOOO":"y MMMM d h:mm\u202Fa OOOO","y MMM d hmmOOOO":"y MMM d h:mm\u202Fa OOOO","y-MM-dd hmmOOOO":"y-MM-dd h:mm\u202Fa OOOO","d Hmmz":"d HH:mm z","E Hmmz":"ccc HH:mm z","Ed Hmmz":"d, E HH:mm z","Gy Hmmz":"G y HH:mm z","GyMd Hmmz":"G y-MM-dd HH:mm z","GyMMM Hmmz":"G y MMM HH:mm z","GyMMMd Hmmz":"G y MMM d HH:mm z","GyMMMEd Hmmz":"G y MMM d, E HH:mm z","M Hmmz":"L HH:mm z","Md Hmmz":"MM-dd HH:mm z","MEd Hmmz":"MM-dd, E HH:mm z","MMM Hmmz":"LLL HH:mm z","MMMd Hmmz":"MMM d HH:mm z","MMMEd Hmmz":"MMM d, E HH:mm z","MMMMd Hmmz":"MMMM d HH:mm z","y Hmmz":"y HH:mm z","yM Hmmz":"y-MM HH:mm z","yMd Hmmz":"y-MM-dd HH:mm z","yMEd Hmmz":"y-MM-dd, E HH:mm z","yMMM Hmmz":"y MMM HH:mm z","yMMMd Hmmz":"y MMM d HH:mm z","yMMMEd Hmmz":"y MMM d, E HH:mm z","yMMMM Hmmz":"y MMMM HH:mm z","y MMMM d, EEEE Hmmz":"y MMMM d, EEEE HH:mm z","y MMMM d Hmmz":"y MMMM d HH:mm z","y MMM d Hmmz":"y MMM d HH:mm z","y-MM-dd Hmmz":"y-MM-dd HH:mm z","d Hmmzzzz":"d HH:mm zzzz","E Hmmzzzz":"ccc HH:mm zzzz","Ed Hmmzzzz":"d, E HH:mm zzzz","Gy Hmmzzzz":"G y HH:mm zzzz","GyMd Hmmzzzz":"G y-MM-dd HH:mm zzzz","GyMMM Hmmzzzz":"G y MMM HH:mm zzzz","GyMMMd Hmmzzzz":"G y MMM d HH:mm zzzz","GyMMMEd Hmmzzzz":"G y MMM d, E HH:mm zzzz","M Hmmzzzz":"L HH:mm zzzz","Md Hmmzzzz":"MM-dd HH:mm zzzz","MEd Hmmzzzz":"MM-dd, E HH:mm zzzz","MMM Hmmzzzz":"LLL HH:mm zzzz","MMMd Hmmzzzz":"MMM d HH:mm zzzz","MMMEd Hmmzzzz":"MMM d, E HH:mm zzzz","MMMMd Hmmzzzz":"MMMM d HH:mm zzzz","y Hmmzzzz":"y HH:mm zzzz","yM Hmmzzzz":"y-MM HH:mm zzzz","yMd Hmmzzzz":"y-MM-dd HH:mm zzzz","yMEd Hmmzzzz":"y-MM-dd, E HH:mm zzzz","yMMM Hmmzzzz":"y MMM HH:mm zzzz","yMMMd Hmmzzzz":"y MMM d HH:mm zzzz","yMMMEd Hmmzzzz":"y MMM d, E HH:mm zzzz","yMMMM Hmmzzzz":"y MMMM HH:mm zzzz","y MMMM d, EEEE Hmmzzzz":"y MMMM d, EEEE HH:mm zzzz","y MMMM d Hmmzzzz":"y MMMM d HH:mm zzzz","y MMM d Hmmzzzz":"y MMM d HH:mm zzzz","y-MM-dd Hmmzzzz":"y-MM-dd HH:mm zzzz","d Hmmv":"d HH:mm v","E Hmmv":"ccc HH:mm v","Ed Hmmv":"d, E HH:mm v","Gy Hmmv":"G y HH:mm v","GyMd Hmmv":"G y-MM-dd HH:mm v","GyMMM Hmmv":"G y MMM HH:mm v","GyMMMd Hmmv":"G y MMM d HH:mm v","GyMMMEd Hmmv":"G y MMM d, E HH:mm v","M Hmmv":"L HH:mm v","Md Hmmv":"MM-dd HH:mm v","MEd Hmmv":"MM-dd, E HH:mm v","MMM Hmmv":"LLL HH:mm v","MMMd Hmmv":"MMM d HH:mm v","MMMEd Hmmv":"MMM d, E HH:mm v","MMMMd Hmmv":"MMMM d HH:mm v","y Hmmv":"y HH:mm v","yM Hmmv":"y-MM HH:mm v","yMd Hmmv":"y-MM-dd HH:mm v","yMEd Hmmv":"y-MM-dd, E HH:mm v","yMMM Hmmv":"y MMM HH:mm v","yMMMd Hmmv":"y MMM d HH:mm v","yMMMEd Hmmv":"y MMM d, E HH:mm v","yMMMM Hmmv":"y MMMM HH:mm v","y MMMM d, EEEE Hmmv":"y MMMM d, EEEE HH:mm v","y MMMM d Hmmv":"y MMMM d HH:mm v","y MMM d Hmmv":"y MMM d HH:mm v","y-MM-dd Hmmv":"y-MM-dd HH:mm v","d Hmmvvvv":"d HH:mm vvvv","E Hmmvvvv":"ccc HH:mm vvvv","Ed Hmmvvvv":"d, E HH:mm vvvv","Gy Hmmvvvv":"G y HH:mm vvvv","GyMd Hmmvvvv":"G y-MM-dd HH:mm vvvv","GyMMM Hmmvvvv":"G y MMM HH:mm vvvv","GyMMMd Hmmvvvv":"G y MMM d HH:mm vvvv","GyMMMEd Hmmvvvv":"G y MMM d, E HH:mm vvvv","M Hmmvvvv":"L HH:mm vvvv","Md Hmmvvvv":"MM-dd HH:mm vvvv","MEd Hmmvvvv":"MM-dd, E HH:mm vvvv","MMM Hmmvvvv":"LLL HH:mm vvvv","MMMd Hmmvvvv":"MMM d HH:mm vvvv","MMMEd Hmmvvvv":"MMM d, E HH:mm vvvv","MMMMd Hmmvvvv":"MMMM d HH:mm vvvv","y Hmmvvvv":"y HH:mm vvvv","yM Hmmvvvv":"y-MM HH:mm vvvv","yMd Hmmvvvv":"y-MM-dd HH:mm vvvv","yMEd Hmmvvvv":"y-MM-dd, E HH:mm vvvv","yMMM Hmmvvvv":"y MMM HH:mm vvvv","yMMMd Hmmvvvv":"y MMM d HH:mm vvvv","yMMMEd Hmmvvvv":"y MMM d, E HH:mm vvvv","yMMMM Hmmvvvv":"y MMMM HH:mm vvvv","y MMMM d, EEEE Hmmvvvv":"y MMMM d, EEEE HH:mm vvvv","y MMMM d Hmmvvvv":"y MMMM d HH:mm vvvv","y MMM d Hmmvvvv":"y MMM d HH:mm vvvv","y-MM-dd Hmmvvvv":"y-MM-dd HH:mm vvvv","d HmmO":"d HH:mm O","E HmmO":"ccc HH:mm O","Ed HmmO":"d, E HH:mm O","Gy HmmO":"G y HH:mm O","GyMd HmmO":"G y-MM-dd HH:mm O","GyMMM HmmO":"G y MMM HH:mm O","GyMMMd HmmO":"G y MMM d HH:mm O","GyMMMEd HmmO":"G y MMM d, E HH:mm O","M HmmO":"L HH:mm O","Md HmmO":"MM-dd HH:mm O","MEd HmmO":"MM-dd, E HH:mm O","MMM HmmO":"LLL HH:mm O","MMMd HmmO":"MMM d HH:mm O","MMMEd HmmO":"MMM d, E HH:mm O","MMMMd HmmO":"MMMM d HH:mm O","y HmmO":"y HH:mm O","yM HmmO":"y-MM HH:mm O","yMd HmmO":"y-MM-dd HH:mm O","yMEd HmmO":"y-MM-dd, E HH:mm O","yMMM HmmO":"y MMM HH:mm O","yMMMd HmmO":"y MMM d HH:mm O","yMMMEd HmmO":"y MMM d, E HH:mm O","yMMMM HmmO":"y MMMM HH:mm O","y MMMM d, EEEE HmmO":"y MMMM d, EEEE HH:mm O","y MMMM d HmmO":"y MMMM d HH:mm O","y MMM d HmmO":"y MMM d HH:mm O","y-MM-dd HmmO":"y-MM-dd HH:mm O","d HmmOOOO":"d HH:mm OOOO","E HmmOOOO":"ccc HH:mm OOOO","Ed HmmOOOO":"d, E HH:mm OOOO","Gy HmmOOOO":"G y HH:mm OOOO","GyMd HmmOOOO":"G y-MM-dd HH:mm OOOO","GyMMM HmmOOOO":"G y MMM HH:mm OOOO","GyMMMd HmmOOOO":"G y MMM d HH:mm OOOO","GyMMMEd HmmOOOO":"G y MMM d, E HH:mm OOOO","M HmmOOOO":"L HH:mm OOOO","Md HmmOOOO":"MM-dd HH:mm OOOO","MEd HmmOOOO":"MM-dd, E HH:mm OOOO","MMM HmmOOOO":"LLL HH:mm OOOO","MMMd HmmOOOO":"MMM d HH:mm OOOO","MMMEd HmmOOOO":"MMM d, E HH:mm OOOO","MMMMd HmmOOOO":"MMMM d HH:mm OOOO","y HmmOOOO":"y HH:mm OOOO","yM HmmOOOO":"y-MM HH:mm OOOO","yMd HmmOOOO":"y-MM-dd HH:mm OOOO","yMEd HmmOOOO":"y-MM-dd, E HH:mm OOOO","yMMM HmmOOOO":"y MMM HH:mm OOOO","yMMMd HmmOOOO":"y MMM d HH:mm OOOO","yMMMEd HmmOOOO":"y MMM d, E HH:mm OOOO","yMMMM HmmOOOO":"y MMMM HH:mm OOOO","y MMMM d, EEEE HmmOOOO":"y MMMM d, EEEE HH:mm OOOO","y MMMM d HmmOOOO":"y MMMM d HH:mm OOOO","y MMM d HmmOOOO":"y MMM d HH:mm OOOO","y-MM-dd HmmOOOO":"y-MM-dd HH:mm OOOO","d hmmssz":"d h:mm:ss\u202Fa z","E hmmssz":"ccc h:mm:ss\u202Fa z","Ed hmmssz":"d, E h:mm:ss\u202Fa z","Gy hmmssz":"G y h:mm:ss\u202Fa z","GyMd hmmssz":"G y-MM-dd h:mm:ss\u202Fa z","GyMMM hmmssz":"G y MMM h:mm:ss\u202Fa z","GyMMMd hmmssz":"G y MMM d h:mm:ss\u202Fa z","GyMMMEd hmmssz":"G y MMM d, E h:mm:ss\u202Fa z","M hmmssz":"L h:mm:ss\u202Fa z","Md hmmssz":"MM-dd h:mm:ss\u202Fa z","MEd hmmssz":"MM-dd, E h:mm:ss\u202Fa z","MMM hmmssz":"LLL h:mm:ss\u202Fa z","MMMd hmmssz":"MMM d h:mm:ss\u202Fa z","MMMEd hmmssz":"MMM d, E h:mm:ss\u202Fa z","MMMMd hmmssz":"MMMM d h:mm:ss\u202Fa z","y hmmssz":"y h:mm:ss\u202Fa z","yM hmmssz":"y-MM h:mm:ss\u202Fa z","yMd hmmssz":"y-MM-dd h:mm:ss\u202Fa z","yMEd hmmssz":"y-MM-dd, E h:mm:ss\u202Fa z","yMMM hmmssz":"y MMM h:mm:ss\u202Fa z","yMMMd hmmssz":"y MMM d h:mm:ss\u202Fa z","yMMMEd hmmssz":"y MMM d, E h:mm:ss\u202Fa z","yMMMM hmmssz":"y MMMM h:mm:ss\u202Fa z","y MMMM d, EEEE hmmssz":"y MMMM d, EEEE h:mm:ss\u202Fa z","y MMMM d hmmssz":"y MMMM d h:mm:ss\u202Fa z","y MMM d hmmssz":"y MMM d h:mm:ss\u202Fa z","y-MM-dd hmmssz":"y-MM-dd h:mm:ss\u202Fa z","d hmmsszzzz":"d h:mm:ss\u202Fa zzzz","E hmmsszzzz":"ccc h:mm:ss\u202Fa zzzz","Ed hmmsszzzz":"d, E h:mm:ss\u202Fa zzzz","Gy hmmsszzzz":"G y h:mm:ss\u202Fa zzzz","GyMd hmmsszzzz":"G y-MM-dd h:mm:ss\u202Fa zzzz","GyMMM hmmsszzzz":"G y MMM h:mm:ss\u202Fa zzzz","GyMMMd hmmsszzzz":"G y MMM d h:mm:ss\u202Fa zzzz","GyMMMEd hmmsszzzz":"G y MMM d, E h:mm:ss\u202Fa zzzz","M hmmsszzzz":"L h:mm:ss\u202Fa zzzz","Md hmmsszzzz":"MM-dd h:mm:ss\u202Fa zzzz","MEd hmmsszzzz":"MM-dd, E h:mm:ss\u202Fa zzzz","MMM hmmsszzzz":"LLL h:mm:ss\u202Fa zzzz","MMMd hmmsszzzz":"MMM d h:mm:ss\u202Fa zzzz","MMMEd hmmsszzzz":"MMM d, E h:mm:ss\u202Fa zzzz","MMMMd hmmsszzzz":"MMMM d h:mm:ss\u202Fa zzzz","y hmmsszzzz":"y h:mm:ss\u202Fa zzzz","yM hmmsszzzz":"y-MM h:mm:ss\u202Fa zzzz","yMd hmmsszzzz":"y-MM-dd h:mm:ss\u202Fa zzzz","yMEd hmmsszzzz":"y-MM-dd, E h:mm:ss\u202Fa zzzz","yMMM hmmsszzzz":"y MMM h:mm:ss\u202Fa zzzz","yMMMd hmmsszzzz":"y MMM d h:mm:ss\u202Fa zzzz","yMMMEd hmmsszzzz":"y MMM d, E h:mm:ss\u202Fa zzzz","yMMMM hmmsszzzz":"y MMMM h:mm:ss\u202Fa zzzz","y MMMM d, EEEE hmmsszzzz":"y MMMM d, EEEE h:mm:ss\u202Fa zzzz","y MMMM d hmmsszzzz":"y MMMM d h:mm:ss\u202Fa zzzz","y MMM d hmmsszzzz":"y MMM d h:mm:ss\u202Fa zzzz","y-MM-dd hmmsszzzz":"y-MM-dd h:mm:ss\u202Fa zzzz","d hmmssv":"d h:mm:ss\u202Fa v","E hmmssv":"ccc h:mm:ss\u202Fa v","Ed hmmssv":"d, E h:mm:ss\u202Fa v","Gy hmmssv":"G y h:mm:ss\u202Fa v","GyMd hmmssv":"G y-MM-dd h:mm:ss\u202Fa v","GyMMM hmmssv":"G y MMM h:mm:ss\u202Fa v","GyMMMd hmmssv":"G y MMM d h:mm:ss\u202Fa v","GyMMMEd hmmssv":"G y MMM d, E h:mm:ss\u202Fa v","M hmmssv":"L h:mm:ss\u202Fa v","Md hmmssv":"MM-dd h:mm:ss\u202Fa v","MEd hmmssv":"MM-dd, E h:mm:ss\u202Fa v","MMM hmmssv":"LLL h:mm:ss\u202Fa v","MMMd hmmssv":"MMM d h:mm:ss\u202Fa v","MMMEd hmmssv":"MMM d, E h:mm:ss\u202Fa v","MMMMd hmmssv":"MMMM d h:mm:ss\u202Fa v","y hmmssv":"y h:mm:ss\u202Fa v","yM hmmssv":"y-MM h:mm:ss\u202Fa v","yMd hmmssv":"y-MM-dd h:mm:ss\u202Fa v","yMEd hmmssv":"y-MM-dd, E h:mm:ss\u202Fa v","yMMM hmmssv":"y MMM h:mm:ss\u202Fa v","yMMMd hmmssv":"y MMM d h:mm:ss\u202Fa v","yMMMEd hmmssv":"y MMM d, E h:mm:ss\u202Fa v","yMMMM hmmssv":"y MMMM h:mm:ss\u202Fa v","y MMMM d, EEEE hmmssv":"y MMMM d, EEEE h:mm:ss\u202Fa v","y MMMM d hmmssv":"y MMMM d h:mm:ss\u202Fa v","y MMM d hmmssv":"y MMM d h:mm:ss\u202Fa v","y-MM-dd hmmssv":"y-MM-dd h:mm:ss\u202Fa v","d hmmssvvvv":"d h:mm:ss\u202Fa vvvv","E hmmssvvvv":"ccc h:mm:ss\u202Fa vvvv","Ed hmmssvvvv":"d, E h:mm:ss\u202Fa vvvv","Gy hmmssvvvv":"G y h:mm:ss\u202Fa vvvv","GyMd hmmssvvvv":"G y-MM-dd h:mm:ss\u202Fa vvvv","GyMMM hmmssvvvv":"G y MMM h:mm:ss\u202Fa vvvv","GyMMMd hmmssvvvv":"G y MMM d h:mm:ss\u202Fa vvvv","GyMMMEd hmmssvvvv":"G y MMM d, E h:mm:ss\u202Fa vvvv","M hmmssvvvv":"L h:mm:ss\u202Fa vvvv","Md hmmssvvvv":"MM-dd h:mm:ss\u202Fa vvvv","MEd hmmssvvvv":"MM-dd, E h:mm:ss\u202Fa vvvv","MMM hmmssvvvv":"LLL h:mm:ss\u202Fa vvvv","MMMd hmmssvvvv":"MMM d h:mm:ss\u202Fa vvvv","MMMEd hmmssvvvv":"MMM d, E h:mm:ss\u202Fa vvvv","MMMMd hmmssvvvv":"MMMM d h:mm:ss\u202Fa vvvv","y hmmssvvvv":"y h:mm:ss\u202Fa vvvv","yM hmmssvvvv":"y-MM h:mm:ss\u202Fa vvvv","yMd hmmssvvvv":"y-MM-dd h:mm:ss\u202Fa vvvv","yMEd hmmssvvvv":"y-MM-dd, E h:mm:ss\u202Fa vvvv","yMMM hmmssvvvv":"y MMM h:mm:ss\u202Fa vvvv","yMMMd hmmssvvvv":"y MMM d h:mm:ss\u202Fa vvvv","yMMMEd hmmssvvvv":"y MMM d, E h:mm:ss\u202Fa vvvv","yMMMM hmmssvvvv":"y MMMM h:mm:ss\u202Fa vvvv","y MMMM d, EEEE hmmssvvvv":"y MMMM d, EEEE h:mm:ss\u202Fa vvvv","y MMMM d hmmssvvvv":"y MMMM d h:mm:ss\u202Fa vvvv","y MMM d hmmssvvvv":"y MMM d h:mm:ss\u202Fa vvvv","y-MM-dd hmmssvvvv":"y-MM-dd h:mm:ss\u202Fa vvvv","d hmmssO":"d h:mm:ss\u202Fa O","E hmmssO":"ccc h:mm:ss\u202Fa O","Ed hmmssO":"d, E h:mm:ss\u202Fa O","Gy hmmssO":"G y h:mm:ss\u202Fa O","GyMd hmmssO":"G y-MM-dd h:mm:ss\u202Fa O","GyMMM hmmssO":"G y MMM h:mm:ss\u202Fa O","GyMMMd hmmssO":"G y MMM d h:mm:ss\u202Fa O","GyMMMEd hmmssO":"G y MMM d, E h:mm:ss\u202Fa O","M hmmssO":"L h:mm:ss\u202Fa O","Md hmmssO":"MM-dd h:mm:ss\u202Fa O","MEd hmmssO":"MM-dd, E h:mm:ss\u202Fa O","MMM hmmssO":"LLL h:mm:ss\u202Fa O","MMMd hmmssO":"MMM d h:mm:ss\u202Fa O","MMMEd hmmssO":"MMM d, E h:mm:ss\u202Fa O","MMMMd hmmssO":"MMMM d h:mm:ss\u202Fa O","y hmmssO":"y h:mm:ss\u202Fa O","yM hmmssO":"y-MM h:mm:ss\u202Fa O","yMd hmmssO":"y-MM-dd h:mm:ss\u202Fa O","yMEd hmmssO":"y-MM-dd, E h:mm:ss\u202Fa O","yMMM hmmssO":"y MMM h:mm:ss\u202Fa O","yMMMd hmmssO":"y MMM d h:mm:ss\u202Fa O","yMMMEd hmmssO":"y MMM d, E h:mm:ss\u202Fa O","yMMMM hmmssO":"y MMMM h:mm:ss\u202Fa O","y MMMM d, EEEE hmmssO":"y MMMM d, EEEE h:mm:ss\u202Fa O","y MMMM d hmmssO":"y MMMM d h:mm:ss\u202Fa O","y MMM d hmmssO":"y MMM d h:mm:ss\u202Fa O","y-MM-dd hmmssO":"y-MM-dd h:mm:ss\u202Fa O","d hmmssOOOO":"d h:mm:ss\u202Fa OOOO","E hmmssOOOO":"ccc h:mm:ss\u202Fa OOOO","Ed hmmssOOOO":"d, E h:mm:ss\u202Fa OOOO","Gy hmmssOOOO":"G y h:mm:ss\u202Fa OOOO","GyMd hmmssOOOO":"G y-MM-dd h:mm:ss\u202Fa OOOO","GyMMM hmmssOOOO":"G y MMM h:mm:ss\u202Fa OOOO","GyMMMd hmmssOOOO":"G y MMM d h:mm:ss\u202Fa OOOO","GyMMMEd hmmssOOOO":"G y MMM d, E h:mm:ss\u202Fa OOOO","M hmmssOOOO":"L h:mm:ss\u202Fa OOOO","Md hmmssOOOO":"MM-dd h:mm:ss\u202Fa OOOO","MEd hmmssOOOO":"MM-dd, E h:mm:ss\u202Fa OOOO","MMM hmmssOOOO":"LLL h:mm:ss\u202Fa OOOO","MMMd hmmssOOOO":"MMM d h:mm:ss\u202Fa OOOO","MMMEd hmmssOOOO":"MMM d, E h:mm:ss\u202Fa OOOO","MMMMd hmmssOOOO":"MMMM d h:mm:ss\u202Fa OOOO","y hmmssOOOO":"y h:mm:ss\u202Fa OOOO","yM hmmssOOOO":"y-MM h:mm:ss\u202Fa OOOO","yMd hmmssOOOO":"y-MM-dd h:mm:ss\u202Fa OOOO","yMEd hmmssOOOO":"y-MM-dd, E h:mm:ss\u202Fa OOOO","yMMM hmmssOOOO":"y MMM h:mm:ss\u202Fa OOOO","yMMMd hmmssOOOO":"y MMM d h:mm:ss\u202Fa OOOO","yMMMEd hmmssOOOO":"y MMM d, E h:mm:ss\u202Fa OOOO","yMMMM hmmssOOOO":"y MMMM h:mm:ss\u202Fa OOOO","y MMMM d, EEEE hmmssOOOO":"y MMMM d, EEEE h:mm:ss\u202Fa OOOO","y MMMM d hmmssOOOO":"y MMMM d h:mm:ss\u202Fa OOOO","y MMM d hmmssOOOO":"y MMM d h:mm:ss\u202Fa OOOO","y-MM-dd hmmssOOOO":"y-MM-dd h:mm:ss\u202Fa OOOO","d Hmmssz":"d HH:mm:ss z","E Hmmssz":"ccc HH:mm:ss z","Ed Hmmssz":"d, E HH:mm:ss z","Gy Hmmssz":"G y HH:mm:ss z","GyMd Hmmssz":"G y-MM-dd HH:mm:ss z","GyMMM Hmmssz":"G y MMM HH:mm:ss z","GyMMMd Hmmssz":"G y MMM d HH:mm:ss z","GyMMMEd Hmmssz":"G y MMM d, E HH:mm:ss z","M Hmmssz":"L HH:mm:ss z","Md Hmmssz":"MM-dd HH:mm:ss z","MEd Hmmssz":"MM-dd, E HH:mm:ss z","MMM Hmmssz":"LLL HH:mm:ss z","MMMd Hmmssz":"MMM d HH:mm:ss z","MMMEd Hmmssz":"MMM d, E HH:mm:ss z","MMMMd Hmmssz":"MMMM d HH:mm:ss z","y Hmmssz":"y HH:mm:ss z","yM Hmmssz":"y-MM HH:mm:ss z","yMd Hmmssz":"y-MM-dd HH:mm:ss z","yMEd Hmmssz":"y-MM-dd, E HH:mm:ss z","yMMM Hmmssz":"y MMM HH:mm:ss z","yMMMd Hmmssz":"y MMM d HH:mm:ss z","yMMMEd Hmmssz":"y MMM d, E HH:mm:ss z","yMMMM Hmmssz":"y MMMM HH:mm:ss z","y MMMM d, EEEE Hmmssz":"y MMMM d, EEEE HH:mm:ss z","y MMMM d Hmmssz":"y MMMM d HH:mm:ss z","y MMM d Hmmssz":"y MMM d HH:mm:ss z","y-MM-dd Hmmssz":"y-MM-dd HH:mm:ss z","d Hmmsszzzz":"d HH:mm:ss zzzz","E Hmmsszzzz":"ccc HH:mm:ss zzzz","Ed Hmmsszzzz":"d, E HH:mm:ss zzzz","Gy Hmmsszzzz":"G y HH:mm:ss zzzz","GyMd Hmmsszzzz":"G y-MM-dd HH:mm:ss zzzz","GyMMM Hmmsszzzz":"G y MMM HH:mm:ss zzzz","GyMMMd Hmmsszzzz":"G y MMM d HH:mm:ss zzzz","GyMMMEd Hmmsszzzz":"G y MMM d, E HH:mm:ss zzzz","M Hmmsszzzz":"L HH:mm:ss zzzz","Md Hmmsszzzz":"MM-dd HH:mm:ss zzzz","MEd Hmmsszzzz":"MM-dd, E HH:mm:ss zzzz","MMM Hmmsszzzz":"LLL HH:mm:ss zzzz","MMMd Hmmsszzzz":"MMM d HH:mm:ss zzzz","MMMEd Hmmsszzzz":"MMM d, E HH:mm:ss zzzz","MMMMd Hmmsszzzz":"MMMM d HH:mm:ss zzzz","y Hmmsszzzz":"y HH:mm:ss zzzz","yM Hmmsszzzz":"y-MM HH:mm:ss zzzz","yMd Hmmsszzzz":"y-MM-dd HH:mm:ss zzzz","yMEd Hmmsszzzz":"y-MM-dd, E HH:mm:ss zzzz","yMMM Hmmsszzzz":"y MMM HH:mm:ss zzzz","yMMMd Hmmsszzzz":"y MMM d HH:mm:ss zzzz","yMMMEd Hmmsszzzz":"y MMM d, E HH:mm:ss zzzz","yMMMM Hmmsszzzz":"y MMMM HH:mm:ss zzzz","y MMMM d, EEEE Hmmsszzzz":"y MMMM d, EEEE HH:mm:ss zzzz","y MMMM d Hmmsszzzz":"y MMMM d HH:mm:ss zzzz","y MMM d Hmmsszzzz":"y MMM d HH:mm:ss zzzz","y-MM-dd Hmmsszzzz":"y-MM-dd HH:mm:ss zzzz","d Hmmssv":"d HH:mm:ss v","E Hmmssv":"ccc HH:mm:ss v","Ed Hmmssv":"d, E HH:mm:ss v","Gy Hmmssv":"G y HH:mm:ss v","GyMd Hmmssv":"G y-MM-dd HH:mm:ss v","GyMMM Hmmssv":"G y MMM HH:mm:ss v","GyMMMd Hmmssv":"G y MMM d HH:mm:ss v","GyMMMEd Hmmssv":"G y MMM d, E HH:mm:ss v","M Hmmssv":"L HH:mm:ss v","Md Hmmssv":"MM-dd HH:mm:ss v","MEd Hmmssv":"MM-dd, E HH:mm:ss v","MMM Hmmssv":"LLL HH:mm:ss v","MMMd Hmmssv":"MMM d HH:mm:ss v","MMMEd Hmmssv":"MMM d, E HH:mm:ss v","MMMMd Hmmssv":"MMMM d HH:mm:ss v","y Hmmssv":"y HH:mm:ss v","yM Hmmssv":"y-MM HH:mm:ss v","yMd Hmmssv":"y-MM-dd HH:mm:ss v","yMEd Hmmssv":"y-MM-dd, E HH:mm:ss v","yMMM Hmmssv":"y MMM HH:mm:ss v","yMMMd Hmmssv":"y MMM d HH:mm:ss v","yMMMEd Hmmssv":"y MMM d, E HH:mm:ss v","yMMMM Hmmssv":"y MMMM HH:mm:ss v","y MMMM d, EEEE Hmmssv":"y MMMM d, EEEE HH:mm:ss v","y MMMM d Hmmssv":"y MMMM d HH:mm:ss v","y MMM d Hmmssv":"y MMM d HH:mm:ss v","y-MM-dd Hmmssv":"y-MM-dd HH:mm:ss v","d Hmmssvvvv":"d HH:mm:ss vvvv","E Hmmssvvvv":"ccc HH:mm:ss vvvv","Ed Hmmssvvvv":"d, E HH:mm:ss vvvv","Gy Hmmssvvvv":"G y HH:mm:ss vvvv","GyMd Hmmssvvvv":"G y-MM-dd HH:mm:ss vvvv","GyMMM Hmmssvvvv":"G y MMM HH:mm:ss vvvv","GyMMMd Hmmssvvvv":"G y MMM d HH:mm:ss vvvv","GyMMMEd Hmmssvvvv":"G y MMM d, E HH:mm:ss vvvv","M Hmmssvvvv":"L HH:mm:ss vvvv","Md Hmmssvvvv":"MM-dd HH:mm:ss vvvv","MEd Hmmssvvvv":"MM-dd, E HH:mm:ss vvvv","MMM Hmmssvvvv":"LLL HH:mm:ss vvvv","MMMd Hmmssvvvv":"MMM d HH:mm:ss vvvv","MMMEd Hmmssvvvv":"MMM d, E HH:mm:ss vvvv","MMMMd Hmmssvvvv":"MMMM d HH:mm:ss vvvv","y Hmmssvvvv":"y HH:mm:ss vvvv","yM Hmmssvvvv":"y-MM HH:mm:ss vvvv","yMd Hmmssvvvv":"y-MM-dd HH:mm:ss vvvv","yMEd Hmmssvvvv":"y-MM-dd, E HH:mm:ss vvvv","yMMM Hmmssvvvv":"y MMM HH:mm:ss vvvv","yMMMd Hmmssvvvv":"y MMM d HH:mm:ss vvvv","yMMMEd Hmmssvvvv":"y MMM d, E HH:mm:ss vvvv","yMMMM Hmmssvvvv":"y MMMM HH:mm:ss vvvv","y MMMM d, EEEE Hmmssvvvv":"y MMMM d, EEEE HH:mm:ss vvvv","y MMMM d Hmmssvvvv":"y MMMM d HH:mm:ss vvvv","y MMM d Hmmssvvvv":"y MMM d HH:mm:ss vvvv","y-MM-dd Hmmssvvvv":"y-MM-dd HH:mm:ss vvvv","d HmmssO":"d HH:mm:ss O","E HmmssO":"ccc HH:mm:ss O","Ed HmmssO":"d, E HH:mm:ss O","Gy HmmssO":"G y HH:mm:ss O","GyMd HmmssO":"G y-MM-dd HH:mm:ss O","GyMMM HmmssO":"G y MMM HH:mm:ss O","GyMMMd HmmssO":"G y MMM d HH:mm:ss O","GyMMMEd HmmssO":"G y MMM d, E HH:mm:ss O","M HmmssO":"L HH:mm:ss O","Md HmmssO":"MM-dd HH:mm:ss O","MEd HmmssO":"MM-dd, E HH:mm:ss O","MMM HmmssO":"LLL HH:mm:ss O","MMMd HmmssO":"MMM d HH:mm:ss O","MMMEd HmmssO":"MMM d, E HH:mm:ss O","MMMMd HmmssO":"MMMM d HH:mm:ss O","y HmmssO":"y HH:mm:ss O","yM HmmssO":"y-MM HH:mm:ss O","yMd HmmssO":"y-MM-dd HH:mm:ss O","yMEd HmmssO":"y-MM-dd, E HH:mm:ss O","yMMM HmmssO":"y MMM HH:mm:ss O","yMMMd HmmssO":"y MMM d HH:mm:ss O","yMMMEd HmmssO":"y MMM d, E HH:mm:ss O","yMMMM HmmssO":"y MMMM HH:mm:ss O","y MMMM d, EEEE HmmssO":"y MMMM d, EEEE HH:mm:ss O","y MMMM d HmmssO":"y MMMM d HH:mm:ss O","y MMM d HmmssO":"y MMM d HH:mm:ss O","y-MM-dd HmmssO":"y-MM-dd HH:mm:ss O","d HmmssOOOO":"d HH:mm:ss OOOO","E HmmssOOOO":"ccc HH:mm:ss OOOO","Ed HmmssOOOO":"d, E HH:mm:ss OOOO","Gy HmmssOOOO":"G y HH:mm:ss OOOO","GyMd HmmssOOOO":"G y-MM-dd HH:mm:ss OOOO","GyMMM HmmssOOOO":"G y MMM HH:mm:ss OOOO","GyMMMd HmmssOOOO":"G y MMM d HH:mm:ss OOOO","GyMMMEd HmmssOOOO":"G y MMM d, E HH:mm:ss OOOO","M HmmssOOOO":"L HH:mm:ss OOOO","Md HmmssOOOO":"MM-dd HH:mm:ss OOOO","MEd HmmssOOOO":"MM-dd, E HH:mm:ss OOOO","MMM HmmssOOOO":"LLL HH:mm:ss OOOO","MMMd HmmssOOOO":"MMM d HH:mm:ss OOOO","MMMEd HmmssOOOO":"MMM d, E HH:mm:ss OOOO","MMMMd HmmssOOOO":"MMMM d HH:mm:ss OOOO","y HmmssOOOO":"y HH:mm:ss OOOO","yM HmmssOOOO":"y-MM HH:mm:ss OOOO","yMd HmmssOOOO":"y-MM-dd HH:mm:ss OOOO","yMEd HmmssOOOO":"y-MM-dd, E HH:mm:ss OOOO","yMMM HmmssOOOO":"y MMM HH:mm:ss OOOO","yMMMd HmmssOOOO":"y MMM d HH:mm:ss OOOO","yMMMEd HmmssOOOO":"y MMM d, E HH:mm:ss OOOO","yMMMM HmmssOOOO":"y MMMM HH:mm:ss OOOO","y MMMM d, EEEE HmmssOOOO":"y MMMM d, EEEE HH:mm:ss OOOO","y MMMM d HmmssOOOO":"y MMMM d HH:mm:ss OOOO","y MMM d HmmssOOOO":"y MMM d HH:mm:ss OOOO","y-MM-dd HmmssOOOO":"y-MM-dd HH:mm:ss OOOO"}}},"locale":"en"}`));
 
-// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=cc68215339cc8626c203cc54331bcc8ca1daeb50d1b5c01a82c7b76d410bfadc/node_modules/@formatjs/intl-datetimeformat/add-all-tz.js
+// node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.2_patch_hash=d3eeb5749e10a6c3569bb549c912b7461565764d13d64c1c7d3fdff3ca8d4dd2/node_modules/@formatjs/intl-datetimeformat/add-all-tz.js
 init_globals();
 function loadTimeZones() {
   DateTimeFormat.__addTZData({
@@ -39433,6 +39442,19 @@ var ZonedCalendar = class {
   offsetAt(instant) {
     return zoneOffsetMilliseconds(this.shortName, instant);
   }
+  // A zone transition can cut a civil hour or day short. Every clock in the
+  // same calendar shares this interval; a backwards sample outside it looks
+  // up its own next transition in the formatter's IANA data.
+  transition;
+  nextTransition(at, changesText) {
+    if (changesText) {
+      const transition2 = nextZoneChange(this.shortName, at, changesText);
+      return at < 0 && transition2 > 0 && changesText(0) ? 0 : transition2;
+    }
+    if (!this.transition || at < this.transition.from || at >= this.transition.until)
+      this.transition = { from: at, until: nextZoneChange(this.shortName, at) };
+    return this.transition.until;
+  }
   nameAt(date, width) {
     const formatter = width === "short" ? this.shortName : this.longName ??= new DateTimeFormat("en", {
       timeZone: this.timeZone,
@@ -39467,9 +39489,15 @@ var ZonedCalendar = class {
     );
     return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
-  previousMidnight(now3) {
+  midnight(now3, daysFromToday) {
     const wallDay = Math.floor((now3 + this.offsetAt(now3)) / DAY_MS);
-    return this.instantOfWallTime((wallDay - 1) * DAY_MS);
+    return this.instantOfWallTime((wallDay + daysFromToday) * DAY_MS);
+  }
+  previousMidnight(now3) {
+    return this.midnight(now3, -1);
+  }
+  nextMidnight(now3) {
+    return this.midnight(now3, 1);
   }
 };
 var calendars = /* @__PURE__ */ new Map();
@@ -40104,12 +40132,17 @@ var import_path_browserify2 = __toESM(require_path_browserify(), 1);
 init_globals();
 var SESSION_ID_MAX_BYTES = 250;
 function parseSessionId(raw) {
-  const problem = typeof raw !== "string" ? `is not a string: ${JSON.stringify(raw) ?? String(raw)}` : raw === "" ? "is empty" : raw === "." || raw === ".." ? `is ${JSON.stringify(raw)}, which names a folder, not a session` : isArrayIndex(raw) ? `is ${JSON.stringify(raw)}, an array index, which is never a session id` : raw === "__proto__" ? `is "__proto__", which is never a session id` : /[/\\\0]/.test(raw) ? `contains a path separator or NUL: ${JSON.stringify(raw)}` : import_buffer.Buffer.byteLength(raw, "utf8") > SESSION_ID_MAX_BYTES ? `is longer than ${SESSION_ID_MAX_BYTES} bytes` : null;
+  const problem = typeof raw !== "string" ? `is not a string: ${JSON.stringify(raw) ?? String(raw)}` : raw === "" ? "is empty" : raw === "." || raw === ".." ? `is ${JSON.stringify(raw)}, which names a folder, not a session` : isArrayIndex(raw) ? `is ${JSON.stringify(raw)}, an array index, which is never a session id` : raw === "__proto__" ? `is "__proto__", which is never a session id` : /[/\\\0]/.test(raw) ? `contains a path separator or NUL: ${JSON.stringify(raw)}` : raw.length > SESSION_ID_MAX_BYTES || raw.length * 3 > SESSION_ID_MAX_BYTES && new TextEncoder().encode(raw).length > SESSION_ID_MAX_BYTES ? `is longer than ${SESSION_ID_MAX_BYTES} bytes` : null;
   return problem === null ? { ok: true, id: raw } : { ok: false, problem };
 }
 function isArrayIndex(raw) {
   const n = Number(raw);
   return Number.isInteger(n) && n >= 0 && n < 2 ** 32 - 1 && String(n) === raw;
+}
+function sessionIdOf(raw) {
+  const parsed2 = parseSessionId(raw);
+  if (!parsed2.ok) throw new Error(`session id ${parsed2.problem}`);
+  return parsed2.id;
 }
 
 // src/daemon/foundations/memory-limit.ts
@@ -40597,10 +40630,10 @@ function memberDomain(options) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/cells.js
 init_globals();
 
 // node_modules/.pnpm/unicode-segmenter@0.17.3/node_modules/unicode-segmenter/grapheme.js
@@ -40765,7 +40798,7 @@ function* graphemeSegments(input) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
 init_globals();
 var RANGES = [
   [0, 31, 0],
@@ -41468,7 +41501,7 @@ function widensToEmoji(codePoint) {
   return NARROW_TO_WIDE.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/control-codes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/control-codes.js
 init_globals();
 var strip = (first2, last2) => ({ first: first2, last: last2, disposition: "strip" });
 var keep = (first2, last2) => ({ first: first2, last: last2, disposition: "keep" });
@@ -41591,7 +41624,7 @@ function rowOf(codePoint) {
   return void 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
 init_globals();
 var PREPEND = /* @__PURE__ */ new Set([
   1536,
@@ -41627,7 +41660,7 @@ function isPrependCodePoint(codePoint) {
   return PREPEND.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/memo.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/memo.js
 init_globals();
 var MEMO_MAX = 4096;
 var Memo = class {
@@ -41664,7 +41697,7 @@ var WeakMemo = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/pattern.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/pattern.js
 init_globals();
 function pattern(re) {
   if (re.global || re.sticky) {
@@ -41673,7 +41706,7 @@ function pattern(re) {
   return re;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/cells.js
 var cellLenMemo = new Memo();
 var ZWJ = 8205;
 var ZWJ_CHARACTER = String.fromCodePoint(ZWJ);
@@ -42035,16 +42068,16 @@ function expandTabs(text7, tabSize) {
   return { text: expanded, offsetOf };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/color.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/color.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/text-order.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/text-order.js
 init_globals();
 function laidOutVisually(order3) {
   return order3 === "visual" || order3 === "words";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/color.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/color.js
 var HEX_BYTES = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"));
 var hex2 = (byte) => HEX_BYTES[byte];
 var hexOf = new WeakMemo();
@@ -42063,6 +42096,10 @@ var ColorRgba = class _ColorRgba {
   green;
   blue;
   alpha;
+  /** Three validated sRGB channels packed as one 24-bit unsigned integer. */
+  static rgb24({ red, green, blue }) {
+    return red << 16 | green << 8 | blue;
+  }
   constructor(red, green, blue, alpha = 1) {
     this.red = red;
     this.green = green;
@@ -42531,8 +42568,7 @@ var ColorSpec = class _ColorSpec {
     if (depth === ColorDepth.TRUECOLOR && now3.alpha === 1) {
       if (was.red === now3.red && was.green === now3.green && was.blue === now3.blue)
         return void 0;
-      const rgb = now3.red << 16 | now3.green << 8 | now3.blue;
-      return truecolorMoves.get(rgb, () => _ColorSpec.fromRgba(now3));
+      return truecolorMoves.get(ColorRgba.rgb24(now3), () => _ColorSpec.fromRgba(now3));
     }
     const bySlot = movesMemo.get(theme24, () => new Memo());
     const byWas = bySlot.get(2 * depth + (foreground ? 1 : 0), () => new WeakMemo());
@@ -43094,7 +43130,7 @@ var ANSI_COLOR_NAMES = withGrayAliases({
 });
 var COLOR_NAMES = ["default", ...Object.keys(ANSI_COLOR_NAMES)];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/oklch.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/oklch.js
 init_globals();
 var _a;
 var OKLCH_AXES = ["l", "c", "h", "alpha"];
@@ -43161,7 +43197,10 @@ var Oklch = class {
   }
   /** The polar coordinates of an immutable sRGB colour, shared by every turn of that colour. */
   static fromRgba(color) {
-    return coordinates.get(color, _a.convert);
+    return coordinates.get(color, _a.coordinatesOf);
+  }
+  static coordinatesOf(color) {
+    return color.alpha === 1 ? opaqueCoordinates.get(ColorRgba.rgb24(color), () => _a.convert(color)) : _a.convert(color);
   }
   static convert(color) {
     const lr = CHANNEL_LUMINANCE[color.red];
@@ -43317,15 +43356,12 @@ var Oklch = class {
     const [otherA, otherB] = other.#lab;
     return Math.hypot(this.l - other.l, a - otherA, b - otherB);
   }
-  /**
-   * This color's OKLab a and b, kept with it: a color matched against a
-   * palette is measured against every entry, and each entry against every
-   * color it is matched with, so the trigonometry is paid once a color
-   * rather than once a comparison.
-   */
+  // A palette compares this colour with every candidate, reading the same
+  // Cartesian coordinates each time.
   #lab;
 };
 _a = Oklch;
+var opaqueCoordinates = new Memo();
 var coordinates = new WeakMemo();
 var LAB_TO_LMS = [
   [0.3963377774, 0.2158037573],
@@ -43352,10 +43388,10 @@ function linearRgb(l, C, cos, sin) {
     b: LMS_TO_RGB[2][0] * lLong + LMS_TO_RGB[2][1] * mLong + LMS_TO_RGB[2][2] * sLong
   };
 }
-function inGamutChroma(l, c, cos, sin) {
+function gamutRgb(l, c, cos, sin) {
   const direct = linearRgb(l, c, cos, sin);
   if (inGamut(direct.r, direct.g, direct.b))
-    return c;
+    return direct;
   let lo = 0;
   let hi = c;
   for (let i = 0; i < 24; i++) {
@@ -43366,7 +43402,7 @@ function inGamutChroma(l, c, cos, sin) {
     else
       hi = mid;
   }
-  return lo;
+  return linearRgb(l, lo, cos, sin);
 }
 function lineOf2(c, h, alpha) {
   const hRad = h * (Math.PI / 180);
@@ -43374,12 +43410,21 @@ function lineOf2(c, h, alpha) {
   const sin = Math.sin(hRad);
   return (lightness2) => {
     const l = clamp01(lightness2);
-    const { r, g, b } = linearRgb(l, inGamutChroma(l, Math.max(0, c), cos, sin), cos, sin);
-    const sR = Math.round(clamp01(linearToSrgb(r)) * 255);
-    const sG = Math.round(clamp01(linearToSrgb(g)) * 255);
-    const sB = Math.round(clamp01(linearToSrgb(b)) * 255);
-    return new ColorRgba(sR, sG, sB, alpha);
+    const { r, g, b } = gamutRgb(l, Math.max(0, c), cos, sin);
+    return new ColorRgba(byteOf(r), byteOf(g), byteOf(b), alpha);
   };
+}
+function* lightnessRay(origin, step4) {
+  if (!Number.isFinite(step4) || step4 <= 0)
+    throw new RangeError("lightness step must be positive and finite");
+  const rgba = lineOf2(origin.c, origin.h, 1);
+  for (let k = 1; k * step4 <= 1; k++) {
+    const lighter = origin.l + k * step4, darker = origin.l - k * step4;
+    if (lighter >= 0 && lighter <= 1)
+      yield rgba(lighter);
+    if (darker >= 0 && darker <= 1)
+      yield rgba(darker);
+  }
 }
 var RGB_EDGES = Array.from({ length: 255 }, (_, i) => srgbToLinear((i + 0.5) / 255));
 var BYTE_BINS = 4096;
@@ -43395,16 +43440,16 @@ function byteOf(linear2) {
   return v < edge ? byte : byte + 1;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/palette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/palette.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/harmony.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/harmony.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
 init_globals();
 var LEVEL_STEP = 0.1;
 function rgbToHsl(c) {
@@ -43565,7 +43610,7 @@ function ensureContrastToward(fg, bg, minRatio, toward) {
   return new Oklch(pass, lab.c, lab.h, lab.alpha).toRgba();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/text-on.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/text-on.js
 init_globals();
 var DRAWN_AT_TRUECOLOR = { depth: ColorDepth.TRUECOLOR };
 function readsOn(fg, ground, floor3, drawnAt = DRAWN_AT_TRUECOLOR) {
@@ -43722,7 +43767,10 @@ function slotted(palette, text7, ground, fit, drawnAt, terminal, table) {
     return picked === candidate2[1] ? candidate2 : nearestOf(pool2.filter((s) => contrast(s) >= floor3), picked);
   };
   const named3 = drawnAt.terminal === void 0 ? [] : [[ColorSpec.default(), terminal.foregroundColor]];
-  const visible = [...named3, ...table].filter(([, shown]) => shown.hex !== groundShown.hex);
+  const groundRgb = ColorRgba.rgb24(groundShown);
+  const visible = [...named3, ...table].filter(([, shown]) => ColorRgba.rgb24(shown) !== groundRgb || // The serialized alpha distinguishes opaque from #rrggbbff and rounds
+  // translucent values to a byte. Preserve it for custom terminal tables.
+  (shown.alpha !== 1 || groundShown.alpha !== 1) && shown.hex !== groundShown.hex);
   if (visible.length === 0)
     throw new RangeError(`writeText: every color this table writes shows as the ground ${groundShown.hex}, so no text can be seen on it`);
   const drawn = (intent) => {
@@ -43754,7 +43802,7 @@ function slotted(palette, text7, ground, fit, drawnAt, terminal, table) {
   return chosen === void 0 ? { color: over2[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
 var ACCENT_KEYS = ["primary", "secondary", "accent", "success", "warning", "error"];
 var MUTED_BLEND = 0.7;
 var TEXT_ALPHA = 0.66;
@@ -43782,7 +43830,7 @@ function heldAccentText(at, accent2) {
   return heldOn(at(`text-${accent2}`), [...textGrounds(at), muted], () => textFloor(`text-${accent2}`), contrastFor(at("background")));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/harmony.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/harmony.js
 var NAMED = {
   complement: { spread: 0, count: 1, n: 1 },
   "split-1": { spread: 60, count: 2, n: 1 },
@@ -43845,7 +43893,7 @@ function harmonyColor(palette, { hue, turn, member }) {
   return member === `text-${hue}` ? heldAccentText(at, hue) : at(member);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/palette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/palette.js
 var Palette = class {
   name;
   dark;
@@ -43877,7 +43925,7 @@ function drawnOn(name, background) {
   return (color) => color.alpha === 0 ? color : color.compositeOver(background);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
 init_globals();
 var ColorRefError = class extends Error {
   ref;
@@ -43912,7 +43960,7 @@ function suggest(palette, miss) {
   return near.length === 0 ? "" : `; did you mean: ${near.join(", ")}`;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
 init_globals();
 var SURFACE_LIFT = 0.05;
 var SURFACE_ACTIVE_LIFT = 0.06;
@@ -44071,16 +44119,16 @@ function statedRoles(name, given) {
   return new Map(stated);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/registry.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
 init_globals();
 var theme = {
   name: "atom-one-dark",
@@ -44259,7 +44307,7 @@ var theme = {
 };
 var atom_one_dark_default = theme;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
 init_globals();
 var theme2 = {
   name: "atom-one-light",
@@ -44438,7 +44486,7 @@ var theme2 = {
 };
 var atom_one_light_default = theme2;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
 init_globals();
 var theme3 = {
   name: "catppuccin-frappe",
@@ -44617,7 +44665,7 @@ var theme3 = {
 };
 var catppuccin_frappe_default = theme3;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
 init_globals();
 var theme4 = {
   name: "catppuccin-latte",
@@ -44796,7 +44844,7 @@ var theme4 = {
 };
 var catppuccin_latte_default = theme4;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
 init_globals();
 var theme5 = {
   name: "catppuccin-macchiato",
@@ -44975,7 +45023,7 @@ var theme5 = {
 };
 var catppuccin_macchiato_default = theme5;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
 init_globals();
 var theme6 = {
   name: "catppuccin-mocha",
@@ -45154,13 +45202,13 @@ var theme6 = {
 };
 var catppuccin_mocha_default = theme6;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/types.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/types.js
 init_globals();
 var ANSI_SLOTS = [
   "black",
@@ -45181,7 +45229,7 @@ var ANSI_SLOTS = [
   "brightWhite"
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 var VGA_ANSI = Object.fromEntries(ANSI_SLOTS.map((slot, n) => [slot, STANDARD_TABLE.get(n).hex]));
 var TEXTUAL_DARK_ANSI = {
   black: "#1A1A1A",
@@ -45220,7 +45268,7 @@ var TEXTUAL_LIGHT_ANSI = {
   brightWhite: "#F7F7F7"
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 var theme7 = {
   name: "cyberpunk",
   dark: true,
@@ -45399,7 +45447,7 @@ var theme7 = {
 };
 var cyberpunk_default = theme7;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/default.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/default.js
 init_globals();
 var theme8 = {
   name: "default",
@@ -45560,7 +45608,7 @@ var theme8 = {
 };
 var default_default = theme8;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
 init_globals();
 var theme9 = {
   name: "dracula",
@@ -45739,7 +45787,7 @@ var theme9 = {
 };
 var dracula_default = theme9;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
 init_globals();
 var theme10 = {
   name: "flexoki",
@@ -45918,7 +45966,7 @@ var theme10 = {
 };
 var flexoki_default = theme10;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
 init_globals();
 var theme11 = {
   name: "gruvbox",
@@ -46097,7 +46145,7 @@ var theme11 = {
 };
 var gruvbox_default = theme11;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
 init_globals();
 var theme12 = {
   name: "monokai",
@@ -46276,7 +46324,7 @@ var theme12 = {
 };
 var monokai_default = theme12;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
 init_globals();
 var theme13 = {
   name: "nord",
@@ -46455,7 +46503,7 @@ var theme13 = {
 };
 var nord_default = theme13;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
 init_globals();
 var theme14 = {
   name: "rose-pine",
@@ -46634,7 +46682,7 @@ var theme14 = {
 };
 var rose_pine_default = theme14;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
 init_globals();
 var theme15 = {
   name: "rose-pine-dawn",
@@ -46813,7 +46861,7 @@ var theme15 = {
 };
 var rose_pine_dawn_default = theme15;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
 init_globals();
 var theme16 = {
   name: "rose-pine-moon",
@@ -46992,7 +47040,7 @@ var theme16 = {
 };
 var rose_pine_moon_default = theme16;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
 init_globals();
 var theme17 = {
   name: "solarized-dark",
@@ -47171,7 +47219,7 @@ var theme17 = {
 };
 var solarized_dark_default = theme17;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
 init_globals();
 var theme18 = {
   name: "solarized-light",
@@ -47350,7 +47398,7 @@ var theme18 = {
 };
 var solarized_light_default = theme18;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
 init_globals();
 var theme19 = {
   name: "svg-export",
@@ -47529,7 +47577,7 @@ var theme19 = {
 };
 var svg_export_default = theme19;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
 init_globals();
 var theme20 = {
   name: "textual-ansi",
@@ -47550,7 +47598,7 @@ var theme20 = {
 };
 var textual_ansi_default = theme20;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
 init_globals();
 var theme21 = {
   name: "textual-dark",
@@ -47711,7 +47759,7 @@ var theme21 = {
 };
 var textual_dark_default = theme21;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
 init_globals();
 var theme22 = {
   name: "textual-light",
@@ -47872,7 +47920,7 @@ var theme22 = {
 };
 var textual_light_default = theme22;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
 init_globals();
 var theme23 = {
   name: "tokyo-night",
@@ -48051,7 +48099,7 @@ var theme23 = {
 };
 var tokyo_night_default = theme23;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 var THEMES = {
   "atom-one-dark": atom_one_dark_default,
   "atom-one-light": atom_one_light_default,
@@ -48078,7 +48126,7 @@ var THEMES = {
   "tokyo-night": tokyo_night_default
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/registry.js
 var THEME_NAMES = Object.freeze(Object.keys(THEMES).sort());
 var cache = new Memo();
 function listThemePalettes() {
@@ -48133,7 +48181,7 @@ function parseOpaqueHex(value, theme24, key) {
   return color;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 function defineTheme(name) {
   const palette = getThemePalette(name);
   const { ansi, ansiMuted } = getThemeBaseColors(name);
@@ -48163,7 +48211,7 @@ var TEXTUAL_DARK = defineTheme("textual-dark");
 var TEXTUAL_LIGHT = defineTheme("textual-light");
 var TEXTUAL_ANSI = defineTheme("textual-ansi");
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/adjust.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/adjust.js
 init_globals();
 var HUE_LOCKED_ROOTS = /* @__PURE__ */ new Set([
   "error",
@@ -48189,13 +48237,13 @@ function adjustPalette(palette, key, name) {
   return new Palette(name ?? palette.name, newDark, next3);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/animation.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/easing.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/easing.js
 init_globals();
 function cubicBezier(x1, y1, x2, y2) {
   for (const [name, v] of [["x1", x1], ["y1", y1], ["x2", x2], ["y2", y2]]) {
@@ -48502,16 +48550,16 @@ var WrapMode = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/measure.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/protocol.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/style.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/anchor.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/anchor.js
 init_globals();
 function shiftAnchor(anchor, cells) {
   return {
@@ -48531,7 +48579,7 @@ function levelOf(anchor, owner2) {
   return level;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/style.js
 var ATTRIBUTE_NAMES = [
   "bold",
   "dim",
@@ -49016,12 +49064,12 @@ var Theme = class {
    * cached there, the first console to resolve `repr.number` would decide it
    * for every console after it, whatever theme each was given.
    */
-  resolve(style) {
-    if (style instanceof Style)
-      return style;
-    if (typeof style !== "string")
-      return this.resolve(style.under).add(style.over);
-    return this.styles.get(style) ?? Style.parse(style);
+  resolve(style2) {
+    if (style2 instanceof Style)
+      return style2;
+    if (typeof style2 !== "string")
+      return this.resolve(style2.under).add(style2.over);
+    return this.styles.get(style2) ?? Style.parse(style2);
   }
   has(name) {
     return this.styles.has(name);
@@ -49347,13 +49395,13 @@ function anchorsEqual(a, b) {
   return a.owner === b.owner && a.row === b.row && a.col === b.col && anchorsEqual(a.inner, b.inner);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/protocol.js
 var isAscii = (text7) => /^[\x00-\x7F]*$/.test(text7);
-function drawable(options, chosen, ascii2, glyphs = String) {
-  return options.asciiOnly === true && !isAscii(glyphs(chosen)) ? ascii2 : chosen;
+function drawable(options, chosen, ascii2, glyphs2 = String) {
+  return options.asciiOnly === true && !isAscii(glyphs2(chosen)) ? ascii2 : chosen;
 }
-function getStyle(options, style) {
-  return (options.theme ?? DEFAULT_THEME).resolve(style);
+function getStyle(options, style2) {
+  return (options.theme ?? DEFAULT_THEME).resolve(style2);
 }
 var TERMINAL_GROUND = Style.parse("default on default");
 function withCellWidth(options) {
@@ -49473,7 +49521,7 @@ function isMeasurable(obj) {
   return typeof obj === "object" && obj !== null && "measure" in obj && typeof obj.measure === "function";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/measure.js
 var Measurement = class _Measurement {
   minimum;
   maximum;
@@ -49526,7 +49574,7 @@ var Measurement = class _Measurement {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/segment.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/segment.js
 init_globals();
 var ControlType;
 (function(ControlType2) {
@@ -49551,9 +49599,9 @@ var Segment = class _Segment {
   text;
   style;
   control;
-  constructor(text7, style, control2) {
+  constructor(text7, style2, control2) {
     this.text = text7;
-    this.style = style;
+    this.style = style2;
     this.control = control2;
   }
   get cellLength() {
@@ -49604,8 +49652,8 @@ var Segment = class _Segment {
       return line.map((segment) => {
         if (segment.isControl)
           return segment;
-        const style = segment.style ?? Style.null();
-        const anchored2 = new _Segment(segment.text, style.withAnchor({ owner: owner2, row, col, inner: style.anchor }));
+        const style2 = segment.style ?? Style.null();
+        const anchored2 = new _Segment(segment.text, style2.withAnchor({ owner: owner2, row, col, inner: style2.anchor }));
         col += segment.cellLength;
         return anchored2;
       });
@@ -49660,8 +49708,8 @@ var Segment = class _Segment {
   /**
    * Yields segments with combined styles.
    */
-  static *applyStyle(segments, style, postStyle) {
-    const pre = style?.isNull ? void 0 : style;
+  static *applyStyle(segments, style2, postStyle) {
+    const pre = style2?.isNull ? void 0 : style2;
     const post = postStyle?.isNull ? void 0 : postStyle;
     if (!pre && !post) {
       yield* segments;
@@ -49724,14 +49772,14 @@ var Segment = class _Segment {
   /**
    * Adjusts a line of segments to exactly `width` cells.
    */
-  static adjustLineLength(line, width, style, pad = true) {
+  static adjustLineLength(line, width, style2, pad = true) {
     const currentWidth = _Segment.getLineLength(line);
     if (currentWidth === width)
       return line;
     if (currentWidth < width) {
       if (!pad)
         return line;
-      return [...line, new _Segment(" ".repeat(width - currentWidth), style)];
+      return [...line, new _Segment(" ".repeat(width - currentWidth), style2)];
     }
     const result = [];
     let remaining = width;
@@ -49803,13 +49851,13 @@ var Segment = class _Segment {
    * `style` before it, then padded or cropped to `width` as `adjustLineLength`
    * does.
    */
-  static fillRow(line, width, style) {
-    return _Segment.adjustLineLength(_Segment.withLeadingFill(line, width, style), width, style);
+  static fillRow(line, width, style2) {
+    return _Segment.adjustLineLength(_Segment.withLeadingFill(line, width, style2), width, style2);
   }
   /** `line` with its `leadingFill` before it in `style`, and nothing after: a row its holder places and does not pad. */
-  static withLeadingFill(line, width, style) {
+  static withLeadingFill(line, width, style2) {
     const lead = _Segment.leadingFill(line, width);
-    return lead === 0 ? line : [new _Segment(" ".repeat(lead), style), ...line];
+    return lead === 0 ? line : [new _Segment(" ".repeat(lead), style2), ...line];
   }
   // --- Bounding output to a width ---
   //
@@ -50035,9 +50083,9 @@ var Segment = class _Segment {
   /**
    * Pads below to fill height.
    */
-  static alignTop(lines2, width, height, style) {
-    const result = lines2.map((line) => _Segment.adjustLineLength(line, width, style));
-    const blankLine = [new _Segment(" ".repeat(width), style)];
+  static alignTop(lines2, width, height, style2) {
+    const result = lines2.map((line) => _Segment.adjustLineLength(line, width, style2));
+    const blankLine = [new _Segment(" ".repeat(width), style2)];
     while (result.length < height) {
       result.push([...blankLine]);
     }
@@ -50046,9 +50094,9 @@ var Segment = class _Segment {
   /**
    * Pads above to fill height. Content at bottom.
    */
-  static alignBottom(lines2, width, height, style) {
-    const adjusted = lines2.map((line) => _Segment.adjustLineLength(line, width, style));
-    const blankLine = [new _Segment(" ".repeat(width), style)];
+  static alignBottom(lines2, width, height, style2) {
+    const adjusted = lines2.map((line) => _Segment.adjustLineLength(line, width, style2));
+    const blankLine = [new _Segment(" ".repeat(width), style2)];
     const padCount = Math.max(0, height - adjusted.length);
     const result = [];
     for (let i = 0; i < padCount; i++) {
@@ -50060,9 +50108,9 @@ var Segment = class _Segment {
   /**
    * Pads above and below. Content in middle.
    */
-  static alignMiddle(lines2, width, height, style) {
-    const adjusted = lines2.map((line) => _Segment.adjustLineLength(line, width, style));
-    const blankLine = [new _Segment(" ".repeat(width), style)];
+  static alignMiddle(lines2, width, height, style2) {
+    const adjusted = lines2.map((line) => _Segment.adjustLineLength(line, width, style2));
+    const blankLine = [new _Segment(" ".repeat(width), style2)];
     const padAbove = Math.max(0, Math.floor((height - adjusted.length) / 2));
     const result = [];
     for (let i = 0; i < padAbove; i++) {
@@ -50077,9 +50125,9 @@ var Segment = class _Segment {
   /**
    * Forces lines to exactly width x height.
    */
-  static setShape(lines2, width, height, style) {
-    const result = lines2.map((line) => _Segment.adjustLineLength(line, width, style));
-    const blankLine = [new _Segment(" ".repeat(width), style)];
+  static setShape(lines2, width, height, style2) {
+    const result = lines2.map((line) => _Segment.adjustLineLength(line, width, style2));
+    const blankLine = [new _Segment(" ".repeat(width), style2)];
     while (result.length < height) {
       result.push([...blankLine]);
     }
@@ -50101,8 +50149,8 @@ function rowClusters(pieces) {
   };
   let stretch = "";
   let atEnd;
-  for (const { text: text7, style } of pieces) {
-    const end = style?.textEnd === true;
+  for (const { text: text7, style: style2 } of pieces) {
+    const end = style2?.textEnd === true;
     if (end !== atEnd) {
       flush(stretch);
       stretch = "";
@@ -50114,7 +50162,7 @@ function rowClusters(pieces) {
   return out;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/animation.js
 var PAINT = /* @__PURE__ */ Symbol("paint");
 var LAYOUT = () => NEVER_CHANGES;
 function shownAt(animation2, t2, motion) {
@@ -50395,7 +50443,7 @@ var Animation = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/tween.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/tween.js
 init_globals();
 function tween(from, to2, timing) {
   for (const [name, v] of [["from", from], ["to", to2]]) {
@@ -50421,7 +50469,7 @@ function tween(from, to2, timing) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 var ColorRamp = class _ColorRamp {
   ease;
   stops;
@@ -50540,7 +50588,7 @@ function turnOf2(what, v) {
   return into < 1 ? into : 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/timeline.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/timeline.js
 init_globals();
 function finiteSeconds(what, seconds) {
   if (!Number.isFinite(seconds))
@@ -50649,13 +50697,13 @@ var Timeline = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/text.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/bidi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/bidi.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
 init_globals();
 var BIDI_CLASSES = ["R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON", "LRE", "LRO", "RLE", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"];
 var JOINING_TYPES = ["R", "L", "D", "C", "T"];
@@ -52530,7 +52578,7 @@ var PRESENTATION_FORMS = [
   [1747, 64432, 64433, 0, 0]
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/bidi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/bidi.js
 var REMOVED = -1;
 var MAX_DEPTH = 125;
 var MAX_OPEN_BRACKETS = 63;
@@ -52768,17 +52816,17 @@ function isolatingRunSequences(original, levels, pdiOf, initiatorOf) {
     const first2 = run2[0];
     if (original[first2] === "PDI" && initiatorOf.has(first2))
       continue;
-    const sequence = [...run2];
+    const sequence2 = [...run2];
     for (; ; ) {
-      const last2 = sequence[sequence.length - 1];
+      const last2 = sequence2[sequence2.length - 1];
       const pdi = isIsolateInitiator(original[last2]) ? pdiOf.get(last2) : void 0;
       const next3 = pdi === void 0 ? void 0 : runStartingAt.get(pdi);
       if (next3 === void 0)
         break;
       for (const index of next3)
-        sequence.push(index);
+        sequence2.push(index);
     }
-    sequences.push(sequence);
+    sequences.push(sequence2);
   }
   return sequences;
 }
@@ -52889,8 +52937,8 @@ function resolveBrackets(seq2, originals, codePoints, embedding, sos) {
     }
     for (const bracket of [open2, close]) {
       seq2[bracket] = direction;
-      for (let mark2 = bracket + 1; mark2 < seq2.length && originals[mark2] === "NSM"; mark2 += 1)
-        seq2[mark2] = direction;
+      for (let mark3 = bracket + 1; mark3 < seq2.length && originals[mark3] === "NSM"; mark3 += 1)
+        seq2[mark3] = direction;
     }
   }
 }
@@ -52915,9 +52963,9 @@ function resolveParagraph(codePoints, direction) {
   const types2 = [...original];
   const levels = resolveExplicit(types2, level, pdiOf, initiatorOf);
   const resolved = [...levels];
-  for (const sequence of isolatingRunSequences(original, levels, pdiOf, initiatorOf)) {
-    const first2 = sequence[0];
-    const last2 = sequence[sequence.length - 1];
+  for (const sequence2 of isolatingRunSequences(original, levels, pdiOf, initiatorOf)) {
+    const first2 = sequence2[0];
+    const last2 = sequence2[sequence2.length - 1];
     const sequenceLevel = levels[first2];
     let before = first2 - 1;
     while (before >= 0 && isRemoved(original[before]))
@@ -52928,13 +52976,13 @@ function resolveParagraph(codePoints, direction) {
       after += 1;
     const unmatched = isIsolateInitiator(original[last2]) && !pdiOf.has(last2);
     const eos = directionOf(Math.max(sequenceLevel, unmatched || after >= original.length ? level : levels[after]));
-    const seq2 = sequence.map((index) => types2[index]);
-    const originals = sequence.map((index) => original[index]);
+    const seq2 = sequence2.map((index) => types2[index]);
+    const originals = sequence2.map((index) => original[index]);
     resolveWeak(seq2, sos);
     const embedding = directionOf(sequenceLevel);
-    resolveBrackets(seq2, originals, sequence.map((index) => codePoints[index]), embedding, sos);
+    resolveBrackets(seq2, originals, sequence2.map((index) => codePoints[index]), embedding, sos);
     resolveNeutrals(seq2, sos, eos, embedding);
-    sequence.forEach((index, at) => {
+    sequence2.forEach((index, at) => {
       const type3 = seq2[at];
       if (sequenceLevel & 1)
         resolved[index] += type3 === "R" ? 0 : 1;
@@ -52951,23 +52999,23 @@ function paragraphLevel(text7) {
 function paragraph(text7, direction) {
   const codePoints = Array.from(text7, (character) => character.codePointAt(0));
   const { level, levels } = resolveParagraph(codePoints, direction);
-  const units = [];
+  const units2 = [];
   codePoints.forEach((codePoint, index) => {
-    units.push(levels[index]);
+    units2.push(levels[index]);
     if (codePoint > 65535)
-      units.push(levels[index]);
+      units2.push(levels[index]);
   });
-  return { level, levels: units };
+  return { level, levels: units2 };
 }
 function lineLevels(line, levels, paragraphLevel2) {
   const out = [...levels];
   const types2 = Array.from(line, (character) => classOf(character.codePointAt(0)));
-  const units = Array.from(line, (character) => character.length);
+  const units2 = Array.from(line, (character) => character.length);
   let unit = line.length;
   let trailing = true;
   for (let index = types2.length - 1; index >= 0; index -= 1) {
     const type3 = types2[index];
-    unit -= units[index];
+    unit -= units2[index];
     const whitespace = type3 === "WS" || isIsolateInitiator(type3) || type3 === "PDI" || isRemoved(type3);
     if (type3 === "B" || type3 === "S") {
       trailing = true;
@@ -52975,7 +53023,7 @@ function lineLevels(line, levels, paragraphLevel2) {
       trailing = false;
     }
     if (trailing && !isRemoved(type3))
-      out.fill(paragraphLevel2, unit, unit + units[index]);
+      out.fill(paragraphLevel2, unit, unit + units2[index]);
   }
   return out;
 }
@@ -53044,7 +53092,7 @@ function shaped(clusters) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/orient.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/orient.js
 init_globals();
 var TRAILING_WHITESPACE_RE = pattern(/\s+$/);
 var THROUGH_CONTENT = pattern(/^[^]*[^\s\p{Cf}]/u);
@@ -53086,25 +53134,25 @@ function alignedLevels(shown, source2, levels, paragraphLevel2) {
   }
   return out;
 }
-function sided(style, level, turned) {
-  const mark2 = style?.caret;
-  if (mark2?.shape !== "bar" || !(level & 1))
-    return style;
-  let right = turned.get(style);
+function sided(style2, level, turned) {
+  const mark3 = style2?.caret;
+  if (mark3?.shape !== "bar" || !(level & 1))
+    return style2;
+  let right = turned.get(style2);
   if (right === void 0)
-    turned.set(style, right = style.withCaret(caretMarkOn(mark2.shape, "right")));
+    turned.set(style2, right = style2.withCaret(caretMarkOn(mark3.shape, "right")));
   return right;
 }
 function displayed(shown, levels, paragraphLevel2) {
   const text7 = Segment.plainOf(shown);
   const finished = lineLevels(text7, levels, paragraphLevel2);
   const styles = shown.flatMap((segment) => new Array(segment.text.length).fill(segment.style));
-  const glyphs = rowClusters(shown);
-  const levelOf2 = clusterLevels(glyphs, finished, paragraphLevel2, (unit2) => styles[unit2]?.textEnd === true);
+  const glyphs2 = rowClusters(shown);
+  const levelOf2 = clusterLevels(glyphs2, finished, paragraphLevel2, (unit2) => styles[unit2]?.textEnd === true);
   const clusters = [];
   const turned = /* @__PURE__ */ new Map();
   let unit = 0;
-  for (const [index, cluster] of glyphs.entries()) {
+  for (const [index, cluster] of glyphs2.entries()) {
     clusters.push({ text: cluster, style: sided(styles[unit], levelOf2[index], turned), level: levelOf2[index] });
     unit += cluster.length;
   }
@@ -53112,17 +53160,17 @@ function displayed(shown, levels, paragraphLevel2) {
   const order3 = visualOrder(clusters.map((cluster) => cluster.level));
   const out = [];
   let run2 = "";
-  let style;
+  let style2;
   const flush = () => {
     if (run2 !== "")
-      out.push(new Segment(run2, style));
+      out.push(new Segment(run2, style2));
     run2 = "";
   };
   for (const index of order3) {
     const cluster = clusters[index];
-    if (cluster.style !== style)
+    if (cluster.style !== style2)
       flush();
-    style = cluster.style;
+    style2 = cluster.style;
     run2 += cluster.level & 1 ? mirroredCluster(forms[index]) : forms[index];
   }
   flush();
@@ -53202,9 +53250,9 @@ function drawnOffsets(text7) {
   return drawn;
 }
 function edges(text7, order3, direction) {
-  const units = order3 === "plain" || direction === void 0 && !isBidi(text7) ? Array.from({ length: text7.length }, (_, unit) => unit) : ordered(text7, direction);
+  const units2 = order3 === "plain" || direction === void 0 && !isBidi(text7) ? Array.from({ length: text7.length }, (_, unit) => unit) : ordered(text7, direction);
   const offsets = drawnOffsets(text7);
-  const drawn = units.filter((unit) => offsets.has(unit));
+  const drawn = units2.filter((unit) => offsets.has(unit));
   return { left: drawn[0] ?? 0, right: drawn.at(-1) ?? 0 };
 }
 function ordered(text7, direction) {
@@ -53212,7 +53260,7 @@ function ordered(text7, direction) {
   return visualOrder(lineLevels(text7, levels, level));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/wrap.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/wrap.js
 init_globals();
 var SOFT_HYPHEN = "\xAD";
 var ZWSP = "\u200B";
@@ -53233,8 +53281,8 @@ function breaksIn(word) {
   if (word.match(BREAKABLE) === null)
     return [];
   const found3 = /* @__PURE__ */ new Set();
-  for (const { 0: mark2, index } of word.matchAll(new RegExp(`(?<![${SOFT_HYPHEN}${ZWSP}])[${SOFT_HYPHEN}${ZWSP}]`, "gu")))
-    found3.add(index + mark2.length);
+  for (const { 0: mark3, index } of word.matchAll(new RegExp(`(?<![${SOFT_HYPHEN}${ZWSP}])[${SOFT_HYPHEN}${ZWSP}]`, "gu")))
+    found3.add(index + mark3.length);
   const start = OPENING.exec(word)[0].length;
   const end = THROUGH_LAST_GLYPH.exec(word)?.[0].length ?? 0;
   return [...found3].filter((at) => at > start && at < end).sort((a, b) => a - b);
@@ -53299,10 +53347,10 @@ function divideLine(text7, width, options) {
   return breaks;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/osc8.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
 init_globals();
 var FNV1A_START = 2166136261;
 var utf8 = new TextEncoder();
@@ -53327,7 +53375,7 @@ function fnv1aUnit(text7, from = FNV1A_START) {
   return (fnv1aAfter(text7, from) >>> 0) / 4294967296;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/osc8.js
 var ABORTS = "\\x18\\x1a";
 var STRING_STOPS = `\\x1b\\x07${ABORTS}\\x80-\\x9f`;
 function stripOscControls(text7) {
@@ -53348,7 +53396,7 @@ function osc8Sequences(text7) {
   }));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/state.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/state.js
 init_globals();
 var RenderWriteError = class extends Error {
   constructor() {
@@ -53403,7 +53451,7 @@ function refuseRenderWrite(owner2) {
     throw new RenderWriteError();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/text.js
 var STRIPPED = pattern(new RegExp(controlClass((disposition) => disposition === "strip"), "u"));
 var STOOD_IN_FOR = pattern(new RegExp(controlClass((disposition) => disposition === "line-break" || disposition === "pictured"), "u"));
 function standIn(character) {
@@ -53417,39 +53465,39 @@ function sanitized(text7) {
   const stripped = stripControlChars(text7);
   return stripped.match(STOOD_IN_FOR) === null ? stripped : stripped.replace(new RegExp(STOOD_IN_FOR.source, "gu"), standIn);
 }
-function sanitizeStyleLink(style) {
-  const link = style.link;
+function sanitizeStyleLink(style2) {
+  const link = style2.link;
   if (!link)
-    return style;
+    return style2;
   const cleaned = stripOscControls(link);
   if (cleaned === link)
-    return style;
-  return style.withLink(cleaned);
+    return style2;
+  return style2.withLink(cleaned);
 }
-function admitStyle(style) {
-  if (typeof style === "string")
-    return style;
-  if (style instanceof Style)
-    return admitDefined(style);
-  return Object.freeze({ under: style.under, over: admitDefined(style.over) });
+function admitStyle(style2) {
+  if (typeof style2 === "string")
+    return style2;
+  if (style2 instanceof Style)
+    return admitDefined(style2);
+  return Object.freeze({ under: style2.under, over: admitDefined(style2.over) });
 }
-function admitDefined(style) {
-  return sanitizeStyleLink(style.anchor ? style.withAnchor(void 0) : style);
+function admitDefined(style2) {
+  return sanitizeStyleLink(style2.anchor ? style2.withAnchor(void 0) : style2);
 }
-function isEmptyStyle(style) {
-  return style instanceof Style ? style.isNull : style === "";
+function isEmptyStyle(style2) {
+  return style2 instanceof Style ? style2.isNull : style2 === "";
 }
-function resolveStyle(options, style) {
-  const resolved = style instanceof Style ? style : typeof style === "string" ? resolveDefinition(options, style) : resolveDefinition(options, style.under).add(style.over);
+function resolveStyle(options, style2) {
+  const resolved = style2 instanceof Style ? style2 : typeof style2 === "string" ? resolveDefinition(options, style2) : resolveDefinition(options, style2.under).add(style2.over);
   return sanitizeStyleLink(resolved);
 }
-function resolveDefinition(options, style) {
+function resolveDefinition(options, style2) {
   try {
-    return getStyle(options, style);
+    return getStyle(options, style2);
   } catch (err) {
     if (!(err instanceof StyleSyntaxError))
       throw err;
-    betweenPasses(() => options.onStyleError?.(err, style));
+    betweenPasses(() => options.onStyleError?.(err, style2));
     return NULL_STYLE;
   }
 }
@@ -53457,10 +53505,10 @@ var Span = class _Span {
   start;
   end;
   style;
-  constructor(start, end, style) {
+  constructor(start, end, style2) {
     this.start = start;
     this.end = end;
-    this.style = style;
+    this.style = style2;
     Object.freeze(this);
   }
   get hasLength() {
@@ -53628,9 +53676,9 @@ var TextContent = class {
     return result;
   }
   // --- Content Operations ---
-  _append(content, style) {
+  _append(content, style2) {
     if (content instanceof RichText) {
-      if (style !== void 0) {
+      if (style2 !== void 0) {
         throw new Error("Style argument must not be provided when appending RichText");
       }
       const own2 = this._text.get() + closing(this._unclosed());
@@ -53646,7 +53694,7 @@ var TextContent = class {
     const start = this._text.get().length;
     const tail = this._tail.get();
     this._replaceText(this.plain + clean2, tail === void 0 ? void 0 : tail + clean2);
-    this._addSpan(start, this._text.get().length, style ?? "");
+    this._addSpan(start, this._text.get().length, style2 ?? "");
     return this;
   }
   contains(needle) {
@@ -53687,13 +53735,13 @@ var TextContent = class {
    * adds nothing, as the reference's `if style:` has it, and every other style
    * is admitted as given.
    */
-  _addSpan(start, end, style) {
-    const admitted = admitStyle(style);
+  _addSpan(start, end, style2) {
+    const admitted = admitStyle(style2);
     if (isEmptyStyle(admitted))
       return;
     this._spans.push(new Span(start, end, admitted));
   }
-  _stylize(style, start, end) {
+  _stylize(style2, start, end) {
     const len2 = this._text.get().length;
     const s = start !== void 0 ? start < 0 ? len2 + start : start : 0;
     const e = end !== void 0 ? end < 0 ? len2 + end : end : len2;
@@ -53701,10 +53749,10 @@ var TextContent = class {
       return this;
     const clampedStart = Math.max(0, s);
     const clampedEnd = Math.min(len2, e);
-    this._addSpan(clampedStart, clampedEnd, style);
+    this._addSpan(clampedStart, clampedEnd, style2);
     return this;
   }
-  _highlightRegex(pattern2, style) {
+  _highlightRegex(pattern2, style2) {
     const text7 = this._text.get();
     let count = 0;
     const flags = pattern2.flags.includes("g") ? pattern2.flags : pattern2.flags + "g";
@@ -53730,12 +53778,12 @@ var TextContent = class {
         count++;
         continue;
       }
-      this._addSpan(match.index, match.index + match[0].length, style ?? "");
+      this._addSpan(match.index, match.index + match[0].length, style2 ?? "");
       count++;
     }
     return count;
   }
-  _highlightWords(words3, style, options) {
+  _highlightWords(words3, style2, options) {
     const caseSensitive = options?.caseSensitive !== false;
     let count = 0;
     for (const word of words3) {
@@ -53746,7 +53794,7 @@ var TextContent = class {
       const re = new RegExp(`\\b${escaped}\\b`, flags);
       let match;
       while ((match = re.exec(this._text.get())) !== null) {
-        this._addSpan(match.index, match.index + match[0].length, style);
+        this._addSpan(match.index, match.index + match[0].length, style2);
         count++;
       }
     }
@@ -53974,8 +54022,8 @@ var TextContent = class {
   }
   // --- Token Appending ---
   _appendTokens(tokens) {
-    for (const [text7, style] of tokens) {
-      this._append(new RichText(text7, { style }));
+    for (const [text7, style2] of tokens) {
+      this._append(new RichText(text7, { style: style2 }));
     }
     return this;
   }
@@ -53992,9 +54040,9 @@ var TextContent = class {
     }
     return result;
   }
-  static styled(text7, style) {
+  static styled(text7, style2) {
     const result = new RichText(text7);
-    result._stylize(style);
+    result._stylize(style2);
     return result;
   }
   /**
@@ -54157,11 +54205,11 @@ var RichText = class _RichText extends TextContent {
     });
     return result;
   }
-  append(content, style) {
-    return this.copy()._append(content, style);
+  append(content, style2) {
+    return this.copy()._append(content, style2);
   }
-  stylize(style, start, end) {
-    return this.copy()._stylize(style, start, end);
+  stylize(style2, start, end) {
+    return this.copy()._stylize(style2, start, end);
   }
   rstrip() {
     return this.copy()._rstrip();
@@ -54206,14 +54254,14 @@ var RichText = class _RichText extends TextContent {
   appendTokens(tokens) {
     return this.copy()._appendTokens(tokens);
   }
-  highlightRegex(pattern2, style) {
+  highlightRegex(pattern2, style2) {
     const text7 = this.copy();
-    text7._highlightRegex(pattern2, style);
+    text7._highlightRegex(pattern2, style2);
     return text7;
   }
-  highlightWords(words3, style, options) {
+  highlightWords(words3, style2, options) {
     const text7 = this.copy();
-    text7._highlightWords(words3, style, options);
+    text7._highlightWords(words3, style2, options);
     return text7;
   }
 };
@@ -54222,33 +54270,33 @@ var RichTextBuilder = class extends TextContent {
   finish() {
     return this.copy();
   }
-  append(content, style) {
-    return this._append(content, style);
+  append(content, style2) {
+    return this._append(content, style2);
   }
-  stylize(style, start, end) {
-    return this._stylize(style, start, end);
+  stylize(style2, start, end) {
+    return this._stylize(style2, start, end);
   }
-  highlightRegex(pattern2, style) {
-    return this._highlightRegex(pattern2, style);
+  highlightRegex(pattern2, style2) {
+    return this._highlightRegex(pattern2, style2);
   }
-  highlightWords(words3, style, options) {
-    return this._highlightWords(words3, style, options);
+  highlightWords(words3, style2, options) {
+    return this._highlightWords(words3, style2, options);
   }
 };
 var NEVER_FREE = () => false;
-function* placed2({ segments: line, free, orient }, maxWidth, style, justify) {
+function* placed2({ segments: line, free, orient }, maxWidth, style2, justify) {
   switch (justify) {
     case "center":
     case "right": {
       const body = Segment.adjustLineLength(line, Segment.getLineLength(line) - hangingWhitespace(line), void 0, false);
       const gap = Math.max(maxWidth - Segment.getLineLength(body), 0);
       const leftPad = justify === "center" ? Math.floor(gap / 2) : gap;
-      yield* padded(orient(body), free, leftPad, gap - leftPad, style);
+      yield* padded(orient(body), free, leftPad, gap - leftPad, style2);
       break;
     }
     case "left": {
       const row = orient(line);
-      yield* padded(row, free, 0, Math.max(maxWidth - Segment.getLineLength(row), 0), style);
+      yield* padded(row, free, 0, Math.max(maxWidth - Segment.getLineLength(row), 0), style2);
       break;
     }
     default:
@@ -54272,28 +54320,28 @@ function spanFree(segments, covered) {
     return !covered[lo];
   };
 }
-function* padded(drawn, free, left, right, style) {
+function* padded(drawn, free, left, right, style2) {
   if (left + right === 0)
     return yield* drawn;
   const line = drawn.filter((segment) => segment.text !== "");
   const pad = (cells) => " ".repeat(cells);
   const width = Segment.getLineLength(line);
   if (width === 0)
-    return yield new Segment(pad(left + right), style);
+    return yield new Segment(pad(left + right), style2);
   const last2 = line.length - 1;
   const head2 = left > 0 && line[0].cellLength > 0 && free(0);
   const tail = right > 0 && line[last2].cellLength > 0 && free(width - 1);
   const from = head2 ? 1 : 0;
   const to2 = tail ? last2 : last2 + 1;
   if (from > to2) {
-    yield new Segment(pad(left) + line[0].text + pad(right), style);
+    yield new Segment(pad(left) + line[0].text + pad(right), style2);
     return;
   }
   if (left > 0)
-    yield new Segment(pad(left) + (head2 ? line[0].text : ""), style);
+    yield new Segment(pad(left) + (head2 ? line[0].text : ""), style2);
   yield* line.slice(from, to2);
   if (right > 0)
-    yield new Segment((tail ? line[last2].text : "") + pad(right), style);
+    yield new Segment((tail ? line[last2].text : "") + pad(right), style2);
 }
 var INHERIT = /* @__PURE__ */ Symbol("inherit");
 function drawRow(row, layout, options) {
@@ -54309,8 +54357,8 @@ function unplaced(drawn, width) {
   return Segment.stamped(drawn, { width, length: Segment.getLineLength(drawn) });
 }
 function padOf({ justify, base }) {
-  const style = base.isNull ? void 0 : base;
-  return justify === "default" || justify === "full" ? { style: void 0, joins: style === void 0 } : { style, joins: true };
+  const style2 = base.isNull ? void 0 : base;
+  return justify === "default" || justify === "full" ? { style: void 0, joins: style2 === void 0 } : { style: style2, joins: true };
 }
 function edgeOf(justify, level) {
   const rightToLeft = level === 1;
@@ -54450,7 +54498,7 @@ function filled(draft, maxWidth, base, options) {
   });
   const styleAt = (offset) => {
     const at = clusterStart(draft.text, asCodeUnit(offset));
-    return draft.spans.reduce((style, span) => span.start <= at && at < span.end ? style.add(resolveStyle(options, span.style)) : style, base);
+    return draft.spans.reduce((style2, span) => span.start <= at && at < span.end ? style2.add(resolveStyle(options, span.style)) : style2, base);
   };
   let result = spliced(draft, end, draft.text.length, "", INHERIT);
   for (let gap = gaps - 1; gap >= 0; gap -= 1) {
@@ -54475,13 +54523,13 @@ function drawnSegments(draft, base, options) {
   const styles = boundaries.slice(0, -1).map(() => base);
   const covered = styles.map(() => false);
   for (const span of spans) {
-    const style = resolveStyle(options, span.style);
+    const style2 = resolveStyle(options, span.style);
     for (let piece = pieceAt.get(span.start); boundaries[piece] < span.end; piece++) {
-      styles[piece] = styles[piece].add(style);
+      styles[piece] = styles[piece].add(style2);
       covered[piece] = true;
     }
   }
-  const segments = styles.map((style, piece) => new Segment(text7.slice(boundaries[piece], boundaries[piece + 1]), style.isNull ? void 0 : style));
+  const segments = styles.map((style2, piece) => new Segment(text7.slice(boundaries[piece], boundaries[piece + 1]), style2.isNull ? void 0 : style2));
   return { segments, covered };
 }
 function clustered(draft) {
@@ -54495,7 +54543,7 @@ function clustered(draft) {
   return { text: text7, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/strip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/strip.js
 init_globals();
 var JOIN = Object.freeze({ name: "join" });
 function drawJoin(separator, left, right, context) {
@@ -54566,8 +54614,8 @@ function* paintsIn(paint) {
 }
 var glyphsOf = (cell3) => typeof cell3.glyph === "string" ? [cell3.glyph] : cell3.glyph.oneOf;
 var pickGlyph = (cell3, part, index, at) => {
-  const glyphs = glyphsOf(cell3);
-  return glyphs[Math.floor(fnv1aUnit(`${part}:${index}:${at}`) * glyphs.length)];
+  const glyphs2 = glyphsOf(cell3);
+  return glyphs2[Math.floor(fnv1aUnit(`${part}:${index}:${at}`) * glyphs2.length)];
 };
 var cellWidth = (cell3) => cellLen(glyphsOf(cell3)[0] ?? "");
 function parsePaint(raw, absent2, refuse4) {
@@ -54600,15 +54648,15 @@ function parseCell(cell3, form, part, refuse4) {
   }
   if (cell3.fg === "ground" && cell3.bg === "ground")
     refuse4("has ground on both sides");
-  const glyphs = glyphsOf(cell3);
-  if (glyphs.length === 0)
+  const glyphs2 = glyphsOf(cell3);
+  if (glyphs2.length === 0)
     refuse4("has an empty oneOf");
-  if (glyphs.some((glyph2) => cellLen(glyph2) !== cellWidth(cell3)))
+  if (glyphs2.some((glyph2) => cellLen(glyph2) !== cellWidth(cell3)))
     refuse4("has oneOf members of different widths");
-  if (form === "ascii" && !glyphs.every(isAscii))
+  if (form === "ascii" && !glyphs2.every(isAscii))
     refuse4("is not ASCII");
   return Object.freeze({
-    glyph: typeof cell3.glyph === "string" ? cell3.glyph : Object.freeze({ oneOf: Object.freeze([...glyphs]) }),
+    glyph: typeof cell3.glyph === "string" ? cell3.glyph : Object.freeze({ oneOf: Object.freeze([...glyphs2]) }),
     fg: parseColor(cell3.fg, ABSENT2[part], refuse4),
     bg: parseColor(cell3.bg, ABSENT2[part], refuse4)
   });
@@ -54675,29 +54723,36 @@ function standsOff(ink, ground) {
   return a !== void 0 && b !== void 0 ? Oklch.fromRgba(a).deltaE(Oklch.fromRgba(b)) >= SEAM_MIN_DELTA_E : ink.number !== void 0 ? ink.number !== ground.number : ink.name !== ground.name;
 }
 var LIFT_STEP = 1e-3;
-function* lightnessRay(origin) {
-  for (let k = 1; k * LIFT_STEP <= 1; k++) {
-    for (const l of [origin.l + k * LIFT_STEP, origin.l - k * LIFT_STEP]) {
-      if (l >= 0 && l <= 1)
-        yield new Oklch(l, origin.c, origin.h);
-    }
-  }
-}
+var seamLifts = new Memo();
 function standOff(ink, ground, depth) {
   if (ink === void 0 || ground === void 0)
     return ink;
-  const drawn = (color, at) => new Style({ color, bgcolor: ground }).drawnColors(at);
-  const { color: shown, bgcolor: under2 } = drawn(ink, depth);
-  if (standsOff(shown, under2))
-    return ink;
-  const laid = drawn(ink).color;
-  const kind = shown.fixedValue === void 0 ? ColorDepth.STANDARD : ColorDepth.TRUECOLOR;
-  for (const step4 of lightnessRay(Oklch.fromRgba(laid.getTruecolor()))) {
-    const candidate = drawn(ColorSpec.fromRgba(step4.toRgba()).downgrade(kind), depth).color;
-    if (standsOff(candidate, under2))
-      return candidate;
-  }
-  throw new Error(`no color on the lightness ray of ${ink.name} stands off ${ground.name} at depth ${ColorDepth[depth]}`);
+  const style2 = new Style({ color: ink, bgcolor: ground });
+  const { color: shown, bgcolor: under2 } = style2.drawnColors(depth);
+  const lift = () => {
+    if (standsOff(shown, under2))
+      return false;
+    const laid = style2.drawnColors().color;
+    const kind = shown.fixedValue === void 0 ? ColorDepth.STANDARD : ColorDepth.TRUECOLOR;
+    const fixedGround = depth === ColorDepth.TRUECOLOR && kind === ColorDepth.TRUECOLOR ? under2.fixedValue : void 0;
+    const groundLab = fixedGround && Oklch.fromRgba(fixedGround);
+    for (const step4 of lightnessRay(Oklch.fromRgba(laid.getTruecolor()), LIFT_STEP)) {
+      if (groundLab) {
+        if (Oklch.fromRgba(step4).deltaE(groundLab) >= SEAM_MIN_DELTA_E)
+          return ColorSpec.fromRgba(step4);
+        continue;
+      }
+      const candidate = ColorSpec.fromRgba(step4).downgrade(kind).downgrade(depth);
+      if (standsOff(candidate, under2))
+        return candidate;
+    }
+    throw new Error(`no color on the lightness ray of ${ink.name} stands off ${ground.name} at depth ${ColorDepth[depth]}`);
+  };
+  const a = shown.fixedValue, b = under2.fixedValue;
+  if (depth !== ColorDepth.TRUECOLOR || !a || !b)
+    return lift() || ink;
+  const pair = ColorRgba.rgb24(a) * 16777216 + ColorRgba.rgb24(b);
+  return seamLifts.get(pair, lift) || ink;
 }
 function resolvePaint(paint, edges2, options) {
   if ("edge" in paint) {
@@ -54760,7 +54815,7 @@ var JoinedCell = class _JoinedCell {
    * while an effect moves only the lettering beside it, and its lift is not
    * walked again for a frame that cannot change it.
    */
-  rederived(moves, style, depth) {
+  rederived(moves, style2, depth) {
     const reaches = (side) => moves[side]?.color !== void 0 && this.parts[side].has("fg") || moves[side]?.bgcolor !== void 0 && this.parts[side].has("bg");
     if (!reaches("left") && !reaches("right"))
       return void 0;
@@ -54768,7 +54823,7 @@ var JoinedCell = class _JoinedCell {
     const edges2 = { left: moved2(this.edges.left, moves.left), right: moved2(this.edges.right, moves.right) };
     const next3 = new _JoinedCell(this.cell, this.parts, this.neighbours, edges2, { ...this.options, colorSystem: depth });
     const restamp2 = (level) => ({ ...level, owner: level.owner === this ? next3 : level.owner, inner: level.inner && restamp2(level.inner) });
-    return { colors: next3.style, style: style.withAnchor(style.anchor && restamp2(style.anchor)) };
+    return { colors: next3.style, style: style2.withAnchor(style2.anchor && restamp2(style2.anchor)) };
   }
 };
 function joinedCell(anchor) {
@@ -54843,7 +54898,7 @@ function prism(glyph) {
 }
 var parted = (between) => ({ seam: [TAIL, ...between, LEAD] });
 var midpoint = (glyph, fg) => ({ seam: [{ glyph, fg, bg: HALF }] });
-var torn = (glyphs) => midpoint({ oneOf: glyphs }, LEFT_BG);
+var torn = (glyphs2) => midpoint({ oneOf: glyphs2 }, LEFT_BG);
 var PLAIN = { seam: [{ glyph: " | ", fg: { role: "strip.separator" }, bg: GROUND2 }] };
 var SPACE = { glyph: " ", fg: LEFT_FG, bg: GROUND2 };
 var rail = (glyph) => ({ glyph, fg: { role: "strip.rail" }, bg: GROUND2 });
@@ -54898,10 +54953,10 @@ var SEPARATOR_STYLES2 = Object.freeze({
   plain: new CellSeparator(SEPARATORS.plain, END_CAPS.flat)
 });
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/render.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/seal.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/seal.js
 init_globals();
 var LRI = "\u2066";
 var RLI = "\u2067";
@@ -55021,7 +55076,7 @@ function shapedRightToLeft(run2) {
         return RIGHT_TO_LEFT_SCRIPT.test(character);
   return false;
 }
-var faceOf = (style) => `${style?.bold === true}${style?.italic === true}`;
+var faceOf = (style2) => `${style2?.bold === true}${style2?.italic === true}`;
 function shownAsLaid(run2) {
   if (!shapedRightToLeft(run2))
     return run2;
@@ -55038,8 +55093,8 @@ function shownAsLaid(run2) {
   const turned = [];
   let cell3 = 0;
   for (const cluster of clusters.reverse()) {
-    const { style, source: source2 } = cells[cell3] ?? owners[owners.length - 1];
-    turned.push({ text: mirroredCluster(cluster), style, source: source2 });
+    const { style: style2, source: source2 } = cells[cell3] ?? owners[owners.length - 1];
+    turned.push({ text: mirroredCluster(cluster), style: style2, source: source2 });
     cell3 += cellLen(cluster);
   }
   return shapedRightToLeft(turned) ? turned : run2;
@@ -55125,20 +55180,20 @@ function* contained(segments, order3) {
   yield* flush();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/render.js
 function shownOn(segment, destination) {
-  const style = destination.reducedMotion ? segment.style?.reduced() : segment.style;
-  return style === segment.style ? segment : new Segment(segment.text, style, segment.control);
+  const style2 = destination.reducedMotion ? segment.style?.reduced() : segment.style;
+  return style2 === segment.style ? segment : new Segment(segment.text, style2, segment.control);
 }
 function encoded(segment, destination) {
   if (segment.isControl)
     return "";
-  const { text: text7, style } = shownOn(segment, destination);
-  if (text7.length === 0 || style === void 0)
+  const { text: text7, style: style2 } = shownOn(segment, destination);
+  if (text7.length === 0 || style2 === void 0)
     return text7;
-  const codes = destination.colorSystem === null ? "" : style.toSgrCodes(destination.colorSystem, destination.underlines);
+  const codes = destination.colorSystem === null ? "" : style2.toSgrCodes(destination.colorSystem, destination.underlines);
   const styled = codes.length > 0 ? `\x1B[${codes}m${text7}\x1B[0m` : text7;
-  const link = destination.hyperlinks ? style.link : void 0;
+  const link = destination.hyperlinks ? style2.link : void 0;
   return link === void 0 ? styled : `${osc8Open(link)}${styled}${OSC8_CLOSE}`;
 }
 function segmentsToString(segments, destination) {
@@ -55148,7 +55203,7 @@ function segmentsToString(segments, destination) {
   return parts.join("");
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/ansi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/ansi.js
 init_globals();
 var BOLD = new Style({ bold: true });
 var UNDERLINED = new Style({ underline: true });
@@ -55411,7 +55466,7 @@ function tokenOf(lexeme) {
 }
 function adding(options) {
   const added = new Style(options);
-  return (style) => style.add(added);
+  return (style2) => style2.add(added);
 }
 function next(rest3) {
   const step4 = rest3.next();
@@ -55446,11 +55501,11 @@ var SGR_OPS = new Map([
   [27, adding({ reverse: false })],
   [28, adding({ conceal: false })],
   [29, adding({ strike: false })],
-  [38, (style, rest3) => style.add(new Style({ color: extendedColor(rest3) }))],
+  [38, (style2, rest3) => style2.add(new Style({ color: extendedColor(rest3) }))],
   [39, adding({ color: ColorSpec.default() })],
-  [48, (style, rest3) => style.add(new Style({ bgcolor: extendedColor(rest3) }))],
+  [48, (style2, rest3) => style2.add(new Style({ bgcolor: extendedColor(rest3) }))],
   [49, adding({ bgcolor: ColorSpec.default() })],
-  [58, (style, rest3) => style.add(new Style({ underlineColor: extendedColor(rest3) }))],
+  [58, (style2, rest3) => style2.add(new Style({ underlineColor: extendedColor(rest3) }))],
   // 59 is the glyph's color again, which the default color stands for.
   [59, adding({ underlineColor: ColorSpec.default() })],
   [54, adding({ frame: false, encircle: false })],
@@ -55462,7 +55517,7 @@ var SGR_OPS = new Map([
     [100 + n, adding({ bgcolor: ColorSpec.fromAnsi(n + 8) })]
   ]).flat()
 ]);
-var identity = (style) => style;
+var identity = (style2) => style2;
 var parameter = (code) => Math.min(255, Number(code));
 function colorArguments([kind = "", ...args]) {
   let end = args.length;
@@ -55483,7 +55538,7 @@ function subCode(code, subs) {
   const underline = UNDERLINE_SUBS.get(parameter(subs[0] ?? ""));
   return underline === void 0 ? void 0 : [adding({ underline }), []];
 }
-function applySgr(style, params) {
+function applySgr(style2, params) {
   const groups = params.split(";").map((group) => group.split(":"));
   let at = 0;
   const plain = () => {
@@ -55494,7 +55549,7 @@ function applySgr(style, params) {
     return { done: false, value: parameter(group[0]) };
   };
   const rest3 = { next: plain };
-  let result = style;
+  let result = style2;
   while (at < groups.length) {
     const [code = "", ...subs] = groups[at++];
     if (subs.length === 0) {
@@ -55522,7 +55577,7 @@ function splitWide(cells, column) {
   for (let at = lead; at === lead || cells[at]?.[0] === ""; at += 1)
     cells[at] = BLANK;
 }
-function draw(cells, column, cluster, style) {
+function draw(cells, column, cluster, style2) {
   while (cells.length < column)
     cells.push(BLANK);
   const width = cluster === "	" ? TAB_STOP - (column - 1) % TAB_STOP : cellLen(cluster);
@@ -55538,10 +55593,10 @@ function draw(cells, column, cluster, style) {
   }
   splitWide(cells, column);
   splitWide(cells, column + width);
-  cells[column] = [cells[0][0] + cluster, style];
+  cells[column] = [cells[0][0] + cluster, style2];
   cells[0] = ORIGIN;
   for (let at = 1; at < width; at += 1)
-    cells[column + at] = ["", style];
+    cells[column + at] = ["", style2];
   return width;
 }
 function erase(cells, column, mode) {
@@ -55585,8 +55640,8 @@ var CHARSETS = {
 };
 var charsetOf = (final) => Object.hasOwn(CHARSETS, final) ? final : "B";
 function drawnIn(charset, text7) {
-  const glyphs = CHARSETS[charset];
-  return glyphs.size === 0 ? text7 : text7.replace(/[\x21-\x7e]/g, (ascii2) => glyphs.get(ascii2) ?? ascii2);
+  const glyphs2 = CHARSETS[charset];
+  return glyphs2.size === 0 ? text7 : text7.replace(/[\x21-\x7e]/g, (ascii2) => glyphs2.get(ascii2) ?? ascii2);
 }
 var DEFAULT_WIDTH = 80;
 var DEFAULT_RENDITION = { sgr: NULL_STYLE, sets: ["B", "B"], shifted: 0 };
@@ -55644,16 +55699,16 @@ function drawLine(stream, line, start) {
     last2 = void 0;
     switch (token.kind) {
       case "text": {
-        const style = stream.sgr.withLink(stream.link);
+        const style2 = stream.sgr.withLink(stream.link);
         const text7 = drawnIn(stream.sets[stream.shifted], token.text);
         const clusters = graphemes(text7);
         for (const cluster of clusters)
-          column += draw(cells, column, cluster, style);
+          column += draw(cells, column, cluster, style2);
         const final = clusters.at(-1);
         if (clusters.length === 1 && preceding !== void 0 && cellLen(final) === 0 && graphemes(preceding[0] + final).length === 1) {
           last2 = [preceding[0] + final, preceding[1]];
         } else if (repeatable(final))
-          last2 = [final, style];
+          last2 = [final, style2];
         break;
       }
       case "repeat": {
@@ -55747,26 +55802,26 @@ function drawLine(stream, line, start) {
 }
 function assembled(cells) {
   const runs = [];
-  for (const [char, style] of cells.filter(([char2]) => char2 !== "")) {
+  for (const [char, style2] of cells.filter(([char2]) => char2 !== "")) {
     const run2 = runs.at(-1);
-    if (run2?.[1].equals(style))
+    if (run2?.[1].equals(style2))
       run2[0] += char;
     else
-      runs.push([char, style]);
+      runs.push([char, style2]);
   }
   return RichText.assemble(runs);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/embed.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/renderables/embed.js
 init_globals();
 function setIntoLine(text7) {
   return text7.withFormat({ end: "" }).withPlain(text7.plain.replaceAll("\n", " ")).expandTabs();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/renderables/effect.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/retained-layout.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/renderables/retained-layout.js
 init_globals();
 var layoutOptions = {
   maxWidth: true,
@@ -55841,9 +55896,9 @@ function retainedLayout(element, options) {
         live = true;
         options.declare?.(declaration);
       }),
-      onStyleError: options.onStyleError && ((error, style) => {
+      onStyleError: options.onStyleError && ((error, style2) => {
         live = true;
-        options.onStyleError?.(error, style);
+        options.onStyleError?.(error, style2);
       })
     });
     const cells = { validFrom: Segment.validFrom(segments), validUntil: Segment.validUntil(segments) };
@@ -55865,7 +55920,7 @@ function retainedLayout(element, options) {
   return drawing2.segments;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/drawing-memo.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/renderables/drawing-memo.js
 init_globals();
 var DrawingMemo = class {
   elements = new WeakMemo();
@@ -55877,7 +55932,7 @@ var DrawingMemo = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/renderables/effect.js
 function validityOver(anyCell, shown, t2) {
   return anyCell ? validityOf(shown, t2) : NEVER_CHANGES;
 }
@@ -55907,8 +55962,8 @@ var Recolored = class {
       const walked = walk(looked);
       const neighbours = neighboursOf(walked, depth, terminal);
       const drawn = measured2(looked, () => ({ walked, neighbours }), depth, terminal, this.key);
-      const anyCell = walked.some(({ glyphs }) => glyphs.some(({ cell: cell3 }) => cell3 !== void 0));
-      const handedCells = walked.map(({ glyphs, look }) => glyphs.map(({ cell: cell3, width }) => cell3 && look ? handed(listedCell(cell3, width, look.pair, look.seam), this.key) : void 0));
+      const anyCell = walked.some(({ glyphs: glyphs2 }) => glyphs2.some(({ cell: cell3 }) => cell3 !== void 0));
+      const handedCells = walked.map(({ glyphs: glyphs2, look }) => glyphs2.map(({ cell: cell3, width }) => cell3 && look ? handed(listedCell(cell3, width, look.pair, look.seam), this.key) : void 0));
       return { walked, neighbours, drawn, anyCell, handedCells };
     });
     const shown = shownAt(this.effect(prepared.drawn), this._t, options);
@@ -55931,7 +55986,7 @@ var Recolored = class {
         throw new Error(`a join cell's neighbour at segment ${segment} was read as painted, and is not`);
       return onScreen(drawing2.painted[glyph], look.pair.reverse);
     };
-    for (const [i, { look, glyphs }] of walked.entries()) {
+    for (const [i, { look, glyphs: glyphs2 }] of walked.entries()) {
       const segment = current[i];
       const drawing2 = drawings[i];
       const sides = neighbours.get(i);
@@ -55940,14 +55995,14 @@ var Recolored = class {
       else if ("joined" in drawing2)
         yield sides === void 0 ? segment : this._rejoined(segment, look, drawing2.joined, sides, painted, frame2, drawn);
       else
-        yield* this._repainted(segment, look, glyphs, drawing2.painted, drawn);
+        yield* this._repainted(segment, look, glyphs2, drawing2.painted, drawn);
     }
   }
   /** `segment`'s cells drawn in the looks the effect painted them. */
-  *_repainted(segment, look, glyphs, moved2, drawn) {
+  *_repainted(segment, look, glyphs2, moved2, drawn) {
     const { style: base, wire, slots, pair, attributes } = look;
     const runs = [];
-    for (const [k, { glyph, width }] of glyphs.entries()) {
+    for (const [k, { glyph, width }] of glyphs2.entries()) {
       const now3 = moved2[k];
       const colors = onScreen(now3, pair.reverse);
       const last2 = runs[runs.length - 1];
@@ -55968,8 +56023,8 @@ var Recolored = class {
     for (const run2 of runs) {
       const placed3 = base.shiftedBy(offset);
       const shifted = sameAttributes(run2.attributes, attributes) ? placed3 : placed3.withAttributes(cellAttributes(run2.attributes));
-      const style = writesAlike(run2.drawn, wire) ? shifted : repainted(shifted, run2.drawn, wire);
-      yield new Segment(run2.text, style);
+      const style2 = writesAlike(run2.drawn, wire) ? shifted : repainted(shifted, run2.drawn, wire);
+      yield new Segment(run2.text, style2);
       offset += run2.cells;
     }
   }
@@ -56007,7 +56062,7 @@ var Recolored = class {
     const rederived = joined2.rederived({ left: moveOf("left"), right: moveOf("right") }, look.style, depth);
     if (rederived === void 0)
       return segment;
-    const { colors, style } = rederived;
+    const { colors, style: style2 } = rederived;
     const was = joined2.style;
     const drawn = colors.drawnColors(depth);
     const { wire, slots } = look;
@@ -56023,7 +56078,7 @@ var Recolored = class {
       color: written2(colors.color, was.color, wire.color, drawn.color, rounded.color),
       bgcolor: written2(colors.bgcolor, was.bgcolor, wire.bgcolor, drawn.bgcolor, rounded.bgcolor)
     };
-    return new Segment(segment.text, writesAlike(writes2, wire) ? style : repainted(style, writes2, wire));
+    return new Segment(segment.text, writesAlike(writes2, wire) ? style2 : repainted(style2, writes2, wire));
   }
   measure(options) {
     return Measurement.get(options, this.renderable);
@@ -56103,12 +56158,12 @@ function looks(segments, depth, terminal) {
   return [...segments].map((segment) => {
     if (segment.isControl)
       return { segment, look: void 0 };
-    const style = segment.style ?? Style.null();
-    const wire = style.drawnColors(depth);
+    const style2 = segment.style ?? Style.null();
+    const wire = style2.drawnColors(depth);
     const slots = { fg: (wire.color ?? DEFAULT).getTruecolor(terminal, true), bg: (wire.bgcolor ?? DEFAULT).getTruecolor(terminal, false) };
-    const reverse3 = style.reverse === true;
+    const reverse3 = style2.reverse === true;
     const own2 = onScreen({ fg: wire.color?.isDefault ?? true, bg: wire.bgcolor?.isDefault ?? true }, reverse3);
-    return { segment, look: { style, wire, slots, pair: { ...onScreen(slots, reverse3), terminal: own2, reverse: reverse3 }, attributes: cellAttributes(style), seam: drawnBy(style.anchor, JOIN) } };
+    return { segment, look: { style: style2, wire, slots, pair: { ...onScreen(slots, reverse3), terminal: own2, reverse: reverse3 }, attributes: cellAttributes(style2), seam: drawnBy(style2.anchor, JOIN) } };
   });
 }
 function walkGlyphs(segments) {
@@ -56140,10 +56195,10 @@ function neighboursOf(walked, depth, terminal) {
   let rows;
   const index = () => {
     const byRow = /* @__PURE__ */ new Map();
-    walked.forEach(({ look, glyphs }, segment) => {
+    walked.forEach(({ look, glyphs: glyphs2 }, segment) => {
       if (look === void 0 || joinedCell(look.style.anchor)?.follows === true)
         return;
-      glyphs.forEach(({ cell: cell3 }, glyph) => {
+      glyphs2.forEach(({ cell: cell3 }, glyph) => {
         if (cell3 === void 0)
           return;
         const row = byRow.get(cell3.row) ?? [];
@@ -56161,11 +56216,11 @@ function neighboursOf(walked, depth, terminal) {
     return found3?.seen;
   };
   const neighbours = /* @__PURE__ */ new Map();
-  walked.forEach(({ look, glyphs }, segment) => {
+  walked.forEach(({ look, glyphs: glyphs2 }, segment) => {
     const joined2 = look === void 0 ? void 0 : joinedCell(look.style.anchor);
     if (look === void 0 || joined2?.follows !== true)
       return;
-    const placed3 = glyphs.flatMap(({ cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: cell3, width }]);
+    const placed3 = glyphs2.flatMap(({ cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: cell3, width }]);
     const first2 = placed3[0];
     if (first2 === void 0)
       return;
@@ -56190,19 +56245,19 @@ function neighboursOf(walked, depth, terminal) {
   });
   return neighbours;
 }
-function drawsLines(style) {
-  return Boolean(style.underline) || [style.strike, style.overline, style.frame, style.encircle].some((on2) => on2 === true);
+function drawsLines(style2) {
+  return Boolean(style2.underline) || [style2.strike, style2.overline, style2.frame, style2.encircle].some((on2) => on2 === true);
 }
 function measured2(looked, frame2, depth, terminal, key) {
   const ground = terminal.backgroundColor.hex;
   let everything;
   const list4 = () => {
     const { walked, neighbours } = frame2();
-    return walked.flatMap(({ look, glyphs }, segment) => {
+    return walked.flatMap(({ look, glyphs: glyphs2 }, segment) => {
       if (look === void 0)
         return [];
       const blankShows = look.pair.bg.hex !== ground || drawsLines(look.style);
-      const own3 = glyphs.flatMap(({ glyph, cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: listedCell(cell3, width, look.pair, look.seam), shows: inked(glyph) || blankShows }]);
+      const own3 = glyphs2.flatMap(({ glyph, cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: listedCell(cell3, width, look.pair, look.seam), shows: inked(glyph) || blankShows }]);
       const sides = neighbours.get(segment);
       const unseen = sides === void 0 ? [] : [sides.left, sides.right].flatMap((side) => side !== null && "unseen" in side ? [{ cell: side.unseen.cell, shows: false }] : []);
       return [...own3, ...unseen];
@@ -56249,10 +56304,10 @@ function movedSpecs(from, to2, depth, terminal) {
   return { fg: ColorSpec.matchMove(from.fg, glyph, depth, terminal, true), bg: ColorSpec.matchMove(from.bg, ground, depth, terminal, false) };
 }
 var GLYPH_UNDERLINE = new Style({ underlineColor: ColorSpec.default() });
-function repainted(style, writes2, wire) {
-  const moved2 = style.add(Style.fromColor(writes2.color, writes2.bgcolor));
-  const ink = style.reverse === true ? slotWritesAlike(writes2.bgcolor, wire.bgcolor, false) : slotWritesAlike(writes2.color, wire.color, true);
-  return style.underlineColor === void 0 || ink ? moved2 : moved2.add(GLYPH_UNDERLINE);
+function repainted(style2, writes2, wire) {
+  const moved2 = style2.add(Style.fromColor(writes2.color, writes2.bgcolor));
+  const ink = style2.reverse === true ? slotWritesAlike(writes2.bgcolor, wire.bgcolor, false) : slotWritesAlike(writes2.color, wire.color, true);
+  return style2.underlineColor === void 0 || ink ? moved2 : moved2.add(GLYPH_UNDERLINE);
 }
 function writesAlike(a, b) {
   return slotWritesAlike(a.color, b.color, true) && slotWritesAlike(a.bgcolor, b.bgcolor, false);
@@ -56297,10 +56352,10 @@ function sameColor(a, b) {
   return a.red === b.red && a.green === b.green && a.blue === b.blue && a.alpha === b.alpha;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/core/noise.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/core/noise.js
 init_globals();
 var PERMUTATION = [
   151,
@@ -56615,13 +56670,16 @@ function smoothstep(a, b, x) {
   return t2 * t2 * (3 - 2 * t2);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 var LEGIBLE = 4.5;
 var LEVELS = 96;
 var STRENGTHS = Array.from({ length: LEVELS }, (_, i) => (i + 1) / LEVELS);
 var strengthOf = (field2) => Math.round(clamp013(field2) * LEVELS) / LEVELS;
 function drawnColor(touch, color, field2, share) {
-  const weight = share * strengthOf(field2);
+  return litAt(touch, color, strengthOf(field2), share);
+}
+function litAt(touch, color, level, share) {
+  const weight = share * level;
   return weight === 0 ? color : touch(color, weight);
 }
 var ROUNDING = 0.01;
@@ -56685,11 +56743,13 @@ function atShares(loop, share) {
     return Animation.continuous((t2) => {
       const field2 = loop.field(t2, drawn);
       return (look, cell3) => {
-        const value = field2(cell3);
-        if (value === 0)
+        const level = strengthOf(field2(cell3));
+        if (level === 0)
           return look;
-        const moved2 = (side) => drawnColor(loop.touch, look[side], value, cell3.pair.terminal[side] ? 0 : shared.get(cell3.pair[side].hex) ?? 0);
-        return { ...look, fg: moved2("fg"), bg: moved2("bg") };
+        const { pair } = cell3;
+        const fg = pair.terminal.fg ? look.fg : litAt(loop.touch, look.fg, level, shared.get(pair.fg.hex) ?? 0);
+        const bg = pair.terminal.bg ? look.bg : litAt(loop.touch, look.bg, level, shared.get(pair.bg.hex) ?? 0);
+        return fg === look.fg && bg === look.bg ? look : { ...look, fg, bg };
       };
     });
   };
@@ -56712,8 +56772,9 @@ function onlySlots(depth) {
       return false;
   }
 }
-function colorKey({ red, green, blue, alpha }) {
-  return alpha === 1 ? red << 16 | green << 8 | blue : `${red},${green},${blue},${alpha}`;
+function colorKey(color) {
+  const { red, green, blue, alpha } = color;
+  return alpha === 1 ? ColorRgba.rgb24(color) : `${red},${green},${blue},${alpha}`;
 }
 function requireCurve(curve) {
   if (!(Number.isFinite(curve.seconds) && curve.seconds > 0))
@@ -56753,20 +56814,20 @@ var LOOP_LIGHTS = {
 };
 var SHIMMER_WIDTH = 24;
 var clamp013 = (x) => Math.min(1, Math.max(0, x));
-function blend(from, to2, w) {
+function blend(from, to2, w, lightness2 = to2.l) {
   if (!(w >= 0 && w <= 1))
     throw new RangeError(`blend: w must be in [0, 1]; got ${w}`);
   const rad = Math.PI / 180;
   const a = (1 - w) * from.c * Math.cos(from.h * rad) + w * to2.c * Math.cos(to2.h * rad);
   const b = (1 - w) * from.c * Math.sin(from.h * rad) + w * to2.c * Math.sin(to2.h * rad);
-  return new Oklch((1 - w) * from.l + w * to2.l, Math.hypot(a, b), Math.atan2(b, a) / rad, from.alpha);
+  return new Oklch((1 - w) * from.l + w * lightness2, Math.hypot(a, b), Math.atan2(b, a) / rad, from.alpha);
 }
 function light(glow) {
   const to2 = Oklch.fromRgba(glow);
   const colors = new WeakMemo();
   return (color, w) => colors.get(color, () => new Memo()).get(w, () => {
     const from = Oklch.fromRgba(color);
-    return blend(from, new Oklch(Math.max(from.l, to2.l), to2.c, to2.h, to2.alpha), w).toRgba();
+    return blend(from, to2, w, Math.max(from.l, to2.l)).toRgba();
   });
 }
 var lasts = (shape, k) => k * shape[shape.length - 1][0];
@@ -57423,16 +57484,16 @@ var EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
 init_globals();
 var glyphDrawings = new DrawingMemo();
 function placeGlyphs(segments, key) {
   let index = 0;
-  const placed3 = walkGlyphs(segments).map((glyphs) => glyphs.map(({ glyph, cell: cell3 }) => ({ glyph, cell: cell3 && { ...cell3, glyph, index: index++, seed: cellSeed(key, cell3.row, cell3.col) } })));
-  return { placed: placed3, cells: placed3.flatMap((glyphs) => glyphs.flatMap(({ cell: cell3 }) => cell3 === void 0 ? [] : [cell3])) };
+  const placed3 = walkGlyphs(segments).map((glyphs2) => glyphs2.map(({ glyph, cell: cell3 }) => ({ glyph, cell: cell3 && { ...cell3, glyph, index: index++, seed: cellSeed(key, cell3.row, cell3.col) } })));
+  return { placed: placed3, cells: placed3.flatMap((glyphs2) => glyphs2.flatMap(({ cell: cell3 }) => cell3 === void 0 ? [] : [cell3])) };
 }
 function showGlyphs(placed3, frame2, effect) {
-  const shown = placed3.map((glyphs) => glyphs.map(({ glyph, cell: cell3 }) => cell3 === void 0 ? glyph : shows(frame2, cell3)));
+  const shown = placed3.map((glyphs2) => glyphs2.map(({ glyph, cell: cell3 }) => cell3 === void 0 ? glyph : shows(frame2, cell3)));
   standsApart(placed3.flat(), shown.flat(), seamCounts.get(effect, () => new Memo()));
   return shown;
 }
@@ -57440,15 +57501,15 @@ function reglyphText(text7, effect, options) {
   const { placed: placed3, cells } = placeGlyphs([new Segment(text7.plain)], options.key);
   return Animation.map(effect({ cells, asciiOnly: options.asciiOnly }), (frame2) => rewritten2(text7, placed3[0], showGlyphs(placed3, frame2, effect)[0]));
 }
-function rewritten2(text7, glyphs, shown) {
-  if (shown.every((s, i) => s === glyphs[i].glyph))
+function rewritten2(text7, glyphs2, shown) {
+  if (shown.every((s, i) => s === glyphs2[i].glyph))
     return text7;
   const plain = shown.join("");
-  if (shown.every((s, i) => s.length === glyphs[i].glyph.length))
+  if (shown.every((s, i) => s.length === glyphs2[i].glyph.length))
     return text7.withPlain(plain);
   const from = [0];
   const to2 = [0];
-  glyphs.forEach(({ glyph }, i) => {
+  glyphs2.forEach(({ glyph }, i) => {
     from.push(from[i] + glyph.length);
     to2.push(to2[i] + shown[i].length);
   });
@@ -57461,7 +57522,7 @@ function rewritten2(text7, glyphs, shown) {
       else
         end = mid;
     }
-    return i === glyphs.length ? to2[i] : to2[i] + Math.min(offset - from[i], shown[i].length);
+    return i === glyphs2.length ? to2[i] : to2[i] + Math.min(offset - from[i], shown[i].length);
   };
   const result = text7.blankCopy(plain).toBuilder();
   for (const span of text7.spans)
@@ -57500,7 +57561,7 @@ function standsApart(placed3, shown, counts) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
 init_globals();
 function blank(glyph) {
   return " ".repeat(cellLen(glyph));
@@ -57619,12 +57680,12 @@ function caseWave({ step: step4, width }, z) {
 }
 function particles(spec, z) {
   const oneCell = (set2) => {
-    const glyphs2 = graphemes(set2);
-    if (glyphs2.length === 0 || glyphs2.some((glyph) => cellLen(glyph) !== 1))
+    const glyphs3 = graphemes(set2);
+    if (glyphs3.length === 0 || glyphs3.some((glyph) => cellLen(glyph) !== 1))
       throw new RangeError(`particles needs one-cell glyphs, got ${JSON.stringify(set2)}`);
-    return glyphs2;
+    return glyphs3;
   };
-  const [glyphs, ascii2] = [oneCell(spec.glyphs), oneCell(spec.ascii)];
+  const [glyphs2, ascii2] = [oneCell(spec.glyphs), oneCell(spec.ascii)];
   if (!isAscii(spec.ascii))
     throw new RangeError(`particles ascii must be ASCII, got ${JSON.stringify(spec.ascii)}`);
   if (!(spec.density >= 0 && spec.density <= 1))
@@ -57637,7 +57698,7 @@ function particles(spec, z) {
   requireZ("particles", z);
   const steps2 = stepped(spec.step);
   return ({ asciiOnly }) => {
-    const drawn = drawable({ asciiOnly }, glyphs, ascii2, (set2) => set2.join(""));
+    const drawn = drawable({ asciiOnly }, glyphs2, ascii2, (set2) => set2.join(""));
     return steps2((s) => {
       const life = Number.isFinite(spec.life) ? Math.floor(s / spec.life) : 0;
       const fallen = spec.drift * s;
@@ -57675,7 +57736,7 @@ var GLYPH_EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/frames.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/renderables/frames.js
 init_globals();
 var FrameSequence = class _FrameSequence {
   /** Which frame is in progress when: the steps are the frames' seconds, in order. */
@@ -57733,7 +57794,7 @@ var FrameSequence = class _FrameSequence {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
 init_globals();
 function renderToBlock(r, options) {
   const segments = [...Segment.settled(render(r, { ...options, justify: void 0 }))];
@@ -59998,7 +60059,7 @@ var SOURCE_PATH_JSON = {
 function isCheckoutForm(value) {
   return isPlainObject(value) && Object.keys(value).length === 1 && typeof value.checkout === "string";
 }
-function parseSourcePath(ctx, at, label2, value) {
+function parseSourcePath(ctx, at, label3, value) {
   if (typeof value === "string") return value;
   if (isCheckoutForm(value)) {
     const rel = value.checkout;
@@ -60006,13 +60067,13 @@ function parseSourcePath(ctx, at, label2, value) {
     return checkout === null ? reject(
       ctx,
       `${at}.checkout`,
-      `${label2}.checkout "${rel}" ${CHECKOUT_PATH_RULE}`
+      `${label3}.checkout "${rel}" ${CHECKOUT_PATH_RULE}`
     ) : { checkout };
   }
   return reject(
     ctx,
     at,
-    `${label2} must be a path string, or { checkout: "<path>" } relative to the root of the session's checkout; got ${describeValue2(value)}`
+    `${label3} must be a path string, or { checkout: "<path>" } relative to the root of the session's checkout; got ${describeValue2(value)}`
   );
 }
 function requireSourcePathSpec() {
@@ -60450,14 +60511,15 @@ var LANES = {
     encoding: "hit-mapped",
     called: "the pane"
   },
-  // The native window the bar floats in over the session's terminal. It lies
-  // over the statusline Claude Code still draws, so it hands off nowhere.
+  // The window occupies reserved tmux rows. Claude Code keeps its own
+  // interactive statusline in the source pane.
   window: {
     handsOff: false,
     encoding: "frame",
     called: "the window"
   }
 };
+var ENGINE_NAMES = ["node", "webkit"];
 var LANE_NAMES = Object.keys(LANES);
 var ATTACHED = "Claude Code started with the attach command printed by cc-candybar --help";
 var IN_A_TMUX_PANE = "Claude Code running in a tmux pane";
@@ -60491,7 +60553,7 @@ var RENDERERS = {
   web: {
     lane: "window",
     label: "WebKit window",
-    about: "animates the bar in a window over this session's statusline, which Claude Code still draws beneath it",
+    about: "animates the bar in reserved rows below this session and follows its terminal window",
     needs: IN_A_TMUX_PANE,
     // The window helper's own reason, once it has tried and cannot.
     unavailable: {
@@ -60513,8 +60575,6 @@ var rendererOf = (lane) => LANE_RENDERERS[lane];
 var LANELESS = "native";
 var declaredRenderer = ({ lane }) => lane === null ? LANELESS : rendererOf(lane);
 var drawingRenderer = ({ lane }, following) => lane !== null && following.has(lane) ? rendererOf(lane) : LANELESS;
-var WINDOW_PLACEMENTS = ["docked", "inset"];
-var DEFAULT_WINDOW_PLACEMENT = "inset";
 var ownsPointer = (lane) => SAYS_WHERE_POINTER_ACTS[LANES[lane].encoding];
 var MOVING_FPS = 30;
 var runsEffects = (drawing2, drawnBy2) => drawing2.by === "feed" || DRAWS_BAR_ITSELF[drawing2.client] || RENDERERS[drawnBy2].lane === null;
@@ -60560,12 +60620,12 @@ var verbatimSelection = (spec) => ({
   ...spec,
   lift: (value) => ({ value })
 });
-var control = (label2, place, {
+var control = (label3, place, {
   line = 0,
   previews = [],
   unavailable: unavailable2
 } = {}) => ({
-  label: label2,
+  label: label3,
   place,
   line,
   previews,
@@ -60750,6 +60810,9 @@ var SPEED_FIELDS = Object.fromEntries(
   // every renderer, and `speedSettingOf`'s return type pins each key's
   // spelling.
 );
+function engineField(allowed, floor3) {
+  return { kind: "config", ...enumValues(allowed), floor: floor3 };
+}
 var GLOBAL_FIELDS = {
   // The config default for the base theme: a theme NAME, or a rule choosing
   // one per render (brandon-themes-dzl). A placement's `theme` setting other
@@ -60878,19 +60941,10 @@ var GLOBAL_FIELDS = {
     }
   ),
   ...SPEED_FIELDS,
-  // Where the WebKit window sits over the session's terminal: it acts only
-  // while the session's renderer is that window.
-  windowPlacement: enumSetting(
-    WINDOW_PLACEMENTS,
-    DEFAULT_WINDOW_PLACEMENT,
-    control("window placement", "look", {
-      line: 1,
-      unavailable: {
-        kind: "template",
-        template: `{{ if ne .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))} }}needs ${RENDERER_LABEL} set to ${RENDERERS[rendererOf("window")].label}{{ end }}`
-      }
-    })
-  ),
+  nativeEngine: engineField(ENGINE_NAMES, "node"),
+  juicedEngine: engineField(ENGINE_NAMES, "node"),
+  tmuxEngine: engineField(ENGINE_NAMES, "node"),
+  webEngine: engineField(["webkit"], "webkit"),
   // The color depth rich-js downsamples output to (the legacy
   // display.colorCompatibility) — truecolor by default, deliberately NOT the
   // legacy "auto", which the detached daemon cannot honour (see
@@ -61340,8 +61394,9 @@ init_globals();
 var DAEMON_EVENT_HOLD_S = 60;
 var sameDaemonEvent = (a, b) => a.kind === b.kind && a.about === b.about && sameOccurrence(a.event, b.event);
 var recurrence = (more) => more === 0 ? "" : more === 1 ? " again" : ` ${more} more times`;
+var eventExpiresAt = (event, holdS) => event.at + holdS;
 function eventHoldAt(event, holdS, at, render4) {
-  if (at < event.at + holdS) return "held";
+  if (at < eventExpiresAt(event, holdS)) return "held";
   return render4 === "request" && !event.answered ? "owed" : "over";
 }
 var TEXT_LIMIT = 2048;
@@ -61704,6 +61759,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "effects",
   "encoding",
   "endcaps",
+  "engine",
   "entry",
   "env",
   "error",
@@ -61754,6 +61810,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "integers",
   "joined",
   "json",
+  "juicedEngine",
   "juicedSpeed",
   "justify",
   "key",
@@ -61798,6 +61855,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "name",
   "named",
   "names",
+  "nativeEngine",
   "nativeSpeed",
   "navigation",
   "negative",
@@ -61954,6 +62012,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "timeZone",
   "timestampMs",
   "tmux",
+  "tmuxEngine",
   "tmuxSpeed",
   "to",
   "today",
@@ -61999,6 +62058,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "was",
   "watch",
   "watch_file",
+  "webEngine",
   "webSpeed",
   "what",
   "when",
@@ -62007,6 +62067,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "window",
   "windowIssue",
   "windowPlacement",
+  "windowShown",
   "within",
   "workingTree",
   "workspace",
@@ -62014,32 +62075,69 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "worldState",
   "writes"
 ]);
-var C0 = /* @__PURE__ */ new Set(["kind", "boot"]);
-var C1 = literal("boot");
-var C2 = /* @__PURE__ */ new Set(["locations", "region", "memoryLimitBytes"]);
-var C3 = /* @__PURE__ */ new Set(["home", "configHome", "dataHome", "dataDirs"]);
-var C4 = /* @__PURE__ */ new Set(["locale", "timeZone", "integers"]);
-var C5 = /* @__PURE__ */ new Set(["digits", "positive", "negative"]);
-var C6 = /* @__PURE__ */ new Set(["kind", "n", "input"]);
-var C7 = literal("input");
-var C8 = /* @__PURE__ */ new Set(["kind", "event", "released", "handed", "at", "tick"]);
-var C9 = literal("event");
-var C10 = /* @__PURE__ */ new Set(["kind"]);
-var C11 = literal("stats");
-var C12 = /* @__PURE__ */ new Set(["kind", "what"]);
-var C13 = literal("debug");
-var C14 = oneOf2("config", "vars", "segments");
-var C15 = literal("close-journal");
-var C16 = literal("close-views");
-var C17 = /* @__PURE__ */ new Set(["kind", "viewers", "sessions", "configs"]);
-var C18 = literal("start");
-var C19 = /* @__PURE__ */ new Set([]);
-var C20 = /* @__PURE__ */ new Set(["lanes", "pointer", "shown", "joined"]);
-var C21 = /* @__PURE__ */ new Set(["statusline", "pane", "window"]);
-var C22 = /* @__PURE__ */ new Set(["subscribers", "drawing"]);
-var C23 = /* @__PURE__ */ new Set(["gestures", "hover"]);
-var C24 = /* @__PURE__ */ new Set(["context", "worldState"]);
-var C25 = /* @__PURE__ */ new Set([
+var C0 = /* @__PURE__ */ new Set(["kind", "effects", "description", "region"]);
+var C1 = literal("action");
+var C2 = /* @__PURE__ */ new Set(["args", "verb"]);
+var C3 = oneOf2(
+  "set-state",
+  "toggle-member",
+  "step-state",
+  "ring-state",
+  "turn-page",
+  "copy",
+  "open-vscode",
+  "set-config",
+  "step-config",
+  "ring-config",
+  "save",
+  "save-preset",
+  "save-theme-default",
+  "delete-preset",
+  "reset-config",
+  "apply-layout-op",
+  "undo",
+  "redo",
+  "back",
+  "rewind",
+  "slash",
+  "scroll-diagnostic",
+  "copy-diagnostic"
+);
+var C4 = /* @__PURE__ */ new Set(["kind", "session", "action", "declaration", "evaluated"]);
+var C5 = literal("run");
+var C6 = /* @__PURE__ */ new Set(["run", "env"]);
+var C7 = /* @__PURE__ */ new Set([]);
+var C8 = /* @__PURE__ */ new Set(["name", "gestures", "hover"]);
+var C9 = /* @__PURE__ */ new Set(["kind", "session", "dir", "answer"]);
+var C10 = literal("repo-answer");
+var C11 = oneOf2("approved", "declined");
+var C12 = /* @__PURE__ */ new Set(["kind", "url"]);
+var C13 = literal("href");
+var C14 = /* @__PURE__ */ new Set(["kind", "boot"]);
+var C15 = literal("boot");
+var C16 = /* @__PURE__ */ new Set(["locations", "region", "memoryLimitBytes"]);
+var C17 = /* @__PURE__ */ new Set(["home", "configHome", "dataHome", "dataDirs"]);
+var C18 = /* @__PURE__ */ new Set(["locale", "timeZone", "integers"]);
+var C19 = /* @__PURE__ */ new Set(["digits", "positive", "negative"]);
+var C20 = /* @__PURE__ */ new Set(["kind", "n", "input"]);
+var C21 = literal("input");
+var C22 = /* @__PURE__ */ new Set(["kind", "event", "released", "handed", "at", "tick"]);
+var C23 = literal("event");
+var C24 = /* @__PURE__ */ new Set(["kind"]);
+var C25 = literal("stats");
+var C26 = /* @__PURE__ */ new Set(["kind", "what"]);
+var C27 = literal("debug");
+var C28 = oneOf2("config", "vars", "segments");
+var C29 = literal("close-journal");
+var C30 = literal("close-views");
+var C31 = /* @__PURE__ */ new Set(["kind", "viewers", "sessions", "configs"]);
+var C32 = literal("start");
+var C33 = /* @__PURE__ */ new Set(["lanes", "pointer", "shown", "joined"]);
+var C34 = /* @__PURE__ */ new Set(["statusline", "pane", "window"]);
+var C35 = /* @__PURE__ */ new Set(["subscribers", "drawing"]);
+var C36 = /* @__PURE__ */ new Set(["gestures", "hover"]);
+var C37 = /* @__PURE__ */ new Set(["context", "worldState"]);
+var C38 = /* @__PURE__ */ new Set([
   "cwd",
   "hookData",
   "location",
@@ -62051,21 +62149,21 @@ var C25 = /* @__PURE__ */ new Set([
   "requested",
   "refusedArgs"
 ]);
-var C26 = /* @__PURE__ */ new Set([
+var C39 = /* @__PURE__ */ new Set([
   "session_id",
   "transcript_path",
   "cwd",
   "model",
   "workspace"
 ]);
-var C27 = /* @__PURE__ */ new Set(["id", "display_name"]);
-var C28 = /* @__PURE__ */ new Set(["current_dir", "project_dir", "added_dirs"]);
-var C29 = /* @__PURE__ */ new Set(["main", "worktree", "subpath", "noRepo"]);
-var C30 = /* @__PURE__ */ new Set(["kind", "at"]);
-var C31 = literal("stated");
-var C32 = literal("unstated");
-var C33 = oneOf2("ansi", "frame");
-var C34 = /* @__PURE__ */ new Set([
+var C40 = /* @__PURE__ */ new Set(["id", "display_name"]);
+var C41 = /* @__PURE__ */ new Set(["current_dir", "project_dir", "added_dirs"]);
+var C42 = /* @__PURE__ */ new Set(["main", "worktree", "subpath", "noRepo"]);
+var C43 = /* @__PURE__ */ new Set(["kind", "at"]);
+var C44 = literal("stated");
+var C45 = literal("unstated");
+var C46 = oneOf2("ansi", "frame");
+var C47 = /* @__PURE__ */ new Set([
   "parentPid",
   "termCols",
   "termRows",
@@ -62077,20 +62175,20 @@ var C34 = /* @__PURE__ */ new Set([
   "attachPid",
   "client"
 ]);
-var C35 = /* @__PURE__ */ new Set(["server", "socket", "pane", "truecolor"]);
-var C36 = /* @__PURE__ */ new Set(["malformed"]);
-var C37 = /* @__PURE__ */ new Set([
+var C48 = /* @__PURE__ */ new Set(["server", "socket", "pane", "truecolor"]);
+var C49 = /* @__PURE__ */ new Set(["malformed"]);
+var C50 = /* @__PURE__ */ new Set([
   "TERM_PROGRAM",
   "TERM_PROGRAM_VERSION",
   "TERM",
   "ITERM_PROFILE",
   "XDG_CONFIG_HOME"
 ]);
-var C38 = /* @__PURE__ */ new Set(["kind", "bundle", "source"]);
-var C39 = oneOf2("native", "node", "frames");
-var C40 = /* @__PURE__ */ new Set(["why", "hint", "sent"]);
-var C41 = literal("unaccepted");
-var C42 = oneOf2(
+var C51 = /* @__PURE__ */ new Set(["kind", "bundle", "source"]);
+var C52 = oneOf2("native", "node", "frames");
+var C53 = /* @__PURE__ */ new Set(["why", "hint", "sent"]);
+var C54 = literal("unaccepted");
+var C55 = oneOf2(
   "parentPid",
   "termCols",
   "termRows",
@@ -62102,15 +62200,15 @@ var C42 = oneOf2(
   "attachPid",
   "client"
 );
-var C43 = literal("malformed-tmux");
-var C44 = literal("tmux");
-var C45 = /* @__PURE__ */ new Set(["target", "projectDir", "cwd"]);
-var C46 = /* @__PURE__ */ new Set(["source", "path"]);
-var C47 = literal("search");
-var C48 = oneOf2("argument", "argument-only", "environment");
-var C49 = /* @__PURE__ */ new Set(["arg", "why"]);
-var C50 = oneOf2("unknown", "no-value", "positional");
-var C51 = /* @__PURE__ */ new Set([
+var C56 = literal("malformed-tmux");
+var C57 = literal("tmux");
+var C58 = /* @__PURE__ */ new Set(["target", "projectDir", "cwd"]);
+var C59 = /* @__PURE__ */ new Set(["source", "path"]);
+var C60 = literal("search");
+var C61 = oneOf2("argument", "argument-only", "environment");
+var C62 = /* @__PURE__ */ new Set(["arg", "why"]);
+var C63 = oneOf2("unknown", "no-value", "positional");
+var C64 = /* @__PURE__ */ new Set([
   "session",
   "seq",
   "builtins",
@@ -62122,7 +62220,7 @@ var C51 = /* @__PURE__ */ new Set([
   "stampFailure",
   "unknownReads"
 ]);
-var C52 = /* @__PURE__ */ new Set([
+var C65 = /* @__PURE__ */ new Set([
   "session",
   "today",
   "speed",
@@ -62137,27 +62235,27 @@ var C52 = /* @__PURE__ */ new Set([
   "hostName",
   "hostUser"
 ]);
-var C53 = /* @__PURE__ */ new Set(["kind", "why"]);
-var C54 = literal("pending");
-var C55 = oneOf2("unread", "superseded");
-var C56 = literal("absent");
-var C57 = /* @__PURE__ */ new Set(["kind", "reason", "failedAt", "at"]);
-var C58 = literal("failed");
-var C59 = oneOf2("read", "parse");
-var C60 = /* @__PURE__ */ new Set(["kind", "value", "at"]);
-var C61 = literal("ok");
-var C62 = /* @__PURE__ */ new Set(["calculatedCost", "tokens", "tokenBreakdown"]);
-var C63 = /* @__PURE__ */ new Set(["input", "output", "cacheCreation", "cacheRead"]);
-var C64 = /* @__PURE__ */ new Set(["sums", "own"]);
-var C65 = /* @__PURE__ */ new Set(["cost", "input", "output", "cacheCreation", "cacheRead"]);
-var C66 = /* @__PURE__ */ new Set(["samples"]);
-var C67 = /* @__PURE__ */ new Set(["input", "output", "total", "atMs", "turnOpen"]);
-var C68 = /* @__PURE__ */ new Set(["lastResponseTime", "messageCount", "nonPrompts"]);
-var C69 = /* @__PURE__ */ new Set(["command", "todos", "running", "done"]);
-var C70 = /* @__PURE__ */ new Set(["text", "active", "done"]);
-var C71 = /* @__PURE__ */ new Set(["name", "count"]);
-var C72 = literal("auto");
-var C73 = /* @__PURE__ */ new Set([
+var C66 = /* @__PURE__ */ new Set(["kind", "why"]);
+var C67 = literal("pending");
+var C68 = oneOf2("unread", "superseded");
+var C69 = literal("absent");
+var C70 = /* @__PURE__ */ new Set(["kind", "reason", "failedAt", "at"]);
+var C71 = literal("failed");
+var C72 = oneOf2("read", "parse");
+var C73 = /* @__PURE__ */ new Set(["kind", "value", "at"]);
+var C74 = literal("ok");
+var C75 = /* @__PURE__ */ new Set(["calculatedCost", "tokens", "tokenBreakdown"]);
+var C76 = /* @__PURE__ */ new Set(["input", "output", "cacheCreation", "cacheRead"]);
+var C77 = /* @__PURE__ */ new Set(["sums", "own"]);
+var C78 = /* @__PURE__ */ new Set(["cost", "input", "output", "cacheCreation", "cacheRead"]);
+var C79 = /* @__PURE__ */ new Set(["samples"]);
+var C80 = /* @__PURE__ */ new Set(["input", "output", "total", "atMs", "turnOpen"]);
+var C81 = /* @__PURE__ */ new Set(["lastResponseTime", "messageCount", "nonPrompts"]);
+var C82 = /* @__PURE__ */ new Set(["command", "todos", "running", "done"]);
+var C83 = /* @__PURE__ */ new Set(["text", "active", "done"]);
+var C84 = /* @__PURE__ */ new Set(["name", "count"]);
+var C85 = literal("auto");
+var C86 = /* @__PURE__ */ new Set([
   "branch",
   "status",
   "aheadBehind",
@@ -62171,37 +62269,37 @@ var C73 = /* @__PURE__ */ new Set([
   "repoName",
   "repoUrl"
 ]);
-var C74 = oneOf2("clean", "dirty", "conflicts");
-var C75 = /* @__PURE__ */ new Set(["kind", "reason", "failedAt"]);
-var C76 = /* @__PURE__ */ new Set(["kind", "value"]);
-var C77 = /* @__PURE__ */ new Set(["ahead", "behind"]);
-var C78 = /* @__PURE__ */ new Set(["staged", "unstaged", "untracked", "conflicts"]);
-var C79 = /* @__PURE__ */ new Set(["number", "state", "url", "head"]);
-var C80 = oneOf2("open", "merged", "closed");
-var C81 = /* @__PURE__ */ new Set(["session"]);
-var C82 = /* @__PURE__ */ new Set(["reading", "fault"]);
-var C83 = /* @__PURE__ */ new Set(["fileEvents", "launcher", "unsaved", "held"]);
-var C84 = /* @__PURE__ */ new Set(["kind", "state", "message"]);
-var C85 = literal("file-events");
-var C86 = oneOf2("delivering", "stalled", "unmeasured");
-var C87 = /* @__PURE__ */ new Set(["kind", "message"]);
-var C88 = literal("lifeline");
-var C89 = /* @__PURE__ */ new Set(["kind", "file", "message"]);
-var C90 = literal("store-unsaved");
-var C91 = /* @__PURE__ */ new Set(["kind", "about", "event"]);
-var C92 = literal("renderer-ended");
-var C93 = /* @__PURE__ */ new Set(["text", "at", "revision", "answered"]);
-var C94 = literal("act-failed");
-var C95 = literal("launch-pipes");
-var C96 = literal("task-threw");
-var C97 = literal("store-load");
-var C98 = literal("unclassified");
-var C99 = literal("saturated");
-var C100 = /* @__PURE__ */ new Set(["windowIssue"]);
-var C101 = /* @__PURE__ */ new Set(["origin", "config", "retained"]);
-var C102 = /* @__PURE__ */ new Set(["projectDir", "cwd", "target"]);
-var C103 = literal("unknown");
-var C104 = /* @__PURE__ */ new Set([
+var C87 = oneOf2("clean", "dirty", "conflicts");
+var C88 = /* @__PURE__ */ new Set(["kind", "reason", "failedAt"]);
+var C89 = /* @__PURE__ */ new Set(["kind", "value"]);
+var C90 = /* @__PURE__ */ new Set(["ahead", "behind"]);
+var C91 = /* @__PURE__ */ new Set(["staged", "unstaged", "untracked", "conflicts"]);
+var C92 = /* @__PURE__ */ new Set(["number", "state", "url", "head"]);
+var C93 = oneOf2("open", "merged", "closed");
+var C94 = /* @__PURE__ */ new Set(["session"]);
+var C95 = /* @__PURE__ */ new Set(["reading", "fault"]);
+var C96 = /* @__PURE__ */ new Set(["fileEvents", "launcher", "unsaved", "held"]);
+var C97 = /* @__PURE__ */ new Set(["kind", "state", "message"]);
+var C98 = literal("file-events");
+var C99 = oneOf2("delivering", "stalled", "unmeasured");
+var C100 = /* @__PURE__ */ new Set(["kind", "message"]);
+var C101 = literal("lifeline");
+var C102 = /* @__PURE__ */ new Set(["kind", "file", "message"]);
+var C103 = literal("store-unsaved");
+var C104 = /* @__PURE__ */ new Set(["kind", "about", "event"]);
+var C105 = literal("renderer-ended");
+var C106 = /* @__PURE__ */ new Set(["text", "at", "revision", "answered"]);
+var C107 = literal("act-failed");
+var C108 = literal("launch-pipes");
+var C109 = literal("task-threw");
+var C110 = literal("store-load");
+var C111 = literal("unclassified");
+var C112 = literal("saturated");
+var C113 = /* @__PURE__ */ new Set(["windowIssue", "windowShown"]);
+var C114 = /* @__PURE__ */ new Set(["origin", "config", "retained"]);
+var C115 = /* @__PURE__ */ new Set(["projectDir", "cwd", "target"]);
+var C116 = literal("unknown");
+var C117 = /* @__PURE__ */ new Set([
   "chain",
   "repo",
   "plugins",
@@ -62210,70 +62308,70 @@ var C104 = /* @__PURE__ */ new Set([
   "notices",
   "watch"
 ]);
-var C105 = /* @__PURE__ */ new Set(["role", "path", "content", "listed"]);
-var C106 = oneOf2("user", "project", "local");
-var C107 = /* @__PURE__ */ new Set(["kind", "text"]);
-var C108 = literal("text");
-var C109 = /* @__PURE__ */ new Set(["kind", "error"]);
-var C110 = literal("unreadable");
-var C111 = /* @__PURE__ */ new Set(["scope", "path", "definition"]);
-var C112 = oneOf2("plugins", "repo");
-var C113 = /* @__PURE__ */ new Set(["kind", "text", "dir", "storage"]);
-var C114 = /* @__PURE__ */ new Set(["dir", "standing", "unproven"]);
-var C115 = oneOf2("unread", "approved", "declined", "awaiting");
-var C116 = /* @__PURE__ */ new Set(["path", "scope"]);
-var C117 = /* @__PURE__ */ new Set(["root", "git"]);
-var C118 = /* @__PURE__ */ new Set(["subject", "message"]);
-var C119 = literal("editability");
-var C120 = literal("payload-declaration");
-var C121 = literal("retired-setting");
-var C122 = literal("variable-declaration");
-var C123 = literal("dropped-plugin");
-var C124 = literal("plugin-folder");
-var C125 = literal("checkout");
-var C126 = literal("config-collision");
-var C127 = literal("config-resolution");
-var C128 = literal("repository-answers");
-var C129 = literal("repository-identity");
-var C130 = literal("insert");
-var C131 = oneOf2("before", "after");
-var C132 = literal("current");
-var C133 = /* @__PURE__ */ new Set(["kind", "context", "worldState"]);
-var C134 = literal("context");
-var C135 = /* @__PURE__ */ new Set(["kind", "origin", "config"]);
-var C136 = literal("config");
-var C137 = /* @__PURE__ */ new Set(["kind", "id", "context"]);
-var C138 = literal("request");
-var C139 = /* @__PURE__ */ new Set(["kind", "worldState"]);
-var C140 = literal("world-state");
-var C141 = /* @__PURE__ */ new Set(["kind", "session", "text"]);
-var C142 = literal("session-config");
-var C143 = /* @__PURE__ */ new Set(["kind", "session"]);
-var C144 = literal("session-removed");
-var C145 = literal("retire");
-var C146 = /* @__PURE__ */ new Set(["kind", "session", "of", "outcome"]);
-var C147 = literal("effect-done");
-var C148 = /* @__PURE__ */ new Set(["kind", "reason"]);
-var C149 = literal("refused");
-var C150 = literal("closing");
-var C151 = literal("skipped");
-var C152 = /* @__PURE__ */ new Set([
+var C118 = /* @__PURE__ */ new Set(["role", "path", "content", "listed"]);
+var C119 = oneOf2("user", "project", "local");
+var C120 = /* @__PURE__ */ new Set(["kind", "text"]);
+var C121 = literal("text");
+var C122 = /* @__PURE__ */ new Set(["kind", "error"]);
+var C123 = literal("unreadable");
+var C124 = /* @__PURE__ */ new Set(["scope", "path", "definition"]);
+var C125 = oneOf2("plugins", "repo");
+var C126 = /* @__PURE__ */ new Set(["kind", "text", "dir", "storage"]);
+var C127 = /* @__PURE__ */ new Set(["dir", "standing", "unproven"]);
+var C128 = oneOf2("approved", "declined", "unread", "awaiting");
+var C129 = /* @__PURE__ */ new Set(["path", "scope"]);
+var C130 = /* @__PURE__ */ new Set(["root", "git"]);
+var C131 = /* @__PURE__ */ new Set(["subject", "message"]);
+var C132 = literal("editability");
+var C133 = literal("payload-declaration");
+var C134 = literal("retired-setting");
+var C135 = literal("variable-declaration");
+var C136 = literal("dropped-plugin");
+var C137 = literal("plugin-folder");
+var C138 = literal("checkout");
+var C139 = literal("config-collision");
+var C140 = literal("config-resolution");
+var C141 = literal("repository-answers");
+var C142 = literal("repository-identity");
+var C143 = literal("insert");
+var C144 = oneOf2("before", "after");
+var C145 = literal("current");
+var C146 = /* @__PURE__ */ new Set(["kind", "context", "worldState"]);
+var C147 = literal("context");
+var C148 = /* @__PURE__ */ new Set(["kind", "origin", "config"]);
+var C149 = literal("config");
+var C150 = /* @__PURE__ */ new Set(["kind", "id", "context"]);
+var C151 = literal("request");
+var C152 = /* @__PURE__ */ new Set(["kind", "worldState"]);
+var C153 = literal("world-state");
+var C154 = /* @__PURE__ */ new Set(["kind", "session", "text"]);
+var C155 = literal("session-config");
+var C156 = /* @__PURE__ */ new Set(["kind", "session"]);
+var C157 = literal("session-removed");
+var C158 = literal("retire");
+var C159 = /* @__PURE__ */ new Set(["kind", "session", "of", "outcome"]);
+var C160 = literal("effect-done");
+var C161 = /* @__PURE__ */ new Set(["kind", "reason"]);
+var C162 = literal("refused");
+var C163 = literal("closing");
+var C164 = literal("skipped");
+var C165 = /* @__PURE__ */ new Set([
   "kind",
   "click",
   "placementSeed",
   "coldConfig",
   "context"
 ]);
-var C153 = literal("click");
-var C154 = /* @__PURE__ */ new Set(["scope", "session", "verb", "steps"]);
-var C155 = literal("global");
-var C156 = literal("invalid");
-var C157 = /* @__PURE__ */ new Set(["kind", "verb", "value"]);
-var C158 = oneOf2("copy", "open-vscode");
-var C159 = /* @__PURE__ */ new Set(["scope", "verb", "session", "steps"]);
-var C160 = literal("session");
-var C161 = /* @__PURE__ */ new Set(["kind", "verb", "args"]);
-var C162 = oneOf2(
+var C166 = literal("click");
+var C167 = /* @__PURE__ */ new Set(["scope", "session", "verb", "steps"]);
+var C168 = literal("global");
+var C169 = literal("invalid");
+var C170 = /* @__PURE__ */ new Set(["kind", "verb", "value"]);
+var C171 = oneOf2("copy", "open-vscode");
+var C172 = /* @__PURE__ */ new Set(["scope", "verb", "session", "steps"]);
+var C173 = literal("session");
+var C174 = /* @__PURE__ */ new Set(["kind", "verb", "args"]);
+var C175 = oneOf2(
   "toggle-member",
   "step-state",
   "turn-page",
@@ -62294,39 +62392,36 @@ var C162 = oneOf2(
   "scroll-diagnostic",
   "copy-diagnostic"
 );
-var C163 = /* @__PURE__ */ new Set(["kind", "writes"]);
-var C164 = literal("state-writes");
-var C165 = /* @__PURE__ */ new Set(["verb", "args"]);
-var C166 = oneOf2("set-state", "ring-state");
-var C167 = /* @__PURE__ */ new Set(["kind", "verb", "dir", "answer"]);
-var C168 = literal("repo-answer");
-var C169 = literal("repo-config");
-var C170 = oneOf2("approved", "declined");
-var C171 = /* @__PURE__ */ new Set(["kind", "verb", "action", "capture"]);
-var C172 = literal("run");
-var C173 = /* @__PURE__ */ new Set(["session", "durable", "live"]);
-var C174 = /* @__PURE__ */ new Set(["origin", "claudeConfigDir"]);
-var C175 = /* @__PURE__ */ new Set(["kind", "viewers"]);
-var C176 = literal("viewers");
-var C177 = /* @__PURE__ */ new Set(["kind", "pendingClicks"]);
-var C178 = literal("due");
-var C179 = /* @__PURE__ */ new Set(["session", "stored"]);
-var C180 = /* @__PURE__ */ new Set(["picks", "config", "history", "navigation", "edit"]);
-var C181 = /* @__PURE__ */ new Set(["past", "future"]);
-var C182 = /* @__PURE__ */ new Set(["kind", "key", "before", "after"]);
-var C183 = /* @__PURE__ */ new Set(["kind", "role", "digest", "changes"]);
-var C184 = literal("layer");
-var C185 = /* @__PURE__ */ new Set(["op", "at", "text", "read"]);
-var C186 = literal("replace");
-var C187 = literal("value");
-var C188 = literal("file");
-var C189 = /* @__PURE__ */ new Set(["op", "at", "text", "precedes"]);
-var C190 = /* @__PURE__ */ new Set(["op", "at", "read", "precedes"]);
-var C191 = literal("remove");
-var C192 = /* @__PURE__ */ new Set(["visits", "cursor"]);
-var C193 = /* @__PURE__ */ new Set(["from", "to"]);
-var C194 = /* @__PURE__ */ new Set(["key", "value"]);
-var C195 = /* @__PURE__ */ new Set([
+var C176 = /* @__PURE__ */ new Set(["kind", "writes"]);
+var C177 = literal("state-writes");
+var C178 = /* @__PURE__ */ new Set(["verb", "args"]);
+var C179 = oneOf2("set-state", "ring-state");
+var C180 = /* @__PURE__ */ new Set(["kind", "verb", "dir", "answer"]);
+var C181 = literal("repo-config");
+var C182 = /* @__PURE__ */ new Set(["kind", "verb", "action", "capture"]);
+var C183 = /* @__PURE__ */ new Set(["session", "durable", "live"]);
+var C184 = /* @__PURE__ */ new Set(["origin", "claudeConfigDir"]);
+var C185 = /* @__PURE__ */ new Set(["kind", "viewers"]);
+var C186 = literal("viewers");
+var C187 = /* @__PURE__ */ new Set(["kind", "pendingClicks"]);
+var C188 = literal("due");
+var C189 = /* @__PURE__ */ new Set(["session", "stored"]);
+var C190 = /* @__PURE__ */ new Set(["picks", "config", "history", "navigation", "edit"]);
+var C191 = /* @__PURE__ */ new Set(["past", "future"]);
+var C192 = /* @__PURE__ */ new Set(["kind", "key", "before", "after"]);
+var C193 = /* @__PURE__ */ new Set(["kind", "role", "digest", "changes"]);
+var C194 = literal("layer");
+var C195 = /* @__PURE__ */ new Set(["op", "at", "text", "read"]);
+var C196 = literal("replace");
+var C197 = literal("value");
+var C198 = literal("file");
+var C199 = /* @__PURE__ */ new Set(["op", "at", "text", "precedes"]);
+var C200 = /* @__PURE__ */ new Set(["op", "at", "read", "precedes"]);
+var C201 = literal("remove");
+var C202 = /* @__PURE__ */ new Set(["visits", "cursor"]);
+var C203 = /* @__PURE__ */ new Set(["from", "to"]);
+var C204 = /* @__PURE__ */ new Set(["key", "value"]);
+var C205 = /* @__PURE__ */ new Set([
   "origin",
   "base",
   "writes",
@@ -62334,17 +62429,17 @@ var C195 = /* @__PURE__ */ new Set([
   "history",
   "navigation"
 ]);
-var C196 = /* @__PURE__ */ new Set(["path", "text"]);
-var C197 = /* @__PURE__ */ new Set(["kind", "n"]);
-var C198 = literal("ping");
-var C199 = literal("heap-snapshot");
-var C200 = literal("started");
-var C201 = /* @__PURE__ */ new Set(["kind", "failure"]);
-var C202 = /* @__PURE__ */ new Set(["kind", "message", "detail"]);
-var C203 = oneOf2("closing", "bad-request", "threw", "abandoned", "down");
-var C204 = /* @__PURE__ */ new Set(["kind", "n", "output"]);
-var C205 = literal("output");
-var C206 = /* @__PURE__ */ new Set([
+var C206 = /* @__PURE__ */ new Set(["path", "text"]);
+var C207 = /* @__PURE__ */ new Set(["kind", "n"]);
+var C208 = literal("ping");
+var C209 = literal("heap-snapshot");
+var C210 = literal("started");
+var C211 = /* @__PURE__ */ new Set(["kind", "failure"]);
+var C212 = /* @__PURE__ */ new Set(["kind", "message", "detail"]);
+var C213 = oneOf2("closing", "bad-request", "threw", "abandoned", "down");
+var C214 = /* @__PURE__ */ new Set(["kind", "n", "output"]);
+var C215 = literal("output");
+var C216 = /* @__PURE__ */ new Set([
   "frames",
   "kind",
   "record",
@@ -62356,14 +62451,14 @@ var C206 = /* @__PURE__ */ new Set([
   "turnMs",
   "subscriptions"
 ]);
-var C207 = /* @__PURE__ */ new Set(["session", "frame"]);
-var C208 = /* @__PURE__ */ new Set(["kind", "receipt", "bar", "handoff", "displayedEvents"]);
-var C209 = literal("drawn");
-var C210 = /* @__PURE__ */ new Set(["pending", "depth", "rows", "motion", "nextChange"]);
-var C211 = oneOf2("ansi", "truecolor", "256", "none");
-var C212 = /* @__PURE__ */ new Set(["kind", "runs"]);
-var C213 = oneOf2("bar", "menu", "diagnostic");
-var C214 = /* @__PURE__ */ new Set([
+var C217 = /* @__PURE__ */ new Set(["session", "frame"]);
+var C218 = /* @__PURE__ */ new Set(["kind", "receipt", "bar", "handoff", "displayedEvents"]);
+var C219 = literal("drawn");
+var C220 = /* @__PURE__ */ new Set(["pending", "depth", "rows", "motion", "nextChange"]);
+var C221 = oneOf2("ansi", "truecolor", "256", "none");
+var C222 = /* @__PURE__ */ new Set(["kind", "runs"]);
+var C223 = oneOf2("bar", "menu", "diagnostic");
+var C224 = /* @__PURE__ */ new Set([
   "text",
   "fg",
   "bg",
@@ -62373,9 +62468,9 @@ var C214 = /* @__PURE__ */ new Set([
   "link",
   "region"
 ]);
-var C215 = oneOf2(
-  "frame",
+var C225 = oneOf2(
   "reverse",
+  "frame",
   "bold",
   "dim",
   "italic",
@@ -62386,41 +62481,7 @@ var C215 = oneOf2(
   "encircle",
   "overline"
 );
-var C216 = oneOf2("single", "double", "curly", "dotted", "dashed");
-var C217 = /* @__PURE__ */ new Set(["kind", "effects", "description", "region"]);
-var C218 = literal("action");
-var C219 = /* @__PURE__ */ new Set(["args", "verb"]);
-var C220 = oneOf2(
-  "copy",
-  "open-vscode",
-  "set-state",
-  "toggle-member",
-  "step-state",
-  "ring-state",
-  "turn-page",
-  "set-config",
-  "step-config",
-  "ring-config",
-  "save",
-  "save-preset",
-  "save-theme-default",
-  "delete-preset",
-  "reset-config",
-  "apply-layout-op",
-  "undo",
-  "redo",
-  "back",
-  "rewind",
-  "slash",
-  "scroll-diagnostic",
-  "copy-diagnostic"
-);
-var C221 = /* @__PURE__ */ new Set(["kind", "session", "action", "declaration", "evaluated"]);
-var C222 = /* @__PURE__ */ new Set(["run", "env"]);
-var C223 = /* @__PURE__ */ new Set(["name", "gestures", "hover"]);
-var C224 = /* @__PURE__ */ new Set(["kind", "session", "dir", "answer"]);
-var C225 = /* @__PURE__ */ new Set(["kind", "url"]);
-var C226 = literal("href");
+var C226 = oneOf2("single", "double", "curly", "dotted", "dashed");
 var C227 = /* @__PURE__ */ new Set(["name", "gestures"]);
 var C228 = oneOf2("moves", "can-move", "still");
 var C229 = literal("answered");
@@ -62536,7 +62597,10 @@ var C273 = /* @__PURE__ */ new Set([
   "helpers"
 ]);
 var C274 = /* @__PURE__ */ new Set([
-  "windowPlacement",
+  "nativeEngine",
+  "juicedEngine",
+  "tmuxEngine",
+  "webEngine",
   "colorCompatibility",
   "default_empty_value",
   "default_separator",
@@ -62558,9 +62622,10 @@ var C274 = /* @__PURE__ */ new Set([
   "menuTimeout",
   "renderer"
 ]);
-var C275 = oneOf2("docked", "inset");
-var C276 = oneOf2("1x", "5x", "10x", "20x");
-var C277 = oneOf2(
+var C275 = oneOf2("node", "webkit");
+var C276 = literal("webkit");
+var C277 = oneOf2("1x", "5x", "10x", "20x");
+var C278 = oneOf2(
   "powerline",
   "prism",
   "slant",
@@ -62576,7 +62641,7 @@ var C277 = oneOf2(
   "torn",
   "plain"
 );
-var C278 = oneOf2(
+var C279 = oneOf2(
   "accent",
   "duo",
   "mono",
@@ -62594,7 +62659,7 @@ var C278 = oneOf2(
   "ends-primary",
   "ends-alternate"
 );
-var C279 = oneOf2(
+var C280 = oneOf2(
   "muted",
   "wide",
   "widest",
@@ -62606,46 +62671,46 @@ var C279 = oneOf2(
   "brighter",
   "brightest"
 );
-var C280 = oneOf2("native", "tmux", "juiced", "web");
-var C281 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
-var C282 = literal("literal");
-var C283 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
-var C284 = oneOf2("string", "number", "boolean");
-var C285 = /* @__PURE__ */ new Set(["kind", "name", "default"]);
-var C286 = literal("env");
-var C287 = /* @__PURE__ */ new Set(["kind", "path", "readMode", "parse", "cache", "default"]);
-var C288 = /* @__PURE__ */ new Set(["checkout"]);
-var C289 = oneOf2("whole", "first-line");
-var C290 = /* @__PURE__ */ new Set(["text"]);
-var C291 = literal(true);
-var C292 = /* @__PURE__ */ new Set(["regex"]);
-var C293 = /* @__PURE__ */ new Set(["json"]);
-var C294 = /* @__PURE__ */ new Set(["ttl"]);
-var C295 = /* @__PURE__ */ new Set(["watch_file"]);
-var C296 = /* @__PURE__ */ new Set(["depends_on"]);
-var C297 = /* @__PURE__ */ new Set(["key"]);
-var C298 = /* @__PURE__ */ new Set(["never"]);
-var C299 = /* @__PURE__ */ new Set(["kind", "command", "env", "parse", "cache", "default"]);
-var C300 = literal("shell");
-var C301 = /* @__PURE__ */ new Set(["kind", "template", "type", "default"]);
-var C302 = literal("template");
-var C303 = /* @__PURE__ */ new Set(["kind", "layout", "default"]);
-var C304 = literal("time");
-var C305 = /* @__PURE__ */ new Set(["kind", "key", "default", "within"]);
-var C306 = literal("state");
-var C307 = /* @__PURE__ */ new Set(["variable", "key", "member"]);
-var C308 = /* @__PURE__ */ new Set(["kind", "reason", "definition"]);
-var C309 = literal("dropped");
-var C310 = /* @__PURE__ */ new Set(["kind", "storage"]);
-var C311 = literal("source");
-var C312 = /* @__PURE__ */ new Set(["kind", "slot"]);
-var C313 = literal("setting");
-var C314 = /* @__PURE__ */ new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
-var C315 = /* @__PURE__ */ new Set(["label", "domain", "default"]);
-var C316 = literal("bool");
-var C317 = /* @__PURE__ */ new Set(["min", "max", "step", "atLeast"]);
-var C318 = oneOf2("effects", "theme");
-var C319 = /* @__PURE__ */ new Set([
+var C281 = oneOf2("native", "tmux", "juiced", "web");
+var C282 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
+var C283 = literal("literal");
+var C284 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
+var C285 = oneOf2("string", "number", "boolean");
+var C286 = /* @__PURE__ */ new Set(["kind", "name", "default"]);
+var C287 = literal("env");
+var C288 = /* @__PURE__ */ new Set(["kind", "path", "readMode", "parse", "cache", "default"]);
+var C289 = /* @__PURE__ */ new Set(["checkout"]);
+var C290 = oneOf2("whole", "first-line");
+var C291 = /* @__PURE__ */ new Set(["text"]);
+var C292 = literal(true);
+var C293 = /* @__PURE__ */ new Set(["regex"]);
+var C294 = /* @__PURE__ */ new Set(["json"]);
+var C295 = /* @__PURE__ */ new Set(["ttl"]);
+var C296 = /* @__PURE__ */ new Set(["watch_file"]);
+var C297 = /* @__PURE__ */ new Set(["depends_on"]);
+var C298 = /* @__PURE__ */ new Set(["key"]);
+var C299 = /* @__PURE__ */ new Set(["never"]);
+var C300 = /* @__PURE__ */ new Set(["kind", "command", "env", "parse", "cache", "default"]);
+var C301 = literal("shell");
+var C302 = /* @__PURE__ */ new Set(["kind", "template", "type", "default"]);
+var C303 = literal("template");
+var C304 = /* @__PURE__ */ new Set(["kind", "layout", "default"]);
+var C305 = literal("time");
+var C306 = /* @__PURE__ */ new Set(["kind", "key", "default", "within"]);
+var C307 = literal("state");
+var C308 = /* @__PURE__ */ new Set(["variable", "key", "member"]);
+var C309 = /* @__PURE__ */ new Set(["kind", "reason", "definition"]);
+var C310 = literal("dropped");
+var C311 = /* @__PURE__ */ new Set(["kind", "storage"]);
+var C312 = literal("source");
+var C313 = /* @__PURE__ */ new Set(["kind", "slot"]);
+var C314 = literal("setting");
+var C315 = /* @__PURE__ */ new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
+var C316 = /* @__PURE__ */ new Set(["label", "domain", "default"]);
+var C317 = literal("bool");
+var C318 = /* @__PURE__ */ new Set(["min", "max", "step", "atLeast"]);
+var C319 = oneOf2("effects", "theme");
+var C320 = /* @__PURE__ */ new Set([
   "template",
   "description",
   "group",
@@ -62660,7 +62725,7 @@ var C319 = /* @__PURE__ */ new Set([
   "settings",
   "partials"
 ]);
-var C320 = oneOf2(
+var C321 = oneOf2(
   "location",
   "git",
   "model-context",
@@ -62668,11 +62733,11 @@ var C320 = oneOf2(
   "activity",
   "session-tools"
 );
-var C321 = oneOf2("auto", "fill");
-var C322 = oneOf2("left", "center", "right");
-var C323 = oneOf2("middle", "left", "right");
-var C324 = /* @__PURE__ */ new Set(["rows", "when", "distribution"]);
-var C325 = /* @__PURE__ */ new Set([
+var C322 = oneOf2("fill", "auto");
+var C323 = oneOf2("left", "center", "right");
+var C324 = oneOf2("middle", "left", "right");
+var C325 = /* @__PURE__ */ new Set(["rows", "when", "distribution"]);
+var C326 = /* @__PURE__ */ new Set([
   "kind",
   "direction",
   "children",
@@ -62680,16 +62745,16 @@ var C325 = /* @__PURE__ */ new Set([
   "distribution",
   "unit"
 ]);
-var C326 = literal("container");
-var C327 = oneOf2("vertical", "horizontal");
-var C328 = oneOf2(
+var C327 = literal("container");
+var C328 = oneOf2("vertical", "horizontal");
+var C329 = oneOf2(
   "van-der-corput",
   "golden-angle",
   "ends-interleaved",
   "monotonic",
   "uniform"
 );
-var C329 = /* @__PURE__ */ new Set([
+var C330 = /* @__PURE__ */ new Set([
   "kind",
   "name",
   "id",
@@ -62701,10 +62766,10 @@ var C329 = /* @__PURE__ */ new Set([
   "drafts",
   "insertedBy"
 ]);
-var C330 = literal("segment");
-var C331 = /* @__PURE__ */ new Set(["ref", "body", "placement"]);
-var C332 = oneOf2("drop", "above");
-var C333 = /* @__PURE__ */ new Set([
+var C331 = literal("segment");
+var C332 = /* @__PURE__ */ new Set(["ref", "body", "placement"]);
+var C333 = oneOf2("drop", "above");
+var C334 = /* @__PURE__ */ new Set([
   "variable",
   "preset",
   "id",
@@ -62713,16 +62778,16 @@ var C333 = /* @__PURE__ */ new Set([
   "key",
   "beneath"
 ]);
-var C334 = /* @__PURE__ */ new Set(["file", "entry"]);
-var C335 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable"]);
-var C336 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable"]);
-var C337 = /* @__PURE__ */ new Set(["set", "min", "max", "by", "on", "unavailable"]);
-var C338 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable"]);
-var C339 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable"]);
-var C340 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable"]);
-var C341 = /* @__PURE__ */ new Set(["persist", "to", "layer", "on", "unavailable"]);
-var C342 = /* @__PURE__ */ new Set(["persist", "from", "layer", "on", "unavailable"]);
-var C343 = /* @__PURE__ */ new Set([
+var C335 = /* @__PURE__ */ new Set(["file", "entry"]);
+var C336 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable"]);
+var C337 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable"]);
+var C338 = /* @__PURE__ */ new Set(["set", "min", "max", "by", "on", "unavailable"]);
+var C339 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable"]);
+var C340 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable"]);
+var C341 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable"]);
+var C342 = /* @__PURE__ */ new Set(["persist", "to", "layer", "on", "unavailable"]);
+var C343 = /* @__PURE__ */ new Set(["persist", "from", "layer", "on", "unavailable"]);
+var C344 = /* @__PURE__ */ new Set([
   "persist",
   "min",
   "max",
@@ -62731,15 +62796,15 @@ var C343 = /* @__PURE__ */ new Set([
   "on",
   "unavailable"
 ]);
-var C344 = /* @__PURE__ */ new Set(["persist", "cycle", "layer", "on", "unavailable"]);
-var C345 = /* @__PURE__ */ new Set([
+var C345 = /* @__PURE__ */ new Set(["persist", "cycle", "layer", "on", "unavailable"]);
+var C346 = /* @__PURE__ */ new Set([
   "persist",
   "removeSegment",
   "layer",
   "on",
   "unavailable"
 ]);
-var C346 = /* @__PURE__ */ new Set([
+var C347 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegment",
   "anchor",
@@ -62748,7 +62813,7 @@ var C346 = /* @__PURE__ */ new Set([
   "on",
   "unavailable"
 ]);
-var C347 = /* @__PURE__ */ new Set([
+var C348 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegmentFrom",
   "anchor",
@@ -62757,72 +62822,73 @@ var C347 = /* @__PURE__ */ new Set([
   "on",
   "unavailable"
 ]);
-var C348 = /* @__PURE__ */ new Set(["copy", "on", "unavailable"]);
-var C349 = /* @__PURE__ */ new Set(["open", "on", "unavailable"]);
-var C350 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable"]);
-var C351 = /* @__PURE__ */ new Set(["undo", "on", "unavailable"]);
-var C352 = /* @__PURE__ */ new Set(["redo", "on", "unavailable"]);
-var C353 = /* @__PURE__ */ new Set(["back", "on", "unavailable"]);
-var C354 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable"]);
-var C355 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable"]);
-var C356 = oneOf2("user", "project", "local", "ask");
-var C357 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable"]);
-var C358 = literal("save");
-var C359 = /* @__PURE__ */ new Set(["preset", "name", "layer", "on", "unavailable"]);
-var C360 = literal("delete");
-var C361 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable"]);
-var C362 = /* @__PURE__ */ new Set(["slash", "on", "unavailable"]);
-var C363 = /* @__PURE__ */ new Set(["run", "env", "refreshes", "cwd", "on", "unavailable"]);
-var C364 = /* @__PURE__ */ new Set(["do", "on", "unavailable"]);
-var C365 = /* @__PURE__ */ new Set(["none"]);
-var C366 = /* @__PURE__ */ new Set([
+var C349 = /* @__PURE__ */ new Set(["copy", "on", "unavailable"]);
+var C350 = /* @__PURE__ */ new Set(["open", "on", "unavailable"]);
+var C351 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable"]);
+var C352 = /* @__PURE__ */ new Set(["undo", "on", "unavailable"]);
+var C353 = /* @__PURE__ */ new Set(["redo", "on", "unavailable"]);
+var C354 = /* @__PURE__ */ new Set(["back", "on", "unavailable"]);
+var C355 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable"]);
+var C356 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable"]);
+var C357 = oneOf2("user", "project", "local", "ask");
+var C358 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable"]);
+var C359 = literal("save");
+var C360 = /* @__PURE__ */ new Set(["preset", "name", "layer", "on", "unavailable"]);
+var C361 = literal("delete");
+var C362 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable"]);
+var C363 = /* @__PURE__ */ new Set(["slash", "on", "unavailable"]);
+var C364 = /* @__PURE__ */ new Set(["run", "env", "refreshes", "cwd", "on", "unavailable"]);
+var C365 = /* @__PURE__ */ new Set(["do", "on", "unavailable"]);
+var C366 = /* @__PURE__ */ new Set(["none"]);
+var C367 = /* @__PURE__ */ new Set([
   "hueShift",
   "chromaScale",
   "lightnessScale",
   "lightnessShift"
 ]);
-var C367 = /* @__PURE__ */ new Set(["root", "globals"]);
-var C368 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
-var C369 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
-var C370 = literal("put");
-var C371 = literal("session-state");
-var C372 = literal("settings-history");
-var C373 = literal("navigation");
-var C374 = literal("edit");
-var C375 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
-var C376 = /* @__PURE__ */ new Set(["level", "line"]);
-var C377 = oneOf2("info", "warn", "error");
-var C378 = /* @__PURE__ */ new Set([
+var C368 = /* @__PURE__ */ new Set(["root", "globals"]);
+var C369 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
+var C370 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
+var C371 = literal("put");
+var C372 = literal("session-state");
+var C373 = literal("settings-history");
+var C374 = literal("navigation");
+var C375 = literal("edit");
+var C376 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
+var C377 = /* @__PURE__ */ new Set(["level", "line"]);
+var C378 = oneOf2("info", "warn", "error");
+var C379 = /* @__PURE__ */ new Set([
   "sources",
   "managedFolders",
   "lanes",
   "configs",
   "configSelections"
 ]);
-var C379 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
-var C380 = literal("plugin");
-var C381 = /* @__PURE__ */ new Set(["kind", "run"]);
-var C382 = /* @__PURE__ */ new Set(["digest", "identity"]);
-var C383 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
-var C384 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
-var C385 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
-var C386 = /* @__PURE__ */ new Set(["kind", "pattern"]);
-var C387 = literal("regex");
-var C388 = literal("json");
-var C389 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
-var C390 = literal("ttl");
-var C391 = /* @__PURE__ */ new Set(["kind", "path"]);
-var C392 = literal("watch_file");
-var C393 = /* @__PURE__ */ new Set(["kind", "hash"]);
-var C394 = literal("key");
-var C395 = literal("never");
-var C396 = /* @__PURE__ */ new Set(["kind", "name"]);
-var C397 = /* @__PURE__ */ new Set(["lane"]);
-var C398 = oneOf2("statusline", "pane");
-var C399 = /* @__PURE__ */ new Set(["lane", "windowPlacement"]);
-var C400 = literal("window");
-var C401 = /* @__PURE__ */ new Set(["origin", "digest"]);
-var C402 = /* @__PURE__ */ new Set([
+var C380 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
+var C381 = literal("plugin");
+var C382 = /* @__PURE__ */ new Set(["kind", "run"]);
+var C383 = /* @__PURE__ */ new Set(["digest", "identity"]);
+var C384 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
+var C385 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
+var C386 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
+var C387 = /* @__PURE__ */ new Set(["kind", "pattern"]);
+var C388 = literal("regex");
+var C389 = literal("json");
+var C390 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
+var C391 = literal("ttl");
+var C392 = /* @__PURE__ */ new Set(["kind", "path"]);
+var C393 = literal("watch_file");
+var C394 = /* @__PURE__ */ new Set(["kind", "hash"]);
+var C395 = literal("key");
+var C396 = literal("never");
+var C397 = /* @__PURE__ */ new Set(["kind", "name"]);
+var C398 = /* @__PURE__ */ new Set(["lane", "engine"]);
+var C399 = oneOf2("statusline", "pane");
+var C400 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
+var C401 = literal("window");
+var C402 = oneOf2("inset", "docked");
+var C403 = /* @__PURE__ */ new Set(["origin", "digest"]);
+var C404 = /* @__PURE__ */ new Set([
   "frames",
   "kind",
   "record",
@@ -62835,9 +62901,9 @@ var C402 = /* @__PURE__ */ new Set([
   "secondary",
   "subscriptions"
 ]);
-var C403 = literal("threw");
-var C404 = /* @__PURE__ */ new Set(["stage", "failure"]);
-var C405 = oneOf2(
+var C405 = literal("threw");
+var C406 = /* @__PURE__ */ new Set(["stage", "failure"]);
+var C407 = oneOf2(
   "session-config",
   "subscriptions",
   "wake",
@@ -62847,23 +62913,122 @@ var C405 = oneOf2(
   "edit",
   "release-subscriptions"
 );
-var C406 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
-var C407 = literal("rejected");
-var C408 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
-var C409 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
-var C410 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
-var C411 = literal("heap-chunk");
-var C412 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
-var C414 = literal("built");
-var C416 = literal("turn");
-var C420 = literal("end");
+var C408 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
+var C409 = literal("rejected");
+var C410 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
+var C411 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
+var C412 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
+var C413 = literal("heap-chunk");
+var C414 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
+var C416 = literal("built");
+var C418 = literal("turn");
+var C422 = literal("end");
 function read_readonly_string(v) {
   return list(v, string);
 }
+function read_Omit_Effect_verb_readonly_verb_set_state(v) {
+  const o = closedFields(v, C2);
+  return {
+    args: field(o, "args", read_readonly_string),
+    verb: field(o, "verb", C3)
+  };
+}
+function read_SessionId(v) {
+  return BRANDS.SessionId(v);
+}
+function read_Readonly_Record_string_string(v) {
+  const o = openFields(v);
+  return {
+    ...rest(o, C7, (k) => k, string)
+  };
+}
+function read_EvaluatedRun(v) {
+  const o = closedFields(v, C6);
+  return {
+    run: field(o, "run", read_readonly_string),
+    env: field(o, "env", read_Readonly_Record_string_string)
+  };
+}
+function read_DrawnRun(v) {
+  const o = closedFields(v, C4);
+  return {
+    kind: field(o, "kind", C5),
+    session: field(o, "session", read_SessionId),
+    action: field(o, "action", string),
+    declaration: field(o, "declaration", string),
+    evaluated: field(o, "evaluated", read_EvaluatedRun)
+  };
+}
+function read_DrawnEffect(v) {
+  return firstOf(
+    read_Omit_Effect_verb_readonly_verb_set_state,
+    read_DrawnRun
+  )(v);
+}
+function read_readonly_DrawnEffect(v) {
+  return list(v, read_DrawnEffect);
+}
+function read_Readonly_Record_string_readonly_DrawnEff(v) {
+  const o = openFields(v);
+  return {
+    ...rest(o, C7, (k) => k, read_readonly_DrawnEffect)
+  };
+}
+function read_Region(v) {
+  const o = closedFields(v, C8);
+  return {
+    name: field(o, "name", string),
+    gestures: field(
+      o,
+      "gestures",
+      read_Readonly_Record_string_readonly_DrawnEff
+    ),
+    ...optional(o, "hover", read_readonly_DrawnEffect)
+  };
+}
+function read_DrawnAction(v) {
+  const o = closedFields(v, C0);
+  return {
+    kind: field(o, "kind", C1),
+    effects: field(o, "effects", read_readonly_DrawnEffect),
+    ...optional(o, "description", string),
+    ...optional(o, "region", read_Region)
+  };
+}
+function read_DrawnRepoAnswer(v) {
+  const o = closedFields(v, C9);
+  return {
+    kind: field(o, "kind", C10),
+    session: field(o, "session", read_SessionId),
+    dir: field(o, "dir", string),
+    answer: field(o, "answer", C11)
+  };
+}
+function read_readonly_kind_href_readonly_url_string(v) {
+  const o = closedFields(v, C12);
+  return {
+    kind: field(o, "kind", C13),
+    url: field(o, "url", string)
+  };
+}
+function read_DrawnLink(v) {
+  if (typeof v === "string") return string(v);
+  switch (tag(v, "kind")) {
+    case "action":
+      return read_DrawnAction(v);
+    case "repo-answer":
+      return read_DrawnRepoAnswer(v);
+    case "href":
+      return read_readonly_kind_href_readonly_url_string(v);
+    default:
+      return unknownTag(v, "kind");
+  }
+}
+var readDrawnLink = read_DrawnLink;
 function read_Locations_Grows(v) {
   const o = openFields(v);
   return {
-    ...unknownFields(o, C3),
+    ...unknownFields(o, C17),
     home: field(o, "home", string),
     configHome: field(o, "configHome", string),
     dataHome: field(o, "dataHome", string),
@@ -62871,7 +63036,7 @@ function read_Locations_Grows(v) {
   };
 }
 function read_IntegerPresentation(v) {
-  const o = closedFields(v, C5);
+  const o = closedFields(v, C19);
   return {
     digits: field(o, "digits", read_readonly_string),
     positive: field(o, "positive", read_readonly_string),
@@ -62881,7 +63046,7 @@ function read_IntegerPresentation(v) {
 function read_RegionalSettings_Grows_fields(v) {
   const o = openFields(v);
   return {
-    ...unknownFields(o, C4),
+    ...unknownFields(o, C18),
     locale: field(o, "locale", string),
     timeZone: field(o, "timeZone", string),
     integers: field(o, "integers", read_IntegerPresentation)
@@ -62896,53 +63061,53 @@ function read_ByteCount(v) {
 function read_RendererBoot(v) {
   const o = openFields(v);
   return {
-    ...unknownFields(o, C2),
+    ...unknownFields(o, C16),
     locations: field(o, "locations", read_Locations_Grows),
     region: field(o, "region", read_RegionalSettings_Grows),
     memoryLimitBytes: field(o, "memoryLimitBytes", read_ByteCount)
   };
 }
 function read_readonly_kind_boot_readonly_boot_Rendere(v) {
-  const o = closedFields(v, C0);
+  const o = closedFields(v, C14);
   return {
-    kind: field(o, "kind", C1),
+    kind: field(o, "kind", C15),
     boot: field(o, "boot", read_RendererBoot)
   };
 }
 function read_readonly_kind_stats(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C11)
+    kind: field(o, "kind", C25)
   };
 }
 function read_readonly_kind_debug_readonly_what_config(v) {
-  const o = closedFields(v, C12);
+  const o = closedFields(v, C26);
   return {
-    kind: field(o, "kind", C13),
-    what: field(o, "what", C14)
+    kind: field(o, "kind", C27),
+    what: field(o, "what", C28)
   };
 }
 function read_readonly_kind_close_journal(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C15)
+    kind: field(o, "kind", C29)
   };
 }
 function read_readonly_kind_close_views(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C16)
+    kind: field(o, "kind", C30)
   };
 }
 function read_LaneViewers(v) {
-  const o = closedFields(v, C22);
+  const o = closedFields(v, C35);
   return {
     subscribers: field(o, "subscribers", number),
     drawing: field(o, "drawing", boolean)
   };
 }
 function read_Readonly_Partial_Record_statusline_pane_(v) {
-  const o = closedFields(v, C21);
+  const o = closedFields(v, C34);
   return {
     ...optional(o, "statusline", read_LaneViewers),
     ...optional(o, "pane", read_LaneViewers),
@@ -62957,7 +63122,7 @@ function read_string_null(v) {
   );
 }
 function read_Pointer(v) {
-  const o = closedFields(v, C23);
+  const o = closedFields(v, C36);
   return {
     gestures: field(o, "gestures", read_readonly_string),
     hover: field(o, "hover", read_string_null)
@@ -62968,7 +63133,7 @@ function read_Pointer_null(v) {
   return read_Pointer(v);
 }
 function read_SessionViewers(v) {
-  const o = closedFields(v, C20);
+  const o = closedFields(v, C33);
   return {
     lanes: field(o, "lanes", read_Readonly_Partial_Record_statusline_pane_),
     pointer: field(o, "pointer", read_Pointer_null),
@@ -62979,7 +63144,7 @@ function read_SessionViewers(v) {
 function read_Readonly_Record_SessionId_SessionViewers(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => BRANDS.SessionId(k), read_SessionViewers)
+    ...rest(o, C7, (k) => BRANDS.SessionId(k), read_SessionViewers)
   };
 }
 function read_readonly_JsonValue(v) {
@@ -62988,7 +63153,7 @@ function read_readonly_JsonValue(v) {
 function read_readonly_key_string_JsonValue(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_JsonValue)
+    ...rest(o, C7, (k) => k, read_JsonValue)
   };
 }
 function read_JsonValue(v) {
@@ -62999,13 +63164,10 @@ function read_JsonValue(v) {
   if (Array.isArray(v)) return read_readonly_JsonValue(v);
   return read_readonly_key_string_JsonValue(v);
 }
-function read_SessionId(v) {
-  return BRANDS.SessionId(v);
-}
 function read_readonly_field_string_JsonValue_readonly(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C27, (k) => k, read_JsonValue),
+    ...rest(o, C40, (k) => k, read_JsonValue),
     id: field(o, "id", string),
     display_name: field(o, "display_name", string)
   };
@@ -63013,7 +63175,7 @@ function read_readonly_field_string_JsonValue_readonly(v) {
 function read_readonly_field_string_JsonValue_readonly_2(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C28, (k) => k, read_JsonValue),
+    ...rest(o, C41, (k) => k, read_JsonValue),
     current_dir: field(o, "current_dir", string),
     project_dir: field(o, "project_dir", string),
     added_dirs: field(o, "added_dirs", read_readonly_string)
@@ -63022,7 +63184,7 @@ function read_readonly_field_string_JsonValue_readonly_2(v) {
 function read_CheckedHookData(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C26, (k) => k, read_JsonValue),
+    ...rest(o, C39, (k) => k, read_JsonValue),
     session_id: field(o, "session_id", read_SessionId),
     transcript_path: field(o, "transcript_path", string),
     cwd: field(o, "cwd", string),
@@ -63035,7 +63197,7 @@ function read_CheckedHookData(v) {
   };
 }
 function read_CheckoutLocation(v) {
-  const o = closedFields(v, C29);
+  const o = closedFields(v, C42);
   return {
     main: field(o, "main", string),
     worktree: field(o, "worktree", string),
@@ -63044,16 +63206,16 @@ function read_CheckoutLocation(v) {
   };
 }
 function read_readonly_kind_stated_readonly_at_number(v) {
-  const o = closedFields(v, C30);
+  const o = closedFields(v, C43);
   return {
-    kind: field(o, "kind", C31),
+    kind: field(o, "kind", C44),
     at: field(o, "at", number)
   };
 }
 function read_readonly_kind_unstated(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C32)
+    kind: field(o, "kind", C45)
   };
 }
 function read_ClientDeadline(v) {
@@ -63067,7 +63229,7 @@ function read_ClientDeadline(v) {
   }
 }
 function read_TmuxHint(v) {
-  const o = closedFields(v, C35);
+  const o = closedFields(v, C48);
   return {
     server: field(o, "server", number),
     socket: field(o, "socket", string),
@@ -63076,7 +63238,7 @@ function read_TmuxHint(v) {
   };
 }
 function read_MalformedTmux(v) {
-  const o = closedFields(v, C36);
+  const o = closedFields(v, C49);
   return {
     malformed: field(o, "malformed", string)
   };
@@ -63086,7 +63248,7 @@ function read_TmuxState_undefined(v) {
   return firstOf(read_TmuxHint, read_MalformedTmux)(v);
 }
 function read_Readonly_Partial_Record_TERM_PROGRAM_TER(v) {
-  const o = closedFields(v, C37);
+  const o = closedFields(v, C50);
   return {
     ...optional(o, "TERM_PROGRAM", string),
     ...optional(o, "TERM_PROGRAM_VERSION", string),
@@ -63096,15 +63258,15 @@ function read_Readonly_Partial_Record_TERM_PROGRAM_TER(v) {
   };
 }
 function read_ClientHint(v) {
-  const o = closedFields(v, C38);
+  const o = closedFields(v, C51);
   return {
-    kind: field(o, "kind", C39),
+    kind: field(o, "kind", C52),
     bundle: field(o, "bundle", string),
     source: field(o, "source", read_string_null)
   };
 }
 function read_ClientHints(v) {
-  const o = closedFields(v, C34);
+  const o = closedFields(v, C47);
   return {
     ...optional(o, "parentPid", number),
     ...optional(o, "termCols", number),
@@ -63123,18 +63285,18 @@ function read_ClientHints(v) {
   };
 }
 function read_readonly_why_unaccepted_readonly_hint_ke(v) {
-  const o = closedFields(v, C40);
+  const o = closedFields(v, C53);
   return {
-    why: field(o, "why", C41),
-    hint: field(o, "hint", C42),
+    why: field(o, "why", C54),
+    hint: field(o, "hint", C55),
     sent: field(o, "sent", read_JsonValue)
   };
 }
 function read_readonly_why_malformed_tmux_readonly_hin(v) {
-  const o = closedFields(v, C40);
+  const o = closedFields(v, C53);
   return {
-    why: field(o, "why", C43),
-    hint: field(o, "hint", C44),
+    why: field(o, "why", C56),
+    hint: field(o, "hint", C57),
     sent: field(o, "sent", string)
   };
 }
@@ -63152,16 +63314,16 @@ function read_readonly_RefusedHint(v) {
   return list(v, read_RefusedHint);
 }
 function read_readonly_source_search_readonly_path_und(v) {
-  const o = closedFields(v, C46);
+  const o = closedFields(v, C59);
   return {
-    source: field(o, "source", C47),
+    source: field(o, "source", C60),
     ...absent(o, "path")
   };
 }
 function read_readonly_source_argument_argument_only_e(v) {
-  const o = closedFields(v, C46);
+  const o = closedFields(v, C59);
   return {
-    source: field(o, "source", C48),
+    source: field(o, "source", C61),
     path: field(o, "path", string)
   };
 }
@@ -63180,7 +63342,7 @@ function read_RequestedTarget(v) {
   }
 }
 function read_RequestedOrigin(v) {
-  const o = closedFields(v, C45);
+  const o = closedFields(v, C58);
   return {
     target: field(o, "target", read_RequestedTarget),
     projectDir: field(o, "projectDir", string),
@@ -63188,24 +63350,24 @@ function read_RequestedOrigin(v) {
   };
 }
 function read_RefusedArg(v) {
-  const o = closedFields(v, C49);
+  const o = closedFields(v, C62);
   return {
     arg: field(o, "arg", string),
-    why: field(o, "why", C50)
+    why: field(o, "why", C63)
   };
 }
 function read_readonly_RefusedArg(v) {
   return list(v, read_RefusedArg);
 }
 function read_CheckedRenderRequest_fields(v) {
-  const o = closedFields(v, C25);
+  const o = closedFields(v, C38);
   return {
     cwd: field(o, "cwd", string),
     hookData: field(o, "hookData", read_CheckedHookData),
     ...optional(o, "location", read_CheckoutLocation),
     ...optional(o, "sourceConfigDir", string),
     deadline: field(o, "deadline", read_ClientDeadline),
-    encoding: field(o, "encoding", C33),
+    encoding: field(o, "encoding", C46),
     hints: field(o, "hints", read_ClientHints),
     refusedHints: field(o, "refusedHints", read_readonly_RefusedHint),
     requested: field(o, "requested", read_RequestedOrigin),
@@ -63216,28 +63378,28 @@ function read_CheckedRenderRequest(v) {
   return BRANDS.CheckedRenderRequest(read_CheckedRenderRequest_fields(v));
 }
 function read_Pending_FactPendingWhy(v) {
-  const o = closedFields(v, C53);
+  const o = closedFields(v, C66);
   return {
-    kind: field(o, "kind", C54),
-    why: field(o, "why", C55)
+    kind: field(o, "kind", C67),
+    why: field(o, "why", C68)
   };
 }
 function read_Instant(v) {
   return BRANDS.Instant(v);
 }
 function read_readonly_kind_absent_readonly_at_Instant(v) {
-  const o = closedFields(v, C30);
+  const o = closedFields(v, C43);
   return {
-    kind: field(o, "kind", C56),
+    kind: field(o, "kind", C69),
     at: field(o, "at", read_Instant)
   };
 }
 function read_readonly_kind_failed_readonly_reason_str(v) {
-  const o = closedFields(v, C57);
+  const o = closedFields(v, C70);
   return {
-    kind: field(o, "kind", C58),
+    kind: field(o, "kind", C71),
     reason: field(o, "reason", string),
-    failedAt: field(o, "failedAt", C59),
+    failedAt: field(o, "failedAt", C72),
     at: field(o, "at", read_Instant)
   };
 }
@@ -63249,7 +63411,7 @@ function read_number_null(v) {
   );
 }
 function read_TokenBreakdown(v) {
-  const o = closedFields(v, C63);
+  const o = closedFields(v, C76);
   return {
     input: field(o, "input", number),
     output: field(o, "output", number),
@@ -63262,7 +63424,7 @@ function read_TokenBreakdown_null(v) {
   return read_TokenBreakdown(v);
 }
 function read_TranscriptUsage(v) {
-  const o = closedFields(v, C62);
+  const o = closedFields(v, C75);
   return {
     calculatedCost: field(o, "calculatedCost", read_number_null),
     tokens: field(o, "tokens", read_number_null),
@@ -63270,9 +63432,9 @@ function read_TranscriptUsage(v) {
   };
 }
 function read_readonly_kind_ok_readonly_value_Transcri(v) {
-  const o = closedFields(v, C60);
+  const o = closedFields(v, C73);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", read_TranscriptUsage),
     at: field(o, "at", read_Instant)
   };
@@ -63292,7 +63454,7 @@ function read_Fact_TranscriptUsage(v) {
   }
 }
 function read_DayUsage(v) {
-  const o = closedFields(v, C65);
+  const o = closedFields(v, C78);
   return {
     cost: field(o, "cost", number),
     input: field(o, "input", number),
@@ -63304,20 +63466,20 @@ function read_DayUsage(v) {
 function read_Readonly_Record_string_DayUsage(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_DayUsage)
+    ...rest(o, C7, (k) => k, read_DayUsage)
   };
 }
 function read_TodayFacts(v) {
-  const o = closedFields(v, C64);
+  const o = closedFields(v, C77);
   return {
     sums: field(o, "sums", read_Readonly_Record_string_DayUsage),
     own: field(o, "own", read_Readonly_Record_string_DayUsage)
   };
 }
 function read_readonly_kind_ok_readonly_value_TodayFac(v) {
-  const o = closedFields(v, C60);
+  const o = closedFields(v, C73);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", read_TodayFacts),
     at: field(o, "at", read_Instant)
   };
@@ -63337,7 +63499,7 @@ function read_Fact_TodayFacts(v) {
   }
 }
 function read_SpeedSample(v) {
-  const o = closedFields(v, C67);
+  const o = closedFields(v, C80);
   return {
     input: field(o, "input", number),
     output: field(o, "output", number),
@@ -63350,15 +63512,15 @@ function read_readonly_SpeedSample(v) {
   return list(v, read_SpeedSample);
 }
 function read_SpeedObservation(v) {
-  const o = closedFields(v, C66);
+  const o = closedFields(v, C79);
   return {
     samples: field(o, "samples", read_readonly_SpeedSample)
   };
 }
 function read_readonly_kind_ok_readonly_value_SpeedObs(v) {
-  const o = closedFields(v, C60);
+  const o = closedFields(v, C73);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", read_SpeedObservation),
     at: field(o, "at", read_Instant)
   };
@@ -63378,9 +63540,9 @@ function read_Fact_SpeedObservation(v) {
   }
 }
 function read_readonly_kind_ok_readonly_value_number_r(v) {
-  const o = closedFields(v, C60);
+  const o = closedFields(v, C73);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", number),
     at: field(o, "at", read_Instant)
   };
@@ -63400,7 +63562,7 @@ function read_Fact_number(v) {
   }
 }
 function read_MetricsFold(v) {
-  const o = closedFields(v, C68);
+  const o = closedFields(v, C81);
   return {
     lastResponseTime: field(o, "lastResponseTime", read_number_null),
     messageCount: field(o, "messageCount", number),
@@ -63408,9 +63570,9 @@ function read_MetricsFold(v) {
   };
 }
 function read_readonly_kind_ok_readonly_value_MetricsF(v) {
-  const o = closedFields(v, C60);
+  const o = closedFields(v, C73);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", read_MetricsFold),
     at: field(o, "at", read_Instant)
   };
@@ -63430,7 +63592,7 @@ function read_Fact_MetricsFold(v) {
   }
 }
 function read_TodoItem(v) {
-  const o = closedFields(v, C70);
+  const o = closedFields(v, C83);
   return {
     text: field(o, "text", string),
     active: field(o, "active", boolean),
@@ -63441,7 +63603,7 @@ function read_readonly_TodoItem(v) {
   return list(v, read_TodoItem);
 }
 function read_ToolTally(v) {
-  const o = closedFields(v, C71);
+  const o = closedFields(v, C84);
   return {
     name: field(o, "name", string),
     count: field(o, "count", number)
@@ -63451,7 +63613,7 @@ function read_readonly_ToolTally(v) {
   return list(v, read_ToolTally);
 }
 function read_ActivityInfo(v) {
-  const o = closedFields(v, C69);
+  const o = closedFields(v, C82);
   return {
     command: field(o, "command", read_string_null),
     todos: field(o, "todos", read_readonly_TodoItem),
@@ -63460,9 +63622,9 @@ function read_ActivityInfo(v) {
   };
 }
 function read_readonly_kind_ok_readonly_value_Activity(v) {
-  const o = closedFields(v, C60);
+  const o = closedFields(v, C73);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", read_ActivityInfo),
     at: field(o, "at", read_Instant)
   };
@@ -63482,16 +63644,16 @@ function read_Fact_ActivityInfo(v) {
   }
 }
 function read_AutoCompactWindow(v) {
-  if (typeof v === "string") return C72(v);
+  if (typeof v === "string") return C85(v);
   if (typeof v === "number") return number(v);
   return unread(
     `expected AutoCompactWindow, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
 function read_readonly_kind_ok_readonly_value_AutoComp(v) {
-  const o = closedFields(v, C60);
+  const o = closedFields(v, C73);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", read_AutoCompactWindow),
     at: field(o, "at", read_Instant)
   };
@@ -63511,30 +63673,30 @@ function read_Fact_AutoCompactWindow(v) {
   }
 }
 function read_readonly_kind_absent(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C56)
+    kind: field(o, "kind", C69)
   };
 }
 function read_readonly_kind_failed_readonly_reason_str_2(v) {
-  const o = closedFields(v, C75);
+  const o = closedFields(v, C88);
   return {
-    kind: field(o, "kind", C58),
+    kind: field(o, "kind", C71),
     reason: field(o, "reason", string),
-    failedAt: field(o, "failedAt", C59)
+    failedAt: field(o, "failedAt", C72)
   };
 }
 function read_AheadBehind(v) {
-  const o = closedFields(v, C77);
+  const o = closedFields(v, C90);
   return {
     ahead: field(o, "ahead", number),
     behind: field(o, "behind", number)
   };
 }
 function read_readonly_kind_ok_readonly_value_AheadBeh(v) {
-  const o = closedFields(v, C76);
+  const o = closedFields(v, C89);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", read_AheadBehind)
   };
 }
@@ -63551,9 +63713,9 @@ function read_Outcome_AheadBehind(v) {
   }
 }
 function read_readonly_kind_ok_readonly_value_string(v) {
-  const o = closedFields(v, C76);
+  const o = closedFields(v, C89);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", string)
   };
 }
@@ -63570,7 +63732,7 @@ function read_Outcome_string(v) {
   }
 }
 function read_WorkingTree(v) {
-  const o = closedFields(v, C78);
+  const o = closedFields(v, C91);
   return {
     staged: field(o, "staged", number),
     unstaged: field(o, "unstaged", number),
@@ -63579,9 +63741,9 @@ function read_WorkingTree(v) {
   };
 }
 function read_readonly_kind_ok_readonly_value_number(v) {
-  const o = closedFields(v, C76);
+  const o = closedFields(v, C89);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", number)
   };
 }
@@ -63598,10 +63760,10 @@ function read_Outcome_number(v) {
   }
 }
 function read_GitRead(v) {
-  const o = closedFields(v, C73);
+  const o = closedFields(v, C86);
   return {
     branch: field(o, "branch", string),
-    status: field(o, "status", C74),
+    status: field(o, "status", C87),
     aheadBehind: field(o, "aheadBehind", read_Outcome_AheadBehind),
     head: field(o, "head", read_Outcome_string),
     workingTree: field(o, "workingTree", read_WorkingTree),
@@ -63615,9 +63777,9 @@ function read_GitRead(v) {
   };
 }
 function read_readonly_kind_ok_readonly_value_GitRead_(v) {
-  const o = closedFields(v, C60);
+  const o = closedFields(v, C73);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", read_GitRead),
     at: field(o, "at", read_Instant)
   };
@@ -63637,18 +63799,18 @@ function read_Fact_GitRead(v) {
   }
 }
 function read_PullRequest(v) {
-  const o = closedFields(v, C79);
+  const o = closedFields(v, C92);
   return {
     number: field(o, "number", number),
-    state: field(o, "state", C80),
+    state: field(o, "state", C93),
     url: field(o, "url", string),
     head: field(o, "head", string)
   };
 }
 function read_readonly_kind_ok_readonly_value_PullRequ(v) {
-  const o = closedFields(v, C60);
+  const o = closedFields(v, C73);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", read_PullRequest),
     at: field(o, "at", read_Instant)
   };
@@ -63668,15 +63830,15 @@ function read_Fact_PullRequest(v) {
   }
 }
 function read_TmuxFacts(v) {
-  const o = closedFields(v, C81);
+  const o = closedFields(v, C94);
   return {
     session: field(o, "session", string)
   };
 }
 function read_readonly_kind_ok_readonly_value_TmuxFact(v) {
-  const o = closedFields(v, C60);
+  const o = closedFields(v, C73);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", read_TmuxFacts),
     at: field(o, "at", read_Instant)
   };
@@ -63696,9 +63858,9 @@ function read_Fact_TmuxFacts(v) {
   }
 }
 function read_readonly_kind_ok_readonly_value_string_r(v) {
-  const o = closedFields(v, C60);
+  const o = closedFields(v, C73);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", string),
     at: field(o, "at", read_Instant)
   };
@@ -63718,7 +63880,7 @@ function read_Fact_string(v) {
   }
 }
 function read_BuiltinFacts(v) {
-  const o = closedFields(v, C52);
+  const o = closedFields(v, C65);
   return {
     session: field(o, "session", read_Fact_TranscriptUsage),
     today: field(o, "today", read_Fact_TodayFacts),
@@ -63736,9 +63898,9 @@ function read_BuiltinFacts(v) {
   };
 }
 function read_readonly_kind_ok_readonly_value_JsonValu(v) {
-  const o = closedFields(v, C60);
+  const o = closedFields(v, C73);
   return {
-    kind: field(o, "kind", C61),
+    kind: field(o, "kind", C74),
     value: field(o, "value", read_JsonValue),
     at: field(o, "at", read_Instant)
   };
@@ -63760,11 +63922,11 @@ function read_Fact_JsonValue(v) {
 function read_Readonly_Record_string_Fact_JsonValue(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_Fact_JsonValue)
+    ...rest(o, C7, (k) => k, read_Fact_JsonValue)
   };
 }
 function read_RunFact(v) {
-  const o = closedFields(v, C82);
+  const o = closedFields(v, C95);
   return {
     reading: field(o, "reading", read_Fact_JsonValue),
     fault: field(o, "fault", read_string_null)
@@ -63773,20 +63935,20 @@ function read_RunFact(v) {
 function read_Readonly_Record_string_RunFact(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_RunFact)
+    ...rest(o, C7, (k) => k, read_RunFact)
   };
 }
 function read_Readonly_Record_string_Fact_string(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_Fact_string)
+    ...rest(o, C7, (k) => k, read_Fact_string)
   };
 }
 function read_FileEventsWarning(v) {
-  const o = closedFields(v, C84);
+  const o = closedFields(v, C97);
   return {
-    kind: field(o, "kind", C85),
-    state: field(o, "state", C86),
+    kind: field(o, "kind", C98),
+    state: field(o, "state", C99),
     message: field(o, "message", string)
   };
 }
@@ -63794,9 +63956,9 @@ function read_readonly_FileEventsWarning(v) {
   return list(v, read_FileEventsWarning);
 }
 function read_LifelineWarning(v) {
-  const o = closedFields(v, C87);
+  const o = closedFields(v, C100);
   return {
-    kind: field(o, "kind", C88),
+    kind: field(o, "kind", C101),
     message: field(o, "message", string)
   };
 }
@@ -63805,9 +63967,9 @@ function read_LifelineWarning_null(v) {
   return read_LifelineWarning(v);
 }
 function read_StoreUnsavedWarning(v) {
-  const o = closedFields(v, C89);
+  const o = closedFields(v, C102);
   return {
-    kind: field(o, "kind", C90),
+    kind: field(o, "kind", C103),
     file: field(o, "file", string),
     message: field(o, "message", string)
   };
@@ -63816,7 +63978,7 @@ function read_readonly_StoreUnsavedWarning(v) {
   return list(v, read_StoreUnsavedWarning);
 }
 function read_HeldEvent(v) {
-  const o = closedFields(v, C93);
+  const o = closedFields(v, C106);
   return {
     text: field(o, "text", string),
     at: field(o, "at", read_Instant),
@@ -63825,57 +63987,57 @@ function read_HeldEvent(v) {
   };
 }
 function read_readonly_kind_renderer_ended_readonly_ab(v) {
-  const o = closedFields(v, C91);
+  const o = closedFields(v, C104);
   return {
-    kind: field(o, "kind", C92),
+    kind: field(o, "kind", C105),
     about: field(o, "about", string),
     event: field(o, "event", read_HeldEvent)
   };
 }
 function read_readonly_kind_act_failed_readonly_about_(v) {
-  const o = closedFields(v, C91);
+  const o = closedFields(v, C104);
   return {
-    kind: field(o, "kind", C94),
+    kind: field(o, "kind", C107),
     about: field(o, "about", string),
     event: field(o, "event", read_HeldEvent)
   };
 }
 function read_readonly_kind_launch_pipes_readonly_abou(v) {
-  const o = closedFields(v, C91);
+  const o = closedFields(v, C104);
   return {
-    kind: field(o, "kind", C95),
+    kind: field(o, "kind", C108),
     about: field(o, "about", string),
     event: field(o, "event", read_HeldEvent)
   };
 }
 function read_readonly_kind_task_threw_readonly_about_(v) {
-  const o = closedFields(v, C91);
+  const o = closedFields(v, C104);
   return {
-    kind: field(o, "kind", C96),
+    kind: field(o, "kind", C109),
     about: field(o, "about", string),
     event: field(o, "event", read_HeldEvent)
   };
 }
 function read_readonly_kind_store_load_readonly_about_(v) {
-  const o = closedFields(v, C91);
+  const o = closedFields(v, C104);
   return {
-    kind: field(o, "kind", C97),
+    kind: field(o, "kind", C110),
     about: field(o, "about", string),
     event: field(o, "event", read_HeldEvent)
   };
 }
 function read_readonly_kind_unclassified_readonly_abou(v) {
-  const o = closedFields(v, C91);
+  const o = closedFields(v, C104);
   return {
-    kind: field(o, "kind", C98),
+    kind: field(o, "kind", C111),
     about: field(o, "about", string),
     event: field(o, "event", read_HeldEvent)
   };
 }
 function read_readonly_kind_saturated_readonly_about_s(v) {
-  const o = closedFields(v, C91);
+  const o = closedFields(v, C104);
   return {
-    kind: field(o, "kind", C99),
+    kind: field(o, "kind", C112),
     about: field(o, "about", string),
     event: field(o, "event", read_HeldEvent)
   };
@@ -63904,7 +64066,7 @@ function read_readonly_DaemonEvent(v) {
   return list(v, read_DaemonEvent);
 }
 function read_DaemonFacts(v) {
-  const o = closedFields(v, C83);
+  const o = closedFields(v, C96);
   return {
     fileEvents: field(o, "fileEvents", read_readonly_FileEventsWarning),
     launcher: field(o, "launcher", read_LifelineWarning_null),
@@ -63913,13 +64075,14 @@ function read_DaemonFacts(v) {
   };
 }
 function read_DisplayFacts(v) {
-  const o = closedFields(v, C100);
+  const o = closedFields(v, C113);
   return {
-    windowIssue: field(o, "windowIssue", string)
+    windowIssue: field(o, "windowIssue", string),
+    ...optional(o, "windowShown", boolean)
   };
 }
 function read_WorldState(v) {
-  const o = closedFields(v, C51);
+  const o = closedFields(v, C64);
   return {
     session: field(o, "session", read_SessionId),
     seq: field(o, "seq", number),
@@ -63934,7 +64097,7 @@ function read_WorldState(v) {
   };
 }
 function read_SessionConfig(v) {
-  const o = closedFields(v, C24);
+  const o = closedFields(v, C37);
   return {
     context: field(o, "context", read_CheckedRenderRequest),
     worldState: field(o, "worldState", read_WorldState)
@@ -63944,9 +64107,9 @@ function read_readonly_SessionConfig(v) {
   return list(v, read_SessionConfig);
 }
 function read_readonly_source_unknown_readonly_path_st(v) {
-  const o = closedFields(v, C46);
+  const o = closedFields(v, C59);
   return {
-    source: field(o, "source", C103),
+    source: field(o, "source", C116),
     path: field(o, "path", string)
   };
 }
@@ -63967,7 +64130,7 @@ function read_ConfigTarget(v) {
   }
 }
 function read_RenderOrigin(v) {
-  const o = closedFields(v, C102);
+  const o = closedFields(v, C115);
   return {
     projectDir: field(o, "projectDir", string),
     cwd: field(o, "cwd", string),
@@ -63975,22 +64138,22 @@ function read_RenderOrigin(v) {
   };
 }
 function read_readonly_kind_text_readonly_text_string(v) {
-  const o = closedFields(v, C107);
+  const o = closedFields(v, C120);
   return {
-    kind: field(o, "kind", C108),
+    kind: field(o, "kind", C121),
     text: field(o, "text", string)
   };
 }
 function read_readonly_kind_absent_2(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C56)
+    kind: field(o, "kind", C69)
   };
 }
 function read_readonly_kind_unreadable_readonly_error_(v) {
-  const o = closedFields(v, C109);
+  const o = closedFields(v, C122);
   return {
-    kind: field(o, "kind", C110),
+    kind: field(o, "kind", C123),
     error: field(o, "error", string)
   };
 }
@@ -64007,18 +64170,18 @@ function read_LayerContent(v) {
   }
 }
 function read_readonly_kind_text_readonly_text_string__2(v) {
-  const o = closedFields(v, C113);
+  const o = closedFields(v, C126);
   return {
-    kind: field(o, "kind", C108),
+    kind: field(o, "kind", C121),
     text: field(o, "text", string),
     dir: field(o, "dir", string),
     storage: field(o, "storage", string)
   };
 }
 function read_readonly_kind_unreadable_readonly_error__2(v) {
-  const o = closedFields(v, C109);
+  const o = closedFields(v, C122);
   return {
-    kind: field(o, "kind", C110),
+    kind: field(o, "kind", C123),
     error: field(o, "error", string)
   };
 }
@@ -64033,9 +64196,9 @@ function read_readonly_kind_text_readonly_text_string_(v) {
   }
 }
 function read_PluginFile(v) {
-  const o = closedFields(v, C111);
+  const o = closedFields(v, C124);
   return {
-    scope: field(o, "scope", C112),
+    scope: field(o, "scope", C125),
     path: field(o, "path", string),
     definition: field(
       o,
@@ -64047,13 +64210,13 @@ function read_PluginFile(v) {
 function read_Readonly_Record_string_PluginFile(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_PluginFile)
+    ...rest(o, C7, (k) => k, read_PluginFile)
   };
 }
 function read_Layer(v) {
-  const o = closedFields(v, C105);
+  const o = closedFields(v, C118);
   return {
-    role: field(o, "role", C106),
+    role: field(o, "role", C119),
     path: field(o, "path", string),
     content: field(o, "content", read_LayerContent),
     listed: field(o, "listed", read_Readonly_Record_string_PluginFile)
@@ -64063,10 +64226,10 @@ function read_readonly_Layer(v) {
   return list(v, read_Layer);
 }
 function read_RepoQuestion(v) {
-  const o = closedFields(v, C114);
+  const o = closedFields(v, C127);
   return {
     dir: field(o, "dir", string),
-    standing: field(o, "standing", C115),
+    standing: field(o, "standing", C128),
     unproven: field(o, "unproven", read_string_null)
   };
 }
@@ -64078,17 +64241,17 @@ function read_readonly_PluginFile(v) {
   return list(v, read_PluginFile);
 }
 function read_Stray(v) {
-  const o = closedFields(v, C116);
+  const o = closedFields(v, C129);
   return {
     path: field(o, "path", string),
-    scope: field(o, "scope", C112)
+    scope: field(o, "scope", C125)
   };
 }
 function read_readonly_Stray(v) {
   return list(v, read_Stray);
 }
 function read_Checkout(v) {
-  const o = closedFields(v, C117);
+  const o = closedFields(v, C130);
   return {
     root: field(o, "root", string),
     git: field(o, "git", boolean)
@@ -64100,12 +64263,12 @@ function read_Checkout_null(v) {
 }
 function read_readonly_editability_file_string(v) {
   const t2 = items(v, 2, 2);
-  return tupleOf(item(t2, 0, C119), item(t2, 1, string));
+  return tupleOf(item(t2, 0, C132), item(t2, 1, string));
 }
 function read_readonly_payload_declaration_file_string(v) {
   const t2 = items(v, 3, 3);
   return tupleOf(
-    item(t2, 0, C120),
+    item(t2, 0, C133),
     item(t2, 1, string),
     item(t2, 2, string)
   );
@@ -64113,51 +64276,51 @@ function read_readonly_payload_declaration_file_string(v) {
 function read_readonly_retired_setting_file_string_key(v) {
   const t2 = items(v, 3, 3);
   return tupleOf(
-    item(t2, 0, C121),
+    item(t2, 0, C134),
     item(t2, 1, string),
     item(t2, 2, string)
   );
 }
 function read_readonly_variable_declaration_variable_s(v) {
   const t2 = items(v, 2, 2);
-  return tupleOf(item(t2, 0, C122), item(t2, 1, string));
+  return tupleOf(item(t2, 0, C135), item(t2, 1, string));
 }
 function read_readonly_dropped_plugin_path_string(v) {
   const t2 = items(v, 2, 2);
-  return tupleOf(item(t2, 0, C123), item(t2, 1, string));
+  return tupleOf(item(t2, 0, C136), item(t2, 1, string));
 }
 function read_readonly_plugin_folder_path_string(v) {
   const t2 = items(v, 2, 2);
-  return tupleOf(item(t2, 0, C124), item(t2, 1, string));
+  return tupleOf(item(t2, 0, C137), item(t2, 1, string));
 }
 function read_readonly_checkout(v) {
   const t2 = items(v, 1, 1);
-  return tupleOf(item(t2, 0, C125));
+  return tupleOf(item(t2, 0, C138));
 }
 function read_readonly_config_collision(v) {
   const t2 = items(v, 1, 1);
-  return tupleOf(item(t2, 0, C126));
+  return tupleOf(item(t2, 0, C139));
 }
 function read_readonly_config_resolution(v) {
   const t2 = items(v, 1, 1);
-  return tupleOf(item(t2, 0, C127));
+  return tupleOf(item(t2, 0, C140));
 }
 function read_readonly_repository_answers(v) {
   const t2 = items(v, 1, 1);
-  return tupleOf(item(t2, 0, C128));
+  return tupleOf(item(t2, 0, C141));
 }
 function read_readonly_repository_identity_dir_string(v) {
   const t2 = items(v, 2, 2);
-  return tupleOf(item(t2, 0, C129), item(t2, 1, string));
+  return tupleOf(item(t2, 0, C142), item(t2, 1, string));
 }
 function read_readonly_insert_file_string_seg_string_i(v) {
   const t2 = items(v, 7, 7);
   return tupleOf(
-    item(t2, 0, C130),
+    item(t2, 0, C143),
     item(t2, 1, string),
     item(t2, 2, string),
     item(t2, 3, read_string_null),
-    item(t2, 4, C131),
+    item(t2, 4, C144),
     item(t2, 5, string),
     item(t2, 6, string)
   );
@@ -64197,7 +64360,7 @@ function read_LoadSubject(v) {
   );
 }
 function read_Advisory(v) {
-  const o = closedFields(v, C118);
+  const o = closedFields(v, C131);
   return {
     subject: field(o, "subject", read_LoadSubject),
     message: field(o, "message", string)
@@ -64207,7 +64370,7 @@ function read_readonly_Advisory(v) {
   return list(v, read_Advisory);
 }
 function read_ConfigSnapshot(v) {
-  const o = closedFields(v, C104);
+  const o = closedFields(v, C117);
   return {
     chain: field(o, "chain", read_readonly_Layer),
     repo: field(o, "repo", read_RepoQuestion_null),
@@ -64219,11 +64382,11 @@ function read_ConfigSnapshot(v) {
   };
 }
 function read_ConfigSnapshot_current_undefined(v) {
-  if (typeof v === "string") return C132(v);
+  if (typeof v === "string") return C145(v);
   return read_ConfigSnapshot(v);
 }
 function read_readonly_origin_RenderOrigin_readonly_co(v) {
-  const o = closedFields(v, C101);
+  const o = closedFields(v, C114);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     config: field(o, "config", read_ConfigSnapshot),
@@ -64234,9 +64397,9 @@ function read_readonly_readonly_origin_RenderOrigin_re(v) {
   return list(v, read_readonly_origin_RenderOrigin_readonly_co);
 }
 function read_readonly_kind_start_readonly_viewers_Rea(v) {
-  const o = closedFields(v, C17);
+  const o = closedFields(v, C31);
   return {
-    kind: field(o, "kind", C18),
+    kind: field(o, "kind", C32),
     viewers: field(
       o,
       "viewers",
@@ -64251,17 +64414,17 @@ function read_readonly_kind_start_readonly_viewers_Rea(v) {
   };
 }
 function read_readonly_kind_context_readonly_context_C(v) {
-  const o = closedFields(v, C133);
+  const o = closedFields(v, C146);
   return {
-    kind: field(o, "kind", C134),
+    kind: field(o, "kind", C147),
     context: field(o, "context", read_CheckedRenderRequest),
     worldState: field(o, "worldState", read_WorldState)
   };
 }
 function read_readonly_kind_config_readonly_origin_Ren(v) {
-  const o = closedFields(v, C135);
+  const o = closedFields(v, C148);
   return {
-    kind: field(o, "kind", C136),
+    kind: field(o, "kind", C149),
     origin: field(o, "origin", read_RenderOrigin),
     config: field(o, "config", read_ConfigSnapshot)
   };
@@ -64270,39 +64433,39 @@ function read_RequestId(v) {
   return BRANDS.RequestId(v);
 }
 function read_readonly_kind_request_readonly_id_Reques(v) {
-  const o = closedFields(v, C137);
+  const o = closedFields(v, C150);
   return {
-    kind: field(o, "kind", C138),
+    kind: field(o, "kind", C151),
     id: field(o, "id", read_RequestId),
     context: field(o, "context", read_CheckedRenderRequest)
   };
 }
 function read_readonly_kind_world_state_readonly_world(v) {
-  const o = closedFields(v, C139);
+  const o = closedFields(v, C152);
   return {
-    kind: field(o, "kind", C140),
+    kind: field(o, "kind", C153),
     worldState: field(o, "worldState", read_WorldState)
   };
 }
 function read_readonly_kind_session_config_readonly_se(v) {
-  const o = closedFields(v, C141);
+  const o = closedFields(v, C154);
   return {
-    kind: field(o, "kind", C142),
+    kind: field(o, "kind", C155),
     session: field(o, "session", read_SessionId),
     text: field(o, "text", read_string_null)
   };
 }
 function read_readonly_kind_session_removed_readonly_s(v) {
-  const o = closedFields(v, C143);
+  const o = closedFields(v, C156);
   return {
-    kind: field(o, "kind", C144),
+    kind: field(o, "kind", C157),
     session: field(o, "session", read_SessionId)
   };
 }
 function read_readonly_kind_retire_readonly_session_Se(v) {
-  const o = closedFields(v, C143);
+  const o = closedFields(v, C156);
   return {
-    kind: field(o, "kind", C145),
+    kind: field(o, "kind", C158),
     session: field(o, "session", read_SessionId)
   };
 }
@@ -64317,36 +64480,36 @@ function read_EffectId(v) {
   return BRANDS.EffectId(v);
 }
 function read_readonly_kind_ok(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C61)
+    kind: field(o, "kind", C74)
   };
 }
 function read_readonly_kind_failed_readonly_reason_str_3(v) {
-  const o = closedFields(v, C148);
+  const o = closedFields(v, C161);
   return {
-    kind: field(o, "kind", C58),
+    kind: field(o, "kind", C71),
     reason: field(o, "reason", string)
   };
 }
 function read_readonly_kind_refused_readonly_reason_st(v) {
-  const o = closedFields(v, C148);
+  const o = closedFields(v, C161);
   return {
-    kind: field(o, "kind", C149),
+    kind: field(o, "kind", C162),
     reason: field(o, "reason", string)
   };
 }
 function read_readonly_kind_closing_readonly_reason_st(v) {
-  const o = closedFields(v, C148);
+  const o = closedFields(v, C161);
   return {
-    kind: field(o, "kind", C150),
+    kind: field(o, "kind", C163),
     reason: field(o, "reason", string)
   };
 }
 function read_readonly_kind_skipped_readonly_reason_st(v) {
-  const o = closedFields(v, C148);
+  const o = closedFields(v, C161);
   return {
-    kind: field(o, "kind", C151),
+    kind: field(o, "kind", C164),
     reason: field(o, "reason", string)
   };
 }
@@ -64367,26 +64530,26 @@ function read_EffectOutcome(v) {
   }
 }
 function read_readonly_kind_effect_done_readonly_sessi(v) {
-  const o = closedFields(v, C146);
+  const o = closedFields(v, C159);
   return {
-    kind: field(o, "kind", C147),
+    kind: field(o, "kind", C160),
     session: field(o, "session", read_SessionId_null),
     of: field(o, "of", read_EffectId),
     outcome: field(o, "outcome", read_EffectOutcome)
   };
 }
 function read_RejectedStep(v) {
-  const o = closedFields(v, C148);
+  const o = closedFields(v, C161);
   return {
-    kind: field(o, "kind", C156),
+    kind: field(o, "kind", C169),
     reason: field(o, "reason", string)
   };
 }
 function read_readonly_kind_global_readonly_verb_Globa(v) {
-  const o = closedFields(v, C157);
+  const o = closedFields(v, C170);
   return {
-    kind: field(o, "kind", C155),
-    verb: field(o, "verb", C158),
+    kind: field(o, "kind", C168),
+    verb: field(o, "verb", C171),
     value: field(o, "value", string)
   };
 }
@@ -64404,26 +64567,26 @@ function read_readonly_GlobalStep(v) {
   return list(v, read_GlobalStep);
 }
 function read_readonly_scope_global_readonly_session_S(v) {
-  const o = closedFields(v, C154);
+  const o = closedFields(v, C167);
   return {
-    scope: field(o, "scope", C155),
+    scope: field(o, "scope", C168),
     ...optional(o, "session", read_SessionId),
     verb: field(o, "verb", string),
     steps: field(o, "steps", read_readonly_GlobalStep)
   };
 }
 function read_readonly_kind_session_readonly_verb_togg(v) {
-  const o = closedFields(v, C161);
+  const o = closedFields(v, C174);
   return {
-    kind: field(o, "kind", C160),
-    verb: field(o, "verb", C162),
+    kind: field(o, "kind", C173),
+    verb: field(o, "verb", C175),
     args: field(o, "args", read_readonly_string)
   };
 }
 function read_StateWriteEffect(v) {
-  const o = closedFields(v, C165);
+  const o = closedFields(v, C178);
   return {
-    verb: field(o, "verb", C166),
+    verb: field(o, "verb", C179),
     args: field(o, "args", read_readonly_string)
   };
 }
@@ -64431,26 +64594,26 @@ function read_readonly_StateWriteEffect(v) {
   return list(v, read_StateWriteEffect);
 }
 function read_readonly_kind_state_writes_readonly_writ(v) {
-  const o = closedFields(v, C163);
+  const o = closedFields(v, C176);
   return {
-    kind: field(o, "kind", C164),
+    kind: field(o, "kind", C177),
     writes: field(o, "writes", read_readonly_StateWriteEffect)
   };
 }
 function read_readonly_kind_repo_answer_readonly_verb_(v) {
-  const o = closedFields(v, C167);
+  const o = closedFields(v, C180);
   return {
-    kind: field(o, "kind", C168),
-    verb: field(o, "verb", C169),
+    kind: field(o, "kind", C10),
+    verb: field(o, "verb", C181),
     dir: field(o, "dir", string),
-    answer: field(o, "answer", C170)
+    answer: field(o, "answer", C11)
   };
 }
 function read_readonly_kind_run_readonly_verb_run_read(v) {
-  const o = closedFields(v, C171);
+  const o = closedFields(v, C182);
   return {
-    kind: field(o, "kind", C172),
-    verb: field(o, "verb", C172),
+    kind: field(o, "kind", C5),
+    verb: field(o, "verb", C5),
     action: field(o, "action", string),
     capture: field(o, "capture", number)
   };
@@ -64477,9 +64640,9 @@ function read_readonly_ClickStep(v) {
   return list(v, read_ClickStep);
 }
 function read_readonly_scope_session_readonly_verb_str(v) {
-  const o = closedFields(v, C159);
+  const o = closedFields(v, C172);
   return {
-    scope: field(o, "scope", C160),
+    scope: field(o, "scope", C173),
     verb: field(o, "verb", string),
     session: field(o, "session", read_SessionId),
     steps: field(o, "steps", read_readonly_ClickStep)
@@ -64499,7 +64662,7 @@ function read_PlacementSeed(v) {
   return BRANDS.PlacementSeed(v);
 }
 function read_DurableContext(v) {
-  const o = closedFields(v, C174);
+  const o = closedFields(v, C184);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     ...optional(o, "claudeConfigDir", string)
@@ -64510,7 +64673,7 @@ function read_CheckedRenderRequest_null(v) {
   return read_CheckedRenderRequest(v);
 }
 function read_SessionContext(v) {
-  const o = closedFields(v, C173);
+  const o = closedFields(v, C183);
   return {
     session: field(o, "session", read_SessionId),
     durable: field(o, "durable", read_DurableContext),
@@ -64522,9 +64685,9 @@ function read_SessionContext_null(v) {
   return read_SessionContext(v);
 }
 function read_readonly_kind_click_readonly_click_Admit(v) {
-  const o = closedFields(v, C152);
+  const o = closedFields(v, C165);
   return {
-    kind: field(o, "kind", C153),
+    kind: field(o, "kind", C166),
     click: field(o, "click", read_AdmittedClick),
     placementSeed: field(o, "placementSeed", read_PlacementSeed),
     ...optional(o, "coldConfig", read_ConfigSnapshot),
@@ -64532,9 +64695,9 @@ function read_readonly_kind_click_readonly_click_Admit(v) {
   };
 }
 function read_readonly_kind_viewers_readonly_viewers_R(v) {
-  const o = closedFields(v, C175);
+  const o = closedFields(v, C185);
   return {
-    kind: field(o, "kind", C176),
+    kind: field(o, "kind", C186),
     viewers: field(
       o,
       "viewers",
@@ -64546,9 +64709,9 @@ function read_readonly_SessionId(v) {
   return list(v, read_SessionId);
 }
 function read_readonly_kind_due_readonly_pendingClicks(v) {
-  const o = closedFields(v, C177);
+  const o = closedFields(v, C187);
   return {
-    kind: field(o, "kind", C178),
+    kind: field(o, "kind", C188),
     ...optional(o, "pendingClicks", read_readonly_SessionId)
   };
 }
@@ -64593,7 +64756,7 @@ function read_Event(v) {
 function read_SessionPicks_fields(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, string)
+    ...rest(o, C7, (k) => k, string)
   };
 }
 function read_SessionPicks(v) {
@@ -64604,9 +64767,9 @@ function read_SessionPicks_null(v) {
   return read_SessionPicks(v);
 }
 function read_readonly_kind_session_readonly_key_strin(v) {
-  const o = closedFields(v, C182);
+  const o = closedFields(v, C192);
   return {
-    kind: field(o, "kind", C160),
+    kind: field(o, "kind", C173),
     key: field(o, "key", string),
     before: field(o, "before", read_string_null),
     after: field(o, "after", read_string_null)
@@ -64616,16 +64779,16 @@ function read_Address(v) {
   return list(v, string);
 }
 function read_readonly_kind_value_readonly_text_string(v) {
-  const o = closedFields(v, C107);
+  const o = closedFields(v, C120);
   return {
-    kind: field(o, "kind", C187),
+    kind: field(o, "kind", C197),
     text: field(o, "text", string)
   };
 }
 function read_readonly_kind_file_readonly_text_string(v) {
-  const o = closedFields(v, C107);
+  const o = closedFields(v, C120);
   return {
-    kind: field(o, "kind", C188),
+    kind: field(o, "kind", C198),
     text: field(o, "text", string)
   };
 }
@@ -64640,27 +64803,27 @@ function read_Held(v) {
   }
 }
 function read_readonly_op_replace_readonly_at_Address_(v) {
-  const o = closedFields(v, C185);
+  const o = closedFields(v, C195);
   return {
-    op: field(o, "op", C186),
+    op: field(o, "op", C196),
     at: field(o, "at", read_Address),
     text: field(o, "text", string),
     read: field(o, "read", read_Held)
   };
 }
 function read_readonly_op_insert_readonly_at_Address_r(v) {
-  const o = closedFields(v, C189);
+  const o = closedFields(v, C199);
   return {
-    op: field(o, "op", C130),
+    op: field(o, "op", C143),
     at: field(o, "at", read_Address),
     text: field(o, "text", string),
     precedes: field(o, "precedes", read_string_null)
   };
 }
 function read_readonly_op_remove_readonly_at_Address_r(v) {
-  const o = closedFields(v, C190);
+  const o = closedFields(v, C200);
   return {
-    op: field(o, "op", C191),
+    op: field(o, "op", C201),
     at: field(o, "at", read_Address),
     read: field(o, "read", read_Held),
     precedes: field(o, "precedes", read_string_null)
@@ -64682,10 +64845,10 @@ function read_readonly_Change(v) {
   return list(v, read_Change_2);
 }
 function read_LayerTarget_readonly_changes_readonly_Ch(v) {
-  const o = closedFields(v, C183);
+  const o = closedFields(v, C193);
   return {
-    kind: field(o, "kind", C184),
-    role: field(o, "role", C106),
+    kind: field(o, "kind", C194),
+    role: field(o, "role", C119),
     digest: field(o, "digest", string),
     changes: field(o, "changes", read_readonly_Change)
   };
@@ -64707,7 +64870,7 @@ function read_readonly_Step(v) {
   return list(v, read_Step);
 }
 function read_SessionHistory(v) {
-  const o = closedFields(v, C181);
+  const o = closedFields(v, C191);
   return {
     past: field(o, "past", read_readonly_Step),
     future: field(o, "future", read_readonly_Step)
@@ -64718,7 +64881,7 @@ function read_SessionHistory_null(v) {
   return read_SessionHistory(v);
 }
 function read_ViewValue(v) {
-  const o = closedFields(v, C194);
+  const o = closedFields(v, C204);
   return {
     key: field(o, "key", string),
     value: field(o, "value", string)
@@ -64728,7 +64891,7 @@ function read_readonly_ViewValue(v) {
   return list(v, read_ViewValue);
 }
 function read_StoredVisit(v) {
-  const o = closedFields(v, C193);
+  const o = closedFields(v, C203);
   return {
     from: field(o, "from", read_readonly_ViewValue),
     to: field(o, "to", read_readonly_ViewValue)
@@ -64738,7 +64901,7 @@ function read_readonly_StoredVisit(v) {
   return list(v, read_StoredVisit);
 }
 function read_StoredNavigation(v) {
-  const o = closedFields(v, C192);
+  const o = closedFields(v, C202);
   return {
     visits: field(o, "visits", read_readonly_StoredVisit),
     cursor: field(o, "cursor", number)
@@ -64749,7 +64912,7 @@ function read_StoredNavigation_null(v) {
   return read_StoredNavigation(v);
 }
 function read_EditWrite(v) {
-  const o = closedFields(v, C194);
+  const o = closedFields(v, C204);
   return {
     key: field(o, "key", string),
     value: field(o, "value", read_string_null)
@@ -64759,7 +64922,7 @@ function read_readonly_EditWrite(v) {
   return list(v, read_EditWrite);
 }
 function read_EditFile(v) {
-  const o = closedFields(v, C196);
+  const o = closedFields(v, C206);
   return {
     path: field(o, "path", string),
     text: field(o, "text", read_string_null)
@@ -64769,7 +64932,7 @@ function read_readonly_EditFile(v) {
   return list(v, read_EditFile);
 }
 function read_StoredEdit(v) {
-  const o = closedFields(v, C195);
+  const o = closedFields(v, C205);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     base: field(o, "base", read_ConfigSnapshot),
@@ -64784,7 +64947,7 @@ function read_StoredEdit_null(v) {
   return read_StoredEdit(v);
 }
 function read_StoredSession(v) {
-  const o = closedFields(v, C180);
+  const o = closedFields(v, C190);
   return {
     picks: field(o, "picks", read_SessionPicks_null),
     config: field(o, "config", read_string_null),
@@ -64794,7 +64957,7 @@ function read_StoredSession(v) {
   };
 }
 function read_HandedSession(v) {
-  const o = closedFields(v, C179);
+  const o = closedFields(v, C189);
   return {
     session: field(o, "session", read_SessionId),
     stored: field(o, "stored", read_StoredSession)
@@ -64807,9 +64970,9 @@ function read_Tick(v) {
   return BRANDS.Tick(v);
 }
 function read_EventInput(v) {
-  const o = closedFields(v, C8);
+  const o = closedFields(v, C22);
   return {
-    kind: field(o, "kind", C9),
+    kind: field(o, "kind", C23),
     event: field(o, "event", read_Event),
     released: field(o, "released", read_readonly_SessionId),
     handed: field(o, "handed", read_readonly_HandedSession),
@@ -64818,24 +64981,24 @@ function read_EventInput(v) {
   };
 }
 function read_readonly_kind_input_readonly_n_number_re(v) {
-  const o = closedFields(v, C6);
+  const o = closedFields(v, C20);
   return {
-    kind: field(o, "kind", C7),
+    kind: field(o, "kind", C21),
     n: field(o, "n", number),
     input: field(o, "input", read_EventInput)
   };
 }
 function read_readonly_kind_ping_readonly_n_number(v) {
-  const o = closedFields(v, C197);
+  const o = closedFields(v, C207);
   return {
-    kind: field(o, "kind", C198),
+    kind: field(o, "kind", C208),
     n: field(o, "n", number)
   };
 }
 function read_readonly_kind_heap_snapshot_readonly_n_n(v) {
-  const o = closedFields(v, C197);
+  const o = closedFields(v, C207);
   return {
-    kind: field(o, "kind", C199),
+    kind: field(o, "kind", C209),
     n: field(o, "n", number)
   };
 }
@@ -64855,117 +65018,35 @@ function read_HostLine(v) {
 }
 var readHostLine = read_HostLine;
 function read_readonly_kind_started(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C200)
+    kind: field(o, "kind", C210)
   };
 }
 function read_Failure(v) {
-  const o = closedFields(v, C202);
+  const o = closedFields(v, C212);
   return {
-    kind: field(o, "kind", C203),
+    kind: field(o, "kind", C213),
     message: field(o, "message", string),
     detail: field(o, "detail", string)
   };
 }
 function read_readonly_kind_refused_readonly_failure_F(v) {
-  const o = closedFields(v, C201);
+  const o = closedFields(v, C211);
   return {
-    kind: field(o, "kind", C149),
+    kind: field(o, "kind", C162),
     failure: field(o, "failure", read_Failure)
   };
 }
 function read_readonly_kind_failed_readonly_message_st(v) {
-  const o = closedFields(v, C87);
+  const o = closedFields(v, C100);
   return {
-    kind: field(o, "kind", C58),
+    kind: field(o, "kind", C71),
     message: field(o, "message", string)
   };
 }
 function read_readonly_Attribute(v) {
-  return list(v, C215);
-}
-function read_Omit_Effect_verb_readonly_verb_copy_open(v) {
-  const o = closedFields(v, C219);
-  return {
-    args: field(o, "args", read_readonly_string),
-    verb: field(o, "verb", C220)
-  };
-}
-function read_Readonly_Record_string_string(v) {
-  const o = openFields(v);
-  return {
-    ...rest(o, C19, (k) => k, string)
-  };
-}
-function read_EvaluatedRun(v) {
-  const o = closedFields(v, C222);
-  return {
-    run: field(o, "run", read_readonly_string),
-    env: field(o, "env", read_Readonly_Record_string_string)
-  };
-}
-function read_DrawnRun(v) {
-  const o = closedFields(v, C221);
-  return {
-    kind: field(o, "kind", C172),
-    session: field(o, "session", read_SessionId),
-    action: field(o, "action", string),
-    declaration: field(o, "declaration", string),
-    evaluated: field(o, "evaluated", read_EvaluatedRun)
-  };
-}
-function read_DrawnEffect(v) {
-  return firstOf(
-    read_Omit_Effect_verb_readonly_verb_copy_open,
-    read_DrawnRun
-  )(v);
-}
-function read_readonly_DrawnEffect(v) {
-  return list(v, read_DrawnEffect);
-}
-function read_Readonly_Record_string_readonly_DrawnEff(v) {
-  const o = openFields(v);
-  return {
-    ...rest(o, C19, (k) => k, read_readonly_DrawnEffect)
-  };
-}
-function read_Region(v) {
-  const o = closedFields(v, C223);
-  return {
-    name: field(o, "name", string),
-    gestures: field(
-      o,
-      "gestures",
-      read_Readonly_Record_string_readonly_DrawnEff
-    ),
-    ...optional(o, "hover", read_readonly_DrawnEffect)
-  };
-}
-function read_DrawnAction(v) {
-  const o = closedFields(v, C217);
-  return {
-    kind: field(o, "kind", C218),
-    effects: field(o, "effects", read_readonly_DrawnEffect),
-    ...optional(o, "description", string),
-    ...optional(o, "region", read_Region)
-  };
-}
-function read_DrawnRepoAnswer(v) {
-  const o = closedFields(v, C224);
-  return {
-    kind: field(o, "kind", C168),
-    session: field(o, "session", read_SessionId),
-    dir: field(o, "dir", string),
-    answer: field(o, "answer", C170)
-  };
-}
-function read_readonly_kind_href_readonly_url_string(v) {
-  const o = closedFields(v, C225);
-  return {
-    kind: field(o, "kind", C226),
-    url: field(o, "url", string)
-  };
+  return list(v, C225);
 }
 function read_DrawnLink_undefined(v) {
   if (typeof v === "string") return string(v);
@@ -64988,13 +65069,13 @@ function read_PublishedRegion(v) {
   };
 }
 function read_Run_DrawnLink(v) {
-  const o = closedFields(v, C214);
+  const o = closedFields(v, C224);
   return {
     text: field(o, "text", string),
     ...optional(o, "fg", string),
     ...optional(o, "bg", string),
     ...optional(o, "attrs", read_readonly_Attribute),
-    ...optional(o, "underline", C216),
+    ...optional(o, "underline", C226),
     ...optional(o, "underlineColor", string),
     ...optional(o, "link", read_DrawnLink_undefined),
     ...optional(o, "region", read_PublishedRegion)
@@ -65004,9 +65085,9 @@ function read_readonly_Run_DrawnLink(v) {
   return list(v, read_Run_DrawnLink);
 }
 function read_Row_DrawnLink(v) {
-  const o = closedFields(v, C212);
+  const o = closedFields(v, C222);
   return {
-    kind: field(o, "kind", C213),
+    kind: field(o, "kind", C223),
     runs: field(o, "runs", read_readonly_Run_DrawnLink)
   };
 }
@@ -65014,10 +65095,10 @@ function read_readonly_Row_DrawnLink(v) {
   return list(v, read_Row_DrawnLink);
 }
 function read_WireFrame(v) {
-  const o = closedFields(v, C210);
+  const o = closedFields(v, C220);
   return {
     pending: field(o, "pending", read_readonly_string),
-    depth: field(o, "depth", C211),
+    depth: field(o, "depth", C221),
     rows: field(o, "rows", read_readonly_Row_DrawnLink),
     motion: field(o, "motion", C228),
     nextChange: field(o, "nextChange", read_number_null)
@@ -65028,9 +65109,9 @@ function read_WireFrame_null(v) {
   return read_WireFrame(v);
 }
 function read_readonly_kind_drawn_readonly_receipt_Eff(v) {
-  const o = closedFields(v, C208);
+  const o = closedFields(v, C218);
   return {
-    kind: field(o, "kind", C209),
+    kind: field(o, "kind", C219),
     receipt: field(o, "receipt", read_EffectId),
     bar: field(o, "bar", read_WireFrame),
     handoff: field(o, "handoff", read_WireFrame_null),
@@ -65048,7 +65129,7 @@ function read_FeedFrame_WireFrame(v) {
   }
 }
 function read_PushedFrame(v) {
-  const o = closedFields(v, C207);
+  const o = closedFields(v, C217);
   return {
     session: field(o, "session", read_SessionId),
     frame: field(o, "frame", read_FeedFrame_WireFrame)
@@ -65113,7 +65194,7 @@ function read_FailedSource(v) {
   const o = closedFields(v, C240);
   return {
     name: field(o, "name", string),
-    failedAt: field(o, "failedAt", C59),
+    failedAt: field(o, "failedAt", C72),
     reason: field(o, "reason", string)
   };
 }
@@ -65144,9 +65225,9 @@ function read_Present(v) {
 function read_ChangeTarget(v) {
   const o = closedFields(v, C243);
   return {
-    kind: field(o, "kind", C184),
+    kind: field(o, "kind", C194),
     origin: field(o, "origin", read_RenderOrigin),
-    role: field(o, "role", C106)
+    role: field(o, "role", C119)
   };
 }
 function read_ConfigChange(v) {
@@ -65204,7 +65285,7 @@ function read_readonly_id_EffectId_readonly_kind_run_r(v) {
   const o = closedFields(v, C250);
   return {
     id: field(o, "id", read_EffectId),
-    kind: field(o, "kind", C172),
+    kind: field(o, "kind", C5),
     session: field(o, "session", read_SessionId),
     action: field(o, "action", string),
     declaration: field(o, "declaration", string),
@@ -65221,7 +65302,7 @@ function read_readonly_id_EffectId_readonly_kind_appro(v) {
     session: field(o, "session", read_SessionId),
     origin: field(o, "origin", read_RenderOrigin),
     dir: field(o, "dir", string),
-    answer: field(o, "answer", C170)
+    answer: field(o, "answer", C11)
   };
 }
 function read_Effect(v) {
@@ -65319,7 +65400,7 @@ function read_RendererStats(v) {
 function read_readonly_kind_stats_readonly_stats_Rende(v) {
   const o = closedFields(v, C254);
   return {
-    kind: field(o, "kind", C11),
+    kind: field(o, "kind", C25),
     stats: field(o, "stats", read_RendererStats)
   };
 }
@@ -65404,30 +65485,33 @@ function read_readonly_what_segments_readonly_segments(v) {
     segments: field(o, "segments", read_readonly_SegmentSnapshot)
   };
 }
-function read_GlobalsOf_readonly_windowPlacement_Sessi(v) {
+function read_GlobalsOf_readonly_nativeEngine_ConfigRo(v) {
   const o = closedFields(v, C274);
   return {
-    ...optional(o, "windowPlacement", C275),
-    ...optional(o, "colorCompatibility", C211),
+    ...optional(o, "nativeEngine", C275),
+    ...optional(o, "juicedEngine", C275),
+    ...optional(o, "tmuxEngine", C275),
+    ...optional(o, "webEngine", C276),
+    ...optional(o, "colorCompatibility", C221),
     ...optional(o, "default_empty_value", string),
     ...optional(o, "default_separator", string),
     ...optional(o, "menuGlyph", string),
-    ...optional(o, "nativeSpeed", C276),
-    ...optional(o, "tmuxSpeed", C276),
-    ...optional(o, "juicedSpeed", C276),
-    ...optional(o, "webSpeed", C276),
+    ...optional(o, "nativeSpeed", C277),
+    ...optional(o, "tmuxSpeed", C277),
+    ...optional(o, "juicedSpeed", C277),
+    ...optional(o, "webSpeed", C277),
     ...optional(o, "palette", string),
     ...optional(o, "preset", string),
     ...optional(o, "style", string),
-    ...optional(o, "endcaps", C277),
+    ...optional(o, "endcaps", C278),
     ...optional(o, "effect", string),
-    ...optional(o, "variation", C278),
-    ...optional(o, "shade", C279),
+    ...optional(o, "variation", C279),
+    ...optional(o, "shade", C280),
     ...optional(o, "transitions", boolean),
     ...optional(o, "autoWrap", boolean),
     ...optional(o, "padding", number),
     ...optional(o, "menuTimeout", number),
-    ...optional(o, "renderer", C280)
+    ...optional(o, "renderer", C281)
   };
 }
 function read_string_number_boolean(v) {
@@ -65439,9 +65523,9 @@ function read_string_number_boolean(v) {
   );
 }
 function read_LiteralVarDecl(v) {
-  const o = closedFields(v, C281);
+  const o = closedFields(v, C282);
   return {
-    kind: field(o, "kind", C282),
+    kind: field(o, "kind", C283),
     value: field(o, "value", read_string_number_boolean),
     ...optional(o, "default", string)
   };
@@ -65455,18 +65539,18 @@ function read_string_number_boolean_undefined(v) {
   );
 }
 function read_InputVarDecl(v) {
-  const o = closedFields(v, C283);
+  const o = closedFields(v, C284);
   return {
-    kind: field(o, "kind", C7),
+    kind: field(o, "kind", C21),
     path: field(o, "path", string),
-    ...optional(o, "type", C284),
+    ...optional(o, "type", C285),
     ...optional(o, "default", read_string_number_boolean_undefined)
   };
 }
 function read_EnvVarDecl(v) {
-  const o = closedFields(v, C285);
+  const o = closedFields(v, C286);
   return {
-    kind: field(o, "kind", C286),
+    kind: field(o, "kind", C287),
     name: field(o, "name", string),
     ...optional(o, "default", string)
   };
@@ -65475,7 +65559,7 @@ function read_CheckoutPath(v) {
   return BRANDS.CheckoutPath(v);
 }
 function read_readonly_checkout_CheckoutPath(v) {
-  const o = closedFields(v, C288);
+  const o = closedFields(v, C289);
   return {
     checkout: field(o, "checkout", read_CheckoutPath)
   };
@@ -65485,21 +65569,21 @@ function read_SourcePath(v) {
   return read_readonly_checkout_CheckoutPath(v);
 }
 function read_readonly_text_true(v) {
-  const o = closedFields(v, C290);
+  const o = closedFields(v, C291);
   return {
-    text: field(o, "text", C291)
+    text: field(o, "text", C292)
   };
 }
 function read_readonly_regex_string(v) {
-  const o = closedFields(v, C292);
+  const o = closedFields(v, C293);
   return {
     regex: field(o, "regex", string)
   };
 }
 function read_readonly_json_true(v) {
-  const o = closedFields(v, C293);
+  const o = closedFields(v, C294);
   return {
-    json: field(o, "json", C291)
+    json: field(o, "json", C292)
   };
 }
 function read_ParseDecl_undefined(v) {
@@ -65510,33 +65594,33 @@ function read_ParseDecl_undefined(v) {
   )(v);
 }
 function read_TtlCacheDecl(v) {
-  const o = closedFields(v, C294);
+  const o = closedFields(v, C295);
   return {
     ttl: field(o, "ttl", string)
   };
 }
 function read_readonly_watch_file_SourcePath(v) {
-  const o = closedFields(v, C295);
+  const o = closedFields(v, C296);
   return {
     watch_file: field(o, "watch_file", read_SourcePath)
   };
 }
 function read_readonly_depends_on_readonly_string(v) {
-  const o = closedFields(v, C296);
+  const o = closedFields(v, C297);
   return {
     depends_on: field(o, "depends_on", read_readonly_string)
   };
 }
 function read_readonly_key_string(v) {
-  const o = closedFields(v, C297);
+  const o = closedFields(v, C298);
   return {
     key: field(o, "key", string)
   };
 }
 function read_readonly_never_true(v) {
-  const o = closedFields(v, C298);
+  const o = closedFields(v, C299);
   return {
-    never: field(o, "never", C291)
+    never: field(o, "never", C292)
   };
 }
 function read_CacheDecl(v) {
@@ -65556,20 +65640,20 @@ function read_SourceDefault_undefined(v) {
   return read_readonly_key_string_JsonValue(v);
 }
 function read_FileVarDecl(v) {
-  const o = closedFields(v, C287);
+  const o = closedFields(v, C288);
   return {
-    kind: field(o, "kind", C188),
+    kind: field(o, "kind", C198),
     path: field(o, "path", read_SourcePath),
-    ...optional(o, "readMode", C289),
+    ...optional(o, "readMode", C290),
     ...optional(o, "parse", read_ParseDecl_undefined),
     cache: field(o, "cache", read_CacheDecl),
     ...optional(o, "default", read_SourceDefault_undefined)
   };
 }
 function read_ShellVarDecl(v) {
-  const o = closedFields(v, C299);
+  const o = closedFields(v, C300);
   return {
-    kind: field(o, "kind", C300),
+    kind: field(o, "kind", C301),
     command: field(o, "command", string),
     ...optional(o, "env", read_readonly_string),
     ...optional(o, "parse", read_ParseDecl_undefined),
@@ -65578,24 +65662,24 @@ function read_ShellVarDecl(v) {
   };
 }
 function read_TemplateVarDecl(v) {
-  const o = closedFields(v, C301);
+  const o = closedFields(v, C302);
   return {
-    kind: field(o, "kind", C302),
+    kind: field(o, "kind", C303),
     template: field(o, "template", string),
-    ...optional(o, "type", C284),
+    ...optional(o, "type", C285),
     ...optional(o, "default", read_string_number_boolean_undefined)
   };
 }
 function read_TimeVarDecl(v) {
-  const o = closedFields(v, C303);
+  const o = closedFields(v, C304);
   return {
-    kind: field(o, "kind", C304),
+    kind: field(o, "kind", C305),
     layout: field(o, "layout", string),
     ...optional(o, "default", string)
   };
 }
 function read_DisclosureRef(v) {
-  const o = closedFields(v, C307);
+  const o = closedFields(v, C308);
   return {
     variable: field(o, "variable", string),
     key: field(o, "key", string),
@@ -65606,39 +65690,39 @@ function read_readonly_DisclosureRef(v) {
   return list(v, read_DisclosureRef);
 }
 function read_StateVarDecl(v) {
-  const o = closedFields(v, C305);
+  const o = closedFields(v, C306);
   return {
-    kind: field(o, "kind", C306),
+    kind: field(o, "kind", C307),
     key: field(o, "key", string),
     ...optional(o, "default", string),
     ...optional(o, "within", read_readonly_DisclosureRef)
   };
 }
 function read_DroppedVarDecl(v) {
-  const o = closedFields(v, C308);
+  const o = closedFields(v, C309);
   return {
-    kind: field(o, "kind", C309),
+    kind: field(o, "kind", C310),
     reason: field(o, "reason", string),
     definition: field(o, "definition", string)
   };
 }
 function read_SourceVarDecl(v) {
-  const o = closedFields(v, C310);
+  const o = closedFields(v, C311);
   return {
-    kind: field(o, "kind", C311),
+    kind: field(o, "kind", C312),
     storage: field(o, "storage", string)
   };
 }
 function read_readonly_label_string_readonly_domain_bo(v) {
-  const o = closedFields(v, C315);
+  const o = closedFields(v, C316);
   return {
     label: field(o, "label", string),
-    domain: field(o, "domain", C316),
+    domain: field(o, "domain", C317),
     default: field(o, "default", boolean)
   };
 }
 function read_readonly_label_string_readonly_domain_re(v) {
-  const o = closedFields(v, C315);
+  const o = closedFields(v, C316);
   return {
     label: field(o, "label", string),
     domain: field(o, "domain", read_readonly_string),
@@ -65646,7 +65730,7 @@ function read_readonly_label_string_readonly_domain_re(v) {
   };
 }
 function read_SettingRange(v) {
-  const o = closedFields(v, C317);
+  const o = closedFields(v, C318);
   return {
     min: field(o, "min", number),
     max: field(o, "max", number),
@@ -65655,7 +65739,7 @@ function read_SettingRange(v) {
   };
 }
 function read_readonly_label_string_readonly_domain_Se(v) {
-  const o = closedFields(v, C315);
+  const o = closedFields(v, C316);
   return {
     label: field(o, "label", string),
     domain: field(o, "domain", read_SettingRange),
@@ -65663,10 +65747,10 @@ function read_readonly_label_string_readonly_domain_Se(v) {
   };
 }
 function read_readonly_label_string_readonly_domain_ef(v) {
-  const o = closedFields(v, C315);
+  const o = closedFields(v, C316);
   return {
     label: field(o, "label", string),
-    domain: field(o, "domain", C318),
+    domain: field(o, "domain", C319),
     default: field(o, "default", string)
   };
 }
@@ -65687,7 +65771,7 @@ function read_SettingValue(v) {
   );
 }
 function read_PlacementSlot(v) {
-  const o = closedFields(v, C314);
+  const o = closedFields(v, C315);
   return {
     preset: field(o, "preset", string),
     id: field(o, "id", string),
@@ -65698,9 +65782,9 @@ function read_PlacementSlot(v) {
   };
 }
 function read_SettingVarDecl(v) {
-  const o = closedFields(v, C312);
+  const o = closedFields(v, C313);
   return {
-    kind: field(o, "kind", C313),
+    kind: field(o, "kind", C314),
     slot: field(o, "slot", read_PlacementSlot)
   };
 }
@@ -65735,31 +65819,31 @@ function read_VariableDecl(v) {
 function read_Readonly_Record_string_VariableDecl(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_VariableDecl)
+    ...rest(o, C7, (k) => k, read_VariableDecl)
   };
 }
-function read_number_auto_fill_undefined(v) {
-  if (typeof v === "string") return C321(v);
+function read_number_fill_auto_undefined(v) {
+  if (typeof v === "string") return C322(v);
   if (typeof v === "number") return number(v);
   return unread(
-    `expected number | "auto" | "fill" | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
+    `expected number | "fill" | "auto" | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
 function read_Readonly_Record_string_SettingDecl(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_SettingDecl)
+    ...rest(o, C7, (k) => k, read_SettingDecl)
   };
 }
 function read_SegmentDecl(v) {
-  const o = closedFields(v, C319);
+  const o = closedFields(v, C320);
   return {
     template: field(o, "template", string),
     ...optional(o, "description", string),
-    ...optional(o, "group", C320),
-    ...optional(o, "width", read_number_auto_fill_undefined),
-    ...optional(o, "justify", C322),
-    ...optional(o, "truncate", C323),
+    ...optional(o, "group", C321),
+    ...optional(o, "width", read_number_fill_auto_undefined),
+    ...optional(o, "justify", C323),
+    ...optional(o, "truncate", C324),
     ...optional(o, "bg", string),
     ...optional(o, "fg", string),
     ...optional(o, "when", string),
@@ -65772,39 +65856,39 @@ function read_SegmentDecl(v) {
 function read_Readonly_Record_string_SegmentDecl(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_SegmentDecl)
+    ...rest(o, C7, (k) => k, read_SegmentDecl)
   };
 }
 function read_readonly_LayoutNode(v) {
   return list(v, read_LayoutNode);
 }
 function read_ContainerNode(v) {
-  const o = closedFields(v, C325);
+  const o = closedFields(v, C326);
   return {
-    kind: field(o, "kind", C326),
-    direction: field(o, "direction", C327),
+    kind: field(o, "kind", C327),
+    direction: field(o, "direction", C328),
     children: field(o, "children", read_readonly_LayoutNode),
     ...optional(o, "when", string),
-    ...optional(o, "distribution", C328),
-    ...optional(o, "unit", C291)
+    ...optional(o, "distribution", C329),
+    ...optional(o, "unit", C292)
   };
 }
 function read_Readonly_Record_string_SettingValue(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_SettingValue)
+    ...rest(o, C7, (k) => k, read_SettingValue)
   };
 }
 function read_Opens(v) {
-  const o = closedFields(v, C331);
+  const o = closedFields(v, C332);
   return {
     ref: field(o, "ref", read_DisclosureRef),
     body: field(o, "body", read_ContainerNode),
-    placement: field(o, "placement", C332)
+    placement: field(o, "placement", C333)
   };
 }
 function read_DraftSlot(v) {
-  const o = closedFields(v, C333);
+  const o = closedFields(v, C334);
   return {
     variable: field(o, "variable", string),
     preset: field(o, "preset", string),
@@ -65818,20 +65902,20 @@ function read_DraftSlot(v) {
 function read_Readonly_Record_string_DraftSlot(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_DraftSlot)
+    ...rest(o, C7, (k) => k, read_DraftSlot)
   };
 }
 function read_InsertedBy(v) {
-  const o = closedFields(v, C334);
+  const o = closedFields(v, C335);
   return {
     file: field(o, "file", string),
     entry: field(o, "entry", string)
   };
 }
 function read_SegmentNode(v) {
-  const o = closedFields(v, C329);
+  const o = closedFields(v, C330);
   return {
-    kind: field(o, "kind", C330),
+    kind: field(o, "kind", C331),
     name: field(o, "name", string),
     ...optional(o, "id", string),
     ...optional(o, "settings", read_Readonly_Record_string_SettingValue),
@@ -65856,19 +65940,19 @@ function read_LayoutNode(v) {
 function read_Readonly_Record_string_LayoutNode(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_LayoutNode)
+    ...rest(o, C7, (k) => k, read_LayoutNode)
   };
 }
 function read_Root(v) {
-  const o = closedFields(v, C324);
+  const o = closedFields(v, C325);
   return {
     rows: field(o, "rows", read_Readonly_Record_string_LayoutNode),
     ...optional(o, "when", string),
-    ...optional(o, "distribution", C328)
+    ...optional(o, "distribution", C329)
   };
 }
 function read_readonly_set_string_readonly_to_string_G(v) {
-  const o = closedFields(v, C335);
+  const o = closedFields(v, C336);
   return {
     set: field(o, "set", string),
     to: field(o, "to", string),
@@ -65884,7 +65968,7 @@ function read_OptionDomain(v) {
   );
 }
 function read_readonly_set_string_readonly_from_Option(v) {
-  const o = closedFields(v, C336);
+  const o = closedFields(v, C337);
   return {
     set: field(o, "set", string),
     from: field(o, "from", read_OptionDomain),
@@ -65893,7 +65977,7 @@ function read_readonly_set_string_readonly_from_Option(v) {
   };
 }
 function read_readonly_set_string_readonly_min_number_(v) {
-  const o = closedFields(v, C337);
+  const o = closedFields(v, C338);
   return {
     set: field(o, "set", string),
     min: field(o, "min", number),
@@ -65904,25 +65988,25 @@ function read_readonly_set_string_readonly_min_number_(v) {
   };
 }
 function read_readonly_set_string_readonly_int_true_Ge(v) {
-  const o = closedFields(v, C338);
+  const o = closedFields(v, C339);
   return {
     set: field(o, "set", string),
-    int: field(o, "int", C291),
+    int: field(o, "int", C292),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_set_string_readonly_toggleMembe(v) {
-  const o = closedFields(v, C339);
+  const o = closedFields(v, C340);
   return {
     set: field(o, "set", string),
-    toggleMember: field(o, "toggleMember", C291),
+    toggleMember: field(o, "toggleMember", C292),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_set_string_readonly_cycle_reado(v) {
-  const o = closedFields(v, C340);
+  const o = closedFields(v, C341);
   return {
     set: field(o, "set", string),
     cycle: field(o, "cycle", read_readonly_string),
@@ -65931,83 +66015,83 @@ function read_readonly_set_string_readonly_cycle_reado(v) {
   };
 }
 function read_readonly_persist_string_readonly_to_stri(v) {
-  const o = closedFields(v, C341);
+  const o = closedFields(v, C342);
   return {
     persist: field(o, "persist", string),
     to: field(o, "to", string),
-    ...optional(o, "layer", C106),
+    ...optional(o, "layer", C119),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_from_Op(v) {
-  const o = closedFields(v, C342);
+  const o = closedFields(v, C343);
   return {
     persist: field(o, "persist", string),
     from: field(o, "from", read_OptionDomain),
-    ...optional(o, "layer", C106),
+    ...optional(o, "layer", C119),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_min_num(v) {
-  const o = closedFields(v, C343);
+  const o = closedFields(v, C344);
   return {
     persist: field(o, "persist", string),
     min: field(o, "min", number),
     max: field(o, "max", number),
     by: field(o, "by", number),
-    ...optional(o, "layer", C106),
+    ...optional(o, "layer", C119),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_cycle_r(v) {
-  const o = closedFields(v, C344);
+  const o = closedFields(v, C345);
   return {
     persist: field(o, "persist", string),
     cycle: field(o, "cycle", read_readonly_string),
-    ...optional(o, "layer", C106),
+    ...optional(o, "layer", C119),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_removeS(v) {
-  const o = closedFields(v, C345);
+  const o = closedFields(v, C346);
   return {
     persist: field(o, "persist", string),
     removeSegment: field(o, "removeSegment", string),
-    ...optional(o, "layer", C106),
+    ...optional(o, "layer", C119),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_insertS(v) {
-  const o = closedFields(v, C346);
+  const o = closedFields(v, C347);
   return {
     persist: field(o, "persist", string),
     insertSegment: field(o, "insertSegment", string),
     anchor: field(o, "anchor", string),
-    relation: field(o, "relation", C131),
-    ...optional(o, "layer", C106),
+    relation: field(o, "relation", C144),
+    ...optional(o, "layer", C119),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_persist_string_readonly_insertS_2(v) {
-  const o = closedFields(v, C347);
+  const o = closedFields(v, C348);
   return {
     persist: field(o, "persist", string),
     insertSegmentFrom: field(o, "insertSegmentFrom", read_OptionDomain),
     anchor: field(o, "anchor", string),
-    relation: field(o, "relation", C131),
-    ...optional(o, "layer", C106),
+    relation: field(o, "relation", C144),
+    ...optional(o, "layer", C119),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_copy_string_Gestures_Availabili(v) {
-  const o = closedFields(v, C348);
+  const o = closedFields(v, C349);
   return {
     copy: field(o, "copy", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66015,7 +66099,7 @@ function read_readonly_copy_string_Gestures_Availabili(v) {
   };
 }
 function read_readonly_open_string_Gestures_Availabili(v) {
-  const o = closedFields(v, C349);
+  const o = closedFields(v, C350);
   return {
     open: field(o, "open", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66023,85 +66107,85 @@ function read_readonly_open_string_Gestures_Availabili(v) {
   };
 }
 function read_readonly_reset_string_Writes_Gestures_Av(v) {
-  const o = closedFields(v, C350);
+  const o = closedFields(v, C351);
   return {
     reset: field(o, "reset", string),
-    ...optional(o, "layer", C106),
+    ...optional(o, "layer", C119),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_undo_true_Gestures_Availability(v) {
-  const o = closedFields(v, C351);
+  const o = closedFields(v, C352);
   return {
-    undo: field(o, "undo", C291),
+    undo: field(o, "undo", C292),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_redo_true_Gestures_Availability(v) {
-  const o = closedFields(v, C352);
+  const o = closedFields(v, C353);
   return {
-    redo: field(o, "redo", C291),
+    redo: field(o, "redo", C292),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_back_true_Gestures_Availability(v) {
-  const o = closedFields(v, C353);
+  const o = closedFields(v, C354);
   return {
-    back: field(o, "back", C291),
+    back: field(o, "back", C292),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_rewind_true_Gestures_Availabili(v) {
-  const o = closedFields(v, C354);
+  const o = closedFields(v, C355);
   return {
-    rewind: field(o, "rewind", C291),
+    rewind: field(o, "rewind", C292),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_save_true_readonly_layer_LayerC(v) {
-  const o = closedFields(v, C355);
+  const o = closedFields(v, C356);
   return {
-    save: field(o, "save", C291),
-    ...optional(o, "layer", C356),
+    save: field(o, "save", C292),
+    ...optional(o, "layer", C357),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_preset_save_Writes_Gestures_Ava(v) {
-  const o = closedFields(v, C357);
+  const o = closedFields(v, C358);
   return {
-    preset: field(o, "preset", C358),
-    ...optional(o, "layer", C106),
+    preset: field(o, "preset", C359),
+    ...optional(o, "layer", C119),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_preset_delete_readonly_name_str(v) {
-  const o = closedFields(v, C359);
+  const o = closedFields(v, C360);
   return {
-    preset: field(o, "preset", C360),
+    preset: field(o, "preset", C361),
     name: field(o, "name", string),
-    ...optional(o, "layer", C106),
+    ...optional(o, "layer", C119),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_themeDefault_save_Writes_Gestur(v) {
-  const o = closedFields(v, C361);
+  const o = closedFields(v, C362);
   return {
-    themeDefault: field(o, "themeDefault", C358),
-    ...optional(o, "layer", C106),
+    themeDefault: field(o, "themeDefault", C359),
+    ...optional(o, "layer", C119),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_slash_SlashLine_Gestures_Availa(v) {
-  const o = closedFields(v, C362);
+  const o = closedFields(v, C363);
   return {
     slash: field(o, "slash", read_SlashLine),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66113,7 +66197,7 @@ function read_readonly_string_string(v) {
   return tupleOf(item(t2, 0, string), ...itemsFrom(t2, 1, string));
 }
 function read_RunAction_Gestures_Availability(v) {
-  const o = closedFields(v, C363);
+  const o = closedFields(v, C364);
   return {
     run: field(o, "run", read_readonly_string_string),
     env: field(o, "env", read_Readonly_Record_string_string),
@@ -66124,7 +66208,7 @@ function read_RunAction_Gestures_Availability(v) {
   };
 }
 function read_readonly_do_readonly_string_string_Gestu(v) {
-  const o = closedFields(v, C364);
+  const o = closedFields(v, C365);
   return {
     do: field(o, "do", read_readonly_string_string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66165,11 +66249,11 @@ function read_ActionDecl(v) {
 function read_Readonly_Record_string_ActionDecl(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_ActionDecl)
+    ...rest(o, C7, (k) => k, read_ActionDecl)
   };
 }
 function read_ColorAdjustment(v) {
-  const o = closedFields(v, C366);
+  const o = closedFields(v, C367);
   return {
     hueShift: field(o, "hueShift", number),
     chromaScale: field(o, "chromaScale", number),
@@ -66180,7 +66264,7 @@ function read_ColorAdjustment(v) {
 function read_StyleSet(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C365, (k) => k, read_ColorAdjustment),
+    ...rest(o, C366, (k) => k, read_ColorAdjustment),
     none: field(o, "none", read_ColorAdjustment)
   };
 }
@@ -66188,24 +66272,24 @@ function read_RootFragment_undefined(v) {
   return firstOf(read_Root, read_ContainerNode, read_SegmentNode)(v);
 }
 function read_PresetDecl(v) {
-  const o = closedFields(v, C367);
+  const o = closedFields(v, C368);
   return {
     ...optional(o, "root", read_RootFragment_undefined),
-    ...optional(o, "globals", read_GlobalsOf_readonly_windowPlacement_Sessi)
+    ...optional(o, "globals", read_GlobalsOf_readonly_nativeEngine_ConfigRo)
   };
 }
 function read_Readonly_Record_string_PresetDecl(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => k, read_PresetDecl)
+    ...rest(o, C7, (k) => k, read_PresetDecl)
   };
 }
-function read_Partial_Pick_GlobalsOf_readonly_windowPl(v) {
-  const o = closedFields(v, C368);
+function read_Partial_Pick_GlobalsOf_readonly_nativeEn(v) {
+  const o = closedFields(v, C369);
   return {
     ...optional(o, "style", string),
-    ...optional(o, "variation", C278),
-    ...optional(o, "shade", C279)
+    ...optional(o, "variation", C279),
+    ...optional(o, "shade", C280)
   };
 }
 function read_Readonly_Record_string_Partial_Pick_Glob(v) {
@@ -66213,36 +66297,39 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v) {
   return {
     ...rest(
       o,
-      C19,
+      C7,
       (k) => k,
-      read_Partial_Pick_GlobalsOf_readonly_windowPl
+      read_Partial_Pick_GlobalsOf_readonly_nativeEn
     )
   };
 }
-function read_Partial_GlobalsOf_readonly_windowPlaceme(v) {
+function read_Partial_GlobalsOf_readonly_nativeEngine_(v) {
   const o = closedFields(v, C274);
   return {
-    ...optional(o, "windowPlacement", C275),
-    ...optional(o, "colorCompatibility", C211),
+    ...optional(o, "nativeEngine", C275),
+    ...optional(o, "juicedEngine", C275),
+    ...optional(o, "tmuxEngine", C275),
+    ...optional(o, "webEngine", C276),
+    ...optional(o, "colorCompatibility", C221),
     ...optional(o, "default_empty_value", string),
     ...optional(o, "default_separator", string),
     ...optional(o, "menuGlyph", string),
-    ...optional(o, "nativeSpeed", C276),
-    ...optional(o, "tmuxSpeed", C276),
-    ...optional(o, "juicedSpeed", C276),
-    ...optional(o, "webSpeed", C276),
+    ...optional(o, "nativeSpeed", C277),
+    ...optional(o, "tmuxSpeed", C277),
+    ...optional(o, "juicedSpeed", C277),
+    ...optional(o, "webSpeed", C277),
     ...optional(o, "palette", string),
     ...optional(o, "preset", string),
     ...optional(o, "style", string),
-    ...optional(o, "endcaps", C277),
+    ...optional(o, "endcaps", C278),
     ...optional(o, "effect", string),
-    ...optional(o, "variation", C278),
-    ...optional(o, "shade", C279),
+    ...optional(o, "variation", C279),
+    ...optional(o, "shade", C280),
     ...optional(o, "transitions", boolean),
     ...optional(o, "autoWrap", boolean),
     ...optional(o, "padding", number),
     ...optional(o, "menuTimeout", number),
-    ...optional(o, "renderer", C280)
+    ...optional(o, "renderer", C281)
   };
 }
 function read_DslConfig(v) {
@@ -66251,7 +66338,7 @@ function read_DslConfig(v) {
     globals: field(
       o,
       "globals",
-      read_GlobalsOf_readonly_windowPlacement_Sessi
+      read_GlobalsOf_readonly_nativeEngine_ConfigRo
     ),
     variables: field(
       o,
@@ -66271,7 +66358,7 @@ function read_DslConfig(v) {
     editGlobals: field(
       o,
       "editGlobals",
-      read_Partial_GlobalsOf_readonly_windowPlaceme
+      read_Partial_GlobalsOf_readonly_nativeEngine_
     ),
     helpers: field(o, "helpers", read_Readonly_Record_string_string)
   };
@@ -66283,7 +66370,7 @@ function read_DslConfig_null(v) {
 function read_readonly_what_config_readonly_config_Dsl(v) {
   const o = closedFields(v, C272);
   return {
-    what: field(o, "what", C136),
+    what: field(o, "what", C149),
     config: field(o, "config", read_DslConfig_null)
   };
 }
@@ -66302,20 +66389,20 @@ function read_DebugSnapshot(v) {
 function read_readonly_kind_debug_readonly_snapshot_De(v) {
   const o = closedFields(v, C261);
   return {
-    kind: field(o, "kind", C13),
+    kind: field(o, "kind", C27),
     snapshot: field(o, "snapshot", read_DebugSnapshot)
   };
 }
 function read_readonly_kind_close_journal_2(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C15)
+    kind: field(o, "kind", C29)
   };
 }
 function read_readonly_kind_close_views_2(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C16)
+    kind: field(o, "kind", C30)
   };
 }
 function read_CommandReply_undefined(v) {
@@ -66340,46 +66427,46 @@ function read_Tick_null(v) {
   );
 }
 function read_readonly_kind_put_readonly_store_session(v) {
-  const o = closedFields(v, C369);
+  const o = closedFields(v, C370);
   return {
-    kind: field(o, "kind", C370),
-    store: field(o, "store", C371),
+    kind: field(o, "kind", C371),
+    store: field(o, "store", C372),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionPicks_null)
   };
 }
 function read_readonly_kind_put_readonly_store_setting(v) {
-  const o = closedFields(v, C369);
+  const o = closedFields(v, C370);
   return {
-    kind: field(o, "kind", C370),
-    store: field(o, "store", C372),
+    kind: field(o, "kind", C371),
+    store: field(o, "store", C373),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionHistory_null)
   };
 }
 function read_readonly_kind_put_readonly_store_navigat(v) {
-  const o = closedFields(v, C369);
+  const o = closedFields(v, C370);
   return {
-    kind: field(o, "kind", C370),
-    store: field(o, "store", C373),
+    kind: field(o, "kind", C371),
+    store: field(o, "store", C374),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredNavigation_null)
   };
 }
 function read_readonly_kind_put_readonly_store_edit_re(v) {
-  const o = closedFields(v, C369);
+  const o = closedFields(v, C370);
   return {
-    kind: field(o, "kind", C370),
-    store: field(o, "store", C374),
+    kind: field(o, "kind", C371),
+    store: field(o, "store", C375),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredEdit_null)
   };
 }
 function read_readonly_kind_put_readonly_store_session_2(v) {
-  const o = closedFields(v, C375);
+  const o = closedFields(v, C376);
   return {
-    kind: field(o, "kind", C370),
-    store: field(o, "store", C142),
+    kind: field(o, "kind", C371),
+    store: field(o, "store", C155),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_string_null),
     was: field(o, "was", read_string_null)
@@ -66413,8 +66500,8 @@ function read_UnknownLevel(v) {
 function read_LogLine_Grows(v) {
   const o = openFields(v);
   return {
-    ...unknownFields(o, C376),
-    level: field(o, "level", C377),
+    ...unknownFields(o, C377),
+    level: field(o, "level", C378),
     line: field(o, "line", string)
   };
 }
@@ -66445,28 +66532,28 @@ function read_UnknownSubscription(v) {
   };
 }
 function read_readonly_kind_plugin_readonly_source_str(v) {
-  const o = closedFields(v, C379);
+  const o = closedFields(v, C380);
   return {
-    kind: field(o, "kind", C380),
+    kind: field(o, "kind", C381),
     source: field(o, "source", string),
     folder: field(o, "folder", string)
   };
 }
 function read_readonly_kind_shell_readonly_command_str(v) {
-  const o = closedFields(v, C384);
+  const o = closedFields(v, C385);
   return {
-    kind: field(o, "kind", C300),
+    kind: field(o, "kind", C301),
     command: field(o, "command", string),
     cwd: field(o, "cwd", string),
     env: field(o, "env", read_readonly_string)
   };
 }
 function read_readonly_kind_file_readonly_path_string_(v) {
-  const o = closedFields(v, C385);
+  const o = closedFields(v, C386);
   return {
-    kind: field(o, "kind", C188),
+    kind: field(o, "kind", C198),
     path: field(o, "path", string),
-    readMode: field(o, "readMode", C289)
+    readMode: field(o, "readMode", C290)
   };
 }
 function read_SourceRead(v) {
@@ -66480,22 +66567,22 @@ function read_SourceRead(v) {
   }
 }
 function read_readonly_kind_text(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C108)
+    kind: field(o, "kind", C121)
   };
 }
 function read_readonly_kind_regex_readonly_pattern_str(v) {
-  const o = closedFields(v, C386);
+  const o = closedFields(v, C387);
   return {
-    kind: field(o, "kind", C387),
+    kind: field(o, "kind", C388),
     pattern: field(o, "pattern", string)
   };
 }
 function read_readonly_kind_json(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C388)
+    kind: field(o, "kind", C389)
   };
 }
 function read_ParserId(v) {
@@ -66511,30 +66598,30 @@ function read_ParserId(v) {
   }
 }
 function read_readonly_kind_ttl_readonly_durationMs_nu(v) {
-  const o = closedFields(v, C389);
+  const o = closedFields(v, C390);
   return {
-    kind: field(o, "kind", C390),
+    kind: field(o, "kind", C391),
     durationMs: field(o, "durationMs", number)
   };
 }
 function read_readonly_kind_watch_file_readonly_path_s(v) {
-  const o = closedFields(v, C391);
+  const o = closedFields(v, C392);
   return {
-    kind: field(o, "kind", C392),
+    kind: field(o, "kind", C393),
     path: field(o, "path", string)
   };
 }
 function read_readonly_kind_key_readonly_hash_string(v) {
-  const o = closedFields(v, C393);
+  const o = closedFields(v, C394);
   return {
-    kind: field(o, "kind", C394),
+    kind: field(o, "kind", C395),
     hash: field(o, "hash", string)
   };
 }
 function read_readonly_kind_never(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C395)
+    kind: field(o, "kind", C396)
   };
 }
 function read_RunRefresh_2(v) {
@@ -66552,7 +66639,7 @@ function read_RunRefresh_2(v) {
   }
 }
 function read_SourceIdentity(v) {
-  const o = closedFields(v, C383);
+  const o = closedFields(v, C384);
   return {
     read: field(o, "read", read_SourceRead),
     parse: field(o, "parse", read_ParserId),
@@ -66560,7 +66647,7 @@ function read_SourceIdentity(v) {
   };
 }
 function read_Run_fields(v) {
-  const o = closedFields(v, C382);
+  const o = closedFields(v, C383);
   return {
     digest: field(o, "digest", string),
     identity: field(o, "identity", read_SourceIdentity)
@@ -66570,16 +66657,16 @@ function read_Run(v) {
   return BRANDS.Run(read_Run_fields(v));
 }
 function read_readonly_kind_run_readonly_run_Run(v) {
-  const o = closedFields(v, C381);
+  const o = closedFields(v, C382);
   return {
-    kind: field(o, "kind", C172),
+    kind: field(o, "kind", C5),
     run: field(o, "run", read_Run)
   };
 }
 function read_readonly_kind_env_readonly_name_string(v) {
-  const o = closedFields(v, C396);
+  const o = closedFields(v, C397);
   return {
-    kind: field(o, "kind", C286),
+    kind: field(o, "kind", C287),
     name: field(o, "name", string)
   };
 }
@@ -66603,7 +66690,7 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v) {
   return {
     ...rest(
       o,
-      C19,
+      C7,
       (k) => BRANDS.SessionId(k),
       read_readonly_Subscription
     )
@@ -66611,41 +66698,43 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v) {
 }
 function read_statusline_pane_null(v) {
   if (v === null) return null;
-  if (typeof v === "string") return C398(v);
+  if (typeof v === "string") return C399(v);
   return unread(
     `expected "statusline" | "pane" | null, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
-function read_readonly_lane_statusline_pane_null(v) {
-  const o = closedFields(v, C397);
+function read_readonly_lane_statusline_pane_null_reado(v) {
+  const o = closedFields(v, C398);
   return {
-    lane: field(o, "lane", read_statusline_pane_null)
+    lane: field(o, "lane", read_statusline_pane_null),
+    ...optional(o, "engine", C275)
   };
 }
 function read_readonly_lane_window_readonly_windowPlac(v) {
-  const o = closedFields(v, C399);
+  const o = closedFields(v, C400);
   return {
-    lane: field(o, "lane", C400),
-    windowPlacement: field(o, "windowPlacement", C275)
+    lane: field(o, "lane", C401),
+    ...optional(o, "windowPlacement", C402),
+    ...optional(o, "engine", C276)
   };
 }
 function read_DeclaredLane(v) {
   return firstOf(
-    read_readonly_lane_statusline_pane_null,
+    read_readonly_lane_statusline_pane_null_reado,
     read_readonly_lane_window_readonly_windowPlac
   )(v);
 }
 function read_Readonly_Record_SessionId_DeclaredLane(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C19, (k) => BRANDS.SessionId(k), read_DeclaredLane)
+    ...rest(o, C7, (k) => BRANDS.SessionId(k), read_DeclaredLane)
   };
 }
 function read_readonly_RenderOrigin(v) {
   return list(v, read_RenderOrigin);
 }
 function read_ConfigSelection(v) {
-  const o = closedFields(v, C401);
+  const o = closedFields(v, C403);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     digest: field(o, "digest", read_string_null)
@@ -66655,7 +66744,7 @@ function read_readonly_ConfigSelection(v) {
   return list(v, read_ConfigSelection);
 }
 function read_Subscriptions(v) {
-  const o = closedFields(v, C378);
+  const o = closedFields(v, C379);
   return {
     sources: field(
       o,
@@ -66673,7 +66762,7 @@ function read_Subscriptions(v) {
   };
 }
 function read_Omit_readonly_record_TurnRecord_readonly_2(v) {
-  const o = closedFields(v, C206);
+  const o = closedFields(v, C216);
   return {
     frames: field(o, "frames", read_readonly_PushedFrame),
     kind: field(o, "kind", C229),
@@ -66688,9 +66777,9 @@ function read_Omit_readonly_record_TurnRecord_readonly_2(v) {
   };
 }
 function read_FinalizationFailure(v) {
-  const o = closedFields(v, C404);
+  const o = closedFields(v, C406);
   return {
-    stage: field(o, "stage", C405),
+    stage: field(o, "stage", C407),
     failure: field(o, "failure", read_Failure)
   };
 }
@@ -66702,10 +66791,10 @@ function read_readonly_FinalizationFailure_Finalizatio(v) {
   );
 }
 function read_Omit_readonly_record_TurnRecord_readonly_3(v) {
-  const o = closedFields(v, C402);
+  const o = closedFields(v, C404);
   return {
     frames: field(o, "frames", read_readonly_PushedFrame),
-    kind: field(o, "kind", C403),
+    kind: field(o, "kind", C405),
     record: field(o, "record", read_TurnRecord),
     effects: field(o, "effects", read_readonly_Effect),
     wake: field(o, "wake", read_Tick_null),
@@ -66732,54 +66821,58 @@ function read_Omit_readonly_record_TurnRecord_readonly(v) {
   }
 }
 function read_readonly_kind_output_readonly_n_number_r(v) {
-  const o = closedFields(v, C204);
+  const o = closedFields(v, C214);
   return {
-    kind: field(o, "kind", C205),
+    kind: field(o, "kind", C215),
     n: field(o, "n", number),
     output: field(o, "output", read_Omit_readonly_record_TurnRecord_readonly)
   };
 }
 function read_readonly_kind_rejected_readonly_n_number(v) {
-  const o = closedFields(v, C406);
+  const o = closedFields(v, C408);
   return {
-    kind: field(o, "kind", C407),
+    kind: field(o, "kind", C409),
     n: field(o, "n", number),
     failure: field(o, "failure", read_Failure)
   };
 }
 function read_MemorySizes(v) {
-  const o = closedFields(v, C409);
+  const o = closedFields(v, C411);
   return {
     rss: field(o, "rss", number),
     heapTotal: field(o, "heapTotal", number)
   };
 }
+function read_MemorySizes_null(v) {
+  if (v === null) return null;
+  return read_MemorySizes(v);
+}
 function read_readonly_kind_ping_readonly_n_number_rea(v) {
-  const o = closedFields(v, C408);
+  const o = closedFields(v, C410);
   return {
-    kind: field(o, "kind", C198),
+    kind: field(o, "kind", C208),
     n: field(o, "n", number),
-    usage: field(o, "usage", read_MemorySizes)
+    usage: field(o, "usage", read_MemorySizes_null)
   };
 }
 function read_readonly_kind_heap_chunk_readonly_n_numb(v) {
-  const o = closedFields(v, C410);
+  const o = closedFields(v, C412);
   return {
-    kind: field(o, "kind", C411),
+    kind: field(o, "kind", C413),
     n: field(o, "n", number),
     chunk: field(o, "chunk", string)
   };
 }
 function read_readonly_kind_ok_2(v) {
-  const o = closedFields(v, C10);
+  const o = closedFields(v, C24);
   return {
-    kind: field(o, "kind", C61)
+    kind: field(o, "kind", C74)
   };
 }
 function read_readonly_kind_failed_readonly_failure_Fa(v) {
-  const o = closedFields(v, C201);
+  const o = closedFields(v, C211);
   return {
-    kind: field(o, "kind", C58),
+    kind: field(o, "kind", C71),
     failure: field(o, "failure", read_Failure)
   };
 }
@@ -66794,9 +66887,9 @@ function read_readonly_kind_ok_readonly_kind_failed_re(v) {
   }
 }
 function read_readonly_kind_heap_snapshot_readonly_n_n_2(v) {
-  const o = closedFields(v, C412);
+  const o = closedFields(v, C414);
   return {
-    kind: field(o, "kind", C199),
+    kind: field(o, "kind", C209),
     n: field(o, "n", number),
     taken: field(o, "taken", read_readonly_kind_ok_readonly_kind_failed_re)
   };
@@ -67086,8 +67179,19 @@ var ProtocolError = class extends Error {
     this.name = "ProtocolError";
   }
 };
+var ClientTimeoutError = class extends Error {
+  constructor(phase) {
+    super(phase === "connect" ? "CONNECT_TIMEOUT" : "TIMEOUT");
+    this.phase = phase;
+    this.name = "ClientTimeoutError";
+  }
+  phase;
+};
 var FRAME_HEADER_BYTES = 4;
 var MAX_FRAME_BYTES = 16 * 1024 * 1024;
+function encodeFrame(value) {
+  return encodeJsonFrame(JSON.stringify(value));
+}
 function encodeJsonFrame(json2) {
   const body = import_buffer.Buffer.from(json2, "utf8");
   if (body.length > MAX_FRAME_BYTES)
@@ -67097,6 +67201,90 @@ function encodeJsonFrame(json2) {
   const header = import_buffer.Buffer.alloc(FRAME_HEADER_BYTES);
   header.writeUInt32BE(body.length, 0);
   return import_buffer.Buffer.concat([header, body]);
+}
+function makeFrameReader(onFrame, onError) {
+  let buf = import_buffer.Buffer.alloc(0);
+  const fail2 = (err) => {
+    buf = null;
+    onError(err);
+  };
+  return function feed2(chunk3) {
+    if (buf === null) return;
+    buf = import_buffer.Buffer.concat([buf, chunk3]);
+    while (buf !== null && buf.length >= FRAME_HEADER_BYTES) {
+      const len2 = buf.readUInt32BE(0);
+      if (len2 > MAX_FRAME_BYTES)
+        return fail2(new ProtocolError(`frame too large: ${len2}`));
+      if (buf.length < FRAME_HEADER_BYTES + len2) return;
+      const body = buf.subarray(FRAME_HEADER_BYTES, FRAME_HEADER_BYTES + len2);
+      buf = buf.subarray(FRAME_HEADER_BYTES + len2);
+      let frame2;
+      try {
+        frame2 = JSON.parse(body.toString("utf8"));
+      } catch (e) {
+        const wrapped2 = new ProtocolError(
+          e instanceof Error ? e.message : String(e)
+        );
+        if (e instanceof Error) {
+          wrapped2.cause = e;
+        }
+        return fail2(wrapped2);
+      }
+      let next3;
+      try {
+        next3 = onFrame(frame2, FRAME_HEADER_BYTES + len2);
+      } catch (e) {
+        return fail2(e instanceof Error ? e : new Error(String(e)));
+      }
+      if (next3 === "done") buf = null;
+    }
+  };
+}
+function parseResponse(frame2) {
+  if (typeof frame2 === "object" && frame2 !== null && !Array.isArray(frame2) && typeof frame2.ok === "boolean")
+    return frame2;
+  throw new ProtocolError(
+    `a frame that is not a response: ${JSON.stringify(frame2)}`
+  );
+}
+function sendOne(sock, req, deadline, clock) {
+  return new Promise((resolve2, reject2) => {
+    const out = encodeFrame(req);
+    let settled = false;
+    const finish = (fn) => {
+      if (settled) return;
+      settled = true;
+      clearTimer();
+      sock.off("data", reader);
+      sock.off("error", onError);
+      sock.off("close", onClose);
+      fn();
+    };
+    const clearTimer = clock.after(
+      "reply deadline",
+      deadline - clock.now(),
+      () => {
+        finish(() => {
+          sock.destroy();
+          reject2(new ClientTimeoutError("deadline"));
+        });
+      }
+    );
+    const reader = makeFrameReader(
+      (frame2) => {
+        const resp = parseResponse(frame2);
+        finish(() => resolve2(resp));
+        return "done";
+      },
+      (err) => finish(() => reject2(err))
+    );
+    const onError = (err) => finish(() => reject2(err));
+    const onClose = () => finish(() => reject2(new Error("socket closed before response")));
+    sock.on("data", reader);
+    sock.on("error", onError);
+    sock.on("close", onClose);
+    sock.write(out);
+  });
 }
 function sanitizeClient(v) {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return void 0;
@@ -68055,21 +68243,21 @@ var LinkProof = class {
     this.marker = MARKER + encodeURIComponent(JSON.stringify(this.target));
   }
 };
-function styleWithLink(style, link) {
-  if (typeof link === "string") return style.withLink(link);
+function styleWithLink(style2, link) {
+  if (typeof link === "string") return style2.withLink(link);
   const proof = new LinkProof(link);
-  return style.add(new Style({ link: proof.marker, meta: { [PROOF]: proof } }));
+  return style2.add(new Style({ link: proof.marker, meta: { [PROOF]: proof } }));
 }
-function linkFromStyle(style) {
-  const { link, meta } = style;
+function linkFromStyle(style2) {
+  const { link, meta } = style2;
   const proof = meta === void 0 ? void 0 : Reflect.get(meta, PROOF);
   if (proof instanceof LinkProof && proof.marker === link) return proof.target;
   return link?.startsWith(MARKER) ? void 0 : link;
 }
 function authoredLinks(funcs) {
   const link = funcs.link;
-  const style = funcs.style;
-  if (link === void 0 || style === void 0) {
+  const style2 = funcs.style;
+  if (link === void 0 || style2 === void 0) {
     throw new Error("rich-js is missing its link or style template binding");
   }
   const project = (binding, input, child, setsLink) => {
@@ -68101,14 +68289,62 @@ function authoredLinks(funcs) {
       fn: (url, child) => project(link, url, child, url !== "")
     },
     style: {
-      ...style,
-      fn: (spec, child) => project(style, spec, child, Style.parse(spec).link !== void 0)
+      ...style2,
+      fn: (spec, child) => project(style2, spec, child, Style.parse(spec).link !== void 0)
     }
   };
 }
 
 // src/render/strip.ts
 init_globals();
+
+// src/render/spinner.ts
+init_globals();
+var glyphs = ["\u280B", "\u2819", "\u2839", "\u2838", "\u283C", "\u2834", "\u2826", "\u2827", "\u2807", "\u280F"];
+var sequence = new FrameSequence(
+  glyphs.map((glyph) => ({
+    seconds: 1 / MOVING_FPS,
+    text: new RichText(glyph)
+  }))
+);
+var mark2 = "candybar.rendererSpinner";
+var style = Style.fromMeta({ [mark2]: true });
+var marked = (s) => s instanceof Style && s.meta?.[mark2] === true;
+var spinnerText = () => new RichText(glyphs[0], { style });
+var SpinnerStrip = class _SpinnerStrip {
+  constructor(content) {
+    this.content = content;
+  }
+  content;
+  static place(strip2, cells) {
+    const present = cells.some(
+      (cell3) => cell3.plain.includes(glyphs[0]) && (marked(cell3.style) || cell3.spans.some((span) => marked(span.style)))
+    );
+    return present ? new _SpinnerStrip(strip2) : strip2;
+  }
+  layoutSnapshot() {
+    return this.content.layoutSnapshot?.();
+  }
+  *render(options) {
+    const at = options.frame?.time ?? 0;
+    for (const part of this.content.render(options)) {
+      if (!marked(part.style) || !part.text.includes(glyphs[0])) {
+        yield part;
+        continue;
+      }
+      const validity = {
+        validFrom: sequence.validFrom(at),
+        validUntil: sequence.validUntil(at)
+      };
+      options.onValidity?.(validity);
+      yield new Segment(
+        part.text.replaceAll(glyphs[0], sequence.at(at).plain),
+        part.style.add(new Style({ validity })),
+        part.control
+      );
+    }
+  }
+};
 
 // src/render/rich-theme.ts
 init_globals();
@@ -68120,8 +68356,8 @@ var RENDER_THEME = new Theme({
   "strip.separator": "default",
   "strip.rail": "default"
 });
-function resolvedStyle(style) {
-  return RENDER_THEME.resolve(style);
+function resolvedStyle(style2) {
+  return RENDER_THEME.resolve(style2);
 }
 
 // src/render/effect.ts
@@ -68260,7 +68496,7 @@ var SessionEffects = class {
   clockAt(at, speed2) {
     return {
       wall: at,
-      timeline: Timeline.withRate(this.kept.anchor, at, speed2)
+      timeline: this.kept.anchor.rate === speed2 ? this.kept.anchor : Timeline.withRate(this.kept.anchor, at, speed2)
     };
   }
   /**
@@ -69897,9 +70133,6 @@ function shouldCompute(derivation) {
     }
   }
 }
-function isComputingDerivation() {
-  return globalState.trackingDerivation !== null;
-}
 function checkIfStateModificationsAreAllowed(atom) {
   if (!__MOBX_DEV__) {
     return;
@@ -70096,6 +70329,9 @@ var globalState = /* @__PURE__ */ (function() {
     return global2.__mobxGlobals = /* @__PURE__ */ new MobXGlobals();
   }
 })();
+function getGlobalState() {
+  return globalState;
+}
 function addObserver(observable2, node) {
   var _observable$observers2;
   ((_observable$observers2 = observable2.observers_) != null ? _observable$observers2 : observable2.observers_ = /* @__PURE__ */ new Set()).add(node);
@@ -72763,22 +72999,22 @@ function drawnColor2(spec) {
 var ATTRIBUTES = Object.keys(new Style().attributes).filter(
   (name) => name !== "underline"
 );
-function lookOf(style, depth) {
-  const { color, bgcolor, underlineColor } = style.drawnColors(depth);
-  const attrs = ATTRIBUTES.filter((name) => style[name] === true);
+function lookOf(style2, depth) {
+  const { color, bgcolor, underlineColor } = style2.drawnColors(depth);
+  const attrs = ATTRIBUTES.filter((name) => style2[name] === true);
   return {
     ...color !== void 0 && { fg: drawnColor2(color) },
     ...bgcolor !== void 0 && { bg: drawnColor2(bgcolor) },
     ...attrs.length > 0 && { attrs },
-    ...style.underline && { underline: style.underline },
+    ...style2.underline && { underline: style2.underline },
     ...underlineColor && { underlineColor: drawnColor2(underlineColor) }
   };
 }
-function runOf2({ text: text7, style }, depth) {
-  const link = style === void 0 ? void 0 : linkFromStyle(style);
+function runOf2({ text: text7, style: style2 }, depth) {
+  const link = style2 === void 0 ? void 0 : linkFromStyle(style2);
   return {
     text: text7,
-    ...style !== void 0 && depth !== null && lookOf(style, depth),
+    ...style2 !== void 0 && depth !== null && lookOf(style2, depth),
     ...link !== void 0 && { link }
   };
 }
@@ -72829,7 +73065,7 @@ function plainOf(runs) {
 // src/render/strip.ts
 var UNBOUNDED_DRAW_WIDTH = 80;
 var ROW_HOST = {};
-function draw2(renderable, options) {
+function drawSegments(renderable, options) {
   const destination = explicitOutputTarget(options.colorSystem);
   const { time } = options;
   let told = Infinity;
@@ -72853,9 +73089,17 @@ function draw2(renderable, options) {
     })
   ];
   return {
-    lines: runLines(segments, destination.colorSystem),
+    segments,
+    colorSystem: destination.colorSystem,
     nextChange: Math.min(Segment.validUntil(segments), told)
   };
+}
+function draw2(renderable, options) {
+  const { segments, nextChange, colorSystem } = drawSegments(
+    renderable,
+    options
+  );
+  return { lines: runLines(segments, colorSystem), nextChange };
 }
 var DEFAULT_TERMINAL_WIDTH = 120;
 var separatorJoiners = /* @__PURE__ */ new Map();
@@ -72921,18 +73165,53 @@ function drawStripCells(cells, options, motion = STILL3) {
 function prepareStrip(cells, options) {
   if (cells.length === 0) return null;
   const joiner = pickJoiner(options.endcaps, options.separator);
-  return Number.isFinite(lineWidth(options)) ? new FlexStrip([...cells], { separator: joiner }) : new Strip([...cells], joiner);
+  const strip2 = Number.isFinite(lineWidth(options)) ? new FlexStrip([...cells], { separator: joiner }) : new Strip([...cells], joiner);
+  return SpinnerStrip.place(strip2, cells);
 }
-function drawPreparedStrip(strip2, options, motion) {
+function fitSpinner(strip2, options) {
+  let fitted2;
+  const layout = (time) => {
+    if (!fitted2 || time < fitted2.time || time >= fitted2.result.nextChange || !fitted2.current?.())
+      fitted2 = {
+        time,
+        result: drawSegments(strip2.content, { ...options, time }),
+        current: strip2.layoutSnapshot()
+      };
+    return fitted2.result;
+  };
+  const spinner = new SpinnerStrip({
+    layoutSnapshot: () => strip2.layoutSnapshot(),
+    render(options2) {
+      const time = options2.frame?.time ?? 0;
+      const result = layout(time);
+      options2.onValidity?.({ validFrom: time, validUntil: result.nextChange });
+      return result.segments;
+    }
+  });
+  return { spinner, layout };
+}
+function drawPreparedStrip(strip2, options, motion, retain = false, at) {
   if (!strip2) return { lines: [[]], nextChange: Infinity };
   const drawn = {
     colorSystem: options.colorCompatibility,
     ...Number.isFinite(lineWidth(options)) ? { width: options.width } : {}
   };
-  const row = motion.kind === "still" ? draw2(strip2, drawn) : draw2(motion.wrap(strip2), { ...drawn, time: motion.time });
+  const fitted2 = retain && strip2 instanceof SpinnerStrip ? fitSpinner(strip2, drawn) : void 0;
+  const source2 = fitted2?.spinner ?? strip2;
+  const placed3 = motion.kind === "moving" ? motion.wrap(source2) : source2;
+  const time = motion.kind === "moving" ? motion.time : strip2 instanceof SpinnerStrip ? at : void 0;
+  const row = draw2(placed3, { ...drawn, time });
   if (row.lines.length === 0) {
     throw new Error("drawStripCells: rich-js strip drew no line");
   }
+  if (retain && time !== void 0)
+    return {
+      ...row,
+      // The underlying strip also carries holds from template fragments.
+      // Its validity excludes the continuous effect placed around the strip.
+      layoutUntil: () => (fitted2?.layout(time) ?? drawSegments(strip2, { ...drawn, time })).nextChange,
+      resample: (at2) => draw2(placed3, { ...drawn, time: at2 })
+    };
   return row;
 }
 function renderStripCells(cells, options) {
@@ -73097,10 +73376,10 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
   const shown = list4[index - 1];
   const key = viewerKey(list4, index - 1);
   const colors = colorsOf(shown.severity);
-  const style = new Style({ bgcolor: colors.bg, color: colors.fg });
+  const style2 = new Style({ bgcolor: colors.bg, color: colors.fg });
   const text7 = (s, link) => new RichText(s, {
     end: "",
-    style: link ? styleWithLink(style, link) : style
+    style: link ? styleWithLink(style2, link) : style2
   });
   const control2 = (move, says) => actionTarget(
     [
@@ -73134,9 +73413,9 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
     scroll,
     tick: time.tick,
     leading: text7("").append(text7("\u2715", viewerLink(sessionId2, DIAGNOSTICS_CLOSED))).append(" " + shown.severity.glyph + " "),
-    button: (label2, to2, says) => to2 ? text7(label2, control2(to2, says)) : new RichText(label2, {
+    button: (label3, to2, says) => to2 ? text7(label3, control2(to2, says)) : new RichText(label3, {
       end: "",
-      style: style.add(new Style({ dim: true }))
+      style: style2.add(new Style({ dim: true }))
     }),
     extraControls: (compact2) => {
       const buttons = [];
@@ -73177,10 +73456,10 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
   };
 }
 function handoffRows(handoff, list4, sessionId2, geometry) {
-  const { label: label2, fg, bg, open: open2 } = diagnosticsProjection(list4);
-  const indicator = label2 === "" ? [] : [
+  const { label: label3, fg, bg, open: open2 } = diagnosticsProjection(list4);
+  const indicator = label3 === "" ? [] : [
     cell(
-      label2,
+      label3,
       styleWithLink(
         new Style({ bgcolor: bg, color: fg }),
         viewerLink(sessionId2, open2)
@@ -73205,7 +73484,7 @@ function viewerOptions(geometry) {
     colorCompatibility: geometry.colorCompatibility
   };
 }
-var cell = (word, style) => new RichText(`${word} `, { style, end: "", overflow: "ignore" });
+var cell = (word, style2) => new RichText(`${word} `, { style: style2, end: "", overflow: "ignore" });
 var drawnRows = (cells, opts) => drawStripCells(cells, opts).lines.map((runs) => ({
   kind: "diagnostic",
   runs
@@ -73725,13 +74004,13 @@ function controlDomainOf(domain2) {
   return "min" in domain2 ? domain2 : { from: domain2 };
 }
 function settingControl(decl, key, readVar2, name, listKey, projections) {
-  const label2 = escapeTemplateLiteral(decl.label);
+  const label3 = escapeTemplateLiteral(decl.label);
   const { domain: domain2 } = decl;
   const writes2 = (action2) => decl.unavailable === void 0 ? action2 : { ...action2, unavailable: decl.unavailable };
   if (domain2 === "bool") {
     return {
       kind: "inline",
-      template: `{{ action "${name}" "\u2611 ${label2}" "\u2610 ${label2}" }}`,
+      template: `{{ action "${name}" "\u2611 ${label3}" "\u2610 ${label3}" }}`,
       actions: { [name]: writes2({ set: key, cycle: [...BOOLEAN_MEMBERS] }) },
       variables: {}
     };
@@ -73748,10 +74027,10 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
       [open2]: disclosureCycleAction(listKey, name),
       [name]: writes2({ set: key, toggleMember: true })
     };
-    const box = (value, label3) => {
+    const box = (value, label4) => {
       const pick2 = `${name}.${value}`;
       actions[pick2] = writes2({ set: key, to: value });
-      return `{{ action "${pick2}" $checks.${label3} }}`;
+      return `{{ action "${pick2}" $checks.${label4} }}`;
     };
     const fixed2 = [
       ...inherit ? [box(inherit.value, "follow")] : [],
@@ -73760,7 +74039,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
     const parentRead = inherit ? projections?.get(inherit.key) ?? inherit.key : readVar2;
     return {
       kind: "picker",
-      template: `{{ action "${open2}" "${label2}" }}`,
+      template: `{{ action "${open2}" "${label3}" }}`,
       actions,
       variables: { [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED) },
       list: {
@@ -73777,7 +74056,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
       name,
       listKey,
       (n) => ({
-        template: `{{ carousel "${n.apply}" "${n.open}" "${label2}" }}`,
+        template: `{{ carousel "${n.apply}" "${n.open}" "${label3}" }}`,
         rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`]
       })
     );
@@ -73788,7 +74067,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
       name,
       listKey,
       (n) => ({
-        template: `{{ action "${n.open}" "${label2}" .${readVar2} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
+        template: `{{ action "${n.open}" "${label3}" .${readVar2} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
         rows: [
           `{{ swatches "${n.apply}" "${n.page}" }}`,
           `{{ themePreview "${n.apply}" }}`
@@ -73799,7 +74078,7 @@ function settingControl(decl, key, readVar2, name, listKey, projections) {
   const step4 = (by) => writes2({ set: key, min: domain2.min, max: domain2.max, by });
   return {
     kind: "inline",
-    template: `{{ action "${name}.down" "\u25C0" }} {{ "${label2}" }} {{ .${readVar2} }} {{ action "${name}.up" "\u25B6" }}`,
+    template: `{{ action "${name}.down" "\u25C0" }} {{ "${label3}" }} {{ .${readVar2} }} {{ action "${name}.up" "\u25B6" }}`,
     actions: {
       [`${name}.down`]: step4(-domain2.step),
       [`${name}.up`]: step4(domain2.step)
@@ -73921,6 +74200,10 @@ function retired(spec, description, fix = () => "delete it") {
 var GLOBALS_FIELDS = {
   ...LIVE_GLOBALS_FIELDS,
   renderer: acceptingRetiredRenderers(GLOBAL_FIELDS.renderer.spec),
+  windowPlacement: retired(
+    optionalEnumSpec(["docked", "inset"]),
+    "The WebKit window fits its reserved tmux rows automatically."
+  ),
   ...Object.fromEntries(
     RETIRED_SWITCH_NAMES.map((name) => [
       name,
@@ -74837,18 +75120,18 @@ function parseSettingDecl(ctx, path36, raw) {
       );
     }
   }
-  const { label: label2 } = raw;
-  const labelOk = typeof label2 === "string" && label2.length > 0 && !/[\n\r]/.test(label2);
+  const { label: label3 } = raw;
+  const labelOk = typeof label3 === "string" && label3.length > 0 && !/[\n\r]/.test(label3);
   if (!labelOk) {
     issue(
       ctx,
       `${path36}.label`,
-      `a setting needs a one-line, non-empty "label" \u2014 the name its control shows, spliced into a synthesized template string \u2014 got ${describeValue2(label2)}`
+      `a setting needs a one-line, non-empty "label" \u2014 the name its control shows, spliced into a synthesized template string \u2014 got ${describeValue2(label3)}`
     );
   }
   const domain2 = parseDomain(ctx, `${path36}.domain`, raw.domain);
   if (!labelOk || domain2 === void 0) return void 0;
-  const decl = { label: label2, domain: domain2, default: raw.default };
+  const decl = { label: label3, domain: domain2, default: raw.default };
   if (!isSettingValue(raw.default) || !inSettingDomain(decl, raw.default)) {
     return issue(
       ctx,
@@ -75367,6 +75650,11 @@ var PAYLOAD_INPUTS = {
     kind: "input",
     path: drawingVar("by"),
     default: "request"
+  },
+  [drawingVar("surface")]: {
+    kind: "input",
+    path: drawingVar("surface"),
+    default: ""
   },
   [drawingVar("fps")]: {
     kind: "input",
@@ -76196,7 +76484,7 @@ function synthesizeGroupDecls(ctx, out) {
 // src/config/loader/menu-synth.ts
 init_globals();
 
-// node_modules/.pnpm/@promptctl+go-template-js@0.14.0_patch_hash=c89608c5068bdb247b84952051aded02174b92831b01dee44c3d73d5fd420c2d/node_modules/@promptctl/go-template-js/dist/index.js
+// node_modules/.pnpm/@promptctl+go-template-js@0.14.0_patch_hash=317f7e3c9ee178ee0d8c2c2360751dcf4401b5e87c3ddea60aabb1ae6ac41a85/node_modules/@promptctl/go-template-js/dist/index.js
 init_globals();
 var TemplateError = class extends Error {
   name = "TemplateError";
@@ -78037,12 +78325,12 @@ var Marked = class Marked2 {
     };
     readCarrier = (result, into) => {
       if (!(result instanceof Marked2)) return result;
-      for (const mark2 of result.#marks) into.add(mark2);
+      for (const mark3 of result.#marks) into.add(mark3);
       return result.#value;
     };
   }
 };
-function marked(value, ...marks) {
+function marked2(value, ...marks) {
   return createMarked(value, marks);
 }
 function unionMarks(a, b) {
@@ -78545,11 +78833,11 @@ var Engine = class {
     const parts = [];
     const emit = (value, marks) => {
       parts.push(value);
-      for (const mark2 of marks) reads.add(mark2);
+      for (const mark3 of marks) reads.add(mark3);
     };
     const decided = (marks) => {
       ctx.decided(marks);
-      for (const mark2 of marks) reads.add(mark2);
+      for (const mark3 of marks) reads.add(mark3);
     };
     const dot = {
       value: data,
@@ -78634,7 +78922,7 @@ var Engine = class {
         }, inputs);
       }
     } finally {
-      for (const mark2 of inputs) reads.add(mark2);
+      for (const mark3 of inputs) reads.add(mark3);
     }
     for (const decl of pipe.decls) this.bind(scope, decl, pipe.isAssign, {
       value,
@@ -78743,12 +79031,12 @@ var Engine = class {
     const head2 = idents[0] ?? "$";
     const binding = lookupVar(scope, head2);
     if (binding === void 0) throw undefinedVariable(head2, pos, ctx);
-    for (const mark2 of binding.marks) reads.add(mark2);
+    for (const mark3 of binding.marks) reads.add(mark3);
     const tail = idents.slice(1);
     return tail.length === 0 ? binding.value : this.resolveFieldChain(binding.value, tail, pos, ctx);
   }
   readDot(scope, reads) {
-    for (const mark2 of scope.dot.marks) reads.add(mark2);
+    for (const mark3 of scope.dot.marks) reads.add(mark3);
     return scope.dot.value;
   }
   lift(value, pos, source2) {
@@ -79232,9 +79520,12 @@ function resolveDate(t2, parseString) {
   }
   throw new Error(`sprig: unsupported date type: ${typeof t2}`);
 }
-function ago(date, clock) {
+function ago(date, clock, validity) {
   const ms = clock().getTime() - date.getTime();
-  return formatDurationNs(Math.round(ms / 1e3) * 1e9);
+  if (!Number.isFinite(ms)) throw new Error("sprig: cannot compute ago for an invalid date");
+  const seconds = Math.round(ms / 1e3);
+  validity?.(date.getTime() + seconds * 1e3 - 500, date.getTime() + seconds * 1e3 + 500);
+  return formatDurationNs(seconds * 1e9);
 }
 var MONTHS_LONG$1 = [
   "January",
@@ -79371,12 +79662,13 @@ var TOKENS$1 = [
   ["4", (z) => String(z.minute)],
   ["5", (z) => String(z.second)]
 ];
-function formatGoLayout(layout, z) {
+function formatGoLayout(layout, z, used) {
   let result = "";
   let i = 0;
   while (i < layout.length) {
     let matched = false;
     for (const [token, replacer] of TOKENS$1) if (layout.startsWith(token, i)) {
+      used?.(token);
       result += replacer(z);
       i += token.length;
       matched = true;
@@ -79805,7 +80097,7 @@ function toDate(format, value) {
 function unixEpoch(date) {
   return String(Math.floor(date.getTime() / 1e3));
 }
-function sprigDatetimeIn(clock, timeZone, parts, parseString) {
+function sprigDatetimeIn(clock, timeZone, parts, parseString, validity) {
   const resolve2 = (value) => resolveDate(value, parseString);
   return {
     now: {
@@ -79858,7 +80150,7 @@ function sprigDatetimeIn(clock, timeZone, parts, parseString) {
       arity: { kind: "exact" }
     },
     ago: {
-      fn: (t2) => ago(resolve2(t2), clock),
+      fn: (t2) => ago(resolve2(t2), clock, validity),
       argTypes: ["value"],
       arity: { kind: "exact" }
     },
@@ -82448,13 +82740,11 @@ var HELP = {
     HELP_ARTIFACTS
   )
 };
-var SPINNER = ["\u280B", "\u2819", "\u2839", "\u2838", "\u283C", "\u2834", "\u2826", "\u2827", "\u2807", "\u280F"];
+var LOCAL_WINDOW = `eq .${drawingVar("surface")} "window"`;
 var laneReadout = (lane) => {
   const feed2 = (field2) => `.${laneFeedVar(lane, field2)}`;
-  const spinner = SPINNER.map((glyph) => `${1 / MOVING_FPS} "${glyph}"`).join(
-    " "
-  );
-  return `{{ if ${feed2("subscribers")} }}{{ realtimeFrames ${spinner} }} {{ ${feed2("fps")} }} fps{{ if not ${feed2("shown")} }} \xB7 off screen{{ end }}{{ else }}no subscriber{{ end }}`;
+  const direct = lane === "window" ? `{{ if ${LOCAL_WINDOW} }}{{ rendererSpinner }} local display{{ else }}` : "";
+  return direct + `{{ if ${feed2("subscribers")} }}{{ rendererSpinner }} {{ ${feed2("fps")} }} fps{{ if not ${feed2("shown")} }} \xB7 off screen{{ end }}{{ else }}no subscriber{{ end }}` + (direct ? "{{ end }}" : "");
 };
 var rendererReadout = () => RENDERER_NAMES.map((name) => {
   const { lane } = RENDERERS[name];
@@ -82485,7 +82775,7 @@ var RATE_WIDTH = Math.max(
   POLLED.length,
   AT_MOST.length + String(MOVING_FPS).length + FPS_UNIT.length
 );
-var FRAME_RATE = `{{ if eq .${drawingVar("by")} "${"feed"}" }}{{ printf "%${RATE_WIDTH - FPS_UNIT.length}s" (printf "${AT_MOST}%d" (int .${drawingVar("fps")})) }}${FPS_UNIT}{{ else }}${POLLED.padStart(RATE_WIDTH)}{{ end }}`;
+var FRAME_RATE = `{{ if ${LOCAL_WINDOW} }}${"display".padStart(RATE_WIDTH)}{{ else if eq .${drawingVar("by")} "${"feed"}" }}{{ printf "%${RATE_WIDTH - FPS_UNIT.length}s" (printf "${AT_MOST}%d" (int .${drawingVar("fps")})) }}${FPS_UNIT}{{ else }}${POLLED.padStart(RATE_WIDTH)}{{ end }}`;
 var TRAIL = {
   [RENDERER_SETTING]: rendererReadout()
 };
@@ -82886,7 +83176,7 @@ function settingsArtifacts(doorGlyph) {
     };
   }
   artifacts.variables[TAB_KEY] = disclosureStateVar(TAB_KEY, DISCLOSURE_CLOSED);
-  for (const { member, label: label2 } of TABS) {
+  for (const { member, label: label3 } of TABS) {
     artifacts.actions[tabToggle(member)] = disclosureCycleAction(
       TAB_KEY,
       member
@@ -82899,8 +83189,8 @@ function settingsArtifacts(doorGlyph) {
       ...MENU_CONTROL_STYLE,
       template: `{{ ${disclosureTriggerCall(
         tabSeg(member),
-        display(label2),
-        display(`${DISCLOSURE_GLYPH_OPEN} ${label2}`)
+        display(label3),
+        display(`${DISCLOSURE_GLYPH_OPEN} ${label3}`)
       )} }}`
     };
   }
@@ -83234,8 +83524,8 @@ function configureParts(ctx, node, decls) {
 var LABEL_NS = `${EDIT_NS}label:`;
 function arrangedSegment(name) {
   if (name.startsWith(LABEL_NS)) {
-    const label2 = name.slice(LABEL_NS.length);
-    return label2.slice(label2.indexOf(":") + 1);
+    const label3 = name.slice(LABEL_NS.length);
+    return label3.slice(label3.indexOf(":") + 1);
   }
   return name.startsWith(EDIT_NS) ? void 0 : name;
 }
@@ -83302,7 +83592,7 @@ function fileLabel(file) {
 function insertedUnit(child, insertedBy, spliced2, ctx) {
   const decl = ctx.segments[child.name];
   const id2 = placementId(child);
-  const label2 = {
+  const label3 = {
     kind: "segment",
     // Keyed by the preset too: another preset may hold the same id as an
     // editable placement, whose label reads only the id. An id holds no
@@ -83317,7 +83607,7 @@ function insertedUnit(child, insertedBy, spliced2, ctx) {
     when: `{{ ${namesView(ctx.presetIdent)} }}`
   };
   return [
-    label2,
+    label3,
     {
       ...spliced2,
       when: inNamesView(ctx.presetIdent, "false", child.when ?? "true")
@@ -84266,9 +84556,11 @@ function buildScope(store) {
   return makeProxy(store, names, "");
 }
 var BAR_ROOT = /* @__PURE__ */ Symbol("Candybar template root");
+function isBarRoot(data) {
+  return typeof data === "object" && data !== null && BAR_ROOT in data;
+}
 function pluginContext(data, namespace) {
-  if (typeof data !== "object" || data === null || !(BAR_ROOT in data))
-    return data;
+  if (!isBarRoot(data)) return data;
   const [scope, plugin] = namespace.split(".");
   const plugins2 = Reflect.get(data, scope);
   return typeof plugins2 === "object" && plugins2 !== null && plugin in plugins2 ? { self: Reflect.get(plugins2, plugin) } : {};
@@ -84328,19 +84620,19 @@ function unwrapDocument(name, doc) {
   }
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
 init_globals();
-function applyStyleToFragment(child, style) {
-  return styleOver(asFragment(child), style);
+function applyStyleToFragment(child, style2) {
+  return styleOver(asFragment(child), style2);
 }
-function styleOver(fragment, style) {
-  return fragment.withFormat({ style: layerStyle(fragment.style, style) });
+function styleOver(fragment, style2) {
+  return fragment.withFormat({ style: layerStyle(fragment.style, style2) });
 }
 function asFragment(child) {
   if (!(child instanceof RichText)) {
@@ -84349,10 +84641,10 @@ function asFragment(child) {
   return child;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
-function attrFunc(style) {
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+function attrFunc(style2) {
   return {
-    fn: ((child) => applyStyleToFragment(child, style)),
+    fn: ((child) => applyStyleToFragment(child, style2)),
     argTypes: ["liftable"],
     arity: { kind: "exact" },
     returnType: "T"
@@ -84413,7 +84705,7 @@ function richTextStyleFuncs() {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
 init_globals();
 function asColor(value, func) {
   let color;
@@ -84489,7 +84781,7 @@ function colorFuncs(drawnAt = () => DRAWN_AT_TRUECOLOR) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
 init_globals();
 function colorStops(tail, palette) {
   if (tail.length % 2 !== 0) {
@@ -84532,7 +84824,7 @@ function paletteFuncs(getPalette, place = {}) {
   return { color: colorFunc2, ramp: rampFunc, textOn: textOnFunc };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
 init_globals();
 var ValidityMark = class {
   validity;
@@ -84575,7 +84867,7 @@ function withAnimation(config, frame2, options = {}) {
   const drawn = (what, animation2, at) => {
     const t2 = finiteTime(what, at.time);
     const shown = shownAt(Timeline.run(timeline(), animation2), t2, at);
-    return marked(shown.value, new ValidityMark(validityOf(shown, t2), at));
+    return marked2(shown.value, new ValidityMark(validityOf(shown, t2), at));
   };
   const startedAt = (start, animation2) => Timeline.run(Timeline.play(start), animation2);
   const framesFunc = {
@@ -84626,11 +84918,11 @@ function withAnimation(config, frame2, options = {}) {
   if (taken2.length > 0) {
     throw new RangeError(`withAnimation registers ${taken2.join(", ")}, already in config.funcs`);
   }
-  const validityMarks = (marks) => [...marks].filter((mark2) => mark2 instanceof ValidityMark);
-  const stamped = (fragment, marks) => validityMarks(marks).reduce((stamp, mark2) => styleOver(stamp, stampValidity(mark2.validity)), fragment);
+  const validityMarks = (marks) => [...marks].filter((mark3) => mark3 instanceof ValidityMark);
+  const stamped = (fragment, marks) => validityMarks(marks).reduce((stamp, mark3) => styleOver(stamp, stampValidity(mark3.validity)), fragment);
   const told = (marks) => {
-    for (const mark2 of validityMarks(marks))
-      mark2.frame.onValidity?.(mark2.validity);
+    for (const mark3 of validityMarks(marks))
+      mark3.frame.onValidity?.(mark3.validity);
   };
   const emitted2 = config.emitted ?? ((fragment) => fragment);
   const decided = config.decided ?? (() => {
@@ -84653,7 +84945,7 @@ function withAnimation(config, frame2, options = {}) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.0_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_8e98c3dc251bfd5524ff063865f7de77/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a48f6f4e9ed529ebd67f3696594d5625c1891848a2a4cd254a_f98c6dd9f7a9db98cbb63e5b36d10399/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 function richTextFuncs(drawnAt) {
   return { ...richTextStyleFuncs(), ...colorFuncs(drawnAt) };
 }
@@ -84662,6 +84954,81 @@ var FALLBACK_ERROR_STYLE = new Style({ color: "red", dim: true });
 // src/template-engine/funcs.ts
 init_globals();
 var import_path_browserify8 = __toESM(require_path_browserify(), 1);
+
+// src/config/commit-age.ts
+init_globals();
+var units = [
+  { seconds: 1, suffix: "s" },
+  { seconds: 60, suffix: "m" },
+  { seconds: 3600, suffix: "h" },
+  { seconds: 86400, suffix: "d" },
+  { seconds: 604800, suffix: "w" }
+];
+var ageUnitSeconds = (age) => units.findLast((unit) => unit.seconds <= age)?.seconds ?? 1;
+var formatCommitAge = units.map(({ seconds, suffix }, i) => {
+  const next3 = units[i + 1];
+  const condition = next3 ? (i ? "{{ else if lt . " : "{{ if lt . ") + next3.seconds + " }}" : "{{ else }}";
+  return condition + (i ? "{{ div . " + seconds + " }}" : "{{ . }}") + suffix;
+}).join("") + "{{ end }}";
+var commitSeconds = "{{ if gt .git.committedAt 0 }}{{ elapsedSeconds .git.committedAt }}{{ else }}0{{ end }}";
+var label = (age) => "{{ if .settings.age }}{{ $age := " + age + ' }}{{ if gt $age 0 }} \u25F7 {{ template "formatTimeSince" $age }}{{ end }}{{ end }}';
+var commitAgeLabel = label(".git.timeSinceCommit");
+var compiled = /* @__PURE__ */ new WeakMap();
+function commitAgeHelpers(config) {
+  const seconds = config.variables["git.timeSinceCommit"];
+  if (seconds?.kind !== "template" || seconds.template !== commitSeconds || seconds.type !== "number" || seconds.default !== void 0 || config.helpers.gitAge !== commitAgeLabel || config.helpers.formatTimeSince !== formatCommitAge)
+    return config.helpers;
+  let helpers = compiled.get(config.helpers);
+  if (helpers === void 0) {
+    helpers = {
+      ...config.helpers,
+      gitAge: "{{ if isBarRoot . }}" + label("displayElapsedSeconds .git.committedAt") + "{{ else }}" + commitAgeLabel + "{{ end }}"
+    };
+    compiled.set(config.helpers, helpers);
+  }
+  return helpers;
+}
+
+// src/utils/instant.ts
+init_globals();
+var instantOf = (date) => date.getTime() / 1e3;
+function clippedMilliseconds(at) {
+  const milliseconds = at * 1e3;
+  const rounded = Math.round(milliseconds);
+  const epoch = rounded / 1e3 === at ? rounded : milliseconds;
+  return Math.trunc(epoch);
+}
+var dateOf = (at) => /* @__PURE__ */ new Date(+clippedMilliseconds(at));
+var isDateInstant = (at) => Math.abs(clippedMilliseconds(at)) <= 864e13;
+function dateBoundary(milliseconds) {
+  if (!Number.isFinite(milliseconds)) return milliseconds;
+  const first2 = Math.ceil(milliseconds);
+  let seconds = (first2 <= 0 ? first2 - 1 : first2) / 1e3;
+  const bits = new DataView(new ArrayBuffer(8));
+  const adjacent = (value, direction) => {
+    if (value === 0) return direction * Number.MIN_VALUE;
+    bits.setFloat64(0, value);
+    const ascending = value > 0 === direction > 0;
+    bits.setBigUint64(0, bits.getBigUint64(0) + (ascending ? 1n : -1n));
+    return bits.getFloat64(0);
+  };
+  while (clippedMilliseconds(seconds) < first2) seconds = adjacent(seconds, 1);
+  for (; ; ) {
+    const prior = adjacent(seconds, -1);
+    if (clippedMilliseconds(prior) < first2) return seconds;
+    seconds = prior;
+  }
+}
+var instantAt = (clock) => instantOf(new Date(clock.now()));
+var tickAt = (clock) => clock.monotonic() / 1e3;
+var earliestOf = (ticks) => {
+  let earliest = null;
+  for (const tick of ticks)
+    if (tick !== null && (earliest === null || tick < earliest))
+      earliest = tick;
+  return earliest;
+};
+var readingsAt = (clock) => ({ at: instantAt(clock), tick: tickAt(clock) });
 
 // src/utils/formatters.ts
 init_globals();
@@ -84823,14 +85190,14 @@ function stringFunctions() {
       fn: (affix, value) => {
         if (typeof value !== "string" && !(value instanceof RichText))
           throw new TypeError(`${name} expects a string or RichText`);
-        const label2 = typeof value === "string" ? value : value.plain;
+        const label3 = typeof value === "string" ? value : value.plain;
         const kept3 = Reflect.apply(original.fn, void 0, [
           affix,
-          label2
+          label3
         ]);
         if (typeof value === "string") return kept3;
-        if (kept3.length === label2.length) return value;
-        return name === "trimPrefix" ? value.slice(label2.length - kept3.length) : value.slice(0, kept3.length);
+        if (kept3.length === label3.length) return value;
+        return name === "trimPrefix" ? value.slice(label3.length - kept3.length) : value.slice(0, kept3.length);
       }
     };
   }
@@ -84844,6 +85211,12 @@ var THEMES_LIST = listResolvablePaletteNames();
 var ENDCAPS_LIST = [...ENDCAPS_SHAPES];
 function ccCandybarFuncs() {
   return {
+    isBarRoot: { fn: isBarRoot, argTypes: ["value"], arity: { kind: "exact" } },
+    rendererSpinner: {
+      fn: spinnerText,
+      argTypes: [],
+      arity: { kind: "exact" }
+    },
     // Path operations absent from sprig in this package.
     basename: {
       fn: (s) => import_path_browserify8.default.basename(s),
@@ -84960,16 +85333,53 @@ function etaMinutes(usedPercentage, resetsAtSec, windowMinutes, nowMs) {
   const pctPerMs = usedPercentage / elapsedMs2;
   return Math.max(0, Math.round((100 - usedPercentage) / pctPerMs / 6e4));
 }
+function clockValue(clock, read3) {
+  const frame2 = clock.frame();
+  const { value, untilMs } = read3(clippedMilliseconds(frame2.time));
+  frame2.onValidity?.({
+    validFrom: frame2.time,
+    validUntil: dateBoundary(untilMs)
+  });
+  return value;
+}
 var relativeTimeFuncs = (clock) => ({
   // Epoch-seconds → whole minutes until that instant, clamped at 0 for a past
   // expiry: round(max(0, epoch*1000 − now)/60000). Consumed by the
   // `formatResetCountdown` helper (block/weekly, which adds the minute in
   // progress) and the cacheTimer warmth countdown (numeric `le` thresholds,
   // 0 = cold).
+  displayElapsedSeconds: {
+    fn: (epochSeconds) => clockValue(clock, (nowMs) => {
+      if (epochSeconds <= 0) return { value: 0, untilMs: Infinity };
+      const age = Math.floor(nowMs / 1e3) - epochSeconds;
+      if (age <= 0) return { value: 0, untilMs: (epochSeconds + 1) * 1e3 };
+      const unit = ageUnitSeconds(age);
+      const displayed2 = Math.floor(age / unit) * unit;
+      return {
+        value: displayed2,
+        untilMs: (epochSeconds + displayed2 + unit) * 1e3
+      };
+    }),
+    argTypes: ["int"],
+    arity: { kind: "exact" }
+  },
+  elapsedSeconds: {
+    fn: (epochSeconds) => clockValue(clock, (nowMs) => {
+      const second = Math.floor(nowMs / 1e3);
+      return { value: second - epochSeconds, untilMs: (second + 1) * 1e3 };
+    }),
+    argTypes: ["int"],
+    arity: { kind: "exact" }
+  },
   minutesUntilReset: {
-    fn: (epochSeconds) => Math.round(
-      Math.max(0, epochSeconds * 1e3 - clock.now().getTime()) / 6e4
-    ),
+    fn: (epochSeconds) => clockValue(clock, (nowMs) => {
+      const reset = epochSeconds * 1e3;
+      const value = Math.round(Math.max(0, reset - nowMs) / 6e4);
+      return {
+        value,
+        untilMs: value === 0 ? Infinity : reset - (value - 0.5) * 6e4 + 1
+      };
+    }),
     // [LAW:types-are-the-program] An epoch is integer-valued; `int` rejects a
     // fractional or precision-losing carrier at the gate.
     argTypes: ["int"],
@@ -84978,7 +85388,21 @@ var relativeTimeFuncs = (clock) => ({
   // `etaMinutes <used %> <resets at, epoch s> <window minutes>` — the bundled
   // `block.etaMinutes`/`weekly.etaMinutes` variables.
   etaMinutes: {
-    fn: (used, resetsAt, windowMinutes) => etaMinutes(used, resetsAt, windowMinutes, clock.now().getTime()),
+    fn: (used, resetsAt, windowMinutes) => clockValue(clock, (nowMs) => {
+      const value = etaMinutes(used, resetsAt, windowMinutes, nowMs);
+      if (used <= 0) return { value, untilMs: Infinity };
+      const start = resetsAt * 1e3 - windowMinutes * 6e4;
+      if (value < 0)
+        return { value, untilMs: start + MIN_PROJECTABLE_ELAPSED_MS };
+      if (used >= 100) return { value, untilMs: Infinity };
+      const crossing2 = Math.max(
+        nowMs + 1,
+        Math.ceil(start + (value + 0.5) * 6e4 * used / (100 - used))
+      );
+      const changed = (ms) => etaMinutes(used, resetsAt, windowMinutes, ms) !== value;
+      const untilMs = crossing2 - 1 > nowMs && changed(crossing2 - 1) ? crossing2 - 1 : changed(crossing2) ? crossing2 : crossing2 + 1;
+      return { value, untilMs };
+    }),
     argTypes: ["float", "int", "int"],
     arity: { kind: "exact" }
   }
@@ -85029,6 +85453,32 @@ function formatterFuncs(numbers) {
 
 // src/template-engine/datetime.ts
 init_globals();
+
+// src/template-engine/input-text.ts
+init_globals();
+var formatting = new RegExp(OSC8.source + "|\\x1b\\[[0-9;:]*m", "g");
+var withoutInputFormatting = (source2, separator = "") => source2.replace(formatting, separator);
+function inputText(source2) {
+  if (!source2.includes("\x1B") && !source2.includes("\x9D"))
+    return new RichText(source2);
+  const text7 = new RichTextBuilder();
+  const decoder = new AnsiDecoder();
+  let style2;
+  let start = 0;
+  for (const match of source2.matchAll(formatting)) {
+    text7.append(source2.slice(start, match.index), style2);
+    const sample = decoder.decodeLine(match[0] + "x");
+    style2 = sample.spans[0]?.style ?? sample.style;
+    start = match.index + match[0].length;
+  }
+  text7.append(source2.slice(start), style2);
+  const [span] = text7.spans;
+  if (text7.spans.length === 1 && span?.start === 0 && span.end === text7.plain.length)
+    return new RichText(text7.plain, { style: span.style });
+  return text7.finish();
+}
+
+// src/template-engine/datetime.ts
 var DATE_CLOCK_FUNCTIONS = ["now", "ago"];
 var ISO = /^((?!-000000)[+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2}))?)?(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:?\d{2})?)?$/i;
 var ZONES = {
@@ -85178,6 +85628,105 @@ function apply4(spec, name, ...args) {
     throw new Error(`Sprig date function unavailable: ${name}`);
   return Reflect.apply(func.fn, void 0, args);
 }
+var SECOND2 = 1e3;
+var MINUTE2 = 60 * SECOND2;
+var HOUR2 = 60 * MINUTE2;
+var DAY2 = 24 * HOUR2;
+var MONTH2 = 31 * DAY2;
+var YEAR2 = 366 * DAY2;
+function tokenUnit(token) {
+  if (token.startsWith(".")) return 1;
+  switch (token) {
+    case "5":
+    case "05":
+      return SECOND2;
+    case "4":
+    case "04":
+      return MINUTE2;
+    case "3":
+    case "03":
+    case "15":
+      return HOUR2;
+    case "PM":
+    case "pm":
+      return 12 * HOUR2;
+    case "2":
+    case "02":
+    case "_2":
+    case "Mon":
+    case "Monday":
+      return DAY2;
+    case "1":
+    case "01":
+    case "Jan":
+    case "January":
+      return MONTH2;
+    case "06":
+    case "2006":
+      return YEAR2;
+    case "MST":
+    case "Z07":
+    case "-07":
+    case "Z0700":
+    case "-0700":
+    case "Z07:00":
+    case "-07:00":
+      return Infinity;
+    default:
+      return 1;
+  }
+}
+function nextCivil(at, fields4, unit) {
+  const offset = fields4.offsetSeconds * SECOND2;
+  const local = at + offset;
+  if (unit < MONTH2) return (Math.floor(local / unit) + 1) * unit - offset;
+  const date = /* @__PURE__ */ new Date(0);
+  const next3 = (unit === MONTH2 ? date.setUTCFullYear(fields4.year, fields4.month, 1) : date.setUTCFullYear(fields4.year + 1, 0, 1)) - offset;
+  return Number.isFinite(next3) ? next3 : Infinity;
+}
+function clockText(layout, timeZone, clock) {
+  const calendar = calendarIn(timeZone);
+  const frame2 = clock.frame();
+  const start = clock.civilDate().getTime();
+  let at = start;
+  let fields4 = calendar.partsAt(/* @__PURE__ */ new Date(+at));
+  let unit = Infinity;
+  let zoning = false;
+  let usesZoneName = false;
+  const tokens = withoutInputFormatting(layout, "\0");
+  const projected = (parts) => inputText(formatGoLayout(layout, parts)).plain;
+  const measured4 = formatGoLayout(tokens, fields4, (token) => {
+    const step4 = tokenUnit(token);
+    unit = Math.min(unit, step4);
+    zoning ||= step4 === Infinity;
+    usesZoneName ||= token === "MST";
+  });
+  const text7 = tokens === layout ? inputText(measured4).plain : projected(fields4);
+  const differs = (boundary) => projected(calendar.partsAt(/* @__PURE__ */ new Date(+boundary))) !== text7;
+  let until2 = Infinity;
+  if (unit === Infinity) {
+    if (zoning) until2 = calendar.nextTransition(at, differs);
+  } else {
+    for (let probe2 = 0; probe2 < 2; probe2++) {
+      until2 = Math.min(
+        nextCivil(at, fields4, unit),
+        calendar.nextTransition(at, usesZoneName ? () => true : void 0)
+      );
+      if (until2 > 864e13) {
+        until2 = Infinity;
+        break;
+      }
+      if (probe2 === 1 || differs(until2)) break;
+      at = until2;
+      fields4 = calendar.partsAt(/* @__PURE__ */ new Date(+at));
+    }
+  }
+  frame2.onValidity?.({
+    validFrom: frame2.time,
+    validUntil: dateBoundary(until2)
+  });
+  return text7;
+}
 function dateFunctions(timeZone, clock) {
   const calendar = calendarIn(timeZone);
   let previous2;
@@ -85195,10 +85744,14 @@ function dateFunctions(timeZone, clock) {
     return previous2.calendar;
   };
   const sprig = sprigDatetimeIn(
-    clock,
+    () => clock.civilDate(),
     () => timeZone,
     (date, zone) => forZone(zone).partsAt(date),
-    (text7) => dateInput(text7, calendar)
+    (text7) => dateInput(text7, calendar),
+    (from, until2) => clock.frame().onValidity?.({
+      validFrom: dateBoundary(from),
+      validUntil: dateBoundary(until2)
+    })
   );
   const describe3 = (date) => {
     const zone = calendar.nameAt(date, "long");
@@ -85233,50 +85786,44 @@ function dateFunctions(timeZone, clock) {
       "toDate",
       (layout, value) => display(apply4(sprig, "toDate", layout, value))
     ),
-    [now3]: bind3(now3, () => display(clock()))
+    [now3]: bind3(now3, () => display(clock.now()))
   };
 }
 
-// src/utils/instant.ts
-init_globals();
-var instantOf = (date) => date.getTime() / 1e3;
-var dateOf = (at) => new Date(at * 1e3);
-var instantAt = (clock) => instantOf(new Date(clock.now()));
-var tickAt = (clock) => clock.monotonic() / 1e3;
-var earliestOf = (ticks) => {
-  let earliest = null;
-  for (const tick of ticks)
-    if (tick !== null && (earliest === null || tick < earliest))
-      earliest = tick;
-  return earliest;
-};
-var readingsAt = (clock) => ({ at: instantAt(clock), tick: tickAt(clock) });
-
-// src/template-engine/input-text.ts
-init_globals();
-var formatting = new RegExp(OSC8.source + "|\\x1b\\[[0-9;:]*m", "g");
-function inputText(source2) {
-  if (!source2.includes("\x1B") && !source2.includes("\x9D"))
-    return new RichText(source2);
-  const text7 = new RichTextBuilder();
-  const decoder = new AnsiDecoder();
-  let style;
-  let start = 0;
-  for (const match of source2.matchAll(formatting)) {
-    text7.append(source2.slice(start, match.index), style);
-    const sample = decoder.decodeLine(match[0] + "x");
-    style = sample.spans[0]?.style ?? sample.style;
-    start = match.index + match[0].length;
-  }
-  text7.append(source2.slice(start), style);
-  const [span] = text7.spans;
-  if (text7.spans.length === 1 && span?.start === 0 && span.end === text7.plain.length)
-    return new RichText(text7.plain, { style: span.style });
-  return text7.finish();
-}
-
 // src/template-engine/engine.ts
+var forever = () => ({
+  validFrom: -Infinity,
+  validUntil: Infinity
+});
 var drawing = null;
+var collecting;
+var tracking = () => getGlobalState().trackingDerivation;
+function timedAnswer(evaluate) {
+  const previous2 = collecting;
+  const reads = forever();
+  collecting = { reads, derivation: tracking() };
+  try {
+    return { value: evaluate(), reads };
+  } finally {
+    collecting = previous2;
+  }
+}
+function hear(into, mark3) {
+  into.validFrom = Math.max(into.validFrom, mark3.validFrom);
+  into.validUntil = Math.min(into.validUntil, mark3.validUntil);
+}
+function hearClockReads(reads) {
+  const into = collecting?.reads ?? drawing?.reads;
+  if (!into) return;
+  hear(into, reads);
+  if (reads.instant !== void 0) into.instant = reads.instant;
+  if (reads.requiresDate) into.requiresDate = true;
+  if (reads.timeline) into.timeline = reads.timeline;
+}
+function validClockReads(reads, at, timeline) {
+  const old = reads.timeline;
+  return (reads.instant === void 0 || reads.instant === at) && (!reads.requiresDate || isDateInstant(at)) && at >= reads.validFrom && at < reads.validUntil && (!old || timeline.playing === old.playing && timeline.time === old.time && timeline.rate === old.rate && (!old.playing || timeline.playing && timeline.origin === old.origin));
+}
 function bindClock(at, timeline) {
   if (drawing !== null) {
     throw new Error("a draw is already in progress: draws do not nest");
@@ -85286,22 +85833,41 @@ function bindClock(at, timeline) {
     timeline,
     frame: {
       time: at,
-      onValidity: ({ validUntil }) => {
-        bound.soonest = Math.min(bound.soonest, validUntil);
+      onValidity: (interval) => {
+        hear(collecting?.reads ?? bound.reads, interval);
       }
     },
-    soonest: Infinity
+    reads: forever()
   };
   drawing = bound;
   return {
-    heard: () => bound.soonest,
+    heard: () => bound.reads.instant ?? bound.reads.validUntil,
+    validAt: (next3) => validClockReads(bound.reads, next3, timeline),
     [disposeSymbol]: () => {
       drawing = null;
     }
   };
 }
+var drawInputReader;
+function withDrawInputs(read3) {
+  const previous2 = drawInputReader;
+  drawInputReader = tracking();
+  try {
+    return read3();
+  } finally {
+    drawInputReader = previous2;
+  }
+}
+function requireDrawInput(path36) {
+  const derivation = tracking();
+  if (derivation && derivation !== collecting?.derivation && derivation !== drawInputReader)
+    throw new Error(
+      `draw input ${path36} was read by a value that keeps its answer; a source cache key must read stored inputs`
+    );
+}
 function drawInProgress(read3) {
-  if (isComputingDerivation()) {
+  const derivation = tracking();
+  if (derivation && derivation !== collecting?.derivation) {
     throw new Error(
       `the clock was read by a value that keeps its answer (${read3}): a template reaching a time variable or a clock function by a name it does not spell (index, get) is not known to read the instant \u2014 name it: {{ .clock }}`
     );
@@ -85312,10 +85878,29 @@ function drawInProgress(read3) {
   return drawing;
 }
 var CLOCK = {
-  now: () => dateOf(drawInProgress("now").at),
+  civilDate: () => {
+    const bound = drawInProgress("civil date");
+    const reads = collecting?.reads ?? bound.reads;
+    const date = dateOf(bound.at);
+    if (Number.isNaN(date.getTime())) reads.instant = bound.at;
+    else reads.requiresDate = true;
+    return date;
+  },
+  now: () => {
+    const bound = drawInProgress("now");
+    (collecting?.reads ?? bound.reads).instant = bound.at;
+    return dateOf(bound.at);
+  },
   frame: () => drawInProgress("frame").frame,
-  timeline: () => drawInProgress("timeline").timeline
+  timeline: () => {
+    const bound = drawInProgress("timeline");
+    (collecting?.reads ?? bound.reads).timeline = bound.timeline;
+    return bound.timeline;
+  }
 };
+function drawTimeVariable(layout, region) {
+  return clockText(layout, region.timeZone, CLOCK);
+}
 var textConfig = {
   // [LAW:one-source-of-truth] Capture composes the same styled ranges that
   // layout receives. String formatting and emptiness use their visible label.
@@ -85382,7 +85967,7 @@ function createCcCandybarEngine(opts) {
       // It makes a multi-input formatter's domain exactly {named scalars},
       // decoupled from any payload's nesting — no per-payload helper variant.
       ...sprigDicts(),
-      ...dateFunctions(region.timeZone, CLOCK.now),
+      ...dateFunctions(region.timeZone, CLOCK),
       ...authoredLinks(richTextFuncs(depth)),
       ...Object.fromEntries(
         Object.entries(DEPTH_BINDINGS).map(([name, bind3]) => [
@@ -85919,11 +86504,11 @@ function standIn3(name, cause, placements) {
     settings
   };
 }
-function settingFor(label2, values2) {
+function settingFor(label3, values2) {
   const [first2] = values2;
   const numbers = values2.filter((v) => typeof v === "number");
-  return typeof first2 === "boolean" ? { label: label2, domain: "bool", default: first2 } : typeof first2 === "number" ? {
-    label: label2,
+  return typeof first2 === "boolean" ? { label: label3, domain: "bool", default: first2 } : typeof first2 === "number" ? {
+    label: label3,
     domain: {
       min: Math.min(...numbers),
       max: Math.max(...numbers),
@@ -85931,7 +86516,7 @@ function settingFor(label2, values2) {
     },
     default: first2
   } : {
-    label: label2,
+    label: label3,
     domain: [...new Set(values2.map(String))],
     default: first2
   };
@@ -87437,12 +88022,12 @@ function loadConfigSource(path36, source2, dflt, ctx, allowedPalettes) {
     config: standing2.config
   };
 }
-function layPlugins(files, ctx, base, label2, allowedPalettes) {
+function layPlugins(files, ctx, base, label3, allowedPalettes) {
   return applyPlugins(
     files,
     ctx,
     base,
-    (c, plugin, replaces) => checkPlugin(c, plugin, replaces, label2, allowedPalettes)
+    (c, plugin, replaces) => checkPlugin(c, plugin, replaces, label3, allowedPalettes)
   );
 }
 function installedLayer(files, ctx, dflt, allowedPalettes) {
@@ -88181,7 +88766,7 @@ var RAW_DEFAULT_DSL_CONFIG = {
     "git.timeSinceCommit": {
       kind: "template",
       type: "number",
-      template: "{{ if gt .git.committedAt 0 }}{{ sub (int (unixEpoch now)) .git.committedAt }}{{ else }}0{{ end }}"
+      template: commitSeconds
     },
     // The palette role each git fact is painted in — data a user overrides one
     // fact at a time (`"git.color.behind": { kind: "literal", value: "error" }`).
@@ -89244,7 +89829,7 @@ var RAW_DEFAULT_DSL_CONFIG = {
     gitAheadBehind: '{{ if .settings.aheadBehind }}{{ $ahead := and (gt .git.ahead 0) (include "gitPaint" (dict "color" .git.color.ahead "text" (printf "+%v" .git.ahead))) }}{{ $behind := and (gt .git.behind 0) (include "gitPaint" (dict "color" .git.color.behind "text" (printf "-%v" .git.behind))) }}{{ with $ahead }} {{ . }}{{ end }}{{ with $behind }}{{ if $ahead }}/{{ else }} {{ end }}{{ . }}{{ end }}{{ end }}',
     gitUpstream: '{{ if and .settings.upstream (ne .git.upstream "") }} [{{ .git.upstream }}{{ template "gitAheadBehind" . }}]{{ end }}',
     gitStash: '{{ if and .settings.stash (gt .git.stash 0) }} {{ template "gitPaint" (dict "color" .git.color.stash "text" (printf "(%v stashed)" .git.stash)) }}{{ end }}',
-    gitAge: '{{ $age := .git.timeSinceCommit }}{{ if and .settings.age (gt $age 0) }} \u25F7 {{ template "formatTimeSince" $age }}{{ end }}',
+    gitAge: commitAgeLabel,
     // Cost: under a cent reads "<$0.01"; otherwise "$" + two decimals. (Null is
     // unrepresentable through the var-system — type:number with a numeric default
     // owns "missing" upstream — so no null branch is needed here.)
@@ -89297,7 +89882,7 @@ var RAW_DEFAULT_DSL_CONFIG = {
     // Compact "since" stamp: <1m → "Ns"; then floored m/h/d/w. `div` truncates
     // exactly like Math.floor here (seconds ≥ 0). Used by the git segment's
     // time-since-commit affordance — verbatim seconds under a minute.
-    formatTimeSince: "{{ if lt . 60 }}{{ . }}s{{ else if lt . 3600 }}{{ div . 60 }}m{{ else if lt . 86400 }}{{ div . 3600 }}h{{ else if lt . 604800 }}{{ div . 86400 }}d{{ else }}{{ div . 604800 }}w{{ end }}",
+    formatTimeSince: formatCommitAge,
     // Elapsed duration: <1m toFixed(0)+s; <1h (/60).toFixed(0)+m; <1d
     // (/3600).toFixed(1)+h; else (/86400).toFixed(1)+d. printf rounds (not
     // truncates), reproducing toFixed.
@@ -89368,7 +89953,7 @@ function underThemeDefault(globals, fragment) {
 // src/config/effective-globals.ts
 function declaredLane(effective) {
   const { lane } = RENDERERS[effective.renderer];
-  return lane === "window" ? { lane, windowPlacement: effective.windowPlacement } : { lane };
+  return lane === "window" ? { lane, engine: "webkit", windowPlacement: "inset" } : effective[`${effective.renderer}Engine`] === "webkit" ? { lane, engine: "webkit" } : { lane };
 }
 function editGlobalsOf(config, sessionPick) {
   return sessionPick(EDIT_MODE_KEY) === EDIT_MODE_ARRANGE ? config.editGlobals : {};
@@ -89410,7 +89995,7 @@ function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
   const valued = VALUED_FIELDS.map(
     (field2) => [field2, resolveValued(field2, staged, sessionPick, globals)]
   );
-  const style = resolveSelection(
+  const style2 = resolveSelection(
     staged.style,
     sessionPick(settingNameOf("style")),
     globals.style,
@@ -89429,7 +90014,7 @@ function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
     preset: preset.value,
     presetCustomized: presetCustomized(preset.value),
     theme: theme24.value,
-    style: style.value,
+    style: style2.value,
     effect: effect.value,
     decidedBy: {
       ...Object.fromEntries(
@@ -89439,7 +90024,7 @@ function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
       ),
       [settingNameOf("preset")]: preset.decidedBy,
       [settingNameOf("palette")]: theme24.decidedBy,
-      [settingNameOf("style")]: style.decidedBy,
+      [settingNameOf("style")]: style2.decidedBy,
       [settingNameOf("effect")]: effect.decidedBy
     },
     // [LAW:one-source-of-truth] The separator has no SessionState half, so its chain is `staged ??
@@ -89933,6 +90518,12 @@ var PresentedFrames = class {
   }
   evicted;
   maxSessions;
+  // Logical draw order is independent of host effect IDs. A local WebKit
+  // commit interleaves with late terminal receipts without consuming a wire ID.
+  order = 0;
+  nextOrder() {
+    return ++this.order;
+  }
   sessions = /* @__PURE__ */ new Map();
   configs = /* @__PURE__ */ new WeakMap();
   menuIdle = new MenuIdle({
@@ -90195,8 +90786,8 @@ function heldCell({ text: text7, placement, lead, trail }) {
 }
 function unlinked(text7) {
   const copy2 = text7.blankCopy(text7.plain).withFormat({ style: resolvedStyle(text7.style).clearMetaAndLinks() }).toBuilder();
-  for (const { start, end, style } of text7.spans)
-    copy2.stylize(resolvedStyle(style).clearMetaAndLinks(), start, end);
+  for (const { start, end, style: style2 } of text7.spans)
+    copy2.stylize(resolvedStyle(style2).clearMetaAndLinks(), start, end);
   return copy2.finish();
 }
 function stripItem(cell3) {
@@ -91294,18 +91885,14 @@ var SourceRegistry = class _SourceRegistry {
       opts.varDefault
     );
   }
-  // time: the instant of the draw in progress in a Go reference-time layout —
-  // a template over `now` (`{{ date <layout> now }}`), and so a projection.
-  // [LAW:one-type-per-behavior] The engine's own `date` formats it: one Go
-  // layout implementation, the one a template calling `date` gets.
+  // A time variable contributes the interval its Go layout shows to the
+  // calling part. It stays a projection so each caller hears that interval.
   declareTime(name, opts) {
-    const parsedTpl = this.engine.parse("{{ date .layout now }}");
-    const scope = { layout: opts.format };
     this.declareDerived(
       name,
       "string",
       "projection",
-      () => parsedTpl.evaluate(scope).map((f) => f.plain).join(""),
+      () => drawTimeVariable(opts.format, this.region),
       opts.varDefault
     );
   }
@@ -91802,7 +92389,7 @@ function compileActions(parse3, actions, stateKeyToVar, perConfigDomains, settin
     ...entries2.filter(([, a]) => !("do" in a)),
     ...entries2.filter(([, a]) => "do" in a)
   ]) {
-    const compiled = compileAction(
+    const compiled2 = compileAction(
       parse3,
       name,
       action2,
@@ -91812,12 +92399,12 @@ function compileActions(parse3, actions, stateKeyToVar, perConfigDomains, settin
       out
     );
     out.set(name, {
-      ...compiled,
+      ...compiled2,
       on: action2.on ?? {},
       bindsTemplateValue: bindsTemplateValue(actions, action2),
       unavailable: [
         ...action2.unavailable === void 0 ? [] : [action2.unavailable],
-        ...VERB_NEEDS[compiled.kind]
+        ...VERB_NEEDS[compiled2.kind]
       ]
     });
   }
@@ -91851,7 +92438,7 @@ var VERB_NEEDS = {
   "toggle-member": [],
   undo: []
 };
-function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, settings, compiled) {
+function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, settings, compiled2) {
   if ("set" in action2) {
     const stateVar = stateKeyToVar.get(action2.set) ?? action2.set;
     if ("to" in action2) {
@@ -92031,7 +92618,7 @@ function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, s
   if ("themeDefault" in action2)
     return { kind: "theme-default-save", layer: action2.layer };
   const [head2, ...rest3] = action2.do.map((member) => {
-    const c = compiled.get(member);
+    const c = compiled2.get(member);
     if (c === void 0) {
       throw new Error(
         `action "${name}" fires "${member}", which is not declared in this config`
@@ -92107,8 +92694,8 @@ function evalTemplate(tpl, scope) {
   return tpl.evaluate(scope).map((f) => f.plain).join("");
 }
 function markStyle(bold, link) {
-  const mark2 = new Style({ bold });
-  return link === void 0 ? mark2 : styleWithLink(mark2, link);
+  const mark3 = new Style({ bold });
+  return link === void 0 ? mark3 : styleWithLink(mark3, link);
 }
 function linkFragment(text7, link, active2, base) {
   const rt = new RichText(text7, {
@@ -92755,15 +93342,15 @@ function swatch(palette) {
 }
 
 // src/render/option-paint.ts
-var cell2 = (text7, style) => {
-  const drawn = typeof text7 === "string" ? new RichText(text7, { style }) : text7;
+var cell2 = (text7, style2) => {
+  const drawn = typeof text7 === "string" ? new RichText(text7, { style: style2 }) : text7;
   return drawn.withFormat({ overflow: "ignore", end: "" });
 };
 var currentMark = (current) => new Style({ bold: current });
 function optionPaint(active2, distribution, render4, paletteOf, drawnAt, ground) {
   if (paletteOf === void 0) {
-    return (position, _option, label2, current) => cell2(
-      label2,
+    return (position, _option, label3, current) => cell2(
+      label3,
       Style.combine([
         bandItemStyle(active2, { ...position, distribution }, drawnAt),
         currentMark(current)
@@ -92771,21 +93358,21 @@ function optionPaint(active2, distribution, render4, paletteOf, drawnAt, ground)
     );
   }
   const text7 = stateCell(active2.palette, ground, drawnAt);
-  return (_position, option, label2, current) => named2(
-    label2,
+  return (_position, option, label3, current) => named2(
+    label3,
     Style.combine([text7, currentMark(current)]),
     paletteOf(option, render4)
   );
 }
-var named2 = (label2, text7, palette) => cell2(
+var named2 = (label3, text7, palette) => cell2(
   RichText.fromFragments([
-    cell2(label2, text7),
+    cell2(label3, text7),
     cell2(" ", text7),
     swatch(palette)
   ])
 );
-function labelPaint(render4, paletteOf, option, label2) {
-  return paletteOf === void 0 ? cell2(label2) : named2(label2, void 0, paletteOf(option, render4));
+function labelPaint(render4, paletteOf, option, label3) {
+  return paletteOf === void 0 ? cell2(label3) : named2(label3, void 0, paletteOf(option, render4));
 }
 function swatchPaint(active2, render4, paletteOf, drawnAt, ground) {
   const text7 = stateCell(active2.palette, ground, drawnAt);
@@ -92972,12 +93559,12 @@ function renderPicker(applyName, apply5, page2, close, paged, runtime, itemPaint
   const { store } = binding;
   const sessionId2 = clickSession(runtime, "picker");
   const current = "stateVar" in apply5 ? readVar(store, apply5.stateVar) : void 0;
-  const optionFace = (i, label2) => {
+  const optionFace = (i, label3) => {
     const option = apply5.options[i];
     return itemPaint(
       { index: i, count: apply5.options.length },
       option,
-      label2,
+      label3,
       option === current
     );
   };
@@ -93119,16 +93706,16 @@ function pickerFuncs(runtime, activeSegment) {
             `memberChecks "${name}": invalid selection "${worn}"`
           );
         const members = domain2.membersOf(selection2);
-        const label2 = (value, mark2) => `${mark2} ${value}`;
+        const label3 = (value, mark3) => `${mark3} ${value}`;
         const box = (checked) => checked ? "\u2611" : "\u2610";
         return {
-          empty: label2(domain2.empty, box(held === domain2.empty)),
-          follow: domain2.inherit && label2(domain2.inherit.value, box(following)),
+          empty: label3(domain2.empty, box(held === domain2.empty)),
+          follow: domain2.inherit && label3(domain2.inherit.value, box(following)),
           members: domain2.members.map((name2) => {
             const place = members.indexOf(name2);
             return {
               name: name2,
-              label: label2(
+              label: label3(
                 name2,
                 place < 0 ? box(false) : `${box(true)} ${place + 1}`
               )
@@ -93207,7 +93794,7 @@ function pickerFuncs(runtime, activeSegment) {
 init_globals();
 var CAROUSEL_PREV = "\u25C0";
 var CAROUSEL_NEXT = "\u25B6";
-function renderCarousel(applyName, apply5, openName, label2, runtime) {
+function renderCarousel(applyName, apply5, openName, label3, runtime) {
   if (!("stateVar" in apply5)) {
     throw new Error(
       `carousel references action "${applyName}", which inserts a segment and holds no current value to centre on \u2014 a carousel needs a { set, from } or { persist, from } action`
@@ -93254,7 +93841,7 @@ function renderCarousel(applyName, apply5, openName, label2, runtime) {
         renderLook(runtime, "{{ carousel }}"),
         apply5.paletteOf,
         shown,
-        label2
+        label3
       ),
       linkWhereOffered(
         realize(
@@ -93273,8 +93860,8 @@ function renderCarousel(applyName, apply5, openName, label2, runtime) {
 function carouselFuncs(runtime) {
   return {
     carousel: {
-      fn: (applyName, openName, label2) => {
-        if (label2.trim() === "") {
+      fn: (applyName, openName, label3) => {
+        if (label3.trim() === "") {
           throw new Error(`carousel "${applyName}": label is empty`);
         }
         const open2 = runtime.compiled.get(openName);
@@ -93292,7 +93879,7 @@ function carouselFuncs(runtime) {
           applyName,
           requireOptionKind(runtime, applyName, "carousel"),
           openName,
-          label2,
+          label3,
           runtime
         );
       },
@@ -93522,9 +94109,9 @@ function themePreviewFuncs(runtime, activeSegment) {
 init_globals();
 var blockLabel = (name) => name.slice(name.lastIndexOf(".") + 1);
 var clippedLabel = (name, most) => {
-  let label2 = new RichText(blockLabel(name));
-  label2 = label2.truncate(most, { marker: "\u2026" });
-  return label2.plain;
+  let label3 = new RichText(blockLabel(name));
+  label3 = label3.truncate(most, { marker: "\u2026" });
+  return label3.plain;
 };
 function labelBudget(rows, available) {
   const widths = rows.map(
@@ -94123,8 +94710,8 @@ function drawSegment(node, ctx) {
       ...line,
       place: BODY_PLACE[opens.placement](line)
     }));
-    const leadCell = (text7, style, padding) => applySegmentLayout(fragmentsToCells([text7], style), {
-      ...layoutOf(style),
+    const leadCell = (text7, style2, padding) => applySegmentLayout(fragmentsToCells([text7], style2), {
+      ...layoutOf(style2),
       width: "auto",
       padding
     });
@@ -94216,11 +94803,11 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
   const last2 = ctx.lastDrawn(node.placement.id);
   if (last2?.kind === "hidden") return null;
   const styles = ctx.decorations(node, palette);
-  const style = bodyOpen ? styles.trigger : styles.closed;
-  const lead = fragmentsToCells(errorAffix(node.lead, node, scope, ctx), style);
+  const style2 = bodyOpen ? styles.trigger : styles.closed;
+  const lead = fragmentsToCells(errorAffix(node.lead, node, scope, ctx), style2);
   const trail = fragmentsToCells(
     errorAffix(node.trail, node, scope, ctx),
-    style
+    style2
   );
   const rows = last2 === void 0 || last2.drawing.own.length === 0 ? [[void 0]] : last2.drawing.own.map((line) => line.cells);
   return {
@@ -94231,9 +94818,9 @@ function waitingRows(node, scope, ctx, read3, palette, bodyOpen, layoutOf) {
         const widths = previous2 && ctx.wrappedWidths(previous2);
         const width = widths ? "auto" : previous2 ? ctx.fittedText(previous2).cellLength : "auto";
         const laid = applySegmentLayout(
-          fragmentsToCells([new RichText(first2 ? LOADING_GLYPH : " ")], style),
+          fragmentsToCells([new RichText(first2 ? LOADING_GLYPH : " ")], style2),
           {
-            ...layoutOf(style),
+            ...layoutOf(style2),
             width,
             justify: "left",
             truncate: "right",
@@ -94382,7 +94969,7 @@ var ViewParts = class {
       },
       ruled: (slot) => slotSelections(this.selections())[slot].kind !== "decided"
     };
-    this.layout = this.derive("layout", source2.layoutReadsInstant, () => {
+    this.layout = this.drawPart("layout", source2.layoutReadsInstant, () => {
       const root = source2.roots.get(drawn.preset);
       const palette = look.get().palette;
       return layoutRows(root, (node) => this.shown(node)).map(
@@ -94398,8 +94985,13 @@ var ViewParts = class {
         })
       );
     });
+    const session = store.derive(
+      "view session",
+      "computed",
+      () => this.view.get().session
+    );
     registry2.bindInputs({
-      session: () => this.view.get().session,
+      session: () => session.read(),
       read: (path36) => this.inputAt(path36),
       run: (digest2) => this.view.get().run(digest2),
       env: (name) => this.view.get().env(name),
@@ -94466,10 +95058,21 @@ var ViewParts = class {
   }
   // The draw's facts, before it reads a part, and the payload fields its own
   // instant answers.
-  draw(facts, projected) {
-    this.draws++;
+  drawInputs = /* @__PURE__ */ new Map();
+  timedParts = /* @__PURE__ */ new Map();
+  draw(facts, projected, at, timeline) {
     this.projected = projected;
-    runInAction(() => Object.assign(this.facts, facts));
+    runInAction(() => {
+      Object.assign(this.facts, facts);
+      for (const [path36, input] of this.drawInputs)
+        input.set(resolvePath(projected, path36));
+      for (const [expire, reads] of this.timedParts) {
+        if (!validClockReads(reads, at, timeline)) {
+          this.timedParts.delete(expire);
+          expire();
+        }
+      }
+    });
   }
   // [LAW:dataflow-not-control-flow] The value at a payload path, by who
   // answers it: a selection's `.effective` its slot, a field of the instant
@@ -94477,8 +95080,18 @@ var ViewParts = class {
   inputAt(path36) {
     const slot = slotAt(path36);
     if (slot !== void 0) return found2(this.slotName(slot));
-    if (drawProjectionAt(path36) !== void 0)
-      return resolvePath(this.projected, path36);
+    if (drawProjectionAt(path36) !== void 0) {
+      requireDrawInput(path36);
+      let input = this.drawInputs.get(path36);
+      if (!input) {
+        input = observable.box(resolvePath(this.projected, path36), {
+          deep: false,
+          equals: compareStructural
+        });
+        this.drawInputs.set(path36, input);
+      }
+      return input.get();
+    }
     if (path36 === "term.cols") {
       const width = this.terminalWidth.get();
       if (width !== null) return found2(width);
@@ -94512,16 +95125,21 @@ var ViewParts = class {
       warning: null,
       waited: null
     };
-    const settledBy = /* @__PURE__ */ new Map();
+    const settledBy = observable.map(
+      void 0,
+      { deep: false }
+    );
     const worn = (rule) => settledBy.get(rule) ?? unsettled;
     const draw3 = (rule) => {
+      const previous2 = untracked(() => worn(rule));
       const settled = settleRule(
         domain2,
         rule.where,
         this.rule(rule.template),
-        worn(rule)
+        previous2
       );
-      settledBy.set(rule, settled);
+      if (sameSettled(previous2, settled)) return previous2;
+      runInAction(() => settledBy.set(rule, settled));
       return settled;
     };
     const settle3 = () => {
@@ -94546,10 +95164,10 @@ var ViewParts = class {
   // per-draw rule last settled on.
   slotName(slot) {
     const state = this.slot(slot);
-    return state.kind === "per-draw" ? this.slots[slot].worn(state.rule).decided.name : state.settled.decided.name;
+    if (state.kind !== "per-draw") return state.settled.decided.name;
+    requireDrawInput(slot + ".effective");
+    return this.slots[slot].worn(state.rule).decided.name;
   }
-  // Which draw is in progress: a part that reads the instant answers once in it.
-  draws = 0;
   // The look the draw resolved, before its walk.
   publishLook(look) {
     runInAction(() => this.look.set(look));
@@ -94560,7 +95178,7 @@ var ViewParts = class {
     if (when2 === void 0) return gateOf2(when2, this.scope);
     let part = this.gates.get(node);
     if (part === void 0) {
-      part = this.derive(
+      part = this.drawPart(
         "when",
         this.readsInstant(when2),
         () => outsideSegments(
@@ -94619,29 +95237,39 @@ var ViewParts = class {
       (template) => template !== void 0 && this.source.instant.has(template)
     );
   }
-  // [LAW:single-enforcer] Every part derives here: kept by the store, or
-  // derived at every read when it reads the instant, and counted.
-  // A part that reads the instant is derived once per draw however often the
-  // draw reads it — a body reads its colours, its lead and trail read both —
-  // since one draw is one instant over one store.
+  // [LAW:single-enforcer] MobX tracks every part’s data. A part that can
+  // read the clock also tracks the time and timeline its executed branch
+  // used. Cached children contribute those observations to their caller.
+  drawPart(name, readsInstant, deriver) {
+    return this.derive(name, readsInstant, () => withDrawInputs(deriver));
+  }
+  // A globals rule also serves source keys outside a draw. Only a declared
+  // per-draw rule may observe draw inputs, through its tracked clock reader.
   derive(name, readsInstant, deriver) {
     const counted3 = () => {
       this.evaluated++;
       return deriver();
     };
-    return this.store.derive(
-      `part ${name}`,
-      readsInstant ? "projection" : "computed",
-      readsInstant ? this.oncePerDraw(counted3) : counted3
-    );
-  }
-  oncePerDraw(deriver) {
-    let memo = null;
-    return () => {
-      if (memo?.draw !== this.draws) {
-        memo = { draw: this.draws, answer: answerOf3(deriver) };
+    if (!readsInstant)
+      return this.store.derive(`part ${name}`, "computed", counted3);
+    const version = observable.box(0);
+    let generation = 0;
+    const expire = () => version.set(++generation);
+    const part = this.store.derive(`part ${name}`, "computed", () => {
+      version.get();
+      const answer2 = timedAnswer(() => answerOf3(counted3));
+      const { reads } = answer2;
+      if (reads.instant !== void 0 || reads.requiresDate || reads.timeline || reads.validFrom > -Infinity || reads.validUntil < Infinity)
+        this.timedParts.set(expire, reads);
+      else this.timedParts.delete(expire);
+      return answer2;
+    });
+    return {
+      read() {
+        const { value, reads } = part.read();
+        hearClockReads(reads);
+        return unwrap2(value);
       }
-      return unwrap2(memo.answer);
     };
   }
   // [LAW:one-source-of-truth] The walk's visibility less edit chrome, which
@@ -94709,13 +95337,13 @@ function settleRule(domain2, where, outcome, worn) {
   }
 }
 function compiledRule(source2, slot, rule) {
-  const compiled = source2.globalExpressions.get(slot)?.get(rule);
-  if (compiled === void 0) {
+  const compiled2 = source2.globalExpressions.get(slot)?.get(rule);
+  if (compiled2 === void 0) {
     throw new Error(
       `the ${slot} rule ${JSON.stringify(rule)} reached the view but no compiled template exists \u2014 the compile and the resolution disagree about isExpression`
     );
   }
-  return compiled;
+  return compiled2;
 }
 var Placement = class {
   // What the walk hands each part: where it draws the placement, then what
@@ -94747,17 +95375,17 @@ var Placement = class {
     const { when: when2, bg, fg, template } = seg2;
     const { lead, trail } = node;
     const opens = node.opens?.open;
-    this.ownGate = when2 === void 0 ? always(SHOWN) : view.derive(
+    this.ownGate = when2 === void 0 ? always(SHOWN) : view.drawPart(
       `${node.placement.id} when`,
       view.readsInstant(when2),
       () => outsideSegments(ref2, () => gateOf2(when2, scope))
     );
-    this.open = opens === void 0 ? always(HIDDEN) : view.derive(
+    this.open = opens === void 0 ? always(HIDDEN) : view.drawPart(
       `${node.placement.id} body gate`,
       view.readsInstant(opens),
       () => outsideSegments(ref2, () => gateOf2(opens, view.scope))
     );
-    this.colours = view.derive(
+    this.colours = view.drawPart(
       `${node.placement.id} colours`,
       view.readsInstant(bg, fg),
       () => {
@@ -94774,7 +95402,7 @@ var Placement = class {
         );
       }
     );
-    this.body = view.derive(
+    this.body = view.drawPart(
       `${node.placement.id} body`,
       view.readsInstant(template),
       () => {
@@ -94782,7 +95410,7 @@ var Placement = class {
         return bodyOf(ref2, node, colours, template, bodyOpen, scope);
       }
     );
-    this.affixes = lead === void 0 && trail === void 0 ? always(NO_AFFIXES) : view.derive(
+    this.affixes = lead === void 0 && trail === void 0 ? always(NO_AFFIXES) : view.drawPart(
       `${node.placement.id} affixes`,
       view.readsInstant(lead, trail),
       () => {
@@ -94846,8 +95474,8 @@ function coloursOf(ref2, node, palette, region, drawnAt, bg, fg, scope) {
     ...decorationFor(palette, region, drawnAt)
   };
   return inSegment(ref2, placeOf(node, dealt), (active2) => {
-    const style = resolveSegmentColors(active2, drawnAt, bg, fg, scope);
-    return { ...dealt, bg: active2.bg, style };
+    const style2 = resolveSegmentColors(active2, drawnAt, bg, fg, scope);
+    return { ...dealt, bg: active2.bg, style: style2 };
   });
 }
 function bodyOf(ref2, node, colours, template, bodyOpen, scope) {
@@ -95061,7 +95689,7 @@ function compileInputOf(config, region) {
     region,
     config: {
       actions: config.actions,
-      helpers: config.helpers,
+      helpers: commitAgeHelpers(config),
       root: config.root,
       segments: config.segments,
       styles: config.styles,
@@ -95082,7 +95710,7 @@ function compileKey(input) {
 function declareDslVariables(config, registry2, at, scopes) {
   const scopeOf3 = variableScopes(config);
   const projections = projectionsOf(config);
-  const helpers = sharedHelpers(config.helpers);
+  const helpers = sharedHelpers(commitAgeHelpers(config));
   const loadWarnings = [];
   for (const [name, decl] of declaredVariables(config)) {
     if (!scopes.has(scopeOf3.get(name))) continue;
@@ -95192,7 +95820,7 @@ function compileDslConfig({
     perConfigDomains,
     settingTable(config).rows
   );
-  const compiled = /* @__PURE__ */ Object.create(
+  const compiled2 = /* @__PURE__ */ Object.create(
     null
   );
   for (const [segName, seg2] of Object.entries(config.segments)) {
@@ -95208,7 +95836,7 @@ function compileDslConfig({
         );
       }
     };
-    compiled[segName] = {
+    compiled2[segName] = {
       when: seg2.when !== void 0 ? parseField(seg2.when, "when") : void 0,
       template: parseField(seg2.template, "template", segParse),
       bg: seg2.bg !== void 0 ? parseField(seg2.bg, "bg", segParse) : void 0,
@@ -95291,7 +95919,7 @@ function compileDslConfig({
     clock: CLOCK_FUNCTIONS
   };
   const gateReadsInstant = templateInstants(basis);
-  const gates = [...roots.values()].flatMap(layoutGates(compiled));
+  const gates = [...roots.values()].flatMap(layoutGates(compiled2));
   const layoutReadsInstant = gates.some(
     (gate2) => gateReadsInstant(sources.get(gate2))
   );
@@ -95314,13 +95942,13 @@ function compileDslConfig({
       clock: finalClock
     });
     for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
-      const parsed2 = compiled[segName][field2];
+      const parsed2 = compiled2[segName][field2];
       if (parsed2 === void 0) continue;
       if (segReadsInstant(sources.get(parsed2))) instant.add(parsed2);
     }
   }
   return {
-    segments: compiled,
+    segments: compiled2,
     roots,
     activeSegment,
     menuRuntime,
@@ -95332,10 +95960,10 @@ function compileDslConfig({
     views: /* @__PURE__ */ new WeakMap()
   };
 }
-function instantSegments(compiled) {
-  return Object.entries(compiled.segments).flatMap(
+function instantSegments(compiled2) {
+  return Object.entries(compiled2.segments).flatMap(
     ([name, segment]) => [segment.when, segment.bg, segment.fg, segment.template].some(
-      (template) => template !== void 0 && compiled.instant.has(template)
+      (template) => template !== void 0 && compiled2.instant.has(template)
     ) ? [name] : []
   );
 }
@@ -95369,7 +95997,7 @@ function segmentsUnder(node) {
     ...node.opens === void 0 ? [] : segmentsUnder(node.opens.body)
   ];
 }
-function drawDsl(config, compiled, store, registry2, projected, at, opts, selection2) {
+function drawDsl(config, compiled2, store, registry2, projected, at, opts, selection2) {
   var _stack = [];
   try {
     const warnings = [];
@@ -95382,7 +96010,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       ANIMATION_SPEEDS[selection2[speedSettingOf(selection2.drawingRenderer)]]
     );
     const drawClock = __using(_stack, bindClock(at, clock.timeline));
-    const parts = partsOf(compiled, store);
+    const parts = partsOf(compiled2, store);
     const drawOpts = {
       ...opts,
       colorCompatibility: parts.colorCompatibility()
@@ -95395,10 +96023,12 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         seamCols: stripSeamCols(drawOpts),
         preset: selection2.preset
       },
-      projected
+      projected,
+      at,
+      clock.timeline
     );
     const evaluatedBefore = parts.evaluated;
-    const _bound = __using(_stack, bindRender(compiled.menuRuntime.action, parts.binding));
+    const _bound = __using(_stack, bindRender(compiled2.menuRuntime.action, parts.binding));
     const { preset, transitions } = selection2;
     const decor = {
       variation: VARIATIONS[selection2.variation],
@@ -95430,10 +96060,10 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       return settled.decided;
     };
     const theme24 = wear("palette");
-    const style = wear("style");
+    const style2 = wear("style");
     const effect = wear("effect");
     const basePalette = theme24.value;
-    const palette = transposedPalette(basePalette, style.value);
+    const palette = transposedPalette(basePalette, style2.value);
     parts.publishLook({ basePalette, palette, decor });
     const flashFill = palette.get("warning");
     const flash = selection2.idleSince === void 0 ? null : {
@@ -95483,7 +96113,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         }),
         placement: (node2) => parts.placement(node2),
         evaluateOnce: (node2, scope, palette2, body) => evaluateOnce(
-          compiled.activeSegment,
+          compiled2.activeSegment,
           node2,
           palette2,
           region,
@@ -95501,10 +96131,10 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         // [LAW:one-source-of-truth] The row ✕ names the session every other
         // affordance's URL does.
         closeDisclosure: (key) => disclosureCloseFragment(registry2.session(), key),
-        placed: (node2, lines2) => {
-          if (lines2.length > 0) drawnSlots.push(...node2.slots);
+        placed: (node2, lines3) => {
+          if (lines3.length > 0) drawnSlots.push(...node2.slots);
           const { id: id2 } = node2.placement;
-          return record3.placed(id2, motion.placed(id2, lines2));
+          return record3.placed(id2, motion.placed(id2, lines3));
         },
         lastDrawn: (id2) => {
           if (last2) return last2.placements.get(id2);
@@ -95518,7 +96148,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         fittedText: (cell3) => priorLayout2?.sizes.get(cell3) ?? cell3.text,
         waited: ({ variable, why }) => waited.set(variable, why),
         decorations: (node2, palette2) => decoratedStyles(
-          compiled.activeSegment,
+          compiled2.activeSegment,
           node2,
           palette2,
           region,
@@ -95527,13 +96157,16 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       };
       return nodeType(node.kind).render(node, ctx);
     };
-    const root = compiled.roots.get(preset);
+    const root = compiled2.roots.get(preset);
     if (root === void 0) {
       throw new Error(
-        `Preset "${preset}" has no compiled layout \u2014 the config compiler builds one per declared preset and effectivePresetName collapses unknown names to "${PRESET_FLOOR}"; a miss here is merge/policy drift (have: ${[...compiled.roots.keys()].join(", ")})`
+        `Preset "${preset}" has no compiled layout \u2014 the config compiler builds one per declared preset and effectivePresetName collapses unknown names to "${PRESET_FLOOR}"; a miss here is merge/policy drift (have: ${[...compiled2.roots.keys()].join(", ")})`
       );
     }
-    const rendered = renderNode(root, SHOWN, barRoot(decor)).map((line) => {
+    const lines2 = renderNode(root, SHOWN, barRoot(decor));
+    const templateUntil = drawClock.heard();
+    const retain = selection2.retainScene === true && templateUntil > at;
+    const rendered = lines2.map((line) => {
       const row = fittedRow(
         line.cells,
         drawOpts,
@@ -95557,11 +96190,34 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         ...drawPreparedStrip(
           row.strip,
           drawOpts,
-          motion.row(line.row, kind, items2)
+          motion.row(line.row, kind, items2),
+          retain,
+          at
         )
       };
     });
     const left = motion.memory();
+    const until2 = retain && !left.passages?.size && rendered.some((row) => row.resample) ? Math.min(
+      templateUntil,
+      ...rendered.map((row) => row.layoutUntil?.() ?? row.nextChange)
+    ) : at;
+    const sample = until2 > at ? (instant) => {
+      if (instant < at || instant >= until2 || !drawClock.validAt(instant))
+        return void 0;
+      const sampled = rendered.map((row) => ({
+        kind: row.kind,
+        drawn: row.resample?.(instant) ?? row
+      }));
+      return {
+        rows: sampled.flatMap(
+          ({ kind, drawn }) => drawn.lines.map((runs) => ({ kind, runs }))
+        ),
+        nextChange: Math.min(
+          until2,
+          ...sampled.map(({ drawn }) => drawn.nextChange)
+        )
+      };
+    } : void 0;
     const memory = {
       record: {
         ...record3.record(left.passages),
@@ -95586,7 +96242,7 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
         case "theme":
           return theme24.name;
         case "style":
-          return style.name;
+          return style2.name;
         case "effect":
           return effect.name;
         case "preset":
@@ -95622,10 +96278,11 @@ function drawDsl(config, compiled, store, registry2, projected, at, opts, select
       });
     const pendingReads = [...waited].map(([variable, why]) => ({ variable, why })).sort((a, b) => a.variable < b.variable ? -1 : 1);
     return {
+      sample,
       frame: {
         depth: drawOpts.colorCompatibility,
         rows: rendered.flatMap(
-          ({ kind, lines: lines2 }) => lines2.map((runs) => ({ kind, runs }))
+          ({ kind, lines: lines3 }) => lines3.map((runs) => ({ kind, runs }))
         ),
         nextChange,
         motion: frameMotion,
@@ -95662,30 +96319,30 @@ init_globals();
 // src/daemon/foundations/validator-registry.ts
 init_globals();
 var INT_RE = /^-?\d+$/;
-function makeAllowListValidator(allowed, label2, wire = "set-state") {
+function makeAllowListValidator(allowed, label3, wire = "set-state") {
   const refused2 = allowed.filter((option) => clickValue.parse(option) === null);
   if (refused2.length)
     throw new Error(
-      `makeAllowListValidator(${label2}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused2.map((option) => JSON.stringify(option)).join(", ")}`
+      `makeAllowListValidator(${label3}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused2.map((option) => JSON.stringify(option)).join(", ")}`
     );
   const allowedSet = new Set(allowed);
   const allowedList = [...allowed];
   return (raw) => {
-    if (!raw) return { ok: false, reason: `${label2} value is required` };
+    if (!raw) return { ok: false, reason: `${label3} value is required` };
     if (!allowedSet.has(raw)) {
       return {
         ok: false,
-        reason: `unknown ${label2} "${raw}" (have: ${allowedList.join(", ")})`
+        reason: `unknown ${label3} "${raw}" (have: ${allowedList.join(", ")})`
       };
     }
     return { ok: true, value: raw };
   };
 }
-function makeIntValidator(label2) {
+function makeIntValidator(label3) {
   return (raw) => {
-    if (!raw) return { ok: false, reason: `${label2} value is required` };
+    if (!raw) return { ok: false, reason: `${label3} value is required` };
     if (!INT_RE.test(raw)) {
-      return { ok: false, reason: `${label2} must be an integer, got "${raw}"` };
+      return { ok: false, reason: `${label3} must be an integer, got "${raw}"` };
     }
     const neg = raw[0] === "-";
     const digits = (neg ? raw.slice(1) : raw).replace(/^0+/, "");
@@ -95693,11 +96350,11 @@ function makeIntValidator(label2) {
     return { ok: true, value: neg ? `-${digits}` : digits };
   };
 }
-function makeRangeValidator(min2, max2, label2) {
+function makeRangeValidator(min2, max2, label3) {
   return (raw) => {
-    if (!raw) return { ok: false, reason: `${label2} value is required` };
+    if (!raw) return { ok: false, reason: `${label3} value is required` };
     if (!INT_RE.test(raw)) {
-      return { ok: false, reason: `${label2} must be an integer, got "${raw}"` };
+      return { ok: false, reason: `${label3} must be an integer, got "${raw}"` };
     }
     const clamped = Math.max(min2, Math.min(max2, parseInt(raw, 10)));
     return { ok: true, value: String(clamped) };
@@ -96155,7 +96812,7 @@ function configFiles(chain) {
 function pluginLoadLine(layers, {
   plugins: plugins2,
   config,
-  compiled,
+  compiled: compiled2,
   at
 }) {
   const { loaded, dropped: dropped2, unreached } = plugins2;
@@ -96172,7 +96829,7 @@ function pluginLoadLine(layers, {
   );
   const sources = declared.filter(([, d]) => d.kind === "source").length;
   const pluginVariables = declared.length - sources;
-  return `config load ${chainName(layers, "<default>")}: projections=${[...projectionsOf(config).keys()].join(",") || "-"} instantSegments=${instantSegments(compiled).join(",") || "-"} instantTemplates=${compiled.instant.size} plugins loaded=${loaded.length} sources=${sources} pluginVariables=${pluginVariables} dropped=${dropped2.length} unplaced=${unreached.length} checkout=${checkoutField}` + loaded.map((p2) => ` +${p2.path} data=${dataOf(p2)}`).join("") + dropped2.map((d) => ` -${d.path} (${d.reason})`).join("") + unreached.map((d) => ` ~${d.path} (${d.reason})`).join("");
+  return `config load ${chainName(layers, "<default>")}: projections=${[...projectionsOf(config).keys()].join(",") || "-"} instantSegments=${instantSegments(compiled2).join(",") || "-"} instantTemplates=${compiled2.instant.size} plugins loaded=${loaded.length} sources=${sources} pluginVariables=${pluginVariables} dropped=${dropped2.length} unplaced=${unreached.length} checkout=${checkoutField}` + loaded.map((p2) => ` +${p2.path} data=${dataOf(p2)}`).join("") + dropped2.map((d) => ` -${d.path} (${d.reason})`).join("") + unreached.map((d) => ` ~${d.path} (${d.reason})`).join("");
 }
 function configLoadedLine(entry, cause, settled) {
   const { repo: repo2 } = entry.revision.snapshot;
@@ -97436,20 +98093,20 @@ function gitInfoFailures(info) {
     return outcome.kind === "failed" ? [`git.${READ_FIELD_NAMES[field2]}: ${outcome.reason}`] : [];
   });
 }
-function classify(label2, result, nonZero) {
+function classify(label3, result, nonZero) {
   if (result.ok) return ok(result.stdout);
   if (result.reason === "non-zero" && nonZero === "absent") return ABSENT;
   if (result.reason === "non-zero" && nonZero === result.exitCode)
     return ABSENT;
-  return failed(launchFailure(label2, result), "read");
+  return failed(launchFailure(label3, result), "read");
 }
-function launchFailure(label2, result) {
+function launchFailure(label3, result) {
   const detail = [
     result.reason,
     result.exitCode != null ? `exit ${result.exitCode}` : null,
     result.error ?? firstLine(result.stderr)
   ].filter(Boolean).join(", ");
-  return `${label2}: ${detail}`;
+  return `${label3}: ${detail}`;
 }
 function firstLine(s) {
   return s.trim().split("\n", 1)[0] ?? "";
@@ -97549,12 +98206,12 @@ function repoWebUrl(remotes) {
   const url = repoRemoteUrl(remotes);
   return url === null ? null : remoteWebUrl(url);
 }
-function classifyForgePr(label2, result, noPrPattern, parse3) {
+function classifyForgePr(label3, result, noPrPattern, parse3) {
   if (result.ok) return parse3(result.stdout);
   if (isMissingCommand(result)) return ABSENT;
   if (result.reason === "non-zero" && noPrPattern.test(result.stderr))
     return ABSENT;
-  return failed(launchFailure(label2, result), "read");
+  return failed(launchFailure(label3, result), "read");
 }
 function isRecord(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -98230,7 +98887,7 @@ function projectGitInfo(info, pullRequest, pending2) {
   const committedAt = field2(info.committedAt);
   const stash = field2(info.stashCount);
   const upstream = field2(info.upstream);
-  const tracking = field2(trackingOf(info.upstream, info.aheadBehind));
+  const tracking2 = field2(trackingOf(info.upstream, info.aheadBehind));
   const repoName = field2(info.repoName);
   const repoUrl = field2(info.repoUrl);
   const pr = pullRequest.kind === "pending" ? pullRequest : prOfHead(pullRequest, info.head);
@@ -98279,7 +98936,7 @@ function projectGitInfo(info, pullRequest, pending2) {
     ...committedAt !== void 0 && { committedAt },
     ...stash !== void 0 && { stash },
     ...upstream !== void 0 && { upstream },
-    ...tracking !== void 0 && { tracking },
+    ...tracking2 !== void 0 && { tracking: tracking2 },
     ...repoName !== void 0 && { repoName },
     ...repoUrl !== void 0 && { repoUrl },
     ...prFields
@@ -98340,14 +98997,14 @@ function runIn2(run2, mode) {
     })
   };
 }
+function rowsInClickMode(rows, mode) {
+  return rows.map((row) => ({
+    ...row,
+    runs: row.runs.map((run2) => runIn2(run2, mode))
+  }));
+}
 function inClickMode(frame2, mode) {
-  return {
-    ...frame2,
-    rows: frame2.rows.map((row) => ({
-      ...row,
-      runs: row.runs.map((run2) => runIn2(run2, mode))
-    }))
-  };
+  return { ...frame2, rows: rowsInClickMode(frame2.rows, mode) };
 }
 
 // src/daemon/foundations/request-event.ts
@@ -98397,6 +99054,39 @@ function drawEvent(kind, facts, outcome) {
 }
 
 // src/renderer/draw-bar.ts
+function windowFrame(parts, session, readings, pointer) {
+  return parts.time.during(readings, () => {
+    var _stack = [];
+    try {
+      const setup = __using(_stack, setUpFrame(parts, session, readings, []));
+      if (!setup) return null;
+      const following = new Set(parts.feeds.following(session));
+      following.add("window");
+      const lanes = parts.feeds.feedsOf(session, readings.tick);
+      const { drawn, candidate, sample } = drawRender(
+        parts,
+        setup,
+        { by: "feed", fps: MOVING_FPS, surface: "window" },
+        following,
+        lanes,
+        pointer,
+        true
+      );
+      const order3 = parts.renderCache.presentations.nextOrder();
+      return {
+        frame: drawn.body,
+        sample,
+        commit: () => {
+          parts.renderCache.acceptFrame(order3, candidate);
+        }
+      };
+    } catch (_) {
+      var _error = _, _hasError = true;
+    } finally {
+      __callDispose(_stack, _error, _hasError);
+    }
+  });
+}
 function renderFrame(parts, sessionId2, fps, readings, following, feeds, pointer, prepare2) {
   const facts = [];
   try {
@@ -98404,6 +99094,8 @@ function renderFrame(parts, sessionId2, fps, readings, following, feeds, pointer
     try {
       const setup = __using(_stack, setUpFrame(parts, sessionId2, readings, facts));
       if (setup === null) return null;
+      if (setup.view.source.facts().displays.windowShown)
+        following = /* @__PURE__ */ new Set([...following, "window"]);
       const { drawn, evaluated: evaluated2, cellBreaks, declared, candidate, eventsShown } = drawRender(parts, setup, { by: "feed", fps }, following, feeds, pointer);
       const bar = drawn.body;
       const { frame: statusline } = statuslineOf(
@@ -98414,6 +99106,7 @@ function renderFrame(parts, sessionId2, fps, readings, following, feeds, pointer
       );
       const handoff = statusline === bar ? null : statusline;
       const receipt = prepare2({
+        order: parts.renderCache.presentations.nextOrder(),
         candidate,
         clickShown: null
       });
@@ -98550,7 +99243,7 @@ function setUpDraw(parts, reference, req, hintsError, readings, facts, terminal)
     throw e;
   }
 }
-function drawRender(parts, setup, drawing2, following, feeds, pointer) {
+function drawRender(parts, setup, drawing2, following, feeds, pointer, retainScene = false) {
   const {
     sessionState,
     renderCache: { presentations }
@@ -98776,6 +99469,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
     // fields read.
     {
       ...effective,
+      retainScene,
       drawingRenderer: drawnBy2,
       effects,
       record: presentations.layout(sessionId2, drawing2.by, target)?.record,
@@ -98784,6 +99478,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
   );
   const {
     frame: drawnFrame,
+    sample,
     waited,
     memory,
     warnings: drawnWarnings,
@@ -98883,7 +99578,22 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer) {
     // The message the viewer showed in the body's place, `-` while closed.
     viewer: viewing === null ? "-" : `${viewing.index}/${diagnostics.length}@${panel.top.line + 1}+${panel.top.offset}`
   });
+  const projectedUntil = sample && !panel ? Math.min(
+    clickHold.kind === "held" ? eventExpiresAt(clickHold.error, CLICK_ERROR_HOLD_S) : Infinity,
+    ...daemonEvents.map(
+      ({ shown, hold: hold2 }) => hold2 === "held" ? eventExpiresAt(shown.event, DAEMON_EVENT_HOLD_S) : Infinity
+    ),
+    document.builtins.today.kind === "ok" ? view.registry.calendar.nextMidnight(at * 1e3) / 1e3 : Infinity
+  ) : at;
   return {
+    sample: sample && projectedUntil > at ? (instant) => {
+      if (instant < at || instant >= projectedUntil) return void 0;
+      const next3 = sample(instant);
+      return next3 && {
+        nextChange: Math.min(next3.nextChange, projectedUntil),
+        rows: rowsInClickMode(next3.rows, mode)
+      };
+    } : void 0,
     drawn: {
       body,
       // What the body drew as not answered yet, and the document it drew
@@ -98966,7 +99676,8 @@ function answerRequest(parts, req, presentation, facts) {
     ));
     const client = roleOf(presentation.client ?? null);
     const toStatusline = !DRAWS_BAR_ITSELF[client];
-    const following = feeds.following(sessionId2);
+    const following = new Set(feeds.following(sessionId2));
+    if (setup.view.source.facts().displays.windowShown) following.add("window");
     const { drawn, clickShown, eventsShown, declared, candidate, trouble } = drawRender(
       parts,
       setup,
@@ -98990,6 +99701,7 @@ function answerRequest(parts, req, presentation, facts) {
       awaiting,
       trouble,
       delivery: {
+        order: parts.renderCache.presentations.nextOrder(),
         candidate,
         clickShown
       }
@@ -99000,9 +99712,9 @@ function answerRequest(parts, req, presentation, facts) {
     __callDispose(_stack, _error, _hasError);
   }
 }
-function deliver(parts, id2, delivery) {
+function deliver(parts, delivery) {
   const { candidate, clickShown } = delivery;
-  const accepted = parts.renderCache.acceptFrame(id2, candidate);
+  const accepted = parts.renderCache.acceptFrame(delivery.order, candidate);
   if (accepted === null) return null;
   if (clickShown !== null)
     answeredClickError(parts.sessionState, candidate.session, clickShown);
@@ -103786,7 +104498,7 @@ function mainRenderer(parts, stores) {
           );
         deliveries.delete(event.of);
         if (event.outcome.kind === "ok") {
-          const accepted = deliver(parts, event.of, delivery);
+          const accepted = deliver(parts, delivery);
           if (delivery.candidate.by === "feed" && accepted !== null && accepted.faults !== null)
             record3.push(["surface", "feed"], ["faults", accepted.faults]);
         }
@@ -104008,9 +104720,9 @@ function closeIdleMenus2(parts, effects, busy) {
     }
   }
 }
-function mainRendererOf(boot) {
+function mainRendererOf(boot, attached) {
   try {
-    return { kind: "built", renderer: build(bootedOf(boot)) };
+    return { kind: "built", renderer: build(bootedOf(boot), attached) };
   } catch (thrown2) {
     return { kind: "refused", failure: rendererFailureOf(thrown2) };
   }
@@ -104027,7 +104739,7 @@ function bootedOf(boot) {
     unknownBoot: unknownsIn({ boot })
   };
 }
-function build(booted) {
+function build(booted, attached) {
   const { store, settingsHistory } = booted;
   const turnLog = new TurnLog();
   const gates = createGates();
@@ -104128,6 +104840,9 @@ function build(booted) {
     unknownBoot: booted.unknownBoot,
     sessionConfigProblems: (session) => store.configProblems(session)
   };
+  attached?.(
+    (session, readings, pointer) => windowFrame(parts, session, readings, pointer)
+  );
   const verbCtx = {
     tick: () => time.tick,
     gates,
@@ -105830,6 +106545,18 @@ function rendererNameOf(raw) {
 function parsedRendererName(raw) {
   return /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/.test(raw) ? raw : null;
 }
+var WEBKIT_SUFFIX = "~webkit";
+var engineInstance = (bundle, engine) => engine === "webkit" ? `${bundle}${WEBKIT_SUFFIX}` : bundle;
+function parsedRendererInstance(raw) {
+  if (!raw.endsWith(WEBKIT_SUFFIX)) return parsedRendererName(raw);
+  const bundle = parsedRendererName(raw.slice(0, -WEBKIT_SUFFIX.length));
+  return bundle === null ? null : engineInstance(bundle, "webkit");
+}
+function rendererInstanceOf(raw) {
+  const instance = parsedRendererInstance(raw);
+  if (instance !== null) return instance;
+  return rendererNameOf(raw);
+}
 
 // src/click/link-signer.ts
 var LINK_KEY_BYTES = 32;
@@ -105857,8 +106584,8 @@ function transitForm(link) {
   );
 }
 function unprovenLink(signed) {
-  const mark2 = isBarLink(signed) ? signed.lastIndexOf(LINK_MAC_MARK) : -1;
-  return mark2 === -1 ? signed : signed.slice(0, mark2);
+  const mark3 = isBarLink(signed) ? signed.lastIndexOf(LINK_MAC_MARK) : -1;
+  return mark3 === -1 ? signed : signed.slice(0, mark3);
 }
 function linkMac(key, link) {
   return base64url(
@@ -105876,13 +106603,13 @@ function signLinkWith(key, id2, link, source2) {
   return `${issued}${LINK_PROOF_SEPARATOR}${linkMac(key, issued)}`;
 }
 function openLinkWith(key, own2, signed) {
-  const mark2 = signed.lastIndexOf(LINK_MAC_MARK);
-  if (mark2 === -1)
+  const mark3 = signed.lastIndexOf(LINK_MAC_MARK);
+  if (mark3 === -1)
     return {
       kind: "failed",
       reason: "the link carries no signature: the bar did not draw it, or drew it before its links were signed"
     };
-  const [signer, ...source2] = signed.slice(mark2 + 1).split(LINK_PROOF_SEPARATOR);
+  const [signer, ...source2] = signed.slice(mark3 + 1).split(LINK_PROOF_SEPARATOR);
   const mac = source2.pop();
   if (signer === void 0 || mac === void 0 || !isLinkKeyId(signer))
     return {
@@ -105905,13 +106632,13 @@ function openLinkWith(key, own2, signed) {
       kind: "failed",
       reason: "the link's signature does not match what it carries: it was changed after the bar drew it"
     };
-  const href = signed.slice(0, mark2);
+  const href = signed.slice(0, mark3);
   if (source2.length === 0) return { kind: "ok", value: { href } };
   const [version, name, encoded2] = source2;
   if (source2.length !== 3 || version !== SOURCE_VERSION || name === void 0 || encoded2 === void 0)
     return { kind: "failed", reason: "the link has an unknown frame source" };
   try {
-    const renderer = rendererNameOf(name);
+    const renderer = rendererInstanceOf(name);
     const session = parseSessionId(JSON.parse(decodeURIComponent(encoded2)));
     return session.ok ? {
       kind: "ok",
@@ -106975,7 +107702,7 @@ function specOf(targets) {
     unbound: bound.includes(null)
   };
 }
-function watchFault(label2, watch2, beyond) {
+function watchFault(label3, watch2, beyond) {
   const reasons = [
     ...watch2.derived.unresolved.map(
       // Every reason names the path it stopped at, the kernel's and the loop's.
@@ -106986,7 +107713,7 @@ function watchFault(label2, watch2, beyond) {
     ),
     ...beyond === null ? [] : [beyond]
   ];
-  return reasons.length === 0 ? null : `${label2}: ${reasons.join("; ")}`;
+  return reasons.length === 0 ? null : `${label3}: ${reasons.join("; ")}`;
 }
 function followWatch(reference, spec, acquire) {
   if (reference !== null && (reference.key === spec.key || spec.unbound))
@@ -107036,7 +107763,7 @@ var NO_FILE_EVENTS = {
   subscribe: () => () => {
   }
 };
-var label = (d) => d.kind === "unmeasured" ? `unmeasured:${d.reason}` : d.kind;
+var label2 = (d) => d.kind === "unmeasured" ? `unmeasured:${d.reason}` : d.kind;
 var FileEventDelivery = class {
   current;
   instrument = { kind: "idle" };
@@ -107268,9 +107995,9 @@ var FileEventDelivery = class {
   }
   // [LAW:nothing-unseen] One line on each change of state, none per period.
   move(next3) {
-    const was = label(this.current);
+    const was = label2(this.current);
     this.current = next3;
-    if (label(next3) === was) return;
+    if (label2(next3) === was) return;
     switch (next3.kind) {
       case "delivering":
         this.logger("info", "file events delivering");
@@ -108202,7 +108929,6 @@ var BACKSTOP_BOUNDS_READ = {
   render: true,
   [SESSION_RENDER_KIND]: true,
   subscribe: true,
-  "measure-window": true,
   "pane-enroll": true,
   "pane-session": true,
   pointer: true,
@@ -108274,7 +109000,7 @@ var msOf2 = (ms) => ms === null ? "-" : `${ms}ms`;
 function recorded2(facts, delivered) {
   facts.push(...delivered.record);
 }
-async function answerStatusline(host, publish, collector, clock, closing2, locate, arrived2, environment2, id2, recipient, facts) {
+async function answerStatusline(host, publish, collector, clock, closing2, locate, arrived2, environment2, id2, recipient, facts, selectedAfterContext) {
   const { req, error: checkoutError } = located(arrived2, locate);
   const session = req.hookData.session_id;
   const settledPresents = /* @__PURE__ */ new WeakSet();
@@ -108419,9 +109145,19 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
       }
     };
     try {
-      configured = await host.answer(
-        unlessClosing({ kind: "context", context: req, worldState })
-      );
+      const context = unlessClosing({
+        kind: "context",
+        context: req,
+        worldState
+      });
+      configured = await host.answer(context);
+      if (selectedAfterContext && !closing2.aborted) {
+        ({ host, configured } = await selectedAfterContext(
+          session,
+          host,
+          configured
+        ));
+      }
       recorded2(facts, configured);
       if (configured.kind === "threw") {
         noteFacts(facts, { renderer: host.name });
@@ -109411,7 +110147,7 @@ function recordingCommandOf(value) {
     throw new BadVerbArgs("recording needs a renderer name");
   let name;
   try {
-    name = rendererNameOf(value.renderer);
+    name = rendererInstanceOf(value.renderer);
   } catch (error) {
     throw new BadVerbArgs(String(error));
   }
@@ -109616,27 +110352,12 @@ function subscription(req) {
       "BAD_REQUEST",
       `subscribe needs a lane, one of ${LANE_NAMES.join(", ")}: got ${JSON.stringify(req.lane)}`
     );
-  if (req.kind === "measure-window") {
-    if (lane !== "window" || req.owner !== void 0)
-      return refuse2(
-        "BAD_REQUEST",
-        "A window measurement cannot own a pointer or another lane"
-      );
-    return {
-      kind: "subscribe",
-      sessionId: sessionId2.id,
-      lane,
-      owner: null,
-      drawing: false
-    };
-  }
   if (req.owner === void 0)
     return {
       kind: "subscribe",
       sessionId: sessionId2.id,
       lane,
-      owner: null,
-      drawing: true
+      owner: null
     };
   if (!ownsPointer(lane))
     return refuse2(
@@ -109650,8 +110371,7 @@ function subscription(req) {
     kind: "subscribe",
     sessionId: sessionId2.id,
     lane,
-    owner: owner2.value,
-    drawing: true
+    owner: owner2.value
   };
 }
 async function handleRequest(parts, inbound, timedOut, accepted, clientLeft) {
@@ -109679,8 +110399,7 @@ async function handleRequest(parts, inbound, timedOut, accepted, clientLeft) {
     const hello = parsePaneHello(req);
     return hello ? { kind: "pane-enroll", hello } : refuse2("BAD_REQUEST", "invalid pane enrollment identity");
   }
-  if (req.kind === "subscribe" || req.kind === "measure-window")
-    return subscription(req);
+  if (req.kind === "subscribe") return subscription(req);
   if (typeof req.kind !== "string" || !Object.hasOwn(REPLY_EVENTS, req.kind))
     return refuse2("BAD_REQUEST", UNKNOWN_REQUEST_KIND);
   return replied(await replyTo(parts, req, timedOut, accepted, clientLeft));
@@ -109910,7 +110629,8 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
             // comes from the connection's phase or its reply deadline.
             gone: () => timedOut() || clientLeft() || clientEndsAt !== null && clock.monotonic() >= clientEndsAt
           },
-          facts
+          facts,
+          parts.selectedAfterContext
         );
         noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
         const rendered = renderRecord(answered);
@@ -110167,7 +110887,9 @@ function routeClick(parts, read3, actsOn) {
   if (read3.kind === "refused") return refusedClick(read3.problem, read3.signed);
   const { source: source2 } = read3;
   if (source2 === void 0) return { ...read3, target: parts.renderer, actsOn };
-  const target = parts.rendererForClick(source2.renderer);
+  const target = parts.rendererForClick(source2.renderer, source2.session);
+  if (typeof target === "string")
+    return refusedClick(target, { link: read3.link, verb: read3.click.verb });
   return target === void 0 ? {
     kind: "refused",
     failure: failureOf(
@@ -110460,8 +111182,8 @@ function composed({ value, pr }) {
   return ok({ ...info.value, pullRequest: currentOf(pr) });
 }
 var CLOSED = failed("git cache closed", "read");
-function threw(label2) {
-  return (e) => failed(`${label2} threw: ${String(e)}`, "read");
+function threw(label3) {
+  return (e) => failed(`${label3} threw: ${String(e)}`, "read");
 }
 var GitDataProvider = class {
   repos = /* @__PURE__ */ new Map();
@@ -114540,15 +115262,104 @@ function platformProbes(launcher, platform3, pid2) {
   return [];
 }
 function chargeProbe(launcher, platform3) {
-  return platform3 === "darwin" ? footprintCharge(
-    (args) => launcher.launch({
-      ...OWNER_CONTEXT,
-      bin: FOOTPRINT,
-      args,
-      timeoutMs: PROBE_TIMEOUT_MS,
-      category: "limits.charge"
-    })
+  return platform3 === "darwin" ? webkitFootprint(
+    footprintCharge(
+      (args) => launcher.launch({
+        ...OWNER_CONTEXT,
+        bin: FOOTPRINT,
+        args,
+        timeoutMs: PROBE_TIMEOUT_MS,
+        category: "limits.charge"
+      })
+    ),
+    async (pid2) => {
+      const result = await launcher.launch({
+        ...OWNER_CONTEXT,
+        bin: "/bin/launchctl",
+        args: ["print", `pid/${pid2}`],
+        timeoutMs: PROBE_TIMEOUT_MS,
+        category: "limits.charge"
+      });
+      if (!result.ok)
+        throw new Error(
+          `cannot read WebKit process domain of pid ${pid2}: ${result.reason}`
+        );
+      return domainServices(result.stdout);
+    }
   ) : async () => ({ usage }) => usage.kind === "read" ? { kind: "charged", measure: "rss", bytes: usage.sizes.rss } : { kind: "unread", unread: usage.why };
+}
+function domainServices(domain2) {
+  const table = /^\s*services = \{\n([\s\S]*?)^\s*\}/m.exec(domain2)?.[1] ?? "";
+  const instances = /* @__PURE__ */ new Map();
+  for (const match of table.matchAll(
+    /^\s*([1-9]\d*)\s+\S+\s+(com\.apple\.WebKit\.(?:WebContent(?:\.[a-zA-Z]+)?|GPU|Networking)\.[a-fA-F0-9-]+)\s*$/gm
+  ))
+    instances.set(match[2], Number(match[1]));
+  if (![...instances.keys()].some(
+    (key) => key.startsWith("com.apple.WebKit.WebContent.")
+  ))
+    throw new Error("the helper domain has no identifiable WebContent service");
+  return instances;
+}
+function webkitFootprint(read3, members) {
+  const domainOf = async (pid2) => {
+    try {
+      return { services: await members(pid2) };
+    } catch (error) {
+      return { unread: String(error) };
+    }
+  };
+  return async (processes) => {
+    const owners = processes.filter((item2) => item2.engine === "webkit");
+    if (!owners.length) return read3(processes);
+    const domains = await Promise.all(
+      owners.map((owner2) => domainOf(owner2.pid))
+    );
+    const sampled = new Map(processes.map((item2) => [item2.pid, item2]));
+    for (const domain2 of domains)
+      if ("services" in domain2) {
+        for (const pid2 of domain2.services.values())
+          if (!sampled.has(pid2))
+            sampled.set(pid2, {
+              pid: pid2,
+              usage: { kind: "unread", why: "WebKit service" }
+            });
+      }
+    const charge = await read3([...sampled.values()]);
+    const totals2 = /* @__PURE__ */ new Map();
+    await Promise.all(
+      owners.map(async (owner2, index) => {
+        const first2 = domains[index];
+        const unread3 = (why) => {
+          totals2.set(owner2.pid, { kind: "unread", unread: why });
+        };
+        if ("unread" in first2) return unread3(first2.unread);
+        const last2 = await domainOf(owner2.pid);
+        if ("unread" in last2) return unread3(last2.unread);
+        if (last2.services.size !== first2.services.size || [...first2.services].some(
+          ([instance, pid2]) => last2.services.get(instance) !== pid2
+        ))
+          return unread3(
+            "WebKit service membership changed during the footprint reading"
+          );
+        let bytes = 0;
+        for (const pid2 of /* @__PURE__ */ new Set([owner2.pid, ...first2.services.values()])) {
+          const part = charge(sampled.get(pid2));
+          if (part.kind !== "charged" || part.measure !== "phys_footprint")
+            return unread3(
+              `WebKit pid ${pid2}: ${"unread" in part ? part.unread : "no physical footprint"}`
+            );
+          bytes += part.bytes;
+        }
+        totals2.set(owner2.pid, {
+          kind: "charged",
+          measure: "webkit_phys_footprint",
+          bytes
+        });
+      })
+    );
+    return (process) => totals2.get(process.pid) ?? charge(process);
+  };
 }
 function footprintCharge(run2) {
   return async (processes) => {
@@ -114708,6 +115519,7 @@ function makeLimits(deps) {
         key: rendererKey(renderer),
         pid: renderer.pid,
         usage: renderer.usage,
+        engine: renderer.engine,
         writeHeap: async (file) => {
           await renderer.heapSnapshot(file);
           deps.log(
@@ -114883,7 +115695,7 @@ function breachedOf(identity4) {
   if (pid2 === void 0 || !/^\d+$/.test(pid2)) return null;
   if (words3.length === 0 || words3.join("-") === "host") return { kind: "host" };
   const [kind, ...name] = words3;
-  const renderer = kind === "renderer" ? parsedRendererName(name.join("-")) : null;
+  const renderer = kind === "renderer" ? parsedRendererInstance(name.join("-")) : null;
   return renderer === null ? null : { kind: "renderer", name: renderer };
 }
 function evicted(postMortems, keep2) {
@@ -115460,17 +116272,20 @@ var Collector = class {
       record3.turns--;
     };
   }
+  currentSession(session) {
+    const record3 = this.records.get(session);
+    if (record3?.phase.kind !== "live") return void 0;
+    return {
+      context: record3.phase.declared.get().context,
+      worldState: record3.stamped.document
+    };
+  }
   // [LAW:one-source-of-truth] Every session the collector reads has its
   // request at the keys of its latest stamp. Restarting reads that pair
   // without reactivating a session or handing the renderer its environment.
   liveSessions() {
-    return [...this.records.values()].flatMap(
-      ({ phase, stamped }) => phase.kind === "live" ? [
-        {
-          context: phase.declared.get().context,
-          worldState: stamped.document
-        }
-      ] : []
+    return [...this.records.keys()].flatMap(
+      (session) => this.currentSession(session) ?? []
     );
   }
   // One sweep. Public so a test can run it at an instant it chose.
@@ -116043,6 +116858,17 @@ var FrameFeeds = class {
         this.unsubscribe(sessionId2, sub2);
         this.refuse(sessionId2, sub2);
       }
+  }
+  // The host sees the exit even when no subscriber asks for another draw.
+  // Keep the failure for reconnects until the replacement's first frame.
+  unavailable(affected, reason) {
+    const failure2 = failedFeed(failedWith(reason));
+    for (const [session, watched] of this.watched) {
+      if (!affected(session)) continue;
+      watched.last = failure2;
+      watched.frameDemand = ++this.frameDemands;
+      this.publish(session, watched, failure2);
+    }
   }
   // The frames a renderer's turn drew: each kept as its session's last, and
   // sent to each of its subscribers whose lane's answer it changed.
@@ -117371,14 +118197,13 @@ init_globals();
 
 // src/bar-window/args.ts
 init_globals();
+var barWindowArgv = (session, { socket, server, pane }) => [session, socket, String(server), pane];
+
+// src/bar-window/exit.ts
+init_globals();
+var SOURCE_PANE_CLOSED = 66;
 
 // src/bar-window/wire.ts
-init_globals();
-
-// src/bar-window/presentation.ts
-init_globals();
-
-// src/bar-window/availability.ts
 init_globals();
 
 // src/bar-window/panel-protocol.ts
@@ -117409,12 +118234,15 @@ var windowRecords = {
       action: text6
     }
   },
-  Row: { properties: { runs: list3(ref("Run")) } },
+  Row: {
+    properties: { runs: list3(ref("Run")) },
+    optionalProperties: { role: { enum: ["bar", "menu", "diagnostic"] } }
+  },
   Frame: { properties: { revision: integer2, rows: list3(ref("Row")) } },
   Metrics: { properties: { height: real, width: real } },
   Clients: { properties: { clients: list3(ref("Client")) } },
   Layout: {
-    properties: { placement: { enum: ["hidden", "docked", "inset"] } },
+    properties: { placement: { enum: ["hidden", "inset"] } },
     optionalProperties: {
       ...viewer,
       column: integer2,
@@ -117454,11 +118282,106 @@ var windowRecords = {
   AttachedHover: { properties: { ...source, hover: ref("Hover") } },
   AttachedPresented: { properties: { ...source, presented: ref("Presented") } },
   AttachPanel: { properties: source },
+  PanelLost: { properties: { ...source, reason: text6 } },
   DetachPanel: { properties: source },
   ContentHeight: { properties: { ...source, rows: integer2 } },
+  PanelClients: { properties: { ...source, clients: list3(ref("Client")) } },
+  PanelLayout: { properties: { ...source, layout: ref("Layout") } },
+  PanelAvailability: {
+    properties: { ...source, availability: ref("Availability") }
+  },
+  PanelState: {
+    properties: {
+      ...source,
+      state: { enum: ["ready", "hidden", "unavailable"] },
+      reason: text6
+    }
+  },
+  PanelMetrics: { properties: { ...source, metrics: ref("Metrics") } },
+  PanelActivate: {
+    properties: {
+      ...source,
+      revision: integer2,
+      sequence: integer2,
+      target: text6
+    }
+  },
+  PanelPointer: {
+    properties: { ...source, action: { ...text6, nullable: true } }
+  },
   EngineReady: { properties: { generation: text6 } },
   RendererLine: { properties: { line: text6 } }
 };
+var windowMessages = {
+  clients: "Clients",
+  layout: "Layout",
+  frame: "Frame",
+  metrics: "Metrics",
+  owned: "Owned",
+  ready: "Ready",
+  hidden: "Hidden",
+  unavailable: "Unavailable",
+  availability: "Availability",
+  presented: "Presented",
+  hover: "Hover",
+  press: "Press",
+  attachPanel: "AttachPanel",
+  detachPanel: "DetachPanel",
+  panelLost: "PanelLost",
+  panelDetached: "DetachPanel",
+  attachedPress: "AttachedPress",
+  attachedHover: "AttachedHover",
+  attachedPresented: "AttachedPresented",
+  contentHeight: "ContentHeight",
+  panelClients: "PanelClients",
+  panelLayout: "PanelLayout",
+  panelAvailability: "PanelAvailability",
+  panelState: "PanelState",
+  panelMetrics: "PanelMetrics",
+  panelActivate: "PanelActivate",
+  panelPointer: "PanelPointer",
+  engineReady: "EngineReady",
+  rendererLine: "RendererLine"
+};
+
+// src/bar-window/panel-protocol.ts
+function accepts(schema, value) {
+  if (value === null) return schema.nullable === true;
+  if (schema.ref) return accepts(windowRecords[schema.ref], value);
+  if (schema.enum)
+    return typeof value === "string" && schema.enum.includes(value);
+  if (schema.elements) {
+    const element = schema.elements;
+    return Array.isArray(value) && value.every((item2) => accepts(element, item2));
+  }
+  if (schema.type === "float64")
+    return typeof value === "number" && (schema.metadata?.integer ? Number.isSafeInteger(value) : Number.isFinite(value));
+  if (schema.type) return typeof value === schema.type;
+  if (typeof value !== "object" || Array.isArray(value) || !schema.properties)
+    return false;
+  const fields4 = value;
+  return Object.entries(schema.properties).every(
+    ([key, field2]) => Object.prototype.hasOwnProperty.call(fields4, key) && accepts(field2, fields4[key])
+  ) && Object.entries(schema.optionalProperties ?? {}).every(
+    ([key, field2]) => !Object.prototype.hasOwnProperty.call(fields4, key) || accepts(field2, fields4[key])
+  );
+}
+function windowMessageOf(value, direction, description) {
+  const tag2 = typeof value === "object" && value !== null && "kind" in value ? value.kind : void 0;
+  const kind = direction.find((allowed) => allowed === tag2);
+  if (!kind || !accepts(windowRecords[windowMessages[kind]], value))
+    throw new Error(`Invalid ${description}: ${String(tag2)}`);
+  return value;
+}
+
+// src/bar-window/presentation.ts
+init_globals();
+
+// src/bar-window/availability.ts
+init_globals();
+
+// src/bar-window/panel-rows.ts
+init_globals();
 
 // src/bar-window/presentation.ts
 var object2 = (item2) => item2 !== null && typeof item2 === "object" && !Array.isArray(item2);
@@ -117475,18 +118398,13 @@ function encodeHostCommand(command2) {
 }
 function readFollowerStatus(line) {
   const message = readMessage(line);
+  if (message.kind === "clients" || message.kind === "layout")
+    return windowMessageOf(message, ["clients", "layout"], "window geometry");
   if (message.kind === "following") return { kind: "following" };
   if (message.kind !== "issue" || typeof message.reason !== "string")
     throw new Error("Invalid window follower status");
   return { kind: "issue", reason: message.reason };
 }
-
-// src/bar-window/args.ts
-var barWindowArgv = (session, { socket, server, pane }, placement) => [session, socket, String(server), pane, placement];
-
-// src/bar-window/exit.ts
-init_globals();
-var SOURCE_PANE_CLOSED = 66;
 
 // src/renderer-interface/wire.ts
 init_globals();
@@ -117521,12 +118439,13 @@ var WINDOW_SERVER_REPLACED = `The window surface's tmux pane is gone: ${SERVER_R
 var RESTART = { okMs: 0, failedMs: 5e3 };
 var RESTART_MAX_MS = 6e4;
 var WindowFollowers = class {
-  constructor(launcher, host, clock, log, supported2, servers) {
+  constructor(launcher, host, clock, log, supported2, servers, configure) {
     this.launcher = launcher;
     this.host = host;
     this.clock = clock;
     this.supported = supported2;
     this.servers = servers;
+    this.configure = configure;
     this.stopLogging = reaction(
       () => new Map([...this.desired.keys()].map((s) => [s, this.issue(s)])),
       (next3, prior) => {
@@ -117547,14 +118466,18 @@ var WindowFollowers = class {
   clock;
   supported;
   servers;
+  configure;
   desired = observable.map(
     {},
     { deep: false }
   );
   // What each session's follower last said, or the host's account of how it
   // ended, until the next one speaks.
+  inputIssues = observable.map();
   said = observable.map();
   active = /* @__PURE__ */ new Map();
+  height = /* @__PURE__ */ new Map();
+  visible = observable.set();
   waiting = /* @__PURE__ */ new Map();
   stopLogging;
   closing = false;
@@ -117568,7 +118491,35 @@ var WindowFollowers = class {
     const lost = this.servers.loss(want.pane.socket);
     if (lost !== void 0)
       return `The host cannot observe this tmux server: ${lost}`;
-    return this.said.get(session) ?? "";
+    return this.inputIssues.get(session) || this.said.get(session) || "";
+  }
+  clickIssue(session, reason) {
+    runInAction(
+      () => reason ? this.inputIssues.set(session, reason) : this.inputIssues.delete(session)
+    );
+  }
+  reset(session) {
+    this.clickIssue(session, "");
+    this.height.delete(session);
+    runInAction(() => this.visible.delete(session));
+    const follower = this.active.get(session);
+    if (follower && this.live(session, follower))
+      follower.channel.write(encodeHostCommand({ kind: "reset" }));
+  }
+  geometry(session, event) {
+    if (event.kind === "contentHeight") this.height.set(session, event);
+    const follower = this.active.get(session);
+    if (!follower || !this.live(session, follower)) return;
+    if (event.kind === "panelState")
+      runInAction(
+        () => event.state === "ready" ? this.visible.add(session) : this.visible.delete(session)
+      );
+    follower.channel.write(encodeHostCommand(event));
+  }
+  hide(session) {
+    runInAction(() => this.visible.delete(session));
+    this.configure(session, { kind: "layout", placement: "hidden" });
+    this.configure(session, { kind: "clients", clients: [] });
   }
   report(session, reason) {
     runInAction(() => this.said.set(session, reason));
@@ -117634,8 +118585,7 @@ var WindowFollowers = class {
       return { kind: "refuse", reason: "The window surface requires macOS." };
     return {
       kind: "follow",
-      pane: want.target.hint,
-      placement: want.placement
+      pane: want.target.hint
     };
   }
   declare(desired) {
@@ -117667,11 +118617,6 @@ var WindowFollowers = class {
       const want = this.desired.get(sid);
       if (want?.kind !== "follow" || paneKey(want.pane) !== paneKey(follower.pane)) {
         follower.stop();
-      } else if (!follower.stopping && want.placement !== follower.placement) {
-        follower.placement = want.placement;
-        follower.channel.write(
-          encodeHostCommand({ kind: "placement", value: want.placement })
-        );
       }
       if (follower.stopping) retiring2.add(paneKey(follower.pane));
     }
@@ -117679,11 +118624,11 @@ var WindowFollowers = class {
       const wait = this.waiting.get(sid);
       if (want.kind === "follow" && !this.active.has(sid) && (wait === void 0 || wait.kind === "due") && !retiring2.has(paneKey(want.pane))) {
         this.waiting.delete(sid);
-        this.start(sid, want.pane, want.placement, wait?.ended ?? 0);
+        this.start(sid, want.pane, wait?.ended ?? 0);
       }
     }
   }
-  start(sid, pane, placement, ended) {
+  start(sid, pane, ended) {
     let reason = "";
     const heard = (message) => {
       reason = message;
@@ -117695,6 +118640,11 @@ var WindowFollowers = class {
         status = readFollowerStatus(line);
       } catch (e) {
         heard(String(e));
+        return;
+      }
+      if (!this.live(sid, follower)) return;
+      if (status.kind === "clients" || status.kind === "layout") {
+        this.configure(sid, status);
         return;
       }
       if (status.kind === "following") follower.found = true;
@@ -117713,7 +118663,7 @@ var WindowFollowers = class {
         ...this.host.node.slice(1),
         this.host.bundle,
         "bar-window",
-        ...barWindowArgv(sid, pane, placement)
+        ...barWindowArgv(sid, pane)
       ],
       envOverlay: { CC_CANDYBAR_SOCKET: this.host.socket },
       category: "bar-window.follower",
@@ -117726,11 +118676,11 @@ var WindowFollowers = class {
       ended,
       found: false,
       gone: gone.promise,
-      placement,
       stopping: false,
       stop: () => {
         if (follower.stopping) return;
         follower.stopping = true;
+        this.hide(sid);
         channel.end();
         cancelDeadline = this.clock.after(
           "window follower shutdown " + sid,
@@ -117741,12 +118691,15 @@ var WindowFollowers = class {
       }
     };
     this.active.set(sid, follower);
+    const height = this.height.get(sid);
+    if (height) channel.write(encodeHostCommand(height));
     this.clock.detach(`window follower ${sid}`, async () => {
       try {
         const result = await channel.ended;
         cancelDeadline?.();
         stdout2.end();
         stderr2.end();
+        if (!follower.stopping) this.hide(sid);
         this.active.delete(sid);
         if (this.closing) return;
         if (!follower.stopping && this.desired.get(sid)?.kind === "follow") {
@@ -117874,11 +118827,7 @@ var DeclaredSurfaces = class {
       const reported2 = this.deps.paneOf(sid);
       const target = reported2.kind === "pane" && sighting(this.views.get(reported2.hint.socket), reported2.hint).kind === "replaced" ? { kind: "refused", reason: WINDOW_SERVER_REPLACED } : reported2;
       const owner2 = target.kind === "pane" && this.sources.get(paneKey(target.hint))?.session;
-      if (!owner2 || owner2 === sid)
-        windows.set(sid, {
-          target,
-          placement: declared.windowPlacement
-        });
+      if (!owner2 || owner2 === sid) windows.set(sid, { target });
     }
     this.deps.windows(windows);
   }
@@ -118244,6 +119193,182 @@ function authorizeRun(signer, pending2, captures) {
   };
 }
 
+// src/daemon/client.ts
+init_globals();
+
+// src/daemon/client-transport.ts
+init_globals();
+async function requestOutcome(world, request2, budgets, project, expiresAt) {
+  let sock;
+  const remaining = expiresAt === void 0 ? Infinity : expiresAt - world.clock.now();
+  if (remaining <= 0)
+    return interpretException(new ClientTimeoutError("deadline"));
+  try {
+    sock = await connectWithTimeout(
+      socketPath(world.host),
+      Math.min(budgets.connectMs, remaining),
+      world.clock,
+      remaining <= budgets.connectMs ? "deadline" : "connect"
+    );
+  } catch (e) {
+    return interpretException(e);
+  }
+  return exchangeOutcome(
+    sock,
+    world.clock,
+    request2,
+    budgets,
+    project,
+    expiresAt
+  );
+}
+async function exchangeOutcome(sock, clock, request2, budgets, project, expiresAt) {
+  try {
+    const now3 = clock.now();
+    const deadline = expiresAt ?? now3 + budgets.budgetMs;
+    if (deadline <= now3) throw new ClientTimeoutError("deadline");
+    const req = request2(deadline);
+    const resp = await sendOne(
+      sock,
+      { v: PROTOCOL_VERSION, ...req },
+      deadline,
+      clock
+    );
+    return interpretResponse(req.kind, resp, project);
+  } catch (e) {
+    return interpretException(e);
+  } finally {
+    sock.destroy();
+  }
+}
+function asString(v, fallback) {
+  return typeof v === "string" ? v : fallback;
+}
+function asProtocolVersion(v) {
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : 0;
+}
+function interpretResponse(kind, resp, project) {
+  const raw = resp;
+  if (raw.ok === true) {
+    const value = project(resp);
+    if (value !== void 0) {
+      return { kind: "ok", value };
+    }
+    return {
+      kind: "permanent",
+      cause: "malformed_response",
+      message: `ok response without payload for "${kind}" request`
+    };
+  }
+  const errorMessage2 = asString(raw.error, "(no error message)");
+  switch (raw.code) {
+    case "VERSION_MISMATCH":
+      return {
+        kind: "permanent",
+        cause: "version_mismatch",
+        clientV: PROTOCOL_VERSION,
+        // Older daemons may not echo daemonV; non-number values from a
+        // misbehaving stub also fall back to 0 (the renderer maps 0 to
+        // "unknown" in the visible glyph).
+        daemonV: asProtocolVersion(raw.daemonV)
+      };
+    case "TIMEOUT":
+      return { kind: "busy", phase: "backstop", message: errorMessage2 };
+    case "BAD_REQUEST":
+      return { kind: "permanent", cause: "bad_request", message: errorMessage2 };
+    case "RENDER_FAILED":
+      return {
+        kind: "permanent",
+        cause: "render_failed",
+        message: errorMessage2
+      };
+    case "SWITCHED_OFF":
+      return {
+        kind: "permanent",
+        cause: "switched_off",
+        message: errorMessage2
+      };
+    default:
+      return {
+        kind: "permanent",
+        cause: "malformed_response",
+        message: `unknown error code: ${String(raw.code)}`
+      };
+  }
+}
+function interpretException(e) {
+  if (e instanceof ProtocolError) {
+    return {
+      kind: "permanent",
+      cause: "malformed_response",
+      message: e.message
+    };
+  }
+  const message = e instanceof Error ? e.message : String(e);
+  if (e instanceof ClientTimeoutError) {
+    return { kind: "busy", phase: e.phase, message };
+  }
+  if (message.includes("ECONNREFUSED") || message.includes("ENOENT") || message.includes("ENOTSOCK")) {
+    return { kind: "transient", cause: "unreachable", message };
+  }
+  return { kind: "transient", cause: "io_error", message };
+}
+function connectWithTimeout(path36, timeoutMs, clock, phase) {
+  return new Promise((resolve2, reject2) => {
+    const sock = unavailable_default.createConnection({ path: path36 });
+    const clearTimer = clock.after(`socket timeout ${path36}`, timeoutMs, () => {
+      sock.destroy();
+      reject2(new ClientTimeoutError(phase));
+    });
+    sock.once("connect", () => {
+      clearTimer();
+      resolve2(sock);
+    });
+    sock.once("error", (err) => {
+      clearTimer();
+      reject2(err);
+    });
+  });
+}
+function describeFailure(outcome) {
+  if (outcome.kind === "busy") {
+    return `daemon busy (${outcome.message})`;
+  }
+  if (outcome.kind === "transient") {
+    return `daemon unavailable (${outcome.cause}: ${outcome.message})
+Hint: daemon may not be running. Run \`cc-candybar\` once to spawn it.`;
+  }
+  switch (outcome.cause) {
+    case "version_mismatch": {
+      const daemon2 = outcome.daemonV === 0 ? "unknown" : `v${outcome.daemonV}`;
+      return `daemon protocol mismatch (client v${outcome.clientV} \u2260 daemon ${daemon2})`;
+    }
+    case "bad_request":
+    case "render_failed":
+    case "switched_off":
+    case "malformed_response":
+      return `daemon error (${outcome.cause}): ${outcome.message}`;
+  }
+}
+
+// src/daemon/client.ts
+var CLICK_BUDGETS = {
+  connectMs: CONNECT_TIMEOUT_MS,
+  budgetMs: REQUEST_TIMEOUT_MS + TOTAL_BUDGET_MS
+};
+function projectOutput(resp) {
+  const output = resp.output;
+  return typeof output === "string" ? output : void 0;
+}
+function tryClickViaDaemon(world, url) {
+  return requestOutcome(
+    world,
+    () => ({ kind: "click", url }),
+    CLICK_BUDGETS,
+    projectOutput
+  );
+}
+
 // src/daemon/foundations/frame-publication.ts
 init_globals();
 function publishingFrames(signer) {
@@ -118255,12 +119380,9 @@ function publishingFrames(signer) {
         ...row,
         runs: row.runs.map(({ link, ...run2 }) => {
           if (link === void 0) return run2;
-          const href = publishedHref(link, signer.sign);
-          const issuer = typeof link !== "string" && link.kind !== "href" ? source2 : void 0;
-          const published = (url) => isBarLink(url) ? signer.signLink(url, issuer) : url;
           return {
             ...run2,
-            link: published(href),
+            link: publishLink(link, signer, source2),
             ...typeof link !== "string" && link.kind === "action" && link.region !== void 0 && {
               region: {
                 name: link.region.name,
@@ -118268,9 +119390,7 @@ function publishingFrames(signer) {
                   Object.entries(link.region.gestures).map(
                     ([gesture, effects]) => [
                       gesture,
-                      published(
-                        publishedHref(actionTarget(effects), signer.sign)
-                      )
+                      publishLink(actionTarget(effects), signer, source2)
                     ]
                   )
                 )
@@ -118281,6 +119401,11 @@ function publishingFrames(signer) {
       }))
     };
   };
+}
+function publishLink(link, signer, source2) {
+  const href = publishedHref(link, signer.sign);
+  const issuer = typeof link === "string" || link.kind === "href" ? void 0 : source2;
+  return isBarLink(href) ? signer.signLink(href, issuer) : href;
 }
 
 // src/daemon/renderer-host.ts
@@ -118932,12 +120057,12 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   });
   const commandLabel = (event) => `renderer ${name} command ${event.kind}`;
   const requireReply = (event, reply) => {
-    const label2 = commandLabel(event);
-    if (reply == null) throw new Error(`${label2} returned no reply`);
+    const label3 = commandLabel(event);
+    if (reply == null) throw new Error(`${label3} returned no reply`);
     if (reply.kind !== event.kind)
-      throw new Error(`${label2} returned a ${reply.kind} reply`);
+      throw new Error(`${label3} returned a ${reply.kind} reply`);
     if (event.kind === "debug" && reply.kind === "debug" && reply.snapshot.what !== event.what)
-      throw new Error(`${label2} returned no ${event.what} snapshot`);
+      throw new Error(`${label3} returned no ${event.what} snapshot`);
   };
   const inSlot = async (input, queuedMs, actsOn, stages, captures = []) => {
     if (input.event.kind === "start") generation++;
@@ -119534,14 +120659,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }, ACTS_ON_DAEMON);
     if (!made) throw until2?.reason;
     if (turn.kind === "threw") {
-      const label2 = commandLabel(event);
+      const label3 = commandLabel(event);
       const fields4 = finalizationFields(turn) ?? [];
       if (turn.turnMs !== null) fields4.unshift(["took", `${turn.turnMs}ms`]);
       fields4.push(["error", turn.failure.detail]);
       throw new CrossedFailure({
         ...turn.failure,
-        message: `${label2} threw: ${turn.failure.message}`,
-        detail: eventLine(`${label2} threw`, fields4)
+        message: `${label3} threw: ${turn.failure.message}`,
+        detail: eventLine(`${label3} threw`, fields4)
       });
     }
     return turn.reply;
@@ -120434,7 +121559,7 @@ var RendererStores = class {
         why: "the renderer was never handed it"
       };
     const hold2 = this.stores.holding(session);
-    if (hold2?.holder !== this)
+    if (hold2?.holder !== this || this.stores.ownerOf(session) !== this.name)
       return {
         said: "bar",
         why: `the session's requests go to renderer ${this.stores.ownerOf(session)}, whose writes are the ones that land; make the change again on the bar as it is drawn now`
@@ -122205,13 +123330,14 @@ function createDaemon(inputs) {
   );
   const renderers = /* @__PURE__ */ new Map();
   const routes = /* @__PURE__ */ new Map();
+  const bindingProbes = /* @__PURE__ */ new Map();
   const nameOf4 = (session) => routes.get(session)?.name ?? inputs.rendererName;
   const viewersOf = (name, viewers) => Object.fromEntries(
     Object.entries(viewers).filter(
       ([session]) => nameOf4(session) === name
     )
   );
-  const rendererStates = () => [...renderers.values()].map(({ renderer, link }) => ({
+  const rendererStates = () => [...renderers.values()].filter(runtimeNeeded).map(({ renderer, link }) => ({
     renderer,
     process: link.process()
   }));
@@ -122294,7 +123420,7 @@ function createDaemon(inputs) {
     log
   );
   const physical = /* @__PURE__ */ new Map();
-  let enabledPanes = /* @__PURE__ */ new Set();
+  let sessionsUsingTerminalPanes = /* @__PURE__ */ new Set();
   const confirmedLocations = /* @__PURE__ */ new Map();
   let interestedSources = /* @__PURE__ */ new Map();
   const declaredSurfaces = new DeclaredSurfaces({
@@ -122321,7 +123447,14 @@ function createDaemon(inputs) {
     },
     subscribe: (session, subscriber, replaces) => frameFeeds.subscribe(session, subscriber, replaces),
     announce: () => frameFeeds.announce(),
-    windows: (desired) => windowFollowers.declare(desired),
+    windows: (desired) => {
+      windowFollowers.declare(desired);
+      for (const [name, runtime] of renderers)
+        if (runtime.engine === "webkit")
+          runtime.link.panels?.(
+            [...desired.keys()].filter((id2) => nameOf4(id2) === name)
+          );
+    },
     clock,
     log
   });
@@ -122354,7 +123487,7 @@ function createDaemon(inputs) {
     watchingChanged: () => reconcileTmux(),
     deliver: async (make) => {
       const sent = await Promise.all(
-        [...renderers.values()].map(
+        [...renderers.values()].filter(runtimeNeeded).map(
           ({ renderer }) => renderer.deliver(
             () => ({
               kind: "event",
@@ -122390,7 +123523,8 @@ function createDaemon(inputs) {
     clock,
     log,
     inputs.nativeWindowSupported,
-    paneVisibility
+    paneVisibility,
+    (session, command2) => renderers.get(nameOf4(session))?.link.configure?.(session, command2)
   );
   const stopObservingWindows = reaction(
     () => windowFollowers.sockets(),
@@ -122426,7 +123560,7 @@ function createDaemon(inputs) {
     if (!serving()) return;
     const sources = /* @__PURE__ */ new Map();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
-    for (const sid of enabledPanes) {
+    for (const sid of sessionsUsingTerminalPanes) {
       const pane = paneHint(frameFeeds.latest(sid)?.hints.tmux);
       if (pane) sources.set(paneKey(pane), pane);
     }
@@ -122437,7 +123571,7 @@ function createDaemon(inputs) {
           pane,
           paneVisibility.unavailable(pane.socket)
         )
-      ].some((sid) => enabledPanes.has(sid)))
+      ].some((sid) => sessionsUsingTerminalPanes.has(sid)))
         sources.set(key, pane);
     }
     interestedSources = sources;
@@ -122470,10 +123604,13 @@ function createDaemon(inputs) {
   });
   const collector = new Collector({
     owners: payloadProviders,
-    displays: (session) => ({ windowIssue: windowFollowers.issue(session) }),
+    displays: (session) => ({
+      windowIssue: windowFollowers.issue(session),
+      ...windowFollowers.visible.has(session) && { windowShown: true }
+    }),
     daemon: () => daemonFaults.get(),
     clock,
-    watched: (sessionId2) => frameFeeds.isWatched(sessionId2),
+    watched: (sessionId2) => windowFollowers.visible.has(sessionId2) || frameFeeds.isWatched(sessionId2),
     deliver: (event) => {
       const session = event.kind === "retire" ? event.session : event.worldState.session;
       const route = routes.get(session);
@@ -122486,7 +123623,11 @@ function createDaemon(inputs) {
       return Promise.all(
         [...holders].map((holder) => retireFrom(holder, session, []))
       ).finally(() => {
-        if (routes.get(session) === route) routes.delete(session);
+        if (routes.get(session) === route) {
+          routes.delete(session);
+          bindingProbes.delete(session);
+          suspendIfUnused(runtime);
+        }
       });
     },
     log
@@ -122520,9 +123661,9 @@ function createDaemon(inputs) {
     }
     managedStorage.follow(folders);
     collector.subscribed({ sources });
-    enabledPanes = new Set(
+    sessionsUsingTerminalPanes = new Set(
       Object.keys(lanes).filter(
-        (sid) => lanes[sid]?.lane === "pane"
+        (sid) => lanes[sid]?.lane === "pane" || lanes[sid]?.lane === "window"
       )
     );
     declaredSurfaces.declare(lanes);
@@ -122533,7 +123674,7 @@ function createDaemon(inputs) {
     () => ({ kind: "event", event: { kind: "retire", session } }),
     about
   );
-  function prepareRenderer(name, reported2, entry) {
+  function prepareRenderer(name, reported2, entry, engine = "node", bundleName = name) {
     const stores = new RendererStores(name, sessionStores, {
       log,
       // [LAW:single-enforcer] Said on every bar as a store's dropped load is,
@@ -122555,19 +123696,76 @@ function createDaemon(inputs) {
       name,
       entry,
       boot,
+      engine,
       recording: () => recordings?.generation(name),
       node: bundle.node
     });
-    return { name, reported: reported2, entry, stores, prepared };
+    return { name, bundleName, engine, reported: reported2, entry, stores, prepared };
   }
   const connectRenderer = ({
     name,
+    bundleName,
+    engine,
     reported: reported2,
     entry,
     stores,
     prepared
   }) => {
+    const clicks = /* @__PURE__ */ new Map();
     const link = prepared.start({
+      panel: {
+        reset(id2) {
+          const session = sessionIdOf(id2);
+          if (nameOf4(session) === name) windowFollowers.reset(session);
+        },
+        geometry(event) {
+          const session = sessionIdOf(event.session);
+          if (nameOf4(session) === name)
+            windowFollowers.geometry(session, event);
+        },
+        input(event, current) {
+          if (event.kind !== "panelActivate") return;
+          const session = sessionIdOf(event.session);
+          const previous2 = clicks.get(event.attachment) ?? Promise.resolve();
+          const done = previous2.then(async () => {
+            if (!current() || nameOf4(session) !== name) return;
+            const target = lineOf3(readDrawnLink)(event.target);
+            const href = publishLink(target, linkSigner2, {
+              session,
+              renderer: name
+            });
+            if (isBarLink(href)) {
+              const result = await tryClickViaDaemon({ host, clock }, href);
+              if (result.kind !== "ok")
+                throw new Error(describeFailure(result));
+            } else {
+              const url = new URL(href);
+              const result = await launcher.launch({
+                ...OWNER_CONTEXT,
+                bin: "/usr/bin/open",
+                args: ["-u", url.href],
+                category: "click.open",
+                timeoutMs: 2e3
+              });
+              if (!result.ok && result.reason !== "rate-limited")
+                throw new Error(whyFailed(result));
+            }
+            if (current()) windowFollowers.clickIssue(session, "");
+          }).catch((error) => {
+            if (current()) windowFollowers.clickIssue(session, String(error));
+            log(
+              "warn",
+              `window sid=${JSON.stringify(session)} click failed: ${String(error)}`
+            );
+          });
+          clicks.set(event.attachment, done);
+          clock.detach("window click " + session, async () => {
+            await done;
+            if (clicks.get(event.attachment) === done)
+              clicks.delete(event.attachment);
+          });
+        }
+      },
       log,
       clock,
       // [LAW:no-ambient-temporal-coupling] Start heads this renderer's
@@ -122593,8 +123791,20 @@ function createDaemon(inputs) {
           throw new CrossedFailure(started2.failure);
         }
         if (renderers.size > 1) frameFeeds.announce();
+        if (engine === "webkit") {
+          for (const [session, probe2] of bindingProbes) {
+            if (nameOf4(session) !== name) continue;
+            bindingProbes.delete(session);
+            const node = renderers.get(probe2.node);
+            if (node) retireUnlessRouted(node, session);
+          }
+        }
       },
       ended: (event) => {
+        frameFeeds.unavailable(
+          (session) => nameOf4(session) === name,
+          event.text
+        );
         rendererEnded.hold({
           ...event,
           revision: (rendererEnded.event()?.revision ?? 0) + 1
@@ -122620,6 +123830,15 @@ function createDaemon(inputs) {
             managedFolders,
             lanes: subscriptions.lanes
           });
+          for (const [id2, lane] of Object.entries(subscriptions.lanes)) {
+            const session = id2;
+            const route = routes.get(session);
+            if (!route) continue;
+            const selected2 = lane.engine ?? "node";
+            const probe2 = bindingProbes.get(session);
+            if (route.name === name || probe2?.ready && probe2.node === name && route.bundle === name && selected2 === "node")
+              changeEngine(session, route, selected2);
+          }
           aggregate();
         },
         frames: (frames, settled) => {
@@ -122659,13 +123878,23 @@ function createDaemon(inputs) {
       }
     );
     stores.connect({
-      configured: (session, text7) => void renderer.deliver(
-        () => ({
-          kind: "event",
-          event: { kind: "session-config", session, text: text7 }
-        }),
-        [["why", "session-config"]]
-      ),
+      configured: (session, text7) => {
+        const probe2 = bindingProbes.get(session);
+        if (probe2 && nameOf4(session) === name) {
+          probe2.origin = null;
+          probe2.ready = false;
+        }
+        clock.detach(
+          `renderer ${name} session config`,
+          () => renderer.deliver(
+            () => ({
+              kind: "event",
+              event: { kind: "session-config", session, text: text7 }
+            }),
+            [["why", "session-config"]]
+          )
+        );
+      },
       removed: (session) => void renderer.deliver(
         () => ({
           kind: "event",
@@ -122674,7 +123903,7 @@ function createDaemon(inputs) {
         [["why", "session-removed"]]
       )
     });
-    return { reported: reported2, entry, stores, link, renderer };
+    return { bundleName, engine, reported: reported2, entry, stores, link, renderer };
   };
   const primary = connectRenderer(primaryPrepared);
   renderers.set(inputs.rendererName, primary);
@@ -122689,12 +123918,79 @@ function createDaemon(inputs) {
       );
     }
   };
+  function runtimeNeeded(runtime) {
+    return runtime.engine === "node" || [...routes.values()].some((route) => route.name === runtime.renderer.name);
+  }
+  function suspendIfUnused(runtime) {
+    if (serving() && !runtimeNeeded(runtime)) {
+      runtime.link.suspend?.();
+    }
+  }
+  function retireUnlessRouted(runtime, session) {
+    const name = runtime.renderer.name;
+    clock.detach(`renderer ${name} retire ${session}`, async () => {
+      if (nameOf4(session) === name) return;
+      try {
+        await retireFrom(runtime, session, [["why", "renderer-moved"]]);
+      } finally {
+        suspendIfUnused(runtime);
+      }
+    });
+  }
+  function routeTo(session, next3) {
+    const former = routes.get(session);
+    routes.set(session, next3);
+    if (!former || former.name === next3.name) return;
+    aggregate();
+    const previous2 = renderers.get(former.name);
+    if (previous2) retireUnlessRouted(previous2, session);
+    const probe2 = bindingProbes.get(session);
+    bindingProbes.delete(session);
+    const observer = probe2 && renderers.get(probe2.node);
+    if (observer && observer !== previous2)
+      retireUnlessRouted(observer, session);
+    frameFeeds.handedIn(null);
+    frameFeeds.announce();
+  }
+  function changeEngine(session, route, engine) {
+    if (routes.get(session) !== route || !serving()) return;
+    const name = engineInstance(route.bundle, engine);
+    if (name === route.name) return;
+    const source2 = renderers.get(route.name);
+    if (!source2) throw new Error(`missing current renderer ${route.name}`);
+    let next3 = renderers.get(name);
+    const fresh = next3 === void 0;
+    if (!next3) {
+      next3 = connectRenderer(
+        prepareRenderer(
+          name,
+          source2.reported,
+          source2.entry,
+          engine,
+          route.bundle
+        )
+      );
+      next3.link.serve();
+      renderers.set(name, next3);
+    }
+    routeTo(session, { ...route, name });
+    if (phase.kind === "armed") next3.link.arm();
+    if (!fresh) {
+      const target = next3;
+      clock.detach(`renderer ${name} receives ${session}`, async () => {
+        await target.renderer.answer(() => {
+          const live = collector.currentSession(session);
+          return live && nameOf4(session) === name ? { kind: "event", event: { kind: "context", ...live } } : failureOf(new BadVerbArgs("session moved before engine handoff"));
+        });
+      });
+    }
+  }
   const rendererFor = (request2, environment2, order3) => {
     const session = request2.hookData.session_id;
     const route = routes.get(session);
     const asked = environment2.kind === "ok" ? variableOf(environment2.value, "CC_CANDYBAR_NAME") : null;
     const client = request2.hints.client;
-    let name = client?.kind === "frames" && route !== void 0 ? route.name : inputs.rendererName;
+    let name = client?.kind === "frames" && route !== void 0 ? route.bundle : inputs.rendererName;
     if (asked?.kind === "ok") {
       try {
         name = rendererNameOf(asked.value);
@@ -122702,7 +123998,7 @@ function createDaemon(inputs) {
         throw new BadVerbArgs(`CC_CANDYBAR_NAME: ${String(error)}`);
       }
     }
-    if (route !== void 0 && route.name !== name && route.order > order3)
+    if (route !== void 0 && route.bundle !== name && route.order > order3)
       throw new BadVerbArgs(
         `session ${session} has already moved to renderer ${route.name}`
       );
@@ -122725,20 +124021,11 @@ function createDaemon(inputs) {
       );
     }
     if (route === void 0 || order3 >= route.order) {
-      routes.set(session, { name, order: order3 });
-      if (route !== void 0 && route.name !== name) {
-        aggregate();
-        const former = renderers.get(route.name);
-        if (former !== void 0)
-          clock.detach(
-            `renderer ${former.renderer.name} retire ${session}`,
-            () => retireFrom(former, session, [["why", "renderer-moved"]])
-          );
-        frameFeeds.handedIn(null);
-        frameFeeds.announce();
-      }
+      const current = route?.bundle === name ? route.name : name;
+      routeTo(session, { bundle: name, name: current, order: order3 });
+      return (renderers.get(current) ?? target).renderer;
     }
-    return target.renderer;
+    return (renderers.get(route.name) ?? target).renderer;
   };
   const parts = {
     recordRenderer: (command2) => {
@@ -122786,8 +124073,57 @@ function createDaemon(inputs) {
     renderer: primary.renderer,
     renderers: rendererStates,
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
-    rendererForClick: (name) => renderers.get(name)?.renderer,
-    rendererFor
+    rendererForClick: (name, session) => {
+      const publisher = renderers.get(name);
+      const route = routes.get(session);
+      if (route && publisher?.bundleName === route.bundle && name !== route.name)
+        return `session ${session} switched from renderer ${name} to ${route.name}; use the currently displayed bar`;
+      return publisher?.renderer;
+    },
+    rendererFor,
+    selectedAfterContext: async (session, first2, turn) => {
+      const previous2 = renderers.get(first2.name);
+      const route = routes.get(session);
+      if (!previous2 || !route || route.bundle !== previous2.bundleName)
+        return { host: first2, configured: turn };
+      if (route.name === first2.name && previous2.engine === "webkit" && turn.kind === "threw" && turn.failure.kind === "down") {
+        const live = collector.currentSession(session);
+        const node = renderers.get(route.bundle);
+        if (node && live) {
+          const origin = originKey(live.context.requested);
+          const previousProbe = bindingProbes.get(session);
+          if (previousProbe?.node !== route.bundle || previousProbe.origin !== origin) {
+            const probe2 = { node: route.bundle, origin, ready: false };
+            bindingProbes.set(session, probe2);
+            const result = await node.renderer.answer(() => {
+              const current = collector.currentSession(session);
+              return current && bindingProbes.get(session) === probe2 && originKey(current.context.requested) === origin ? { kind: "event", event: { kind: "context", ...current } } : failureOf(
+                new BadVerbArgs("session moved before checking its engine")
+              );
+            });
+            const currentRoute = routes.get(session);
+            if (bindingProbes.get(session) === probe2 && currentRoute?.name === first2.name) {
+              if (result.kind === "threw" || result.configFailure)
+                bindingProbes.delete(session);
+              else {
+                probe2.ready = true;
+                const lane = declared.get(probe2.node)?.lanes[session];
+                if (lane)
+                  changeEngine(session, currentRoute, lane.engine ?? "node");
+              }
+            }
+          }
+        }
+      }
+      const host2 = renderers.get(nameOf4(session))?.renderer ?? first2;
+      if (host2 === first2) return { host: host2, configured: turn };
+      const configured = await host2.answer(() => {
+        if (!serving()) return failureOf(new DaemonClosing("render"));
+        const live = collector.currentSession(session);
+        return live && nameOf4(session) === host2.name ? { kind: "event", event: { kind: "context", ...live } } : failureOf(new BadVerbArgs("session moved during engine handoff"));
+      });
+      return { host: host2, configured };
+    }
   };
   fileEvents.subscribe((notice) => {
     switch (notice.kind) {
@@ -124065,7 +125401,7 @@ init_globals();
 
 // src/bar-window/layout-facts.ts
 init_globals();
-var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}";
+var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}|#{?pane_floating_flag,#{pane-border-lines},}";
 var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
 
 // src/daemon/tmux-observer-hooks.ts

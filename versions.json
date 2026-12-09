@@ -2,80 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1067",
-      "ref": "refs/pull/1067/merge",
-      "sha": "5e0975ec95a4c7b15ad121064324b96af58439d9",
-      "timestamp": "2026-12-09T12:11:07.959Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "58f7bd537c39c984d1844b9f05664a9d9e06fa53",
+      "timestamp": "2026-12-09T12:19:40.536Z",
       "commits": [
         {
-          "sha": "5e0975ec95a4c7b15ad121064324b96af58439d9",
+          "sha": "58f7bd537c39c984d1844b9f05664a9d9e06fa53",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T12:09:50Z",
-          "message": "Merge 3e180b519208e5ceafd0702a2681437b3169e961 into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
-        },
-        {
-          "sha": "3e180b519208e5ceafd0702a2681437b3169e961",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T05:09:43-07:00",
-          "message": "Adopt rich-js 0.35.2 (#1076)\n\n* Adopt rich-js 0.35.2 for the effect sampling reference\n\nBump @promptctl/rich-js from 0.35.1 to 0.35.2 and carry the\ngrapheme cell-width patch forward under the new version key.\nFixed-instant row hashes match 0.35.0 and 0.35.1 exactly.\n\n* Write the 0.35.2 lockfile with pnpm 10\n\nThe lock was regenerated with pnpm 12, which serializes\npatchedDependencies as bare hashes; CI installs with pnpm 10\nand refuses that form as a config mismatch. Regenerated with\npnpm 10.34.9; frozen installs now pass under both majors.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        },
-        {
-          "sha": "c69de6fbc08b2160c3b5e76b8e716ae5f8ea4de0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T17:01:35-07:00",
-          "message": "Keep template parts until their data or displayed time changes (#1073)\n\n* Keep template parts until their data or displayed time changes\n\n* Verify idle warning delivery and run native checks for renderer clock changes\n\n* Bound source keys and civil expiry to the clock values they can observe\n\n* Permit menu controls to track an effective selection inside their own draw part\n\n* Keep draw inputs out of stored rules and map clock holds to displayed dates\n\n* Expire styled clocks when their visible text changes\n\n* Expire numeric clock values at their representable boundaries and recover failed civil reads\n\n* Bound civil-clock lookahead and expire out-of-range date answers\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        },
-        {
-          "sha": "f831c003b245af7a5bdfb2bcaafd681febd101d8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T16:52:33-07:00",
-          "message": "Measure and reduce effect sampling cost on fitted Candybar rows (#1074)\n\n* Measure fitted effect samples against complete draws at fixed instants\n\n* Measure the actual window projection and the first advancing effect frame\n\n* Install the published rich-js 0.35.1 with the window glyph compatibility patch\n\n* Measure the actual window gestures and isolate row verification from timing\n\n* Sample active effect phases and isolate text length in window measurements\n\n* Measure consecutive display ticks and isolate the first due frame\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        },
-        {
-          "sha": "ccd9e68c54a312801dedb64d98f6e24e53113069",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T15:54:26-07:00",
-          "message": "Keep one fitted WebKit panel through terminal and renderer changes (#1072)\n\n* Follow the elected terminal window across clear and renderer recovery\n\n* Verify real PTY resize, normal cover order and recovered placement\n\n* Wait for native watch delivery before measuring renderer recovery\n\n* Isolate restart read counts from storage initialization\n\n* Verify native delivery before enrolling the measured sessions\n\n* Build the native panel fixture before timing its interactions in CI\n\n* Apply fixture type and formatting checks\n\n* Snapshot the recording before WebKit serializes it for replay\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        },
-        {
-          "sha": "152fc78a9641fea4ebbe26fcba0bb046625f6b62",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T15:02:08-07:00",
-          "message": "Replay accepted WebKit window frames in Chrome (#1071)\n\n* Replay accepted WebKit window frames from live session input in Chrome\n\n* Verify accepted paints, pointer scheduling and measured row bounds in replay\n\n* Verify the fitted palette and native input at the replay boundary\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        },
-        {
-          "sha": "abf87aae4f8aac6db0055b84cdf5218162c66292",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T14:50:12-07:00",
-          "message": "Render the full effect catalogue and timed controls inside WebKit (#1070)\n\n* Render catalogue motion and time-dependent controls in the WebKit window\n\n* Preserve glyph placement, reuse fitted spinner rows and attribute native metrics\n\n* Compare native glyph snapshots at settled menu geometry and retain both images\n\n* Keep inline background bounds when retaining glyph advances\n\n* Exercise menu clicks across adjacent effect-colored runs\n\n* Treat an empty metrics destination as absent\n\n* Publish each completed WebKit palette once per display sample\n\n* Share palette images across a row and coalesce visible layout work\n\n* Keep covered layouts responsive and encircled backgrounds clipped\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        },
-        {
-          "sha": "cbf41fe777731c8670e7e56a5c4ad34bd00b4972",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T13:27:40-07:00",
-          "message": "Paint a live WebKit wheel without delivering animation frames (#1069)\n\n* Paint the live WebKit wheel on retained glyphs and hit targets\n\n* Preserve real panel and tmux observations when the wheel fixture times out\n\n* Follow reserved window tiles in both tmux layout formats\n\n* Yield the native panel to floating tmux panes covering its inset\n\n* Wait for complete renderer counters around the wheel measurement\n\n* Observe three actual wheel paints and retain the fixed-window cadence\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        },
-        {
-          "sha": "0c4770d80e773bf1a6a09ce519aad31a09068fbf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T11:11:23-07:00",
-          "message": "feat: draw live session panels inside the WebKit renderer (#1068)\n\n* feat: draw live session panels inside the WebKit renderer\n\n* test: exercise the expanded renderer menu and formatted restart failures\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        },
-        {
-          "sha": "fff246f6bce285afbd81dd1e6e36913c4332de9d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T10:32:43-07:00",
-          "message": "feat: serve configured sessions in the packaged WebKit engine (#1066)\n\n* feat(renderer): serve configured sessions in the packaged WebKit engine\n\n* fix: isolate WebKit panel paints and engine outage recovery\n\n* test: exercise real WebKit panel attach and detach in a named bundle\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "timestamp": "2026-12-09T05:18:28-07:00",
+          "message": "feat: render animated windows directly in WebKit (#1067)\n\n* feat: serve configured sessions in the packaged WebKit engine (#1066)\n\n* feat(renderer): serve configured sessions in the packaged WebKit engine\n\n* fix: isolate WebKit panel paints and engine outage recovery\n\n* test: exercise real WebKit panel attach and detach in a named bundle\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>\n\n* feat: draw live session panels inside the WebKit renderer (#1068)\n\n* feat: draw live session panels inside the WebKit renderer\n\n* test: exercise the expanded renderer menu and formatted restart failures\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>\n\n* Paint a live WebKit wheel without delivering animation frames (#1069)\n\n* Paint the live WebKit wheel on retained glyphs and hit targets\n\n* Preserve real panel and tmux observations when the wheel fixture times out\n\n* Follow reserved window tiles in both tmux layout formats\n\n* Yield the native panel to floating tmux panes covering its inset\n\n* Wait for complete renderer counters around the wheel measurement\n\n* Observe three actual wheel paints and retain the fixed-window cadence\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>\n\n* Render the full effect catalogue and timed controls inside WebKit (#1070)\n\n* Render catalogue motion and time-dependent controls in the WebKit window\n\n* Preserve glyph placement, reuse fitted spinner rows and attribute native metrics\n\n* Compare native glyph snapshots at settled menu geometry and retain both images\n\n* Keep inline background bounds when retaining glyph advances\n\n* Exercise menu clicks across adjacent effect-colored runs\n\n* Treat an empty metrics destination as absent\n\n* Publish each completed WebKit palette once per display sample\n\n* Share palette images across a row and coalesce visible layout work\n\n* Keep covered layouts responsive and encircled backgrounds clipped\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>\n\n* Replay accepted WebKit window frames in Chrome (#1071)\n\n* Replay accepted WebKit window frames from live session input in Chrome\n\n* Verify accepted paints, pointer scheduling and measured row bounds in replay\n\n* Verify the fitted palette and native input at the replay boundary\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>\n\n* Keep one fitted WebKit panel through terminal and renderer changes (#1072)\n\n* Follow the elected terminal window across clear and renderer recovery\n\n* Verify real PTY resize, normal cover order and recovered placement\n\n* Wait for native watch delivery before measuring renderer recovery\n\n* Isolate restart read counts from storage initialization\n\n* Verify native delivery before enrolling the measured sessions\n\n* Build the native panel fixture before timing its interactions in CI\n\n* Apply fixture type and formatting checks\n\n* Snapshot the recording before WebKit serializes it for replay\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>\n\n* Measure and reduce effect sampling cost on fitted Candybar rows (#1074)\n\n* Measure fitted effect samples against complete draws at fixed instants\n\n* Measure the actual window projection and the first advancing effect frame\n\n* Install the published rich-js 0.35.1 with the window glyph compatibility patch\n\n* Measure the actual window gestures and isolate row verification from timing\n\n* Sample active effect phases and isolate text length in window measurements\n\n* Measure consecutive display ticks and isolate the first due frame\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>\n\n* Keep template parts until their data or displayed time changes (#1073)\n\n* Keep template parts until their data or displayed time changes\n\n* Verify idle warning delivery and run native checks for renderer clock changes\n\n* Bound source keys and civil expiry to the clock values they can observe\n\n* Permit menu controls to track an effective selection inside their own draw part\n\n* Keep draw inputs out of stored rules and map clock holds to displayed dates\n\n* Expire styled clocks when their visible text changes\n\n* Expire numeric clock values at their representable boundaries and recover failed civil reads\n\n* Bound civil-clock lookahead and expire out-of-range date answers\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>\n\n* Adopt rich-js 0.35.2 (#1076)\n\n* Adopt rich-js 0.35.2 for the effect sampling reference\n\nBump @promptctl/rich-js from 0.35.1 to 0.35.2 and carry the\ngrapheme cell-width patch forward under the new version key.\nFixed-instant row hashes match 0.35.0 and 0.35.1 exactly.\n\n* Write the 0.35.2 lockfile with pnpm 10\n\nThe lock was regenerated with pnpm 12, which serializes\npatchedDependencies as bare hashes; CI installs with pnpm 10\nand refuses that form as a config mismatch. Regenerated with\npnpm 10.34.9; frozen installs now pass under both majors.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
@@ -154,21 +91,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T01:27:31-07:00",
           "message": "feat: a placement's variation, shade and the seams it leads are settings, so any look a deal leaves saves and undoes like a hand-picked one\n\nEvery placement gains implied variation and shade settings (bar, or one of the bar's own names) and a seams map keyed by its right neighbour's placement id, never by row position. The row joiner draws each seam in its own shape by rich-js's join index, and fitRow budgets the widest caps a row can break a line in.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "7dc391f092eacde4658cc26178287b9b7dde038b",
-      "timestamp": "2026-12-08T17:08:48.397Z",
-      "commits": [
-        {
-          "sha": "7dc391f092eacde4658cc26178287b9b7dde038b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T10:07:25-07:00",
-          "message": "refactor: carry typed window messages and renderer lines through WebKit (#1065)\n\n* refactor: carry typed window messages and renderer lines through WebKit\n\n* fix: preserve opaque renderer lines and isolate panel control backpressure\n\n* test: run the production WebKit relay fixture on macOS\n\n* test: distinguish a cold child launch from a terminal reply deadline\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
