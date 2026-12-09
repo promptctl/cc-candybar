@@ -47,7 +47,10 @@ import {
 } from "../helpers/daemon-e2e";
 import { renderLines } from "../helpers/logged-lines";
 import { logLines } from "../../scripts/lib/daemon/log";
-import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
+import {
+  startDaemon,
+  type InWorkerDaemon,
+} from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { writeAtomic } from "../../src/utils/atomic-write";
 import { valueOf } from "../../src/utils/logfmt";
@@ -170,7 +173,9 @@ describe("tmux panes follow effective display settings", () => {
           const s = [...servers.values()].find((s) => s.root === pane.pid)!;
           watch([s.socket]);
           const confirmed = claims.some(
-            (c) => c.sid === s.session && c.parentPid === s.root,
+            (c) =>
+              c.sid === s.session &&
+              c.parentPid === s.root,
           );
           return confirmed
             ? { kind: "confirmed", sid: sessionIdOf(s.session) }
@@ -259,6 +264,15 @@ describe("tmux panes follow effective display settings", () => {
       .filter((run) => run.attrs?.includes("bold") === true)
       .map((run) => run.text)
       .join("");
+  test("a render that names no invoker opens no pane", async () => {
+    const sid = "invoker-less";
+    const { parentPid: _invoker, ...observed } = inTmux(sid);
+    await render(daemon, sid, projectDir, observed, args());
+    await render(daemon, sid, projectDir, observed, args());
+    expect(server(sid).opened).toBe(0);
+    expect(server(sid).instance).toBeNull();
+  });
+
   test("a renderer saved through the menu reaches a fresh session on its first render", async () => {
     const sid = "lane-pane-config";
     const file = path.join(projectDir, "pane.json5");
@@ -287,10 +301,7 @@ describe("tmux panes follow effective display settings", () => {
         daemon,
         urlWriting(await bar(session), SETTINGS_ANCHOR, SETTINGS_OPEN),
       );
-      await click(
-        daemon,
-        urlWriting(await bar(session), "candybar.tab", "look"),
-      );
+      await click(daemon, urlWriting(await bar(session), "candybar.tab", "look"));
       await follow(session, "📺 renderer");
     };
 
@@ -310,7 +321,9 @@ describe("tmux panes follow effective display settings", () => {
     const settingsReader = "fresh-settings-reader";
     await openRenderer(settingsReader);
     const fresh = textOf(await bar(settingsReader));
-    expect(boldText(await bar(settingsReader))).toContain(RENDERERS.tmux.label);
+    expect(boldText(await bar(settingsReader))).toContain(
+      RENDERERS.tmux.label,
+    );
     expect(fresh).not.toContain("💾 save");
     expect(source.opened).toBe(1);
     await render(daemon, "unrelated-tool", projectDir, inTmux(sid), args());
@@ -339,7 +352,8 @@ describe("tmux panes follow effective display settings", () => {
       async () => existsSync(path.join(sessionsDir(hostOf(env)), sid)),
       "the session's directory, made by its first draw",
     );
-    const run = (renderer: Renderer) => rendererPlan(renderer, [], sid, files);
+    const run = (renderer: Renderer) =>
+      rendererPlan(renderer, [], sid, files);
     const heard = (what: string, held: () => boolean) =>
       eventually(async () => {
         poll.sweep();

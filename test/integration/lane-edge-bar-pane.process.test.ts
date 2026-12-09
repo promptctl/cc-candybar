@@ -32,28 +32,12 @@ function fixture(binary = "/fixture/tmux") {
     ["%7", "123 other-program bar-pane %0"],
   ]);
   let split: readonly string[] = [];
-  let peerSocket = host.socket;
   const launcher = {
     ...unscriptedLauncher(),
     launch: async (opts: AsyncLaunchOpts): Promise<LaunchResult> => {
       if (opts.bin === "/bin/sh") {
         expect(opts.args).toEqual(["-c", "command -v tmux"]);
         return ok(binary + "\n");
-      }
-      if (opts.bin === "/usr/sbin/lsof") {
-        expect(opts.args).toContain(process.pid + ",321");
-        return ok(
-          [
-            `p${process.pid}`,
-            "f9",
-            "d0xa12",
-            "n" + peerSocket,
-            "p321",
-            "f4",
-            "n->0xa12",
-            "",
-          ].join("\0"),
-        );
       }
       expect(opts.bin).toBe("tmux");
       const call = tmuxCall(opts.args ?? []);
@@ -122,9 +106,6 @@ function fixture(binary = "/fixture/tmux") {
     edge: () => productionBarPaneEdge(launcher),
     panes,
     split: () => split,
-    connectedTo: (socket: string) => {
-      peerSocket = socket;
-    },
   };
 }
 

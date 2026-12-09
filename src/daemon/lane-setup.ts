@@ -10,7 +10,7 @@ export interface ManagedPane {
   readonly drawing: string;
   readonly instance: string;
 }
-// Both operations address one incarnation. Discovery returns only the
+// Every operation addresses one incarnation. Discovery returns only the
 // exact invocation emitted for this daemon and source.
 export interface BarPaneEdge {
   find(source: TmuxHint, host: BarPaneHost): Promise<ManagedPane | null>;

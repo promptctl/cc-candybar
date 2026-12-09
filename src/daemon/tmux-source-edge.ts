@@ -237,7 +237,7 @@ export function createTmuxSourceEdges(
       // The invoker narrows the record read to that process and its
       // foreground ancestors.
       for (const claim of claims) {
-        if (!table.has(claim.parentPid)) continue;
+        if (outside.includes(claim)) continue;
         for (const member of members) {
           if (!rooted(claim.parentPid, member.pid, table)) continue;
           candidates.set(

@@ -115,7 +115,6 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
         .replaceAll(",", "#,")
         .replaceAll("}", "#}");
       const commandCheck = `#{==:#{pane_start_command},${literal}}`;
-      const physical = commandCheck;
       // tmux quotes the comparison's literal expansion via an environment-free
       // format. The fixed gate contains no format delimiters or commas.
       const result = await run(source, [
@@ -124,7 +123,7 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
           "-F",
           "-t",
           pane.drawing,
-          physical,
+          commandCheck,
           "kill-pane -t " + pane.drawing,
           "display-message -p retirement-mismatch",
         ],

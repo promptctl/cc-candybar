@@ -907,8 +907,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const pane = paneHint(req.hints.tmux);
     const parentPid = req.hints.parentPid;
     const configDir = req.sourceConfigDir;
-    // A claim names its invoker: a request whose parentPid the checkpoint
-    // refused shows that refusal in the bar and confirms no source.
+    // A claim names its invoker. A parentPid the checkpoint refused is
+    // shown in the bar by the refused-hints report; one never sent names
+    // no invoker, so no claim is made and no source confirms.
     if (
       pane &&
       parentPid !== undefined &&

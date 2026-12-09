@@ -43,7 +43,8 @@ function rig(
   const edge: BarPaneEdge = {
     find: jest.fn(async () => physical),
     open: jest.fn(
-      async (_src, _host, instance) => (physical = { drawing: "%2", instance }),
+      async (_src, _host, instance) =>
+        (physical = { drawing: "%2", instance }),
     ),
     retire: jest.fn(async () => {
       journal.push("retire");
@@ -187,13 +188,15 @@ test("hidden and unknown placement retain the acknowledged handoff, move once on
 test("the physical split is recoverable before the host gets its reply; a hanging-up hello cannot create another", async () => {
   const r = rig();
   let reply!: (v: ManagedPane) => void;
-  jest.mocked(r.edge.open).mockImplementationOnce(async (_s, _h, instance) => {
-    const committed = { drawing: "%2", instance };
-    r.setPhysical(committed);
-    return new Promise<ManagedPane>((resolve) => {
-      reply = resolve;
+  jest
+    .mocked(r.edge.open)
+    .mockImplementationOnce(async (_s, _h, instance) => {
+      const committed = { drawing: "%2", instance };
+      r.setPhysical(committed);
+      return new Promise<ManagedPane>((resolve) => {
+        reply = resolve;
+      });
     });
-  });
   r.demand();
   await turn();
   const hello = r.hello();
@@ -246,10 +249,12 @@ test("socket loss reopens the stream on a surviving pane; physical death creates
 
 test("a split that dies before enrollment reports once and never respawns on unrelated snapshots", async () => {
   const r = rig();
-  jest.mocked(r.edge.open).mockImplementationOnce(async (_s, _h, instance) => ({
-    drawing: "%2",
-    instance,
-  }));
+  jest
+    .mocked(r.edge.open)
+    .mockImplementationOnce(async (_s, _h, instance) => ({
+      drawing: "%2",
+      instance,
+    }));
   r.demand();
   await turn();
   r.observe(false);
@@ -388,8 +393,5 @@ test("a window follows its session's pane only while the host sees that server a
   // The server the session's client ran on is gone, and `%1` is another's now:
   // the window says so, rather than asking for a tmux client the session has.
   r.surfaces.observed(source.socket, { serverPid: 11, panes: new Map() });
-  expect(demanded()).toEqual({
-    kind: "refused",
-    reason: WINDOW_SERVER_REPLACED,
-  });
+  expect(demanded()).toEqual({ kind: "refused", reason: WINDOW_SERVER_REPLACED });
 });
