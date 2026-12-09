@@ -6,10 +6,8 @@
 import { writeStatePlan } from "./state-file";
 import fs from "node:fs";
 import { hostOf } from "../../scripts/lib/host";
-import {
-  answering,
-  repoConfigs,
-} from "../../src/daemon/config-discovery/repo-configs";
+import { repoConfigs } from "../../src/daemon/config-discovery/repo-configs";
+import { withAnswer } from "../../src/config/loader/repo-gate";
 import { stateDir } from "../../src/daemon/paths";
 import type { StateFile } from "../../src/daemon/state-file";
 import type {
@@ -34,5 +32,5 @@ export function recordAnswer(
   dir: string,
   answer: RepoAnswer,
 ): void {
-  writeStatePlan(store.plan((book) => answering(book, dir, answer)));
+  writeStatePlan(store.plan((book) => withAnswer(book, dir, answer)));
 }

@@ -88,17 +88,6 @@ export const repoConfigs = (
 ): StateFile<RepoConfigBook> =>
   stateFile(repoConfigsPath(dir), {}, parseRepoConfigBook, readText);
 
-// [LAW:single-enforcer] The repository at `dir` takes the answer. Every
-// other entry stays as it is, including one kept under a worktree's own
-// directory, which no ruling reads.
-export function answering(
-  book: RepoConfigBook,
-  dir: string,
-  answer: RepoAnswer,
-): RepoConfigBook {
-  return withAnswer(book, dir, answer);
-}
-
 // One repository's answer as a click gives it.
 export interface Answer {
   readonly session: SessionId;
@@ -118,7 +107,7 @@ export function answeredBook(
   const planned = repoConfigs(stateDir, readText).plan((current) =>
     answers.reduce((book, { session, dir, answer }) => {
       said.push(`repo-config: ${dir} ${answer} (session=${session})`);
-      return answering(book, dir, answer);
+      return withAnswer(book, dir, answer);
     }, current),
   );
   return { ...planned, said };

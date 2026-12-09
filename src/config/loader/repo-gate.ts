@@ -69,7 +69,10 @@ const answerOf = (book: RepoConfigBook, dir: string): RepoAnswer | null =>
 
 // [LAW:one-source-of-truth] The project's decision covers every verified
 // linked worktree. An entry kept under a worktree's own directory, from
-// before answers were kept by project, is read by no ruling.
+// before answers were kept by project, serves no ruling for that worktree:
+// while the directory is a linked worktree the project's entry alone is
+// read, and while it cannot be proven one it answers for itself, as an
+// unproven directory does, under its own entry.
 function ruling(answers: RepoAnswers, d: RepoDir): RepoStanding {
   const key = answerDir(d);
   if (key === null) return "unread";
