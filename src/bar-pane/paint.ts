@@ -4,6 +4,7 @@
 // bytes and sizes the pane to `rows`; this only decides what they are.
 
 import { MOUSE_OFF, MOUSE_ON } from "./mouse.js";
+import { changedCells } from "./cell-paint.js";
 
 export interface Paint {
   readonly bytes: string;
@@ -47,6 +48,35 @@ export function paint(frame: string): Paint {
       FRAME_END,
     rows: lines.length,
   };
+}
+
+// The previous frame reached this pane at these same dimensions. A clipped
+// bottom row can represent several source rows, so a change of geometry or
+// an unclippable cell edit goes through the full painter.
+export function paintChanges(
+  previous: string,
+  frame: string,
+  rows: number,
+  columns: number,
+): string {
+  if (previous === frame) return "";
+  const before = paintedLines(previous);
+  const after = paintedLines(frame);
+  if (before.length !== after.length || after.length > rows || !(columns > 0))
+    return paint(frame).bytes;
+  const writes = [];
+  for (const [i, line] of after.entries()) {
+    const prior = before[i]!;
+    if (prior === line) continue;
+    const edits = changedCells(prior, line, i + 1, columns);
+    if (edits === undefined) return paint(frame).bytes;
+    const whole = `\x1b[${i + 1}H${line}${ERASE_RIGHT}`;
+    writes.push(
+      Buffer.byteLength(edits) < Buffer.byteLength(whole) ? edits : whole,
+    );
+  }
+  const content = writes.join("");
+  return content ? FRAME_START + content + FRAME_END : "";
 }
 
 // [LAW:one-source-of-truth] Which frame line the pane shows on a terminal row
