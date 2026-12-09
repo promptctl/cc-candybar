@@ -319,7 +319,8 @@ describe("a repository's config waits for the user's one answer", () => {
     const older = `${project}-older`;
     git("-C", project, "worktree", "add", "-q", "--detach", older);
     // This worktree predates project approvals. The new worktree asks for
-    // the project, and the explicit answer replaces the older entry.
+    // the project, and the explicit answer is the project's; the older
+    // entry stays in the book, read by no ruling.
     writeStatePlan(repoConfigs(stateDir(hostOf(isolated.env))).plan(() => ({
       [older]: "declined",
     })));
@@ -344,20 +345,18 @@ describe("a repository's config waits for the user's one answer", () => {
         (r) => textOf(r).includes("WTSEGran"),
         "the worktree's config, approved through its repository",
       );
-      // [LAW:nothing-unseen] The answer says which entries it superseded.
+      // [LAW:nothing-unseen] The answer the host recorded is in its log.
       await loggedWhen(
         isolated.env,
         (lines) =>
           lines.some((l) =>
-            l.includes(
-              `repo-config: ${project} approved superseded=${older} absent=- unchecked=- `,
-            ),
+            l.includes(`repo-config: ${project} approved (session=repo-wt)`),
           ),
-        "the repo-config event naming the superseded worktree entry",
+        "the repo-config event recording the answer",
       );
       expect(repoConfigs(stateDir(hostOf(isolated.env))).read()).toEqual({
         kind: "ok",
-        value: { [project]: "approved" },
+        value: { [project]: "approved", [older]: "declined" },
       });
       // The main worktree is approved by the same answer.
       const main = await draw("repo-main");

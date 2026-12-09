@@ -6,15 +6,12 @@
 import type { SessionId } from "../foundations/session-id.js";
 import path from "node:path";
 import {
-  answerDir,
   REPO_ANSWERS,
   withAnswer,
   type RepoAnswer,
   type RepoConfigBook,
 } from "../../config/loader/repo-gate.js";
-import { worktreeLink } from "../../utils/git-root.js";
 import { ok, type Asked } from "../../utils/outcome.js";
-import { presence, type Unchecked } from "../../utils/presence.js";
 import { stateFile, type Planned, type StateFile } from "../state-file.js";
 
 const REPO_CONFIGS_FILE = "repo-configs.json";
@@ -91,45 +88,15 @@ export const repoConfigs = (
 ): StateFile<RepoConfigBook> =>
   stateFile(repoConfigsPath(dir), {}, parseRepoConfigBook, readText);
 
-// What recording an answer did to the book's other entries: the worktrees'
-// own answers it superseded, and the entries no key can be proven for, which
-// stay as they are: those whose directory is not there (a removed worktree,
-// an unmounted volume), and those a stat could not see past.
-export interface Recorded {
-  readonly superseded: readonly string[];
-  readonly absent: readonly string[];
-  readonly unchecked: readonly Unchecked[];
-}
-
-// [LAW:single-enforcer] The repository at `dir` takes the
-// answer, and every other entry whose directory is present and answers under
-// `dir` (a linked worktree's own, kept from before answers were kept by
-// repository) goes with it, so a repository holds one answer.
+// [LAW:single-enforcer] The repository at `dir` takes the answer. Every
+// other entry stays as it is, including one kept under a worktree's own
+// directory, which no ruling reads.
 export function answering(
   book: RepoConfigBook,
   dir: string,
   answer: RepoAnswer,
-): { readonly book: RepoConfigBook; readonly recorded: Recorded } {
-  const others = Object.keys(book)
-    .filter((d) => d !== dir)
-    .map((d) => ({ d, found: presence(d) }));
-  const recorded: Recorded = {
-    superseded: others
-      .filter(
-        ({ d, found }) =>
-          found === "present" &&
-          answerDir({ dir: d, link: worktreeLink(d) }) === dir,
-      )
-      .map(({ d }) => d),
-    absent: others.filter(({ found }) => found === "absent").map(({ d }) => d),
-    unchecked: others.flatMap(({ found }) =>
-      typeof found === "object" ? [found] : [],
-    ),
-  };
-  return {
-    book: withAnswer(book, dir, answer, recorded.superseded),
-    recorded,
-  };
+): RepoConfigBook {
+  return withAnswer(book, dir, answer);
 }
 
 // One repository's answer as a click gives it.
@@ -150,12 +117,8 @@ export function answeredBook(
   const said: string[] = [];
   const planned = repoConfigs(stateDir, readText).plan((current) =>
     answers.reduce((book, { session, dir, answer }) => {
-      const answered = answering(book, dir, answer);
-      const { superseded, absent, unchecked } = answered.recorded;
-      said.push(
-        `repo-config: ${dir} ${answer} superseded=${superseded.join(",") || "-"} absent=${absent.join(",") || "-"} unchecked=${unchecked.length === 0 ? "-" : JSON.stringify(unchecked)} (session=${session})`,
-      );
-      return answered.book;
+      said.push(`repo-config: ${dir} ${answer} (session=${session})`);
+      return answering(book, dir, answer);
     }, current),
   );
   return { ...planned, said };
