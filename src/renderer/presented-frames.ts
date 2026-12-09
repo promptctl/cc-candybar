@@ -8,7 +8,6 @@ import {
   type SessionMotion,
 } from "../render/effect.js";
 import type { RichText } from "@promptctl/rich-js";
-import type { EffectId } from "../renderer-interface/interface.js";
 import { faultsNote, KEPT_FAULTS } from "../renderer-interface/noted-faults.js";
 import {
   idleAfterDraw,
@@ -50,7 +49,7 @@ interface AcceptedFrame extends Omit<
   FrameObservation,
   "layout" | "copies" | "motion" | "menu"
 > {
-  readonly id: EffectId;
+  readonly id: number;
   readonly target: symbol;
   // Once its view retires, keep presentation facts that do not hold a layout.
   readonly layout: FrameLayout | null;
@@ -60,7 +59,7 @@ interface AcceptedFrame extends Omit<
 interface SessionFrames {
   readonly surfaces: Partial<Record<DrawSurface, AcceptedFrame>>;
   // The session's motion, and the receipt of the frame that ran it.
-  readonly motion?: { readonly id: EffectId; readonly motion: SessionMotion };
+  readonly motion?: { readonly id: number; readonly motion: SessionMotion };
   readonly idle?: Idle;
 }
 
@@ -77,6 +76,13 @@ export interface Acceptance {
 // Surface identities isolate layout while draw order gives the session one
 // animation and idle timeline. Updating either commits one session record.
 export class PresentedFrames {
+  // Logical draw order is independent of host effect IDs. A local WebKit
+  // commit interleaves with late terminal receipts without consuming a wire ID.
+  private order = 0;
+  nextOrder(): number {
+    return ++this.order;
+  }
+
   private readonly sessions = new Map<SessionId, SessionFrames>();
   private readonly configs = new WeakMap<object, symbol>();
 
@@ -128,7 +134,7 @@ export class PresentedFrames {
   }
 
   accept(
-    id: EffectId,
+    id: number,
     { session, by, target, frame }: FrameCandidate,
   ): Acceptance | null {
     const prior = this.sessions.get(session) ?? { surfaces: {} };

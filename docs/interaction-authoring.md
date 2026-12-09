@@ -1615,7 +1615,7 @@ theme's `⚙` is open:
 ✖ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↶ ⟲
 ✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶   ✨ effect   ☐ fade in/out
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
-  ◀ 📺 renderer ▶ (?)   ◀ window placement ▶ needs 📺 renderer set to WebKit window
+  ◀ 📺 renderer ▶ (?)
   ◀ native statusline speed ▶   ◀ juiced statusline speed ▶   ◀ tmux pane speed ▶   ◀ WebKit window speed ▶
 polled   host   directory   gitaculous    ← the bar, less the door
 ```
@@ -1650,8 +1650,7 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   variation, shade, and `⤓ default for <theme>` while the look differs from
   the theme's default), the endcaps, the effect and fade in/out; on its
   second, `📺 renderer`, how the bar is drawn (`globals.renderer`: `native`,
-  `juiced`, `tmux` or `web`), with the window placement beside it, which
-  acts only while the WebKit window is chosen; on its third, each renderer's
+  `juiced`, `tmux` or `web`), and on its third, each renderer's
   animation speed (`globals.nativeSpeed`, `juicedSpeed`, `tmuxSpeed`,
   `webSpeed`: `1x`, `5x`, `10x` or `20x`; the bundled default draws the
   native statusline at `1x`, which its slow polling draws smoothly, and the
@@ -2643,8 +2642,7 @@ Give the second its own id and each copy's menu opens on its own:
 
 A `set` on a setting's key (`theme`, `style`, `effect`, `preset`, `endcaps`,
 `variation`, `shade`, `autoWrap`, `padding`, `menuTimeout`,
-`transitions`, `renderer`, `nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`,
-`windowPlacement`) may only write members of
+`transitions`, `renderer`, `nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`) may only write members of
 that setting's domain. Anything else would load, be admitted by the click
 gate, and change nothing. The check covers a `to`, a `cycle`'s members, a
 `from`'s options and a stepper's ends, and refuses an `int` cursor, which

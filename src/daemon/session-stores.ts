@@ -427,7 +427,7 @@ export class RendererStores {
         why: "the renderer was never handed it",
       };
     const hold = this.stores.holding(session);
-    if (hold?.holder !== this)
+    if (hold?.holder !== this || this.stores.ownerOf(session) !== this.name)
       return {
         said: "bar",
         why: `the session's requests go to renderer ${this.stores.ownerOf(session)}, whose writes are the ones that land; make the change again on the bar as it is drawn now`,

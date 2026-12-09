@@ -5,7 +5,7 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
-    branches: [main]
+    branches: [main, codex/webkit-renderer-integration]
 
 # [LAW:single-enforcer] Every job reads, and a job that needs more asks for it
 # below. Any job on a ref can write that ref's cache whatever its token, so a

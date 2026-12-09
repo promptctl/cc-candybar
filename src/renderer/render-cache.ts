@@ -32,7 +32,6 @@ import {
 import type { Drawing, Renderer } from "../config/lanes.js";
 import { laneDefaultsAfterReset } from "./lane-handoff.js";
 import { PresentedFrames, type FrameCandidate } from "./presented-frames.js";
-import type { EffectId } from "../renderer-interface/interface.js";
 import {
   loadSnapshot,
   type LoadedChain,
@@ -2359,7 +2358,7 @@ export class RenderCache<
 
   // [LAW:single-enforcer] Receipt targets live as long as their view and
   // surface do. The owner accepts only an observation from the current one.
-  acceptFrame(id: EffectId, candidate: FrameCandidate) {
+  acceptFrame(id: number, candidate: FrameCandidate) {
     const { session, by, target } = candidate;
     return this.views.get(session)?.presentationTargets[by] === target
       ? this.presentations.accept(id, candidate)

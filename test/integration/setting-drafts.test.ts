@@ -179,7 +179,6 @@ const PIN_AND_PICK: Record<PinnedSetting, { pin: string; pick: string }> = {
   menuTimeout: { pin: "60", pick: "45" },
   transitions: { pin: "true", pick: "false" },
   renderer: { pin: "'tmux'", pick: "web" },
-  windowPlacement: { pin: "'inset'", pick: "docked" },
   nativeSpeed: { pin: "'5x'", pick: "20x" },
   juicedSpeed: { pin: "'10x'", pick: "1x" },
   tmuxSpeed: { pin: "'20x'", pick: "5x" },

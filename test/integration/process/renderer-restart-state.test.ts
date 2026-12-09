@@ -4,6 +4,7 @@ import { daemonArgs } from "../../../src/daemon/acquire";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { RENDER_TIMED_OUT } from "../../../src/outcome-plan";
 import { textOf } from "../../../src/render/frame";
+import { formatPermanentGlyph } from "../../../src/render/error-glyph";
 import { startBar, type BarSession } from "../../../scripts/lib/drive-bar";
 import { endpointOf } from "../../../scripts/lib/daemon/wire";
 import {
@@ -277,11 +278,24 @@ test.each(["shared", "independent"] as const)(
         expect(warm.some((r) => r.sent <= restored && r.ended >= killed)).toBe(
           true,
         );
+        // A context or config failure carries its stage in the statusline.
+        // The diagnostic formatter can clip the signal name in either form.
+        const interrupted = ["its context turn: ", "its config turn: "].map(
+          (stage) =>
+            formatPermanentGlyph({
+              kind: "permanent",
+              cause: "render_failed",
+              message: `renderer main: ${stage}renderer main killed by SIGKILL`,
+            }),
+        );
         for (const reply of warm.filter((r) => !r.fresh)) {
           expect(reply.output).not.toMatch(/nonce-\d+-end/);
           // A request already inside the child at SIGKILL receives the
           // supervisor's exact exit reason. A later one sees the down phase.
-          if (!reply.output.includes(RENDER_TIMED_OUT))
+          if (
+            !reply.output.includes(RENDER_TIMED_OUT) &&
+            !interrupted.includes(reply.output)
+          )
             expect(reply.output).toMatch(
               /renderer main (?:is down|ended|killed by SIGKILL)/,
             );

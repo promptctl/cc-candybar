@@ -4,6 +4,8 @@
 // and the dev tools (`pnpm bar`) send through these, so the contract is
 // spelled once.
 
+import { REQUEST_TIMEOUT_MS } from "../../../src/daemon/foundations/request-deadline";
+import { fieldsOf } from "../../../src/utils/logfmt";
 import { interpretResponse } from "../../../src/daemon/client-transport";
 import {
   PROTOCOL_VERSION,
@@ -16,7 +18,7 @@ import type { Environment } from "../../../src/daemon/foundations/session-env";
 import { logLines } from "../../../src/daemon/log";
 import { parseFrame, type Frame } from "../../../src/render/frame";
 import type { RenderEncoding } from "../../../src/render/encodings";
-import type { Condition, What } from "../until";
+import { holdsWithin, withBudget, type Condition, type What } from "../until";
 
 import {
   answeredRenders,
@@ -24,6 +26,7 @@ import {
   drewPending,
   owedLandings,
   retriedRender,
+  renderEventsOf,
 } from "./log";
 import {
   endpointOf,
@@ -165,7 +168,34 @@ async function askForFrame(
     const resp = await sendRender(target, request, "frame", replyBudgetMs, end);
     end.throwIfAborted();
     if (!resp.ok) {
-      if (askAgain("render", resp)) continue;
+      if (askAgain("render", resp)) {
+        if (resp.code === "TIMEOUT") {
+          // A timeout ends the client's wait while its render can still be in
+          // the mailbox. Wait for this attempt's settlement before retrying.
+          // A backstop can also fire before a complete request was read. If
+          // there is no render event, retry with a bounded backoff.
+          const delay = Math.min(
+            replyBudgetMs,
+            REQUEST_TIMEOUT_MS * 2 ** (attempt - 1),
+          );
+          await withBudget(
+            (tick) =>
+              holdsWithin(
+                () =>
+                  renderEventsOf(
+                    logLines(log).slice(linesBefore),
+                    sessionId,
+                  ).some(
+                    (line) =>
+                      fieldsOf(line).get("req") === String(resp.request),
+                  ),
+                AbortSignal.any([end, tick]),
+              ),
+            delay,
+          );
+        }
+        continue;
+      }
       // [LAW:nothing-unseen] What the daemon logged across every attempt,
       // so a runner that failed says where its turns' time went.
       throw new Error(

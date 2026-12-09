@@ -51,6 +51,7 @@ beforeAll(() => {
 // Structurally valid AND semantically valid — schema accepts, loader accepts.
 const GOOD: ReadonlyArray<readonly [string, string]> = [
   ["empty config", `{}`],
+  ["WebKit terminals and window", `{globals:{nativeEngine:"webkit",juicedEngine:"webkit",tmuxEngine:"webkit",webEngine:"webkit"}}`],
   [
     "retired display and update settings still load",
     `{
@@ -192,6 +193,8 @@ const GOOD: ReadonlyArray<readonly [string, string]> = [
 
 // Structurally broken — schema rejects, loader rejects.
 const BAD_STRUCTURAL: ReadonlyArray<readonly [string, string]> = [
+  ["unknown terminal engine", `{globals:{nativeEngine:"chrome"}}`],
+  ["window with no WebKit renderer", `{globals:{webEngine:"node"}}`],
   ["unknown top-level key", `{ segmnets: {} }`],
   [
     "a new segment without a template",

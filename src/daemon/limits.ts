@@ -4,6 +4,7 @@ import v8 from "node:v8";
 import { type DaemonLogger } from "../utils/logger";
 import {
   chargeProbe,
+  type ReadProcess,
   memoryReport,
   platformProbes,
   type ChargeProbe,
@@ -32,7 +33,7 @@ import {
   BREACH_ARTIFACTS,
 } from "./foundations/memory-limit";
 import { eventLine, type Field } from "../utils/logfmt";
-import { parsedRendererName } from "./foundations/renderer-name";
+import { parsedRendererInstance } from "./foundations/renderer-name";
 import type { Launcher } from "../proc/launcher";
 import type { RendererProcess } from "./renderer-process";
 import type { Timekeeper } from "../time";
@@ -255,7 +256,7 @@ export interface RendererMemory {
 // them: the host writes its heap in its own loop once the log is on disk,
 // and a renderer streams its own over its lines; the host's end ends the
 // daemon, and a renderer's that renderer alone.
-interface Judged {
+interface Judged extends ReadProcess {
   readonly process: BreachedProcess;
   // [LAW:types-are-the-program] Which process a reading is of, across
   // readings: a renderer's spawn, never its pid, which the OS may hand on.
@@ -336,6 +337,7 @@ export function makeLimits(deps: LimitsDeps & RendererMemory): LimitsHandle {
         key: rendererKey(renderer),
         pid: renderer.pid,
         usage: renderer.usage,
+        engine: renderer.engine,
         writeHeap: async (file) => {
           // The renderer measured, never one started since.
           await renderer.heapSnapshot(file);
@@ -576,7 +578,7 @@ function breachedOf(identity: string): BreachedProcess | null {
   if (words.length === 0 || words.join("-") === "host") return { kind: "host" };
   const [kind, ...name] = words;
   const renderer =
-    kind === "renderer" ? parsedRendererName(name.join("-")) : null;
+    kind === "renderer" ? parsedRendererInstance(name.join("-")) : null;
   return renderer === null ? null : { kind: "renderer", name: renderer };
 }
 

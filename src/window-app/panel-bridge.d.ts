@@ -1,6 +1,8 @@
+import type { WindowEngineFactory } from "../bar-window/page-engine.js";
 import type {
   PageCommand,
   PanelEvent,
+  PanelInput,
   PanelFrame,
   PeerEvent,
 } from "../bar-window/panel-protocol.js";
@@ -9,12 +11,14 @@ import type { RendererPage } from "./renderer-bridge.js";
 
 declare global {
   interface Window {
+    readonly CandybarRenderer: { windowEngineOf: WindowEngineFactory };
     readonly webkit: {
       readonly messageHandlers: {
         readonly renderer: {
           postMessage(
             message:
               | PanelEvent
+              | PanelInput
               | Extract<PageCommand, { kind: "rendererLine" }>
               | Extract<PeerEvent, { kind: "contentHeight" }>,
           ): void;

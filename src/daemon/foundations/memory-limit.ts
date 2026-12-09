@@ -125,7 +125,7 @@ export function measureOf(charge: MemoryCharge): string {
 // on the live daemon 2026-10-21 (brandon-unfiled-3248.2j3m): RSS 335 MB against
 // a 218 MB footprint, and two backstop breaches at a 342 and a 386 MB
 // footprint, under a 512 MB limit.
-export type ChargeMeasure = "phys_footprint" | "rss";
+export type ChargeMeasure = "phys_footprint" | "webkit_phys_footprint" | "rss";
 
 // [LAW:types-are-the-program] `charged` is the platform's own measure;
 // `stand-in` is RSS judged in its place, carrying why the platform's measure

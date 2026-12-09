@@ -71,6 +71,10 @@ function retired<T>(
 const GLOBALS_FIELDS = {
   ...LIVE_GLOBALS_FIELDS,
   renderer: acceptingRetiredRenderers(GLOBAL_FIELDS.renderer.spec),
+  windowPlacement: retired(
+    optionalEnumSpec(["docked", "inset"] as const),
+    "The WebKit window fits its reserved tmux rows automatically.",
+  ),
   ...Object.fromEntries(
     RETIRED_SWITCH_NAMES.map((name) => [
       name,

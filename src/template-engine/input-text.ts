@@ -8,6 +8,13 @@ import {
 
 const formatting = new RegExp(OSC8.source + "|\\x1b\\[[0-9;:]*m", "g");
 
+// A separator preserves the boundary between visible pieces when scanning
+// format tokens. An empty replacement gives the scalar the template publishes.
+export const withoutInputFormatting = (
+  source: string,
+  separator = "",
+): string => source.replace(formatting, separator);
+
 // [LAW:effects-at-boundaries] Source strings may carry terminal paint and
 // ordinary URLs. Read those attributes without running the label through a
 // terminal line editor: tabs, directional controls and trailing lines belong

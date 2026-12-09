@@ -104,18 +104,14 @@ export function afterStreamEnd(
 // when the next is opened; and the end of the follower, for a daemon this
 // client is too old for. `beforeReconnect` runs before each reopening — the
 // statusline client hands the daemon its session's data again there.
-export type FrameFollow = {
+export interface FrameFollow {
   readonly frame: (resp: Response) => void;
   readonly off: (resp: Refusal) => void;
   readonly fault: (reason: string, retryMs: number) => void;
   readonly exit: (reason: string) => void;
   readonly beforeReconnect?: () => Promise<void>;
-} &
-  // A drawing follower restates its current pointer at each opening. A
-  // measuring window never owns that pointer, including across reconnects.
-  (| { readonly owner?: () => OwnerFacts; readonly measureWindow?: false }
-    | { readonly owner?: never; readonly measureWindow: true }
-  );
+  readonly owner?: () => OwnerFacts;
+}
 
 export interface FrameFollower {
   close(): void;
@@ -177,7 +173,7 @@ export function followFrames(
           }
         }
       },
-      follow.measureWindow ? "measure-window" : follow.owner?.(),
+      follow.owner?.(),
     );
   };
 

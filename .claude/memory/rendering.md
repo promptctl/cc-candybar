@@ -6,15 +6,19 @@ The daemon delivers statusline requests to the renderer and publishes the frames
 
 ## One instant per render
 
-The daemon samples each render's instant once and binds it to the template engine's single clock for the synchronous walk. Every time read in that render, from template functions to time variables, sees the same instant. A clock read outside a draw throws, and so does a clock read made while a MobX derivation is tracking.
+The daemon samples each render's instant once and binds it to the template engine's single clock for the synchronous walk. Every time read in that render, from template functions to time variables, sees the same instant. A clock read outside a draw throws. Inside a draw, an ordinary MobX computed cannot read a clock because it has no way to expire its value. A view part that the compiler identified as time-dependent tracks its own expiry.
 
-Anything that reads the instant is a projection: it is evaluated on every read and never cached. The temptation is to make one a computed "to save the per-frame evaluation." A cached answer to "what time is it" is wrong by the next frame, and projections exist to make that bug unrepresentable.
+Variables that read time project it into their caller. A part records the clock reads made by the branch it evaluated. Raw `now` holds only for the same instant. A displayed age, civil time or stepped animation holds until its next visible change. Session animation also depends on its speed and playhead. Each part that reads a cached answer passes its time bounds to the enclosing draw, so the feed can schedule the next change even when no template ran.
+
+Configured clocks publish the plain text of their Go layout. Their deadlines use the same conversion from fractional epoch seconds to a JavaScript date as the formatter. A zone label can change even if the UTC offset stays fixed.
 
 The payload stores instants (epoch seconds), never values relative to now. Ages and ETAs are projections over those instants. If a shell or file source's cache key reads a projection, the load refuses it: a cache policy reruns its source when a stored value changes, and the instant is not a stored value. The compiler works out which templates read the instant, including indirect reads. A template that reaches the clock through a name it doesn't spell out (an index lookup, say) is refused when it draws.
 
 ## Parts
 
-Every template a draw evaluates is a derived part of the view's store, and it is kept between frames unless it reads the instant. A frame over unchanged data evaluates only the parts that read the instant. Parts pass values to each other and compare them by value, so a neighbour that is a projection never wakes a kept part. Writing a draw fact (width, padding, preset, look) with an unchanged value wakes nothing.
+Every template a draw evaluates is a derived part of the view's store. MobX tracks its data inputs. The view expires any recorded clock reads when the draw leaves their time bounds or changes their timeline. A branch that did not read a clock has no deadline. Rebinding a view with the same session and publishing the same draw facts leaves their readers asleep.
+
+A picker can read a timed selection while drawing. A globals rule that supplies a source key must use stored inputs. If a kept rule reaches a draw-only field indirectly, it reports a rule warning and uses its fallback.
 
 ## A draw writes no input
 

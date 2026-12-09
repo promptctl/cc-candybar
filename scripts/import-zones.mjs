@@ -68,6 +68,8 @@ const ZONE_ROWS = {
   "candybar-lite.mjs": "tools",
   "tsdown.config.ts": "tools",
   [PANEL_ROOT]: "window-app",
+  "src/bar-window/page-engine.ts": "shared",
+  "src/bar-window/panel-rows.ts": "shared",
   "src/bar-window/panel-protocol.ts": "shared",
   "src/bar-window/window-schema.ts": "shared",
   [BAR_WEB_ROOT]: "tools",
@@ -161,7 +163,7 @@ export const coverageOf = (file) =>
   table.find(({row}) => row.endsWith("/") ? file.startsWith(row) : file === row);
 
 export function environmentOf(file, zone) {
-  if (file.startsWith(PANEL_ROOT) ||
+  if (file.startsWith(PANEL_ROOT) || file.startsWith("test/browser/") ||
       (file.startsWith(BAR_WEB_ROOT) && (isJavaScript(file) || WEB_DECLARATION.test(file))))
     return "browser";
   return zone === "test" ? "jest" : "node";

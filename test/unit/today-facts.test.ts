@@ -49,6 +49,8 @@ test("the recorded calendar selects the host bucket at midnight and spans both l
   }, own: {} };
   expect(todayOf(ok(facts), instant("2024-03-10T04:59:59Z"), calendar)).toEqual({ cost: 9, tokens: 90 });
   expect(todayOf(ok(facts), instant("2024-03-10T05:00:00Z"), calendar)).toEqual({ cost: 10, tokens: 100 });
+  expect(calendar.nextMidnight(Date.parse("2024-03-10T05:00:00Z"))).toBe(Date.parse("2024-03-11T04:00:00Z"));
+  expect(calendar.nextMidnight(Date.parse("2024-11-03T04:00:00Z"))).toBe(Date.parse("2024-11-04T05:00:00Z"));
   expect(calendar.previousMidnight(Date.parse("2024-03-11T04:00:00Z"))).toBe(Date.parse("2024-03-10T05:00:00Z"));
   expect(calendar.previousMidnight(Date.parse("2024-11-04T05:00:00Z"))).toBe(Date.parse("2024-11-03T04:00:00Z"));
 });

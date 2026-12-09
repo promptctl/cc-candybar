@@ -1,5 +1,9 @@
 import type { FrameSource, LinkSigner } from "../../click/link-signer.js";
-import { actionTarget, publishedHref } from "../../render/drawn-link.js";
+import {
+  actionTarget,
+  publishedHref,
+  type DrawnLink,
+} from "../../render/drawn-link.js";
 import { isBarLink } from "../../click/wire.js";
 import { parseFrame, type Frame, type WireFrame } from "../../render/frame.js";
 
@@ -22,18 +26,9 @@ export function publishingFrames(
         ...row,
         runs: row.runs.map(({ link, ...run }) => {
           if (link === undefined) return run;
-          const href = publishedHref(link, signer.sign);
-          // [LAW:types-are-the-program] Authored hrefs keep their legacy
-          // signature. The private typed target alone carries the draw's source.
-          const issuer =
-            typeof link !== "string" && link.kind !== "href"
-              ? source
-              : undefined;
-          const published = (url: string): string =>
-            isBarLink(url) ? signer.signLink(url, issuer) : url;
           return {
             ...run,
-            link: published(href),
+            link: publishLink(link, signer, source),
             ...(typeof link !== "string" &&
               link.kind === "action" &&
               link.region !== undefined && {
@@ -43,9 +38,7 @@ export function publishingFrames(
                     Object.entries(link.region.gestures).map(
                       ([gesture, effects]) => [
                         gesture,
-                        published(
-                          publishedHref(actionTarget(effects), signer.sign),
-                        ),
+                        publishLink(actionTarget(effects), signer, source),
                       ],
                     ),
                   ),
@@ -56,4 +49,17 @@ export function publishingFrames(
       })),
     };
   };
+}
+
+// The host publishes the same captured action for ANSI runs and for a
+// gesture from the trusted child that actually displayed a window run.
+export function publishLink(
+  link: DrawnLink,
+  signer: Pick<LinkSigner, "sign" | "signLink">,
+  source?: FrameSource,
+): string {
+  const href = publishedHref(link, signer.sign);
+  const issuer =
+    typeof link === "string" || link.kind === "href" ? undefined : source;
+  return isBarLink(href) ? signer.signLink(href, issuer) : href;
 }

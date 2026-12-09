@@ -33,8 +33,8 @@ export const LANES = {
     encoding: "hit-mapped",
     called: "the pane",
   },
-  // The native window the bar floats in over the session's terminal. It lies
-  // over the statusline Claude Code still draws, so it hands off nowhere.
+  // The window occupies reserved tmux rows. Claude Code keeps its own
+  // interactive statusline in the source pane.
   window: {
     handsOff: false,
     encoding: "frame",
@@ -51,6 +51,8 @@ export const LANES = {
   >
 >;
 
+export const ENGINE_NAMES = ["node", "webkit"] as const;
+export type RendererEngine = (typeof ENGINE_NAMES)[number];
 export type Lane = keyof typeof LANES;
 export const LANE_NAMES = Object.keys(LANES) as readonly Lane[];
 
@@ -111,7 +113,7 @@ export const RENDERERS = {
     lane: "window",
     label: "WebKit window",
     about:
-      "animates the bar in a window over this session's statusline, which Claude Code still draws beneath it",
+      "animates the bar in reserved rows below this session and follows its terminal window",
     needs: IN_A_TMUX_PANE,
     // The window helper's own reason, once it has tried and cannot.
     unavailable: {
@@ -176,16 +178,17 @@ export const drawingRenderer = (
 ): Renderer =>
   lane !== null && following.has(lane) ? rendererOf(lane) : LANELESS;
 
-export const WINDOW_PLACEMENTS = ["docked", "inset"] as const;
-export type WindowPlacement = (typeof WINDOW_PLACEMENTS)[number];
-export const DEFAULT_WINDOW_PLACEMENT = "inset" satisfies WindowPlacement;
-
-// [LAW:types-are-the-program] The lane a session's renderer selects, as the
-// renderer declares it to the host: none for the native statusline, and the
-// window's placement only beside the window, the one lane that has one.
 export type DeclaredLane =
-  | { readonly lane: Exclude<Lane, "window"> | null }
-  | { readonly lane: "window"; readonly windowPlacement: WindowPlacement };
+  | {
+      readonly lane: Exclude<Lane, "window"> | null;
+      readonly engine?: RendererEngine;
+    }
+  | {
+      readonly lane: "window";
+      // Prior renderer builds require the placement on the wire. The host derives geometry.
+      readonly windowPlacement?: "inset" | "docked";
+      readonly engine?: "webkit";
+    };
 
 // [LAW:one-source-of-truth] Whether a lane's follower may own the session's
 // pointer: only one whose frames say where a pointer can act, since the hover
@@ -219,7 +222,7 @@ export type LaneFeeds = Readonly<Record<Lane, LaneFeed>>;
 // `drawing`, read through `drawing.by` and `drawing.fps`.
 export type Drawing =
   | { readonly by: "request"; readonly client: SightingRole }
-  | { readonly by: "feed"; readonly fps: number };
+  | { readonly by: "feed"; readonly fps: number; readonly surface?: "window" };
 // [LAW:one-source-of-truth] Whether a render runs the session's effects: only
 // where the bar moves. While a lane draws the session, the lane is where it
 // moves, so Claude Code's statusline shows the bar without them: polled
@@ -230,8 +233,9 @@ export const runsEffects = (drawing: Drawing, drawnBy: Renderer): boolean =>
   DRAWS_BAR_ITSELF[drawing.client] ||
   RENDERERS[drawnBy].lane === null;
 export const DRAWING_VAR = "drawing";
-export const drawingVar = (field: "by" | "fps"): `drawing.${typeof field}` =>
-  `${DRAWING_VAR}.${field}`;
+export const drawingVar = (
+  field: "by" | "fps" | "surface",
+): `drawing.${typeof field}` => `${DRAWING_VAR}.${field}`;
 
 // A session no lane follows.
 export const UNFOLLOWED: LaneFeed = { subscribers: 0, fps: 0, shown: true };

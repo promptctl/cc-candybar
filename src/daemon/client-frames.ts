@@ -52,27 +52,15 @@ export function openFrameStream(
   lane: Lane,
   onFrame: (resp: Response, wireBytes: number) => void,
   onEnd: (end: StreamEnd) => void,
-  // A drawing surface can claim its current pointer. A height-blocked
-  // window receives frames solely to learn when the inset fits again.
-  interest?: OwnerFacts | "measure-window",
+  owner?: OwnerFacts,
 ): FrameStream {
-  if (interest === "measure-window" && lane !== "window")
-    throw new Error("Only the window lane can measure an inset");
-  const subscribe: SubscribeRequest =
-    interest === "measure-window"
-      ? {
-          v: PROTOCOL_VERSION,
-          kind: "measure-window",
-          sessionId,
-          lane: "window",
-        }
-      : {
-          v: PROTOCOL_VERSION,
-          kind: "subscribe",
-          sessionId,
-          lane,
-          ...(interest !== undefined && { owner: interest }),
-        };
+  const subscribe: SubscribeRequest = {
+    v: PROTOCOL_VERSION,
+    kind: "subscribe",
+    sessionId,
+    lane,
+    ...(owner !== undefined && { owner }),
+  };
   return openStream(
     sockPath,
     subscribe,

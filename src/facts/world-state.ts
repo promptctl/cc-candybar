@@ -98,6 +98,8 @@ export interface BuiltinFacts {
 // draw it, "" while it can or none was asked for.
 export interface DisplayFacts {
   readonly windowIssue: string;
+  // Older recordings omit this physical display observation.
+  readonly windowShown?: boolean;
 }
 
 export interface WorldState {

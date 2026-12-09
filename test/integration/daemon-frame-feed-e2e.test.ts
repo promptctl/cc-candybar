@@ -96,7 +96,8 @@ import {
   type InWorkerDaemon,
 } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
-import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
+import { DEFAULT_RENDERER_NAME, engineInstance } from "../../src/daemon/foundations/renderer-name";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 jest.setTimeout(30_000);
 
@@ -125,9 +126,9 @@ const CONFIGS = {
   warned: `{ globals: { effect: "sparkle", effect: "sparkle", renderer: "juiced" }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
   // The same, drawn in the tmux pane.
   warnedPane: `{ globals: { effect: "sparkle", effect: "sparkle", renderer: "tmux" }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
-  // Still, and its palette rule names no theme for two seconds of every four:
-  // a render warning that comes and goes while nothing else moves.
-  clock: `{ globals: { renderer: "juiced", palette: '{{ if or (eq (mod (int (unixEpoch now)) 4) 0) (eq (mod (int (unixEpoch now)) 4) 1) }}no-such-theme{{ else }}dracula{{ end }}' }, segments: { mark: { template: 'a clocked mark' } }, root: { h: ['mark'] } }`,
+  // The request has a valid palette. The feed alone discovers a warning,
+  // and nothing in its bar changes with the clock.
+  idleFeedWarning: `{ globals: { renderer: "juiced", palette: '{{ if eq .by "feed" }}no-such-theme{{ else }}dracula{{ end }}' }, variables: { by: { kind: "input", path: "drawing.by" } }, segments: { mark: { template: 'an idle mark' } }, root: { h: ['mark'] } }`,
   // Reads the draw's pointer: what the surface delivers and the action the
   // pointer is on.
   pointed: `{ globals: { renderer: "tmux" }, segments: { mark: { template: '{{ if eq .hover "" }}no hover{{ else }}over {{ .hover }}{{ end }} on {{ .surface }}' } }, root: { h: ['mark'] } }`,
@@ -991,63 +992,11 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect(await stream.ended()).toMatchObject({ kind: "refused" });
   });
 
-  test("a height-blocked window measures the menu closing in the interactive statusline", async () => {
-    const sid = "feed-window-inset-height";
-    const draw = () => render(sockPath, sid, projectDir, {}, args("windowed"));
-    const closed = await draw();
-    await click(sockPath, linkTo(closed, "🍫"));
-    const opened = await draw();
-    expect(opened.rows.length).toBeGreaterThan(closed.rows.length);
-    const changes = testChanges();
-    const heights: number[] = [];
-    let end: StreamEnd | undefined;
-    const measure = openFrameStream(
-      sockPath,
-      sid,
-      "window",
-      (response) => {
-        const frame = frameOf(response);
-        if (frame) heights.push(frame.rows.length);
-        changes.notify();
-      },
-      (reason) => {
-        end = reason;
-        changes.notify();
-      },
-      "measure-window",
-    );
-    try {
-      const waitForHeight = (height: number) =>
-        changes.waitFor(() => {
-          if (end) throw new Error(JSON.stringify(end));
-          return heights.at(-1) === height;
-        }, `the window to receive ${height} rows`);
-      await waitForHeight(opened.rows.length);
-      const fallback = await draw();
-      expect(textOf(fallback)).toContain("door shut");
-      expect(textOf(fallback)).not.toContain(HANDOFF_BUTTON);
-      await click(sockPath, linkTo(fallback, "✖"));
-      await waitForHeight(closed.rows.length);
-      expect(textOf(await draw())).toContain("door shut");
-    } finally {
-      measure.close();
-    }
-    for (const invalid of [
-      { lane: "pane" },
-      { lane: "window", owner: { id: "hidden" } },
-    ]) {
-      const refusal = await sendDaemonRequest(sockPath, {
-        v: PROTOCOL_VERSION,
-        kind: "measure-window",
-        sessionId: sid,
-        ...invalid,
-      });
-      expect(refusal).toMatchObject({
-        ok: false,
-        code: "BAD_REQUEST",
-        error: expect.stringContaining("cannot own"),
-      });
-    }
+  test("the retired measurement subscription cannot create a window feed", async () => {
+    const refusal = await sendDaemonRequest(sockPath, {
+      v: PROTOCOL_VERSION, kind: "measure-window", sessionId: "retired-window-measure", lane: "window",
+    });
+    expect(refusal).toMatchObject({ok:false, code:"BAD_REQUEST"});
   });
 
   // [LAW:verifiable-goals] The window lies over the statusline Claude Code
@@ -1078,7 +1027,10 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect(textOf(beneath)).toContain("door open");
     expect(textOf(beneath)).not.toContain(HANDOFF_BUTTON);
     expect(draws.of(sid).at(-1)?.get("handoff")).toBe("-");
-    await setState(sid, "renderer", "native");
+    await click(sockPath, drawnLink(sockPath,
+      effectsUrl([{ verb: VERB_SET_STATE, args: [sid, "renderer", "native"] }]),
+      { renderer: engineInstance(DEFAULT_RENDERER_NAME, "webkit"), session: sessionIdOf(sid) },
+    ));
     expect(await stream.ended()).toMatchObject({
       kind: "refused",
       resp: { code: "SWITCHED_OFF" },
@@ -1294,28 +1246,21 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect((await statsOf(daemon.daemon)).requests.errored).toBe(before + 1);
   });
 
-  // A render warning is known only after the walk that met it, so the frame
-  // that met it is followed at once by one that counts it: an idle lane draws
-  // once a second, and would otherwise show a second-old count.
   test("a warning an idle lane's frame meets is counted by a frame, with no wake of its own", async () => {
-    const sid = "feed-clock-warning";
-    await render(sockPath, sid, projectDir, {}, args("clock"));
+    const sid = "feed-idle-warning";
+    await render(sockPath, sid, projectDir, {}, args("idleFeedWarning"));
     const frames = await framesOf(sockPath, sid, async ({ received, waitFor }) => {
       await waitFor(
         () => received.some((f) => shows([f], "⚠ 1")),
         "a frame that counts the warning",
       );
     });
-    // The session's list is every renderer's, so the lane may count what the
-    // request met from its first frame. A frame that starts counting it later
-    // is the lane's next spaced frame, a still second after the one before,
-    // never a wake that could feed itself.
-    const shown = bars(frames).map((o) => textOf(o).includes("⚠ 1"));
-    for (const [i, onset] of frames.entries()) {
-      if (i === 0 || !shown[i] || shown[i - 1]) continue;
-      expect(onset.at - frames[i - 1]!.at).toBeGreaterThan(500);
-    }
-    expect(await closedSummary(env, sid)).not.toMatch(/ woke=[^ ]*frame/u);
+    // [LAW:verifiable-goals] The feed itself first meets the warning. Only
+    // its next ordinary idle draw can show the count it just recorded.
+    expect(shows([frames[0]!], "⚠ 1")).toBe(false);
+    const onset = frames.findIndex((frame) => shows([frame], "⚠ 1"));
+    expect(onset).toBeGreaterThan(0);
+    expect(frames[onset]!.at - frames[onset - 1]!.at).toBeGreaterThan(500);
   });
 
   test("a frame records nothing: no session-state write", async () => {

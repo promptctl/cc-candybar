@@ -11,7 +11,43 @@ export type Instant = number & { readonly __instant: unique symbol };
 export const instantOf = (date: Date): Instant =>
   (date.getTime() / 1000) as Instant;
 
-export const dateOf = (at: Instant): Date => new Date(at * 1000);
+export function clippedMilliseconds(at: number): number {
+  const milliseconds = at * 1000;
+  const rounded = Math.round(milliseconds);
+  // Recover exact input milliseconds lost in the division into epoch seconds.
+  // A genuine fractional millisecond keeps the normal ECMAScript TimeClip.
+  const epoch = rounded / 1000 === at ? rounded : milliseconds;
+  return Math.trunc(epoch);
+}
+
+export const dateOf = (at: Instant): Date => new Date(+clippedMilliseconds(at));
+
+export const isDateInstant = (at: Instant): boolean =>
+  Math.abs(clippedMilliseconds(at)) <= 8.64e15;
+
+// The first representable second whose Date reaches a whole millisecond.
+// Negative fractions clip toward zero, so a pre-epoch change can already
+// be visible during the preceding millisecond. The two domains also have
+// different precision near Date's limits.
+export function dateBoundary(milliseconds: number): number {
+  if (!Number.isFinite(milliseconds)) return milliseconds;
+  const first = Math.ceil(milliseconds);
+  let seconds = (first <= 0 ? first - 1 : first) / 1000;
+  const bits = new DataView(new ArrayBuffer(8));
+  const adjacent = (value: number, direction: 1 | -1): number => {
+    if (value === 0) return direction * Number.MIN_VALUE;
+    bits.setFloat64(0, value);
+    const ascending = value > 0 === direction > 0;
+    bits.setBigUint64(0, bits.getBigUint64(0) + (ascending ? 1n : -1n));
+    return bits.getFloat64(0);
+  };
+  while (clippedMilliseconds(seconds) < first) seconds = adjacent(seconds, 1);
+  for (;;) {
+    const prior = adjacent(seconds, -1);
+    if (clippedMilliseconds(prior) < first) return seconds;
+    seconds = prior;
+  }
+}
 
 // [LAW:single-enforcer] The clock's wall reading (epoch milliseconds) as the
 // instant a stamp carries (epoch seconds): the one conversion, so a stamp is

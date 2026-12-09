@@ -1,0 +1,163 @@
+import type { WindowEngineFactory } from "../bar-window/page-engine.js";
+import { sessionIdOf } from "../daemon/foundations/session-id.js";
+import { rendererPeer } from "../renderer-interface/line-peer.js";
+import { panelRows } from "../bar-window/panel-rows.js";
+import { type Instant, type Tick, type Readings } from "../utils/instant.js";
+import {
+  BUTTONS,
+  MODIFIERS,
+  gestureName,
+  PLAIN_CLICK,
+} from "../click/gesture.js";
+import type { DrawnLink } from "../render/drawn-link.js";
+import { actionTarget } from "../render/drawn-link.js";
+import { originKey } from "../config-hint.js";
+import { sessionOfEvent } from "../renderer-interface/interface.js";
+import { mainRendererOf, type WindowReader } from "./main.js";
+
+const actionOf = (link: DrawnLink) =>
+  typeof link === "object" && link.kind === "action"
+    ? link.region?.name
+    : undefined;
+
+export const windowEngineOf: WindowEngineFactory = (ports) => {
+  const origins = new Map<string, string>();
+  let read: WindowReader | undefined;
+  let last: (Readings & { local: number }) | undefined;
+  const receive = rendererPeer({
+    ...ports,
+    build: (boot) => {
+      const built = mainRendererOf(boot, (view) => {
+        read = view;
+      });
+      if (built.kind === "refused") return built;
+      return {
+        kind: "built",
+        renderer: {
+          answer: async (input) => {
+            const local = ports.monotonic();
+            const result = await built.renderer.answer(input);
+            last = { at: input.at, tick: input.tick, local };
+            const { event } = input;
+            const affected = new Set<string>(
+              result.stored.map((write) => write.key),
+            );
+            for (const frame of result.frames) affected.add(frame.session);
+            switch (event.kind) {
+              case "start":
+                origins.clear();
+                for (const { context } of event.sessions) {
+                  origins.set(
+                    context.hookData.session_id,
+                    originKey(context.requested),
+                  );
+                  affected.add(context.hookData.session_id);
+                }
+                break;
+              case "context":
+                origins.set(
+                  event.context.hookData.session_id,
+                  originKey(event.context.requested),
+                );
+                affected.add(event.context.hookData.session_id);
+                break;
+              case "config": {
+                const key = originKey(event.origin);
+                for (const [session, origin] of origins)
+                  if (origin === key) affected.add(session);
+                break;
+              }
+              case "retire":
+              case "session-removed":
+                origins.delete(event.session);
+                affected.add(event.session);
+                break;
+              case "world-state":
+              case "effect-done":
+              case "session-config":
+              case "click": {
+                const session = sessionOfEvent(event);
+                if (session !== null) affected.add(session);
+                break;
+              }
+            }
+            for (const session of affected) {
+              try {
+                ports.changed(session);
+              } catch (error) {
+                ports.warn(
+                  `Could not schedule panel ${session}: ${String(error)}`,
+                );
+              }
+            }
+            return result;
+          },
+        },
+      };
+    },
+    send: (line) => ports.send(JSON.stringify(line)),
+    memory: () => null,
+    heapSnapshot: async () => {
+      throw new Error("WebKit does not expose JavaScriptCore heap snapshots");
+    },
+  });
+  return {
+    receive,
+    view(session, pointer) {
+      const elapsed = last
+        ? Math.max(0, ports.monotonic() - last.local) / 1000
+        : 0;
+      const readings = last && {
+        at: (last.at + elapsed) as Instant,
+        tick: (last.tick + elapsed) as Tick,
+      };
+      const draw = readings && read?.(sessionIdOf(session), readings, pointer);
+      const sample = draw?.sample;
+      const anchor = last;
+      const frame = draw?.frame;
+      return {
+        nextChangeMs:
+          frame && readings
+            ? Math.max(0, (frame.nextChange - readings.at) * 1000)
+            : Infinity,
+        sample:
+          sample && anchor
+            ? () => {
+                const at = (anchor.at +
+                  Math.max(0, ports.monotonic() - anchor.local) /
+                    1000) as Instant;
+                const painted = sample(at);
+                return (
+                  painted && {
+                    rows: panelRows(painted, actionOf),
+                    nextChangeMs: Math.max(0, (painted.nextChange - at) * 1000),
+                  }
+                );
+              }
+            : undefined,
+        commit: () => draw?.commit(),
+        rows: frame ? panelRows(frame, actionOf) : [],
+        target(press) {
+          const link = frame?.rows[press.at.row]?.runs[press.at.run]?.link;
+          const button = BUTTONS[press.button];
+          if (link === undefined || button === undefined) return undefined;
+          const gesture = gestureName({
+            button,
+            modifiers: new Set(MODIFIERS.filter((key) => press[key])),
+          });
+          const effects =
+            typeof link === "object" && link.kind === "action"
+              ? link.region?.gestures[gesture]
+              : undefined;
+          return JSON.stringify(
+            effects
+              ? actionTarget(effects)
+              : gesture === PLAIN_CLICK
+                ? link
+                : undefined,
+          );
+        },
+      };
+    },
+  };
+};

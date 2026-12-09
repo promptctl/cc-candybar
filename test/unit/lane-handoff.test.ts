@@ -27,21 +27,25 @@ const effective = (
 ): EffectiveGlobals =>
   ({
     renderer: "native",
-    windowPlacement: "inset",
     ...globals,
   }) as unknown as EffectiveGlobals;
 
 // [LAW:behavior-not-structure] What each renderer asks the host for: the one
-// lane that draws it, with the window's placement beside the window alone.
+// lane that draws it, with WebKit selected for the window.
 test.each([
   ["native", { lane: null }],
   ["juiced", { lane: "statusline" }],
   ["tmux", { lane: "pane" }],
-  ["web", { lane: "window", windowPlacement: "docked" }],
+  ["web", { lane: "window", engine: "webkit", windowPlacement:"inset" }],
 ])("the %s renderer declares exactly its own lane", (renderer, declared) => {
   expect(
-    declaredLane(effective({ renderer, windowPlacement: "docked" })),
+    declaredLane(effective({ renderer })),
   ).toEqual(declared);
+});
+
+test.each(["native", "juiced", "tmux"] as const)("the %s output can select WebKit", (renderer) => {
+  expect(declaredLane(effective({renderer, [`${renderer}Engine`]: "webkit"})))
+    .toEqual({lane:RENDERERS[renderer].lane, engine:"webkit"});
 });
 
 // Only a drawing tmux pane takes the bar from the statusline: the window lies

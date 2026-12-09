@@ -25,12 +25,15 @@ export const windowRecords = {
       action: text,
     },
   },
-  Row: { properties: { runs: list(ref("Run")) } },
+  Row: {
+    properties: { runs: list(ref("Run")) },
+    optionalProperties: { role: { enum: ["bar", "menu", "diagnostic"] } },
+  },
   Frame: { properties: { revision: integer, rows: list(ref("Row")) } },
   Metrics: { properties: { height: real, width: real } },
   Clients: { properties: { clients: list(ref("Client")) } },
   Layout: {
-    properties: { placement: { enum: ["hidden", "docked", "inset"] } },
+    properties: { placement: { enum: ["hidden", "inset"] } },
     optionalProperties: {
       ...viewer,
       column: integer,
@@ -70,8 +73,33 @@ export const windowRecords = {
   AttachedHover: { properties: { ...source, hover: ref("Hover") } },
   AttachedPresented: { properties: { ...source, presented: ref("Presented") } },
   AttachPanel: { properties: source },
+  PanelLost: { properties: { ...source, reason: text } },
   DetachPanel: { properties: source },
   ContentHeight: { properties: { ...source, rows: integer } },
+  PanelClients: { properties: { ...source, clients: list(ref("Client")) } },
+  PanelLayout: { properties: { ...source, layout: ref("Layout") } },
+  PanelAvailability: {
+    properties: { ...source, availability: ref("Availability") },
+  },
+  PanelState: {
+    properties: {
+      ...source,
+      state: { enum: ["ready", "hidden", "unavailable"] },
+      reason: text,
+    },
+  },
+  PanelMetrics: { properties: { ...source, metrics: ref("Metrics") } },
+  PanelActivate: {
+    properties: {
+      ...source,
+      revision: integer,
+      sequence: integer,
+      target: text,
+    },
+  },
+  PanelPointer: {
+    properties: { ...source, action: { ...text, nullable: true } },
+  },
   EngineReady: { properties: { generation: text } },
   RendererLine: { properties: { line: text } },
 } as const;
@@ -91,11 +119,19 @@ export const windowMessages = {
   press: "Press",
   attachPanel: "AttachPanel",
   detachPanel: "DetachPanel",
+  panelLost: "PanelLost",
   panelDetached: "DetachPanel",
   attachedPress: "AttachedPress",
   attachedHover: "AttachedHover",
   attachedPresented: "AttachedPresented",
   contentHeight: "ContentHeight",
+  panelClients: "PanelClients",
+  panelLayout: "PanelLayout",
+  panelAvailability: "PanelAvailability",
+  panelState: "PanelState",
+  panelMetrics: "PanelMetrics",
+  panelActivate: "PanelActivate",
+  panelPointer: "PanelPointer",
   engineReady: "EngineReady",
   rendererLine: "RendererLine",
 } as const;

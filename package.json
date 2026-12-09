@@ -81,7 +81,7 @@
     "@noble/hashes": "2.2.0",
     "@pkgjs/parseargs": "0.11.0",
     "@promptctl/go-template-js": "^0.14.0",
-    "@promptctl/rich-js": "^0.35.0",
+    "@promptctl/rich-js": "^0.35.2",
     "@semantic-release/changelog": "^6.0.3",
     "@semantic-release/commit-analyzer": "^13.0.1",
     "@semantic-release/git": "^10.0.1",

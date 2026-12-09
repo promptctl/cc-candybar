@@ -57,12 +57,16 @@ function runIn(run: Run, mode: ClickMode): Run {
   };
 }
 
+export function rowsInClickMode(
+  rows: Frame["rows"],
+  mode: ClickMode,
+): Frame["rows"] {
+  return rows.map((row) => ({
+    ...row,
+    runs: row.runs.map((run) => runIn(run, mode)),
+  }));
+}
+
 export function inClickMode(frame: Frame, mode: ClickMode): Frame {
-  return {
-    ...frame,
-    rows: frame.rows.map((row) => ({
-      ...row,
-      runs: row.runs.map((run) => runIn(run, mode)),
-    })),
-  };
+  return { ...frame, rows: rowsInClickMode(frame.rows, mode) };
 }

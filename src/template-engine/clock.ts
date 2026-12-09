@@ -11,6 +11,9 @@ import type { TemplateFrame } from "@promptctl/rich-js/template-bindings";
 
 export interface Clock {
   now(): Date;
+  // A civil projection supplies its own change boundary. Reading the date
+  // also depends on whether the current instant is representable by Date.
+  civilDate(): Date;
   // The frame an animation function draws for: the draw's instant, on the host
   // clock, and where it tells the hold it drew.
   frame(): TemplateFrame;

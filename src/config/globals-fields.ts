@@ -59,13 +59,12 @@ import { findKeyLine } from "./loader/diagnostics.js";
 import { DISCLOSURE_GLYPH_CLOSE, DOOR_CLOSE_GLYPH } from "./disclosure.js";
 import {
   DEFAULT_RENDERER,
-  DEFAULT_WINDOW_PLACEMENT,
+  ENGINE_NAMES,
+  type RendererEngine,
   RENDERERS,
   RENDERER_NAMES,
   RENDERER_GLYPH,
   RENDERER_SETTING,
-  rendererOf,
-  WINDOW_PLACEMENTS,
   type Renderer,
 } from "./lanes.js";
 import type {
@@ -495,6 +494,15 @@ const SPEED_FIELDS = Object.fromEntries(
   >;
 };
 
+// Engine is a property of the selected output. A direct window always runs
+// its bundle in WebKit. Terminal outputs can use either execution environment.
+function engineField<T extends RendererEngine>(
+  allowed: readonly T[],
+  floor: NoInfer<T>,
+): ConfigRow<T> {
+  return { kind: "config", ...enumValues(allowed), floor };
+}
+
 // Row order is the order the settings carry everywhere they are listed — the
 // menu's controls within a place, the drafts a save writes, the schema's keys.
 export const GLOBAL_FIELDS = {
@@ -625,19 +633,10 @@ export const GLOBAL_FIELDS = {
     },
   ),
   ...SPEED_FIELDS,
-  // Where the WebKit window sits over the session's terminal: it acts only
-  // while the session's renderer is that window.
-  windowPlacement: enumSetting(
-    WINDOW_PLACEMENTS,
-    DEFAULT_WINDOW_PLACEMENT,
-    control("window placement", "look", {
-      line: 1,
-      unavailable: {
-        kind: "template",
-        template: `{{ if ne .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))} }}needs ${RENDERER_LABEL} set to ${RENDERERS[rendererOf("window")].label}{{ end }}`,
-      },
-    }),
-  ),
+  nativeEngine: engineField(ENGINE_NAMES, "node"),
+  juicedEngine: engineField(ENGINE_NAMES, "node"),
+  tmuxEngine: engineField(ENGINE_NAMES, "node"),
+  webEngine: engineField(["webkit"], "webkit"),
   // The color depth rich-js downsamples output to (the legacy
   // display.colorCompatibility) — truecolor by default, deliberately NOT the
   // legacy "auto", which the detached daemon cannot honour (see

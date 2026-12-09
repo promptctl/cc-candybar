@@ -62,7 +62,6 @@ import { instantOf, type Instant } from "../../src/utils/instant";
 import {
   RENDERERS,
   RENDERER_NAMES,
-  WINDOW_PLACEMENTS,
   MOVING_FPS,
   type Renderer,
   UNFOLLOWED_FEEDS,
@@ -526,7 +525,7 @@ describe("the config menu, reached from a user config whose root is one row", ()
       "✨ effect",
       "☐ fade in/out",
     ]);
-    inOrder(look[2], ["📺 renderer", "window placement"]);
+    inOrder(look[2], ["📺 renderer"]);
     inOrder(
       look[3],
       RENDERER_NAMES.map((n) => `◀ ${RENDERERS[n].label} speed ▶`),
@@ -966,22 +965,6 @@ describe("reset returns settings to the bundled default", () => {
     expect(labelled("⟲")).toBeDefined();
     expect(durable.text()).toBe(before);
   });
-
-  // The sessions share the setting, so a reset all clicked where window
-  // placement cannot act leaves it to the sessions where it can.
-  test.each([
-    ["native", "inset"],
-    ["web", null],
-  ] as const)(
-    "under the %s renderer, reset all leaves window placement as %s",
-    async (renderer, after) => {
-      r.sessionState.set(SID, "renderer", renderer);
-      r.sessionState.set(SID, "windowPlacement", "inset");
-      await r.click(labelled("⟲")!);
-      await r.click(labelled("⟲ reset all?")!);
-      expect(r.sessionState.get(SID, "windowPlacement")).toBe(after);
-    },
-  );
 
   // Every renderer's speed is drawn in every session, so a reset all resets
   // each of them, the renderers not drawing the session included.
@@ -1997,7 +1980,6 @@ describe("the renderer", () => {
     }
   });
 
-  const PLACEMENT_NEEDS = `window placement ▶ needs 📺 renderer set to ${RENDERERS.web.label}`;
   // A setting's ◀ ▶: the step links of the apply action writing it.
   const stepsWriting = (frame: Frame, setting: string) =>
     linksOf(frame).filter(
@@ -2050,49 +2032,12 @@ describe("the renderer", () => {
     }
   });
 
-  test("window placement is always drawn, and its arrows step only while the WebKit window is chosen", async () => {
-    const { r } = await openRenderer(EVERYWHERE);
-    try {
-      for (const name of RENDERER_NAMES) {
-        await r.click(linkOf(r.render(), name)!.url);
-        const frame = r.render();
-        expect({
-          name,
-          needs: textOf(frame).includes(PLACEMENT_NEEDS),
-          drawn: textOf(frame).includes("◀ window placement ▶"),
-          steps: stepsWriting(frame, "windowPlacement").length,
-        }).toEqual({
-          name,
-          needs: name !== "web",
-          drawn: true,
-          steps: name === "web" ? 2 : 0,
-        });
-      }
-    } finally {
-      r.dispose();
-    }
-  });
-
-  test("a window placement list left open offers none of its rows once the renderer moves off the window", async () => {
+  test("the window fits its menu automatically without a placement picker", async () => {
     const { r } = await openRenderer(EVERYWHERE);
     try {
       await r.click(linkOf(r.render(), "web")!.url);
-      const opener = linksOf(r.render()).find((l) =>
-        l.text.includes("window placement"),
-      );
-      if (opener === undefined) throw new Error("no link opens window placement");
-      await r.click(opener.url);
-      const rowLinks = () =>
-        linksOf(r.render()).filter((l) =>
-          WINDOW_PLACEMENTS.some((p) => l.text.trim().startsWith(p)),
-        );
-      expect(rowLinks()).not.toEqual([]);
-      r.sessionState.set(SID, "renderer", "native");
-      expect(rowLinks()).toEqual([]);
-      expect(textOf(r.render())).toContain(PLACEMENT_NEEDS);
-    } finally {
-      r.dispose();
-    }
+      expect(textOf(r.render())).not.toContain("window placement");
+    } finally { r.dispose(); }
   });
 
   // The renderer carousel's ◀ ▶: the step links of its own apply action.
