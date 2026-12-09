@@ -291,7 +291,7 @@ describe("a repository's config waits for the user's one answer", () => {
     expect(fs.existsSync(marker)).toBe(false);
   });
 
-  test("one answer from a new worktree covers the project and supersedes an older worktree entry", async () => {
+  test("one answer from a new worktree covers the project and leaves an older worktree entry unread", async () => {
     const git = (...args: string[]): void => {
       execFileSync("git", args, { stdio: "ignore" });
     };
