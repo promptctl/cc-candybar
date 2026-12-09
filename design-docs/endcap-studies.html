@@ -34,7 +34,7 @@ function agreement(cells,field){
 const patches=Object.entries(domain).flatMap(([field,values])=>[0,6].flatMap(start=>{
  const places=Array.from({length:6},(_,k)=>start+k);
  const slots=field==='endcap'?places.flatMap(i=>[[i,'left'],[i,'right']]):places.map(i=>[i,field]);
- return slots.flatMap((_,offset)=>[2,3,4,5].filter(size=>offset+size<=slots.length).map(size=>({field,values,slots:slots.slice(offset,offset+size)})));
+ return slots.flatMap((_,offset)=>[3,4,5,6,7,8].filter(size=>offset+size<=slots.length).map(size=>({field,values,slots:slots.slice(offset,offset+size)})));
 }));
 
 function seeded(seed){
@@ -47,10 +47,16 @@ function propose(cells,random){
  for(const {field,values,slots} of patches){
   const before=agreement(cells,field);
   for(const value of values){
-   const changed=new Set(slots.filter(([i,k])=>cells[i][k]!==value).map(([i])=>i));
-   if(!changed.size)continue;
    const next=cells.slice();
-   for(const [i,k] of slots)next[i]={...next[i],[k]:value};
+   const changed=new Set();
+   for(const [i,k] of slots){
+    if(cells[i][k]===value)continue;
+    next[i]={...next[i],[k]:value};
+    // [LAW:behavior-not-structure] Different setting names can draw the same
+    // swatch here. A press and its marks should show a change on the bar.
+    if(field==='endcap'||colour(next[i],i).some((ink,j)=>ink!==colour(cells[i],i)[j]))changed.add(i);
+   }
+   if(!changed.size)continue;
    if(field!=='endcap' && (new Set(next.map(v=>v.theme)).size<2 || joinStarts.some(i=>colour(next[i],i)[0]===colour(next[i+1],i+1)[0])))continue;
    const weight=Math.exp(agreement(next,field)-before);
    total+=weight;
