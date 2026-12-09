@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1058",
+      "ref": "refs/pull/1058/merge",
+      "sha": "38eee25d39faa209dff86d1ef7c8eed6b4a8c4cf",
+      "timestamp": "2026-12-09T18:22:07.725Z",
+      "commits": [
+        {
+          "sha": "38eee25d39faa209dff86d1ef7c8eed6b4a8c4cf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-09T18:20:47Z",
+          "message": "Merge 4d1a19f919faa6a6625edee561b50e91bb6de0d0 into 65b90bfa372730f902367e461c666e81cd58768a\n"
+        },
+        {
+          "sha": "4d1a19f919faa6a6625edee561b50e91bb6de0d0",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:56:47-07:00",
+          "message": "refactor: environment and observed hints partition a session's hints; every reader parses daemonV once\n"
+        },
+        {
+          "sha": "3b722d72825afaa55698ebfb16cf36605352dc43",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T00:27:25-07:00",
+          "message": "refactor: statusline clients and the host speak only the environment snapshot\n\nA render carries its session's environment and the key it is named by,\nand the host derives every environmental hint from it. Both clients stop\nresending to a host that refuses the session render kind, which no host\nat this protocol version does, and stop reading a missing daemon version\nas 0. The host stops reading hints off a request without an environment.\n\nA session's ssh, tmux and terminal hints are now always known, so the\ntypes say so: the \"client too old to report\" states are gone from the\nhints, the payload's host.ssh and the tmux pane reading. The request\ncarries only what the live client observes (terminal size, parent pid,\nthe client itself), parsed at the one checkpoint.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "65b90bfa372730f902367e461c666e81cd58768a",
@@ -91,42 +120,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T01:27:31-07:00",
           "message": "feat: a placement's variation, shade and the seams it leads are settings, so any look a deal leaves saves and undoes like a hand-picked one\n\nEvery placement gains implied variation and shade settings (bar, or one of the bar's own names) and a seams map keyed by its right neighbour's placement id, never by row position. The row joiner draws each seam in its own shape by rich-js's join index, and fitRow budgets the widest caps a row can break a line in.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1058",
-      "ref": "refs/pull/1058/merge",
-      "sha": "45f6f9b7a737e317c04ecba684e6fdae07b0d2ff",
-      "timestamp": "2026-12-08T08:28:30.026Z",
-      "commits": [
-        {
-          "sha": "45f6f9b7a737e317c04ecba684e6fdae07b0d2ff",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T08:27:13Z",
-          "message": "Merge 85f0ebb266dc3f908a8421a3afac2c44e6b6118a into e493c0ed457c1452a8455d624091a2896ad3a272\n"
-        },
-        {
-          "sha": "85f0ebb266dc3f908a8421a3afac2c44e6b6118a",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T01:26:55-07:00",
-          "message": "wip: law-review pass 2 fixes (unverified)\n"
-        },
-        {
-          "sha": "402a2fb9c3c648a5909d141474881278dc1a4869",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:56:47-07:00",
-          "message": "refactor: environment and observed hints partition a session's hints; every reader parses daemonV once\n"
-        },
-        {
-          "sha": "97f6b60f753550a969288764cab182647f5153a5",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T00:27:25-07:00",
-          "message": "refactor: statusline clients and the host speak only the environment snapshot\n\nA render carries its session's environment and the key it is named by,\nand the host derives every environmental hint from it. Both clients stop\nresending to a host that refuses the session render kind, which no host\nat this protocol version does, and stop reading a missing daemon version\nas 0. The host stops reading hints off a request without an environment.\n\nA session's ssh, tmux and terminal hints are now always known, so the\ntypes say so: the \"client too old to report\" states are gone from the\nhints, the payload's host.ssh and the tmux pane reading. The request\ncarries only what the live client observes (terminal size, parent pid,\nthe client itself), parsed at the one checkpoint.\n"
         }
       ]
     }
