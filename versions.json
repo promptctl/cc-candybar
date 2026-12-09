@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e1d2dd4691497a4589b033ad0de131a64462cfd8",
-      "timestamp": "2026-12-09T12:54:09.073Z",
+      "sha": "fe18976a644ca1ef3338516b0672fa097a9e2caf",
+      "timestamp": "2026-12-09T12:58:15.759Z",
       "commits": [
         {
-          "sha": "e1d2dd4691497a4589b033ad0de131a64462cfd8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T05:52:48-07:00",
-          "message": "feat(bench): measure re-show and theme-change cold actions in the visible-window bench (#1077)\n\n* Measure the re-show cold action in the visible-window bench\n\nEvery menu case now closes the door and opens it again before\nthe timed run, so the second opening is recorded as its own\ncold action, then returns to the Look tab the sampling phase\nexpects. On this M2 Max the re-show measured 60-76 ms against\n75-95 ms for the first opening (bwr.tuz).\n\n* Measure the theme change cold action by colour, not view\n\nOpening the theme gear changes the view, so it cold-measures\nlike the other actions. Cycling a picker keeps the view name,\nso the reducer now matches that action on the first shown\nframe whose colours differ from the colours at input time;\nthe driver hashes every offer until sampling starts so the\naction can name its starting colours. The cycle runs only in\nthe still case, where a colour change is attributable to the\ninput rather than to animation ticks.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "fe18976a644ca1ef3338516b0672fa097a9e2caf",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-09T12:56:59Z",
+          "message": "chore(release): set `package.json` to 1.271.0\n\n## [1.271.0](https://github.com/promptctl/cc-candybar/compare/v1.270.0...v1.271.0) (2026-12-09)\n\n### Features\n\n* **bench:** measure re-show and theme-change cold actions in the visible-window bench ([#1077](https://github.com/promptctl/cc-candybar/issues/1077)) ([e1d2dd4](https://github.com/promptctl/cc-candybar/commit/e1d2dd4691497a4589b033ad0de131a64462cfd8))\n"
         }
       ]
     },
