@@ -64,7 +64,6 @@ import {
   type createTmuxSourceEdges,
 } from "./tmux-source-authority.js";
 import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
-
 import {
   type Launcher,
   whyFailed,
