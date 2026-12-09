@@ -119361,15 +119361,12 @@ function parseRepoConfigBook(doc) {
   return ok(Object.fromEntries(book));
 }
 var repoConfigs = (dir, readText) => stateFile(repoConfigsPath(dir), {}, parseRepoConfigBook, readText);
-function answering(book, dir, answer2) {
-  return withAnswer(book, dir, answer2);
-}
 function answeredBook(stateDir2, answers, readText) {
   const said3 = [];
   const planned = repoConfigs(stateDir2, readText).plan(
     (current) => answers.reduce((book, { session, dir, answer: answer2 }) => {
       said3.push(`repo-config: ${dir} ${answer2} (session=${session})`);
-      return answering(book, dir, answer2);
+      return withAnswer(book, dir, answer2);
     }, current)
   );
   return { ...planned, said: said3 };
