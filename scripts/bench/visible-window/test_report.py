@@ -68,6 +68,15 @@ class VisibleReport(unittest.TestCase):
                 del e['revision']
         self.assertIn('compositor did not observe the window throughout the timed interval', self.report()['errors'])
 
+    def test_same_view_cold_action_matches_on_colour_change(self):
+        # A theme/speed change keeps the view name; its first frame is the
+        # first shown frame whose colours differ from the input colours.
+        self.event(5, 'action', label='▶', expected='look', colours='a')
+        result = self.report()
+        self.assertEqual(result['errors'], [])
+        self.assertEqual(result['coldActions'],
+                         [{'view': 'look', 'inputToFirstPresentationMs': 27}])
+
     def test_missing_page_clock_or_changed_view_invalidates_the_measurement(self):
         self.events = [e for e in self.events if e['kind'] != 'raf']
         next(e for e in self.events if e['kind'] == 'offer' and e['offer'] == 3)['view'] = 'closed'
