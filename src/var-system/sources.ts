@@ -44,7 +44,10 @@ import {
   type StoredValue,
   type VariableKey,
 } from "./store.js";
-import { createCcCandybarEngine } from "../template-engine/engine.js";
+import {
+  createCcCandybarEngine,
+  drawTimeVariable,
+} from "../template-engine/engine.js";
 import { buildScope } from "../template-engine/scope.js";
 import {
   ok,
@@ -911,22 +914,14 @@ export class SourceRegistry {
     );
   }
 
-  // time: the instant of the draw in progress in a Go reference-time layout —
-  // a template over `now` (`{{ date <layout> now }}`), and so a projection.
-  // [LAW:one-type-per-behavior] The engine's own `date` formats it: one Go
-  // layout implementation, the one a template calling `date` gets.
+  // A time variable contributes the interval its Go layout shows to the
+  // calling part. It stays a projection so each caller hears that interval.
   declareTime(name: string, opts: TimeOptions): void {
-    const parsedTpl = this.engine.parse("{{ date .layout now }}");
-    const scope = { layout: opts.format };
     this.declareDerived(
       name,
       "string",
       "projection",
-      () =>
-        parsedTpl
-          .evaluate(scope)
-          .map((f) => f.plain)
-          .join(""),
+      () => drawTimeVariable(opts.format, this.region),
       opts.varDefault,
     );
   }

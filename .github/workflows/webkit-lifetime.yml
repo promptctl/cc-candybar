@@ -11,6 +11,12 @@ on:
       - 'src/daemon/window-followers.ts'
       - 'src/daemon/tmux-source-*.ts'
       - 'src/renderer/window-engine.ts'
+      # The local renderer evaluates templates and effects inside the panel.
+      - 'src/dsl/**'
+      - 'src/render/**'
+      - 'src/template-engine/**'
+      - 'src/var-system/**'
+      - 'pnpm-lock.yaml'
       - 'test/integration/process/webkit-renderer*.test.ts'
       - 'test/helpers/packaged-webkit.ts'
       - 'test/fixtures/webkit-wheel-probe.js'

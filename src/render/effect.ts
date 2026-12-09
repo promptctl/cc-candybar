@@ -532,7 +532,10 @@ export class SessionEffects<Line> {
   clockAt(at: Instant, speed: number): FrameClock {
     return {
       wall: at,
-      timeline: Timeline.withRate(this.kept.anchor, at, speed),
+      timeline:
+        this.kept.anchor.rate === speed
+          ? this.kept.anchor
+          : Timeline.withRate(this.kept.anchor, at, speed),
     };
   }
 

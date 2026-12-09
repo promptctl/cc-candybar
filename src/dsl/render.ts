@@ -1385,6 +1385,8 @@ export function drawDsl(
       preset: selection.preset,
     },
     projected,
+    at,
+    clock.timeline,
   );
   const evaluatedBefore = parts.evaluated;
   // [LAW:no-ambient-temporal-coupling] The compile may serve many stores (one
@@ -1618,7 +1620,7 @@ export function drawDsl(
     );
   }
   const lines = renderNode(root, SHOWN, barRoot(decor));
-  const templateUntil = drawClock.layoutUntil();
+  const templateUntil = drawClock.heard();
   const retain = selection.retainScene === true && templateUntil > at;
   const rendered = lines
     // A row fits its width here and nowhere else: this is the one place a
@@ -1673,7 +1675,8 @@ export function drawDsl(
   const sample: SceneSample | undefined =
     until > at
       ? (instant) => {
-          if (instant >= until) return undefined;
+          if (instant < at || instant >= until || !drawClock.validAt(instant))
+            return undefined;
           const sampled = rendered.map((row) => ({
             kind: row.kind,
             drawn: row.resample?.(instant) ?? row,

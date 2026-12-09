@@ -1,8 +1,8 @@
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index e8e1251..4e5be22 100644
+index e8e1251a8a3fc7aa9dc036e28c0ea6a7a0a53c60..dba4a48bc4a7986d26fb4f3153ca49469e212a71 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
-@@ -749,6 +749,12 @@ type Clock = () => Date;
+@@ -749,6 +749,13 @@ type Clock = () => Date;
   *   `EngineConfig.clock`).
   */
  declare function sprigDatetime(clock?: Clock): FuncMap;
@@ -11,11 +11,12 @@ index e8e1251..4e5be22 100644
 +  hour12: number; minute: number; second: number; ms: number;
 +  tzAbbr: string; offsetSeconds: number;
 +}
-+declare function sprigDatetimeIn(clock: Clock, timeZone: () => string, parts: (date: Date, zone: string) => SprigZoneParts, parseString: (text: string) => Date): FuncMap;
++export declare function formatGoLayout(layout: string, parts: SprigZoneParts, used?: (token: string) => void): string;
++declare function sprigDatetimeIn(clock: Clock, timeZone: () => string, parts: (date: Date, zone: string) => SprigZoneParts, parseString: (text: string) => Date, validity?: (fromMs: number, untilMs: number) => void): FuncMap;
  //#endregion
  //#region src/sprig/defaults/index.d.ts
  declare function sprigDefaults(): FuncMap;
-@@ -809,5 +815,5 @@ declare function sprigStrings(): FuncMap;
+@@ -809,5 +816,5 @@ declare function sprigStrings(): FuncMap;
  //#region src/sprig/types/index.d.ts
  declare function sprigTypes(): FuncMap;
  //#endregion
@@ -24,7 +25,7 @@ index e8e1251..4e5be22 100644
  //# sourceMappingURL=index.d.ts.map
 \ No newline at end of file
 diff --git a/dist/index.js b/dist/index.js
-index 39e6e8c..937b12f 100644
+index 39e6e8cf8b52a6aedd7680896fbb3bc75e3bc8b6..1cb1037cb8fb120aa236b011501d778d0e6bbf43 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -3333,12 +3333,12 @@ function secondsToNs(s) {
@@ -42,18 +43,38 @@ index 39e6e8c..937b12f 100644
  		if (!Number.isNaN(parsed.getTime())) return parsed;
  		throw new Error(`sprig: cannot parse date value ${JSON.stringify(t)}`);
  	}
-@@ -3350,8 +3350,8 @@ function resolveDate(t) {
+@@ -3350,9 +3350,12 @@ function resolveDate(t) {
  * `ago t` — Go-style duration since `t`.
  * Mirrors Go sprig: `time.Since(t).Round(time.Second).String()`.
  */
 -function ago(t, clock) {
 -	const ms = clock().getTime() - resolveDate(t).getTime();
-+function ago(date, clock) {
+-	return formatDurationNs(Math.round(ms / 1e3) * 1e9);
++function ago(date, clock, validity) {
 +	const ms = clock().getTime() - date.getTime();
- 	return formatDurationNs(Math.round(ms / 1e3) * 1e9);
++	if (!Number.isFinite(ms)) throw new Error("sprig: cannot compute ago for an invalid date");
++	const seconds = Math.round(ms / 1e3);
++	validity?.(date.getTime() + seconds * 1e3 - 500, date.getTime() + seconds * 1e3 + 500);
++	return formatDurationNs(seconds * 1e9);
  }
  //#endregion
-@@ -3628,7 +3628,7 @@ function localTz() {
+ //#region src/sprig/datetime/_format.ts
+@@ -3501,12 +3504,13 @@ const TOKENS$1 = [
+ * Format `zoneParts` according to Go's reference-time layout string.
+ * Literal characters pass through unchanged.
+ */
+-function formatGoLayout(layout, z) {
++function formatGoLayout(layout, z, used) {
+ 	let result = "";
+ 	let i = 0;
+ 	while (i < layout.length) {
+ 		let matched = false;
+ 		for (const [token, replacer] of TOKENS$1) if (layout.startsWith(token, i)) {
++			used?.(token);
+ 			result += replacer(z);
+ 			i += token.length;
+ 			matched = true;
+@@ -3628,7 +3632,7 @@ function localTz() {
  * in the host timezone (mirrors Go's `date` which uses `time.Local`).
  */
  function date(format, t) {
@@ -62,7 +83,7 @@ index 39e6e8c..937b12f 100644
  }
  //#endregion
  //#region src/sprig/datetime/dateInZone.ts
-@@ -3636,8 +3636,8 @@ function date(format, t) {
+@@ -3636,8 +3640,8 @@ function date(format, t) {
  * `dateInZone format t zone` — format `t` using Go's reference-time
  * layout, displayed in the named IANA timezone.
  */
@@ -73,7 +94,7 @@ index 39e6e8c..937b12f 100644
  }
  //#endregion
  //#region src/sprig/datetime/dateModify.ts
-@@ -3645,8 +3645,7 @@ function dateInZone(format, t, zone) {
+@@ -3645,8 +3649,7 @@ function dateInZone(format, t, zone) {
  * `dateModify duration t` — add or subtract a Go duration from `t`.
  * `duration` is a Go duration string: "1h30m", "-24h", "300ms".
  */
@@ -83,7 +104,7 @@ index 39e6e8c..937b12f 100644
  	const ns = parseDurationNs(duration);
  	if (Number.isNaN(ns)) return d;
  	return new Date(d.getTime() + ns / 1e6);
-@@ -3704,13 +3703,13 @@ function durationRound(d) {
+@@ -3704,13 +3707,13 @@ function durationRound(d) {
  //#region src/sprig/datetime/htmlDate.ts
  /** `htmlDate t` — YYYY-MM-DD in the host timezone. */
  function htmlDate(t) {
@@ -100,7 +121,7 @@ index 39e6e8c..937b12f 100644
  }
  //#endregion
  //#region src/sprig/datetime/now.ts
-@@ -4120,8 +4119,8 @@ function toDate(format, value) {
+@@ -4120,8 +4123,8 @@ function toDate(format, value) {
  //#endregion
  //#region src/sprig/datetime/unixEpoch.ts
  /** `unixEpoch t` — seconds since Unix epoch as a decimal string. */
@@ -111,18 +132,18 @@ index 39e6e8c..937b12f 100644
  }
  //#endregion
  //#region src/sprig/datetime/index.ts
-@@ -4133,6 +4132,10 @@ function unixEpoch(t) {
+@@ -4133,6 +4136,10 @@ function unixEpoch(t) {
  *   `EngineConfig.clock`).
  */
  function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
 +	return sprigDatetimeIn(clock, localTz, getZoneParts, text => new Date(text));
 +}
-+function sprigDatetimeIn(clock, timeZone, parts, parseString) {
++function sprigDatetimeIn(clock, timeZone, parts, parseString, validity) {
 +	const resolve = value => resolveDate(value, parseString);
  	return {
  		now: {
  			fn: () => now(clock),
-@@ -4140,12 +4143,12 @@ function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
+@@ -4140,12 +4147,12 @@ function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
  			arity: { kind: "exact" }
  		},
  		date: {
@@ -137,7 +158,7 @@ index 39e6e8c..937b12f 100644
  			argTypes: [
  				"string",
  				"value",
-@@ -4154,17 +4157,17 @@ function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
+@@ -4154,17 +4161,17 @@ function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
  			arity: { kind: "exact" }
  		},
  		dateModify: {
@@ -158,12 +179,12 @@ index 39e6e8c..937b12f 100644
  			argTypes: ["value", "string"],
  			arity: { kind: "exact" }
  		},
-@@ -4184,12 +4187,12 @@ function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
+@@ -4184,12 +4191,12 @@ function sprigDatetime(clock = () => /* @__PURE__ */ new Date()) {
  			arity: { kind: "exact" }
  		},
  		ago: {
 -			fn: (t) => ago(t, clock),
-+			fn: (t) => ago(resolve(t), clock),
++			fn: (t) => ago(resolve(t), clock, validity),
  			argTypes: ["value"],
  			arity: { kind: "exact" }
  		},
@@ -173,12 +194,11 @@ index 39e6e8c..937b12f 100644
  			argTypes: ["value"],
  			arity: { kind: "exact" }
  		}
-@@ -6925,6 +6928,6 @@ function sprigTypes() {
+@@ -6925,6 +6932,6 @@ function sprigTypes() {
  	};
  }
  //#endregion
 -export { ArgCountError, Defines, Engine, EvalError, FailError, FuncNotFoundError, MissingFieldError, NotIntegerError, ParseError, Template, TemplateError, TypeMismatchError, createEngine, include, marked, sprigConversions, sprigDatetime, sprigDefaults, sprigDicts, sprigFlow, sprigHash, sprigLists, sprigMath, sprigRandom, sprigRegex, sprigSemver, sprigStrings, sprigTypes, staticDictEntries, unmarked };
-+export { ArgCountError, Defines, Engine, EvalError, FailError, FuncNotFoundError, MissingFieldError, NotIntegerError, ParseError, Template, TemplateError, TypeMismatchError, createEngine, include, marked, sprigConversions, sprigDatetime, sprigDatetimeIn, sprigDefaults, sprigDicts, sprigFlow, sprigHash, sprigLists, sprigMath, sprigRandom, sprigRegex, sprigSemver, sprigStrings, sprigTypes, staticDictEntries, unmarked };
++export { formatGoLayout, ArgCountError, Defines, Engine, EvalError, FailError, FuncNotFoundError, MissingFieldError, NotIntegerError, ParseError, Template, TemplateError, TypeMismatchError, createEngine, include, marked, sprigConversions, sprigDatetime, sprigDatetimeIn, sprigDefaults, sprigDicts, sprigFlow, sprigHash, sprigLists, sprigMath, sprigRandom, sprigRegex, sprigSemver, sprigStrings, sprigTypes, staticDictEntries, unmarked };
  
  //# sourceMappingURL=index.js.map
-\ No newline at end of file

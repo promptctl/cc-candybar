@@ -21,21 +21,23 @@ index 6546799100a47a9a84efc24cc81579f76c7a9540..5940fa5e74c6faee8cda2e1d8fe2b6cf
    "future": {
      "Africa/Abidjan": {
 diff --git a/index.d.ts b/index.d.ts
-index fa13968d0457f3281e00a78677792a90250772e3..68de9e6cf2245da6cd66250a8c6e8f603a3b0f33 100755
+index fa13968d0457f3281e00a78677792a90250772e3..79a45a5daaddcab0606de6dba6dd4f15236a5550 100755
 --- a/index.d.ts
 +++ b/index.d.ts
-@@ -292,3 +292,9 @@ interface DateTimeFormatConstructor {
+@@ -292,3 +292,10 @@ interface DateTimeFormatConstructor {
  }
  export declare const DateTimeFormat: DateTimeFormatConstructor;
  export type { DateTimeFormatConstructor };
++export declare function nextZoneChange(formatter: InstanceType<DateTimeFormatConstructor>, epoch: number, change?: (boundary: number) => boolean): number;
 +export declare function zoneOffsetMilliseconds(formatter: InstanceType<DateTimeFormatConstructor>, epoch: number): number;
 +
 +export declare function gregorianFields(formatter: InstanceType<DateTimeFormatConstructor>, epoch: number): {
 +  year: number; month: number; day: number; weekday: number; hour: number;
 +  minute: number; second: number; ms: number; offsetSeconds: number;
 +};
+\ No newline at end of file
 diff --git a/index.js b/index.js
-index 327bb1351728423b2dabf29ee940d7d1d3127bcf..6cb920c6dc71917b1bb1e01318c58bf571be4491 100755
+index 327bb1351728423b2dabf29ee940d7d1d3127bcf..b963552dba084cad7a27feddccee0703bd89d244 100755
 --- a/index.js
 +++ b/index.js
 @@ -967,8 +967,8 @@ function createDataProperty(target, name, value) {
@@ -49,7 +51,28 @@ index 327bb1351728423b2dabf29ee940d7d1d3127bcf..6cb920c6dc71917b1bb1e01318c58bf5
  const getOwnPropertyDescriptor$1 = Object.getOwnPropertyDescriptor;
  const formatterMemoizeOptions = {
  	__proto__: null,
-@@ -3500,24 +3500,26 @@ function UnpackTimeZoneData(data) {
+@@ -1250,7 +1250,7 @@ function NearestTimeZoneLocalAfter(local, data) {
+ const instantLimitMilliseconds = 864e13;
+ const gregorianCycleMilliseconds = 146097 * 864e5;
+ const nearbyMilliseconds = 316224e5;
+-function TimeZoneTransition(instant, direction, data) {
++function TimeZoneTransition(instant, direction, data, change) {
+ 	const next = direction === "next";
+ 	const millisecond = bigIntFrom(1e6);
+ 	let milliseconds = instant / millisecond;
+@@ -1259,7 +1259,10 @@ function TimeZoneTransition(instant, direction, data) {
+ 	const lower = -864e13 - 1;
+ 	const upper = instantLimitMilliseconds;
+ 	const cutoff = data[data.length - 1][0] * 1e3;
+-	const changesOffset = (boundary) => TimeZoneOffset(boundary, data)[0] !== TimeZoneOffset(boundary - 1, data)[0];
++	const changesOffset = (boundary) => {
++    const after = TimeZoneOffset(boundary, data), before = TimeZoneOffset(boundary - 1, data);
++    return change ? (after[0] !== before[0] || after[1] !== before[1]) && change(boundary) : after[0] !== before[0];
++  };
+ 	const scanExplicit = () => {
+ 		const first = transitionIndex(origin / 1e3, data) + numberFrom(next);
+ 		const step = next ? 1 : -1;
+@@ -3500,24 +3503,26 @@ function UnpackTimeZoneData(data) {
  	const packedZones = data.zones;
  	const zones = {};
  	for (let index = 0; index < packedZones.length; index++) {
@@ -90,7 +113,7 @@ index 327bb1351728423b2dabf29ee940d7d1d3127bcf..6cb920c6dc71917b1bb1e01318c58bf5
  const createObject = Object.create;
  const objectDefineProperty = Object.defineProperty;
  const getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
-@@ -3525,17 +3527,6 @@ const reflectApply = Reflect.apply;
+@@ -3525,17 +3530,6 @@ const reflectApply = Reflect.apply;
  const timeZoneUpperCase = String.prototype.toUpperCase;
  const timeZoneCharCodeAt = String.prototype.charCodeAt;
  const objectKeys = Object.keys;
@@ -108,7 +131,7 @@ index 327bb1351728423b2dabf29ee940d7d1d3127bcf..6cb920c6dc71917b1bb1e01318c58bf5
  const UPPERCASED_LINKS = Object.keys(links_default).reduce((all, l) => {
  	all[l.toUpperCase()] = links_default[l];
  	return all;
-@@ -3834,45 +3825,24 @@ DateTimeFormat.relevantExtensionKeys = [...RELEVANT_EXTENSION_KEYS];
+@@ -3834,45 +3828,30 @@ DateTimeFormat.relevantExtensionKeys = [...RELEVANT_EXTENSION_KEYS];
  DateTimeFormat.__defaultTimeZone = void 0;
  DateTimeFormat.getDefaultTimeZone = getDefaultTimeZone;
  function getDefaultTimeZone() {
@@ -156,6 +179,12 @@ index 327bb1351728423b2dabf29ee940d7d1d3127bcf..6cb920c6dc71917b1bb1e01318c58bf5
 +
 +// Read the same transition as the formatter, without rendering and parsing
 +// a localized offset for each usage entry.
++export function nextZoneChange(formatter, epoch, change) {
++  const zone = temporalTimeZoneData(formatter);
++  if (!zone?.length) return Infinity;
++  const next = TimeZoneTransition(BigInt(epoch) * 1000000n, "next", zone, change);
++  return next == null ? Infinity : Number(next / 1000000n);
++}
 +export function zoneOffsetMilliseconds(formatter, epoch) {
 +  const { dataTimeZone } = getInternalSlots(formatter);
 +  return getApplicableZoneData(epoch, dataTimeZone, DateTimeFormat.tzData)[0] / 1e6;

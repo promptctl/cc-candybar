@@ -12,6 +12,7 @@ import {
 import { RichText } from "@promptctl/rich-js";
 import { isBarRoot } from "./scope.js";
 import { ageUnitSeconds } from "../config/commit-age.js";
+import { clippedMilliseconds, dateBoundary } from "../utils/instant.js";
 import { spinnerText } from "../render/spinner.js";
 import {
   formatInteger,
@@ -287,8 +288,11 @@ function clockValue(
   read: (nowMs: number) => { value: number; untilMs: number },
 ): number {
   const frame = clock.frame();
-  const { value, untilMs } = read(Math.trunc(frame.time * 1000));
-  frame.onValidity?.({ validFrom: frame.time, validUntil: untilMs / 1000 });
+  const { value, untilMs } = read(clippedMilliseconds(frame.time));
+  frame.onValidity?.({
+    validFrom: frame.time,
+    validUntil: dateBoundary(untilMs),
+  });
   return value;
 }
 
