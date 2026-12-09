@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "fb99c11ccff16b1850ff8679edaea700e72aaf96",
-      "timestamp": "2026-12-09T13:24:52.197Z",
+      "sha": "65b90bfa372730f902367e461c666e81cd58768a",
+      "timestamp": "2026-12-09T13:28:54.955Z",
       "commits": [
         {
-          "sha": "fb99c11ccff16b1850ff8679edaea700e72aaf96",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T06:23:34-07:00",
-          "message": "feat(renderer): reuse the last delivered layout for terminal animation (#1078)\n\n* Keep fitted rows and their resolved click targets until their own paint changes\n\n* Sample the delivered feed layout while its view and projected inputs still match\n\n* Retain observed projections and row holds across terminal feed ticks\n\n* Write the changed terminal cells while a delivered pane keeps its geometry\n\n* Reuse signed terminal rows and let tmux place width-sensitive text\n\n* Repaint only the terminal rows that fit in the pane\n\n* Stop reusing fitted rows past the sample's own window, keep their broken-cell count, and paint whole when the pane height is unmeasured\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "65b90bfa372730f902367e461c666e81cd58768a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-09T13:27:29Z",
+          "message": "chore(release): set `package.json` to 1.272.0\n\n## [1.272.0](https://github.com/promptctl/cc-candybar/compare/v1.271.0...v1.272.0) (2026-12-09)\n\n### Features\n\n* **renderer:** reuse the last delivered layout for terminal animation ([#1078](https://github.com/promptctl/cc-candybar/issues/1078)) ([fb99c11](https://github.com/promptctl/cc-candybar/commit/fb99c11ccff16b1850ff8679edaea700e72aaf96))\n"
         }
       ]
     },
