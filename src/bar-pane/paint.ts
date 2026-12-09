@@ -38,17 +38,20 @@ export const paintedLines = (frame: string): string[] =>
 // row, and the first rows stay where they are. Clear before writing while
 // synchronized output is active. With autowrap disabled an erase after the
 // rightmost glyph could erase that glyph, too.
-export function paint(frame: string, paneRows: number): Paint {
+export function paint(frame: string, paneRows: number | undefined): Paint {
   const lines = paintedLines(frame);
   const writes = [];
-  const shown = Math.min(lines.length, paneRows);
+  // An unmeasured pane (stdout is not a TTY) has no bottom to clip at:
+  // paint the frame whole, as before pane heights were consulted.
+  const height = paneRows ?? lines.length;
+  const shown = Math.min(lines.length, height);
   for (let row = 1; row <= shown; row++) {
-    const source = lineAtRow(row, paneRows, lines.length)!;
+    const source = lineAtRow(row, height, lines.length)!;
     writes.push(`\x1b[${row}H${ERASE_RIGHT}${lines[source]}`);
   }
   // tmux can treat erase-to-end-of-display from home as a scrollback clear.
   // Start below the content only when such a row exists in the physical pane.
-  if (shown < paneRows) writes.push(`\x1b[${shown + 1}H${ERASE_BELOW}`);
+  if (shown < height) writes.push(`\x1b[${shown + 1}H${ERASE_BELOW}`);
   return {
     bytes: FRAME_START + writes.join("") + FRAME_END,
     rows: lines.length,

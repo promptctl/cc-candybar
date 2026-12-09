@@ -20,6 +20,12 @@ describe("bar-pane paint", () => {
     });
   });
 
+  it("paints the frame whole when the pane height is unmeasured", () => {
+    expect(paint("row one\nrow two", undefined)).toEqual(
+      paint("row one\nrow two", 2),
+    );
+  });
+
   // A newline at the pane's bottom row would scroll its first line away.
   it("writes no newline, whatever newlines the frame ends with", () => {
     expect(paint("only\n\n", 2)).toEqual(paint("only", 2));

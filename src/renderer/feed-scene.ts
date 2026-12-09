@@ -46,8 +46,12 @@ export function sampleFeedScene(
     flashUntil = idle.wall + end;
   }
   let frame = drawn.frame;
+  const paint = drawn.sample?.(at);
+  // [LAW:one-source-of-truth] The sample's own validity window (a row's
+  // layout hold) can end before the paint changes; the fitted rows are
+  // only the sample's to give while it still answers for this instant.
+  if (drawn.sample && !paint) return undefined;
   if (at >= frame.nextChange) {
-    const paint = drawn.sample?.(at);
     // A full draw decides whether its config can move again once paint stops.
     if (!paint || !Number.isFinite(paint.nextChange)) return undefined;
     frame = { ...frame, ...paint };
@@ -62,6 +66,7 @@ export function sampleFeedScene(
       motion: sampledMotion(drawn.memory.motion, at),
     },
     evaluated: 0,
-    cellBreaks: 0,
+    // A strip resample cannot change the fitted layout's broken cells.
+    cellBreaks: drawn.cellBreaks,
   };
 }
