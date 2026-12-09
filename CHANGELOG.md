@@ -1,3 +1,9 @@
+## [1.272.0](https://github.com/promptctl/cc-candybar/compare/v1.271.0...v1.272.0) (2026-12-09)
+
+### Features
+
+* **renderer:** reuse the last delivered layout for terminal animation ([#1078](https://github.com/promptctl/cc-candybar/issues/1078)) ([fb99c11](https://github.com/promptctl/cc-candybar/commit/fb99c11ccff16b1850ff8679edaea700e72aaf96))
+
 ## [1.271.0](https://github.com/promptctl/cc-candybar/compare/v1.270.0...v1.271.0) (2026-12-09)
 
 ### Features
