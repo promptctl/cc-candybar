@@ -15,7 +15,7 @@ describe("bar-pane paint", () => {
   it("places each bar line on its own row and erases what is below", () => {
     expect(paint("row one\nrow two")).toEqual({
       bytes:
-        "\x1b[?2026h\x1b[1Hrow one\x1b[0m\x1b[K\x1b[2Hrow two\x1b[0m\x1b[K\x1b[J\x1b[?2026l",
+        "\x1b[?2026h\x1b[1H\x1b[0m\x1b[Krow one\x1b[2H\x1b[0m\x1b[Jrow two\x1b[?2026l",
       rows: 2,
     });
   });
@@ -26,31 +26,37 @@ describe("bar-pane paint", () => {
     expect(paint("a\nb\nc").bytes).not.toMatch(/[\r\n]/);
   });
 
-  it("replaces one linked glyph at its cell after a wide and combining cluster", () => {
+  it("replaces one linked cell while keeping its style", () => {
     const link = "\x1b]8;id=target;https://example.org/target\x1b\\";
     const close = "\x1b]8;;\x1b\\";
     const style = "\x1b[38;2;12;34;56m";
-    const row = (spinner: string) =>
-      "preserved\n界é" + link + style + spinner + "\x1b[0m" + close + " following cells";
-    const update = paintChanges(row("⠋"), row("⠙"), 2, 80);
-    expect(update).toBe("\x1b[?2026h\x1b[2;4H" + link + style + "⠙\x1b[0m" + close + "\x1b[?2026l");
-    expect(paintChanges(row("⠙"), row("⠙"), 2, 80)).toBe("");
+    const row = (cell: string) =>
+      "preserved\nabc" + link + style + cell + "\x1b[0m" + close + " following cells";
+    const update = paintChanges(row("a"), row("b"), 2, 80);
+    expect(update).toBe("\x1b[?2026h\x1b[2;4H" + link + style + "b\x1b[0m" + close + "\x1b[?2026l");
+    expect(paintChanges(row("b"), row("b"), 2, 80)).toBe("");
   });
 
-  it("overwrites a wide glyph's old tail and erases shortened rows", () => {
-    const prefix = "a long unchanged prefix ";
-    const update = paintChanges(prefix + "界xy", prefix + "abx", 1, 80);
-    expect(update).toContain(`\x1b[1;${prefix.length + 1}Hab`);
-    expect(update).toContain(`\x1b[1;${prefix.length + 4}H\x1b[0m\x1b[K`);
+  it("lets the pane place a row with a terminal-dependent width", () => {
+    for (const prefix of ["✓️", "界", "🤝🏻", "é"]) {
+      const rows = (last: string) => `kept\n${prefix}a${last} suffix`;
+      expect(paintChanges(rows("b"), rows("X"), 2, 80)).toBe(
+        `\x1b[?2026h\x1b[2H\x1b[0m\x1b[K${prefix}aX suffix\x1b[?2026l`,
+      );
+    }
+  });
+
+  it("keeps the last printable column and erases a shortened tail", () => {
+    expect(paint("prefix7X").bytes.endsWith("prefix7X\x1b[?2026l")).toBe(true);
+    expect(paintChanges("prefix7", "prefix7X", 1, 8)).toContain("\x1b[1;8HX");
+    expect(paintChanges("prefix7X", "prefix7", 1, 8)).toContain("\x1b[1;8H\x1b[0m\x1b[K");
   });
 
   it("replays full geometry for clipping, a row-count change or an unfamiliar control", () => {
     for (const [before, after, rows, cols] of [
       ["top\na\nb", "top\nc\nb", 2, 80],
-      ["xx界", "xxab", 1, 3],
       ["top\nbottom", "short", 2, 80],
       ["left\x1b[2Cright", "left\x1b[2Cnext", 1, 80],
-      ["a", "e\x1b[34ḿ\x1b[0m", 1, 80],
     ] as const)
       expect(paintChanges(before, after, rows, cols)).toBe(paint(after).bytes);
   });

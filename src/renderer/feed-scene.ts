@@ -32,7 +32,12 @@ export function sampleFeedScene(
   )
     return undefined;
   let flashUntil = Infinity;
-  if (idle && scene.idle && idle.wall !== scene.idle.wall) {
+  if (
+    idle &&
+    scene.idle &&
+    idle.wall !== scene.idle.wall &&
+    drawn.frame.rows.some((row) => row.kind === "menu")
+  ) {
     // Date.now() rounds the wall to whole milliseconds. Keep the fitted
     // flash only while both projections land in the same authored hold.
     if (Math.abs(idle.wall - scene.idle.wall) > 0.001) return undefined;

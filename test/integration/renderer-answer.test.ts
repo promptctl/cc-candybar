@@ -1332,6 +1332,28 @@ describe("a statusline request for a bar a lane draws", () => {
     expect(draw(0.2, epoch, UNFOLLOWED_FEEDS, 1.2).fit).not.toBe(open.fit);
   });
 
+  test("click mode alone gives a static bar no flash deadline when wall readings round", async () => {
+    const t = renderer();
+    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
+      globals: { renderer: "tmux", effect: "none", transitions: false, menuTimeout: 15 },
+      segments: { label: { template: "stable" } },
+      root: { h: ["label"] },
+    }));
+    answered(await request(t, READ, checked("%1")));
+    t.rig.sessionState.set(SESSION, CLICK_MODE_KEY, "hover");
+    const draw = feedDraw(t), epoch = Symbol();
+    const first = draw(0, epoch);
+    expect(first.frame.rows.every((row) => row.kind === "bar")).toBe(true);
+    first.accept();
+    const open = draw(0.1, epoch);
+    open.accept();
+    const jittered = draw(0.1085, epoch, UNFOLLOWED_FEEDS, 0.108);
+    const fresh = draw(0.1085, Symbol(), UNFOLLOWED_FEEDS, 0.108);
+    expect(jittered.fit).toBe(open.fit);
+    expect(jittered.frame).toEqual(fresh.frame);
+    expect(jittered.frame.nextChange).toBeGreaterThan(at(15).at);
+  });
+
   test("a draw projection a previous request read does not invalidate a feed that omits it", async () => {
     const t = renderer(), context = checked("%1");
     fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
