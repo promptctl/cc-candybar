@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1077",
-      "ref": "refs/pull/1077/merge",
-      "sha": "ca59777b855b6d2c94825ecd8a5bcddf4e0eb4e6",
-      "timestamp": "2026-12-09T12:49:46.391Z",
-      "commits": [
-        {
-          "sha": "ca59777b855b6d2c94825ecd8a5bcddf4e0eb4e6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T12:48:44Z",
-          "message": "Merge c02e9fa713dbadfccc5a200b4dae68c04734cce2 into 032e775870ef6c0fea57ab654266806062137482\n"
-        },
-        {
-          "sha": "c02e9fa713dbadfccc5a200b4dae68c04734cce2",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T05:48:30-07:00",
-          "message": "Measure the theme change cold action by colour, not view\n\nOpening the theme gear changes the view, so it cold-measures\nlike the other actions. Cycling a picker keeps the view name,\nso the reducer now matches that action on the first shown\nframe whose colours differ from the colours at input time;\nthe driver hashes every offer until sampling starts so the\naction can name its starting colours. The cycle runs only in\nthe still case, where a colour change is attributable to the\ninput rather than to animation ticks.\n"
-        },
-        {
-          "sha": "88481a940237b0558536df9033c53c298641033b",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T05:41:34-07:00",
-          "message": "Measure the re-show cold action in the visible-window bench\n\nEvery menu case now closes the door and opens it again before\nthe timed run, so the second opening is recorded as its own\ncold action, then returns to the Look tab the sampling phase\nexpects. On this M2 Max the re-show measured 60-76 ms against\n75-95 ms for the first opening (bwr.tuz).\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "032e775870ef6c0fea57ab654266806062137482",
-      "timestamp": "2026-12-09T12:24:11.016Z",
+      "sha": "e1d2dd4691497a4589b033ad0de131a64462cfd8",
+      "timestamp": "2026-12-09T12:54:09.073Z",
       "commits": [
         {
-          "sha": "032e775870ef6c0fea57ab654266806062137482",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-09T12:22:53Z",
-          "message": "chore(release): set `package.json` to 1.270.0\n\n## [1.270.0](https://github.com/promptctl/cc-candybar/compare/v1.269.2...v1.270.0) (2026-12-09)\n\n### Features\n\n* render animated windows directly in WebKit ([#1067](https://github.com/promptctl/cc-candybar/issues/1067)) ([58f7bd5](https://github.com/promptctl/cc-candybar/commit/58f7bd537c39c984d1844b9f05664a9d9e06fa53)), closes [#1066](https://github.com/promptctl/cc-candybar/issues/1066)\n"
+          "sha": "e1d2dd4691497a4589b033ad0de131a64462cfd8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-09T05:52:48-07:00",
+          "message": "feat(bench): measure re-show and theme-change cold actions in the visible-window bench (#1077)\n\n* Measure the re-show cold action in the visible-window bench\n\nEvery menu case now closes the door and opens it again before\nthe timed run, so the second opening is recorded as its own\ncold action, then returns to the Look tab the sampling phase\nexpects. On this M2 Max the re-show measured 60-76 ms against\n75-95 ms for the first opening (bwr.tuz).\n\n* Measure the theme change cold action by colour, not view\n\nOpening the theme gear changes the view, so it cold-measures\nlike the other actions. Cycling a picker keeps the view name,\nso the reducer now matches that action on the first shown\nframe whose colours differ from the colours at input time;\nthe driver hashes every offer until sampling starts so the\naction can name its starting colours. The cycle runs only in\nthe still case, where a colour change is attributable to the\ninput rather than to animation ticks.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
