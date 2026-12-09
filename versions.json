@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1078",
+      "ref": "refs/pull/1078/merge",
+      "sha": "078700734bad453cb1e0b53eb773f4f5242355ef",
+      "timestamp": "2026-12-09T13:16:50.409Z",
+      "commits": [
+        {
+          "sha": "078700734bad453cb1e0b53eb773f4f5242355ef",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-09T06:15:47-07:00",
+          "message": "Merge fcd6fd49f641accc6357311215d3a9a355433942 into fe18976a644ca1ef3338516b0672fa097a9e2caf\n"
+        },
+        {
+          "sha": "fcd6fd49f641accc6357311215d3a9a355433942",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-09T06:13:09-07:00",
+          "message": "Stop reusing fitted rows past the sample's own window, keep their broken-cell count, and paint whole when the pane height is unmeasured\n"
+        },
+        {
+          "sha": "fdd6afb53aa2419d885bae24129a0ba607abc1b7",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T17:42:55-07:00",
+          "message": "Repaint only the terminal rows that fit in the pane\n"
+        },
+        {
+          "sha": "26340ec544f5b6f521a48d0b5d01819c4a22776f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T17:18:36-07:00",
+          "message": "Reuse signed terminal rows and let tmux place width-sensitive text\n"
+        },
+        {
+          "sha": "d47777254ebac2fa81d7ab51500281c1633194d3",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T17:06:20-07:00",
+          "message": "Write the changed terminal cells while a delivered pane keeps its geometry\n"
+        },
+        {
+          "sha": "4e50042d13682494997efce70ac7e1d6ec4d3ee2",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T16:56:07-07:00",
+          "message": "Retain observed projections and row holds across terminal feed ticks\n"
+        },
+        {
+          "sha": "5eed7227053baeb426681f316553e3700e6ff14e",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T16:40:50-07:00",
+          "message": "Sample the delivered feed layout while its view and projected inputs still match\n"
+        },
+        {
+          "sha": "7dd6fa3a6852d4804aee8d3adf87c7ff957347f4",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T16:28:57-07:00",
+          "message": "Keep fitted rows and their resolved click targets until their own paint changes\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "fe18976a644ca1ef3338516b0672fa097a9e2caf",
