@@ -2,6 +2,84 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1059",
+      "ref": "refs/pull/1059/merge",
+      "sha": "8e1f6dff158b18e30a8c7196a48dad0fae61b38f",
+      "timestamp": "2026-12-09T01:35:05.306Z",
+      "commits": [
+        {
+          "sha": "8e1f6dff158b18e30a8c7196a48dad0fae61b38f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-09T01:33:56Z",
+          "message": "Merge ea7560a6121009607404f98298fdbd83bf2ea22f into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+        },
+        {
+          "sha": "ea7560a6121009607404f98298fdbd83bf2ea22f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T18:33:37-07:00",
+          "message": "perf: account for placement look controls in render cache\n"
+        },
+        {
+          "sha": "39e6760a77ed85369e9ef79b70bffbf77df3062f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T17:46:53-07:00",
+          "message": "design: give each settle press about a third more visible reach\n"
+        },
+        {
+          "sha": "077021d709171f272ab705958b79fccf5814bc75",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:12:18-07:00",
+          "message": "design: use one alignment-biased draw for every settle click\n"
+        },
+        {
+          "sha": "4e26fe068a5ea39c07b6f393b44f66d5b6d31445",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:10:28-07:00",
+          "message": "design: vary one join in the settling rhythm\n"
+        },
+        {
+          "sha": "eb1f5a89b6a145d48526cd1e269bb38b4d3034d1",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T06:05:59-07:00",
+          "message": "design: keep settling by regrouping matching endcaps\n"
+        },
+        {
+          "sha": "2233ab5d1337ce9e2fe2538d8e7faf9371a4cfba",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T05:51:06-07:00",
+          "message": "design: draw repeated endcaps with the terminal glyph contours\n"
+        },
+        {
+          "sha": "afa38185b4012a899e4be236d1b81cad4fb7ce2b",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T05:49:43-07:00",
+          "message": "design: settle a deal in three to five grouped setting changes\n"
+        },
+        {
+          "sha": "9d8b00b030efbba6549ce6297d595cf686c14b89",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T02:26:07-07:00",
+          "message": "feat: configure the left and right endcap of each placement independently\n"
+        },
+        {
+          "sha": "e06561d8bea6498cdb41452f7d954314fad9fe66",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-08T01:27:31-07:00",
+          "message": "feat: a placement's variation, shade and the seams it leads are settings, so any look a deal leaves saves and undoes like a hand-picked one\n\nEvery placement gains implied variation and shade settings (bar, or one of the bar's own names) and a seams map keyed by its right neighbour's placement id, never by row position. The row joiner draws each seam in its own shape by rich-js's join index, and fitRow budgets the widest caps a row can break a line in.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1067",
       "ref": "refs/pull/1067/merge",
       "sha": "9cadd2dd027bddc0dd25e151a32af3058612e7b4",
@@ -84,70 +162,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-08T10:07:25-07:00",
           "message": "refactor: carry typed window messages and renderer lines through WebKit (#1065)\n\n* refactor: carry typed window messages and renderer lines through WebKit\n\n* fix: preserve opaque renderer lines and isolate panel control backpressure\n\n* test: run the production WebKit relay fixture on macOS\n\n* test: distinguish a cold child launch from a terminal reply deadline\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        }
-      ]
-    },
-    {
-      "version": "pr-1059",
-      "ref": "refs/pull/1059/merge",
-      "sha": "7db0ca0f85030b669607dba0c5b5a4d38e0ea109",
-      "timestamp": "2026-12-08T13:14:04.938Z",
-      "commits": [
-        {
-          "sha": "7db0ca0f85030b669607dba0c5b5a4d38e0ea109",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:12:42-07:00",
-          "message": "Merge 2b32dcd8a324bb7ecf7dd010be031ae987f3680f into e493c0ed457c1452a8455d624091a2896ad3a272\n"
-        },
-        {
-          "sha": "2b32dcd8a324bb7ecf7dd010be031ae987f3680f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:12:18-07:00",
-          "message": "design: use one alignment-biased draw for every settle click\n"
-        },
-        {
-          "sha": "5dba3eab9bf099eb78cd62d90eb2f4a15ceadc6a",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:10:28-07:00",
-          "message": "design: vary one join in the settling rhythm\n"
-        },
-        {
-          "sha": "629d968000c93a29972f04e77b29d430a22b8e1c",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T06:05:59-07:00",
-          "message": "design: keep settling by regrouping matching endcaps\n"
-        },
-        {
-          "sha": "50937916f18809c97e652c4df50e7af3a6b9255a",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:51:06-07:00",
-          "message": "design: draw repeated endcaps with the terminal glyph contours\n"
-        },
-        {
-          "sha": "57e3ae4930790cf15dd3b95eeb3d23ef1bee40be",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T05:49:43-07:00",
-          "message": "design: settle a deal in three to five grouped setting changes\n"
-        },
-        {
-          "sha": "f3ab257678f86c76b426fec1a8fb8dd5e6828025",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T02:26:07-07:00",
-          "message": "feat: configure the left and right endcap of each placement independently\n"
-        },
-        {
-          "sha": "1c6c50d2aca420578fd7e85d6f00929ab04c6ae7",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-08T01:27:31-07:00",
-          "message": "feat: a placement's variation, shade and the seams it leads are settings, so any look a deal leaves saves and undoes like a hand-picked one\n\nEvery placement gains implied variation and shade settings (bar, or one of the bar's own names) and a seams map keyed by its right neighbour's placement id, never by row position. The row joiner draws each seam in its own shape by rich-js's join index, and fitRow budgets the widest caps a row can break a line in.\n"
         }
       ]
     },
