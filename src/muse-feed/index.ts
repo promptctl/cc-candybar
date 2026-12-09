@@ -199,7 +199,11 @@ export const museFeedOptions = (
   sessionsRoot:
     args.find((a) => a.startsWith("--sessions-root="))?.slice("--sessions-root=".length) ??
     sessionsRootOf(env),
-  configPath: args.find((a) => a.startsWith("--config="))?.slice("--config=".length),
+  configPath:
+    args.find((a) => a.startsWith("--config="))?.slice("--config=".length) ??
+    (args.indexOf("--config") === -1
+      ? undefined
+      : args[args.indexOf("--config") + 1]),
   clientEntry,
   once: args.includes("--once"),
   log,
