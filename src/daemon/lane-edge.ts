@@ -1,12 +1,11 @@
 import { barPaneArgv } from "../bar-pane/args.js";
-import { matchesLegacyCommand, legacyPeerOn } from "./legacy-bar-pane.js";
 import { INSTANCE, PANE_ID } from "./pane-subscription.js";
 import { runTmuxAsync, tmuxExecutable, type Commands } from "../proc/tmux.js";
 import type { Launcher } from "../proc/launcher.js";
 import { shellWord } from "../shell-word.js";
 import type { TmuxHint } from "../tmux-hint.js";
 import { digestOf } from "../utils/plain.js";
-import type { BarPaneEdge, BarPaneHost, FoundPane } from "./lane-setup.js";
+import type { BarPaneEdge, BarPaneHost, ManagedPane } from "./lane-setup.js";
 
 // The split records this invocation before reporting its new ID. All variable
 // shell words are quoted once in EXEC. The gate runs on the drawing pane and
@@ -37,42 +36,20 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
           "list-panes",
           "-a",
           "-f",
-          `#{||:#{m:*${marker} *,#{pane_start_command}},#{m:* bar-pane *,#{pane_start_command}}}`,
+          `#{m:*${marker} *,#{pane_start_command}}`,
           "-F",
           "#{pane_id} #{pane_pid} #{pane_start_command}",
         ],
       ]);
       const prefix = PRINTED_GATE + marker + " ";
-      const found = new Map<string, FoundPane>();
+      const found = new Map<string, ManagedPane>();
       const rows = text.trimEnd();
       for (const line of rows === "" ? [] : rows.split("\n")) {
-        const [drawing, root, ...rest] = line.split(" ");
+        const [drawing, , ...rest] = line.split(" ");
         if (!drawing || !PANE_ID.test(drawing))
           throw new Error("tmux returned incomplete managed-pane metadata");
         const cmd = rest.join(" ");
-        if (!cmd.startsWith(prefix)) {
-          if (
-            !matchesLegacyCommand(cmd, [
-              ...host.node,
-              host.bundle,
-              "bar-pane",
-              source.pane,
-            ])
-          )
-            continue;
-          const pid = Number(root);
-          if (!Number.isSafeInteger(pid) || pid <= 0)
-            throw new Error("legacy pane process is unavailable");
-          found.set(drawing, {
-            drawing,
-            pid,
-            command: cmd,
-            grant: (await legacyPeerOn(launcher, pid, host.socket))
-              ? "connected"
-              : "unknown",
-          });
-          continue;
-        }
+        if (!cmd.startsWith(prefix)) continue;
         const instance = cmd.slice(prefix.length);
         if (INSTANCE.test(instance)) found.set(drawing, { drawing, instance });
       }
@@ -130,24 +107,15 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
       // reused socket cannot name our pane.
       if (!PANE_ID.test(pane.drawing))
         throw new Error("invalid drawing pane ID");
-      const legacy = "grant" in pane;
-      if (legacy ? pane.grant !== "connected" : !INSTANCE.test(pane.instance))
+      if (!INSTANCE.test(pane.instance))
         throw new Error("unverified drawing pane identity");
-      if (legacy && !(await legacyPeerOn(launcher, pane.pid, host.socket)))
-        throw new Error(
-          "legacy pane daemon connection changed before retirement",
-        );
-      const expected = legacy
-        ? pane.command
-        : PRINTED_GATE + owner(source, host) + " " + pane.instance;
+      const expected = PRINTED_GATE + owner(source, host) + " " + pane.instance;
       const literal = expected
         .replaceAll("#", "##")
         .replaceAll(",", "#,")
         .replaceAll("}", "#}");
       const commandCheck = `#{==:#{pane_start_command},${literal}}`;
-      const physical = legacy
-        ? `#{&&:#{==:#{pane_pid},${pane.pid}},${commandCheck}}`
-        : commandCheck;
+      const physical = commandCheck;
       // tmux quotes the comparison's literal expansion via an environment-free
       // format. The fixed gate contains no format delimiters or commas.
       const result = await run(source, [

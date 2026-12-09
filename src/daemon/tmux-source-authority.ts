@@ -12,9 +12,12 @@ interface ServerView {
   readonly panes: ReadonlyMap<string, Pick<PaneFacts, "process">>;
 }
 
+// [LAW:types-are-the-program] A claim names the process that ran the
+// statusline: a current client always sends it, and the checkpoint's
+// refusal of it is shown in the bar instead of a claim that confirms nothing.
 export interface SourceClaim {
   readonly sid: SessionId;
-  readonly parentPid?: number;
+  readonly parentPid: number;
   readonly configDir: string;
 }
 
@@ -73,24 +76,6 @@ export class TmuxSourceAuthority {
     return this.held.get(paneKey(source))?.owner?.sid ?? null;
   }
 
-  // [LAW:one-source-of-truth] exception: an older bar pane's `pane-session`
-  // names a socket and a pane and no server, because the hint it was built
-  // against did not carry one. It is answered for the one server whose pane
-  // holds that name now; a replaced server's entry that a session's last
-  // request still names is not a second holder, and with two live ones no
-  // session is known. Ends when no bar pane is left that was started before
-  // the hint carried a server.
-  sessionAt(socket: string, pane: string): SessionId | null {
-    const view = this.views.get(socket);
-    const holders = [...this.held.values()].filter(
-      ({ source }) =>
-        source.socket === socket &&
-        source.pane === pane &&
-        (!view || paneIn(view, source)),
-    );
-    return holders.length === 1 ? this.session(holders[0]!.source) : null;
-  }
-
   // A later request can lose its tmux hint while an earlier genuine
   // candidate awaits its process record. The host keeps observing that pane
   // until it positively holds no Claude, being gone or running no process,
@@ -133,7 +118,7 @@ export class TmuxSourceAuthority {
   report(
     source: TmuxHint,
     sid: SessionId,
-    parentPid: number | undefined,
+    parentPid: number,
     configDir: string,
   ): Promise<void> {
     if (this.closed) return Promise.resolve();

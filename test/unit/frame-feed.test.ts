@@ -76,7 +76,10 @@ function rig(
   };
   const feeds = new FrameFeeds<Req>(deps);
   const settled: [PushedFrame, boolean][] = [];
-  const took = (frames: readonly PushedFrame[], renderer = DEFAULT_RENDERER_NAME) =>
+  const took = (
+    frames: readonly PushedFrame[],
+    renderer = DEFAULT_RENDERER_NAME,
+  ) =>
     feeds.took(renderer, frames, (pushed, delivered) =>
       settled.push([pushed, delivered]),
     );
@@ -253,13 +256,6 @@ describe("a session's requests", () => {
     feeds.note(S, { pane: "%1" }, 1);
     expect(feeds.latest(S)).toEqual({ pane: "%2" });
     expect(feeds.latest(T)).toBeNull();
-  });
-
-  test("the stats count both answered and unresolved pane lookups", () => {
-    const { feeds } = rig();
-    feeds.notePaneLookup(S);
-    feeds.notePaneLookup(null);
-    expect(feeds.getStats()).toMatchObject({ lookups: 2, found: 1 });
   });
 
   test("a watched session's request outlives the eviction of the least recently noted", () => {
@@ -889,12 +885,17 @@ describe("feed delivery", () => {
 
   test("engine loss replaces cached frames for its subscribers and reconnects until fresh data arrives", () => {
     const { feeds, took } = rig();
-    const a = subscriber("pane"), b = subscriber("pane"), reconnect = subscriber("pane");
+    const a = subscriber("pane"),
+      b = subscriber("pane"),
+      reconnect = subscriber("pane");
     feeds.subscribe(S, a.sub);
     feeds.subscribe(T, b.sub);
     took([frame(S, "old", null), frame(T, "healthy", null)]);
     feeds.unavailable((session) => session === S, "renderer unavailable");
-    expect(JSON.parse(a.sent.at(-1)!)).toMatchObject({ok:false, error:"renderer unavailable"});
+    expect(JSON.parse(a.sent.at(-1)!)).toMatchObject({
+      ok: false,
+      error: "renderer unavailable",
+    });
     feeds.subscribe(S, reconnect.sub);
     expect(reconnect.sent).toEqual([a.sent.at(-1)]);
     expect(b.sent).toEqual([ansiAnswer("healthy")]);
@@ -985,7 +986,7 @@ describe("a subscription's lane", () => {
         ok: false,
         code: "SWITCHED_OFF",
         error:
-          'tmux pane is not this session\'s renderer — choose it in the settings menu\'s 🎨 look › 📺 renderer, or set globals.renderer: "tmux"',
+          "tmux pane is not this session's renderer — choose it in the settings menu's 🎨 look › 📺 renderer, or set globals.renderer: \"tmux\"",
       }),
     ]);
     expect(r.feeds.isWatched(S)).toBe(false);

@@ -1,5 +1,4 @@
 import { parsePaneHello, type PaneHello } from "./pane-subscription.js";
-import { paneHint } from "../tmux-hint.js";
 import type { PaneEnrollment } from "./foundations/protocol.js";
 // A daemon's answer to a request: the checkpoint, then a reply per kind.
 
@@ -369,7 +368,6 @@ const REPLY_EVENTS: Readonly<
   recording: "request",
   render: "render",
   [SESSION_RENDER_KIND]: "render",
-  "pane-session": "request",
   pointer: "request",
   shutdown: "request",
   stats: "request",
@@ -568,21 +566,6 @@ export async function replyTo(
         daemonV: PROTOCOL_VERSION,
       });
     }
-  }
-
-  if (req.kind === "pane-session") {
-    // [LAW:parse-dont-validate] Trust boundary: both are untrusted JSON.
-    const { socket, pane } = req as { socket: unknown; pane: unknown };
-    if (typeof socket !== "string" || typeof pane !== "string")
-      return stay({
-        ok: false,
-        error: "pane-session needs a string socket and pane",
-        code: "BAD_REQUEST",
-        daemonV: PROTOCOL_VERSION,
-      });
-    const paneSession = parts.paneSession(socket, pane);
-    frameFeeds.notePaneLookup(paneSession);
-    return stay({ ok: true, paneSession });
   }
 
   if (req.kind === "pointer") {
@@ -815,11 +798,6 @@ export async function replyTo(
           );
         if (frameFeeds.latest(checked.req.hookData.session_id) === checked.req)
           parts.sessionBook.heard(checked.req, checked.registration);
-        const tmux = paneHint(checked.req.hints.tmux);
-        if (tmux != null)
-          clock.detach(`tmux status observe ${tmux.socket}`, () =>
-            parts.retiredTmuxStatus.observe(tmux.socket),
-          );
         const { waitEndsAt, clientEndsAt } = renderDeadlines(
           checked.req.deadline,
           accepted.at,
