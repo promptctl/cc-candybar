@@ -4,15 +4,22 @@
     {
       "version": "pr-1077",
       "ref": "refs/pull/1077/merge",
-      "sha": "b0a472574e9bccaf3324e4eabf0c139dcc2e9f78",
-      "timestamp": "2026-12-09T12:43:07.122Z",
+      "sha": "ca59777b855b6d2c94825ecd8a5bcddf4e0eb4e6",
+      "timestamp": "2026-12-09T12:49:46.391Z",
       "commits": [
         {
-          "sha": "b0a472574e9bccaf3324e4eabf0c139dcc2e9f78",
+          "sha": "ca59777b855b6d2c94825ecd8a5bcddf4e0eb4e6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T05:41:52-07:00",
-          "message": "Merge 88481a940237b0558536df9033c53c298641033b into 032e775870ef6c0fea57ab654266806062137482\n"
+          "timestamp": "2026-12-09T12:48:44Z",
+          "message": "Merge c02e9fa713dbadfccc5a200b4dae68c04734cce2 into 032e775870ef6c0fea57ab654266806062137482\n"
+        },
+        {
+          "sha": "c02e9fa713dbadfccc5a200b4dae68c04734cce2",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-09T05:48:30-07:00",
+          "message": "Measure the theme change cold action by colour, not view\n\nOpening the theme gear changes the view, so it cold-measures\nlike the other actions. Cycling a picker keeps the view name,\nso the reducer now matches that action on the first shown\nframe whose colours differ from the colours at input time;\nthe driver hashes every offer until sampling starts so the\naction can name its starting colours. The cycle runs only in\nthe still case, where a colour change is attributable to the\ninput rather than to animation ticks.\n"
         },
         {
           "sha": "88481a940237b0558536df9033c53c298641033b",
