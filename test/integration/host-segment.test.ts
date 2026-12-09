@@ -57,6 +57,7 @@ import {
 } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
 
 const EFFECTIVE_GLOBALS: EffectiveGlobals = globalsFor(DEFAULT_DSL_CONFIG);
 
@@ -83,14 +84,14 @@ const HOOK = {
   workspace: { current_dir: "/tmp", project_dir: "/tmp", added_dirs: [] },
 } as never;
 
-const payloadWith = (hints: ClientHints) =>
+const payloadWith = (hints: Partial<ClientHints>) =>
   requestPayload(
     HOOK,
     instantOf(new Date()),
     DEPS,
     "/tmp",
     EFFECTIVE_GLOBALS,
-    hints,
+    { ...EMPTY_ENV_HINTS, ...hints },
     NO_CONFIG_FILE,
   );
 
@@ -189,15 +190,6 @@ describe("host identity in the render payload", () => {
     expect("ssh" in host).toBe(true);
   });
 
-  // The heart of it: an unreported session must NOT be laundered into a
-  // confident "local". It stays absent, which routes it through the DSL input
-  // fallback chain — declared default AND a recorded last_error.
-  test("an unreported session leaves ssh ABSENT, never false", async () => {
-    const { host } = await payloadWith({});
-    expect("ssh" in host).toBe(false);
-    expect(host.ssh).toBeUndefined();
-  });
-
   // The daemon's own SSH_* env belongs to whichever shell spawned it, which is
   // very often NOT the session being rendered. Consulting it as a "helpful"
   // fallback would mislabel every session that daemon serves.
@@ -205,7 +197,6 @@ describe("host identity in the render payload", () => {
   // (RenderPayloadDeps), so a daemon spawned from an SSH shell has no SSH_* to
   // consult: the hint is the only source.
   test("only the hint decides whether the session is over SSH", async () => {
-    expect((await payloadWith({})).host.ssh).toBeUndefined();
     expect((await payloadWith({ ssh: false })).host.ssh).toBe(false);
     expect((await payloadWith({ ssh: true })).host.ssh).toBe(true);
   });
@@ -255,12 +246,6 @@ describe("the bundled host segment", () => {
     expect(
       textOf(render({ name: "bigbox", user: "brandon", ssh: false })),
     ).not.toContain("bigbox");
-  });
-
-  test("is absent when the client never reported, matching pre-feature output", () => {
-    expect(textOf(render({ name: "bigbox", user: "brandon" }))).not.toContain(
-      "bigbox",
-    );
   });
 
   // A failed hostname/username read must still say "you are remote" rather than

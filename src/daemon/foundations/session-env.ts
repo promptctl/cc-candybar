@@ -24,6 +24,15 @@ export function environmentKey(env: Environment): string {
   return digestOf(entries.map(({ pair }) => pair));
 }
 
+// [LAW:one-source-of-truth] An environment as a full render carries it:
+// whole, with the key a later request names it by.
+export const keyedEnvironment = (
+  env: Environment,
+): { readonly env: Environment; readonly envKey: string } => ({
+  env,
+  envKey: environmentKey(env),
+});
+
 // A full report that the host has verified for this session. The projection
 // can be reused while the session's project and Claude Code directories agree.
 export interface RegisteredEnvironment {
@@ -55,8 +64,8 @@ export function variableOf(env: Environment, name: string): Outcome<string> {
 
 // [LAW:types-are-the-program] What the host holds of a session's environment:
 // the one its newest request reported, or why it holds none. A session the
-// host knows only from its book, or one whose client is too old to report it,
-// has no environment to run a program in, and the host's own is never one.
+// host knows only from its book has no environment to run a program in, and
+// the host's own is never one.
 export type SessionEnvironment = Asked<Environment>;
 
 // The reason the book holds no environment for a session: the host never
@@ -78,9 +87,9 @@ export interface SessionFacts {
   readonly claudeConfigDir: string | undefined;
 }
 
-// The session's facts over its reported environment. The client resolved the
+// The session's facts over its reported environment. The host resolved the
 // Claude Code directory to an absolute path, which wins over the variable it
-// read; a default directory is the variable unset.
+// was read from; a default directory is the variable unset.
 export function sessionEnvironment(
   reported: Environment,
   facts: SessionFacts,

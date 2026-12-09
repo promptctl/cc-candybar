@@ -7,8 +7,8 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { renderBody } from "../../helpers/daemon-e2e";
+import { renderRequestOf } from "../../../scripts/lib/daemon/requests";
 import { heldGrandchild } from "../../helpers/held-grandchild";
 import { sendDaemonRequest } from "../../helpers/daemon-request";
 import {
@@ -35,15 +35,18 @@ describe("a launch child in flight dies with the daemon that launched it", () =>
     );
     const prepared = prepareIsolatedDaemonEnv("cc-candybar-lifeline-e2e");
     const daemon = await spawnDaemonWithEnv(prepared.env);
-    await sendDaemonRequest(prepared.sockPath, {
-      v: PROTOCOL_VERSION,
-      kind: "render",
-      ...renderBody("lifeline-e2e", projectDir, {}, [
-        "cc-candybar",
-        "--config",
-        config,
-      ]),
-    });
+    await sendDaemonRequest(
+      prepared.sockPath,
+      {
+        ...renderRequestOf(
+          renderBody("lifeline-e2e", projectDir, {}, [
+            "cc-candybar",
+            "--config",
+            config,
+          ]),
+        ),
+      },
+    );
     await child.started();
     await daemon.stop(signal);
     await child.ended();

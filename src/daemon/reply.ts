@@ -23,7 +23,6 @@ import {
   PROTOCOL_VERSION,
   SESSION_RENDER_KIND,
   ENVIRONMENT_NEEDED,
-  UNKNOWN_REQUEST_KIND,
   URL_FRAME_VERSIONS,
   ACTS_ON_DAEMON,
   ACTS_ON_DESKTOP,
@@ -525,7 +524,7 @@ export async function handleRequest(
   // would coerce into one — is refused here, so replyTo is total over the
   // kinds it is typed for.
   if (typeof req.kind !== "string" || !Object.hasOwn(REPLY_EVENTS, req.kind))
-    return refuse("BAD_REQUEST", UNKNOWN_REQUEST_KIND);
+    return refuse("BAD_REQUEST", "unknown kind");
   return replied(await replyTo(parts, req, timedOut, accepted, clientLeft));
 }
 
@@ -729,7 +728,7 @@ export async function replyTo(
     };
     let checked: ReturnType<typeof checkRenderRequest>;
     try {
-      checked = checkRenderRequest(req, stats, parts.log, parts.home, {
+      checked = checkRenderRequest(req, stats, parts.log, {
         reportedFor: (session, key) =>
           parts.sessionBook.reportedFor(session, key),
         accountHome: parts.accountHome,
@@ -761,8 +760,11 @@ export async function replyTo(
       try {
         if (!checked.ok) return renderRecord(refusedRender(checked.problems));
         const renderer =
-          parts.rendererFor?.(checked.req, checked.environment, order) ??
-          parts.renderer;
+          parts.rendererFor?.(
+            checked.req,
+            checked.registration.execution,
+            order,
+          ) ?? parts.renderer;
         // [LAW:parse-dont-validate] What the host reads of the hook's
         // sections, its sightings' marks, read once where it takes the
         // request. The renderer reads its own where it takes it.
@@ -812,10 +814,7 @@ export async function replyTo(
             ]),
           );
         if (frameFeeds.latest(checked.req.hookData.session_id) === checked.req)
-          parts.sessionBook.heard(
-            checked.req,
-            checked.registration ?? checked.environment,
-          );
+          parts.sessionBook.heard(checked.req, checked.registration);
         const tmux = paneHint(checked.req.hints.tmux);
         if (tmux != null)
           clock.detach(`tmux status observe ${tmux.socket}`, () =>

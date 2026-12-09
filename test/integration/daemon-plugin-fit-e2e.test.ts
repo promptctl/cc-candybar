@@ -147,15 +147,14 @@ describe("another program's plugin, as such a program ships it, on a daemon", ()
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  // The session's request: its hook JSON, the Claude Code directory its
-  // client reports, and its environment, a session outside tmux.
+  // The session's request: its hook JSON, and its environment, which names
+  // its Claude Code directory, a session outside tmux.
   const renderRaw = (): Promise<Frame> =>
     frameRequest(daemon, {
       hookData: hookData(SESSION, projectDir),
       args: ["cc-candybar", "--config", config],
       cwd: projectDir,
-      claudeConfigDir: claudeDir,
-      env: { PATH: process.env.PATH! },
+      env: { PATH: process.env.PATH!, CLAUDE_CONFIG_DIR: claudeDir },
     });
 
   const renderUntil = async (shows: (bar: string) => boolean, what: string): Promise<Frame> => {

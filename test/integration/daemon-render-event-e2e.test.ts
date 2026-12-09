@@ -9,9 +9,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 import {
   classifyInbound,
-  PROTOCOL_VERSION,
 } from "../../src/daemon/foundations/protocol";
 import { failureOf } from "../../src/daemon/foundations/host-failure";
 import { RENDERS_JUDGED_WITHIN_MS } from "../../src/daemon/daemon";
@@ -84,16 +84,16 @@ describe("a render's event", () => {
   // which alone says whether the client took the answer, is still to come.
   const handled = async (session: string) => {
     const reply = await daemon.daemon.handle(
-      classifyInbound({
-        v: PROTOCOL_VERSION,
-        kind: "render",
-        ...renderBody(
-          session,
-          projectDir,
-          {},
-          configFlag(path.join(projectDir, "mark.json5")),
+      classifyInbound(
+        renderRequestOf(
+          renderBody(
+            session,
+            projectDir,
+            {},
+            configFlag(path.join(projectDir, "mark.json5")),
+          ),
         ),
-      }),
+      ),
       () => false,
       daemon.daemon.stats.accept(),
       () => false,

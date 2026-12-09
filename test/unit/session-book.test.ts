@@ -10,10 +10,11 @@ import {
 import {
   environmentKey,
   NOT_HEARD,
+  type RegisteredEnvironment,
 } from "../../src/daemon/foundations/session-env";
 import { tmuxEnvOf } from "../../src/tmux-hint";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
-import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { TEST_ENV } from "../helpers/session-environment";
 import { SESSION_BOOK_FILE, SessionBook } from "../../src/daemon/session-book";
 import type { ListedSessionFileStorage } from "../../src/daemon/session-state-file";
 import { heldStorage } from "../helpers/held-storage";
@@ -21,16 +22,18 @@ import type {
   CheckedRenderRequest,
   DurableContext,
 } from "../../src/renderer-interface/request-context";
+import { nothingHeard } from "../helpers/session-environment";
 
 const S1 = sessionIdOf("s1");
 const S2 = sessionIdOf("s2");
 
-// A statusline request of `session` from `dir`, across the host's checkpoint.
-function request(
+// A statusline request of `session` from `dir`, across the host's checkpoint:
+// the request, and the environment the host keeps with it.
+function checked(
   session: string,
   dir = "/p",
-  hints: Partial<RenderRequest> = {},
-): CheckedRenderRequest {
+  { env = {}, ...observed }: Partial<RenderRequest> = {},
+): { req: CheckedRenderRequest; registration: RegisteredEnvironment } {
   const checked = checkRenderRequest(
     {
       v: PROTOCOL_VERSION,
@@ -45,15 +48,29 @@ function request(
       },
       args: ["cc-candybar"],
       cwd: dir,
-      env: TEST_ENV,
-      ...hints,
+      env,
+      envKey: environmentKey(env),
+      ...observed,
     },
     { firstSightOfUnknownHookField: () => false },
     () => {},
-    "/nowhere/home",
+    nothingHeard("/nowhere/home"),
   );
   if (!checked.ok) throw new Error(checked.problems.join("; "));
-  return checked.req;
+  return checked;
+}
+
+const request = (...args: Parameters<typeof checked>): CheckedRenderRequest =>
+  checked(...args).req;
+
+// `book` hears a request, with the environment the checkpoint registered.
+function hear(
+  book: SessionBook,
+  ...args: Parameters<typeof checked>
+): CheckedRenderRequest {
+  const { req, registration } = checked(...args);
+  book.heard(req, registration);
+  return req;
 }
 
 const durable = (dir: string): DurableContext => ({
@@ -177,13 +194,8 @@ describe("the book's file", () => {
         truecolor: null,
       }),
     };
-    const req = request("s1", "/p", {
-      env,
-      envKey: environmentKey(env),
-      termCols: 120,
-    });
     const { saves, storage: kept } = storage();
-    loaded(kept).heard(req, TEST_ENVIRONMENT);
+    hear(loaded(kept), "s1", "/p", { env, termCols: 120 });
     expect(
       JSON.parse(
         JSON.stringify(SESSION_BOOK_FILE.record(saves.at(-1)!.get(S1)!)),
@@ -202,8 +214,7 @@ describe("the book", () => {
   test("a click finds a session heard since the start live, and one read back with no live part", () => {
     const book = bookOver(storage(new Map([[S2, durable("/q")]])).storage);
     book.load();
-    const req = request("s1");
-    book.heard(req, TEST_ENVIRONMENT);
+    const req = hear(book, "s1");
     expect(book.contextOf(S1, req)).toEqual({
       session: S1,
       durable: durable("/p"),
@@ -220,9 +231,9 @@ describe("the book", () => {
   test("a session's environment is the one it last reported, held in memory and never saved", () => {
     const { storage: kept, saves } = storage(new Map([[S2, durable("/q")]]));
     const book = loaded(kept);
-    book.heard(request("s1"), { kind: "ok", value: { TOKEN: "old" } });
-    book.heard(request("s1"), { kind: "ok", value: { TOKEN: "secret" } });
-    expect(book.environmentOf(S1)).toEqual({
+    hear(book, "s1", "/p", { env: { TOKEN: "old" } });
+    hear(book, "s1", "/p", { env: { TOKEN: "secret" } });
+    expect(book.environmentOf(S1)).toMatchObject({
       kind: "ok",
       value: { TOKEN: "secret" },
     });
@@ -253,7 +264,7 @@ describe("the book", () => {
     expect(saved).not.toContain(registration.key);
     const restarted = loaded(storage(new Map([[S1, durable("/p")]])).storage);
     expect(restarted.reportedFor(S1, registration.key)).toBeNull();
-    book.heard(request("s1"), TEST_ENVIRONMENT);
+    hear(book, "s1");
     expect(book.reportedFor(S1, registration.key)).toBeNull();
     book.heard(request("s1"), registration);
     evict(S1);
@@ -269,7 +280,7 @@ describe("the book", () => {
         ]),
       ).storage,
     );
-    book.heard(request("s1", "/new"), TEST_ENVIRONMENT);
+    hear(book, "s1", "/new");
     book.load();
     expect(book.contextOf(S1, null)?.durable).toEqual(durable("/new"));
     expect(book.contextOf(S2, null)?.durable).toEqual(durable("/q"));
@@ -278,17 +289,17 @@ describe("the book", () => {
   test("a request that says what the book holds is not saved again", () => {
     const { storage: kept, saves } = storage();
     const book = loaded(kept);
-    book.heard(request("s1", "/p", { termCols: 80 }), TEST_ENVIRONMENT);
-    book.heard(request("s1", "/p", { termCols: 120 }), TEST_ENVIRONMENT);
+    hear(book, "s1", "/p", { termCols: 80 });
+    hear(book, "s1", "/p", { termCols: 120 });
     expect(saves).toHaveLength(1);
-    book.heard(request("s1", "/q"), TEST_ENVIRONMENT);
+    hear(book, "s1", "/q");
     expect([...saves.at(-1)!]).toEqual([[S1, durable("/q")]]);
   });
 
   test("the load saves the merged book, so a save made before it never lands alone", () => {
     const { storage: kept, saves } = storage(new Map([[S2, durable("/q")]]));
     const book = bookOver(kept);
-    book.heard(request("s1", "/p"), TEST_ENVIRONMENT);
+    hear(book, "s1", "/p");
     book.load();
     expect([...saves.at(-1)!]).toEqual([
       [S2, durable("/q")],
@@ -299,11 +310,10 @@ describe("the book", () => {
   test("a request that moves only the Claude Code directory is saved again", () => {
     const { storage: kept, saves } = storage();
     const book = loaded(kept);
-    book.heard(request("s1", "/p"), TEST_ENVIRONMENT);
-    book.heard(
-      request("s1", "/p", { claudeConfigDir: "/u/.claude-x" }),
-      TEST_ENVIRONMENT,
-    );
+    hear(book, "s1", "/p");
+    hear(book, "s1", "/p", {
+      env: { ...TEST_ENV, CLAUDE_CONFIG_DIR: "/u/.claude-x" },
+    });
     expect(saves).toHaveLength(2);
     expect([...saves.at(-1)!]).toEqual([
       [S1, { ...durable("/p"), claudeConfigDir: "/u/.claude-x" }],
@@ -327,11 +337,12 @@ describe("the book", () => {
         },
         args: ["cc-candybar"],
         env: TEST_ENV,
+        envKey: environmentKey(TEST_ENV),
         cwd: "/p",
       },
       { firstSightOfUnknownHookField: () => false },
       () => {},
-      "/nowhere/home",
+      nothingHeard("/nowhere/home"),
     );
     expect(refused).toEqual({
       ok: false,
@@ -343,17 +354,17 @@ describe("the book", () => {
   test("a close flushes the file, and nothing heard after it is saved", async () => {
     const { storage: kept, saves, flushes } = storage();
     const book = loaded(kept);
-    book.heard(request("s1"), TEST_ENVIRONMENT);
+    hear(book, "s1");
     await book.close();
     expect(flushes()).toBe(1);
-    book.heard(request("s2"), TEST_ENVIRONMENT);
+    hear(book, "s2");
     expect(saves).toHaveLength(1);
   });
 
   test("nothing heard before the load is saved until the load has read the file", () => {
     const { storage: kept, saves } = storage();
     const book = bookOver(kept);
-    book.heard(request("s1"), TEST_ENVIRONMENT);
+    hear(book, "s1");
     expect(saves).toHaveLength(0);
   });
 
@@ -363,7 +374,7 @@ describe("the book", () => {
     const kept = storage();
     const book = loaded(kept.storage);
     for (let i = 0; i < 300; i += 1)
-      book.heard(request(`s${i}`, `/p${i}`), TEST_ENVIRONMENT);
+      hear(book, `s${i}`, `/p${i}`);
     expect(book.contextOf(sessionIdOf("s0"), null)?.durable).toEqual(
       durable("/p0"),
     );
@@ -376,9 +387,9 @@ describe("the book", () => {
   test("a request that says what the book holds of its session writes nothing", () => {
     const kept = storage();
     const book = loaded(kept.storage);
-    book.heard(request("s1", "/p1"), TEST_ENVIRONMENT);
+    hear(book, "s1", "/p1");
     const writes = kept.saves.length;
-    book.heard(request("s1", "/p1"), TEST_ENVIRONMENT);
+    hear(book, "s1", "/p1");
     expect(kept.saves).toHaveLength(writes);
   });
 });

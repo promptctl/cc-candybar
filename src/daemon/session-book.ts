@@ -86,10 +86,7 @@ export class SessionBook {
   // and one it removes is forgotten here.
   private readonly book: HeldFile<DurableContext>;
   // The environment of each session heard since the daemon started.
-  private readonly environments = new Map<
-    SessionId,
-    SessionEnvironment | RegisteredEnvironment
-  >();
+  private readonly environments = new Map<SessionId, RegisteredEnvironment>();
 
   constructor(
     storage: ListedSessionFileStorage<DurableContext>,
@@ -107,10 +104,7 @@ export class SessionBook {
 
   // The session's newest request: what it says the session is, saved when
   // it moved.
-  heard(
-    req: CheckedRenderRequest,
-    environment: SessionEnvironment | RegisteredEnvironment,
-  ): void {
+  heard(req: CheckedRenderRequest, environment: RegisteredEnvironment): void {
     const session = req.hookData.session_id;
     this.environments.set(session, environment);
     this.book.take([{ kind: "put", key: session, value: durableOf(req) }]);
@@ -137,8 +131,10 @@ export class SessionBook {
   // [LAW:one-source-of-truth] The environment a program the host runs for
   // the session starts from: its newest request's, or why the host has none.
   environmentOf(session: SessionId): SessionEnvironment {
-    const held = this.environments.get(session) ?? NOT_HEARD;
-    return "execution" in held ? { kind: "ok", value: held.execution } : held;
+    const held = this.environments.get(session);
+    return held === undefined
+      ? NOT_HEARD
+      : { kind: "ok", value: held.execution };
   }
 
   // A desktop tool or tmux command inherits the working directory and
@@ -155,7 +151,7 @@ export class SessionBook {
 
   reportedFor(session: SessionId, key: string): RegisteredEnvironment | null {
     const held = this.environments.get(session);
-    return held && "key" in held && held.key === key ? held : null;
+    return held?.key === key ? held : null;
   }
 
   close(): Promise<void> {

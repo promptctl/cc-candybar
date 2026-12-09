@@ -19,7 +19,7 @@ import type { RuntimeStats } from "./stats";
 import type { RetiredTmuxStatus } from "./retired-tmux-status.js";
 import type { RendererName } from "./foundations/renderer-name.js";
 import type { RequestId } from "../renderer-interface/interface.js";
-import type { SessionEnvironment } from "./foundations/session-env.js";
+import type { Environment } from "./foundations/session-env.js";
 import type { RendererHost } from "./renderer-host.js";
 import type { RendererProcessState } from "./renderer-process.js";
 import type { RecordingCommand } from "./foundations/recording-command.js";
@@ -93,7 +93,7 @@ export interface DaemonParts {
   readonly selectedAfterContext?: SelectedAfterContext;
   readonly rendererFor?: (
     request: CheckedRenderRequest,
-    environment: SessionEnvironment,
+    environment: Environment,
     order: RequestId,
   ) => RendererHost;
   // The daemon's admission close, which ends a render request's wait.

@@ -184,9 +184,9 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
     default: TERM_COLS_FLOOR,
   },
 
-  // The tmux pane this session's Claude Code runs in, as its client reported
-  // it; "" outside tmux (and for a client too old to say). It is the pane a
-  // `slash` click types into.
+  // The tmux pane this session's Claude Code runs in, as its client's
+  // environment names it; "" outside tmux. It is the pane a `slash` click
+  // types into.
   "tmux.pane": { kind: "input", path: "tmux.pane", default: "" },
   // Why a slash click cannot type here, derived from the pane above. Declared
   // beside the inputs because every config's slash actions read it, and the

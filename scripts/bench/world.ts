@@ -9,20 +9,22 @@
 // the developer is running. A variable not named is not passed on.
 //
 // [LAW:one-source-of-truth] A tick is sent through the client's own entry
-// points (`tryRenderViaDaemon`, `detectClientHints`, `nodeClientHint`), so a
-// request carries the hints, budgets and outcome classes a real one does; the
+// points (`tryRenderViaDaemon`, `nodeClientHint`), so a request carries the
+// environment, budgets and outcome classes a real one does; the
 // daemon's own render event, read back from its log, is the record of what it
 // did with it. `frame` is a reader's lookup between samples, asking for what no
 // client asks for, so no series measures it.
 
-import { plainEnvironment } from "../../src/daemon/foundations/session-env.js";
+import {
+  keyedEnvironment,
+  plainEnvironment,
+} from "../../src/daemon/foundations/session-env.js";
 import { spawn } from "node:child_process";
 import { type World as ProcessWorld } from "../../src/host.js";
 import fs from "node:fs";
 import path from "node:path";
 
 import { nodeClientHint } from "../../src/client-hint.js";
-import { detectClientHints } from "../../src/client-hints.js";
 import { daemonArgs } from "../../src/daemon/acquire.js";
 import {
   RENDER_BUDGETS,
@@ -36,7 +38,6 @@ import {
 } from "../../src/daemon/client-transport.js";
 import { logLines } from "../../src/daemon/log.js";
 import { PARENT_PID_ENV } from "../../src/daemon/parent-watchdog.js";
-import type { ClientHints } from "../../src/daemon/foundations/protocol.js";
 import { logPath } from "../../src/daemon/paths.js";
 import type { StatsSnapshot } from "../../src/daemon/foundations/stats-snapshot.js";
 import { parseFrame, type Frame } from "../../src/render/frame.js";
@@ -180,8 +181,8 @@ async function startWorld(
     [PARENT_PID_ENV]: String(process.pid),
     ...HERMETIC_GIT_ENV,
   };
-  // What a client in a Claude Code session's terminal sees, from which it
-  // reports its hints (detectClientHints).
+  // What a client in a Claude Code session's terminal sees, from which the
+  // host derives its hints.
   const terminal = {
     CLAUDE_CONFIG_DIR: dirs.claude,
     TERM: "xterm-ghostty",
@@ -278,38 +279,27 @@ async function startWorld(
     ...terminal,
     COLUMNS: String(columns),
   });
-  const hintsOf = (
-    session: Session,
-    columns: number,
-  ): Omit<ClientHints, "tmux"> => ({
-    ...detectClientHints(
-      { env: clientEnv(columns), home: dirs.home },
-      session.cwd,
-      {
-        columns,
-        rows: 48,
-      },
-    ),
-    client: CLIENT,
-  });
-
   // One render's Frame, or why it was not answered.
-  const lookup = (session: Session, columns: number, n: number) =>
-    requestOutcome(
+  const lookup = (session: Session, columns: number, n: number) => {
+    const reported = plainEnvironment(clientEnv(columns));
+    return requestOutcome(
       client,
       (deadline) => ({
         kind: "render",
         encoding: "frame",
-        env: plainEnvironment(clientEnv(columns)),
+        ...keyedEnvironment(reported),
         hookData: hookDataOf(session, n),
         args: [BUNDLE],
         cwd: session.cwd,
         deadline,
-        ...hintsOf(session, columns),
+        termCols: columns,
+        termRows: 48,
+        client: CLIENT,
       }),
       RENDER_BUDGETS,
       (resp) => ("frame" in resp ? parseFrame(resp.frame) : undefined),
     );
+  };
 
   const world: World = {
     click: (url) => tryClickViaDaemon(client, url),

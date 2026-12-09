@@ -2,7 +2,7 @@ import path from "node:path";
 import type { Writable } from "node:stream";
 import { execFileSync, spawn } from "node:child_process";
 import { atTestEnd, eventually } from "./test-end";
-import { TEST_ENV, tmuxReport } from "./session-environment";
+import { TEST_ENV, inPane, type ReportedHints } from "./session-environment";
 
 export async function windowTerminal(
   root: string,
@@ -95,10 +95,14 @@ export async function windowTerminal(
     );
   };
   const pane = match[2]!;
-  const hints = tmuxReport(
-    { socket, server: Number(match[1]), pane, truecolor: "1" },
-    { ...environment, CC_CANDYBAR_NAME: name },
-  );
+  // The environment a client in this pane reports: the host takes the pane,
+  // server included, only from it, as inPane states for a stated pane.
+  const hints: ReportedHints = {
+    env: inPane(
+      { socket, server: Number(match[1]), pane, truecolor: "1" },
+      { ...environment, CC_CANDYBAR_NAME: name },
+    ),
+  };
   return {
     tty,
     pane,

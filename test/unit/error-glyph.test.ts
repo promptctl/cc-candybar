@@ -10,6 +10,7 @@ import {
   encodeFrame,
   makeFrameReader,
 } from "../../src/daemon/foundations/protocol";
+import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 
 // [LAW:behavior-not-structure] These tests assert the contract — the glyph's
 // visible text, single-line shape, prefix, and reset tail — not the
@@ -183,7 +184,7 @@ describe("VERSION_MISMATCH wire → permanent outcome → glyph", () => {
           workspace: { project_dir: "/tmp" },
           model: { id: "x", display_name: "X" },
         } as never,
-        env: {},
+        ...keyedEnvironment({}),
         args: ["cc-candybar"],
         cwd: "/tmp",
         deadline,

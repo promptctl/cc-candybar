@@ -50,7 +50,10 @@ function slowFirstAsk(then: Response) {
   return { endpoint, asks };
 }
 
-const ASK = { hookData: { session_id: "ask-again" } } as unknown as RenderAsk;
+const ASK = {
+  hookData: { session_id: "ask-again" },
+  env: {},
+} as unknown as RenderAsk;
 const NO_LOG_WAIT = async () => {};
 
 test("a render whose first ask spent its whole budget busy is asked again and answered", async () => {

@@ -307,7 +307,9 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
     lines,
     reference: (configFile, sid) => {
       const facts = takenRequestOf(
-        heardRequest(sid, dir, { claudeConfigDir: path.join(dir, "claude") }),
+        heardRequest(sid, dir, {
+          env: { ...TEST_ENV, CLAUDE_CONFIG_DIR: path.join(dir, "claude") },
+        }),
       );
       return served.config(facts, () =>
         cache.referenceSession(originOf(dir, dir, configFile), facts),

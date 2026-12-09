@@ -8,9 +8,9 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { decodeAnsi } from "@promptctl/rich-js";
-import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
 import { textOf } from "../../src/render/frame";
 import { frameRequest, hookData, renderBody } from "../helpers/daemon-e2e";
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 import { sendDaemonRequest } from "../helpers/daemon-request";
 import {
   startDaemon,
@@ -68,9 +68,7 @@ test("render ingress checks the workspace current directory before observing it"
     );
 
     const relative = await sendDaemonRequest(isolated.sockPath, {
-      v: PROTOCOL_VERSION,
-      kind: "render",
-      ...request("relative-workspace", "./observed"),
+      ...renderRequestOf(request("relative-workspace", "./observed")),
     });
     if (relative.ok && "output" in relative)
       throw new Error(
@@ -79,9 +77,7 @@ test("render ingress checks the workspace current directory before observing it"
     expect(relative).toMatchObject({
       ok: false,
       code: "BAD_REQUEST",
-      error: expect.stringContaining(
-        `field 'workspace.current_dir' is not an absolute path: "./observed"`,
-      ),
+      error: `malformed hookData: field 'workspace.current_dir' is not an absolute path: "./observed"`,
     });
     expect(await draw("unspecified-workspace")).toContain(`${cwd} at /client`);
   } finally {

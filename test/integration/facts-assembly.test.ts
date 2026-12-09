@@ -45,6 +45,7 @@ import {
   withTranscriptLanes,
 } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
 
 const SID = sessionIdOf("facts-assembly");
 const PANE = {
@@ -53,7 +54,7 @@ const PANE = {
   server: 1,
   truecolor: null,
 };
-const HINTS: ClientHints = { tmux: PANE };
+const HINTS: ClientHints = { ...EMPTY_ENV_HINTS, tmux: PANE };
 const HOOK = checkedHook({
   hook_event_name: "Status",
   session_id: SID,

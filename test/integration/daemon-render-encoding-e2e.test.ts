@@ -11,10 +11,7 @@ import path from "node:path";
 
 import { linksOf } from "../../src/click/read";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
-import {
-  PROTOCOL_VERSION,
-  type Response,
-} from "../../src/daemon/foundations/protocol";
+import type { Response } from "../../src/daemon/foundations/protocol";
 import { composeBar, parseFrame } from "../../src/render/frame";
 import {
   COLOR_COMPATIBILITIES,
@@ -36,6 +33,7 @@ import { heldClock } from "../helpers/held-clock";
 import { field, landedEvents } from "../helpers/request-event";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually } from "../helpers/test-end";
+import { renderRequestOf, type RenderAsk } from "../../scripts/lib/daemon/requests";
 
 jest.setTimeout(30_000);
 
@@ -71,12 +69,13 @@ describe("a render answers in the encoding it asks for", () => {
   });
 
   // One render sent once, where a retrying helper logs an event per attempt.
-  const send = (request: Record<string, unknown>): Promise<Response> =>
+  // A render as a client sends it, its encoding as the case states it.
+  const send = (
+    request: RenderAsk & { readonly encoding?: unknown },
+  ): Promise<Response> =>
     sendDaemonRequest(daemon, {
-      v: PROTOCOL_VERSION,
-      kind: "render",
       deadline: daemon.now() + 5000,
-      ...request,
+      ...renderRequestOf(request),
     });
 
   test.each(COLOR_COMPATIBILITIES)(

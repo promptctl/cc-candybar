@@ -43,6 +43,7 @@ import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { mainChain } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
+import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
 
 const SID = sessionIdOf("hook-split");
 const AT = instantOf(new Date(1_700_000_000_000));
@@ -134,7 +135,12 @@ function inputsOf(hook: Pick<ViewFacts, "hookData" | "sections">) {
     metricsProvider: new MetricsProvider({ windows: transcriptWindows(), ledger, clock: systemTimekeeper }),
     log: () => {},
   } satisfies FixtureOwners);
-  return { ...hook, deps, cwd: "/tmp", hints: {} } satisfies PayloadInputs;
+  return {
+    ...hook,
+    deps,
+    cwd: "/tmp",
+    hints: EMPTY_ENV_HINTS,
+  } satisfies PayloadInputs;
 }
 
 test("two hooks that differ only in their instantaneous fields read one document and compose two payloads", async () => {

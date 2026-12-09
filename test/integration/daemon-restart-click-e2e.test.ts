@@ -227,7 +227,6 @@ test("a click in either session uses its environment for desktop tools and both 
       ...compact,
       kind: "render",
       env: reported,
-      tmux: null,
     });
     return frameRequest(daemon, compact);
   };

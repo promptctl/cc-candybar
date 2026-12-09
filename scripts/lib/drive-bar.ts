@@ -51,7 +51,6 @@ import {
 } from "./daemon/isolated";
 import type { AcquireSlot } from "./daemon/process";
 import { reportedEnvironment } from "./session-env";
-import { environmentKey } from "../../src/daemon/foundations/session-env";
 import { tmuxEnvOf } from "../../src/tmux-hint";
 import { SSH_ENV_VARS } from "../../src/client-hints";
 import type { ShellEnvironment } from "./shell";
@@ -274,7 +273,6 @@ export async function startBar(
         daemon.target,
         {
           env,
-          envKey: environmentKey(env),
           hookData: {
             ...barHook(opts.cwd, path.join(scratch, "transcript.jsonl")),
             session_id: sessionId,
@@ -283,7 +281,6 @@ export async function startBar(
           cwd: opts.cwd,
           termCols: size.width,
           termRows: size.rows,
-          claudeConfigDir,
         },
         REPLY_BUDGET_MS,
         (reached, what) => until(reached, what, REPLY_BUDGET_MS),

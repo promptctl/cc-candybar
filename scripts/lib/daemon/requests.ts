@@ -14,7 +14,10 @@ import {
   type Response,
   type SessionRenderRequest,
 } from "../../../src/daemon/foundations/protocol";
-import type { Environment } from "../../../src/daemon/foundations/session-env";
+import {
+  keyedEnvironment,
+  type Environment,
+} from "../../../src/daemon/foundations/session-env";
 import { logLines } from "../../../src/daemon/log";
 import { parseFrame, type Frame } from "../../../src/render/frame";
 import type { RenderEncoding } from "../../../src/render/encodings";
@@ -40,12 +43,15 @@ type WaitForLog = (reached: Condition, what: What) => Promise<void>;
 // [LAW:types-are-the-program] A render request as a client sends one, less
 // its version. A full render states the environment its session was started
 // in, as a real client's does: the daemon runs the session's sources and
-// programs in it. A short-lived relay's names one the host already heard, by
-// its key. Its deadline is the reply budget's unless the case states its own.
-// Its encoding is the sender's below: each says how it reads the answer.
+// programs in it and derives its hints from it. Its key is the environment's
+// digest, made as it is sent, so a case that states its own environment
+// cannot send another's key. A short-lived relay's names one the host
+// already heard, by its key. Its deadline is the reply budget's unless the
+// case states its own. Its encoding is the sender's below: each says how it
+// reads the answer.
 export type RenderAsk = Omit<
   ReaderRenderRequest,
-  "v" | "kind" | "env" | "encoding"
+  "v" | "kind" | "env" | "envKey" | "encoding"
 > & {
   readonly kind?: "render";
   readonly env: Environment;
@@ -104,15 +110,24 @@ export const sendRender = (
   sendDaemonRequest(
     target,
     {
-      v: PROTOCOL_VERSION,
-      kind: "render",
       deadline: endpointOf(target).now() + replyBudgetMs,
-      ...request,
+      ...(request.kind === "render-session"
+        ? { v: PROTOCOL_VERSION, ...request }
+        : renderRequestOf(request)),
       encoding,
     },
     replyBudgetMs,
     end,
   );
+
+// [LAW:one-source-of-truth] A full render as the wire carries it: the ask,
+// the version, and the key its environment is named by.
+export const renderRequestOf = (request: RenderAsk): ReaderRenderRequest => ({
+  v: PROTOCOL_VERSION,
+  ...request,
+  kind: "render",
+  ...keyedEnvironment(request.env),
+});
 
 // The Frame of a render, as a reader of one render's answer asks for it:
 // retried on TIMEOUT until its caller's end, and on an answer that drew a

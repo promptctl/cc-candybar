@@ -130,7 +130,7 @@ import type {
 import type { MetricsFold } from "../segments/metrics.js";
 import type { TokenBreakdown, TranscriptUsage } from "../segments/session.js";
 import type { StyleSet } from "../themes/policy.js";
-import type { MalformedTmux, TmuxHint } from "../tmux-hint.js";
+import type { MalformedTmux, TmuxHint, TmuxState } from "../tmux-hint.js";
 import type { DaemonEvent, HeldEvent } from "../utils/event-hold.js";
 import type { Checkout, CheckoutLocation } from "../utils/git-root.js";
 import type { Instant, Tick } from "../utils/instant.js";
@@ -747,18 +747,18 @@ const C44 = w.literal("stated");
 const C45 = w.literal("unstated");
 const C46 = w.oneOf("ansi", "frame");
 const C47 = new Set([
-  "parentPid",
-  "termCols",
-  "termRows",
   "ssh",
   "tmux",
   "configEnv",
   "claudeConfigDir",
   "terminalEnv",
   "attachPid",
+  "parentPid",
+  "termCols",
+  "termRows",
   "client",
 ]);
-const C48 = new Set(["server", "socket", "pane", "truecolor"]);
+const C48 = new Set(["socket", "server", "pane", "truecolor"]);
 const C49 = new Set(["malformed"]);
 const C50 = new Set([
   "TERM_PROGRAM",
@@ -771,18 +771,7 @@ const C51 = new Set(["kind", "bundle", "source"]);
 const C52 = w.oneOf("native", "node", "frames");
 const C53 = new Set(["why", "hint", "sent"]);
 const C54 = w.literal("unaccepted");
-const C55 = w.oneOf(
-  "parentPid",
-  "termCols",
-  "termRows",
-  "ssh",
-  "tmux",
-  "configEnv",
-  "claudeConfigDir",
-  "terminalEnv",
-  "attachPid",
-  "client",
-);
+const C55 = w.oneOf("parentPid", "termCols", "termRows", "client");
 const C56 = w.literal("malformed-tmux");
 const C57 = w.literal("tmux");
 const C58 = new Set(["target", "projectDir", "cwd"]);
@@ -1841,8 +1830,8 @@ function read_ClientDeadline(v: unknown): ClientDeadline {
 function read_TmuxHint(v: unknown): TmuxHint {
   const o = w.closedFields(v, C48);
   return {
-    server: w.field(o, "server", w.number),
     socket: w.field(o, "socket", w.string),
+    server: w.field(o, "server", w.number),
     pane: w.field(o, "pane", w.string),
     truecolor: w.field(o, "truecolor", read_string_null),
   };
@@ -1853,7 +1842,7 @@ function read_MalformedTmux(v: unknown): MalformedTmux {
     malformed: w.field(o, "malformed", w.string),
   };
 }
-function read_TmuxState_undefined(v: unknown) {
+function read_TmuxState(v: unknown): TmuxState {
   if (v === null) return null;
   return w.firstOf(read_TmuxHint, read_MalformedTmux)(v);
 }
@@ -1878,19 +1867,19 @@ function read_ClientHint(v: unknown): ClientHint {
 function read_ClientHints(v: unknown): ClientHints {
   const o = w.closedFields(v, C47);
   return {
-    ...w.optional(o, "parentPid", w.number),
-    ...w.optional(o, "termCols", w.number),
-    ...w.optional(o, "termRows", w.number),
-    ...w.optional(o, "ssh", w.boolean),
-    ...w.optional(o, "tmux", read_TmuxState_undefined),
+    ssh: w.field(o, "ssh", w.boolean),
+    tmux: w.field(o, "tmux", read_TmuxState),
     ...w.optional(o, "configEnv", w.string),
     ...w.optional(o, "claudeConfigDir", w.string),
-    ...w.optional(
+    terminalEnv: w.field(
       o,
       "terminalEnv",
       read_Readonly_Partial_Record_TERM_PROGRAM_TER,
     ),
     ...w.optional(o, "attachPid", w.number),
+    ...w.optional(o, "parentPid", w.number),
+    ...w.optional(o, "termCols", w.number),
+    ...w.optional(o, "termRows", w.number),
     ...w.optional(o, "client", read_ClientHint),
   };
 }

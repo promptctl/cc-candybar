@@ -76,6 +76,25 @@ test("a dead daemon's immediate refusals stay transient", () => {
   }
 });
 
+// Every daemon says its version on a mismatch, so one that does not answered
+// with nothing a client can name: malformed, never a guessed version.
+test("a version mismatch that names no daemon version is a malformed response", () => {
+  for (const daemonV of [undefined, 0, -1, 1.5, "5"]) {
+    const resp = {
+      ok: false,
+      error: "protocol v5 not supported",
+      code: "VERSION_MISMATCH",
+      daemonV,
+    } as unknown as Response;
+    expect(interpretResponse("render", resp, () => undefined)).toEqual({
+      kind: "permanent",
+      cause: "malformed_response",
+      message:
+        "version mismatch without the daemon's version: protocol v5 not supported",
+    });
+  }
+});
+
 describe("describeFailure", () => {
   test("a busy daemon carries no spawn hint", () => {
     const text = describeFailure({
@@ -118,17 +137,6 @@ describe("describeFailure", () => {
     });
     expect(text).toContain("client v3");
     expect(text).toContain("daemon v4");
-  });
-
-  test("an unechoed daemon version renders as unknown, not v0", () => {
-    const text = describeFailure({
-      kind: "permanent",
-      cause: "version_mismatch",
-      clientV: 3,
-      daemonV: 0,
-    });
-    expect(text).toContain("unknown");
-    expect(text).not.toContain("v0");
   });
 
   test("message-bearing permanent causes surface the daemon's message", () => {

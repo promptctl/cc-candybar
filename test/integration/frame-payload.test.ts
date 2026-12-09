@@ -42,6 +42,7 @@ import {
   withTranscriptLanes,
 } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
 
 const EFFECTIVE = globalsFor(DEFAULT_DSL_CONFIG);
 const DRAW = {
@@ -56,7 +57,7 @@ const PANE = {
   server: 1,
   truecolor: null,
 };
-const HINTS: ClientHints = { tmux: PANE };
+const HINTS: ClientHints = { ...EMPTY_ENV_HINTS, tmux: PANE };
 const AT = instantOf(new Date(1_700_000_000_000));
 
 const HOOK = checkedHook({

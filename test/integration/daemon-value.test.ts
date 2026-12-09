@@ -77,7 +77,6 @@ import {
 import type { DaemonLog } from "../../src/daemon/log";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import {
-  environmentKey,
   plainEnvironment,
 } from "../../src/daemon/foundations/session-env";
 import { tmuxEnvOf } from "../../src/tmux-hint";
@@ -87,6 +86,7 @@ import { ok } from "../../src/utils/outcome";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
 import type { HandledRequest } from "../../src/daemon/reply";
 import { mainChain } from "../helpers/transcript-records";
+import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 
 const VALUE_REFUSED = sessionIdOf("value-refused");
 const WORKTREE = rendererNameOf("worktree");
@@ -238,12 +238,14 @@ describe("the daemon is a value", () => {
     ...(deadline === undefined ? {} : { deadline }),
     // The environment it runs in now, as a client started by Claude Code
     // reports its own.
-    env: plainEnvironment(process.env),
+    ...keyedEnvironment(plainEnvironment(process.env)),
   });
 
   const worktreeRequest = (session: string): ReaderRenderRequest => ({
     ...renderRequest(session),
-    env: plainEnvironment({ ...process.env, CC_CANDYBAR_NAME: WORKTREE }),
+    ...keyedEnvironment(
+      plainEnvironment({ ...process.env, CC_CANDYBAR_NAME: WORKTREE }),
+    ),
     client: {
       kind: "node",
       bundle: path.join(root, "checkout", "dist", "index.mjs"),
@@ -511,8 +513,7 @@ describe("the daemon is a value", () => {
     });
     const pane = await frameOf(daemon, {
       ...renderRequest("pane-during-drain"),
-      env: inPane,
-      envKey: environmentKey(inPane),
+      ...keyedEnvironment(inPane),
     });
     const slashLink = (line: string) =>
       findUrl(linkUrls(pane), (effects) =>

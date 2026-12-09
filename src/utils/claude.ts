@@ -125,12 +125,13 @@ export type RenderHookData = Omit<ClaudeHookData, "workspace"> & {
 };
 
 // The directories a session's Claude Code keeps its transcripts under:
-// the one its client detected (the `claudeConfigDir` hint), else the two
+// the one its environment names (the `claudeConfigDir` hint), else the two
 // default locations that exist.
 //
-// [LAW:single-enforcer] The directory is the client's to report
-// (detectClaudeConfigDir, src/claude-settings.ts): this runs in the detached
-// daemon, whose own CLAUDE_CONFIG_DIR answers for whichever session spawned it.
+// [LAW:single-enforcer] The directory comes from the session's reported
+// environment (detectClaudeConfigDir, src/claude-settings.ts): this runs in
+// the detached daemon, whose own CLAUDE_CONFIG_DIR answers for whichever
+// session spawned it.
 export function getClaudePaths(
   detected: string | undefined,
   homeDir: string,

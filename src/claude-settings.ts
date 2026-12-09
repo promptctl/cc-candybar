@@ -2,23 +2,18 @@ import path from "path-browserify";
 import { resolveFrom } from "./utils/user-path.js";
 
 // [LAW:one-source-of-truth] The variable that moves Claude Code's
-// configuration directory. Mirrored by the Rust client
-// (rust-client/src/main.rs, CLAUDE_CONFIG_DIR_ENV) and diffed by
-// scripts/check-protocol.mjs, which anchors on the declaration below — keep it
-// a named const holding a string literal, or repoint the CHECKS row in the
-// same commit.
+// configuration directory, named here for every reader of a session's
+// environment.
 export const CLAUDE_CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR";
 
 // [LAW:single-enforcer] Only the statusline CLIENT can observe this: Claude
 // Code spawns it with Claude Code's exact environment and working directory,
 // while the daemon is detached and one-per-user, its env and cwd answering for
-// whichever session spawned it. So the client resolves the directory — the
-// variable's first entry, made absolute against the client's own cwd — and
-// reports it
-// as the `claudeConfigDir` hint, exactly the move `configEnv` made
-// (brandon-config-5g8). Mirrored by the Rust client
-// (detect_claude_config_dir). Total over the environment: unset or empty is
-// `undefined`, the default directory.
+// whichever session spawned it. So the host resolves the directory from the
+// environment the client reported — the variable's first entry, made absolute
+// against the client's cwd — as the `claudeConfigDir` hint, exactly the move
+// `configEnv` made (brandon-config-5g8). Total over the environment: unset or
+// empty is `undefined`, the default directory.
 export function detectClaudeConfigDir(
   env: Readonly<Record<string, string | undefined>>,
   cwd: string,
@@ -27,8 +22,8 @@ export function detectClaudeConfigDir(
   return first === "" ? undefined : resolveFrom(cwd, first);
 }
 
-// Claude Code's configuration directory: the one a client detected, else the
-// default, ~/.claude.
+// Claude Code's configuration directory: the one the session's environment
+// names, else the default, ~/.claude.
 export function claudeConfigDir(
   detected: string | undefined,
   home: string,

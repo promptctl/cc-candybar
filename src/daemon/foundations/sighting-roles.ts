@@ -16,7 +16,7 @@ export function answeredOf(window: Outcome<HookContextWindow>): Answered {
 }
 
 // [LAW:one-source-of-truth] Which client drew a sighting: Claude Code's
-// statusline (native, the Node fallback, or a client too old to report), or
+// statusline (native, or the Node fallback), or
 // a `cc-candybar frames` display, whose motion the daemon's feed pushes.
 export const SIGHTING_ROLES = ["statusline", "frames"] as const;
 export type SightingRole = (typeof SIGHTING_ROLES)[number];

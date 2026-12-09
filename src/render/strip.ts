@@ -103,7 +103,7 @@ function draw(renderable: Renderable, options: StripRenderOptions): DrawnRow {
 export type { ColorCompatibility, Endcaps };
 
 // [LAW:one-source-of-truth] Raw terminal cols we assume when the wire
-// didn't give us one (older client, env-stripped spawn). RAW — not
+// didn't give us one (no COLUMNS and no TTY on the client's stderr). RAW — not
 // post-reserve — so the Claude-Code-UI reserve applies uniformly across
 // wire and fallback paths (callers thread this through
 // applyClaudeCodeReserve from src/utils/terminal-width).
