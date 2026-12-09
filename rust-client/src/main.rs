@@ -429,9 +429,13 @@ fn exchange_render(
 
 // [LAW:single-enforcer] The one reading of a reply's `daemonV`, for the
 // statusline and the follower: a protocol version is a positive integer.
+// It reads the raw value, as isProtocolVersion reads `unknown`, so no
+// caller pre-types the field and keeps a bad version from reaching it.
 // Mirrors isProtocolVersion in src/daemon/foundations/protocol.ts.
-fn protocol_version(raw: Option<u64>) -> Option<u32> {
-    raw.and_then(|n| u32::try_from(n).ok()).filter(|n| *n > 0)
+fn protocol_version(raw: Option<&serde_json::Value>) -> Option<u32> {
+    raw.and_then(|v| v.as_u64())
+        .and_then(|n| u32::try_from(n).ok())
+        .filter(|n| *n > 0)
 }
 
 // [LAW:types-are-the-program] One place that turns a wire-level response
@@ -461,7 +465,7 @@ fn interpret_response(resp: serde_json::Value) -> RenderOutcome {
         // [LAW:no-silent-failure] Every daemon says its version on a
         // mismatch; one that does not answered with no outcome a client can
         // name. Mirrors interpretResponse in src/daemon/client-transport.ts.
-        "VERSION_MISMATCH" => match protocol_version(resp.get("daemonV").and_then(|v| v.as_u64())) {
+        "VERSION_MISMATCH" => match protocol_version(resp.get("daemonV")) {
             Some(daemon_v) => RenderOutcome::Permanent(PermanentCause::VersionMismatch {
                 client_v: PROTOCOL_VERSION,
                 daemon_v,

@@ -101,8 +101,10 @@ struct Head {
     code: String,
     #[serde(default)]
     error: String,
+    // Raw, not a version: protocol_version is the one reading, and a typed
+    // field would refuse a bad version before it could reach it.
     #[serde(rename = "daemonV")]
-    daemon_v: Option<u64>,
+    daemon_v: Option<serde_json::Value>,
 }
 
 // [LAW:types-are-the-program] One message on a stream: a frame (`ok`: the bar
@@ -156,7 +158,7 @@ fn after_stream_end(end: &StreamEnd) -> AfterEnd {
             // [LAW:no-silent-failure] Every daemon says its version on a
             // mismatch; one that does not is a malformed reply, as the
             // statusline reads it (interpret_response).
-            "VERSION_MISMATCH" => match protocol_version(r.daemon_v) {
+            "VERSION_MISMATCH" => match protocol_version(r.daemon_v.as_ref()) {
                 None => AfterEnd::Exit(format!(
                     "malformed daemon response: version mismatch without the daemon's version: {}",
                     r.error
@@ -374,11 +376,11 @@ mod tests {
         all[section].as_array().expect("a section is a list").clone()
     }
 
-    fn version_of(v: &Value) -> Option<u64> {
+    fn version_of(v: &Value) -> Option<Value> {
         let ours = u64::from(PROTOCOL_VERSION);
         match v.as_str() {
-            Some("older") => Some(ours - 1),
-            Some("newer") => Some(ours + 1),
+            Some("older") => Some(Value::from(ours - 1)),
+            Some("newer") => Some(Value::from(ours + 1)),
             _ => None,
         }
     }
@@ -386,7 +388,7 @@ mod tests {
     fn head_of(raw: &Value) -> Head {
         let mut resp = raw.clone();
         if let Some(v) = version_of(&raw["daemonV"]) {
-            resp["daemonV"] = Value::from(v);
+            resp["daemonV"] = v;
         }
         serde_json::from_value(resp).expect("a case is a message")
     }
@@ -435,6 +437,41 @@ mod tests {
             };
             assert!(reason.starts_with(why), "{case}: said {reason:?}");
         }
+    }
+
+
+    // The mismatch verdict must survive the parse of the refusal itself:
+    // a version that is no positive integer is malformed, never a stream
+    // failure to reconnect over. Mirrors the statusline's vector in main.rs.
+    #[test]
+    fn a_mismatch_with_no_real_version_is_malformed() {
+        use serde_json::json;
+        let refusal = |daemon_v: Option<serde_json::Value>| {
+            let mut resp = json!({
+                "ok": false,
+                "code": "VERSION_MISMATCH",
+                "error": "protocol v5 not supported",
+            });
+            if let Some(v) = daemon_v {
+                resp["daemonV"] = v;
+            }
+            let head: Head =
+                serde_json::from_value(resp).expect("a refusal parses with any daemonV");
+            after_stream_end(&StreamEnd::Refused(head, Vec::new()))
+        };
+        for daemon_v in [None, Some(json!(0)), Some(json!(-1)), Some(json!(1.5)), Some(json!("5"))] {
+            match refusal(daemon_v.clone()) {
+                AfterEnd::Exit(reason) => assert!(
+                    reason.starts_with("malformed daemon response"),
+                    "daemonV {daemon_v:?}: said {reason:?}"
+                ),
+                other => panic!("daemonV {daemon_v:?}: expected Exit, got {other:?}"),
+            }
+        }
+        assert!(matches!(
+            refusal(Some(json!(4))),
+            AfterEnd::Reconnect(_)
+        ));
     }
 
     #[test]
