@@ -252,8 +252,6 @@ export class FrameFeeds<Req> {
   private ownersSaid = 0;
   private pushed = 0;
   private refused = 0;
-  private lookups = 0;
-  private found = 0;
 
   constructor(private readonly deps: FeedDeps<Req>) {}
 
@@ -622,12 +620,6 @@ export class FrameFeeds<Req> {
       this.send(session, watched, sub, encoded, done);
   }
 
-  // Keep the published feed counters for the legacy pane-session wire query.
-  notePaneLookup(session: SessionId | null): void {
-    this.lookups++;
-    if (session !== null) this.found++;
-  }
-
   // The latest request the daemon holds of `sessionId`, or null when it
   // holds none.
   latest(sessionId: SessionId): Req | null {
@@ -648,8 +640,6 @@ export class FrameFeeds<Req> {
       subscribers,
       pushed: this.pushed,
       refused: this.refused,
-      lookups: this.lookups,
-      found: this.found,
     };
   }
 

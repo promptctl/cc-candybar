@@ -16,12 +16,7 @@ import {
   type WindowDemand,
 } from "./window-followers.js";
 import type { Subscriber } from "./frame-feed.js";
-import type {
-  BarPaneHost,
-  BarPaneEdge,
-  ManagedPane,
-  LegacyPane,
-} from "./lane-setup.js";
+import type { BarPaneHost, BarPaneEdge, ManagedPane } from "./lane-setup.js";
 import type {
   PaneHello,
   PanePlacement,
@@ -72,7 +67,6 @@ type OpenPermission = boolean | { retryAfter: number };
 const SPLIT_RETRY_MS = 1000;
 
 type Slot =
-  | { kind: "legacy"; pane: LegacyPane }
   | { kind: "discover"; allowOpen: OpenPermission }
   | { kind: "missing"; allowOpen: OpenPermission }
   | {
@@ -89,7 +83,6 @@ interface Physical {
   slot: Slot;
   lost: boolean;
   failure: string | null;
-  legacyGeneration: number;
 }
 export class DeclaredSurfaces {
   private readonly sources = new Map<string, Physical>();
@@ -116,7 +109,6 @@ export class DeclaredSurfaces {
       slot: { kind: "discover", allowOpen: true },
       lost: false,
       failure: null,
-      legacyGeneration: 0,
     };
     this.sources.set(key, state);
     return state;
@@ -218,15 +210,6 @@ export class DeclaredSurfaces {
     }
     this.deps.windows(windows);
   }
-  legacySubscribed(sid: SessionId): void {
-    for (const s of this.sources.values()) {
-      if (s.session !== sid) continue;
-      s.legacyGeneration++;
-      if (s.slot.kind !== "legacy" || s.slot.pane.grant !== "unknown") continue;
-      s.slot = { kind: "discover", allowOpen: true };
-      this.reconcile(s);
-    }
-  }
   observed(socket: string, view: TmuxServerView | null): void {
     if (this.closed) return;
     if (view) this.views.set(socket, view);
@@ -239,8 +222,6 @@ export class DeclaredSurfaces {
       }
       if (view && !runsProcess(view, state.source)) state.lost = true;
       const slot = state.slot;
-      if (view && slot.kind === "legacy" && !view.panes.has(slot.pane.drawing))
-        state.slot = { kind: "discover", allowOpen: true };
       if (view && slot.kind === "managed") {
         if (view.panes.has(slot.pane.drawing)) slot.seen = true;
         else if (slot.seen) {
@@ -479,16 +460,12 @@ export class DeclaredSurfaces {
       return;
     const inspect = slot.kind === "discover";
     const retire = off && slot.kind === "managed" && slot.phase !== "retiring";
-    const migrate =
-      slot.kind === "legacy" &&
-      slot.pane.grant === "connected" &&
-      (s.lost || choice !== "no-view");
     const open =
       !off &&
       choice === "pane" &&
       slot.kind === "missing" &&
       slot.allowOpen === true;
-    if (!inspect && !retire && !open && !migrate) {
+    if (!inspect && !retire && !open) {
       if (slot.kind === "missing" && s.clients.size)
         this.refuseAll(s, "no matching managed pane on this server");
       if (
@@ -510,24 +487,7 @@ export class DeclaredSurfaces {
             return;
           if (!this.current(s.source)) return;
           if (inspect) {
-            const generation = s.legacyGeneration;
             const pane = await this.deps.edge.find(s.source, this.deps.host);
-            if (pane && "grant" in pane) {
-              if (
-                pane.grant === "unknown" &&
-                generation !== s.legacyGeneration
-              ) {
-                s.slot = { kind: "discover", allowOpen: true };
-                return;
-              }
-              s.slot = { kind: "legacy", pane };
-              if (pane.grant === "unknown")
-                this.failure(
-                  s,
-                  `legacy pane ${pane.drawing} remains in place: cannot verify its daemon socket; replacement awaits pane exit`,
-                );
-              return;
-            }
             s.slot = pane
               ? {
                   kind: "managed",
@@ -537,13 +497,6 @@ export class DeclaredSurfaces {
                     this.current(s.source)?.panes.has(pane.drawing) ?? false,
                 }
               : { kind: "missing", allowOpen: slot.allowOpen };
-          } else if (migrate) {
-            const pane = slot.pane;
-            await this.deps.edge.retire(s.source, this.deps.host, {
-              ...pane,
-              grant: "connected",
-            });
-            s.slot = { kind: "discover", allowOpen: true };
           } else if (retire) {
             if (
               !s.lost &&

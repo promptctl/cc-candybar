@@ -267,31 +267,6 @@ test("a split that dies before enrollment reports once and never respawns on unr
   ).toHaveLength(1);
 });
 
-test("a dormant old invocation blocks duplicate setup until its exact physical pane disappears", async () => {
-  const r = rig();
-  jest.mocked(r.edge.find).mockResolvedValueOnce({
-    drawing: "%2",
-    pid: 33,
-    command: "legacy",
-    grant: "unknown",
-  });
-  r.demand();
-  await turn();
-  r.observe();
-  r.surfaces.declare({ [a]: enabled });
-  await turn();
-  expect(r.edge.open).not.toHaveBeenCalled();
-  expect(r.edge.retire).not.toHaveBeenCalled();
-  expect(
-    r.journal.filter((line) =>
-      line.includes("cannot verify its daemon socket"),
-    ),
-  ).toHaveLength(1);
-  r.disappear();
-  await turn();
-  expect(r.edge.open).toHaveBeenCalledTimes(1);
-});
-
 test("a source pane kept after Claude's process exited closes its bar as a pane that is gone does", async () => {
   const r = rig();
   r.demand();

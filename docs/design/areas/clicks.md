@@ -57,7 +57,7 @@ Removal candidates, since each leaves one URL form: direct verb URLs and bare `c
 
 ### tmux
 
-The tmux status row carries no ranges, and nothing writes a click binding for it; the daemon removes the binding an older version wrote (`src/daemon/retired-tmux-status.ts`). A drawn link reaches the daemon through the handler app, or by hand through `url-handle`.
+The tmux status row carries no ranges, and nothing writes a click binding for it; nothing removes a binding an older version wrote: its row keeps it until the server restarts. A drawn link reaches the daemon through the handler app, or by hand through `url-handle`.
 
 A tmux status row cannot draw a link with `#[link=…]`: tmux 3.8 drops a link of 256 bytes or more silently while its text still draws, `,` and `]` break the style, and `%` must be doubled. Raw OSC 8 in a status format does not work either: tmux 3.7b dropped the ESC bytes. Whether a plain click opens such a link with tmux `mouse on` was never tested.
 

@@ -148,8 +148,6 @@ const EXTRAS: Parameters<RuntimeStats["snapshot"]>[0] = {
     subscribers: 0,
     pushed: 0,
     refused: 0,
-    lookups: 0,
-    found: 0,
   },
   watchersActive: 2,
   dirWatchesActive: 5,
@@ -625,8 +623,6 @@ describe("formatStats", () => {
         subscribers: 0,
         pushed: 0,
         refused: 0,
-        lookups: 0,
-        found: 0,
       },
       watchers: {
         active: 5,
@@ -940,8 +936,6 @@ describe("formatStats", () => {
         subscribers: 0,
         pushed: 0,
         refused: 0,
-        lookups: 0,
-        found: 0,
       },
       watchers: {
         active: 0,

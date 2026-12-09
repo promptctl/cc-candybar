@@ -300,8 +300,6 @@ export const STATS_SHAPE: Shape<StatsSnapshot> = object<StatsSnapshot>({
     subscribers: number,
     pushed: number,
     refused: number,
-    lookups: number,
-    found: number,
   }),
   watchers: object({
     active: number,

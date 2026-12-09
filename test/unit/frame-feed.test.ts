@@ -255,13 +255,6 @@ describe("a session's requests", () => {
     expect(feeds.latest(T)).toBeNull();
   });
 
-  test("the stats count both answered and unresolved pane lookups", () => {
-    const { feeds } = rig();
-    feeds.notePaneLookup(S);
-    feeds.notePaneLookup(null);
-    expect(feeds.getStats()).toMatchObject({ lookups: 2, found: 1 });
-  });
-
   test("a watched session's request outlives the eviction of the least recently noted", () => {
     const { feeds } = rig();
     feeds.note(S, { pane: "%0" }, 0);

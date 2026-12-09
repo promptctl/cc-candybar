@@ -14,9 +14,9 @@ import {
   createTmuxSourceEdges,
   TmuxSourceAuthority,
 } from "../../src/daemon/tmux-source-authority";
-import { testDir } from "../helpers/test-end";
+import { eventually, testDir } from "../helpers/test-end";
 
-test("a legacy render finds only the interactive record on its own private pane, including an atomic /clear before the next render", async () => {
+test("a render finds only the interactive record on its own private pane, including an atomic /clear before the next render", async () => {
   const root = testDir("candy-owner-");
   const registry = new WatcherRegistry({
     clock: systemTimekeeper,
@@ -77,11 +77,15 @@ test("a legacy render finds only the interactive record on its own private pane,
     const pid = a!.pid;
     const put = paneSessionRecord(root, pid);
     put(first, "reused-pid");
-    await authority.report(a!.source, first, undefined, root);
+    await authority.report(a!.source, first, pid, root);
     expect(authority.session(a!.source)).toBeNull();
     put(first);
-    await authority.report(a!.source, first, pid, root);
-    await authority.report(b!.source, first, undefined, root);
+    // The corrected record is watched: its change re-reads the pane.
+    await eventually(
+      async () => authority.session(a!.source) === first,
+      "the corrected record to confirm its pane",
+    );
+    await authority.report(b!.source, first, pid, root);
     expect(authority.session(b!.source)).toBeNull();
     expect(authority.session(a!.source)).toBe(first);
     await authority.report(a!.source, next, pid, root);

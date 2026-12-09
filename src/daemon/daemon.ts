@@ -64,8 +64,6 @@ import {
   type createTmuxSourceEdges,
 } from "./tmux-source-authority.js";
 import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
-import { runTmuxAtSocket } from "../proc/tmux.js";
-import { RetiredTmuxStatus } from "./retired-tmux-status.js";
 import {
   type Launcher,
   whyFailed,
@@ -772,13 +770,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     closing: () => !serving(),
     log,
   });
-  const retiredTmuxStatus = new RetiredTmuxStatus(
-    paths.socket,
-    (socket, args, stdin) =>
-      runTmuxAtSocket(launcher, socket, "tmux-status-migration", args, stdin),
-    clock,
-    log,
-  );
   // A physical follower can reconnect before a new renderer declaration.
   // Retain the server until its last physical or rendering consumer leaves.
   const physical = new Map<TmuxHint, number>();
@@ -913,25 +904,25 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
 
   function reportSource(req: CheckedRenderRequest, incoming = false): void {
     const pane = paneHint(req.hints.tmux);
+    const parentPid = req.hints.parentPid;
     const configDir = req.sourceConfigDir;
+    // A claim names its invoker. A parentPid the checkpoint refused is
+    // shown in the bar by the refused-hints report; one never sent names
+    // no invoker, so no claim is made and no source confirms.
     if (
       pane &&
+      parentPid !== undefined &&
       configDir !== undefined &&
       interestedSources.has(paneKey(pane))
     ) {
       clock.detach(`confirm source ${pane.pane}`, () =>
-        authority.report(
-          pane,
-          req.hookData.session_id,
-          req.hints.parentPid,
-          configDir,
-        ),
+        authority.report(pane, req.hookData.session_id, parentPid, configDir),
       );
       if (incoming)
         declaredSurfaces.retryOnReport(pane, req.hookData.session_id, () =>
           authority.verifies(pane, {
             sid: req.hookData.session_id,
-            parentPid: req.hints.parentPid,
+            parentPid,
             configDir,
           }),
         );
@@ -1573,8 +1564,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     payloadProviders,
     runs,
     sourceRuns,
-    retiredTmuxStatus,
-    paneSession: (socket, pane) => authority.sessionAt(socket, pane),
     frameFeeds,
     limits,
     collector,
@@ -1712,10 +1701,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     subscribe: (sessionId, subscriber) =>
       admit(
         () => {
-          const leave = frameFeeds.subscribe(sessionId, subscriber);
-          if (subscriber.lane === "pane")
-            declaredSurfaces.legacySubscribed(sessionId);
-          return leave;
+          return frameFeeds.subscribe(sessionId, subscriber);
         },
         () => {
           log(
