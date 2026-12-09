@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1080",
+      "ref": "refs/pull/1080/merge",
+      "sha": "c5fa93008e632d5dee7f2f4c4b90c9a17ca48bd3",
+      "timestamp": "2026-12-09T22:54:11.415Z",
+      "commits": [
+        {
+          "sha": "c5fa93008e632d5dee7f2f4c4b90c9a17ca48bd3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-09T15:52:48-07:00",
+          "message": "Merge b2354c2c646dfd0d4b375004f657e195af944f87 into a2cfddaa1040b73488f2a20244f486f58e317bf1\n"
+        },
+        {
+          "sha": "b2354c2c646dfd0d4b375004f657e195af944f87",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-09T15:51:17-07:00",
+          "message": "refactor: a linked worktree's repository answer is its project's alone\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a2cfddaa1040b73488f2a20244f486f58e317bf1",
