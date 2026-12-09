@@ -1,3 +1,9 @@
+## [1.271.0](https://github.com/promptctl/cc-candybar/compare/v1.270.0...v1.271.0) (2026-12-09)
+
+### Features
+
+* **bench:** measure re-show and theme-change cold actions in the visible-window bench ([#1077](https://github.com/promptctl/cc-candybar/issues/1077)) ([e1d2dd4](https://github.com/promptctl/cc-candybar/commit/e1d2dd4691497a4589b033ad0de131a64462cfd8))
+
 ## [1.270.0](https://github.com/promptctl/cc-candybar/compare/v1.269.2...v1.270.0) (2026-12-09)
 
 ### Features
