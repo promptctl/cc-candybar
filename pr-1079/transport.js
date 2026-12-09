@@ -117474,7 +117474,7 @@ function createTmuxSourceEdges(launcher, watchers) {
       const outside = claims.filter((c) => !table.has(c.parentPid));
       const candidates = /* @__PURE__ */ new Map();
       for (const claim of claims) {
-        if (!table.has(claim.parentPid)) continue;
+        if (outside.includes(claim)) continue;
         for (const member of members) {
           if (!rooted(claim.parentPid, member.pid, table)) continue;
           candidates.set(
@@ -125712,14 +125712,13 @@ function productionBarPaneEdge(launcher) {
       const expected = PRINTED_GATE + owner(source2, host) + " " + pane.instance;
       const literal2 = expected.replaceAll("#", "##").replaceAll(",", "#,").replaceAll("}", "#}");
       const commandCheck = `#{==:#{pane_start_command},${literal2}}`;
-      const physical = commandCheck;
       const result = await run2(source2, [
         [
           "if-shell",
           "-F",
           "-t",
           pane.drawing,
-          physical,
+          commandCheck,
           "kill-pane -t " + pane.drawing,
           "display-message -p retirement-mismatch"
         ]
