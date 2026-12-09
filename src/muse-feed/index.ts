@@ -10,7 +10,13 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { hookOf, musePaneId, parseMuseSession, type MuseSessionState } from "./parse.js";
+import {
+  hookOf,
+  musePaneId,
+  parseMuseSession,
+  translatedTranscript,
+  type MuseSessionState,
+} from "./parse.js";
 
 const POLL_MS = 1_000;
 const HEARTBEAT_MS = 30_000;
@@ -35,6 +41,7 @@ interface Tracked {
   deliveredJson: string;
   deliveredAt: number;
   tmuxEnv: string | undefined; // the TMUX value for the session's pane
+  usageWritten: number; // usage entries already in the translated transcript
 }
 
 const sessionsRootOf = (env: NodeJS.ProcessEnv): string =>
@@ -126,7 +133,18 @@ function deliver(
   child.stdin.end(JSON.stringify(hook));
 }
 
+// Where translated transcripts live: the feeder's own cache, one file per
+// Muse session, named by its session id.
+const transcriptDirOf = (env: NodeJS.ProcessEnv): string =>
+  path.join(
+    env.XDG_CACHE_HOME ?? path.join(os.homedir(), ".cache"),
+    "cc-candybar",
+    "muse-feed",
+  );
+
 export async function runMuseFeed(opts: MuseFeedOptions): Promise<void> {
+  const transcriptDir = transcriptDirOf(process.env);
+  fs.mkdirSync(transcriptDir, { recursive: true });
   const tracked = new Map<string, Tracked>();
   const tick = async (): Promise<void> => {
     for (const file of sessionFiles(opts.sessionsRoot)) {
@@ -146,7 +164,17 @@ export async function runMuseFeed(opts: MuseFeedOptions): Promise<void> {
         }
         continue;
       }
-      const hook = hookOf(state, sessionId);
+      // Keep the translated transcript current before delivering, so the
+      // daemon's folds read this delivery's usage with the delivery.
+      const transcriptPath = path.join(transcriptDir, `${sessionId}.jsonl`);
+      if (state.usage.length > 0 && state.usage.length !== held?.usageWritten) {
+        fs.writeFileSync(transcriptPath, translatedTranscript(state) + "\n");
+      }
+      const hook = hookOf(
+        state,
+        sessionId,
+        state.usage.length > 0 ? transcriptPath : "",
+      );
       if (hook === null) continue;
       const json = JSON.stringify(hook);
       const now = Date.now();
@@ -178,6 +206,7 @@ export async function runMuseFeed(opts: MuseFeedOptions): Promise<void> {
         deliveredJson: json,
         deliveredAt: now,
         tmuxEnv,
+        usageWritten: state.usage.length,
       });
       if (held === undefined)
         opts.log("info", `muse-feed: sighted Muse session ${sessionId} (${state.name ?? "unnamed"}) in ${state.workspaceRoot ?? state.cwd ?? "?"}`);

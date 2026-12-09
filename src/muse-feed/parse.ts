@@ -12,6 +12,18 @@ export interface MusePaneFacts {
   readonly pane: string;
 }
 
+// One completed model's usage, as Muse records it (a model_completed
+// event). The id is the log's own sequence number: the daemon's usage fold
+// dedupes by response id, and the sequence is unique per completion.
+export interface MuseUsageEntry {
+  readonly id: string;
+  readonly timestampMs: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cacheCreationTokens: number;
+  readonly cacheReadTokens: number;
+}
+
 export interface MuseSessionState {
   readonly sessionId: string | undefined;
   readonly name: string | undefined;
@@ -22,6 +34,7 @@ export interface MuseSessionState {
   readonly pane: MusePaneFacts | undefined;
   // A run has started and not yet reached its terminal record.
   readonly busy: boolean;
+  readonly usage: readonly MuseUsageEntry[];
 }
 
 const EMPTY: MuseSessionState = {
@@ -33,6 +46,7 @@ const EMPTY: MuseSessionState = {
   pid: undefined,
   pane: undefined,
   busy: false,
+  usage: [],
 };
 
 type Record_ = Readonly<Record<string, unknown>>;
@@ -50,6 +64,7 @@ const text = (value: unknown): string | undefined =>
 export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
   let state: { -readonly [K in keyof MuseSessionState]: MuseSessionState[K] } =
     { ...EMPTY };
+  const usage: MuseUsageEntry[] = [];
   const openRuns = new Set<string>();
   for (const line of lines) {
     if (line.trim() === "") continue;
@@ -98,9 +113,31 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
         break;
       }
       default: {
-        // A run's own records: started opens it, terminal closes it.
+        // A run's own records: started opens it, terminal closes it, and a
+        // completed model reports its usage.
+        const event = record(payload.event);
+        if (event?.kind === "model_completed") {
+          const counts = record(event.usage);
+          const sequence = envelope.sequence;
+          if (counts !== undefined && typeof sequence === "number") {
+            const count = (v: unknown): number =>
+              typeof v === "number" && Number.isFinite(v) ? v : 0;
+            usage.push({
+              id: `muse-${sequence}`,
+              // Muse stamps records in microseconds since the epoch.
+              timestampMs: Math.floor(
+                (typeof envelope.recorded_at === "number"
+                  ? envelope.recorded_at
+                  : 0) / 1000,
+              ),
+              inputTokens: count(counts.input_tokens),
+              outputTokens: count(counts.output_tokens),
+              cacheCreationTokens: count(counts.cache_write_tokens),
+              cacheReadTokens: count(counts.cache_read_tokens),
+            });
+          }
+        }
         if (payload.kind === "run") {
-          const event = record(payload.event);
           const runId = text(payload.run_id);
           if (event !== undefined && runId !== undefined) {
             if (event.kind === "started") openRuns.add(runId);
@@ -111,7 +148,34 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
     }
   }
   state.busy = openRuns.size > 0;
+  state.usage = usage;
   return state;
+}
+
+// The transcript the daemon's folds read, translated from Muse's usage
+// entries: one assistant line per completed model, in the shape Claude
+// Code writes (src/utils/transcript-line.ts). Nothing else is claimed —
+// no text, no cost: the folds read usage and time from these lines, and
+// what Muse does not record does not appear.
+export function translatedTranscript(state: MuseSessionState): string {
+  return state.usage
+    .map((entry) =>
+      JSON.stringify({
+        type: "assistant",
+        timestamp: new Date(entry.timestampMs).toISOString(),
+        message: {
+          id: entry.id,
+          ...(state.model !== undefined && { model: state.model.id }),
+          usage: {
+            input_tokens: entry.inputTokens,
+            output_tokens: entry.outputTokens,
+            cache_creation_input_tokens: entry.cacheCreationTokens,
+            cache_read_input_tokens: entry.cacheReadTokens,
+          },
+        },
+      }),
+    )
+    .join("\n");
 }
 
 // The tmux pane id inside Muse's "$<session>:@<window>.%<pane>" spelling.
@@ -128,12 +192,15 @@ export const musePaneId = (pane: string): string | undefined => {
 export function hookOf(
   state: MuseSessionState,
   sessionId: string,
+  // The feeder's translated transcript for this session, once it holds a
+  // usage entry; "" while Muse has completed no model yet.
+  transcriptPath = "",
 ): Record<string, unknown> | null {
   const cwd = state.cwd ?? state.workspaceRoot;
   if (cwd === undefined || state.model === undefined) return null;
   return {
     session_id: sessionId,
-    transcript_path: "",
+    transcript_path: transcriptPath,
     cwd,
     model: { id: state.model.id, display_name: state.model.displayName },
     workspace: {

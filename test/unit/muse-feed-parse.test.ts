@@ -2,6 +2,7 @@ import {
   hookOf,
   musePaneId,
   parseMuseSession,
+  translatedTranscript,
 } from "../../src/muse-feed/parse";
 
 const line = (payload_type: string, payload: unknown): string =>
@@ -73,12 +74,66 @@ describe("hookOf", () => {
       model: { id: "muse-wonder-1.0", display_name: "Wonder" },
       workspace: { current_dir: "/work/proj/sub", project_dir: "/work/proj" },
       session_name: "woodland",
-      agent: { name: "muse" },
+      agent: { name: "muse", pid: 4242 },
     });
   });
 
   it("is null until the log names a workspace and a model", () => {
     expect(hookOf(parseMuseSession(LOG.slice(0, 1)), "s-1")).toBeNull();
+  });
+});
+
+describe("usage translation", () => {
+  const completed = JSON.stringify({
+    payload_type: "runtime.session",
+    sequence: 68,
+    recorded_at: 1796805880563785,
+    payload: {
+      kind: "run",
+      run_id: "r1",
+      event: {
+        kind: "model_completed",
+        usage: {
+          input_tokens: 57374,
+          output_tokens: 234,
+          cache_write_tokens: 10,
+          cache_read_tokens: 13172,
+        },
+      },
+    },
+  });
+
+  it("collects usage with Muse's own key spellings", () => {
+    const state = parseMuseSession([...LOG, completed]);
+    expect(state.usage).toEqual([
+      {
+        id: "muse-68",
+        timestampMs: 1796805880563,
+        inputTokens: 57374,
+        outputTokens: 234,
+        cacheCreationTokens: 10,
+        cacheReadTokens: 13172,
+      },
+    ]);
+  });
+
+  it("writes transcript lines the daemon's folds read", () => {
+    const state = parseMuseSession([...LOG, completed]);
+    const lines = translatedTranscript(state).split("\n");
+    expect(JSON.parse(lines[0]!)).toEqual({
+      type: "assistant",
+      timestamp: new Date(1796805880563).toISOString(),
+      message: {
+        id: "muse-68",
+        model: "muse-wonder-1.0",
+        usage: {
+          input_tokens: 57374,
+          output_tokens: 234,
+          cache_creation_input_tokens: 10,
+          cache_read_input_tokens: 13172,
+        },
+      },
+    });
   });
 });
 
