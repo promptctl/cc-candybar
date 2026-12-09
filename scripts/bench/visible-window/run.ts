@@ -12,7 +12,10 @@ import { daemonArgs } from "../../../src/daemon/acquire";
 import { PARENT_PID_ENV } from "../../../src/daemon/parent-watchdog";
 import { ALL_GESTURES, HOVER } from "../../../src/click/gesture";
 import { isBarLink } from "../../../src/click/wire";
-import { DOOR_GLYPH } from "../../../src/config/disclosure";
+import {
+  DOOR_CLOSE_GLYPH,
+  DOOR_GLYPH,
+} from "../../../src/config/disclosure";
 import {
   CLOSING_FLASH_SECONDS,
   MENU_TIMEOUT_DEFAULT,
@@ -337,6 +340,12 @@ async function runCase(
               ["✨ effect", "look"],
             ]
           : []),
+        // Re-show: close the door and open it again, so the second opening
+        // is measured as its own cold action (bwr.tuz). End back on the
+        // Look tab, the view the sampling phase expects to hold.
+        [DOOR_CLOSE_GLYPH, "closed"],
+        [DOOR_GLYPH, "menu"],
+        [TAB_LABEL.look, "look"],
       ]) {
         click = "issued";
         log({ kind: "action", label, expected });
