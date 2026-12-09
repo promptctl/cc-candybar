@@ -272,6 +272,32 @@ const sameLook = (a: Run, b: Run): boolean =>
   compareStructural(a.link, b.link) &&
   a.attrs?.join() === b.attrs?.join();
 
+// Keep each line whole for the encoder's cross-run text ordering. The host
+// receives new row objects over the wire. Compare just what segmentOf encodes
+// and stop at the first changed run on rows whose effects recolor every cell.
+export function retainedTerminalBar() {
+  let depth: ColorCompatibility | undefined;
+  let previous: Array<{ runs: Row<string>["runs"]; ansi: string }> = [];
+  return (frame: Pick<Frame<string>, "depth" | "rows">): string => {
+    const next = frame.rows.map(({ runs }, index) => {
+      const prior = previous[index];
+      if (
+        frame.depth === depth &&
+        prior?.runs.length === runs.length &&
+        runs.every((run, i) => {
+          const old = prior.runs[i]!;
+          return run.text === old.text && sameLook(run, old);
+        })
+      )
+        return prior;
+      return { runs, ansi: encodeAnsi([runs], frame.depth) };
+    });
+    previous = next;
+    depth = frame.depth;
+    return next.map((row) => row.ansi).join("\n") + "\n";
+  };
+}
+
 // A row with neighbouring runs of one look joined, for a lane that draws runs
 // rather than cells: an effect's row is a run per cell, and one link split
 // across runs is one tmux range per run. ANSI never merges: `encodeAnsi` writes

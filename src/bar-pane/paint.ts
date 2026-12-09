@@ -25,7 +25,7 @@ const FRAME_START = "\x1b[?2026h";
 const FRAME_END = "\x1b[?2026l";
 // A row's erase takes the current background, so it follows a reset.
 const ERASE_RIGHT = "\x1b[0m\x1b[K";
-const ERASE_BELOW = "\x1b[J";
+const ERASE_BELOW = "\x1b[0m\x1b[J";
 
 // [LAW:one-source-of-truth] The lines a frame paints: its trailing blank lines
 // are not drawn, so a hit map is cut to this count to describe what shows.
@@ -35,16 +35,20 @@ export const paintedLines = (frame: string): string[] =>
 // Each line is placed on its own row by cursor position and no newline is
 // ever written, so no frame scrolls the pane, whatever height tmux granted it:
 // in a pane shorter than the frame, the rows past its bottom land on its last
-// row, and the first rows stay where they are. A row is overwritten and only
-// its remainder erased, because a row erased first shows blank until its text
-// lands, and an animated bar repaints every row on every frame.
+// row, and the first rows stay where they are. Clear before writing while
+// synchronized output is active. With autowrap disabled an erase after the
+// rightmost glyph could erase that glyph, too.
 export function paint(frame: string): Paint {
   const lines = paintedLines(frame);
   return {
     bytes:
       FRAME_START +
-      lines.map((line, i) => `\x1b[${i + 1}H${line}${ERASE_RIGHT}`).join("") +
-      ERASE_BELOW +
+      lines
+        .map(
+          (line, i) =>
+            `\x1b[${i + 1}H${i === lines.length - 1 ? ERASE_BELOW : ERASE_RIGHT}${line}`,
+        )
+        .join("") +
       FRAME_END,
     rows: lines.length,
   };
@@ -68,9 +72,9 @@ export function paintChanges(
   for (const [i, line] of after.entries()) {
     const prior = before[i]!;
     if (prior === line) continue;
-    const edits = changedCells(prior, line, i + 1, columns);
+    const whole = `\x1b[${i + 1}H${ERASE_RIGHT}${line}`;
+    const edits = changedCells(prior, line, i + 1, columns, whole);
     if (edits === undefined) return paint(frame).bytes;
-    const whole = `\x1b[${i + 1}H${line}${ERASE_RIGHT}`;
     writes.push(
       Buffer.byteLength(edits) < Buffer.byteLength(whole) ? edits : whole,
     );

@@ -7,7 +7,11 @@ import {
   type Response,
   type Refusal,
 } from "./protocol";
-import { composeBar, type Frame } from "../../render/frame.js";
+import {
+  composeBar,
+  retainedTerminalBar,
+  type Frame,
+} from "../../render/frame.js";
 import type { FeedEncoding, RenderEncoding } from "../../render/encodings.js";
 import { hitMapOf } from "../../render/hit-map.js";
 import { failureOf } from "./host-failure.js";
@@ -59,26 +63,38 @@ export const failedWith = (message: string): Refusal => ({
 export const renderFailed = (err: unknown): Refusal =>
   failedWith(failureOf(err).message);
 
+const ansiAnswer = (
+  frame: Frame<string>,
+  compose: (frame: Frame<string>) => string = composeBar,
+) => ({
+  ok: true as const,
+  output: compose(frame),
+});
+
 // [LAW:dataflow-not-control-flow] A render's answer in each encoding, looked up
 // by the value the checkpoint parsed. Keyed by the type, so a new encoding names
 // its answer here or fails to compile.
 export const RENDER_ANSWERS: Readonly<
   Record<RenderEncoding, (frame: Frame<string>) => Response>
 > = {
-  ansi: (frame) => ({ ok: true, output: composeBar(frame) }),
+  ansi: ansiAnswer,
   frame: (frame) => ({ ok: true, frame }),
 };
 
 // [LAW:dataflow-not-control-flow] A lane's pushed frame in each encoding its
 // lane names (src/config/lanes.ts): a render's answer, or the ANSI with the
 // hit map a hit-testing follower reads.
-export const FEED_ANSWERS: Readonly<
+export function feedAnswers(): Readonly<
   Record<FeedEncoding, (frame: Frame<string>) => Response>
-> = {
-  ...RENDER_ANSWERS,
-  "hit-mapped": (frame) => ({
-    ok: true,
-    output: composeBar(frame),
-    hits: hitMapOf(frame),
-  }),
-};
+> {
+  const statusline = retainedTerminalBar();
+  const pane = retainedTerminalBar();
+  return {
+    ansi: (frame) => ansiAnswer(frame, statusline),
+    frame: RENDER_ANSWERS.frame,
+    "hit-mapped": (frame) => ({
+      ...ansiAnswer(frame, pane),
+      hits: hitMapOf(frame),
+    }),
+  };
+}

@@ -1,4 +1,4 @@
-import { cellLen, graphemes, OSC8 } from "@promptctl/rich-js";
+import { OSC8 } from "@promptctl/rich-js";
 
 // The pane sees the signed ANSI produced by encodeAnsi. Keep the exact OSC 8
 // and SGR bytes the producer used, so a targeted write restores the glyph's
@@ -33,36 +33,41 @@ function glyphsOf(line: string, columns: number) {
     start = match.index + match[0].length;
   }
   append(line.slice(start));
-  // A control that moves the cursor, a style that spills into the next line,
-  // or a partial grapheme needs the terminal's ordinary whole-frame replay.
+  // A control that moves the cursor or formatting that spills into the next
+  // line needs the terminal's ordinary whole-frame replay.
   if (style || link || /\p{Cc}/u.test(plain)) return;
+  // tmux can override an individual Unicode code point's width. Even its
+  // defaults differ across versions for emoji and variation selectors. Let
+  // tmux advance its own cursor wherever a row uses such text.
+  if (/[^ -~]/u.test(plain) || plain.length > columns) return "row";
   const glyphs = new Map<number, Glyph>();
-  let column = 0,
-    offset = 0,
-    spanIndex = 0;
-  for (const text of graphemes(plain)) {
+  let spanIndex = 0;
+  for (let column = 0; column < plain.length; column++) {
     const span = spans[spanIndex]!;
-    const width = cellLen(text);
-    offset += text.length;
-    if (width === 0 || offset > span.end || column + width > columns) return;
-    glyphs.set(column, { text, column, style: span.style, link: span.link });
-    column += width;
-    if (offset === span.end) spanIndex++;
+    glyphs.set(column, {
+      text: plain[column]!,
+      column,
+      style: span.style,
+      link: span.link,
+    });
+    if (column + 1 === span.end) spanIndex++;
   }
-  return { glyphs, width: column };
+  return { glyphs, width: plain.length };
 }
 
-// A changed run starts at the new glyph's first terminal cell. A narrow
-// replacement of a wide glyph also repaints whatever now occupies its tail.
+// A terminal-controlled width needs a replay from the start of its row.
+// Unrecognised controls can affect other rows and need a full paint.
 export function changedCells(
   before: string,
   after: string,
   row: number,
   columns: number,
+  replayRow: string,
 ): string | undefined {
   const prior = glyphsOf(before, columns);
   const next = glyphsOf(after, columns);
   if (!prior || !next) return;
+  if (prior === "row" || next === "row") return replayRow;
   const output: string[] = [];
   let pending: Glyph | undefined;
   let text = "";
