@@ -62173,18 +62173,18 @@ var C44 = literal("stated");
 var C45 = literal("unstated");
 var C46 = oneOf2("ansi", "frame");
 var C47 = /* @__PURE__ */ new Set([
-  "parentPid",
-  "termCols",
-  "termRows",
   "ssh",
   "tmux",
   "configEnv",
   "claudeConfigDir",
   "terminalEnv",
   "attachPid",
+  "parentPid",
+  "termCols",
+  "termRows",
   "client"
 ]);
-var C48 = /* @__PURE__ */ new Set(["server", "socket", "pane", "truecolor"]);
+var C48 = /* @__PURE__ */ new Set(["socket", "server", "pane", "truecolor"]);
 var C49 = /* @__PURE__ */ new Set(["malformed"]);
 var C50 = /* @__PURE__ */ new Set([
   "TERM_PROGRAM",
@@ -62197,18 +62197,7 @@ var C51 = /* @__PURE__ */ new Set(["kind", "bundle", "source"]);
 var C52 = oneOf2("native", "node", "frames");
 var C53 = /* @__PURE__ */ new Set(["why", "hint", "sent"]);
 var C54 = literal("unaccepted");
-var C55 = oneOf2(
-  "parentPid",
-  "termCols",
-  "termRows",
-  "ssh",
-  "tmux",
-  "configEnv",
-  "claudeConfigDir",
-  "terminalEnv",
-  "attachPid",
-  "client"
-);
+var C55 = oneOf2("parentPid", "termCols", "termRows", "client");
 var C56 = literal("malformed-tmux");
 var C57 = literal("tmux");
 var C58 = /* @__PURE__ */ new Set(["target", "projectDir", "cwd"]);
@@ -63240,8 +63229,8 @@ function read_ClientDeadline(v) {
 function read_TmuxHint(v) {
   const o = closedFields(v, C48);
   return {
-    server: field(o, "server", number),
     socket: field(o, "socket", string),
+    server: field(o, "server", number),
     pane: field(o, "pane", string),
     truecolor: field(o, "truecolor", read_string_null)
   };
@@ -63252,7 +63241,7 @@ function read_MalformedTmux(v) {
     malformed: field(o, "malformed", string)
   };
 }
-function read_TmuxState_undefined(v) {
+function read_TmuxState(v) {
   if (v === null) return null;
   return firstOf(read_TmuxHint, read_MalformedTmux)(v);
 }
@@ -63277,19 +63266,19 @@ function read_ClientHint(v) {
 function read_ClientHints(v) {
   const o = closedFields(v, C47);
   return {
-    ...optional(o, "parentPid", number),
-    ...optional(o, "termCols", number),
-    ...optional(o, "termRows", number),
-    ...optional(o, "ssh", boolean),
-    ...optional(o, "tmux", read_TmuxState_undefined),
+    ssh: field(o, "ssh", boolean),
+    tmux: field(o, "tmux", read_TmuxState),
     ...optional(o, "configEnv", string),
     ...optional(o, "claudeConfigDir", string),
-    ...optional(
+    terminalEnv: field(
       o,
       "terminalEnv",
       read_Readonly_Partial_Record_TERM_PROGRAM_TER
     ),
     ...optional(o, "attachPid", number),
+    ...optional(o, "parentPid", number),
+    ...optional(o, "termCols", number),
+    ...optional(o, "termRows", number),
     ...optional(o, "client", read_ClientHint)
   };
 }
@@ -66980,15 +66969,10 @@ var paneIn = (view, hint) => {
   const seen = sighting(view, hint);
   return seen.kind === "current" ? seen.view.panes.get(hint.pane) : void 0;
 };
-var isMalformedTmux = (state) => state !== null && state !== void 0 && "malformed" in state;
-var paneHint = (state) => state === null || state === void 0 || isMalformedTmux(state) ? null : state;
+var isMalformedTmux = (state) => state !== null && "malformed" in state;
+var paneHint = (state) => state === null || isMalformedTmux(state) ? null : state;
 var malformedTmuxError = (tmux2) => `tmux: $TMUX ${JSON.stringify(tmux2)} does not name a tmux server (it should read socket,server-pid,session-id), so this session's tmux facts are not used`;
 function tmuxPaneOf(tmux2) {
-  if (tmux2 === void 0)
-    return {
-      kind: "refused",
-      reason: "this session's statusline client has reported no tmux facts (it may predate this daemon) \u2014 rebuild or reinstall cc-candybar"
-    };
   if (tmux2 === null)
     return {
       kind: "refused",
@@ -67025,29 +67009,6 @@ function readTmux(env2) {
   return socket === "" || server === null ? { malformed: tmux2 } : { socket, pane, truecolor, server };
 }
 
-// src/terminal-hint.ts
-init_globals();
-var TERMINAL_ENV_VARS = [
-  // iTerm2 (`iTerm.app`), Ghostty (`ghostty`), WezTerm (`WezTerm`), and the
-  // version beside it. Inside tmux it is tmux's own `tmux`.
-  "TERM_PROGRAM",
-  "TERM_PROGRAM_VERSION",
-  // kitty (`xterm-kitty`) and Alacritty (`alacritty`) name themselves here.
-  "TERM",
-  // The iTerm2 profile the session's window was opened with.
-  "ITERM_PROFILE",
-  // Where a terminal that reads a config file (Alacritty) finds it.
-  "XDG_CONFIG_HOME"
-];
-function detectTerminalEnv(env2) {
-  return Object.fromEntries(
-    TERMINAL_ENV_VARS.flatMap((name) => {
-      const value = env2[name] ?? "";
-      return value === "" ? [] : [[name, value]];
-    })
-  );
-}
-
 // src/client-hint.ts
 init_globals();
 var CLIENT_KINDS = ["native", "node", "frames"];
@@ -67055,57 +67016,39 @@ var CLIENT_KINDS = ["native", "node", "frames"];
 // src/daemon/foundations/protocol.ts
 var PROTOCOL_VERSION = 5;
 var SESSION_RENDER_KIND = "render-session";
+var isProtocolVersion = (v) => Number.isSafeInteger(v) && v > 0 && v <= 4294967295;
 var ENVIRONMENT_NEEDED = "environment";
-var UNKNOWN_REQUEST_KIND = "unknown kind";
 var CONNECT_TIMEOUT_MS = 50;
 var TOTAL_BUDGET_MS = 150;
-var CLIENT_HINT_FIELDS = Object.keys({
+var OBSERVED_HINT_FIELDS = Object.keys({
   parentPid: true,
   termCols: true,
   termRows: true,
-  ssh: true,
-  tmux: true,
-  configEnv: true,
-  claudeConfigDir: true,
-  terminalEnv: true,
-  attachPid: true,
   client: true
 });
 var launcherFollows = (hints) => hints.attachPid !== void 0 && hints.attachPid === hints.parentPid;
-function parseClientHints(req) {
+function parseObservedHints(req) {
   const parentPid = sanitizePid(req.parentPid);
   const termCols = sanitizeTermExtent(req.termCols);
   const termRows = sanitizeTermExtent(req.termRows);
-  const ssh = sanitizeSsh(req.ssh);
-  const tmux2 = sanitizeTmux(req.tmux);
-  const configEnv = sanitizeAbsolutePath(req.configEnv);
-  const claudeConfigDir2 = sanitizeAbsolutePath(req.claudeConfigDir);
-  const terminalEnv = sanitizeTerminalEnv(req.terminalEnv);
-  const attachPid = sanitizePid(req.attachPid);
   const client = sanitizeClient(req.client);
   return {
     ...parentPid !== void 0 && { parentPid },
     ...termCols !== void 0 && { termCols },
     ...termRows !== void 0 && { termRows },
-    ...ssh !== void 0 && { ssh },
-    ...tmux2 !== void 0 && { tmux: tmux2 },
-    ...configEnv !== void 0 && { configEnv },
-    ...claudeConfigDir2 !== void 0 && { claudeConfigDir: claudeConfigDir2 },
-    ...terminalEnv !== void 0 && { terminalEnv },
-    ...attachPid !== void 0 && { attachPid },
     ...client !== void 0 && { client }
   };
 }
 function refusedHints(req, hints) {
   return [
-    ...CLIENT_HINT_FIELDS.filter(
+    ...OBSERVED_HINT_FIELDS.filter(
       (k) => req[k] !== void 0 && hints[k] === void 0
     ).map((hint) => ({
       why: "unaccepted",
       hint,
       // [LAW:types-are-the-program] exception: each hint was read off the
-      // request's JSON line or detected from its reported environment, so it
-      // is JSON; the request's type spells what a client should send.
+      // request's JSON line, so it is JSON; the request's type spells what a
+      // client should send.
       sent: req[hint]
     })),
     ...isMalformedTmux(hints.tmux) ? [
@@ -67125,7 +67068,7 @@ function refusedHintsError(refused2) {
     ...unaccepted.length === 0 ? [] : [
       `Client hints refused: ${unaccepted.map(({ hint, sent }) => `${hint}=${JSON.stringify(sent)}`).join(
         ", "
-      )} \u2014 is the statusline client older than the daemon? Reinstall it (\`cc-candybar install\`, or \`just install-rust\` in a checkout).`
+      )} \u2014 the statusline client sent values the daemon does not accept, so the bar is drawn without them.`
     ],
     ...refused2.flatMap(
       (r) => r.why === "malformed-tmux" ? [malformedTmuxError(r.sent)] : []
@@ -67147,20 +67090,11 @@ function refusedArgsError(refused2) {
   });
   return lines2.length === 0 ? null : lines2.join("\n");
 }
-function sanitizeTerminalEnv(v) {
-  if (typeof v !== "object" || v === null || Array.isArray(v)) return void 0;
-  const o = v;
-  const set2 = TERMINAL_ENV_VARS.filter((name) => o[name] !== void 0);
-  return set2.every((name) => typeof o[name] === "string" && o[name] !== "") ? Object.fromEntries(set2.map((name) => [name, o[name]])) : void 0;
-}
 function sanitizePid(v) {
   return typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : void 0;
 }
 function sanitizeAbsolutePath(v) {
   return typeof v === "string" && import_path_browserify3.default.isAbsolute(v) ? v : void 0;
-}
-function sanitizeTmux(v) {
-  return v === null ? null : void 0;
 }
 var MAX_TERM_EXTENT = 1e4;
 function sanitizeTermExtent(v) {
@@ -67169,9 +67103,6 @@ function sanitizeTermExtent(v) {
   const n = Math.floor(v);
   if (n <= 0) return void 0;
   return n > MAX_TERM_EXTENT ? MAX_TERM_EXTENT : n;
-}
-function sanitizeSsh(v) {
-  return typeof v === "boolean" ? v : void 0;
 }
 var URL_FRAME_VERSION = 2;
 var EARLIER_URL_FRAME_VERSIONS = [1];
@@ -75743,9 +75674,9 @@ var PAYLOAD_INPUTS = {
     type: "number",
     default: TERM_COLS_FLOOR
   },
-  // The tmux pane this session's Claude Code runs in, as its client reported
-  // it; "" outside tmux (and for a client too old to say). It is the pane a
-  // `slash` click types into.
+  // The tmux pane this session's Claude Code runs in, as its client's
+  // environment names it; "" outside tmux. It is the pane a `slash` click
+  // types into.
   "tmux.pane": { kind: "input", path: "tmux.pane", default: "" },
   // Why a slash click cannot type here, derived from the pane above. Declared
   // beside the inputs because every config's slash actions read it, and the
@@ -88730,25 +88661,19 @@ var RAW_DEFAULT_DSL_CONFIG = {
     // arrived over SSH. All three come through the augmented payload rather
     // than `kind: "env"` / `kind: "shell"`, and that is not a style choice:
     //
-    //   • `host.ssh` is the client's judgement over three variables (any of
-    //     `SSH_CONNECTION`, `SSH_CLIENT`, `SSH_TTY` set), carried as a wire
-    //     hint (the `termCols` pattern), so the payload holds one boolean; an
+    //   • `host.ssh` is the host's judgement over three variables of the
+    //     session's reported environment (any of `SSH_CONNECTION`,
+    //     `SSH_CLIENT`, `SSH_TTY` set), so the payload holds one boolean; an
     //     `env` variable reads one string.
     //   • `host.name`/`host.user` are machine facts the daemon reads directly,
     //     so they cost two syscalls instead of a per-render subprocess.
     //
-    // Defaults are the "unknown" values, and for `ssh` that is `false`: an
-    // absent field (a client too old to send the hint) renders as local, which
-    // is the pre-feature behavior, while the input-fallback chain records a
+    // Defaults are the "unknown" values: a name or user the daemon could not
+    // read renders empty, while the input-fallback chain records a
     // `last_error` so `cc-candybar vars` can still tell the two apart.
     "host.name": { kind: "input", path: "host.name", default: "" },
     "host.user": { kind: "input", path: "host.user", default: "" },
-    "host.ssh": {
-      kind: "input",
-      path: "host.ssh",
-      type: "boolean",
-      default: false
-    },
+    "host.ssh": { kind: "input", path: "host.ssh", type: "boolean" },
     // Git — every field flows from the daemon's projected GitInfo payload.
     "git.repoName": {
       kind: "input",
@@ -98820,15 +98745,14 @@ function composePayload(facts, inputs, draw3) {
         ...tmuxValue !== void 0 && { session: tmuxValue }
       }
     },
-    // [LAW:one-source-of-truth] Passed straight through from the parsed
-    // hint. The daemon deliberately does NOT consult its own SSH_* env as a
-    // fallback: that env belongs to whichever shell spawned it, so a
-    // "helpful" fallback would confidently mislabel every session that
-    // daemon serves.
+    // [LAW:one-source-of-truth] Passed straight through from the session's
+    // hints. The daemon deliberately does NOT consult its own SSH_* env: that
+    // env belongs to whichever shell spawned it, so it would confidently
+    // mislabel every session that daemon serves.
     host: {
       ...hostName !== void 0 && { name: hostName },
       ...hostUser !== void 0 && { user: hostUser },
-      ...hints.ssh !== void 0 && { ssh: hints.ssh }
+      ssh: hints.ssh
     },
     // [LAW:one-source-of-truth] Always present — the daemon resolves every
     // one of these each render (for BuildLineOptions/basePalette), and these
@@ -99330,7 +99254,7 @@ function contextFacts(req, facts) {
     refused: req.refusedHints.map((r) => r.hint).join(",") || "-",
     badArgs: req.refusedArgs.map((r) => `${r.arg}:${r.why}`).join(",") || "-",
     // Which program drew this bar (src/client-hint.ts); `unreported` for a
-    // client too old to say.
+    // client that could not name its bundle.
     client: hints.client?.kind ?? "unreported",
     // What the sighting recorded of the rate-limit windows — the fact the
     // statusline diagnostics retain (RenderSightings).
@@ -99437,7 +99361,9 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   });
   const { terminal } = setup;
   const width = terminal === void 0 ? payload.term.cols : renderWidth(terminal);
-  const rows = viewerRowCap((terminal ?? view.source.hints()).termRows);
+  const rows = viewerRowCap(
+    terminal === void 0 ? view.source.hints().termRows : terminal.termRows
+  );
   noteFacts(facts, { width: String(width) });
   const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing2.by);
   const clickShown = clickHold.kind === "held" || clickHold.kind === "owed" ? clickHold.error : null;
@@ -105254,6 +105180,10 @@ function environmentKey(env2) {
   entries2.sort((a, b) => a.name.compare(b.name));
   return digestOf(entries2.map(({ pair }) => pair));
 }
+var keyedEnvironment = (env2) => ({
+  env: env2,
+  envKey: environmentKey(env2)
+});
 function plainEnvironment(env2) {
   return Object.fromEntries(
     Object.entries(env2).flatMap(
@@ -107375,8 +107305,8 @@ var SessionBook = class {
   // [LAW:one-source-of-truth] The environment a program the host runs for
   // the session starts from: its newest request's, or why the host has none.
   environmentOf(session) {
-    const held = this.environments.get(session) ?? NOT_HEARD;
-    return "execution" in held ? { kind: "ok", value: held.execution } : held;
+    const held = this.environments.get(session);
+    return held === void 0 ? NOT_HEARD : { kind: "ok", value: held.execution };
   }
   // A desktop tool or tmux command inherits the working directory and
   // environment of the same reported session. Only the directory is durable.
@@ -107387,7 +107317,7 @@ var SessionBook = class {
   }
   reportedFor(session, key) {
     const held = this.environments.get(session);
-    return held && "key" in held && held.key === key ? held : null;
+    return held?.key === key ? held : null;
   }
   close() {
     return this.book.close();
@@ -109482,11 +109412,28 @@ var detectAttachPid = (env2) => positiveU32(env2[ATTACHED_PID_VARIABLE]);
 
 // src/term-extent.ts
 init_globals();
-function detectTermExtent(envValue, ttyExtent) {
-  const fromEnv = positiveU32(envValue);
-  if (fromEnv !== void 0) return fromEnv;
-  if (ttyExtent && ttyExtent > 0) return ttyExtent;
-  return void 0;
+
+// src/terminal-hint.ts
+init_globals();
+var TERMINAL_ENV_VARS = [
+  // iTerm2 (`iTerm.app`), Ghostty (`ghostty`), WezTerm (`WezTerm`), and the
+  // version beside it. Inside tmux it is tmux's own `tmux`.
+  "TERM_PROGRAM",
+  "TERM_PROGRAM_VERSION",
+  // kitty (`xterm-kitty`) and Alacritty (`alacritty`) name themselves here.
+  "TERM",
+  // The iTerm2 profile the session's window was opened with.
+  "ITERM_PROFILE",
+  // Where a terminal that reads a config file (Alacritty) finds it.
+  "XDG_CONFIG_HOME"
+];
+function detectTerminalEnv(env2) {
+  return Object.fromEntries(
+    TERMINAL_ENV_VARS.flatMap((name) => {
+      const value = env2[name] ?? "";
+      return value === "" ? [] : [[name, value]];
+    })
+  );
 }
 
 // src/client-hints.ts
@@ -109495,30 +109442,24 @@ var SSH_ENV_VARS = [
   "SSH_CLIENT",
   "SSH_TTY"
 ];
-function terminalObservation(env2, tty) {
-  return {
-    termCols: detectTermExtent(env2.COLUMNS, tty.columns),
-    termRows: detectTermExtent(env2.LINES, tty.rows)
-  };
-}
-function detectClientHints(host, cwd2, tty) {
+function environmentHints(host, cwd2) {
   const { env: env2 } = host;
   return {
-    ...terminalObservation(env2, tty),
+    // Stamped here and nowhere else: the environment is the only place a
+    // session's tmux server is named.
+    tmux: readTmux(env2),
     // [LAW:dataflow-not-control-flow] A fold over the vocabulary — adding a
     // name is a data edit. TOTAL, unlike the extents: "no SSH var set" is the
-    // affirmative answer "local", so an ABSENT `ssh` hint on the daemon side
-    // means only "this client is too old to answer".
+    // affirmative answer "local".
     ssh: SSH_ENV_VARS.some((name) => (env2[name] ?? "") !== ""),
-    // Conditional like termCols: absent IS "no override", so the daemon
-    // resolves the precedence chain. The daemon reads no env of its own.
+    // Conditional: absent IS "no override", so the daemon
+    // resolves the precedence chain.
     configEnv: detectConfigEnv(host, cwd2),
     // Conditional too: absent is the default directory. The daemon reads
     // settings.json from THIS session's Claude Code directory.
     claudeConfigDir: detectClaudeConfigDir(env2, cwd2),
-    // Total like tmux: always an object, so an absent hint means only "client
-    // too old". No code reads them today; they name the terminal that draws the
-    // bar (src/terminal-hint.ts).
+    // Total: always an object, a variable the environment does not set left
+    // out. They name the terminal that draws the bar (src/terminal-hint.ts).
     terminalEnv: detectTerminalEnv(env2),
     // Conditional: absent is a Claude Code no attach launcher started.
     attachPid: detectAttachPid(env2)
@@ -109668,7 +109609,7 @@ function parseRenderEncoding(raw) {
   };
 }
 var deadlineRead = (checked) => "need" in checked ? checked.deadline : checked.ok ? checked.req.deadline : checked.deadline;
-function checkRenderRequest(req, stats, log, home, lookup) {
+function checkRenderRequest(req, stats, log, lookup) {
   const { report: report2 } = validateHookData(req.hookData);
   const wireProblems = [];
   for (const path36 of report2.missingRequired) {
@@ -109718,31 +109659,20 @@ function checkRenderRequest(req, stats, log, home, lookup) {
     };
   if (wireProblems.length > 0 || !sessionId2.ok || !encoding.ok || presented.kind === "refused")
     return { ok: false, problems: wireProblems, deadline };
-  let env2;
+  let reported2;
   if (presented.kind === "reference") {
-    const previous2 = lookup?.reportedFor(sessionId2.id, presented.key);
-    if (!previous2) return { need: ENVIRONMENT_NEEDED, deadline };
-    env2 = {
-      kind: "reported",
-      env: previous2.reported,
-      key: previous2.key,
-      previous: previous2
-    };
+    const registration = lookup.reportedFor(sessionId2.id, presented.key);
+    if (!registration) return { need: ENVIRONMENT_NEEDED, deadline };
+    reported2 = { kind: "heard", registration };
   } else {
-    env2 = presented;
+    reported2 = presented;
   }
-  const keyed = env2.kind === "reported" && env2.key !== void 0 ? env2.env : void 0;
-  const clientHome = keyed ? keyed.HOME ? (0, import_node_path7.resolve)(req.cwd, keyed.HOME) : lookup?.accountHome ?? home : home;
-  const rawHints = keyed ? {
-    ...detectClientHints({ env: keyed, home: clientHome }, req.cwd, {}),
-    ...req.termCols !== void 0 && { termCols: req.termCols },
-    ...req.termRows !== void 0 && { termRows: req.termRows },
-    parentPid: req.parentPid,
-    client: req.client
-  } : req;
+  const { env: env2 } = sentOf(reported2);
+  const { HOME: HOME2 } = env2;
+  const clientHome = () => HOME2 ? (0, import_node_path7.resolve)(req.cwd, HOME2) : lookup.accountHome();
   const hints = {
-    ...parseClientHints(rawHints),
-    ...keyed && { tmux: readTmux(keyed) }
+    ...environmentHints({ env: env2, home: clientHome }, req.cwd),
+    ...parseObservedHints(req)
   };
   const parsedArgs = parseRenderArgs(
     req.args,
@@ -109766,21 +109696,17 @@ function checkRenderRequest(req, stats, log, home, lookup) {
   const checked = {
     cwd: req.cwd,
     hookData: hookData2,
-    // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
-    // own HOME too. Where the session's Claude Code keeps its process
-    // records, for a request with a record to read: a source pane is
+    // [LAW:effects-at-boundaries] Where the session's Claude Code keeps its
+    // process records, for a request with a record to read: a source pane is
     // confirmed by one, and a session new to the host is tied by its
     // process's to the session that process showed before.
     ...(paneHint(hints.tmux) || hints.parentPid !== void 0) && {
-      sourceConfigDir: hints.claudeConfigDir ?? claudeConfigDir(
-        env2.kind === "reported" ? detectClaudeConfigDir(env2.env, req.cwd) : void 0,
-        env2.kind === "reported" && env2.env.HOME ? (0, import_node_path7.resolve)(req.cwd, env2.env.HOME) : lookup?.accountHome() ?? home
-      )
+      sourceConfigDir: claudeConfigDir(hints.claudeConfigDir, clientHome())
     },
     deadline,
     encoding: encoding.encoding,
     hints,
-    refusedHints: refusedHints(rawHints, hints),
+    refusedHints: refusedHints(req, hints),
     requested: {
       projectDir: workspace.project_dir,
       cwd: req.cwd,
@@ -109790,7 +109716,7 @@ function checkRenderRequest(req, stats, log, home, lookup) {
   };
   return {
     ok: true,
-    ...environmentForSession(env2, {
+    registration: registrationFor(reported2, {
       sessionId: sessionId2.id,
       projectDir: workspace.project_dir,
       claudeConfigDir: hints.claudeConfigDir
@@ -109819,57 +109745,50 @@ function checkedHook(hook, sessionId2, cwd2) {
   };
 }
 var asJson = (value) => value;
-var UNREPORTED = "this session's client sent no environment, so it is older than the daemon; update cc-candybar so its programs can run";
+var sentOf = (report2) => report2.kind === "sent" ? report2 : {
+  kind: "sent",
+  env: report2.registration.reported,
+  key: report2.registration.key
+};
 var validKey = (key) => typeof key === "string" && key.length === 64 && !/[^a-f0-9]/.test(key);
-function environmentForSession(env2, facts) {
-  if (env2.kind === "absent")
-    return {
-      environment: { kind: "failed", reason: UNREPORTED },
-      registration: null
-    };
-  const { previous: previous2 } = env2;
-  if (previous2 && previous2.projectDir === facts.projectDir && previous2.claudeConfigDir === facts.claudeConfigDir)
-    return {
-      environment: { kind: "ok", value: previous2.execution },
-      registration: previous2
-    };
-  const execution = sessionEnvironment(env2.env, facts);
-  const registration = env2.key === void 0 ? null : {
-    key: env2.key,
-    reported: env2.env,
+function registrationFor(report2, facts) {
+  if (report2.kind === "heard" && report2.registration.projectDir === facts.projectDir && report2.registration.claudeConfigDir === facts.claudeConfigDir)
+    return report2.registration;
+  const { env: env2, key } = sentOf(report2);
+  return {
+    key,
+    reported: env2,
     projectDir: facts.projectDir,
     claudeConfigDir: facts.claudeConfigDir,
-    execution
+    execution: sessionEnvironment(env2, facts)
   };
-  return { environment: { kind: "ok", value: execution }, registration };
 }
 function readEnvironment(req) {
   const key = req.envKey;
-  if ((req.kind !== "render" || key !== void 0) && !validKey(key))
+  if (!validKey(key))
     return {
       kind: "refused",
       problem: "request 'envKey' is not a SHA-256 digest"
     };
-  if (req.kind !== "render") return { kind: "reference", key: req.envKey };
+  if (req.kind !== "render") return { kind: "reference", key };
   const raw = req.env;
-  if (key !== void 0 && raw === void 0)
+  if (raw === void 0)
     return {
       kind: "refused",
       problem: "request 'envKey' has no accompanying environment"
     };
-  if (raw === void 0) return { kind: "absent" };
   if (typeof raw !== "object" || raw === null || Array.isArray(raw) || !Object.values(raw).every((value) => typeof value === "string"))
     return {
       kind: "refused",
       problem: "request 'env' is not an object of strings"
     };
   const env2 = raw;
-  if (key !== void 0 && environmentKey(env2) !== key)
+  if (environmentKey(env2) !== key)
     return {
       kind: "refused",
       problem: "request 'envKey' does not match its environment"
     };
-  return { kind: "reported", env: env2, key };
+  return { kind: "sent", env: env2, key };
 }
 
 // src/daemon/click-reading.ts
@@ -110589,7 +110508,7 @@ async function handleRequest(parts, inbound, timedOut, accepted, clientLeft) {
   }
   if (req.kind === "subscribe") return subscription(req);
   if (typeof req.kind !== "string" || !Object.hasOwn(REPLY_EVENTS, req.kind))
-    return refuse2("BAD_REQUEST", UNKNOWN_REQUEST_KIND);
+    return refuse2("BAD_REQUEST", "unknown kind");
   return replied(await replyTo(parts, req, timedOut, accepted, clientLeft));
 }
 async function replyTo(parts, req, timedOut, accepted, clientLeft) {
@@ -110739,7 +110658,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
     };
     let checked;
     try {
-      checked = checkRenderRequest(req, stats, parts.log, parts.home, {
+      checked = checkRenderRequest(req, stats, parts.log, {
         reportedFor: (session, key) => parts.sessionBook.reportedFor(session, key),
         accountHome: parts.accountHome
       });
@@ -110761,7 +110680,11 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
       let answered;
       try {
         if (!checked.ok) return renderRecord(refusedRender(checked.problems));
-        const renderer2 = parts.rendererFor?.(checked.req, checked.environment, order3) ?? parts.renderer;
+        const renderer2 = parts.rendererFor?.(
+          checked.req,
+          checked.registration.execution,
+          order3
+        ) ?? parts.renderer;
         const sections = hookSectionsOf(checked.req.hookData);
         sighted(checked.req, sections, "drawing");
         frameFeeds.note(checked.req.hookData.session_id, checked.req, order3);
@@ -110783,10 +110706,7 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
             ])
           );
         if (frameFeeds.latest(checked.req.hookData.session_id) === checked.req)
-          parts.sessionBook.heard(
-            checked.req,
-            checked.registration ?? checked.environment
-          );
+          parts.sessionBook.heard(checked.req, checked.registration);
         const tmux2 = paneHint(checked.req.hints.tmux);
         if (tmux2 != null)
           clock.detach(
@@ -119435,9 +119355,6 @@ async function exchangeOutcome(sock, clock, request2, budgets, project, expiresA
 function asString(v, fallback) {
   return typeof v === "string" ? v : fallback;
 }
-function asProtocolVersion(v) {
-  return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : 0;
-}
 function interpretResponse(kind, resp, project) {
   const raw = resp;
   if (raw.ok === true) {
@@ -119454,14 +119371,15 @@ function interpretResponse(kind, resp, project) {
   const errorMessage2 = asString(raw.error, "(no error message)");
   switch (raw.code) {
     case "VERSION_MISMATCH":
-      return {
+      return isProtocolVersion(raw.daemonV) ? {
         kind: "permanent",
         cause: "version_mismatch",
         clientV: PROTOCOL_VERSION,
-        // Older daemons may not echo daemonV; non-number values from a
-        // misbehaving stub also fall back to 0 (the renderer maps 0 to
-        // "unknown" in the visible glyph).
-        daemonV: asProtocolVersion(raw.daemonV)
+        daemonV: raw.daemonV
+      } : {
+        kind: "permanent",
+        cause: "malformed_response",
+        message: `version mismatch without the daemon's version: ${errorMessage2}`
       };
     case "TIMEOUT":
       return { kind: "busy", phase: "backstop", message: errorMessage2 };
@@ -119531,8 +119449,7 @@ Hint: daemon may not be running. Run \`cc-candybar\` once to spawn it.`;
   }
   switch (outcome.cause) {
     case "version_mismatch": {
-      const daemon2 = outcome.daemonV === 0 ? "unknown" : `v${outcome.daemonV}`;
-      return `daemon protocol mismatch (client v${outcome.clientV} \u2260 daemon ${daemon2})`;
+      return `daemon protocol mismatch (client v${outcome.clientV} \u2260 daemon v${outcome.daemonV})`;
     }
     case "bad_request":
     case "render_failed":
@@ -123670,7 +123587,7 @@ function createDaemon(inputs) {
     requestChanged: (session) => {
       declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
-      const pane = paneHint(req?.hints.tmux);
+      const pane = req ? paneHint(req.hints.tmux) : null;
       if (pane) windowFollowers.heardFrom(session, pane);
       reconcileTmux(pane?.socket, req ?? void 0);
     },
@@ -123752,7 +123669,8 @@ function createDaemon(inputs) {
     const sources = /* @__PURE__ */ new Map();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
     for (const sid of sessionsUsingTerminalPanes) {
-      const pane = paneHint(frameFeeds.latest(sid)?.hints.tmux);
+      const latest = frameFeeds.latest(sid);
+      const pane = latest ? paneHint(latest.hints.tmux) : null;
       if (pane) sources.set(paneKey(pane), pane);
     }
     const previous2 = interestedSources;
@@ -123781,7 +123699,7 @@ function createDaemon(inputs) {
         if (pane && !previous2.has(paneKey(pane))) reportSource(req);
       }
     }
-    const changedPane = paneHint(changed?.hints.tmux);
+    const changedPane = changed ? paneHint(changed.hints.tmux) : null;
     if (changed && changedPane && previous2.has(paneKey(changedPane)))
       reportSource(changed, true);
   }
@@ -124179,10 +124097,10 @@ function createDaemon(inputs) {
   const rendererFor = (request2, environment2, order3) => {
     const session = request2.hookData.session_id;
     const route = routes.get(session);
-    const asked = environment2.kind === "ok" ? variableOf(environment2.value, "CC_CANDYBAR_NAME") : null;
+    const asked = variableOf(environment2, "CC_CANDYBAR_NAME");
     const client = request2.hints.client;
     let name = client?.kind === "frames" && route !== void 0 ? route.bundle : inputs.rendererName;
-    if (asked?.kind === "ok") {
+    if (asked.kind === "ok") {
       try {
         name = rendererNameOf(asked.value);
       } catch (error) {
@@ -126737,6 +126655,10 @@ var onClock = ({
 seedWorld(onClock(INITIAL_REPO));
 var WORLD = daemonWorld();
 var HOST = WORLD.host;
+var SESSION_ENV = {
+  ...plainEnvironment(HOST.env),
+  CLAUDE_CONFIG_DIR: CLAUDE_DIR
+};
 var paths = daemonPaths(HOST);
 var adapters = productionAdapters(
   paths,
@@ -126923,14 +126845,12 @@ async function frame(size) {
     v: PROTOCOL_VERSION,
     kind: "render",
     encoding: "frame",
-    env: plainEnvironment(HOST.env),
+    ...keyedEnvironment(SESSION_ENV),
     hookData: hookData(),
     args: ["cc-candybar"],
     cwd: REPO,
     termCols: size.width,
-    termRows: size.rows,
-    ssh: false,
-    claudeConfigDir: CLAUDE_DIR
+    termRows: size.rows
   });
   if (!("frame" in resp))
     throw new Error(`a render answered no frame: ${JSON.stringify(resp)}`);
