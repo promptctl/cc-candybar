@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1077",
+      "ref": "refs/pull/1077/merge",
+      "sha": "b0a472574e9bccaf3324e4eabf0c139dcc2e9f78",
+      "timestamp": "2026-12-09T12:43:07.122Z",
+      "commits": [
+        {
+          "sha": "b0a472574e9bccaf3324e4eabf0c139dcc2e9f78",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-09T05:41:52-07:00",
+          "message": "Merge 88481a940237b0558536df9033c53c298641033b into 032e775870ef6c0fea57ab654266806062137482\n"
+        },
+        {
+          "sha": "88481a940237b0558536df9033c53c298641033b",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-09T05:41:34-07:00",
+          "message": "Measure the re-show cold action in the visible-window bench\n\nEvery menu case now closes the door and opens it again before\nthe timed run, so the second opening is recorded as its own\ncold action, then returns to the Look tab the sampling phase\nexpects. On this M2 Max the re-show measured 60-76 ms against\n75-95 ms for the first opening (bwr.tuz).\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "032e775870ef6c0fea57ab654266806062137482",
