@@ -4,15 +4,22 @@
     {
       "version": "pr-1058",
       "ref": "refs/pull/1058/merge",
-      "sha": "9ee2b12a29662c941acef2dd1625b5672206e342",
-      "timestamp": "2026-12-09T18:30:15.520Z",
+      "sha": "17d37cbbc0cfd94ecd8aa500fdc09d28017054cb",
+      "timestamp": "2026-12-09T18:49:49.226Z",
       "commits": [
         {
-          "sha": "9ee2b12a29662c941acef2dd1625b5672206e342",
+          "sha": "17d37cbbc0cfd94ecd8aa500fdc09d28017054cb",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T18:28:30Z",
-          "message": "Merge bd611026714e230dce52c610b8504c1e51f03174 into 65b90bfa372730f902367e461c666e81cd58768a\n"
+          "timestamp": "2026-12-09T18:48:39Z",
+          "message": "Merge 08fd0982246a7540c38e654731fbd72a112743ac into 65b90bfa372730f902367e461c666e81cd58768a\n"
+        },
+        {
+          "sha": "08fd0982246a7540c38e654731fbd72a112743ac",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-09T11:48:15-07:00",
+          "message": "test: a window terminal's hints carry its pane in the reported environment\n"
         },
         {
           "sha": "bd611026714e230dce52c610b8504c1e51f03174",
