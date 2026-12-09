@@ -198,7 +198,7 @@ async function drawBarPane(
     const bytes =
       painted && painted.rows === rows && painted.columns === columns
         ? paintChanges(painted.text, current, rows, columns)
-        : paint(current).bytes;
+        : paint(current, rows).bytes;
     if (bytes) process.stdout.write(bytes);
     painted = { text: current, rows, columns };
   };
