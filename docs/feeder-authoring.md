@@ -1,0 +1,129 @@
+# Feeder authoring: bring a coding agent to the bar
+
+You are writing a **feeder**: a program that watches one coding agent — Codex,
+pi, opencode, a desktop app, your own — and reports its sessions to candybar,
+so a person running that agent in a tmux pane gets the candybar bar over it.
+Two feeders ship with candybar and are the examples this document stands on:
+the Claude Code statusline client, which has fed the daemon since before
+feeders had a name, and `cc-candybar muse-feed`, which watches Muse's session
+logs. Everything below is behavior one of those two exhibits; the contract
+type itself is `SessionSighting` (`src/daemon/foundations/session-sighting.ts`)
+and its design record is "SessionSighting" in `docs/design/contracts.md`.
+
+## The shape of the job
+
+A feeder does three things, in a loop:
+
+1. **Watch the agent.** However the agent records its sessions — log files,
+   a socket, a session list command — the feeder reads them as they change.
+   Muse writes one JSONL log per session; the feeder polls those files.
+2. **Build a sighting.** For each live session, one complete sighting (see
+   below). A sighting is a whole replacement every time, never a patch: if a
+   delivery is lost, the next one heals it.
+3. **Deliver it.** Run the candybar client with the agent-shaped payload on
+   stdin and the session's tmux pane in the environment (`TMUX`,
+   `TMUX_PANE`), exactly as a statusline invocation does. The daemon checks
+   the payload at its one checkpoint, translates it into a sighting, and
+   everything after that — rendering, menus, the bar pane, clicks — is the
+   same machinery every agent gets.
+
+Deliver on every change you can see, plus a heartbeat at least every 30
+seconds. When the session ends, stop delivering; the daemon retires the
+session and its bar by silence, within its sweep. If your agent tells you
+the session ended, stopping early is the whole retirement protocol.
+
+## What a sighting says
+
+Only the facts with a named consumer are in the shape. Yours must carry:
+
+- **sessionId** — stable for the session's whole life, in the daemon's
+  session id spelling (not a bare array index; see `parseSessionId`).
+- **agent** — your agent's name, as the user would say it. It appears in
+  diagnostics and in refusals ("muse sessions do not take typed input…").
+- **workspace** — `currentDir` where the agent works, `projectDir` where
+  its project settings live, `addedDirs` when it reads further roots.
+- **model** — `id` and `displayName`.
+- **pane** — the tmux pane the agent lives in, as socket path, server pid
+  and pane id, when it has one. Without it the session is sighted but no bar
+  pane can be confirmed for it.
+- **pid** — the agent's own process, when you can name it. The daemon
+  confirms the pane by this process standing in its foreground; a Claude
+  Code session is confirmed by its process record instead, with the same
+  result. **This is the field that gets your bar its pane**: if your agent's
+  process is not the pane's foreground process, name the process that is.
+- **transcript** — a log the daemon's folds can read, when you can supply
+  one. Muse cannot (its log is its own shape), so the Muse feeder writes a
+  *translated transcript* — one assistant line per completed model, holding
+  only usage and time — and names that. Token, context and cache segments
+  then come from the daemon's folds, unchanged.
+- **fields** — your agent's own fields, carried unread, for templates that
+  read them (`.model`, `.workspace`, …) as payload data.
+
+What a sighting never carries: git state, tmux's view of panes, host or user
+names, file facts. The daemon gathers those once per workspace, for every
+agent. Reporting them makes your copy a second source that will disagree.
+
+## Capabilities: declare, never invent
+
+An absent fact means "this agent cannot say", and the segments that would
+read it hide or degrade. Two rules follow:
+
+- **Never invent a number.** No zero cost, no guessed context window, no
+  estimated percentage. Muse has no cost in its records, so Muse bars show
+  no cost; its context shows token counts from the translated transcript,
+  with no window size claimed and therefore no percentage invented.
+- **Declare what clicks may ask.** `capabilities.actions` is one of `none`
+  (display only), `menu` (bar-owned menus work; nothing is typed into the
+  agent), or `pane` (actions may type into the agent's pane, like Claude
+  Code's slash commands). Typing assumes the agent's input box understands
+  what is typed — Muse's does not, so the Muse feeder declares `menu`, and a
+  click that would type is **refused with the reason on the bar**, never
+  silently dropped. Declare the highest level you have actually watched
+  work, not the one you hope for.
+
+## The pane, end to end
+
+For the bar to appear over the agent's pane, four facts must line up, and
+each has exactly one owner:
+
+1. Your deliveries carry the pane in their environment, so the daemon
+   sights the session *in* that pane.
+2. The session's config selects the `tmux` renderer (the pane lane). A
+   feeder usually delivers with its own `--config` naming one, as
+   `muse-feed --config <file>` does, so the user's window-lane preference
+   for their other agent is untouched.
+3. Your sighting names the pane and the agent's pid, so the daemon can
+   confirm that pane is really your session's (it will not split a bar over
+   a stranger's pane on a feeder's say-so).
+4. The daemon's tmux observer registers the pane's server. That is the
+   daemon's business; if the bar does not split, the daemon log says which
+   of confirmation, declaration and observation refused, by name.
+
+## Versioning
+
+Every sighting carries `v: 1`. The daemon refuses a version it does not
+speak, loudly, with the version named — feeders and daemon that ship with
+candybar move together in one release, and a third-party feeder gets a
+refusal it can read, never a silent reinterpretation. Adding an optional
+field does not move the version; changing a meaning, removing a field, or
+requiring a new one does.
+
+## A minimal feeder, in outline
+
+`cc-candybar muse-feed` is roughly 200 lines and is the shape to copy:
+
+- poll the agent's session store (1s), re-parse each changed log in full;
+- keep per-session state: last delivered payload, last delivery time,
+  the translated transcript's written count;
+- write the translated transcript before delivering, when usage grew;
+- deliver by running the candybar binary with the payload on stdin and
+  `TMUX`/`TMUX_PANE` set from the session's recorded pane (asking tmux for
+  the server pid and session id at delivery time);
+- forget sessions whose agent process has died; log sightings and endings
+  where the user can read them.
+
+What it deliberately does not do: no daemon protocol of its own, no config
+inside the agent, no retries beyond the next change or heartbeat. If your
+feeder needs more than this, the need is probably a missing sighting field —
+which is a contract change, discussed in the contract's design record, not
+a feeder-local workaround.
