@@ -6,6 +6,10 @@ The daemon delivers statusline requests to the renderer and publishes the frames
 
 ## One instant per render
 
+A terminal feed retains the layout of its last delivered frame. A tick can sample its rows while the session inputs, measured width, observed draw projections, settled rules and animation timeline still fit. A changed input or expired template runs the layout again. A dropped delivery leaves the previous fit available. Each row keeps its most recent paint until that row's own effect changes.
+
+The managed pane receives a complete signed ANSI frame and hit map. The host retains the last encoded rows for each watched terminal lane. Each signed row and its color depth identify its encoding. A changed row with printable ASCII can update individual cells, including their styles and links. A row with Unicode text replays from column one so tmux applies its own character widths. A resize, newly shown pane or vertically clipped frame uses a full paint. Byte counts for the pane's terminal and the host's serialized response measure different stages.
+
 The daemon samples each render's instant once and binds it to the template engine's single clock for the synchronous walk. Every time read in that render, from template functions to time variables, sees the same instant. A clock read outside a draw throws. Inside a draw, an ordinary MobX computed cannot read a clock because it has no way to expire its value. A view part that the compiler identified as time-dependent tracks its own expiry.
 
 Variables that read time project it into their caller. A part records the clock reads made by the branch it evaluated. Raw `now` holds only for the same instant. A displayed age, civil time or stepped animation holds until its next visible change. Session animation also depends on its speed and playhead. Each part that reads a cached answer passes its time bounds to the enclosing draw, so the feed can schedule the next change even when no template ran.

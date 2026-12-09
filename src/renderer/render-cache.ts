@@ -3,6 +3,7 @@ import { type RegionalSettings } from "../utils/region.js";
 import { chainName, originKey, type RenderOrigin } from "../config-hint.js";
 import {
   compareShallow,
+  computed,
   makeObservable,
   observable,
   observableRef,
@@ -1146,6 +1147,8 @@ export interface SessionView<
   readonly store: VariableStore;
   readonly registry: SourceRegistry;
   readonly configAccess: () => ConfigAccess;
+  // What changes the view wakes its feed for, read synchronously by a draw.
+  inputs(): readonly unknown[];
   // Standalone views can update the request they hold.
   requested?(facts: F): void;
   // The current request the view draws by.
@@ -1266,16 +1269,19 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
   // (step 4e), so no frame wakes the next one.
   // [LAW:no-silent-failure] A tracked read that throws is logged: a reaction
   // that let it go would reach only the console MobX prints to.
-  const stopChanged = reaction(
+  const inputs = computed(
     () => [
       source.payload(),
       source.selections(),
       registry.published(),
       state.registry.published(),
     ],
+    { equals: compareShallow },
+  );
+  const stopChanged = reaction(
+    () => inputs.get(),
     () => changed(sessionId),
     {
-      equals: compareShallow,
       fireImmediately: true,
       onError: (e) =>
         log(
@@ -1290,6 +1296,7 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
     store: registry.variableStore,
     registry,
     configAccess,
+    inputs: () => inputs.get(),
     source,
     requested: request.update,
     facts: request.read,

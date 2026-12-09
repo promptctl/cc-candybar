@@ -85,6 +85,7 @@ import {
   modeIsOpen,
 } from "../config/click-mode.js";
 import type { FeedDraw, Feeds } from "./feeds.js";
+import { sampleFeedScene } from "./feed-scene.js";
 import type { TurnTime } from "./turn-time.js";
 import {
   CLICK_ERROR_HOLD_S,
@@ -211,6 +212,7 @@ export function renderFrame(
   // What the follower that owns the session's pointer says of it, if one does.
   pointer: Pointer | null,
   prepare: PrepareDelivery,
+  inputs?: symbol,
 ): FeedDraw | null {
   const facts: RequestFacts = [];
   try {
@@ -219,7 +221,15 @@ export function renderFrame(
     if (setup.view.source.facts().displays.windowShown)
       following = new Set([...following, "window" as const]);
     const { drawn, evaluated, cellBreaks, declared, candidate, eventsShown } =
-      drawRender(parts, setup, { by: "feed", fps }, following, feeds, pointer);
+      drawRender(
+        parts,
+        setup,
+        { by: "feed", fps },
+        following,
+        feeds,
+        pointer,
+        inputs,
+      );
     const bar = drawn.body;
     const { frame: statusline } = statuslineOf(
       setup,
@@ -486,7 +496,7 @@ export function drawRender(
   // The pointer of the follower that owns the session's, which only a fed bar has:
   // the request path draws for no pointer of its own.
   pointer: Pointer | null,
-  retainScene = false,
+  retainScene: boolean | symbol = false,
 ): {
   sample?: SceneSample;
   drawn: DrawnBar;
@@ -512,7 +522,8 @@ export function drawRender(
   const { at } = readings;
   // [LAW:one-source-of-truth] When the idle period of the menus the session's
   // last draw showed began, on this draw's wall: what its flash is drawn from.
-  const idleSince = presentations.menuIdle.since(sessionId, readings);
+  const idle = presentations.menuIdle.period(sessionId, readings);
+  const idleSince = idle?.wall ?? null;
   // [LAW:no-ambient-temporal-coupling] The picks this draw settles in its own
   // turn, the one its slots and payload are read in: a pick that moved during
   // a request's wait is drawn as one snapshot of the new one.
@@ -787,6 +798,21 @@ export function drawRender(
   // computation to drift from it.
   const renderOpts = renderOptionsOf(effective, width);
   const held = presentations.effects(sessionId);
+  const layout = presentations.layout(sessionId, drawing.by, target);
+  const viewParts = partsOf(state.compiled, view.store);
+  const prior = layout?.feedScene;
+  const sampled =
+    prior &&
+    prior.inputs === retainScene &&
+    prior.viewInputs === view.inputs() &&
+    prior.renderer === drawnBy &&
+    prior.drawn.memory.record.source.width === width &&
+    prior.drawn.memory.record.source.revision ===
+      view.registry.stateRevision() &&
+    wornBy(prior.drawn.memory.motion) === held.lastFrame() &&
+    prior.fitsProjection(projected)
+      ? sampleFeedScene(prior, at, idle, effective.menuTimeout)
+      : undefined;
   // [LAW:dataflow-not-control-flow] The walk draws the motion it is handed.
   const effects = runs ? held : withoutEffects(held);
   // [LAW:single-enforcer] The view's inputs read its source (`bindView`, at
@@ -811,15 +837,34 @@ export function drawRender(
       // fields read.
       {
         ...effective,
-        retainScene,
+        retainScene: retainScene !== false,
         drawingRenderer: drawnBy,
         effects,
-        record: presentations.layout(sessionId, drawing.by, target)?.record,
+        record: layout?.record,
         idleSince: idleSince ?? undefined,
       },
     );
   // [LAW:one-source-of-truth] Template term.cols and the physical strip use
   // the same width, including a client whose request waited through a resize.
+  const result =
+    sampled ??
+    (width === payload.term.cols
+      ? draw()
+      : viewParts.withTerminalWidth(width, draw));
+  const feedScene =
+    typeof retainScene === "symbol"
+      ? {
+          inputs: retainScene,
+          viewInputs: view.inputs(),
+          at,
+          renderer: drawnBy,
+          idle: sampled ? prior!.idle : idle,
+          drawn: result,
+          fitsProjection: sampled
+            ? prior!.fitsProjection
+            : viewParts.fittedProjections(),
+        }
+      : undefined;
   const {
     frame: drawnFrame,
     sample,
@@ -830,9 +875,7 @@ export function drawRender(
     evaluated,
     cellBreaks,
     rules,
-  } = width === payload.term.cols
-    ? draw()
-    : partsOf(state.compiled, view.store).withTerminalWidth(width, draw);
+  } = result;
   // [LAW:one-source-of-truth] What each copy click this frame mints copies,
   // read back when the click runs (the copy-diagnostic verb): the list this
   // renderer last delivered, never text carried in the link. Recorded when
@@ -976,7 +1019,7 @@ export function drawRender(
   // Some values age outside the template clock. Reproject them at the same
   // boundaries as a full draw, even when no host input arrives.
   const projectedUntil =
-    sample && !panel
+    retainScene === true && sample && !panel
       ? Math.min(
           clickHold.kind === "held"
             ? eventExpiresAt(clickHold.error, CLICK_ERROR_HOLD_S)
@@ -1030,7 +1073,7 @@ export function drawRender(
       target,
       frame: {
         config,
-        layout: { record: memory.record, segments },
+        layout: { record: memory.record, segments, feedScene },
         motion: memory.motion,
         diagnostics: diagnosticsRecord,
         copies,

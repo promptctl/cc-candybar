@@ -82,11 +82,15 @@ export class MenuIdle {
   // that appears now has only begun.
   // [LAW:one-source-of-truth] Derived from the period's tick, so the flash
   // the draw shows ends where the close lands however the wall has stepped.
-  since(sessionId: SessionId, { at, tick }: Readings): Instant | null {
+  period(sessionId: SessionId, { at, tick }: Readings) {
     const idle = this.sessions.get(sessionId);
     return idle?.shown === true
-      ? ((at - (tick - idle.since)) as Instant)
+      ? { start: idle.since, wall: (at - (tick - idle.since)) as Instant }
       : null;
+  }
+
+  since(sessionId: SessionId, readings: Readings): Instant | null {
+    return this.period(sessionId, readings)?.wall ?? null;
   }
 
   retire(sessionId: SessionId): void {

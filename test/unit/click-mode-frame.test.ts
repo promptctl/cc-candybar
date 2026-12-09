@@ -59,6 +59,14 @@ function clicks(mode: (typeof CLICK_MODES)[number]) {
 }
 
 describe("a frame in a click mode", () => {
+  test("a fitted row keeps the targets already resolved for each click mode", () => {
+    const plain = inClickMode(FRAME, "click").rows[0];
+    const alt = inClickMode(FRAME, "alt").rows[0];
+    expect(alt).not.toEqual(plain);
+    expect(inClickMode(FRAME, "click").rows[0]).toBe(plain);
+    expect(inClickMode(FRAME, "alt").rows[0]).toBe(alt);
+  });
+
   test("click: every region keeps its own click", () => {
     expect(clicks("click")).toEqual({
       both: ["plain"],

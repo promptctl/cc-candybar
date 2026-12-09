@@ -393,6 +393,28 @@ export class ViewParts {
   // instant answers.
   private readonly drawInputs = new Map<string, IObservableValue<Resolved>>();
   private readonly timedParts = new Map<() => void, ClockReads>();
+  private readonly fittedPaths = new Set<string>();
+  private readingPaths = this.fittedPaths;
+  private readonly fittedRules = new Map<ExpressionSlot, CompiledRule>();
+
+  // [LAW:one-source-of-truth] Only the draw projections requested by this
+  // view can change what a fitted scene shows between feed wakes.
+  fittedProjections(): (next: unknown) => boolean {
+    const held = Array.from(
+      this.fittedPaths,
+      (path) => [path, this.drawInputs.get(path)!.get()] as const,
+    );
+    const rules = Array.from(this.fittedRules, ([slot, rule]) => {
+      const read = () => this.slots[slot].worn(rule);
+      const settled = read();
+      return () => settled === read();
+    });
+    return (next) =>
+      rules.every((current) => current()) &&
+      held.every(([path, prior]) =>
+        compareStructural(prior, resolvePath(next, path)),
+      );
+  }
 
   draw(
     facts: DrawFacts,
@@ -401,6 +423,8 @@ export class ViewParts {
     timeline: Timeline,
   ): void {
     this.projected = projected;
+    this.fittedPaths.clear();
+    this.fittedRules.clear();
     runInAction(() => {
       Object.assign(this.facts, facts);
       for (const [path, input] of this.drawInputs)
@@ -422,6 +446,7 @@ export class ViewParts {
     if (slot !== undefined) return found(this.slotName(slot));
     if (drawProjectionAt(path) !== undefined) {
       requireDrawInput(path);
+      this.readingPaths.add(path);
       let input = this.drawInputs.get(path);
       if (!input) {
         input = observable.box(resolvePath(this.projected, path), {
@@ -456,6 +481,7 @@ export class ViewParts {
     slot: S,
     rule: CompiledRule,
   ): Settled<SlotValues[S]> {
+    this.fittedRules.set(slot, rule);
     return this.slots[slot].draw(rule);
   }
 
@@ -634,12 +660,31 @@ export class ViewParts {
     readsInstant: boolean,
     deriver: () => T,
   ): Derived<T> {
+    const paths = new Set<string>();
     const counted = (): T => {
       this.evaluated++;
-      return deriver();
+      const parent = this.readingPaths;
+      this.readingPaths = paths;
+      paths.clear();
+      try {
+        return deriver();
+      } finally {
+        this.readingPaths = parent;
+      }
     };
+    // A kept part can contribute to a new fit without being evaluated. Replay
+    // what its last evaluation read, including the reads of any kept children.
+    const withPaths = (part: Derived<T>): Derived<T> => ({
+      read: () => {
+        try {
+          return part.read();
+        } finally {
+          for (const path of paths) this.readingPaths.add(path);
+        }
+      },
+    });
     if (!readsInstant)
-      return this.store.derive(`part ${name}`, "computed", counted);
+      return withPaths(this.store.derive(`part ${name}`, "computed", counted));
     const version = observable.box(0);
     let generation = 0;
     const expire = () => version.set(++generation);
@@ -658,13 +703,13 @@ export class ViewParts {
       else this.timedParts.delete(expire);
       return answer;
     });
-    return {
+    return withPaths({
       read() {
         const { value, reads } = part.read();
         hearClockReads(reads);
         return unwrap(value);
       },
-    };
+    });
   }
 
   // [LAW:one-source-of-truth] The walk's visibility less edit chrome, which

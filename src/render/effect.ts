@@ -275,6 +275,34 @@ function selectionFrame(
   return { effect: name, loopTimes: loops.map(({ since }) => at - since) };
 }
 
+// A fitted scene has no placement transitions in flight. The session still
+// reports the phases shown at this instant when its delivery is accepted.
+export function sampledMotion(left: MotionLeft, wall: Instant): MotionLeft {
+  if (left.kind === "none" || !left.motion.inForce) return left;
+  const { motion } = left;
+  const { frame } = motion;
+  const at = animationAt({ wall, timeline: motion.anchor });
+  return {
+    kind: "ran",
+    motion: {
+      ...motion,
+      frame: {
+        ...frame,
+        ...selectionFrame(left.motion.inForce, at),
+        own: frame.own.map(({ placement }) => ({
+          placement,
+          ...selectionFrame(motion.placements.get(placement)!, at),
+        })),
+        made: 0,
+        reused: frame.made + frame.reused,
+        basis: frame.basis === "off" ? "off" : "compared",
+        fades: [],
+        leaves: [],
+      },
+    },
+  };
+}
+
 export interface OwnEffectFrame extends SelectionFrame {
   readonly placement: string;
 }

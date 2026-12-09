@@ -117,6 +117,7 @@ export interface FeedDeps {
     feeds: LaneFeeds,
     pointer: Pointer | null,
     prepare: PrepareDelivery,
+    inputs: symbol,
   ) => FeedDraw | null;
   // [LAW:no-ambient-temporal-coupling] Keeps a reference to the session's view from the
   // feed's open to its close, and wakes the feed whenever the session's own
@@ -139,6 +140,7 @@ type FeedSchedule =
 
 interface Feed {
   readonly sessionId: SessionId;
+  inputs: symbol;
   viewers: SessionViewers;
   schedule: FeedSchedule;
   // The tick the last frame was drawn at: what a wake is spaced from.
@@ -245,6 +247,8 @@ export class Feeds {
   wake(sessionId: SessionId, cause: WakeCause, tick: Tick): void {
     const feed = this.feeds.get(sessionId);
     if (feed === undefined) return;
+    // A coalesced wake still retires the layout fitted before this change.
+    feed.inputs = Symbol();
     feed.woke[cause]++;
     const { kind, next } = feed.schedule;
     // [LAW:no-ambient-temporal-coupling] A visible control that changed in
@@ -348,6 +352,7 @@ export class Feeds {
     const feed: Feed = {
       sessionId,
       viewers,
+      inputs: Symbol(),
       schedule: { kind: "frame", next: tick, change: null },
       last: -Infinity as Tick,
       frame: null,
@@ -427,6 +432,7 @@ export class Feeds {
       this.feedsOf(feed.sessionId, tick),
       this.pointerOf(feed.sessionId),
       prepare,
+      feed.inputs,
     );
     // [LAW:no-ambient-temporal-coupling] No view to draw: the feed waits until
     // the event that opens one wakes it. A frame not drawn spaces nothing.

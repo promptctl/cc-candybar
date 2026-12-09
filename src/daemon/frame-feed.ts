@@ -16,7 +16,7 @@ import { PROTOCOL_VERSION, type Refusal } from "./foundations/protocol";
 import {
   failedWith,
   renderFailed,
-  FEED_ANSWERS,
+  feedAnswers,
 } from "./foundations/render-answers";
 import type { FrameSource } from "../click/link-signer.js";
 import type { RendererName } from "./foundations/renderer-name.js";
@@ -123,6 +123,7 @@ interface HeldPointer extends PointerOwner {
 }
 
 interface Watched {
+  readonly encode: ReturnType<typeof feedAnswers>;
   readonly followers: Map<Subscriber, Follower>;
   // The last frame drawn: what a subscriber is handed as it joins.
   last: EncodedFeed | null;
@@ -193,6 +194,7 @@ function encodeFeed(
   frame: FeedFrame,
   publish: PublishFrame,
   source: FrameSource,
+  encode: Watched["encode"],
 ): EncodedFeed {
   if (frame.kind === "failed") return failedFeed(failedWith(frame.message));
   // [LAW:one-source-of-truth] Each lane's answer is its own value: the frame
@@ -214,7 +216,7 @@ function encodeFeed(
       if (answer === undefined) {
         answer = {
           json: JSON.stringify(
-            FEED_ANSWERS[LANES[lane].encoding](answerOf(shown, lane)),
+            encode[LANES[lane].encoding](answerOf(shown, lane)),
           ),
           displayedEvents: frame.displayedEvents,
         };
@@ -320,6 +322,7 @@ export class FrameFeeds<Req> {
     let watched = this.watched.get(sessionId);
     if (watched === undefined) {
       watched = {
+        encode: feedAnswers(),
         followers: new Map(),
         last: null,
         frameDemand: 0,
@@ -562,10 +565,12 @@ export class FrameFeeds<Req> {
       let encoded: EncodedFeed;
       let drawn = frame.kind === "drawn";
       try {
-        encoded = encodeFeed(frame, this.deps.publishFrame, {
-          renderer,
-          session,
-        });
+        encoded = encodeFeed(
+          frame,
+          this.deps.publishFrame,
+          { renderer, session },
+          watched.encode,
+        );
         // [LAW:no-silent-failure] The answers this frame is about to be offered
         // are built here, where a failure is this frame's, not a later
         // subscriber's or another session's.
