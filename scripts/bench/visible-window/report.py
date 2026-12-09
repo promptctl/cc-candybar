@@ -62,12 +62,20 @@ def summarize(directory):
     callbacks = [ms + offset for e in events if e["kind"] == "displayLink" for ms in e["ms"] if start <= ms + offset <= stop]
     raf = [interval for e in events if e["kind"] == "raf" for unix_ms, interval in e["samples"]
            if begin["unixMs"] <= unix_ms <= end["unixMs"]]
+    sampled = {e["offer"]: e["colours"] for e in events if e["kind"] == "offer" and e.get("colours")}
     cold = []
     for event in events:
         if event["kind"] != "action":
             continue
         when = event["receivedMs"]
-        matches = [ms for rev, ms in shown.items() if ms >= when and sent[rev]["view"] == event["expected"]]
+        if "colours" in event:
+            # A same-view change (theme, speed) presents no new view name;
+            # its first frame is the first shown frame whose colours differ
+            # from the colours at input time.
+            matches = [ms for rev, ms in shown.items() if ms >= when
+                       and sampled.get(sent[rev]["offer"]) not in (None, event["colours"])]
+        else:
+            matches = [ms for rev, ms in shown.items() if ms >= when and sent[rev]["view"] == event["expected"]]
         cold.append({"view": event["expected"], "inputToFirstPresentationMs": min(matches) - when if matches else None})
 
     # The renderer's own timings and actual pipe lengths are observed at the
@@ -99,7 +107,6 @@ def summarize(directory):
                       "cpuMsPerSecond": (p["cpuMs"] - before["cpuMs"]) / span_seconds, "endRssKiB": p["rssKiB"]})
     # An offer can be coalesced before send, and a sent revision can be
     # superseded before capture. Sample motion only on the visible ones.
-    sampled = {e["offer"]: e["colours"] for e in events if e["kind"] == "offer" and e.get("colours")}
     colours = {sampled[sent[rev]["offer"]] for rev, ms in shown.items()
                if start <= ms <= stop and sent[rev]["offer"] in sampled}
     moving = begin["fixture"]["effect"] != "none"
