@@ -4,15 +4,22 @@
     {
       "version": "pr-1080",
       "ref": "refs/pull/1080/merge",
-      "sha": "e8bf30e61d091876be6ebebebfe595f626ca7e5a",
-      "timestamp": "2026-12-09T22:59:28.083Z",
+      "sha": "d3016ec1e51a263b4c367e0e62471b655f4f9de2",
+      "timestamp": "2026-12-09T23:02:08.947Z",
       "commits": [
         {
-          "sha": "e8bf30e61d091876be6ebebebfe595f626ca7e5a",
+          "sha": "d3016ec1e51a263b4c367e0e62471b655f4f9de2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T22:58:08Z",
-          "message": "Merge 62862460dea7991a561134880da594466741c8ff into a2cfddaa1040b73488f2a20244f486f58e317bf1\n"
+          "timestamp": "2026-12-09T23:00:57Z",
+          "message": "Merge 766a33ccddc14737bbee6c4286cd5f09e68d398d into a2cfddaa1040b73488f2a20244f486f58e317bf1\n"
+        },
+        {
+          "sha": "766a33ccddc14737bbee6c4286cd5f09e68d398d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-09T16:00:32-07:00",
+          "message": "test: name the worktree-entry test for what it now asserts\n"
         },
         {
           "sha": "62862460dea7991a561134880da594466741c8ff",
