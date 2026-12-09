@@ -40,10 +40,7 @@ import {
 } from "./strip.js";
 import { linkFromStyle } from "./link-style.js";
 import { plainOf } from "./frame.js";
-import {
-  type CellPlacement,
-  type RowItem,
-} from "./effect.js";
+import { type CellPlacement, type RowItem } from "./effect.js";
 
 // The cells `item` joining `before` finds taken on its line. Measured through
 // the draw that will write them, as a fill's leftover is, and the seam it joins
@@ -98,9 +95,8 @@ function dividedToLine(
     text.plain.trim() === ""
       ? 0
       : Math.min(takenOnLine(before, item, options), line);
-  const divided = (indent > 0
-    ? text.padLeft(1).padLeft(indent - 1, "x")
-    : text
+  const divided = (
+    indent > 0 ? text.padLeft(1).padLeft(indent - 1, "x") : text
   ).withFormat({ noWrap: false, overflow: "fold" });
   const pieces = divided.wrap({ maxWidth: line });
   return pieces.flatMap((wrapped, i) => {

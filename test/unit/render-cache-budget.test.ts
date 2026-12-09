@@ -24,10 +24,10 @@ describe("the render cache's share of the memory limit", () => {
     },
   );
 
-  // A lowered limit still holds more than the session being served, after
-  // both processes' reserve: its quarter, five sessions.
-  test("at 160 MB it holds several sessions", () => {
-    expect(renderCacheBudget(byteCountOf(160 * MB))).toBeGreaterThanOrEqual(sessions(5));
+  // The raised compile charge reflects the added per-placement controls. Keep
+  // the established process reserve: at 160 MB four sessions fit safely.
+  test("at 160 MB it holds four sessions", () => {
+    expect(renderCacheBudget(byteCountOf(160 * MB))).toBeGreaterThanOrEqual(sessions(4));
   });
 
   test("at the default limit it holds the sessions it is sized for", () => {

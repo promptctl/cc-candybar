@@ -380,7 +380,12 @@ export function drawPlacedCells(
   options: BuildLineOptions,
   motion: RowMotion = STILL,
 ): DrawnRow {
-  return drawCells(items.map((item) => item.owner), options, motion, rowJoiner(items, options));
+  return drawCells(
+    items.map((item) => item.owner),
+    options,
+    motion,
+    rowJoiner(items, options),
+  );
 }
 
 // [LAW:one-source-of-truth] The cached strip and the draw-only strip share this

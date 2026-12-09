@@ -116,11 +116,12 @@ import type { RenderCacheStats } from "../renderer-interface/renderer-stats";
 // 0.2 MB; a user config's directory sources add to it.
 export const ENTRY_BYTES = 1 * 1024 * 1024;
 // A compile, counted as an evicted builder leaves it: its own heap and the
-// part of that builder's config it still reaches. The runtime moves it — V8's
-// version and the platform each by more than a tenth — so it is sized from
-// the runtime CI runs the test on, where it measured 10.2 MiB on 2026-11-24
-// over the bundled default. A user config merged over the default compiles to about the same.
-export const COMPILE_BYTES = 12 * 1024 * 1024;
+// part of that builder's config it still reaches. The bundled default now
+// includes per-placement variation, shade and independent endcap controls;
+// measured 17.6 MiB after drawing on 2026-12-08. The 22 MiB charge includes
+// headroom for V8 and platform variation. A user config merged over the
+// default compiles to about the same.
+export const COMPILE_BYTES = 22 * 1024 * 1024;
 // A session's view (SessionView): its store of the session's values over the
 // entry's, and the parts of every placement it has drawn, kept until it is
 // disposed (src/dsl/parts.ts). Measured 2026-10-23 over the bundled default:
