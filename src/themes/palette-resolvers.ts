@@ -18,6 +18,13 @@ import { adjustPalette, getThemePalette } from "@promptctl/rich-js";
 import type { ColorAdjustment, Palette } from "@promptctl/rich-js";
 import { memoPerPalette } from "./palette-memo.js";
 import {
+  SHADES,
+  VARIATIONS,
+  type ShadeName,
+  type VariationName,
+  type Wear,
+} from "./decor.js";
+import {
   FOLLOW_BAR,
   installedTheme,
   THEME_FLOOR,
@@ -64,6 +71,20 @@ export function paletteForThemeName(name: string): Palette {
 // would draw.
 export function placementPalette(theme: string, bar: Palette): Palette {
   return theme === FOLLOW_BAR ? bar : paletteForThemeName(theme);
+}
+
+// [LAW:one-source-of-truth] What a placement's `variation` and `shade`
+// settings wear: the named entries, or nothing of its own where a setting
+// follows the bar. The walk and the layout preview both read it, so a preview
+// block wears what the placement draws.
+export function placementWear(
+  variation: VariationName | typeof FOLLOW_BAR,
+  shade: ShadeName | typeof FOLLOW_BAR,
+): Wear {
+  return {
+    ...(variation !== FOLLOW_BAR && { variation: VARIATIONS[variation] }),
+    ...(shade !== FOLLOW_BAR && { shade: SHADES[shade] }),
+  };
 }
 
 /**

@@ -540,6 +540,14 @@ export const ENDCAPS_SHAPES = Object.freeze(
 );
 export type Endcaps = (typeof ENDCAPS_SHAPES)[number];
 
+// [LAW:one-source-of-truth] Placement controls share the global shape catalogue.
+export type Endcap = typeof FOLLOW_BAR | Endcaps;
+export const PLACEMENT_ENDCAPS = [FOLLOW_BAR, ...ENDCAPS_SHAPES] as const;
+export interface PlacementEndcaps {
+  readonly leftEndcap: Endcap;
+  readonly rightEndcap: Endcap;
+}
+
 // [LAW:types-are-the-program] The trust-boundary narrowing from a raw
 // SessionState string (or a config default) to the closed `Endcaps` union.
 export function isEndcaps(value: string): value is Endcaps {

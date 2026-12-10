@@ -71,6 +71,7 @@ import {
 import { closeCell, stateCell } from "../render/band-style.js";
 import { arrangedSegment } from "../config/edit-chrome.js";
 import { placementPalette } from "../themes/index.js";
+import { placementWear } from "../themes/palette-resolvers.js";
 import {
   decideRuleResult,
   drawnDepth,
@@ -340,6 +341,7 @@ export class ViewParts {
                   name,
                   address,
                   palette: placementPalette(settings.theme, palette),
+                  wear: placementWear(settings.variation, settings.shade),
                 },
               ];
         }),

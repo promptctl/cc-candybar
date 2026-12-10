@@ -1034,6 +1034,7 @@ describe("the preset control's list carries the layout beneath it", () => {
       name,
       address: [],
       palette: getThemePalette("nord")!,
+      wear: {},
     }));
     // Full labels: menu(4) directory(9) gitaculous(10), each +2 = 29.
     expect(labelBudget([row], 29)).toBe(10);

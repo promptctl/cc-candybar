@@ -45,19 +45,30 @@ import {
 import type { PlacementIdentity } from "../config/placement-identity.js";
 import { isEditNamespaced } from "../config/reserved-names.js";
 import { placementRow, type PlacementRow } from "../config/setting-table.js";
-import { placementPalette } from "../themes/palette-resolvers.js";
+import {
+  placementPalette,
+  placementWear,
+} from "../themes/palette-resolvers.js";
 import { groundOf } from "../template-engine/colors.js";
-import { FOLLOW_BAR, type PlacementEffect } from "../themes/policy.js";
+import {
+  FOLLOW_BAR,
+  type PlacementEffect,
+  type PlacementEndcaps,
+} from "../themes/policy.js";
+
 import { disclosureGate } from "../config/disclosure.js";
 import { splitCellsIntoLines } from "../render/split-lines.js";
 import type { Drop } from "../render/active-segment.js";
 import type { RowName } from "../render/effect.js";
 import {
   placedBy,
+  wornRegion,
   type Address,
   type AddressStep,
   type Disclosure,
   type Region,
+  type ShadeName,
+  type VariationName,
 } from "../themes/decor.js";
 import {
   fragmentsToCells,
@@ -240,11 +251,15 @@ export interface NodeCompileCtx {
 // What a placement's templates read as `.settings`: a frozen, null-prototype
 // record, so no inherited name resolves as a setting. The implied settings are
 // always there (settingsOf), each a member of the domain it resolves against:
-// `theme` a theme's name or `bar`, `effect` an effect's name or `bar`.
-export type PlacementSettings = Readonly<Record<string, SettingValue>> & {
-  readonly theme: string;
-  readonly effect: PlacementEffect;
-};
+// `theme` a theme's name or `bar`, `effect` an effect's name or `bar`, and
+// `variation` and `shade` one of the bar's own names or `bar`.
+export type PlacementSettings = Readonly<Record<string, SettingValue>> &
+  PlacementEndcaps & {
+    readonly theme: string;
+    readonly effect: PlacementEffect;
+    readonly variation: VariationName | typeof FOLLOW_BAR;
+    readonly shade: ShadeName | typeof FOLLOW_BAR;
+  };
 
 // [LAW:types-are-the-program] A node's own `when` as the driver evaluated it,
 // a failure carrying the one way to say so: only a gate that failed can be
@@ -569,6 +584,10 @@ export interface NodeType<K extends NodeKind> {
     node: Extract<CompiledNode, { kind: K }>,
     ctx: NodeRenderCtx,
   ): RenderedLines;
+  // The region the node draws in, given the one it was placed in: a
+  // placement's own decor over its place's (`wornRegion`), a container's
+  // place as it stands.
+  region(node: Extract<CompiledNode, { kind: K }>, placed: Region): Region;
 }
 
 // [LAW:one-source-of-truth] THE address step of a container's `index`th child,
@@ -692,6 +711,7 @@ function placeChildren(
 }
 
 const containerType: NodeType<"container"> = {
+  region: (_node, placed) => placed,
   compile(node, cctx) {
     const steps = placeChildren(node, cctx.at);
     return {
@@ -754,6 +774,13 @@ const OPEN_LEAD: Record<
 };
 
 const segmentType: NodeType<"segment"> = {
+  // [LAW:dataflow-not-control-flow] Read per render, as `theme` is: a
+  // configure pick lands on the next frame.
+  region: (node, placed) =>
+    wornRegion(
+      placed,
+      placementWear(node.settings.variation, node.settings.shade),
+    ),
   compile(node, cctx) {
     return {
       kind: "segment",
@@ -865,6 +892,8 @@ function drawSegment(
     const placement = {
       id: node.placement.id,
       effect: node.settings.effect,
+      leftEndcap: node.settings.leftEndcap,
+      rightEndcap: node.settings.rightEndcap,
       ground: groundOf(palette),
     };
     const layoutOf = (baseStyle: Style) =>
@@ -1196,6 +1225,8 @@ function brokenSegment(
             id: node.placement.id,
             effect: FOLLOW_BAR,
             ground: groundOf(ctx.palette),
+            leftEndcap: FOLLOW_BAR,
+            rightEndcap: FOLLOW_BAR,
           },
           lead: errorAffix(node.lead, node, scope, ctx),
           trail: errorAffix(node.trail, node, scope, ctx),

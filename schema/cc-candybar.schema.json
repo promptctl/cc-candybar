@@ -3098,7 +3098,11 @@
             "not": {
               "enum": [
                 "theme",
-                "effect"
+                "effect",
+                "variation",
+                "shade",
+                "leftEndcap",
+                "rightEndcap"
               ]
             }
           },
@@ -3746,7 +3750,11 @@
             "not": {
               "enum": [
                 "theme",
-                "effect"
+                "effect",
+                "variation",
+                "shade",
+                "leftEndcap",
+                "rightEndcap"
               ]
             }
           },

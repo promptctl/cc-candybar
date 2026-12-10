@@ -858,7 +858,7 @@ The segment's `when`, `bg:` and `fg:` read the same `.settings` as its
 template. No variable may be named `settings` or `settings.<x>` — inside a
 segment that name is the placement's.
 
-Every placement also has two settings its segment never declares. `theme` is
+Every placement also has six settings its segment never declares. `theme` is
 the palette that placement renders in. It is `"bar"` (the bar's own theme,
 style included) or an installed theme name, which pins that placement to that
 theme whatever the bar's theme and style are. A segment's `palette:` is the
@@ -873,8 +873,20 @@ placement's effect menu, `bar` marks inheritance and the checked loops, each
 numbered by the order it paints in, show what the cell currently wears.
 Toggling one of those loops gives the placement its own selection. The
 loops it keeps continue from the same point in their animation. Select
-`bar` again to rejoin the global animation at its current phase. A template
-can read these settings as `.settings.theme` and `.settings.effect`.
+`bar` again to rejoin the global animation at its current phase. `variation`
+and `shade` default to `"bar"` and follow `globals.variation` and
+`globals.shade`. Set either to one of the bar's own names (`variation: "duo"`,
+`shade: "muted"`) and that placement's cells are coloured exactly as they
+would be if the whole bar used that value, while every other cell keeps the
+bar's. A template can read these settings as `.settings.theme`,
+`.settings.effect`, `.settings.variation` and `.settings.shade`.
+
+In the wrench panel, **left endcap** and **right endcap** choose the two ends
+of this placement. In config, write `settings.leftEndcap` and
+`settings.rightEndcap`. Each defaults to `"bar"` and follows the global
+endcaps. Matching shapes draw their usual join (including prism's repeats).
+Different shapes draw the first placement's tail followed by the next
+placement's lead. At a line break each placement keeps its own end.
 
 ```json5 check:pass
 {
@@ -883,13 +895,18 @@ can read these settings as `.settings.theme` and `.settings.effect`.
   },
   root: { h: [
     "modelTag",
-    { seg: "modelTag", id: "barTag", settings: { theme: "bar", effect: "wheel+pulse" } },
+    {
+      seg: "modelTag",
+      id: "barTag",
+      settings: { theme: "bar", effect: "wheel+pulse", rightEndcap: "flame" },
+    },
+    { seg: "modelTag", id: "duoTag", settings: { variation: "duo", shade: "muted" } },
   ] },
 }
 ```
 
 A setting is also changeable from the bar. In edit mode every placement
-carries a `🔧` after its name (every placement has `theme` and `effect`); clicking it
+carries a `🔧` after its name (every placement has `theme`, `effect`, `variation` and `shade`); clicking it
 configures that one placement: the `+`/`-` chrome goes away and one control
 per setting hangs below the cell, one row each (a toggle for `"bool"`, a `◀ label ▶` control over a list for a word
 list, a `◀ ▶` stepper for `{ min, max }`, a list of loop toggles for `effect`, and for `theme` the theme picker,
@@ -1825,7 +1842,7 @@ placement "modelTag" of segment "modelTag" sets "length" to "tiny", but it must 
 ```
 
 ```error
-Template reads ".settings.icon", but segment "modelTag" has no setting "icon" (it has: theme, effect)
+Template reads ".settings.icon", but segment "modelTag" has no setting "icon" (it has: theme, effect, variation, shade, leftEndcap, rightEndcap)
 ```
 
 ### A segment declaring `theme`

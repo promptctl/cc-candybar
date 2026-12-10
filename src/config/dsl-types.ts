@@ -36,6 +36,9 @@ import {
   parseSessionBoolean,
   parseSessionInt,
   EFFECT_DOMAIN,
+  SHADE_NAMES,
+  VARIATION_NAMES,
+  PLACEMENT_ENDCAPS,
   type StyleSet,
 } from "../themes/policy.js";
 
@@ -948,12 +951,31 @@ export const IMPLIED_MEMBER_DOMAINS = {
 // The settings every placement has without its segment declaring them.
 export const THEME_SETTING = "theme";
 export const EFFECT_SETTING = "effect";
-export const IMPLIED_SETTINGS = [THEME_SETTING, EFFECT_SETTING] as const;
+export const VARIATION_SETTING = "variation";
+export const SHADE_SETTING = "shade";
+export const IMPLIED_SETTINGS = [
+  THEME_SETTING,
+  EFFECT_SETTING,
+  VARIATION_SETTING,
+  SHADE_SETTING,
+  "leftEndcap",
+  "rightEndcap",
+] as const;
+
+// [LAW:one-type-per-behavior] Every look a placement wears beside the bar's
+// is the bar's own vocabulary plus `bar`, which follows it — the theme's and
+// effect's domains, and these.
+export const PLACEMENT_VARIATIONS: readonly string[] = [
+  FOLLOW_BAR,
+  ...VARIATION_NAMES,
+];
+export const PLACEMENT_SHADES: readonly string[] = [FOLLOW_BAR, ...SHADE_NAMES];
 export type ImpliedSetting = (typeof IMPLIED_SETTINGS)[number];
 
 // [LAW:single-enforcer] THE settings a segment's placements have: what its
 // definition declares, plus the IMPLIED_SETTINGS every placement has — `theme`
-// (brandon-settings-menu-6c5) and `effect` (brandon-effects-2gka.bm1) — so the
+// (brandon-settings-menu-6c5), `effect` (brandon-effects-2gka.bm1), and the
+// `variation` and `shade` its cells are decorated by — so the
 // loader's placement check, configure mode's controls, the render's
 // resolution, and save all read one set. The definition's `palette:` is the
 // theme's default for every copy; every copy follows the bar's effect unless
@@ -987,6 +1009,26 @@ export function settingsOf(
     [EFFECT_SETTING]: {
       label: EFFECT_SETTING,
       domain: "effects",
+      default: FOLLOW_BAR,
+    },
+    [VARIATION_SETTING]: {
+      label: VARIATION_SETTING,
+      domain: PLACEMENT_VARIATIONS,
+      default: FOLLOW_BAR,
+    },
+    [SHADE_SETTING]: {
+      label: SHADE_SETTING,
+      domain: PLACEMENT_SHADES,
+      default: FOLLOW_BAR,
+    },
+    leftEndcap: {
+      label: "left endcap",
+      domain: PLACEMENT_ENDCAPS,
+      default: FOLLOW_BAR,
+    },
+    rightEndcap: {
+      label: "right endcap",
+      domain: PLACEMENT_ENDCAPS,
       default: FOLLOW_BAR,
     },
   };

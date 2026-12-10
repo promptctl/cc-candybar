@@ -32,6 +32,7 @@ import {
   effectLoops,
   type EffectName,
   type PlacementEffect,
+  type PlacementEndcaps,
 } from "../themes/policy.js";
 import type { AnimationTime, Instant } from "../utils/instant.js";
 import { CLOSING_FLASH, flashBegins } from "../config/menu-timeout.js";
@@ -48,7 +49,7 @@ import type {
 // (`LaidCell.placement`). Its id keys the clock of the placement's own effect
 // and of its fade; its effect is the bar's (`FOLLOW_BAR`) or its own — `none`
 // included, a still cell on a moving bar; its ground is what it fades in from.
-export interface CellPlacement {
+export interface CellPlacement extends PlacementEndcaps {
   readonly id: string;
   readonly effect: PlacementEffect;
   // [LAW:one-source-of-truth] The placement's palette's `background`
