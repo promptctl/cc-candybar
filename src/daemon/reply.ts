@@ -1,5 +1,4 @@
 import { parsePaneHello, type PaneHello } from "./pane-subscription.js";
-import { paneHint } from "../tmux-hint.js";
 import type { PaneEnrollment } from "./foundations/protocol.js";
 // A daemon's answer to a request: the checkpoint, then a reply per kind.
 
@@ -23,7 +22,6 @@ import {
   PROTOCOL_VERSION,
   SESSION_RENDER_KIND,
   ENVIRONMENT_NEEDED,
-  UNKNOWN_REQUEST_KIND,
   URL_FRAME_VERSIONS,
   ACTS_ON_DAEMON,
   ACTS_ON_DESKTOP,
@@ -135,7 +133,6 @@ export type HandledRequest =
   | { kind: "pane-enroll"; hello: PaneHello }
   | {
       kind: "subscribe";
-      drawing: boolean;
       sessionId: SessionId;
       lane: Lane;
       // Set when the subscriber is a follower that owns the session's pointer.
@@ -371,7 +368,6 @@ const REPLY_EVENTS: Readonly<
   recording: "request",
   render: "render",
   [SESSION_RENDER_KIND]: "render",
-  "pane-session": "request",
   pointer: "request",
   shutdown: "request",
   stats: "request",
@@ -431,42 +427,22 @@ function subscription(req: SubscribeRequest): HandledRequest {
   const sessionId = parseSessionId(req.sessionId);
   if (!sessionId.ok)
     return refuse("BAD_REQUEST", `subscribe's sessionId ${sessionId.problem}`);
-  // A subscribe that names no lane speaks the contract from before lanes:
-  // VERSION_MISMATCH, which every older client reads as "this
-  // client is out of date" and stops on, rather than BAD_REQUEST, which it
-  // reads as a daemon too old to take subscribe and retries forever.
-  if (req.lane === undefined)
-    return refuse(
-      "VERSION_MISMATCH",
-      `this client's subscribe names no lane (${LANE_NAMES.join(", ")}): it predates lanes — update it`,
-    );
+  // [LAW:no-silent-failure] A subscribe is refused only for what it got
+  // wrong: a missing lane is a malformed request like an unknown one, so
+  // both take the lane parser's refusal. VERSION_MISMATCH answers only a
+  // version difference.
   const lane = parseLane(req.lane);
   if (lane === null)
     return refuse(
       "BAD_REQUEST",
       `subscribe needs a lane, one of ${LANE_NAMES.join(", ")}: got ${JSON.stringify(req.lane)}`,
     );
-  if (req.kind === "measure-window") {
-    if (lane !== "window" || req.owner !== undefined)
-      return refuse(
-        "BAD_REQUEST",
-        "A window measurement cannot own a pointer or another lane",
-      );
-    return {
-      kind: "subscribe",
-      sessionId: sessionId.id,
-      lane,
-      owner: null,
-      drawing: false,
-    };
-  }
   if (req.owner === undefined)
     return {
       kind: "subscribe",
       sessionId: sessionId.id,
       lane,
       owner: null,
-      drawing: true,
     };
   if (!ownsPointer(lane))
     return refuse(
@@ -481,7 +457,6 @@ function subscription(req: SubscribeRequest): HandledRequest {
     sessionId: sessionId.id,
     lane,
     owner: owner.value,
-    drawing: true,
   };
 }
 
@@ -536,14 +511,13 @@ export async function handleRequest(
       ? { kind: "pane-enroll", hello }
       : refuse("BAD_REQUEST", "invalid pane enrollment identity");
   }
-  if (req.kind === "subscribe" || req.kind === "measure-window")
-    return subscription(req);
+  if (req.kind === "subscribe") return subscription(req);
   // [LAW:parse-dont-validate] The kind is untrusted JSON: one no request
   // carries — a name no kind has, or no name at all, which `Object.hasOwn`
   // would coerce into one — is refused here, so replyTo is total over the
   // kinds it is typed for.
   if (typeof req.kind !== "string" || !Object.hasOwn(REPLY_EVENTS, req.kind))
-    return refuse("BAD_REQUEST", UNKNOWN_REQUEST_KIND);
+    return refuse("BAD_REQUEST", "unknown kind");
   return replied(await replyTo(parts, req, timedOut, accepted, clientLeft));
 }
 
@@ -587,21 +561,6 @@ export async function replyTo(
         daemonV: PROTOCOL_VERSION,
       });
     }
-  }
-
-  if (req.kind === "pane-session") {
-    // [LAW:parse-dont-validate] Trust boundary: both are untrusted JSON.
-    const { socket, pane } = req as { socket: unknown; pane: unknown };
-    if (typeof socket !== "string" || typeof pane !== "string")
-      return stay({
-        ok: false,
-        error: "pane-session needs a string socket and pane",
-        code: "BAD_REQUEST",
-        daemonV: PROTOCOL_VERSION,
-      });
-    const paneSession = parts.paneSession(socket, pane);
-    frameFeeds.notePaneLookup(paneSession);
-    return stay({ ok: true, paneSession });
   }
 
   if (req.kind === "pointer") {
@@ -747,7 +706,7 @@ export async function replyTo(
     };
     let checked: ReturnType<typeof checkRenderRequest>;
     try {
-      checked = checkRenderRequest(req, stats, parts.log, parts.home, {
+      checked = checkRenderRequest(req, stats, parts.log, {
         reportedFor: (session, key) =>
           parts.sessionBook.reportedFor(session, key),
         accountHome: parts.accountHome,
@@ -779,8 +738,11 @@ export async function replyTo(
       try {
         if (!checked.ok) return renderRecord(refusedRender(checked.problems));
         const renderer =
-          parts.rendererFor?.(checked.req, checked.environment, order) ??
-          parts.renderer;
+          parts.rendererFor?.(
+            checked.req,
+            checked.registration.execution,
+            order,
+          ) ?? parts.renderer;
         // [LAW:parse-dont-validate] What the host reads of the hook's
         // sections, its sightings' marks, read once where it takes the
         // request. The renderer reads its own where it takes it.
@@ -830,15 +792,7 @@ export async function replyTo(
             ]),
           );
         if (frameFeeds.latest(checked.req.hookData.session_id) === checked.req)
-          parts.sessionBook.heard(
-            checked.req,
-            checked.registration ?? checked.environment,
-          );
-        const tmux = paneHint(checked.req.hints.tmux);
-        if (tmux != null)
-          clock.detach(`tmux status observe ${tmux.socket}`, () =>
-            parts.retiredTmuxStatus.observe(tmux.socket),
-          );
+          parts.sessionBook.heard(checked.req, checked.registration);
         const { waitEndsAt, clientEndsAt } = renderDeadlines(
           checked.req.deadline,
           accepted.at,
@@ -867,6 +821,7 @@ export async function replyTo(
               (clientEndsAt !== null && clock.monotonic() >= clientEndsAt),
           },
           facts,
+          parts.selectedAfterContext,
         );
         noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
         const rendered = renderRecord(answered);
@@ -1287,7 +1242,9 @@ function routeClick(
   // after its session moved: only that renderer holds what the link
   // captured. Whether what its click writes lands is the session's hold,
   // decided where the write is taken (src/daemon/session-stores.ts).
-  const target = parts.rendererForClick(source.renderer);
+  const target = parts.rendererForClick(source.renderer, source.session);
+  if (typeof target === "string")
+    return refusedClick(target, { link: read.link, verb: read.click.verb });
   return target === undefined
     ? {
         kind: "refused",

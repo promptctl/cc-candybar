@@ -24,7 +24,6 @@ import {
 import { findKeyLine } from "./diagnostics.js";
 import { SEGMENT_GROUPS } from "../segment-groups.js";
 import { isReservedName } from "../reserved-names.js";
-import { renamedHint } from "./renamed-segments.js";
 import {
   describeType,
   describeValue,
@@ -85,14 +84,7 @@ export function validateSegments(
       });
       continue;
     }
-    // [LAW:carrying-cost] This retired Doctor option can remain in existing
-    // layouts without changing their declaration.
-    const decl =
-      isPlainObject(authored) && Object.hasOwn(authored, "missingData")
-        ? Object.fromEntries(
-            Object.entries(authored).filter(([key]) => key !== "missingData"),
-          )
-        : authored;
+    const decl = authored;
     // [LAW:dataflow-not-control-flow] The one branch is the domain's own
     // discriminator — is this name a delta over a base declaration? — and
     // it selects DATA (which record), not which operations run.
@@ -165,7 +157,7 @@ function ownTemplateSpec(): FieldSpec<string> {
         ? (reject<string>(
             ctx,
             `${path}.${field}`,
-            `${path} declares no template — only a segment the bundled default declares may omit it (inheriting the bundled template); a segment of your own needs its own${renamedHint(path.slice("segments.".length))}`,
+            `${path} declares no template — only a segment the bundled default declares may omit it (inheriting the bundled template); a segment of your own needs its own`,
           ) ?? undefined)
         : joinTemplateBody(ctx, path, field, raw),
   };

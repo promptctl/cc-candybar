@@ -55,6 +55,7 @@ const capabilities = {
   Temporal: { Now: forbidden },
   crypto: { randomUUID: forbidden, getRandomValues: forbidden },
   process: forbidden,
+  Buffer: forbidden,
   navigator: forbidden,
   Intl: {
     // Even a named locale and zone consult engine-specific ICU/tzdata.

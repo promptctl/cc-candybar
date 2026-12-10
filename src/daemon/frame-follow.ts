@@ -11,6 +11,7 @@ import {
   type StreamEnd,
 } from "./client-frames";
 import {
+  isProtocolVersion,
   PROTOCOL_VERSION,
   type OwnerFacts,
   type Response,
@@ -78,20 +79,22 @@ export function afterStreamEnd(
           kind: "reconnect",
           reason: `the daemon was too busy to open the stream (${end.resp.error})`,
         };
-      if (end.resp.code === "BAD_REQUEST")
-        return {
-          kind: "reconnect",
-          reason: `the daemon does not take subscribe (${end.resp.error})`,
-        };
-      if (
-        end.resp.code === "VERSION_MISMATCH" &&
-        end.resp.daemonV !== undefined &&
-        end.resp.daemonV < PROTOCOL_VERSION
-      )
-        return {
-          kind: "reconnect",
-          reason: `the daemon is older than this client (${end.resp.error})`,
-        };
+      // [LAW:no-silent-failure] Every daemon says its version on a mismatch;
+      // one that does not is a malformed reply, as the one-shot clients read
+      // it (interpretResponse, client-transport.ts).
+      if (end.resp.code === "VERSION_MISMATCH") {
+        const { daemonV } = end.resp;
+        if (!isProtocolVersion(daemonV))
+          return {
+            kind: "exit",
+            reason: `malformed daemon response: version mismatch without the daemon's version: ${end.resp.error}`,
+          };
+        if (daemonV < PROTOCOL_VERSION)
+          return {
+            kind: "reconnect",
+            reason: `the daemon is older than this client (${end.resp.error})`,
+          };
+      }
       return {
         kind: "exit",
         reason: `the daemon refused the stream: ${end.resp.code}: ${end.resp.error}`,
@@ -104,18 +107,14 @@ export function afterStreamEnd(
 // when the next is opened; and the end of the follower, for a daemon this
 // client is too old for. `beforeReconnect` runs before each reopening — the
 // statusline client hands the daemon its session's data again there.
-export type FrameFollow = {
+export interface FrameFollow {
   readonly frame: (resp: Response) => void;
   readonly off: (resp: Refusal) => void;
   readonly fault: (reason: string, retryMs: number) => void;
   readonly exit: (reason: string) => void;
   readonly beforeReconnect?: () => Promise<void>;
-} &
-  // A drawing follower restates its current pointer at each opening. A
-  // measuring window never owns that pointer, including across reconnects.
-  (| { readonly owner?: () => OwnerFacts; readonly measureWindow?: false }
-    | { readonly owner?: never; readonly measureWindow: true }
-  );
+  readonly owner?: () => OwnerFacts;
+}
 
 export interface FrameFollower {
   close(): void;
@@ -177,7 +176,7 @@ export function followFrames(
           }
         }
       },
-      follow.measureWindow ? "measure-window" : follow.owner?.(),
+      follow.owner?.(),
     );
   };
 

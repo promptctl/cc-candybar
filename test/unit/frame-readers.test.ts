@@ -6,6 +6,7 @@ import { linksOf } from "../../src/click/read";
 import {
   composeBar,
   parseFrame,
+  retainedTerminalBar,
   standIn,
   textOf,
   type Frame,
@@ -101,6 +102,23 @@ test("textOf is a frame's text, a line per row", () => {
 
 test("composeBar ends the frame's last line", () => {
   expect(composeBar({ depth: "none", rows: [row({ text: "a" })] })).toBe("a\n");
+});
+
+test("subsequent terminal answers match a fresh encode across row, depth and signed-link changes", () => {
+  const compose = retainedTerminalBar();
+  const cells = (link: string): Row<string> => ({
+    kind: "bar",
+    runs: [
+      { text: "界 ", fg: "#dd5588", link },
+      { text: "שלום", bg: "#552211", attrs: ["bold"] },
+    ],
+  });
+  for (const depth of ["truecolor", "ansi", "none", "256", "truecolor"] as const) {
+    for (const rows of [[cells(A), cells(B)], [cells(A), cells(B)], [cells(B)], []]) {
+      const frame = { depth, rows };
+      expect(compose(frame)).toBe(composeBar(frame));
+    }
+  }
 });
 
 test("parseFrame restores what JSON wrote as null, and keeps a moment", () => {

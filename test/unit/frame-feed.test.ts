@@ -255,13 +255,6 @@ describe("a session's requests", () => {
     expect(feeds.latest(T)).toBeNull();
   });
 
-  test("the stats count both answered and unresolved pane lookups", () => {
-    const { feeds } = rig();
-    feeds.notePaneLookup(S);
-    feeds.notePaneLookup(null);
-    expect(feeds.getStats()).toMatchObject({ lookups: 2, found: 1 });
-  });
-
   test("a watched session's request outlives the eviction of the least recently noted", () => {
     const { feeds } = rig();
     feeds.note(S, { pane: "%0" }, 0);
@@ -885,6 +878,21 @@ describe("feed delivery", () => {
     expect(logged).toContainEqual(
       expect.stringContaining("send failed: Error: broken subscriber"),
     );
+  });
+
+  test("engine loss replaces cached frames for its subscribers and reconnects until fresh data arrives", () => {
+    const { feeds, took } = rig();
+    const a = subscriber("pane"), b = subscriber("pane"), reconnect = subscriber("pane");
+    feeds.subscribe(S, a.sub);
+    feeds.subscribe(T, b.sub);
+    took([frame(S, "old", null), frame(T, "healthy", null)]);
+    feeds.unavailable((session) => session === S, "renderer unavailable");
+    expect(JSON.parse(a.sent.at(-1)!)).toMatchObject({ok:false, error:"renderer unavailable"});
+    feeds.subscribe(S, reconnect.sub);
+    expect(reconnect.sent).toEqual([a.sent.at(-1)]);
+    expect(b.sent).toEqual([ansiAnswer("healthy")]);
+    took([frame(S, "fresh", null)]);
+    expect(reconnect.sent.at(-1)).toEqual(ansiAnswer("fresh"));
   });
 
   test("encoding failure sends refusal bytes and declines the draw while the next session still presents", () => {

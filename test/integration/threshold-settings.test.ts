@@ -217,10 +217,10 @@ describe("the loader holds the file to the same order", () => {
     expect(message.match(/is below "low"/g)).toHaveLength(1);
   });
 
-  test("a template still reading a retired threshold names the setting that replaced it", () => {
+  test("a template reading an undeclared threshold name names no variable", () => {
     const src = `{ segments: { mine: { template: '{{ .burn.eta.warnMinutes }}' } } }`;
     expect(() => load(src)).toThrow(
-      /unknown variable "\.burn\.eta\.warnMinutes" — "\.burn\.eta\.warnMinutes" is no longer a variable: it became the "warnWithin" setting of each "burnrate" placement .*; a "burnrate" template reads it as "\.settings\.warnWithin"/,
+      /Template references unknown variable "\.burn\.eta\.warnMinutes"/,
     );
   });
 
@@ -295,10 +295,8 @@ describe("the loader holds the file to the same order", () => {
     expect(() => load(src)).toThrow(/a whole step ≥ 1/);
   });
 
-  test("a retired threshold variable fails to load, naming the setting that replaced it", () => {
+  test("a threshold variable name is an ordinary variable now", () => {
     const src = `{ variables: { 'block.budget.warningThreshold': { kind: 'literal', value: 70 } } }`;
-    expect(() => load(src)).toThrow(
-      /variables\.block\.budget\.warningThreshold is no longer read: it became the "errorAt" setting of each "block" placement/,
-    );
+    expect(() => load(src)).not.toThrow();
   });
 });

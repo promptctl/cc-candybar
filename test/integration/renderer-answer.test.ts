@@ -41,6 +41,7 @@ import { mainRenderer } from "../../src/renderer/main";
 import { takenRequestOf } from "../../src/renderer/world-states";
 import {
   drawRender,
+  windowFrame,
   renderFrame,
   setUpRender,
   type Delivery,
@@ -57,6 +58,8 @@ import {
   type Lane,
 } from "../../src/config/lanes";
 import { nodeClientHint } from "../../src/client-hint";
+import { holdClickError, CLICK_ERROR_HOLD_S } from "../../src/daemon/foundations/click-error";
+import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/door";
 import { CLICK_MODE_KEY } from "../../src/config/click-mode";
 import { NO_VERBS, rendererParts } from "../helpers/renderer-parts";
 import {
@@ -128,6 +131,8 @@ import {
 import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
 import { mainChain } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
+import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
+import { nothingHeard } from "../helpers/session-environment";
 
 const LIVE_REQUEST: Drawing = { by: "request", client: "statusline" };
 
@@ -185,7 +190,7 @@ function renderer(
       verbs,
     }),
     feeds: new Feeds({
-      draw: (session, fps, readings, following, lanes, pointer, prepare) =>
+      draw: (session, fps, readings, following, lanes, pointer, prepare, inputs) =>
         renderFrame(
           parts,
           session,
@@ -195,6 +200,7 @@ function renderer(
           lanes,
           pointer,
           prepare,
+          inputs,
         ),
       pin: (session) => rig.cache.pin(session),
       log: (level, message) => logged.push(`${level} ${message}`),
@@ -285,13 +291,13 @@ function checked(
       args: ["cc-candybar", "--config", configFile, "--bogus"],
       cwd: project,
       encoding: "frame",
-      env: clientEnv,
+      ...keyedEnvironment(clientEnv),
       ...(pane === undefined ? {} : { envKey: environmentKey(clientEnv) }),
       ...terminal,
     },
     { firstSightOfUnknownHookField: () => false },
     () => {},
-    dir,
+    nothingHeard(dir),
   );
   if (!result.ok) throw new Error(result.problems.join("; "));
   return result.req;
@@ -1240,6 +1246,165 @@ describe("a statusline request for a bar a lane draws", () => {
     at: (READ.at + elapsed) as Instant,
     tick: (READ.tick + elapsed) as Tick,
   });
+  const feedDraw = (t: ReturnType<typeof renderer>) =>
+    (seconds: number, inputs: symbol, feeds = UNFOLLOWED_FEEDS, wall = seconds) => {
+      const deliveries: Delivery[] = [];
+      const result = renderFrame(t.parts, SESSION, MOVING_FPS, { ...at(seconds), at: at(wall).at },
+        new Set(["pane"]), feeds, null, (candidate) => {
+          deliveries.push(candidate);
+          return t.parts.mint();
+        }, inputs);
+      expect(result?.failure).toBeNull();
+      if (result?.frame.kind !== "drawn") throw Error("Expected a terminal frame");
+      const delivery = deliveries[0]!;
+      return { frame: result.frame.bar, fit: delivery.candidate.frame.layout.record,
+        accept: () => t.rig.cache.acceptFrame(delivery.order, delivery.candidate) };
+    };
+  test("terminal motion samples only a delivered fit and refreshes at a clock or input change", async () => {
+    const t = renderer();
+    const context = checked("%1");
+    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
+      globals: { renderer: "tmux", effect: "wheel", transitions: false },
+      actions: { choose: { set: "choice", to: "a" } },
+      segments: { a: { template: '{{ action "choose" "é 界" }} {{ elapsedSeconds 0 }}' } },
+      root: { h: ["a"] },
+    }));
+    answered(await request(t, READ, context));
+    const epoch = Symbol();
+    const draw = feedDraw(t);
+    const first = draw(0, epoch);
+    const pending = draw(0.1, epoch);
+    expect(pending.fit).not.toBe(first.fit);
+    first.accept();
+    const moving = draw(0.25, epoch);
+    expect(moving.fit).toBe(first.fit);
+    expect(moving.frame).toEqual(draw(0.25, Symbol()).frame);
+    expect(linksOf(moving.frame).length).toBeGreaterThan(0);
+    moving.accept();
+    expect(pending.accept()).toBeNull();
+    expect(draw(0.5, epoch).fit).toBe(first.fit);
+    expect(draw(0.5, Symbol()).fit).not.toBe(first.fit);
+    const expired = draw(1, epoch);
+    expect(expired.fit).not.toBe(first.fit);
+    expect(textOf(expired.frame)).not.toBe(textOf(first.frame));
+  });
+
+  test("a feed sees the effect its pending rule last settled on in a request", async () => {
+    const t = renderer();
+    const context = checked("%1");
+    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
+      globals: { renderer: "tmux", transitions: false,
+        effect: '{{ if eq .drawing.by "request" }}wheel{{ else }}{{ .waitvar }}{{ end }}' },
+      variables: { waitvar: { kind: "shell", command: "echo none", cache: { never: true } } },
+      segments: { label: { template: "effect={{ .effect.effective }}" } },
+      root: { h: ["label"] },
+    }));
+    await configure(t, context);
+    const epoch = Symbol();
+    const draw = feedDraw(t);
+    const first = draw(0, epoch);
+    expect(textOf(first.frame)).toContain("effect=none");
+    first.accept();
+    const reply = await t.r.answer({
+      kind: "event", handed: [], released: [], ...READ,
+      event: { kind: "request", id: REQUEST, context },
+    });
+    expect(textOf(presentOf(answered(reply).effects).frame)).toContain("effect=wheel");
+    const next = draw(0.2, epoch);
+    expect(textOf(next.frame)).toContain("effect=wheel");
+    expect(next.frame).toEqual(draw(0.2, Symbol()).frame);
+  });
+
+  test("an open menu keeps its fit across millisecond wall rounding and refits after a wall step", async () => {
+    const t = renderer();
+    const context = wheeling("tmux", {transitions: false});
+    answered(await request(t, READ, context));
+    t.rig.sessionState.set(SESSION, SETTINGS_ANCHOR, SETTINGS_OPEN);
+    t.rig.sessionState.set(SESSION, "candybar.tab", "look");
+    const draw = feedDraw(t), epoch = Symbol();
+    const first = draw(0, epoch);
+    expect(first.frame.rows.some(row => row.kind === "menu")).toBe(true);
+    first.accept();
+    const open = draw(0.1, epoch);
+    open.accept();
+    const jittered = draw(0.1085, epoch, UNFOLLOWED_FEEDS, 0.108);
+    expect(jittered.fit).toBe(open.fit);
+    expect(jittered.frame.rows).toEqual(draw(0.1085, Symbol(), UNFOLLOWED_FEEDS, 0.108).frame.rows);
+    jittered.accept();
+    expect(draw(0.2, epoch, UNFOLLOWED_FEEDS, 1.2).fit).not.toBe(open.fit);
+  });
+
+  test("click mode alone gives a static bar no flash deadline when wall readings round", async () => {
+    const t = renderer();
+    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
+      globals: { renderer: "tmux", effect: "none", transitions: false, menuTimeout: 15 },
+      segments: { label: { template: "stable" } },
+      root: { h: ["label"] },
+    }));
+    answered(await request(t, READ, checked("%1")));
+    t.rig.sessionState.set(SESSION, CLICK_MODE_KEY, "hover");
+    const draw = feedDraw(t), epoch = Symbol();
+    const first = draw(0, epoch);
+    expect(first.frame.rows.every((row) => row.kind === "bar")).toBe(true);
+    first.accept();
+    const open = draw(0.1, epoch);
+    open.accept();
+    const jittered = draw(0.1085, epoch, UNFOLLOWED_FEEDS, 0.108);
+    const fresh = draw(0.1085, Symbol(), UNFOLLOWED_FEEDS, 0.108);
+    expect(jittered.fit).toBe(open.fit);
+    expect(jittered.frame).toEqual(fresh.frame);
+    expect(jittered.frame.nextChange).toBeGreaterThan(at(15).at);
+  });
+
+  test("a draw projection a previous request read does not invalidate a feed that omits it", async () => {
+    const t = renderer(), context = checked("%1");
+    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
+      globals: {renderer: "tmux", transitions: false, effect: "wheel"},
+      segments: { label: { template: 'base{{ if eq .drawing.by "request" }}-subscribers={{ .feeds.statusline.subscribers }}{{ end }}' } },
+      root: {h: ["label"]},
+    }));
+    expect(textOf(presentOf(answered(await request(t,READ,context)).effects).frame)).toContain("base-subscribers=");
+    const epoch = Symbol(), draw = feedDraw(t);
+    const first = draw(0, epoch);
+    expect(textOf(first.frame)).toContain("base");
+    expect(textOf(first.frame)).not.toContain("base-subscribers");
+    first.accept();
+    const feeds = {...UNFOLLOWED_FEEDS, statusline: {...UNFOLLOWED_FEEDS.statusline, subscribers: 2}};
+    const later = draw(0.1,epoch,feeds);
+    expect(later.fit).toBe(first.fit);
+    expect(later.frame).toEqual(draw(0.1,Symbol(),feeds).frame);
+  });
+
+  test.each(["click", "daemon"] as const)(
+    "a retained wheel releases the frame at its %s error deadline",
+    async (source) => {
+      const event = joinedEvent(null, "fixture error", READ.at);
+      const t = renderer(undefined, () => ({
+        ...daemonFactsOf(),
+        held: source === "daemon" ? [{ kind: "task-threw", about: "fixture", event }] : [],
+      }));
+      const context = wheeling("web", { transitions: false });
+      answered(await request(t, READ, context));
+      if (source === "click") holdClickError(t.rig.sessionState, SESSION, event.text, READ.at);
+      const pointer = { gestures: [], hover: null };
+      const initial = windowFrame(t.parts, SESSION, READ, pointer);
+      const expires = source === "click" ? CLICK_ERROR_HOLD_S : DAEMON_EVENT_HOLD_S;
+      expect(initial?.sample?.(at(expires - 0.1).at)).toBeDefined();
+      expect(initial?.sample?.(at(expires).at)).toBeUndefined();
+      expect(windowFrame(t.parts, SESSION, at(expires), pointer)?.sample?.(at(expires + 1).at)).toBeDefined();
+    },
+  );
+
+  test("a retained wheel reprojects today at host midnight", async () => {
+    const t = renderer();
+    const context = wheeling("web", { transitions: false });
+    answered(await request(t, READ, context));
+    const midnight = Date.parse("2023-11-15T00:00:00Z") / 1000;
+    const initial = windowFrame(t.parts, SESSION, READ, { gestures: [], hover: null });
+    expect(initial?.sample?.((midnight - 1) as Instant)).toBeDefined();
+    expect(initial?.sample?.(midnight as Instant)).toBeUndefined();
+  });
+
   // A request's present and its turn's facts.
   const answeredAt = async (
     t: { r: Renderer; rig: SessionRig },

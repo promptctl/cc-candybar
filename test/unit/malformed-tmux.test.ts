@@ -5,21 +5,14 @@ import { HOST } from "../../scripts/lib/host";
 import { worldOf } from "../helpers/host";
 
 // A `$TMUX` that is not socket,server-pid,session-id is the session's own
-// environment: each consumer says so, and none blames the client's age.
+// environment: each consumer says so, and none blames the client.
 const MALFORMED = "/tmp/tmux-1/default";
 
 describe("tmuxPaneOf", () => {
-  test("a malformed $TMUX is refused with its own message, not the client-too-old one", () => {
+  test("a malformed $TMUX is refused with its own message", () => {
     expect(tmuxPaneOf({ malformed: MALFORMED })).toEqual({
       kind: "refused",
       reason: malformedTmuxError(MALFORMED),
-    });
-  });
-
-  test("a client that reported nothing is the one that may predate the daemon", () => {
-    expect(tmuxPaneOf(undefined)).toMatchObject({
-      kind: "refused",
-      reason: expect.stringContaining("may predate this daemon"),
     });
   });
 

@@ -1615,7 +1615,7 @@ theme's `⚙` is open:
 ✖ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↶ ⟲
 ✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶   ✨ effect   ☐ fade in/out
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
-  ◀ 📺 renderer ▶ (?)   ◀ window placement ▶ needs 📺 renderer set to WebKit window
+  ◀ 📺 renderer ▶ (?)
   ◀ native statusline speed ▶   ◀ juiced statusline speed ▶   ◀ tmux pane speed ▶   ◀ WebKit window speed ▶
 polled   host   directory   gitaculous    ← the bar, less the door
 ```
@@ -1650,8 +1650,7 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   variation, shade, and `⤓ default for <theme>` while the look differs from
   the theme's default), the endcaps, the effect and fade in/out; on its
   second, `📺 renderer`, how the bar is drawn (`globals.renderer`: `native`,
-  `juiced`, `tmux` or `web`), with the window placement beside it, which
-  acts only while the WebKit window is chosen; on its third, each renderer's
+  `juiced`, `tmux` or `web`), and on its third, each renderer's
   animation speed (`globals.nativeSpeed`, `juicedSpeed`, `tmuxSpeed`,
   `webSpeed`: `1x`, `5x`, `10x` or `20x`; the bundled default draws the
   native statusline at `1x`, which its slow polling draws smoothly, and the
@@ -2122,16 +2121,15 @@ Unknown style key "saturation". Expected one of: hueShift, chromaScale, lightnes
 ```
 
 `powerline`, `capsule`, `plain` and the other joiner names are **endcaps** — the joiner shape, set with
-`globals.endcaps` — never styles. A `style` holding one is refused with the key
-to use, and a style may not be named `powerline`, `capsule` or `plain` — the
-endcaps `style` held before it was renamed:
+`globals.endcaps`. They are not styles unless a config declares styles under
+those names, so a `style` holding one matches no declared style:
 
 ```json5 check:fail
 { globals: { style: "capsule" } }
 ```
 
 ```error
-globals.style: "capsule" is an endcaps shape, not a style — endcaps were renamed from "style" to "endcaps"; write globals.endcaps: "capsule"
+globals.style "capsule" does not match any declared style (have: none, vivid, muted, dim, bright, inverted)
 ```
 
 ### A theme chosen by data, the same way
@@ -2443,7 +2441,7 @@ fails here too: three displays where a two-state disclosure takes one or two.)
 ```
 
 ```error
-has a {{ menu }} whose trigger needs a display (the clickable text) — a menu binds its trigger text the way a cycle action binds a display — write {{ menu "applyTheme" "▸" "▾" }} (one per state) or {{ menu "insertHere" "+" }} (one static display for both), with the rare knobs in ONE trailing dict: {{ menu "applyTheme" "▸" "▾" (dict "closeOnPick" true "paged" false "key" "pickers") }} (defaults: closeOnPick false, paged true, no key). The renderer no longer appends ▸/▾ of its own (candybar-settings-ui-aok.4), and the older positional tail ("pageAction" closeOnPick paged "key") was removed — the page cursor is synthesized from the menu's identity.
+has a {{ menu }} whose trigger needs a display (the clickable text) — a menu binds its trigger text the way a cycle action binds a display — write {{ menu "applyTheme" "▸" "▾" }} (one per state) or {{ menu "insertHere" "+" }} (one static display for both), with the rare knobs in ONE trailing dict: {{ menu "applyTheme" "▸" "▾" (dict "closeOnPick" true "paged" false "key" "pickers") }} (defaults: closeOnPick false, paged true, no key).
 ```
 
 ### A mistyped or unknown menu option
@@ -2643,8 +2641,7 @@ Give the second its own id and each copy's menu opens on its own:
 
 A `set` on a setting's key (`theme`, `style`, `effect`, `preset`, `endcaps`,
 `variation`, `shade`, `autoWrap`, `padding`, `menuTimeout`,
-`transitions`, `renderer`, `nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`,
-`windowPlacement`) may only write members of
+`transitions`, `renderer`, `nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`) may only write members of
 that setting's domain. Anything else would load, be admitted by the click
 gate, and change nothing. The check covers a `to`, a `cycle`'s members, a
 `from`'s options and a stepper's ends, and refuses an `int` cursor, which
@@ -2677,8 +2674,7 @@ value, with the loader's own reason:
 actions.wider.to: persisting "99" would write a file the loader refuses — padding must be an integer between 0 and 16, got 99
 ```
 
-A `style` action that writes only endcaps shapes is using the old name for
-`endcaps`:
+A `style` action holding a name no style declares:
 
 ```json5 check:fail
 {
@@ -2687,7 +2683,7 @@ A `style` action that writes only endcaps shapes is using the old name for
 ```
 
 ```error
-actions.round.to: "capsule" is an endcaps shape, not a style — endcaps were renamed from "style" to "endcaps"; write set: "endcaps", to: "capsule"
+actions.round.to: "capsule" is outside the style domain — a click would write it and nothing would change; style takes one of "none", "vivid", "muted", "dim", "bright", "inverted"
 ```
 
 ### A typo'd action or variable name

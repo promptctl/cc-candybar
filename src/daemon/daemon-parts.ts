@@ -1,5 +1,5 @@
+import type { SelectedAfterContext } from "./statusline-answer.js";
 import type { Saturation } from "./saturation.js";
-import type { TmuxSourceAuthority } from "./tmux-source-authority.js";
 import type { SessionBook } from "./session-book.js";
 import type { Collector } from "./collector.js";
 import type { LinkSigner } from "../click/link-signer.js";
@@ -15,10 +15,9 @@ import type { StatedTroubles } from "./stated-troubles";
 import type { Runs } from "./runs.js";
 import type { SourceRuns } from "./source-runs.js";
 import type { RuntimeStats } from "./stats";
-import type { RetiredTmuxStatus } from "./retired-tmux-status.js";
 import type { RendererName } from "./foundations/renderer-name.js";
 import type { RequestId } from "../renderer-interface/interface.js";
-import type { SessionEnvironment } from "./foundations/session-env.js";
+import type { Environment } from "./foundations/session-env.js";
 import type { RendererHost } from "./renderer-host.js";
 import type { RendererProcessState } from "./renderer-process.js";
 import type { RecordingCommand } from "./foundations/recording-command.js";
@@ -73,8 +72,6 @@ export interface DaemonParts {
   // [LAW:single-enforcer] The daemon's one owner of every declared source's
   // runs, which the stats reply reads.
   readonly sourceRuns: SourceRuns;
-  readonly retiredTmuxStatus: Pick<RetiredTmuxStatus, "observe">;
-  readonly paneSession: TmuxSourceAuthority["sessionAt"];
   readonly frameFeeds: FrameFeeds<CheckedRenderRequest>;
   readonly limits: LimitsHandle;
   // The host's one path to the main renderer (src/daemon/renderer-host.ts).
@@ -85,10 +82,14 @@ export interface DaemonParts {
     readonly renderer: RendererHost;
     readonly process: RendererProcessState;
   }>;
-  readonly rendererForClick: (name: RendererName) => RendererHost | undefined;
+  readonly rendererForClick: (
+    name: RendererName,
+    session: SessionId,
+  ) => RendererHost | string | undefined;
+  readonly selectedAfterContext?: SelectedAfterContext;
   readonly rendererFor?: (
     request: CheckedRenderRequest,
-    environment: SessionEnvironment,
+    environment: Environment,
     order: RequestId,
   ) => RendererHost;
   // The daemon's admission close, which ends a render request's wait.

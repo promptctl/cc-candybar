@@ -63,6 +63,7 @@ import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-nam
 import { rendererPanelOf } from "../../src/daemon/foundations/stats-snapshot";
 import { hungUpBefore, failedBecause, TAKEN } from "../../src/daemon/foundations/delivery";
 import { mainChain } from "../helpers/transcript-records";
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 
 jest.setTimeout(30_000);
 
@@ -108,22 +109,22 @@ describe("a connection to a daemon built in this worker", () => {
       ["cc-candybar", "--config", configOf(sessionId)],
     );
     return {
-      v: PROTOCOL_VERSION,
-      kind: "render",
-      ...body,
-      hookData: {
-        ...hookData(sessionId, projectDir),
-        // Claude Code sends the cost section whole; the case varies its total.
-        cost: {
-          total_cost_usd: cost,
-          total_duration_ms: 0,
-          total_api_duration_ms: 0,
-          total_lines_added: 0,
-          total_lines_removed: 0,
+      ...renderRequestOf({
+        ...body,
+        hookData: {
+          ...hookData(sessionId, projectDir),
+          // Claude Code sends the cost section whole; the case varies its total.
+          cost: {
+            total_cost_usd: cost,
+            total_duration_ms: 0,
+            total_api_duration_ms: 0,
+            total_lines_added: 0,
+            total_lines_removed: 0,
+          },
         },
-      },
+      }),
       deadline,
-    } as ReaderRenderRequest;
+    };
   };
 
   const answered = async (opened: Opened): Promise<Response> => {
@@ -537,7 +538,6 @@ describe("a connection to a daemon built in this worker", () => {
       leaving.send(request);
       expect(await read.promise).toEqual({
         kind: "subscribe",
-        drawing: true,
         sessionId,
         lane: "pane",
         owner: null,

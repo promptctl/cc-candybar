@@ -157,6 +157,12 @@ function recorded(facts: RequestFacts, delivered: TurnOutcome): void {
   facts.push(...delivered.record);
 }
 
+export type SelectedAfterContext = (
+  session: CheckedRenderRequest["hookData"]["session_id"],
+  initial: RendererHost,
+  result: HostTurn,
+) => Promise<{ host: RendererHost; configured: HostTurn }>;
+
 export async function answerStatusline(
   host: RendererHost,
   publish: PublishFrame,
@@ -176,6 +182,7 @@ export async function answerStatusline(
     readonly gone: () => boolean;
   },
   facts: RequestFacts,
+  selectedAfterContext?: SelectedAfterContext,
 ): Promise<StatuslineAnswer> {
   const { req, error: checkoutError } = located(arrived, locate);
   const session = req.hookData.session_id;
@@ -397,9 +404,19 @@ export async function answerStatusline(
       // wait is the host's, between the two turns, and holds no place in the
       // mailbox: another input's turn that lands meanwhile, one that evicts
       // the session's view included, moves what the wait covers.
-      configured = await host.answer(
-        unlessClosing({ kind: "context", context: req, worldState }),
-      );
+      const context = unlessClosing({
+        kind: "context",
+        context: req,
+        worldState,
+      });
+      configured = await host.answer(context);
+      if (selectedAfterContext && !closing.aborted) {
+        ({ host, configured } = await selectedAfterContext(
+          session,
+          host,
+          configured,
+        ));
+      }
       // [LAW:nothing-unseen] The context turn's record leads: it opens with the
       // session, which the event's readers key on (`render sid=`), and says
       // what the context was, whether or not a request turn runs after it.

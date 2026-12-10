@@ -93,8 +93,6 @@ export function emptyStats(): StatsSnapshot {
       subscribers: 0,
       pushed: 0,
       refused: 0,
-      lookups: 0,
-      found: 0,
     },
     watchersActive: 0,
     dirWatchesActive: 0,

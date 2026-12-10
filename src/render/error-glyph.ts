@@ -47,10 +47,8 @@ export function formatPermanentGlyph(outcome: PermanentOutcome): string {
 
 function describe(outcome: PermanentOutcome): string {
   switch (outcome.cause) {
-    case "version_mismatch": {
-      const daemon = outcome.daemonV === 0 ? "unknown" : `v${outcome.daemonV}`;
-      return `protocol mismatch (client v${outcome.clientV} ≠ daemon ${daemon})`;
-    }
+    case "version_mismatch":
+      return `protocol mismatch (client v${outcome.clientV} ≠ daemon v${outcome.daemonV})`;
     case "bad_request":
       return `daemon rejected request: ${sanitizeAndTruncate(outcome.message, MAX_MESSAGE_LEN)}`;
     case "render_failed":

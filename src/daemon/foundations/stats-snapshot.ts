@@ -237,10 +237,6 @@ export interface FeedStats {
   readonly pushed: number;
   // Subscriptions refused or ended because their lane was off.
   readonly refused: number;
-  // Legacy wire lookups for the confirmed Claude owner of a tmux pane,
-  // and how many found a session.
-  readonly lookups: number;
-  readonly found: number;
 }
 
 // `referenced` counts the repos a home references — the ones the period visits.

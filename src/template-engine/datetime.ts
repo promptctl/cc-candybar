@@ -1,5 +1,9 @@
+import { dateBoundary } from "../utils/instant.js";
+import type { Clock } from "./clock.js";
+import { inputText, withoutInputFormatting } from "./input-text.js";
 import { calendarIn, type ZonedCalendar } from "../utils/calendar.js";
 import {
+  formatGoLayout,
   sprigDatetimeIn,
   type FuncMap,
   type TemplateFunc,
@@ -224,7 +228,132 @@ function apply(spec: FuncMap, name: string, ...args: unknown[]): unknown {
   return Reflect.apply(func.fn, undefined, args);
 }
 
-export function dateFunctions(timeZone: string, clock: () => Date): FuncMap {
+// Go's formatter visits only the reference tokens it actually consumes.
+// A literal cannot accidentally contribute a field inside a longer token.
+const SECOND = 1_000,
+  MINUTE = 60 * SECOND,
+  HOUR = 60 * MINUTE,
+  DAY = 24 * HOUR;
+const MONTH = 31 * DAY,
+  YEAR = 366 * DAY;
+function tokenUnit(token: string): number {
+  if (token.startsWith(".")) return 1;
+  switch (token) {
+    case "5":
+    case "05":
+      return SECOND;
+    case "4":
+    case "04":
+      return MINUTE;
+    case "3":
+    case "03":
+    case "15":
+      return HOUR;
+    case "PM":
+    case "pm":
+      return 12 * HOUR;
+    case "2":
+    case "02":
+    case "_2":
+    case "Mon":
+    case "Monday":
+      return DAY;
+    case "1":
+    case "01":
+    case "Jan":
+    case "January":
+      return MONTH;
+    case "06":
+    case "2006":
+      return YEAR;
+    case "MST":
+    case "Z07":
+    case "-07":
+    case "Z0700":
+    case "-0700":
+    case "Z07:00":
+    case "-07:00":
+      return Infinity;
+    default:
+      return 1;
+  }
+}
+
+function nextCivil(
+  at: number,
+  fields: ReturnType<ZonedCalendar["partsAt"]>,
+  unit: number,
+): number {
+  const offset = fields.offsetSeconds * SECOND;
+  const local = at + offset;
+  if (unit < MONTH) return (Math.floor(local / unit) + 1) * unit - offset;
+  // A valid instant's shifted local timestamp can be outside Date's range.
+  // Construct the next boundary directly from the recorded Gregorian fields.
+  const date = new Date(0);
+  const next =
+    (unit === MONTH
+      ? date.setUTCFullYear(fields.year, fields.month, 1)
+      : date.setUTCFullYear(fields.year + 1, 0, 1)) - offset;
+  return Number.isFinite(next) ? next : Infinity;
+}
+
+export function clockText(
+  layout: string,
+  timeZone: string,
+  clock: Clock,
+): string {
+  const calendar = calendarIn(timeZone);
+  const frame = clock.frame();
+  const start = clock.civilDate().getTime();
+  let at = start;
+  let fields = calendar.partsAt(new Date(+at));
+  let unit = Infinity;
+  let zoning = false;
+  let usesZoneName = false;
+  const tokens = withoutInputFormatting(layout, "\0");
+  const projected = (parts: typeof fields) =>
+    inputText(formatGoLayout(layout, parts)).plain;
+  const measured = formatGoLayout(tokens, fields, (token) => {
+    const step = tokenUnit(token);
+    unit = Math.min(unit, step);
+    zoning ||= step === Infinity;
+    usesZoneName ||= token === "MST";
+  });
+  // Two tokens separated by a style escape stay separate in Go's scan.
+  // For the value itself, format the original, then read its visible label.
+  const text =
+    tokens === layout ? inputText(measured).plain : projected(fields);
+  const differs = (boundary: number) =>
+    projected(calendar.partsAt(new Date(+boundary))) !== text;
+  let until = Infinity;
+  if (unit === Infinity) {
+    if (zoning) until = calendar.nextTransition(at, differs);
+  } else {
+    // A repeated hour can keep its text past one boundary. Dynamic ANSI can
+    // hide thousands of consecutive changes. Recheck on the second candidate
+    // instead of searching the entire hidden period during a single draw.
+    for (let probe = 0; probe < 2; probe++) {
+      until = Math.min(
+        nextCivil(at, fields, unit),
+        calendar.nextTransition(at, usesZoneName ? () => true : undefined),
+      );
+      if (until > 8.64e15) {
+        until = Infinity;
+        break;
+      }
+      if (probe === 1 || differs(until)) break;
+      at = until;
+      fields = calendar.partsAt(new Date(+at));
+    }
+  }
+  frame.onValidity?.({
+    validFrom: frame.time,
+    validUntil: dateBoundary(until),
+  });
+  return text;
+}
+
+export function dateFunctions(timeZone: string, clock: Clock): FuncMap {
   const calendar = calendarIn(timeZone);
   // The last destination zone and its calendar: a template that names one
   // zone the runtime refuses pays for the refusal once, not on every draw.
@@ -244,10 +373,15 @@ export function dateFunctions(timeZone: string, clock: () => Date): FuncMap {
     return previous.calendar;
   };
   const sprig = sprigDatetimeIn(
-    clock,
+    () => clock.civilDate(),
     () => timeZone,
     (date, zone) => forZone(zone).partsAt(date),
     (text) => dateInput(text, calendar),
+    (from, until) =>
+      clock.frame().onValidity?.({
+        validFrom: dateBoundary(from),
+        validUntil: dateBoundary(until),
+      }),
   );
   const describe = (date: Date): string => {
     const zone = calendar.nameAt(date, "long");
@@ -280,6 +414,6 @@ export function dateFunctions(timeZone: string, clock: () => Date): FuncMap {
     toDate: bind("toDate", (layout: string, value: string) =>
       display(apply(sprig, "toDate", layout, value)),
     ),
-    [now]: bind(now, () => display(clock())),
+    [now]: bind(now, () => display(clock.now())),
   };
 }

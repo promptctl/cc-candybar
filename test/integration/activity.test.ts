@@ -57,6 +57,7 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
+import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
 
 // ─── fixtures ────────────────────────────────────────────────────────────────
 
@@ -553,7 +554,7 @@ describe("the payload projection", () => {
       deps,
       undefined,
       EFFECTIVE_GLOBALS,
-      {},
+      EMPTY_ENV_HINTS,
       NO_CONFIG_FILE,
     );
     return built.activity;

@@ -30,10 +30,8 @@ import { indicatorOf, readDiagnostics } from "../helpers/diagnostics-viewer";
 import { TEST_ENV } from "../helpers/session-environment";
 import { logLines } from "../../src/daemon/log";
 import { logPath } from "../../src/daemon/paths";
-import {
-  PROTOCOL_VERSION,
-  type ReaderRenderRequest,
-} from "../../src/daemon/foundations/protocol";
+import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 import {
   DRAW_RESERVE_MS,
   REQUEST_TIMEOUT_MS,
@@ -256,12 +254,7 @@ describe("a daemon in this worker", () => {
     const pipeEvent = (): HeldEvent | null => pipeHeld;
     const pending = async () => {
       const { resp, settled } = await running.daemon.reply(
-        {
-          ...renderBody(sid, projectDir),
-          v: PROTOCOL_VERSION,
-          kind: "render",
-          encoding: "frame",
-        } as ReaderRenderRequest,
+        { ...renderRequestOf(renderBody(sid, projectDir)), encoding: "frame" },
         () => false,
         running.daemon.stats.accept(),
         () => false,
@@ -455,6 +448,7 @@ describe("a daemon in this worker", () => {
                 ok: false,
                 error: "slow",
                 code: "TIMEOUT",
+                daemonV: PROTOCOL_VERSION,
                 request: 1 as RequestId,
               })
             : send(req, budgetMs, end),

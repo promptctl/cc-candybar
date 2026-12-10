@@ -29,7 +29,6 @@ import {
 } from "../../src/daemon/collector";
 import { judgeRun, type Judged } from "../../src/daemon/foundations/judge-run";
 import { SourceRuns } from "../../src/daemon/source-runs";
-import { parseClientHints } from "../../src/daemon/foundations/protocol";
 import {
   sessionIdOf,
   type SessionId,
@@ -64,6 +63,7 @@ import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { rendererLineOf } from "../../src/renderer-interface/wire";
 import { checkedHook } from "../../scripts/lib/hook-data";
 import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
+import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
 
 const SID = sessionIdOf("s1");
 
@@ -75,7 +75,7 @@ function requestAt(cwd: string, session = SID): ViewFacts {
       transcript_path: `${cwd}/t.jsonl`,
     }),
     cwd,
-    hints: parseClientHints({}),
+    hints: EMPTY_ENV_HINTS,
   };
 }
 
@@ -896,7 +896,10 @@ test("a lane whose declaration throws is reported, takes no reference, and stops
   } satisfies KeyedOwners;
   const facts: ViewFacts = {
     ...requestAt("/w"),
-    hints: { tmux: { socket: "/s", pane: "%1", server: 1, truecolor: null } },
+    hints: {
+      ...EMPTY_ENV_HINTS,
+      tmux: { socket: "/s", pane: "%1", server: 1, truecolor: null },
+    },
   };
   // The git reference an earlier declaration took goes with the one that threw.
   references.declare(() => take("git"));

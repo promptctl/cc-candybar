@@ -43,6 +43,7 @@ import {
 } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
 
 const FIVE_HOURS_MIN = 5 * 60;
 const NOW_MS = 1_700_000_000_000; // fixed instant; NOW_MS / 1000 is whole seconds
@@ -131,10 +132,9 @@ function hookWithWindows() {
 
 // The daemon-resolved effective globals; these burn-lane tests don't exercise
 // them, so any well-formed struct satisfies the required argument.
-// No client hints: these fixtures exercise the daemon-side folds, not the wire
-// boundary. An empty object is the honest "this render carried no hints"
-// (the shape an old client produces), so `host.ssh` stays absent throughout.
-const NO_HINTS: ClientHints = {};
+// The hints of a session whose environment sets nothing: these fixtures
+// exercise the daemon-side folds, not the wire boundary.
+const NO_HINTS: ClientHints = EMPTY_ENV_HINTS;
 
 const EFFECTIVE_GLOBALS: EffectiveGlobals = globalsFor(DEFAULT_DSL_CONFIG);
 

@@ -38,7 +38,10 @@ export function parseSessionId(raw: unknown): ParsedSessionId {
               ? `is "__proto__", which is never a session id`
               : /[/\\\0]/.test(raw)
                 ? `contains a path separator or NUL: ${JSON.stringify(raw)}`
-                : Buffer.byteLength(raw, "utf8") > SESSION_ID_MAX_BYTES
+                : raw.length > SESSION_ID_MAX_BYTES ||
+                    (raw.length * 3 > SESSION_ID_MAX_BYTES &&
+                      new TextEncoder().encode(raw).length >
+                        SESSION_ID_MAX_BYTES)
                   ? `is longer than ${SESSION_ID_MAX_BYTES} bytes`
                   : null;
   return problem === null

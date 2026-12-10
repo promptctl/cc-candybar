@@ -4,6 +4,7 @@
 // bytes and sizes the pane to `rows`; this only decides what they are.
 
 import { MOUSE_OFF, MOUSE_ON } from "./mouse.js";
+import { changedCells } from "./cell-paint.js";
 
 export interface Paint {
   readonly bytes: string;
@@ -24,7 +25,7 @@ const FRAME_START = "\x1b[?2026h";
 const FRAME_END = "\x1b[?2026l";
 // A row's erase takes the current background, so it follows a reset.
 const ERASE_RIGHT = "\x1b[0m\x1b[K";
-const ERASE_BELOW = "\x1b[J";
+const ERASE_BELOW = "\x1b[0m\x1b[J";
 
 // [LAW:one-source-of-truth] The lines a frame paints: its trailing blank lines
 // are not drawn, so a hit map is cut to this count to describe what shows.
@@ -34,19 +35,56 @@ export const paintedLines = (frame: string): string[] =>
 // Each line is placed on its own row by cursor position and no newline is
 // ever written, so no frame scrolls the pane, whatever height tmux granted it:
 // in a pane shorter than the frame, the rows past its bottom land on its last
-// row, and the first rows stay where they are. A row is overwritten and only
-// its remainder erased, because a row erased first shows blank until its text
-// lands, and an animated bar repaints every row on every frame.
-export function paint(frame: string): Paint {
+// row, and the first rows stay where they are. Clear before writing while
+// synchronized output is active. With autowrap disabled an erase after the
+// rightmost glyph could erase that glyph, too.
+export function paint(frame: string, paneRows: number | undefined): Paint {
   const lines = paintedLines(frame);
+  const writes = [];
+  // An unmeasured pane (stdout is not a TTY) has no bottom to clip at:
+  // paint the frame whole, as before pane heights were consulted.
+  const height = paneRows ?? lines.length;
+  const shown = Math.min(lines.length, height);
+  for (let row = 1; row <= shown; row++) {
+    const source = lineAtRow(row, height, lines.length)!;
+    writes.push(`\x1b[${row}H${ERASE_RIGHT}${lines[source]}`);
+  }
+  // tmux can treat erase-to-end-of-display from home as a scrollback clear.
+  // Start below the content only when such a row exists in the physical pane.
+  if (shown < height) writes.push(`\x1b[${shown + 1}H${ERASE_BELOW}`);
   return {
-    bytes:
-      FRAME_START +
-      lines.map((line, i) => `\x1b[${i + 1}H${line}${ERASE_RIGHT}`).join("") +
-      ERASE_BELOW +
-      FRAME_END,
+    bytes: FRAME_START + writes.join("") + FRAME_END,
     rows: lines.length,
   };
+}
+
+// The previous frame reached this pane at these same dimensions. A clipped
+// bottom row can represent several source rows, so a change of geometry or
+// an unclippable cell edit goes through the full painter.
+export function paintChanges(
+  previous: string,
+  frame: string,
+  rows: number,
+  columns: number,
+): string {
+  if (previous === frame) return "";
+  const before = paintedLines(previous);
+  const after = paintedLines(frame);
+  if (before.length !== after.length || after.length > rows || !(columns > 0))
+    return paint(frame, rows).bytes;
+  const writes = [];
+  for (const [i, line] of after.entries()) {
+    const prior = before[i]!;
+    if (prior === line) continue;
+    const whole = `\x1b[${i + 1}H${ERASE_RIGHT}${line}`;
+    const edits = changedCells(prior, line, i + 1, columns, whole);
+    if (edits === undefined) return paint(frame, rows).bytes;
+    writes.push(
+      Buffer.byteLength(edits) < Buffer.byteLength(whole) ? edits : whole,
+    );
+  }
+  const content = writes.join("");
+  return content ? FRAME_START + content + FRAME_END : "";
 }
 
 // [LAW:one-source-of-truth] Which frame line the pane shows on a terminal row

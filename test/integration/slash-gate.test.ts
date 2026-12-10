@@ -45,6 +45,7 @@ import {
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
 
 const SID = sessionIdOf("slash-gate");
 const OPTS = {
@@ -150,6 +151,7 @@ async function bar(
 
 const NEEDS = "needs Claude Code running in a tmux pane";
 const IN_TMUX: ClientHints = {
+  ...EMPTY_ENV_HINTS,
   tmux: { socket: "/tmp/tmux.sock", pane: "%7", server: 1, truecolor: null },
 };
 const occurrences = (text: string, part: string): number =>
@@ -157,8 +159,7 @@ const occurrences = (text: string, part: string): number =>
 
 describe("slash controls and the session's tmux pane", () => {
   test.each<[string, ClientHints]>([
-    ["not in tmux", { tmux: null }],
-    ["a client too old to say", {}],
+    ["not in tmux", EMPTY_ENV_HINTS],
   ])(
     "%s: the bar's tray stays, takes no click and says what it needs; the window reads alone",
     async (_name, hints) => {
@@ -173,8 +174,7 @@ describe("slash controls and the session's tmux pane", () => {
   );
 
   test.each<[string, ClientHints]>([
-    ["not in tmux", { tmux: null }],
-    ["a client too old to say", {}],
+    ["not in tmux", EMPTY_ENV_HINTS],
   ])(
     "%s: the menu's tray and auto-compact controls stay, take no click and say what they need",
     async (_name, hints) => {
@@ -198,7 +198,7 @@ describe("slash controls and the session's tmux pane", () => {
     root: { h: ['mine'] },
   }`;
   test("a user's own slash button outside tmux takes no click and says what it needs", async () => {
-    const { text, lines } = await bar({ tmux: null }, { menu: false, user: OWN });
+    const { text, lines } = await bar(EMPTY_ENV_HINTS, { menu: false, user: OWN });
     expect(lines).toEqual([]);
     expect(text).toContain(`⌕ review ${NEEDS}`);
   });

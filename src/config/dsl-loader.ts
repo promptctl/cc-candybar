@@ -1,9 +1,8 @@
 // [LAW:one-type-per-behavior] Three primitives, three concerns:
 //
 //   parseDslConfig (text → RawDslConfig)
-//     JSON5 syntax + per-record structural validation. Rejects the removed
-//     `layout:` key and `kind:"cells"` node with migration-pointing errors.
-//     Throws ConfigError on syntax / structural problems.
+//     JSON5 syntax + per-record structural validation. Throws ConfigError
+//     on syntax / structural problems.
 //
 //   mergeWithDefault (RawDslConfig + DslConfig → DslConfig)
 //     Cascade: shallow merge globals fields, by-name merge variables,
@@ -37,7 +36,6 @@ import {
 } from "./dsl-types.js";
 import { listResolvablePaletteNames } from "../themes/policy.js";
 import {
-  advisory,
   ConfigError,
   editabilityNotice,
   findKeyLine,
@@ -633,7 +631,6 @@ function checkPlugin(
     groups: [],
     unplaced: [],
     inherited: [],
-    retired: [],
   };
   validateDeclarations(ctx, config, templateScopeOf(config), owned);
   validateNoCycles(ctx, config, owned);
@@ -804,7 +801,6 @@ function judgeRenderable(
     groups: [],
     unplaced: [],
     inherited: [],
-    retired: [],
   };
   // [LAW:single-enforcer] The one refusal every stage throws through, so the
   // drops ride with whichever issue refuses the config.
@@ -1082,7 +1078,6 @@ function parseDslFile<L>(
     groups: [],
     unplaced: [],
     inherited: [],
-    retired: [],
   };
 
   // ── Stage 2: top-level shape + per-record shape. Absence survives as
@@ -1117,17 +1112,7 @@ function parseDslFile<L>(
     filePath,
   );
 
-  // [LAW:no-silent-failure] Every retired key the file still writes, as the
-  // validation noted it, said where it is written.
-  const advised = [
-    ...warnings,
-    ...ctx.retired.map((issue) =>
-      advisory(
-        ["retired-setting", filePath, issue.path],
-        `${issue.line === undefined ? filePath : `${filePath}:${issue.line}`}: ${issue.message}`,
-      ),
-    ),
-  ];
+  const advised = [...warnings];
   if (issues.length > 0) {
     throw new ConfigError(filePath, issues, advised);
   }
@@ -1169,35 +1154,12 @@ function validateTopLevel(
     out.variables = validateVariables(ctx, "variables", raw.variables);
   if (raw.segments !== undefined)
     out.segments = validateSegments(ctx, raw.segments, inheritedSegments);
-  // [LAW:no-silent-failure] `layout:` was removed in 2de.19. Reject loudly with
-  // a migration hint so the author knows exactly how to rewrite their config.
-  if (raw.layout !== undefined) {
-    ctx.issues.push({
-      path: "layout",
-      message:
-        `"layout" is no longer supported — use "root" with the A-grammar instead.\n` +
-        `  Replace:  layout: [["seg1", "seg2"], ["seg3"]]\n` +
-        `  With:     root: { v: [{ h: ["seg1", "seg2"] }, "seg3"] }\n` +
-        `  Single-row example:  root: { h: ["seg1", "seg2"] }`,
-      line: findKeyLine(ctx.source, ["layout"]),
-    });
-  }
   if (raw.root !== undefined)
     out.root = validateRootFragment(ctx, "root", raw.root);
   if (raw.insert !== undefined)
     out.insert = validateInsert(ctx, raw.insert, file);
   if (raw.actions !== undefined)
     out.actions = validateActions(ctx, raw.actions, home);
-  // [LAW:no-silent-failure] `looks:` was renamed `styles:` (brandon-menu-ia-
-  // q30.xuz). Refused by name, like `layout:` above, so the author is told the
-  // new key rather than handed a bare unknown-key message.
-  if (raw.looks !== undefined) {
-    ctx.issues.push({
-      path: "looks",
-      message: `"looks" was renamed "styles" — move the block under styles: { … } (and globals.look to globals.style)`,
-      line: findKeyLine(ctx.source, ["looks"]),
-    });
-  }
   if (raw.styles !== undefined) out.styles = validateStyles(ctx, raw.styles);
   if (raw.themeDefaults !== undefined)
     out.themeDefaults = validateThemeDefaults(ctx, raw.themeDefaults);
@@ -1255,14 +1217,10 @@ function validateTopLevel(
   return out;
 }
 
-// [LAW:no-silent-failure] `layout` and `looks` are listed so a config that
-// writes one gets its migration error, not an "unknown key" message.
 const TOP_LEVEL_KEYS = new Set([
   "globals",
   "variables",
   "segments",
-  "layout",
-  "looks",
   "root",
   "insert",
   "actions",

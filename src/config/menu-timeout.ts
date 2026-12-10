@@ -54,6 +54,17 @@ export const closesAt = <T extends Instant | Tick>(
 export const flashBegins = (timeoutS: number): number =>
   timeoutS - CLOSING_FLASH_SECONDS;
 
+// End of the current interval on the idle clock, in seconds since it began.
+export function flashBoundary(elapsed: number, timeoutS: number): number {
+  let end = flashBegins(timeoutS);
+  if (elapsed < end) return end;
+  for (const hold of CLOSING_FLASH) {
+    end += hold.seconds;
+    if (elapsed < end) return end;
+  }
+  return Infinity;
+}
+
 // Whether the flash is lit `t` seconds in.
 export function litAt(t: number): boolean {
   let start = 0;

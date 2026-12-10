@@ -19,6 +19,7 @@ import {
   type Endcaps,
   type Endcap,
 } from "../themes/policy.js";
+import { SpinnerStrip } from "./spinner.js";
 import { RENDER_THEME } from "./rich-theme.js";
 import { STILL, type RowMotion } from "./effect.js";
 import { encodeAnsi, plainOf, runLines, type Run } from "./frame.js";
@@ -43,6 +44,8 @@ const ROW_HOST = {};
 export interface DrawnRow {
   readonly lines: ReadonlyArray<readonly Run[]>;
   readonly nextChange: number;
+  readonly layoutUntil?: () => number;
+  readonly resample?: (at: number) => DrawnRow;
 }
 
 // [LAW:single-enforcer] Every renderable this module serializes is drawn here,
@@ -55,14 +58,13 @@ export interface DrawnRow {
 // [LAW:one-source-of-truth] rich-js's hold of a frame is its cells' holds and
 // the holds it was told that no cell carries (`RenderOptions.onValidity`), so the
 // row's next change is the soonest of both.
-function draw(
-  renderable: Renderable,
-  options: {
-    readonly colorSystem: ColorCompatibility | null;
-    readonly width?: number;
-    readonly time?: number;
-  },
-): DrawnRow {
+interface StripRenderOptions {
+  readonly colorSystem: ColorCompatibility | null;
+  readonly width?: number;
+  readonly time?: number;
+}
+
+function drawSegments(renderable: Renderable, options: StripRenderOptions) {
   const destination = explicitOutputTarget(options.colorSystem);
   const { time } = options;
   let told = Infinity;
@@ -86,9 +88,18 @@ function draw(
     }),
   ];
   return {
-    lines: runLines(segments, destination.colorSystem),
+    segments,
+    colorSystem: destination.colorSystem,
     nextChange: Math.min(Segment.validUntil(segments), told),
   };
+}
+
+function draw(renderable: Renderable, options: StripRenderOptions): DrawnRow {
+  const { segments, nextChange, colorSystem } = drawSegments(
+    renderable,
+    options,
+  );
+  return { lines: runLines(segments, colorSystem), nextChange };
 }
 
 // [LAW:one-source-of-truth] `Endcaps`/`ColorCompatibility` and their value lists live
@@ -98,7 +109,7 @@ function draw(
 export type { ColorCompatibility, Endcaps };
 
 // [LAW:one-source-of-truth] Raw terminal cols we assume when the wire
-// didn't give us one (older client, env-stripped spawn). RAW — not
+// didn't give us one (no COLUMNS and no TTY on the client's stderr). RAW — not
 // post-reserve — so the Claude-Code-UI reserve applies uniformly across
 // wire and fallback paths (callers thread this through
 // applyClaudeCodeReserve from src/utils/terminal-width).
@@ -390,11 +401,10 @@ export function drawPlacedCells(
 
 // [LAW:one-source-of-truth] The cached strip and the draw-only strip share this
 // constructor, so both use the same placement ends and wrapping policy.
-export function prepareStrip(
+export function preparePlacedStrip(
   items: readonly Placed[],
   options: BuildLineOptions,
 ): Renderable | null {
-  if (items.length === 0) return null;
   return makeStrip(
     items.map((item) => item.owner),
     options,
@@ -402,15 +412,63 @@ export function prepareStrip(
   );
 }
 
+export function prepareStrip(
+  cells: readonly RichText[],
+  options: BuildLineOptions,
+): Renderable | null {
+  return makeStrip(
+    cells,
+    options,
+    pickJoiner(options.endcaps, options.separator),
+  );
+}
+
 function makeStrip(
   cells: readonly RichText[],
   options: BuildLineOptions,
   joiner: Separator,
-): Renderable {
-  const flex = Number.isFinite(lineWidth(options));
-  return flex
+): Renderable | null {
+  if (cells.length === 0) return null;
+  const strip = Number.isFinite(lineWidth(options))
     ? new FlexStrip([...cells], { separator: joiner })
     : new Strip([...cells], joiner);
+  return SpinnerStrip.place(strip, cells);
+}
+
+// Width, color depth and theme are fixed for a prepared scene. Keep the fitted
+// segments across spinner steps until their own validity or source changes.
+function fitSpinner(strip: SpinnerStrip, options: StripRenderOptions) {
+  let fitted:
+    | {
+        time: number;
+        result: ReturnType<typeof drawSegments>;
+        current?: () => boolean;
+      }
+    | undefined;
+  const layout = (time: number) => {
+    if (
+      !fitted ||
+      time < fitted.time ||
+      time >= fitted.result.nextChange ||
+      !fitted.current?.()
+    )
+      fitted = {
+        time,
+        result: drawSegments(strip.content, { ...options, time }),
+        current: strip.layoutSnapshot(),
+      };
+    return fitted.result;
+  };
+  const spinner = new SpinnerStrip({
+    layoutSnapshot: () => strip.layoutSnapshot(),
+    render(options) {
+      const time = options.frame?.time ?? 0;
+      const result = layout(time);
+      options.onValidity?.({ validFrom: time, validUntil: result.nextChange });
+      return result.segments;
+    },
+  });
+  return { spinner, layout };
 }
 
 function drawCells(
@@ -419,17 +477,15 @@ function drawCells(
   motion: RowMotion,
   joiner: Separator,
 ): DrawnRow {
-  return drawPreparedStrip(
-    cells.length === 0 ? null : makeStrip(cells, options, joiner),
-    options,
-    motion,
-  );
+  return drawPreparedStrip(makeStrip(cells, options, joiner), options, motion);
 }
 
 export function drawPreparedStrip(
   strip: Renderable | null,
   options: BuildLineOptions,
   motion: RowMotion,
+  retain = false,
+  at?: number,
 ): DrawnRow {
   if (!strip) return { lines: [[]], nextChange: Infinity };
   const drawn = {
@@ -439,10 +495,19 @@ export function drawPreparedStrip(
   // [LAW:single-enforcer] An effect wraps the whole composed strip, here, so a
   // powerline seam's ink — its left cell's fill — moves with that cell. The
   // effect reads the row's width off the frame it draws.
-  const row =
-    motion.kind === "still"
-      ? draw(strip, drawn)
-      : draw(motion.wrap(strip), { ...drawn, time: motion.time });
+  const fitted =
+    retain && strip instanceof SpinnerStrip
+      ? fitSpinner(strip, drawn)
+      : undefined;
+  const source = fitted?.spinner ?? strip;
+  const placed = motion.kind === "moving" ? motion.wrap(source) : source;
+  const time =
+    motion.kind === "moving"
+      ? motion.time
+      : strip instanceof SpinnerStrip
+        ? at
+        : undefined;
+  const row = draw(placed, { ...drawn, time });
   // [LAW:single-enforcer] Strip and FlexStrip each end their own last line (a
   // block renderable's contract in rich-js), which `runLines` reads as that
   // line's end, so a row is its lines' content and no more. A strip that drew
@@ -450,6 +515,16 @@ export function drawPreparedStrip(
   if (row.lines.length === 0) {
     throw new Error("drawStripCells: rich-js strip drew no line");
   }
+  if (retain && time !== undefined)
+    return {
+      ...row,
+      // The underlying strip also carries holds from template fragments.
+      // Its validity excludes the continuous effect placed around the strip.
+      layoutUntil: () =>
+        (fitted?.layout(time) ?? drawSegments(strip, { ...drawn, time }))
+          .nextChange,
+      resample: (at) => draw(placed, { ...drawn, time: at }),
+    };
   return row;
 }
 

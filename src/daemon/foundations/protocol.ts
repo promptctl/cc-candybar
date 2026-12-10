@@ -9,10 +9,9 @@ import type { RecordingCommand } from "./recording-command.js";
 import {
   isMalformedTmux,
   malformedTmuxError,
-  type TmuxClientFacts,
   type TmuxState,
 } from "../../tmux-hint";
-import { TERMINAL_ENV_VARS, type TerminalEnvHint } from "../../terminal-hint";
+import type { TerminalEnvHint } from "../../terminal-hint";
 import {
   CLIENT_KINDS,
   type ClientHint,
@@ -51,9 +50,13 @@ import type { JsonValue } from "../../var-system/types";
 // Don't bump for growth.
 export const PROTOCOL_VERSION = 5;
 export const SESSION_RENDER_KIND = "render-session";
+// [LAW:single-enforcer] The one reading of a reply's `daemonV`, for every
+// client that reads one: a protocol version is a positive integer. Mirrored by
+// the Rust client, so both runtimes reach the same verdict on the same reply.
+export const isProtocolVersion = (v: unknown): v is number =>
+  Number.isSafeInteger(v) && (v as number) > 0 && (v as number) <= 0xffff_ffff;
+
 export const ENVIRONMENT_NEEDED = "environment";
-// The precise v3 refusal that proves an older host did not draw a frame.
-export const UNKNOWN_REQUEST_KIND = "unknown kind";
 
 // [LAW:one-source-of-truth] A statusline client's budgets: how long its
 // connect may take, and how long its render round trip has. Wire facts, read
@@ -64,7 +67,11 @@ export const UNKNOWN_REQUEST_KIND = "unknown kind";
 export const CONNECT_TIMEOUT_MS = 50;
 export const TOTAL_BUDGET_MS = 150;
 
-export interface RenderRequest {
+// [LAW:single-enforcer] What the live client observes (ObservedHints) rides
+// on the request itself: facts no environment snapshot holds. Every observed
+// field arrives as untrusted JSON, and the host routes them through
+// parseObservedHints at the receive boundary, never reads them directly.
+export interface RenderRequest extends ObservedHints {
   v: number;
   kind: "render";
   hookData: RenderHookData;
@@ -76,39 +83,17 @@ export interface RenderRequest {
   cwd: string;
   // When the client hangs up, in epoch milliseconds: the daemon's wait for
   // this request's world state ends early enough to draw before it
-  // (src/daemon/foundations/request-deadline.ts). Absent from a client too old to state
-  // one. Never a hint: it is new on every request, and the hints are recorded
+  // (src/daemon/foundations/request-deadline.ts). Absent from a client whose
+  // clock is set before 1970. Never a hint: it is new on every request, and the hints are recorded
   // per session whenever they change.
   deadline?: number;
-  // The environment Claude Code gave the client: its set variables. The host
-  // keeps it with the session and runs the session's programs in it; it is
-  // never a hint, because no renderer input may carry it (keys and tokens).
-  // Required of every sender here, though the checkpoint still meets a
-  // client too old to send it.
+  // The environment Claude Code gave the client: its set variables, and the
+  // digest a later request names them by. The host keeps it with the session,
+  // runs the session's programs in it and derives the session's hints from
+  // it; it is never a hint itself, because no renderer input may carry it
+  // (keys and tokens).
   env: Record<string, string>;
-  envKey?: string;
-  // ─── Client hints ────────────────────────────────────────────────────────
-  // [LAW:single-enforcer] Facts only the LIVE CLIENT can observe, captured at
-  // the trust boundary and trusted by the daemon. The daemon is detached and
-  // one-per-user, so its own env answers for whichever shell spawned it —
-  // possibly a different session, possibly hours ago. Every field below is
-  // typed here but arrives as untrusted JSON: callers MUST route the request
-  // through parseClientHints at the receive boundary, never read these
-  // directly. See the ClientHints doc block for the absence semantics.
-  parentPid?: number;
-  termCols?: number;
-  termRows?: number;
-  ssh?: boolean;
-  // What a client says of its tmux: the facts alone, which cannot name the
-  // server. A host built for the environment snapshot takes none of it but
-  // `null`, and reads the session's own environment instead; an older host
-  // takes the facts.
-  tmux?: TmuxClientFacts | null;
-  configEnv?: string;
-  claudeConfigDir?: string;
-  terminalEnv?: TerminalEnvHint;
-  attachPid?: number;
-  client?: ClientHint;
+  envKey: string;
 }
 
 // [LAW:types-are-the-program] A render as a script or harness asks for it.
@@ -129,100 +114,82 @@ export type SessionRenderRequest = Pick<
   | "cwd"
   | "deadline"
   | "encoding"
-  | "parentPid"
-  | "termCols"
-  | "termRows"
-  | "client"
+  | keyof ObservedHints
 > & { kind: typeof SESSION_RENDER_KIND; envKey: string };
 
 // [LAW:locality-or-seam] The seam for "a fact the daemon cannot observe about
-// the session it is rendering for". `termCols` established the pattern; `ssh`
-// and `termRows` (the terminal's height) followed it, and the
-// documented-but-unbuilt client-aware `colorCompatibility: "auto"` is the
-// next. Naming the set as ONE type is what keeps each addition a field
-// rather than another sanitizer, another wire read, and another parameter
-// threaded through the render path.
+// the session it is rendering for". Naming the set as ONE type is what keeps
+// each addition a field rather than another parameter threaded through the
+// render path.
 //
-// [LAW:parse-dont-validate] This is the stamped type. `RenderRequest`'s
-// same-named fields are raw JSON of unknown provenance; a `ClientHints` has
-// crossed the checkpoint, so nothing downstream re-checks them.
+// [LAW:parse-dont-validate] This is the stamped type, and its two halves
+// partition it: the host derives `EnvironmentHints` from the session's
+// reported environment and parses `ObservedHints` off the request, so each
+// fact has one writer and nothing downstream re-checks it.
 //
-// [LAW:types-are-the-program] Both fields are optional, but they mean
-// DIFFERENT things by absence, and each is the strongest true theorem for its
-// own fact:
-//   • `termCols` / `termRows` absent — the client tried and could not
-//     determine that extent (no COLUMNS/LINES, no TTY on stderr). A genuine
-//     "unknown", reachable from any client version — and for `termRows` also
-//     the old-client case, which reads the same way: no row cap from the
-//     client, so the daemon's own ceiling applies.
-//   • `ssh` absent — the client did not REPORT. A current client always knows
-//     (its own env is total on this question) and so always sends `true` or
-//     `false`; absence therefore means one thing only: a client too old to
-//     carry the field — a real case, because `cc-candybar install` stages a
-//     native binary that does not turn over with the npm package. Collapsing
-//     that to `false` here would fuse "we know it's local" with "we don't
-//     know" ([LAW:no-silent-failure]); instead it travels onward as an absent
-//     payload field, where the DSL input-fallback chain emits the declared
-//     default AND records a `last_error` that `cc-candybar vars`
-//     surfaces.
-//   • `tmux` has FOUR states, and they are never collapsed: absent — the
-//     client did not report (too old, same as `ssh`); `null` — the client
-//     reported "not in tmux" (total, like `ssh: false`); `{malformed}` — the
-//     session is in tmux and its `$TMUX` names no server; a hint — the tmux
-//     facts (src/tmux-hint.ts) an act reads to find its pane. A
-//     click, which carries no hints of its own, reads its session's newest
-//     request's, and none are kept past the daemon's life: what a client
-//     reports now is true only while it is running.
-//   • `configEnv` absent — the client's shell carries no `CC_CANDYBAR_CONFIG`
-//     (or the client is too old to report one; both read the same way: no
-//     override from the client, the precedence chain applies). Present, it is
-//     the absolute path the client resolved the variable to against its own
-//     cwd (detectConfigEnv, src/config-hint.ts); it ranks beneath the config flags,
-//     and is never read from the daemon's own env —
-//     the override that ticket brandon-config-5g8 measured going nowhere.
-//   • `claudeConfigDir` absent — the client's Claude Code runs with no
-//     CLAUDE_CONFIG_DIR (or the client is too old to say; both mean the
-//     default directory, what every reader assumed before the hint existed).
-//     Present, it is the absolute directory the client resolved from it
-//     (detectClaudeConfigDir, src/claude-settings.ts) — the one whose
-//     settings.json that session's Claude Code reads.
+// [LAW:types-are-the-program] Each field is the strongest true theorem for
+// its own fact, and an optional one is absent for one reason only:
+//   • `termCols` / `termRows` absent — the client could not determine that
+//     extent (no COLUMNS/LINES, no TTY on stderr): no cap from the client, so
+//     the daemon's own ceiling applies.
+//   • `ssh` — whether the session's environment carries a variable sshd sets.
+//   • `tmux` — `null` outside tmux, `{malformed}` when the session's `$TMUX`
+//     names no server, else the tmux facts (src/tmux-hint.ts) an act reads to
+//     find its pane. A click, which carries no hints of its own, reads its
+//     session's newest request's, and none are kept past the daemon's life:
+//     what a client reports now is true only while it is running.
+//   • `configEnv` absent — the session's environment sets no
+//     `CC_CANDYBAR_CONFIG`, so the precedence chain applies. Present, it is
+//     the absolute path the variable resolves to against the client's cwd
+//     (detectConfigEnv, src/config-hint.ts); it ranks beneath the config
+//     flags, and is never read from the daemon's own env.
+//   • `claudeConfigDir` absent — the session's Claude Code runs with no
+//     CLAUDE_CONFIG_DIR: the default directory. Present, it is the absolute
+//     directory resolved from it (detectClaudeConfigDir,
+//     src/claude-settings.ts) — the one whose settings.json that session's
+//     Claude Code reads.
+//   • `terminalEnv` — the variables that name the session's terminal
+//     (src/terminal-hint.ts), each one it does not set left out.
 //   • `attachPid` absent — nothing set the attach launcher's variable in the
-//     session's environment, so its Claude Code does not run attached (or the
-//     request carried no environment, from a client older than the snapshot
-//     request, which predates the launcher). Present, it is the pid the
-//     launcher set from inside the Claude Code it attached (src/attach-hint.ts),
-//     read beside `parentPid` by launcherFollows.
-//   • `client` absent — the client did not REPORT what it is: a client too
-//     old to carry the field (an install whose client predates its daemon). Present, it is total: the
-//     client's kind, the bundle it runs, its build stamp (src/client-hint.ts).
-export interface ClientHints {
+//     session's environment, so its Claude Code does not run attached.
+//     Present, it is the pid the launcher set from inside the Claude Code it
+//     attached (src/attach-hint.ts), read beside `parentPid` by
+//     launcherFollows.
+//   • `parentPid` absent — the client did not name the program that ran it.
+//   • `client` absent — the client could not name the bundle it runs.
+//     Present, it is total: the client's kind, the bundle it runs, its build
+//     stamp (src/client-hint.ts).
+export interface ClientHints extends EnvironmentHints, ObservedHints {}
+
+// The hints the session's reported environment holds (environmentHints,
+// src/client-hints.ts).
+export interface EnvironmentHints {
+  readonly ssh: boolean;
+  readonly tmux: TmuxState;
+  readonly configEnv?: string;
+  readonly claudeConfigDir?: string;
+  readonly terminalEnv: TerminalEnvHint;
+  readonly attachPid?: number;
+}
+
+// [LAW:types-are-the-program] The hints a request carries itself: what only
+// the live client observes, as the checkpoint parsed it.
+export interface ObservedHints {
   readonly parentPid?: number;
   readonly termCols?: number;
   readonly termRows?: number;
-  readonly ssh?: boolean;
-  readonly tmux?: TmuxState;
-  readonly configEnv?: string;
-  readonly claudeConfigDir?: string;
-  readonly terminalEnv?: TerminalEnvHint;
-  readonly attachPid?: number;
   readonly client?: ClientHint;
 }
 
-// [LAW:one-source-of-truth] Every field of ClientHints, keyed by the type so
-// a new hint is a compile error here until it is listed.
-const CLIENT_HINT_FIELDS = Object.keys({
+// [LAW:one-source-of-truth] Every observed hint, keyed by the type so a new
+// one is a compile error here until it is listed.
+const OBSERVED_HINT_FIELDS = Object.keys({
   parentPid: true,
   termCols: true,
   termRows: true,
-  ssh: true,
-  tmux: true,
-  configEnv: true,
-  claudeConfigDir: true,
-  terminalEnv: true,
-  attachPid: true,
   client: true,
-} satisfies Record<keyof ClientHints, true>) as ReadonlyArray<
-  keyof ClientHints
+} satisfies Record<keyof ObservedHints, true>) as ReadonlyArray<
+  keyof ObservedHints
 >;
 
 // [LAW:single-enforcer] The one decision of whether the attach launcher
@@ -236,33 +203,21 @@ export const launcherFollows = (
 ): boolean =>
   hints.attachPid !== undefined && hints.attachPid === hints.parentPid;
 
-// [LAW:single-enforcer] The ONE checkpoint where wire-supplied client hints
+// [LAW:single-enforcer] The ONE checkpoint where the hints a request carries
 // become trusted values. Per-field sanitizers stay separate (each fact has its
-// own validity rule) but every hint crosses HERE, so a new hint cannot reach
-// the render path un-sanitized.
-export function parseClientHints(
-  req: Partial<Record<keyof ClientHints, unknown>>,
-): ClientHints {
+// own validity rule) but every observed hint crosses HERE, so a new one cannot
+// reach the render path un-sanitized.
+export function parseObservedHints(
+  req: Partial<Record<keyof ObservedHints, unknown>>,
+): ObservedHints {
   const parentPid = sanitizePid(req.parentPid);
   const termCols = sanitizeTermExtent(req.termCols);
   const termRows = sanitizeTermExtent(req.termRows);
-  const ssh = sanitizeSsh(req.ssh);
-  const tmux = sanitizeTmux(req.tmux);
-  const configEnv = sanitizeAbsolutePath(req.configEnv);
-  const claudeConfigDir = sanitizeAbsolutePath(req.claudeConfigDir);
-  const terminalEnv = sanitizeTerminalEnv(req.terminalEnv);
-  const attachPid = sanitizePid(req.attachPid);
   const client = sanitizeClient(req.client);
   return {
     ...(parentPid !== undefined && { parentPid }),
     ...(termCols !== undefined && { termCols }),
     ...(termRows !== undefined && { termRows }),
-    ...(ssh !== undefined && { ssh }),
-    ...(tmux !== undefined && { tmux }),
-    ...(configEnv !== undefined && { configEnv }),
-    ...(claudeConfigDir !== undefined && { claudeConfigDir }),
-    ...(terminalEnv !== undefined && { terminalEnv }),
-    ...(attachPid !== undefined && { attachPid }),
     ...(client !== undefined && { client }),
   };
 }
@@ -270,18 +225,15 @@ export function parseClientHints(
 // [LAW:no-silent-failure] A hint the client SENT that the checkpoint refused
 // is not the same fact as one it never sent: the render goes on without it
 // (one malformed field must not cost the bar), but the bar and the render
-// event say so. The producer that reaches this is a client older than the
-// daemon whose hint contract has since tightened (brandon-config-nuq6:
-// `configEnv` was raw, now absolute), which would otherwise render a
-// different config with no word why. Derived from the raw request and the
-// stamped hints, so no sanitizer learns a third state.
+// event say so. Derived from the raw request and the parsed hints, so no
+// sanitizer learns a third state.
 // `unaccepted`: the sanitizer refused what the client sent. `malformed-tmux`:
 // the host read the session's own `$TMUX` and it names no server, which no
 // reinstall of the client changes.
 export type RefusedHint =
   | {
       readonly why: "unaccepted";
-      readonly hint: keyof ClientHints;
+      readonly hint: keyof ObservedHints;
       readonly sent: JsonValue;
     }
   | {
@@ -291,18 +243,18 @@ export type RefusedHint =
     };
 
 export function refusedHints(
-  req: Partial<Record<keyof ClientHints, unknown>>,
+  req: Partial<Record<keyof ObservedHints, unknown>>,
   hints: ClientHints,
 ): readonly RefusedHint[] {
   return [
-    ...CLIENT_HINT_FIELDS.filter(
+    ...OBSERVED_HINT_FIELDS.filter(
       (k) => req[k] !== undefined && hints[k] === undefined,
     ).map((hint) => ({
       why: "unaccepted" as const,
       hint,
       // [LAW:types-are-the-program] exception: each hint was read off the
-      // request's JSON line or detected from its reported environment, so it
-      // is JSON; the request's type spells what a client should send.
+      // request's JSON line, so it is JSON; the request's type spells what a
+      // client should send.
       sent: req[hint] as JsonValue,
     })),
     ...(isMalformedTmux(hints.tmux)
@@ -333,7 +285,7 @@ export function refusedHintsError(
             .map(({ hint, sent }) => `${hint}=${JSON.stringify(sent)}`)
             .join(
               ", ",
-            )} — is the statusline client older than the daemon? Reinstall it (\`cc-candybar install\`, or \`just install-rust\` in a checkout).`,
+            )} — the statusline client sent values the daemon does not accept, so the bar is drawn without them.`,
         ]),
     ...refused.flatMap((r) =>
       r.why === "malformed-tmux" ? [malformedTmuxError(r.sent)] : [],
@@ -379,19 +331,6 @@ export function refusedArgsError(
   return lines.length === 0 ? null : lines.join("\n");
 }
 
-// [LAW:no-defensive-null-guards] exception: trust boundary, same shape as
-// sanitizeTmux. Only the variables of TERMINAL_ENV_VARS are read, each a
-// non-empty string as both clients send it; one that is anything else makes
-// the whole hint unreported (`undefined`).
-export function sanitizeTerminalEnv(v: unknown): TerminalEnvHint | undefined {
-  if (typeof v !== "object" || v === null || Array.isArray(v)) return undefined;
-  const o = v as Record<string, unknown>;
-  const set = TERMINAL_ENV_VARS.filter((name) => o[name] !== undefined);
-  return set.every((name) => typeof o[name] === "string" && o[name] !== "")
-    ? Object.fromEntries(set.map((name) => [name, o[name] as string]))
-    : undefined;
-}
-
 // A process id: a positive integer, or not reported.
 function sanitizePid(v: unknown): number | undefined {
   return typeof v === "number" && Number.isSafeInteger(v) && v > 0
@@ -400,20 +339,11 @@ function sanitizePid(v: unknown): number | undefined {
 }
 
 // [LAW:no-defensive-null-guards] exception: trust boundary. Both clients
-// resolve the path against their own cwd before sending it, so anything
-// but an absolute path is a frame no client of ours builds — "not reported"
-// (`undefined`), never a path the daemon would resolve against ITS cwd.
+// name their bundle by its absolute path, so anything else is a frame no
+// client of ours builds — "not reported" (`undefined`), never a path the
+// daemon would resolve against ITS cwd.
 function sanitizeAbsolutePath(v: unknown): string | undefined {
   return typeof v === "string" && path.isAbsolute(v) ? v : undefined;
-}
-
-// [LAW:no-defensive-null-guards] exception: trust boundary, same shape as
-// sanitizeSsh. `null` is the client's affirmative "not in tmux" and passes
-// through as `null`. Facts a client sends cannot name the server, and a pane
-// is known by its server, so they are treated as unreported (`undefined`) and
-// refused; the host takes a session's pane from its environment (`readTmux`).
-export function sanitizeTmux(v: unknown): null | undefined {
-  return v === null ? null : undefined;
 }
 
 // [LAW:no-defensive-null-guards] exception: trust boundary. The wire is
@@ -432,14 +362,6 @@ export function sanitizeTermExtent(v: unknown): number | undefined {
   const n = Math.floor(v);
   if (n <= 0) return undefined;
   return n > MAX_TERM_EXTENT ? MAX_TERM_EXTENT : n;
-}
-
-// [LAW:no-defensive-null-guards] exception: trust boundary, same shape as
-// sanitizeTermExtent. A non-boolean (absent, or a malformed/hostile frame) is
-// NOT coerced to `false` — the three wire states stay three
-// ([LAW:no-silent-failure]): true, false, and "no answer from this client".
-export function sanitizeSsh(v: unknown): boolean | undefined {
-  return typeof v === "boolean" ? v : undefined;
 }
 
 export interface ShutdownRequest {
@@ -568,12 +490,13 @@ export interface RecordingRequest {
 // its first render streams nothing until that render arrives. A subscription
 // names the animation lane it serves (src/config/lanes.ts); the session's own
 // settings decide whether that lane may have its frames.
-// The distinct measurement request is refused by an older daemon rather
-// than accidentally taking over the statusline as a drawing subscriber.
-export type SubscribeRequest = { v: number; sessionId: string } & (
-  | { kind: "subscribe"; lane: Lane; owner?: OwnerFacts }
-  | { kind: "measure-window"; lane: "window"; owner?: never }
-);
+export interface SubscribeRequest {
+  v: number;
+  sessionId: string;
+  kind: "subscribe";
+  lane: Lane;
+  owner?: OwnerFacts;
+}
 
 // [LAW:one-source-of-truth] What a follower says of its pointer, whole: who it
 // is (an id it made), the gestures its surface delivers (`hover` among them),
@@ -596,15 +519,6 @@ export interface PointerRequest {
   owner: OwnerFacts;
 }
 
-// Older pane followers ask for the session confirmed for this physical source.
-// Current followers enroll once and receive changes on their stream.
-export interface PaneSessionRequest {
-  v: number;
-  kind: "pane-session";
-  socket: string;
-  pane: string;
-}
-
 export interface PaneHello {
   readonly socket: string;
   readonly source: string;
@@ -621,7 +535,6 @@ export type Request =
   | ReaderRenderRequest
   | SessionRenderRequest
   | SubscribeRequest
-  | PaneSessionRequest
   | PointerRequest
   | ShutdownRequest
   | StatsRequest
@@ -645,14 +558,10 @@ export type Response =
   // client. A `{ ok: true; debug: { what: "vars"; vars: [...] } }` shape is
   // self-describing — the client doesn't need to remember which `what` it sent.
   | { ok: true; debug: DebugSnapshot }
-  // A pane-session answer: the session, or null when no request the daemon
-  // holds came from that pane.
-  | { ok: true; paneSession: string | null }
   // [LAW:types-are-the-program] `daemonV` is the daemon's own
   // PROTOCOL_VERSION, echoed on every error response so the client can render
   // a meaningful diagnostic on VERSION_MISMATCH without parsing the human
-  // message. Optional for back-compat: older daemons (or test stubs) that
-  // omit it are still parseable by current clients.
+  // message.
   // A TIMEOUT also carries `request`, the request's id: a TIMEOUT abandons
   // the reply, not the work, and a render's or a click's event records the
   // id where its outcome is told. Other kinds write no event, and nor does a
@@ -662,13 +571,13 @@ export type Response =
       ok: false;
       error: string;
       code: Exclude<ErrorCode, "TIMEOUT">;
-      daemonV?: number;
+      daemonV: number;
     }
   | {
       ok: false;
       error: string;
       code: "TIMEOUT";
-      daemonV?: number;
+      daemonV: number;
       request: RequestId;
     };
 
@@ -882,8 +791,7 @@ export function sendOne(
   });
 }
 
-// [LAW:no-defensive-null-guards] exception: trust boundary, the shape of
-// sanitizeTerminalEnv. A hint whose fields are anything but a known kind, an
+// [LAW:no-defensive-null-guards] exception: trust boundary. A hint whose fields are anything but a known kind, an
 // absolute bundle path and a non-empty-or-null stamp is unreported
 // (`undefined`) — refused whole, never half-trusted.
 export function sanitizeClient(v: unknown): ClientHint | undefined {

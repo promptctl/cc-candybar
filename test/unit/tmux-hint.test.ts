@@ -1,5 +1,4 @@
 import {
-  detectTmuxHint,
   paneIn,
   paneKey,
   readTmux,
@@ -67,18 +66,6 @@ describe("readTmux", () => {
 
 // What both runtimes send a host older than the environment snapshot: no
 // server, whatever `$TMUX` holds.
-describe("detectTmuxHint", () => {
-  test("is the facts alone, and a malformed $TMUX still gives its socket", () => {
-    expect(
-      detectTmuxHint({
-        TMUX: "/tmp/tmux-1/default,abc,0",
-        TMUX_PANE: "%3",
-        CLAUDE_CODE_TMUX_TRUECOLOR: "",
-      }),
-    ).toEqual({ socket: "/tmp/tmux-1/default", pane: "%3", truecolor: null });
-  });
-});
-
 describe("a pane's identity", () => {
   const view = (serverPid: number) => ({
     serverPid,

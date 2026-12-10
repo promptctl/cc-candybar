@@ -9,6 +9,7 @@ import { noFormFor } from "../renderer-interface/unknown.js";
 import {
   DAEMON_EVENT_HOLD_S,
   eventHoldAt,
+  eventExpiresAt,
   type DaemonEvent,
   type DaemonEventKind,
   type EventHold,
@@ -34,7 +35,11 @@ import {
 } from "./render-cache";
 import { DRAWS_BAR_ITSELF, roleOf } from "../daemon/foundations/sighting-roles";
 import { partsOf } from "../dsl/parts.js";
-import { drawDsl, type RenderWarning } from "../dsl/render.js";
+import {
+  drawDsl,
+  type SceneSample,
+  type RenderWarning,
+} from "../dsl/render.js";
 import { standIn, type Frame } from "../render/frame.js";
 import {
   renderOptionsOf,
@@ -59,6 +64,7 @@ import {
 import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
 import {
   drawingRenderer,
+  MOVING_FPS,
   feedsFact,
   runsEffects,
   type Drawing,
@@ -71,7 +77,7 @@ import { SESSION_FILES } from "../daemon/foundations/session-files.js";
 import type { Trouble } from "../renderer-interface/trouble.js";
 import type { Pointer } from "../click/gesture.js";
 import { pointerFacts, surfaceOf } from "../render/pointer-facts.js";
-import { inClickMode } from "../render/click-mode-frame.js";
+import { inClickMode, rowsInClickMode } from "../render/click-mode-frame.js";
 import {
   CLICK_MODE_KEY,
   HOVER_KEY,
@@ -79,8 +85,10 @@ import {
   modeIsOpen,
 } from "../config/click-mode.js";
 import type { FeedDraw, Feeds } from "./feeds.js";
+import { sampleFeedScene } from "./feed-scene.js";
 import type { TurnTime } from "./turn-time.js";
 import {
+  CLICK_ERROR_HOLD_S,
   answeredClickError,
   clickErrorAt,
   type ClickErrorRecord,
@@ -157,6 +165,40 @@ export interface RendererParts {
 // as its owner stored it (the view's payload), so it performs no I/O and
 // refreshes no source — the collector's triggers made those refreshes,
 // and an event, never a frame, opened the view it draws.
+export function windowFrame(
+  parts: RendererParts,
+  session: SessionId,
+  readings: Readings,
+  pointer: Pointer,
+): { frame: Frame; sample?: SceneSample; commit(): void } | null {
+  // [LAW:one-source-of-truth] Reference the same live session that terminal
+  // turns draw. An attached WebKit view owns neither a copy nor a feed.
+  return parts.time.during(readings, () => {
+    using setup = setUpFrame(parts, session, readings, []);
+    if (!setup) return null;
+    const following = new Set(parts.feeds.following(session));
+    following.add("window");
+    const lanes = parts.feeds.feedsOf(session, readings.tick);
+    const { drawn, candidate, sample } = drawRender(
+      parts,
+      setup,
+      { by: "feed", fps: MOVING_FPS, surface: "window" },
+      following,
+      lanes,
+      pointer,
+      true,
+    );
+    const order = parts.renderCache.presentations.nextOrder();
+    return {
+      frame: drawn.body,
+      sample,
+      commit: () => {
+        parts.renderCache.acceptFrame(order, candidate);
+      },
+    };
+  });
+}
+
 export function renderFrame(
   parts: RendererParts,
   sessionId: SessionId,
@@ -170,13 +212,24 @@ export function renderFrame(
   // What the follower that owns the session's pointer says of it, if one does.
   pointer: Pointer | null,
   prepare: PrepareDelivery,
+  inputs?: symbol,
 ): FeedDraw | null {
   const facts: RequestFacts = [];
   try {
     using setup = setUpFrame(parts, sessionId, readings, facts);
     if (setup === null) return null;
+    if (setup.view.source.facts().displays.windowShown)
+      following = new Set([...following, "window" as const]);
     const { drawn, evaluated, cellBreaks, declared, candidate, eventsShown } =
-      drawRender(parts, setup, { by: "feed", fps }, following, feeds, pointer);
+      drawRender(
+        parts,
+        setup,
+        { by: "feed", fps },
+        following,
+        feeds,
+        pointer,
+        inputs,
+      );
     const bar = drawn.body;
     const { frame: statusline } = statuslineOf(
       setup,
@@ -186,6 +239,7 @@ export function renderFrame(
     );
     const handoff = statusline === bar ? null : statusline;
     const receipt = prepare({
+      order: parts.renderCache.presentations.nextOrder(),
       candidate,
       clickShown: null,
     });
@@ -272,7 +326,7 @@ export function contextFacts(req: TakenRequest, facts: RequestFacts): void {
     refused: req.refusedHints.map((r) => r.hint).join(",") || "-",
     badArgs: req.refusedArgs.map((r) => `${r.arg}:${r.why}`).join(",") || "-",
     // Which program drew this bar (src/client-hint.ts); `unreported` for a
-    // client too old to say.
+    // client that could not name its bundle.
     client: hints.client?.kind ?? "unreported",
     // What the sighting recorded of the rate-limit windows — the fact the
     // statusline diagnostics retain (RenderSightings).
@@ -442,7 +496,9 @@ export function drawRender(
   // The pointer of the follower that owns the session's, which only a fed bar has:
   // the request path draws for no pointer of its own.
   pointer: Pointer | null,
+  retainScene: boolean | symbol = false,
 ): {
+  sample?: SceneSample;
   drawn: DrawnBar;
   evaluated: number;
   cellBreaks: number;
@@ -466,7 +522,8 @@ export function drawRender(
   const { at } = readings;
   // [LAW:one-source-of-truth] When the idle period of the menus the session's
   // last draw showed began, on this draw's wall: what its flash is drawn from.
-  const idleSince = presentations.menuIdle.since(sessionId, readings);
+  const idle = presentations.menuIdle.period(sessionId, readings);
+  const idleSince = idle?.wall ?? null;
   // [LAW:no-ambient-temporal-coupling] The picks this draw settles in its own
   // turn, the one its slots and payload are read in: a pick that moved during
   // a request's wait is drawn as one snapshot of the new one.
@@ -507,7 +564,9 @@ export function drawRender(
   const { terminal } = setup;
   const width =
     terminal === undefined ? payload.term.cols : renderWidth(terminal);
-  const rows = viewerRowCap((terminal ?? view.source.hints()).termRows);
+  const rows = viewerRowCap(
+    terminal === undefined ? view.source.hints().termRows : terminal.termRows,
+  );
   noteFacts(facts, { width: String(width) });
   // [LAW:no-ambient-temporal-coupling] The click error dispatch held for this
   // session, at this draw's instant and for whom it draws: shown by every
@@ -741,6 +800,21 @@ export function drawRender(
   // computation to drift from it.
   const renderOpts = renderOptionsOf(effective, width);
   const held = presentations.effects(sessionId);
+  const layout = presentations.layout(sessionId, drawing.by, target);
+  const viewParts = partsOf(state.compiled, view.store);
+  const prior = layout?.feedScene;
+  const sampled =
+    prior &&
+    prior.inputs === retainScene &&
+    prior.viewInputs === view.inputs() &&
+    prior.renderer === drawnBy &&
+    prior.drawn.memory.record.source.width === width &&
+    prior.drawn.memory.record.source.revision ===
+      view.registry.stateRevision() &&
+    wornBy(prior.drawn.memory.motion) === held.lastFrame() &&
+    prior.fitsProjection(projected)
+      ? sampleFeedScene(prior, at, idle, effective.menuTimeout)
+      : undefined;
   // [LAW:dataflow-not-control-flow] The walk draws the motion it is handed.
   const effects = runs ? held : withoutEffects(held);
   // [LAW:single-enforcer] The view's inputs read its source (`bindView`, at
@@ -765,16 +839,37 @@ export function drawRender(
       // fields read.
       {
         ...effective,
+        retainScene: retainScene !== false,
         drawingRenderer: drawnBy,
         effects,
-        record: presentations.layout(sessionId, drawing.by, target)?.record,
+        record: layout?.record,
         idleSince: idleSince ?? undefined,
       },
     );
   // [LAW:one-source-of-truth] Template term.cols and the physical strip use
   // the same width, including a client whose request waited through a resize.
+  const result =
+    sampled ??
+    (width === payload.term.cols
+      ? draw()
+      : viewParts.withTerminalWidth(width, draw));
+  const feedScene =
+    typeof retainScene === "symbol"
+      ? {
+          inputs: retainScene,
+          viewInputs: view.inputs(),
+          at,
+          renderer: drawnBy,
+          idle: sampled ? prior!.idle : idle,
+          drawn: result,
+          fitsProjection: sampled
+            ? prior!.fitsProjection
+            : viewParts.fittedProjections(),
+        }
+      : undefined;
   const {
     frame: drawnFrame,
+    sample,
     waited,
     memory,
     warnings: drawnWarnings,
@@ -782,9 +877,7 @@ export function drawRender(
     evaluated,
     cellBreaks,
     rules,
-  } = width === payload.term.cols
-    ? draw()
-    : partsOf(state.compiled, view.store).withTerminalWidth(width, draw);
+  } = result;
   // [LAW:one-source-of-truth] What each copy click this frame mints copies,
   // read back when the click runs (the copy-diagnostic verb): the list this
   // renderer last delivered, never text carried in the link. Recorded when
@@ -925,7 +1018,38 @@ export function drawRender(
         ? "-"
         : `${viewing.index}/${diagnostics.length}@${panel!.top.line + 1}+${panel!.top.offset}`,
   });
+  // Some values age outside the template clock. Reproject them at the same
+  // boundaries as a full draw, even when no host input arrives.
+  const projectedUntil =
+    retainScene === true && sample && !panel
+      ? Math.min(
+          clickHold.kind === "held"
+            ? eventExpiresAt(clickHold.error, CLICK_ERROR_HOLD_S)
+            : Infinity,
+          ...daemonEvents.map(({ shown, hold }) =>
+            hold === "held"
+              ? eventExpiresAt(shown.event, DAEMON_EVENT_HOLD_S)
+              : Infinity,
+          ),
+          document.builtins.today.kind === "ok"
+            ? view.registry.calendar.nextMidnight(at * 1000) / 1000
+            : Infinity,
+        )
+      : at;
   return {
+    sample:
+      sample && projectedUntil > at
+        ? (instant) => {
+            if (instant < at || instant >= projectedUntil) return undefined;
+            const next = sample(instant);
+            return (
+              next && {
+                nextChange: Math.min(next.nextChange, projectedUntil),
+                rows: rowsInClickMode(next.rows, mode),
+              }
+            );
+          }
+        : undefined,
     drawn: {
       body,
       // What the body drew as not answered yet, and the document it drew
@@ -951,7 +1075,7 @@ export function drawRender(
       target,
       frame: {
         config,
-        layout: { record: memory.record, segments },
+        layout: { record: memory.record, segments, feedScene },
         motion: memory.motion,
         diagnostics: diagnosticsRecord,
         copies,
@@ -1158,7 +1282,8 @@ export function answerRequest(
   );
   const client = roleOf(presentation.client ?? null);
   const toStatusline = !DRAWS_BAR_ITSELF[client];
-  const following = feeds.following(sessionId);
+  const following = new Set(feeds.following(sessionId));
+  if (setup.view.source.facts().displays.windowShown) following.add("window");
   const { drawn, clickShown, eventsShown, declared, candidate, trouble } =
     drawRender(
       parts,
@@ -1188,6 +1313,7 @@ export function answerRequest(
     awaiting,
     trouble,
     delivery: {
+      order: parts.renderCache.presentations.nextOrder(),
       candidate,
       clickShown,
     },
@@ -1197,6 +1323,7 @@ export function answerRequest(
 // What a frame that reached its client showed, which its delivery records:
 // what its copy clicks copy and the session's click error.
 export interface Delivery {
+  readonly order: number;
   readonly candidate: FrameCandidate;
   readonly clickShown: ClickErrorRecord | null;
 }
@@ -1207,11 +1334,10 @@ export type PrepareDelivery = (delivery: Delivery) => EffectId;
 // commit the renderer's layout or answer its session's click error.
 export function deliver(
   parts: RendererParts,
-  id: EffectId,
   delivery: Delivery,
 ): Acceptance | null {
   const { candidate, clickShown } = delivery;
-  const accepted = parts.renderCache.acceptFrame(id, candidate);
+  const accepted = parts.renderCache.acceptFrame(delivery.order, candidate);
   if (accepted === null) return null;
   if (clickShown !== null)
     answeredClickError(parts.sessionState, candidate.session, clickShown);

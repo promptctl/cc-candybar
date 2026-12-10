@@ -197,12 +197,10 @@ describe("a pick its setting cannot hold", () => {
         );
         expect(messages.every((m) => !/\bsave\b/i.test(m))).toBe(true);
 
-        // A retired theme names its successor.
+        // A stale theme names its domain.
         const [retired] = staleAbout(await messagesOf(rig, RETIRED), "theme");
         expect(retired).toContain('holds "dark"');
-        expect(retired).toContain(
-          '"dark" was retired; write "textual-dark"',
-        );
+        expect(retired).toContain("It can hold");
 
         // Edit mode stages endcaps over the session's pick: it decided
         // nothing, so it warns of nothing.

@@ -235,7 +235,7 @@ function runtime(tmux: TmuxHint | null, drawnIn: TmuxHint | null = tmux) {
     DEFAULT_DSL_CONFIG,
   );
   const sessionState = new SessionState();
-  hearRender(sessionState, heardRequest(S1, "/tmp/proj", { tmux }));
+  hearRender(sessionState, heardRequest(S1, "/tmp/proj", { tmux: tmux ?? undefined }));
   const store = new VariableStore(clock);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
@@ -409,7 +409,7 @@ function tray(tmux: TmuxHint | null, drawnIn: TmuxHint | null = tmux) {
     DEFAULT_DSL_CONFIG,
   );
   const sessionState = new SessionState();
-  hearRender(sessionState, heardRequest(S1, "/tmp/proj", { tmux }));
+  hearRender(sessionState, heardRequest(S1, "/tmp/proj", { tmux: tmux ?? undefined }));
   const store = new VariableStore(clock);
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));

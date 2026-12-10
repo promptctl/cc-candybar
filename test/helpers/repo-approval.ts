@@ -6,14 +6,14 @@
 import { writeStatePlan } from "./state-file";
 import fs from "node:fs";
 import { hostOf } from "../../scripts/lib/host";
-import {
-  answering,
-  type Recorded,
-  repoConfigs,
-} from "../../src/daemon/config-discovery/repo-configs";
+import { repoConfigs } from "../../src/daemon/config-discovery/repo-configs";
+import { withAnswer } from "../../src/config/loader/repo-gate";
 import { stateDir } from "../../src/daemon/paths";
 import type { StateFile } from "../../src/daemon/state-file";
-import type { RepoAnswer, RepoConfigBook } from "../../src/config/loader/repo-gate";
+import type {
+  RepoAnswer,
+  RepoConfigBook,
+} from "../../src/config/loader/repo-gate";
 
 export function answerRepo(
   dir: string,
@@ -31,12 +31,6 @@ export function recordAnswer(
   store: StateFile<RepoConfigBook>,
   dir: string,
   answer: RepoAnswer,
-): Recorded {
-  let recorded: Recorded = { superseded: [], absent: [], unchecked: [] };
-  writeStatePlan(store.plan((book) => {
-    const answered = answering(book, dir, answer);
-    recorded = answered.recorded;
-    return answered.book;
-  }));
-  return recorded;
+): void {
+  writeStatePlan(store.plan((book) => withAnswer(book, dir, answer)));
 }

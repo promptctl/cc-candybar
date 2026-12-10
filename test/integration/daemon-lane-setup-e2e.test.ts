@@ -175,7 +175,7 @@ describe("tmux panes follow effective display settings", () => {
           const confirmed = claims.some(
             (c) =>
               c.sid === s.session &&
-              (c.parentPid === undefined || c.parentPid === s.root),
+              c.parentPid === s.root,
           );
           return confirmed
             ? { kind: "confirmed", sid: sessionIdOf(s.session) }
@@ -233,6 +233,8 @@ describe("tmux panes follow effective display settings", () => {
   ];
   // Each session in a tmux server of its own, so no other test's session
   // takes its pane.
+  // A client in the pane names the process that ran it, as every shipped
+  // client does: the pane's root process in this fixture.
   const inTmux = (sid: string): ReportedHints => ({
     tmux: {
       socket: server(sid).socket,
@@ -240,6 +242,7 @@ describe("tmux panes follow effective display settings", () => {
       pane: "%7",
       truecolor: null,
     },
+    parentPid: server(sid).root,
   });
   const renderIn = (sid: string, dir = projectDir): Promise<Frame> =>
     render(daemon, sid, dir, inTmux(sid), args());
@@ -261,6 +264,15 @@ describe("tmux panes follow effective display settings", () => {
       .filter((run) => run.attrs?.includes("bold") === true)
       .map((run) => run.text)
       .join("");
+  test("a render that names no invoker opens no pane", async () => {
+    const sid = "invoker-less";
+    const { parentPid: _invoker, ...observed } = inTmux(sid);
+    await render(daemon, sid, projectDir, observed, args());
+    await render(daemon, sid, projectDir, observed, args());
+    expect(server(sid).opened).toBe(0);
+    expect(server(sid).instance).toBeNull();
+  });
+
   test("a renderer saved through the menu reaches a fresh session on its first render", async () => {
     const sid = "lane-pane-config";
     const file = path.join(projectDir, "pane.json5");
@@ -274,7 +286,7 @@ describe("tmux panes follow effective display settings", () => {
         daemon,
         session,
         projectDir,
-        session === sid || session === editor ? inTmux(sid) : { tmux: null },
+        session === sid || session === editor ? inTmux(sid) : {},
         ["cc-candybar", "--config", file],
       );
     const follow = async (session: string, label: string) => {
@@ -388,7 +400,10 @@ describe("tmux panes follow effective display settings", () => {
           daemon,
           session,
           projectDir,
-          { ...inTmux(sid), parentPid },
+          {
+            ...inTmux(sid),
+            ...(parentPid !== undefined && { parentPid }),
+          },
           config,
         ),
       );
@@ -397,17 +412,6 @@ describe("tmux panes follow effective display settings", () => {
       () => source.text?.includes(sid) === true,
       "the original session's first pane frame",
     );
-    const session = async () => {
-      const reply = await sendDaemonRequest(daemon, {
-        v: PROTOCOL_VERSION,
-        kind: "pane-session",
-        socket: source.socket,
-        pane: "%7",
-        server: source.serverPid,
-        truecolor: null,
-      });
-      return reply.ok && "paneSession" in reply ? reply.paneSession : null;
-    };
     const instance = source.instance;
     expect(instance).not.toBeNull();
     expect(await ask(sid, files[0]!)).toContain(HANDOFF_BUTTON);
@@ -420,13 +424,8 @@ describe("tmux panes follow effective display settings", () => {
     expect(await ask(sid, files[0]!)).toContain(HANDOFF_BUTTON);
     await ask(next, files[1]!, source.root);
     await ask("unrelated-handoff", files[0]!, process.pid);
-    expect(await session()).toBe(sid);
     source.session = next;
     source.changed?.();
-    await eventually(
-      async () => (await session()) === next,
-      "the changed session record claims the pane",
-    );
     expect(await ask(next, files[1]!, source.root)).toContain(HANDOFF_BUTTON);
     expect(source.text).not.toContain(next);
     delete source.view;

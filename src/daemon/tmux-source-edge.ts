@@ -232,21 +232,14 @@ export function createTmuxSourceEdges(
         return unknown(`source tty lookup failed: ${result.reason}`);
       const members = foregroundMembers(pane, result.stdout);
       const table = new Map(members.map((p) => [p.pid, p]));
-      const outside = claims.filter(
-        (c) => c.parentPid !== undefined && !table.has(c.parentPid),
-      );
+      const outside = claims.filter((c) => !table.has(c.parentPid));
       const candidates = new Map<string, Member>();
-      // A known invoker narrows the record read to that process and its
-      // foreground ancestors. Older clients require searching the whole group.
+      // The invoker narrows the record read to that process and its
+      // foreground ancestors.
       for (const claim of claims) {
-        if (claim.parentPid !== undefined && !table.has(claim.parentPid))
-          continue;
+        if (outside.includes(claim)) continue;
         for (const member of members) {
-          if (
-            claim.parentPid !== undefined &&
-            !rooted(claim.parentPid, member.pid, table)
-          )
-            continue;
+          if (!rooted(claim.parentPid, member.pid, table)) continue;
           candidates.set(
             path.join(claim.configDir, "sessions", `${member.pid}.json`),
             member,
@@ -298,7 +291,7 @@ export function createTmuxSourceEdges(
       const matching = claims.some(
         (c) =>
           c.sid === owner.sid &&
-          (c.parentPid === undefined || c.parentPid === pid) &&
+          c.parentPid === pid &&
           owner.files.has(path.join(c.configDir, "sessions", `${pid}.json`)),
       );
       return matching

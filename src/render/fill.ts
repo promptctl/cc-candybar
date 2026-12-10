@@ -31,7 +31,7 @@ import {
 } from "../template-engine/layout.js";
 import {
   drawPlacedCells,
-  prepareStrip,
+  preparePlacedStrip,
   lineWidth,
   capBudget,
   joinAdjustment,
@@ -270,7 +270,7 @@ export interface FittedRow {
     | "separator"
     | "colorCompatibility"
   >;
-  readonly strip: ReturnType<typeof prepareStrip>;
+  readonly strip: ReturnType<typeof preparePlacedStrip>;
 }
 
 // [LAW:one-source-of-truth] A prepared strip represents this exact geometry and
@@ -396,6 +396,6 @@ export function fittedRow(
       separator: options.separator,
       colorCompatibility: options.colorCompatibility,
     },
-    strip: prepareStrip(items, options),
+    strip: preparePlacedStrip(items, options),
   };
 }

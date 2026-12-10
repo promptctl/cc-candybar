@@ -16,6 +16,7 @@ import { exchangeOutcome } from "../../src/daemon/client-transport";
 import type { TransientOutcome } from "../../src/daemon/client-transport";
 import type { PermanentOutcome } from "../../src/daemon/foundations/protocol";
 import { planOutcome } from "../../src/outcome-plan";
+import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 
 // [LAW:behavior-not-structure] These tests assert the contract — what a
 // version-mismatched client sees and how the daemon responds — not the
@@ -330,54 +331,6 @@ describe("wire trust boundary: unknown error codes (kz8.5 followup)", () => {
     expect(typeof outcome.message).toBe("string");
     expect(outcome.message.length).toBeGreaterThan(0);
   });
-
-  test("non-number daemonV is replaced with 0 (renders as 'unknown' in glyph)", () => {
-    const outcome = outcomeOf({
-      ok: false,
-      code: "VERSION_MISMATCH",
-      error: "mismatch",
-      daemonV: "v9000", // wrong type — daemon promised a number
-    });
-    expect(outcome.kind).toBe("permanent");
-    if (outcome.kind !== "permanent") return;
-    expect(outcome.cause).toBe("version_mismatch");
-    if (outcome.cause !== "version_mismatch") return;
-    expect(typeof outcome.daemonV).toBe("number");
-    expect(outcome.daemonV).toBe(0);
-  });
-
-  // [LAW:one-type-per-behavior] Rust's serde_json `as_u64()` returns None
-  // for negative or fractional values, falling back to 0 in the Rust
-  // interpret_response. TS's asProtocolVersion narrowing must match so the
-  // two runtimes derive the same PermanentOutcome from the same wire
-  // payload. Without this, a daemon sending `daemonV: -1` or `daemonV:
-  // 3.14` would yield different ClientOutcome values across runtimes for
-  // the same input.
-  test("negative daemonV is replaced with 0 (matches Rust's as_u64 fallback)", () => {
-    const outcome = outcomeOf({
-      ok: false,
-      code: "VERSION_MISMATCH",
-      error: "mismatch",
-      daemonV: -1,
-    });
-    if (outcome.kind !== "permanent" || outcome.cause !== "version_mismatch") {
-      throw new Error(`unexpected outcome shape: ${JSON.stringify(outcome)}`);
-    }
-    expect(outcome.daemonV).toBe(0);
-  });
-
-  test("fractional daemonV is replaced with 0 (matches Rust's as_u64 fallback)", () => {
-    const outcome = outcomeOf({
-      ok: false,
-      code: "VERSION_MISMATCH",
-      error: "mismatch",
-      daemonV: 3.14,
-    });
-    if (outcome.kind !== "permanent" || outcome.cause !== "version_mismatch") {
-      throw new Error(`unexpected outcome shape: ${JSON.stringify(outcome)}`);
-    }
-    expect(outcome.daemonV).toBe(0);
-  });
 });
 
 // --- wire trust boundary: protocol-violation exceptions are PERMANENT ---
@@ -413,7 +366,7 @@ describe("wire trust boundary: protocol-violation exceptions are permanent", () 
           workspace: { project_dir: "/tmp" },
           model: { id: "x", display_name: "X" },
         } as never,
-        env: {},
+        ...keyedEnvironment({}),
         args: ["cc-candybar"],
         cwd: "/tmp",
         deadline,

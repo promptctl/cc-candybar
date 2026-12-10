@@ -9,7 +9,10 @@
 import { systemRegion } from "../src/utils/region.js";
 import { inProcessParser } from "../src/utils/transcript-parser";
 import { inProcessRenderer } from "../src/in-process-renderer";
-import { plainEnvironment } from "../src/daemon/foundations/session-env";
+import {
+  keyedEnvironment,
+  plainEnvironment,
+} from "../src/daemon/foundations/session-env";
 import { VERB_COPY } from "../src/click/wire";
 import { daemonWorld } from "../src/host";
 import {
@@ -109,6 +112,12 @@ seedWorld(onClock(INITIAL_REPO) as RepoState);
 // inbox the page's bar shows task throws from.
 const WORLD = daemonWorld();
 const HOST = WORLD.host;
+// The environment the page's session reports: the world's, its Claude Code
+// directory the world's own.
+const SESSION_ENV = {
+  ...plainEnvironment(HOST.env),
+  CLAUDE_CONFIG_DIR: CLAUDE_DIR,
+};
 const paths = daemonPaths(HOST);
 const adapters = productionAdapters(
   paths,
@@ -305,14 +314,12 @@ async function frame(size: Size): Promise<Frame> {
     v: PROTOCOL_VERSION,
     kind: "render",
     encoding: "frame",
-    env: plainEnvironment(HOST.env),
+    ...keyedEnvironment(SESSION_ENV),
     hookData: hookData(),
     args: ["cc-candybar"],
     cwd: REPO,
     termCols: size.width,
     termRows: size.rows,
-    ssh: false,
-    claudeConfigDir: CLAUDE_DIR,
   });
   if (!("frame" in resp))
     throw new Error(`a render answered no frame: ${JSON.stringify(resp)}`);

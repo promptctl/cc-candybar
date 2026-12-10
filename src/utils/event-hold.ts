@@ -68,6 +68,9 @@ export const recurrence = (more: number): string =>
 // `over` once neither holds.
 export type EventHold = "held" | "owed" | "over";
 
+export const eventExpiresAt = (event: HeldEvent, holdS: number): number =>
+  event.at + holdS;
+
 // [LAW:single-enforcer] The one rule for whether a render shows an event.
 export function eventHoldAt(
   event: HeldEvent,
@@ -77,7 +80,7 @@ export function eventHoldAt(
   // request is owed the event past the hold.
   render: Drawing["by"],
 ): EventHold {
-  if (at < event.at + holdS) return "held";
+  if (at < eventExpiresAt(event, holdS)) return "held";
   return render === "request" && !event.answered ? "owed" : "over";
 }
 

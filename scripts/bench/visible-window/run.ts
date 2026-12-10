@@ -12,7 +12,10 @@ import { daemonArgs } from "../../../src/daemon/acquire";
 import { PARENT_PID_ENV } from "../../../src/daemon/parent-watchdog";
 import { ALL_GESTURES, HOVER } from "../../../src/click/gesture";
 import { isBarLink } from "../../../src/click/wire";
-import { DOOR_GLYPH } from "../../../src/config/disclosure";
+import {
+  DOOR_CLOSE_GLYPH,
+  DOOR_GLYPH,
+} from "../../../src/config/disclosure";
 import {
   CLOSING_FLASH_SECONDS,
   MENU_TIMEOUT_DEFAULT,
@@ -153,6 +156,7 @@ async function runCase(
   let click: "idle" | "issued" | "sent" | "accepted" = "idle";
   const sentViews = new Map<number, string>();
   let nextColourSample = 0;
+  let lastColours = "";
   let unavailable: string | undefined;
   const ended = new Promise<void>((resolve, reject) => {
     panel.once("error", (error) => {
@@ -292,12 +296,15 @@ async function runCase(
           view = "menu";
         else view = "closed";
         let colours: string | undefined;
-        if (now() >= nextColourSample) {
+        // Hash every offer until sampling starts, so a same-view cold
+        // action can name the colours it started from (bwr.tuz).
+        if (!sampling || now() >= nextColourSample) {
           const hash = createHash("sha256");
           for (const row of rows)
             for (const run of row.runs)
               hash.update(JSON.stringify([run.fg, run.bg]));
           colours = hash.digest("hex");
+          lastColours = colours;
           nextColourSample = now() + 250;
         }
         log({
@@ -337,9 +344,27 @@ async function runCase(
               ["✨ effect", "look"],
             ]
           : []),
+        // Re-show: close the door and open it again, so the second opening
+        // is measured as its own cold action (bwr.tuz). End back on the
+        // Look tab, the view the sampling phase expects to hold.
+        [DOOR_CLOSE_GLYPH, "closed"],
+        [DOOR_GLYPH, "menu"],
+        [TAB_LABEL.look, "look"],
+        // Theme change: open the theme gear, then return (bwr.tuz). The
+        // picker cycle is measured only in the still case: animated cases
+        // change colours every tick, so a colour change there cannot be
+        // attributed to the input.
+        ["⚙", "menu"],
+        ...(fixture.name === "open" ? [["▶", "menu"] as const] : []),
+        [TAB_LABEL.look, "look"],
       ]) {
         click = "issued";
-        log({ kind: "action", label, expected });
+        log({
+          kind: "action",
+          label,
+          expected,
+          ...(label === "▶" ? { colours: lastColours } : {}),
+        });
         panel.stdin.write(
           JSON.stringify({ kind: "benchmarkClick", label }) + "\n",
         );

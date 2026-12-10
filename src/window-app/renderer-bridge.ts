@@ -2,18 +2,30 @@ import type {
   PageCommand,
   PanelAttachment,
   PanelEvent,
+  PanelInput,
   PeerEvent,
 } from "../bar-window/panel-protocol.js";
 
 type Attach = Extract<PanelAttachment, { kind: "attachPanel" }>;
-type PageEvent = PanelEvent | Extract<PeerEvent, { kind: "contentHeight" }>;
+type PageEvent =
+  | PanelEvent
+  | PanelInput
+  | Extract<PeerEvent, { kind: "contentHeight" }>;
+type PanelUpdate = Extract<
+  PageCommand,
+  { kind: "panelMetrics" | "panelPointer" | "panelState" }
+>;
+interface AttachedView {
+  dispose(): void;
+  update?(message: PanelUpdate): void;
+}
 export interface RendererPage {
   line(text: string): void;
   attach(
     child: Window,
     source: Attach,
     tell: (event: PageEvent) => void,
-  ): () => void;
+  ): AttachedView | (() => void);
 }
 
 // The native helper retains the owner even with no attached windows. Its
@@ -22,7 +34,7 @@ export class RendererBridge {
   private renderer?: RendererPage;
   private readonly panels = new Map<
     string,
-    { source: Attach; dispose: () => void }
+    AttachedView & { source: Attach }
   >();
 
   get bound(): boolean {
@@ -56,17 +68,36 @@ export class RendererBridge {
       }
       return;
     }
+    if (
+      message.kind === "panelMetrics" ||
+      message.kind === "panelPointer" ||
+      message.kind === "panelState"
+    ) {
+      if (
+        current?.source.session === message.session &&
+        current.source.generation === message.generation
+      )
+        current.update?.(message);
+      return;
+    }
     if (current) throw new Error("Duplicate panel attachment");
     const child = window.open("about:blank", "_blank");
     if (!child) throw new Error("WebKit refused the related window");
-    const dispose = this.renderer.attach(child, message, (event) =>
-      child.webkit.messageHandlers.renderer.postMessage(event),
-    );
+    let view: AttachedView | (() => void);
+    try {
+      view = this.renderer.attach(child, message, (event) =>
+        child.webkit.messageHandlers.renderer.postMessage(event),
+      );
+    } catch (error) {
+      child.close();
+      throw error;
+    }
     this.panels.set(message.attachment, {
       source: message,
+      update: typeof view === "function" ? undefined : view.update,
       dispose: () => {
         try {
-          dispose();
+          typeof view === "function" ? view() : view.dispose();
         } finally {
           child.close();
         }

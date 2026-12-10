@@ -35,41 +35,6 @@ import {
 
 export { TRIAL_SHADE_NAMES, TRIAL_VARIATION_NAMES };
 
-// [LAW:one-source-of-truth] Theme names the registry no longer installs: old
-// name → the theme that replaced it. `dark`/`light` were second names for the
-// textual palettes, and a second name put a step in every theme carousel that
-// recoloured nothing (brandon-theme-picker-bgw.exj.dw1) — but the settings
-// menu's own save could write them, so a file may still hold one. The loader
-// refuses it [LAW:no-silent-failure], as does a `globals.palette` rule that
-// renders one, and each refusal names the theme to write instead. A
-// future retirement is one row here.
-// A Map, not an object literal: an authored name is user data.
-const RETIRED_THEMES: ReadonlyMap<string, string> = new Map([
-  ["dark", "textual-dark"],
-  ["light", "textual-light"],
-]);
-
-// The theme a retired name was renamed to, if it was.
-export function successorOf(name: string): string | undefined {
-  return RETIRED_THEMES.get(name);
-}
-
-// [LAW:single-enforcer] THE sentence saying a retired theme's successor,
-// empty for a name that was never retired, so a refusal and a warning spell
-// it the same way.
-export function retiredThemeSentence(name: unknown): string {
-  const to = typeof name === "string" ? successorOf(name) : undefined;
-  return to === undefined
-    ? ""
-    : `"${name as string}" was retired; write "${to}", the same palette`;
-}
-
-// The sentence appended to an unknown-theme refusal.
-export function retiredThemeNote(name: unknown): string {
-  const sentence = retiredThemeSentence(name);
-  return sentence === "" ? "" : ` — ${sentence}`;
-}
-
 // [LAW:single-enforcer] THE spelling of a listed domain in a refusal: every
 // member, because the author fixing the config needs the one they meant.
 export function oneOf(members: readonly string[]): string {
@@ -589,20 +554,6 @@ export function isEndcaps(value: string): value is Endcaps {
   return (ENDCAPS_SHAPES as readonly string[]).includes(value);
 }
 
-// [LAW:one-source-of-truth] The endcaps `style` could hold before it was
-// renamed (brandon-menu-ia-q30.xuz) — history, so not derived from the live
-// joiner list, and typed `Endcaps` so a migration message never points at a
-// shape that no longer exists. Only these names unambiguously mean "the old
-// key": a joiner added since is a name a style may take.
-const STYLE_ERA_ENDCAPS: readonly string[] = [
-  "powerline",
-  "capsule",
-  "plain",
-] satisfies readonly Endcaps[];
-export function isStyleEraEndcaps(value: string): value is Endcaps {
-  return STYLE_ERA_ENDCAPS.includes(value);
-}
-
 // --- Color-depth identifiers ---
 
 // [LAW:one-source-of-truth][LAW:types-are-the-program] The single canonical set
@@ -620,7 +571,7 @@ export function isStyleEraEndcaps(value: string): value is Endcaps {
 // terminal's — rich-js env detection would silently downsample against the
 // wrong terminal [LAW:no-silent-failure]. Honoring "auto" needs a client
 // capability hint over the wire (the termCols pattern); until that lands, the
-// loader rejects "auto" with a pointer instead of shipping a lie.
+// "auto" is an ordinary value outside the enum.
 export const COLOR_COMPATIBILITIES = [
   "truecolor",
   "256",

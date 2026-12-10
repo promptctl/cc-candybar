@@ -13,7 +13,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Asked } from "../utils/outcome.js";
 import { isBarLink } from "./wire.js";
 import {
-  rendererNameOf,
+  rendererInstanceOf,
   type RendererName,
 } from "../daemon/foundations/renderer-name.js";
 import {
@@ -229,7 +229,7 @@ function openLinkWith(
   )
     return { kind: "failed", reason: "the link has an unknown frame source" };
   try {
-    const renderer = rendererNameOf(name);
+    const renderer = rendererInstanceOf(name);
     const session = parseSessionId(JSON.parse(decodeURIComponent(encoded)));
     return session.ok
       ? {

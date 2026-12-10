@@ -47,7 +47,6 @@ import {
   describeValue,
   issue,
   optionalBooleanSpec,
-  optionalEnum,
   optionalEnumSpec,
   optionalIntSpec,
   optionalStringField,
@@ -59,13 +58,12 @@ import { findKeyLine } from "./loader/diagnostics.js";
 import { DISCLOSURE_GLYPH_CLOSE, DOOR_CLOSE_GLYPH } from "./disclosure.js";
 import {
   DEFAULT_RENDERER,
-  DEFAULT_WINDOW_PLACEMENT,
+  ENGINE_NAMES,
+  type RendererEngine,
   RENDERERS,
   RENDERER_NAMES,
   RENDERER_GLYPH,
   RENDERER_SETTING,
-  rendererOf,
-  WINDOW_PLACEMENTS,
   type Renderer,
 } from "./lanes.js";
 import type {
@@ -337,31 +335,9 @@ const text = (spec: FieldSpec<string>): TextRow<string> => ({
 
 // ─── The specs a row needs beyond the shared builders ───────────────────────
 
-// [LAW:types-are-the-program] Closed enum like `endcaps`, plus one
-// migration-pointing rejection: "auto" was the LEGACY default, so migrating
-// configs will carry it — but the daemon runs detached, so rich-js env
-// detection would downsample against the daemon's terminal, not the client's.
-// Rather than ship that silent lie [LAW:no-silent-failure], "auto" is outside
-// the ColorCompatibility domain and gets an error that says why. The json emit
-// and the membership check derive from the same COLOR_COMPATIBILITIES literal.
-const colorCompatibilitySpec: FieldSpec<ColorCompatibility> = {
-  required: false,
-  json: { enum: [...COLOR_COMPATIBILITIES] },
-  parse: (ctx, path, field, raw) => {
-    if (raw[field] === "auto") {
-      ctx.issues.push({
-        path: `${path}.${field}`,
-        message:
-          `${path}.${field}: "auto" is not supported — the render daemon runs detached, ` +
-          `so terminal detection would read the daemon's environment, not your terminal's. ` +
-          `Pick an explicit depth: ${COLOR_COMPATIBILITIES.join(", ")}`,
-        line: findKeyLine(ctx.source, [...path.split("."), field]),
-      });
-      return undefined;
-    }
-    return optionalEnum(ctx, path, raw, field, COLOR_COMPATIBILITIES);
-  },
-};
+const colorCompatibilitySpec: FieldSpec<ColorCompatibility> = optionalEnumSpec(
+  COLOR_COMPATIBILITIES,
+);
 
 // [LAW:types-are-the-program] `globals.palette` admits a NAME or a RULE
 // (brandon-themes-dzl). A template there names no theme — it names how to choose
@@ -495,6 +471,15 @@ const SPEED_FIELDS = Object.fromEntries(
   >;
 };
 
+// Engine is a property of the selected output. A direct window always runs
+// its bundle in WebKit. Terminal outputs can use either execution environment.
+function engineField<T extends RendererEngine>(
+  allowed: readonly T[],
+  floor: NoInfer<T>,
+): ConfigRow<T> {
+  return { kind: "config", ...enumValues(allowed), floor };
+}
+
 // Row order is the order the settings carry everywhere they are listed — the
 // menu's controls within a place, the drafts a save writes, the schema's keys.
 export const GLOBAL_FIELDS = {
@@ -625,28 +610,16 @@ export const GLOBAL_FIELDS = {
     },
   ),
   ...SPEED_FIELDS,
-  // Where the WebKit window sits over the session's terminal: it acts only
-  // while the session's renderer is that window.
-  windowPlacement: enumSetting(
-    WINDOW_PLACEMENTS,
-    DEFAULT_WINDOW_PLACEMENT,
-    control("window placement", "look", {
-      line: 1,
-      unavailable: {
-        kind: "template",
-        template: `{{ if ne .${effectiveVarOf(RENDERER_SETTING)} ${JSON.stringify(rendererOf("window"))} }}needs ${RENDERER_LABEL} set to ${RENDERERS[rendererOf("window")].label}{{ end }}`,
-      },
-    }),
-  ),
+  nativeEngine: engineField(ENGINE_NAMES, "node"),
+  juicedEngine: engineField(ENGINE_NAMES, "node"),
+  tmuxEngine: engineField(ENGINE_NAMES, "node"),
+  webEngine: engineField(["webkit"], "webkit"),
   // The color depth rich-js downsamples output to (the legacy
-  // display.colorCompatibility) — truecolor by default, deliberately NOT the
-  // legacy "auto", which the detached daemon cannot honour (see
-  // COLOR_COMPATIBILITIES). Set in the config file only: Brandon cut the
-  // control (brandon-menu-ia-q30.5y4).
+  // display.colorCompatibility) — truecolor by default. Set in the config
+  // file only: Brandon cut the control (brandon-menu-ia-q30.5y4).
   colorCompatibility: {
     kind: "config",
     ...enumValues(COLOR_COMPATIBILITIES, "colorCompatibilities"),
-    // Its own spec only for the migration-pointing "auto" refusal above.
     spec: colorCompatibilitySpec,
     floor: "truecolor",
   } satisfies ConfigRow<ColorCompatibility>,

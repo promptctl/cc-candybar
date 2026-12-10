@@ -18,6 +18,7 @@ import {
 import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
 import { SATURATION_THRESHOLD } from "../../src/daemon/saturation";
 import { render, renderBody } from "../helpers/daemon-e2e";
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 import { indicatorOf, readDiagnostics } from "../helpers/diagnostics-viewer";
 import {
   startDaemon,
@@ -60,12 +61,10 @@ describe("statusline requests read too late to answer the bar", () => {
   ): Promise<void> {
     const { settled } = await running.daemon.reply(
       {
-        ...renderBody(sid, projectDir),
-        v: PROTOCOL_VERSION,
-        kind: "render",
+        ...renderRequestOf(renderBody(sid, projectDir)),
         encoding: "frame",
         deadline,
-      } as ReaderRenderRequest,
+      },
       () => false,
       running.daemon.stats.accept(),
       () => hungUp,
@@ -163,9 +162,7 @@ describe("statusline requests read too late to answer the bar", () => {
     daemon = running;
     const { resp, settled } = await running.daemon.reply(
       {
-        ...renderBody("refused", projectDir),
-        v: PROTOCOL_VERSION,
-        kind: "render",
+        ...renderRequestOf(renderBody("refused", projectDir)),
         encoding: "frame",
         args: [42],
         deadline: running.now() - 1_000,

@@ -16,7 +16,7 @@ import { PROTOCOL_VERSION, type Refusal } from "./foundations/protocol";
 import {
   failedWith,
   renderFailed,
-  FEED_ANSWERS,
+  feedAnswers,
 } from "./foundations/render-answers";
 import type { FrameSource } from "../click/link-signer.js";
 import type { RendererName } from "./foundations/renderer-name.js";
@@ -123,6 +123,7 @@ interface HeldPointer extends PointerOwner {
 }
 
 interface Watched {
+  readonly encode: ReturnType<typeof feedAnswers>;
   readonly followers: Map<Subscriber, Follower>;
   // The last frame drawn: what a subscriber is handed as it joins.
   last: EncodedFeed | null;
@@ -193,6 +194,7 @@ function encodeFeed(
   frame: FeedFrame,
   publish: PublishFrame,
   source: FrameSource,
+  encode: Watched["encode"],
 ): EncodedFeed {
   if (frame.kind === "failed") return failedFeed(failedWith(frame.message));
   // [LAW:one-source-of-truth] Each lane's answer is its own value: the frame
@@ -214,7 +216,7 @@ function encodeFeed(
       if (answer === undefined) {
         answer = {
           json: JSON.stringify(
-            FEED_ANSWERS[LANES[lane].encoding](answerOf(shown, lane)),
+            encode[LANES[lane].encoding](answerOf(shown, lane)),
           ),
           displayedEvents: frame.displayedEvents,
         };
@@ -250,8 +252,6 @@ export class FrameFeeds<Req> {
   private ownersSaid = 0;
   private pushed = 0;
   private refused = 0;
-  private lookups = 0;
-  private found = 0;
 
   constructor(private readonly deps: FeedDeps<Req>) {}
 
@@ -320,6 +320,7 @@ export class FrameFeeds<Req> {
     let watched = this.watched.get(sessionId);
     if (watched === undefined) {
       watched = {
+        encode: feedAnswers(),
         followers: new Map(),
         last: null,
         frameDemand: 0,
@@ -533,6 +534,18 @@ export class FrameFeeds<Req> {
       }
   }
 
+  // The host sees the exit even when no subscriber asks for another draw.
+  // Keep the failure for reconnects until the replacement's first frame.
+  unavailable(affected: (session: SessionId) => boolean, reason: string): void {
+    const failure = failedFeed(failedWith(reason));
+    for (const [session, watched] of this.watched) {
+      if (!affected(session)) continue;
+      watched.last = failure;
+      watched.frameDemand = ++this.frameDemands;
+      this.publish(session, watched, failure);
+    }
+  }
+
   // The frames a renderer's turn drew: each kept as its session's last, and
   // sent to each of its subscribers whose lane's answer it changed.
   took(
@@ -550,10 +563,12 @@ export class FrameFeeds<Req> {
       let encoded: EncodedFeed;
       let drawn = frame.kind === "drawn";
       try {
-        encoded = encodeFeed(frame, this.deps.publishFrame, {
-          renderer,
-          session,
-        });
+        encoded = encodeFeed(
+          frame,
+          this.deps.publishFrame,
+          { renderer, session },
+          watched.encode,
+        );
         // [LAW:no-silent-failure] The answers this frame is about to be offered
         // are built here, where a failure is this frame's, not a later
         // subscriber's or another session's.
@@ -605,12 +620,6 @@ export class FrameFeeds<Req> {
       this.send(session, watched, sub, encoded, done);
   }
 
-  // Keep the published feed counters for the legacy pane-session wire query.
-  notePaneLookup(session: SessionId | null): void {
-    this.lookups++;
-    if (session !== null) this.found++;
-  }
-
   // The latest request the daemon holds of `sessionId`, or null when it
   // holds none.
   latest(sessionId: SessionId): Req | null {
@@ -631,8 +640,6 @@ export class FrameFeeds<Req> {
       subscribers,
       pushed: this.pushed,
       refused: this.refused,
-      lookups: this.lookups,
-      found: this.found,
     };
   }
 

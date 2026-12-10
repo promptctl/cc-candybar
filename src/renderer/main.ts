@@ -20,6 +20,7 @@ import {
   openSession,
   contextFacts,
   renderFrame,
+  windowFrame,
   retireSession,
   viewLanes,
   type Delivery,
@@ -399,7 +400,7 @@ export function mainRenderer(
           );
         deliveries.delete(event.of);
         if (event.outcome.kind === "ok") {
-          const accepted = deliver(parts, event.of, delivery);
+          const accepted = deliver(parts, delivery);
           if (
             delivery.candidate.by === "feed" &&
             accepted !== null &&
@@ -726,9 +727,17 @@ function closeIdleMenus(
 }
 
 // [LAW:single-enforcer] The main renderer is built from its supplied state.
-export function mainRendererOf(boot: RendererBoot): RendererConstruction {
+export type WindowReader = (
+  session: Parameters<typeof windowFrame>[1],
+  readings: Parameters<typeof windowFrame>[2],
+  pointer: Parameters<typeof windowFrame>[3],
+) => ReturnType<typeof windowFrame>;
+export function mainRendererOf(
+  boot: RendererBoot,
+  attached?: (read: WindowReader) => void,
+): RendererConstruction {
   try {
-    return { kind: "built", renderer: build(bootedOf(boot)) };
+    return { kind: "built", renderer: build(bootedOf(boot), attached) };
   } catch (thrown) {
     return { kind: "refused", failure: rendererFailureOf(thrown) };
   }
@@ -763,7 +772,10 @@ function bootedOf(boot: RendererBoot): Booted {
   };
 }
 
-function build(booted: Booted): Renderer {
+function build(
+  booted: Booted,
+  attached?: (read: WindowReader) => void,
+): Renderer {
   const { store, settingsHistory } = booted;
   const turnLog = new TurnLog();
   // Configs compiled by this renderer determine which action values it accepts.
@@ -858,7 +870,16 @@ function build(booted: Booted): Renderer {
     };
   };
   const feeds: Feeds = new Feeds({
-    draw: (sessionId, fps, readings, following, laneFeeds, pointer, prepare) =>
+    draw: (
+      sessionId,
+      fps,
+      readings,
+      following,
+      laneFeeds,
+      pointer,
+      prepare,
+      inputs,
+    ) =>
       renderFrame(
         parts,
         sessionId,
@@ -868,6 +889,7 @@ function build(booted: Booted): Renderer {
         laneFeeds,
         pointer,
         prepare,
+        inputs,
       ),
     pin,
     log,
@@ -882,6 +904,9 @@ function build(booted: Booted): Renderer {
     unknownBoot: booted.unknownBoot,
     sessionConfigProblems: (session) => store.configProblems(session),
   };
+  attached?.((session, readings, pointer) =>
+    windowFrame(parts, session, readings, pointer),
+  );
   const verbCtx: DaemonVerbContext = {
     tick: () => time.tick,
     gates,

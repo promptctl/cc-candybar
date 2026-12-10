@@ -11,7 +11,8 @@ main {
   font-family: "Candybar Powerline", Menlo, monospace;
   font-variant-ligatures: none; white-space: pre; user-select: none;
 }
-.row { overflow: hidden; }
+/* A fitted terminal row keeps its fractional height when a tall menu shrinks. */
+.row { height: var(--panel-row-height, auto); overflow: hidden; }
 #prism-wake {
   position: fixed; inset: 0; width: 100%; height: 100%;
   pointer-events: none;
@@ -27,3 +28,41 @@ main {
 .blink2 { animation: blink .6s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .blink, .blink2 { animation: none; } }
+
+/* The child document owns both named canvases. Their CSS size and each
+ * span's origin align the same image under every piece of the fitted row. */
+.painted [data-run], .painted .paint-ink {
+  background-repeat: no-repeat;
+  background-position: var(--palette-x) var(--palette-y);
+  background-size: var(--palette-size);
+}
+.painted [data-run] {
+  background-color: transparent !important;
+  background-image: -webkit-canvas(candybar-paper);
+}
+/* Reserve the measured advance inside the run. Its inline background keeps
+ * the font's text box, including the normal gap between rows. */
+.painted .paint-ink {
+  display: inline-block;
+  width: var(--palette-width);
+  background-image: -webkit-canvas(candybar-ink);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.painted .paint-emoji { -webkit-text-fill-color: initial; }
+.painted .conceal .paint-ink { visibility: hidden; }
+
+/* Each ordinary row clips the two completed images once. Runs whose own
+ * opacity, visibility or rounded clip affects their paint keep their individual images. */
+.painted .row:not(:has(.dim,.blink,.blink2,.conceal,.encircle)) {
+  background-image: -webkit-canvas(candybar-ink), -webkit-canvas(candybar-paper);
+  background-position: var(--row-x) var(--row-y);
+  background-size: var(--palette-size);
+  background-repeat: no-repeat;
+  -webkit-background-clip: text, border-box;
+  background-clip: text, border-box;
+}
+.painted .row:not(:has(.dim,.blink,.blink2,.conceal,.encircle)) :is([data-run], .paint-ink) {
+  background-image: none;
+}

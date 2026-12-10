@@ -1,6 +1,7 @@
 import {
   DateTimeFormat,
   gregorianFields,
+  nextZoneChange,
   zoneOffsetMilliseconds,
 } from "@formatjs/intl-datetimeformat";
 import { loadEnglish } from "@formatjs/intl-datetimeformat/locale-data/en.js";
@@ -33,6 +34,30 @@ class ZonedCalendar {
 
   private offsetAt(instant: number): number {
     return zoneOffsetMilliseconds(this.shortName, instant);
+  }
+
+  // A zone transition can cut a civil hour or day short. Every clock in the
+  // same calendar shares this interval; a backwards sample outside it looks
+  // up its own next transition in the formatter's IANA data.
+  private transition?: { from: number; until: number };
+
+  nextTransition(
+    at: number,
+    changesText?: (boundary: number) => boolean,
+  ): number {
+    if (changesText) {
+      const transition = nextZoneChange(this.shortName, at, changesText);
+      // The bundled formatter also enables localized zone names at the Unix
+      // epoch. Honolulu changes from GMT-10 to HST without moving its clocks.
+      return at < 0 && transition > 0 && changesText(0) ? 0 : transition;
+    }
+    if (
+      !this.transition ||
+      at < this.transition.from ||
+      at >= this.transition.until
+    )
+      this.transition = { from: at, until: nextZoneChange(this.shortName, at) };
+    return this.transition.until;
   }
 
   nameAt(date: Date, width: "long" | "short"): string {
@@ -83,9 +108,17 @@ class ZonedCalendar {
     return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
 
-  previousMidnight(now: number): number {
+  private midnight(now: number, daysFromToday: number): number {
     const wallDay = Math.floor((now + this.offsetAt(now)) / DAY_MS);
-    return this.instantOfWallTime((wallDay - 1) * DAY_MS);
+    return this.instantOfWallTime((wallDay + daysFromToday) * DAY_MS);
+  }
+
+  previousMidnight(now: number): number {
+    return this.midnight(now, -1);
+  }
+
+  nextMidnight(now: number): number {
+    return this.midnight(now, 1);
   }
 }
 

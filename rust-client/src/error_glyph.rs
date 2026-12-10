@@ -68,12 +68,7 @@ pub fn format_permanent_glyph(cause: &PermanentCause) -> String {
 fn describe(cause: &PermanentCause) -> String {
     match cause {
         PermanentCause::VersionMismatch { client_v, daemon_v } => {
-            let daemon = if *daemon_v == 0 {
-                "unknown".to_string()
-            } else {
-                format!("v{daemon_v}")
-            };
-            format!("protocol mismatch (client v{client_v} ≠ daemon {daemon})")
+            format!("protocol mismatch (client v{client_v} ≠ daemon v{daemon_v})")
         }
         PermanentCause::BadRequest(msg) => {
             format!("daemon rejected request: {}", truncate(msg, MAX_MESSAGE_LEN))

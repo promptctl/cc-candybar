@@ -31,7 +31,6 @@ import {
   fields,
   isPlainObject,
   oneOfPresent,
-  refuseRemoved,
   oneOfPresentJson,
   optionalStringField,
   optionalStringSpec,
@@ -51,10 +50,6 @@ import {
   type ValidateCtx,
 } from "./validate-core.js";
 import { requireCacheSpec } from "./cache.js";
-import {
-  RETIRED_INPUT_PATHS,
-  retiredGitKindMessage,
-} from "./retired-variables.js";
 
 export function validateVariables(
   ctx: ValidateCtx,
@@ -246,22 +241,12 @@ const PARSE_SCHEMA: OneOfPresentSchema<ParseDecl> = {
 
 // [LAW:one-source-of-truth] The `parse` field: absent means the text arm, and
 // that default is spelled ONCE, in declareOne's lowering — the decl records
-// what the author wrote. The retired top-level `regex:` is reported HERE
-// because a variable arm's field map ignores keys it does not declare: an old
-// config would otherwise load with its regex silently dropped
-// [LAW:no-silent-failure].
+// what the author wrote.
 function parseSpec(): FieldSpec<ParseDecl> {
   return {
     required: false,
     json: oneOfPresentJson(PARSE_SCHEMA),
     parse: (ctx, path, _field, raw) => {
-      if (raw.regex !== undefined) {
-        ctx.issues.push({
-          path: `${path}.regex`,
-          message: `${path}.regex was retired; the regex is the parse step's regex arm now: parse: { regex: ${JSON.stringify(raw.regex)} }`,
-          line: findKeyLine(ctx.source, [...path.split("."), "regex"]),
-        });
-      }
       return raw.parse === undefined
         ? undefined
         : (oneOfPresent(ctx, PARSE_SCHEMA, `${path}.parse`, raw.parse) ??
@@ -324,30 +309,8 @@ const LITERAL_FIELDS: FieldSpecMap<Omit<LiteralVarDecl, "kind">> = {
   value: literalValueSpec(),
   default: optionalStringSpec(),
 };
-// [LAW:no-silent-failure] An input's path names a payload field; one the
-// payload no longer carries would publish the default forever, so it is
-// refused with what replaced it (RETIRED_INPUT_PATHS).
-function inputPathSpec(): FieldSpec<string> {
-  const text = requireStringSpec();
-  return {
-    ...text,
-    parse: (ctx, path, field, raw) => {
-      const value = text.parse(ctx, path, field, raw);
-      const instead =
-        value === undefined ? undefined : RETIRED_INPUT_PATHS.get(value);
-      return instead === undefined
-        ? value
-        : (reject<string>(
-            ctx,
-            `${path}.${field}`,
-            `${path}.${field} "${value}" is no longer in the payload: ${instead}`,
-          ) ?? undefined);
-    },
-  };
-}
-
 const INPUT_FIELDS: FieldSpecMap<Omit<InputVarDecl, "kind">> = {
-  path: inputPathSpec(),
+  path: requireStringSpec(),
   type: VARIABLE_TYPE,
   default: typedDefaultSpec(),
 };
@@ -369,32 +332,15 @@ const SHELL_FIELDS: FieldSpecMap<Omit<ShellVarDecl, "kind">> = {
   cache: requireCacheSpec("shell"),
   default: sourceDefaultSpec(),
 };
-// [LAW:one-source-of-truth] The refusal a kind that takes no cache policy gives
-// a `cache:`, spelled once; each kind supplies only why it needs none.
-function noCachePolicy(why: string): Readonly<Record<string, string>> {
-  return { cache: `${why}, so it takes no cache policy — delete the key` };
-}
 const TEMPLATE_FIELDS: FieldSpecMap<Omit<TemplateVarDecl, "kind">> = {
   template: requireStringSpec(),
   type: VARIABLE_TYPE,
   default: typedDefaultSpec(),
 };
-// [LAW:no-silent-failure] A template variable is a computed that tracks every
-// variable it reads; a `cache:` was accepted here and never reached the runtime,
-// so a ttl, a depends_on or a key changed nothing.
-const TEMPLATE_VAR_REMOVED = noCachePolicy(
-  "a template variable recomputes whenever a variable it reads changes",
-);
 const TIME_FIELDS: FieldSpecMap<Omit<TimeVarDecl, "kind">> = {
   layout: requireStringSpec(),
   default: optionalStringSpec(),
 };
-// [LAW:no-silent-failure] A time variable reads the instant its render is drawn
-// at, so it changes exactly when the time it shows does; a `cache:` ttl once set
-// how often it re-read the wall clock, and would now change nothing.
-const TIME_VAR_REMOVED = noCachePolicy(
-  "a time variable reads the instant its render is drawn at",
-);
 // `within` is synthesis-only: no file may author it.
 const STATE_FIELDS: FieldSpecMap<Omit<StateVarDecl, "kind" | "within">> = {
   key: requireStringSpec(),
@@ -417,12 +363,10 @@ function arm<
 >(
   kind: K,
   fieldMap: FieldSpecMap<M>,
-  removed: Readonly<Record<string, string>> = {},
 ): TaggedArm<Extract<AuthoredVariableDecl, { kind: K }>> {
   return {
     ...armFacets(VARIABLE_TAG, kind, fieldMap),
     parse: (ctx: ValidateCtx, path: string, raw: Record<string, unknown>) => {
-      refuseRemoved(ctx, removed, path, raw);
       const body = fields(ctx, fieldMap, path, raw);
       // [LAW:types-are-the-program] `fieldMap: FieldSpecMap<M>` is checked against
       // the member's non-`kind` fields at each call site, so {kind, ...body} IS the
@@ -456,11 +400,10 @@ const VARIABLE_SCHEMA: TaggedUnionSchema<AuthoredVariableDecl, "kind"> = {
     env: arm("env", ENV_FIELDS),
     file: arm("file", FILE_FIELDS),
     shell: arm("shell", SHELL_FIELDS),
-    template: arm("template", TEMPLATE_FIELDS, TEMPLATE_VAR_REMOVED),
-    time: arm("time", TIME_FIELDS, TIME_VAR_REMOVED),
+    template: arm("template", TEMPLATE_FIELDS),
+    time: arm("time", TIME_FIELDS),
     state: arm("state", STATE_FIELDS),
   },
-  retired: { git: retiredGitKindMessage },
 };
 
 // [LAW:one-source-of-truth] One AuthoredVariableDecl's schema, derived from the SAME

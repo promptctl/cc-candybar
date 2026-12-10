@@ -1,0 +1,336 @@
+import fs from "node:fs";
+import net from "node:net";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { windowHelper } from "../install/window-runtime.js";
+import {
+  encodeWindow,
+  windowMessageOf,
+  type PanelAttachment,
+  type PanelControl,
+  type PanelInput,
+  type PanelGeometry,
+} from "../bar-window/panel-protocol.js";
+import { lineSplitter } from "../renderer-interface/wire.js";
+import {
+  INHERIT_FROM_OWNER,
+  type Channel,
+  type ChannelOpts,
+  type LaunchResult,
+  type Launcher,
+} from "../proc/launcher.js";
+
+import { backedOffMs } from "../utils/period.js";
+import type { Timekeeper } from "../time.js";
+import type { GeometryCommand } from "../bar-window/wire.js";
+export interface PanelPorts {
+  reset(session: string): void;
+  geometry(event: PanelGeometry): void;
+  input(event: PanelInput, current: () => boolean): void;
+}
+export interface WindowChannel extends Channel {
+  configure(session: string, command: GeometryCommand): void;
+  panels(sessions: readonly string[]): void;
+}
+interface LaunchPeer {
+  clock: Pick<Timekeeper, "after">;
+  launcher: Pick<Launcher, "launchChannel">;
+  entry: string;
+  cwd: string;
+  signal: AbortSignal;
+  heard: ChannelOpts["heard"];
+  observed(message: string): void;
+  panel?: PanelPorts;
+}
+const failure = (error: unknown): LaunchResult => ({
+  ok: false,
+  reason: "spawn-error",
+  error: "WebKit renderer: " + String(error),
+  stdout: "",
+  stderr: "",
+  exitCode: null,
+  signal: null,
+});
+
+// [LAW:effects-at-boundaries] Stdio is the native control channel. The
+// supervisor sees the same ordered renderer byte stream it sees for Node.
+export function webkitChannel(options: LaunchPeer): WindowChannel {
+  const generation = randomUUID();
+  const terminate = new AbortController();
+  let resolve!: (result: LaunchResult) => void;
+  const ended = new Promise<LaunchResult>((done) => {
+    resolve = done;
+  });
+  let peer: Channel | undefined;
+  let connection: net.Socket | undefined;
+  let server: net.Server | undefined;
+  let directory: string | undefined;
+  let finished = false;
+  let closing = false;
+  let ready = false;
+  let outgoing = "";
+  let desired: readonly string[] = [];
+  const attachments = new Map<string, string>();
+  const sequences = new Map<string, number>();
+  const heights = new Map<string, number>();
+  const retries = new Map<string, () => void>();
+  const failures = new Map<string, number>();
+  function cancelRetries() {
+    for (const cancel of retries.values()) cancel();
+    retries.clear();
+  }
+  let why: LaunchResult | undefined;
+
+  function finish(result: LaunchResult) {
+    if (finished) return;
+    finished = true;
+    cancelRetries();
+    for (const session of attachments.keys()) options.panel?.reset(session);
+    attachments.clear();
+    options.signal.removeEventListener("abort", abort);
+    connection?.destroy();
+    const remove = () => {
+      if (directory) fs.rmSync(directory, { force: true, recursive: true });
+    };
+    if (server?.listening) server.close(remove);
+    else remove();
+    resolve(why ?? result);
+  }
+  function stop() {
+    closing = true;
+    cancelRetries();
+    // The EOF retires this generation's panels and owner. The supervisor's
+    // launch signal also reaches a peer that will not respond to its stdin.
+    peer?.end();
+    connection?.end();
+    if (!peer) finish(failure("renderer stopped before attachment"));
+  }
+  function abort() {
+    stop();
+    terminate.abort();
+  }
+  function fail(error: unknown) {
+    if (finished || closing) return;
+    why = failure(error);
+    abort();
+  }
+  const control = (message: PanelAttachment | PanelControl) =>
+    peer?.write(encodeWindow(message));
+  function reconcile() {
+    if (!ready || closing) return;
+    const selected = new Set(desired);
+    for (const [session, cancel] of retries) {
+      if (!selected.has(session)) {
+        cancel();
+        retries.delete(session);
+      }
+    }
+    for (const session of failures.keys())
+      if (!selected.has(session)) failures.delete(session);
+    for (const [session, attachment] of attachments) {
+      if (selected.has(session)) continue;
+      attachments.delete(session);
+      heights.delete(session);
+      sequences.delete(session);
+      options.panel?.reset(session);
+      control({ kind: "detachPanel", generation, session, attachment });
+    }
+    for (const session of selected) {
+      if (attachments.has(session) || retries.has(session)) continue;
+      const attachment = randomUUID();
+      attachments.set(session, attachment);
+      control({ kind: "attachPanel", generation, session, attachment });
+      options.panel?.reset(session);
+    }
+  }
+  const events = lineSplitter((line) => {
+    try {
+      const event = windowMessageOf(
+        JSON.parse(line),
+        [
+          "engineReady",
+          "unavailable",
+          "contentHeight",
+          "panelAvailability",
+          "panelState",
+          "panelActivate",
+          "panelPointer",
+          "attachedPress",
+          "attachedHover",
+          "attachedPresented",
+          "panelLost",
+          "panelDetached",
+        ],
+        "WebKit control event",
+      );
+      if (event.kind === "unavailable") {
+        fail(event.reason);
+        return;
+      }
+      if (event.generation !== generation) return;
+      if (event.kind === "engineReady") {
+        ready = true;
+        reconcile();
+      } else if (event.kind === "panelDetached") {
+        options.observed(`panel sid=${JSON.stringify(event.session)} detached`);
+      } else {
+        const current = () =>
+          !finished &&
+          !closing &&
+          attachments.get(event.session) === event.attachment;
+        if (!current()) return;
+        switch (event.kind) {
+          case "panelLost": {
+            const { session, attachment, reason } = event;
+            attachments.delete(session);
+            heights.delete(session);
+            sequences.delete(session);
+            options.panel?.reset(session);
+            options.panel?.geometry({
+              ...event,
+              kind: "panelState",
+              state: "unavailable",
+            });
+            options.observed(
+              `panel sid=${JSON.stringify(session)} lost: ${reason}`,
+            );
+            control({ kind: "detachPanel", generation, session, attachment });
+            const count = (failures.get(session) ?? 0) + 1;
+            failures.set(session, count);
+            retries.set(
+              session,
+              options.clock.after(
+                "WebKit panel retry " + session,
+                backedOffMs({ okMs: 0, failedMs: 250 }, count, 5000),
+                () => {
+                  retries.delete(session);
+                  reconcile();
+                },
+                { unref: true },
+              ),
+            );
+            break;
+          }
+          case "contentHeight":
+            if (event.rows < 0 || heights.get(event.session) === event.rows)
+              return;
+            heights.set(event.session, event.rows);
+            options.observed(
+              `panel sid=${JSON.stringify(event.session)} content rows=${event.rows}`,
+            );
+            options.panel?.geometry(event);
+            break;
+          case "panelAvailability":
+          case "panelState":
+            if (event.kind === "panelState" && event.state === "ready")
+              failures.delete(event.session);
+            options.panel?.geometry(event);
+            break;
+          case "panelActivate":
+            if (
+              event.revision < 1 ||
+              event.sequence <= (sequences.get(event.session) ?? 0)
+            )
+              return;
+            sequences.set(event.session, event.sequence);
+            options.panel?.input(event, current);
+            break;
+          case "panelPointer":
+            control(event);
+            break;
+        }
+      }
+    } catch (error) {
+      fail(error);
+    }
+  });
+  try {
+    if (process.platform !== "darwin")
+      throw new Error("requires a macOS GUI session");
+    const helper = windowHelper(options.entry);
+    const page = path.join(
+      path.dirname(options.entry),
+      "bar-window",
+      "index.html",
+    );
+    // mkdtemp creates a private 0700 directory. Darwin's 104-byte Unix
+    // socket path limit also applies when the user's TMPDIR is unusually long.
+    directory = fs.mkdtempSync("/tmp/cc-candybar-wk-");
+    const socket = path.join(directory, "peer");
+    server = net.createServer((client) => {
+      if (connection || closing || finished) {
+        client.destroy();
+        return;
+      }
+      connection = client;
+      client.setEncoding("utf8").on("data", options.heard.stdout);
+      client.on("error", fail);
+      client.once("close", () => {
+        if (!closing) fail("renderer socket disconnected");
+      });
+      if (outgoing) client.write(outgoing);
+      outgoing = "";
+    });
+    server.once("error", fail);
+    server.listen(socket, () => {
+      if (finished || closing) {
+        server?.close();
+        return;
+      }
+      try {
+        peer = options.launcher.launchChannel({
+          bin: helper,
+          args: ["renderer", page, socket, generation],
+          cwd: options.cwd,
+          environment: INHERIT_FROM_OWNER,
+          category: "renderer",
+          signal: terminate.signal,
+          heard: { stdout: events.push, stderr: options.heard.stderr },
+        });
+        peer.ended
+          .then((result) => {
+            events.end();
+            finish(result);
+          })
+          .catch((error) => finish(failure(error)));
+      } catch (error) {
+        fail(error);
+      }
+    });
+    options.signal.addEventListener("abort", abort, { once: true });
+    if (options.signal.aborted) abort();
+  } catch (error) {
+    fail(error);
+  }
+  return {
+    get pid() {
+      return peer?.pid ?? null;
+    },
+    ended,
+    write(text) {
+      if (closing || finished) return;
+      if (connection) connection.write(text);
+      else if (
+        Buffer.byteLength(outgoing) + Buffer.byteLength(text) <=
+        16 * 1024 * 1024
+      )
+        outgoing += text;
+      else fail("boot exceeded the pre-connection buffer");
+    },
+    panels(sessions) {
+      desired = sessions;
+      reconcile();
+    },
+    configure(session, command) {
+      const attachment = attachments.get(session);
+      if (!attachment || closing || finished) return;
+      const source = { generation, session, attachment };
+      control(
+        command.kind === "clients"
+          ? { ...source, kind: "panelClients", clients: command.clients }
+          : { ...source, kind: "panelLayout", layout: command },
+      );
+    },
+    end: stop,
+  };
+}

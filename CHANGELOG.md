@@ -1,3 +1,21 @@
+## [1.272.0](https://github.com/promptctl/cc-candybar/compare/v1.271.0...v1.272.0) (2026-12-09)
+
+### Features
+
+* **renderer:** reuse the last delivered layout for terminal animation ([#1078](https://github.com/promptctl/cc-candybar/issues/1078)) ([fb99c11](https://github.com/promptctl/cc-candybar/commit/fb99c11ccff16b1850ff8679edaea700e72aaf96))
+
+## [1.271.0](https://github.com/promptctl/cc-candybar/compare/v1.270.0...v1.271.0) (2026-12-09)
+
+### Features
+
+* **bench:** measure re-show and theme-change cold actions in the visible-window bench ([#1077](https://github.com/promptctl/cc-candybar/issues/1077)) ([e1d2dd4](https://github.com/promptctl/cc-candybar/commit/e1d2dd4691497a4589b033ad0de131a64462cfd8))
+
+## [1.270.0](https://github.com/promptctl/cc-candybar/compare/v1.269.2...v1.270.0) (2026-12-09)
+
+### Features
+
+* render animated windows directly in WebKit ([#1067](https://github.com/promptctl/cc-candybar/issues/1067)) ([58f7bd5](https://github.com/promptctl/cc-candybar/commit/58f7bd537c39c984d1844b9f05664a9d9e06fa53)), closes [#1066](https://github.com/promptctl/cc-candybar/issues/1066)
+
 ## [1.269.2](https://github.com/promptctl/cc-candybar/compare/v1.269.1...v1.269.2) (2026-12-08)
 
 ### Performance Improvements

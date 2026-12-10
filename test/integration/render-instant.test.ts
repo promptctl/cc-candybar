@@ -182,3 +182,58 @@ describe("a stored instant is read against the frame's instant", () => {
     }
   });
 });
+
+describe("the git label expires at its next visible age", () => {
+  const now = 1_800_000_000;
+  const render = (age: number, options: {
+    template?: string; helpers?: Record<string,string>;
+    variables?: object; enabled?: boolean;
+  } = {}) => {
+    const cfg = parseAndValidate("<commit-age>", JSON.stringify({
+      helpers:options.helpers, variables:options.variables,
+      segments:{clockAge:{template:options.template ?? '{{ template "gitAge" . }}',
+        settings:{age:{label:"age",domain:"bool",default:options.enabled ?? true}}}},
+      root:{h:["clockAge"]},
+    }), undefined, DEFAULT_DSL_CONFIG);
+    const store = new VariableStore(systemTimekeeper);
+    const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+    try {
+      const compiled = registerDslConfig(cfg, registry, withoutCheckout("/tmp"));
+      const frame = drawPayload(cfg, compiled, store, registry,
+        {session_id:"s", git:{committedAt:now-age}}, instantOf(new Date(now*1000)), OPTS).frame;
+      return {text:textOf(frame), until:frame.nextChange};
+    } finally { registry.dispose(); }
+  };
+  test.each([
+    [59, "59s", 1], [90,"1m",30], [3599,"59m",1], [7201,"2h",3599],
+    [86401,"1d",86399], [604801,"1w",604799],
+  ] as const)("age %d shows %s for %d seconds", (age,label,remaining) => {
+    const frame = render(age);
+    expect(frame.text).toContain("◷ " + label);
+    expect(frame.until).toBe(now+remaining);
+  });
+  test("hidden or missing ages stay still, and a future commit first displays at one second old", () => {
+    expect(render(90,{enabled:false}).until).toBe(Infinity);
+    expect(render(now).until).toBe(Infinity);
+    expect(render(-30).until).toBe(now+31);
+  });
+  test("authored formatters and variables retain their argument and their deadlines", () => {
+    const drawn=render(7201,{helpers:{formatTimeSince:"{{ . }} raw seconds"}});
+    expect(drawn.text).toContain("7201 raw seconds");
+    expect(drawn.until).toBe(now+1);
+    const literal=render(7201,{variables:{"git.timeSinceCommit":{kind:"literal",value:125}}});
+    expect(literal.text).toContain("◷ 2m");
+    expect(literal.until).toBe(Infinity);
+    const declaration = DEFAULT_DSL_CONFIG.variables["git.timeSinceCommit"];
+    const typed = render(7201, {variables:{"git.timeSinceCommit":{...declaration,type:"boolean"}}});
+    expect(typed.text).toContain('Cannot cast "7201"');
+    const fallback = render(7201, {variables:{
+      "git.committedAt":{kind:"input",path:"session_id",type:"number"},
+      "git.timeSinceCommit":{...declaration,default:125},
+    }});
+    expect(fallback.text).toContain("◷ 2m");
+    const supplied = render(7201,{template:'{{ template "gitAge" (dict "settings" (dict "age" true) "git" (dict "timeSinceCommit" 125)) }}'});
+    expect(supplied.text).toContain("◷ 2m");
+    expect(supplied.until).toBe(Infinity);
+  });
+});

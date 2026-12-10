@@ -33,9 +33,7 @@ function fixture() {
     inspected.push([...claims]);
     watch(["record"]);
     const claim = claims.find(
-      (c) =>
-        c.sid === sid &&
-        (c.parentPid === undefined || c.parentPid === pane.pid),
+      (c) => c.sid === sid && c.parentPid === pane.pid,
     );
     return claim
       ? { kind: "confirmed", sid: claim.sid }
@@ -68,16 +66,16 @@ test.each(["request first", "record first"])(
       listeners,
       inspected,
     } = fixture();
-    a.report(source, A, undefined, "/claude"); // Already shipped client, cold saved preference.
+    a.report(source, A, 51, "/claude"); // Cold saved preference.
     a.observed(source.socket, view(1));
-    await a.report(source, A, undefined, "/claude");
+    await a.report(source, A, 51, "/claude");
     expect(a.session(source)).toBe(A);
     expect(listeners.size).toBe(0);
     a.report(source, TOOL, 91, "/claude");
     await a.report(source, A, 91, "/claude");
     if (order === "record first") replace(B);
     a.report(source, B, 51, "/claude");
-    await a.report(source, TOOL, undefined, "/claude");
+    await a.report(source, TOOL, 91, "/claude");
     if (order === "request first") {
       expect(a.session(source)).toBe(A);
       replace(B); // No new render.
@@ -117,7 +115,7 @@ test("a new server, changed pane root or retired observer invalidates an outstan
   });
   const replacement = { ...source, server: 2 };
   a.observed(source.socket, view(1));
-  const accepted = a.report(source, A, undefined, "/c");
+  const accepted = a.report(source, A, 51, "/c");
   a.observed(source.socket, null);
   a.observed(source.socket, view(2));
   // The pane id `%0` is the replacement's now: the first server's source has no pane.
@@ -125,7 +123,7 @@ test("a new server, changed pane root or retired observer invalidates an outstan
   reads[0]!.resolve({ kind: "confirmed", sid: A });
   await accepted;
   expect(confirmed).not.toHaveBeenCalled();
-  const adopted = a.report(replacement, A, undefined, "/c");
+  const adopted = a.report(replacement, A, 51, "/c");
   await second.promise;
   reads[1]!.resolve({ kind: "confirmed", sid: A });
   await adopted;
@@ -136,31 +134,11 @@ test("a new server, changed pane root or retired observer invalidates an outstan
   expect(a.session(other)).toBeNull();
   a.observed(source.socket, view(2, { pid: 88, tty: "/dev/pts/9" }));
   expect(confirmed.mock.calls.at(-1)).toEqual([replacement, null]);
-  const interrupted = a.report(replacement, A, undefined, "/c");
+  const interrupted = a.report(replacement, A, 51, "/c");
   a.close();
   reads[2]!.resolve({ kind: "confirmed", sid: B });
   await interrupted;
   expect(a.session(replacement)).toBeNull();
-});
-
-test("an older bar pane's query by socket and pane is answered for the server that holds that pane id now", async () => {
-  const { authority: a, replace } = fixture();
-  const replacement = { ...source, server: 2 };
-  a.observed(source.socket, view(1));
-  await a.report(source, A, undefined, "/c");
-  expect(a.sessionAt(source.socket, source.pane)).toBe(A);
-  // The server is replaced while a session's last request still names the old
-  // one, so the old entry stays held beside the live one. It is not a second
-  // holder of the name: the live pane's session is still known.
-  a.observed(source.socket, view(2));
-  replace(B);
-  await a.report(replacement, B, undefined, "/c");
-  expect(a.sessionAt(source.socket, source.pane)).toBe(B);
-  // With no view of the socket, two servers' entries make the bare name
-  // ambiguous, and no session is known.
-  a.observed(source.socket, null);
-  expect(a.sessionAt(source.socket, source.pane)).toBeNull();
-  a.close();
 });
 
 test("only foreground descendants on the full source tty can own the pane", () => {
@@ -185,7 +163,7 @@ test("only foreground descendants on the full source tty can own the pane", () =
 test("a pane that runs no process holds no Claude, so nothing is inspected and its interest ends", async () => {
   const { authority: a, confirmed, inspected } = fixture();
   a.observed(source.socket, view(1, null));
-  await a.report(source, A, undefined, "/c");
+  await a.report(source, A, 51, "/c");
   expect(inspected).toEqual([]);
   expect(confirmed).not.toHaveBeenCalled();
   expect(a.session(source)).toBeNull();
@@ -194,11 +172,11 @@ test("a pane that runs no process holds no Claude, so nothing is inspected and i
 
 test("candidate interest survives unknown topology but ends on positive removal or release", async () => {
   const { authority: a } = fixture();
-  await a.report(source, A, undefined, "/c");
+  await a.report(source, A, 51, "/c");
   expect([...a.candidates(source)]).toEqual([A]);
   expect([...a.candidates(source, true)]).toEqual([]);
   a.observed(source.socket, view(1));
-  await a.report(source, A, undefined, "/c");
+  await a.report(source, A, 51, "/c");
   expect([...a.candidates(source)]).toEqual([A]);
   a.observed(source.socket, null);
   expect([...a.candidates(source, true)]).toEqual([A]);
@@ -218,9 +196,6 @@ test("a retry checks its own claim even when another invocation already establis
   expect(await a.verifies(source, { ...claim, parentPid: 99 })).toBe(false);
   expect(inspected.at(-1)).toEqual([{ ...claim, parentPid: 99 }]);
   expect(await a.verifies(source, claim)).toBe(true);
-  expect(await a.verifies(source, { ...claim, parentPid: undefined })).toBe(
-    true,
-  );
   a.release(source);
   expect(await a.verifies(source, claim)).toBe(false);
 });
@@ -237,26 +212,26 @@ test("a repeated report can recover a failed foreground lookup before any record
     log: jest.fn(),
   });
   authority.observed(source.socket, view(1));
-  await authority.report(source, A, undefined, "/c");
+  await authority.report(source, A, 51, "/c");
   expect(authority.session(source)).toBeNull();
-  await authority.report(source, A, undefined, "/c");
+  await authority.report(source, A, 51, "/c");
   expect(authority.session(source)).toBe(A);
-  await authority.report(source, A, undefined, "/c");
+  await authority.report(source, A, 51, "/c");
   expect(inspect).toHaveBeenCalledTimes(2);
   authority.close();
 });
 
-test("a full history of unproven legacy reports still admits a genuine new owner", async () => {
+test("a full history of unproven reports still admits a genuine new owner", async () => {
   const { authority, inspected } = fixture();
   for (let index = 0; index < 300; index++)
     await authority.report(
       source,
       sessionIdOf("unresolved-" + index),
-      undefined,
+      91,
       "/c",
     );
   authority.observed(source.socket, view(1));
-  await authority.report(source, A, undefined, "/c");
+  await authority.report(source, A, 51, "/c");
   expect(authority.session(source)).toBe(A);
   expect(inspected.at(-1)!.length).toBeLessThan(300);
   authority.close();

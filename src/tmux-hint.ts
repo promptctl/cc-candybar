@@ -1,19 +1,12 @@
-// The client's tmux probe — the facts about the tmux session Claude Code is
-// running in, read from the client's own environment.
+// The session's tmux — the facts about the tmux session Claude Code is running
+// in, read from the environment its statusline client reported.
 //
 // [LAW:single-enforcer] Only the statusline CLIENT can observe these: Claude
 // Code spawns it with Claude Code's exact environment, while the daemon is
 // detached and one-per-user, its env answering for whichever shell spawned it.
-// So the client reports and the daemon holds its newest request's — an act
-// reads the session's pane from the request heard since the daemon started,
-// never from the daemon's own env.
-//
-// [LAW:one-source-of-truth] This vocabulary is mirrored by the Rust client
-// (rust-client/src/main.rs, TMUX_ENV) and diffed by scripts/check-protocol.mjs,
-// which anchors on the declaration below — keep it a named const holding string
-// literals, or repoint the CHECKS row in the same commit. Both runtimes must
-// agree on what "in tmux" means or the native fast path and the node fallback
-// would report the same session differently.
+// So the client reports its environment and the daemon holds its newest
+// request's — an act reads the session's pane from the request heard since the
+// daemon started, never from the daemon's own env.
 export const TMUX_ENV = {
   // `socket,server-pid,session-id` — the socket is the part before the first
   // comma, and it is what `tmux -S <socket>` needs to reach THIS server.
@@ -31,20 +24,14 @@ export const TMUX_ENV = {
 // the terminal can do RGB is not here — that is tmux's own verdict, queried
 // by the daemon at click time from `socket` and `pane`.
 //
-// These three are what both runtimes' clients send a host older than the
-// environment snapshot, which takes them as they are: the protocol check diffs
-// this shape against the Rust object.
-export interface TmuxClientFacts {
+// A hint names its server: the pid in `$TMUX`. tmux numbers panes afresh in
+// every server, and a server can be replaced at the same socket, so a socket
+// and a pane id alone can be another server's pane.
+export interface TmuxHint {
   readonly socket: string;
+  readonly server: number;
   readonly pane: string;
   readonly truecolor: string | null;
-}
-
-// A tmux hint a host holds names its server: the pid in `$TMUX`. tmux numbers
-// panes afresh in every server, and a server can be replaced at the same
-// socket, so a socket and a pane id alone can be another server's pane.
-export interface TmuxHint extends TmuxClientFacts {
-  readonly server: number;
 }
 
 // [LAW:one-source-of-truth] A pane identity is the triple of server socket,
@@ -56,11 +43,6 @@ export const paneKey = ({
   pane,
 }: Pick<TmuxHint, "socket" | "server" | "pane">): string =>
   JSON.stringify([socket, server, pane]);
-
-// [LAW:one-source-of-truth] Whether a request's client reported its session in
-// a tmux pane: a client too old to answer (absent) is read as not in tmux.
-export const inTmux = (tmux: TmuxHint | null | undefined): boolean =>
-  tmux !== null && tmux !== undefined;
 
 // [LAW:one-source-of-truth] The one rule for a tmux server's pid, whatever
 // carries it: a positive safe integer.
@@ -104,25 +86,20 @@ export const paneIn = <P>(
 };
 
 // [LAW:types-are-the-program] The session's tmux as the host stamps it on a
-// request's hints: a hint (in tmux, server named), `null` (outside tmux), the
-// raw `$TMUX` that names no server, or absent (a client that has reported
-// nothing). Absent and malformed are different facts with different advice.
+// request's hints: a hint (in tmux, server named), `null` (outside tmux), or
+// the raw `$TMUX` that names no server.
 export interface MalformedTmux {
   readonly malformed: string;
 }
 export type TmuxState = TmuxHint | null | MalformedTmux;
 
-export const isMalformedTmux = (
-  state: TmuxState | undefined,
-): state is MalformedTmux =>
-  state !== null && state !== undefined && "malformed" in state;
+export const isMalformedTmux = (state: TmuxState): state is MalformedTmux =>
+  state !== null && "malformed" in state;
 
-// The hint a state names, `null` when it names none: outside tmux, reported
-// nothing, or malformed.
-export const paneHint = (state: TmuxState | undefined): TmuxHint | null =>
-  state === null || state === undefined || isMalformedTmux(state)
-    ? null
-    : state;
+// The hint a state names, `null` when it names none: outside tmux, or
+// malformed.
+export const paneHint = (state: TmuxState): TmuxHint | null =>
+  state === null || isMalformedTmux(state) ? null : state;
 
 // [LAW:single-enforcer] The one wording for a `$TMUX` that names no server.
 // It is the session's own environment, which reinstalling the client does not
@@ -139,22 +116,16 @@ export type SessionPane =
 // [LAW:parse-dont-validate] The one reading of what a session reported of its
 // tmux. Whether the host's view still holds that pane is a second question,
 // asked of the view by `sighting`.
-export function tmuxPaneOf(tmux: TmuxState | undefined): SessionPane {
-  if (tmux === undefined)
-    return {
-      kind: "refused",
-      reason:
-        "this session's statusline client has reported no tmux facts (it may predate this daemon) — rebuild or reinstall cc-candybar",
-    };
+export function tmuxPaneOf(tmux: TmuxState): SessionPane {
   if (tmux === null)
     return {
       kind: "refused",
       reason:
         "this Claude Code is not running inside tmux — the bar can only act in a tmux pane",
     };
-  // [LAW:no-silent-failure] A client that sent a `$TMUX` naming no server did
-  // report; saying it predates the daemon would send the person to reinstall
-  // what is not broken.
+  // [LAW:no-silent-failure] A `$TMUX` naming no server is the session's own
+  // environment; telling the person to reinstall would send them after what
+  // is not broken.
   if (isMalformedTmux(tmux))
     return { kind: "refused", reason: malformedTmuxError(tmux.malformed) };
   return { kind: "pane", hint: tmux };
@@ -214,22 +185,3 @@ export const tmuxEnvOf = (hint: TmuxHint): Record<string, string> => ({
   [TMUX_ENV.pane]: hint.pane,
   ...(hint.truecolor !== null && { [TMUX_ENV.truecolor]: hint.truecolor }),
 });
-
-// The facts alone, `null` when not in tmux: what a client sends a host older
-// than the environment snapshot, and what the Rust client's own `tmux_hint`
-// builds. A host built for the snapshot reads the environment with `readTmux`
-// and takes nothing the client sends of tmux.
-// In tmux iff both TMUX and TMUX_PANE are non-empty — TMUX alone leaks into
-// shells that were merely started from a tmux pane and have since detached.
-export function detectTmuxHint(
-  env: Readonly<Record<string, string | undefined>>,
-): TmuxClientFacts | null {
-  const parts = tmuxParts(env);
-  return (
-    parts && {
-      socket: parts.socket,
-      pane: parts.pane,
-      truecolor: parts.truecolor,
-    }
-  );
-}

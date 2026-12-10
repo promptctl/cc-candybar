@@ -179,11 +179,11 @@ export interface RenderPayloadOf<P>
   // input-var fallback chain fills in the default.
 
   readonly git?: GitPayloadOf<P> | P;
-  // [LAW:one-source-of-truth] The tmux pane this session's CLIENT reported
-  // (ClientHints.tmux) — the same hint a `slash` click types into, so
+  // [LAW:one-source-of-truth] The tmux pane this session's reported
+  // environment names (ClientHints.tmux) — the same hint a `slash` click types into, so
   // `slash.unavailable`, derived from it, withholds a slash click exactly
-  // where it has no pane to reach. Missing when the client reported "not in tmux" or is too old to
-  // say; the detached daemon's own environment is never consulted.
+  // where it has no pane to reach. Missing when the session is not in tmux;
+  // the detached daemon's own environment is never consulted.
   // `session` is that pane's session name.
   readonly tmux?: { readonly pane: string; readonly session?: string | P };
   // [LAW:one-source-of-truth] What can draw this session's bar: what the host
@@ -481,17 +481,17 @@ export function prFactOf(
 //     nothing and add a second source.
 //   • `ssh` is a SESSION fact and is the exact opposite: one daemon serves a
 //     local session and an SSH session simultaneously, so the daemon's own env
-//     answers for whichever shell spawned it. It can ONLY arrive as a client
-//     hint. This is the same reasoning that makes `globals.colorCompatibility:
-//     "auto"` deliberately unrepresentable.
+//     answers for whichever shell spawned it. It can ONLY come from the
+//     environment the session's client reported. This is the same reasoning
+//     that makes `globals.colorCompatibility: "auto"` deliberately
+//     unrepresentable.
 //
-// [LAW:no-silent-failure] Every field is optional because each can genuinely
-// be unknown, and absence is preserved rather than defaulted here: `user` when
-// the uid has no passwd entry, `ssh` when the client predates the hint. Both
-// travel as missing keys to the DSL input-fallback chain, which emits the
-// declared default AND records a `last_error` that `cc-candybar vars`
-// surfaces — so "we don't know" stays distinguishable from "we know it's
-// local", which a `?? false` here would have destroyed.
+// [LAW:no-silent-failure] `name` and `user` are optional because each can
+// genuinely be unknown, and absence is preserved rather than defaulted here:
+// `user` when the uid has no passwd entry. It travels as a missing key to the
+// DSL input-fallback chain, which emits the declared default AND records a
+// `last_error` that `cc-candybar vars` surfaces. `ssh` is always known: the
+// session's environment answers it.
 export interface HostPayloadOf<P> {
   // The SHORT hostname — `os.hostname()` up to the first dot, the same
   // projection zsh's `%m` makes. A statusbar cell identifies a machine to a
@@ -502,7 +502,7 @@ export interface HostPayloadOf<P> {
   // is a map that drifts (su/sudo leave it stale); the passwd entry for the
   // running uid is the territory. Matches zsh's `%n`.
   readonly user?: string | P;
-  readonly ssh?: boolean;
+  readonly ssh: boolean;
 }
 
 export interface SessionPayload {
@@ -787,7 +787,7 @@ export interface DrawInputs {
 // [LAW:one-source-of-truth] Usable columns from the client's measurement or
 // the default, less Claude Code's reserve. Both the canonical payload and a
 // request's presentation derive columns here.
-export function renderWidth(hints: ClientHints): number {
+export function renderWidth(hints: Pick<ClientHints, "termCols">): number {
   return applyClaudeCodeReserve(hints.termCols ?? DEFAULT_TERMINAL_WIDTH);
 }
 
@@ -966,15 +966,14 @@ export function composePayload(
         ...(tmuxValue !== undefined && { session: tmuxValue }),
       },
     }),
-    // [LAW:one-source-of-truth] Passed straight through from the parsed
-    // hint. The daemon deliberately does NOT consult its own SSH_* env as a
-    // fallback: that env belongs to whichever shell spawned it, so a
-    // "helpful" fallback would confidently mislabel every session that
-    // daemon serves.
+    // [LAW:one-source-of-truth] Passed straight through from the session's
+    // hints. The daemon deliberately does NOT consult its own SSH_* env: that
+    // env belongs to whichever shell spawned it, so it would confidently
+    // mislabel every session that daemon serves.
     host: {
       ...(hostName !== undefined && { name: hostName }),
       ...(hostUser !== undefined && { user: hostUser }),
-      ...(hints.ssh !== undefined && { ssh: hints.ssh }),
+      ssh: hints.ssh,
     },
     // [LAW:one-source-of-truth] Always present — the daemon resolves every
     // one of these each render (for BuildLineOptions/basePalette), and these

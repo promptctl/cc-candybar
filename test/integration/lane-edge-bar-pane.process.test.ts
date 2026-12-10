@@ -32,28 +32,12 @@ function fixture(binary = "/fixture/tmux") {
     ["%7", "123 other-program bar-pane %0"],
   ]);
   let split: readonly string[] = [];
-  let peerSocket = host.socket;
   const launcher = {
     ...unscriptedLauncher(),
     launch: async (opts: AsyncLaunchOpts): Promise<LaunchResult> => {
       if (opts.bin === "/bin/sh") {
         expect(opts.args).toEqual(["-c", "command -v tmux"]);
         return ok(binary + "\n");
-      }
-      if (opts.bin === "/usr/sbin/lsof") {
-        expect(opts.args).toContain(process.pid + ",321");
-        return ok(
-          [
-            `p${process.pid}`,
-            "f9",
-            "d0xa12",
-            "n" + peerSocket,
-            "p321",
-            "f4",
-            "n->0xa12",
-            "",
-          ].join("\0"),
-        );
       }
       expect(opts.bin).toBe("tmux");
       const call = tmuxCall(opts.args ?? []);
@@ -109,9 +93,7 @@ function fixture(binary = "/fixture/tmux") {
           if (!row) return ok("retirement-mismatch\n");
           const command = row.slice(row.indexOf(" ") + 1);
           const match = "#{==:#{pane_start_command}," + command + "}";
-          const legacy = "#{&&:#{==:#{pane_pid},321}," + match + "}";
-          if (condition !== match && condition !== legacy)
-            return ok("retirement-mismatch\n");
+          if (condition !== match) return ok("retirement-mismatch\n");
           panes.delete(id!);
           return ok();
         }
@@ -124,9 +106,6 @@ function fixture(binary = "/fixture/tmux") {
     edge: () => productionBarPaneEdge(launcher),
     panes,
     split: () => split,
-    connectedTo: (socket: string) => {
-      peerSocket = socket;
-    },
   };
 }
 
@@ -187,30 +166,4 @@ test("a failed follower launch disables remain-on-exit on the drawing pane befor
     "remain-on-exit",
     "off",
   ]);
-});
-
-test("legacy retirement requires a current connection to this host's socket", async () => {
-  const r = fixture();
-  r.panes.set("%8", `321 /fixture/node "fixture 'with spaces'" bar-pane %0`);
-  r.connectedTo("/different/daemon");
-  const foreign = await r.edge().find(source, host);
-  expect(foreign).toMatchObject({ drawing: "%8", grant: "unknown" });
-  expect(r.panes.has("%8")).toBe(true);
-  r.connectedTo(host.socket);
-  const found = await r.edge().find(source, host);
-  if (!found || !("grant" in found)) throw Error("legacy pane missing");
-  if (process.platform === "darwin") {
-    if (found.grant !== "connected") throw Error("expected connected follower");
-    const verified = { ...found, grant: found.grant };
-    r.connectedTo("/different/daemon");
-    await expect(r.edge().retire(source, host, verified)).rejects.toThrow(
-      "changed",
-    );
-    r.connectedTo(host.socket);
-    await r.edge().retire(source, host, verified);
-    expect(r.panes.has("%8")).toBe(false);
-  } else {
-    expect(found.grant).toBe("unknown");
-    expect(r.panes.has("%8")).toBe(true);
-  }
 });

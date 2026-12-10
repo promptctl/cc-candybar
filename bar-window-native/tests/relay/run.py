@@ -44,6 +44,7 @@ def check_generation(listener, generation, page):
                 for name in ("alpha", "beta"):
                     source = dict(generation=generation, attachment=name + "-1", session=name)
                     command(peer, "attachPanel", source)
+                    assert event(peer) == dict(kind="panelState", **source, state="hidden", reason="Claude's tmux pane is not on screen")
                     assert event(peer) == dict(kind="contentHeight", **source, rows=1)
                     press = dict(revision=3, at=dict(row=0, run=1), button=0, alt=False, shift=False, ctrl=True)
                     assert event(peer) == dict(kind="attachedPress", **source, press=press)
@@ -67,6 +68,7 @@ def check_generation(listener, generation, page):
                 command(peer, "detachPanel", alpha)
                 assert event(peer) == dict(kind="panelDetached", **alpha)
                 command(peer, "attachPanel", alpha)
+                assert event(peer) == dict(kind="panelState", **alpha, state="hidden", reason="Claude's tmux pane is not on screen")
                 assert event(peer) == dict(kind="contentHeight", **alpha, rows=1)
                 assert event(peer) == dict(kind="attachedPress", **alpha, press=press)
                 command(peer, "detachPanel", alpha)

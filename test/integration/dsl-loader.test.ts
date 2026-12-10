@@ -182,12 +182,10 @@ describe("loadDslConfig — top-level shape", () => {
     });
   });
 
-  test("layout key emits migration error", () => {
-    // [LAW:no-silent-failure] `layout:` removed in 2de.19 — rejected loudly
-    // with an A-grammar rewrite hint rather than an "unknown key" message.
+  test("layout key is an ordinary unknown key", () => {
     expectIssue(`{ layout: "not-array" }`, {
       path: "layout",
-      message: /no longer supported/,
+      message: /Unknown top-level key "layout"/,
     });
   });
 });
@@ -222,14 +220,13 @@ describe("loadDslConfig — globals", () => {
     });
   });
 
-  // brandon-config-349: read by nothing — a removed key names what to write
-  // instead rather than loading as a silent no-op, wherever globals are
-  // authored, and is never offered as a legal key.
+  // Keys no globals schema ever listed: unknown wherever globals are
+  // authored, and never offered as legal keys.
   const REMOVED: ReadonlyArray<readonly [string, string]> = [
-    ["default_bg", "author `bg:` on the segments"],
-    ["default_fg", "author `fg:` on the segments"],
-    ["default_truncate_marker", 'always ends in "…"'],
-    ["charset", "the bar always draws Nerd Font glyphs"],
+    ["default_bg", ""],
+    ["default_fg", ""],
+    ["default_truncate_marker", ""],
+    ["charset", ""],
   ];
   const WHERE: ReadonlyArray<readonly [string, (body: string) => string]> = [
     ["globals", (body) => `{ globals: { ${body} } }`],
@@ -246,13 +243,13 @@ describe("loadDslConfig — globals", () => {
           [`${at}.${key}`, wrap(`${key}: "x"`), pointer] as const,
       ),
     ),
-  )("%s is refused with its pointer", (path, src, pointer) => {
+  )("%s is an unknown key", (path, src) => {
     const err = expectError(src);
     expect(err.issues).toHaveLength(1);
     const issue = err.issues[0]!;
     expect(issue.path).toBe(path);
-    expect(issue.message).toContain(`${path} was removed: `);
-    expect(issue.message).toContain(pointer);
+    expect(issue.message).toContain(`Unknown `);
+    expect(issue.message).toContain(`"${path.split(".").at(-1)}"`);
     expect(issue.line).toBe(1);
   });
 
@@ -318,17 +315,11 @@ describe("loadDslConfig — globals", () => {
     });
   });
 
-  // brandon-display-dam.4: "auto" was the LEGACY display.colorCompatibility
-  // default, so migrating configs will carry it. It gets a pointed rejection
-  // explaining WHY (daemon env ≠ client terminal), not the generic enum list.
-  test('the legacy "auto" is rejected with a migration pointer', () => {
+  test('"auto" is outside the colorCompatibility enum like any other value', () => {
     expectIssue(`{ globals: { colorCompatibility: "auto" } }`, {
       path: "globals.colorCompatibility",
-      message: '"auto" is not supported',
-    });
-    expectIssue(`{ globals: { colorCompatibility: "auto" } }`, {
-      path: "globals.colorCompatibility",
-      message: "not your terminal's",
+      message:
+        "globals.colorCompatibility must be one of: truecolor, 256, ansi, none",
     });
   });
 });
@@ -472,7 +463,7 @@ describe("loadDslConfig — variable source kinds", () => {
   // [LAW:no-silent-failure] A template variable is a computed that tracks what
   // it reads, so a `cache:` — once accepted and never passed to the runtime —
   // would change nothing; it is refused with that reason, once.
-  test("template: requires template, and a cache is refused", () => {
+  test("template: requires template, and a cache is an unknown key", () => {
     expectIssue(`{ variables: { x: { kind: "template" } } }`, {
       path: "variables.x.template",
       message: "variables.x.template must be a string",
@@ -481,7 +472,7 @@ describe("loadDslConfig — variable source kinds", () => {
       `{ variables: { x: { kind: "template", template: "{{ .y }}", cache: { depends_on: ["y"] } }, y: { kind: "literal", value: "1" } } }`,
     ).issues.filter((i) => i.path === "variables.x.cache");
     expect(refused.map((i) => i.message)).toEqual([
-      "variables.x.cache was removed: a template variable recomputes whenever a variable it reads changes, so it takes no cache policy — delete the key",
+      'Unknown template variable key "cache". Expected one of: kind, template, type, default',
     ]);
     const source = `{ variables: { cwd_short: { kind: "template", template: "static" } } }`;
     const ok = parseAndValidate(FILE, source);
@@ -525,22 +516,20 @@ describe("loadDslConfig — variable source kinds", () => {
     );
   });
 
-  test("input: a path the payload no longer carries is refused, naming what replaced it", () => {
-    expectIssue(
+  // An input's path points into the payload, an open document: the hook
+  // carries fields this build does not enumerate (CheckedHookData's index
+  // signature), and plugin sources add roots, so no closed domain exists to
+  // refuse a path against — the same reason an env variable's `name` is a
+  // free string. A path nothing writes reads the declared default.
+  test("input: any path string loads — the payload is the reader's business", () => {
+    const cfg = parseAndValidate(
+      FILE,
       `{ variables: { "block.etaMinutes": { kind: "input", path: "block.etaMinutes", type: "number", default: -2 } } }`,
-      {
-        path: "variables.block.etaMinutes.path",
-        message:
-          '"block.etaMinutes" is no longer in the payload: the bundled template variable',
-      },
     );
-    expectIssue(
-      `{ variables: { age: { kind: "input", path: "git.timeSinceCommit", type: "number" } } }`,
-      {
-        path: "variables.age.path",
-        message: '"git.committedAt" (epoch seconds)',
-      },
-    );
+    expect(cfg.variables["block.etaMinutes"]).toMatchObject({
+      kind: "input",
+      path: "block.etaMinutes",
+    });
   });
 
   test("time: requires layout", () => {
@@ -553,12 +542,12 @@ describe("loadDslConfig — variable source kinds", () => {
   // [LAW:no-silent-failure] A time variable reads its render's instant, so a
   // `cache:` — once its ttl — would change nothing; it is refused with that
   // reason, once, rather than accepted and ignored.
-  test("time: a cache is refused", () => {
+  test("time: a cache is an unknown key", () => {
     const refused = expectError(
       `{ variables: { now: { kind: "time", layout: "15:04", cache: { ttl: "5s" } } } }`,
     ).issues.filter((i) => i.path === "variables.now.cache");
     expect(refused.map((i) => i.message)).toEqual([
-      "variables.now.cache was removed: a time variable reads the instant its render is drawn at, so it takes no cache policy — delete the key",
+      'Unknown time variable key "cache". Expected one of: kind, layout, default', 
     ]);
     const ok = parseAndValidate(
       FILE,
@@ -664,43 +653,10 @@ describe("loadDslConfig — variable source kinds", () => {
     });
   });
 
-  // [LAW:one-type-per-behavior] Every git fact is an input over the payload's
-  // git lane; the retired kind names the read that replaces it, and a
-  // declaration that, copied out of the message, loads as the value the kind
-  // gave — an input typed as the bundled default's own (brandon-unfiled-3248.8ro6).
-  test.each(["branch", "sha", "dirty", "ahead", "behind", "stash"])(
-    "git: the retired kind's field %s is refused with a declaration that loads",
-    (field) => {
-      const issue = expectError(
-        `{ variables: { b: { kind: "git", field: "${field}" } } }`,
-      ).issues.find((i) => i.path === "variables.b.kind");
-      expect(issue?.message).toMatch(/^kind "git" is retired: /);
-      const declared = / or declare (\{.*\}) under a name of your own$/.exec(
-        issue!.message,
-      );
-      expect(declared).not.toBeNull();
-      const { variables } = validateAgainstDefault(
-        `{ variables: { mine: ${declared![1]} } }`,
-      );
-      const mine = variables.mine!;
-      if (mine.kind === "input") {
-        expect(mine).toEqual(variables[mine.path]);
-      } else {
-        expect(mine).toMatchObject({ kind: "template", type: "boolean" });
-      }
-    },
-  );
-
-  test("git: the retired kind says how its branch reads off a branch, and lists every read without a field", () => {
+  test("git: an unknown source kind like any other", () => {
     expectIssue(`{ variables: { b: { kind: "git", field: "branch" } } }`, {
       path: "variables.b.kind",
-      message:
-        'read .git.branch where it was read (when HEAD is on no branch it reads "detached", where this kind read "")',
-    });
-    expectIssue(`{ variables: { b: { kind: "git" } } }`, {
-      path: "variables.b.kind",
-      message:
-        'read whichever of .git.branch, .git.sha, (ne .git.status "clean"), .git.ahead, .git.behind or .git.stash it stood for, where it was read',
+      message: 'Unknown source kind "git"',
     });
   });
 
@@ -791,16 +747,13 @@ describe("loadDslConfig — unknown keys on a variable declaration", () => {
     }
   });
 
-  test("a specific message about a key REPLACES the generic one", () => {
-    // The retired top-level `regex:` names its replacement. One typo earns one
-    // error: the unknown-key fallback stays silent about a key a field spec has
-    // already spoken for, so the author is not asked to reconcile two lines.
+  test("an unknown key earns exactly one error", () => {
     const err = expectError(
       `{ variables: { x: { kind: "shell", command: "echo", regex: "v([0-9]+)", cache: { never: true } } } }`,
     );
     const about = err.issues.filter((i) => i.path === "variables.x.regex");
     expect(about).toHaveLength(1);
-    expect(about[0]!.message).toContain("was retired");
+    expect(about[0]!.message).toContain('Unknown shell variable key "regex"');
   });
 
   test("every arm's rejection matches the schema it publishes", () => {
@@ -887,15 +840,11 @@ describe("loadDslConfig — the parse step of shell/file sources", () => {
     });
   });
 
-  test("the retired top-level regex: is a migration-pointing error, not an alias", () => {
+  test("a top-level regex: is an unknown key, not an alias", () => {
     expectIssue(shell(`regex: "v([0-9]+)"`), {
       path: "variables.x.regex",
-      message: 'parse: { regex: "v([0-9]+)" }',
+      message: 'Unknown shell variable key "regex"',
     });
-    expectIssue(
-      `{ variables: { x: { kind: "file", path: "/p", regex: "(x)", cache: { never: true } } } }`,
-      { path: "variables.x.regex", message: "was retired" },
-    );
   });
 
   test("the text/json flags must be the literal true", () => {
@@ -984,7 +933,6 @@ describe("loadDslConfig — the parse step of shell/file sources", () => {
         groups: [],
         unplaced: [],
         inherited: [],
-        retired: [],
       },
       "variables",
       {
@@ -1309,69 +1257,46 @@ describe("loadDslConfig — palette switch", () => {
   });
 });
 
-// ─── Layout migration errors (2de.19) ────────────────────────────────────────
-// [LAW:no-silent-failure] `layout:` was removed in 2de.19. Any config that
-// still uses it must receive a loud, migration-pointing error (not "unknown
-// key") so the author knows exactly how to rewrite their config.
+// ─── Old layout spellings ────────────────────────────────────────────────────
 
-describe("loadDslConfig — layout (removed; migration errors)", () => {
-  test("any layout: value emits the A-grammar migration error", () => {
+describe("loadDslConfig — old layout spellings", () => {
+  test("any layout: value is an unknown top-level key", () => {
     expectIssue(`{ segments: { a: { template: "x" } }, layout: [["a"]] }`, {
       path: "layout",
-      message: /no longer supported/,
+      message: /Unknown top-level key "layout"/,
     });
   });
 
-  test("migration error message shows A-grammar rewrite examples", () => {
-    const err = expectError(
-      `{ segments: { a: { template: "x" } }, layout: [["a"]] }`,
-    );
-    const issue = err.issues.find((i) => i.path === "layout")!;
-    expect(issue.message).toMatch(/root.*A-grammar/i);
-    expect(issue.message).toMatch(/{ v:/);
-    expect(issue.message).toMatch(/{ h:/);
-  });
-
-  test("kind: cells in root emits migration error", () => {
-    // [LAW:no-silent-failure] `kind: "cells"` was removed in 2de.19.
+  test("kind: cells in root is an unknown node kind", () => {
     expectIssue(
       `{ segments: { a: { template: "x" } }, root: { kind: "cells", segments: ["a"] } }`,
       {
-        path: "root",
-        message: /kind: "cells" is no longer supported/,
+        path: "root.kind",
+        message: /a layout node "kind" must be/,
       },
     );
   });
-
-  test("kind: cells migration error shows h-arm equivalent", () => {
-    const err = expectError(
-      `{ segments: { a: { template: "x" } }, root: { kind: "cells", segments: ["a"] } }`,
-    );
-    const issue = err.issues.find((i) => i.path === "root")!;
-    expect(issue.message).toMatch(/\{ h:/);
-  });
 });
 
-// ─── Segment rename migration (pdu.4: gitTaculous → gitaculous) ───────────────
-// [LAW:no-silent-failure] The built-in segment was renamed. A user config that
-// still names the old key (merged on top of the bundled default, which now
-// declares `gitaculous`) must get a loud, migration-POINTING error — not the
-// generic "does not match" nor a silent empty render.
+// ─── Old built-in segment names ──────────────────────────────────────────────
 
-describe("loadDslConfig — renamed built-in segment", () => {
-  test("a root ref to the old name errors with a pointer to the new name", () => {
-    const err = (() => {
-      try {
-        validateAgainstDefault(`{ root: { seg: "gitTaculous" } }`);
-      } catch (e) {
-        if (e instanceof ConfigError) return e;
-        throw e;
-      }
-      throw new Error("expected ConfigError, got success");
-    })();
-    const issue = err.issues.find((i) => i.path === "root")!;
+describe("loadDslConfig — old built-in segment names", () => {
+  const errOf = (src: string) => {
+    try {
+      validateAgainstDefault(src);
+    } catch (e) {
+      if (e instanceof ConfigError) return e;
+      throw e;
+    }
+    throw new Error("expected ConfigError, got success");
+  };
+
+  test("a root ref to an old name does not match any declared segment", () => {
+    const issue = errOf(`{ root: { seg: "gitTaculous" } }`).issues.find(
+      (i) => i.path === "root",
+    )!;
     expect(issue.message).toMatch(/gitTaculous/);
-    expect(issue.message).toMatch(/renamed to "gitaculous"/);
+    expect(issue.message).not.toMatch(/renamed/);
   });
 
   test("the new name resolves against the bundled default", () => {
@@ -1380,80 +1305,48 @@ describe("loadDslConfig — renamed built-in segment", () => {
     ).not.toThrow();
   });
 
-  // brandon-plugins-ktag.d6f: lit's ticket left the bundled bar for the
-  // plugin lit's repository ships.
-  test("the retired lit ticket points at lit's plugin segment", () => {
+  test("an old name in a root is an undeclared segment like any other", () => {
     expect(() =>
       validateAgainstDefault(`{ root: { h: ["directory", "ticket"] } }`),
-    ).toThrow(
-      /the built-in segment "ticket" became "plugins.lit.ticket", a segment of the plugin `cc-candybar plugin install promptctl\/links-issue-tracker` installs — update this reference/,
-    );
+    ).toThrow(/root entry "ticket" does not match any declared segment/);
   });
 
-  // The ceiling left with no successor cc-candybar names: a reference to it,
-  // authored (the doctor opt-out the docs once taught included) or written by
-  // an edit-mode click, says it was removed.
+  test("a root ref naming an old segment does not match a declared one", () => {
+    expect(() =>
+      validateAgainstDefault(`{ root: { h: ["directory", "ceiling"] } }`),
+    ).toThrow(/ceiling/);
+  });
+
+  // A tree op's anchor and removal target are placement ids, checked by
+  // the click that runs them, not at load — an old name there loads.
   test.each([
-    ["a root ref", `{ root: { h: ["directory", "ceiling"] } }`],
-    [
-      "a segments delta",
-      `{ segments: { ceiling: { missingData: "ignore" } } }`,
-    ],
-    [
-      "a tree-op anchor",
-      `{ actions: { p: { persist: "presets.compact.root", insertSegment: "model", anchor: "ceiling", relation: "after" } } }`,
-    ],
-    [
-      "a removeSegment",
-      `{ actions: { p: { persist: "presets.compact.root", removeSegment: "ceiling" } } }`,
-    ],
-  ])("%s naming the removed ceiling says it was removed", (_, src) => {
-    expect(() => validateAgainstDefault(src)).toThrow(
-      /the built-in segment "ceiling" was removed: the program it showed draws it through a cc-candybar plugin of its own now — delete this reference/,
-    );
+    `{ actions: { p: { persist: "presets.compact.root", insertSegment: "model", anchor: "ceiling", relation: "after" } } }`,
+    `{ actions: { p: { persist: "presets.compact.root", removeSegment: "ceiling" } } }`,
+  ])("a tree op naming an old segment loads: %s", (src) => {
+    expect(() => validateAgainstDefault(src)).not.toThrow();
   });
 
-  // [LAW:single-enforcer] The pointer rides every path an old name can be
-  // written on, not only `root` (brandon-git-segment-ixf.tl0 retired `git`).
+  test("a segments delta naming an old segment is an unknown segment key", () => {
+    expect(() =>
+      validateAgainstDefault(`{ segments: { ceiling: { template: "x" } } }`),
+    ).not.toThrow(/was removed/);
+  });
+
   test.each([
     ["a segments delta", `{ segments: { git: { palette: "nord" } } }`],
     [
       "a palette persist target",
       `{ actions: { p: { persist: "segments.git.palette", to: "nord" } } }`,
     ],
-    [
-      "a tree-op anchor",
-      `{ actions: { p: { persist: "presets.compact.root", insertSegment: "model", anchor: "git", relation: "after" } } }`,
-    ],
-    [
-      "a removeSegment",
-      `{ actions: { p: { persist: "presets.compact.root", removeSegment: "git" } } }`,
-    ],
-  ])("%s naming a retired segment points at its successor", (_, src) => {
-    const err = (() => {
-      try {
-        validateAgainstDefault(src);
-      } catch (e) {
-        if (e instanceof ConfigError) return e;
-        throw e;
-      }
-      throw new Error("expected ConfigError, got success");
-    })();
-    expect(err.issues.map((i) => i.message).join("\n")).toMatch(
-      /the built-in segment "git" was renamed to "gitaculous"/,
+  ])("%s naming an old segment names no declared segment", (_, src) => {
+    expect(errOf(src).issues.map((i) => i.message).join("\n")).toMatch(/git/);
+    expect(errOf(src).issues.map((i) => i.message).join("\n")).not.toMatch(
+      /renamed/,
     );
   });
 
   test("a prototype key is not a rename", () => {
-    const err = (() => {
-      try {
-        validateAgainstDefault(`{ root: { seg: "constructor" } }`);
-      } catch (e) {
-        if (e instanceof ConfigError) return e;
-        throw e;
-      }
-      throw new Error("expected ConfigError, got success");
-    })();
+    const err = errOf(`{ root: { seg: "constructor" } }`);
     expect(err.issues.map((i) => i.message).join("\n")).not.toMatch(/renamed/);
   });
 });

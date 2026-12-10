@@ -18,15 +18,12 @@ import {
   TOTAL_BUDGET_MS,
   SESSION_RENDER_KIND,
   ENVIRONMENT_NEEDED,
-  UNKNOWN_REQUEST_KIND,
-  type ClientHints,
+  type ObservedHints,
   type OwnerFacts,
   type Response,
 } from "./foundations/protocol";
 import { REQUEST_TIMEOUT_MS } from "./foundations/request-deadline";
-import { environmentKey, plainEnvironment } from "./foundations/session-env";
-import { detectClientHints } from "../client-hints";
-import { detectTmuxHint } from "../tmux-hint";
+import { keyedEnvironment, plainEnvironment } from "./foundations/session-env";
 
 export const RENDER_BUDGETS: RoundTripBudgets = {
   connectMs: CONNECT_TIMEOUT_MS,
@@ -76,25 +73,14 @@ export async function tryRenderViaDaemon(
   hookData: ClaudeHookData,
   args: string[],
   cwd: string,
-  observed: Pick<ClientHints, "termCols" | "termRows" | "client" | "parentPid">,
+  observed: ObservedHints,
   budgets: RoundTripBudgets = RENDER_BUDGETS,
 ): Promise<ClientOutcome> {
   // The environment Claude Code gave this client, which the host runs the
   // session's programs in (src/daemon/foundations/session-env.ts).
   const expiresAt = world.clock.now() + budgets.budgetMs;
-  const env = plainEnvironment(world.host.env);
-  const envKey = environmentKey(env);
-  const { termCols, termRows, client, parentPid } = observed;
-  const fields = {
-    hookData,
-    args,
-    cwd,
-    envKey,
-    termCols,
-    termRows,
-    client,
-    parentPid,
-  };
+  const { env, envKey } = keyedEnvironment(plainEnvironment(world.host.env));
+  const fields = { hookData, args, cwd, envKey, ...observed };
   const needed = Symbol("environment");
   const first = await requestOutcome<string | typeof needed>(
     world,
@@ -106,39 +92,14 @@ export async function tryRenderViaDaemon(
         : projectOutput(resp),
     expiresAt,
   );
-  if (first.kind === "ok") {
-    if (first.value !== needed) return { kind: "ok", value: first.value };
-  } else if (
-    first.kind !== "permanent" ||
-    first.cause !== "bad_request" ||
-    first.message !== UNKNOWN_REQUEST_KIND
-  ) {
-    return first;
-  }
-  // A missing snapshot and an older v3 daemon's refusal are both definite
-  // answers before a render. Resending after any other failure could draw twice.
-  const legacyHints =
-    first.kind === "ok"
-      ? undefined
-      : {
-          ...detectClientHints({ env, home: world.host.home }, cwd, {
-            columns: observed.termCols,
-            rows: observed.termRows,
-          }),
-          // [LAW:one-source-of-truth] The facts an older host takes, the same
-          // the Rust client sends; the server is read by a host that has the
-          // environment.
-          tmux: detectTmuxHint(env),
-        };
+  // [LAW:no-ambient-temporal-coupling] A host that has not heard this
+  // environment asks for it before drawing anything, so sending it whole is
+  // the one retry that cannot draw twice.
+  if (first.kind !== "ok") return first;
+  if (first.value !== needed) return { kind: "ok", value: first.value };
   return requestOutcome(
     world,
-    (deadline) => ({
-      kind: "render",
-      ...fields,
-      deadline,
-      env,
-      ...legacyHints,
-    }),
+    (deadline) => ({ kind: "render", ...fields, deadline, env }),
     budgets,
     projectOutput,
     expiresAt,
