@@ -486,3 +486,19 @@ test("a receipt inverts the change to the layout the host actually read", () => 
   if (result.kind !== "ok" || !result.rebased) throw new Error(JSON.stringify(result));
   expect(applyChanges(read(user), invertChanges(result.rebased[0]!.changes))).toEqual({kind:"applied",text:concurrent});
 });
+
+test("a disjoint edit cannot make a range illegal during host rebase", () => {
+  const before = "{root:{seg:'block',settings:{warnAt:50,errorAt:80}}}";
+  const concurrent = before.replace("errorAt:80", "errorAt:55");
+  const proposed = change(user, before, before.replace("warnAt:50", "warnAt:75"));
+  fs.writeFileSync(user, concurrent);
+  const result = performChanges(
+    [{...proposed,target:{...proposed.target,digest:digestOf(user),sourceDigest:digestOf(JSON.stringify(before))}}],
+    null, {...places, snapshotOf: () => ({
+      chain: [{role:"user",path:user,listed:{},content:{kind:"text",text:before}}],
+      repo:null,plugins:[],strays:[],checkout:null,notices:[],watch:null,
+    })}, undefined, undefined, undefined, dir,
+  );
+  expect(result).toMatchObject({reason:expect.stringContaining("warnAt")});
+  expect(read(user)).toBe(concurrent);
+});

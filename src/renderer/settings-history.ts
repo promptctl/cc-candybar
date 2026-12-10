@@ -216,8 +216,12 @@ export class SettingsHistory {
     const held = heldWrites(this.sessionState);
     // Each session's history as this click leaves it.
     const working = new Map<SessionId, SessionHistory>();
+    const revised = new Map<Change, () => Change>();
+    const current = (change: Change) => revised.get(change)?.() ?? change;
     let writtenFile: string | undefined;
     const click: Click = {
+      revised,
+      current,
       held,
       files: {
         ...files,
@@ -302,7 +306,18 @@ export class SettingsHistory {
         const moved = new Map(working);
         working.clear();
         const landed = held.flush();
-        for (const [sessionId, history] of moved) this.put(sessionId, history);
+        for (const [sessionId, history] of moved) {
+          const materialize = (step: Step) => step.map(current);
+          this.put(
+            sessionId,
+            revised.size
+              ? {
+                  past: history.past.map(materialize),
+                  future: history.future.map(materialize),
+                }
+              : history,
+          );
+        }
         return landed;
       },
     };
@@ -356,7 +371,9 @@ export class SettingsHistory {
     verb: "undo" | "redo",
     then: SessionHistory,
   ): void {
-    const stepped = step.map((c) => stepOf(click, sessionId, c, to));
+    const stepped = step.map((c) =>
+      stepOf(click, sessionId, click.current(c), to),
+    );
     const stale = stepped.flatMap((s) => (s.kind === "moved" ? [s] : []));
     if (stale.length > 0) {
       this.put(
@@ -376,12 +393,18 @@ export class SettingsHistory {
       return text === undefined ? click.files.read(file) : contentOfText(text);
     };
     for (const { file, text } of files) click.files.prove(file, text, read);
-    for (const { file, text } of files)
-      click.files.land(
-        file,
-        requireLayerText(file, click.files.read(file)),
-        text,
-      );
+    for (const [i, s] of stepped.entries()) {
+      if (s.kind !== "file") continue;
+      const change = step[i]!;
+      if (change.kind !== "layer") throw new Error("a file step has no layer");
+      const before = requireLayerText(s.file, click.files.read(s.file));
+      const all = click.files.land(s.file, before, s.text);
+      const delta = before === all.before ? all : preparedFile(before, s.text);
+      click.revised.set(change, () => ({
+        ...change,
+        changes: TOWARD[to](delta.changes()),
+      }));
+    }
     for (const s of stepped)
       if (s.kind === "session")
         if (s.value === null) click.held.clear(sessionId, s.key);
@@ -450,6 +473,8 @@ function describe(change: Change): string {
 // What a click steps its history through: the session writes it holds, the
 // files its changes go to, and each session's history as the click leaves it.
 interface Click {
+  readonly revised: Map<Change, () => Change>;
+  readonly current: (change: Change) => Change;
   readonly held: SessionStateRW;
   readonly files: ConfigFiles;
   readonly historyOf: (sessionId: SessionId) => SessionHistory;

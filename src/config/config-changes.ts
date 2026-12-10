@@ -419,6 +419,12 @@ function mergePlacementSettings(
     const live = found.placements.get(id);
     if (!live || live.segment !== old.segment) return null;
     let text = textOf(current, live.node);
+    // A reordered row can still contain this exact placement. Preserve
+    // the proposed spelling, including a bare reference restored by undo.
+    if (next.node.kind === "string" && text === textOf(before, old.node)) {
+      edits.push({ node: live.node, text: textOf(after, next.node) });
+      continue;
+    }
     if (live.node.kind === "string") text = `{ seg: ${text} }`;
     for (const key of new Set([
       ...Object.keys(old.settings),

@@ -64,8 +64,7 @@ export interface TrustBook {
 export type ConfigWriteFiles = Pick<
   RendererConfigs,
   "path" | "repoDir" | "readText"
-> &
-  Partial<Pick<RendererConfigs, "snapshotOf">>;
+>;
 
 export type ConfigLanding =
   | {
@@ -132,7 +131,7 @@ const originText = (origin: RenderOrigin): string =>
 export function performChanges(
   changes: ReadonlyArray<Pick<ConfigChange, "target" | "changes">>,
   book: TrustBook | null,
-  files: ConfigWriteFiles,
+  files: ConfigWriteFiles & Partial<Pick<RendererConfigs, "snapshotOf">>,
   write?: WriteConfigFile,
   finish?: () => void,
   recovery?: RewriteRecovery,
