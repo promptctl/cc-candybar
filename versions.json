@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "0cee19b011ff99dfb370a952c34468ec97b98a71",
-      "timestamp": "2026-12-10T10:10:42.159Z",
+      "sha": "4be77eb66dd37d819fb99c854398e137f5d5b006",
+      "timestamp": "2026-12-10T10:15:06.284Z",
       "commits": [
         {
-          "sha": "0cee19b011ff99dfb370a952c34468ec97b98a71",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T03:09:38-07:00",
-          "message": "feat: commit coordinated bar settings as one editable change (#1083)\n\n* feat: commit coordinated bar settings as one editable change\n\n* fix: guard settings publication and reconcile rebased undo steps\n\n* fix: keep rebased history reversible across undo and redo\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "4be77eb66dd37d819fb99c854398e137f5d5b006",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-10T10:13:57Z",
+          "message": "chore(release): set `package.json` to 1.274.0\n\n## [1.274.0](https://github.com/promptctl/cc-candybar/compare/v1.273.0...v1.274.0) (2026-12-10)\n\n### Features\n\n* commit coordinated bar settings as one editable change ([#1083](https://github.com/promptctl/cc-candybar/issues/1083)) ([0cee19b](https://github.com/promptctl/cc-candybar/commit/0cee19b011ff99dfb370a952c34468ec97b98a71))\n"
         }
       ]
     }
