@@ -4,15 +4,22 @@
     {
       "version": "pr-1085",
       "ref": "refs/pull/1085/merge",
-      "sha": "6a47a8b8ce031eae46811598d8285c92f1676d03",
-      "timestamp": "2026-12-10T11:21:50.042Z",
+      "sha": "5e3e1100fa070b4566db2f637d3cb480f3adb0b5",
+      "timestamp": "2026-12-10T11:23:36.379Z",
       "commits": [
         {
-          "sha": "6a47a8b8ce031eae46811598d8285c92f1676d03",
+          "sha": "5e3e1100fa070b4566db2f637d3cb480f3adb0b5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T11:20:38Z",
-          "message": "Merge af6f550ebd1516877a6374b8caa0c41be2fa232e into 767b5cfd11337dd2ff2727ab1214d07b88b12d2a\n"
+          "timestamp": "2026-12-10T11:21:48Z",
+          "message": "Merge f0a723b750002c0e8a5fb9e35f54e78d5eb2f964 into 767b5cfd11337dd2ff2727ab1214d07b88b12d2a\n"
+        },
+        {
+          "sha": "f0a723b750002c0e8a5fb9e35f54e78d5eb2f964",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T04:21:44-07:00",
+          "message": "Merge branch 'main' into codex/2cw-editable-deal"
         },
         {
           "sha": "af6f550ebd1516877a6374b8caa0c41be2fa232e",
