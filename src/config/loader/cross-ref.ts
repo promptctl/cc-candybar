@@ -47,21 +47,15 @@ import {
 import { configOptionDomains } from "../edit-chrome.js";
 import { listGlobalsFieldNames } from "./globals.js";
 import { optionDomainOf } from "../globals-fields.js";
-import { CONFIG_ONLY_KEYS, SETTINGS } from "../setting-projections.js";
+import { CONFIG_ONLY_KEYS } from "../setting-projections.js";
 import { describeControlDomain } from "../setting-control.js";
 import {
   memberDomainOf,
   settingTable,
   type SettingRow,
 } from "../setting-table.js";
-import {
-  EXPRESSION_SLOTS,
-  isExpression,
-  isStyleEraEndcaps,
-  oneOf,
-} from "../../themes/policy.js";
+import { EXPRESSION_SLOTS, isExpression, oneOf } from "../../themes/policy.js";
 import { SLOT_PATHS, slotAt } from "../payload-inputs.js";
-import { endcapsNameMessage } from "./styles.js";
 import {
   holdsInteger,
   parsePersistTarget,
@@ -1095,14 +1089,6 @@ function checkHelperIssue(
   });
 }
 
-// Where an endcaps name written beside a fragment's `style` belongs: in the
-// fragment, and in `globals` for a theme's default, which holds no endcaps.
-function endcapsHome(at: readonly string[]): string {
-  return at[0] === "themeDefaults"
-    ? "globals.endcaps"
-    : [...at, "endcaps"].join(".");
-}
-
 // [LAW:single-enforcer] The one refusal of a name the merged config does not
 // declare, for the file's own fields and for the value a persist would write
 // there, `at` being the record that holds `field`. What counts is the field's
@@ -1121,9 +1107,7 @@ function undeclaredMemberMessage(
     return null;
   }
   const where = `${at.join(".")}.${field}`;
-  return field === "style" && isStyleEraEndcaps(name)
-    ? endcapsNameMessage(where, name, endcapsHome(at))
-    : `${where} "${name}" does not match any declared ${field} (have: ${members.join(", ")})`;
+  return `${where} "${name}" does not match any declared ${field} (have: ${members.join(", ")})`;
 }
 
 type PersistAction = Extract<ActionDecl, { readonly persist: string }>;
@@ -1216,34 +1200,6 @@ function checkSettingWrites(
   }
   const outside = writes.filter((w) => row.parse(w.value) === null);
   if (outside.length === 0) return;
-  // An action drawing from the endcaps domain, or writing nothing but the
-  // endcaps `style` held before the rename, under `style` is the old name for
-  // `endcaps`: renaming its key is the whole fix.
-  if (
-    key === SETTINGS.style.sessionKey &&
-    (("from" in a && a.from === "endcaps") ||
-      writes.every((w) => isStyleEraEndcaps(w.value)))
-  ) {
-    const endcaps = SETTINGS.endcaps.sessionKey;
-    ctx.issues.push(
-      "to" in a
-        ? {
-            path: `actions.${name}.to`,
-            message: endcapsNameMessage(
-              `actions.${name}.to`,
-              a.to,
-              `set: "${endcaps}", to`,
-            ),
-            line: findKeyLine(ctx.source, ["actions", name, "to"]),
-          }
-        : {
-            path: `actions.${name}.set`,
-            message: `actions.${name}.set: "${key}" here writes only endcaps shapes, not styles; write set: "${endcaps}"`,
-            line: findKeyLine(ctx.source, ["actions", name, "set"]),
-          },
-    );
-    return;
-  }
   for (const field of new Set(outside.map((w) => w.field))) {
     const values = outside.filter((w) => w.field === field).map((w) => w.value);
     const where = `actions.${name}.${field}`;

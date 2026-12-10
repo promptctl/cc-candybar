@@ -88,19 +88,20 @@ describe("a set on a setting key is checked against the setting's domain", () =>
     expect(() => load(action)).toThrow(message);
   });
 
-  it("an endcaps shape under style names the endcaps key", () => {
+  it("a joiner name under style is outside the style domain", () => {
     expect(() => load("{ set: 'style', to: 'capsule' }")).toThrow(
-      /actions\.pick\.to: "capsule" is an endcaps shape, not a style; write set: "endcaps", to: "capsule"/,
+      /actions\.pick\.to: "capsule" is outside the style domain/,
     );
   });
 
   it.each([
-    "{ set: 'style', from: 'endcaps' }",
-    "{ set: 'style', cycle: ['capsule', 'powerline'] }",
-  ])("%s, writing only endcaps shapes, points at the key", (action) => {
-    expect(() => load(action)).toThrow(
-      /actions\.pick\.set: "style" here writes only endcaps shapes, not styles; write set: "endcaps"$/m,
-    );
+    ["{ set: 'style', from: 'endcaps' }", /actions\.pick\.from: "powerline"/],
+    [
+      "{ set: 'style', cycle: ['capsule', 'powerline'] }",
+      /actions\.pick\.cycle: "capsule", "powerline" are outside the style domain/,
+    ],
+  ])("%s is outside the style domain", (action, message) => {
+    expect(() => load(action)).toThrow(message);
   });
 
   it("a refusal lists every member the author could have meant", () => {
@@ -214,7 +215,7 @@ describe("a persist is judged by the loader's verdict on the file it writes", ()
     // The old spelling of endcaps names where the file wants it.
     [
       "{ persist: 'style', to: 'capsule' }",
-      refused('"capsule"', 'write globals\\.endcaps: "capsule"'),
+      refused('"capsule"', 'does not match any declared style'),
     ],
     // A rule is a member only where the file's schema takes one: a number, an
     // enum and a theme's default style refuse it, a theme or style rule loads.

@@ -123,8 +123,8 @@ describe("styles block — loader validation", () => {
 // ─── The renames (brandon-menu-ia-q30.xuz) ────────────────────────────────────
 
 // Old spellings are ordinary unknown keys and values: `looks`, `look` and
-// `progression` name nothing, and an endcaps shape under `style` is refused
-// as the value it is, with no rename in the message.
+// `progression` name nothing, and a joiner name under `style` is refused
+// as the style name it is, with no rename in the message.
 describe("old spellings are ordinary unknown keys and values", () => {
   const issues = (src: string): string => {
     try {
@@ -165,15 +165,6 @@ describe("old spellings are ordinary unknown keys and values", () => {
     );
   });
 
-  test.each(["powerline", "capsule", "plain"])(
-    "a style may not be named %s, an endcaps shape",
-    (shape) => {
-      expect(issues(`{ styles: { ${shape}: {} } }`)).toContain(
-        `styles.${shape}: "${shape}" is an endcaps shape, not a style; write globals.endcaps: "${shape}"`,
-      );
-    },
-  );
-
   test("an undeclared style named after a joiner `style` never held is a missing style", () => {
     const message = issues(`{ globals: { style: "flame" } }`);
     expect(message).toContain(
@@ -182,12 +173,13 @@ describe("old spellings are ordinary unknown keys and values", () => {
     expect(message).not.toContain("renamed");
   });
 
-  test("a style may share a name with an endcaps shape `style` never held", () => {
+  test("a style may share a name with an endcaps shape", () => {
     const merged = mergeWithDefault(
-      parseDslConfig("<renames>", `{ styles: { flame: {} } }`, ALLOWED),
+      parseDslConfig("<renames>", `{ styles: { capsule: {}, flame: {} } }`, ALLOWED),
       DEFAULT_DSL_CONFIG,
     );
     validateConfig(unauthored(merged), "<renames>", ALLOWED);
+    expect(merged.styles).toHaveProperty("capsule");
     expect(merged.styles).toHaveProperty("flame");
   });
 
@@ -198,9 +190,9 @@ describe("old spellings are ordinary unknown keys and values", () => {
       `{ presets: { p: { globals: { style: "capsule" } } } }`,
     ],
     ["editGlobals", `{ editGlobals: { style: "capsule" } }`],
-  ])("%s.style holding an endcaps shape names `endcaps`", (at, src) => {
+  ])("%s.style holding a joiner name matches no declared style", (at, src) => {
     expect(issues(src)).toContain(
-      `${at}.style: "capsule" is an endcaps shape, not a style; write ${at}.endcaps: "capsule"`,
+      `${at}.style "capsule" does not match any declared style`,
     );
   });
 

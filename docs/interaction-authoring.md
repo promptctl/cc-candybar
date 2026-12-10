@@ -2121,16 +2121,15 @@ Unknown style key "saturation". Expected one of: hueShift, chromaScale, lightnes
 ```
 
 `powerline`, `capsule`, `plain` and the other joiner names are **endcaps** — the joiner shape, set with
-`globals.endcaps` — never styles. A `style` holding one is refused with the key
-to use, and a style may not be named `powerline`, `capsule` or `plain` — the
-endcaps shapes:
+`globals.endcaps`. They are not styles unless a config declares styles under
+those names, so a `style` holding one matches no declared style:
 
 ```json5 check:fail
 { globals: { style: "capsule" } }
 ```
 
 ```error
-globals.style: "capsule" is an endcaps shape, not a style; write globals.endcaps: "capsule"
+globals.style "capsule" does not match any declared style (have: none, vivid, muted, dim, bright, inverted)
 ```
 
 ### A theme chosen by data, the same way
@@ -2675,8 +2674,7 @@ value, with the loader's own reason:
 actions.wider.to: persisting "99" would write a file the loader refuses — padding must be an integer between 0 and 16, got 99
 ```
 
-A `style` action that writes only endcaps shapes is using the old name for
-`endcaps`:
+A `style` action holding a name no style declares:
 
 ```json5 check:fail
 {
@@ -2685,7 +2683,7 @@ A `style` action that writes only endcaps shapes is using the old name for
 ```
 
 ```error
-actions.round.to: "capsule" is an endcaps shape, not a style; write set: "endcaps", to: "capsule"
+actions.round.to: "capsule" is outside the style domain — a click would write it and nothing would change; style takes one of "none", "vivid", "muted", "dim", "bright", "inverted"
 ```
 
 ### A typo'd action or variable name
