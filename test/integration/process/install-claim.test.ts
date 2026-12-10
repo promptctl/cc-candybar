@@ -115,12 +115,12 @@ test.each([
       { encoding: "utf8" },
     );
   try {
-    for (const dir of ["src", "dist/cc-extra", "bin"])
+    for (const dir of ["src", "dist/cc-extra/src", "bin"])
       fs.mkdirSync(path.join(checkout, dir), { recursive: true });
     fs.mkdirSync(home);
     for (const [file, bytes] of Object.entries({
       "dist/index.mjs": "// initial release",
-      "dist/cc-extra/launcher.js": "// launcher",
+      "dist/cc-extra/src/bun-attach.js": "// launcher",
       "dist/cc-extra/bun-supervisor.cjs": "// supervisor",
       "dist/attach-preload.cjs": "// preload",
       "bin/cc-candybar": "#!/bin/sh",
@@ -164,7 +164,7 @@ test.each([
       "// replacement release",
     );
     expect(
-      fs.readFileSync(path.join(staged, "cc-extra", "launcher.js"), "utf8"),
+      fs.readFileSync(path.join(staged, "cc-extra", "src", "bun-attach.js"), "utf8"),
     ).toBe("// launcher");
     const entries = fs.readdirSync(home, { recursive: true, encoding: "utf8" });
     const leftovers = entries.filter((name) =>

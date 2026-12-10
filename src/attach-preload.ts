@@ -31,6 +31,7 @@ import {
   PRELOAD_VARIABLE,
   MIN_ATTACH_BUN_VERSION,
   SUPERVISOR_BUN_FLAGS,
+  type BunChildStartup,
 } from "./attach-launcher.js";
 import { executableOn } from "./path-search.js";
 
@@ -108,6 +109,7 @@ export interface PreloadFacts {
   // `process.argv`: `bun`, the compiled entry, then the user's arguments.
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
+  readonly cwd: () => string;
   // A launcher script must be readable and its interpreter executable.
   readonly exists: (file: string) => boolean;
   readonly isExecutable: (file: string) => boolean;
@@ -249,7 +251,8 @@ export function planExec(facts: PreloadFacts): ExecPlan {
         delete env[key];
       }
     }
-    env[CHILD_BUN_ENV] = JSON.stringify(childStartup);
+    const startup: BunChildStartup = { cwd: facts.cwd(), env: childStartup };
+    env[CHILD_BUN_ENV] = JSON.stringify(startup);
     return exec(bun, [
       ...SUPERVISOR_BUN_FLAGS,
       launcher,

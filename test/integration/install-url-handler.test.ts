@@ -41,12 +41,12 @@ describe("assembling the URL handler app", () => {
   // the binary sits where `just install-url-handler` leaves it.
   const checkout = (forwarder: string | null): string => {
     const root = path.join(home, "checkout");
-    for (const dir of ["dist/cc-extra", "src", "bin"]) {
+    for (const dir of ["dist/cc-extra/src", "src", "bin"]) {
       fs.mkdirSync(path.join(root, dir), { recursive: true });
     }
     fs.writeFileSync(path.join(root, "dist", "index.mjs"), "// bundle\n");
     fs.writeFileSync(
-      path.join(root, "dist", "cc-extra", "launcher.js"),
+      path.join(root, "dist", "cc-extra", "src", "bun-attach.js"),
       "// launcher",
     );
     fs.writeFileSync(path.join(root, "dist", "cc-extra", "bun-supervisor.cjs"), "// supervisor");

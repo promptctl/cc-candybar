@@ -30,6 +30,7 @@ const CLAUDE = "/home/u/.local/share/claude/versions/2.1.289";
 const facts = (over: Partial<PreloadFacts> = {}): PreloadFacts => ({
   self: SELF,
   executable: CLAUDE,
+  cwd: () => "/my project",
   argv: ["bun", "/$bunfs/root/cli", "--resume", "abc", "--model", "opus"],
   env: {
     PATH: "relative/bin:/usr/local/bin:/usr/bin",
@@ -62,10 +63,10 @@ describe("the attach preload", () => {
     expect(planExec(input)).toEqual({
       kind: "exec",
       file: bun,
-      argv: [bun, "--no-env-file", "--config=/dev/null", bunSupervisorOf(SELF), CLAUDE, ...input.argv.slice(2)],
+      argv: [bun, "--cwd=/", "--no-env-file", "--config=/dev/null", bunSupervisorOf(SELF), CLAUDE, ...input.argv.slice(2)],
       env: [
         `${ATTACH_BUN}=${bun}`,
-        `${CHILD_BUN_ENV}=${JSON.stringify({ BUN_OPTIONS: childOptions, BUN_INSPECT_CONNECT_TO: "/my/socket" })}`,
+        `${CHILD_BUN_ENV}=${JSON.stringify({ cwd: "/my project", env: { BUN_OPTIONS: childOptions, BUN_INSPECT_CONNECT_TO: "/my/socket" } })}`,
       ],
     });
   });

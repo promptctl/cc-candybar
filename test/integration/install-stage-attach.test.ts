@@ -95,12 +95,12 @@ describe("staging the runtime", () => {
     );
   });
 
-  test("a package missing its Bun supervisor preserves the installed launcher and supervisor", async () => {
+  test.each([attachLauncherOf, bunSupervisorOf])("a package missing either entry preserves the installed launcher and supervisor (%p)", async (missing) => {
     const source = pkg("// launcher v1");
     const { distPath } = await runStageRuntime(source, stage, process.platform);
     fs.writeFileSync(attachLauncherOf(source), "// launcher v2");
-    fs.unlinkSync(bunSupervisorOf(source));
-    await expect(runStageRuntime(source, stage, process.platform)).rejects.toThrow(bunSupervisorOf(source));
+    fs.unlinkSync(missing(source));
+    await expect(runStageRuntime(source, stage, process.platform)).rejects.toThrow(missing(source));
     expect(fs.readFileSync(attachLauncherOf(distPath), "utf8")).toBe("// launcher v1");
     expect(fs.readFileSync(bunSupervisorOf(distPath), "utf8")).toBe("// bun supervisor\n");
   });

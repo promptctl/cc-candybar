@@ -96,6 +96,7 @@ const plan = planExec({
   executable: fs.realpathSync(process.execPath),
   argv: process.argv,
   env: process.env,
+  cwd: process.cwd,
   exists: (file) => regularFileWith(file, fs.constants.R_OK),
   isExecutable: (file) => regularFileWith(file, fs.constants.X_OK),
   canonical,

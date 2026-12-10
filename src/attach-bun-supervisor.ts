@@ -1,7 +1,7 @@
 // Candybar stages this entry beside cc-extra's src directory. The upstream
 // hosted and inspected launchers retain their own separate entry points.
 import { createRequire } from "node:module";
-import { CHILD_BUN_ENV } from "./attach-launcher.js";
+import { CHILD_BUN_ENV, type BunChildStartup } from "./attach-launcher.js";
 
 async function main(): Promise<number> {
   const [binary, ...args] = process.argv.slice(2);
@@ -11,7 +11,9 @@ async function main(): Promise<number> {
       "start the Bun supervisor through Candybar's attach preload",
     );
   delete process.env[CHILD_BUN_ENV];
-  Object.assign(process.env, JSON.parse(startup));
+  const { cwd, env } = JSON.parse(startup) as BunChildStartup;
+  process.chdir(cwd);
+  Object.assign(process.env, env);
   const { attachAndRun } = createRequire(__filename)("./src/bun-attach.js") as {
     attachAndRun(binary: string, args: string[]): Promise<number>;
   };
