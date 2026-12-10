@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "8112e223fa6b427705b7a6fec04706abd6010259",
-      "timestamp": "2026-12-10T12:07:42.333Z",
+      "sha": "eb28d28a52cab57bc70c98c1009175f347e9f582",
+      "timestamp": "2026-12-10T12:12:16.586Z",
       "commits": [
         {
-          "sha": "8112e223fa6b427705b7a6fec04706abd6010259",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T05:06:07-07:00",
-          "message": "feat: animate settings transactions on the session clock (#1086)\n\n* feat: animate settings transactions on the session clock\n\n* fix: keep reel presentation independent of editable settings\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "eb28d28a52cab57bc70c98c1009175f347e9f582",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-10T12:10:57Z",
+          "message": "chore(release): set `package.json` to 1.277.0\n\n## [1.277.0](https://github.com/promptctl/cc-candybar/compare/v1.276.0...v1.277.0) (2026-12-10)\n\n### Features\n\n* animate settings transactions on the session clock ([#1086](https://github.com/promptctl/cc-candybar/issues/1086)) ([8112e22](https://github.com/promptctl/cc-candybar/commit/8112e223fa6b427705b7a6fec04706abd6010259))\n"
         }
       ]
     }
