@@ -2,38 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1084",
-      "ref": "refs/pull/1084/merge",
-      "sha": "8423f7130dea008d7ff2ffc2fa6f5798cb0f458b",
-      "timestamp": "2026-12-10T11:09:02.578Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "20bf524d5920992b5329f019d833ecf45126726a",
+      "timestamp": "2026-12-10T11:13:18.359Z",
       "commits": [
         {
-          "sha": "8423f7130dea008d7ff2ffc2fa6f5798cb0f458b",
+          "sha": "20bf524d5920992b5329f019d833ecf45126726a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T11:07:49Z",
-          "message": "Merge 6356d6b3b2f7ad047eb9f057678694ce8fb6e6b4 into 4be77eb66dd37d819fb99c854398e137f5d5b006\n"
-        },
-        {
-          "sha": "6356d6b3b2f7ad047eb9f057678694ce8fb6e6b4",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T04:07:35-07:00",
-          "message": "fix: isolate Bun startup from the project and preserve both launcher entries\n"
-        },
-        {
-          "sha": "ca979c1688214676d5f582e2e1389b925f7daed5",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T04:00:30-07:00",
-          "message": "fix: validate the Bun runtime and supervisor before handoff\n"
-        },
-        {
-          "sha": "b3361222d34173b9f353a9a8dc8ae41e1b15587f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T03:49:47-07:00",
-          "message": "feat: run the attached statusline with standalone Bun\n"
+          "timestamp": "2026-12-10T04:12:10-07:00",
+          "message": "feat: run the attached statusline with standalone Bun (#1084)\n\n* feat: run the attached statusline with standalone Bun\n\n* fix: validate the Bun runtime and supervisor before handoff\n\n* fix: isolate Bun startup from the project and preserve both launcher entries\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
@@ -56,21 +35,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-10T03:58:22-07:00",
           "message": "feat: deal an editable look through one settings transaction\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "4be77eb66dd37d819fb99c854398e137f5d5b006",
-      "timestamp": "2026-12-10T10:15:06.284Z",
-      "commits": [
-        {
-          "sha": "4be77eb66dd37d819fb99c854398e137f5d5b006",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-10T10:13:57Z",
-          "message": "chore(release): set `package.json` to 1.274.0\n\n## [1.274.0](https://github.com/promptctl/cc-candybar/compare/v1.273.0...v1.274.0) (2026-12-10)\n\n### Features\n\n* commit coordinated bar settings as one editable change ([#1083](https://github.com/promptctl/cc-candybar/issues/1083)) ([0cee19b](https://github.com/promptctl/cc-candybar/commit/0cee19b011ff99dfb370a952c34468ec97b98a71))\n"
         }
       ]
     }
