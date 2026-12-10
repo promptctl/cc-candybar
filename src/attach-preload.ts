@@ -5,7 +5,7 @@
 // NODE_OPTIONS — measured on 2.1.289), so this runs inside the `claude`
 // process, before a line of the app: nothing has compiled, nothing has drawn,
 // and the terminal is as the shell left it. It replaces the process (execve,
-// same pid) with `node bun-attach.js <this binary> <its arguments>`. The
+// same pid) with the selected Bun supervisor or the existing Node launcher. The
 // attach launcher then supervises Claude Code for the lifetime of this session.
 //
 // Why exec and not spawn-and-wait: a parent left waiting would be a second
@@ -23,10 +23,20 @@
 // attached one that failed.
 
 import path from "node:path";
-import { attachLauncherOf, PRELOAD_VARIABLE } from "./attach-launcher.js";
+import {
+  ATTACH_BUN,
+  CHILD_BUN_ENV,
+  attachLauncherOf,
+  bunSupervisorOf,
+  PRELOAD_VARIABLE,
+  MIN_ATTACH_BUN_VERSION,
+  SUPERVISOR_BUN_FLAGS,
+  type BunChildStartup,
+} from "./attach-launcher.js";
 import { executableOn } from "./path-search.js";
 
 export type ExecPlan =
+  | { readonly kind: "stock"; readonly bunOptions: string | null }
   | {
       readonly kind: "exec";
       readonly file: string;
@@ -99,10 +109,11 @@ export interface PreloadFacts {
   // `process.argv`: `bun`, the compiled entry, then the user's arguments.
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
-  // The launcher is a script node reads, so it need only exist; `node` must
-  // run.
+  readonly cwd: () => string;
+  // A launcher script must be readable and its interpreter executable.
   readonly exists: (file: string) => boolean;
   readonly isExecutable: (file: string) => boolean;
+  readonly runProbe: (cmd: string[]) => string;
   // A path with its links resolved (itself, absolute, when it names nothing):
   // the one identity a typed path and a loaded one share — `/tmp` is
   // `/private/tmp` on macOS, and Bun hands this file over resolved.
@@ -113,6 +124,27 @@ export interface PreloadFacts {
 // (measured on Claude Code 2.1.289: `/$bunfs/root/cli`); `bun` itself runs a
 // file on disk.
 const COMPILED_ENTRY = "/$bunfs/";
+
+// An executable can accept every argument and exit zero without running JS.
+// Ask the selected interpreter itself, before execve relinquishes this process.
+function standaloneBunError(
+  file: string,
+  runProbe: PreloadFacts["runProbe"],
+): string | null {
+  const required = `>=${MIN_ATTACH_BUN_VERSION}`;
+  const reply = runProbe([
+    file,
+    ...SUPERVISOR_BUN_FLAGS,
+    "-e",
+    `console.log(Bun.semver.satisfies(Bun.version, ${JSON.stringify(required)}) ? "cc-candybar:ok" : "cc-candybar:old:" + Bun.version)`,
+  ]).trim();
+  if (reply === "cc-candybar:ok") return null;
+  const version = /^cc-candybar:old:([\w.+-]+)$/.exec(reply)?.[1];
+  const detail = version
+    ? ` (running ${version})`
+    : ` (check ${JSON.stringify(file)})`;
+  return `${ATTACH_BUN} requires standalone Bun ${MIN_ATTACH_BUN_VERSION} or newer${detail}`;
+}
 
 // [LAW:types-are-the-program] The node the attach launcher runs under, or
 // why there is none.
@@ -134,7 +166,7 @@ export function launcherNode(
   if (node === null) {
     return {
       kind: "refused",
-      why: "no `node` on PATH to run the attach launcher",
+      why: `no \`node\` on PATH to run the attach launcher; set ${ATTACH_BUN} to use standalone Bun`,
     };
   }
   // Bun puts a `node` that is Bun first on PATH (`bun run`, and a machine
@@ -142,7 +174,7 @@ export function launcherNode(
   return path.basename(canonical(node)) === "bun"
     ? {
         kind: "refused",
-        why: `the \`node\` on PATH (${node}) is Bun; the attach launcher runs under Node`,
+        why: `the \`node\` on PATH (${node}) is Bun; set ${ATTACH_BUN} to the standalone Bun executable`,
       }
     : { kind: "node", file: node };
 }
@@ -154,12 +186,79 @@ export function planExec(facts: PreloadFacts): ExecPlan {
       why: `${facts.executable} is not a Bun-compiled Claude Code — put ${PRELOAD_VARIABLE} with this preload before \`claude\` alone, never export it`,
     };
   }
-  const launcher = attachLauncherOf(facts.self);
+  const self = facts.canonical(facts.self);
+  const args = facts.argv.slice(2);
+  const env = { ...facts.env };
+  delete env.BUN_BE_BUN;
+  const remaining = withoutPreload(
+    env.BUN_OPTIONS ?? "",
+    (file) => facts.canonical(file) === self,
+  );
+  if (remaining === null) delete env.BUN_OPTIONS;
+  else env.BUN_OPTIONS = remaining;
+
+  function exec(file: string, words: readonly string[]): ExecPlan {
+    return {
+      kind: "exec",
+      file,
+      argv: [file, ...words],
+      env: Object.entries(env).flatMap(([key, value]) =>
+        value === undefined ? [] : [`${key}=${value}`],
+      ),
+    };
+  }
+  // These complete invocations have no status line and can exit at once,
+  // including on a terminal. A flag appearing in another command is its own.
+  if (
+    args.length === 1 &&
+    ["--version", "-v", "--help", "-h"].includes(args[0]!)
+  )
+    return { kind: "stock", bunOptions: remaining };
+
+  const bun = env[ATTACH_BUN];
+  const launcher =
+    bun === undefined
+      ? attachLauncherOf(facts.self)
+      : bunSupervisorOf(facts.self);
   if (!facts.exists(launcher)) {
     return {
       kind: "refused",
       why: `the attach launcher is not at ${launcher} beside this preload — rebuild (\`pnpm build\`) or reinstall cc-candybar`,
     };
+  }
+  if (bun !== undefined) {
+    if (
+      !path.isAbsolute(bun) ||
+      !facts.isExecutable(bun) ||
+      facts.canonical(bun) === facts.executable
+    ) {
+      return {
+        kind: "refused",
+        why: `${ATTACH_BUN} must name an absolute, executable standalone Bun path (got ${JSON.stringify(bun)})`,
+      };
+    }
+    const error = standaloneBunError(bun, facts.runProbe);
+    if (error !== null) return { kind: "refused", why: error };
+    const childStartup: Record<string, string> = {};
+    for (const [key, value] of Object.entries(env)) {
+      if (
+        key === PRELOAD_VARIABLE ||
+        key === "BUN_INSPECT" ||
+        key.startsWith("BUN_INSPECT_") ||
+        key === CHILD_BUN_ENV
+      ) {
+        if (value !== undefined) childStartup[key] = value;
+        delete env[key];
+      }
+    }
+    const startup: BunChildStartup = { cwd: facts.cwd(), env: childStartup };
+    env[CHILD_BUN_ENV] = JSON.stringify(startup);
+    return exec(bun, [
+      ...SUPERVISOR_BUN_FLAGS,
+      launcher,
+      facts.executable,
+      ...args,
+    ]);
   }
   const node = launcherNode(
     facts.env.PATH,
@@ -167,22 +266,5 @@ export function planExec(facts: PreloadFacts): ExecPlan {
     facts.canonical,
   );
   if (node.kind === "refused") return node;
-  const self = facts.canonical(facts.self);
-  const isSelf = (file: string): boolean => facts.canonical(file) === self;
-  const env: string[] = [];
-  for (const [name, value] of Object.entries(facts.env)) {
-    if (value === undefined) continue;
-    if (name === PRELOAD_VARIABLE) {
-      const left = withoutPreload(value, isSelf);
-      if (left !== null) env.push(`${name}=${left}`);
-      continue;
-    }
-    env.push(`${name}=${value}`);
-  }
-  return {
-    kind: "exec",
-    file: node.file,
-    argv: [node.file, launcher, facts.executable, ...facts.argv.slice(2)],
-    env,
-  };
+  return exec(node.file, [launcher, facts.executable, ...args]);
 }

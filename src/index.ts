@@ -37,7 +37,11 @@ import { runPlugin } from "./plugin-install";
 import { obtainDaemonKick } from "./daemon/acquire";
 import { planAfterKick, planOutcome } from "./outcome-plan";
 import { HELP_TEXT } from "./help-text";
-import { attachCommandLine } from "./attach-launcher";
+import {
+  ATTACH_BUN,
+  MIN_ATTACH_BUN_VERSION,
+  attachCommandLine,
+} from "./attach-launcher";
 import fs from "node:fs";
 import { RENDERER_NAMES, RENDERERS } from "./config/lanes";
 import { NODE_FLAGS, PRINT_BUNDLE_ENV, printedBundle } from "./cli-flags";
@@ -96,7 +100,7 @@ function showHelpText(host: Host): void {
     ? ""
     : "  (nothing is there yet: run `cc-candybar install` first — in a checkout, `pnpm build`)\n";
   console.log(
-    `Starting Claude Code under the attach launcher, so ${RENDERERS.juiced.label} can animate its statusline (a Bun-compiled Claude Code):\n  ${attachCommandLine(preload, { dir: undefined, env: [], program: "claude", args: [] })}\n${missing}`,
+    `Starting Claude Code under the attach launcher, so ${RENDERERS.juiced.label} can animate its statusline (a Bun-compiled Claude Code):\n  ${attachCommandLine(preload, { dir: undefined, env: [], program: "claude", args: [] })}\n${missing}  To use standalone Bun for the launcher, set ${ATTACH_BUN} to its absolute path (${MIN_ATTACH_BUN_VERSION} or newer).\n`,
   );
 }
 
