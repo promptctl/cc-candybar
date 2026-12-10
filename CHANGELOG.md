@@ -1,3 +1,9 @@
+## [1.275.0](https://github.com/promptctl/cc-candybar/compare/v1.274.0...v1.275.0) (2026-12-10)
+
+### Features
+
+* run the attached statusline with standalone Bun ([#1084](https://github.com/promptctl/cc-candybar/issues/1084)) ([20bf524](https://github.com/promptctl/cc-candybar/commit/20bf524d5920992b5329f019d833ecf45126726a))
+
 ## [1.274.0](https://github.com/promptctl/cc-candybar/compare/v1.273.0...v1.274.0) (2026-12-10)
 
 ### Features
