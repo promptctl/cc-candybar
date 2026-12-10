@@ -38,12 +38,11 @@ beforeEach(() => {
     JSON.stringify({
       globals: {
         shade: "muted",
-        palette: '{{ "nord" }}',
         transitions: true,
         nativeSpeed: "1x",
         effect: "none",
       },
-      segments: { label: { template: "shade={{ .shade.effective }}" } },
+      segments: { label: { template: "shade={{ .shade.shown }}" } },
       root: { h: ["label"] },
     }),
   );
@@ -266,33 +265,23 @@ test("after the reel lands, later speed changes advance the session clock withou
   expect(sessionState.drain()).toEqual([]);
 });
 
-test("slot names and drawing cadence follow accepted frames on their respective surfaces", async () => {
+test("drawing cadence follows the newest accepted motion across surfaces", async () => {
   const { draw, cache, view } = await renderer();
   const frames = cache.presentations;
-  const config = view.state.config;
   const pending = draw(0, 24);
   expect(frames.drawingFps(SESSION)).toBe(1);
-  expect(frames.slotNames(SESSION, config)).toBeUndefined();
   pending.accept();
   expect(frames.drawingFps(SESSION)).toBe(24);
-  expect(frames.slotNames(SESSION, config)?.get("theme")).toBe("nord");
-  expect(frames.slotNames(SESSION, {})).toBeUndefined();
 
-  const otherConfig = {};
   const { candidate } = pending.delivery;
   const request = {
     ...candidate,
     by: "request" as const,
     drawing: { by: "request" as const, client: "statusline" as const },
     target: view.presentationTargets.request,
-    frame: { ...candidate.frame, config: frames.configOf(otherConfig) },
   };
   const olderFeed = draw(0.25, 30);
   cache.acceptFrame(frames.nextOrder(), request);
   olderFeed.accept();
   expect(frames.drawingFps(SESSION)).toBe(1);
-  expect(frames.slotNames(SESSION, config)).toBeUndefined();
-  expect(frames.slotNames(SESSION, otherConfig)?.get("theme")).toBe("nord");
-  frames.stopDrawing(SESSION, "request");
-  expect(frames.slotNames(SESSION, otherConfig)).toBeUndefined();
 });

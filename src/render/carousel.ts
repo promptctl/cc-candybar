@@ -27,6 +27,7 @@ import type { FuncMap } from "@promptctl/go-template-js";
 import { actionTarget } from "./drawn-link.js";
 import {
   linkFragment,
+  displayedOption,
   linkOver,
   clickSession,
   linkWhereOffered,
@@ -110,7 +111,7 @@ export function renderCarousel(
       labelPaint(
         renderLook(runtime, "{{ carousel }}"),
         apply.paletteOf,
-        shown,
+        displayedOption(binding, apply, shown),
         label,
       ),
       linkWhereOffered(

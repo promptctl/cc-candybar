@@ -140,6 +140,8 @@ function joinTemplateBody(
 }
 
 const TEMPLATE_BODY_JSON: JsonNode = {
+  description:
+    "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
   anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }],
 };
 

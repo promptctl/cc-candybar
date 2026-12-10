@@ -128,6 +128,12 @@ describe("no declared name sits under another", () => {
           /"theme\.effective" is declared under the variable "theme" .* "theme\.effective" is declared outside this file .*, so rename "theme"\.$/,
         ),
       }),
+      expect.objectContaining({
+        path: "variables.theme",
+        message: expect.stringContaining(
+          '"theme.shown" is declared under the variable "theme"',
+        ),
+      }),
     ]);
   });
 

@@ -68,7 +68,7 @@ export type RendererLine =
   | {
       readonly kind: "started";
       readonly settingsTransactions?: true;
-      readonly settingsAnimation?: true;
+      readonly settingsReels?: true;
     }
   | { readonly kind: "refused"; readonly failure: Failure }
   | {

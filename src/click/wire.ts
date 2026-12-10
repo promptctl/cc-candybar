@@ -246,6 +246,7 @@ export function runLinkFields(
 // positional args. The wire owns all encoding — callers never percent-encode.
 // set-state's args are `[sessionId, key, value, …]`; copy/open carry one arg.
 export interface Effect {
+  readonly ruleSeeds?: Readonly<Record<string, string>>;
   readonly animate?: SettingsAnimation;
   readonly verb: EffectVerb;
   readonly args: readonly string[];
@@ -490,8 +491,14 @@ export function effectsUrl(
   const params = effects.map(
     (e) => `e=${encodeURIComponent(`${e.verb}/${encodeSegments(e.args)}`)}`,
   );
-  if (effects.some((effect) => effect.animate === "reel"))
+  const reel = effects.find((effect) => effect.animate === "reel");
+  if (reel) {
     params.push("animate=reel");
+    for (const [key, value] of Object.entries(reel.ruleSeeds ?? {}))
+      params.push(
+        `from.${encodeURIComponent(key)}=${encodeURIComponent(value)}`,
+      );
+  }
   const qs = [`does=${spell(says)}`, ...params].join("&");
   return `${URL_SCHEME}://${VERB_DISPATCH}/${qs}`;
 }
@@ -716,6 +723,7 @@ export type AdmittedClick =
   | {
       readonly scope: "session";
       readonly animate?: SettingsAnimation;
+      readonly ruleSeeds?: Readonly<Record<string, string>>;
       readonly verb: string;
       readonly session: SessionId;
       readonly steps: readonly ClickStep[];
@@ -838,6 +846,13 @@ export function admitClick(
       scoped.steps.push({ kind: "invalid", reason: `${name}: ${e.message}` });
     }
   }
+  const reel = params?.get("animate") === "reel";
+  const seeds =
+    reel && params
+      ? [...params]
+          .filter(([key]) => key.startsWith("from."))
+          .map(([key, value]) => [key.slice(5), value])
+      : [];
   const click: AdmittedClick =
     scoped === undefined
       ? { scope: "global", verb, steps: global }
@@ -846,7 +861,8 @@ export function admitClick(
           verb,
           session: scoped.id,
           steps: scoped.steps,
-          ...(params?.get("animate") === "reel" && { animate: "reel" }),
+          ...(reel && { animate: "reel" }),
+          ...(seeds.length > 0 && { ruleSeeds: Object.fromEntries(seeds) }),
         };
   return { click, runEvidence };
 }

@@ -41,7 +41,7 @@ async function withBar(
             fg: "foreground",
             bg: "surface",
             template:
-              "Theme={{ .theme.effective }} Ends={{ .settings.leftEndcap }}/{{ .settings.rightEndcap }}",
+              "Theme={{ .theme.shown }} Ends={{ .shownSettings.leftEndcap }}/{{ .shownSettings.rightEndcap }}",
           },
           neighbour: {
             template: "Neighbour",
@@ -135,6 +135,7 @@ test("the theme swatch's ? reels from the clicked frame to a savable theme while
       const frame = await bar.render();
       const sample = look(frame);
       expect(themes).toContain(sample.theme);
+      expect(linksOf(frame).map((link) => link.text)).toContain(sample.theme);
       expect([sample.left, sample.right]).toEqual(["bar", "bar"]);
       expect(colours(frame, "Neighbour")).toEqual(pinned);
       backgrounds.add(colours(frame, "Theme=").bg);
@@ -241,8 +242,14 @@ test.each([
     expect(themes).toContain(landing);
     expect(landing).not.toBe("nord");
     expect(look(clicked).theme).toBe(animated ? "nord" : landing);
-    // Even the longest eight-second reel has finished after two wall seconds at 5x.
-    await clock.settle(2000);
+    await clock.settle(1000);
+    const secondPoll = look(await bar.render()).theme;
+    if (animated) {
+      expect(themes).toContain(secondPoll);
+      expect(secondPoll).not.toBe("nord");
+      expect(secondPoll).not.toBe(landing);
+    } else expect(secondPoll).toBe(landing);
+    await clock.settle(1000);
     expect(look(await bar.render()).theme).toBe(landing);
   });
 });

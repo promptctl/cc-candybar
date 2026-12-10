@@ -10,6 +10,7 @@
 // view composition (test/helpers/session-rig.ts) and narrow fakes for the host
 // parts its side still reaches; no daemon is built.
 
+import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { originKey } from "../../src/config-hint";
 import { SETTINGS_TRANSITION_KEY } from "../../src/config/reserved-names";
 import type { SettingsTransition } from "../../src/renderer-interface/settings-transition";
@@ -1267,15 +1268,17 @@ describe("a statusline request for a bar a lane draws", () => {
     const t = renderer();
     const context = checked("%1");
     fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
-      globals: { renderer: "tmux", tmuxSpeed: "1x", transitions: true, shade: "muted" },
-      segments: { label: { template: "Shade={{ .shade.effective }}" } },
+      globals: { renderer: "tmux", tmuxSpeed: "1x", transitions: true, palette: "dracula" },
+      themeDefaults: Object.fromEntries(listResolvablePaletteNames().map(name =>
+        [name, {shade: ["nord","dracula"].includes(name) ? "middle" : "deepest"}])),
+      segments: { label: { template: "Theme={{ .theme.shown }} Shade={{ .shade.effective }}" } },
       root: "label",
     }));
     answered(await request(t, READ, context));
     const record = {
       origin: originKey(context.requested),
       clock: {playing:true, origin:0, time:0, rate:1},
-      tracks: [{key:"shade", from:"middle", to:"muted", start:READ.at, received:READ.tick, minHold:1/14}],
+      tracks: [{key:"theme", from:"nord", to:"dracula", start:READ.at, received:READ.tick, minHold:1/14}],
     } satisfies SettingsTransition;
     t.rig.sessionState.set(SESSION, SETTINGS_TRANSITION_KEY, JSON.stringify(record));
     const feed = feedDraw(t);
@@ -1288,14 +1291,16 @@ describe("a statusline request for a bar a lane draws", () => {
       const readings = at(elapsed);
       using setup = setUpRender(t.parts, takenRequestOf(context), readings, []);
       const polled = drawRender(t.parts, setup, LIVE_REQUEST, new Set(["pane"]), UNFOLLOWED_FEEDS, null);
-      const spelling = (frame: {rows: typeof pushed.frame.rows}) => textOf(frame).match(/Shade=(\w+)/)?.[1];
+      const spelling = (frame: {rows: typeof pushed.frame.rows}) => textOf(frame).match(/Theme=(\w+)/)?.[1];
       const name = spelling(pushed.frame)!;
       expect(name).toBeDefined();
       names.add(name);
+      expect(textOf(pushed.frame)).toContain("Shade=middle");
+      expect(textOf(polled.drawn.body)).toContain("Shade=middle");
       expect(spelling(polled.drawn.body)).toBe(name);
       expect(polled.drawn.body.nextChange).toBe(pushed.frame.nextChange);
       if (!Number.isFinite(pushed.frame.nextChange)) {
-        expect(name).toBe("muted");
+        expect(name).toBe("dracula");
         expect(names.size).toBeGreaterThan(2);
         return;
       }

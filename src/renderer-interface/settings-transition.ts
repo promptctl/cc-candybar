@@ -60,7 +60,8 @@ function isTrack(track: unknown): track is SettingTrack {
     finite(track.start) &&
     finite(track.received) &&
     finite(track.minHold) &&
-    track.minHold > 0
+    track.minHold > 0 &&
+    Number.isFinite(2 * track.minHold)
   );
 }
 

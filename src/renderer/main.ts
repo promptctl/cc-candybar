@@ -174,7 +174,11 @@ export function mainRenderer(
     }),
     debug: ({ what }) => ({
       kind: "debug",
-      snapshot: debugOf(parts.renderCache, what),
+      snapshot: debugOf(
+        parts.renderCache,
+        what,
+        parts.settingsAnimation !== false,
+      ),
     }),
     // [LAW:no-ambient-temporal-coupling] No journal opens after this: a turn
     // runs whole, so none is in flight.
@@ -773,7 +777,7 @@ function bootedOf(boot: RendererBoot): Booted {
   return {
     store,
     settingsHistory: new SettingsHistory(store),
-    settingsAnimation: boot.settingsAnimation === true,
+    settingsAnimation: boot.settingsReels === true,
     settingsTransactions: boot.settingsTransactions === true,
     locations: boot.locations,
     region: boot.region,
@@ -929,9 +933,9 @@ function build(
     locations: booted.locations,
     configWrites,
     settingsChanged,
-    observeSettings: (sid, origin, config, received, animate) =>
+    observeSettings: (sid, origin, config, received, animate, ruleSeeds) =>
       observeTransition(
-        store,
+        edits.view,
         renderCache.presentations,
         sid,
         origin,
@@ -939,6 +943,7 @@ function build(
         received,
         { at: time.at, tick: time.tick },
         animate,
+        ruleSeeds,
       ),
     settingsTransactions: booted.settingsTransactions,
     acceptSessionConfig: (sid, text) => {
@@ -1045,6 +1050,7 @@ function build(
 function debugOf(
   cache: RenderCache<SessionSource, TakenRequest>,
   what: DebugWhat,
+  settingsAnimation: boolean,
 ): DebugSnapshot {
   const view = cache.latestView();
   const frame =
@@ -1072,5 +1078,6 @@ function debugOf(
                 )
               : EMPTY_RENDER_MAP,
         },
+    settingsAnimation,
   );
 }

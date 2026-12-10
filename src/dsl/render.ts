@@ -40,7 +40,6 @@ import {
   type SourcePath,
   parseArm,
   settingSpelling,
-  type DraftSlot,
   settingBeneath,
   settingsOf,
   stateVarDecls,
@@ -440,7 +439,6 @@ function declareOne(
     case "setting": {
       const row = placementRow(decl.slot);
       registry.declareState(name, {
-        kind: "setting",
         key: decl.slot.key,
         read: (raw) => settingSpelling(placementFold(row, raw).value),
       });
@@ -927,37 +925,47 @@ export function compileDslConfig({
   // setting's fold — so the render shows a session's unsaved pick the moment
   // it lands, and the value beneath it while there is none or the pick is
   // stale. The variable spells a member of the domain, so it folds to itself.
-  const foldedRead = (draft: DraftSlot, name: string) => {
-    const row = placementRow(draft);
-    return (): SettingValue =>
-      placementFold(
-        row,
-        String(
-          renderBinding(actionRuntime, `setting ${name}`).store.read(
-            draft.variable,
-          ),
-        ),
-      ).value;
-  };
-  const resolvedSettings = (node: SegmentNode): PlacementSettings => {
-    // [LAW:no-defensive-null-guards] cross-ref proved every placed segment
-    // is declared.
-    const declared = settingsOf(config.segments[node.name]!);
-    const out = Object.create(null) as Record<string, SettingValue>;
-    for (const [name, decl] of Object.entries(declared)) {
+  const resolvedSettings = (node: SegmentNode) => {
+    const settings = Object.create(null) as Record<string, SettingValue>;
+    const shown = Object.create(null) as Record<string, SettingValue>;
+    for (const [name, decl] of Object.entries(
+      settingsOf(config.segments[node.name]!),
+    )) {
       const draft = node.drafts?.[name];
-      Object.defineProperty(out, name, {
+      const row = draft && placementRow(draft);
+      const effective =
+        draft && row
+          ? () =>
+              placementFold(
+                row,
+                String(
+                  renderBinding(actionRuntime, name).store.read(draft.variable),
+                ),
+              ).value
+          : () => settingBeneath(node, name, decl);
+      Object.defineProperty(settings, name, {
         enumerable: true,
-        get:
-          draft === undefined
-            ? () => settingBeneath(node, name, decl)
-            : foldedRead(draft, name),
+        get: effective,
+      });
+      Object.defineProperty(shown, name, {
+        enumerable: true,
+        get: row
+          ? () => {
+              const value = renderBinding(
+                actionRuntime,
+                name,
+              ).shownSettings?.get(row.key);
+              return value === undefined
+                ? effective()
+                : placementFold(row, value).value;
+            }
+          : effective,
       });
     }
-    // settingsOf always declares `theme`, `effect`, `variation` and
-    // `shade`, over domains whose values are names — the one cast from the
-    // record to what it provably holds.
-    return Object.freeze(out) as PlacementSettings;
+    return {
+      settings: Object.freeze(settings) as PlacementSettings,
+      shownSettings: Object.freeze(shown) as PlacementSettings,
+    };
   };
   // [LAW:one-source-of-truth] A tree is compiled for the preset that renders
   // it, so every placement in it carries that preset: state filed under a
@@ -1209,7 +1217,6 @@ type LayoutRecord = FrameRecord<RenderedLine> & {
 export type PaintSample = Pick<Frame, "rows" | "nextChange">;
 export type SceneSample = (at: Instant) => PaintSample | undefined;
 export interface DrawnFrame {
-  readonly slotNames?: ReadonlyMap<string, string>;
   readonly sample?: SceneSample;
   readonly frame: Frame;
   // What each variable the frame drew as not answered yet is pending for
@@ -1462,21 +1469,30 @@ export function drawDsl(
   };
   const theme = wear("palette");
   const style = wear("style");
-  const effect = wear("effect");
+  const effectiveEffect = wear("effect");
+  const effect = parts.displayed("effect", effectiveEffect);
   // [LAW:one-source-of-truth] The render's BASE palette: a picker over a
   // colour-valued domain paints each option in the palette picking it would put
   // in force, and a style's answer is this base transposed by that style's key —
   // the base, never the styled palette below, because a style applies to the
   // base by definition.
-  const basePalette = theme.value;
+  const basePalette = parts.displayed("palette", theme).value;
   // [LAW:one-source-of-truth] The render's palette: the base theme under the
   // session's style, transposed ONCE here — every unpinned segment colours from
   // this one object, so a style click recolours the whole bar from one
   // transposition, not one per segment.
-  const palette = transposedPalette(basePalette, style.value);
+  const palette = transposedPalette(
+    basePalette,
+    parts.displayed("style", style).value,
+  );
   // The look the walk below draws in, published before it evaluates a template
   // that reads it (`renderLook`).
-  parts.publishLook({ basePalette, palette, decor });
+  parts.publishLook(
+    { basePalette, palette, decor },
+    rules.has("palette") ? theme.name : undefined,
+    rules.has("style") ? style.name : undefined,
+    rules.has("effect") ? effectiveEffect.name : undefined,
+  );
   // The motion of each row this render draws: the session's effect memory
   // records the settled effect coming into force, so its clock starts there,
   // and what each placement this frame draws, so one the last frame — drawn
@@ -1746,8 +1762,9 @@ export function drawDsl(
     parts.selections().effect.kind === "expression" ||
     transitions ||
     segmentsUnder(root).some(
-      ({ settings }) =>
-        settings.effect !== FOLLOW_BAR && settings.effect !== EFFECT_FLOOR,
+      ({ shownSettings }) =>
+        shownSettings.effect !== FOLLOW_BAR &&
+        shownSettings.effect !== EFFECT_FLOOR,
     );
   // [LAW:one-source-of-truth] A frame next changes when the soonest of its
   // rows does, or of the holds its templates told the draw without a cell to
@@ -1816,16 +1833,6 @@ export function drawDsl(
     .map(([variable, why]) => ({ variable, why }))
     .sort((a, b) => (a.variable < b.variable ? -1 : 1));
   return {
-    // A rule has no constant setting value. The accepted frame is the source
-    // of its visible name when a subsequent click replaces that rule.
-    slotNames: rules.size
-      ? new Map(
-          Array.from(rules.keys(), (slot) => {
-            const key = slot === "palette" ? "theme" : slot;
-            return [key, worn(key)] as const;
-          }),
-        )
-      : undefined,
     sample,
     frame: {
       depth: drawOpts.colorCompatibility,

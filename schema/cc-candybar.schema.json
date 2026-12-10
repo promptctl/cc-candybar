@@ -2804,6 +2804,7 @@
       "type": "object",
       "properties": {
         "template": {
+          "description": "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
           "anyOf": [
             {
               "type": "string"
@@ -3433,6 +3434,7 @@
         "partials": {
           "type": "object",
           "additionalProperties": {
+            "description": "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
             "anyOf": [
               {
                 "type": "string"
@@ -3456,6 +3458,7 @@
       "type": "object",
       "properties": {
         "template": {
+          "description": "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
           "anyOf": [
             {
               "type": "string"
@@ -4085,6 +4088,7 @@
         "partials": {
           "type": "object",
           "additionalProperties": {
+            "description": "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
             "anyOf": [
               {
                 "type": "string"

@@ -93,11 +93,20 @@ function makeProxy(
 // `settings` (cross-ref.ts refuses one), so this adds a name and shadows none.
 // `settings` is the compiled placement's own frozen object — the same one on
 // every render — so nothing here allocates per read.
-export function placementScope(scope: object, settings: object): object {
+export function placementScope(
+  scope: object,
+  settings: object,
+  shownSettings = settings,
+): object {
   return new Proxy(scope, {
-    has: (target, key) => key === "settings" || Reflect.has(target, key),
+    has: (target, key) =>
+      key === "settings" || key === "shownSettings" || Reflect.has(target, key),
     get: (target, key) =>
-      key === "settings" ? settings : Reflect.get(target, key),
+      key === "settings"
+        ? settings
+        : key === "shownSettings"
+          ? shownSettings
+          : Reflect.get(target, key),
   });
 }
 

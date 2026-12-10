@@ -59,6 +59,7 @@ import { SLASH_UNAVAILABLE } from "../config/lanes.js";
 import { resolvedStyle } from "./rich-theme.js";
 import {
   CONFIG_KEY_TO_EFFECTIVE_VAR,
+  CONFIG_KEY_TO_SETTING,
   EXPRESSION_SLOT_OF_KEY,
 } from "../config/setting-projections.js";
 import { actionValueSpelling } from "../config/loader/persist-target.js";
@@ -382,6 +383,9 @@ export interface RenderLook extends RenderPalettes {
  * holds nothing of whichever entry drew last.
  */
 export interface RenderBinding {
+  /** Presentation of settings at this draw's instant. Action operands read the store. */
+  readonly shownSettings?: ReadonlyMap<string, string>;
+  readonly ruleSeeds?: Readonly<Record<string, string>>;
   readonly settingsAnimation?: boolean;
   readonly layerIds?: LayerIdentities;
   // [LAW:one-source-of-truth] The store the render reads every variable from —
@@ -1094,12 +1098,29 @@ function realizeEffects(
   sessionId: SessionId,
 ): { effects: readonly DrawnEffect[]; active: boolean } {
   const result = actionEffects(c, display, boundValue, binding, sessionId);
-  return c.animate && binding.settingsAnimation !== false
-    ? {
-        ...result,
-        effects: result.effects.map((e) => ({ ...e, animate: c.animate })),
-      }
-    : result;
+  return {
+    ...result,
+    effects: reelEffects(result.effects, c.animate, binding),
+  };
+}
+
+// The whole click journals once. A compound link carries a single marker and
+// the ruled names of its draw, even when several of its members request a reel.
+function reelEffects(
+  effects: readonly DrawnEffect[],
+  declared: SettingsAnimation | undefined,
+  binding: RenderBinding,
+): readonly DrawnEffect[] {
+  if (binding.settingsAnimation === false) return effects;
+  const animate = declared ?? effects.find((effect) => effect.animate)?.animate;
+  if (!animate) return effects;
+  const ruleSeeds = binding.ruleSeeds;
+  return effects.map((effect, i) => {
+    if (i === 0) return { ...effect, animate, ...(ruleSeeds && { ruleSeeds }) };
+    if (!effect.animate) return effect;
+    const { animate: _animate, ruleSeeds: _seeds, ...step } = effect;
+    return step;
+  });
 }
 
 function actionEffects(
@@ -1537,6 +1558,20 @@ export function realize(
     : { offered: false, why, active };
 }
 
+// Only the swatch's paint reads a passing member. Click targets and offer
+// checks continue to use the effective member or the option the author bound.
+export function displayedOption(
+  binding: RenderBinding,
+  apply: RingAction,
+  effective: string,
+): string {
+  const key =
+    apply.kind === "persist-option"
+      ? (CONFIG_KEY_TO_SETTING.get(apply.key) ?? apply.key)
+      : apply.key;
+  return binding.shownSettings?.get(key) ?? effective;
+}
+
 // The link a realized click draws, built from its effects by `link`, or none
 // where it cannot act: the cell is drawn as it would be, minus the link.
 export const linkWhereOffered = <L>(
@@ -1577,7 +1612,7 @@ export function realizeRing(
   turn: readonly string[],
   binding: RenderBinding,
   sessionId: SessionId,
-  animate = declared.animate,
+  animate = declared.animate ?? head.animate,
 ): readonly DrawnEffect[] {
   const ring = [
     spellStep(step),
@@ -1601,15 +1636,17 @@ export function realizeRing(
           ...ring,
         );
   const followers = declared.kind === "do" ? declared.rest : [];
-  return [
-    animate && binding.settingsAnimation !== false
-      ? { ...stepped, animate }
-      : stepped,
-    ...followers.flatMap(
-      (member) =>
-        realizeEffects(member, "", undefined, binding, sessionId).effects,
-    ),
-  ];
+  return reelEffects(
+    [
+      stepped,
+      ...followers.flatMap(
+        (member) =>
+          realizeEffects(member, "", undefined, binding, sessionId).effects,
+      ),
+    ],
+    animate,
+    binding,
+  );
 }
 
 // [LAW:dataflow-not-control-flow] Which text a region shows is a pure function

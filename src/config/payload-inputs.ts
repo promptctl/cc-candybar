@@ -19,13 +19,17 @@ import {
   type Drawing,
   type LaneFeed,
 } from "./lanes.js";
-import { CONFIG_KEY_TO_EFFECTIVE_VAR } from "./setting-projections.js";
+import {
+  CONFIG_KEY_TO_EFFECTIVE_VAR,
+  SETTING_PROJECTIONS,
+} from "./setting-projections.js";
 import { EXPRESSION_SLOTS, type ExpressionSlot } from "../themes/policy.js";
 import { PLAIN_CLICK } from "../click/gesture.js";
 import { SURFACE_VAR } from "./click-mode.js";
 import {
   GLOBAL_FIELDS,
   wireKindOf,
+  shownVarOf,
   type GlobalField,
 } from "./globals-fields.js";
 
@@ -44,6 +48,12 @@ function effectiveInput(
     ? { kind: "input", path: effectiveVar, default: "" }
     : { kind: "input", path: effectiveVar, type: kind, default: floor };
 }
+
+// The frame spelling and the ordinary input it falls back to are the same
+// setting's projections. Aliases of a shown path read this table too.
+export const SHOWN_INPUTS = new Map(
+  SETTING_PROJECTIONS.map((row) => [shownVarOf(row.sessionKey), row]),
+);
 
 const EFFECTIVE_INPUTS: Readonly<Record<string, VariableDecl>> =
   Object.fromEntries(
@@ -97,6 +107,12 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   // the label and the bar trace to one resolution. The daemon always provides
   // each; the default is the unreachable-absence floor.
   ...EFFECTIVE_INPUTS,
+  ...Object.fromEntries(
+    [...SHOWN_INPUTS].map(([path, row]) => [
+      path,
+      effectiveInput(row.configKey, path),
+    ]),
+  ),
   // [LAW:one-source-of-truth] brandon-layout-edit-2gc.5 — does the config
   // file author the active preset's root, resolved alongside preset.effective
   // (RenderPayload.preset.customized). edit-chrome.ts's synthesized "↺ …
@@ -304,5 +320,6 @@ export const SLOT_PATHS: Readonly<Record<ExpressionSlot, string>> =
 
 // The selection slot whose `.effective` a payload path reads, if any.
 export function slotAt(path: string): ExpressionSlot | undefined {
-  return EXPRESSION_SLOTS.find((slot) => SLOT_PATHS[slot] === path);
+  const effective = SHOWN_INPUTS.get(path)?.effectiveVar ?? path;
+  return EXPRESSION_SLOTS.find((slot) => SLOT_PATHS[slot] === effective);
 }

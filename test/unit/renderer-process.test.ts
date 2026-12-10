@@ -75,6 +75,8 @@ const CRASHED: Failed = {
 const SESSION = "s1" as SessionId;
 
 const RENDERER_BOOT = {
+  settingsTransactions: true,
+  settingsReels: true,
   locations: {
     home: "/home",
     configHome: "/config",
@@ -310,7 +312,7 @@ describe("a renderer process's start", () => {
       child.say({
         kind: "started",
         settingsTransactions: true,
-        ...(supported ? { settingsAnimation: true } : {}),
+        ...(supported ? { settingsReels: true } : {}),
       });
       const click = {
         scope: "session",
@@ -318,21 +320,27 @@ describe("a renderer process's start", () => {
         session: SESSION,
         steps: [],
       } as const;
+      const presentation = {
+        animate: "reel",
+        ruleSeeds: { theme: "nord" },
+      } as const;
+      const received = 3 as Tick;
       const answered = link.renderer.answer({
         ...pin,
         event: {
           kind: "click",
-          click: { ...click, animate: "reel" },
+          received,
+          click: { ...click, ...presentation },
           placementSeed: placementSeedOf("r"),
           context: null,
         },
       });
       await settled();
       const [sent] = inputs(child);
-      expect(sent!.input.event).toMatchObject({ kind: "click" });
+      expect(sent!.input.event).toMatchObject({ kind: "click", received });
       if (sent!.input.event.kind === "click")
         expect(sent!.input.event.click).toEqual(
-          supported ? { ...click, animate: "reel" } : click,
+          supported ? { ...click, ...presentation } : click,
         );
       child.say({ kind: "output", n: sent!.n, output: PINNED });
       await answered;

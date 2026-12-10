@@ -542,6 +542,14 @@ export class SessionEffects<Line> {
     return this.kept.anchor;
   }
 
+  // [LAW:one-source-of-truth] A receipt follows the accepted or handed
+  // timeline. Only a session with neither starts its clock at the receipt.
+  timelineAtReceipt(at: Instant, initialSpeed: () => number): Timeline {
+    return this.kept === NO_MOTION
+      ? this.clockAt(at, initialSpeed()).timeline
+      : this.kept.anchor;
+  }
+
   // The loops drawn and their phases, globally and per placement, and how
   // many row effects reused rich-js's settled shares.
   lastFrame(): EffectFrame {

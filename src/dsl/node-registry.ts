@@ -103,6 +103,7 @@ export interface CompiledSegmentNode {
   // setting present, the placement's value else the default — so the render
   // reads a finished object, never a fallback.
   readonly settings: PlacementSettings;
+  readonly shownSettings: PlacementSettings;
   // The settings a session may pick for it (SegmentNode.drafts): what a
   // drawn placement reports, so a stale pick it wears is warned of.
   readonly slots: readonly PlacementRow[];
@@ -245,7 +246,9 @@ export interface NodeCompileCtx {
   ): Compiled<N>;
   // The resolved settings of a segment placement: the driver holds the
   // declarations they resolve against.
-  placementSettings(node: SegmentNode): PlacementSettings;
+  placementSettings(
+    node: SegmentNode,
+  ): Pick<CompiledSegmentNode, "settings" | "shownSettings">;
 }
 
 // What a placement's templates read as `.settings`: a frozen, null-prototype
@@ -550,7 +553,7 @@ export function layoutRows(
     if (n.kind === "segment") {
       return [
         {
-          cells: [{ name: n.name, address, settings: n.settings }],
+          cells: [{ name: n.name, address, settings: n.shownSettings }],
           band: "own",
           place: "flow",
           row: segmentRow(n.placement.id, 0),
@@ -779,7 +782,7 @@ const segmentType: NodeType<"segment"> = {
   region: (node, placed) =>
     wornRegion(
       placed,
-      placementWear(node.settings.variation, node.settings.shade),
+      placementWear(node.shownSettings.variation, node.shownSettings.shade),
     ),
   compile(node, cctx) {
     return {
@@ -787,7 +790,7 @@ const segmentType: NodeType<"segment"> = {
       when: cctx.when,
       name: node.name,
       placement: placementIdentityOf(cctx.preset, node),
-      settings: cctx.placementSettings(node),
+      ...cctx.placementSettings(node),
       slots: Object.values(node.drafts ?? {}).map(placementRow),
       // [LAW:one-source-of-truth] The body's openness is the ref, spelled as a
       // predicate by the one `disclosureGate` every disclosure reads through.
@@ -835,7 +838,7 @@ function drawSegment(
   // [LAW:one-source-of-truth] Every template of THIS placement — its
   // segment's `when`, `bg:`, `fg:`, body, and edit mode's lead and trail — reads
   // this placement's settings; nothing outside the placement does.
-  const scope = placementScope(ctx.scope, node.settings);
+  const scope = placementScope(ctx.scope, node.settings, node.shownSettings);
   // The gate on the placement (`{ seg, when }`) failing is the placement's
   // failure, drawn as its segment's own `when` failing is.
   if (ctx.gate.kind === "failed") {
@@ -883,7 +886,7 @@ function drawSegment(
     // evaluates rather than after — a body coloured from a palette resolved
     // independently of the cell it sits in is two palettes in one segment,
     // and they diverge the moment a theme or style moves.
-    const palette = placementPalette(node.settings.theme, ctx.palette);
+    const palette = placementPalette(node.shownSettings.theme, ctx.palette);
     // Every cell this placement lays is its own — its inline rows, the menu
     // bands it drops, the lead of each row of the body it opens — and names
     // it: its `effect` setting moves every one (the per-segment sink's
@@ -891,9 +894,9 @@ function drawSegment(
     // placement appears.
     const placement = {
       id: node.placement.id,
-      effect: node.settings.effect,
-      leftEndcap: node.settings.leftEndcap,
-      rightEndcap: node.settings.rightEndcap,
+      effect: node.shownSettings.effect,
+      leftEndcap: node.shownSettings.leftEndcap,
+      rightEndcap: node.shownSettings.rightEndcap,
       ground: groundOf(palette),
     };
     const layoutOf = (baseStyle: Style) =>

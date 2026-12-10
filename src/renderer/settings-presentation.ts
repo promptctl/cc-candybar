@@ -1,4 +1,9 @@
 import { type Animation, Timeline } from "@promptctl/rich-js";
+import { SESSION_KEY_TO_SETTING } from "../config/setting-projections.js";
+import {
+  resolveEffectiveGlobals,
+  type EffectiveGlobals,
+} from "../config/effective-globals.js";
 import type { DslConfig } from "../config/dsl-types.js";
 import { settingTable } from "../config/setting-table.js";
 import { configOptionDomains } from "../config/edit-chrome.js";
@@ -13,13 +18,14 @@ import {
 } from "../renderer-interface/settings-transition.js";
 import {
   onSessionClock,
-  REEL_SECONDS,
+  reelSeconds,
   settingReel,
 } from "../render/setting-reel.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import type { SettingsPresentation } from "./verbs/index.js";
 import type { PresentedFrames } from "./presented-frames.js";
 import type { Instant, Readings, Tick } from "../utils/instant.js";
+import { ANIMATION_SPEEDS } from "../themes/policy.js";
 
 // The animation is relative to its own start and independent of any surface.
 // Compile its option strip once per config and track.
@@ -53,12 +59,35 @@ function endsAt(record: SettingsTransition) {
   const cached = recordEnds.get(record);
   if (cached !== undefined) return cached;
   const end = record.tracks.reduce(
-    (latest, t) => Math.max(latest, t.start + REEL_SECONDS),
+    (latest, t) => Math.max(latest, t.start + reelSeconds(t)),
     -Infinity,
   );
   recordEnds.set(record, end);
   return end;
 }
+// Resolve each displayed choice through its normal setting domain. Only tracks
+// supply displayed values: a passing theme's defaults cannot change a shade
+// whose committed value stayed the same.
+export function shownGlobals(
+  settled: EffectiveGlobals,
+  shown: ReadonlyMap<string, string>,
+  resolve: () => EffectiveGlobals,
+): EffectiveGlobals {
+  const keys = [...shown.keys()].flatMap((key) => {
+    const name = SESSION_KEY_TO_SETTING.get(key);
+    return name === undefined ? [] : [name];
+  });
+  if (!keys.length) return settled;
+  const sampled = resolve();
+  return {
+    ...settled,
+    ...Object.fromEntries(keys.map((key) => [key, sampled[key]])),
+    ...(keys.includes("preset") && {
+      presetCustomized: sampled.presetCustomized,
+    }),
+  };
+}
+
 export function settingsFrame(
   config: DslConfig,
   record: SettingsTransition,
@@ -73,7 +102,7 @@ export function settingsFrame(
   let validUntil = Infinity;
   for (const track of record.tracks) {
     if (
-      time >= track.start + REEL_SECONDS ||
+      time >= track.start + reelSeconds(track) ||
       visible.get(track.key) !== track.to
     )
       continue;
@@ -98,31 +127,43 @@ export function observeTransition(
   received: Tick,
   readings: Readings,
   animate: boolean,
+  ruleSeeds?: ReadonlyMap<string, string>,
 ) {
   const raw = store.get(session, SETTINGS_TRANSITION_KEY);
   if (!animate && raw === null) return undefined;
   const id = originKey(origin);
   const prior = readTransition(raw);
   const previous = prior?.origin === id ? prior : null;
-  const clock = frames.effects(session, previous?.clock).timeline;
-  if (!clock.playing) return undefined;
   const wall = (readings.at - (readings.tick - received)) as Instant;
+  const held = frames.effects(session, previous?.clock);
+  // A cold renderer has no evidence of a drawing feed. Its first click uses
+  // the polled native bar's effective speed from the same layers as a draw.
+  const clock = held.timelineAtReceipt(wall, () => {
+    const globals = resolveEffectiveGlobals(
+      configFor(),
+      (key) => store.get(session, key),
+      () => false,
+    );
+    return ANIMATION_SPEEDS[globals.nativeSpeed];
+  });
+  if (!clock.playing) return undefined;
   const start = Timeline.at(clock, wall);
   const alive =
-    previous?.tracks.filter((t) => t.start + REEL_SECONDS > start) ?? [];
+    previous?.tracks.filter((t) => t.start + reelSeconds(t) > start) ?? [];
   if (!animate && !alive.length) return undefined;
   // The accepted frame's renderer determines the cadence. A polled native bar
   // needs a visible hold at 1 Hz. Both surfaces subsequently sample that strip.
   const config = configFor();
   const minHold = clock.rate / frames.drawingFps(session);
-  const slotNames = frames.slotNames(session, config);
   return (
     change: SettingsPresentation,
     values: ReadonlyMap<string, string | null>,
+    reselected: readonly string[],
   ) => {
     const tracks = new Map(alive.map((track) => [track.key, track]));
     const transitions = values.get("transitions") === "true";
     if (!transitions) tracks.clear();
+    for (const key of reselected) tracks.delete(key);
     for (const { key, before, after } of change.changes) {
       const outgoing = tracks.get(key);
       tracks.delete(key);
@@ -132,7 +173,7 @@ export function observeTransition(
       const from =
         strip && outgoing
           ? onSessionClock(clock, outgoing.start, strip).at(wall)
-          : (before ?? slotNames?.get(key));
+          : (before ?? ruleSeeds?.get(key));
       if (from === undefined || from === after) continue;
       const track = { key, from, to: after, start, received, minHold };
       if (stripFor(config, track)) tracks.set(key, track);

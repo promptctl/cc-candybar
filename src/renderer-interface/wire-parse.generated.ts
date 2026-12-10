@@ -535,6 +535,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "root",
   "rows",
   "rss",
+  "ruleSeeds",
   "run",
   "running",
   "runs",
@@ -554,7 +555,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "set",
   "setting",
   "settings",
-  "settingsAnimation",
+  "settingsReels",
   "settingsTransactions",
   "sha",
   "shade",
@@ -672,9 +673,10 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
 
 const C0 = new Set(["kind", "effects", "description", "region"]);
 const C1 = w.literal("action");
-const C2 = new Set(["animate", "args", "verb"]);
-const C3 = w.literal("reel");
-const C4 = w.oneOf(
+const C2 = new Set(["ruleSeeds", "animate", "args", "verb"]);
+const C3 = new Set([]);
+const C4 = w.literal("reel");
+const C5 = w.oneOf(
   "set-state",
   "toggle-member",
   "step-state",
@@ -699,7 +701,8 @@ const C4 = w.oneOf(
   "scroll-diagnostic",
   "copy-diagnostic",
 );
-const C5 = new Set([
+const C6 = new Set([
+  "ruleSeeds",
   "animate",
   "kind",
   "session",
@@ -707,9 +710,8 @@ const C5 = new Set([
   "declaration",
   "evaluated",
 ]);
-const C6 = w.literal("run");
-const C7 = new Set(["run", "env"]);
-const C8 = new Set([]);
+const C7 = w.literal("run");
+const C8 = new Set(["run", "env"]);
 const C9 = new Set(["name", "gestures", "hover"]);
 const C10 = new Set(["kind", "session", "dir", "answer"]);
 const C11 = w.literal("repo-answer");
@@ -719,7 +721,7 @@ const C14 = w.literal("href");
 const C15 = new Set(["kind", "boot"]);
 const C16 = w.literal("boot");
 const C17 = new Set([
-  "settingsAnimation",
+  "settingsReels",
   "settingsTransactions",
   "locations",
   "region",
@@ -977,7 +979,14 @@ const C179 = w.literal("global");
 const C180 = w.literal("invalid");
 const C181 = new Set(["kind", "verb", "value"]);
 const C182 = w.oneOf("copy", "open-vscode");
-const C183 = new Set(["scope", "animate", "verb", "session", "steps"]);
+const C183 = new Set([
+  "scope",
+  "animate",
+  "ruleSeeds",
+  "verb",
+  "session",
+  "steps",
+]);
 const C184 = w.literal("session");
 const C185 = new Set(["kind", "verb", "args"]);
 const C186 = w.oneOf(
@@ -1036,7 +1045,7 @@ const C211 = new Set(["path", "text"]);
 const C212 = new Set(["kind", "n"]);
 const C213 = w.literal("ping");
 const C214 = w.literal("heap-snapshot");
-const C215 = new Set(["kind", "settingsTransactions", "settingsAnimation"]);
+const C215 = new Set(["kind", "settingsTransactions", "settingsReels"]);
 const C216 = w.literal("started");
 const C217 = new Set(["kind", "failure"]);
 const C218 = new Set(["kind", "message", "detail"]);
@@ -1607,38 +1616,40 @@ const C431 = new Set([
 const C432 = new Set(["kind", "turns"]);
 const C433 = w.literal("end");
 
+function read_Readonly_Record_string_string(v: unknown) {
+  const o = w.openFields(v);
+  return {
+    ...w.rest(o, C3, (k: string) => k, w.string),
+  };
+}
 function read_readonly_string(v: unknown) {
   return w.list(v, w.string);
 }
 function read_Omit_Effect_verb_readonly_verb_set_state(v: unknown) {
   const o = w.closedFields(v, C2);
   return {
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "ruleSeeds", read_Readonly_Record_string_string),
+    ...w.optional(o, "animate", C4),
     args: w.field(o, "args", read_readonly_string),
-    verb: w.field(o, "verb", C4),
+    verb: w.field(o, "verb", C5),
   };
 }
 function read_SessionId(v: unknown): SessionId {
   return BRANDS.SessionId(v);
 }
-function read_Readonly_Record_string_string(v: unknown) {
-  const o = w.openFields(v);
-  return {
-    ...w.rest(o, C8, (k: string) => k, w.string),
-  };
-}
 function read_EvaluatedRun(v: unknown): EvaluatedRun {
-  const o = w.closedFields(v, C7);
+  const o = w.closedFields(v, C8);
   return {
     run: w.field(o, "run", read_readonly_string),
     env: w.field(o, "env", read_Readonly_Record_string_string),
   };
 }
 function read_DrawnRun(v: unknown): DrawnRun {
-  const o = w.closedFields(v, C5);
+  const o = w.closedFields(v, C6);
   return {
-    ...w.optional(o, "animate", C3),
-    kind: w.field(o, "kind", C6),
+    ...w.optional(o, "ruleSeeds", read_Readonly_Record_string_string),
+    ...w.optional(o, "animate", C4),
+    kind: w.field(o, "kind", C7),
     session: w.field(o, "session", read_SessionId),
     action: w.field(o, "action", w.string),
     declaration: w.field(o, "declaration", w.string),
@@ -1657,7 +1668,7 @@ function read_readonly_DrawnEffect(v: unknown) {
 function read_Readonly_Record_string_readonly_DrawnEff(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_readonly_DrawnEffect),
+    ...w.rest(o, C3, (k: string) => k, read_readonly_DrawnEffect),
   };
 }
 function read_Region(v: unknown): Region {
@@ -1748,7 +1759,7 @@ function read_RendererBoot(v: unknown): RendererBoot {
   const o = w.openFields(v);
   return {
     ...w.unknownFields(o, C17),
-    ...w.optional(o, "settingsAnimation", C18),
+    ...w.optional(o, "settingsReels", C18),
     ...w.optional(o, "settingsTransactions", C18),
     locations: w.field(o, "locations", read_Locations_Grows),
     region: w.field(o, "region", read_RegionalSettings_Grows),
@@ -1832,7 +1843,7 @@ function read_SessionViewers(v: unknown): SessionViewers {
 function read_Readonly_Record_SessionId_SessionViewers(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => BRANDS.SessionId(k), read_SessionViewers),
+    ...w.rest(o, C3, (k: string) => BRANDS.SessionId(k), read_SessionViewers),
   };
 }
 function read_readonly_JsonValue(v: unknown) {
@@ -1841,7 +1852,7 @@ function read_readonly_JsonValue(v: unknown) {
 function read_readonly_key_string_JsonValue(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_JsonValue),
+    ...w.rest(o, C3, (k: string) => k, read_JsonValue),
   };
 }
 function read_JsonValue(v: unknown): JsonValue {
@@ -2154,7 +2165,7 @@ function read_DayUsage(v: unknown): DayUsage {
 function read_Readonly_Record_string_DayUsage(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_DayUsage),
+    ...w.rest(o, C3, (k: string) => k, read_DayUsage),
   };
 }
 function read_TodayFacts(v: unknown): TodayFacts {
@@ -2610,7 +2621,7 @@ function read_Fact_JsonValue(v: unknown) {
 function read_Readonly_Record_string_Fact_JsonValue(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_Fact_JsonValue),
+    ...w.rest(o, C3, (k: string) => k, read_Fact_JsonValue),
   };
 }
 function read_RunFact(v: unknown): RunFact {
@@ -2623,13 +2634,13 @@ function read_RunFact(v: unknown): RunFact {
 function read_Readonly_Record_string_RunFact(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_RunFact),
+    ...w.rest(o, C3, (k: string) => k, read_RunFact),
   };
 }
 function read_Readonly_Record_string_Fact_string(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_Fact_string),
+    ...w.rest(o, C3, (k: string) => k, read_Fact_string),
   };
 }
 function read_FileEventsWarning(v: unknown): FileEventsWarning {
@@ -2898,7 +2909,7 @@ function read_PluginFile(v: unknown): PluginFile {
 function read_Readonly_Record_string_PluginFile(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_PluginFile),
+    ...w.rest(o, C3, (k: string) => k, read_PluginFile),
   };
 }
 function read_Layer(v: unknown): Layer {
@@ -3377,8 +3388,8 @@ function read_readonly_kind_repo_answer_readonly_verb_(v: unknown) {
 function read_readonly_kind_run_readonly_verb_run_read(v: unknown) {
   const o = w.closedFields(v, C193);
   return {
-    kind: w.field(o, "kind", C6),
-    verb: w.field(o, "verb", C6),
+    kind: w.field(o, "kind", C7),
+    verb: w.field(o, "verb", C7),
     action: w.field(o, "action", w.string),
     capture: w.field(o, "capture", w.number),
   };
@@ -3408,7 +3419,8 @@ function read_readonly_scope_session_readonly_animate_(v: unknown) {
   const o = w.closedFields(v, C183);
   return {
     scope: w.field(o, "scope", C184),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
+    ...w.optional(o, "ruleSeeds", read_Readonly_Record_string_string),
     verb: w.field(o, "verb", w.string),
     session: w.field(o, "session", read_SessionId),
     steps: w.field(o, "steps", read_readonly_ClickStep),
@@ -3526,7 +3538,7 @@ function read_Event(v: unknown): Event {
 function read_SessionPicks_fields(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, w.string),
+    ...w.rest(o, C3, (k: string) => k, w.string),
   };
 }
 function read_SessionPicks(v: unknown): SessionPicks {
@@ -3728,7 +3740,7 @@ function read_readonly_kind_started_readonly_settingsT(v: unknown) {
   return {
     kind: w.field(o, "kind", C216),
     ...w.optional(o, "settingsTransactions", C18),
-    ...w.optional(o, "settingsAnimation", C18),
+    ...w.optional(o, "settingsReels", C18),
   };
 }
 function read_Failure(v: unknown): Failure {
@@ -4026,7 +4038,7 @@ function read_readonly_id_EffectId_readonly_kind_run_r(v: unknown) {
   const o = w.closedFields(v, C260);
   return {
     id: w.field(o, "id", read_EffectId),
-    kind: w.field(o, "kind", C6),
+    kind: w.field(o, "kind", C7),
     session: w.field(o, "session", read_SessionId),
     action: w.field(o, "action", w.string),
     declaration: w.field(o, "declaration", w.string),
@@ -4562,7 +4574,7 @@ function read_VariableDecl(v: unknown): VariableDecl {
 function read_Readonly_Record_string_VariableDecl(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_VariableDecl),
+    ...w.rest(o, C3, (k: string) => k, read_VariableDecl),
   };
 }
 function read_number_fill_auto_undefined(v: unknown) {
@@ -4575,7 +4587,7 @@ function read_number_fill_auto_undefined(v: unknown) {
 function read_Readonly_Record_string_SettingDecl(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_SettingDecl),
+    ...w.rest(o, C3, (k: string) => k, read_SettingDecl),
   };
 }
 function read_SegmentDecl(v: unknown): SegmentDecl {
@@ -4599,7 +4611,7 @@ function read_SegmentDecl(v: unknown): SegmentDecl {
 function read_Readonly_Record_string_SegmentDecl(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_SegmentDecl),
+    ...w.rest(o, C3, (k: string) => k, read_SegmentDecl),
   };
 }
 function read_readonly_LayoutNode(v: unknown) {
@@ -4619,7 +4631,7 @@ function read_ContainerNode(v: unknown): ContainerNode {
 function read_Readonly_Record_string_SettingValue(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_SettingValue),
+    ...w.rest(o, C3, (k: string) => k, read_SettingValue),
   };
 }
 function read_Opens(v: unknown): Opens {
@@ -4645,7 +4657,7 @@ function read_DraftSlot(v: unknown): DraftSlot {
 function read_Readonly_Record_string_DraftSlot(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_DraftSlot),
+    ...w.rest(o, C3, (k: string) => k, read_DraftSlot),
   };
 }
 function read_InsertedBy(v: unknown): InsertedBy {
@@ -4683,7 +4695,7 @@ function read_LayoutNode(v: unknown): LayoutNode {
 function read_Readonly_Record_string_LayoutNode(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_LayoutNode),
+    ...w.rest(o, C3, (k: string) => k, read_LayoutNode),
   };
 }
 function read_Root(v: unknown): Root {
@@ -4707,7 +4719,7 @@ function read_readonly_deal_DealScope_Gestures_Availab(v: unknown) {
     deal: w.field(o, "deal", read_DealScope),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_SettingWrite(v: unknown): SettingWrite {
@@ -4726,7 +4738,7 @@ function read_readonly_settings_readonly_SettingWrite_(v: unknown) {
     settings: w.field(o, "settings", read_readonly_SettingWrite),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_set_string_readonly_to_string_G(v: unknown) {
@@ -4736,7 +4748,7 @@ function read_readonly_set_string_readonly_to_string_G(v: unknown) {
     to: w.field(o, "to", w.string),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_OptionDomain(v: unknown): OptionDomain {
@@ -4753,7 +4765,7 @@ function read_readonly_set_string_readonly_from_Option(v: unknown) {
     from: w.field(o, "from", read_OptionDomain),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_set_string_readonly_min_number_(v: unknown) {
@@ -4765,7 +4777,7 @@ function read_readonly_set_string_readonly_min_number_(v: unknown) {
     by: w.field(o, "by", w.number),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_set_string_readonly_int_true_Ge(v: unknown) {
@@ -4775,7 +4787,7 @@ function read_readonly_set_string_readonly_int_true_Ge(v: unknown) {
     int: w.field(o, "int", C18),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_set_string_readonly_toggleMembe(v: unknown) {
@@ -4785,7 +4797,7 @@ function read_readonly_set_string_readonly_toggleMembe(v: unknown) {
     toggleMember: w.field(o, "toggleMember", C18),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_set_string_readonly_cycle_reado(v: unknown) {
@@ -4795,7 +4807,7 @@ function read_readonly_set_string_readonly_cycle_reado(v: unknown) {
     cycle: w.field(o, "cycle", read_readonly_string),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_persist_string_readonly_to_stri(v: unknown) {
@@ -4806,7 +4818,7 @@ function read_readonly_persist_string_readonly_to_stri(v: unknown) {
     ...w.optional(o, "layer", C121),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_persist_string_readonly_from_Op(v: unknown) {
@@ -4817,7 +4829,7 @@ function read_readonly_persist_string_readonly_from_Op(v: unknown) {
     ...w.optional(o, "layer", C121),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_persist_string_readonly_min_num(v: unknown) {
@@ -4830,7 +4842,7 @@ function read_readonly_persist_string_readonly_min_num(v: unknown) {
     ...w.optional(o, "layer", C121),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_persist_string_readonly_cycle_r(v: unknown) {
@@ -4841,7 +4853,7 @@ function read_readonly_persist_string_readonly_cycle_r(v: unknown) {
     ...w.optional(o, "layer", C121),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_persist_string_readonly_removeS(v: unknown) {
@@ -4852,7 +4864,7 @@ function read_readonly_persist_string_readonly_removeS(v: unknown) {
     ...w.optional(o, "layer", C121),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_persist_string_readonly_insertS(v: unknown) {
@@ -4865,7 +4877,7 @@ function read_readonly_persist_string_readonly_insertS(v: unknown) {
     ...w.optional(o, "layer", C121),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_persist_string_readonly_insertS_2(v: unknown) {
@@ -4878,7 +4890,7 @@ function read_readonly_persist_string_readonly_insertS_2(v: unknown) {
     ...w.optional(o, "layer", C121),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_copy_string_Gestures_Availabili(v: unknown) {
@@ -4887,7 +4899,7 @@ function read_readonly_copy_string_Gestures_Availabili(v: unknown) {
     copy: w.field(o, "copy", w.string),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_open_string_Gestures_Availabili(v: unknown) {
@@ -4896,7 +4908,7 @@ function read_readonly_open_string_Gestures_Availabili(v: unknown) {
     open: w.field(o, "open", w.string),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_reset_string_Writes_Gestures_Av(v: unknown) {
@@ -4906,7 +4918,7 @@ function read_readonly_reset_string_Writes_Gestures_Av(v: unknown) {
     ...w.optional(o, "layer", C121),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_undo_true_Gestures_Availability(v: unknown) {
@@ -4915,7 +4927,7 @@ function read_readonly_undo_true_Gestures_Availability(v: unknown) {
     undo: w.field(o, "undo", C18),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_redo_true_Gestures_Availability(v: unknown) {
@@ -4924,7 +4936,7 @@ function read_readonly_redo_true_Gestures_Availability(v: unknown) {
     redo: w.field(o, "redo", C18),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_back_true_Gestures_Availability(v: unknown) {
@@ -4933,7 +4945,7 @@ function read_readonly_back_true_Gestures_Availability(v: unknown) {
     back: w.field(o, "back", C18),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_rewind_true_Gestures_Availabili(v: unknown) {
@@ -4942,7 +4954,7 @@ function read_readonly_rewind_true_Gestures_Availabili(v: unknown) {
     rewind: w.field(o, "rewind", C18),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_save_true_readonly_layer_LayerC(v: unknown) {
@@ -4952,7 +4964,7 @@ function read_readonly_save_true_readonly_layer_LayerC(v: unknown) {
     ...w.optional(o, "layer", C368),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_preset_save_Writes_Gestures_Ava(v: unknown) {
@@ -4962,7 +4974,7 @@ function read_readonly_preset_save_Writes_Gestures_Ava(v: unknown) {
     ...w.optional(o, "layer", C121),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_preset_delete_readonly_name_str(v: unknown) {
@@ -4973,7 +4985,7 @@ function read_readonly_preset_delete_readonly_name_str(v: unknown) {
     ...w.optional(o, "layer", C121),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_themeDefault_save_Writes_Gestur(v: unknown) {
@@ -4983,7 +4995,7 @@ function read_readonly_themeDefault_save_Writes_Gestur(v: unknown) {
     ...w.optional(o, "layer", C121),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_slash_SlashLine_Gestures_Availa(v: unknown) {
@@ -4992,7 +5004,7 @@ function read_readonly_slash_SlashLine_Gestures_Availa(v: unknown) {
     slash: w.field(o, "slash", read_SlashLine),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_string_string(v: unknown) {
@@ -5008,7 +5020,7 @@ function read_RunAction_Gestures_Availability_readonly(v: unknown) {
     cwd: w.field(o, "cwd", read_string_null),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_readonly_do_readonly_string_string_Gestu(v: unknown) {
@@ -5017,7 +5029,7 @@ function read_readonly_do_readonly_string_string_Gestu(v: unknown) {
     do: w.field(o, "do", read_readonly_string_string),
     ...w.optional(o, "on", read_Readonly_Record_string_string),
     ...w.optional(o, "unavailable", w.string),
-    ...w.optional(o, "animate", C3),
+    ...w.optional(o, "animate", C4),
   };
 }
 function read_ActionDecl(v: unknown): ActionDecl {
@@ -5056,7 +5068,7 @@ function read_ActionDecl(v: unknown): ActionDecl {
 function read_Readonly_Record_string_ActionDecl(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_ActionDecl),
+    ...w.rest(o, C3, (k: string) => k, read_ActionDecl),
   };
 }
 function read_ColorAdjustment(v: unknown) {
@@ -5088,7 +5100,7 @@ function read_PresetDecl(v: unknown): PresetDecl {
 function read_Readonly_Record_string_PresetDecl(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => k, read_PresetDecl),
+    ...w.rest(o, C3, (k: string) => k, read_PresetDecl),
   };
 }
 function read_Partial_Pick_GlobalsOf_readonly_nativeEn(v: unknown) {
@@ -5104,7 +5116,7 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v: unknown) {
   return {
     ...w.rest(
       o,
-      C8,
+      C3,
       (k: string) => k,
       read_Partial_Pick_GlobalsOf_readonly_nativeEn,
     ),
@@ -5466,7 +5478,7 @@ function read_Run(v: unknown): Run {
 function read_readonly_kind_run_readonly_run_Run(v: unknown) {
   const o = w.closedFields(v, C393);
   return {
-    kind: w.field(o, "kind", C6),
+    kind: w.field(o, "kind", C7),
     run: w.field(o, "run", read_Run),
   };
 }
@@ -5497,7 +5509,7 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v: unknown) {
   return {
     ...w.rest(
       o,
-      C8,
+      C3,
       (k: string) => BRANDS.SessionId(k),
       read_readonly_Subscription,
     ),
@@ -5534,7 +5546,7 @@ function read_DeclaredLane(v: unknown): DeclaredLane {
 function read_Readonly_Record_SessionId_DeclaredLane(v: unknown) {
   const o = w.openFields(v);
   return {
-    ...w.rest(o, C8, (k: string) => BRANDS.SessionId(k), read_DeclaredLane),
+    ...w.rest(o, C3, (k: string) => BRANDS.SessionId(k), read_DeclaredLane),
   };
 }
 function read_readonly_RenderOrigin(v: unknown) {

@@ -211,8 +211,14 @@ test.each([true, false])(
     authored.globals.palette =
       '{{ if eq .drawing.by "request" }}nord{{ else }}dracula{{ end }}';
     authored.actions.look.animate = "reel";
+    authored.actions.reselect = {
+      settings: [{ key: "shade", value: "muted" }],
+    };
+    authored.segments.controls.template +=
+      ' {{ action "reselect" "RESELECT" }}';
     authored.actions.look.settings.push({ key: "theme", value: "dracula" });
-    authored.segments.controls.template += " Theme={{ .theme.effective }}";
+    authored.segments.controls.template = authored.segments.controls.template.replace(".shade.effective", ".shade.shown") + " Theme={{ .theme.shown }}";
+    authored.segments.a.template = authored.segments.a.template.replaceAll(".settings.", ".shownSettings.");
     fs.writeFileSync(config, JSON.stringify(authored));
     const clockAt = (ms: number) => heldClock(new Date(ms), reportingClock);
     let clock = clockAt(1800000000000);
@@ -284,6 +290,10 @@ test.each([true, false])(
       if (transitions) {
         await bar.click("UNDO");
         await bar.click("LOOK");
+        const same = await bar.click("RESELECT");
+        expect(same.refused).toBeNull();
+        expect(textOf(same.rendered)).toContain("muted undo=1");
+        expect(textOf(same.rendered)).toContain("A=bar/bar");
         const edit = await bar.click("REFINE");
         expect(textOf(edit.rendered)).toContain("A=capsule/bar");
         expect(textOf((await bar.click("UNDO")).rendered)).toContain(

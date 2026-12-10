@@ -961,9 +961,13 @@ Outside Arrange, the click updates this session. Undo and Redo step the whole gr
 
 ### Animate a settings change
 
-Add `animate: 'reel'` to an action to show each changed setting spinning through its own options and braking onto the value the click chose. The concert action above animates the bar’s shade and the clock’s two endcaps. Settings with a finite list of choices can reel. The host starts the spin when it receives the click, so a button that has been on screen for a while still plays its spin.
+Add `animate: 'reel'` to an action to show each changed setting spinning through its own options and braking onto the value the click chose. The concert action above animates the bar’s shade and the clock’s two endcaps. The **?** in the bundled theme swatch row uses the same reel for a single theme pick. The reel supports settings whose controls list individual choices, including booleans and named options such as themes and endcaps. The host starts the spin when it receives the click, so a button that has been on screen for a while still plays its spin.
 
-Turn on `globals.transitions` to see reels. They follow the speed of the renderer drawing the bar, such as `globals.nativeSpeed` on the polled statusline. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.
+An action reads the editable value throughout the spin. For example, when a shade click has chosen `muted`, `.shade.effective` already reads `muted`. A label can display the passing shade with `.shade.shown`. For a placement, `.settings.leftEndcap` reads the editable end and `.shownSettings.leftEndcap` reads the end drawn in this frame. At rest the two reads agree.
+
+To label a button with the passing shade and pin the landing, use `{{ action "pin" .shade.shown .shade.effective }}`. The last argument is the value the action writes. If you omit it on an option action, the label supplies the value, so `{{ action "pin" .shade.shown }}` deliberately picks the shade visible when the link was drawn. Literal options and values supplied through variables, helpers or pipelines follow the same binding rule.
+
+Turn on **fade in/out** in **🎨 look**, or set `globals.transitions` to `true`, to see reels. They follow the speed of the renderer drawing the bar, such as `globals.nativeSpeed` on the polled statusline. On a polled statusline the reel reserves a whole refresh for the starting option and a whole refresh for an intermediate choice, even at a faster speed. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.
 
 ### Deal an editable look
 
@@ -2146,8 +2150,8 @@ globals.style is not a valid template: expected `{{end}}`
   committing a default means here; keep the expression if you want the rule
   rather than the answer.
 
-`.style.effective` reads back whatever the expression chose, so a `◐ {{
-.style.effective }}` label always names the style you are actually looking at.
+`.style.effective` reads the selected style, including a name chosen by the
+expression. Use `◐ {{ .style.shown }}` to label each passing style during a reel.
 
 The block validates loudly: axis names outside the four, non-finite numbers,
 and negative `chromaScale` are load errors, and `globals.style` must name a
@@ -2198,8 +2202,9 @@ Everything the `style` slot promises holds here — a plain name still works, a
 session pick or an edit-mode staging outranks the expression, a malformed
 template is a load error against `globals.palette` rather than a per-repaint
 throw, and a template that fails when it runs wears the default theme under a
-reason above the bar. `.theme.effective` reads back whatever the expression chose, so a
-`🎨 {{ .theme.effective }}` label always names the theme you are looking at.
+reason above the bar. `.theme.effective` reads the selected theme, including a
+name chosen by the expression. A `🎨 {{ .theme.shown }}` label follows the
+palette drawn in each frame of a theme reel.
 
 Both rules may also live in a preset's own `globals` (`presets.<name>.globals.palette`),
 where they are the default while that preset is active. `editGlobals` takes

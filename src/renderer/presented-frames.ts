@@ -29,7 +29,6 @@ const MAX_SESSIONS = 256;
 
 export interface FrameLayout {
   readonly feedScene?: FeedScene;
-  readonly slotNames?: ReadonlyMap<string, string>;
   readonly record: DrawnFrame["memory"]["record"];
   readonly segments: ReadonlyMap<string, readonly RichText[]>;
 }
@@ -234,17 +233,6 @@ export class PresentedFrames {
 
   diagnostics(session: SessionId, by: DrawSurface): FrameWarnings | undefined {
     return this.on(session, by)?.diagnostics;
-  }
-
-  slotNames(
-    session: SessionId,
-    config: object,
-  ): ReadonlyMap<string, string> | undefined {
-    const held = this.sessions.get(session);
-    const last = held && latestOf(held.surfaces);
-    return last && last.config === this.configs.get(config)
-      ? last.layout?.slotNames
-      : undefined;
   }
 
   warnings(session: SessionId, by: DrawSurface, config: symbol) {

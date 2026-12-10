@@ -1,5 +1,5 @@
 import { originKey } from "../config-hint.js";
-import { settingsFrame } from "./settings-presentation.js";
+import { settingsFrame, shownGlobals } from "./settings-presentation.js";
 import { speedSettingOf } from "../config/globals-fields.js";
 import { ANIMATION_SPEEDS } from "../themes/policy.js";
 import { layerIdentities } from "../config/config-snapshot.js";
@@ -48,7 +48,6 @@ import {
 import { standIn, type Frame } from "../render/frame.js";
 import {
   renderOptionsOf,
-  effectiveInputs,
   renderWidth,
   prFactOf,
   sourceFieldsOf,
@@ -578,10 +577,12 @@ export function drawRender(
       view.source.settingValues,
     );
   const effective = shown
-    ? resolveEffectiveGlobals(
-        state.config,
-        (key) => shown.shown.get(key) ?? sessionState.get(sessionId, key),
-        (preset) => state.authoredRoots.has(preset),
+    ? shownGlobals(settled, shown.shown, () =>
+        resolveEffectiveGlobals(
+          state.config,
+          (key) => shown.shown.get(key) ?? sessionState.get(sessionId, key),
+          (preset) => state.authoredRoots.has(preset),
+        ),
       )
     : settled;
   const configAccess = view.configAccess();
@@ -896,18 +897,7 @@ export function drawRender(
   // [LAW:one-source-of-truth] Template term.cols and the physical strip use
   // the same width, including a client whose request waited through a resize.
   const projectedDraw = shown
-    ? () => {
-        const framePayload = { ...payload, ...effectiveInputs(effective) };
-        return viewParts.withView(
-          {
-            ...view.source,
-            shownSettings: shown.shown,
-            selections: () => effective,
-            payload: () => framePayload,
-          },
-          draw,
-        );
-      }
+    ? () => viewParts.withShown(shown.shown, effective, draw)
     : draw;
   const result =
     sampled ??
@@ -1142,7 +1132,6 @@ export function drawRender(
           record: memory.record,
           segments,
           feedScene,
-          slotNames: result.slotNames,
         },
         motion: memory.motion,
         diagnostics: diagnosticsRecord,

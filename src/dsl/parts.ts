@@ -86,7 +86,11 @@ import {
   type SlotDomains,
   type SlotValues,
 } from "../themes/policy.js";
-import { drawProjectionAt, slotAt } from "../config/payload-inputs.js";
+import {
+  drawProjectionAt,
+  SHOWN_INPUTS,
+  slotAt,
+} from "../config/payload-inputs.js";
 import { CONFIG_KEY_TO_EFFECTIVE_VAR } from "../config/setting-projections.js";
 import type { Selections, ViewSource } from "./view-source.js";
 import {
@@ -250,6 +254,13 @@ export class ViewParts {
   readonly scope: object;
   readonly binding: RenderBinding;
   private readonly facts: DrawFacts;
+  private readonly ruledNames = observable<{
+    theme?: string;
+    style?: string;
+    effect?: string;
+  }>({ theme: undefined, style: undefined, effect: undefined }, undefined, {
+    deep: false,
+  });
   private readonly look = observable.box<RenderLook | undefined>(undefined, {
     deep: false,
     equals: (a, b) => a !== undefined && b !== undefined && sameLook(a, b),
@@ -270,6 +281,13 @@ export class ViewParts {
   // [LAW:one-source-of-truth] What the view draws from (`bind`): its inputs
   // and its slots read it as it stands, never a copy a draw wrote.
   private readonly view: IObservableValue<ViewSource>;
+  private readonly presentation = observable.box<
+    | {
+        readonly settings: ReadonlyMap<string, string>;
+        readonly selections: Selections;
+      }
+    | undefined
+  >(undefined, { deep: false });
   private readonly terminalWidth = observable.box<number | null>(null);
   // The draw in progress's own facts — the payload fields its instant answers
   // (DRAW_PROJECTIONS): read by the projections over them, which only a draw
@@ -304,9 +322,25 @@ export class ViewParts {
     const drawn = observable(UNDRAWN, undefined, { deep: false });
     this.facts = drawn;
     const look = this.look;
+    // Only a reel link reads this projection. Its immutable snapshot can
+    // outlive the view that drew it and be shared by every link in the draw.
+    const seeds = store.derive("drawn rule names", "computed", () => {
+      const { theme, style, effect } = this.ruledNames;
+      return theme || style || effect
+        ? {
+            ...(theme && { theme }),
+            ...(style && { style }),
+            ...(effect && { effect }),
+          }
+        : undefined;
+    });
     const phase = this.phase;
     const layout = (): PreviewRows => this.layout.read();
+    const presentation = this.presentation;
     this.binding = {
+      get shownSettings() {
+        return presentation.get()?.settings;
+      },
       store,
       registry,
       get width() {
@@ -317,6 +351,9 @@ export class ViewParts {
       },
       get settingsAnimation() {
         return drawn.settingsAnimation;
+      },
+      get ruleSeeds() {
+        return phase.ruling ? undefined : seeds.read();
       },
       get layerIds() {
         return drawn.layerIds;
@@ -370,7 +407,6 @@ export class ViewParts {
     registry.bindInputs({
       session: () => session.read(),
       read: (path) => this.inputAt(path),
-      shownSetting: (key) => this.view.get().shownSettings?.get(key),
       run: (digest) => this.view.get().run(digest),
       env: (name) => this.view.get().env(name),
       drawnAt: () => drawnDepth(this.colorCompatibility()),
@@ -383,17 +419,31 @@ export class ViewParts {
     runInAction(() => this.view.set(view));
   }
 
-  // Only the synchronous draw sees the settings at this animation instant.
-  withView<T>(source: ViewSource, draw: () => T): T {
+  // [LAW:one-source-of-truth] Only paint and an explicit shown read observe
+  // the frame's choices. Variables, rules and action operands keep their source.
+  withShown<T>(
+    settings: ReadonlyMap<string, string>,
+    selections: Selections,
+    draw: () => T,
+  ): T {
     return runInAction(() => {
-      const previous = this.view.get();
-      this.view.set(source);
+      const previous = this.presentation.get();
+      this.presentation.set({ settings, selections });
       try {
         return draw();
       } finally {
-        this.view.set(previous);
+        this.presentation.set(previous);
       }
     });
+  }
+
+  displayed<S extends ExpressionSlot>(
+    slot: S,
+    effective: Decided<SlotValues[S]>,
+  ): Decided<SlotValues[S]> {
+    const frame = this.presentation.get();
+    const choice = frame && slotSelections(frame.selections)[slot];
+    return choice?.kind === "decided" ? choice : effective;
   }
 
   // [LAW:no-ambient-temporal-coupling] An older request's terminal width is
@@ -469,6 +519,14 @@ export class ViewParts {
   // answers it: a selection's `.effective` its slot, a field of the instant
   // the draw in progress, every other the view's payload.
   private inputAt(path: string): Resolved {
+    const shown = SHOWN_INPUTS.get(path);
+    if (shown) {
+      requireDrawInput(path);
+      const value = this.presentation.get()?.settings.get(shown.sessionKey);
+      return value === undefined
+        ? this.inputAt(shown.effectiveVar)
+        : found(value);
+    }
     const slot = slotAt(path);
     if (slot !== undefined) return found(this.slotName(slot));
     if (drawProjectionAt(path) !== undefined) {
@@ -586,8 +644,18 @@ export class ViewParts {
   }
 
   // The look the draw resolved, before its walk.
-  publishLook(look: RenderLook): void {
-    runInAction(() => this.look.set(look));
+  publishLook(
+    look: RenderLook,
+    theme?: string,
+    style?: string,
+    effect?: string,
+  ): void {
+    runInAction(() => {
+      this.look.set(look);
+      this.ruledNames.theme = theme;
+      this.ruledNames.style = style;
+      this.ruledNames.effect = effect;
+    });
   }
 
   // A layout node's own `when`, as the walk asks it.
@@ -895,7 +963,7 @@ class Placement implements PlacementParts {
     // segment's `when`, `bg:`, `fg:`, body, and edit mode's lead and trail —
     // reads this placement's settings; the gate of the body it hangs reads
     // the view's scope, as the body's own nodes do.
-    const scope = placementScope(view.scope, node.settings);
+    const scope = placementScope(view.scope, node.settings, node.shownSettings);
     const { when, bg, fg, template } = seg;
     const { lead, trail } = node;
     const opens = node.opens?.open;

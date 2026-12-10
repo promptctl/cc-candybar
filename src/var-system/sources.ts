@@ -181,7 +181,6 @@ export interface TimeOptions {
 // nothing): a plain `state` variable's stored value over its default, a
 // setting's fold. null reads as the registry's empty value.
 export interface StateOptions {
-  readonly kind?: "setting";
   readonly key: string;
   readonly read: (raw: string | null) => string | null;
 }
@@ -241,7 +240,6 @@ export interface Published {
 // contrast floor reads. A read is tracked, so an input moves in the turn its
 // value does, and nothing else moves it.
 export interface InputSource {
-  shownSetting?(key: string): string | undefined;
   session(): SessionId;
   read(path: string): Resolved;
   run(digest: string): RunFact;
@@ -986,13 +984,7 @@ export class SourceRegistry {
     this.store.defineComputed(name, "string", () => {
       // [LAW:parse-dont-validate] The view's checked session, the same one
       // the payload hands `session.id`.
-      const shown =
-        opts.kind === "setting"
-          ? this.inputs.get().shownSetting?.(opts.key)
-          : undefined;
-      return (
-        opts.read(shown ?? sessionState.get(this.session(), opts.key)) ?? empty
-      );
+      return opts.read(sessionState.get(this.session(), opts.key)) ?? empty;
     });
   }
 
