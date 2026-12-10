@@ -59,8 +59,9 @@ struct Args {
 }
 
 // [LAW:parse-dont-validate] The one crossing from argv to a subscription this
-// client sends well formed — so a daemon answering BAD_REQUEST is one from
-// before subscribe, never this client's mistake.
+// client sends well formed — so a daemon answering BAD_REQUEST refused this
+// subscription, and the follower stops on its reason rather than retrying
+// the same malformed request forever.
 fn parse_args(args: &[String]) -> Result<Args, String> {
     let mut lane: Option<String> = None;
     let mut session: Option<String> = None;
@@ -152,9 +153,6 @@ fn after_stream_end(end: &StreamEnd) -> AfterEnd {
                 "the daemon was too busy to open the stream ({})",
                 r.error
             )),
-            "BAD_REQUEST" => {
-                AfterEnd::Reconnect(format!("the daemon does not take subscribe ({})", r.error))
-            }
             // [LAW:no-silent-failure] Every daemon says its version on a
             // mismatch; one that does not is a malformed reply, as the
             // statusline reads it (interpret_response).
