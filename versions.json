@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "20bf524d5920992b5329f019d833ecf45126726a",
-      "timestamp": "2026-12-10T11:13:18.359Z",
+      "sha": "767b5cfd11337dd2ff2727ab1214d07b88b12d2a",
+      "timestamp": "2026-12-10T11:18:21.248Z",
       "commits": [
         {
-          "sha": "20bf524d5920992b5329f019d833ecf45126726a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T04:12:10-07:00",
-          "message": "feat: run the attached statusline with standalone Bun (#1084)\n\n* feat: run the attached statusline with standalone Bun\n\n* fix: validate the Bun runtime and supervisor before handoff\n\n* fix: isolate Bun startup from the project and preserve both launcher entries\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "767b5cfd11337dd2ff2727ab1214d07b88b12d2a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-10T11:17:07Z",
+          "message": "chore(release): set `package.json` to 1.275.0\n\n## [1.275.0](https://github.com/promptctl/cc-candybar/compare/v1.274.0...v1.275.0) (2026-12-10)\n\n### Features\n\n* run the attached statusline with standalone Bun ([#1084](https://github.com/promptctl/cc-candybar/issues/1084)) ([20bf524](https://github.com/promptctl/cc-candybar/commit/20bf524d5920992b5329f019d833ecf45126726a))\n"
         }
       ]
     },
