@@ -5,18 +5,10 @@
 
 import type { Globals, ThemeDefault } from "../dsl-types.js";
 import { GLOBAL_FIELDS, THEME_DEFAULT_FIELDS } from "../globals-fields.js";
-import {
-  ANIMATION_SPEED_NAMES,
-  isExpression,
-  oneOf,
-  retiredThemeNote,
-} from "../../themes/policy.js";
+import { isExpression, oneOf } from "../../themes/policy.js";
 import {
   describeType,
   isPlainObject,
-  noteRetired,
-  optionalBooleanSpec,
-  optionalEnumSpec,
   record,
   recordJson,
   type FieldSpec,
@@ -26,15 +18,6 @@ import {
   type ValidateCtx,
 } from "./validate-core.js";
 import { findKeyLine } from "./diagnostics.js";
-import {
-  acceptingRetiredRenderers,
-  RETIRED_SPEED,
-  RETIRED_SPEED_DESCRIPTION,
-  RETIRED_SWITCH_DESCRIPTION,
-  RETIRED_SWITCH_NAMES,
-  retiredSpeedFix,
-  retiredSwitchFix,
-} from "./retired-renderer.js";
 
 // [LAW:one-source-of-truth] THE globals field specs, read off the globals
 // rows (src/config/globals-fields.ts). Both the top-level `globals:` schema and
@@ -45,64 +28,7 @@ const LIVE_GLOBALS_FIELDS = Object.fromEntries(
   Object.entries(GLOBAL_FIELDS).map(([field, row]) => [field, row.spec]),
 ) as FieldSpecMap<Globals>;
 
-// [LAW:parse-dont-validate] Accept retired fields where installed configs
-// declare them. Their values never enter the renderer's Globals, and each one
-// written is a ⚠ saying what to write instead (`fix`, judged against the block
-// it is in).
-function retired<T>(
-  spec: FieldSpec<T>,
-  description: string,
-  fix: (block: Record<string, unknown>, path: string) => string = () =>
-    "delete it",
-): FieldSpec<never> {
-  return {
-    ...spec,
-    json: { ...spec.json, deprecated: true, description },
-    parse(ctx, path, field, raw) {
-      spec.parse(ctx, path, field, raw);
-      // The record runs every field's spec; only a key the block writes is
-      // one to delete.
-      if (raw[field] !== undefined)
-        noteRetired(ctx, path, field, `is no longer read — ${fix(raw, path)}`);
-      return undefined;
-    },
-  };
-}
-const GLOBALS_FIELDS = {
-  ...LIVE_GLOBALS_FIELDS,
-  renderer: acceptingRetiredRenderers(GLOBAL_FIELDS.renderer.spec),
-  windowPlacement: retired(
-    optionalEnumSpec(["docked", "inset"] as const),
-    "The WebKit window fits its reserved tmux rows automatically.",
-  ),
-  ...Object.fromEntries(
-    RETIRED_SWITCH_NAMES.map((name) => [
-      name,
-      retired(
-        optionalBooleanSpec(),
-        RETIRED_SWITCH_DESCRIPTION(name),
-        (block, path) => retiredSwitchFix(name, block, path),
-      ),
-    ]),
-  ),
-  updateNotice: retired(
-    optionalBooleanSpec(),
-    "Obsolete in-bar update notice.",
-  ),
-  experimentalBand: retired(
-    optionalBooleanSpec(),
-    "Obsolete Claude Code band mod.",
-  ),
-  [RETIRED_SPEED]: retired(
-    optionalEnumSpec(ANIMATION_SPEED_NAMES),
-    RETIRED_SPEED_DESCRIPTION,
-    retiredSpeedFix,
-  ),
-  experimentalTmuxStatus: retired(
-    optionalBooleanSpec(),
-    "Obsolete tmux status renderer.",
-  ),
-};
+const GLOBALS_FIELDS = LIVE_GLOBALS_FIELDS;
 
 // [LAW:one-source-of-truth] A globals FRAGMENT — a delta layered over the
 // config's own globals at render time — may not carry `preset`: which preset is
@@ -191,38 +117,9 @@ function nameOnlySpec(
   };
 }
 
-// [LAW:no-silent-failure] Keys a globals block may no longer set, each with the
-// pointer the record engine refuses it with — shared by every globals schema
-// (top level, preset, editGlobals), so a removed key is refused wherever globals
-// are authored and never listed as a legal one.
-//
-// brandon-config-349: all three were read by nothing. Since ai7 an absent `bg:`
-// is the decoration tint of the segment's place in the bar and an absent `fg:`
-// is text chosen for contrast against its background, so no fallback slot is
-// left to fill; and no caller ever handed the marker to truncation.
-const REMOVED_GLOBALS: Readonly<Record<string, string>> = {
-  default_bg:
-    "nothing reads it — a segment with no `bg:` wears the decoration tint of its " +
-    "place in the bar. Delete the key, and author `bg:` on the segments that need a fixed colour.",
-  default_fg:
-    "nothing reads it — a segment with no `fg:` wears text chosen for contrast against " +
-    "its background. Delete the key, and author `fg:` on the segments that need a fixed colour.",
-  default_truncate_marker:
-    'nothing reads it — a segment clipped to its `width:` always ends in "…". Delete the key.',
-  // brandon-menu-ia-q30.xuz: renamed, with no shim. `style` is absent here
-  // because it is still a key — it names what `style` did, and an endcaps
-  // value in it is refused by value (cross-ref.ts).
-  look: 'it was renamed "style" — write the same name as style: "<name>"',
-  progression:
-    'it was renamed "variation", and its values with it: accent (was secondary-accent), duo (was primary-secondary), mono (was primary)',
-  charset:
-    "the bar always draws Nerd Font glyphs. Delete the key and use a Nerd Font in your terminal.",
-};
-
 export const GLOBALS_SCHEMA: RecordSchema<Globals> = {
   noun: "globals key",
   fields: GLOBALS_FIELDS,
-  removed: REMOVED_GLOBALS,
 };
 
 // [LAW:one-source-of-truth] Each fragment-scoped globals schema is the SAME
@@ -236,7 +133,6 @@ const PRESET_FRAGMENT_REJECTIONS = {
 export const PRESET_GLOBALS_SCHEMA: RecordSchema<Globals> = {
   noun: "preset globals key",
   fields: { ...GLOBALS_FIELDS, ...PRESET_FRAGMENT_REJECTIONS },
-  removed: REMOVED_GLOBALS,
 };
 
 // A field a preset's own globals fragment may author — every globals field but
@@ -252,7 +148,6 @@ export function isPresetGlobalsField(key: string): key is keyof Globals {
 const EDIT_GLOBALS_WHY = "is decided later than any rule could be settled";
 const EDIT_GLOBALS_SCHEMA: RecordSchema<Globals> = {
   noun: "editGlobals key",
-  removed: REMOVED_GLOBALS,
   fields: {
     ...GLOBALS_FIELDS,
     preset: nestedPresetSpec("the editGlobals fragment"),
@@ -317,7 +212,7 @@ export function validateThemeDefaults(
     if (!ctx.allowedPalettes.has(theme)) {
       ctx.issues.push({
         path,
-        message: `${path}: "${theme}" is not an installed theme${retiredThemeNote(theme)}. Expected ${oneOf([...ctx.allowedPalettes].sort())}`,
+        message: `${path}: "${theme}" is not an installed theme. Expected ${oneOf([...ctx.allowedPalettes].sort())}`,
         line: findKeyLine(ctx.source, ["themeDefaults", theme]),
       });
       continue;
@@ -398,12 +293,6 @@ const GLOBALS_FIELD_NAMES: ReadonlySet<string> = new Set(
 );
 export function isGlobalsField(key: string): key is keyof Globals {
   return GLOBALS_FIELD_NAMES.has(key);
-}
-
-// [LAW:one-source-of-truth] Why a removed globals key is gone, for a reader
-// that meets it outside a globals block — a persist or reset target.
-export function removedGlobalPointer(key: string): string | undefined {
-  return Object.hasOwn(REMOVED_GLOBALS, key) ? REMOVED_GLOBALS[key] : undefined;
 }
 
 export function listGlobalsFieldNames(): readonly string[] {

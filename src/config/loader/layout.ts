@@ -2,11 +2,8 @@ import { clickValue } from "../../click/wire-value.js";
 // [LAW:one-source-of-truth] The ONE layout authoring surface is the A-grammar
 // (a bare string = segment ref; { seg, when? } = segment ref with predicate;
 // { h: [...], when? } = horizontal container; { v: [...], when? } = vertical
-// container; { kind: "group", … } = collapsible group). ALL other shapes are
-// migration errors [LAW:no-silent-failure]:
-//
-//   `layout:` top-level key (removed in 2de.19) → error with A-grammar rewrite
-//   `kind: "cells"` node (removed in 2de.19)     → error with { h: […] } rewrite
+// container; { kind: "group", … } = collapsible group). Every other shape
+// is an ordinary unknown node or key [LAW:no-silent-failure].
 //
 // [LAW:types-are-the-program] The node grammar is DATA schemas interpreted by the
 // generic `record` engine: each arm's shape is a FieldSpecMap, each bespoke
@@ -354,16 +351,6 @@ export const validateRoot = (
   }
   if (raw.kind === "segment") {
     return record(ctx, SEGMENT_NODE_SCHEMA, path, raw) ?? EMPTY_VERTICAL_NODE;
-  }
-  if (raw.kind === "cells") {
-    // [LAW:no-silent-failure] `kind: "cells"` removed in 2de.19. Reject loudly
-    // with the A-grammar equivalent so the author knows exactly how to migrate.
-    ctx.issues.push({
-      path,
-      message: `kind: "cells" is no longer supported — use the h-arm spelling instead:\n  Old: { kind: "cells", segments: ["seg1", "seg2"] }\n  New: { h: ["seg1", "seg2"] }`,
-      line: findKeyLine(ctx.source, ["root"]),
-    });
-    return EMPTY_VERTICAL_NODE;
   }
   if (raw.kind === "group") {
     const group = record(ctx, GROUP_SCHEMA, path, raw);

@@ -2123,14 +2123,14 @@ Unknown style key "saturation". Expected one of: hueShift, chromaScale, lightnes
 `powerline`, `capsule`, `plain` and the other joiner names are **endcaps** — the joiner shape, set with
 `globals.endcaps` — never styles. A `style` holding one is refused with the key
 to use, and a style may not be named `powerline`, `capsule` or `plain` — the
-endcaps `style` held before it was renamed:
+endcaps shapes:
 
 ```json5 check:fail
 { globals: { style: "capsule" } }
 ```
 
 ```error
-globals.style: "capsule" is an endcaps shape, not a style — endcaps were renamed from "style" to "endcaps"; write globals.endcaps: "capsule"
+globals.style: "capsule" is an endcaps shape, not a style; write globals.endcaps: "capsule"
 ```
 
 ### A theme chosen by data, the same way
@@ -2442,7 +2442,7 @@ fails here too: three displays where a two-state disclosure takes one or two.)
 ```
 
 ```error
-has a {{ menu }} whose trigger needs a display (the clickable text) — a menu binds its trigger text the way a cycle action binds a display — write {{ menu "applyTheme" "▸" "▾" }} (one per state) or {{ menu "insertHere" "+" }} (one static display for both), with the rare knobs in ONE trailing dict: {{ menu "applyTheme" "▸" "▾" (dict "closeOnPick" true "paged" false "key" "pickers") }} (defaults: closeOnPick false, paged true, no key). The renderer no longer appends ▸/▾ of its own (candybar-settings-ui-aok.4), and the older positional tail ("pageAction" closeOnPick paged "key") was removed — the page cursor is synthesized from the menu's identity.
+has a {{ menu }} whose trigger needs a display (the clickable text) — a menu binds its trigger text the way a cycle action binds a display — write {{ menu "applyTheme" "▸" "▾" }} (one per state) or {{ menu "insertHere" "+" }} (one static display for both), with the rare knobs in ONE trailing dict: {{ menu "applyTheme" "▸" "▾" (dict "closeOnPick" true "paged" false "key" "pickers") }} (defaults: closeOnPick false, paged true, no key).
 ```
 
 ### A mistyped or unknown menu option
@@ -2685,7 +2685,7 @@ A `style` action that writes only endcaps shapes is using the old name for
 ```
 
 ```error
-actions.round.to: "capsule" is an endcaps shape, not a style — endcaps were renamed from "style" to "endcaps"; write set: "endcaps", to: "capsule"
+actions.round.to: "capsule" is an endcaps shape, not a style; write set: "endcaps", to: "capsule"
 ```
 
 ### A typo'd action or variable name

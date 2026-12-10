@@ -384,7 +384,7 @@ describe("the save action", () => {
     ).toThrow(/Unknown key "key" on a save action/);
   });
 
-  test("the removed persistWhen dual names save as its replacement", () => {
+  test("an action carrying persistWhen beside its arm is refused as two arms", () => {
     expect(() =>
       parseAndValidate(
         "<test>",
@@ -393,7 +393,7 @@ describe("the save action", () => {
         ),
         ALLOWED,
       ),
-    ).toThrow(/persistWhen was removed: declare the `set` alone .*save: true/);
+    ).toThrow(/action must declare exactly one of:/);
   });
 });
 

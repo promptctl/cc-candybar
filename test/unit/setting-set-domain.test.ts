@@ -88,9 +88,9 @@ describe("a set on a setting key is checked against the setting's domain", () =>
     expect(() => load(action)).toThrow(message);
   });
 
-  it("an endcaps shape under style points at the rename", () => {
+  it("an endcaps shape under style names the endcaps key", () => {
     expect(() => load("{ set: 'style', to: 'capsule' }")).toThrow(
-      /actions\.pick\.to: "capsule" is an endcaps shape, not a style .*write set: "endcaps", to: "capsule"/,
+      /actions\.pick\.to: "capsule" is an endcaps shape, not a style; write set: "endcaps", to: "capsule"/,
     );
   });
 
@@ -99,7 +99,7 @@ describe("a set on a setting key is checked against the setting's domain", () =>
     "{ set: 'style', cycle: ['capsule', 'powerline'] }",
   ])("%s, writing only endcaps shapes, points at the key", (action) => {
     expect(() => load(action)).toThrow(
-      /actions\.pick\.set: "style" here writes only endcaps shapes, not styles .*write set: "endcaps"$/m,
+      /actions\.pick\.set: "style" here writes only endcaps shapes, not styles; write set: "endcaps"$/m,
     );
   });
 

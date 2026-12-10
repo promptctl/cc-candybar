@@ -19,7 +19,6 @@ import {
   type SettingValue,
   type SettingDecl,
   placementId,
-  placementIds,
   walkNodes,
   AXIS_OF,
   bodyPath,
@@ -46,7 +45,7 @@ import {
   type ResolvedDomain,
 } from "../option-domain.js";
 import { configOptionDomains } from "../edit-chrome.js";
-import { listGlobalsFieldNames, removedGlobalPointer } from "./globals.js";
+import { listGlobalsFieldNames } from "./globals.js";
 import { optionDomainOf } from "../globals-fields.js";
 import { CONFIG_ONLY_KEYS, SETTINGS } from "../setting-projections.js";
 import { describeControlDomain } from "../setting-control.js";
@@ -59,7 +58,6 @@ import {
   EXPRESSION_SLOTS,
   isExpression,
   isStyleEraEndcaps,
-  retiredThemeNote,
   oneOf,
 } from "../../themes/policy.js";
 import { SLOT_PATHS, slotAt } from "../payload-inputs.js";
@@ -84,17 +82,12 @@ import {
   SETTINGS_ANCHOR,
 } from "../settings-menu.js";
 import { findKeyLine } from "./diagnostics.js";
-import { RENAMED_SEGMENTS, renamedHint } from "./renamed-segments.js";
 import {
   otherScopeHint,
   ownedBy,
   pluginNs,
   type SegmentPresence,
 } from "./plugin-scope.js";
-import {
-  retiredReadHint,
-  retiredVariableMessage,
-} from "./retired-variables.js";
 import { SYNTAX_ENGINE } from "./syntax-engine.js";
 import { reportable } from "./unplaced.js";
 import { type ValidateCtx } from "./validate-core.js";
@@ -176,16 +169,13 @@ function pluginDeclares(ns: string, segments: DslConfig["segments"]): string {
     .join(", ");
 }
 
-// Why a placed name is missing, when the config can say: a built-in segment
-// renamed, or a plugin segment declared under the other plugin scope.
+// Why a placed name is missing, when the config can say: a plugin segment
+// declared under the other plugin scope.
 function missingSegmentHint(
   name: string,
   segments: Readonly<Record<string, unknown>>,
 ): string {
-  return (
-    renamedHint(name) +
-    otherScopeHint(name, (other) => Object.hasOwn(segments, other))
-  );
+  return otherScopeHint(name, (other) => Object.hasOwn(segments, other));
 }
 
 export function validateCrossReferences(
@@ -569,7 +559,7 @@ function checkPresetRootTarget(
     if (Object.prototype.hasOwnProperty.call(cfg.segments, segName)) return;
     ctx.issues.push({
       path: at,
-      message: `actions.${name}: ${role} "${segName}" is not a declared segment (have: ${Object.keys(cfg.segments).join(", ")})${renamedHint(segName)}`,
+      message: `actions.${name}: ${role} "${segName}" is not a declared segment (have: ${Object.keys(cfg.segments).join(", ")})`,
       line,
     });
   };
@@ -579,29 +569,7 @@ function checkPresetRootTarget(
   // so a load-time check would refuse the very config its own click wrote.
   // The one enforcer is the click: the file store refuses an id the tree no
   // longer holds, loudly, and leaves the file untouched. The load still
-  // points a RETIRED segment name at its successor (renamed-segments.ts) —
-  // a name nothing declares and no placement holds, so no click of this
-  // config's can have removed it.
-  const placed = new Set(placementIds(presetRoot(cfg, presetName).node));
-  const checkRetired = (role: string, id: string): void => {
-    if (
-      !RENAMED_SEGMENTS.has(id) ||
-      placed.has(id) ||
-      Object.prototype.hasOwnProperty.call(cfg.segments, id)
-    ) {
-      return;
-    }
-    ctx.issues.push({
-      path: at,
-      message: `actions.${name}: ${role} "${id}" names no placement${renamedHint(id)}`,
-      line,
-    });
-  };
-  if ("removeSegment" in a) checkRetired("removeSegment", a.removeSegment);
   if ("insertSegment" in a) checkDeclared("insertSegment", a.insertSegment);
-  if ("insertSegment" in a || "insertSegmentFrom" in a) {
-    checkRetired("anchor", a.anchor);
-  }
 }
 
 // `.settings.` — a read under it is one of the placement's settings.
@@ -759,7 +727,7 @@ function checkPlacementSettings(
         ? `sets "${setting}", which segment "${node.name}" does not declare (it has: ${Object.keys(declared).join(", ")})`
         : inSettingDomain(decl, value)
           ? undefined
-          : `sets "${setting}" to ${JSON.stringify(value)}${decl.domain === "theme" ? retiredThemeNote(value) : ""}, but it must be ${describeSettingDomain(decl)}`;
+          : `sets "${setting}" to ${JSON.stringify(value)}, but it must be ${describeSettingDomain(decl)}`;
     if (problem !== undefined) {
       ctx.issues.push({
         path: layoutKey,
@@ -1061,7 +1029,7 @@ function checkTemplateRefs(
       checkHelperIssue(
         ctx,
         via,
-        `Template references unknown variable ".${ref}"${retiredReadHint(ref)}`,
+        `Template references unknown variable ".${ref}"`,
         helperKeyPath(
           via,
           opts?.segCtx === undefined
@@ -1076,7 +1044,7 @@ function checkTemplateRefs(
     const hint =
       namespaced !== undefined && refResolves(namespaced, scope)
         ? ` (segment-local vars are namespaced — write ".${namespaced}")`
-        : retiredReadHint(ref);
+        : "";
     ctx.issues.push({
       path: declPath,
       message: `Template references unknown variable ".${ref}"${hint}`,
@@ -1270,7 +1238,7 @@ function checkSettingWrites(
           }
         : {
             path: `actions.${name}.set`,
-            message: `actions.${name}.set: "${key}" here writes only endcaps shapes, not styles — endcaps were renamed from "style" to "endcaps"; write set: "${endcaps}"`,
+            message: `actions.${name}.set: "${key}" here writes only endcaps shapes, not styles; write set: "${endcaps}"`,
             line: findKeyLine(ctx.source, ["actions", name, "set"]),
           },
     );
@@ -1538,13 +1506,9 @@ export function validateDeclarations(
     const discriminator = "persist" in a ? "persist" : "reset";
     const target = parsePersistTarget(key);
     if (target === null) {
-      const removed = removedGlobalPointer(key);
       ctx.issues.push({
         path: `actions.${name}.${discriminator}`,
-        message:
-          removed !== undefined
-            ? `actions.${name}: the globals field "${key}" was removed: ${removed}`
-            : `actions.${name}: "${key}" is not a config globals field (have: ${listGlobalsFieldNames().join(", ")}), a "segments.<name>.palette" target, a "presets.<name>.globals.<field>" target, a "themeDefaults.<theme>.<shade|variation|style>" target, or a "presets.<name>.root" target`,
+        message: `actions.${name}: "${key}" is not a config globals field (have: ${listGlobalsFieldNames().join(", ")}), a "segments.<name>.palette" target, a "presets.<name>.globals.<field>" target, a "themeDefaults.<theme>.<shade|variation|style>" target, or a "presets.<name>.root" target`,
         line: findKeyLine(ctx.source, ["actions", name, discriminator]),
       });
       continue;
@@ -1591,7 +1555,7 @@ export function validateDeclarations(
     ) {
       ctx.issues.push({
         path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" names theme "${target.theme}" which is not installed${retiredThemeNote(target.theme)} (have ${oneOf([...ctx.allowedPalettes].sort())})`,
+        message: `actions.${name}: "${key}" names theme "${target.theme}" which is not installed(have ${oneOf([...ctx.allowedPalettes].sort())})`,
         line: findKeyLine(ctx.source, ["actions", name, discriminator]),
       });
       continue;
@@ -1600,7 +1564,7 @@ export function validateDeclarations(
     if (!Object.prototype.hasOwnProperty.call(cfg.segments, target.segment)) {
       ctx.issues.push({
         path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" names segment "${target.segment}" which is not declared (have segments: ${Object.keys(cfg.segments).join(", ")})${renamedHint(target.segment)}`,
+        message: `actions.${name}: "${key}" names segment "${target.segment}" which is not declared (have segments: ${Object.keys(cfg.segments).join(", ")})`,
         line: findKeyLine(ctx.source, ["actions", name, discriminator]),
       });
     }
@@ -1609,14 +1573,6 @@ export function validateDeclarations(
   // (full path OR a prefix that matches an existing variable's namespace).
   for (const [name, v] of subjects(cfg.variables, subject)) {
     checkVarRefs(ctx, `variables.${name}`, v, templateScope);
-    const retired = retiredVariableMessage(name);
-    if (retired !== undefined) {
-      ctx.issues.push({
-        path: `variables.${name}`,
-        message: retired,
-        line: findKeyLine(ctx.source, ["variables", name]),
-      });
-    }
   }
 
   for (const [segName, seg] of subjects(cfg.segments, subject)) {

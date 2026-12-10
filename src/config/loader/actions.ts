@@ -723,14 +723,6 @@ function validateActionDecl(
     );
     return null;
   }
-  if (Object.hasOwn(raw, "persistWhen")) {
-    issue(
-      ctx,
-      path,
-      `${path}.persistWhen was removed: declare the \`set\` alone — a session pick is a draft until a \`{ save: true }\` action writes every unsaved setting to the config file`,
-    );
-    return null;
-  }
   const present = keys.filter((k) => Object.hasOwn(raw, k));
   if (present.length !== 1) {
     issue(

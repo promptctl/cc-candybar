@@ -93,7 +93,7 @@ describe("themeDefaults at load", () => {
     [
       "an endcaps shape in place of a style, pointing at where endcaps live",
       `{ themeDefaults: { nord: { style: 'powerline' } } }`,
-      'themeDefaults.nord.style: "powerline" is an endcaps shape, not a style — endcaps were renamed from "style" to "endcaps"; write globals.endcaps: "powerline"',
+      'themeDefaults.nord.style: "powerline" is an endcaps shape, not a style; write globals.endcaps: "powerline"',
     ],
     [
       "a reset of a theme default for a theme nothing installs",

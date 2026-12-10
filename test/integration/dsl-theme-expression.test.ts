@@ -375,14 +375,14 @@ describe("globals.palette as an expression — loader", () => {
     expect(() => load(src("no-such-theme"))).toThrow(/Unknown palette/);
   });
 
-  test("a retired theme name is refused with the theme that replaced it", () => {
-    const retired = /"dark" was retired; write "textual-dark"/;
+  test("an uninstalled theme name is refused as unknown", () => {
+    const retired = /Unknown palette "dark"/;
     expect(() => load(src("dark"))).toThrow(retired);
     const placed = src(THEME_FLOOR).replace(
       "root: { v: ['plain', 'label'] }",
       "root: { v: [{ seg: 'plain', settings: { theme: 'dark' } }, 'label'] }",
     );
-    expect(() => load(placed)).toThrow(retired);
+    expect(() => load(placed)).toThrow(/sets "theme" to "dark"/);
     expect(() => load(src("no-such-theme"))).not.toThrow(/was retired/);
   });
 
@@ -486,9 +486,9 @@ describe("decideRuleResult over the theme slot", () => {
     expect(warning).toContain(THEME_FLOOR);
   });
 
-  test("a rule rendering a retired name is told the theme that replaced it", () => {
+  test("a rule rendering an uninstalled name is told it names no theme", () => {
     expect(decideRuleResult(themeSlotDomain(), "light", "globals.palette").warning).toMatch(
-      /"light" was retired; write "textual-light"/,
+      /"light" names no installed theme/,
     );
   });
 });

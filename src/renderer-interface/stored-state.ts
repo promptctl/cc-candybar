@@ -12,10 +12,6 @@ import { isEditModeKey } from "../config/session-key";
 import { menuOfKey } from "../config/menu-keys";
 import { CLICK_ERROR_KEY, isMenuStateKey } from "../config/reserved-names";
 import { isClickErrorRecord } from "../daemon/foundations/click-error";
-import {
-  isRetiredSwitch,
-  RETIRED_SPEED,
-} from "../config/loader/retired-renderer";
 import type { SessionHistory } from "./history-storage";
 import type { StoredNavigation } from "./navigation-storage";
 import type { StoredEdit } from "./edit-storage";
@@ -73,6 +69,17 @@ export function parseSessionPicks(value: unknown): Asked<SessionPicks> {
 // render can read. A key no current spelling mints is never read again and
 // never cleared, so it would sit in the session's file for good; a click error that
 // does not parse would throw in every render of its session.
+// Stored picks an older build saved under a switch this build replaced by
+// the renderer setting, and under the session-wide speed it replaced by
+// each renderer's own: dropped by name, as a pick nothing reads would sit
+// in the session's file for good.
+const RETIRED_SWITCH_KEYS: ReadonlySet<string> = new Set([
+  "experimentalStatusline",
+  "experimentalPane",
+  "experimentalWindow",
+]);
+const RETIRED_SPEED_KEY = "animationSpeed";
+
 function retiredBecause(key: string, value: string): string | undefined {
   if (isEditModeKey(key))
     return "edit mode's keys are an open edit's, never the session's picks";
@@ -85,9 +92,9 @@ function retiredBecause(key: string, value: string): string | undefined {
       (value === "toggles" || value === "renderer"))
   )
     return `the "${value}" settings menu was retired and now starts closed`;
-  if (isRetiredSwitch(key))
+  if (RETIRED_SWITCH_KEYS.has(key))
     return `the "${key}" switch was replaced by the renderer setting`;
-  if (key === RETIRED_SPEED)
+  if (key === RETIRED_SPEED_KEY)
     return `the session-wide "${key}" was replaced by each renderer's own speed`;
   if (isMenuStateKey(key) && menuOfKey(key) === undefined)
     return "no menu is keyed that way in this build";

@@ -151,14 +151,12 @@ describe("the stale warning", () => {
     });
   });
 
-  test("names a retired theme's successor and never asks for a save", () => {
+  test("names a stale theme's domain and never asks for a save", () => {
     const [warning] = staleWarnings(
       [{ row: TABLE.globals.theme, raw: "dark", wears: "textual-dark" }],
       domains,
     );
-    expect(warning!.message).toContain(
-      '"dark" was retired; write "textual-dark"',
-    );
+    expect(warning!.message).toContain("It can hold");
     expect(warning!.message).not.toMatch(/\bsave\b/i);
   });
 

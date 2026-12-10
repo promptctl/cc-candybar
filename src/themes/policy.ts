@@ -35,41 +35,6 @@ import {
 
 export { TRIAL_SHADE_NAMES, TRIAL_VARIATION_NAMES };
 
-// [LAW:one-source-of-truth] Theme names the registry no longer installs: old
-// name → the theme that replaced it. `dark`/`light` were second names for the
-// textual palettes, and a second name put a step in every theme carousel that
-// recoloured nothing (brandon-theme-picker-bgw.exj.dw1) — but the settings
-// menu's own save could write them, so a file may still hold one. The loader
-// refuses it [LAW:no-silent-failure], as does a `globals.palette` rule that
-// renders one, and each refusal names the theme to write instead. A
-// future retirement is one row here.
-// A Map, not an object literal: an authored name is user data.
-const RETIRED_THEMES: ReadonlyMap<string, string> = new Map([
-  ["dark", "textual-dark"],
-  ["light", "textual-light"],
-]);
-
-// The theme a retired name was renamed to, if it was.
-export function successorOf(name: string): string | undefined {
-  return RETIRED_THEMES.get(name);
-}
-
-// [LAW:single-enforcer] THE sentence saying a retired theme's successor,
-// empty for a name that was never retired, so a refusal and a warning spell
-// it the same way.
-export function retiredThemeSentence(name: unknown): string {
-  const to = typeof name === "string" ? successorOf(name) : undefined;
-  return to === undefined
-    ? ""
-    : `"${name as string}" was retired; write "${to}", the same palette`;
-}
-
-// The sentence appended to an unknown-theme refusal.
-export function retiredThemeNote(name: unknown): string {
-  const sentence = retiredThemeSentence(name);
-  return sentence === "" ? "" : ` — ${sentence}`;
-}
-
 // [LAW:single-enforcer] THE spelling of a listed domain in a refusal: every
 // member, because the author fixing the config needs the one they meant.
 export function oneOf(members: readonly string[]): string {

@@ -35,7 +35,7 @@ export function endcapsNameMessage(
   name: string,
   endcapsAt: string,
 ): string {
-  return `${at}: "${name}" is an endcaps shape, not a style — endcaps were renamed from "style" to "endcaps"; write ${endcapsAt}: "${name}"`;
+  return `${at}: "${name}" is an endcaps shape, not a style; write ${endcapsAt}: "${name}"`;
 }
 
 // [LAW:types-are-the-program] The AUTHORING shape: every axis optional, absent =
