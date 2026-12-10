@@ -202,6 +202,21 @@ Run the install once to stage the runtime, then point `~/.claude/settings.json` 
 }
 ```
 
+### Run the attached statusline with standalone Bun
+
+For the **juiced statusline** on a Bun-compiled Claude Code release, select an installed Bun 1.4.5 or newer by its absolute path. For example, if Bun is installed in its usual location:
+
+```sh
+export CC_CANDYBAR_BUN="$HOME/.bun/bin/bun"
+cndy --help
+```
+
+Run the `BUN_OPTIONS=... claude` command printed by help. Keep that assignment scoped to the command. The attach launcher uses the selected Bun even when there is no Node on `PATH`. Leaving `CC_CANDYBAR_BUN` unset uses the existing Node launcher. Candybar's daemon and install CLI still use Node.
+
+The debugger stays connected while the interactive statusline is active so it can handle new controllers when Claude creates them. A standalone `claude --version` or `claude --help` completes in the original process. The upstream hosted launcher continues to provide its `propose-goal` feature.
+
+**Open compatibility work** (`brandon-window-apps-tz22.341`): keep a change to client behavior effective when it is first exercised **after** debugger disconnect, and deliver a fresh daemon frame to a **replacement** statusline controller in the same stock session. The existing controller can keep its subscription after disconnect. Claude Code 2.1.299 was observed creating a second controller 18 seconds later. [Recorded controller behavior](vendor/cc-extra/src/bun-attach.js#L28)
+
 ### Developing against a checkout
 
 `just deploy` builds `dist/index.mjs` and stages the native binary at `bin/cc-candybar-native` — point your statusline command at that path. On a machine without cargo, `pnpm install && pnpm build` builds only the bundle — point your statusline at the committed `bin/cc-candybar` node entry instead. Either way the bar renders HEAD once the statusline command reaches this checkout's client (directly, or through a launcher script) and its bundle is recorded: `just deploy` records it, and on a machine without cargo run `node dist/index.mjs record-host-bundle` after the build. Recording runs the statusline command once, with nothing on stdin, to ask its client which bundle it runs. The daemon watches the built bundle and the record, and respawns itself on a rebuild.

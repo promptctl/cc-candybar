@@ -7,9 +7,12 @@ import { execFileSync } from "node:child_process";
 import { HOST } from "../../scripts/lib/host";
 import path from "node:path";
 import {
+  ATTACH_BUN,
+  CHILD_BUN_ENV,
   attachCommandLine,
   attachLauncherOf,
   attachPreloadOf,
+  bunSupervisorOf,
 } from "../../src/attach-launcher";
 import { stableAttachPreload } from "../../src/install";
 import {
@@ -40,6 +43,47 @@ const facts = (over: Partial<PreloadFacts> = {}): PreloadFacts => ({
 });
 
 describe("the attach preload", () => {
+  const bun = "/opt/bun 1.4/bin/bun";
+  const bunFacts = (env: PreloadFacts["env"]): PreloadFacts => facts({
+    env: { [ATTACH_BUN]: bun, ...env },
+    exists: (file) => file === bunSupervisorOf(SELF),
+    isExecutable: (file) => file === bun,
+  });
+
+  test("execs the selected Bun and keeps child startup options out of the supervisor", () => {
+    const childOptions = "--smol -r /my/preload.cjs";
+    const input = bunFacts({
+      BUN_OPTIONS: `--preload ${SELF.replace(/ /g, "\\ ")} ${childOptions}`,
+      BUN_BE_BUN: "1",
+      BUN_INSPECT_CONNECT_TO: "/my/socket",
+    });
+    expect(planExec(input)).toEqual({
+      kind: "exec",
+      file: bun,
+      argv: [bun, "--no-env-file", "--config=/dev/null", bunSupervisorOf(SELF), CLAUDE, ...input.argv.slice(2)],
+      env: [
+        `${ATTACH_BUN}=${bun}`,
+        `${CHILD_BUN_ENV}=${JSON.stringify({ BUN_OPTIONS: childOptions, BUN_INSPECT_CONNECT_TO: "/my/socket" })}`,
+      ],
+    });
+  });
+
+  test.each(["", "bin/bun", "/missing/bun", CLAUDE])("refuses an unusable standalone Bun path %j", (file) => {
+    const input = bunFacts({ [ATTACH_BUN]: file, PATH: "/usr/local/bin" });
+    expect(planExec({ ...input, isExecutable: (p) => p === CLAUDE || p === "/usr/local/bin/node" })).toEqual({
+      kind: "refused", why: expect.stringContaining(ATTACH_BUN),
+    });
+  });
+
+  test.each(["--version", "-v", "--help", "-h"])("%s completes in the original process", (flag) => {
+    const input = facts({ argv: ["bun", "/$bunfs/root/cli", flag], exists: () => false });
+    expect(planExec(input)).toEqual({ kind: "stock", bunOptions: null });
+  });
+
+  test("a flag in user text does not bypass the launcher", () => {
+    expect(planExec(facts({ argv: ["bun", "/$bunfs/root/cli", "--", "--help"] })).kind).toBe("exec");
+  });
+
   test("execs the launcher beside it on this binary, with every argument the user typed", () => {
     const plan = planExec(facts());
     expect(plan).toEqual({
@@ -121,7 +165,7 @@ describe("the attach preload", () => {
       ),
     ).toEqual({
       kind: "refused",
-      why: "the `node` on PATH (/usr/local/bin/node) is Bun; the attach launcher runs under Node",
+      why: "the `node` on PATH (/usr/local/bin/node) is Bun; set CC_CANDYBAR_BUN to the standalone Bun executable",
     });
   });
 
@@ -132,7 +176,7 @@ describe("the attach preload", () => {
     });
     expect(
       planExec(facts({ env: { PATH: "relative/bin:/nowhere" } })),
-    ).toEqual({ kind: "refused", why: "no `node` on PATH to run the attach launcher" });
+    ).toEqual({ kind: "refused", why: expect.stringContaining("no `node` on PATH") });
   });
 
   test("finds node only in absolute PATH entries, first first", () => {

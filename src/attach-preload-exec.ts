@@ -86,5 +86,13 @@ const plan = planExec({
   isExecutable: (file) => regularFileWith(file, fs.constants.X_OK),
   canonical,
 });
-if (plan.kind === "refused") refuse(plan.why);
-refuse(execve(plan.file, plan.argv, plan.env));
+if (plan.kind === "stock") {
+  // Continue the original one-shot. No launcher, second preload pass or TUI wait.
+  delete process.env.BUN_BE_BUN;
+  if (plan.bunOptions === null) delete process.env.BUN_OPTIONS;
+  else process.env.BUN_OPTIONS = plan.bunOptions;
+} else if (plan.kind === "refused") {
+  refuse(plan.why);
+} else {
+  refuse(execve(plan.file, plan.argv, plan.env));
+}
