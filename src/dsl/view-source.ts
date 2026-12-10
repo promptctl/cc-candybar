@@ -32,6 +32,7 @@ export const NOTHING_READ: HostReadings = {
 
 export type ViewSource = ViewInputs & HostReadings;
 interface ViewInputs {
+  readonly shownSettings?: ReadonlyMap<string, string>;
   // [LAW:parse-dont-validate] The session the view draws for, as the hook
   // door checked it: every `state` read and every click URL keys by this,
   // never by a variable a config can redeclare.

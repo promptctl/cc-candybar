@@ -26,6 +26,7 @@ import {
   type Delivery,
   type RendererParts,
 } from "./draw-bar.js";
+import { observeTransition } from "./settings-presentation.js";
 import { TurnTime } from "./turn-time.js";
 import { TurnLog } from "./turn-log.js";
 import { runEach } from "../utils/run-each.js";
@@ -753,6 +754,7 @@ export function mainRendererOf(
 // host hands each session in, the boot's places, region and render budget,
 // and what in it this build has no form for.
 interface Booted {
+  readonly settingsAnimation: boolean;
   readonly settingsTransactions: boolean;
   readonly store: SessionState;
   readonly settingsHistory: SettingsHistory;
@@ -771,6 +773,7 @@ function bootedOf(boot: RendererBoot): Booted {
   return {
     store,
     settingsHistory: new SettingsHistory(store),
+    settingsAnimation: boot.settingsAnimation === true,
     settingsTransactions: boot.settingsTransactions === true,
     locations: boot.locations,
     region: boot.region,
@@ -911,6 +914,7 @@ function build(
     worldStates,
     feeds,
     unknownBoot: booted.unknownBoot,
+    settingsAnimation: booted.settingsAnimation,
     settingsTransactions: booted.settingsTransactions,
     sessionConfigProblems: (session) => store.configProblems(session),
   };
@@ -925,6 +929,17 @@ function build(
     locations: booted.locations,
     configWrites,
     settingsChanged,
+    observeSettings: (sid, origin, config, received, animate) =>
+      observeTransition(
+        store,
+        renderCache.presentations,
+        sid,
+        origin,
+        config,
+        received,
+        { at: time.at, tick: time.tick },
+        animate,
+      ),
     settingsTransactions: booted.settingsTransactions,
     acceptSessionConfig: (sid, text) => {
       store.configured(sid, text);

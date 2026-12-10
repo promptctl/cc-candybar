@@ -39,6 +39,7 @@ import { buildScope } from "../template-engine/scope.js";
 import {
   dealDeclaration,
   settingWritePairs,
+  type SettingsAnimation,
   type SettingWrite,
   bindsTemplateValue,
   runDeclaration,
@@ -333,6 +334,7 @@ type CompiledActionShape =
     };
 
 export type CompiledActionDecl = CompiledActionShape & {
+  readonly animate?: SettingsAnimation;
   readonly bindsTemplateValue: boolean;
   // The gestures the action answers besides its plain click, each as the
   // name of the action it runs.
@@ -380,6 +382,7 @@ export interface RenderLook extends RenderPalettes {
  * holds nothing of whichever entry drew last.
  */
 export interface RenderBinding {
+  readonly settingsAnimation?: boolean;
   readonly layerIds?: LayerIdentities;
   // [LAW:one-source-of-truth] The store the render reads every variable from —
   // so an action reads the current values the bar shows.
@@ -538,6 +541,7 @@ export function compileActions(
     // binding rule: a compound action is bound as its head is.
     out.set(name, {
       ...compiled,
+      ...(action.animate && { animate: action.animate }),
       on: action.on ?? {},
       bindsTemplateValue: bindsTemplateValue(actions, action),
       unavailable: [
@@ -1089,6 +1093,22 @@ function realizeEffects(
   binding: RenderBinding,
   sessionId: SessionId,
 ): { effects: readonly DrawnEffect[]; active: boolean } {
+  const result = actionEffects(c, display, boundValue, binding, sessionId);
+  return c.animate && binding.settingsAnimation !== false
+    ? {
+        ...result,
+        effects: result.effects.map((e) => ({ ...e, animate: c.animate })),
+      }
+    : result;
+}
+
+function actionEffects(
+  c: CompiledActionDecl,
+  display: string,
+  boundValue: string | undefined,
+  binding: RenderBinding,
+  sessionId: SessionId,
+): { effects: readonly DrawnEffect[]; active: boolean } {
   const { store } = binding;
   switch (c.kind) {
     case "deal": {
@@ -1557,6 +1577,7 @@ export function realizeRing(
   turn: readonly string[],
   binding: RenderBinding,
   sessionId: SessionId,
+  animate = declared.animate,
 ): readonly DrawnEffect[] {
   const ring = [
     spellStep(step),
@@ -1581,7 +1602,9 @@ export function realizeRing(
         );
   const followers = declared.kind === "do" ? declared.rest : [];
   return [
-    stepped,
+    animate && binding.settingsAnimation !== false
+      ? { ...stepped, animate }
+      : stepped,
     ...followers.flatMap(
       (member) =>
         realizeEffects(member, "", undefined, binding, sessionId).effects,

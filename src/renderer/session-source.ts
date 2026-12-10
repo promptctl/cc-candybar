@@ -40,7 +40,12 @@ import {
 } from "./render-payload.js";
 import type { SessionStateReader } from "../renderer-interface/session-state.js";
 import type { HistoryDepth } from "./settings-history.js";
-import { settingCounts } from "./setting-drafts.js";
+import { SETTINGS_TRANSITION_KEY } from "../config/reserved-names.js";
+import {
+  readTransition,
+  type SettingsTransition,
+} from "../renderer-interface/settings-transition.js";
+import { settingCounts, visibleSettings } from "./setting-drafts.js";
 import { layerFlags } from "../config/layer-role.js";
 
 // What a session's view draws from: the selections its slots settle and the
@@ -50,6 +55,8 @@ import { layerFlags } from "../config/layer-role.js";
 export interface SessionSource extends ViewSource {
   readonly payload: () => ViewPayload;
   readonly effective: () => EffectiveGlobals;
+  readonly transition: () => SettingsTransition | null;
+  readonly settingValues: () => ReadonlyMap<string, string | null>;
   // The session's world state (src/facts/world-state.ts), as the host last
   // handed it in.
   readonly facts: () => WorldState;
@@ -96,6 +103,14 @@ export function sessionSource(
         state.authoredRoots.has(preset),
       ),
     );
+    const transition = store.derive("session.transition", "computed", () =>
+      readTransition(pick(SETTINGS_TRANSITION_KEY)),
+    );
+    const settingValues = store.derive(
+      "session.settingValues",
+      "computed",
+      () => visibleSettings(state.config, pick),
+    );
     // Derivations, so each keeps its identity until an input of it moves.
     const compose = store.derive(
       "session.compose",
@@ -134,6 +149,8 @@ export function sessionSource(
     );
     return {
       session: sessionId,
+      transition: () => transition.read(),
+      settingValues: () => settingValues.read(),
       payload: () => payload.read(),
       effective: () => draw.read().effective,
       facts: document,

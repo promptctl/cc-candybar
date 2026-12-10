@@ -532,7 +532,15 @@ export class SessionEffects<Line> {
   constructor(
     private readonly key: string,
     private kept: SessionMotion = NO_MOTION,
-  ) {}
+    fallback?: Timeline,
+  ) {
+    if (kept === NO_MOTION && fallback)
+      this.kept = { ...kept, anchor: fallback };
+  }
+
+  get timeline(): Timeline {
+    return this.kept.anchor;
+  }
 
   // The loops drawn and their phases, globally and per placement, and how
   // many row effects reused rich-js's settled shares.

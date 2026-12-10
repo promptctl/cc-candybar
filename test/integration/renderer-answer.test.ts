@@ -10,6 +10,9 @@
 // view composition (test/helpers/session-rig.ts) and narrow fakes for the host
 // parts its side still reaches; no daemon is built.
 
+import { originKey } from "../../src/config-hint";
+import { SETTINGS_TRANSITION_KEY } from "../../src/config/reserved-names";
+import type { SettingsTransition } from "../../src/renderer-interface/settings-transition";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import { fakeMetrics } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { MetricsProvider } from "../../src/daemon/cache/metrics-provider";
@@ -1260,6 +1263,48 @@ describe("a statusline request for a bar a lane draws", () => {
       return { frame: result.frame.bar, fit: delivery.candidate.frame.layout.record,
         accept: () => t.rig.cache.acceptFrame(delivery.order, delivery.candidate) };
     };
+  test("a request and a feed sample the same setting at every accepted reel boundary", async () => {
+    const t = renderer();
+    const context = checked("%1");
+    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
+      globals: { renderer: "tmux", tmuxSpeed: "1x", transitions: true, shade: "muted" },
+      segments: { label: { template: "Shade={{ .shade.effective }}" } },
+      root: "label",
+    }));
+    answered(await request(t, READ, context));
+    const record = {
+      origin: originKey(context.requested),
+      clock: {playing:true, origin:0, time:0, rate:1},
+      tracks: [{key:"shade", from:"middle", to:"muted", start:READ.at, received:READ.tick, minHold:1/14}],
+    } satisfies SettingsTransition;
+    t.rig.sessionState.set(SESSION, SETTINGS_TRANSITION_KEY, JSON.stringify(record));
+    const feed = feedDraw(t);
+    const epoch = Symbol();
+    let elapsed = 0;
+    const names = new Set<string>();
+    for (let count = 0; count < 120; ++count) {
+      const pushed = feed(elapsed, epoch);
+      pushed.accept();
+      const readings = at(elapsed);
+      using setup = setUpRender(t.parts, takenRequestOf(context), readings, []);
+      const polled = drawRender(t.parts, setup, LIVE_REQUEST, new Set(["pane"]), UNFOLLOWED_FEEDS, null);
+      const spelling = (frame: {rows: typeof pushed.frame.rows}) => textOf(frame).match(/Shade=(\w+)/)?.[1];
+      const name = spelling(pushed.frame)!;
+      expect(name).toBeDefined();
+      names.add(name);
+      expect(spelling(polled.drawn.body)).toBe(name);
+      expect(polled.drawn.body.nextChange).toBe(pushed.frame.nextChange);
+      if (!Number.isFinite(pushed.frame.nextChange)) {
+        expect(name).toBe("muted");
+        expect(names.size).toBeGreaterThan(2);
+        return;
+      }
+      expect(pushed.frame.nextChange).toBeGreaterThan(readings.at);
+      elapsed = pushed.frame.nextChange - READ.at;
+    }
+    throw new Error("The reel did not reach its terminal hold");
+  });
+
   test("terminal motion samples only a delivered fit and refreshes at a clock or input change", async () => {
     const t = renderer();
     const context = checked("%1");

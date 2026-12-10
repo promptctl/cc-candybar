@@ -244,6 +244,18 @@ export interface DaemonContext {
   // turn: the session's idle period restarts (src/renderer/menu-idle.ts).
   readonly settingsTransactions?: boolean;
   readonly acceptSessionConfig?: (sid: SessionId, text: string | null) => void;
+  readonly observeSettings?: (
+    sid: SessionId,
+    origin: RenderOrigin,
+    config: () => DslConfig,
+    received: Tick,
+    animate: boolean,
+  ) =>
+    | ((
+        change: SettingsPresentation,
+        visible: ReadonlyMap<string, string | null>,
+      ) => void)
+    | undefined;
   readonly settingsChanged?: (
     session: SessionId,
     change: SettingsPresentation,
@@ -1182,7 +1194,7 @@ function landRing(
     availableRing(ring.options, unavailable, centre),
     centre,
     step,
-    ctx.now(),
+    ctx.received ?? ctx.now(),
   );
   ctx.log(
     "info",
@@ -1878,6 +1890,7 @@ function journaled<C extends DaemonContext>(
   effects: Effect[],
   handler: (ctx: Journaled<C>) => void,
   received?: Tick,
+  animate = false,
 ): void {
   const held = context?.session === sid ? context : null;
   const origin = held?.durable.origin ?? null;
@@ -2056,9 +2069,19 @@ function journaled<C extends DaemonContext>(
   // Resolve presentation against the same layered config as the bar, once on
   // each side of the commit. Only a renderer with a consumer pays this cost.
   const pick = (key: string) => ctx.edits.view.get(sid, key);
+  const observe =
+    received !== undefined && origin !== null && ctx.observeSettings
+      ? ctx.observeSettings(
+          sid,
+          origin,
+          () => scoped.configFor(origin),
+          received,
+          animate,
+        )
+      : undefined;
   const before =
     received !== undefined &&
-    ctx.settingsChanged &&
+    (ctx.settingsChanged || observe) &&
     origin !== null &&
     (journal.writtenFile !== undefined ||
       saved !== null ||
@@ -2126,7 +2149,7 @@ function journaled<C extends DaemonContext>(
     throwAll(failed);
     if (
       received !== undefined &&
-      ctx.settingsChanged &&
+      (ctx.settingsChanged || observe) &&
       origin !== null &&
       before !== null
     ) {
@@ -2137,7 +2160,9 @@ function journaled<C extends DaemonContext>(
       });
       if (changes.length) {
         try {
-          ctx.settingsChanged(sid, { received, changes });
+          const change = { received, changes };
+          observe?.(change, current);
+          ctx.settingsChanged?.(sid, change);
         } catch (error) {
           ctx.log(
             "warn",
@@ -2205,6 +2230,7 @@ export function runClick(click: AdmittedClick, ctx: VerbContext): void {
       }
     },
     ctx.received,
+    click.animate === "reel",
   );
 }
 

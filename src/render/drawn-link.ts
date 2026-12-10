@@ -13,6 +13,7 @@ import type { GestureName } from "../click/gesture.js";
 import type { RepoAnswer } from "../config/loader/repo-gate.js";
 
 export interface DrawnRun {
+  readonly animate?: Effect["animate"];
   readonly kind: "run";
   readonly session: SessionId;
   readonly action: string;
@@ -127,5 +128,9 @@ function emitted(effect: DrawnEffect, proof: LinkSigner["sign"]): Effect {
   const { session, action } = effect;
   const evaluated = JSON.stringify(effect.evaluated);
   const mac = proof(runLinkFields(effect, evaluated));
-  return { verb: VERB_RUN, args: [session, action, evaluated, mac] };
+  return {
+    verb: VERB_RUN,
+    args: [session, action, evaluated, mac],
+    ...(effect.animate && { animate: effect.animate }),
+  };
 }

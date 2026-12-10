@@ -66,7 +66,7 @@ and placement IDs must also be free of colons, the separator between fields
 in a layout operation. Spaces are allowed in these values.
 
 An action declares exactly one of `set` / `persist` / `copy` / `open` /
-`reset` / `undo` / `redo` / `back` / `rewind` / `save` / `preset` / `themeDefault` / `slash` / `run` / `do`. A `set` or a `persist`
+`settings` / `deal` / `reset` / `undo` / `redo` / `back` / `rewind` / `save` / `preset` / `themeDefault` / `slash` / `run` / `do`. A `set` or a `persist`
 declares exactly one value source:
 
 | declaration | click effect |
@@ -940,8 +940,9 @@ A `settings` action takes a nonempty list of absolute writes. Use a global setti
 
 ```json5 check:pass
 {
+  globals: { transitions: true },
   actions: {
-    concert: { settings: [
+    concert: { animate: 'reel', settings: [
       { key: 'shade', value: 'muted' },
       { preset: 'default', placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' },
       { preset: 'default', placement: 'clock', segment: 'clock', setting: 'rightEndcap', value: 'flame' },
@@ -958,9 +959,15 @@ Every member must fit the configuration when clicked. The last value listed for 
 
 Outside Arrange, the click updates this session. Undo and Redo step the whole group. A wrench can then change either endcap independently. In Arrange the same click previews the group and participates in the draft's undo history. Save writes ordinary settings into the selected layer. Cancel drops the preview. Reset chooses defaults and can itself be undone.
 
+### Animate a settings change
+
+Add `animate: 'reel'` to an action to show each changed setting spinning through its own options and braking onto the value the click chose. The concert action above animates the bar’s shade and the clock’s two endcaps. Settings with a finite list of choices can reel. The host starts the spin when it receives the click, so a button that has been on screen for a while still plays its spin.
+
+Turn on `globals.transitions` to see reels. They follow the speed of the renderer drawing the bar, such as `globals.nativeSpeed` on the polled statusline. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.
+
 ### Deal an editable look
 
-Click **🎰 deal** beside the theme in **🎨 look** or in the **✎ arrange** toolbar to mix the bar’s look and give each placement its own theme, variation, shade and two endcaps. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.
+Click **🎰 deal** beside the theme in **🎨 look** or in the **✎ arrange** toolbar to mix the bar’s look and give each placement its own theme, variation, shade and two endcaps. With transitions enabled, the deal spins through those settings’ options. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.
 
 An authored deal can be as small as a single setting. This one changes the bar’s shade and the right end of each placement in the active preset.
 
@@ -1966,7 +1973,7 @@ it too, and an `{{ action }}` display may be one, so the swatch is the button:
 `◀ ? ▶` applying the previous option, a random one other than the one in force
 and the next, then a page of swatches, each applying its option, the one in
 force bracketed, with `←`/`→` turning the page through the `int` action
-`pageAction`. It is a row of a disclosure body, so the body's `✕` closes it:
+`pageAction`. With transitions enabled, `?` reels through the themes and settles on the one it picked. The arrows and individual swatches use the apply action’s own presentation. The body’s `✕` closes the row.
 
 ```json5 check:pass
 {

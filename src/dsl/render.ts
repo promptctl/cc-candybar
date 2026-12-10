@@ -1,3 +1,4 @@
+import { hearClockReads, type ClockReads } from "../template-engine/engine.js";
 import type { LayerIdentities } from "../config/config-snapshot.js";
 import { commitAgeHelpers } from "../config/commit-age.js";
 import {
@@ -439,6 +440,7 @@ function declareOne(
     case "setting": {
       const row = placementRow(decl.slot);
       registry.declareState(name, {
+        kind: "setting",
         key: decl.slot.key,
         read: (raw) => settingSpelling(placementFold(row, raw).value),
       });
@@ -1207,6 +1209,7 @@ type LayoutRecord = FrameRecord<RenderedLine> & {
 export type PaintSample = Pick<Frame, "rows" | "nextChange">;
 export type SceneSample = (at: Instant) => PaintSample | undefined;
 export interface DrawnFrame {
+  readonly slotNames?: ReadonlyMap<string, string>;
   readonly sample?: SceneSample;
   readonly frame: Frame;
   // What each variable the frame drew as not answered yet is pending for
@@ -1312,6 +1315,9 @@ export type DrawSelection = Pick<
   // The renderer drawing the session (`drawingRenderer`,
   // src/config/lanes.ts), whose speed the session's animation clock runs at.
   // It is the chosen renderer only while that renderer's lane draws.
+  readonly settingsAnimation?: boolean;
+  readonly settingsHold?: ClockReads;
+  readonly frameClock?: ReturnType<MotionSource<RenderedLine>["clockAt"]>;
   readonly retainScene?: boolean;
   readonly layerIds?: LayerIdentities;
   readonly drawingRenderer: Renderer;
@@ -1358,15 +1364,18 @@ export function drawDsl(
   // the effects below through the same one (brandon-menus-sjhy.nt2). It runs
   // at the speed of the renderer drawing the session.
   const { effects } = selection;
-  const clock = effects.clockAt(
-    at,
-    ANIMATION_SPEEDS[selection[speedSettingOf(selection.drawingRenderer)]],
-  );
+  const clock =
+    selection.frameClock ??
+    effects.clockAt(
+      at,
+      ANIMATION_SPEEDS[selection[speedSettingOf(selection.drawingRenderer)]],
+    );
   // [LAW:one-source-of-truth] The instant this render draws at, bound to the
   // engines' one clock for the walk and unbound on every exit: every time read
   // below — a template's `now`, a `time` variable — reads the one instant,
   // and every hold an animation function tells the frame is heard here.
   using drawClock = bindClock(at, clock.timeline);
+  if (selection.settingsHold) hearClockReads(selection.settingsHold);
   const parts = partsOf(compiled, store);
   // [LAW:one-source-of-truth] The depth the bytes are written at is the
   // view's — the one every contrast floor below is measured on.
@@ -1385,6 +1394,7 @@ export function drawDsl(
       padding: drawOpts.padding,
       seamCols: stripSeamCols(drawOpts),
       preset: selection.preset,
+      settingsAnimation: selection.settingsAnimation,
       layerIds: selection.layerIds,
     },
     projected,
@@ -1806,6 +1816,16 @@ export function drawDsl(
     .map(([variable, why]) => ({ variable, why }))
     .sort((a, b) => (a.variable < b.variable ? -1 : 1));
   return {
+    // A rule has no constant setting value. The accepted frame is the source
+    // of its visible name when a subsequent click replaces that rule.
+    slotNames: rules.size
+      ? new Map(
+          Array.from(rules.keys(), (slot) => {
+            const key = slot === "palette" ? "theme" : slot;
+            return [key, worn(key)] as const;
+          }),
+        )
+      : undefined,
     sample,
     frame: {
       depth: drawOpts.colorCompatibility,

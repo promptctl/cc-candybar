@@ -178,6 +178,7 @@ export function swatchesFuncs(
                   turn,
                   binding,
                   sessionId,
+                  step.kind === "random" ? "reel" : declared.animate,
                 )
             : undefined,
         });

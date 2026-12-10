@@ -1008,6 +1008,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       ...COMMANDS.actions,
       ...AUTOCOMPACT.actions,
       [DEAL_SEG]: {
+        animate: "reel",
         deal: {
           globals: ["theme", "style", "variation", "shade", "endcaps"],
           placements: [

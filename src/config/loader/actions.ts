@@ -521,9 +521,19 @@ function readMembers<F extends Specs>(
   return valid ? (out as ParsedActionFields<F>) : null;
 }
 
+const animation = {
+  ...choice(["reel"], 'must be "reel"'),
+  required: false as const,
+};
+
 function sharedFields(key: ActionKey):
-  | { on: typeof gestures; unavailable: typeof availability }
   | {
+      animate: typeof animation;
+      on: typeof gestures;
+      unavailable: typeof availability;
+    }
+  | {
+      animate: typeof animation;
       on: typeof gestures;
       unavailable: typeof availability;
       layer: DefaultedField<LayerChoice>;
@@ -531,6 +541,7 @@ function sharedFields(key: ActionKey):
   const layers = LAYER_CHOICES[key];
   return layers
     ? {
+        animate: animation,
         on: gestures,
         unavailable: availability,
         layer: defaulted(
@@ -538,7 +549,7 @@ function sharedFields(key: ActionKey):
           () => DEFAULT_WRITE_LAYER,
         ),
       }
-    : { on: gestures, unavailable: availability };
+    : { animate: animation, on: gestures, unavailable: availability };
 }
 
 function unknownKeys(

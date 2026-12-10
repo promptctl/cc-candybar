@@ -26,6 +26,9 @@ export const SETTINGS_NS = "candybar.";
 // shapes, so no edit holds it.
 export const CLICK_ERROR_KEY = `${SETTINGS_NS}clickError`;
 
+// A click's finite presentation survives renderer handoff with the session.
+export const SETTINGS_TRANSITION_KEY = `${SETTINGS_NS}settingsTransition`;
+
 // Whether edit mode is open, and the namespace every placement's unsaved
 // setting value lives under (edit-mode.ts). No scalar is declared at
 // `edit.draft`, so nothing under it can be shadowed by one.

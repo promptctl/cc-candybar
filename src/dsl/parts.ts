@@ -182,12 +182,14 @@ const UNDRAWN: DrawFacts = {
   padding: 0,
   seamCols: 0,
   preset: "",
+  settingsAnimation: undefined,
   layerIds: undefined,
 };
 
 // The draw's own facts a part may read beside the store: the strip's geometry,
 // and the preset whose rows a layout lays out.
 export interface DrawFacts {
+  readonly settingsAnimation?: boolean;
   readonly layerIds?: LayerIdentities;
   readonly width: number;
   readonly chromeCols: number;
@@ -313,6 +315,9 @@ export class ViewParts {
       get chromeCols() {
         return drawn.chromeCols;
       },
+      get settingsAnimation() {
+        return drawn.settingsAnimation;
+      },
       get layerIds() {
         return drawn.layerIds;
       },
@@ -365,6 +370,7 @@ export class ViewParts {
     registry.bindInputs({
       session: () => session.read(),
       read: (path) => this.inputAt(path),
+      shownSetting: (key) => this.view.get().shownSettings?.get(key),
       run: (digest) => this.view.get().run(digest),
       env: (name) => this.view.get().env(name),
       drawnAt: () => drawnDepth(this.colorCompatibility()),
@@ -375,6 +381,19 @@ export class ViewParts {
   // drawing a fixed payload binds each.
   bind(view: ViewSource): void {
     runInAction(() => this.view.set(view));
+  }
+
+  // Only the synchronous draw sees the settings at this animation instant.
+  withView<T>(source: ViewSource, draw: () => T): T {
+    return runInAction(() => {
+      const previous = this.view.get();
+      this.view.set(source);
+      try {
+        return draw();
+      } finally {
+        this.view.set(previous);
+      }
+    });
   }
 
   // [LAW:no-ambient-temporal-coupling] An older request's terminal width is

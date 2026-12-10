@@ -290,7 +290,7 @@ describe("the daemon is a value", () => {
     open = built.daemon;
     openLogs.push(built.daemonLog);
     expect(boots.map((boot) => Object.keys(boot).sort())).toEqual([
-      ["locations", "memoryLimitBytes", "region", "settingsTransactions"],
+      ["locations", "memoryLimitBytes", "region", "settingsAnimation", "settingsTransactions"],
     ]);
     expect(boots).toMatchObject([
       {
