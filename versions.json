@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1081",
+      "ref": "refs/pull/1081/merge",
+      "sha": "aa5ed01689a3c35d19cd096aca679e8e3303269f",
+      "timestamp": "2026-12-10T03:21:07.428Z",
+      "commits": [
+        {
+          "sha": "aa5ed01689a3c35d19cd096aca679e8e3303269f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-09T20:20:00-07:00",
+          "message": "Merge 677ddf77898c877cf64302b8811c130d0068c85e into 8655e454e824a4defd727873540e368ca0f190c3\n"
+        },
+        {
+          "sha": "677ddf77898c877cf64302b8811c130d0068c85e",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-09T20:19:23-07:00",
+          "message": "refactor: old config spellings are ordinary unknown keys and values\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "8655e454e824a4defd727873540e368ca0f190c3",
