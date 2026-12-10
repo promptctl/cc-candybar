@@ -121,6 +121,7 @@ test.each([
     for (const [file, bytes] of Object.entries({
       "dist/index.mjs": "// initial release",
       "dist/cc-extra/launcher.js": "// launcher",
+      "dist/cc-extra/bun-supervisor.cjs": "// supervisor",
       "dist/attach-preload.cjs": "// preload",
       "bin/cc-candybar": "#!/bin/sh",
       "bin/cc-candybar-url-handler-native": "forwarder",

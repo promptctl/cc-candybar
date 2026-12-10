@@ -11,7 +11,9 @@ import {
   ATTACH_DIR,
   ATTACH_PRELOAD,
   attachPreloadOf,
+  bunSupervisorOf,
 } from "../attach-launcher.js";
+import { regularFileWith } from "../path-search.js";
 import { sourceCheckoutOf } from "../daemon/build-currency.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -262,6 +264,12 @@ function runtimeSources(
     );
   }
 
+  const supervisor = bunSupervisorOf(sourceDist);
+  if (!regularFileWith(supervisor, fs.constants.R_OK)) {
+    throw new Error(
+      `install: could not read the Bun supervisor at ${supervisor}. Reinstall the package.`,
+    );
+  }
   const preload = path.join(path.dirname(sourceDist), ATTACH_PRELOAD);
   if (!fs.existsSync(preload)) {
     throw new Error(

@@ -53,6 +53,7 @@ function checkout(version: string): string {
   const files: Record<string, string> = {
     "dist/index.mjs": `// bundle ${version}\n`,
     "dist/cc-extra/launcher.js": `// launcher ${version}\n`,
+    "dist/cc-extra/bun-supervisor.cjs": `// supervisor ${version}\n`,
     "dist/attach-preload.cjs": `// preload ${version}\n`,
     "bin/cc-candybar": `#!/bin/sh\n# shim ${version}\n`,
     "bin/cc-candybar-url-handler-native": `MACHO ${version}`,

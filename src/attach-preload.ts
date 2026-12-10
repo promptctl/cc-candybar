@@ -29,6 +29,8 @@ import {
   attachLauncherOf,
   bunSupervisorOf,
   PRELOAD_VARIABLE,
+  MIN_ATTACH_BUN_VERSION,
+  SUPERVISOR_BUN_FLAGS,
 } from "./attach-launcher.js";
 import { executableOn } from "./path-search.js";
 
@@ -109,6 +111,7 @@ export interface PreloadFacts {
   // A launcher script must be readable and its interpreter executable.
   readonly exists: (file: string) => boolean;
   readonly isExecutable: (file: string) => boolean;
+  readonly runProbe: (cmd: string[]) => string;
   // A path with its links resolved (itself, absolute, when it names nothing):
   // the one identity a typed path and a loaded one share — `/tmp` is
   // `/private/tmp` on macOS, and Bun hands this file over resolved.
@@ -119,6 +122,27 @@ export interface PreloadFacts {
 // (measured on Claude Code 2.1.289: `/$bunfs/root/cli`); `bun` itself runs a
 // file on disk.
 const COMPILED_ENTRY = "/$bunfs/";
+
+// An executable can accept every argument and exit zero without running JS.
+// Ask the selected interpreter itself, before execve relinquishes this process.
+function standaloneBunError(
+  file: string,
+  runProbe: PreloadFacts["runProbe"],
+): string | null {
+  const required = `>=${MIN_ATTACH_BUN_VERSION}`;
+  const reply = runProbe([
+    file,
+    ...SUPERVISOR_BUN_FLAGS,
+    "-e",
+    `console.log(Bun.semver.satisfies(Bun.version, ${JSON.stringify(required)}) ? "cc-candybar:ok" : "cc-candybar:old:" + Bun.version)`,
+  ]).trim();
+  if (reply === "cc-candybar:ok") return null;
+  const version = /^cc-candybar:old:([\w.+-]+)$/.exec(reply)?.[1];
+  const detail = version
+    ? ` (running ${version})`
+    : ` (check ${JSON.stringify(file)})`;
+  return `${ATTACH_BUN} requires standalone Bun ${MIN_ATTACH_BUN_VERSION} or newer${detail}`;
+}
 
 // [LAW:types-are-the-program] The node the attach launcher runs under, or
 // why there is none.
@@ -211,6 +235,8 @@ export function planExec(facts: PreloadFacts): ExecPlan {
         why: `${ATTACH_BUN} must name an absolute, executable standalone Bun path (got ${JSON.stringify(bun)})`,
       };
     }
+    const error = standaloneBunError(bun, facts.runProbe);
+    if (error !== null) return { kind: "refused", why: error };
     const childStartup: Record<string, string> = {};
     for (const [key, value] of Object.entries(env)) {
       if (
@@ -225,8 +251,7 @@ export function planExec(facts: PreloadFacts): ExecPlan {
     }
     env[CHILD_BUN_ENV] = JSON.stringify(childStartup);
     return exec(bun, [
-      "--no-env-file",
-      "--config=/dev/null",
+      ...SUPERVISOR_BUN_FLAGS,
       launcher,
       facts.executable,
       ...args,

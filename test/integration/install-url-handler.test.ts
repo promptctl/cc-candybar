@@ -49,6 +49,7 @@ describe("assembling the URL handler app", () => {
       path.join(root, "dist", "cc-extra", "launcher.js"),
       "// launcher",
     );
+    fs.writeFileSync(path.join(root, "dist", "cc-extra", "bun-supervisor.cjs"), "// supervisor");
     fs.writeFileSync(
       path.join(root, "dist", "attach-preload.cjs"),
       "// preload",

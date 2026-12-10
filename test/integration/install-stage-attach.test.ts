@@ -95,6 +95,16 @@ describe("staging the runtime", () => {
     );
   });
 
+  test("a package missing its Bun supervisor preserves the installed launcher and supervisor", async () => {
+    const source = pkg("// launcher v1");
+    const { distPath } = await runStageRuntime(source, stage, process.platform);
+    fs.writeFileSync(attachLauncherOf(source), "// launcher v2");
+    fs.unlinkSync(bunSupervisorOf(source));
+    await expect(runStageRuntime(source, stage, process.platform)).rejects.toThrow(bunSupervisorOf(source));
+    expect(fs.readFileSync(attachLauncherOf(distPath), "utf8")).toBe("// launcher v1");
+    expect(fs.readFileSync(bunSupervisorOf(distPath), "utf8")).toBe("// bun supervisor\n");
+  });
+
   test("staging from the staged runtime itself leaves the launcher in place", async () => {
     const staged = await runStageRuntime(pkg("// launcher\n"), stage, process.platform);
     await runStageRuntime(staged.distPath, stage, process.platform);

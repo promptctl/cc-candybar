@@ -39,6 +39,7 @@ const facts = (over: Partial<PreloadFacts> = {}): PreloadFacts => ({
   exists: (f) => f === attachLauncherOf(SELF),
   isExecutable: (f) => f === "/usr/local/bin/node" || f === "relative/bin/node",
   canonical: (f) => path.resolve(f),
+  runProbe: () => { throw new Error("unexpected Bun probe"); },
   ...over,
 });
 
@@ -48,6 +49,7 @@ describe("the attach preload", () => {
     env: { [ATTACH_BUN]: bun, ...env },
     exists: (file) => file === bunSupervisorOf(SELF),
     isExecutable: (file) => file === bun,
+    runProbe: () => "cc-candybar:ok\n",
   });
 
   test("execs the selected Bun and keeps child startup options out of the supervisor", () => {
@@ -72,6 +74,22 @@ describe("the attach preload", () => {
     const input = bunFacts({ [ATTACH_BUN]: file, PATH: "/usr/local/bin" });
     expect(planExec({ ...input, isExecutable: (p) => p === CLAUDE || p === "/usr/local/bin/node" })).toEqual({
       kind: "refused", why: expect.stringContaining(ATTACH_BUN),
+    });
+  });
+
+  test("an executable that silently accepts all arguments cannot replace Claude", () => {
+    const file = "/usr/bin/true";
+    const input = bunFacts({ [ATTACH_BUN]: file });
+    expect(planExec({ ...input, isExecutable: (p) => p === file,
+      runProbe: ([binary, ...args]) => execFileSync(binary!, args, {encoding: "utf8", env: {}}),
+    })).toEqual({
+      kind: "refused", why: expect.stringContaining(file),
+    });
+  });
+
+  test("reports the detected version of an older Bun", () => {
+    expect(planExec({ ...bunFacts({}), runProbe: () => "cc-candybar:old:1.2.23\n" })).toEqual({
+      kind: "refused", why: expect.stringContaining("running 1.2.23"),
     });
   });
 

@@ -1,26 +1,9 @@
 // Candybar stages this entry beside cc-extra's src directory. The upstream
 // hosted and inspected launchers retain their own separate entry points.
 import { createRequire } from "node:module";
-import {
-  ATTACH_BUN,
-  CHILD_BUN_ENV,
-  MIN_ATTACH_BUN_VERSION,
-} from "./attach-launcher.js";
-
-declare const Bun: {
-  version: string;
-  semver: { satisfies(version: string, range: string): boolean };
-};
+import { CHILD_BUN_ENV } from "./attach-launcher.js";
 
 async function main(): Promise<number> {
-  if (
-    typeof Bun === "undefined" ||
-    !Bun.semver?.satisfies(Bun.version, `>=${MIN_ATTACH_BUN_VERSION}`)
-  ) {
-    throw new Error(
-      `${ATTACH_BUN} requires standalone Bun ${MIN_ATTACH_BUN_VERSION} or newer (running ${process.versions.bun ?? process.release.name})`,
-    );
-  }
   const [binary, ...args] = process.argv.slice(2);
   const startup = process.env[CHILD_BUN_ENV];
   if (!binary || startup === undefined)

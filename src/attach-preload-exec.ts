@@ -17,6 +17,20 @@ interface Ffi {
   readonly read: { readonly i32: (at: number, offset?: number) => number };
 }
 
+declare const Bun: {
+  spawnSync(options: {
+    cmd: string[];
+    cwd: string;
+    env: Record<string, string>;
+    stdin: "ignore";
+    stdout: "pipe";
+    stderr: "ignore";
+    timeout: number;
+    killSignal: "SIGKILL";
+    maxBuffer: number;
+  }): { success: boolean; stdout: Buffer };
+};
+
 const ERRNO_NAMES = new Map(
   Object.entries(os.constants.errno).map(([name, n]) => [n, name]),
 );
@@ -85,6 +99,25 @@ const plan = planExec({
   exists: (file) => regularFileWith(file, fs.constants.R_OK),
   isExecutable: (file) => regularFileWith(file, fs.constants.X_OK),
   canonical,
+  runProbe(cmd) {
+    try {
+      const result = Bun.spawnSync({
+        cmd,
+        cwd: "/",
+        env: {},
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "ignore",
+        timeout: 3000,
+        killSignal: "SIGKILL",
+        maxBuffer: 4096,
+      });
+      return result.success ? result.stdout.toString() : "";
+    } catch {
+      // An unusable executable gets the same diagnostic as an invalid reply.
+      return "";
+    }
+  },
 });
 if (plan.kind === "stock") {
   // Continue the original one-shot. No launcher, second preload pass or TUI wait.
