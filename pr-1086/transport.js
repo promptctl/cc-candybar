@@ -57481,10 +57481,10 @@ var FlexStrip = class _FlexStrip {
   }
 };
 
-// src/config/setting-table.ts
+// src/config/setting-projections.ts
 init_globals();
 
-// src/config/dsl-types.ts
+// src/config/globals-fields.ts
 init_globals();
 
 // src/themes/policy.ts
@@ -58285,7 +58285,34 @@ function parseSessionInt(raw, range) {
   return Number.isInteger(value) && String(value) === raw && value >= range.min && value <= range.max ? value : null;
 }
 
+// src/config/loader/validate-core.ts
+init_globals();
+
+// src/config/ident.ts
+init_globals();
+var IDENTIFIER_TOKEN = "[A-Za-z_][A-Za-z0-9_]*";
+var IDENTIFIER = new RegExp(`^${IDENTIFIER_TOKEN}(?![\\s\\S])`);
+var ESCAPE = "Z";
+var MAX_CODE_POINT = 1114111;
+function escapedIdent(name) {
+  return Array.from(
+    name,
+    (c) => /^[A-Za-z0-9]$/.test(c) && c !== ESCAPE ? c : (
+      // [LAW:no-defensive-null-guards] Array.from yields whole code points.
+      `${ESCAPE}${c.codePointAt(0).toString(16).padStart(6, "0")}`
+    )
+  ).join("");
+}
+function unescapedIdent(spelled4) {
+  const name = spelled4.replace(
+    new RegExp(`${ESCAPE}([0-9a-f]{6})`, "g"),
+    (escape, hex3) => parseInt(hex3, 16) > MAX_CODE_POINT ? escape : String.fromCodePoint(parseInt(hex3, 16))
+  );
+  return escapedIdent(name) === spelled4 ? name : void 0;
+}
+
 // src/config/dsl-types.ts
+init_globals();
 var DIRECTIONS = ["vertical", "horizontal"];
 var AXIS_OF = {
   vertical: "row",
@@ -58489,35 +58516,6 @@ var TRUNCATE_MODES = [
   "left",
   "middle"
 ];
-
-// src/config/globals-fields.ts
-init_globals();
-
-// src/config/loader/validate-core.ts
-init_globals();
-
-// src/config/ident.ts
-init_globals();
-var IDENTIFIER_TOKEN = "[A-Za-z_][A-Za-z0-9_]*";
-var IDENTIFIER = new RegExp(`^${IDENTIFIER_TOKEN}(?![\\s\\S])`);
-var ESCAPE = "Z";
-var MAX_CODE_POINT = 1114111;
-function escapedIdent(name) {
-  return Array.from(
-    name,
-    (c) => /^[A-Za-z0-9]$/.test(c) && c !== ESCAPE ? c : (
-      // [LAW:no-defensive-null-guards] Array.from yields whole code points.
-      `${ESCAPE}${c.codePointAt(0).toString(16).padStart(6, "0")}`
-    )
-  ).join("");
-}
-function unescapedIdent(spelled4) {
-  const name = spelled4.replace(
-    new RegExp(`${ESCAPE}([0-9a-f]{6})`, "g"),
-    (escape, hex3) => parseInt(hex3, 16) > MAX_CODE_POINT ? escape : String.fromCodePoint(parseInt(hex3, 16))
-  );
-  return escapedIdent(name) === spelled4 ? name : void 0;
-}
 
 // src/config/loader/diagnostics.ts
 init_globals();
@@ -60035,6 +60033,7 @@ var menuGlyphSpec = {
     return void 0;
   }
 };
+var shownVarOf = (name) => name + ".shown";
 var effectiveVarOf = (name) => `${name}.effective`;
 var RENDERER_LABEL = `${RENDERER_GLYPH} renderer`;
 var rendererUnavailableVar = (renderer) => `${SETTINGS_NS}unavailable.${RENDERER_SETTING}.${renderer}`;
@@ -60268,191 +60267,66 @@ function rangedDomain(row) {
   return "optionDomain" in row && row.optionDomain !== void 0 ? { from: row.optionDomain.name } : row.domain;
 }
 
-// src/config/setting-control.ts
-init_globals();
-
-// src/config/menu-keys.ts
-init_globals();
-
-// src/config/placement-identity.ts
-init_globals();
-function placementKeyScope(identity4) {
-  return `p${escapedIdent(identity4.preset)}.d${escapedIdent(identity4.id)}.s${escapedIdent(identity4.segment)}`;
+// src/config/setting-projections.ts
+var SETTINGS = Object.fromEntries(
+  CONTROLLED_FIELDS.map((field2) => {
+    const name = settingNameOf(field2);
+    return [
+      name,
+      {
+        configKey: field2,
+        sessionKey: name,
+        effectiveVar: effectiveVarOf(name),
+        ...GLOBAL_FIELDS[field2].control
+      }
+    ];
+  })
+);
+var SETTING_NAMES = Object.keys(SETTINGS);
+var SETTING_PROJECTIONS = Object.values(SETTINGS);
+var CONFIG_ONLY_FIELDS = VALUED_FIELDS.filter(
+  (field2) => GLOBAL_FIELDS[field2].kind === "config"
+);
+var CONFIG_ONLY_PROJECTIONS = CONFIG_ONLY_FIELDS.map((field2) => ({
+  configKey: field2,
+  effectiveVar: effectiveVarOf(field2)
+}));
+var CONFIG_ONLY_KEYS = new Set(
+  CONFIG_ONLY_FIELDS
+);
+function configOnlyField(key) {
+  return CONFIG_ONLY_FIELDS.find((field2) => field2 === key);
 }
-function placementOfKeyScope(scope) {
-  const [preset, id2, segment, ...more] = scope.split(".");
-  if (preset === void 0 || id2 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id2.startsWith("d") || !segment.startsWith("s"))
-    return void 0;
-  const parts = [preset, id2, segment].map(
-    (part) => unescapedIdent(part.slice(1))
-  );
-  return parts.includes(void 0) ? void 0 : {
-    preset: parts[0],
-    id: parts[1],
-    segment: parts[2]
-  };
-}
-function placementDraftKey(placement, setting) {
-  return PLACEMENT_DRAFT_NS + placementKeyScope(placement) + "." + setting;
-}
-function isPlacementSetting(key) {
-  if (!key.startsWith(PLACEMENT_DRAFT_NS)) return false;
-  const end = key.lastIndexOf(".");
-  return IDENTIFIER.test(key.slice(end + 1)) && placementOfKeyScope(key.slice(PLACEMENT_DRAFT_NS.length, end)) !== void 0;
-}
-
-// src/config/menu-keys.ts
-var PAGE_HOLDING_CURRENT = "-1";
-var FIRST_PAGE = "0";
-function menuMember(applyName) {
-  return applyName;
-}
-function menuScope(host) {
-  return isEditNamespaced(host) ? EDIT_NS : "";
-}
-function menuStateKey(host, applyName, sharedKey) {
-  return sharedKey !== void 0 ? sharedMenuStateKey(sharedKey) : `${menuScope(host.id)}${MENU_NS}${placementKeyScope(host)}.${escapedIdent(applyName)}`;
-}
-function sharedMenuStateKey(sharedKey) {
-  return `${menuScope(sharedKey)}${MENU_NS}_${escapedIdent(sharedKey)}`;
-}
-function menuOfKey(key) {
-  const scoped = key.slice(menuScope(key).length);
-  const page2 = scoped.startsWith(MENU_PAGE_NS);
-  const ns = page2 ? `${MENU_PAGE_NS}${MENU_NS}` : MENU_NS;
-  if (!scoped.startsWith(ns)) return void 0;
-  const rest3 = scoped.slice(ns.length);
-  if (rest3.startsWith("_")) {
-    const shared = unescapedIdent(rest3.slice(1));
-    return shared === void 0 ? void 0 : { menu: shared, page: page2 };
-  }
-  const parts = rest3.split(".");
-  const host = placementOfKeyScope(parts.slice(0, 3).join("."));
-  const apply5 = unescapedIdent(parts[3] ?? "");
-  return host === void 0 || apply5 === void 0 || parts.length !== 4 ? void 0 : { menu: `${apply5} on ${host.id}`, page: page2 };
-}
-function menuActionName(stateKey, member) {
-  return `${stateKey}.${escapedIdent(member)}`;
-}
-function menuOfAction(action2) {
-  const dot = action2.lastIndexOf(".");
-  if (dot === -1) return void 0;
-  const menu = menuOfKey(action2.slice(0, dot));
-  const member = unescapedIdent(action2.slice(dot + 1));
-  return menu === void 0 || member === void 0 ? void 0 : { menu: menu.menu, member };
-}
-function menuPageKey(stateKey) {
-  const scope = menuScope(stateKey);
-  return `${scope}${MENU_PAGE_NS}${stateKey.slice(scope.length)}`;
-}
-var MENU_OPTION_NAMES = [
-  "closeOnPick",
-  "paged",
-  "key",
-  "distribution"
-];
-var isMenuOptionName = (name) => MENU_OPTION_NAMES.includes(name);
-var MENU_OPTIONS_VOCABULARY = `"closeOnPick" (bool, default false), "paged" (bool, default true), "key" (string, accordion grouping), "distribution" (one of ${DISTRIBUTION_NAMES.map((n) => `"${n}"`).join(", ")}; default "${DEFAULT_DISTRIBUTION}")`;
-function parseMenuOptions(entries2) {
-  for (const name of Object.keys(entries2)) {
-    if (!isMenuOptionName(name)) {
-      throw new Error(
-        `unknown {{ menu }} option "${name}" \u2014 the options dict takes ${MENU_OPTIONS_VOCABULARY}`
-      );
-    }
-  }
-  const bool2 = (name, def) => {
-    const v = entries2[name];
-    if (v === void 0) return def;
-    if (typeof v !== "boolean") {
-      throw new Error(
-        `{{ menu }} option "${name}" must be a boolean, got ${JSON.stringify(v)} (e.g. (dict "${name}" ${String(!def)}))`
-      );
-    }
-    return v;
-  };
-  const key = entries2["key"];
-  if (key !== void 0 && typeof key !== "string") {
-    throw new Error(
-      `{{ menu }} option "key" must be a string naming the accordion group, got ${JSON.stringify(key)}`
-    );
-  }
-  if (key === "") {
-    throw new Error(
-      `{{ menu }} has an empty accordion key \u2014 a shared key must be a non-empty name (or omit "key" for an independent menu)`
-    );
-  }
-  const distribution = entries2["distribution"];
-  if (distribution !== void 0 && !isDistributionName(distribution)) {
-    throw new Error(
-      `{{ menu }} option "distribution" must be one of: ${DISTRIBUTION_NAMES.join(", ")}; got ${JSON.stringify(distribution)}`
-    );
-  }
-  return {
-    closeOnPick: bool2("closeOnPick", false),
-    paged: bool2("paged", true),
-    key,
-    distribution: placedBy(distribution)
-  };
-}
-
-// src/config/option-domain.ts
-init_globals();
-
-// src/themes/palette-resolvers.ts
-init_globals();
-var baseCache = /* @__PURE__ */ new Map();
-function paletteForThemeName(name) {
-  const hit = baseCache.get(name);
-  if (hit !== void 0) return hit;
-  const palette = getThemePalette(name);
-  if (palette === null) {
-    throw new Error(
-      `Palette "${name}" did not resolve in the theme registry \u2014 allowed names and the registry are inconsistent`
-    );
-  }
-  baseCache.set(name, palette);
-  return palette;
-}
-function placementPalette(theme24, bar) {
-  return theme24 === FOLLOW_BAR ? bar : paletteForThemeName(theme24);
-}
-function placementWear(variation, shade) {
-  return {
-    ...variation !== FOLLOW_BAR && { variation: VARIATIONS[variation] },
-    ...shade !== FOLLOW_BAR && { shade: SHADES[shade] }
-  };
-}
-function transposedPalette(base, key) {
-  return TRANSPOSED(
-    base,
-    `${key.hueShift} ${key.chromaScale} ${key.lightnessScale} ${key.lightnessShift}`,
-    () => adjustPalette(base, key)
+var CONFIG_KEY_TO_SETTING = new Map(
+  SETTING_PROJECTIONS.map((p2) => [p2.configKey, p2.sessionKey])
+);
+var EXPRESSION_SLOT_OF_KEY = new Map(
+  SETTING_PROJECTIONS.flatMap((p2) => {
+    const slot = EXPRESSION_SLOTS.find((s) => s === p2.configKey);
+    return slot === void 0 ? [] : [
+      [p2.sessionKey, slot],
+      [p2.configKey, slot]
+    ];
+  })
+);
+var CONFIG_KEY_TO_EFFECTIVE_VAR = new Map(
+  [...SETTING_PROJECTIONS, ...CONFIG_ONLY_PROJECTIONS].map((p2) => [
+    p2.configKey,
+    p2.effectiveVar
+  ])
+);
+var SESSION_KEY_TO_EFFECTIVE_VAR = new Map(SETTING_PROJECTIONS.map((p2) => [p2.sessionKey, p2.effectiveVar]));
+function perSetting(value) {
+  return Object.fromEntries(
+    SETTING_NAMES.map((name) => [name, value(name)])
   );
 }
-var TRANSPOSED = memoPerPalette();
-function namedTheme(name) {
-  const installed = installedTheme(name);
-  return installed === null ? null : { kind: "decided", name, value: paletteForThemeName(installed) };
-}
-function slotDomainsOf(styles) {
-  return {
-    palette: themeSlotDomain(),
-    style: styleSlotDomain(styles),
-    effect: EFFECT_SLOT_DOMAIN
-  };
-}
-function themeSlotDomain() {
-  return {
-    named: namedTheme,
-    floor: {
-      kind: "decided",
-      name: THEME_FLOOR,
-      value: paletteForThemeName(THEME_FLOOR)
-    },
-    miss: (name) => `"${name}" names no installed theme`
-  };
-}
+var SESSION_KEY_TO_SETTING = new Map(
+  SETTING_NAMES.map((name) => [SETTINGS[name].sessionKey, name])
+);
+
+// src/config/effective-globals.ts
+init_globals();
 
 // src/config/presets.ts
 init_globals();
@@ -60718,1509 +60592,35 @@ function presetGlobals(config, name) {
   return { ...config.globals, ...presetByName(config.presets, name).globals };
 }
 
-// src/config/option-domain.ts
-var _GLOBAL_OPTION_DOMAINS = /* @__PURE__ */ new Map();
-function registerBuiltinDomain(name, resolve2, facets = {}) {
-  _GLOBAL_OPTION_DOMAINS.set(name, { permanent: true, resolve: resolve2, ...facets });
-}
-registerBuiltinDomain("themes", () => listResolvablePaletteNames(), {
-  paletteOf: (option) => paletteForThemeName(option)
-});
-var PLACEMENT_THEMES = "placementThemes";
-registerBuiltinDomain(PLACEMENT_THEMES, placementThemeNames, {
-  paletteOf: (option, render4) => placementPalette(option, render4.palette)
-});
-for (const { name, members, library, labelOf } of NAMED_DOMAINS) {
-  registerBuiltinDomain(name, () => members, { library, labelOf });
-}
-function perConfigDomainsFor(config) {
-  return /* @__PURE__ */ new Map([
-    [
-      "styles",
-      {
-        members: Object.keys(config.styles),
-        // [LAW:one-source-of-truth] A style IS a ColorAdjustment, and the one
-        // construction of an adapted palette is transposedPalette — the same
-        // call drawDsl makes for the style actually in force. One
-        // transposition of the BASE, never a second over an already-styled
-        // palette (see OptionPalette).
-        // [LAW:no-defensive-null-guards] The members above ARE this map's keys,
-        // so a member always names a declared style.
-        paletteOf: (option, render4) => transposedPalette(render4.basePalette, config.styles[option])
-      }
-    ],
-    // [LAW:one-source-of-truth] Not `Object.keys` — the floor is selectable
-    // whether or not a config declares it, and presetNames is where that is
-    // stated (once, for the gate and the render alike).
-    ["presets", { members: presetNames(config.presets) }],
-    // The regions a click can make hovered are the actions the config
-    // declares, which the hover write's gate admits as its values.
-    ["regions", { members: Object.keys(config.actions) }]
-  ]);
-}
-function knownOptionDomainNames(perConfigDomains) {
-  return [
-    .../* @__PURE__ */ new Set([..._GLOBAL_OPTION_DOMAINS.keys(), ...perConfigDomains.keys()])
-  ];
-}
-function resolveOptionDomain(from, perConfigDomains) {
-  if (typeof from !== "string") return { members: from };
-  const local = perConfigDomains.get(from);
-  if (local) return local;
-  const entry = _GLOBAL_OPTION_DOMAINS.get(from);
-  if (entry) {
-    return {
-      members: entry.resolve(),
-      paletteOf: entry.paletteOf,
-      library: entry.library,
-      labelOf: entry.labelOf
-    };
-  }
-  throw new Error(unknownOptionDomain(from, perConfigDomains));
-}
-function unknownOptionDomain(from, perConfigDomains) {
-  return `unknown option domain "${from}" (have: ${knownOptionDomainNames(perConfigDomains).join(", ")})`;
-}
-
-// src/config/setting-control.ts
-var controlApply = (name) => `${SETTINGS_NS}apply.${name}`;
-var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
-function controlOptions(domain2, perConfigDomains) {
-  if (domain2 === "bool") return BOOLEAN_MEMBERS;
-  if ("multiple" in domain2 || "min" in domain2) return void 0;
-  return resolveOptionDomain(optionsOf(domain2), perConfigDomains).members;
-}
-function describeControlDomain(domain2, perConfigDomains, listing = oneOf) {
-  if (domain2 === "bool") return BOOLEAN_MEMBERS.join(" or ");
-  if ("multiple" in domain2) return domain2.multiple.description;
-  if (!("min" in domain2)) {
-    const { members } = resolveOptionDomain(
-      optionsOf(domain2),
-      perConfigDomains
-    );
-    return listing(members);
-  }
-  return `an integer from ${domain2.min} to ${domain2.max}`;
-}
-function controlDeclOf(decl) {
-  return { label: decl.label, domain: controlDomainOf(decl.domain) };
-}
-function controlDomainOf(domain2) {
-  if (domain2 === "theme") return { themes: PLACEMENT_THEMES };
-  if (domain2 === "bool") return domain2;
-  if (typeof domain2 === "string")
-    return { multiple: IMPLIED_MEMBER_DOMAINS[domain2] };
-  return "min" in domain2 ? domain2 : { from: domain2 };
-}
-function settingControl(decl, key, readVar2, name, listKey, projections) {
-  const label3 = escapeTemplateLiteral(decl.label);
-  const { domain: domain2 } = decl;
-  const writes2 = (action2) => decl.unavailable === void 0 ? action2 : { ...action2, unavailable: decl.unavailable };
-  if (domain2 === "bool") {
-    return {
-      kind: "inline",
-      template: `{{ action "${name}" "\u2611 ${label3}" "\u2610 ${label3}" }}`,
-      actions: { [name]: writes2({ set: key, cycle: [...BOOLEAN_MEMBERS] }) },
-      variables: {}
-    };
-  }
-  if ("multiple" in domain2) {
-    const { empty: empty3, inherit } = domain2.multiple;
-    const ref2 = {
-      variable: listKey,
-      key: listKey,
-      member: name
-    };
-    const open2 = menuActionName(listKey, name);
-    const actions = {
-      [open2]: disclosureCycleAction(listKey, name),
-      [name]: writes2({ set: key, toggleMember: true })
-    };
-    const box = (value, label4) => {
-      const pick2 = `${name}.${value}`;
-      actions[pick2] = writes2({ set: key, to: value });
-      return `{{ action "${pick2}" $checks.${label4} }}`;
-    };
-    const fixed2 = [
-      ...inherit ? [box(inherit.value, "follow")] : [],
-      box(empty3, "empty")
-    ];
-    const parentRead = inherit ? projections?.get(inherit.key) ?? inherit.key : readVar2;
-    return {
-      kind: "picker",
-      template: `{{ action "${open2}" "${label3}" }}`,
-      actions,
-      variables: { [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED) },
-      list: {
-        ref: ref2,
-        rows: [
-          `{{ $checks := memberChecks "${name}" .${readVar2} .${parentRead} }}` + fixed2.join(" ") + `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`
-        ]
-      }
-    };
-  }
-  if ("from" in domain2) {
-    return optionPicker(
-      writes2({ set: key, from: domain2.from }),
-      name,
-      listKey,
-      (n) => ({
-        template: `{{ carousel "${n.apply}" "${n.open}" "${label3}" }}`,
-        rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`]
-      })
-    );
-  }
-  if ("themes" in domain2) {
-    return optionPicker(
-      writes2({ set: key, from: domain2.themes }),
-      name,
-      listKey,
-      (n) => ({
-        template: `{{ action "${n.open}" "${label3}" .${readVar2} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
-        rows: [
-          `{{ swatches "${n.apply}" "${n.page}" }}`,
-          `{{ themePreview "${n.apply}" }}`
-        ]
-      })
-    );
-  }
-  const step4 = (by) => writes2({ set: key, min: domain2.min, max: domain2.max, by });
-  return {
-    kind: "inline",
-    template: `{{ action "${name}.down" "\u25C0" }} {{ "${label3}" }} {{ .${readVar2} }} {{ action "${name}.up" "\u25B6" }}`,
-    actions: {
-      [`${name}.down`]: step4(-domain2.step),
-      [`${name}.up`]: step4(domain2.step)
-    },
-    variables: {}
-  };
-}
-function optionPicker(apply5, name, listKey, face) {
-  const ref2 = { variable: listKey, key: listKey, member: name };
-  const toggle = menuActionName(listKey, name);
-  const open2 = `${name}.open`;
-  const page2 = menuPageKey(listKey);
-  const currentPage = `${page2}.current`;
-  const { template, rows } = face({ apply: name, open: open2, page: page2 });
-  return {
-    kind: "picker",
-    template,
-    actions: {
-      [name]: apply5,
-      [toggle]: disclosureCycleAction(listKey, name),
-      [page2]: { set: page2, int: true },
-      [currentPage]: { set: page2, to: PAGE_HOLDING_CURRENT },
-      [open2]: { do: [toggle, currentPage] }
-    },
-    variables: {
-      [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED),
-      [page2]: { kind: "state", key: page2, default: FIRST_PAGE }
-    },
-    list: { ref: ref2, rows }
-  };
-}
-
-// src/config/setting-table.ts
-function memberDomainOf(row) {
-  const domain2 = row?.domain;
-  return domain2 && domain2 !== "bool" && "multiple" in domain2 ? domain2.multiple : void 0;
-}
-function globalParse(config, field2) {
-  const row = GLOBAL_FIELDS[field2];
-  if (row.kind === "session") return row.parse;
-  switch (row.sessionKey) {
-    case "theme":
-      return installedTheme;
-    case "style":
-      return (raw) => namedStyle(raw, config.styles);
-    case "effect":
-      return namedEffect;
-    case "preset":
-      return presetMember(config.presets);
-  }
-}
-function placementRow(slot) {
-  return {
-    ...slot,
-    name: `"${slot.setting}" of placement "${slot.id}"`,
-    domain: controlDeclOf(slot.decl).domain,
-    parse: (raw) => parseSettingSpelling(slot.decl, raw) ?? null
-  };
-}
-function placementFold(row, raw) {
-  return foldSetting(void 0, heldBy(raw, row.parse), row.beneath);
-}
-var TABLES = /* @__PURE__ */ new WeakMap();
-function settingTable(config) {
-  const known = TABLES.get(config);
-  if (known !== void 0) return known;
-  const globals = Object.fromEntries(
-    CONTROLLED_FIELDS.map((field2) => {
-      const name = settingNameOf(field2);
-      const row = {
-        key: name,
-        name,
-        domain: settingControlDomain(field2),
-        parse: globalParse(config, field2)
-      };
-      return [name, row];
-    })
-  );
-  const placementsByKey = new Map(
-    presetNames(config.presets).flatMap(
-      (preset) => [...walkNodes(presetRoot(config, preset).node)].flatMap(
-        (node) => node.kind === "segment" ? Object.values(node.drafts ?? {}).map(
-          (slot) => [slot.key, placementRow(slot)]
-        ) : []
-      )
-    )
-  );
-  const table = {
-    rows: new Map([
-      ...Object.values(globals).map((row) => [row.key, row]),
-      ...placementsByKey
-    ]),
-    globals,
-    placements: [...placementsByKey.values()]
-  };
-  TABLES.set(config, table);
-  return table;
-}
-
-// src/config/edit-chrome.ts
-init_globals();
-var import_path_browserify4 = __toESM(require_path_browserify(), 1);
-
-// src/config/setting-projections.ts
-init_globals();
-var SETTINGS = Object.fromEntries(
-  CONTROLLED_FIELDS.map((field2) => {
-    const name = settingNameOf(field2);
-    return [
-      name,
-      {
-        configKey: field2,
-        sessionKey: name,
-        effectiveVar: effectiveVarOf(name),
-        ...GLOBAL_FIELDS[field2].control
-      }
-    ];
-  })
-);
-var SETTING_NAMES = Object.keys(SETTINGS);
-var SETTING_PROJECTIONS = Object.values(SETTINGS);
-var CONFIG_ONLY_FIELDS = VALUED_FIELDS.filter(
-  (field2) => GLOBAL_FIELDS[field2].kind === "config"
-);
-var CONFIG_ONLY_PROJECTIONS = CONFIG_ONLY_FIELDS.map((field2) => ({
-  configKey: field2,
-  effectiveVar: effectiveVarOf(field2)
-}));
-var CONFIG_ONLY_KEYS = new Set(
-  CONFIG_ONLY_FIELDS
-);
-function configOnlyField(key) {
-  return CONFIG_ONLY_FIELDS.find((field2) => field2 === key);
-}
-var CONFIG_KEY_TO_SETTING = new Map(
-  SETTING_PROJECTIONS.map((p2) => [p2.configKey, p2.sessionKey])
-);
-var EXPRESSION_SLOT_OF_KEY = new Map(
-  SETTING_PROJECTIONS.flatMap((p2) => {
-    const slot = EXPRESSION_SLOTS.find((s) => s === p2.configKey);
-    return slot === void 0 ? [] : [
-      [p2.sessionKey, slot],
-      [p2.configKey, slot]
-    ];
-  })
-);
-var CONFIG_KEY_TO_EFFECTIVE_VAR = new Map(
-  [...SETTING_PROJECTIONS, ...CONFIG_ONLY_PROJECTIONS].map((p2) => [
-    p2.configKey,
-    p2.effectiveVar
-  ])
-);
-var SESSION_KEY_TO_EFFECTIVE_VAR = new Map(SETTING_PROJECTIONS.map((p2) => [p2.sessionKey, p2.effectiveVar]));
-function perSetting(value) {
-  return Object.fromEntries(
-    SETTING_NAMES.map((name) => [name, value(name)])
-  );
-}
-var SESSION_KEY_TO_SETTING = new Map(
-  SETTING_NAMES.map((name) => [SETTINGS[name].sessionKey, name])
-);
-
-// src/config/loader/persist-target.ts
-init_globals();
-
-// src/config/loader/globals.ts
-init_globals();
-var GLOBALS_FIELDS = Object.fromEntries(
-  Object.entries(GLOBAL_FIELDS).map(([field2, row]) => [field2, row.spec])
-);
-function fragmentRejection(description, message) {
-  return {
-    required: false,
-    // Always-fail: JSON Schema's `not: {}` matches nothing, so an editor flags
-    // the key at the same moment the validator does.
-    json: { not: {}, description: `not allowed here \u2014 ${description}` },
-    parse: (ctx, path37, field2, raw) => {
-      if (raw[field2] !== void 0) {
-        ctx.issues.push({
-          path: `${path37}.${field2}`,
-          message: message(`${path37}.${field2}`),
-          line: findKeyLine(ctx.source, [...path37.split("."), field2])
-        });
-      }
-      return void 0;
-    }
-  };
-}
-function nestedPresetSpec(subject) {
-  return fragmentRejection(
-    `${subject} cannot select a preset`,
-    (at) => `${at}: ${subject} cannot select a preset. Which preset is active is resolved once, as session pick over globals.preset over "default"; a fragment naming another would be a second authority over that. Set the default arrangement in the top-level globals.preset instead.`
-  );
-}
-function nestedMenuGlyphSpec(subject) {
-  return fragmentRejection(
-    `${subject} cannot change the settings menu glyph`,
-    (at) => `${at}: ${subject} cannot change the settings menu glyph \u2014 one menu is shared by every preset. Set it in the top-level globals.menuGlyph instead.`
-  );
-}
-function nameOnlySpec(spec, subject, why) {
-  return {
-    ...spec,
-    json: { ...spec.json, not: { pattern: "\\{\\{" } },
-    parse: (ctx, path37, field2, raw) => {
-      const v = raw[field2];
-      if (typeof v === "string" && isExpression(v)) {
-        ctx.issues.push({
-          path: `${path37}.${field2}`,
-          message: `${path37}.${field2}: a rule is not allowed here \u2014 ${subject} ${why}, so it names a value. Write the rule in globals.${field2} (or a preset's globals.${field2}) instead.`,
-          line: findKeyLine(ctx.source, [...path37.split("."), field2])
-        });
-        return void 0;
-      }
-      return spec.parse(ctx, path37, field2, raw);
-    }
-  };
-}
-var GLOBALS_SCHEMA = {
-  noun: "globals key",
-  fields: GLOBALS_FIELDS
-};
-var PRESET_FRAGMENT_REJECTIONS = {
-  preset: nestedPresetSpec("a preset"),
-  menuGlyph: nestedMenuGlyphSpec("a preset")
-};
-var PRESET_GLOBALS_SCHEMA = {
-  noun: "preset globals key",
-  fields: { ...GLOBALS_FIELDS, ...PRESET_FRAGMENT_REJECTIONS }
-};
-function isPresetGlobalsField(key) {
-  return isGlobalsField(key) && !(key in PRESET_FRAGMENT_REJECTIONS);
-}
-var EDIT_GLOBALS_WHY = "is decided later than any rule could be settled";
-var EDIT_GLOBALS_SCHEMA = {
-  noun: "editGlobals key",
-  fields: {
-    ...GLOBALS_FIELDS,
-    preset: nestedPresetSpec("the editGlobals fragment"),
-    menuGlyph: nestedMenuGlyphSpec("the editGlobals fragment"),
-    palette: nameOnlySpec(
-      GLOBALS_FIELDS.palette,
-      "the editGlobals fragment",
-      EDIT_GLOBALS_WHY
-    ),
-    style: nameOnlySpec(
-      GLOBALS_FIELDS.style,
-      "the editGlobals fragment",
-      EDIT_GLOBALS_WHY
-    ),
-    effect: nameOnlySpec(
-      GLOBALS_FIELDS.effect,
-      "the editGlobals fragment",
-      EDIT_GLOBALS_WHY
-    )
-  }
-};
-var THEME_DEFAULT_SCHEMA = {
-  noun: "theme default key",
-  fields: {
-    ...Object.fromEntries(
-      THEME_DEFAULT_FIELDS.map((f) => [f, GLOBALS_FIELDS[f]])
-    ),
-    style: nameOnlySpec(
-      GLOBALS_FIELDS.style,
-      "a theme's default",
-      "is the look that theme wears by name"
-    )
-  }
-};
-function validateThemeDefaults(ctx, raw) {
-  if (!isPlainObject(raw)) {
-    ctx.issues.push({
-      path: "themeDefaults",
-      message: `themeDefaults must be an object mapping theme names to { shade, variation, style }, got ${describeType(raw)}`,
-      line: findKeyLine(ctx.source, ["themeDefaults"])
-    });
-    return {};
-  }
-  const out = {};
-  for (const [theme24, value] of Object.entries(raw)) {
-    const path37 = `themeDefaults.${theme24}`;
-    if (!ctx.allowedPalettes.has(theme24)) {
-      ctx.issues.push({
-        path: path37,
-        message: `${path37}: "${theme24}" is not an installed theme. Expected ${oneOf([...ctx.allowedPalettes].sort())}`,
-        line: findKeyLine(ctx.source, ["themeDefaults", theme24])
-      });
-      continue;
-    }
-    const parsed2 = record(ctx, THEME_DEFAULT_SCHEMA, path37, value);
-    if (parsed2 !== null) out[theme24] = parsed2;
-  }
-  return out;
-}
-function validateGlobals(ctx, path37, raw) {
-  if (raw === void 0) return {};
-  return record(ctx, GLOBALS_SCHEMA, path37, raw) ?? {};
-}
-function validatePresetGlobals(ctx, path37, raw) {
-  return record(ctx, PRESET_GLOBALS_SCHEMA, path37, raw) ?? {};
-}
-function presetGlobalsJson() {
-  return recordJson(PRESET_GLOBALS_SCHEMA);
-}
-function validateEditGlobals(ctx, path37, raw) {
-  return record(ctx, EDIT_GLOBALS_SCHEMA, path37, raw) ?? {};
-}
-var GLOBALS_FIELD_NAMES = new Set(
-  Object.keys(GLOBALS_FIELDS)
-);
-function isGlobalsField(key) {
-  return GLOBALS_FIELD_NAMES.has(key);
-}
-function listGlobalsFieldNames() {
-  return [...GLOBALS_FIELD_NAMES];
-}
-var NUMERIC_GLOBALS_FLOORS = new Map(
-  Object.entries(GLOBAL_FIELDS).flatMap(
-    ([field2, row]) => "floor" in row && typeof row.floor === "number" ? [[field2, row.floor]] : []
-  )
-);
-function numericGlobalsSeeds(globals) {
-  const seeds = /* @__PURE__ */ new Map();
-  for (const [field2, floor3] of NUMERIC_GLOBALS_FLOORS) {
-    const declared = globals[field2];
-    seeds.set(field2, typeof declared === "number" ? declared : floor3);
-  }
-  return seeds;
-}
-
-// src/config/loader/segments.ts
-init_globals();
-
-// src/config/segment-groups.ts
-init_globals();
-var SEGMENT_GROUPS = [
-  "location",
-  "git",
-  "model-context",
-  "cost-limits",
-  "activity",
-  "session-tools"
-];
-var OTHER_GROUP = "other";
-var LIBRARY_GROUPS = [
-  ...SEGMENT_GROUPS,
-  OTHER_GROUP
-];
-var GROUP_LABELS = {
-  location: "location",
-  git: "git",
-  "model-context": "model & context",
-  "cost-limits": "cost & limits",
-  activity: "activity",
-  "session-tools": "session tools",
-  other: "other"
-};
-
-// src/config/loader/variables.ts
-init_globals();
-
-// src/config/loader/source-path.ts
-init_globals();
-var import_path_browserify2 = __toESM(require_path_browserify(), 1);
-var CHECKOUT_PATH_RULE = `must be a path inside the checkout, relative to its root (like ".lit/statusline.json"): no absolute path, "~", ".." or the root itself`;
-function checkoutPathOf(rel) {
-  const parts = import_path_browserify2.default.normalize(rel).split("/").filter((part) => part !== "" && part !== ".");
-  return import_path_browserify2.default.isAbsolute(rel) || rel.startsWith("~") || parts.length === 0 || parts[0] === ".." ? null : rel;
-}
-var SOURCE_PATH_JSON = {
-  oneOf: [
-    { type: "string" },
-    {
-      type: "object",
-      properties: { checkout: { type: "string" } },
-      required: ["checkout"],
-      additionalProperties: false
-    }
-  ]
-};
-function isCheckoutForm(value) {
-  return isPlainObject(value) && Object.keys(value).length === 1 && typeof value.checkout === "string";
-}
-function parseSourcePath(ctx, at, label3, value) {
-  if (typeof value === "string") return value;
-  if (isCheckoutForm(value)) {
-    const rel = value.checkout;
-    const checkout = checkoutPathOf(rel);
-    return checkout === null ? reject(
-      ctx,
-      `${at}.checkout`,
-      `${label3}.checkout "${rel}" ${CHECKOUT_PATH_RULE}`
-    ) : { checkout };
-  }
-  return reject(
-    ctx,
-    at,
-    `${label3} must be a path string, or { checkout: "<path>" } relative to the root of the session's checkout; got ${describeValue2(value)}`
-  );
-}
-function requireSourcePathSpec() {
-  return {
-    required: true,
-    json: SOURCE_PATH_JSON,
-    parse: (ctx, at, field2, raw) => parseSourcePath(ctx, `${at}.${field2}`, `${at}.${field2}`, raw[field2]) ?? void 0
-  };
-}
-
-// src/var-system/types.ts
-init_globals();
-function isJsonValue(value) {
-  if (value === null) return true;
-  switch (typeof value) {
-    case "string":
-    case "boolean":
-      return true;
-    case "number":
-      return Number.isFinite(value);
-    case "object": {
-      if (Array.isArray(value)) return value.every(isJsonValue);
-      const proto = Object.getPrototypeOf(value);
-      return (proto === Object.prototype || proto === null) && Object.values(value).every(isJsonValue);
-    }
-    default:
-      return false;
-  }
-}
-function toDocument(value) {
-  if (Array.isArray(value)) return Object.freeze(value.map(toDocument));
-  if (value !== null && typeof value === "object") {
-    const out = /* @__PURE__ */ Object.create(null);
-    const entries2 = Object.entries(value).sort(
-      ([a], [b]) => a < b ? -1 : a > b ? 1 : 0
-    );
-    for (const [key, v] of entries2) out[key] = toDocument(v);
-    return Object.freeze(out);
-  }
-  return value;
-}
-function typeOf(v) {
-  const t2 = typeof v;
-  if (t2 === "string" || t2 === "number" || t2 === "boolean") return t2;
-  throw new TypeError(
-    `Variable values must be string|number|boolean (got ${t2})`
-  );
-}
-function toString(v) {
-  return typeof v === "string" ? v : String(v);
-}
-function toNumber(v) {
-  if (typeof v === "number") return v;
-  if (typeof v === "boolean") return v ? 1 : 0;
-  const trimmed2 = v.trim();
-  if (trimmed2 === "") {
-    throw new TypeError(`Cannot cast empty string to number`);
-  }
-  const n = Number(trimmed2);
-  if (!Number.isFinite(n)) {
-    throw new TypeError(`Cannot cast ${JSON.stringify(v)} to number`);
-  }
-  return n;
-}
-function toBool(v) {
-  if (typeof v === "boolean") return v;
-  if (typeof v === "number") {
-    if (v === 0 || v === 1) return v === 1;
-    throw new TypeError(
-      `Cannot cast number ${v} to bool (only 0 and 1 are accepted)`
-    );
-  }
-  if (v === "true") return true;
-  if (v === "false") return false;
-  throw new TypeError(
-    `Cannot cast ${JSON.stringify(v)} to bool (expected "true" or "false")`
-  );
-}
-var PendingValueError = class extends Error {
-  constructor(variable, why, message) {
-    super(message);
-    this.variable = variable;
-    this.why = why;
-  }
-  variable;
-  why;
-};
-function readPending(e) {
-  if (e instanceof PendingValueError) return e;
-  return e instanceof Error && e.cause !== void 0 ? readPending(e.cause) : void 0;
-}
-
-// src/config/loader/cache.ts
-init_globals();
-function requireCache(ctx, path37, raw, kind) {
-  if (raw.cache === void 0) {
-    ctx.issues.push({
-      path: `${path37}.cache`,
-      message: `${kind} variables must declare a cache policy (one of: ${CACHE_KEYS.join(", ")})`,
-      line: findKeyLine(ctx.source, path37.split("."))
-    });
-    return null;
-  }
-  return validateCache(ctx, `${path37}.cache`, raw.cache);
-}
-function requireCacheSpec(kind) {
-  return {
-    required: true,
-    json: cacheJson(),
-    parse: (ctx, path37, _field, raw) => requireCache(ctx, path37, raw, kind) ?? void 0
-  };
-}
-var CACHE_SCHEMA = {
-  noun: "cache",
-  arms: {
-    ttl: {
-      json: { type: "string" },
-      parse: (ctx, path37, value) => typeof value === "string" && isValidDuration(value) ? { ttl: value } : reject(
-        ctx,
-        path37,
-        `cache.ttl must be a duration string like "5s", "100ms", "2m", "1h"; got ${describeValue2(value)}`
-      )
-    },
-    watch_file: {
-      json: SOURCE_PATH_JSON,
-      parse: (ctx, path37, value) => {
-        const watched = parseSourcePath(ctx, path37, "cache.watch_file", value);
-        return watched === null ? null : { watch_file: watched };
-      }
-    },
-    depends_on: {
-      json: { type: "array", items: { type: "string" } },
-      parse: (ctx, path37, value) => Array.isArray(value) && value.every((v) => typeof v === "string") ? { depends_on: value } : reject(
-        ctx,
-        path37,
-        `cache.depends_on must be an array of variable-name strings, got ${describeValue2(value)}`
-      )
-    },
-    key: {
-      json: { type: "string" },
-      parse: (ctx, path37, value) => typeof value === "string" && value !== "" ? { key: value } : reject(
-        ctx,
-        path37,
-        `cache.key must be a non-empty template string, got ${describeValue2(value)}`
-      )
-    },
-    never: {
-      json: { const: true },
-      parse: (ctx, path37, value) => value === true ? { never: true } : reject(
-        ctx,
-        path37,
-        `cache.never must be the literal boolean true, got ${describeValue2(value)}`
-      )
-    }
-  }
-};
-function validateCache(ctx, path37, raw) {
-  return oneOfPresent(ctx, CACHE_SCHEMA, path37, raw);
-}
-function cacheJson() {
-  return oneOfPresentJson(CACHE_SCHEMA);
-}
-var DURATION_RE = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/;
-function isValidDuration(s) {
-  return DURATION_RE.test(s);
-}
-
-// src/config/loader/variables.ts
-function validateVariables(ctx, pathPrefix, raw) {
-  if (raw === void 0) return {};
-  if (!isPlainObject(raw)) {
-    ctx.issues.push({
-      path: pathPrefix,
-      message: `${pathPrefix} must be an object, got ${describeType(raw)}`,
-      line: findKeyLine(ctx.source, pathPrefix.split("."))
-    });
-    return {};
-  }
-  const out = {};
-  for (const [name, decl] of Object.entries(raw)) {
-    const parsed2 = taggedUnion(
-      ctx,
-      VARIABLE_SCHEMA,
-      `${pathPrefix}.${name}`,
-      decl
-    );
-    if (parsed2 !== null) out[name] = parsed2;
-  }
-  return out;
-}
-function literalValueSpec() {
-  return {
-    required: true,
-    json: { type: ["string", "number", "boolean"] },
-    parse: (ctx, path37, _field, raw) => {
-      const value = raw.value;
-      if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
-        ctx.issues.push({
-          path: `${path37}.value`,
-          message: `literal value must be string|number|boolean, got ${describeType(value)}`,
-          line: findKeyLine(ctx.source, path37.split("."))
-        });
-        return void 0;
-      }
-      return value;
-    }
-  };
-}
-var DEFAULT_VARIABLE_TYPE = "string";
-var VARIABLE_TYPES = [DEFAULT_VARIABLE_TYPE, "number", "boolean"];
-var VARIABLE_TYPE = optionalEnumSpec(VARIABLE_TYPES);
-function typedDefaultSpec() {
-  return {
-    required: false,
-    json: { type: ["string", "number", "boolean"] },
-    parse: (ctx, path37, _field, raw) => {
-      const expected = VARIABLE_TYPES.find((type3) => type3 === raw.type) ?? DEFAULT_VARIABLE_TYPE;
-      return optionalTypedDefault(ctx, path37, raw, expected);
-    }
-  };
-}
-function hasResolvedType(decl) {
-  return decl.kind !== "input" && decl.kind !== "template" || decl.type !== void 0;
-}
-function hasResolvedTypes(decls) {
-  return Object.values(decls).every(hasResolvedType);
-}
-function resolveTypes(decls) {
-  if (hasResolvedTypes(decls)) return decls;
-  return Object.fromEntries(
-    Object.entries(decls).map(
-      ([name, decl]) => [
-        name,
-        hasResolvedType(decl) ? decl : { ...decl, type: DEFAULT_VARIABLE_TYPE }
-      ]
-    )
-  );
-}
-function usesResolvedLocals(segment, locals) {
-  return segment.vars === locals;
-}
-function resolveSegmentTypes(segment) {
-  const locals = segment.vars === void 0 ? void 0 : resolveTypes(segment.vars);
-  return usesResolvedLocals(segment, locals) ? segment : { ...segment, vars: locals };
-}
-function resolveVariableTypes(config) {
-  return {
-    variables: resolveTypes(config.variables),
-    segments: Object.fromEntries(
-      Object.entries(config.segments).map(
-        ([name, segment]) => [
-          name,
-          resolveSegmentTypes(segment)
-        ]
-      )
-    )
-  };
-}
-var PARSE_SCHEMA = {
-  noun: "parse",
-  arms: {
-    text: {
-      json: { const: true },
-      parse: (ctx, path37, value) => value === true ? { text: true } : reject(
-        ctx,
-        path37,
-        `parse.text must be the literal boolean true, got ${describeValue2(value)}`
-      )
-    },
-    regex: {
-      json: { type: "string" },
-      parse: (ctx, path37, value) => typeof value === "string" ? { regex: value } : reject(
-        ctx,
-        path37,
-        `parse.regex must be a pattern string, got ${describeValue2(value)}`
-      )
-    },
-    json: {
-      json: { const: true },
-      parse: (ctx, path37, value) => value === true ? { json: true } : reject(
-        ctx,
-        path37,
-        `parse.json must be the literal boolean true, got ${describeValue2(value)}`
-      )
-    }
-  }
-};
-function parseSpec() {
-  return {
-    required: false,
-    json: oneOfPresentJson(PARSE_SCHEMA),
-    parse: (ctx, path37, _field, raw) => {
-      return raw.parse === void 0 ? void 0 : oneOfPresent(ctx, PARSE_SCHEMA, `${path37}.parse`, raw.parse) ?? void 0;
-    }
-  };
-}
-function sourceDefaultSpec() {
-  return {
-    required: false,
-    json: {
-      type: ["string", "number", "boolean", "array", "object"],
-      description: "The value published when the source fails: a string under the text/regex parse arms, any non-null JSON value under the json arm"
-    },
-    parse: (ctx, path37, _field, raw) => isPlainObject(raw.parse) && "json" in raw.parse ? jsonDefault(ctx, path37, raw.default) : optionalStringField(ctx, path37, raw, "default")
-  };
-}
-function jsonDefault(ctx, path37, value) {
-  if (value === void 0) return void 0;
-  return isSourceDefault(value) ? value : reject(
-    ctx,
-    `${path37}.default`,
-    `${path37}.default must be a JSON value (a json-parsed source's document), got ${describeValue2(value)}`
-  ) ?? void 0;
-}
-function isSourceDefault(value) {
-  return value !== null && isJsonValue(value);
-}
-var LITERAL_FIELDS = {
-  value: literalValueSpec(),
-  default: optionalStringSpec()
-};
-var INPUT_FIELDS = {
-  path: requireStringSpec(),
-  type: VARIABLE_TYPE,
-  default: typedDefaultSpec()
-};
-var ENV_FIELDS = {
-  name: requireStringSpec(),
-  default: optionalStringSpec()
-};
-var FILE_FIELDS = {
-  path: requireSourcePathSpec(),
-  readMode: optionalEnumSpec(["whole", "first-line"]),
-  parse: parseSpec(),
-  cache: requireCacheSpec("file"),
-  default: sourceDefaultSpec()
-};
-var SHELL_FIELDS = {
-  command: requireStringSpec(),
-  env: optionalEnvNamesSpec(),
-  parse: parseSpec(),
-  cache: requireCacheSpec("shell"),
-  default: sourceDefaultSpec()
-};
-var TEMPLATE_FIELDS = {
-  template: requireStringSpec(),
-  type: VARIABLE_TYPE,
-  default: typedDefaultSpec()
-};
-var TIME_FIELDS = {
-  layout: requireStringSpec(),
-  default: optionalStringSpec()
-};
-var STATE_FIELDS = {
-  key: requireStringSpec(),
-  default: optionalStringSpec()
-};
-var VARIABLE_TAG = "kind";
-function arm(kind, fieldMap) {
-  return {
-    ...armFacets(VARIABLE_TAG, kind, fieldMap),
-    parse: (ctx, path37, raw) => {
-      const body = fields3(ctx, fieldMap, path37, raw);
-      return body === null ? null : { kind, ...body };
-    }
-  };
-}
-var VARIABLE_SCHEMA = {
-  tag: VARIABLE_TAG,
-  noun: "source kind",
-  // `Unknown shell variable key "readMode". Expected one of: kind, command,
-  // parse, cache, default` — a field from the wrong arm, or a typo'd one, is the
-  // loud error a segment's has always been (brandon-config-9li). The author of a
-  // config they cannot see rendered has no other signal [LAW:no-silent-failure].
-  memberNoun: "variable",
-  arms: {
-    literal: arm("literal", LITERAL_FIELDS),
-    // [LAW:one-source-of-truth] `input`'s `default`/`type` cross-field invariant
-    // lives in `typedDefaultSpec` (a field spec reading its sibling), so `input`
-    // is one field map like every other arm — `arm()` derives both `parse` and
-    // `json` from INPUT_FIELDS, no hand-authored schema to keep in sync.
-    input: arm("input", INPUT_FIELDS),
-    env: arm("env", ENV_FIELDS),
-    file: arm("file", FILE_FIELDS),
-    shell: arm("shell", SHELL_FIELDS),
-    template: arm("template", TEMPLATE_FIELDS),
-    time: arm("time", TIME_FIELDS),
-    state: arm("state", STATE_FIELDS)
-  }
-};
-function variableDeclJson() {
-  return taggedUnionJson(VARIABLE_SCHEMA);
-}
-function variablesMapJson() {
-  return { type: "object", additionalProperties: variableDeclJson() };
-}
-
-// src/config/loader/settings.ts
-init_globals();
-var SETTING_NAME = IDENTIFIER;
-var SETTING_NAME_JSON = { pattern: SETTING_NAME.source };
-var SETTING_VALUE_JSON = {
-  anyOf: [{ type: "boolean" }, { type: "string" }, { type: "integer" }]
-};
-var SETTING_DECL_JSON = {
-  type: "object",
-  additionalProperties: false,
-  required: ["label", "domain", "default"],
-  properties: {
-    label: { type: "string", pattern: "^[^\\n\\r]+$" },
-    domain: {
-      anyOf: [
-        { const: "bool" },
-        {
-          type: "array",
-          items: clickValue.json,
-          minItems: 1,
-          uniqueItems: true
-        },
-        {
-          type: "object",
-          additionalProperties: false,
-          required: ["min", "max"],
-          properties: {
-            min: { type: "integer" },
-            max: { type: "integer" },
-            step: { type: "integer", minimum: 1 },
-            atLeast: { type: "string", ...SETTING_NAME_JSON }
-          }
-        }
-      ]
-    },
-    default: SETTING_VALUE_JSON
-  }
-};
-var DECL_KEYS = ["label", "domain", "default"];
-var RANGE_KEYS = ["min", "max", "step", "atLeast"];
-function parseDomain(ctx, path37, raw) {
-  if (raw === "bool") return "bool";
-  if (Array.isArray(raw)) {
-    const words3 = raw.filter((m) => typeof m === "string");
-    if (raw.length === 0 || words3.length !== raw.length) {
-      return issue(
-        ctx,
-        path37,
-        `a list domain must be a non-empty list of words, got ${JSON.stringify(raw)}`
-      );
-    }
-    if (new Set(words3).size !== words3.length) {
-      return issue(
-        ctx,
-        path37,
-        `a list domain names each word once, got ${JSON.stringify(raw)}`
-      );
-    }
-    const unwritable = words3.filter((w) => clickValue.parse(w) === null);
-    if (unwritable.length > 0) {
-      return issue(
-        ctx,
-        path37,
-        `a list domain's words ${clickValue.rule} \u2014 configure mode writes each on the set-state wire \u2014 got ${JSON.stringify(unwritable)}`
-      );
-    }
-    return words3;
-  }
-  if (isPlainObject(raw)) {
-    const { min: min2, max: max2, step: step4 = 1, atLeast } = raw;
-    const extra = Object.keys(raw).filter((k) => !RANGE_KEYS.includes(k));
-    if (extra.length === 0 && Number.isInteger(min2) && Number.isInteger(max2) && min2 <= max2 && Number.isInteger(step4) && step4 >= 1 && (atLeast === void 0 || typeof atLeast === "string")) {
-      return {
-        min: min2,
-        max: max2,
-        step: step4,
-        ...atLeast !== void 0 && { atLeast }
-      };
-    }
-    return issue(
-      ctx,
-      path37,
-      `a range domain is { min, max, step?, atLeast? } with integers min \u2264 max, a whole step \u2265 1, and atLeast naming another range setting, got ${JSON.stringify(raw)}`
-    );
-  }
-  return issue(
-    ctx,
-    path37,
-    `domain must be "bool", a list of words, or { min, max }, got ${describeValue2(raw)}`
-  );
-}
-function parseSettingDecl(ctx, path37, raw) {
-  if (!isPlainObject(raw)) {
-    return issue(
-      ctx,
-      path37,
-      `${path37} must be { label, domain, default }, got ${describeType(raw)}`
-    );
-  }
-  for (const key of Object.keys(raw)) {
-    if (!DECL_KEYS.includes(key)) {
-      issue(
-        ctx,
-        `${path37}.${key}`,
-        `Unknown setting key "${key}". Expected one of: ${DECL_KEYS.join(", ")}`
-      );
-    }
-  }
-  const { label: label3 } = raw;
-  const labelOk = typeof label3 === "string" && label3.length > 0 && !/[\n\r]/.test(label3);
-  if (!labelOk) {
-    issue(
-      ctx,
-      `${path37}.label`,
-      `a setting needs a one-line, non-empty "label" \u2014 the name its control shows, spliced into a synthesized template string \u2014 got ${describeValue2(label3)}`
-    );
-  }
-  const domain2 = parseDomain(ctx, `${path37}.domain`, raw.domain);
-  if (!labelOk || domain2 === void 0) return void 0;
-  const decl = { label: label3, domain: domain2, default: raw.default };
-  if (!isSettingValue(raw.default) || !inSettingDomain(decl, raw.default)) {
-    return issue(
-      ctx,
-      `${path37}.default`,
-      `default must be ${describeSettingDomain(decl)}, got ${describeValue2(raw.default)}`
-    );
-  }
-  return decl;
-}
-function isSettingValue(v) {
-  return typeof v === "boolean" || typeof v === "string" || typeof v === "number";
-}
-var IMPLIED_HINTS = {
-  theme: `its default for this segment is segments.<name>.palette, and a placement sets its own with settings: { ${THEME_SETTING}: "<theme>" }`,
-  effect: `set it on the placement with settings: { ${EFFECT_SETTING}: "wheel+shimmer" }. It accepts ${EFFECT_DOMAIN.placement.description}`,
-  leftEndcap: "set settings.leftEndcap on the placement",
-  rightEndcap: "set settings.rightEndcap on the placement",
-  variation: `set it on the placement with settings: { ${VARIATION_SETTING}: "duo" }, or "${FOLLOW_BAR}" to follow the bar's`,
-  shade: `set it on the placement with settings: { ${SHADE_SETTING}: "light" }, or "${FOLLOW_BAR}" to follow the bar's`
-};
-function isImplied(name) {
-  return IMPLIED_SETTINGS.includes(name);
-}
-function settingsDeclSpec() {
-  return {
-    required: false,
-    json: {
-      type: "object",
-      propertyNames: {
-        ...SETTING_NAME_JSON,
-        not: { enum: [...IMPLIED_SETTINGS] }
-      },
-      additionalProperties: SETTING_DECL_JSON
-    },
-    parse: (ctx, path37, field2, raw) => {
-      const v = raw[field2];
-      if (v === void 0) return void 0;
-      const at = `${path37}.${field2}`;
-      if (!isPlainObject(v)) {
-        return issue(
-          ctx,
-          at,
-          `${at} must be an object of name \u2192 { label, domain, default }, got ${describeType(v)}`
-        );
-      }
-      const out = /* @__PURE__ */ Object.create(null);
-      for (const [name, decl] of Object.entries(v)) {
-        if (!SETTING_NAME.test(name)) {
-          issue(
-            ctx,
-            `${at}.${name}`,
-            `setting name "${name}" is read as .settings.${name} in a template, so it must be an identifier (letters, digits, _; not starting with a digit)`
-          );
-          continue;
-        }
-        if (isImplied(name)) {
-          issue(
-            ctx,
-            `${at}.${name}`,
-            `setting "${name}" is one every placement already has \u2014 ${IMPLIED_HINTS[name]}`
-          );
-          continue;
-        }
-        const parsed2 = parseSettingDecl(ctx, `${at}.${name}`, decl);
-        if (parsed2 !== void 0) out[name] = parsed2;
-      }
-      return out;
-    }
-  };
-}
-var RESERVED_ID_JSON = RESERVED_NAMESPACES.map(
-  (ns) => ns.replace(/\./g, "\\.")
-).join("|");
-function placementIdSpec() {
-  return {
-    required: false,
-    json: {
-      ...layoutComponent.json,
-      not: { pattern: `^(?:${RESERVED_ID_JSON})` }
-    },
-    parse: (ctx, path37, field2, raw) => {
-      const v = raw[field2];
-      if (v === void 0) return void 0;
-      if (typeof v === "string" && layoutComponent.parse(v) !== null && !isReservedName(v))
-        return v;
-      return issue(
-        ctx,
-        `${path37}.${field2}`,
-        `a placement "id" ${layoutComponent.rule}, outside the reserved ${RESERVED_NAMESPACES.map((ns) => `"${ns}"`).join(", ")} namespaces, got ${describeValue2(v)}`
-      );
-    }
-  };
-}
-function placementSettingsSpec() {
-  return {
-    required: false,
-    json: {
-      type: "object",
-      propertyNames: SETTING_NAME_JSON,
-      properties: {
-        [EFFECT_SETTING]: {
-          type: "string",
-          description: `Use ${EFFECT_DOMAIN.placement.description}.`,
-          examples: [FOLLOW_BAR, "wheel+shimmer"],
-          anyOf: EFFECT_DOMAIN.placement.schema
-        }
-      },
-      additionalProperties: SETTING_VALUE_JSON
-    },
-    parse: (ctx, path37, field2, raw) => {
-      const v = raw[field2];
-      if (v === void 0) return void 0;
-      const at = `${path37}.${field2}`;
-      if (!isPlainObject(v)) {
-        return issue(
-          ctx,
-          at,
-          `a placement's "settings" must be an object of setting name \u2192 value, got ${describeType(v)}`
-        );
-      }
-      const out = /* @__PURE__ */ Object.create(null);
-      for (const [name, value] of Object.entries(v)) {
-        if (name === EFFECT_SETTING) {
-          const selection2 = typeof value === "string" ? placementEffect(value) : null;
-          if (selection2 !== null) out[name] = selection2;
-          else
-            issue(
-              ctx,
-              `${at}.${name}`,
-              `a placement's effect must be ${EFFECT_DOMAIN.placement.description}, got ${describeValue2(value)}`
-            );
-        } else if (isSettingValue(value)) out[name] = value;
-        else
-          issue(
-            ctx,
-            `${at}.${name}`,
-            `setting "${name}" must be a boolean, a word, or a number, got ${describeType(value)}`
-          );
-      }
-      return out;
-    }
-  };
-}
-
-// src/config/loader/segments.ts
-function inheritableSegmentNames(base) {
-  return new Set(
-    Object.keys(base.segments).filter((name) => !isReservedName(name))
-  );
-}
-function validateSegments(ctx, raw, inherited) {
-  if (raw === void 0) return {};
-  if (!isPlainObject(raw)) {
-    ctx.issues.push({
-      path: "segments",
-      message: `segments must be an object, got ${describeType(raw)}`,
-      line: findKeyLine(ctx.source, ["segments"])
-    });
-    return {};
-  }
-  const out = {};
-  for (const [name, authored] of Object.entries(raw)) {
-    if (layoutComponent.parse(name) === null) {
-      ctx.issues.push({
-        path: `segments.${name}`,
-        message: `segment name ${JSON.stringify(name)} ${layoutComponent.rule} in a layout operation`,
-        line: findKeyLine(ctx.source, ["segments", name])
-      });
-      continue;
-    }
-    const decl = authored;
-    const parsed2 = record(
-      ctx,
-      inherited.has(name) ? SEGMENT_DELTA_SCHEMA : SEGMENT_SCHEMA,
-      `segments.${name}`,
-      decl
-    );
-    if (parsed2 !== null) out[name] = parsed2;
-  }
-  return out;
-}
-function joinTemplateBody(ctx, path37, field2, raw) {
-  const v = raw[field2];
-  if (typeof v === "string") return v;
-  if (Array.isArray(v)) {
-    let ok3 = true;
-    const parts = [];
-    for (const [i, el] of v.entries()) {
-      if (typeof el === "string") {
-        parts.push(el);
-        continue;
-      }
-      ok3 = false;
-      ctx.issues.push({
-        path: `${path37}.${field2}[${i}]`,
-        message: `${path37}.${field2}[${i}] must be a string, got ${describeType(el)}`,
-        line: findKeyLine(ctx.source, [...path37.split("."), field2])
-      });
-    }
-    return ok3 ? parts.join("") : void 0;
-  }
-  ctx.issues.push({
-    path: `${path37}.${field2}`,
-    message: `${path37}.${field2} must be a string or an array of strings, got ${describeType(v)}`,
-    line: findKeyLine(ctx.source, [...path37.split("."), field2])
-  });
-  return void 0;
-}
-var TEMPLATE_BODY_JSON = {
-  anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }]
-};
-function ownTemplateSpec() {
-  return {
-    required: true,
-    json: TEMPLATE_BODY_JSON,
-    parse: (ctx, path37, field2, raw) => raw[field2] === void 0 ? reject(
-      ctx,
-      `${path37}.${field2}`,
-      `${path37} declares no template \u2014 only a segment the bundled default declares may omit it (inheriting the bundled template); a segment of your own needs its own`
-    ) ?? void 0 : joinTemplateBody(ctx, path37, field2, raw)
-  };
-}
-function optionalTemplateBodySpec() {
-  return {
-    required: false,
-    json: TEMPLATE_BODY_JSON,
-    parse: (ctx, path37, field2, raw) => raw[field2] === void 0 ? void 0 : joinTemplateBody(ctx, path37, field2, raw)
-  };
-}
-function partialsSpec() {
-  return {
-    required: false,
-    json: {
-      type: "object",
-      additionalProperties: TEMPLATE_BODY_JSON
-    },
-    parse: (ctx, path37, field2, raw) => {
-      const v = raw[field2];
-      if (v === void 0) return void 0;
-      if (!isPlainObject(v)) {
-        ctx.issues.push({
-          path: `${path37}.${field2}`,
-          message: `${path37}.${field2} must be an object, got ${describeType(v)}`,
-          line: findKeyLine(ctx.source, [...path37.split("."), field2])
-        });
-        return void 0;
-      }
-      const out = /* @__PURE__ */ Object.create(null);
-      for (const name of Object.keys(v)) {
-        const body = joinTemplateBody(ctx, `${path37}.${field2}`, name, v);
-        if (body !== void 0) out[name] = body;
-      }
-      return out;
-    }
-  };
-}
-function widthSpec() {
-  return {
-    required: false,
-    json: {
-      anyOf: [
-        { const: "auto" },
-        { const: "fill" },
-        { type: "integer", minimum: 1 }
-      ]
-    },
-    parse: (ctx, path37, field2, raw) => {
-      const v = raw[field2];
-      if (v === void 0) return void 0;
-      if (v === "auto") return "auto";
-      if (v === "fill") return "fill";
-      if (typeof v === "number" && Number.isInteger(v) && v > 0) return v;
-      ctx.issues.push({
-        path: `${path37}.${field2}`,
-        message: `width must be "auto", "fill", or a positive integer, got ${describeValue2(v)}`,
-        line: findKeyLine(ctx.source, [...path37.split("."), field2])
-      });
-      return void 0;
-    }
-  };
-}
-function varsSpec() {
-  return {
-    required: false,
-    // [LAW:one-source-of-truth] The nested `vars` schema is the SAME name →
-    // VariableDecl map the top-level `variables` block emits — one source.
-    json: variablesMapJson(),
-    parse: (ctx, path37, field2, raw) => {
-      const v = raw[field2];
-      if (v === void 0) return void 0;
-      return validateVariables(ctx, `${path37}.${field2}`, v);
-    }
-  };
-}
-var SEGMENT_FIELDS = {
-  template: ownTemplateSpec(),
-  // [LAW:one-source-of-truth] One row is the whole change: this table is what
-  // the validator interprets AND what `segmentDefinitions()` emits into the
-  // published JSON schema, and SEGMENT_DELTA_SCHEMA reuses it, so a file may
-  // set `description` on its own segment or on a delta over a bundled name
-  // with no further edit anywhere (brandon-config-schema-qqg).
-  description: optionalStringSpec(),
-  group: optionalEnumSpec(SEGMENT_GROUPS),
-  width: widthSpec(),
-  justify: optionalEnumSpec(JUSTIFY_MODES),
-  truncate: optionalEnumSpec(TRUNCATE_MODES),
-  bg: optionalStringSpec(),
-  fg: optionalStringSpec(),
-  when: optionalStringSpec(),
-  palette: paletteSpec(),
-  vars: varsSpec(),
-  settings: settingsDeclSpec(),
-  partials: partialsSpec()
-};
-var SEGMENT_SCHEMA = {
-  noun: "segment key",
-  fields: SEGMENT_FIELDS
-};
-var SEGMENT_DELTA_SCHEMA = {
-  noun: "segment key",
-  fields: { ...SEGMENT_FIELDS, template: optionalTemplateBodySpec() }
-};
-var SEGMENT_DEF_NAME = "Segment";
-var SEGMENT_DELTA_DEF_NAME = "SegmentDelta";
-var SEGMENT_REF = `#/definitions/${SEGMENT_DEF_NAME}`;
-var SEGMENT_DELTA_REF = `#/definitions/${SEGMENT_DELTA_DEF_NAME}`;
-
-// src/config/loader/persist-target.ts
-var SEGMENT_PALETTE_KEY = /^segments\.([^.]+)\.palette$/;
-var PRESET_ROOT_KEY = /^presets\.(.+)\.root$/;
-var PRESET_GLOBALS_KEY = /^presets\.(.+)\.globals\.([^.]+)$/;
-var THEME_DEFAULT_KEY = /^themeDefaults\.(.+)\.([^.]+)$/;
-function presetRootKey(name) {
-  return `presets.${name}.root`;
-}
-function themeDefaultKey(theme24, field2) {
-  return `themeDefaults.${theme24}.${field2}`;
-}
-var isThemeDefaultField = (key) => THEME_DEFAULT_FIELDS.includes(key);
-function presetGlobalsKey(name, field2) {
-  return `presets.${name}.globals.${field2}`;
-}
-function parsePersistTarget(key) {
-  if (isGlobalsField(key)) return { scope: "globals", field: key };
-  const segmentMatch = SEGMENT_PALETTE_KEY.exec(key);
-  if (segmentMatch)
-    return { scope: "segment-palette", segment: segmentMatch[1] };
-  const globalsMatch = PRESET_GLOBALS_KEY.exec(key);
-  if (globalsMatch && isPresetGlobalsField(globalsMatch[2])) {
-    return {
-      scope: "preset-globals",
-      preset: globalsMatch[1],
-      field: globalsMatch[2]
-    };
-  }
-  const themeMatch = THEME_DEFAULT_KEY.exec(key);
-  if (themeMatch && isThemeDefaultField(themeMatch[2])) {
-    return {
-      scope: "theme-default",
-      theme: themeMatch[1],
-      field: themeMatch[2]
-    };
-  }
-  const presetMatch = PRESET_ROOT_KEY.exec(key);
-  return presetMatch ? { scope: "preset-root", preset: presetMatch[1] } : null;
-}
-function persistPath(target) {
-  switch (target.scope) {
-    case "globals":
-      return ["globals", target.field];
-    case "preset-globals":
-      return ["presets", target.preset, "globals", target.field];
-    case "segment-palette":
-      return ["segments", target.segment, "palette"];
-    case "theme-default":
-      return ["themeDefaults", target.theme, target.field];
-  }
-}
-var PLACE_SCHEMAS = {
-  globals: GLOBALS_SCHEMA,
-  "preset-globals": PRESET_GLOBALS_SCHEMA,
-  "theme-default": THEME_DEFAULT_SCHEMA,
-  "segment-palette": SEGMENT_DELTA_SCHEMA
-};
-function persistedValueOf(target, raw) {
-  return target.scope === "segment-palette" ? { value: raw } : liftToFile(target.field, raw);
-}
-function actionValueSpelling(write, key) {
-  const session = write === "set" ? SESSION_KEY_TO_SETTING.get(key) : void 0;
-  const target = write === "persist" ? parsePersistTarget(key) : void 0;
-  const field2 = session !== void 0 ? SETTINGS[session].configKey : target && "field" in target ? target.field : void 0;
-  const domain2 = field2 === void 0 ? void 0 : globalsControlDomain(field2);
-  return typeof domain2 === "object" && "multiple" in domain2 ? (raw) => domain2.multiple.parse(raw) ?? raw : void 0;
-}
-function holdsInteger(target) {
-  return target.scope !== "segment-palette" && wireKindOf(target.field) === "number";
-}
-function persistedValueIssue(ctx, target, raw) {
-  const lifted = persistedValueOf(target, raw);
-  if ("reason" in lifted) return lifted.reason;
-  const steps2 = persistPath(target);
-  const scratch = {
-    ...ctx,
-    source: "",
-    issues: [],
-    groups: [],
-    unplaced: [],
-    inherited: []
-  };
-  record(scratch, PLACE_SCHEMAS[target.scope], steps2.slice(0, -1).join("."), {
-    [steps2[steps2.length - 1]]: lifted.value
-  });
-  return scratch.issues[0]?.message ?? null;
-}
-
 // src/config/loader/edit-mode.ts
 init_globals();
+
+// src/config/placement-identity.ts
+init_globals();
+function placementKeyScope(identity4) {
+  return `p${escapedIdent(identity4.preset)}.d${escapedIdent(identity4.id)}.s${escapedIdent(identity4.segment)}`;
+}
+function placementOfKeyScope(scope) {
+  const [preset, id2, segment, ...more] = scope.split(".");
+  if (preset === void 0 || id2 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id2.startsWith("d") || !segment.startsWith("s"))
+    return void 0;
+  const parts = [preset, id2, segment].map(
+    (part) => unescapedIdent(part.slice(1))
+  );
+  return parts.includes(void 0) ? void 0 : {
+    preset: parts[0],
+    id: parts[1],
+    segment: parts[2]
+  };
+}
+function placementDraftKey(placement, setting) {
+  return PLACEMENT_DRAFT_NS + placementKeyScope(placement) + "." + setting;
+}
+function isPlacementSetting(key) {
+  if (!key.startsWith(PLACEMENT_DRAFT_NS)) return false;
+  const end = key.lastIndexOf(".");
+  return IDENTIFIER.test(key.slice(end + 1)) && placementOfKeyScope(key.slice(PLACEMENT_DRAFT_NS.length, end)) !== void 0;
+}
 
 // src/config/loader/syntax-engine.ts
 init_globals();
@@ -67740,6 +66140,9 @@ function effectiveInput(field2, effectiveVar) {
   const floor3 = row.kind === "session" || row.kind === "config" ? row.floor : "";
   return kind === "string" ? { kind: "input", path: effectiveVar, default: "" } : { kind: "input", path: effectiveVar, type: kind, default: floor3 };
 }
+var SHOWN_INPUTS = new Map(
+  SETTING_PROJECTIONS.map((row) => [shownVarOf(row.sessionKey), row])
+);
 var EFFECTIVE_INPUTS = Object.fromEntries(
   [...CONFIG_KEY_TO_EFFECTIVE_VAR].map(([field2, effectiveVar]) => [
     effectiveVar,
@@ -67782,6 +66185,12 @@ var PAYLOAD_INPUTS = {
   // the label and the bar trace to one resolution. The daemon always provides
   // each; the default is the unreachable-absence floor.
   ...EFFECTIVE_INPUTS,
+  ...Object.fromEntries(
+    [...SHOWN_INPUTS].map(([path37, row]) => [
+      path37,
+      effectiveInput(row.configKey, path37)
+    ])
+  ),
   // [LAW:one-source-of-truth] brandon-layout-edit-2gc.5 — does the config
   // file author the active preset's root, resolved alongside preset.effective
   // (RenderPayload.preset.customized). edit-chrome.ts's synthesized "↺ …
@@ -67957,7 +66366,8 @@ var SLOT_PATHS = Object.fromEntries(
   ])
 );
 function slotAt(path37) {
-  return EXPRESSION_SLOTS.find((slot) => SLOT_PATHS[slot] === path37);
+  const effective = SHOWN_INPUTS.get(path37)?.effectiveVar ?? path37;
+  return EXPRESSION_SLOTS.find((slot) => SLOT_PATHS[slot] === effective);
 }
 
 // src/config/loader/reserved-namespace.ts
@@ -68121,6 +66531,1705 @@ function editModeArtifacts() {
       }
     }
   };
+}
+
+// src/themes/palette-resolvers.ts
+init_globals();
+var baseCache = /* @__PURE__ */ new Map();
+function paletteForThemeName(name) {
+  const hit = baseCache.get(name);
+  if (hit !== void 0) return hit;
+  const palette = getThemePalette(name);
+  if (palette === null) {
+    throw new Error(
+      `Palette "${name}" did not resolve in the theme registry \u2014 allowed names and the registry are inconsistent`
+    );
+  }
+  baseCache.set(name, palette);
+  return palette;
+}
+function placementPalette(theme24, bar) {
+  return theme24 === FOLLOW_BAR ? bar : paletteForThemeName(theme24);
+}
+function placementWear(variation, shade) {
+  return {
+    ...variation !== FOLLOW_BAR && { variation: VARIATIONS[variation] },
+    ...shade !== FOLLOW_BAR && { shade: SHADES[shade] }
+  };
+}
+function transposedPalette(base, key) {
+  return TRANSPOSED(
+    base,
+    `${key.hueShift} ${key.chromaScale} ${key.lightnessScale} ${key.lightnessShift}`,
+    () => adjustPalette(base, key)
+  );
+}
+var TRANSPOSED = memoPerPalette();
+function namedTheme(name) {
+  const installed = installedTheme(name);
+  return installed === null ? null : { kind: "decided", name, value: paletteForThemeName(installed) };
+}
+function slotDomainsOf(styles) {
+  return {
+    palette: themeSlotDomain(),
+    style: styleSlotDomain(styles),
+    effect: EFFECT_SLOT_DOMAIN
+  };
+}
+function themeSlotDomain() {
+  return {
+    named: namedTheme,
+    floor: {
+      kind: "decided",
+      name: THEME_FLOOR,
+      value: paletteForThemeName(THEME_FLOOR)
+    },
+    miss: (name) => `"${name}" names no installed theme`
+  };
+}
+
+// src/config/theme-defaults.ts
+init_globals();
+var NO_THEME_DEFAULT = Object.freeze({});
+function themeDefaultsOf(theme24, themeDefaults) {
+  return theme24.kind === "decided" ? themeDefaults[theme24.name] ?? NO_THEME_DEFAULT : NO_THEME_DEFAULT;
+}
+function underThemeDefault(globals, fragment) {
+  return {
+    ...globals,
+    ...Object.fromEntries(
+      THEME_DEFAULT_FIELDS.map((f) => [f, globals[f] ?? fragment[f]])
+    )
+  };
+}
+
+// src/config/effective-globals.ts
+function declaredLane(effective) {
+  const { lane } = RENDERERS[effective.renderer];
+  return lane === "window" ? { lane, engine: "webkit", windowPlacement: "inset" } : effective[`${effective.renderer}Engine`] === "webkit" ? { lane, engine: "webkit" } : { lane };
+}
+function editGlobalsOf(config, sessionPick) {
+  return sessionPick(EDIT_MODE_KEY) === EDIT_MODE_ARRANGE ? config.editGlobals : {};
+}
+function resolveValued(field2, staged, sessionPick, globals) {
+  const row = valuedRow(field2);
+  return effectiveGlobal(
+    staged[field2],
+    row.kind === "session" ? sessionPick(settingNameOf(field2)) : null,
+    globals[field2],
+    row.floor,
+    row.parse
+  );
+}
+function presetOf(config, sessionPick) {
+  return effectivePresetName(
+    // [LAW:one-source-of-truth] Read under the key a preset pick is written
+    // under.
+    sessionPick(settingNameOf("preset")),
+    config.globals.preset,
+    config.presets
+  );
+}
+function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
+  const preset = presetOf(config, sessionPick);
+  const declared = presetGlobals(config, preset.value);
+  const staged = editGlobalsOf(config, sessionPick);
+  const domains = slotDomainsOf(config.styles);
+  const theme24 = resolveSelection(
+    staged.palette,
+    sessionPick(settingNameOf("palette")),
+    declared.palette,
+    domains.palette
+  );
+  const globals = underThemeDefault(
+    declared,
+    themeDefaultsOf(theme24.value, config.themeDefaults)
+  );
+  const valued = VALUED_FIELDS.map(
+    (field2) => [field2, resolveValued(field2, staged, sessionPick, globals)]
+  );
+  const style2 = resolveSelection(
+    staged.style,
+    sessionPick(settingNameOf("style")),
+    globals.style,
+    domains.style
+  );
+  const effect = resolveSelection(
+    staged.effect,
+    sessionPick(settingNameOf("effect")),
+    globals.effect,
+    domains.effect
+  );
+  return {
+    ...Object.fromEntries(
+      valued.map(([field2, folded2]) => [field2, folded2.value])
+    ),
+    preset: preset.value,
+    presetCustomized: presetCustomized(preset.value),
+    theme: theme24.value,
+    style: style2.value,
+    effect: effect.value,
+    decidedBy: {
+      ...Object.fromEntries(
+        valued.flatMap(
+          ([field2, folded2]) => valuedRow(field2).kind === "session" ? [[settingNameOf(field2), folded2.decidedBy]] : []
+        )
+      ),
+      [settingNameOf("preset")]: preset.decidedBy,
+      [settingNameOf("palette")]: theme24.decidedBy,
+      [settingNameOf("style")]: style2.decidedBy,
+      [settingNameOf("effect")]: effect.decidedBy
+    },
+    // [LAW:one-source-of-truth] The separator has no SessionState half, so its chain is `staged ??
+    // config` — the same `??`, minus the rungs it does not have.
+    separator: staged.default_separator ?? globals.default_separator
+  };
+}
+
+// src/config/setting-table.ts
+init_globals();
+
+// src/config/setting-control.ts
+init_globals();
+
+// src/config/menu-keys.ts
+init_globals();
+var PAGE_HOLDING_CURRENT = "-1";
+var FIRST_PAGE = "0";
+function menuMember(applyName) {
+  return applyName;
+}
+function menuScope(host) {
+  return isEditNamespaced(host) ? EDIT_NS : "";
+}
+function menuStateKey(host, applyName, sharedKey) {
+  return sharedKey !== void 0 ? sharedMenuStateKey(sharedKey) : `${menuScope(host.id)}${MENU_NS}${placementKeyScope(host)}.${escapedIdent(applyName)}`;
+}
+function sharedMenuStateKey(sharedKey) {
+  return `${menuScope(sharedKey)}${MENU_NS}_${escapedIdent(sharedKey)}`;
+}
+function menuOfKey(key) {
+  const scoped = key.slice(menuScope(key).length);
+  const page2 = scoped.startsWith(MENU_PAGE_NS);
+  const ns = page2 ? `${MENU_PAGE_NS}${MENU_NS}` : MENU_NS;
+  if (!scoped.startsWith(ns)) return void 0;
+  const rest3 = scoped.slice(ns.length);
+  if (rest3.startsWith("_")) {
+    const shared = unescapedIdent(rest3.slice(1));
+    return shared === void 0 ? void 0 : { menu: shared, page: page2 };
+  }
+  const parts = rest3.split(".");
+  const host = placementOfKeyScope(parts.slice(0, 3).join("."));
+  const apply5 = unescapedIdent(parts[3] ?? "");
+  return host === void 0 || apply5 === void 0 || parts.length !== 4 ? void 0 : { menu: `${apply5} on ${host.id}`, page: page2 };
+}
+function menuActionName(stateKey, member) {
+  return `${stateKey}.${escapedIdent(member)}`;
+}
+function menuOfAction(action2) {
+  const dot = action2.lastIndexOf(".");
+  if (dot === -1) return void 0;
+  const menu = menuOfKey(action2.slice(0, dot));
+  const member = unescapedIdent(action2.slice(dot + 1));
+  return menu === void 0 || member === void 0 ? void 0 : { menu: menu.menu, member };
+}
+function menuPageKey(stateKey) {
+  const scope = menuScope(stateKey);
+  return `${scope}${MENU_PAGE_NS}${stateKey.slice(scope.length)}`;
+}
+var MENU_OPTION_NAMES = [
+  "closeOnPick",
+  "paged",
+  "key",
+  "distribution"
+];
+var isMenuOptionName = (name) => MENU_OPTION_NAMES.includes(name);
+var MENU_OPTIONS_VOCABULARY = `"closeOnPick" (bool, default false), "paged" (bool, default true), "key" (string, accordion grouping), "distribution" (one of ${DISTRIBUTION_NAMES.map((n) => `"${n}"`).join(", ")}; default "${DEFAULT_DISTRIBUTION}")`;
+function parseMenuOptions(entries2) {
+  for (const name of Object.keys(entries2)) {
+    if (!isMenuOptionName(name)) {
+      throw new Error(
+        `unknown {{ menu }} option "${name}" \u2014 the options dict takes ${MENU_OPTIONS_VOCABULARY}`
+      );
+    }
+  }
+  const bool2 = (name, def) => {
+    const v = entries2[name];
+    if (v === void 0) return def;
+    if (typeof v !== "boolean") {
+      throw new Error(
+        `{{ menu }} option "${name}" must be a boolean, got ${JSON.stringify(v)} (e.g. (dict "${name}" ${String(!def)}))`
+      );
+    }
+    return v;
+  };
+  const key = entries2["key"];
+  if (key !== void 0 && typeof key !== "string") {
+    throw new Error(
+      `{{ menu }} option "key" must be a string naming the accordion group, got ${JSON.stringify(key)}`
+    );
+  }
+  if (key === "") {
+    throw new Error(
+      `{{ menu }} has an empty accordion key \u2014 a shared key must be a non-empty name (or omit "key" for an independent menu)`
+    );
+  }
+  const distribution = entries2["distribution"];
+  if (distribution !== void 0 && !isDistributionName(distribution)) {
+    throw new Error(
+      `{{ menu }} option "distribution" must be one of: ${DISTRIBUTION_NAMES.join(", ")}; got ${JSON.stringify(distribution)}`
+    );
+  }
+  return {
+    closeOnPick: bool2("closeOnPick", false),
+    paged: bool2("paged", true),
+    key,
+    distribution: placedBy(distribution)
+  };
+}
+
+// src/config/option-domain.ts
+init_globals();
+var _GLOBAL_OPTION_DOMAINS = /* @__PURE__ */ new Map();
+function registerBuiltinDomain(name, resolve2, facets = {}) {
+  _GLOBAL_OPTION_DOMAINS.set(name, { permanent: true, resolve: resolve2, ...facets });
+}
+registerBuiltinDomain("themes", () => listResolvablePaletteNames(), {
+  paletteOf: (option) => paletteForThemeName(option)
+});
+var PLACEMENT_THEMES = "placementThemes";
+registerBuiltinDomain(PLACEMENT_THEMES, placementThemeNames, {
+  paletteOf: (option, render4) => placementPalette(option, render4.palette)
+});
+for (const { name, members, library, labelOf } of NAMED_DOMAINS) {
+  registerBuiltinDomain(name, () => members, { library, labelOf });
+}
+function perConfigDomainsFor(config) {
+  return /* @__PURE__ */ new Map([
+    [
+      "styles",
+      {
+        members: Object.keys(config.styles),
+        // [LAW:one-source-of-truth] A style IS a ColorAdjustment, and the one
+        // construction of an adapted palette is transposedPalette — the same
+        // call drawDsl makes for the style actually in force. One
+        // transposition of the BASE, never a second over an already-styled
+        // palette (see OptionPalette).
+        // [LAW:no-defensive-null-guards] The members above ARE this map's keys,
+        // so a member always names a declared style.
+        paletteOf: (option, render4) => transposedPalette(render4.basePalette, config.styles[option])
+      }
+    ],
+    // [LAW:one-source-of-truth] Not `Object.keys` — the floor is selectable
+    // whether or not a config declares it, and presetNames is where that is
+    // stated (once, for the gate and the render alike).
+    ["presets", { members: presetNames(config.presets) }],
+    // The regions a click can make hovered are the actions the config
+    // declares, which the hover write's gate admits as its values.
+    ["regions", { members: Object.keys(config.actions) }]
+  ]);
+}
+function knownOptionDomainNames(perConfigDomains) {
+  return [
+    .../* @__PURE__ */ new Set([..._GLOBAL_OPTION_DOMAINS.keys(), ...perConfigDomains.keys()])
+  ];
+}
+function resolveOptionDomain(from, perConfigDomains) {
+  if (typeof from !== "string") return { members: from };
+  const local = perConfigDomains.get(from);
+  if (local) return local;
+  const entry = _GLOBAL_OPTION_DOMAINS.get(from);
+  if (entry) {
+    return {
+      members: entry.resolve(),
+      paletteOf: entry.paletteOf,
+      library: entry.library,
+      labelOf: entry.labelOf
+    };
+  }
+  throw new Error(unknownOptionDomain(from, perConfigDomains));
+}
+function unknownOptionDomain(from, perConfigDomains) {
+  return `unknown option domain "${from}" (have: ${knownOptionDomainNames(perConfigDomains).join(", ")})`;
+}
+
+// src/config/setting-control.ts
+var controlApply = (name) => `${SETTINGS_NS}apply.${name}`;
+var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
+function controlOptions(domain2, perConfigDomains) {
+  if (domain2 === "bool") return BOOLEAN_MEMBERS;
+  if ("multiple" in domain2 || "min" in domain2) return void 0;
+  return resolveOptionDomain(optionsOf(domain2), perConfigDomains).members;
+}
+function describeControlDomain(domain2, perConfigDomains, listing = oneOf) {
+  if (domain2 === "bool") return BOOLEAN_MEMBERS.join(" or ");
+  if ("multiple" in domain2) return domain2.multiple.description;
+  if (!("min" in domain2)) {
+    const { members } = resolveOptionDomain(
+      optionsOf(domain2),
+      perConfigDomains
+    );
+    return listing(members);
+  }
+  return `an integer from ${domain2.min} to ${domain2.max}`;
+}
+function controlDeclOf(decl) {
+  return { label: decl.label, domain: controlDomainOf(decl.domain) };
+}
+function controlDomainOf(domain2) {
+  if (domain2 === "theme") return { themes: PLACEMENT_THEMES };
+  if (domain2 === "bool") return domain2;
+  if (typeof domain2 === "string")
+    return { multiple: IMPLIED_MEMBER_DOMAINS[domain2] };
+  return "min" in domain2 ? domain2 : { from: domain2 };
+}
+function settingControl(decl, key, readVar2, name, listKey, projections) {
+  const label3 = escapeTemplateLiteral(decl.label);
+  const { domain: domain2 } = decl;
+  const writes2 = (action2) => decl.unavailable === void 0 ? action2 : { ...action2, unavailable: decl.unavailable };
+  if (domain2 === "bool") {
+    return {
+      kind: "inline",
+      template: `{{ action "${name}" "\u2611 ${label3}" "\u2610 ${label3}" }}`,
+      actions: { [name]: writes2({ set: key, cycle: [...BOOLEAN_MEMBERS] }) },
+      variables: {}
+    };
+  }
+  if ("multiple" in domain2) {
+    const { empty: empty3, inherit } = domain2.multiple;
+    const ref2 = {
+      variable: listKey,
+      key: listKey,
+      member: name
+    };
+    const open2 = menuActionName(listKey, name);
+    const actions = {
+      [open2]: disclosureCycleAction(listKey, name),
+      [name]: writes2({ set: key, toggleMember: true })
+    };
+    const box = (value, label4) => {
+      const pick2 = `${name}.${value}`;
+      actions[pick2] = writes2({ set: key, to: value });
+      return `{{ action "${pick2}" $checks.${label4} }}`;
+    };
+    const fixed2 = [
+      ...inherit ? [box(inherit.value, "follow")] : [],
+      box(empty3, "empty")
+    ];
+    const parentRead = inherit ? projections?.get(inherit.key) ?? inherit.key : readVar2;
+    return {
+      kind: "picker",
+      template: `{{ action "${open2}" "${label3}" }}`,
+      actions,
+      variables: { [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED) },
+      list: {
+        ref: ref2,
+        rows: [
+          `{{ $checks := memberChecks "${name}" .${readVar2} .${parentRead} }}` + fixed2.join(" ") + `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`
+        ]
+      }
+    };
+  }
+  if ("from" in domain2) {
+    return optionPicker(
+      writes2({ set: key, from: domain2.from }),
+      name,
+      listKey,
+      (n) => ({
+        template: `{{ carousel "${n.apply}" "${n.open}" "${label3}" }}`,
+        rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`]
+      })
+    );
+  }
+  if ("themes" in domain2) {
+    return optionPicker(
+      writes2({ set: key, from: domain2.themes }),
+      name,
+      listKey,
+      (n) => ({
+        template: `{{ action "${n.open}" "${label3}" .${readVar2} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
+        rows: [
+          `{{ swatches "${n.apply}" "${n.page}" }}`,
+          `{{ themePreview "${n.apply}" }}`
+        ]
+      })
+    );
+  }
+  const step4 = (by) => writes2({ set: key, min: domain2.min, max: domain2.max, by });
+  return {
+    kind: "inline",
+    template: `{{ action "${name}.down" "\u25C0" }} {{ "${label3}" }} {{ .${readVar2} }} {{ action "${name}.up" "\u25B6" }}`,
+    actions: {
+      [`${name}.down`]: step4(-domain2.step),
+      [`${name}.up`]: step4(domain2.step)
+    },
+    variables: {}
+  };
+}
+function optionPicker(apply5, name, listKey, face) {
+  const ref2 = { variable: listKey, key: listKey, member: name };
+  const toggle = menuActionName(listKey, name);
+  const open2 = `${name}.open`;
+  const page2 = menuPageKey(listKey);
+  const currentPage = `${page2}.current`;
+  const { template, rows } = face({ apply: name, open: open2, page: page2 });
+  return {
+    kind: "picker",
+    template,
+    actions: {
+      [name]: apply5,
+      [toggle]: disclosureCycleAction(listKey, name),
+      [page2]: { set: page2, int: true },
+      [currentPage]: { set: page2, to: PAGE_HOLDING_CURRENT },
+      [open2]: { do: [toggle, currentPage] }
+    },
+    variables: {
+      [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED),
+      [page2]: { kind: "state", key: page2, default: FIRST_PAGE }
+    },
+    list: { ref: ref2, rows }
+  };
+}
+
+// src/config/setting-table.ts
+function memberDomainOf(row) {
+  const domain2 = row?.domain;
+  return domain2 && domain2 !== "bool" && "multiple" in domain2 ? domain2.multiple : void 0;
+}
+function globalParse(config, field2) {
+  const row = GLOBAL_FIELDS[field2];
+  if (row.kind === "session") return row.parse;
+  switch (row.sessionKey) {
+    case "theme":
+      return installedTheme;
+    case "style":
+      return (raw) => namedStyle(raw, config.styles);
+    case "effect":
+      return namedEffect;
+    case "preset":
+      return presetMember(config.presets);
+  }
+}
+function placementRow(slot) {
+  return {
+    ...slot,
+    name: `"${slot.setting}" of placement "${slot.id}"`,
+    domain: controlDeclOf(slot.decl).domain,
+    parse: (raw) => parseSettingSpelling(slot.decl, raw) ?? null
+  };
+}
+function placementFold(row, raw) {
+  return foldSetting(void 0, heldBy(raw, row.parse), row.beneath);
+}
+var TABLES = /* @__PURE__ */ new WeakMap();
+function settingTable(config) {
+  const known = TABLES.get(config);
+  if (known !== void 0) return known;
+  const globals = Object.fromEntries(
+    CONTROLLED_FIELDS.map((field2) => {
+      const name = settingNameOf(field2);
+      const row = {
+        key: name,
+        name,
+        domain: settingControlDomain(field2),
+        parse: globalParse(config, field2)
+      };
+      return [name, row];
+    })
+  );
+  const placementsByKey = new Map(
+    presetNames(config.presets).flatMap(
+      (preset) => [...walkNodes(presetRoot(config, preset).node)].flatMap(
+        (node) => node.kind === "segment" ? Object.values(node.drafts ?? {}).map(
+          (slot) => [slot.key, placementRow(slot)]
+        ) : []
+      )
+    )
+  );
+  const table = {
+    rows: new Map([
+      ...Object.values(globals).map((row) => [row.key, row]),
+      ...placementsByKey
+    ]),
+    globals,
+    placements: [...placementsByKey.values()]
+  };
+  TABLES.set(config, table);
+  return table;
+}
+
+// src/config/edit-chrome.ts
+init_globals();
+var import_path_browserify4 = __toESM(require_path_browserify(), 1);
+
+// src/config/loader/persist-target.ts
+init_globals();
+
+// src/config/loader/globals.ts
+init_globals();
+var GLOBALS_FIELDS = Object.fromEntries(
+  Object.entries(GLOBAL_FIELDS).map(([field2, row]) => [field2, row.spec])
+);
+function fragmentRejection(description, message) {
+  return {
+    required: false,
+    // Always-fail: JSON Schema's `not: {}` matches nothing, so an editor flags
+    // the key at the same moment the validator does.
+    json: { not: {}, description: `not allowed here \u2014 ${description}` },
+    parse: (ctx, path37, field2, raw) => {
+      if (raw[field2] !== void 0) {
+        ctx.issues.push({
+          path: `${path37}.${field2}`,
+          message: message(`${path37}.${field2}`),
+          line: findKeyLine(ctx.source, [...path37.split("."), field2])
+        });
+      }
+      return void 0;
+    }
+  };
+}
+function nestedPresetSpec(subject) {
+  return fragmentRejection(
+    `${subject} cannot select a preset`,
+    (at) => `${at}: ${subject} cannot select a preset. Which preset is active is resolved once, as session pick over globals.preset over "default"; a fragment naming another would be a second authority over that. Set the default arrangement in the top-level globals.preset instead.`
+  );
+}
+function nestedMenuGlyphSpec(subject) {
+  return fragmentRejection(
+    `${subject} cannot change the settings menu glyph`,
+    (at) => `${at}: ${subject} cannot change the settings menu glyph \u2014 one menu is shared by every preset. Set it in the top-level globals.menuGlyph instead.`
+  );
+}
+function nameOnlySpec(spec, subject, why) {
+  return {
+    ...spec,
+    json: { ...spec.json, not: { pattern: "\\{\\{" } },
+    parse: (ctx, path37, field2, raw) => {
+      const v = raw[field2];
+      if (typeof v === "string" && isExpression(v)) {
+        ctx.issues.push({
+          path: `${path37}.${field2}`,
+          message: `${path37}.${field2}: a rule is not allowed here \u2014 ${subject} ${why}, so it names a value. Write the rule in globals.${field2} (or a preset's globals.${field2}) instead.`,
+          line: findKeyLine(ctx.source, [...path37.split("."), field2])
+        });
+        return void 0;
+      }
+      return spec.parse(ctx, path37, field2, raw);
+    }
+  };
+}
+var GLOBALS_SCHEMA = {
+  noun: "globals key",
+  fields: GLOBALS_FIELDS
+};
+var PRESET_FRAGMENT_REJECTIONS = {
+  preset: nestedPresetSpec("a preset"),
+  menuGlyph: nestedMenuGlyphSpec("a preset")
+};
+var PRESET_GLOBALS_SCHEMA = {
+  noun: "preset globals key",
+  fields: { ...GLOBALS_FIELDS, ...PRESET_FRAGMENT_REJECTIONS }
+};
+function isPresetGlobalsField(key) {
+  return isGlobalsField(key) && !(key in PRESET_FRAGMENT_REJECTIONS);
+}
+var EDIT_GLOBALS_WHY = "is decided later than any rule could be settled";
+var EDIT_GLOBALS_SCHEMA = {
+  noun: "editGlobals key",
+  fields: {
+    ...GLOBALS_FIELDS,
+    preset: nestedPresetSpec("the editGlobals fragment"),
+    menuGlyph: nestedMenuGlyphSpec("the editGlobals fragment"),
+    palette: nameOnlySpec(
+      GLOBALS_FIELDS.palette,
+      "the editGlobals fragment",
+      EDIT_GLOBALS_WHY
+    ),
+    style: nameOnlySpec(
+      GLOBALS_FIELDS.style,
+      "the editGlobals fragment",
+      EDIT_GLOBALS_WHY
+    ),
+    effect: nameOnlySpec(
+      GLOBALS_FIELDS.effect,
+      "the editGlobals fragment",
+      EDIT_GLOBALS_WHY
+    )
+  }
+};
+var THEME_DEFAULT_SCHEMA = {
+  noun: "theme default key",
+  fields: {
+    ...Object.fromEntries(
+      THEME_DEFAULT_FIELDS.map((f) => [f, GLOBALS_FIELDS[f]])
+    ),
+    style: nameOnlySpec(
+      GLOBALS_FIELDS.style,
+      "a theme's default",
+      "is the look that theme wears by name"
+    )
+  }
+};
+function validateThemeDefaults(ctx, raw) {
+  if (!isPlainObject(raw)) {
+    ctx.issues.push({
+      path: "themeDefaults",
+      message: `themeDefaults must be an object mapping theme names to { shade, variation, style }, got ${describeType(raw)}`,
+      line: findKeyLine(ctx.source, ["themeDefaults"])
+    });
+    return {};
+  }
+  const out = {};
+  for (const [theme24, value] of Object.entries(raw)) {
+    const path37 = `themeDefaults.${theme24}`;
+    if (!ctx.allowedPalettes.has(theme24)) {
+      ctx.issues.push({
+        path: path37,
+        message: `${path37}: "${theme24}" is not an installed theme. Expected ${oneOf([...ctx.allowedPalettes].sort())}`,
+        line: findKeyLine(ctx.source, ["themeDefaults", theme24])
+      });
+      continue;
+    }
+    const parsed2 = record(ctx, THEME_DEFAULT_SCHEMA, path37, value);
+    if (parsed2 !== null) out[theme24] = parsed2;
+  }
+  return out;
+}
+function validateGlobals(ctx, path37, raw) {
+  if (raw === void 0) return {};
+  return record(ctx, GLOBALS_SCHEMA, path37, raw) ?? {};
+}
+function validatePresetGlobals(ctx, path37, raw) {
+  return record(ctx, PRESET_GLOBALS_SCHEMA, path37, raw) ?? {};
+}
+function presetGlobalsJson() {
+  return recordJson(PRESET_GLOBALS_SCHEMA);
+}
+function validateEditGlobals(ctx, path37, raw) {
+  return record(ctx, EDIT_GLOBALS_SCHEMA, path37, raw) ?? {};
+}
+var GLOBALS_FIELD_NAMES = new Set(
+  Object.keys(GLOBALS_FIELDS)
+);
+function isGlobalsField(key) {
+  return GLOBALS_FIELD_NAMES.has(key);
+}
+function listGlobalsFieldNames() {
+  return [...GLOBALS_FIELD_NAMES];
+}
+var NUMERIC_GLOBALS_FLOORS = new Map(
+  Object.entries(GLOBAL_FIELDS).flatMap(
+    ([field2, row]) => "floor" in row && typeof row.floor === "number" ? [[field2, row.floor]] : []
+  )
+);
+function numericGlobalsSeeds(globals) {
+  const seeds = /* @__PURE__ */ new Map();
+  for (const [field2, floor3] of NUMERIC_GLOBALS_FLOORS) {
+    const declared = globals[field2];
+    seeds.set(field2, typeof declared === "number" ? declared : floor3);
+  }
+  return seeds;
+}
+
+// src/config/loader/segments.ts
+init_globals();
+
+// src/config/segment-groups.ts
+init_globals();
+var SEGMENT_GROUPS = [
+  "location",
+  "git",
+  "model-context",
+  "cost-limits",
+  "activity",
+  "session-tools"
+];
+var OTHER_GROUP = "other";
+var LIBRARY_GROUPS = [
+  ...SEGMENT_GROUPS,
+  OTHER_GROUP
+];
+var GROUP_LABELS = {
+  location: "location",
+  git: "git",
+  "model-context": "model & context",
+  "cost-limits": "cost & limits",
+  activity: "activity",
+  "session-tools": "session tools",
+  other: "other"
+};
+
+// src/config/loader/variables.ts
+init_globals();
+
+// src/config/loader/source-path.ts
+init_globals();
+var import_path_browserify2 = __toESM(require_path_browserify(), 1);
+var CHECKOUT_PATH_RULE = `must be a path inside the checkout, relative to its root (like ".lit/statusline.json"): no absolute path, "~", ".." or the root itself`;
+function checkoutPathOf(rel) {
+  const parts = import_path_browserify2.default.normalize(rel).split("/").filter((part) => part !== "" && part !== ".");
+  return import_path_browserify2.default.isAbsolute(rel) || rel.startsWith("~") || parts.length === 0 || parts[0] === ".." ? null : rel;
+}
+var SOURCE_PATH_JSON = {
+  oneOf: [
+    { type: "string" },
+    {
+      type: "object",
+      properties: { checkout: { type: "string" } },
+      required: ["checkout"],
+      additionalProperties: false
+    }
+  ]
+};
+function isCheckoutForm(value) {
+  return isPlainObject(value) && Object.keys(value).length === 1 && typeof value.checkout === "string";
+}
+function parseSourcePath(ctx, at, label3, value) {
+  if (typeof value === "string") return value;
+  if (isCheckoutForm(value)) {
+    const rel = value.checkout;
+    const checkout = checkoutPathOf(rel);
+    return checkout === null ? reject(
+      ctx,
+      `${at}.checkout`,
+      `${label3}.checkout "${rel}" ${CHECKOUT_PATH_RULE}`
+    ) : { checkout };
+  }
+  return reject(
+    ctx,
+    at,
+    `${label3} must be a path string, or { checkout: "<path>" } relative to the root of the session's checkout; got ${describeValue2(value)}`
+  );
+}
+function requireSourcePathSpec() {
+  return {
+    required: true,
+    json: SOURCE_PATH_JSON,
+    parse: (ctx, at, field2, raw) => parseSourcePath(ctx, `${at}.${field2}`, `${at}.${field2}`, raw[field2]) ?? void 0
+  };
+}
+
+// src/var-system/types.ts
+init_globals();
+function isJsonValue(value) {
+  if (value === null) return true;
+  switch (typeof value) {
+    case "string":
+    case "boolean":
+      return true;
+    case "number":
+      return Number.isFinite(value);
+    case "object": {
+      if (Array.isArray(value)) return value.every(isJsonValue);
+      const proto = Object.getPrototypeOf(value);
+      return (proto === Object.prototype || proto === null) && Object.values(value).every(isJsonValue);
+    }
+    default:
+      return false;
+  }
+}
+function toDocument(value) {
+  if (Array.isArray(value)) return Object.freeze(value.map(toDocument));
+  if (value !== null && typeof value === "object") {
+    const out = /* @__PURE__ */ Object.create(null);
+    const entries2 = Object.entries(value).sort(
+      ([a], [b]) => a < b ? -1 : a > b ? 1 : 0
+    );
+    for (const [key, v] of entries2) out[key] = toDocument(v);
+    return Object.freeze(out);
+  }
+  return value;
+}
+function typeOf(v) {
+  const t2 = typeof v;
+  if (t2 === "string" || t2 === "number" || t2 === "boolean") return t2;
+  throw new TypeError(
+    `Variable values must be string|number|boolean (got ${t2})`
+  );
+}
+function toString(v) {
+  return typeof v === "string" ? v : String(v);
+}
+function toNumber(v) {
+  if (typeof v === "number") return v;
+  if (typeof v === "boolean") return v ? 1 : 0;
+  const trimmed2 = v.trim();
+  if (trimmed2 === "") {
+    throw new TypeError(`Cannot cast empty string to number`);
+  }
+  const n = Number(trimmed2);
+  if (!Number.isFinite(n)) {
+    throw new TypeError(`Cannot cast ${JSON.stringify(v)} to number`);
+  }
+  return n;
+}
+function toBool(v) {
+  if (typeof v === "boolean") return v;
+  if (typeof v === "number") {
+    if (v === 0 || v === 1) return v === 1;
+    throw new TypeError(
+      `Cannot cast number ${v} to bool (only 0 and 1 are accepted)`
+    );
+  }
+  if (v === "true") return true;
+  if (v === "false") return false;
+  throw new TypeError(
+    `Cannot cast ${JSON.stringify(v)} to bool (expected "true" or "false")`
+  );
+}
+var PendingValueError = class extends Error {
+  constructor(variable, why, message) {
+    super(message);
+    this.variable = variable;
+    this.why = why;
+  }
+  variable;
+  why;
+};
+function readPending(e) {
+  if (e instanceof PendingValueError) return e;
+  return e instanceof Error && e.cause !== void 0 ? readPending(e.cause) : void 0;
+}
+
+// src/config/loader/cache.ts
+init_globals();
+function requireCache(ctx, path37, raw, kind) {
+  if (raw.cache === void 0) {
+    ctx.issues.push({
+      path: `${path37}.cache`,
+      message: `${kind} variables must declare a cache policy (one of: ${CACHE_KEYS.join(", ")})`,
+      line: findKeyLine(ctx.source, path37.split("."))
+    });
+    return null;
+  }
+  return validateCache(ctx, `${path37}.cache`, raw.cache);
+}
+function requireCacheSpec(kind) {
+  return {
+    required: true,
+    json: cacheJson(),
+    parse: (ctx, path37, _field, raw) => requireCache(ctx, path37, raw, kind) ?? void 0
+  };
+}
+var CACHE_SCHEMA = {
+  noun: "cache",
+  arms: {
+    ttl: {
+      json: { type: "string" },
+      parse: (ctx, path37, value) => typeof value === "string" && isValidDuration(value) ? { ttl: value } : reject(
+        ctx,
+        path37,
+        `cache.ttl must be a duration string like "5s", "100ms", "2m", "1h"; got ${describeValue2(value)}`
+      )
+    },
+    watch_file: {
+      json: SOURCE_PATH_JSON,
+      parse: (ctx, path37, value) => {
+        const watched = parseSourcePath(ctx, path37, "cache.watch_file", value);
+        return watched === null ? null : { watch_file: watched };
+      }
+    },
+    depends_on: {
+      json: { type: "array", items: { type: "string" } },
+      parse: (ctx, path37, value) => Array.isArray(value) && value.every((v) => typeof v === "string") ? { depends_on: value } : reject(
+        ctx,
+        path37,
+        `cache.depends_on must be an array of variable-name strings, got ${describeValue2(value)}`
+      )
+    },
+    key: {
+      json: { type: "string" },
+      parse: (ctx, path37, value) => typeof value === "string" && value !== "" ? { key: value } : reject(
+        ctx,
+        path37,
+        `cache.key must be a non-empty template string, got ${describeValue2(value)}`
+      )
+    },
+    never: {
+      json: { const: true },
+      parse: (ctx, path37, value) => value === true ? { never: true } : reject(
+        ctx,
+        path37,
+        `cache.never must be the literal boolean true, got ${describeValue2(value)}`
+      )
+    }
+  }
+};
+function validateCache(ctx, path37, raw) {
+  return oneOfPresent(ctx, CACHE_SCHEMA, path37, raw);
+}
+function cacheJson() {
+  return oneOfPresentJson(CACHE_SCHEMA);
+}
+var DURATION_RE = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/;
+function isValidDuration(s) {
+  return DURATION_RE.test(s);
+}
+
+// src/config/loader/variables.ts
+function validateVariables(ctx, pathPrefix, raw) {
+  if (raw === void 0) return {};
+  if (!isPlainObject(raw)) {
+    ctx.issues.push({
+      path: pathPrefix,
+      message: `${pathPrefix} must be an object, got ${describeType(raw)}`,
+      line: findKeyLine(ctx.source, pathPrefix.split("."))
+    });
+    return {};
+  }
+  const out = {};
+  for (const [name, decl] of Object.entries(raw)) {
+    const parsed2 = taggedUnion(
+      ctx,
+      VARIABLE_SCHEMA,
+      `${pathPrefix}.${name}`,
+      decl
+    );
+    if (parsed2 !== null) out[name] = parsed2;
+  }
+  return out;
+}
+function literalValueSpec() {
+  return {
+    required: true,
+    json: { type: ["string", "number", "boolean"] },
+    parse: (ctx, path37, _field, raw) => {
+      const value = raw.value;
+      if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+        ctx.issues.push({
+          path: `${path37}.value`,
+          message: `literal value must be string|number|boolean, got ${describeType(value)}`,
+          line: findKeyLine(ctx.source, path37.split("."))
+        });
+        return void 0;
+      }
+      return value;
+    }
+  };
+}
+var DEFAULT_VARIABLE_TYPE = "string";
+var VARIABLE_TYPES = [DEFAULT_VARIABLE_TYPE, "number", "boolean"];
+var VARIABLE_TYPE = optionalEnumSpec(VARIABLE_TYPES);
+function typedDefaultSpec() {
+  return {
+    required: false,
+    json: { type: ["string", "number", "boolean"] },
+    parse: (ctx, path37, _field, raw) => {
+      const expected = VARIABLE_TYPES.find((type3) => type3 === raw.type) ?? DEFAULT_VARIABLE_TYPE;
+      return optionalTypedDefault(ctx, path37, raw, expected);
+    }
+  };
+}
+function hasResolvedType(decl) {
+  return decl.kind !== "input" && decl.kind !== "template" || decl.type !== void 0;
+}
+function hasResolvedTypes(decls) {
+  return Object.values(decls).every(hasResolvedType);
+}
+function resolveTypes(decls) {
+  if (hasResolvedTypes(decls)) return decls;
+  return Object.fromEntries(
+    Object.entries(decls).map(
+      ([name, decl]) => [
+        name,
+        hasResolvedType(decl) ? decl : { ...decl, type: DEFAULT_VARIABLE_TYPE }
+      ]
+    )
+  );
+}
+function usesResolvedLocals(segment, locals) {
+  return segment.vars === locals;
+}
+function resolveSegmentTypes(segment) {
+  const locals = segment.vars === void 0 ? void 0 : resolveTypes(segment.vars);
+  return usesResolvedLocals(segment, locals) ? segment : { ...segment, vars: locals };
+}
+function resolveVariableTypes(config) {
+  return {
+    variables: resolveTypes(config.variables),
+    segments: Object.fromEntries(
+      Object.entries(config.segments).map(
+        ([name, segment]) => [
+          name,
+          resolveSegmentTypes(segment)
+        ]
+      )
+    )
+  };
+}
+var PARSE_SCHEMA = {
+  noun: "parse",
+  arms: {
+    text: {
+      json: { const: true },
+      parse: (ctx, path37, value) => value === true ? { text: true } : reject(
+        ctx,
+        path37,
+        `parse.text must be the literal boolean true, got ${describeValue2(value)}`
+      )
+    },
+    regex: {
+      json: { type: "string" },
+      parse: (ctx, path37, value) => typeof value === "string" ? { regex: value } : reject(
+        ctx,
+        path37,
+        `parse.regex must be a pattern string, got ${describeValue2(value)}`
+      )
+    },
+    json: {
+      json: { const: true },
+      parse: (ctx, path37, value) => value === true ? { json: true } : reject(
+        ctx,
+        path37,
+        `parse.json must be the literal boolean true, got ${describeValue2(value)}`
+      )
+    }
+  }
+};
+function parseSpec() {
+  return {
+    required: false,
+    json: oneOfPresentJson(PARSE_SCHEMA),
+    parse: (ctx, path37, _field, raw) => {
+      return raw.parse === void 0 ? void 0 : oneOfPresent(ctx, PARSE_SCHEMA, `${path37}.parse`, raw.parse) ?? void 0;
+    }
+  };
+}
+function sourceDefaultSpec() {
+  return {
+    required: false,
+    json: {
+      type: ["string", "number", "boolean", "array", "object"],
+      description: "The value published when the source fails: a string under the text/regex parse arms, any non-null JSON value under the json arm"
+    },
+    parse: (ctx, path37, _field, raw) => isPlainObject(raw.parse) && "json" in raw.parse ? jsonDefault(ctx, path37, raw.default) : optionalStringField(ctx, path37, raw, "default")
+  };
+}
+function jsonDefault(ctx, path37, value) {
+  if (value === void 0) return void 0;
+  return isSourceDefault(value) ? value : reject(
+    ctx,
+    `${path37}.default`,
+    `${path37}.default must be a JSON value (a json-parsed source's document), got ${describeValue2(value)}`
+  ) ?? void 0;
+}
+function isSourceDefault(value) {
+  return value !== null && isJsonValue(value);
+}
+var LITERAL_FIELDS = {
+  value: literalValueSpec(),
+  default: optionalStringSpec()
+};
+var INPUT_FIELDS = {
+  path: requireStringSpec(),
+  type: VARIABLE_TYPE,
+  default: typedDefaultSpec()
+};
+var ENV_FIELDS = {
+  name: requireStringSpec(),
+  default: optionalStringSpec()
+};
+var FILE_FIELDS = {
+  path: requireSourcePathSpec(),
+  readMode: optionalEnumSpec(["whole", "first-line"]),
+  parse: parseSpec(),
+  cache: requireCacheSpec("file"),
+  default: sourceDefaultSpec()
+};
+var SHELL_FIELDS = {
+  command: requireStringSpec(),
+  env: optionalEnvNamesSpec(),
+  parse: parseSpec(),
+  cache: requireCacheSpec("shell"),
+  default: sourceDefaultSpec()
+};
+var TEMPLATE_FIELDS = {
+  template: requireStringSpec(),
+  type: VARIABLE_TYPE,
+  default: typedDefaultSpec()
+};
+var TIME_FIELDS = {
+  layout: requireStringSpec(),
+  default: optionalStringSpec()
+};
+var STATE_FIELDS = {
+  key: requireStringSpec(),
+  default: optionalStringSpec()
+};
+var VARIABLE_TAG = "kind";
+function arm(kind, fieldMap) {
+  return {
+    ...armFacets(VARIABLE_TAG, kind, fieldMap),
+    parse: (ctx, path37, raw) => {
+      const body = fields3(ctx, fieldMap, path37, raw);
+      return body === null ? null : { kind, ...body };
+    }
+  };
+}
+var VARIABLE_SCHEMA = {
+  tag: VARIABLE_TAG,
+  noun: "source kind",
+  // `Unknown shell variable key "readMode". Expected one of: kind, command,
+  // parse, cache, default` — a field from the wrong arm, or a typo'd one, is the
+  // loud error a segment's has always been (brandon-config-9li). The author of a
+  // config they cannot see rendered has no other signal [LAW:no-silent-failure].
+  memberNoun: "variable",
+  arms: {
+    literal: arm("literal", LITERAL_FIELDS),
+    // [LAW:one-source-of-truth] `input`'s `default`/`type` cross-field invariant
+    // lives in `typedDefaultSpec` (a field spec reading its sibling), so `input`
+    // is one field map like every other arm — `arm()` derives both `parse` and
+    // `json` from INPUT_FIELDS, no hand-authored schema to keep in sync.
+    input: arm("input", INPUT_FIELDS),
+    env: arm("env", ENV_FIELDS),
+    file: arm("file", FILE_FIELDS),
+    shell: arm("shell", SHELL_FIELDS),
+    template: arm("template", TEMPLATE_FIELDS),
+    time: arm("time", TIME_FIELDS),
+    state: arm("state", STATE_FIELDS)
+  }
+};
+function variableDeclJson() {
+  return taggedUnionJson(VARIABLE_SCHEMA);
+}
+function variablesMapJson() {
+  return { type: "object", additionalProperties: variableDeclJson() };
+}
+
+// src/config/loader/settings.ts
+init_globals();
+var SETTING_NAME = IDENTIFIER;
+var SETTING_NAME_JSON = { pattern: SETTING_NAME.source };
+var SETTING_VALUE_JSON = {
+  anyOf: [{ type: "boolean" }, { type: "string" }, { type: "integer" }]
+};
+var SETTING_DECL_JSON = {
+  type: "object",
+  additionalProperties: false,
+  required: ["label", "domain", "default"],
+  properties: {
+    label: { type: "string", pattern: "^[^\\n\\r]+$" },
+    domain: {
+      anyOf: [
+        { const: "bool" },
+        {
+          type: "array",
+          items: clickValue.json,
+          minItems: 1,
+          uniqueItems: true
+        },
+        {
+          type: "object",
+          additionalProperties: false,
+          required: ["min", "max"],
+          properties: {
+            min: { type: "integer" },
+            max: { type: "integer" },
+            step: { type: "integer", minimum: 1 },
+            atLeast: { type: "string", ...SETTING_NAME_JSON }
+          }
+        }
+      ]
+    },
+    default: SETTING_VALUE_JSON
+  }
+};
+var DECL_KEYS = ["label", "domain", "default"];
+var RANGE_KEYS = ["min", "max", "step", "atLeast"];
+function parseDomain(ctx, path37, raw) {
+  if (raw === "bool") return "bool";
+  if (Array.isArray(raw)) {
+    const words3 = raw.filter((m) => typeof m === "string");
+    if (raw.length === 0 || words3.length !== raw.length) {
+      return issue(
+        ctx,
+        path37,
+        `a list domain must be a non-empty list of words, got ${JSON.stringify(raw)}`
+      );
+    }
+    if (new Set(words3).size !== words3.length) {
+      return issue(
+        ctx,
+        path37,
+        `a list domain names each word once, got ${JSON.stringify(raw)}`
+      );
+    }
+    const unwritable = words3.filter((w) => clickValue.parse(w) === null);
+    if (unwritable.length > 0) {
+      return issue(
+        ctx,
+        path37,
+        `a list domain's words ${clickValue.rule} \u2014 configure mode writes each on the set-state wire \u2014 got ${JSON.stringify(unwritable)}`
+      );
+    }
+    return words3;
+  }
+  if (isPlainObject(raw)) {
+    const { min: min2, max: max2, step: step4 = 1, atLeast } = raw;
+    const extra = Object.keys(raw).filter((k) => !RANGE_KEYS.includes(k));
+    if (extra.length === 0 && Number.isInteger(min2) && Number.isInteger(max2) && min2 <= max2 && Number.isInteger(step4) && step4 >= 1 && (atLeast === void 0 || typeof atLeast === "string")) {
+      return {
+        min: min2,
+        max: max2,
+        step: step4,
+        ...atLeast !== void 0 && { atLeast }
+      };
+    }
+    return issue(
+      ctx,
+      path37,
+      `a range domain is { min, max, step?, atLeast? } with integers min \u2264 max, a whole step \u2265 1, and atLeast naming another range setting, got ${JSON.stringify(raw)}`
+    );
+  }
+  return issue(
+    ctx,
+    path37,
+    `domain must be "bool", a list of words, or { min, max }, got ${describeValue2(raw)}`
+  );
+}
+function parseSettingDecl(ctx, path37, raw) {
+  if (!isPlainObject(raw)) {
+    return issue(
+      ctx,
+      path37,
+      `${path37} must be { label, domain, default }, got ${describeType(raw)}`
+    );
+  }
+  for (const key of Object.keys(raw)) {
+    if (!DECL_KEYS.includes(key)) {
+      issue(
+        ctx,
+        `${path37}.${key}`,
+        `Unknown setting key "${key}". Expected one of: ${DECL_KEYS.join(", ")}`
+      );
+    }
+  }
+  const { label: label3 } = raw;
+  const labelOk = typeof label3 === "string" && label3.length > 0 && !/[\n\r]/.test(label3);
+  if (!labelOk) {
+    issue(
+      ctx,
+      `${path37}.label`,
+      `a setting needs a one-line, non-empty "label" \u2014 the name its control shows, spliced into a synthesized template string \u2014 got ${describeValue2(label3)}`
+    );
+  }
+  const domain2 = parseDomain(ctx, `${path37}.domain`, raw.domain);
+  if (!labelOk || domain2 === void 0) return void 0;
+  const decl = { label: label3, domain: domain2, default: raw.default };
+  if (!isSettingValue(raw.default) || !inSettingDomain(decl, raw.default)) {
+    return issue(
+      ctx,
+      `${path37}.default`,
+      `default must be ${describeSettingDomain(decl)}, got ${describeValue2(raw.default)}`
+    );
+  }
+  return decl;
+}
+function isSettingValue(v) {
+  return typeof v === "boolean" || typeof v === "string" || typeof v === "number";
+}
+var IMPLIED_HINTS = {
+  theme: `its default for this segment is segments.<name>.palette, and a placement sets its own with settings: { ${THEME_SETTING}: "<theme>" }`,
+  effect: `set it on the placement with settings: { ${EFFECT_SETTING}: "wheel+shimmer" }. It accepts ${EFFECT_DOMAIN.placement.description}`,
+  leftEndcap: "set settings.leftEndcap on the placement",
+  rightEndcap: "set settings.rightEndcap on the placement",
+  variation: `set it on the placement with settings: { ${VARIATION_SETTING}: "duo" }, or "${FOLLOW_BAR}" to follow the bar's`,
+  shade: `set it on the placement with settings: { ${SHADE_SETTING}: "light" }, or "${FOLLOW_BAR}" to follow the bar's`
+};
+function isImplied(name) {
+  return IMPLIED_SETTINGS.includes(name);
+}
+function settingsDeclSpec() {
+  return {
+    required: false,
+    json: {
+      type: "object",
+      propertyNames: {
+        ...SETTING_NAME_JSON,
+        not: { enum: [...IMPLIED_SETTINGS] }
+      },
+      additionalProperties: SETTING_DECL_JSON
+    },
+    parse: (ctx, path37, field2, raw) => {
+      const v = raw[field2];
+      if (v === void 0) return void 0;
+      const at = `${path37}.${field2}`;
+      if (!isPlainObject(v)) {
+        return issue(
+          ctx,
+          at,
+          `${at} must be an object of name \u2192 { label, domain, default }, got ${describeType(v)}`
+        );
+      }
+      const out = /* @__PURE__ */ Object.create(null);
+      for (const [name, decl] of Object.entries(v)) {
+        if (!SETTING_NAME.test(name)) {
+          issue(
+            ctx,
+            `${at}.${name}`,
+            `setting name "${name}" is read as .settings.${name} in a template, so it must be an identifier (letters, digits, _; not starting with a digit)`
+          );
+          continue;
+        }
+        if (isImplied(name)) {
+          issue(
+            ctx,
+            `${at}.${name}`,
+            `setting "${name}" is one every placement already has \u2014 ${IMPLIED_HINTS[name]}`
+          );
+          continue;
+        }
+        const parsed2 = parseSettingDecl(ctx, `${at}.${name}`, decl);
+        if (parsed2 !== void 0) out[name] = parsed2;
+      }
+      return out;
+    }
+  };
+}
+var RESERVED_ID_JSON = RESERVED_NAMESPACES.map(
+  (ns) => ns.replace(/\./g, "\\.")
+).join("|");
+function placementIdSpec() {
+  return {
+    required: false,
+    json: {
+      ...layoutComponent.json,
+      not: { pattern: `^(?:${RESERVED_ID_JSON})` }
+    },
+    parse: (ctx, path37, field2, raw) => {
+      const v = raw[field2];
+      if (v === void 0) return void 0;
+      if (typeof v === "string" && layoutComponent.parse(v) !== null && !isReservedName(v))
+        return v;
+      return issue(
+        ctx,
+        `${path37}.${field2}`,
+        `a placement "id" ${layoutComponent.rule}, outside the reserved ${RESERVED_NAMESPACES.map((ns) => `"${ns}"`).join(", ")} namespaces, got ${describeValue2(v)}`
+      );
+    }
+  };
+}
+function placementSettingsSpec() {
+  return {
+    required: false,
+    json: {
+      type: "object",
+      propertyNames: SETTING_NAME_JSON,
+      properties: {
+        [EFFECT_SETTING]: {
+          type: "string",
+          description: `Use ${EFFECT_DOMAIN.placement.description}.`,
+          examples: [FOLLOW_BAR, "wheel+shimmer"],
+          anyOf: EFFECT_DOMAIN.placement.schema
+        }
+      },
+      additionalProperties: SETTING_VALUE_JSON
+    },
+    parse: (ctx, path37, field2, raw) => {
+      const v = raw[field2];
+      if (v === void 0) return void 0;
+      const at = `${path37}.${field2}`;
+      if (!isPlainObject(v)) {
+        return issue(
+          ctx,
+          at,
+          `a placement's "settings" must be an object of setting name \u2192 value, got ${describeType(v)}`
+        );
+      }
+      const out = /* @__PURE__ */ Object.create(null);
+      for (const [name, value] of Object.entries(v)) {
+        if (name === EFFECT_SETTING) {
+          const selection2 = typeof value === "string" ? placementEffect(value) : null;
+          if (selection2 !== null) out[name] = selection2;
+          else
+            issue(
+              ctx,
+              `${at}.${name}`,
+              `a placement's effect must be ${EFFECT_DOMAIN.placement.description}, got ${describeValue2(value)}`
+            );
+        } else if (isSettingValue(value)) out[name] = value;
+        else
+          issue(
+            ctx,
+            `${at}.${name}`,
+            `setting "${name}" must be a boolean, a word, or a number, got ${describeType(value)}`
+          );
+      }
+      return out;
+    }
+  };
+}
+
+// src/config/loader/segments.ts
+function inheritableSegmentNames(base) {
+  return new Set(
+    Object.keys(base.segments).filter((name) => !isReservedName(name))
+  );
+}
+function validateSegments(ctx, raw, inherited) {
+  if (raw === void 0) return {};
+  if (!isPlainObject(raw)) {
+    ctx.issues.push({
+      path: "segments",
+      message: `segments must be an object, got ${describeType(raw)}`,
+      line: findKeyLine(ctx.source, ["segments"])
+    });
+    return {};
+  }
+  const out = {};
+  for (const [name, authored] of Object.entries(raw)) {
+    if (layoutComponent.parse(name) === null) {
+      ctx.issues.push({
+        path: `segments.${name}`,
+        message: `segment name ${JSON.stringify(name)} ${layoutComponent.rule} in a layout operation`,
+        line: findKeyLine(ctx.source, ["segments", name])
+      });
+      continue;
+    }
+    const decl = authored;
+    const parsed2 = record(
+      ctx,
+      inherited.has(name) ? SEGMENT_DELTA_SCHEMA : SEGMENT_SCHEMA,
+      `segments.${name}`,
+      decl
+    );
+    if (parsed2 !== null) out[name] = parsed2;
+  }
+  return out;
+}
+function joinTemplateBody(ctx, path37, field2, raw) {
+  const v = raw[field2];
+  if (typeof v === "string") return v;
+  if (Array.isArray(v)) {
+    let ok3 = true;
+    const parts = [];
+    for (const [i, el] of v.entries()) {
+      if (typeof el === "string") {
+        parts.push(el);
+        continue;
+      }
+      ok3 = false;
+      ctx.issues.push({
+        path: `${path37}.${field2}[${i}]`,
+        message: `${path37}.${field2}[${i}] must be a string, got ${describeType(el)}`,
+        line: findKeyLine(ctx.source, [...path37.split("."), field2])
+      });
+    }
+    return ok3 ? parts.join("") : void 0;
+  }
+  ctx.issues.push({
+    path: `${path37}.${field2}`,
+    message: `${path37}.${field2} must be a string or an array of strings, got ${describeType(v)}`,
+    line: findKeyLine(ctx.source, [...path37.split("."), field2])
+  });
+  return void 0;
+}
+var TEMPLATE_BODY_JSON = {
+  description: "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
+  anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }]
+};
+function ownTemplateSpec() {
+  return {
+    required: true,
+    json: TEMPLATE_BODY_JSON,
+    parse: (ctx, path37, field2, raw) => raw[field2] === void 0 ? reject(
+      ctx,
+      `${path37}.${field2}`,
+      `${path37} declares no template \u2014 only a segment the bundled default declares may omit it (inheriting the bundled template); a segment of your own needs its own`
+    ) ?? void 0 : joinTemplateBody(ctx, path37, field2, raw)
+  };
+}
+function optionalTemplateBodySpec() {
+  return {
+    required: false,
+    json: TEMPLATE_BODY_JSON,
+    parse: (ctx, path37, field2, raw) => raw[field2] === void 0 ? void 0 : joinTemplateBody(ctx, path37, field2, raw)
+  };
+}
+function partialsSpec() {
+  return {
+    required: false,
+    json: {
+      type: "object",
+      additionalProperties: TEMPLATE_BODY_JSON
+    },
+    parse: (ctx, path37, field2, raw) => {
+      const v = raw[field2];
+      if (v === void 0) return void 0;
+      if (!isPlainObject(v)) {
+        ctx.issues.push({
+          path: `${path37}.${field2}`,
+          message: `${path37}.${field2} must be an object, got ${describeType(v)}`,
+          line: findKeyLine(ctx.source, [...path37.split("."), field2])
+        });
+        return void 0;
+      }
+      const out = /* @__PURE__ */ Object.create(null);
+      for (const name of Object.keys(v)) {
+        const body = joinTemplateBody(ctx, `${path37}.${field2}`, name, v);
+        if (body !== void 0) out[name] = body;
+      }
+      return out;
+    }
+  };
+}
+function widthSpec() {
+  return {
+    required: false,
+    json: {
+      anyOf: [
+        { const: "auto" },
+        { const: "fill" },
+        { type: "integer", minimum: 1 }
+      ]
+    },
+    parse: (ctx, path37, field2, raw) => {
+      const v = raw[field2];
+      if (v === void 0) return void 0;
+      if (v === "auto") return "auto";
+      if (v === "fill") return "fill";
+      if (typeof v === "number" && Number.isInteger(v) && v > 0) return v;
+      ctx.issues.push({
+        path: `${path37}.${field2}`,
+        message: `width must be "auto", "fill", or a positive integer, got ${describeValue2(v)}`,
+        line: findKeyLine(ctx.source, [...path37.split("."), field2])
+      });
+      return void 0;
+    }
+  };
+}
+function varsSpec() {
+  return {
+    required: false,
+    // [LAW:one-source-of-truth] The nested `vars` schema is the SAME name →
+    // VariableDecl map the top-level `variables` block emits — one source.
+    json: variablesMapJson(),
+    parse: (ctx, path37, field2, raw) => {
+      const v = raw[field2];
+      if (v === void 0) return void 0;
+      return validateVariables(ctx, `${path37}.${field2}`, v);
+    }
+  };
+}
+var SEGMENT_FIELDS = {
+  template: ownTemplateSpec(),
+  // [LAW:one-source-of-truth] One row is the whole change: this table is what
+  // the validator interprets AND what `segmentDefinitions()` emits into the
+  // published JSON schema, and SEGMENT_DELTA_SCHEMA reuses it, so a file may
+  // set `description` on its own segment or on a delta over a bundled name
+  // with no further edit anywhere (brandon-config-schema-qqg).
+  description: optionalStringSpec(),
+  group: optionalEnumSpec(SEGMENT_GROUPS),
+  width: widthSpec(),
+  justify: optionalEnumSpec(JUSTIFY_MODES),
+  truncate: optionalEnumSpec(TRUNCATE_MODES),
+  bg: optionalStringSpec(),
+  fg: optionalStringSpec(),
+  when: optionalStringSpec(),
+  palette: paletteSpec(),
+  vars: varsSpec(),
+  settings: settingsDeclSpec(),
+  partials: partialsSpec()
+};
+var SEGMENT_SCHEMA = {
+  noun: "segment key",
+  fields: SEGMENT_FIELDS
+};
+var SEGMENT_DELTA_SCHEMA = {
+  noun: "segment key",
+  fields: { ...SEGMENT_FIELDS, template: optionalTemplateBodySpec() }
+};
+var SEGMENT_DEF_NAME = "Segment";
+var SEGMENT_DELTA_DEF_NAME = "SegmentDelta";
+var SEGMENT_REF = `#/definitions/${SEGMENT_DEF_NAME}`;
+var SEGMENT_DELTA_REF = `#/definitions/${SEGMENT_DELTA_DEF_NAME}`;
+
+// src/config/loader/persist-target.ts
+var SEGMENT_PALETTE_KEY = /^segments\.([^.]+)\.palette$/;
+var PRESET_ROOT_KEY = /^presets\.(.+)\.root$/;
+var PRESET_GLOBALS_KEY = /^presets\.(.+)\.globals\.([^.]+)$/;
+var THEME_DEFAULT_KEY = /^themeDefaults\.(.+)\.([^.]+)$/;
+function presetRootKey(name) {
+  return `presets.${name}.root`;
+}
+function themeDefaultKey(theme24, field2) {
+  return `themeDefaults.${theme24}.${field2}`;
+}
+var isThemeDefaultField = (key) => THEME_DEFAULT_FIELDS.includes(key);
+function presetGlobalsKey(name, field2) {
+  return `presets.${name}.globals.${field2}`;
+}
+function parsePersistTarget(key) {
+  if (isGlobalsField(key)) return { scope: "globals", field: key };
+  const segmentMatch = SEGMENT_PALETTE_KEY.exec(key);
+  if (segmentMatch)
+    return { scope: "segment-palette", segment: segmentMatch[1] };
+  const globalsMatch = PRESET_GLOBALS_KEY.exec(key);
+  if (globalsMatch && isPresetGlobalsField(globalsMatch[2])) {
+    return {
+      scope: "preset-globals",
+      preset: globalsMatch[1],
+      field: globalsMatch[2]
+    };
+  }
+  const themeMatch = THEME_DEFAULT_KEY.exec(key);
+  if (themeMatch && isThemeDefaultField(themeMatch[2])) {
+    return {
+      scope: "theme-default",
+      theme: themeMatch[1],
+      field: themeMatch[2]
+    };
+  }
+  const presetMatch = PRESET_ROOT_KEY.exec(key);
+  return presetMatch ? { scope: "preset-root", preset: presetMatch[1] } : null;
+}
+function persistPath(target) {
+  switch (target.scope) {
+    case "globals":
+      return ["globals", target.field];
+    case "preset-globals":
+      return ["presets", target.preset, "globals", target.field];
+    case "segment-palette":
+      return ["segments", target.segment, "palette"];
+    case "theme-default":
+      return ["themeDefaults", target.theme, target.field];
+  }
+}
+var PLACE_SCHEMAS = {
+  globals: GLOBALS_SCHEMA,
+  "preset-globals": PRESET_GLOBALS_SCHEMA,
+  "theme-default": THEME_DEFAULT_SCHEMA,
+  "segment-palette": SEGMENT_DELTA_SCHEMA
+};
+function persistedValueOf(target, raw) {
+  return target.scope === "segment-palette" ? { value: raw } : liftToFile(target.field, raw);
+}
+function actionValueSpelling(write, key) {
+  const session = write === "set" ? SESSION_KEY_TO_SETTING.get(key) : void 0;
+  const target = write === "persist" ? parsePersistTarget(key) : void 0;
+  const field2 = session !== void 0 ? SETTINGS[session].configKey : target && "field" in target ? target.field : void 0;
+  const domain2 = field2 === void 0 ? void 0 : globalsControlDomain(field2);
+  return typeof domain2 === "object" && "multiple" in domain2 ? (raw) => domain2.multiple.parse(raw) ?? raw : void 0;
+}
+function holdsInteger(target) {
+  return target.scope !== "segment-palette" && wireKindOf(target.field) === "number";
+}
+function persistedValueIssue(ctx, target, raw) {
+  const lifted = persistedValueOf(target, raw);
+  if ("reason" in lifted) return lifted.reason;
+  const steps2 = persistPath(target);
+  const scratch = {
+    ...ctx,
+    source: "",
+    issues: [],
+    groups: [],
+    unplaced: [],
+    inherited: []
+  };
+  record(scratch, PLACE_SCHEMAS[target.scope], steps2.slice(0, -1).join("."), {
+    [steps2[steps2.length - 1]]: lifted.value
+  });
+  return scratch.issues[0]?.message ?? null;
 }
 
 // src/config/help.ts
@@ -68731,6 +68840,7 @@ var submenusBeside = (name) => SUBMENU_NAMES.filter((s) => SUBMENUS[s].beside ==
 var menuControl = (name) => {
   const row = SETTINGS[name];
   const place = PLACE[name];
+  const domain2 = settingControlDomain(row.configKey);
   return {
     ...row,
     name,
@@ -68738,11 +68848,11 @@ var menuControl = (name) => {
     control: settingControl(
       {
         label: row.label,
-        domain: settingControlDomain(row.configKey),
+        domain: domain2,
         ...row.unavailable === void 0 ? {} : { unavailable: controlUnavailable(name) }
       },
       row.sessionKey,
-      row.effectiveVar,
+      domain2 !== "bool" && "themes" in domain2 ? shownVarOf(name) : row.effectiveVar,
       controlApply(name),
       accordionOf(place)
     ),
@@ -69726,7 +69836,7 @@ var sameTracks = (a, b) => a.origin === b.origin && a.tracks.length === b.tracks
 });
 var finite = (value) => typeof value === "number" && Number.isFinite(value);
 function isTrack(track2) {
-  return isPlainObject(track2) && typeof track2.key === "string" && track2.key.length > 0 && typeof track2.from === "string" && typeof track2.to === "string" && track2.from !== track2.to && finite(track2.start) && finite(track2.received) && finite(track2.minHold) && track2.minHold > 0;
+  return isPlainObject(track2) && typeof track2.key === "string" && track2.key.length > 0 && typeof track2.from === "string" && typeof track2.to === "string" && track2.from !== track2.to && finite(track2.start) && finite(track2.received) && finite(track2.minHold) && track2.minHold > 0 && Number.isFinite(2 * track2.minHold);
 }
 function isTransition(record3) {
   if (!isPlainObject(record3)) return false;
@@ -69756,11 +69866,14 @@ function settingSeed(received, key) {
 }
 
 // src/render/setting-reel.ts
-var REEL_SECONDS = 8;
+function reelSeconds(track2) {
+  const nominal = 3 + 5 * settingSeed(track2.received, track2.key) / 2 ** 32;
+  return Math.max(nominal, 2 * track2.minHold);
+}
 var BRAKE = 1.3;
 function settingReel(track2, options) {
   const strip2 = options.includes(track2.to) ? options : [track2.to, ...options];
-  const stop2 = 3 + 5 * settingSeed(track2.received, track2.key) / 2 ** 32;
+  const stop2 = reelSeconds(track2);
   let after = Animation.constant(track2.to);
   let remaining = stop2;
   let index = strip2.indexOf(track2.to);
@@ -69768,6 +69881,8 @@ function settingReel(track2, options) {
   let gap = Math.max(floor3, Math.min(1.4, stop2 * 0.8 * (1 - 1 / BRAKE)));
   while (remaining >= gap + floor3) {
     index = (index + strip2.length - 1) % strip2.length;
+    if (remaining === stop2 && strip2.length > 2 && strip2[index] === track2.from && remaining - gap < 2 * floor3)
+      index = (index + strip2.length - 1) % strip2.length;
     after = Animation.sequence(Animation.constant(strip2[index]), gap, after);
     remaining -= gap;
     gap = Math.max(floor3, gap / BRAKE);
@@ -69799,11 +69914,26 @@ function endsAt(record3) {
   const cached = recordEnds.get(record3);
   if (cached !== void 0) return cached;
   const end = record3.tracks.reduce(
-    (latest, t2) => Math.max(latest, t2.start + REEL_SECONDS),
+    (latest, t2) => Math.max(latest, t2.start + reelSeconds(t2)),
     -Infinity
   );
   recordEnds.set(record3, end);
   return end;
+}
+function shownGlobals(settled, shown, resolve2) {
+  const keys3 = [...shown.keys()].flatMap((key) => {
+    const name = SESSION_KEY_TO_SETTING.get(key);
+    return name === void 0 ? [] : [name];
+  });
+  if (!keys3.length) return settled;
+  const sampled = resolve2();
+  return {
+    ...settled,
+    ...Object.fromEntries(keys3.map((key) => [key, sampled[key]])),
+    ...keys3.includes("preset") && {
+      presetCustomized: sampled.presetCustomized
+    }
+  };
 }
 function settingsFrame(config, record3, clock, at, values2) {
   const time = Timeline.at(clock, at);
@@ -69812,7 +69942,7 @@ function settingsFrame(config, record3, clock, at, values2) {
   const shown = /* @__PURE__ */ new Map();
   let validUntil = Infinity;
   for (const track2 of record3.tracks) {
-    if (time >= track2.start + REEL_SECONDS || visible.get(track2.key) !== track2.to)
+    if (time >= track2.start + reelSeconds(track2) || visible.get(track2.key) !== track2.to)
       continue;
     const strip2 = stripFor(config, track2);
     if (!strip2) continue;
@@ -69825,31 +69955,39 @@ function settingsFrame(config, record3, clock, at, values2) {
   }
   return shown.size ? { shown, validFrom: at, validUntil } : null;
 }
-function observeTransition(store, frames, session, origin, configFor, received, readings, animate) {
+function observeTransition(store, frames, session, origin, configFor, received, readings, animate, ruleSeeds) {
   const raw = store.get(session, SETTINGS_TRANSITION_KEY);
   if (!animate && raw === null) return void 0;
   const id2 = originKey(origin);
   const prior = readTransition(raw);
   const previous2 = prior?.origin === id2 ? prior : null;
-  const clock = frames.effects(session, previous2?.clock).timeline;
-  if (!clock.playing) return void 0;
   const wall = readings.at - (readings.tick - received);
+  const held = frames.effects(session, previous2?.clock);
+  const clock = held.timelineAtReceipt(wall, () => {
+    const globals = resolveEffectiveGlobals(
+      configFor(),
+      (key) => store.get(session, key),
+      () => false
+    );
+    return ANIMATION_SPEEDS[globals.nativeSpeed];
+  });
+  if (!clock.playing) return void 0;
   const start = Timeline.at(clock, wall);
-  const alive = previous2?.tracks.filter((t2) => t2.start + REEL_SECONDS > start) ?? [];
+  const alive = previous2?.tracks.filter((t2) => t2.start + reelSeconds(t2) > start) ?? [];
   if (!animate && !alive.length) return void 0;
   const config = configFor();
   const minHold = clock.rate / frames.drawingFps(session);
-  const slotNames = frames.slotNames(session, config);
-  return (change, values2) => {
+  return (change, values2, reselected) => {
     const tracks = new Map(alive.map((track2) => [track2.key, track2]));
     const transitions = values2.get("transitions") === "true";
     if (!transitions) tracks.clear();
+    for (const key of reselected) tracks.delete(key);
     for (const { key, before, after } of change.changes) {
       const outgoing = tracks.get(key);
       tracks.delete(key);
       if (!transitions || !animate || after === null) continue;
       const strip2 = outgoing && outgoing.to === before && stripFor(config, outgoing);
-      const from = strip2 && outgoing ? onSessionClock(clock, outgoing.start, strip2).at(wall) : before ?? slotNames?.get(key);
+      const from = strip2 && outgoing ? onSessionClock(clock, outgoing.start, strip2).at(wall) : before ?? ruleSeeds?.get(key);
       if (from === void 0 || from === after) continue;
       const track2 = { key, from, to: after, start, received, minHold };
       if (stripFor(config, track2)) tracks.set(key, track2);
@@ -70875,6 +71013,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "root",
   "rows",
   "rss",
+  "ruleSeeds",
   "run",
   "running",
   "runs",
@@ -70894,7 +71033,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "set",
   "setting",
   "settings",
-  "settingsAnimation",
+  "settingsReels",
   "settingsTransactions",
   "sha",
   "shade",
@@ -71011,9 +71150,10 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
 ]);
 var C0 = /* @__PURE__ */ new Set(["kind", "effects", "description", "region"]);
 var C1 = literal("action");
-var C2 = /* @__PURE__ */ new Set(["animate", "args", "verb"]);
-var C3 = literal("reel");
-var C4 = oneOf2(
+var C2 = /* @__PURE__ */ new Set(["ruleSeeds", "animate", "args", "verb"]);
+var C3 = /* @__PURE__ */ new Set([]);
+var C4 = literal("reel");
+var C5 = oneOf2(
   "set-state",
   "toggle-member",
   "step-state",
@@ -71038,7 +71178,8 @@ var C4 = oneOf2(
   "scroll-diagnostic",
   "copy-diagnostic"
 );
-var C5 = /* @__PURE__ */ new Set([
+var C6 = /* @__PURE__ */ new Set([
+  "ruleSeeds",
   "animate",
   "kind",
   "session",
@@ -71046,9 +71187,8 @@ var C5 = /* @__PURE__ */ new Set([
   "declaration",
   "evaluated"
 ]);
-var C6 = literal("run");
-var C7 = /* @__PURE__ */ new Set(["run", "env"]);
-var C8 = /* @__PURE__ */ new Set([]);
+var C7 = literal("run");
+var C8 = /* @__PURE__ */ new Set(["run", "env"]);
 var C9 = /* @__PURE__ */ new Set(["name", "gestures", "hover"]);
 var C10 = /* @__PURE__ */ new Set(["kind", "session", "dir", "answer"]);
 var C11 = literal("repo-answer");
@@ -71058,7 +71198,7 @@ var C14 = literal("href");
 var C15 = /* @__PURE__ */ new Set(["kind", "boot"]);
 var C16 = literal("boot");
 var C17 = /* @__PURE__ */ new Set([
-  "settingsAnimation",
+  "settingsReels",
   "settingsTransactions",
   "locations",
   "region",
@@ -71316,7 +71456,14 @@ var C179 = literal("global");
 var C180 = literal("invalid");
 var C181 = /* @__PURE__ */ new Set(["kind", "verb", "value"]);
 var C182 = oneOf2("copy", "open-vscode");
-var C183 = /* @__PURE__ */ new Set(["scope", "animate", "verb", "session", "steps"]);
+var C183 = /* @__PURE__ */ new Set([
+  "scope",
+  "animate",
+  "ruleSeeds",
+  "verb",
+  "session",
+  "steps"
+]);
 var C184 = literal("session");
 var C185 = /* @__PURE__ */ new Set(["kind", "verb", "args"]);
 var C186 = oneOf2(
@@ -71375,7 +71522,7 @@ var C211 = /* @__PURE__ */ new Set(["path", "text"]);
 var C212 = /* @__PURE__ */ new Set(["kind", "n"]);
 var C213 = literal("ping");
 var C214 = literal("heap-snapshot");
-var C215 = /* @__PURE__ */ new Set(["kind", "settingsTransactions", "settingsAnimation"]);
+var C215 = /* @__PURE__ */ new Set(["kind", "settingsTransactions", "settingsReels"]);
 var C216 = literal("started");
 var C217 = /* @__PURE__ */ new Set(["kind", "failure"]);
 var C218 = /* @__PURE__ */ new Set(["kind", "message", "detail"]);
@@ -71919,38 +72066,40 @@ var C425 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
 var C427 = literal("built");
 var C429 = literal("turn");
 var C433 = literal("end");
+function read_Readonly_Record_string_string(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(o, C3, (k) => k, string)
+  };
+}
 function read_readonly_string(v) {
   return list2(v, string);
 }
 function read_Omit_Effect_verb_readonly_verb_set_state(v) {
   const o = closedFields(v, C2);
   return {
-    ...optional(o, "animate", C3),
+    ...optional(o, "ruleSeeds", read_Readonly_Record_string_string),
+    ...optional(o, "animate", C4),
     args: field(o, "args", read_readonly_string),
-    verb: field(o, "verb", C4)
+    verb: field(o, "verb", C5)
   };
 }
 function read_SessionId(v) {
   return BRANDS.SessionId(v);
 }
-function read_Readonly_Record_string_string(v) {
-  const o = openFields(v);
-  return {
-    ...rest2(o, C8, (k) => k, string)
-  };
-}
 function read_EvaluatedRun(v) {
-  const o = closedFields(v, C7);
+  const o = closedFields(v, C8);
   return {
     run: field(o, "run", read_readonly_string),
     env: field(o, "env", read_Readonly_Record_string_string)
   };
 }
 function read_DrawnRun(v) {
-  const o = closedFields(v, C5);
+  const o = closedFields(v, C6);
   return {
-    ...optional(o, "animate", C3),
-    kind: field(o, "kind", C6),
+    ...optional(o, "ruleSeeds", read_Readonly_Record_string_string),
+    ...optional(o, "animate", C4),
+    kind: field(o, "kind", C7),
     session: field(o, "session", read_SessionId),
     action: field(o, "action", string),
     declaration: field(o, "declaration", string),
@@ -71969,7 +72118,7 @@ function read_readonly_DrawnEffect(v) {
 function read_Readonly_Record_string_readonly_DrawnEff(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_readonly_DrawnEffect)
+    ...rest2(o, C3, (k) => k, read_readonly_DrawnEffect)
   };
 }
 function read_Region(v) {
@@ -72060,7 +72209,7 @@ function read_RendererBoot(v) {
   const o = openFields(v);
   return {
     ...unknownFields(o, C17),
-    ...optional(o, "settingsAnimation", C18),
+    ...optional(o, "settingsReels", C18),
     ...optional(o, "settingsTransactions", C18),
     locations: field(o, "locations", read_Locations_Grows),
     region: field(o, "region", read_RegionalSettings_Grows),
@@ -72144,7 +72293,7 @@ function read_SessionViewers(v) {
 function read_Readonly_Record_SessionId_SessionViewers(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => BRANDS.SessionId(k), read_SessionViewers)
+    ...rest2(o, C3, (k) => BRANDS.SessionId(k), read_SessionViewers)
   };
 }
 function read_readonly_JsonValue(v) {
@@ -72153,7 +72302,7 @@ function read_readonly_JsonValue(v) {
 function read_readonly_key_string_JsonValue(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_JsonValue)
+    ...rest2(o, C3, (k) => k, read_JsonValue)
   };
 }
 function read_JsonValue(v) {
@@ -72466,7 +72615,7 @@ function read_DayUsage(v) {
 function read_Readonly_Record_string_DayUsage(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_DayUsage)
+    ...rest2(o, C3, (k) => k, read_DayUsage)
   };
 }
 function read_TodayFacts(v) {
@@ -72922,7 +73071,7 @@ function read_Fact_JsonValue(v) {
 function read_Readonly_Record_string_Fact_JsonValue(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_Fact_JsonValue)
+    ...rest2(o, C3, (k) => k, read_Fact_JsonValue)
   };
 }
 function read_RunFact(v) {
@@ -72935,13 +73084,13 @@ function read_RunFact(v) {
 function read_Readonly_Record_string_RunFact(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_RunFact)
+    ...rest2(o, C3, (k) => k, read_RunFact)
   };
 }
 function read_Readonly_Record_string_Fact_string(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_Fact_string)
+    ...rest2(o, C3, (k) => k, read_Fact_string)
   };
 }
 function read_FileEventsWarning(v) {
@@ -73210,7 +73359,7 @@ function read_PluginFile(v) {
 function read_Readonly_Record_string_PluginFile(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_PluginFile)
+    ...rest2(o, C3, (k) => k, read_PluginFile)
   };
 }
 function read_Layer(v) {
@@ -73689,8 +73838,8 @@ function read_readonly_kind_repo_answer_readonly_verb_(v) {
 function read_readonly_kind_run_readonly_verb_run_read(v) {
   const o = closedFields(v, C193);
   return {
-    kind: field(o, "kind", C6),
-    verb: field(o, "verb", C6),
+    kind: field(o, "kind", C7),
+    verb: field(o, "verb", C7),
     action: field(o, "action", string),
     capture: field(o, "capture", number)
   };
@@ -73720,7 +73869,8 @@ function read_readonly_scope_session_readonly_animate_(v) {
   const o = closedFields(v, C183);
   return {
     scope: field(o, "scope", C184),
-    ...optional(o, "animate", C3),
+    ...optional(o, "animate", C4),
+    ...optional(o, "ruleSeeds", read_Readonly_Record_string_string),
     verb: field(o, "verb", string),
     session: field(o, "session", read_SessionId),
     steps: field(o, "steps", read_readonly_ClickStep)
@@ -73838,7 +73988,7 @@ function read_Event(v) {
 function read_SessionPicks_fields(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, string)
+    ...rest2(o, C3, (k) => k, string)
   };
 }
 function read_SessionPicks(v) {
@@ -74040,7 +74190,7 @@ function read_readonly_kind_started_readonly_settingsT(v) {
   return {
     kind: field(o, "kind", C216),
     ...optional(o, "settingsTransactions", C18),
-    ...optional(o, "settingsAnimation", C18)
+    ...optional(o, "settingsReels", C18)
   };
 }
 function read_Failure(v) {
@@ -74338,7 +74488,7 @@ function read_readonly_id_EffectId_readonly_kind_run_r(v) {
   const o = closedFields(v, C260);
   return {
     id: field(o, "id", read_EffectId),
-    kind: field(o, "kind", C6),
+    kind: field(o, "kind", C7),
     session: field(o, "session", read_SessionId),
     action: field(o, "action", string),
     declaration: field(o, "declaration", string),
@@ -74874,7 +75024,7 @@ function read_VariableDecl(v) {
 function read_Readonly_Record_string_VariableDecl(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_VariableDecl)
+    ...rest2(o, C3, (k) => k, read_VariableDecl)
   };
 }
 function read_number_fill_auto_undefined(v) {
@@ -74887,7 +75037,7 @@ function read_number_fill_auto_undefined(v) {
 function read_Readonly_Record_string_SettingDecl(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_SettingDecl)
+    ...rest2(o, C3, (k) => k, read_SettingDecl)
   };
 }
 function read_SegmentDecl(v) {
@@ -74911,7 +75061,7 @@ function read_SegmentDecl(v) {
 function read_Readonly_Record_string_SegmentDecl(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_SegmentDecl)
+    ...rest2(o, C3, (k) => k, read_SegmentDecl)
   };
 }
 function read_readonly_LayoutNode(v) {
@@ -74931,7 +75081,7 @@ function read_ContainerNode(v) {
 function read_Readonly_Record_string_SettingValue(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_SettingValue)
+    ...rest2(o, C3, (k) => k, read_SettingValue)
   };
 }
 function read_Opens(v) {
@@ -74957,7 +75107,7 @@ function read_DraftSlot(v) {
 function read_Readonly_Record_string_DraftSlot(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_DraftSlot)
+    ...rest2(o, C3, (k) => k, read_DraftSlot)
   };
 }
 function read_InsertedBy(v) {
@@ -74995,7 +75145,7 @@ function read_LayoutNode(v) {
 function read_Readonly_Record_string_LayoutNode(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_LayoutNode)
+    ...rest2(o, C3, (k) => k, read_LayoutNode)
   };
 }
 function read_Root(v) {
@@ -75019,7 +75169,7 @@ function read_readonly_deal_DealScope_Gestures_Availab(v) {
     deal: field(o, "deal", read_DealScope),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_SettingWrite(v) {
@@ -75038,7 +75188,7 @@ function read_readonly_settings_readonly_SettingWrite_(v) {
     settings: field(o, "settings", read_readonly_SettingWrite),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_set_string_readonly_to_string_G(v) {
@@ -75048,7 +75198,7 @@ function read_readonly_set_string_readonly_to_string_G(v) {
     to: field(o, "to", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_OptionDomain(v) {
@@ -75065,7 +75215,7 @@ function read_readonly_set_string_readonly_from_Option(v) {
     from: field(o, "from", read_OptionDomain),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_set_string_readonly_min_number_(v) {
@@ -75077,7 +75227,7 @@ function read_readonly_set_string_readonly_min_number_(v) {
     by: field(o, "by", number),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_set_string_readonly_int_true_Ge(v) {
@@ -75087,7 +75237,7 @@ function read_readonly_set_string_readonly_int_true_Ge(v) {
     int: field(o, "int", C18),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_set_string_readonly_toggleMembe(v) {
@@ -75097,7 +75247,7 @@ function read_readonly_set_string_readonly_toggleMembe(v) {
     toggleMember: field(o, "toggleMember", C18),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_set_string_readonly_cycle_reado(v) {
@@ -75107,7 +75257,7 @@ function read_readonly_set_string_readonly_cycle_reado(v) {
     cycle: field(o, "cycle", read_readonly_string),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_persist_string_readonly_to_stri(v) {
@@ -75118,7 +75268,7 @@ function read_readonly_persist_string_readonly_to_stri(v) {
     ...optional(o, "layer", C121),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_persist_string_readonly_from_Op(v) {
@@ -75129,7 +75279,7 @@ function read_readonly_persist_string_readonly_from_Op(v) {
     ...optional(o, "layer", C121),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_persist_string_readonly_min_num(v) {
@@ -75142,7 +75292,7 @@ function read_readonly_persist_string_readonly_min_num(v) {
     ...optional(o, "layer", C121),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_persist_string_readonly_cycle_r(v) {
@@ -75153,7 +75303,7 @@ function read_readonly_persist_string_readonly_cycle_r(v) {
     ...optional(o, "layer", C121),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_persist_string_readonly_removeS(v) {
@@ -75164,7 +75314,7 @@ function read_readonly_persist_string_readonly_removeS(v) {
     ...optional(o, "layer", C121),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_persist_string_readonly_insertS(v) {
@@ -75177,7 +75327,7 @@ function read_readonly_persist_string_readonly_insertS(v) {
     ...optional(o, "layer", C121),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_persist_string_readonly_insertS_2(v) {
@@ -75190,7 +75340,7 @@ function read_readonly_persist_string_readonly_insertS_2(v) {
     ...optional(o, "layer", C121),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_copy_string_Gestures_Availabili(v) {
@@ -75199,7 +75349,7 @@ function read_readonly_copy_string_Gestures_Availabili(v) {
     copy: field(o, "copy", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_open_string_Gestures_Availabili(v) {
@@ -75208,7 +75358,7 @@ function read_readonly_open_string_Gestures_Availabili(v) {
     open: field(o, "open", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_reset_string_Writes_Gestures_Av(v) {
@@ -75218,7 +75368,7 @@ function read_readonly_reset_string_Writes_Gestures_Av(v) {
     ...optional(o, "layer", C121),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_undo_true_Gestures_Availability(v) {
@@ -75227,7 +75377,7 @@ function read_readonly_undo_true_Gestures_Availability(v) {
     undo: field(o, "undo", C18),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_redo_true_Gestures_Availability(v) {
@@ -75236,7 +75386,7 @@ function read_readonly_redo_true_Gestures_Availability(v) {
     redo: field(o, "redo", C18),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_back_true_Gestures_Availability(v) {
@@ -75245,7 +75395,7 @@ function read_readonly_back_true_Gestures_Availability(v) {
     back: field(o, "back", C18),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_rewind_true_Gestures_Availabili(v) {
@@ -75254,7 +75404,7 @@ function read_readonly_rewind_true_Gestures_Availabili(v) {
     rewind: field(o, "rewind", C18),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_save_true_readonly_layer_LayerC(v) {
@@ -75264,7 +75414,7 @@ function read_readonly_save_true_readonly_layer_LayerC(v) {
     ...optional(o, "layer", C368),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_preset_save_Writes_Gestures_Ava(v) {
@@ -75274,7 +75424,7 @@ function read_readonly_preset_save_Writes_Gestures_Ava(v) {
     ...optional(o, "layer", C121),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_preset_delete_readonly_name_str(v) {
@@ -75285,7 +75435,7 @@ function read_readonly_preset_delete_readonly_name_str(v) {
     ...optional(o, "layer", C121),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_themeDefault_save_Writes_Gestur(v) {
@@ -75295,7 +75445,7 @@ function read_readonly_themeDefault_save_Writes_Gestur(v) {
     ...optional(o, "layer", C121),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_slash_SlashLine_Gestures_Availa(v) {
@@ -75304,7 +75454,7 @@ function read_readonly_slash_SlashLine_Gestures_Availa(v) {
     slash: field(o, "slash", read_SlashLine),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_string_string(v) {
@@ -75320,7 +75470,7 @@ function read_RunAction_Gestures_Availability_readonly(v) {
     cwd: field(o, "cwd", read_string_null),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_readonly_do_readonly_string_string_Gestu(v) {
@@ -75329,7 +75479,7 @@ function read_readonly_do_readonly_string_string_Gestu(v) {
     do: field(o, "do", read_readonly_string_string),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
-    ...optional(o, "animate", C3)
+    ...optional(o, "animate", C4)
   };
 }
 function read_ActionDecl(v) {
@@ -75368,7 +75518,7 @@ function read_ActionDecl(v) {
 function read_Readonly_Record_string_ActionDecl(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_ActionDecl)
+    ...rest2(o, C3, (k) => k, read_ActionDecl)
   };
 }
 function read_ColorAdjustment(v) {
@@ -75400,7 +75550,7 @@ function read_PresetDecl(v) {
 function read_Readonly_Record_string_PresetDecl(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => k, read_PresetDecl)
+    ...rest2(o, C3, (k) => k, read_PresetDecl)
   };
 }
 function read_Partial_Pick_GlobalsOf_readonly_nativeEn(v) {
@@ -75416,7 +75566,7 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v) {
   return {
     ...rest2(
       o,
-      C8,
+      C3,
       (k) => k,
       read_Partial_Pick_GlobalsOf_readonly_nativeEn
     )
@@ -75778,7 +75928,7 @@ function read_Run(v) {
 function read_readonly_kind_run_readonly_run_Run(v) {
   const o = closedFields(v, C393);
   return {
-    kind: field(o, "kind", C6),
+    kind: field(o, "kind", C7),
     run: field(o, "run", read_Run)
   };
 }
@@ -75809,7 +75959,7 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v) {
   return {
     ...rest2(
       o,
-      C8,
+      C3,
       (k) => BRANDS.SessionId(k),
       read_readonly_Subscription
     )
@@ -75846,7 +75996,7 @@ function read_DeclaredLane(v) {
 function read_Readonly_Record_SessionId_DeclaredLane(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C8, (k) => BRANDS.SessionId(k), read_DeclaredLane)
+    ...rest2(o, C3, (k) => BRANDS.SessionId(k), read_DeclaredLane)
   };
 }
 function read_readonly_RenderOrigin(v) {
@@ -76746,8 +76896,14 @@ function effectsUrl(effects, says = clickDoes(effects)) {
   const params = effects.map(
     (e) => `e=${encodeURIComponent(`${e.verb}/${encodeSegments(e.args)}`)}`
   );
-  if (effects.some((effect) => effect.animate === "reel"))
+  const reel = effects.find((effect) => effect.animate === "reel");
+  if (reel) {
     params.push("animate=reel");
+    for (const [key, value] of Object.entries(reel.ruleSeeds ?? {}))
+      params.push(
+        `from.${encodeURIComponent(key)}=${encodeURIComponent(value)}`
+      );
+  }
   const qs = [`does=${spell(says)}`, ...params].join("&");
   return `${URL_SCHEME}://${VERB_DISPATCH}/${qs}`;
 }
@@ -76915,12 +77071,15 @@ function admitClick(verb, value, signer) {
       scoped.steps.push({ kind: "invalid", reason: `${name}: ${e.message}` });
     }
   }
+  const reel = params?.get("animate") === "reel";
+  const seeds = reel && params ? [...params].filter(([key]) => key.startsWith("from.")).map(([key, value2]) => [key.slice(5), value2]) : [];
   const click2 = scoped === void 0 ? { scope: "global", verb, steps: global2 } : {
     scope: "session",
     verb,
     session: scoped.id,
     steps: scoped.steps,
-    ...params?.get("animate") === "reel" && { animate: "reel" }
+    ...reel && { animate: "reel" },
+    ...seeds.length > 0 && { ruleSeeds: Object.fromEntries(seeds) }
   };
   return { click: click2, runEvidence };
 }
@@ -77278,7 +77437,8 @@ function emitted(effect, proof) {
   return {
     verb: VERB_RUN,
     args: [session, action2, evaluated2, mac],
-    ...effect.animate && { animate: effect.animate }
+    ...effect.animate && { animate: effect.animate },
+    ...effect.ruleSeeds && { ruleSeeds: effect.ruleSeeds }
   };
 }
 
@@ -77587,6 +77747,11 @@ var SessionEffects = class {
   kept;
   get timeline() {
     return this.kept.anchor;
+  }
+  // [LAW:one-source-of-truth] A receipt follows the accepted or handed
+  // timeline. Only a session with neither starts its clock at the receipt.
+  timelineAtReceipt(at, initialSpeed) {
+    return this.kept === NO_MOTION ? this.clockAt(at, initialSpeed()).timeline : this.kept.anchor;
   }
   // The loops drawn and their phases, globally and per placement, and how
   // many row effects reused rich-js's settled shares.
@@ -84881,10 +85046,10 @@ function makeProxy(store, names, prefix2) {
     }
   });
 }
-function placementScope(scope, settings) {
+function placementScope(scope, settings, shownSettings = settings) {
   return new Proxy(scope, {
-    has: (target, key) => key === "settings" || Reflect.has(target, key),
-    get: (target, key) => key === "settings" ? settings : Reflect.get(target, key)
+    has: (target, key) => key === "settings" || key === "shownSettings" || Reflect.has(target, key),
+    get: (target, key) => key === "settings" ? settings : key === "shownSettings" ? shownSettings : Reflect.get(target, key)
   });
 }
 function absentDocument(store, name) {
@@ -86405,6 +86570,8 @@ function foldProjections(config) {
   for (const [name, decl] of declared) {
     if (decl.kind === "time") projections.set(name, "is a time variable");
     const at = payloadPathOf(name, decl);
+    if (at !== void 0 && SHOWN_INPUTS.has(at))
+      projections.set(name, 'reads the displayed setting "' + at + '"');
     const drawn = at === void 0 ? null : drawProjectionAt(at);
     if (drawn)
       projections.set(
@@ -87261,11 +87428,13 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
   }
   const templateScope = templateScopeOf(cfg);
   for (const name of templateScope.names) {
-    if (name !== "settings" && !name.startsWith(SETTINGS_SCOPE_PREFIX))
-      continue;
+    const namespace = PLACEMENT_SCOPES.find(
+      (scope) => name === scope || name.startsWith(scope + ".")
+    );
+    if (!namespace) continue;
     ctx.issues.push({
       path: "variables",
-      message: `variable "${name}" is named under "settings", which a segment's templates read as its placement's own settings (.settings.<name>) \u2014 rename it`,
+      message: `variable "${name}" is named under "${namespace}", which a segment's templates read as its placement's own settings (.${namespace}.<name>) \u2014 rename it`,
       line: findKeyLine(ctx.source, ["variables", name])
     });
   }
@@ -87444,13 +87613,15 @@ function checkPresetRootTarget(ctx, cfg, name, discriminator, key, presetName, a
   };
   if ("insertSegment" in a) checkDeclared("insertSegment", a.insertSegment);
 }
-var SETTINGS_SCOPE_PREFIX = "settings.";
+var PLACEMENT_SCOPES = ["settings", "shownSettings"];
 function withSettingsScope(scope, settings) {
   return {
     ...scope,
     names: /* @__PURE__ */ new Set([
       ...scope.names,
-      ...Object.keys(settings).map((n) => SETTINGS_SCOPE_PREFIX + n)
+      ...PLACEMENT_SCOPES.flatMap(
+        (ns) => Object.keys(settings).map((n) => ns + "." + n)
+      )
     ])
   };
 }
@@ -87600,7 +87771,7 @@ function checkRuleSlotReads(ctx, cfg) {
   const fold = valueReadsOf(cfg);
   const slotRead = (reads, seen) => {
     for (const { path: path37, reaches } of reads) {
-      const atSlot = EXPRESSION_SLOTS.find(
+      const atSlot = slotAt(path37) ?? EXPRESSION_SLOTS.find(
         (slot) => SLOT_PATHS[slot] === path37 || SLOT_PATHS[slot].startsWith(`${path37}.`)
       );
       if (atSlot !== void 0)
@@ -87675,9 +87846,10 @@ function checkActionRefs(ctx, cfg, path37, template, line, helpers = cfg.helpers
 function checkTemplateRefs(ctx, declPath, template, scope, opts) {
   for (const [ref2, via] of templateReads(template, scope.helpers)) {
     if (refResolves(ref2, scope)) continue;
-    if (ref2.startsWith(SETTINGS_SCOPE_PREFIX)) {
+    const namespace = PLACEMENT_SCOPES.find((ns) => ref2.startsWith(ns + "."));
+    if (namespace) {
       const through = via === null ? "" : ` through helper "${via}"`;
-      const setting = ref2.slice(SETTINGS_SCOPE_PREFIX.length);
+      const setting = ref2.slice(namespace.length + 1);
       const message = opts?.segCtx === void 0 || opts.settings === void 0 ? `Template reads ".${ref2}"${through}, but only a segment's own templates have settings \u2014 call it from a segment that declares "${setting}"` : `Template reads ".${ref2}"${through}, but segment "${opts.segCtx}" has no setting "${setting}" (it has: ${Object.keys(opts.settings).join(", ")}) \u2014 declare it under segments.${opts.segCtx}.settings`;
       ctx.issues.push({
         path: declPath,
@@ -90135,107 +90307,6 @@ function isBundledPreset(name) {
   return BUNDLED_PRESETS.includes(name);
 }
 
-// src/config/effective-globals.ts
-init_globals();
-
-// src/config/theme-defaults.ts
-init_globals();
-var NO_THEME_DEFAULT = Object.freeze({});
-function themeDefaultsOf(theme24, themeDefaults) {
-  return theme24.kind === "decided" ? themeDefaults[theme24.name] ?? NO_THEME_DEFAULT : NO_THEME_DEFAULT;
-}
-function underThemeDefault(globals, fragment) {
-  return {
-    ...globals,
-    ...Object.fromEntries(
-      THEME_DEFAULT_FIELDS.map((f) => [f, globals[f] ?? fragment[f]])
-    )
-  };
-}
-
-// src/config/effective-globals.ts
-function declaredLane(effective) {
-  const { lane } = RENDERERS[effective.renderer];
-  return lane === "window" ? { lane, engine: "webkit", windowPlacement: "inset" } : effective[`${effective.renderer}Engine`] === "webkit" ? { lane, engine: "webkit" } : { lane };
-}
-function editGlobalsOf(config, sessionPick) {
-  return sessionPick(EDIT_MODE_KEY) === EDIT_MODE_ARRANGE ? config.editGlobals : {};
-}
-function resolveValued(field2, staged, sessionPick, globals) {
-  const row = valuedRow(field2);
-  return effectiveGlobal(
-    staged[field2],
-    row.kind === "session" ? sessionPick(settingNameOf(field2)) : null,
-    globals[field2],
-    row.floor,
-    row.parse
-  );
-}
-function presetOf(config, sessionPick) {
-  return effectivePresetName(
-    // [LAW:one-source-of-truth] Read under the key a preset pick is written
-    // under.
-    sessionPick(settingNameOf("preset")),
-    config.globals.preset,
-    config.presets
-  );
-}
-function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
-  const preset = presetOf(config, sessionPick);
-  const declared = presetGlobals(config, preset.value);
-  const staged = editGlobalsOf(config, sessionPick);
-  const domains = slotDomainsOf(config.styles);
-  const theme24 = resolveSelection(
-    staged.palette,
-    sessionPick(settingNameOf("palette")),
-    declared.palette,
-    domains.palette
-  );
-  const globals = underThemeDefault(
-    declared,
-    themeDefaultsOf(theme24.value, config.themeDefaults)
-  );
-  const valued = VALUED_FIELDS.map(
-    (field2) => [field2, resolveValued(field2, staged, sessionPick, globals)]
-  );
-  const style2 = resolveSelection(
-    staged.style,
-    sessionPick(settingNameOf("style")),
-    globals.style,
-    domains.style
-  );
-  const effect = resolveSelection(
-    staged.effect,
-    sessionPick(settingNameOf("effect")),
-    globals.effect,
-    domains.effect
-  );
-  return {
-    ...Object.fromEntries(
-      valued.map(([field2, folded2]) => [field2, folded2.value])
-    ),
-    preset: preset.value,
-    presetCustomized: presetCustomized(preset.value),
-    theme: theme24.value,
-    style: style2.value,
-    effect: effect.value,
-    decidedBy: {
-      ...Object.fromEntries(
-        valued.flatMap(
-          ([field2, folded2]) => valuedRow(field2).kind === "session" ? [[settingNameOf(field2), folded2.decidedBy]] : []
-        )
-      ),
-      [settingNameOf("preset")]: preset.decidedBy,
-      [settingNameOf("palette")]: theme24.decidedBy,
-      [settingNameOf("style")]: style2.decidedBy,
-      [settingNameOf("effect")]: effect.decidedBy
-    },
-    // [LAW:one-source-of-truth] The separator has no SessionState half, so its chain is `staged ??
-    // config` — the same `??`, minus the rungs it does not have.
-    separator: staged.default_separator ?? globals.default_separator
-  };
-}
-
 // src/renderer/setting-drafts.ts
 function spelled(e, name) {
   const value = e[name];
@@ -90837,11 +90908,6 @@ var PresentedFrames = class {
   }
   diagnostics(session, by) {
     return this.on(session, by)?.diagnostics;
-  }
-  slotNames(session, config) {
-    const held = this.sessions.get(session);
-    const last2 = held && latestOf(held.surfaces);
-    return last2 && last2.config === this.configs.get(config) ? last2.layout?.slotNames : void 0;
   }
   warnings(session, by, config) {
     return combinedWarnings(
@@ -92178,8 +92244,7 @@ var SourceRegistry = class _SourceRegistry {
     const sessionState = this.sessionState;
     const empty3 = this.defaultEmptyValue;
     this.store.defineComputed(name, "string", () => {
-      const shown = opts.kind === "setting" ? this.inputs.get().shownSetting?.(opts.key) : void 0;
-      return opts.read(shown ?? sessionState.get(this.session(), opts.key)) ?? empty3;
+      return opts.read(sessionState.get(this.session(), opts.key)) ?? empty3;
     });
   }
   // The raw spelling the bound view's session holds at `key`, before any
@@ -93015,10 +93080,22 @@ function boundWrite(binding, ...[verb, session, role, ...payload]) {
 }
 function realizeEffects(c, display, boundValue, binding, sessionId2) {
   const result = actionEffects(c, display, boundValue, binding, sessionId2);
-  return c.animate && binding.settingsAnimation !== false ? {
+  return {
     ...result,
-    effects: result.effects.map((e) => ({ ...e, animate: c.animate }))
-  } : result;
+    effects: reelEffects(result.effects, c.animate, binding)
+  };
+}
+function reelEffects(effects, declared, binding) {
+  if (binding.settingsAnimation === false) return effects;
+  const animate = declared ?? effects.find((effect) => effect.animate)?.animate;
+  if (!animate) return effects;
+  const ruleSeeds = binding.ruleSeeds;
+  return effects.map((effect, i) => {
+    if (i === 0) return { ...effect, animate, ...ruleSeeds && { ruleSeeds } };
+    if (!effect.animate) return effect;
+    const { animate: _animate, ruleSeeds: _seeds, ...step4 } = effect;
+    return step4;
+  });
 }
 function actionEffects(c, display, boundValue, binding, sessionId2) {
   const { store } = binding;
@@ -93384,9 +93461,13 @@ function realize(c, display, boundValue, binding, sessionId2) {
   const why = unavailable(c, boundValue ?? display, binding.store);
   return why === "" ? { offered: true, effects, active: active2 } : { offered: false, why, active: active2 };
 }
+function displayedOption(binding, apply5, effective) {
+  const key = apply5.kind === "persist-option" ? CONFIG_KEY_TO_SETTING.get(apply5.key) ?? apply5.key : apply5.key;
+  return binding.shownSettings?.get(key) ?? effective;
+}
 var linkWhereOffered = (r, link) => r.offered ? link(r.effects) : void 0;
 var whyNotOffered = (r) => r.offered ? "" : r.why;
-function realizeRing(declared, head2, name, step4, unavailable2, turn, binding, sessionId2, animate = declared.animate) {
+function realizeRing(declared, head2, name, step4, unavailable2, turn, binding, sessionId2, animate = declared.animate ?? head2.animate) {
   const ring = [
     spellStep(step4),
     ruledName(binding, head2),
@@ -93403,12 +93484,16 @@ function realizeRing(declared, head2, name, step4, unavailable2, turn, binding, 
     ...ring
   );
   const followers = declared.kind === "do" ? declared.rest : [];
-  return [
-    animate && binding.settingsAnimation !== false ? { ...stepped2, animate } : stepped2,
-    ...followers.flatMap(
-      (member) => realizeEffects(member, "", void 0, binding, sessionId2).effects
-    )
-  ];
+  return reelEffects(
+    [
+      stepped2,
+      ...followers.flatMap(
+        (member) => realizeEffects(member, "", void 0, binding, sessionId2).effects
+      )
+    ],
+    animate,
+    binding
+  );
 }
 function selectDisplay(name, action2, displays, store) {
   if (displays.length === 0) {
@@ -94180,7 +94265,7 @@ function renderCarousel(applyName, apply5, openName, label3, runtime) {
       labelPaint(
         renderLook(runtime, "{{ carousel }}"),
         apply5.paletteOf,
-        shown,
+        displayedOption(binding, apply5, shown),
         label3
       ),
       linkWhereOffered(
@@ -94252,7 +94337,8 @@ function requireSwatchable(runtime, applyName, helper) {
 }
 function optionPalette(runtime, applyName, helper, chosen) {
   const apply5 = requireSwatchable(runtime, applyName, helper);
-  const option = chosen ?? readVar(renderBinding(runtime, helper).store, apply5.stateVar);
+  const binding = renderBinding(runtime, helper);
+  const option = chosen ?? displayedOption(binding, apply5, readVar(binding.store, apply5.stateVar));
   if (!apply5.options.includes(option)) {
     throw new Error(
       `${helper} "${applyName}": "${option}" is not one of its options, so it has no palette to draw`
@@ -94865,7 +94951,7 @@ function layoutRows(node, shown) {
     if (n.kind === "segment") {
       return [
         {
-          cells: [{ name: n.name, address, settings: n.settings }],
+          cells: [{ name: n.name, address, settings: n.shownSettings }],
           band: "own",
           place: "flow",
           row: segmentRow(n.placement.id, 0)
@@ -94967,7 +95053,7 @@ var segmentType = {
   // configure pick lands on the next frame.
   region: (node, placed3) => wornRegion(
     placed3,
-    placementWear(node.settings.variation, node.settings.shade)
+    placementWear(node.shownSettings.variation, node.shownSettings.shade)
   ),
   compile(node, cctx) {
     return {
@@ -94975,7 +95061,7 @@ var segmentType = {
       when: cctx.when,
       name: node.name,
       placement: placementIdentityOf(cctx.preset, node),
-      settings: cctx.placementSettings(node),
+      ...cctx.placementSettings(node),
       slots: Object.values(node.drafts ?? {}).map(placementRow),
       // [LAW:one-source-of-truth] The body's openness is the ref, spelled as a
       // predicate by the one `disclosureGate` every disclosure reads through.
@@ -95011,7 +95097,7 @@ function drawSegment(node, ctx) {
     throw new Error(`Layout segment "${node.name}" has no matching segment`);
   }
   if (ctx.gate.kind === "hidden") return [];
-  const scope = placementScope(ctx.scope, node.settings);
+  const scope = placementScope(ctx.scope, node.settings, node.shownSettings);
   if (ctx.gate.kind === "failed") {
     return brokenSegment(node, scope, ctx, ctx.gate.message);
   }
@@ -95027,12 +95113,12 @@ function drawSegment(node, ctx) {
     if (bodyGate.kind === "failed") {
       return brokenSegment(node, scope, ctx, bodyGate.message);
     }
-    const palette = placementPalette(node.settings.theme, ctx.palette);
+    const palette = placementPalette(node.shownSettings.theme, ctx.palette);
     const placement = {
       id: node.placement.id,
-      effect: node.settings.effect,
-      leftEndcap: node.settings.leftEndcap,
-      rightEndcap: node.settings.rightEndcap,
+      effect: node.shownSettings.effect,
+      leftEndcap: node.shownSettings.leftEndcap,
+      rightEndcap: node.shownSettings.rightEndcap,
       ground: groundOf2(palette)
     };
     const layoutOf = (baseStyle) => ({
@@ -95297,9 +95383,21 @@ var ViewParts = class {
     const drawn = observable(UNDRAWN2, void 0, { deep: false });
     this.facts = drawn;
     const look = this.look;
+    const seeds = store.derive("drawn rule names", "computed", () => {
+      const { theme: theme24, style: style2, effect } = this.ruledNames;
+      return theme24 || style2 || effect ? {
+        ...theme24 && { theme: theme24 },
+        ...style2 && { style: style2 },
+        ...effect && { effect }
+      } : void 0;
+    });
     const phase = this.phase;
     const layout = () => this.layout.read();
+    const presentation = this.presentation;
     this.binding = {
+      get shownSettings() {
+        return presentation.get()?.settings;
+      },
       store,
       registry: registry2,
       get width() {
@@ -95310,6 +95408,9 @@ var ViewParts = class {
       },
       get settingsAnimation() {
         return drawn.settingsAnimation;
+      },
+      get ruleSeeds() {
+        return phase.ruling ? void 0 : seeds.read();
       },
       get layerIds() {
         return drawn.layerIds;
@@ -95353,7 +95454,6 @@ var ViewParts = class {
     registry2.bindInputs({
       session: () => session.read(),
       read: (path37) => this.inputAt(path37),
-      shownSetting: (key) => this.view.get().shownSettings?.get(key),
       run: (digest2) => this.view.get().run(digest2),
       env: (name) => this.view.get().env(name),
       drawnAt: () => drawnDepth(this.colorCompatibility())
@@ -95371,6 +95471,9 @@ var ViewParts = class {
   scope;
   binding;
   facts;
+  ruledNames = observable({ theme: void 0, style: void 0, effect: void 0 }, void 0, {
+    deep: false
+  });
   look = observable.box(void 0, {
     deep: false,
     equals: (a, b) => a !== void 0 && b !== void 0 && sameLook2(a, b)
@@ -95389,6 +95492,7 @@ var ViewParts = class {
   // [LAW:one-source-of-truth] What the view draws from (`bind`): its inputs
   // and its slots read it as it stands, never a copy a draw wrote.
   view;
+  presentation = observable.box(void 0, { deep: false });
   terminalWidth = observable.box(null);
   // The draw in progress's own facts — the payload fields its instant answers
   // (DRAW_PROJECTIONS): read by the projections over them, which only a draw
@@ -95399,17 +95503,23 @@ var ViewParts = class {
   bind(view) {
     runInAction(() => this.view.set(view));
   }
-  // Only the synchronous draw sees the settings at this animation instant.
-  withView(source2, draw3) {
+  // [LAW:one-source-of-truth] Only paint and an explicit shown read observe
+  // the frame's choices. Variables, rules and action operands keep their source.
+  withShown(settings, selections, draw3) {
     return runInAction(() => {
-      const previous2 = this.view.get();
-      this.view.set(source2);
+      const previous2 = this.presentation.get();
+      this.presentation.set({ settings, selections });
       try {
         return draw3();
       } finally {
-        this.view.set(previous2);
+        this.presentation.set(previous2);
       }
     });
+  }
+  displayed(slot, effective) {
+    const frame2 = this.presentation.get();
+    const choice2 = frame2 && slotSelections(frame2.selections)[slot];
+    return choice2?.kind === "decided" ? choice2 : effective;
   }
   // [LAW:no-ambient-temporal-coupling] An older request's terminal width is
   // visible to the templates in this draw only. Restore it before the outer
@@ -95472,6 +95582,12 @@ var ViewParts = class {
   // answers it: a selection's `.effective` its slot, a field of the instant
   // the draw in progress, every other the view's payload.
   inputAt(path37) {
+    const shown = SHOWN_INPUTS.get(path37);
+    if (shown) {
+      requireDrawInput(path37);
+      const value = this.presentation.get()?.settings.get(shown.sessionKey);
+      return value === void 0 ? this.inputAt(shown.effectiveVar) : found2(value);
+    }
     const slot = slotAt(path37);
     if (slot !== void 0) return found2(this.slotName(slot));
     if (drawProjectionAt(path37) !== void 0) {
@@ -95565,8 +95681,13 @@ var ViewParts = class {
     return this.slots[slot].worn(state.rule).decided.name;
   }
   // The look the draw resolved, before its walk.
-  publishLook(look) {
-    runInAction(() => this.look.set(look));
+  publishLook(look, theme24, style2, effect) {
+    runInAction(() => {
+      this.look.set(look);
+      this.ruledNames.theme = theme24;
+      this.ruledNames.style = style2;
+      this.ruledNames.effect = effect;
+    });
   }
   // A layout node's own `when`, as the walk asks it.
   gate(node) {
@@ -95784,7 +95905,7 @@ var Placement = class {
   constructor(view, node) {
     const seg2 = view.source.segments[node.name];
     const ref2 = view.source.activeSegment;
-    const scope = placementScope(view.scope, node.settings);
+    const scope = placementScope(view.scope, node.settings, node.shownSettings);
     const { when: when2, bg, fg, template } = seg2;
     const { lead, trail } = node;
     const opens = node.opens?.open;
@@ -96068,7 +96189,6 @@ function declareOne(registry2, name, decl, at, derivation, helpers) {
     case "setting": {
       const row = placementRow(decl.slot);
       registry2.declareState(name, {
-        kind: "setting",
         key: decl.slot.key,
         read: (raw) => settingSpelling(placementFold(row, raw).value)
       });
@@ -96267,28 +96387,39 @@ function compileDslConfig({
       );
     }
   };
-  const foldedRead = (draft, name) => {
-    const row = placementRow(draft);
-    return () => placementFold(
-      row,
-      String(
-        renderBinding(actionRuntime, `setting ${name}`).store.read(
-          draft.variable
-        )
-      )
-    ).value;
-  };
   const resolvedSettings = (node) => {
-    const declared = settingsOf(config.segments[node.name]);
-    const out = /* @__PURE__ */ Object.create(null);
-    for (const [name, decl] of Object.entries(declared)) {
+    const settings = /* @__PURE__ */ Object.create(null);
+    const shown = /* @__PURE__ */ Object.create(null);
+    for (const [name, decl] of Object.entries(
+      settingsOf(config.segments[node.name])
+    )) {
       const draft = node.drafts?.[name];
-      Object.defineProperty(out, name, {
+      const row = draft && placementRow(draft);
+      const effective = draft && row ? () => placementFold(
+        row,
+        String(
+          renderBinding(actionRuntime, name).store.read(draft.variable)
+        )
+      ).value : () => settingBeneath(node, name, decl);
+      Object.defineProperty(settings, name, {
         enumerable: true,
-        get: draft === void 0 ? () => settingBeneath(node, name, decl) : foldedRead(draft, name)
+        get: effective
+      });
+      Object.defineProperty(shown, name, {
+        enumerable: true,
+        get: row ? () => {
+          const value = renderBinding(
+            actionRuntime,
+            name
+          ).shownSettings?.get(row.key);
+          return value === void 0 ? effective() : placementFold(row, value).value;
+        } : effective
       });
     }
-    return Object.freeze(out);
+    return {
+      settings: Object.freeze(settings),
+      shownSettings: Object.freeze(shown)
+    };
   };
   const compilerFor = (preset) => {
     const compileNode = (node, path37, at) => {
@@ -96478,10 +96609,19 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
     };
     const theme24 = wear("palette");
     const style2 = wear("style");
-    const effect = wear("effect");
-    const basePalette = theme24.value;
-    const palette = transposedPalette(basePalette, style2.value);
-    parts.publishLook({ basePalette, palette, decor });
+    const effectiveEffect = wear("effect");
+    const effect = parts.displayed("effect", effectiveEffect);
+    const basePalette = parts.displayed("palette", theme24).value;
+    const palette = transposedPalette(
+      basePalette,
+      parts.displayed("style", style2).value
+    );
+    parts.publishLook(
+      { basePalette, palette, decor },
+      rules.has("palette") ? theme24.name : void 0,
+      rules.has("style") ? style2.name : void 0,
+      rules.has("effect") ? effectiveEffect.name : void 0
+    );
     const flashFill = palette.get("warning");
     const flash = selection2.idleSince === void 0 ? null : {
       idleSince: selection2.idleSince,
@@ -96659,7 +96799,7 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
       motion: left.motion
     };
     const armed = () => wornBy(left.motion).effect !== effect.value || rendered.some((row) => row.kind === "menu") || parts.selections().effect.kind === "expression" || transitions || segmentsUnder(root).some(
-      ({ settings }) => settings.effect !== FOLLOW_BAR && settings.effect !== EFFECT_FLOOR
+      ({ shownSettings }) => shownSettings.effect !== FOLLOW_BAR && shownSettings.effect !== EFFECT_FLOOR
     );
     const nextChange = Math.min(
       drawClock.heard(),
@@ -96708,14 +96848,6 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
       });
     const pendingReads = [...waited].map(([variable, why]) => ({ variable, why })).sort((a, b) => a.variable < b.variable ? -1 : 1);
     return {
-      // A rule has no constant setting value. The accepted frame is the source
-      // of its visible name when a subsequent click replaces that rule.
-      slotNames: rules.size ? new Map(
-        Array.from(rules.keys(), (slot) => {
-          const key = slot === "palette" ? "theme" : slot;
-          return [key, worn2(key)];
-        })
-      ) : void 0,
       sample,
       frame: {
         depth: drawOpts.colorCompatibility,
@@ -99786,10 +99918,14 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     at,
     view.source.settingValues
   );
-  const effective = shown ? resolveEffectiveGlobals(
-    state.config,
-    (key) => shown.shown.get(key) ?? sessionState.get(sessionId2, key),
-    (preset) => state.authoredRoots.has(preset)
+  const effective = shown ? shownGlobals(
+    settled,
+    shown.shown,
+    () => resolveEffectiveGlobals(
+      state.config,
+      (key) => shown.shown.get(key) ?? sessionState.get(sessionId2, key),
+      (preset) => state.authoredRoots.has(preset)
+    )
   ) : settled;
   const configAccess = view.configAccess();
   noteFacts(facts, {
@@ -100022,18 +100158,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
       idleSince: idleSince ?? void 0
     }
   );
-  const projectedDraw = shown ? () => {
-    const framePayload = { ...payload, ...effectiveInputs(effective) };
-    return viewParts.withView(
-      {
-        ...view.source,
-        shownSettings: shown.shown,
-        selections: () => effective,
-        payload: () => framePayload
-      },
-      draw3
-    );
-  } : draw3;
+  const projectedDraw = shown ? () => viewParts.withShown(shown.shown, effective, draw3) : draw3;
   const result = sampled ?? (width === payload.term.cols ? projectedDraw() : viewParts.withTerminalWidth(width, projectedDraw));
   const feedScene = typeof retainScene === "symbol" ? {
     inputs: retainScene,
@@ -100192,8 +100317,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
         layout: {
           record: memory.record,
           segments,
-          feedScene,
-          slotNames: result.slotNames
+          feedScene
         },
         motion: memory.motion,
         diagnostics: diagnosticsRecord,
@@ -103896,6 +104020,8 @@ var setState = (rest3, ctx) => {
       key
     ) !== value;
   });
+  for (const [key, { value }] of finalWrites)
+    if (isSettingKey(key)) ctx.chooseSetting(key, value);
   ctx.menu.choose(sid, effectiveWrites, () => menuContext(ctx, sid, config));
   const summary = validated.map((p2) => `${p2.key}=${p2.value}`).join(" ");
   ctx.log("info", `set-state: ${summary} (session=${sid})`);
@@ -104133,6 +104259,8 @@ var setConfig = (args, ctx) => {
     key
   );
   writeValues(editStore(ctx, sid), into, [[landing2.key, result.value]]);
+  const setting = CONFIG_KEY_TO_SETTING.get(key);
+  if (setting !== void 0) ctx.chooseSetting(setting, String(result.value));
   ctx.log(
     "info",
     `set-config: ${landing2.key}=${result.value} \u2192 ${into.path} (session=${sid})`
@@ -104727,7 +104855,7 @@ function foldEffects(steps2, log, perform, recordErrors) {
     throw operational ? new Error(message) : new BadVerbArgs(message);
   }
 }
-function journaled(verb, sid, context, ctx, effects, handler, received, animate = false) {
+function journaled(verb, sid, context, ctx, effects, handler, received, animate = false, ruleSeeds) {
   const held = context?.session === sid ? context : null;
   const origin = held?.durable.origin ?? null;
   ctx.configWrites.begin(verb, () => {
@@ -104757,6 +104885,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   const aside = heldAside();
   const writes2 = edit !== void 0 ? journal.sessionState : routedWrites(journal.sessionState, () => null, aside);
   const guarded = /* @__PURE__ */ new Map();
+  const chosen = /* @__PURE__ */ new Map();
   const requested = {};
   const failures = [];
   const sessionState = closingView(
@@ -104776,6 +104905,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
       sessionState,
       journal,
       readConfigFile: (edit?.files ?? files).read,
+      chooseSetting: (key, value) => chosen.set(key, value),
       guardSetting: (key) => guarded.set(key, ctx.edits.committed.get(sid, key)),
       finishEdit: (finish) => {
         if (edit === void 0) return;
@@ -104880,9 +105010,10 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
     origin,
     () => scoped.configFor(origin),
     received,
-    animate
+    animate,
+    ruleSeeds
   ) : void 0;
-  const before = received !== void 0 && (ctx.settingsChanged || observe2) && origin !== null && (journal.writtenFile !== void 0 || saved !== null || requested.finish !== void 0 || aside.held(sid).has(EDIT_MODE_KEY) || [...journal.writes(sid).keys()].some(
+  const before = received !== void 0 && (ctx.settingsChanged || observe2) && origin !== null && (observe2 && chosen.size > 0 || journal.writtenFile !== void 0 || saved !== null || requested.finish !== void 0 || aside.held(sid).has(EDIT_MODE_KEY) || [...journal.writes(sid).keys()].some(
     (key) => key === EDIT_MODE_KEY || isSettingKey(key)
   )) ? visibleSettings(scoped.configFor(origin), pick2) : null;
   const consequence = () => {
@@ -104937,11 +105068,14 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
         const after = current.get(key) ?? null;
         return was === after ? [] : [{ key, before: was, after }];
       });
-      if (changes.length) {
+      const reselected = [...chosen].flatMap(
+        ([key, value]) => current.get(key) === value && before.get(key) === value ? [key] : []
+      );
+      if (changes.length || reselected.length) {
         try {
           const change = { received, changes };
-          observe2?.(change, current);
-          ctx.settingsChanged?.(sid, change);
+          observe2?.(change, current, reselected);
+          if (changes.length) ctx.settingsChanged?.(sid, change);
         } catch (error) {
           ctx.log(
             "warn",
@@ -105008,7 +105142,8 @@ function runClick(click2, ctx) {
       }
     },
     ctx.received,
-    click2.animate === "reel"
+    click2.animate === "reel",
+    click2.ruleSeeds && new Map(Object.entries(click2.ruleSeeds))
   );
 }
 function closeIdleMenus(sid, context, idle, ctx, effects) {
@@ -105244,14 +105379,14 @@ function sessionSource(deps) {
 
 // src/renderer/debug.ts
 init_globals();
-function buildDebugSnapshot(what, state) {
+function buildDebugSnapshot(what, state, settingsAnimation = true) {
   switch (what) {
     case "vars":
       return { what, vars: introspectVars(state) };
     case "segments":
       return { what, segments: introspectSegments(state) };
     case "config":
-      return { what, config: introspectConfig(state) };
+      return { what, config: introspectConfig(state, settingsAnimation) };
   }
 }
 function introspectVars(state) {
@@ -105387,9 +105522,15 @@ function extractReferencedVars(template, helpers, declared) {
   );
   return Array.from(found3).sort();
 }
-function introspectConfig(state) {
-  if (state === null) return null;
-  return state.config;
+function introspectConfig(state, settingsAnimation = true) {
+  if (!state || settingsAnimation) return state?.config ?? null;
+  const actions = /* @__PURE__ */ Object.create(null);
+  for (const [name, action2] of Object.entries(state.config.actions)) {
+    if ("deal" in action2) continue;
+    const { animate, ...legacy } = action2;
+    actions[name] = legacy;
+  }
+  return { ...state.config, actions };
 }
 var RENDER_OPTS_BASE = {
   endcaps: floorOf2("endcaps"),
@@ -105456,7 +105597,11 @@ function mainRenderer(parts, stores) {
     }),
     debug: ({ what }) => ({
       kind: "debug",
-      snapshot: debugOf(parts.renderCache, what)
+      snapshot: debugOf(
+        parts.renderCache,
+        what,
+        parts.settingsAnimation !== false
+      )
     }),
     // [LAW:no-ambient-temporal-coupling] No journal opens after this: a turn
     // runs whole, so none is in flight.
@@ -105855,7 +106000,7 @@ function bootedOf(boot) {
   return {
     store,
     settingsHistory: new SettingsHistory(store),
-    settingsAnimation: boot.settingsAnimation === true,
+    settingsAnimation: boot.settingsReels === true,
     settingsTransactions: boot.settingsTransactions === true,
     locations: boot.locations,
     region: boot.region,
@@ -105979,15 +106124,16 @@ function build(booted, attached, settingsChanged) {
     locations: booted.locations,
     configWrites,
     settingsChanged,
-    observeSettings: (sid, origin, config, received, animate) => observeTransition(
-      store,
+    observeSettings: (sid, origin, config, received, animate, ruleSeeds) => observeTransition(
+      edits.view,
       renderCache.presentations,
       sid,
       origin,
       config,
       received,
       { at: time.at, tick: time.tick },
-      animate
+      animate,
+      ruleSeeds
     ),
     settingsTransactions: booted.settingsTransactions,
     acceptSessionConfig: (sid, text7) => {
@@ -106064,7 +106210,7 @@ function build(booted, attached, settingsChanged) {
     }
   );
 }
-function debugOf(cache2, what) {
+function debugOf(cache2, what, settingsAnimation) {
   const view = cache2.latestView();
   const frame2 = what === "segments" && view !== null ? cache2.presentations.latestLayout(
     view.sessionId,
@@ -106081,7 +106227,8 @@ function debugOf(cache2, what) {
         frame2.segments,
         view.state.config.globals.colorCompatibility ?? floorOf2("colorCompatibility")
       ) : EMPTY_RENDER_MAP
-    }
+    },
+    settingsAnimation
   );
 }
 
@@ -116055,7 +116202,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.275.0";
+var PACKAGE_VERSION = "1.276.0";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -124685,7 +124832,7 @@ function createDaemon(inputs) {
       handed: (session) => collector.handed(session)
     });
     const boot = () => ({
-      settingsAnimation: true,
+      settingsReels: true,
       settingsTransactions: true,
       locations: locs,
       region: inputs.region,
