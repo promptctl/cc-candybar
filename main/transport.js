@@ -109956,11 +109956,6 @@ function subscription(req) {
   const sessionId2 = parseSessionId(req.sessionId);
   if (!sessionId2.ok)
     return refuse2("BAD_REQUEST", `subscribe's sessionId ${sessionId2.problem}`);
-  if (req.lane === void 0)
-    return refuse2(
-      "VERSION_MISMATCH",
-      `this client's subscribe names no lane (${LANE_NAMES.join(", ")}): it predates lanes \u2014 update it`
-    );
   const lane = parseLane(req.lane);
   if (lane === null)
     return refuse2(
