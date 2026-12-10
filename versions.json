@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1086",
+      "ref": "refs/pull/1086/merge",
+      "sha": "40fbbad7fbab3455b482731f5a69ae831eece475",
+      "timestamp": "2026-12-10T11:32:11.930Z",
+      "commits": [
+        {
+          "sha": "40fbbad7fbab3455b482731f5a69ae831eece475",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T04:30:49-07:00",
+          "message": "Merge ab7076540c991e3674dfede894a866457e512767 into 8be258abd91e4fca06743ac5dda4c327a7f06af3\n"
+        },
+        {
+          "sha": "ab7076540c991e3674dfede894a866457e512767",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T04:27:16-07:00",
+          "message": "feat: animate settings transactions on the session clock\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "8be258abd91e4fca06743ac5dda4c327a7f06af3",
