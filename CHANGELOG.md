@@ -1,3 +1,9 @@
+## [1.273.0](https://github.com/promptctl/cc-candybar/compare/v1.272.0...v1.273.0) (2026-12-10)
+
+### Features
+
+* configure placement looks and per-side endcaps ([#1059](https://github.com/promptctl/cc-candybar/issues/1059)) ([1cba1c0](https://github.com/promptctl/cc-candybar/commit/1cba1c047fe09b52698dd97fec70a9539c72d9d9))
+
 ## [1.272.0](https://github.com/promptctl/cc-candybar/compare/v1.271.0...v1.272.0) (2026-12-09)
 
 ### Features
