@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "1cba1c047fe09b52698dd97fec70a9539c72d9d9",
-      "timestamp": "2026-12-10T08:58:07.330Z",
+      "sha": "5d9a4b5b2e76f52b2344d0d624bd9789bd2c8266",
+      "timestamp": "2026-12-10T09:02:54.540Z",
       "commits": [
         {
-          "sha": "1cba1c047fe09b52698dd97fec70a9539c72d9d9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T01:56:58-07:00",
-          "message": "feat: configure placement looks and per-side endcaps (#1059)\n\n* feat: a placement's variation, shade and the seams it leads are settings, so any look a deal leaves saves and undoes like a hand-picked one\n\nEvery placement gains implied variation and shade settings (bar, or one of the bar's own names) and a seams map keyed by its right neighbour's placement id, never by row position. The row joiner draws each seam in its own shape by rich-js's join index, and fitRow budgets the widest caps a row can break a line in.\n\n* feat: configure the left and right endcap of each placement independently\n\n* design: settle a deal in three to five grouped setting changes\n\n* design: draw repeated endcaps with the terminal glyph contours\n\n* design: keep settling by regrouping matching endcaps\n\n* design: vary one join in the settling rhythm\n\n* design: use one alignment-biased draw for every settle click\n\n* design: give each settle press about a third more visible reach\n\n* perf: account for placement look controls in render cache\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "5d9a4b5b2e76f52b2344d0d624bd9789bd2c8266",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-10T09:01:49Z",
+          "message": "chore(release): set `package.json` to 1.273.0\n\n## [1.273.0](https://github.com/promptctl/cc-candybar/compare/v1.272.0...v1.273.0) (2026-12-10)\n\n### Features\n\n* configure placement looks and per-side endcaps ([#1059](https://github.com/promptctl/cc-candybar/issues/1059)) ([1cba1c0](https://github.com/promptctl/cc-candybar/commit/1cba1c047fe09b52698dd97fec70a9539c72d9d9))\n"
         }
       ]
     }
