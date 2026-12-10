@@ -67352,12 +67352,8 @@ function answerDir(d) {
 var answerOf2 = (book, dir) => Object.hasOwn(book, dir) ? book[dir] : null;
 function ruling(answers, d) {
   const key = answerDir(d);
-  if (key === null) return { standing: "unread", under: d.dir };
-  const book = readOrEmpty(answers, {});
-  const repo2 = answerOf2(book, key);
-  if (repo2 !== null) return { standing: repo2, under: key };
-  const legacy = answerOf2(book, d.dir);
-  return legacy === null ? { standing: "awaiting", under: key } : { standing: legacy, under: d.dir };
+  if (key === null) return "unread";
+  return answerOf2(readOrEmpty(answers, {}), key) ?? "awaiting";
 }
 var NO_PROJECT_ACCESS = {
   approved: null,
@@ -67368,11 +67364,11 @@ var NO_PROJECT_ACCESS = {
 function projectAccess(answers, project) {
   const unread3 = answers.kind === "failed" ? answers.reason : null;
   if (project === null) return { ...NO_PROJECT_ACCESS, unread: unread3 };
-  const { standing: standing2, under: under2 } = ruling(answers, project);
+  const standing2 = ruling(answers, project);
   return {
     approved: standing2 === "approved" ? project.path : null,
     question: project.contributes ? {
-      dir: under2,
+      dir: answerDir(project) ?? project.dir,
       standing: standing2,
       unproven: project.link.kind === "unproven" ? project.link.reason : null
     } : null,
@@ -67380,10 +67376,8 @@ function projectAccess(answers, project) {
     unreadIdentity: project.link.kind === "unreadable" ? { dir: project.dir, reason: project.link.reason } : null
   };
 }
-function withAnswer(book, dir, answer2, superseded) {
-  if (book[dir] === answer2 && superseded.length === 0) return book;
-  const rest3 = Object.entries(book).filter(([d]) => !superseded.includes(d));
-  return { ...Object.fromEntries(rest3), [dir]: answer2 };
+function withAnswer(book, dir, answer2) {
+  return book[dir] === answer2 ? book : { ...book, [dir]: answer2 };
 }
 function repoUnreadNotice(gate2) {
   return gate2.unread === null ? null : advisory(
@@ -119260,16 +119254,6 @@ function writeRevisions({ rewrites, state }, write = writeConfigFile) {
 init_globals();
 var import_node_path20 = __toESM(require_path_browserify(), 1);
 
-// src/utils/presence.ts
-init_globals();
-function presence(path36) {
-  try {
-    return fs_default.statSync(path36, { throwIfNoEntry: false }) === void 0 ? "absent" : "present";
-  } catch (e) {
-    return { path: path36, error: e.message };
-  }
-}
-
 // src/daemon/state-file.ts
 init_globals();
 function writeBase(observed2, empty3) {
@@ -119377,32 +119361,12 @@ function parseRepoConfigBook(doc) {
   return ok(Object.fromEntries(book));
 }
 var repoConfigs = (dir, readText) => stateFile(repoConfigsPath(dir), {}, parseRepoConfigBook, readText);
-function answering(book, dir, answer2) {
-  const others = Object.keys(book).filter((d) => d !== dir).map((d) => ({ d, found: presence(d) }));
-  const recorded3 = {
-    superseded: others.filter(
-      ({ d, found: found3 }) => found3 === "present" && answerDir({ dir: d, link: worktreeLink(d) }) === dir
-    ).map(({ d }) => d),
-    absent: others.filter(({ found: found3 }) => found3 === "absent").map(({ d }) => d),
-    unchecked: others.flatMap(
-      ({ found: found3 }) => typeof found3 === "object" ? [found3] : []
-    )
-  };
-  return {
-    book: withAnswer(book, dir, answer2, recorded3.superseded),
-    recorded: recorded3
-  };
-}
 function answeredBook(stateDir2, answers, readText) {
   const said3 = [];
   const planned = repoConfigs(stateDir2, readText).plan(
     (current) => answers.reduce((book, { session, dir, answer: answer2 }) => {
-      const answered = answering(book, dir, answer2);
-      const { superseded, absent: absent2, unchecked } = answered.recorded;
-      said3.push(
-        `repo-config: ${dir} ${answer2} superseded=${superseded.join(",") || "-"} absent=${absent2.join(",") || "-"} unchecked=${unchecked.length === 0 ? "-" : JSON.stringify(unchecked)} (session=${session})`
-      );
-      return answered.book;
+      said3.push(`repo-config: ${dir} ${answer2} (session=${session})`);
+      return withAnswer(book, dir, answer2);
     }, current)
   );
   return { ...planned, said: said3 };
@@ -122032,6 +121996,18 @@ function isDirectoryLink(root, e) {
 // src/daemon/config-discovery/discovery-files.ts
 init_globals();
 var import_node_path26 = __toESM(require_path_browserify(), 1);
+
+// src/utils/presence.ts
+init_globals();
+function presence(path36) {
+  try {
+    return fs_default.statSync(path36, { throwIfNoEntry: false }) === void 0 ? "absent" : "present";
+  } catch (e) {
+    return { path: path36, error: e.message };
+  }
+}
+
+// src/daemon/config-discovery/discovery-files.ts
 function textFrom(read3) {
   return (file) => {
     try {

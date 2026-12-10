@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1080",
-      "ref": "refs/pull/1080/merge",
-      "sha": "d3016ec1e51a263b4c367e0e62471b655f4f9de2",
-      "timestamp": "2026-12-09T23:02:08.947Z",
-      "commits": [
-        {
-          "sha": "d3016ec1e51a263b4c367e0e62471b655f4f9de2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T23:00:57Z",
-          "message": "Merge 766a33ccddc14737bbee6c4286cd5f09e68d398d into a2cfddaa1040b73488f2a20244f486f58e317bf1\n"
-        },
-        {
-          "sha": "766a33ccddc14737bbee6c4286cd5f09e68d398d",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T16:00:32-07:00",
-          "message": "test: name the worktree-entry test for what it now asserts\n"
-        },
-        {
-          "sha": "62862460dea7991a561134880da594466741c8ff",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T15:57:54-07:00",
-          "message": "refactor: recording an answer is withAnswer, at its callers\n"
-        },
-        {
-          "sha": "33f0e2ee0bbe3c5bb286841f586998dbdc0c2132",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T15:51:17-07:00",
-          "message": "refactor: a linked worktree's repository answer is its project's alone\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "a2cfddaa1040b73488f2a20244f486f58e317bf1",
-      "timestamp": "2026-12-09T22:44:36.473Z",
+      "sha": "8655e454e824a4defd727873540e368ca0f190c3",
+      "timestamp": "2026-12-10T02:52:01.773Z",
       "commits": [
         {
-          "sha": "a2cfddaa1040b73488f2a20244f486f58e317bf1",
+          "sha": "8655e454e824a4defd727873540e368ca0f190c3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T15:43:06-07:00",
-          "message": "refactor: tmux holds only managed bar panes; a source claim names its invoker (#1079)\n\n* refactor: tmux holds only managed bar panes; a source claim names its invoker\n\n* test: a render that names no invoker opens no pane; docs name no retired cleanup\n\n* style: drop the blank line the retired-status import left\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "timestamp": "2026-12-09T19:50:45-07:00",
+          "message": "refactor: a linked worktree's repository answer is its project's alone (#1080)\n\n* refactor: a linked worktree's repository answer is its project's alone\n\n* refactor: recording an answer is withAnswer, at its callers\n\n* test: name the worktree-entry test for what it now asserts\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
