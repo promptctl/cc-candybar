@@ -91,9 +91,9 @@ describe("themeDefaults at load", () => {
       "themeDefaults.nord.style: a rule is not allowed here — a theme's default is the look that theme wears by name, so it names a value",
     ],
     [
-      "an endcaps shape in place of a style, pointing at where endcaps live",
+      "a joiner name in place of a style",
       `{ themeDefaults: { nord: { style: 'powerline' } } }`,
-      'themeDefaults.nord.style: "powerline" is an endcaps shape, not a style — endcaps were renamed from "style" to "endcaps"; write globals.endcaps: "powerline"',
+      'themeDefaults.nord.style "powerline" does not match any declared style',
     ],
     [
       "a reset of a theme default for a theme nothing installs",

@@ -335,13 +335,13 @@ describe("load errors", () => {
     ).toContain(`variable "settings.x" is named under "settings"`);
   });
 
-  test("the settings menu's retired anchor name points at its successor", () => {
+  test("the settings menu's old anchor name matches no declared segment", () => {
     expect(
       refusal(`{
         segments: { s: { template: 'x' } },
         root: { h: ['settings.menu', 's'] },
       }`),
-    ).toContain(`was renamed to "candybar.menu"`);
+    ).toContain(`root entry "settings.menu" does not match any declared segment`);
   });
 
   test("a placement id holding the layout-op delimiter", () => {

@@ -20,7 +20,6 @@ import { memoPerPalette } from "./palette-memo.js";
 import {
   FOLLOW_BAR,
   installedTheme,
-  retiredThemeNote,
   THEME_FLOOR,
   type Decided,
   type Selection,
@@ -145,7 +144,6 @@ export function themeSlotDomain(): SlotDomain<Palette> {
       name: THEME_FLOOR,
       value: paletteForThemeName(THEME_FLOOR),
     },
-    miss: (name) =>
-      `"${name}" names no installed theme${retiredThemeNote(name)}`,
+    miss: (name) => `"${name}" names no installed theme`,
   };
 }

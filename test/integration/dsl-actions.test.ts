@@ -723,13 +723,11 @@ describe("2de.12 — loader proves the ActionDecl invariants", () => {
     ["persist: 'style'", "looks", "styles"],
     ["persist: 'variation'", "progressions", "variations"],
   ])(
-    "{ %s, from } naming the renamed domain %s points at %s",
-    (arm, old, renamed) => {
+    "{ %s, from } naming an old domain %s is an unknown domain",
+    (arm, old) => {
       expectIssue(
         base(`{ a: { ${arm}, from: '${old}' } }`),
-        new RegExp(
-          `unknown option domain "${old}" — it was renamed "${renamed}"; write from: "${renamed}"`,
-        ),
+        new RegExp(`unknown option domain "${old}" \\(have:`),
       );
     },
   );

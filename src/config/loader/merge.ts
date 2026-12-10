@@ -37,7 +37,7 @@ import { PAYLOAD_INPUTS } from "../payload-inputs.js";
  *                (root.ts's mergeRoot — the one fold presets reuse); absent
  *                → the empty rows map, the merge's identity.
  *                [LAW:one-source-of-truth] `layout:` is rejected at parse time
- *                with a migration error (removed in 2de.19), so only `root`
+ *                as an unknown top-level key, so only `root`
  *                ever reaches this function.
  */
 export function mergeWithDefault(

@@ -376,13 +376,13 @@ describe("persist/reset action loader shape", () => {
     ).toThrow(/"pallete" is not a config globals field \(have: /);
   });
 
-  test("a persist or reset target naming a removed globals field says why it is gone", () => {
+  test("a persist or reset target naming no globals field says what there is", () => {
     for (const action of [
       `{ a: { persist: 'charset', to: 'unicode' } }`,
       `{ a: { reset: 'charset' } }`,
     ]) {
       expect(() => parseAndValidate("<test>", base(action), ALLOWED)).toThrow(
-        /the globals field "charset" was removed: the bar always draws Nerd Font glyphs/,
+        /"charset" is not a config globals field/,
       );
     }
   });

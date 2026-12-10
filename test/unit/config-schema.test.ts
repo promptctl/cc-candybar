@@ -53,14 +53,6 @@ const GOOD: ReadonlyArray<readonly [string, string]> = [
   ["empty config", `{}`],
   ["WebKit terminals and window", `{globals:{nativeEngine:"webkit",juicedEngine:"webkit",tmuxEngine:"webkit",webEngine:"webkit"}}`],
   [
-    "retired display and update settings still load",
-    `{
-      globals: { updateNotice: false, experimentalBand: true, renderer: "tmux", animationSpeed: "5x", tmuxSpeed: "10x" },
-      editGlobals: { updateNotice: true, experimentalBand: false },
-      presets: { old: { globals: { updateNotice: false, renderer: "claude", experimentalTmuxStatus: true } } },
-    }`,
-  ],
-  [
     "rows-form root (merges by row name)",
     `{ segments: { a: { template: 'a' } }, root: { rows: { extra: { h: ['a'] } } } }`,
   ],
@@ -227,6 +219,14 @@ const BAD_STRUCTURAL: ReadonlyArray<readonly [string, string]> = [
     "removed layout key",
     `{ segments: { a: { template: 'a' } }, layout: [['a', 'b']] }`,
   ],
+  [
+    "retired display and update settings",
+    `{
+      globals: { updateNotice: false, experimentalBand: true, renderer: "tmux", animationSpeed: "5x", tmuxSpeed: "10x" },
+      editGlobals: { updateNotice: true, experimentalBand: false },
+      presets: { old: { globals: { updateNotice: false, renderer: "claude", experimentalTmuxStatus: true } } },
+    }`,
+  ],
   // brandon-config-349: removed globals keys — closed out by the schema's
   // `additionalProperties: false` (never listed, so never completed), refused by
   // the loader with its pointer, wherever globals are authored.
@@ -357,19 +357,11 @@ describe("config JSON Schema", () => {
     }
   });
 
-  // An editor offers the four renderers, and the retired `claude` only as a
-  // deprecated value naming its replacement.
-  it("lists the four renderers, and claude as deprecated", () => {
+  // An editor offers the four renderers.
+  it("lists the four renderers", () => {
     const schema = JSON.parse(fs.readFileSync(SCHEMA_PATH, "utf-8"));
     expect(schema.properties.globals.properties.renderer).toEqual({
-      anyOf: [
-        { enum: ["native", "juiced", "tmux", "web"] },
-        {
-          const: "claude",
-          deprecated: true,
-          description: 'Replaced by renderer: "native".',
-        },
-      ],
+      enum: ["native", "juiced", "tmux", "web"],
     });
     for (const renderer of ["native", "juiced", "tmux", "web"]) {
       const source = `{ globals: { renderer: "${renderer}" } }`;
@@ -400,7 +392,7 @@ describe("authored picker values and their click destinations", () => {
         { actions: { pick: { set: "picked", to: value } } },
         { actions: { pick: { set: value, to: "chosen" } } },
         { styles: { [value]: {} } },
-        { presets: { [value]: { globals: { updateNotice: false } } } },
+        { presets: { [value]: { globals: { renderer: "tmux" } } } },
         {
           segments: {
             mypicker: { template: "picker", settings: { mode: option } },

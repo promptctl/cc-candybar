@@ -26,17 +26,6 @@ import {
   type ValidateCtx,
 } from "./validate-core.js";
 import { findKeyLine } from "./diagnostics.js";
-import { isStyleEraEndcaps } from "../../themes/policy.js";
-
-// The one spelling of "that is an endcaps name, not a style": a style may not
-// be named after one, and a `style` may not hold one.
-export function endcapsNameMessage(
-  at: string,
-  name: string,
-  endcapsAt: string,
-): string {
-  return `${at}: "${name}" is an endcaps shape, not a style — endcaps were renamed from "style" to "endcaps"; write ${endcapsAt}: "${name}"`;
-}
 
 // [LAW:types-are-the-program] The AUTHORING shape: every axis optional, absent =
 // identity. Distinct from ColorAdjustment (all fields required) so the record engine's
@@ -88,18 +77,6 @@ export function validateStyles(
       ctx.issues.push({
         path: `styles.${name}`,
         message: `style name ${JSON.stringify(name)} ${clickValue.rule} on the set-state wire`,
-        line: findKeyLine(ctx.source, ["styles", name]),
-      });
-      continue;
-    }
-    // [LAW:no-silent-failure] `style` named the endcaps until brandon-menu-ia-
-    // q30.xuz, so one of the names it held then is the old meaning of the word:
-    // refused, pointing at the key that holds it now. Only those names — a
-    // joiner added since was never a style, so a style may be called "flame".
-    if (isStyleEraEndcaps(name)) {
-      ctx.issues.push({
-        path: `styles.${name}`,
-        message: endcapsNameMessage(`styles.${name}`, name, "globals.endcaps"),
         line: findKeyLine(ctx.source, ["styles", name]),
       });
       continue;

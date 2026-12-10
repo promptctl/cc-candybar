@@ -101,9 +101,9 @@ describe("option-domain registry", () => {
     );
   });
 
-  test("a renamed domain name throws pointing at its new name", () => {
+  test("an unknown domain name throws naming what there is", () => {
     expect(() => resolveOptionDomain("looks", new Map())).toThrow(
-      /unknown option domain "looks" — it was renamed "styles"; write from: "styles"/,
+      /unknown option domain "looks" \(have:/,
     );
   });
 

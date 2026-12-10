@@ -13,7 +13,7 @@
 import type { ResolvedDomain } from "../config/option-domain.js";
 import { describeControlDomain } from "../config/setting-control.js";
 import type { SettingRow } from "../config/setting-table.js";
-import { retiredThemeSentence, sampledOneOf } from "../themes/policy.js";
+import { sampledOneOf } from "../themes/policy.js";
 
 // One pick that decided: its setting, the spelling the session holds, and the
 // value the bar wears in its place.
@@ -30,19 +30,12 @@ export interface StaleWarning {
   readonly message: string;
 }
 
-// What a stale spelling's setting can hold: a retired theme's successor, or
-// the domain.
+// What a stale spelling's setting can hold: its domain.
 function holds(
   pick: StalePick,
   domains: ReadonlyMap<string, ResolvedDomain>,
 ): string {
-  const retired =
-    typeof pick.row.domain === "object" && "themes" in pick.row.domain
-      ? retiredThemeSentence(pick.raw)
-      : "";
-  return retired === ""
-    ? `It can hold ${describeControlDomain(pick.row.domain, domains, sampledOneOf)}`
-    : retired;
+  return `It can hold ${describeControlDomain(pick.row.domain, domains, sampledOneOf)}`;
 }
 
 // One warning per key, in the order the picks came: a name label draws its

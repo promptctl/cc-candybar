@@ -113,20 +113,11 @@
           "maximum": 600
         },
         "renderer": {
-          "anyOf": [
-            {
-              "enum": [
-                "native",
-                "juiced",
-                "tmux",
-                "web"
-              ]
-            },
-            {
-              "const": "claude",
-              "deprecated": true,
-              "description": "Replaced by renderer: \"native\"."
-            }
+          "enum": [
+            "native",
+            "juiced",
+            "tmux",
+            "web"
           ]
         },
         "nativeSpeed": {
@@ -204,54 +195,6 @@
           "not": {
             "pattern": "^(?:✖|✕)[\\uFE0E\\uFE0F]?$"
           }
-        },
-        "windowPlacement": {
-          "enum": [
-            "docked",
-            "inset"
-          ],
-          "deprecated": true,
-          "description": "The WebKit window fits its reserved tmux rows automatically."
-        },
-        "experimentalStatusline": {
-          "type": "boolean",
-          "deprecated": true,
-          "description": "Replaced by globals.renderer: \"juiced\"."
-        },
-        "experimentalPane": {
-          "type": "boolean",
-          "deprecated": true,
-          "description": "Replaced by globals.renderer: \"tmux\"."
-        },
-        "experimentalWindow": {
-          "type": "boolean",
-          "deprecated": true,
-          "description": "Replaced by globals.renderer: \"web\"."
-        },
-        "updateNotice": {
-          "type": "boolean",
-          "deprecated": true,
-          "description": "Obsolete in-bar update notice."
-        },
-        "experimentalBand": {
-          "type": "boolean",
-          "deprecated": true,
-          "description": "Obsolete Claude Code band mod."
-        },
-        "animationSpeed": {
-          "enum": [
-            "1x",
-            "5x",
-            "10x",
-            "20x"
-          ],
-          "deprecated": true,
-          "description": "Replaced by each renderer's own speed."
-        },
-        "experimentalTmuxStatus": {
-          "type": "boolean",
-          "deprecated": true,
-          "description": "Obsolete tmux status renderer."
         }
       },
       "additionalProperties": false
@@ -1912,20 +1855,11 @@
                 "maximum": 600
               },
               "renderer": {
-                "anyOf": [
-                  {
-                    "enum": [
-                      "native",
-                      "juiced",
-                      "tmux",
-                      "web"
-                    ]
-                  },
-                  {
-                    "const": "claude",
-                    "deprecated": true,
-                    "description": "Replaced by renderer: \"native\"."
-                  }
+                "enum": [
+                  "native",
+                  "juiced",
+                  "tmux",
+                  "web"
                 ]
               },
               "nativeSpeed": {
@@ -2000,54 +1934,6 @@
               "menuGlyph": {
                 "not": {},
                 "description": "not allowed here — a preset cannot change the settings menu glyph"
-              },
-              "windowPlacement": {
-                "enum": [
-                  "docked",
-                  "inset"
-                ],
-                "deprecated": true,
-                "description": "The WebKit window fits its reserved tmux rows automatically."
-              },
-              "experimentalStatusline": {
-                "type": "boolean",
-                "deprecated": true,
-                "description": "Replaced by globals.renderer: \"juiced\"."
-              },
-              "experimentalPane": {
-                "type": "boolean",
-                "deprecated": true,
-                "description": "Replaced by globals.renderer: \"tmux\"."
-              },
-              "experimentalWindow": {
-                "type": "boolean",
-                "deprecated": true,
-                "description": "Replaced by globals.renderer: \"web\"."
-              },
-              "updateNotice": {
-                "type": "boolean",
-                "deprecated": true,
-                "description": "Obsolete in-bar update notice."
-              },
-              "experimentalBand": {
-                "type": "boolean",
-                "deprecated": true,
-                "description": "Obsolete Claude Code band mod."
-              },
-              "animationSpeed": {
-                "enum": [
-                  "1x",
-                  "5x",
-                  "10x",
-                  "20x"
-                ],
-                "deprecated": true,
-                "description": "Replaced by each renderer's own speed."
-              },
-              "experimentalTmuxStatus": {
-                "type": "boolean",
-                "deprecated": true,
-                "description": "Obsolete tmux status renderer."
               }
             },
             "additionalProperties": false
@@ -2174,20 +2060,11 @@
           "maximum": 600
         },
         "renderer": {
-          "anyOf": [
-            {
-              "enum": [
-                "native",
-                "juiced",
-                "tmux",
-                "web"
-              ]
-            },
-            {
-              "const": "claude",
-              "deprecated": true,
-              "description": "Replaced by renderer: \"native\"."
-            }
+          "enum": [
+            "native",
+            "juiced",
+            "tmux",
+            "web"
           ]
         },
         "nativeSpeed": {
@@ -2262,54 +2139,6 @@
         "menuGlyph": {
           "not": {},
           "description": "not allowed here — the editGlobals fragment cannot change the settings menu glyph"
-        },
-        "windowPlacement": {
-          "enum": [
-            "docked",
-            "inset"
-          ],
-          "deprecated": true,
-          "description": "The WebKit window fits its reserved tmux rows automatically."
-        },
-        "experimentalStatusline": {
-          "type": "boolean",
-          "deprecated": true,
-          "description": "Replaced by globals.renderer: \"juiced\"."
-        },
-        "experimentalPane": {
-          "type": "boolean",
-          "deprecated": true,
-          "description": "Replaced by globals.renderer: \"tmux\"."
-        },
-        "experimentalWindow": {
-          "type": "boolean",
-          "deprecated": true,
-          "description": "Replaced by globals.renderer: \"web\"."
-        },
-        "updateNotice": {
-          "type": "boolean",
-          "deprecated": true,
-          "description": "Obsolete in-bar update notice."
-        },
-        "experimentalBand": {
-          "type": "boolean",
-          "deprecated": true,
-          "description": "Obsolete Claude Code band mod."
-        },
-        "animationSpeed": {
-          "enum": [
-            "1x",
-            "5x",
-            "10x",
-            "20x"
-          ],
-          "deprecated": true,
-          "description": "Replaced by each renderer's own speed."
-        },
-        "experimentalTmuxStatus": {
-          "type": "boolean",
-          "deprecated": true,
-          "description": "Obsolete tmux status renderer."
         }
       },
       "additionalProperties": false

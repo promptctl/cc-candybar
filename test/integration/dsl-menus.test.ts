@@ -497,16 +497,16 @@ const load =
   () =>
     parseAndValidate("<test>", srcFor(segTemplate, extraVars), ALLOWED);
 
-describe("bn5.6 — old spellings and bad option dicts are migration-pointing LOAD errors", () => {
+describe("bn5.6 — old spellings and bad option dicts are LOAD errors", () => {
 
-  test("the full old positional form fails load naming the new form (acceptance)", () => {
+  test("the full old positional form fails load as a bad menu call (acceptance)", () => {
     try {
       load('{{ menu "applyTheme" "themePage" false true }}')();
       throw new Error("expected ConfigError");
     } catch (e) {
       expect(e).toBeInstanceOf(ConfigError);
       const msg = (e as ConfigError).message;
-      expect(msg).toMatch(/positional tail .* was removed/);
+      expect(msg).toMatch(/cycles 2 members; bind one display per member/);
       expect(msg).toMatch(/\{\{ menu "applyTheme" "▸" "▾" \}\}/); // the new form
       expect(msg).toMatch(/dict "closeOnPick"/); // …and the options spelling
     }

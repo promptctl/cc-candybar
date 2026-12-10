@@ -12,7 +12,7 @@ import {
   type SourceKind,
 } from "../dsl-types.js";
 import { findKeyLine, type ConfigIssue } from "./diagnostics.js";
-import { oneOf, retiredThemeNote } from "../../themes/policy.js";
+import { oneOf } from "../../themes/policy.js";
 
 export interface ValidateCtx {
   readonly source: string;
@@ -32,9 +32,6 @@ export interface ValidateCtx {
   // each with its issue under that tree: the loader reports each against the
   // file that wrote it.
   readonly inherited: Array<ConfigIssue & { readonly name: string }>;
-  // Keys the config still writes that nothing reads now, each with what to
-  // write instead: a ⚠ apiece, and the load goes on (`noteRetired`).
-  readonly retired: ConfigIssue[];
 }
 
 export type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -126,7 +123,7 @@ export function validatePaletteName(
   if (!ctx.allowedPalettes.has(v)) {
     ctx.issues.push({
       path: `${path}.palette`,
-      message: `Unknown palette "${v}"${retiredThemeNote(v)}. Expected ${oneOf([...ctx.allowedPalettes].sort())}`,
+      message: `Unknown palette "${v}". Expected ${oneOf([...ctx.allowedPalettes].sort())}`,
       line: findKeyLine(ctx.source, [...path.split("."), "palette"]),
     });
     return undefined;
@@ -220,12 +217,6 @@ export interface RecordSchema<T> {
   // key", …) — the one phrasing that varies per record; everything else is shared.
   readonly noun: string;
   readonly fields: FieldSpecMap<T>;
-  // [LAW:no-silent-failure] Keys this record once admitted, each mapped to what
-  // an author reads instead: why it went and what to write now. A removed key is
-  // NOT a field — it is never parsed, never offered as "Expected one of", and
-  // never emitted into the JSON schema's `properties` — so it is refused with
-  // its pointer here and nowhere else. Absent = the record removed nothing.
-  readonly removed?: Readonly<Record<string, string>>;
 }
 
 // [LAW:dataflow-not-control-flow] The record interpreter: the same unconditional
@@ -258,43 +249,8 @@ export function record<T>(
     raw,
     schema.noun,
     new Set(Object.keys(schema.fields)),
-    refuseRemoved(ctx, schema.removed ?? {}, path, raw),
   );
   return fields(ctx, schema.fields, path, raw);
-}
-
-// [LAW:single-enforcer] The one refusal of a removed key, for a record and a
-// tagged-union arm alike: each key present is reported with its pointer, and the
-// paths reported come back so the unknown-key fallback stays silent about them.
-export function refuseRemoved(
-  ctx: ValidateCtx,
-  removed: Readonly<Record<string, string>>,
-  path: string,
-  raw: Record<string, unknown>,
-): ReadonlySet<string> {
-  const present = Object.entries(removed).filter(
-    ([key]) => raw[key] !== undefined,
-  );
-  for (const [key, pointer] of present) {
-    reject(ctx, `${path}.${key}`, `${path}.${key} was removed: ${pointer}`);
-  }
-  return new Set(present.map(([key]) => `${path}.${key}`));
-}
-
-// [LAW:single-enforcer] The one note of a retired key: a key a record still
-// admits, so a config written for an older build loads, but reads as nothing
-// or as its replacement, and says what to write instead.
-export function noteRetired(
-  ctx: ValidateCtx,
-  path: string,
-  field: string,
-  fix: string,
-): void {
-  ctx.retired.push({
-    path: `${path}.${field}`,
-    message: `${path}.${field} ${fix}`,
-    line: findKeyLine(ctx.source, [...path.split("."), field]),
-  });
 }
 
 // [LAW:decomposition] The field-assembly core: run each field spec against an
@@ -507,12 +463,6 @@ export interface TaggedUnionSchema<T, K extends string> {
   // phrasing whichever section they typo in.
   readonly memberNoun: string;
   readonly arms: TaggedArmMap<T, K>;
-  // [LAW:no-silent-failure] Tag values the union once had: each is refused with
-  // what to write instead, read off the declaration it refuses, so an author
-  // meets the replacement rather than "Unknown source kind".
-  readonly retired: Readonly<
-    Record<string, (raw: Readonly<Record<string, unknown>>) => string>
-  >;
 }
 
 // [LAW:dataflow-not-control-flow] The tag-by-field-value interpreter: the same
@@ -553,9 +503,7 @@ export function taggedUnion<T, K extends string>(
   // Own keys only: a tag spelling an Object.prototype member ("constructor")
   // names no arm.
   if (!Object.hasOwn(arms, tagValue)) {
-    const message = Object.hasOwn(schema.retired, tagValue)
-      ? schema.retired[tagValue]!(raw)
-      : `Unknown ${schema.noun} "${tagValue}". Expected one of: ${Object.keys(arms).join(", ")}`;
+    const message = `Unknown ${schema.noun} "${tagValue}". Expected one of: ${Object.keys(arms).join(", ")}`;
     ctx.issues.push({
       path: `${path}.${schema.tag}`,
       message,
@@ -566,9 +514,9 @@ export function taggedUnion<T, K extends string>(
 
   // [LAW:no-silent-failure] The arm speaks first, then the generic loop reports
   // the keys it left unspoken-for. Order is the whole point: a field spec may own
-  // a sibling key it has something SPECIFIC to say about — the retired top-level
-  // `regex:` names its replacement — and that message must both precede and
-  // REPLACE "unknown key", never sit beside it as a second line about one typo.
+  // a sibling key it has something SPECIFIC to say about, and that message
+  // must both precede and REPLACE "unknown key", never sit beside it as a
+  // second line about one typo.
   // Suppression reads the issues this arm itself pushed, a value taken here
   // rather than reached for later [LAW:no-ambient-temporal-coupling].
   const arm = arms[tagValue]!;

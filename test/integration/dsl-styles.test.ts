@@ -122,10 +122,10 @@ describe("styles block — loader validation", () => {
 
 // ─── The renames (brandon-menu-ia-q30.xuz) ────────────────────────────────────
 
-// look → style, progression → variation, style → endcaps, with no shim: each old
-// spelling is refused with the key that holds it now. `style` itself is still a
-// key — it names what `look` did — so the old meaning is refused by VALUE.
-describe("the renamed keys refuse their old spellings", () => {
+// Old spellings are ordinary unknown keys and values: `looks`, `look` and
+// `progression` name nothing, and a joiner name under `style` is refused
+// as the style name it is, with no rename in the message.
+describe("old spellings are ordinary unknown keys and values", () => {
   const issues = (src: string): string => {
     try {
       const merged = mergeWithDefault(
@@ -140,9 +140,9 @@ describe("the renamed keys refuse their old spellings", () => {
     throw new Error("expected ConfigError");
   };
 
-  test("a `looks` block names `styles`", () => {
+  test("a `looks` block is an unknown top-level key", () => {
     expect(issues(`{ looks: { neon: { hueShift: 40 } } }`)).toContain(
-      '"looks" was renamed "styles"',
+      'Unknown top-level key "looks"',
     );
   });
 
@@ -150,26 +150,20 @@ describe("the renamed keys refuse their old spellings", () => {
     ["globals", `{ globals: { look: "dim" } }`],
     ["presets.p.globals", `{ presets: { p: { globals: { look: "dim" } } } }`],
     ["editGlobals", `{ editGlobals: { look: "dim" } }`],
-  ])("%s.look names `style`", (at, src) => {
-    expect(issues(src)).toContain(
-      `${at}.look was removed: it was renamed "style"`,
-    );
+  ])("%s.look is an unknown key", (at, src) => {
+    expect(issues(src)).toContain(`${at}.look`);
+    expect(issues(src)).toContain("Unknown");
+    expect(issues(src)).not.toContain("renamed");
   });
 
-  test("globals.progression names `variation` and the new value names", () => {
+  test("globals.progression is an unknown key", () => {
     expect(issues(`{ globals: { progression: "primary" } }`)).toContain(
-      'globals.progression was removed: it was renamed "variation", and its values with it: accent (was secondary-accent), duo (was primary-secondary), mono (was primary)',
+      "globals.progression",
+    );
+    expect(issues(`{ globals: { progression: "primary" } }`)).not.toContain(
+      "renamed",
     );
   });
-
-  test.each(["powerline", "capsule", "plain"])(
-    "a style may not be named %s, an endcaps shape",
-    (shape) => {
-      expect(issues(`{ styles: { ${shape}: {} } }`)).toContain(
-        `styles.${shape}: "${shape}" is an endcaps shape, not a style — endcaps were renamed from "style" to "endcaps"; write globals.endcaps: "${shape}"`,
-      );
-    },
-  );
 
   test("an undeclared style named after a joiner `style` never held is a missing style", () => {
     const message = issues(`{ globals: { style: "flame" } }`);
@@ -179,12 +173,13 @@ describe("the renamed keys refuse their old spellings", () => {
     expect(message).not.toContain("renamed");
   });
 
-  test("a style may share a name with an endcaps shape `style` never held", () => {
+  test("a style may share a name with an endcaps shape", () => {
     const merged = mergeWithDefault(
-      parseDslConfig("<renames>", `{ styles: { flame: {} } }`, ALLOWED),
+      parseDslConfig("<renames>", `{ styles: { capsule: {}, flame: {} } }`, ALLOWED),
       DEFAULT_DSL_CONFIG,
     );
     validateConfig(unauthored(merged), "<renames>", ALLOWED);
+    expect(merged.styles).toHaveProperty("capsule");
     expect(merged.styles).toHaveProperty("flame");
   });
 
@@ -195,9 +190,9 @@ describe("the renamed keys refuse their old spellings", () => {
       `{ presets: { p: { globals: { style: "capsule" } } } }`,
     ],
     ["editGlobals", `{ editGlobals: { style: "capsule" } }`],
-  ])("%s.style holding an endcaps shape names `endcaps`", (at, src) => {
+  ])("%s.style holding a joiner name matches no declared style", (at, src) => {
     expect(issues(src)).toContain(
-      `${at}.style: "capsule" is an endcaps shape, not a style — endcaps were renamed from "style" to "endcaps"; write ${at}.endcaps: "capsule"`,
+      `${at}.style "capsule" does not match any declared style`,
     );
   });
 
