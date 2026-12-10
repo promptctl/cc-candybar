@@ -22,7 +22,12 @@ import {
   type Lane,
   type Renderer,
 } from "../config/lanes.js";
-import { configWriteEffect, VERB_RESET_CONFIG } from "../click/wire.js";
+import type { LayerIdentities } from "../config/config-snapshot.js";
+import {
+  layerGuard,
+  configWriteEffect,
+  VERB_RESET_CONFIG,
+} from "../click/wire.js";
 import { actionTarget } from "../render/drawn-link.js";
 import { resetLayers } from "./setting-drafts.js";
 import {
@@ -82,6 +87,7 @@ export function laneHandoff(
   writable: readonly LayerRole[],
   lane: Lane,
   remaining: Renderer,
+  layerIds?: LayerIdentities,
 ): ChannelMessage {
   const personal = writable.filter((role) => role !== "project");
   const reason =
@@ -101,6 +107,7 @@ export function laneHandoff(
                 sessionId,
                 role,
                 RENDERER_SETTING,
+                ...layerGuard(layerIds, role),
               ),
             ),
           ),

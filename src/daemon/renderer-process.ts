@@ -9,6 +9,7 @@
 // [LAW:no-ambient-temporal-coupling] Its life is a state, `idle → starting →
 // live → down → starting …`, and every input asks the state where it goes.
 
+import { legacyEdit } from "../renderer-interface/edit-storage.js";
 import type { RendererEngine } from "../config/lanes.js";
 import {
   webkitChannel,
@@ -236,6 +237,7 @@ interface Link {
   endReason: string | null;
   // Whether its boot answered, so it served.
   served: boolean;
+  settingsTransactions?: true;
   // Each host receipt is meaningful only to the worker that issued it.
   readonly receipts: Map<EffectId, EffectId>;
   // Boot data is held only until the recording's construction result arrives.
@@ -494,6 +496,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       refusedBoot(link, line.failure.message, line.failure.detail);
       return;
     }
+    link.settingsTransactions = line.settingsTransactions;
     link.served = true;
     phase = { kind: "live", link };
     // [LAW:nothing-unseen] The start, with what was refused while none ran.
@@ -797,6 +800,26 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     sent(async (link) => {
       const { event: e } = input;
       let toSend: EventInput = input;
+      if (e.kind === "click" && !link.settingsTransactions) {
+        const { received: _received, ...legacy } = e;
+        toSend = { ...input, event: legacy };
+      }
+      if (
+        !link.settingsTransactions &&
+        input.handed.some((h) => h.stored.edit)
+      ) {
+        toSend = {
+          ...toSend,
+          handed: input.handed.map((h) =>
+            h.stored.edit
+              ? {
+                  ...h,
+                  stored: { ...h.stored, edit: legacyEdit(h.stored.edit) },
+                }
+              : h,
+          ),
+        };
+      }
       if (e.kind === "effect-done") {
         const effect = link.receipts.get(e.of);
         // [LAW:no-silent-failure] The renderer that owed this one is gone, so
@@ -806,7 +829,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
             `renderer ${name}: effect ${e.of} was returned by a renderer that has ended`,
           );
         link.receipts.delete(e.of);
-        toSend = { ...input, event: { ...e, of: effect } };
+        toSend = { ...toSend, event: { ...e, of: effect } };
       }
       const output = link.recording?.active
         ? await link.recording.turn(toSend, link.lines.renderer.answer)

@@ -1,3 +1,4 @@
+import type { LayerIdentities } from "../config/config-snapshot.js";
 // [LAW:single-enforcer] THE click-wire codec. A click is an ordered list of
 // effects; this module is the one place that serializes that list to a URL and
 // parses it back. The frame publisher calls effectsUrl for typed targets; a
@@ -258,6 +259,17 @@ type ConfigWriteVerb =
   | typeof VERB_SAVE_PRESET
   | typeof VERB_DELETE_PRESET
   | typeof VERB_SAVE_THEME_DEFAULT;
+
+export const LAYER_GUARD_PREFIX = "@layer=";
+
+export function layerGuard(
+  identities: LayerIdentities | undefined,
+  role: LayerRole,
+): string[] {
+  return identities === undefined
+    ? []
+    : [`${LAYER_GUARD_PREFIX}${identities[role] ?? "absent"}`];
+}
 
 // [LAW:single-enforcer] Durable effects address a checked session and one
 // layer before the verb's payload.
@@ -524,9 +536,23 @@ function joinWrites(
   const width = BATCHED_VERBS.get(a.verb);
   if (a.verb !== b.verb || width === undefined) return undefined;
   const [x, y] = [a.value.split("/"), b.value.split("/")];
+  const guard = (parts: string[]) =>
+    parts.at(-1)?.startsWith(encodeURIComponent(LAYER_GUARD_PREFIX))
+      ? parts.pop()
+      : undefined;
+  const gx = guard(x);
+  const gy = guard(y);
+  if (gx !== gy) return undefined;
   const head = x.slice(0, width).join("/");
   return head === y.slice(0, width).join("/")
-    ? { verb: a.verb, value: [...x, ...y.slice(width)].join("/") }
+    ? {
+        verb: a.verb,
+        value: [
+          ...x,
+          ...y.slice(width),
+          ...(gx === undefined ? [] : [gx]),
+        ].join("/"),
+      }
     : undefined;
 }
 

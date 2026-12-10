@@ -87,6 +87,7 @@ declares exactly one value source:
 | `{ preset: "save" }` | keep the bar this session renders as a new preset `custom-N` in your config file, and switch the session to it — see below |
 | `{ preset: "delete", name: "template" }` | delete the preset the evaluated template names from your config file; refused for a bundled preset or one the file does not declare |
 | `{ themeDefault: "save" }` | write this session's shade, variation and style into your config file as the active theme's default (`themeDefaults.<theme>`), and drop the session's picks the file now draws; refused when a rule chose the theme — see below |
+| `{ settings: [ … ] }` | Apply ordinary global and placement settings as one editable look and one undo step. |
 | `{ do: ["first", "second", …] }` | fire several declared actions in ONE click — the first is the click's face (its display and current-state mark), the rest ride along; their session writes land together or not at all — see below |
 | `{ copy: "template" }` | copy the evaluated template to the clipboard |
 | `{ open: "template" }` | open the evaluated target in the editor |
@@ -932,6 +933,30 @@ surfaces through), never a silent no-op. A fresh settings change after an
 `undo` abandons whatever was undone (the classic redo-stack branch: `redo`
 truncates rather than staying reachable past a new edit).
 
+### Apply a look with one undo step
+
+A `settings` action takes a nonempty list of absolute writes. Use a global setting's session key, or identify a placement by its preset, placement ID, segment name and setting. A bare placement uses its segment name as its ID. Values use the same string spellings as the controls.
+
+```json5 check:pass
+{
+  actions: {
+    concert: { settings: [
+      { key: 'shade', value: 'muted' },
+      { preset: 'default', placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' },
+      { preset: 'default', placement: 'clock', segment: 'clock', setting: 'rightEndcap', value: 'flame' },
+    ] },
+  },
+  segments: {
+    clock: { template: '{{ action "concert" "Concert look" }}' },
+  },
+  root: { h: ['clock'] },
+}
+```
+
+Every member must fit the configuration when clicked. The last value listed for a target wins, and related settings must be legal together. A missing placement or invalid value refuses the group and names the problem on the bar. Reapplying the same look leaves undo depth unchanged.
+
+Outside Arrange, the click updates this session. Undo and Redo step the whole group. A wrench can then change either endcap independently. In Arrange the same click previews the group and participates in the draft's undo history. Save writes ordinary settings into the selected layer. Cancel drops the preview. Reset chooses defaults and can itself be undone.
+
 ### Several effects in one click: `do`
 
 `do` names actions you already declared and fires them all from one click, in
@@ -973,12 +998,8 @@ derives, so nothing a `do` fires could not be clicked alone.
   found.** Every member computes its write from the state as the click
   arrives, not from the state an earlier member leaves: a cycle steps to the
   successor of the value its key holds then.
-- **Adjacent session writes are one transaction.** Members that write
-  SessionState one after another travel as one batch, checked whole before
-  any of it lands, so that run never half-applies. A durable write
-  (`persist`, `reset`, a layout op) or a stepper runs as its own step in its
-  place in the list — list the session writes together when they must land
-  together.
+- **Settings share one commit.** Session picks and writes to the selected configuration layers from a click are checked together. A refused member or durable write leaves the settings history in place. An open Arrange draft remains available for correction or retry.
+- **External effects have independent outcomes.** A copy, launch or slash command requested by the click can take effect even if a settings write is refused. Undo covers Candybar settings. A program that has already started keeps running.
 - A `do` lists at least two members, none of them twice, and none of them may
   itself be a `do` — list its members directly instead.
 

@@ -447,10 +447,10 @@ describe("parseHandlerUrl — verb split, value raw", () => {
 });
 
 describe("dispatch verb — run all, aggregate, no nesting", () => {
-  test("every effect runs; a later failure does not undo an earlier success", async () => {
+  test("a refused step discards earlier settings in the same click", async () => {
     const sessionState = new SessionState();
     // First effect writes a valid key; second steps an unknown key (rejected).
-    // Two DIFFERENT verbs, so they are two steps, not one batch (next test).
+    // Both verbs share the settings transaction.
     const url = effectsUrl([
       { verb: VERB_SET_STATE, args: [SID, "theme", "textual-dark"] },
       { verb: VERB_STEP_STATE, args: [SID, "no-such-key", "1"] },
@@ -459,8 +459,8 @@ describe("dispatch verb — run all, aggregate, no nesting", () => {
     await expect(clickUrl(url, ctx(sessionState))).rejects.toThrow(
       /no-such-key/,
     );
-    // ...but the valid write before it still landed (no rollback).
-    expect(sessionState.get(SID, "theme")).toBe("textual-dark");
+    // The valid setting stays at its original value.
+    expect(sessionState.get(SID, "theme")).toBeNull();
   });
 
   test("adjacent session writes are one batch: all land, or none do", async () => {
@@ -480,10 +480,9 @@ describe("dispatch verb — run all, aggregate, no nesting", () => {
     expect(sessionState.get(SID, "theme")).toBeNull();
   });
 
-  test("a run of writes never reaches past another effect", async () => {
+  test("settings on either side of another effect share one verdict", async () => {
     const sessionState = new SessionState();
-    // The failing step between the two writes closes the first run: the first
-    // write lands on its own, and the third, which fails, is not joined to it.
+    // Neither run publishes when a step in the click fails.
     const url = effectsUrl([
       { verb: VERB_SET_STATE, args: [SID, "theme", "textual-dark"] },
       { verb: VERB_STEP_STATE, args: [SID, "no-such-key", "1"] },
@@ -492,7 +491,7 @@ describe("dispatch verb — run all, aggregate, no nesting", () => {
     await expect(clickUrl(url, ctx(sessionState))).rejects.toThrow(
       /no-such-key/,
     );
-    expect(sessionState.get(SID, "theme")).toBe("textual-dark");
+    expect(sessionState.get(SID, "theme")).toBeNull();
   });
 
   test("a click cannot write the state of two sessions", async () => {
@@ -525,6 +524,14 @@ describe("dispatch verb — run all, aggregate, no nesting", () => {
       // Another layer is another write, though the session is the same.
       reset("a", "project", "wrap"),
       reset("b", "project", "endcaps"),
+    ]);
+  });
+
+  test("batched resets share exactly one layer guard and never join across different identities", () => {
+    const a = encodeURIComponent("@layer=first"), b = encodeURIComponent("@layer=second");
+    const reset = (value: string) => ({verb: VERB_RESET_CONFIG, value});
+    expect(batchAdjacentWrites([reset(`s/user/padding/${a}`),reset(`s/user/shade/${a}`), reset(`s/user/style/${b}`)])).toEqual([
+      reset(`s/user/padding/shade/${a}`), reset(`s/user/style/${b}`),
     ]);
   });
 
@@ -588,7 +595,7 @@ describe("dispatch verb — run all, aggregate, no nesting", () => {
       { verb: VERB_SET_STATE, args: [SID, "theme", "textual-dark"] },
     ]).replace("BAD", encodeURIComponent("%ZZ"));
     await expect(clickUrl(url, ctx(sessionState))).rejects.toThrow(BadVerbArgs);
-    expect(sessionState.get(SID, "theme")).toBe("textual-dark");
+    expect(sessionState.get(SID, "theme")).toBeNull();
     expect(lastClickError(sessionState, SID)?.text).toMatch(/delete-preset:/);
   });
 

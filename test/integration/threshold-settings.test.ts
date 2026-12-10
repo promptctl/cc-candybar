@@ -1,3 +1,4 @@
+import { placementReader } from "../../src/renderer/setting-drafts";
 // [LAW:verifiable-goals] brandon-settings-coverage-g4p.lx2 — the bundled
 // thresholds and budgets are per-placement settings, driven through the real
 // spine: the bundled default merged under a file, its synthesis, the render,
@@ -299,4 +300,20 @@ describe("the loader holds the file to the same order", () => {
     const src = `{ variables: { 'block.budget.warningThreshold': { kind: 'literal', value: 70 } } }`;
     expect(() => load(src)).not.toThrow();
   });
+});
+
+test("persisted thresholds fall back together after a hand edit and recover on correction", () => {
+  const { config } = thresholdBar(BLOCK_ONLY, 10);
+  const store = new SessionState();
+  store.take(SID, null, null);
+  const warn = placementDraftKey(bare("block"), "warnAt"), error = placementDraftKey(bare("block"), "errorAt");
+  const read = placementReader(config,store);
+  const file = (high: string) => JSON.stringify({ placements: { [warn]: "75", [error]: high } });
+  store.configured(SID,file("55"));
+  expect(read.get(SID,warn)).toBeNull();
+  expect(read.get(SID,error)).toBeNull();
+  expect(read.problems(SID).join(" ")).toContain('is below "warnAt"');
+  store.configured(SID,file("80"));
+  expect(read.get(SID,warn)).toBe("75");
+  expect(read.problems(SID)).toEqual([]);
 });

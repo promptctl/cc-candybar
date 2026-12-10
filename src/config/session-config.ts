@@ -8,7 +8,7 @@
 // need a compile of its own for every session that had one, and compiles are
 // shared because their memory is not there to spend per session.
 
-import { applyChanges, type Change } from "./config-changes.js";
+import { isPlacementSetting } from "./placement-identity.js";
 import {
   CONTROLLED_FIELDS,
   liftToFile,
@@ -17,12 +17,11 @@ import {
   type ControlledField,
 } from "./globals-fields.js";
 import {
-  followingKey,
+  deleteValue,
+  setValue,
   JSON5_DIALECT,
   json5Text,
-  nodeAt,
   parseDocument,
-  textOf,
   Json5EditError,
 } from "./json5-edit.js";
 import { parseJson5Syntax } from "./loader/diagnostics.js";
@@ -49,7 +48,7 @@ export const settingFieldOf = (key: string): ControlledField | undefined =>
 // hold as its field's kind.
 function fileValueOf(key: string, pick: string): FileValue | undefined {
   const field = FIELD_OF_KEY.get(key);
-  if (field === undefined) return undefined;
+  if (field === undefined) return isPlacementSetting(key) ? pick : undefined;
   const lifted = liftToFile(field, pick);
   return "value" in lifted ? lifted.value : undefined;
 }
@@ -173,12 +172,17 @@ export function readSessionConfig(text: string | null): SessionConfig {
     if (!(e instanceof Json5EditError)) throw e;
     return unreadable(text, e.message);
   }
+  const placements = "placements" in doc ? doc.placements : {};
+  if (!isPlainObject(placements))
+    return unreadable(text, "`placements` is not an object");
   const picks = new Map<string, string>();
   const problems = Object.keys(doc)
-    .filter((key) => key !== "globals" && key !== "$schema")
+    .filter(
+      (key) => key !== "globals" && key !== "placements" && key !== "$schema",
+    )
     .map(
       (key) =>
-        `\`${key}\` is not read: a session's config holds only \`globals\``,
+        `\`${key}\` is not read: a session's config holds \`globals\` and \`placements\``,
     );
   for (const [field, value] of Object.entries(globals)) {
     const key = KEY_OF_FIELD.get(field);
@@ -189,6 +193,14 @@ export function readSessionConfig(text: string | null): SessionConfig {
     const read = pickOf(field as ControlledField, value);
     if ("pick" in read) picks.set(key, read.pick);
     else problems.push(`\`globals.${field}\` ${read.problem}`);
+  }
+  for (const [key, value] of Object.entries(placements)) {
+    if (isPlacementSetting(key) && typeof value === "string")
+      picks.set(key, value);
+    else
+      problems.push(
+        `placements.${key} must name a placement setting and hold a string pick`,
+      );
   }
   return { kind: "layer", text, picks: settingPicksOf(picks), problems };
 }
@@ -206,70 +218,37 @@ export function sessionConfigWith(
   settings: SettingPicks,
 ): string | null {
   if (config.kind === "unreadable") return config.text;
-  const valueText = (key: string): string =>
-    json5Text(fileValueOf(key, settings.get(key)!));
-  const fieldOf = (key: string): string => FIELD_OF_KEY.get(key)!;
-  const set = [...settings.keys()].filter((key) => {
-    const held = config.picks.get(key);
-    return held === undefined || !sameValue(key, held, settings.get(key)!);
-  });
-  const gone = [...config.picks.keys()].filter((key) => !settings.has(key));
-  if (set.length === 0 && gone.length === 0) return config.text;
-  const whole = (): Record<string, FileValue | undefined> =>
-    Object.fromEntries(
-      [...settings].map(([key, pick]) => [
-        fieldOf(key),
-        fileValueOf(key, pick),
-      ]),
-    );
-  if (config.text === null)
-    return settings.size === 0 ? null : `${json5Text({ globals: whole() })}\n`;
-  const globals = nodeAt(parseDocument(config.text), ["globals"]);
-  // What the document holds at a setting, whether or not it read as a pick:
-  // a member the layer could not read is replaced by the pick written over it.
-  const read = (key: string) => {
-    const node = nodeAt(globals!, [fieldOf(key)]);
-    return node === undefined
-      ? undefined
-      : { kind: "value" as const, text: textOf(config.text!, node) };
+  // [LAW:single-enforcer] Both kinds of session setting are edited by their
+  // address. Keep existing comments and fields that this build cannot read.
+  const pathOf = (key: string): readonly [string, string] => {
+    const field = FIELD_OF_KEY.get(key);
+    return field === undefined ? ["placements", key] : ["globals", field];
   };
-  const changes: Change[] =
-    globals === undefined
-      ? [
-          {
-            op: "insert",
-            at: ["globals"],
-            text: json5Text(whole()),
-            precedes: null,
-          },
-        ]
-      : [
-          ...gone.map(
-            (key): Change => ({
-              op: "remove",
-              at: ["globals", fieldOf(key)],
-              read: read(key)!,
-              precedes: followingKey(globals, fieldOf(key)),
-            }),
-          ),
-          ...set.map((key): Change => {
-            const at = ["globals", fieldOf(key)];
-            const held = read(key);
-            return held === undefined
-              ? { op: "insert", at, text: valueText(key), precedes: null }
-              : { op: "replace", at, text: valueText(key), read: held };
-          }),
-        ];
-  const applied = applyChanges(config.text, changes, JSON5_DIALECT);
-  // The reads are the text's own and the text read as a layer, so nothing
-  // has moved under them and every address has one place.
-  if (applied.kind !== "applied")
-    throw new Error(
-      `a session's config could not take its settings: ${applied.kind} at ${applied.at.join(".")}`,
-    );
-  return applied.text !== null && holdsNothing(applied.text)
-    ? null
-    : applied.text;
+  if (config.text === null) {
+    if (settings.size === 0) return null;
+    const sections: Record<string, Record<string, FileValue>> = {};
+    for (const [key, pick] of settings) {
+      const [section, field] = pathOf(key);
+      (sections[section] ??= {})[field] = fileValueOf(key, pick)!;
+    }
+    return json5Text(sections) + "\n";
+  }
+  let text = config.text;
+  for (const key of config.picks.keys()) {
+    if (!settings.has(key)) text = deleteValue(text, pathOf(key), 1);
+  }
+  for (const [key, pick] of settings) {
+    const was = config.picks.get(key);
+    if (was === undefined || !sameValue(key, was, pick))
+      text = setValue(
+        text,
+        pathOf(key),
+        json5Text(fileValueOf(key, pick)),
+        JSON5_DIALECT,
+      );
+  }
+  if (text === config.text) return text;
+  return holdsNothing(text) ? null : text;
 }
 
 // [LAW:single-enforcer] The one edit of a layer by a writer of picks (a bar's
@@ -327,10 +306,12 @@ export function sessionConfigLanded(
 function holdsNothing(text: string): boolean {
   const syntax = parseJson5Syntax(text);
   if (syntax.kind === "invalid" || !isPlainObject(syntax.value)) return false;
-  const { globals, ...rest } = syntax.value;
+  const { globals, placements, ...rest } = syntax.value;
   return (
     !/\/\/|\/\*/.test(text) &&
     Object.keys(rest).length === 0 &&
+    (placements === undefined ||
+      (isPlainObject(placements) && Object.keys(placements).length === 0)) &&
     (globals === undefined ||
       (isPlainObject(globals) && Object.keys(globals).length === 0))
   );

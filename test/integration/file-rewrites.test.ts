@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  RewriteRecovery,
   setAside,
   writeConfigFile,
   writeRevisions,
@@ -165,4 +166,19 @@ test("a set-aside of a link moves its target and leaves the link", () => {
   expect(fs.readFileSync(to, "utf8")).toBe("{ not json");
   expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
   expect(fs.existsSync(target)).toBe(false);
+});
+
+test("a recovery hold follows directory aliases after restart and restores only its own edit", () => {
+  const real = path.join(dir, "real"), alias = path.join(dir, "alias");
+  fs.mkdirSync(real);
+  fs.symlinkSync(real, alias, "dir");
+  const file = path.join(real, "config.json5");
+  const recovery = new RewriteRecovery(dir, writeConfigFile);
+  recovery.remember({ file: path.join(alias, "config.json5"), was: "{a:1}", will: "{a:2}" });
+  fs.writeFileSync(file, "{a:2, b:3}");
+  const restarted = new RewriteRecovery(dir, writeConfigFile);
+  expect(restarted.holds(file)).toBe(true);
+  expect(restarted.recover()).toHaveLength(1);
+  expect(fs.readFileSync(file, "utf8")).toBe("{a:1, b:3}");
+  expect(new RewriteRecovery(dir, writeConfigFile).recover()).toEqual([]);
 });

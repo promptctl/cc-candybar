@@ -59,7 +59,7 @@ export function rendererParts({
     // (`time.during`).
     time: new TurnTime(),
     turnLog: new TurnLog(),
-    configWrites: { close: () => {} },
+    configWrites: { close: () => {}, offer: (_origin, apply) => apply() },
     stored: {
       handed: (session, { picks, config }) => {
         sessionState.take(session, picks, config);

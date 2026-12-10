@@ -11,6 +11,8 @@ import { storedNavigation, type StoredNavigation } from "./navigation-storage";
 
 // A session key the edit wrote, null for one it cleared.
 export interface EditWrite {
+  // Absent in drafts saved before session conflict checks.
+  readonly before?: string | null;
   readonly key: string;
   readonly value: string | null;
 }
@@ -33,6 +35,14 @@ export interface StoredEdit {
   readonly files: readonly EditFile[];
   readonly history: SessionHistory;
   readonly navigation: StoredNavigation | null;
+}
+
+// Older private-wire readers accept only these two fields in each write.
+export function legacyEdit(edit: StoredEdit): StoredEdit {
+  return {
+    ...edit,
+    writes: edit.writes.map(({ key, value }) => ({ key, value })),
+  };
 }
 
 // [LAW:parse-dont-validate] What the shape cannot say. The unsaved work must

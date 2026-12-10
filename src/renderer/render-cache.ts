@@ -1,4 +1,5 @@
 import { disposeSymbol } from "../utils/dispose-symbol.js";
+import { placementReader } from "./setting-drafts.js";
 import { type RegionalSettings } from "../utils/region.js";
 import { chainName, originKey, type RenderOrigin } from "../config-hint.js";
 import {
@@ -297,6 +298,7 @@ export interface DslRenderState {
   // declare), shown for as long as it is served, kept or built.
   readonly buildWarnings: readonly Advisory[];
   readonly store: VariableStore;
+  readonly placementProblems: (sid: SessionId) => readonly string[];
   readonly registry: SourceRegistry;
   readonly compiled: CompiledConfig;
   // [LAW:one-source-of-truth] The preset names whose layout tree the config
@@ -947,11 +949,12 @@ function buildRenderState(
   // default ("") matches the historical behavior when omitted.
   // [LAW:one-source-of-truth] The region the load compiled for, so the
   // templates and the store read one region.
+  const checked = placementReader(config, deps.sessionState);
   const registry = new SourceRegistry(
     store,
     load.compile.input.region,
     config.globals.default_empty_value ?? "",
-    deps.sessionState,
+    checked,
     null,
   );
 
@@ -1011,6 +1014,7 @@ function buildRenderState(
       buildWarnings: warnings,
       store,
       registry,
+      placementProblems: checked.problems,
       compiled: registration.compiled,
     },
   };

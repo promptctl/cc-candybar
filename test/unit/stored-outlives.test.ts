@@ -3,6 +3,7 @@
 // holds what only one renderer reads, and a load that drops a key is reading
 // what an older build wrote.
 
+import { placementDraftKey } from "../../src/config/placement-identity";
 import { SESSION_STATE_FILE } from "../../src/daemon/session-state-file";
 import { SessionState } from "../../src/renderer/session-state";
 import { SettingsHistory } from "../../src/renderer/settings-history";
@@ -104,7 +105,7 @@ test("a session's picks reach the host without edit mode's own, and one holding 
   ]);
 });
 
-test("a history reaches the host without a placement draft's steps", () => {
+test("history retains an identified placement setting and ignores obsolete draft keys", () => {
   const store = new SessionState();
   store.take(S1, null, null);
   store.take(S2, null, null);
@@ -112,7 +113,8 @@ test("a history reaches the host without a placement draft's steps", () => {
   const draft = `${PLACEMENT_DRAFT_NS}default.clock.format`;
   const both = history.begin(NO_LAYERS);
   both.sessionState.set(S1, "theme", "nord");
-  both.sessionState.set(S1, draft, "24h");
+  const key = placementDraftKey({ preset: "default", id: "clock", segment: "clock" }, "format");
+  both.sessionState.set(S1, key, "24h");
   both.commit();
   const only = history.begin(NO_LAYERS);
   only.sessionState.set(S2, draft, "12h");
@@ -124,11 +126,13 @@ test("a history reaches the host without a placement draft's steps", () => {
       key: S1,
       value: {
         past: [
-          [{ kind: "session", key: "theme", before: null, after: "nord" }],
+          [
+            { kind: "session", key: "theme", before: null, after: "nord" },
+            { kind: "session", key, before: null, after: "24h" },
+          ],
         ],
         future: [],
       },
     },
-    { kind: "put", store: "settings-history", key: S2, value: null },
   ]);
 });

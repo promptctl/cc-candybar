@@ -1,9 +1,11 @@
 // [LAW:one-source-of-truth] An authored action is a closed record. Its fields
 // determine parsing, the editor schema and the keys offered in diagnostics.
+import { placementDraftKey } from "../placement-identity.js";
 import nodePath from "path-browserify";
 import {
   LAYER_CHOICES,
   type ActionDecl,
+  type SettingWrite,
   type ActionKey,
   type OptionDomain,
 } from "../action.js";
@@ -355,6 +357,62 @@ const refresh = required<string[]>(
           error: `refreshes must list the names of the sources the program writes, got ${describeValue(v)}`,
         },
 );
+// [LAW:parse-dont-validate] Resolve the public placement address once. The
+// resulting key is the same one the wrench and setting table use.
+const settingsWrites = required<readonly SettingWrite[]>(
+  {
+    type: "array",
+    minItems: 1,
+    items: {
+      oneOf: [
+        objectJson({ key: text, value: text }),
+        objectJson({
+          preset: text,
+          placement: text,
+          segment: text,
+          setting: text,
+          value: text,
+        }),
+      ],
+    },
+  },
+  (raw) => {
+    if (!Array.isArray(raw) || raw.length === 0)
+      return { error: "settings needs at least one write" };
+    const writes: SettingWrite[] = [];
+    for (const [index, item] of raw.entries()) {
+      const invalid = {
+        error: `settings[${index}] needs a key or preset, placement, segment and setting, and a string value`,
+      };
+      if (!isPlainObject(item) || typeof item.value !== "string")
+        return invalid;
+      const { key, preset, placement, segment, setting, value } = item;
+      if (
+        Object.keys(item).length === 2 &&
+        typeof key === "string" &&
+        key.length > 0
+      ) {
+        writes.push({ key, value });
+      } else if (
+        Object.keys(item).length === 5 &&
+        typeof preset === "string" &&
+        preset &&
+        typeof placement === "string" &&
+        placement &&
+        typeof segment === "string" &&
+        segment &&
+        typeof setting === "string" &&
+        setting
+      ) {
+        writes.push({
+          key: placementDraftKey({ preset, id: placement, segment }, setting),
+          value,
+        });
+      } else return invalid;
+    }
+    return { value: writes };
+  },
+);
 const composition = required<readonly [string, ...string[]]>(
   { type: "array", minItems: 2, items: { type: "string", minLength: 1 } },
   (v) =>
@@ -638,6 +696,7 @@ const presetVerbs = {
   ),
 };
 const registry = {
+  settings: sole(arm("settings", { settings: settingsWrites }, (p) => p)),
   set: writes("set"),
   persist: writes("persist"),
   copy: sole(arm("copy", { copy: text }, (p) => p)),

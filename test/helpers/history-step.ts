@@ -3,6 +3,7 @@
 // what a click's changes do on their way to the host drives a click instead
 // (test/helpers/click.ts).
 
+import { preparedFile } from "../../src/renderer/config-writes";
 import { rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -33,10 +34,11 @@ export function inPlace(
 ): ConfigFiles {
   return {
     read: (file) => contentOfText(readTextIfPresent(file)),
-    land: (file, _before, after) =>
-      after === null
-        ? rmSync(file, { force: true })
-        : writeFileSync(file, after),
+    land: (file, before, after) => {
+      if (after === null) rmSync(file, { force: true });
+      else writeFileSync(file, after);
+      return preparedFile(before, after);
+    },
     prove: () => {},
     roleOf: (file) => {
       const role = LAYER_ROLES.find((r) => layers[r] === file);

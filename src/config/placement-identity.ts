@@ -13,7 +13,8 @@
 // dot-separated parts that parse back to the identity, and no two identities
 // meet in one spelling.
 
-import { escapedIdent, unescapedIdent } from "./ident.js";
+import { PLACEMENT_DRAFT_NS } from "./reserved-names.js";
+import { IDENTIFIER, escapedIdent, unescapedIdent } from "./ident.js";
 
 export interface PlacementIdentity {
   readonly preset: string;
@@ -51,4 +52,21 @@ export function placementOfKeyScope(
         id: parts[1]!,
         segment: parts[2]!,
       };
+}
+
+// The setting key is shared by the wrench, authored actions and persisted picks.
+export function placementDraftKey(
+  placement: PlacementIdentity,
+  setting: string,
+): string {
+  return PLACEMENT_DRAFT_NS + placementKeyScope(placement) + "." + setting;
+}
+
+export function isPlacementSetting(key: string): boolean {
+  if (!key.startsWith(PLACEMENT_DRAFT_NS)) return false;
+  const end = key.lastIndexOf(".");
+  return (
+    IDENTIFIER.test(key.slice(end + 1)) &&
+    placementOfKeyScope(key.slice(PLACEMENT_DRAFT_NS.length, end)) !== undefined
+  );
 }

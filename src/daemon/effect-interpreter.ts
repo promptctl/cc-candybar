@@ -1,3 +1,4 @@
+import { digestOf } from "../utils/plain.js";
 // [LAW:single-enforcer] Where a config write lands: the host applies a turn's
 // `change`s to their files as the files stand, keeping every byte a change
 // does not touch, and batches them with the answers its click gave the trust
@@ -6,6 +7,7 @@
 
 import {
   writeRevisions,
+  type RewriteRecovery,
   type FileRewrite,
   type StateFileWrite,
   type WriteConfigFile,
@@ -13,6 +15,7 @@ import {
 import {
   addressText,
   applyChanges,
+  diffChanges,
   type Read,
 } from "../config/config-changes.js";
 import { JSON5_DIALECT } from "../config/json5-edit.js";
@@ -21,8 +24,12 @@ import type {
   ChangeTarget,
   ConfigChange,
   EffectOutcome,
+  LandedLayer,
 } from "../renderer-interface/interface.js";
-import type { RenderOrigin } from "../config-hint.js";
+import { contentOfText } from "../config/config-snapshot.js";
+import { loadSnapshot } from "../config/dsl-loader.js";
+import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
+import { originKey, type RenderOrigin } from "../config-hint.js";
 import { answeredBook } from "./config-discovery/repo-configs.js";
 import type { RendererConfigs } from "./config-discovery/config-discovery.js";
 import { gitRootOf, sharedExcludeOf } from "../utils/git-root.js";
@@ -66,6 +73,7 @@ export type ConfigLanding =
       // What the landing found of a stored file, said as every store's is: an
       // answers book that did not read, set aside.
       readonly reports: readonly StoreReport[];
+      readonly rebased?: readonly LandedLayer[];
     }
   | {
       readonly kind: "incomplete";
@@ -77,7 +85,8 @@ export type ConfigLanding =
 // [LAW:effects-at-boundaries] Only the host uses the affected paths to
 // observe disk. The renderer receives its ordinary effect verdict.
 export function configEffectOutcome(landed: ConfigLanding): EffectOutcome {
-  if (landed.kind === "ok") return { kind: "ok" };
+  if (landed.kind === "ok")
+    return { kind: "ok", ...(landed.rebased && { rebased: landed.rebased }) };
   if (landed.kind === "incomplete")
     return { kind: "failed", reason: landed.reason };
   return landed;
@@ -106,6 +115,11 @@ function landsIn(
       kind: "refused",
       reason: `a change names the ${target.role} layer, and its origin's chain holds none (${originText(target.origin)})`,
     };
+  if (target.digest !== undefined && digestOf(file) !== target.digest)
+    return {
+      kind: "refused",
+      reason: `the ${target.role} layer has moved since the click read it`,
+    };
   return { kind: "at", file };
 }
 
@@ -115,11 +129,16 @@ const originText = (origin: RenderOrigin): string =>
 // [LAW:no-silent-failure] Every way the turn's changes did not land is their
 // one outcome, naming the file, and the setting when one moved.
 export function performChanges(
-  changes: readonly ConfigChange[],
+  changes: ReadonlyArray<Pick<ConfigChange, "target" | "changes">>,
   book: TrustBook | null,
-  files: ConfigWriteFiles,
+  files: ConfigWriteFiles & Partial<Pick<RendererConfigs, "snapshotOf">>,
   write?: WriteConfigFile,
+  finish?: () => void,
+  recovery?: RewriteRecovery,
+  home?: string,
 ): ConfigLanding {
+  const rebased: LandedLayer[] = [];
+  const toProve = new Map<string, RenderOrigin>();
   const entryOf = directoryEntries();
   const rewrites = new Map<string, FileRewrite>();
   // The files a local layer's change lands in: the ones git never shows.
@@ -156,6 +175,7 @@ export function performChanges(
         prior === undefined ? was : prior.will,
         list,
         JSON5_DIALECT,
+        home !== undefined && files.snapshotOf !== undefined,
       );
       if (applied.kind === "incomplete")
         return refused(`${file}: ${applied.reason}`);
@@ -163,12 +183,43 @@ export function performChanges(
         return refused(
           `${addressText(applied.at)} in ${file} changed since it was read (it was ${said(applied.read)}, it is ${said(applied.found)})`,
         );
+      if (
+        target.digest &&
+        target.sourceDigest &&
+        target.sourceDigest !== digestOf(JSON.stringify(was))
+      ) {
+        rebased.push({
+          digest: target.digest,
+          changes: diffChanges(was, applied.text),
+        });
+        toProve.set(originKey(target.origin), target.origin);
+      }
       rewrites.set(entry, {
         file: prior?.file ?? file,
         was,
         will: applied.text,
       });
     }
+    // A concurrent edit invalidates the renderer's proof of the full result.
+    // Read the final chain once per rebased origin before the first rename.
+    if (files.snapshotOf && home !== undefined)
+      for (const origin of toProve.values()) {
+        const snapshot = files.snapshotOf(origin);
+        if (!snapshot)
+          return refused("the configuration for this edit is no longer held");
+        const chain = snapshot.chain.map((layer) => {
+          const rewrite = rewrites.get(entryOf(resolvedTarget(layer.path)));
+          return {
+            ...layer,
+            content: contentOfText(
+              rewrite ? rewrite.will : files.readText(layer.path),
+            ),
+          };
+        });
+        loadSnapshot({ ...snapshot, chain }, home, DEFAULT_DSL_CONFIG, {
+          warned: () => {},
+        });
+      }
     // [LAW:single-enforcer] A local layer a change creates is one person's,
     // so git never shows it: its repository's shared exclude names it, in the
     // same write as the file, or neither is written.
@@ -188,6 +239,15 @@ export function performChanges(
       bookWrite = planned.write;
       answered = planned.said;
     }
+    for (const { file } of [
+      ...rewrites.values(),
+      ...(bookWrite ? [bookWrite.rewrite] : []),
+    ]) {
+      if (recovery?.holds(file))
+        return refused(
+          `a previous settings write still needs to restore ${file}`,
+        );
+    }
   } catch (e) {
     return {
       kind: "failed",
@@ -195,7 +255,13 @@ export function performChanges(
     };
   }
   const landed = writeRevisions(
-    { rewrites: rewrites.values(), state: bookWrite },
+    {
+      rewrites: rewrites.values(),
+      state: bookWrite,
+      finish,
+      recovery,
+      read: files.readText,
+    },
     write,
   );
   if (landed.kind === "failed") {
@@ -230,7 +296,12 @@ export function performChanges(
           },
         ],
   );
-  return { kind: "ok", files: landed.files, reports };
+  return {
+    kind: "ok",
+    files: landed.files,
+    reports,
+    ...(rebased.length && { rebased }),
+  };
 }
 
 // The rewrite of the exclude file of `file`'s repository that names it, or

@@ -30,7 +30,7 @@ const MENU = menuStateKey(PLACEMENT, "applyTheme", undefined);
 describe("sessionKeyKind", () => {
   test.each([
     [EDIT_MODE_KEY, { kind: "edit", part: "mode" }],
-    [DRAFT, { kind: "edit", part: "draft" }],
+    [DRAFT, { kind: "setting" }],
     [EDIT_CONFIGURE_KEY, { kind: "edit", part: "view" }],
     [SETTING, { kind: "setting" }],
     [`x${CONFIRM_KEY_SUFFIX}`, { kind: "confirm" }],
@@ -75,7 +75,7 @@ describe("what each reader asks of a key", () => {
 
   test("a saved history keeps settings alone", () => {
     expect(isSettingKey(SETTING)).toBe(true);
-    expect(isSettingKey(DRAFT)).toBe(false);
+    expect(isSettingKey(DRAFT)).toBe(true);
     expect(isPlacementDraftKey(DRAFT)).toBe(true);
     expect(isPlacementDraftKey(SETTING)).toBe(false);
   });

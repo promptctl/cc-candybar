@@ -40,12 +40,16 @@ import { eventually, testDir } from "../../helpers/test-end";
         },
         actions: {
           choose: { set: "picked", to: "plain", on: { "alt+left": "modify" } },
-          modify: { set: "picked", to: "modified" },
+          modify: { do: ["markModified", "applyLook"] },
+          markModified: { set: "picked", to: "modified" },
+          applyLook: {settings:[{key:"shade",value:"muted"},
+            {preset:"default",placement:"mark",segment:"mark",setting:"leftEndcap",value:"prism"},
+            {preset:"default",placement:"mark",segment:"mark",setting:"rightEndcap",value:"flame"}]},
         },
         segments: {
           mark: {
             template:
-              '{{ .marker }} {{ action "choose" "choose" }} {{ .picked }} {{ .trap }} {{ if eq .hover "choose" }}over-item{{ end }}',
+              '{{ .marker }} {{ action "choose" "choose" }} {{ .picked }} {{ .trap }} {{ .shade.effective }}/{{ .settings.leftEndcap }}/{{ .settings.rightEndcap }} {{ if eq .hover "choose" }}over-item{{ end }}',
           },
         },
         root: { h: ["mark"] },
@@ -179,7 +183,7 @@ import { eventually, testDir } from "../../helpers/test-end";
         const el=${choose};el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,altKey:true}));return true;`,
       );
       await eventually(
-        async () => textOf(await draw(a)).includes("modified clean"),
+        async () => textOf(await draw(a)).includes("modified clean muted/prism/flame"),
         () => "the modified action to arrive once in the right session",
       );
       expect(textOf(await draw(b))).toContain("untouched clean");

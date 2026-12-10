@@ -10,6 +10,7 @@
 // hands a session's writes to its open edit, and with none open sets edit
 // mode's keys aside, so the store never holds one.
 
+import { legacyEdit } from "../renderer-interface/edit-storage.js";
 import { observable, runInAction } from "mobx";
 import {
   contentOfText,
@@ -21,7 +22,11 @@ import {
   type Layer,
   type LayerContent,
 } from "../config/config-snapshot.js";
-import { requireLayerText } from "./config-writes.js";
+import {
+  preparedFile,
+  type PreparedFile,
+  requireLayerText,
+} from "./config-writes.js";
 import {
   addressText,
   applyChanges,
@@ -30,7 +35,12 @@ import {
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import { BadVerbArgs } from "../daemon/foundations/verb-error.js";
-import { isEditModeKey, isHeldByEdit } from "../config/session-key.js";
+import {
+  isSettingKey,
+  isPlacementDraftKey,
+  isEditModeKey,
+  isHeldByEdit,
+} from "../config/session-key.js";
 import {
   EDIT_MODE_ARRANGE,
   EDIT_MODE_KEY,
@@ -62,7 +72,12 @@ export interface EditTurn {
   // Whether the edit moved, and the click's own writes, handed back as the
   // value the commit landed.
   commit(): { readonly moved: boolean; readonly clicked: SessionWrites };
-  save(committed: Journal, files: ConfigFiles, latest: ConfigSnapshot): void;
+  save(
+    committed: Journal,
+    files: ConfigFiles,
+    latest: ConfigSnapshot,
+    settings?: ReadonlyMap<string, unknown>,
+  ): void;
   // The click that leaves the edit without saving: `clicked`, its own writes,
   // land outside edit mode (the door it closed); everything else the edit
   // held drops.
@@ -160,6 +175,7 @@ class EditDraft implements DraftWrites {
   // Every write this session made inside the edit, as the edit reads it,
   // from the writes of the click that opened it on.
   private readonly writes: Map<string, string | null>;
+  private readonly original = new Map<string, string | null>();
   private files: Map<string, string | null>;
   private readonly history: SettingsHistory;
   // Its visits are owed to the host as the edit's own: they drain with it.
@@ -187,6 +203,13 @@ class EditDraft implements DraftWrites {
     this.origin = stored.origin;
     this.base = stored.base;
     this.writes = new Map(stored.writes.map(({ key, value }) => [key, value]));
+    for (const w of stored.writes) {
+      if (isSettingKey(w.key))
+        this.original.set(
+          w.key,
+          w.before === undefined ? committed.get(session, w.key) : w.before,
+        );
+    }
     this.files = new Map(stored.files.map(({ path, text }) => [path, text]));
     // [LAW:one-type-per-behavior] The same undo step and journal serve a
     // draft, over the sessions as the router writes them, which hands this
@@ -205,7 +228,11 @@ class EditDraft implements DraftWrites {
     return {
       origin: this.origin,
       base: this.base,
-      writes: [...this.writes].map(([key, value]) => ({ key, value })),
+      writes: [...this.writes].map(([key, value]) => ({
+        key,
+        value,
+        ...(this.original.has(key) && { before: this.original.get(key)! }),
+      })),
       files: [...this.files].map(([path, text]) => ({ path, text })),
       history: this.history.history(this.session),
       navigation: this.navigation.stored(this.session),
@@ -264,13 +291,20 @@ class EditDraft implements DraftWrites {
   }
 
   put(key: string, value: string | null): void {
-    if (this.committed.get(this.session, key) === value)
+    const committed = this.committed.get(this.session, key);
+    if (committed === value) {
       this.writes.delete(key);
-    else this.writes.set(key, value);
+      this.original.delete(key);
+    } else {
+      if (isSettingKey(key) && !this.original.has(key))
+        this.original.set(key, committed);
+      this.writes.set(key, value);
+    }
   }
 
   begin(prove: ConfigFiles["prove"]): EditTurn {
     const working = new Map(this.files);
+    const changed = new Map<string, PreparedFile>();
     const layerAt = (file: string): Layer => {
       const layer = layerAtPath(this.base.chain, file);
       if (layer === undefined)
@@ -282,10 +316,14 @@ class EditDraft implements DraftWrites {
         working.has(file)
           ? contentOfText(working.get(file)!)
           : layerAt(file).content,
-      land: (file, _before, after) => {
+      land: (file, before, after) => {
         if (after === requireLayerText(file, layerAt(file).content))
           working.delete(file);
         else working.set(file, after);
+        const prior = changed.get(file);
+        const change = preparedFile(prior ? prior.before : before, after);
+        changed.set(file, change);
+        return change;
       },
       roleOf: (file) => layerAt(file).role,
       pathOf: (role) => layerForRole(this.base.chain, role)?.path ?? null,
@@ -306,7 +344,12 @@ class EditDraft implements DraftWrites {
         this.#revision = this.previewed();
         return { moved: true, clicked };
       },
-      save: (committedJournal, destination, latest) => {
+      save: (committedJournal, destination, latest, settings) => {
+        for (const [key, before] of this.original)
+          if (this.committed.get(this.session, key) !== before)
+            throw new BadVerbArgs(
+              `save: session setting "${key}" changed while editing`,
+            );
         // [LAW:single-enforcer] Use the same guarded change algebra as the
         // host. Disjoint edits can coexist; a conflicting address or moved
         // layer leaves the transaction open with the preview as it was.
@@ -321,6 +364,8 @@ class EditDraft implements DraftWrites {
           const applied = applyChanges(
             requireLayerText(path, target.content),
             diffChanges(requireLayerText(path, source.content), after),
+            undefined,
+            true,
           );
           if (applied.kind === "incomplete")
             throw new BadVerbArgs(`save: ${path}: ${applied.reason}`);
@@ -347,7 +392,14 @@ class EditDraft implements DraftWrites {
         // including releasing picks it moved into durable layers.
         this.land(
           committedJournal.sessionState,
-          new Map([...this.writes, ...journal.writes(this.session)]),
+          new Map(
+            [...this.writes, ...journal.writes(this.session)].filter(
+              ([key]) =>
+                !isPlacementDraftKey(key) ||
+                settings === undefined ||
+                settings.has(key),
+            ),
+          ),
         );
       },
       leave: (clicked) => this.land(this.committed, clicked),
@@ -401,6 +453,7 @@ export class EditTransactions {
   constructor(
     readonly committed: SessionStateRW,
     private readonly log: DaemonLogger,
+    private readonly settingsTransactions = true,
   ) {
     const routed = routedWrites(committed, (sid) => this.draftWrites(sid), {
       get: () => null,
@@ -501,9 +554,14 @@ export class EditTransactions {
         kind: "put",
         store: "edit",
         key,
-        value: this.draft(key)?.stored() ?? null,
+        value: this.storedForHost(key),
       }),
     );
+  }
+
+  private storedForHost(key: SessionId): StoredEdit | null {
+    const edit = this.draft(key)?.stored() ?? null;
+    return edit && !this.settingsTransactions ? legacyEdit(edit) : edit;
   }
 
   close(sid: SessionId): void {

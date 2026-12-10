@@ -83,9 +83,9 @@ describe("with none open", () => {
     ]);
     expect(store.get(S1, SETTING)).toBe("x");
     expect(store.get(S1, EDIT_MODE_KEY)).toBeNull();
-    expect(store.get(S1, DRAFT)).toBeNull();
+    expect(store.get(S1, DRAFT)).toBe("7");
     expect(routed.get(S1, EDIT_MODE_KEY)).toBe(EDIT_MODE_ARRANGE);
-    expect([...aside.held(S1).keys()]).toEqual([EDIT_MODE_KEY, DRAFT]);
+    expect([...aside.held(S1).keys()]).toEqual([EDIT_MODE_KEY]);
   });
 
   test("a batch lands as written: the last write to a key wins", () => {

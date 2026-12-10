@@ -3,6 +3,7 @@
 // turn ahead of it in the mailbox; the clicks are real verbs, sent through
 // `replyTo`, the daemon's real click arm.
 
+import { lastClickError } from "../../src/daemon/foundations/click-error";
 import { RuntimeStats } from "../../src/daemon/stats";
 import type { DaemonParts } from "../../src/daemon/daemon-parts";
 import { clickParts } from "../helpers/click-parts";
@@ -432,9 +433,8 @@ test("a navigation commit that throws leaves the settings journal committed", ()
       throw new Error("navigation broke");
     },
   }));
-  expect(() =>
-    CLICK_VERBS.get(VERB_SET_STATE)!(encodeSegments([A, "theme", "nord"]), ctx),
-  ).toThrow("navigation broke");
+  CLICK_VERBS.get(VERB_SET_STATE)!(encodeSegments([A, "theme", "nord"]), ctx);
+  expect(lastClickError(ctx.sessionState,A)?.text).toContain("navigation broke");
   expect(undoDepth()).toBe(1);
   undoOf(ctx.history, A, NO_LAYERS);
   expect(theme()).toBeNull();

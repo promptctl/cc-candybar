@@ -103,7 +103,7 @@ function rig(
   const renderer = mainRenderer(
     {
       ...parts,
-      configWrites: { close: () => fault.closeJournal?.(say) },
+      configWrites: { close: () => fault.closeJournal?.(say), offer: (_origin, apply) => apply() },
     },
     {
       "session-state": {

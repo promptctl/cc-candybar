@@ -17,6 +17,8 @@ import { runTeardown, type TeardownStep } from "./utils/teardown.js";
 
 export function inProcessRenderer(
   decorate: (renderer: Renderer) => Renderer = (renderer) => renderer,
+  settingsChanged?: Parameters<typeof mainRendererOf>[2],
+  attached?: Parameters<typeof mainRendererOf>[1],
 ): RendererPort {
   return ({ name, boot, recording }) => ({
     start: ({ clock, log, start, wrote }) =>
@@ -25,7 +27,7 @@ export function inProcessRenderer(
         () => {
           const input = boot();
           const capture = recording?.();
-          const result = mainRendererOf(input);
+          const result = mainRendererOf(input, attached, settingsChanged);
           if (capture !== undefined) {
             if (result.kind === "refused") capture.constructed(input, result);
             else {

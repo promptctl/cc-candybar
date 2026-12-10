@@ -11,6 +11,7 @@
 // so each click reads the snapshot the clicks ahead of it moved, and at most
 // one click is ever landing.
 
+import { digestOf } from "../utils/plain.js";
 import { diffChanges } from "../config/config-changes.js";
 import { makeObservable, observableRef, runInAction } from "mobx";
 import type { SessionId } from "../daemon/foundations/session-id.js";
@@ -22,15 +23,16 @@ import type { RepoAnswer } from "../config/loader/repo-gate.js";
 import {
   contentOfText,
   layerAtPath,
+  layerIdentities,
   layerForRole,
   type Layer,
   type LayerContent,
 } from "../config/config-snapshot.js";
-import type { RenderOrigin } from "../config-hint.js";
+import { originKey, type RenderOrigin } from "../config-hint.js";
 import type { LayerRole } from "../config/layer-role.js";
 import type {
-  Act,
   ConfigChange,
+  SessionPickChange,
   Effect,
   EffectId,
   EffectOutcome,
@@ -52,7 +54,10 @@ export interface Landing {
 
 // How a landing ended: every change of its click landed, or the first reason
 // one did not.
-export type Landed = Landing & { readonly outcome: EffectOutcome };
+export type Landed = Landing & {
+  readonly outcome: EffectOutcome;
+  readonly offer?: () => void;
+};
 
 // [LAW:one-source-of-truth] The layers a click may read and write: its
 // session's recorded origin, and that origin's chain as the snapshot the
@@ -87,18 +92,33 @@ const noLayers = (): ClickLayers => {
   throw new Error("a config layer was read with no click open");
 };
 
+// [LAW:one-source-of-truth] The file overlay and the undo journal retain
+// the same prepared change. The diff is computed once when either needs it.
+export function preparedFile(before: string | null, after: string | null) {
+  let changes: ReturnType<typeof diffChanges> | undefined;
+  return {
+    before,
+    after,
+    changes: () => (changes ??= diffChanges(before, after)),
+    landed: (actual: ReturnType<typeof diffChanges>) => {
+      changes = actual;
+    },
+  };
+}
+export type PreparedFile = ReturnType<typeof preparedFile>;
+
 export class ConfigWrites {
   // The open click's writes, by file: what it read first, and wrote last.
-  private readonly open = new Map<
-    string,
-    { readonly before: string | null; readonly after: string | null }
-  >();
+  private readonly open = new Map<string, PreparedFile>();
   private inFlight: {
     readonly of: Landing;
     readonly owed: Set<EffectId>;
-    missed: Exclude<EffectOutcome, { kind: "ok" }> | null;
+    readonly prepared: ReadonlyMap<string, PreparedFile>;
+    offer?: () => void;
+    outcome: EffectOutcome;
   } | null = null;
   private closed = false;
+  private picks: readonly SessionPickChange[] = [];
   // The open click's changes to Claude Code's settings, which no renderer
   private answers: Array<{
     readonly origin: RenderOrigin;
@@ -109,7 +129,10 @@ export class ConfigWrites {
   private layersOf: () => ClickLayers = noLayers;
   private layers: ClickLayers | null = null;
 
-  constructor(private readonly mint: () => EffectId) {
+  constructor(
+    private readonly mint: () => EffectId,
+    private readonly guarded = false,
+  ) {
     makeObservable<this, "inFlight">(this, { inFlight: observableRef });
   }
 
@@ -164,13 +187,30 @@ export class ConfigWrites {
 
   // A write of the open click, from the file as the click read it (`read`):
   // one change per file, from the click's first read of it to its last write.
-  land(file: string, before: string | null, after: string | null): void {
-    const open = this.open.get(file);
-    // An absent file read first stays absent: its `before` is null.
-    this.open.set(file, {
-      before: open === undefined ? before : open.before,
+  land(
+    file: string,
+    before: string | null,
+    after: string | null,
+  ): PreparedFile {
+    const earlier = this.open.get(file);
+    const prepared = preparedFile(
+      earlier === undefined ? before : earlier.before,
       after,
-    });
+    );
+    this.open.set(file, prepared);
+    return prepared;
+  }
+
+  sessionPicks(changes: readonly SessionPickChange[]): void {
+    this.picks = changes;
+  }
+
+  discard(): void {
+    this.open.clear();
+    this.answers = [];
+    this.picks = [];
+    this.layers = null;
+    this.layersOf = noLayers;
   }
 
   // The open click answers the trust book for `dir`: it lands with the
@@ -187,6 +227,8 @@ export class ConfigWrites {
     session: SessionId | null,
     consequence: Consequence,
   ): void {
+    const picks = this.picks;
+    this.picks = [];
     const answers = this.answers;
     this.answers = [];
     // [LAW:no-ambient-temporal-coupling] The click is over even when reading
@@ -194,15 +236,19 @@ export class ConfigWrites {
     let written;
     let origin: RenderOrigin | null = null;
     try {
-      written = [...this.open].flatMap(([path, { before, after }]) => {
-        const list = diffChanges(before, after);
+      written = [...this.open].flatMap(([path, prepared]) => {
+        const list = prepared.changes();
         return list.length === 0
           ? []
           : [
               {
                 path,
+                prepared,
                 origin: this.held().origin,
                 role: this.roleOf(path),
+                digest: this.guarded
+                  ? layerIdentities(this.held().chain)[this.roleOf(path)]
+                  : undefined,
                 list,
               },
             ];
@@ -214,25 +260,45 @@ export class ConfigWrites {
       this.open.clear();
     }
     const files = written.map(({ path }) => path);
-    if (files.length === 0 && answers.length === 0) return consequence(effects);
+    if (files.length === 0 && answers.length === 0 && picks.length === 0)
+      return consequence(effects);
     // [LAW:no-silent-failure] A write is a session's: one with none is the
     // click's bug.
     if (session === null)
       throw new Error(
         `a click with no session wrote ${[...files, ...answers.map((a) => `the answer for ${a.dir}`)].join(", ")}`,
       );
-    const landing: Array<
-      ConfigChange | Extract<Act, { kind: "approve-repo" }>
-    > = [
-      ...written.map(
-        ({ origin, role, list }): ConfigChange => ({
-          kind: "change",
-          id: this.mint(),
-          session,
-          target: { kind: "layer", origin, role },
-          changes: list,
+    const layers = written.map(({ origin, role, list, digest, prepared }) => ({
+      target: {
+        kind: "layer" as const,
+        origin,
+        role,
+        ...(digest && {
+          digest,
+          sourceDigest: digestOf(JSON.stringify(prepared.before)),
         }),
-      ),
+      },
+      changes: list,
+    }));
+    const landing: Effect[] = [
+      ...(picks.length === 0
+        ? layers.map(
+            (layer): ConfigChange => ({
+              kind: "change",
+              id: this.mint(),
+              session,
+              ...layer,
+            }),
+          )
+        : [
+            {
+              kind: "settings-commit" as const,
+              id: this.mint(),
+              session,
+              picks,
+              layers,
+            },
+          ]),
       ...answers.map(({ origin, dir, answer }) => ({
         kind: "approve-repo" as const,
         id: this.mint(),
@@ -246,7 +312,12 @@ export class ConfigWrites {
       this.inFlight = {
         of: { session, origin, files, consequence },
         owed: new Set(landing.map((c) => c.id)),
-        missed: null,
+        prepared: new Map(
+          written.flatMap((w) =>
+            w.digest ? [[w.digest, w.prepared] as const] : [],
+          ),
+        ),
+        outcome: { kind: "ok" },
       };
     });
     effects.push(...landing);
@@ -258,12 +329,33 @@ export class ConfigWrites {
   settled(id: EffectId, outcome: EffectOutcome): Landed | "owed" | undefined {
     const landing = this.inFlight;
     if (landing === null || !landing.owed.delete(id)) return undefined;
-    if (outcome.kind !== "ok") landing.missed ??= outcome;
+    if (outcome.kind === "ok")
+      for (const { digest, changes } of outcome.rebased ?? [])
+        landing.prepared.get(digest)?.landed(changes);
+    if (
+      landing.outcome.kind === "ok" &&
+      (outcome.kind !== "ok" || outcome.sessionConfig)
+    )
+      landing.outcome = outcome;
     if (landing.owed.size > 0) return "owed";
     runInAction(() => {
       this.inFlight = null;
     });
-    return { ...landing.of, outcome: landing.missed ?? { kind: "ok" } };
+    return { ...landing.of, outcome: landing.outcome, offer: landing.offer };
+  }
+
+  // A panel can sample its view between host messages. Publish the latest
+  // snapshot of the written origin in the same action as the session result.
+  offer(origin: RenderOrigin, apply: () => void): void {
+    const pending = this.inFlight;
+    if (
+      this.guarded &&
+      pending?.of.origin &&
+      pending.of.files.length &&
+      originKey(pending.of.origin) === originKey(origin)
+    ) {
+      pending.offer = apply;
+    } else apply();
   }
 
   // The origin of the click whose changes are on their way, if one's are.

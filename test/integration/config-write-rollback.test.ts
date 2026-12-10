@@ -1,3 +1,7 @@
+import { inProcessRenderer } from "../../src/in-process-renderer";
+import type { WindowReader } from "../../src/renderer/main";
+import { ephemeralSessionConfigs } from "../../src/daemon/session-configs";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { reportingClock } from "../../src/daemon/task-throws";
 import fs from "node:fs";
 import os from "node:os";
@@ -6,6 +10,7 @@ import { linksOf } from "../../src/click/read";
 import { writeConfigFile } from "../../src/daemon/file-rewrites";
 import { textOf } from "../../src/render/frame";
 import {
+  click,
   frameRequest,
   refusedClick,
   renderBody,
@@ -13,10 +18,7 @@ import {
 import { logLines } from "../../scripts/lib/daemon/log";
 import { readDiagnostics } from "../helpers/diagnostics-viewer";
 import { heldClock } from "../helpers/held-clock";
-import {
-  startDaemon,
-  type InWorkerDaemon,
-} from "../helpers/in-worker-daemon";
+import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { answerRepo } from "../helpers/repo-approval";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 
@@ -66,15 +68,19 @@ test.each(["restored", "unrestored"] as const)(
       answerRepo(project, "approved", env);
       const writes: string[] = [];
       const clock = heldClock(new Date(), reportingClock);
+      let failing = true;
       const running = startDaemon(env, {
         clock,
         writeConfigFile(file, text) {
           writes.push(file);
           if (
-            file === projectFile ||
-            (file === userFile && text === USER && restore === "unrestored")
+            failing &&
+            (file === projectFile ||
+              (file === userFile && text === USER && restore === "unrestored"))
           ) {
-            throw new Error(`${file}: config publication forbidden by the fixture`);
+            throw new Error(
+              `${file}: config publication forbidden by the fixture`,
+            );
           }
           writeConfigFile(file, text);
         },
@@ -123,6 +129,17 @@ test.each(["restored", "unrestored"] as const)(
       expect(messages).toContain(projectFile);
       if (restore === "unrestored") expect(messages).toContain(userFile);
 
+      failing = false;
+      // An unrelated hand edit made while compensation was failing survives retry.
+      fs.writeFileSync(
+        userFile,
+        disk.replace("actions: {", "// unrelated\n  actions: {"),
+      );
+      await click(running, commit.url);
+      expect(textOf(await draw())).toContain("padding=2 undo=1");
+      expect(fs.readFileSync(userFile, "utf8")).toContain("// unrelated");
+      expect(fs.readFileSync(projectFile, "utf8")).toContain("31");
+
       // The shared origin is observed just once for both renderers. Read the
       // drained log so the complete-rollback case also checks for extra work.
       await running.stop();
@@ -131,9 +148,9 @@ test.each(["restored", "unrestored"] as const)(
         line.includes("config discovery why=landed"),
       );
       expect(landings).toEqual(
-        restore === "unrestored"
-          ? [expect.stringContaining("followed=1 discovered=1 moved=1")]
-          : [],
+        Array.from({ length: restore === "unrestored" ? 3 : 1 }, () =>
+          expect.stringContaining("followed=1 discovered=1 moved=1"),
+        ),
       );
     } finally {
       await daemon?.stop();
@@ -141,3 +158,74 @@ test.each(["restored", "unrestored"] as const)(
     }
   },
 );
+
+test("a refused session-layer write restores the shared layer before retry", async () => {
+  const { env } = prepareIsolatedDaemonEnv("ccb-mixed");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-mixed-"));
+  const file = path.join(dir, "config.json5");
+  const config = USER.replace(
+    "combined: { do: ['pad', 'interval'] }",
+    "pick: { settings: [{key:'shade', value:'muted'}] }, combined: { do: ['pad', 'pick'] }",
+  ).replace(
+    "padding={{ .padding.effective }}",
+    "shade={{ .shade.effective }} padding={{ .padding.effective }}",
+  );
+  fs.writeFileSync(file, config);
+  const storage = ephemeralSessionConfigs();
+  let refuse = true;
+  let view: WindowReader;
+  let observe = false;
+  const between: string[] = [];
+  const daemon = startDaemon(env, {
+    renderer: inProcessRenderer(renderer => ({
+      async answer(input) {
+        const output = await renderer.answer(input);
+        if (observe && (input.event.kind === "config" || input.event.kind === "effect-done")) {
+          const draw = view(sessionIdOf("mixed"), input, { gestures: ["left"], hover: null });
+          if (draw) between.push(textOf(draw.frame));
+        }
+        return output;
+      },
+    }), undefined, read => { view = read; }),
+    sessionStorage: () => ({
+      config: {
+        ...storage,
+        write(sid, text) {
+          if (refuse) throw new Error("session publication failed");
+          storage.write(sid, text);
+        },
+      },
+    }),
+  });
+  try {
+    const draw = () =>
+      frameRequest(
+        daemon,
+        renderBody("mixed", dir, { termCols: 300 }, [
+          "cc-candybar",
+          "--config-only",
+          file,
+        ]),
+      );
+    const before = await draw();
+    const link = linksOf(before).find((l) => l.text === "WRITE BOTH");
+    if (!link) throw new Error(textOf(before));
+    await refusedClick(daemon, link.url, "threw");
+    expect(fs.readFileSync(file, "utf8")).toBe(config);
+    expect(textOf(await draw())).toContain("padding=1 undo=0");
+    expect(storage.read(sessionIdOf("mixed"))).toBeNull();
+    refuse = false;
+    observe = true;
+    await click(daemon, link.url);
+    expect(textOf(await draw())).toContain("shade=muted padding=2 undo=1");
+    expect(storage.read(sessionIdOf("mixed"))).toContain("muted");
+    expect(between.length).toBeGreaterThanOrEqual(2);
+    expect(between[0]).toContain("padding=1 undo=0");
+    expect(between.at(-1)).toContain("shade=muted padding=2 undo=1");
+    for (const frame of between)
+      expect(frame).toMatch(/shade=(?:muted padding=2 undo=1|(?!muted)\w+ padding=1 undo=0)/);
+  } finally {
+    await daemon.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

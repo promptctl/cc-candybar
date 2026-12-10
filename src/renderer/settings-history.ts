@@ -44,11 +44,15 @@ import { isUndoStepKey } from "../config/session-key";
 import {
   addressText,
   applyChanges,
-  diffChanges,
   invertChanges,
   type Change as ConfigChange,
 } from "../config/config-changes.js";
-import { requireLayerText, type ConfigWrites } from "./config-writes.js";
+import {
+  preparedFile,
+  requireLayerText,
+  type ConfigWrites,
+  type PreparedFile,
+} from "./config-writes.js";
 import { contentOfText, type LayerContent } from "../config/config-snapshot.js";
 import type { StoreWrite } from "../renderer-interface/stored-state.js";
 import { digestOf } from "../utils/plain.js";
@@ -106,6 +110,7 @@ export type ConfigFiles = Pick<
 // behaves exactly as the same clicks made one at a time; each returns the
 // step it restored. `commit` is the click's consequence.
 export interface Journal {
+  readonly writtenFile: string | undefined;
   readonly sessionState: SessionStateRW;
   file(
     sessionId: SessionId,
@@ -132,10 +137,7 @@ export type ClickWrites = ReadonlyMap<
 // (`recorded`) once the click is over.
 type Noted =
   | Extract<Change, { kind: "session" }>
-  | (LayerTarget & {
-      readonly before: string | null;
-      readonly after: string | null;
-    });
+  | (LayerTarget & { readonly prepared: PreparedFile });
 
 // A click's pending changes, keyed by what each touched, so a click that
 // writes one target twice records one change from its first `before` to its
@@ -149,8 +151,8 @@ const identity = (c: Change | Noted): string =>
 // between the click's two texts, so a step holds only what the click changed.
 const recorded = (noted: Noted): Change => {
   if (noted.kind === "session") return noted;
-  const { before, after, ...target } = noted;
-  return { ...target, changes: diffChanges(before, after) };
+  const { prepared, ...target } = noted;
+  return { ...target, changes: prepared.changes() };
 };
 
 export class SettingsHistory {
@@ -214,9 +216,20 @@ export class SettingsHistory {
     const held = heldWrites(this.sessionState);
     // Each session's history as this click leaves it.
     const working = new Map<SessionId, SessionHistory>();
+    const revised = new Map<Change, () => Change>();
+    const current = (change: Change) => revised.get(change)?.() ?? change;
+    let writtenFile: string | undefined;
     const click: Click = {
+      revised,
+      current,
       held,
-      files,
+      files: {
+        ...files,
+        land: (file, before, after) => {
+          writtenFile = file;
+          return files.land(file, before, after);
+        },
+      },
       historyOf: (sessionId) =>
         working.get(sessionId) ?? this.history(sessionId),
       move: (sessionId, history) => working.set(sessionId, history),
@@ -227,7 +240,9 @@ export class SettingsHistory {
       const earlier = changes.get(identity(change));
       changes.set(
         identity(change),
-        earlier === undefined ? change : { ...change, before: earlier.before },
+        change.kind === "session" && earlier?.kind === "session"
+          ? { ...change, before: earlier.before }
+          : change,
       );
       pending.set(sessionId, changes);
     };
@@ -241,8 +256,10 @@ export class SettingsHistory {
     const step = (): void => {
       for (const [sessionId, pendingChanges] of pending) {
         const changes = [...pendingChanges.values()]
-          .filter((c) => c.before !== c.after)
-          .map(recorded);
+          .map(recorded)
+          .filter((c) =>
+            c.kind === "session" ? c.before !== c.after : c.changes.length > 0,
+          );
         if (changes.length > 0)
           click.move(sessionId, {
             past: [...click.historyOf(sessionId).past, changes],
@@ -253,16 +270,28 @@ export class SettingsHistory {
     };
     return {
       sessionState,
+      get writtenFile() {
+        return writtenFile;
+      },
       writes: held.writes,
       file: (sessionId, file, before, after) => {
-        note(sessionId, {
-          kind: "layer",
+        const target = {
+          kind: "layer" as const,
           role: files.roleOf(file),
           digest: digestOf(file),
-          before,
-          after,
+        };
+        const all = click.files.land(file, before, after);
+        // An explicit undo/redo in a composed action starts another history
+        // step, while the host still lands one delta for the entire click.
+        const earlier = pending
+          .get(sessionId)
+          ?.get(identity({ ...target, prepared: all }));
+        const start =
+          earlier?.kind === "layer" ? earlier.prepared.before : before;
+        note(sessionId, {
+          ...target,
+          prepared: all.before === start ? all : preparedFile(start, after),
         });
-        files.land(file, before, after);
       },
       undo: (sessionId) => {
         step();
@@ -276,8 +305,20 @@ export class SettingsHistory {
         step();
         const moved = new Map(working);
         working.clear();
-        for (const [sessionId, history] of moved) this.put(sessionId, history);
-        return held.flush();
+        const landed = held.flush();
+        for (const [sessionId, history] of moved) {
+          const materialize = (step: Step) => step.map(current);
+          this.put(
+            sessionId,
+            revised.size
+              ? {
+                  past: history.past.map(materialize),
+                  future: history.future.map(materialize),
+                }
+              : history,
+          );
+        }
+        return landed;
       },
     };
   }
@@ -330,15 +371,14 @@ export class SettingsHistory {
     verb: "undo" | "redo",
     then: SessionHistory,
   ): void {
-    const stepped = step.map((c) => stepOf(click, sessionId, c, to));
+    const stepped = step.map((c) =>
+      stepOf(click, sessionId, click.current(c), to),
+    );
     const stale = stepped.flatMap((s) => (s.kind === "moved" ? [s] : []));
     if (stale.length > 0) {
-      click.move(
+      this.put(
         sessionId,
-        forgotten(
-          click.historyOf(sessionId),
-          new Set(stale.map((s) => s.target)),
-        ),
+        forgotten(this.history(sessionId), new Set(stale.map((s) => s.target))),
       );
       throw new BadVerbArgs(
         `${verb}: ${stale.map((s) => s.what).join(", ")} changed since that edit — refusing to overwrite it; this session's undo history no longer steps it`,
@@ -353,12 +393,18 @@ export class SettingsHistory {
       return text === undefined ? click.files.read(file) : contentOfText(text);
     };
     for (const { file, text } of files) click.files.prove(file, text, read);
-    for (const { file, text } of files)
-      click.files.land(
-        file,
-        requireLayerText(file, click.files.read(file)),
-        text,
-      );
+    for (const [i, s] of stepped.entries()) {
+      if (s.kind !== "file") continue;
+      const change = step[i]!;
+      if (change.kind !== "layer") throw new Error("a file step has no layer");
+      const before = requireLayerText(s.file, click.files.read(s.file));
+      const all = click.files.land(s.file, before, s.text);
+      const delta = before === all.before ? all : preparedFile(before, s.text);
+      click.revised.set(change, () => ({
+        ...change,
+        changes: TOWARD[to](delta.changes()),
+      }));
+    }
     for (const s of stepped)
       if (s.kind === "session")
         if (s.value === null) click.held.clear(sessionId, s.key);
@@ -427,6 +473,8 @@ function describe(change: Change): string {
 // What a click steps its history through: the session writes it holds, the
 // files its changes go to, and each session's history as the click leaves it.
 interface Click {
+  readonly revised: Map<Change, () => Change>;
+  readonly current: (change: Change) => Change;
   readonly held: SessionStateRW;
   readonly files: ConfigFiles;
   readonly historyOf: (sessionId: SessionId) => SessionHistory;
@@ -487,6 +535,8 @@ function stepOf(
   const applied = applyChanges(
     requireLayerText(file, click.files.read(file)),
     TOWARD[to](change.changes),
+    undefined,
+    true,
   );
   return applied.kind === "applied"
     ? { kind: "file", file, text: applied.text }

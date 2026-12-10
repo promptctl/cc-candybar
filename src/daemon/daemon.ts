@@ -144,7 +144,7 @@ import { fileEventsWarnings } from "./foundations/file-events-warnings.js";
 import { ConfigDiscovery } from "./config-discovery/config-discovery.js";
 import { checkoutObservations } from "./checkout-observations.js";
 import type { CheckoutFiles } from "../utils/git-root.js";
-import type { WriteConfigFile } from "./file-rewrites.js";
+import { RewriteRecovery, type WriteConfigFile } from "./file-rewrites.js";
 
 // How this daemon's node runs the bundle it was loaded from.
 export interface RunningBundle {
@@ -1026,6 +1026,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
 
   const checkouts = checkoutObservations(inputs.checkoutFiles, clock);
+  const recovery = new RewriteRecovery(paths.state, inputs.writeConfigFile);
   const configDiscovery = new ConfigDiscovery({
     locations: locs,
     stateDir: paths.state,
@@ -1120,6 +1121,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // [LAW:one-source-of-truth] A renderer starts holding no session's
     // stored state: each is handed with the input that names it.
     const boot = (): RendererBoot => ({
+      settingsTransactions: true,
       locations: locs,
       region: inputs.region,
       memoryLimitBytes,
@@ -1307,7 +1309,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         perform: (act, actsOn) => acts.perform(act, actsOn),
         stateDir: paths.state,
         configs: configDiscovery.forRenderer(name),
+        home: locs.home,
         writeConfigFile: inputs.writeConfigFile,
+        recovery,
         closing: cancelling,
         acknowledgeDisplayed,
         reported: storeReported,

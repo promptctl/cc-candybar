@@ -32,7 +32,7 @@ import {
 // turn's effects and its turn's record.
 export type ClickFacts = Pick<
   VerbContext,
-  "context" | "effects" | "record" | "placementSuffix"
+  "context" | "effects" | "record" | "placementSuffix" | "received"
 >;
 
 // The daemon's verb context, less what each click brings.
@@ -62,7 +62,7 @@ export interface RendererVerbs {
 // and the verbs its click and menu-idle turns act through.
 export type MainRendererParts = RendererParts & {
   readonly turnLog: TurnLog;
-  readonly configWrites: Pick<ConfigWrites, "close">;
+  readonly configWrites: Pick<ConfigWrites, "close" | "offer">;
   readonly sessionStats: () => RendererStats["sessionState"];
   // What the host says of a session's stored state outside this renderer's
   // own writes: a session handed in with an input (answered with what it

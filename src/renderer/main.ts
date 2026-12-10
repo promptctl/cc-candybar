@@ -311,10 +311,12 @@ export function mainRenderer(
           (session) =>
             originKey(parts.worldStates.requestOf(session).requested) === key,
         );
-        runEach([
-          () => configured(event.origin, event.config),
-          ...sessions.map(openWaiting),
-        ]);
+        parts.configWrites.offer(event.origin, () =>
+          runEach([
+            () => configured(event.origin, event.config),
+            ...sessions.map(openWaiting),
+          ]),
+        );
         return;
       }
       case "request": {
@@ -735,9 +737,13 @@ export type WindowReader = (
 export function mainRendererOf(
   boot: RendererBoot,
   attached?: (read: WindowReader) => void,
+  settingsChanged?: DaemonVerbContext["settingsChanged"],
 ): RendererConstruction {
   try {
-    return { kind: "built", renderer: build(bootedOf(boot), attached) };
+    return {
+      kind: "built",
+      renderer: build(bootedOf(boot), attached, settingsChanged),
+    };
   } catch (thrown) {
     return { kind: "refused", failure: rendererFailureOf(thrown) };
   }
@@ -747,6 +753,7 @@ export function mainRendererOf(
 // host hands each session in, the boot's places, region and render budget,
 // and what in it this build has no form for.
 interface Booted {
+  readonly settingsTransactions: boolean;
   readonly store: SessionState;
   readonly settingsHistory: SettingsHistory;
   readonly locations: RendererBoot["locations"];
@@ -764,6 +771,7 @@ function bootedOf(boot: RendererBoot): Booted {
   return {
     store,
     settingsHistory: new SettingsHistory(store),
+    settingsTransactions: boot.settingsTransactions === true,
     locations: boot.locations,
     region: boot.region,
     budgetBytes: renderCacheBudget(boot.memoryLimitBytes),
@@ -775,6 +783,7 @@ function bootedOf(boot: RendererBoot): Booted {
 function build(
   booted: Booted,
   attached?: (read: WindowReader) => void,
+  settingsChanged?: DaemonVerbContext["settingsChanged"],
 ): Renderer {
   const { store, settingsHistory } = booted;
   const turnLog = new TurnLog();
@@ -785,13 +794,13 @@ function build(
   const time = new TurnTime();
   const now = () => time.at;
   const log = turnLog.add;
-  const edits = new EditTransactions(store, log);
+  const edits = new EditTransactions(store, log, booted.settingsTransactions);
   // [LAW:one-source-of-truth] Every reader takes the session as its open
   // edit shows it.
   const sessionState = edits.view;
   let minted = 0;
   const mint = (): EffectId => ++minted as EffectId;
-  const configWrites = new ConfigWrites(mint);
+  const configWrites = new ConfigWrites(mint, booted.settingsTransactions);
   // [LAW:single-enforcer] A failed act of a session's, on its bar the way its
   // click's own failure is.
   const actFailed = (session: SessionId, reason: string): void =>
@@ -902,6 +911,7 @@ function build(
     worldStates,
     feeds,
     unknownBoot: booted.unknownBoot,
+    settingsTransactions: booted.settingsTransactions,
     sessionConfigProblems: (session) => store.configProblems(session),
   };
   attached?.((session, readings, pointer) =>
@@ -914,6 +924,11 @@ function build(
     snapshotFor: (origin) => renderCache.snapshotFor(origin),
     locations: booted.locations,
     configWrites,
+    settingsChanged,
+    settingsTransactions: booted.settingsTransactions,
+    acceptSessionConfig: (sid, text) => {
+      store.configured(sid, text);
+    },
     clickLanded: (sessionId) => menuIdle.clicked(sessionId, time.tick),
     log,
     acts,

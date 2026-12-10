@@ -1,3 +1,4 @@
+import type { LayerIdentities } from "../config/config-snapshot.js";
 // [LAW:one-source-of-truth] A view's parts (brandon-unfiled-3248.8ro6, step
 // 6): every template a draw evaluates — a layout node's `when`, a placement's
 // own `when`, the gate of the body it hangs, its `bg:` and `fg:`, its body, its
@@ -181,11 +182,13 @@ const UNDRAWN: DrawFacts = {
   padding: 0,
   seamCols: 0,
   preset: "",
+  layerIds: undefined,
 };
 
 // The draw's own facts a part may read beside the store: the strip's geometry,
 // and the preset whose rows a layout lays out.
 export interface DrawFacts {
+  readonly layerIds?: LayerIdentities;
   readonly width: number;
   readonly chromeCols: number;
   readonly padding: number;
@@ -309,6 +312,9 @@ export class ViewParts {
       },
       get chromeCols() {
         return drawn.chromeCols;
+      },
+      get layerIds() {
+        return drawn.layerIds;
       },
       get padding() {
         return drawn.padding;
