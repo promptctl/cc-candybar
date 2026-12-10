@@ -4,15 +4,29 @@
     {
       "version": "pr-1083",
       "ref": "refs/pull/1083/merge",
-      "sha": "cec77134db4d79d2ced4c1f936d7440dc0fd5c6a",
-      "timestamp": "2026-12-10T09:30:07.760Z",
+      "sha": "f2e87605c7fc46b8dcdcf2a3290f5e44489dc2a9",
+      "timestamp": "2026-12-10T09:49:31.111Z",
       "commits": [
         {
-          "sha": "cec77134db4d79d2ced4c1f936d7440dc0fd5c6a",
+          "sha": "f2e87605c7fc46b8dcdcf2a3290f5e44489dc2a9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T02:28:50-07:00",
-          "message": "Merge 83b870aaabce32577158ac074c77f6a27cf62088 into 5d9a4b5b2e76f52b2344d0d624bd9789bd2c8266\n"
+          "timestamp": "2026-12-10T09:48:16Z",
+          "message": "Merge 077dbfc4f897154c9d6e6609622fe7aa5deb06cb into 5d9a4b5b2e76f52b2344d0d624bd9789bd2c8266\n"
+        },
+        {
+          "sha": "077dbfc4f897154c9d6e6609622fe7aa5deb06cb",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T02:48:02-07:00",
+          "message": "fix: guard settings publication and reconcile rebased undo steps\n"
+        },
+        {
+          "sha": "8f938382200bed679d2872e1a44145e3957131f6",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T02:32:44-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/settings-transactions\n"
         },
         {
           "sha": "83b870aaabce32577158ac074c77f6a27cf62088",
