@@ -1,3 +1,9 @@
+## [1.276.0](https://github.com/promptctl/cc-candybar/compare/v1.275.0...v1.276.0) (2026-12-10)
+
+### Features
+
+* deal an editable look through one settings transaction ([#1085](https://github.com/promptctl/cc-candybar/issues/1085)) ([8be258a](https://github.com/promptctl/cc-candybar/commit/8be258abd91e4fca06743ac5dda4c327a7f06af3))
+
 ## [1.275.0](https://github.com/promptctl/cc-candybar/compare/v1.274.0...v1.275.0) (2026-12-10)
 
 ### Features
