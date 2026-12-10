@@ -36,6 +36,7 @@
 //     `✓ done` fires — so the ordering is load-bearing in that direction too,
 //     not merely tidy.
 
+import { shownVarOf } from "./globals-fields.js";
 import { sharedMenuStateKey } from "./menu-keys.js";
 import { QUIET_TEXT } from "./quiet-text.js";
 import {
@@ -509,6 +510,7 @@ const submenusBeside = (name: SettingName): SubmenuName[] =>
 const menuControl = (name: SettingName): MenuControl => {
   const row: SettingProjection = SETTINGS[name];
   const place = PLACE[name];
+  const domain = settingControlDomain(row.configKey);
   return {
     ...row,
     name,
@@ -516,13 +518,15 @@ const menuControl = (name: SettingName): MenuControl => {
     control: settingControl(
       {
         label: row.label,
-        domain: settingControlDomain(row.configKey),
+        domain,
         ...(row.unavailable === undefined
           ? {}
           : { unavailable: controlUnavailable(name) }),
       },
       row.sessionKey,
-      row.effectiveVar,
+      domain !== "bool" && "themes" in domain
+        ? shownVarOf(name)
+        : row.effectiveVar,
       controlApply(name),
       accordionOf(place),
     ),
@@ -1008,6 +1012,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       ...COMMANDS.actions,
       ...AUTOCOMPACT.actions,
       [DEAL_SEG]: {
+        animate: "reel",
         deal: {
           globals: ["theme", "style", "variation", "shade", "endcaps"],
           placements: [

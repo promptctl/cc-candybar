@@ -10,7 +10,12 @@ import type { Asked } from "../utils/outcome";
 import { kept, type Kept } from "../daemon/foundations/stored-file";
 import { isEditModeKey } from "../config/session-key";
 import { menuOfKey } from "../config/menu-keys";
-import { CLICK_ERROR_KEY, isMenuStateKey } from "../config/reserved-names";
+import { readTransition } from "./settings-transition.js";
+import {
+  SETTINGS_TRANSITION_KEY,
+  CLICK_ERROR_KEY,
+  isMenuStateKey,
+} from "../config/reserved-names";
 import { isClickErrorRecord } from "../daemon/foundations/click-error";
 import type { SessionHistory } from "./history-storage";
 import type { StoredNavigation } from "./navigation-storage";
@@ -98,6 +103,8 @@ function retiredBecause(key: string, value: string): string | undefined {
     return `the session-wide "${key}" was replaced by each renderer's own speed`;
   if (isMenuStateKey(key) && menuOfKey(key) === undefined)
     return "no menu is keyed that way in this build";
+  if (key === SETTINGS_TRANSITION_KEY && !readTransition(value))
+    return "unreadable settings transition";
   if (key === CLICK_ERROR_KEY && !isClickErrorRecord(value))
     return "not a record of a failed click this build reads";
   return undefined;

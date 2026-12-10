@@ -201,14 +201,27 @@ test("a drawn layer write cannot follow the session to another config file", asy
   }
 });
 
-test("a test reel and a bar with motion disabled have the same settled settings, frame and cadence", async () => {
-  async function run(animated: boolean) {
+test.each([true, false])(
+  "an authored settings reel honors transitions=%s and lands on an editable look",
+  async (transitions) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-reel-"));
     const config = path.join(dir, "config.json5");
-    fs.writeFileSync(config, source);
-    const clock = heldClock(new Date(1800000000000), reportingClock);
-    let latest: SettingsPresentation | undefined;
-    let pushed = 0;
+    const authored = JSON.parse(source);
+    authored.globals.transitions = transitions;
+    authored.globals.palette =
+      '{{ if eq .drawing.by "request" }}nord{{ else }}dracula{{ end }}';
+    authored.actions.look.animate = "reel";
+    authored.actions.reselect = {
+      settings: [{ key: "shade", value: "muted" }],
+    };
+    authored.segments.controls.template +=
+      ' {{ action "reselect" "RESELECT" }}';
+    authored.actions.look.settings.push({ key: "theme", value: "dracula" });
+    authored.segments.controls.template = authored.segments.controls.template.replace(".shade.effective", ".shade.shown") + " Theme={{ .theme.shown }}";
+    authored.segments.a.template = authored.segments.a.template.replaceAll(".settings.", ".shownSettings.");
+    fs.writeFileSync(config, JSON.stringify(authored));
+    const clockAt = (ms: number) => heldClock(new Date(ms), reportingClock);
+    let clock = clockAt(1800000000000);
     const bar = await startBar(
       {
         config,
@@ -219,63 +232,82 @@ test("a test reel and a bar with motion disabled have the same settled settings,
         shell: WORKER_SHELL,
       },
       async ({ env }) => {
-        const daemon = startDaemon(
-          { ...process.env, ...env },
-          {
-            clock,
-            renderer: inProcessRenderer(
-              (renderer) => ({
-                async answer(input) {
-                  if (input.event.kind === "click") clock.burn(200);
-                  const result = await renderer.answer(input);
-                  pushed += result.frames.length;
-                  return result;
-                },
-              }),
-              animated
-                ? (_sid, change) => {
-                    latest = change;
-                  }
-                : undefined,
-            ),
-          },
-        );
+        const daemon = startDaemon({ ...process.env, ...env }, { clock });
         return { target: daemon, stop: daemon.stop };
       },
     );
     try {
-      await bar.render();
-      const receipt = clock.monotonic() / 1000;
-      const clicked = await bar.click("LOOK");
+      const before = await bar.render();
+      expect(textOf(before)).toContain("Theme=nord");
+      const link = linksOf(before).find((l) => l.text === "LOOK")!;
+      await clock.settle(9500);
+      const clicked = await bar.stale(link);
       expect(clicked.refused).toBeNull();
-      const shade = latest?.changes.find((c) => c.key === "shade");
-      // A consumer samples the transition on its own presentation clock.
-      const displayed = () =>
-        latest && clock.monotonic() / 1000 < latest.received + 0.4
-          ? shade?.before
-          : shade?.after;
-      if (animated) {
-        expect(latest?.received).toBe(receipt);
-        expect(displayed()).toBe("middle");
+      expect(textOf(clicked.rendered)).toContain(
+        transitions ? "A=bar/bar" : "A=prism/flame",
+      );
+      expect(textOf(clicked.rendered)).toContain(
+        transitions ? "middle undo=1" : "muted undo=1",
+      );
+      expect(textOf(clicked.rendered)).toContain(
+        transitions ? "Theme=nord" : "Theme=dracula",
+      );
+      if (transitions) {
+        expect(clicked.rendered.nextChange).toBeGreaterThan(clock.now() / 1000);
+        expect(Number.isFinite(clicked.rendered.nextChange)).toBe(true);
       }
-      await clock.settle(250);
-      if (animated) expect(displayed()).toBe("muted");
-      const frame = await bar.render();
-      const count = pushed;
-      await clock.settle(500);
-      expect(pushed).toBe(count);
-      return {
-        text: textOf(frame),
-        rows: frame.rows.map((r) =>
-          r.runs.map(({ text, fg, bg, attrs }) => ({ text, fg, bg, attrs })),
-        ),
-        picks: bar.stored(),
-        motion: frame.motion,
-      };
+      // Both paths own the landing as soon as the click returns.
+      expect(Object.values(bar.stored())[0]).toMatchObject({ shade: "muted" });
+      const frames = new Set<string>();
+      for (let i = 0; i < 9; ++i) {
+        clock.burn(1000);
+        const frame = await bar.render();
+        const text = textOf(frame);
+        expect(text).toContain("B=bar/bar");
+        frames.add(text.match(/A=([^ ]+)/)![1]!);
+        if (i === 1) {
+          clock = clockAt(clock.now());
+          await bar.restart();
+          expect(textOf(await bar.render())).toBe(text);
+        }
+      }
+      if (transitions) expect(frames.size).toBeGreaterThan(1);
+      else expect(frames.size).toBe(1);
+      const final = await bar.render();
+      expect(textOf(final)).toContain("A=prism/flame");
+      expect(textOf(final)).toContain("muted undo=1");
+      expect(textOf(final)).toContain("Theme=dracula");
+      expect(final.nextChange).toBe(Infinity);
+      const refined = await bar.click("REFINE");
+      expect(textOf(refined.rendered)).toContain("A=capsule/flame");
+      expect(textOf((await bar.click("UNDO")).rendered)).toContain(
+        "A=prism/flame",
+      );
+      expect(textOf((await bar.click("UNDO")).rendered)).toContain("A=bar/bar");
+      expect(textOf((await bar.click("REDO")).rendered)).toContain(
+        "A=prism/flame",
+      );
+      if (transitions) {
+        await bar.click("UNDO");
+        await bar.click("LOOK");
+        const same = await bar.click("RESELECT");
+        expect(same.refused).toBeNull();
+        expect(textOf(same.rendered)).toContain("muted undo=1");
+        expect(textOf(same.rendered)).toContain("A=bar/bar");
+        const edit = await bar.click("REFINE");
+        expect(textOf(edit.rendered)).toContain("A=capsule/bar");
+        expect(textOf((await bar.click("UNDO")).rendered)).toContain(
+          "A=prism/bar",
+        );
+        expect(textOf((await bar.click("REDO")).rendered)).toContain(
+          "A=capsule/bar",
+        );
+        clock.burn(8500);
+        expect(textOf(await bar.render())).toContain("A=capsule/flame");
+      }
     } finally {
       await bar.stop();
       fs.rmSync(dir, { recursive: true, force: true });
     }
-  }
-  expect(await run(true)).toEqual(await run(false));
-});
+  },
+);

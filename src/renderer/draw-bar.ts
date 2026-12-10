@@ -1,3 +1,7 @@
+import { originKey } from "../config-hint.js";
+import { settingsFrame, shownGlobals } from "./settings-presentation.js";
+import { speedSettingOf } from "../config/globals-fields.js";
+import { ANIMATION_SPEEDS } from "../themes/policy.js";
 import { layerIdentities } from "../config/config-snapshot.js";
 // One render of a session, a request's or a frame's, and what it records.
 
@@ -137,6 +141,7 @@ import {
 
 // The renderer's own state, including the world state its views were handed.
 export interface RendererParts {
+  readonly settingsAnimation?: boolean;
   readonly settingsTransactions?: boolean;
   // The turn's time, handed in by the host: no draw reads a clock.
   readonly time: TurnTime;
@@ -194,9 +199,12 @@ export function windowFrame(
     return {
       frame: drawn.body,
       sample,
-      commit: () => {
-        parts.renderCache.acceptFrame(order, candidate);
-      },
+      // The panel accepts the frame after this draw returns. A new clock
+      // checkpoint can wake the feed, which reads the accepted frame's tick.
+      commit: () =>
+        parts.time.during(readings, () => {
+          parts.renderCache.acceptFrame(order, candidate);
+        }),
     };
   });
 }
@@ -542,13 +550,41 @@ export function drawRender(
   // A request's own terminal size is a presentation input; action targets
   // and source readings stay tied to the session's live context.
   const payload = view.source.payload();
-  const effective = view.source.effective();
+  const settled = view.source.effective();
   const failure = view.source.failure();
   const document = view.source.facts();
   // The lane the session's renderer selects, as drawn.
-  const declared = declaredLane(effective);
+  const declared = declaredLane(settled);
   const drawnBy = drawingRenderer(declared, following);
   const runs = runsEffects(drawing, drawnBy);
+  const transition = settled.transitions ? view.source.transition() : null;
+  const record =
+    transition && transition.origin === originKey(entry.origin)
+      ? transition
+      : null;
+  const held = presentations.effects(sessionId, record?.clock);
+  const clock = held.clockAt(
+    at,
+    ANIMATION_SPEEDS[settled[speedSettingOf(drawnBy)]],
+  );
+  const shown =
+    record &&
+    settingsFrame(
+      state.config,
+      record,
+      clock.timeline,
+      at,
+      view.source.settingValues,
+    );
+  const effective = shown
+    ? shownGlobals(settled, shown.shown, () =>
+        resolveEffectiveGlobals(
+          state.config,
+          (key) => shown.shown.get(key) ?? sessionState.get(sessionId, key),
+          (preset) => state.authoredRoots.has(preset),
+        ),
+      )
+    : settled;
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
@@ -805,7 +841,6 @@ export function drawRender(
   // `renderOptionsOf` every renderer shares — no second `?? DEFAULT_X`
   // computation to drift from it.
   const renderOpts = renderOptionsOf(effective, width);
-  const held = presentations.effects(sessionId);
   const layout = presentations.layout(sessionId, drawing.by, target);
   const viewParts = partsOf(state.compiled, view.store);
   const prior = layout?.feedScene;
@@ -845,6 +880,10 @@ export function drawRender(
       // fields read.
       {
         ...effective,
+        decidedBy: settled.decidedBy,
+        frameClock: clock,
+        settingsHold: shown ?? undefined,
+        settingsAnimation: parts.settingsAnimation,
         layerIds: parts.settingsTransactions
           ? layerIdentities(entry.revision.snapshot.chain)
           : undefined,
@@ -857,11 +896,14 @@ export function drawRender(
     );
   // [LAW:one-source-of-truth] Template term.cols and the physical strip use
   // the same width, including a client whose request waited through a resize.
+  const projectedDraw = shown
+    ? () => viewParts.withShown(shown.shown, effective, draw)
+    : draw;
   const result =
     sampled ??
     (width === payload.term.cols
-      ? draw()
-      : viewParts.withTerminalWidth(width, draw));
+      ? projectedDraw()
+      : viewParts.withTerminalWidth(width, projectedDraw));
   const feedScene =
     typeof retainScene === "symbol"
       ? {
@@ -1081,10 +1123,16 @@ export function drawRender(
     candidate: {
       session: sessionId,
       by: drawing.by,
+      drawing,
+      transition: shown && record ? record : undefined,
       target,
       frame: {
         config,
-        layout: { record: memory.record, segments, feedScene },
+        layout: {
+          record: memory.record,
+          segments,
+          feedScene,
+        },
         motion: memory.motion,
         diagnostics: diagnosticsRecord,
         copies,

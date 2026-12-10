@@ -141,7 +141,10 @@ import {
   visibleSettingValue,
   visibleSettings,
 } from "../setting-drafts";
-import { SETTINGS } from "../../config/setting-projections";
+import {
+  CONFIG_KEY_TO_SETTING,
+  SETTINGS,
+} from "../../config/setting-projections";
 import { actionValueSpelling } from "../../config/loader/persist-target";
 import { memberDomainOf, settingTable } from "../../config/setting-table";
 import { decodeLayoutOp } from "../../config/layout-ops";
@@ -244,6 +247,20 @@ export interface DaemonContext {
   // turn: the session's idle period restarts (src/renderer/menu-idle.ts).
   readonly settingsTransactions?: boolean;
   readonly acceptSessionConfig?: (sid: SessionId, text: string | null) => void;
+  readonly observeSettings?: (
+    sid: SessionId,
+    origin: RenderOrigin,
+    config: () => DslConfig,
+    received: Tick,
+    animate: boolean,
+    ruleSeeds?: ReadonlyMap<string, string>,
+  ) =>
+    | ((
+        change: SettingsPresentation,
+        visible: ReadonlyMap<string, string | null>,
+        reselected: readonly string[],
+      ) => void)
+    | undefined;
   readonly settingsChanged?: (
     session: SessionId,
     change: SettingsPresentation,
@@ -297,6 +314,7 @@ export type Journaled<C extends DaemonContext> = C & {
   readonly journal: Journal;
   readonly readConfigFile: (file: string) => LayerContent;
   readonly guardSetting: (key: string) => void;
+  readonly chooseSetting: (key: string, value: string) => void;
   readonly finishEdit: (finish: EditFinish) => void;
   readonly menu: NavigationTurn;
 };
@@ -501,6 +519,8 @@ const setState: VerbHandler = (rest, ctx) => {
       ) !== value
     );
   });
+  for (const [key, { value }] of finalWrites)
+    if (isSettingKey(key)) ctx.chooseSetting(key, value);
   ctx.menu.choose(sid, effectiveWrites, () => menuContext(ctx, sid, config));
   const summary = validated.map((p) => `${p.key}=${p.value}`).join(" ");
   ctx.log("info", `set-state: ${summary} (session=${sid})`);
@@ -907,6 +927,8 @@ const setConfig: VerbHandler = (args, ctx) => {
     key,
   );
   writeValues(editStore(ctx, sid), into, [[landing.key, result.value]]);
+  const setting = CONFIG_KEY_TO_SETTING.get(key);
+  if (setting !== undefined) ctx.chooseSetting(setting, String(result.value));
   ctx.log(
     "info",
     `set-config: ${landing.key}=${result.value} → ${into.path} (session=${sid})`,
@@ -1182,7 +1204,7 @@ function landRing(
     availableRing(ring.options, unavailable, centre),
     centre,
     step,
-    ctx.now(),
+    ctx.received ?? ctx.now(),
   );
   ctx.log(
     "info",
@@ -1878,6 +1900,8 @@ function journaled<C extends DaemonContext>(
   effects: Effect[],
   handler: (ctx: Journaled<C>) => void,
   received?: Tick,
+  animate = false,
+  ruleSeeds?: ReadonlyMap<string, string>,
 ): void {
   const held = context?.session === sid ? context : null;
   const origin = held?.durable.origin ?? null;
@@ -1924,6 +1948,7 @@ function journaled<C extends DaemonContext>(
       ? journal.sessionState
       : routedWrites(journal.sessionState, () => null, aside);
   const guarded = new Map<string, string | null>();
+  const chosen = new Map<string, string>();
   const requested: { finish?: EditFinish } = {};
   const failures: unknown[] = [];
   const sessionState = closingView(
@@ -1948,6 +1973,7 @@ function journaled<C extends DaemonContext>(
       sessionState,
       journal,
       readConfigFile: (edit?.files ?? files).read,
+      chooseSetting: (key, value) => chosen.set(key, value),
       guardSetting: (key) =>
         guarded.set(key, ctx.edits.committed.get(sid, key)),
       finishEdit: (finish) => {
@@ -2056,11 +2082,23 @@ function journaled<C extends DaemonContext>(
   // Resolve presentation against the same layered config as the bar, once on
   // each side of the commit. Only a renderer with a consumer pays this cost.
   const pick = (key: string) => ctx.edits.view.get(sid, key);
+  const observe =
+    received !== undefined && origin !== null && ctx.observeSettings
+      ? ctx.observeSettings(
+          sid,
+          origin,
+          () => scoped.configFor(origin),
+          received,
+          animate,
+          ruleSeeds,
+        )
+      : undefined;
   const before =
     received !== undefined &&
-    ctx.settingsChanged &&
+    (ctx.settingsChanged || observe) &&
     origin !== null &&
-    (journal.writtenFile !== undefined ||
+    ((observe && chosen.size > 0) ||
+      journal.writtenFile !== undefined ||
       saved !== null ||
       requested.finish !== undefined ||
       aside.held(sid).has(EDIT_MODE_KEY) ||
@@ -2126,7 +2164,7 @@ function journaled<C extends DaemonContext>(
     throwAll(failed);
     if (
       received !== undefined &&
-      ctx.settingsChanged &&
+      (ctx.settingsChanged || observe) &&
       origin !== null &&
       before !== null
     ) {
@@ -2135,9 +2173,14 @@ function journaled<C extends DaemonContext>(
         const after = current.get(key) ?? null;
         return was === after ? [] : [{ key, before: was, after }];
       });
-      if (changes.length) {
+      const reselected = [...chosen].flatMap(([key, value]) =>
+        current.get(key) === value && before.get(key) === value ? [key] : [],
+      );
+      if (changes.length || reselected.length) {
         try {
-          ctx.settingsChanged(sid, { received, changes });
+          const change = { received, changes };
+          observe?.(change, current, reselected);
+          if (changes.length) ctx.settingsChanged?.(sid, change);
         } catch (error) {
           ctx.log(
             "warn",
@@ -2205,6 +2248,8 @@ export function runClick(click: AdmittedClick, ctx: VerbContext): void {
       }
     },
     ctx.received,
+    click.animate === "reel",
+    click.ruleSeeds && new Map(Object.entries(click.ruleSeeds)),
   );
 }
 

@@ -66,7 +66,7 @@ and placement IDs must also be free of colons, the separator between fields
 in a layout operation. Spaces are allowed in these values.
 
 An action declares exactly one of `set` / `persist` / `copy` / `open` /
-`reset` / `undo` / `redo` / `back` / `rewind` / `save` / `preset` / `themeDefault` / `slash` / `run` / `do`. A `set` or a `persist`
+`settings` / `deal` / `reset` / `undo` / `redo` / `back` / `rewind` / `save` / `preset` / `themeDefault` / `slash` / `run` / `do`. A `set` or a `persist`
 declares exactly one value source:
 
 | declaration | click effect |
@@ -940,8 +940,9 @@ A `settings` action takes a nonempty list of absolute writes. Use a global setti
 
 ```json5 check:pass
 {
+  globals: { transitions: true },
   actions: {
-    concert: { settings: [
+    concert: { animate: 'reel', settings: [
       { key: 'shade', value: 'muted' },
       { preset: 'default', placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' },
       { preset: 'default', placement: 'clock', segment: 'clock', setting: 'rightEndcap', value: 'flame' },
@@ -958,9 +959,19 @@ Every member must fit the configuration when clicked. The last value listed for 
 
 Outside Arrange, the click updates this session. Undo and Redo step the whole group. A wrench can then change either endcap independently. In Arrange the same click previews the group and participates in the draft's undo history. Save writes ordinary settings into the selected layer. Cancel drops the preview. Reset chooses defaults and can itself be undone.
 
+### Animate a settings change
+
+Add `animate: 'reel'` to an action to show each changed setting spinning through its own options and braking onto the value the click chose. The concert action above animates the bar’s shade and the clock’s two endcaps. The **?** in the bundled theme swatch row uses the same reel for a single theme pick. The reel supports settings whose controls list individual choices, including booleans and named options such as themes and endcaps. The host starts the spin when it receives the click, so a button that has been on screen for a while still plays its spin.
+
+An action reads the editable value throughout the spin. For example, when a shade click has chosen `muted`, `.shade.effective` already reads `muted`. A label can display the passing shade with `.shade.shown`. For a placement, `.settings.leftEndcap` reads the editable end and `.shownSettings.leftEndcap` reads the end drawn in this frame. At rest the two reads agree.
+
+To label a button with the passing shade and pin the landing, use `{{ action "pin" .shade.shown .shade.effective }}`. The last argument is the value the action writes. If you omit it on an option action, the label supplies the value, so `{{ action "pin" .shade.shown }}` deliberately picks the shade visible when the link was drawn. Literal options and values supplied through variables, helpers or pipelines follow the same binding rule.
+
+Turn on **fade in/out** in **🎨 look**, or set `globals.transitions` to `true`, to see reels. They follow the speed of the renderer drawing the bar, such as `globals.nativeSpeed` on the polled statusline. On a polled statusline the reel reserves a whole refresh for the starting option and a whole refresh for an intermediate choice, even at a faster speed. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.
+
 ### Deal an editable look
 
-Click **🎰 deal** beside the theme in **🎨 look** or in the **✎ arrange** toolbar to mix the bar’s look and give each placement its own theme, variation, shade and two endcaps. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.
+Click **🎰 deal** beside the theme in **🎨 look** or in the **✎ arrange** toolbar to mix the bar’s look and give each placement its own theme, variation, shade and two endcaps. With transitions enabled, the deal spins through those settings’ options. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.
 
 An authored deal can be as small as a single setting. This one changes the bar’s shade and the right end of each placement in the active preset.
 
@@ -1966,7 +1977,7 @@ it too, and an `{{ action }}` display may be one, so the swatch is the button:
 `◀ ? ▶` applying the previous option, a random one other than the one in force
 and the next, then a page of swatches, each applying its option, the one in
 force bracketed, with `←`/`→` turning the page through the `int` action
-`pageAction`. It is a row of a disclosure body, so the body's `✕` closes it:
+`pageAction`. With transitions enabled, `?` reels through the themes and settles on the one it picked. The arrows and individual swatches use the apply action’s own presentation. The body’s `✕` closes the row.
 
 ```json5 check:pass
 {
@@ -2139,8 +2150,8 @@ globals.style is not a valid template: expected `{{end}}`
   committing a default means here; keep the expression if you want the rule
   rather than the answer.
 
-`.style.effective` reads back whatever the expression chose, so a `◐ {{
-.style.effective }}` label always names the style you are actually looking at.
+`.style.effective` reads the selected style, including a name chosen by the
+expression. Use `◐ {{ .style.shown }}` to label each passing style during a reel.
 
 The block validates loudly: axis names outside the four, non-finite numbers,
 and negative `chromaScale` are load errors, and `globals.style` must name a
@@ -2191,8 +2202,9 @@ Everything the `style` slot promises holds here — a plain name still works, a
 session pick or an edit-mode staging outranks the expression, a malformed
 template is a load error against `globals.palette` rather than a per-repaint
 throw, and a template that fails when it runs wears the default theme under a
-reason above the bar. `.theme.effective` reads back whatever the expression chose, so a
-`🎨 {{ .theme.effective }}` label always names the theme you are looking at.
+reason above the bar. `.theme.effective` reads the selected theme, including a
+name chosen by the expression. A `🎨 {{ .theme.shown }}` label follows the
+palette drawn in each frame of a theme reel.
 
 Both rules may also live in a preset's own `globals` (`presets.<name>.globals.palette`),
 where they are the default while that preset is active. `editGlobals` takes

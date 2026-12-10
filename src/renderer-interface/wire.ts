@@ -65,7 +65,11 @@ export type HostLine =
 
 export type RendererLine =
   // The boot answered: the renderer is built, or why it is not.
-  | { readonly kind: "started"; readonly settingsTransactions?: true }
+  | {
+      readonly kind: "started";
+      readonly settingsTransactions?: true;
+      readonly settingsReels?: true;
+    }
   | { readonly kind: "refused"; readonly failure: Failure }
   | {
       readonly kind: "output";

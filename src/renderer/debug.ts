@@ -73,6 +73,7 @@ export interface DaemonDslState {
 export function buildDebugSnapshot(
   what: DebugWhat,
   state: DaemonDslState | null,
+  settingsAnimation = true,
 ): DebugSnapshot {
   switch (what) {
     case "vars":
@@ -80,7 +81,7 @@ export function buildDebugSnapshot(
     case "segments":
       return { what, segments: introspectSegments(state) };
     case "config":
-      return { what, config: introspectConfig(state) };
+      return { what, config: introspectConfig(state, settingsAnimation) };
   }
 }
 
@@ -325,15 +326,21 @@ export function extractReferencedVars(
 
 // ─── config ──────────────────────────────────────────────────────────────────
 
-// [LAW:no-defensive-null-guards] No defensive copy. DslConfig is `readonly`
-// throughout and the wire-encoder JSON-serializes it; downstream callers
-// see a fresh value. Returning the live reference is the cheapest correct
-// answer.
 export function introspectConfig(
   state: DaemonDslState | null,
+  settingsAnimation = true,
 ): DslConfig | null {
-  if (state === null) return null;
-  return state.config;
+  if (!state || settingsAnimation) return state?.config ?? null;
+  // The legacy debug decoder has a closed action union. Hosts predating
+  // deal and hosts supporting deal alone advertised the same boot fields.
+  const actions: Record<string, DslConfig["actions"][string]> =
+    Object.create(null);
+  for (const [name, action] of Object.entries(state.config.actions)) {
+    if ("deal" in action) continue;
+    const { animate, ...legacy } = action;
+    actions[name] = legacy;
+  }
+  return { ...state.config, actions };
 }
 
 // [LAW:single-enforcer] Style + color compatibility shared by the render

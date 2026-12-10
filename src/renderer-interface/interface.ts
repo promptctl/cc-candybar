@@ -59,6 +59,7 @@ import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 // region: a renderer of another build starts from the ones it has and says
 // which it has none of.
 export interface RendererBoot extends Grows {
+  readonly settingsReels?: true;
   readonly settingsTransactions?: true;
   readonly locations: Locations & Grows;
   readonly region: RegionalSettings & Grows;

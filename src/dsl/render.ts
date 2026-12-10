@@ -1,3 +1,4 @@
+import { hearClockReads, type ClockReads } from "../template-engine/engine.js";
 import type { LayerIdentities } from "../config/config-snapshot.js";
 import { commitAgeHelpers } from "../config/commit-age.js";
 import {
@@ -39,7 +40,6 @@ import {
   type SourcePath,
   parseArm,
   settingSpelling,
-  type DraftSlot,
   settingBeneath,
   settingsOf,
   stateVarDecls,
@@ -925,37 +925,47 @@ export function compileDslConfig({
   // setting's fold — so the render shows a session's unsaved pick the moment
   // it lands, and the value beneath it while there is none or the pick is
   // stale. The variable spells a member of the domain, so it folds to itself.
-  const foldedRead = (draft: DraftSlot, name: string) => {
-    const row = placementRow(draft);
-    return (): SettingValue =>
-      placementFold(
-        row,
-        String(
-          renderBinding(actionRuntime, `setting ${name}`).store.read(
-            draft.variable,
-          ),
-        ),
-      ).value;
-  };
-  const resolvedSettings = (node: SegmentNode): PlacementSettings => {
-    // [LAW:no-defensive-null-guards] cross-ref proved every placed segment
-    // is declared.
-    const declared = settingsOf(config.segments[node.name]!);
-    const out = Object.create(null) as Record<string, SettingValue>;
-    for (const [name, decl] of Object.entries(declared)) {
+  const resolvedSettings = (node: SegmentNode) => {
+    const settings = Object.create(null) as Record<string, SettingValue>;
+    const shown = Object.create(null) as Record<string, SettingValue>;
+    for (const [name, decl] of Object.entries(
+      settingsOf(config.segments[node.name]!),
+    )) {
       const draft = node.drafts?.[name];
-      Object.defineProperty(out, name, {
+      const row = draft && placementRow(draft);
+      const effective =
+        draft && row
+          ? () =>
+              placementFold(
+                row,
+                String(
+                  renderBinding(actionRuntime, name).store.read(draft.variable),
+                ),
+              ).value
+          : () => settingBeneath(node, name, decl);
+      Object.defineProperty(settings, name, {
         enumerable: true,
-        get:
-          draft === undefined
-            ? () => settingBeneath(node, name, decl)
-            : foldedRead(draft, name),
+        get: effective,
+      });
+      Object.defineProperty(shown, name, {
+        enumerable: true,
+        get: row
+          ? () => {
+              const value = renderBinding(
+                actionRuntime,
+                name,
+              ).shownSettings?.get(row.key);
+              return value === undefined
+                ? effective()
+                : placementFold(row, value).value;
+            }
+          : effective,
       });
     }
-    // settingsOf always declares `theme`, `effect`, `variation` and
-    // `shade`, over domains whose values are names — the one cast from the
-    // record to what it provably holds.
-    return Object.freeze(out) as PlacementSettings;
+    return {
+      settings: Object.freeze(settings) as PlacementSettings,
+      shownSettings: Object.freeze(shown) as PlacementSettings,
+    };
   };
   // [LAW:one-source-of-truth] A tree is compiled for the preset that renders
   // it, so every placement in it carries that preset: state filed under a
@@ -1312,6 +1322,9 @@ export type DrawSelection = Pick<
   // The renderer drawing the session (`drawingRenderer`,
   // src/config/lanes.ts), whose speed the session's animation clock runs at.
   // It is the chosen renderer only while that renderer's lane draws.
+  readonly settingsAnimation?: boolean;
+  readonly settingsHold?: ClockReads;
+  readonly frameClock?: ReturnType<MotionSource<RenderedLine>["clockAt"]>;
   readonly retainScene?: boolean;
   readonly layerIds?: LayerIdentities;
   readonly drawingRenderer: Renderer;
@@ -1358,15 +1371,18 @@ export function drawDsl(
   // the effects below through the same one (brandon-menus-sjhy.nt2). It runs
   // at the speed of the renderer drawing the session.
   const { effects } = selection;
-  const clock = effects.clockAt(
-    at,
-    ANIMATION_SPEEDS[selection[speedSettingOf(selection.drawingRenderer)]],
-  );
+  const clock =
+    selection.frameClock ??
+    effects.clockAt(
+      at,
+      ANIMATION_SPEEDS[selection[speedSettingOf(selection.drawingRenderer)]],
+    );
   // [LAW:one-source-of-truth] The instant this render draws at, bound to the
   // engines' one clock for the walk and unbound on every exit: every time read
   // below — a template's `now`, a `time` variable — reads the one instant,
   // and every hold an animation function tells the frame is heard here.
   using drawClock = bindClock(at, clock.timeline);
+  if (selection.settingsHold) hearClockReads(selection.settingsHold);
   const parts = partsOf(compiled, store);
   // [LAW:one-source-of-truth] The depth the bytes are written at is the
   // view's — the one every contrast floor below is measured on.
@@ -1385,6 +1401,7 @@ export function drawDsl(
       padding: drawOpts.padding,
       seamCols: stripSeamCols(drawOpts),
       preset: selection.preset,
+      settingsAnimation: selection.settingsAnimation,
       layerIds: selection.layerIds,
     },
     projected,
@@ -1452,21 +1469,30 @@ export function drawDsl(
   };
   const theme = wear("palette");
   const style = wear("style");
-  const effect = wear("effect");
+  const effectiveEffect = wear("effect");
+  const effect = parts.displayed("effect", effectiveEffect);
   // [LAW:one-source-of-truth] The render's BASE palette: a picker over a
   // colour-valued domain paints each option in the palette picking it would put
   // in force, and a style's answer is this base transposed by that style's key —
   // the base, never the styled palette below, because a style applies to the
   // base by definition.
-  const basePalette = theme.value;
+  const basePalette = parts.displayed("palette", theme).value;
   // [LAW:one-source-of-truth] The render's palette: the base theme under the
   // session's style, transposed ONCE here — every unpinned segment colours from
   // this one object, so a style click recolours the whole bar from one
   // transposition, not one per segment.
-  const palette = transposedPalette(basePalette, style.value);
+  const palette = transposedPalette(
+    basePalette,
+    parts.displayed("style", style).value,
+  );
   // The look the walk below draws in, published before it evaluates a template
   // that reads it (`renderLook`).
-  parts.publishLook({ basePalette, palette, decor });
+  parts.publishLook(
+    { basePalette, palette, decor },
+    rules.has("palette") ? theme.name : undefined,
+    rules.has("style") ? style.name : undefined,
+    rules.has("effect") ? effectiveEffect.name : undefined,
+  );
   // The motion of each row this render draws: the session's effect memory
   // records the settled effect coming into force, so its clock starts there,
   // and what each placement this frame draws, so one the last frame — drawn
@@ -1736,8 +1762,9 @@ export function drawDsl(
     parts.selections().effect.kind === "expression" ||
     transitions ||
     segmentsUnder(root).some(
-      ({ settings }) =>
-        settings.effect !== FOLLOW_BAR && settings.effect !== EFFECT_FLOOR,
+      ({ shownSettings }) =>
+        shownSettings.effect !== FOLLOW_BAR &&
+        shownSettings.effect !== EFFECT_FLOOR,
     );
   // [LAW:one-source-of-truth] A frame next changes when the soonest of its
   // rows does, or of the holds its templates told the draw without a cell to

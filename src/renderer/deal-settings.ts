@@ -4,18 +4,10 @@ import { configOptionDomains } from "../config/edit-chrome";
 import { controlOptions } from "../config/setting-control";
 import { settingTable, type SettingRow } from "../config/setting-table";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
+import { settingSeed } from "../config/setting-seed";
 import { parseUnavailable, randomOther } from "../render/option-ring";
 import type { Tick } from "../utils/instant";
 import { visibleSettings } from "./setting-drafts";
-
-// Each setting gets its own stream, so adding a placement leaves its neighbours'
-// draws reproducible at the same click receipt.
-export function settingSeed(received: Tick, key: string): number {
-  let seed = Math.round(received * 1000);
-  for (const char of key)
-    seed = Math.imul(seed ^ char.codePointAt(0)!, 16777619);
-  return seed >>> 0;
-}
 
 // [LAW:single-enforcer] A deal only proposes ordinary writes. The transaction
 // checks the complete batch against the live configuration before landing it.

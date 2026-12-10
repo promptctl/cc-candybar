@@ -23,11 +23,13 @@ export interface LinePeer {
 export function rendererPeer(peer: LinePeer): (text: string) => void {
   let receive: (text: string) => void = (text) => {
     let result: RendererConstruction;
+    let settingsReels: true | undefined;
     let settingsTransactions: true | undefined;
     try {
       const line = hostLineOf(text);
       if (line.kind !== "boot")
         throw new Error(`expected the boot line first, heard ${line.kind}`);
+      settingsReels = line.boot.settingsReels;
       settingsTransactions = line.boot.settingsTransactions;
       result = peer.build(line.boot);
     } catch (error) {
@@ -47,6 +49,7 @@ export function rendererPeer(peer: LinePeer): (text: string) => void {
     });
     peer.send({
       kind: "started",
+      ...(settingsReels && { settingsReels }),
       ...(settingsTransactions && { settingsTransactions }),
     });
   };

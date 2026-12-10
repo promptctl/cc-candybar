@@ -831,6 +831,11 @@
                   }
                 }
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -899,6 +904,11 @@
                   ]
                 }
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -924,6 +934,11 @@
                 "type": "string",
                 "minLength": 1,
                 "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
               },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
@@ -965,6 +980,11 @@
                   }
                 ]
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -998,6 +1018,11 @@
                 "not": {
                   "const": 0
                 }
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
               },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
@@ -1034,6 +1059,11 @@
                 "minItems": 2,
                 "uniqueItems": true
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -1059,6 +1089,11 @@
               "toggleMember": {
                 "enum": [
                   true
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
                 ]
               },
               "on": {
@@ -1088,6 +1123,11 @@
                   true
                 ]
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -1114,6 +1154,11 @@
                 "type": "string",
                 "minLength": 1,
                 "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
               },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
@@ -1162,6 +1207,11 @@
                   }
                 ]
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -1202,6 +1252,11 @@
                 "not": {
                   "const": 0
                 }
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
               },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
@@ -1244,6 +1299,11 @@
                 },
                 "minItems": 2,
                 "uniqueItems": true
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
               },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
@@ -1278,6 +1338,11 @@
                 "type": "string",
                 "minLength": 1,
                 "pattern": "^[^/\\r\\n:]+(?![\\s\\S])"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
               },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
@@ -1322,6 +1387,11 @@
                 "enum": [
                   "before",
                   "after"
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
                 ]
               },
               "on": {
@@ -1384,6 +1454,11 @@
                   "after"
                 ]
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -1413,6 +1488,11 @@
               "copy": {
                 "type": "string"
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -1431,6 +1511,11 @@
             "properties": {
               "open": {
                 "type": "string"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
               },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
@@ -1452,6 +1537,11 @@
                 "type": "string",
                 "minLength": 1,
                 "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
               },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
@@ -1481,6 +1571,11 @@
                   true
                 ]
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -1500,6 +1595,11 @@
               "redo": {
                 "enum": [
                   true
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
                 ]
               },
               "on": {
@@ -1523,6 +1623,11 @@
                   true
                 ]
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -1544,6 +1649,11 @@
                   true
                 ]
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -1563,6 +1673,11 @@
               "save": {
                 "enum": [
                   true
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
                 ]
               },
               "on": {
@@ -1592,6 +1707,11 @@
               "preset": {
                 "enum": [
                   "save"
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
                 ]
               },
               "on": {
@@ -1625,6 +1745,11 @@
               "name": {
                 "type": "string"
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -1654,6 +1779,11 @@
                   "save"
                 ]
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -1680,6 +1810,11 @@
               "slash": {
                 "type": "string",
                 "pattern": "^/[^\\s\\x00-\\x1f\\x7f-\\x9f/][^\\x00-\\x1f\\x7f-\\x9f]*$"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
               },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
@@ -1726,6 +1861,11 @@
                   "minLength": 1
                 }
               },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
               },
@@ -1749,6 +1889,11 @@
                   "type": "string",
                   "minLength": 1
                 }
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
               },
               "on": {
                 "$ref": "#/definitions/GestureBindings"
@@ -2659,6 +2804,7 @@
       "type": "object",
       "properties": {
         "template": {
+          "description": "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
           "anyOf": [
             {
               "type": "string"
@@ -3288,6 +3434,7 @@
         "partials": {
           "type": "object",
           "additionalProperties": {
+            "description": "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
             "anyOf": [
               {
                 "type": "string"
@@ -3311,6 +3458,7 @@
       "type": "object",
       "properties": {
         "template": {
+          "description": "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
           "anyOf": [
             {
               "type": "string"
@@ -3940,6 +4088,7 @@
         "partials": {
           "type": "object",
           "additionalProperties": {
+            "description": "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
             "anyOf": [
               {
                 "type": "string"

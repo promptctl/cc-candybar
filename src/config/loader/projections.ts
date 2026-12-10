@@ -20,6 +20,7 @@ import type { ExpressionSlot } from "../../themes/policy.js";
 import {
   DRAW_PROJECTIONS,
   drawProjectionAt,
+  SHOWN_INPUTS,
   slotAt,
 } from "../payload-inputs.js";
 import { CLOCK_FUNCTIONS } from "../../template-engine/engine.js";
@@ -108,6 +109,8 @@ function foldProjections(config: ProjectionConfig): InstantBasis {
   for (const [name, decl] of declared) {
     if (decl.kind === "time") projections.set(name, "is a time variable");
     const at = payloadPathOf(name, decl);
+    if (at !== undefined && SHOWN_INPUTS.has(at))
+      projections.set(name, 'reads the displayed setting "' + at + '"');
     const drawn = at === undefined ? null : drawProjectionAt(at);
     if (drawn)
       projections.set(

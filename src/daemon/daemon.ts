@@ -1121,6 +1121,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // [LAW:one-source-of-truth] A renderer starts holding no session's
     // stored state: each is handed with the input that names it.
     const boot = (): RendererBoot => ({
+      settingsReels: true,
       settingsTransactions: true,
       locations: locs,
       region: inputs.region,

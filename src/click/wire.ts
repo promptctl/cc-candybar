@@ -1,3 +1,4 @@
+import type { SettingsAnimation } from "../config/action.js";
 import type { LayerIdentities } from "../config/config-snapshot.js";
 // [LAW:single-enforcer] THE click-wire codec. A click is an ordered list of
 // effects; this module is the one place that serializes that list to a URL and
@@ -245,6 +246,8 @@ export function runLinkFields(
 // positional args. The wire owns all encoding — callers never percent-encode.
 // set-state's args are `[sessionId, key, value, …]`; copy/open carry one arg.
 export interface Effect {
+  readonly ruleSeeds?: Readonly<Record<string, string>>;
+  readonly animate?: SettingsAnimation;
   readonly verb: EffectVerb;
   readonly args: readonly string[];
 }
@@ -488,6 +491,14 @@ export function effectsUrl(
   const params = effects.map(
     (e) => `e=${encodeURIComponent(`${e.verb}/${encodeSegments(e.args)}`)}`,
   );
+  const reel = effects.find((effect) => effect.animate === "reel");
+  if (reel) {
+    params.push("animate=reel");
+    for (const [key, value] of Object.entries(reel.ruleSeeds ?? {}))
+      params.push(
+        `from.${encodeURIComponent(key)}=${encodeURIComponent(value)}`,
+      );
+  }
   const qs = [`does=${spell(says)}`, ...params].join("&");
   return `${URL_SCHEME}://${VERB_DISPATCH}/${qs}`;
 }
@@ -497,8 +508,12 @@ export function effectsUrl(
 // each param exactly once and preserves insertion order; splitting each on the
 // FIRST `/` recovers (verb, still-encoded tail) — the same split parseHandlerUrl
 // applies at the top level, one level down.
-export function parseEffects(rawValue: string): ParsedEffect[] {
-  return new URLSearchParams(rawValue).getAll("e").map(splitVerb);
+export function parseEffects(
+  rawValue: string | URLSearchParams,
+): ParsedEffect[] {
+  const params =
+    typeof rawValue === "string" ? new URLSearchParams(rawValue) : rawValue;
+  return params.getAll("e").map(splitVerb);
 }
 
 // [LAW:single-enforcer] One click's consecutive resets are one write. A run of
@@ -707,6 +722,8 @@ export type AdmittedClick =
     }
   | {
       readonly scope: "session";
+      readonly animate?: SettingsAnimation;
+      readonly ruleSeeds?: Readonly<Record<string, string>>;
       readonly verb: string;
       readonly session: SessionId;
       readonly steps: readonly ClickStep[];
@@ -741,7 +758,9 @@ export function admitClick(
   if (verb !== VERB_DISPATCH && !isEffectVerb(verb))
     throw new BadVerbArgs(`unknown click verb: ${verb}`);
 
-  const raw = verb === VERB_DISPATCH ? parseEffects(value) : [{ verb, value }];
+  const params =
+    verb === VERB_DISPATCH ? new URLSearchParams(value) : undefined;
+  const raw = params ? parseEffects(params) : [{ verb, value }];
   const global: GlobalStep[] = [];
   const runEvidence: RunEvidence[] = [];
   let scoped: { id: SessionId; steps: ClickStep[] } | undefined;
@@ -827,10 +846,24 @@ export function admitClick(
       scoped.steps.push({ kind: "invalid", reason: `${name}: ${e.message}` });
     }
   }
+  const reel = params?.get("animate") === "reel";
+  const seeds =
+    reel && params
+      ? [...params]
+          .filter(([key]) => key.startsWith("from."))
+          .map(([key, value]) => [key.slice(5), value])
+      : [];
   const click: AdmittedClick =
     scoped === undefined
       ? { scope: "global", verb, steps: global }
-      : { scope: "session", verb, session: scoped.id, steps: scoped.steps };
+      : {
+          scope: "session",
+          verb,
+          session: scoped.id,
+          steps: scoped.steps,
+          ...(reel && { animate: "reel" }),
+          ...(seeds.length > 0 && { ruleSeeds: Object.fromEntries(seeds) }),
+        };
   return { click, runEvidence };
 }
 

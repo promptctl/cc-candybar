@@ -1,3 +1,4 @@
+import { placementSeedOf } from "../../src/config/layout-ops";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 // The supervisor of a renderer in its own process, over a channel the test
 // plays the renderer's side of and a clock it moves by hand: what it spawns,
@@ -74,6 +75,8 @@ const CRASHED: Failed = {
 const SESSION = "s1" as SessionId;
 
 const RENDERER_BOOT = {
+  settingsTransactions: true,
+  settingsReels: true,
   locations: {
     home: "/home",
     configHome: "/config",
@@ -299,6 +302,50 @@ describe("a renderer process's start", () => {
     child.say({ kind: "output", n: sent!.n, output: PINNED });
     await expect(answered).resolves.toEqual(PINNED);
   });
+
+  test.each([false, true])(
+    "a click carries its reel only to a renderer that accepts it (%s)",
+    async (supported) => {
+      const { link, children, inputs } = rig();
+      link.arm();
+      const child = children[0]!;
+      child.say({
+        kind: "started",
+        settingsTransactions: true,
+        ...(supported ? { settingsReels: true } : {}),
+      });
+      const click = {
+        scope: "session",
+        verb: "dispatch",
+        session: SESSION,
+        steps: [],
+      } as const;
+      const presentation = {
+        animate: "reel",
+        ruleSeeds: { theme: "nord" },
+      } as const;
+      const received = 3 as Tick;
+      const answered = link.renderer.answer({
+        ...pin,
+        event: {
+          kind: "click",
+          received,
+          click: { ...click, ...presentation },
+          placementSeed: placementSeedOf("r"),
+          context: null,
+        },
+      });
+      await settled();
+      const [sent] = inputs(child);
+      expect(sent!.input.event).toMatchObject({ kind: "click", received });
+      if (sent!.input.event.kind === "click")
+        expect(sent!.input.event.click).toEqual(
+          supported ? { ...click, ...presentation } : click,
+        );
+      child.say({ kind: "output", n: sent!.n, output: PINNED });
+      await answered;
+    },
+  );
 
   test("the complete start heads what waits for the boot, so an input during the boot follows it as a change", async () => {
     const unpin: EventInput = {

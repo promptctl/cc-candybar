@@ -237,6 +237,7 @@ interface Link {
   endReason: string | null;
   // Whether its boot answered, so it served.
   served: boolean;
+  settingsReels?: true;
   settingsTransactions?: true;
   // Each host receipt is meaningful only to the worker that issued it.
   readonly receipts: Map<EffectId, EffectId>;
@@ -496,6 +497,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       refusedBoot(link, line.failure.message, line.failure.detail);
       return;
     }
+    link.settingsReels = line.settingsReels;
     link.settingsTransactions = line.settingsTransactions;
     link.served = true;
     phase = { kind: "live", link };
@@ -803,6 +805,15 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       if (e.kind === "click" && !link.settingsTransactions) {
         const { received: _received, ...legacy } = e;
         toSend = { ...input, event: legacy };
+      }
+      if (
+        toSend.event.kind === "click" &&
+        toSend.event.click.scope === "session" &&
+        !link.settingsReels &&
+        (toSend.event.click.animate || toSend.event.click.ruleSeeds)
+      ) {
+        const { animate, ruleSeeds, ...click } = toSend.event.click;
+        toSend = { ...toSend, event: { ...toSend.event, click } };
       }
       if (
         !link.settingsTransactions &&

@@ -3,11 +3,15 @@ import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { RenderedLine } from "../dsl/node-registry.js";
 import type { DrawnFrame } from "../dsl/render.js";
 import {
+  sameClock,
+  type SettingsTransition,
+} from "../renderer-interface/settings-transition.js";
+import {
   handedMotion,
   SessionEffects,
   type SessionMotion,
 } from "../render/effect.js";
-import type { RichText } from "@promptctl/rich-js";
+import type { RichText, Timeline } from "@promptctl/rich-js";
 import { faultsNote, KEPT_FAULTS } from "../renderer-interface/noted-faults.js";
 import {
   idleAfterDraw,
@@ -44,6 +48,8 @@ export interface FrameCandidate {
   readonly session: SessionId;
   readonly by: DrawSurface;
   readonly target: symbol;
+  readonly drawing?: Drawing;
+  readonly transition?: SettingsTransition;
   readonly frame: FrameObservation;
 }
 
@@ -61,7 +67,11 @@ interface AcceptedFrame extends Omit<
 interface SessionFrames {
   readonly surfaces: Partial<Record<DrawSurface, AcceptedFrame>>;
   // The session's motion, and the receipt of the frame that ran it.
-  readonly motion?: { readonly id: number; readonly motion: SessionMotion };
+  readonly motion?: {
+    readonly id: number;
+    readonly motion: SessionMotion;
+    readonly drawing?: Drawing;
+  };
   readonly idle?: Idle;
 }
 
@@ -137,7 +147,11 @@ export class PresentedFrames {
 
   accept(
     id: number,
-    { session, by, target, frame }: FrameCandidate,
+    { session, by, target, frame, drawing, transition }: FrameCandidate,
+    checkpoint?: (
+      drawn: SettingsTransition,
+      clock: SettingsTransition["clock"],
+    ) => SettingsTransition["clock"],
   ): Acceptance | null {
     const prior = this.sessions.get(session) ?? { surfaces: {} };
     const previous = prior.surfaces[by];
@@ -146,6 +160,26 @@ export class PresentedFrames {
     const { motion: left, menu, ...surface } = frame;
     const handed = handedMotion(left);
     const held = prior.motion;
+    let motion = held;
+    if (handed && (held === undefined || id > held.id)) {
+      let anchor = handed.anchor;
+      // A speculative draw can predate another receipt that changed the
+      // speed. Either its input clock or its accepted predecessor can differ.
+      if (
+        checkpoint &&
+        transition &&
+        anchor.playing &&
+        (!sameClock(transition.clock, anchor) ||
+          !sameClock(held?.motion.anchor, anchor))
+      ) {
+        anchor = checkpoint(transition, anchor);
+      }
+      motion = {
+        id,
+        drawing,
+        motion: anchor === handed.anchor ? handed : { ...handed, anchor },
+      };
+    }
     const next: AcceptedFrame = { ...surface, id, target };
     const newer = latest === undefined || id > latest.id;
     // A surface with no accepted frame has no fault list, so its first
@@ -162,10 +196,7 @@ export class PresentedFrames {
       // an older receipt cannot rewind it, and a frame that ran no effect
       // neither replaces it nor counts as newer, so a lane frame drawn before
       // it and accepted after it still lands.
-      motion:
-        handed !== null && (held === undefined || id > held.id)
-          ? { id, motion: handed }
-          : held,
+      motion,
       idle: newer ? idleAfterDraw(prior.idle, menu) : prior.idle,
     });
     return { faults: faults === KEPT_FAULTS ? null : faults };
@@ -215,10 +246,22 @@ export class PresentedFrames {
     );
   }
 
-  effects(session: SessionId): SessionEffects<RenderedLine> {
+  drawingFps(session: SessionId): number {
+    // A passive statusline receipt can be newer than the moving feed's.
+    const drawing = this.sessions.get(session)?.motion?.drawing;
+    return drawing?.by === "feed" ? drawing.fps : 1;
+  }
+
+  effects(
+    session: SessionId,
+    fallback?: Timeline,
+  ): SessionEffects<RenderedLine> {
+    // A handoff restores a cold clock. Once a frame ran, its accepted clock
+    // keeps advancing even after the last stored transition has landed.
     return new SessionEffects(
       session,
       this.sessions.get(session)?.motion?.motion,
+      fallback,
     );
   }
 

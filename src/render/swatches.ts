@@ -29,6 +29,7 @@ import type { FuncMap } from "@promptctl/go-template-js";
 import {
   clickSession,
   readVar,
+  displayedOption,
   realizeRing,
   renderBinding,
   ringOffer,
@@ -92,8 +93,10 @@ export function optionPalette(
   chosen?: string,
 ): Palette {
   const apply = requireSwatchable(runtime, applyName, helper);
+  const binding = renderBinding(runtime, helper);
   const option =
-    chosen ?? readVar(renderBinding(runtime, helper).store, apply.stateVar);
+    chosen ??
+    displayedOption(binding, apply, readVar(binding.store, apply.stateVar));
   // [LAW:parse-dont-validate] A domain's `paletteOf` answers for its members;
   // an option named in a template, or a value the key held before a reload
   // took its member away, is checked here, where it crosses into it.
@@ -178,6 +181,7 @@ export function swatchesFuncs(
                   turn,
                   binding,
                   sessionId,
+                  step.kind === "random" ? "reel" : declared.animate,
                 )
             : undefined,
         });

@@ -881,6 +881,8 @@ would be if the whole bar used that value, while every other cell keeps the
 bar's. A template can read these settings as `.settings.theme`,
 `.settings.effect`, `.settings.variation` and `.settings.shade`.
 
+During a settings animation, `.settings` still holds the editable values. Read `.shownSettings` in the same placement to follow its visible shape or colour. For example, `{{ .shownSettings.leftEndcap }}` labels the end the bar currently draws. Global setting inputs follow the same convention with `{{ .theme.effective }}` for the editable theme and `{{ .theme.shown }}` for the frame. An input alias of `theme.shown` follows the animation on each draw.
+
 In the wrench panel, **left endcap** and **right endcap** choose the two ends
 of this placement. In config, write `settings.leftEndcap` and
 `settings.rightEndcap`. Each defaults to `"bar"` and follows the global

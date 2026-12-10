@@ -430,6 +430,7 @@ const menuGlyphSpec: FieldSpec<string> = {
 // [LAW:one-source-of-truth] The value a setting publishes for templates to
 // read: `<setting>.effective`. A control's `unavailable` reads another setting's
 // value under this name, and the settings table publishes it under the same.
+export const shownVarOf = (name: string): string => name + ".shown";
 export const effectiveVarOf = (name: string): string => `${name}.effective`;
 
 const RENDERER_LABEL = `${RENDERER_GLYPH} renderer`;

@@ -7,6 +7,7 @@ import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js"
 import { HOST } from "../../scripts/lib/host";
 import { locs } from "../helpers/host";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
+import { SHOWN_INPUTS } from "../../src/config/payload-inputs";
 import { projectionsOf } from "../../src/config/loader/projections";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { CLOCK_FUNCTIONS } from "../../src/template-engine/engine";
@@ -50,7 +51,7 @@ test("every name a clock factory returns makes a template calling it a projectio
 // projections, through the payload inputs its menu reads.
 const DRAWN_REASON = /^reads the draw's "/;
 const own = (projections: ReadonlyMap<string, string>): Map<string, string> =>
-  new Map([...projections].filter(([, why]) => !DRAWN_REASON.test(why)));
+  new Map([...projections].filter(([name, why]) => !SHOWN_INPUTS.has(name) && !DRAWN_REASON.test(why)));
 
 test("every input at a path the draw answers is a projection", () => {
   const projections = projectionsOf(
@@ -72,6 +73,20 @@ test("every input at a path the draw answers is a projection", () => {
       expect.stringMatching(DRAWN_REASON),
     ]);
   }
+});
+
+test("shown aliases read each draw while aliases of an editable setting can be cached", () => {
+  const cfg = config(`{
+    chosen: { kind: "input", path: "shade.effective" },
+    passing: { kind: "input", path: "shade.shown" },
+    chosenLabel: { kind: "template", template: "{{ .chosen }}" },
+    passingLabel: { kind: "template", template: "{{ .passing }}" },
+  }`);
+  const projections = projectionsOf(cfg);
+  expect(projections.get("shade.shown")).toBe(projections.get("passing"));
+  expect(projections.get("passingLabel")).toContain('reads "passing"');
+  expect(projections.has("chosen")).toBe(false);
+  expect(projections.has("chosenLabel")).toBe(false);
 });
 
 test("a date function of its arguments alone reads no clock", () => {
@@ -227,7 +242,7 @@ test("the config load line names the load's projections", () => {
     /: projections=(\S+) /
       .exec(text)![1]!
       .split(",")
-      .filter((name) => !/^(today|feeds|drawing)\./.test(name));
+      .filter((name) => !SHOWN_INPUTS.has(name) && !/^(today|feeds|drawing)\./.test(name));
   try {
     expect(
       named(
@@ -266,6 +281,7 @@ test("the config load line names the load's projections", () => {
       "weekly.etaMinutes",
     ]);
     expect(line("{}")).toMatch(/ projections=\S*today\.cost\b/);
+    expect(line("{}")).toMatch(/ projections=\S*theme\.shown\b/);
     // brandon-unfiled-3248.8ro6 step 6: and which segments it draws at every
     // frame, the bundled default's among them.
     const segments = (text: string): string[] =>

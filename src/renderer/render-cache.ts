@@ -84,6 +84,12 @@ import { VariableStore } from "../var-system/store.js";
 import { SourceRegistry } from "../var-system/sources.js";
 import type { VarScope } from "../dsl/variable-scope.js";
 import type { SessionStateRW } from "../renderer-interface/session-state.js";
+import { SETTINGS_TRANSITION_KEY } from "../config/reserved-names.js";
+import {
+  readTransition,
+  sameClock,
+  sameTracks,
+} from "../renderer-interface/settings-transition.js";
 import { quietLogger, type DaemonLogger } from "../utils/logger.js";
 import { valueOf } from "../utils/logfmt.js";
 import type { Locations } from "../config/loader/chain-places.js";
@@ -2372,9 +2378,27 @@ export class RenderCache<
   // surface do. The owner accepts only an observation from the current one.
   acceptFrame(id: number, candidate: FrameCandidate) {
     const { session, by, target } = candidate;
-    return this.views.get(session)?.presentationTargets[by] === target
-      ? this.presentations.accept(id, candidate)
-      : null;
+    if (this.views.get(session)?.presentationTargets[by] !== target)
+      return null;
+    if (!candidate.transition) return this.presentations.accept(id, candidate);
+    return runInAction(() =>
+      this.presentations.accept(id, candidate, (drawn, clock) => {
+        const store = this.deps.sessionState;
+        const current = readTransition(
+          store.get(session, SETTINGS_TRANSITION_KEY),
+        );
+        // A later click can replace the tracks between draw and receipt. Its
+        // anchor also wins in memory, so the next draw and handoff agree.
+        if (!current || sameClock(current.clock, clock)) return clock;
+        if (!sameTracks(current, drawn)) return current.clock;
+        store.set(
+          session,
+          SETTINGS_TRANSITION_KEY,
+          JSON.stringify({ ...current, clock }),
+        );
+        return clock;
+      }),
+    );
   }
 
   // What the diagnostic under `key` copies in the frame renderer `by` last

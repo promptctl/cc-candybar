@@ -245,11 +245,13 @@ export function validateCrossReferences(
   // would be a second thing `.settings.x` could mean. Asked of the store's own
   // key set, which holds segment locals too (`<segment>.<var>`).
   for (const name of templateScope.names) {
-    if (name !== "settings" && !name.startsWith(SETTINGS_SCOPE_PREFIX))
-      continue;
+    const namespace = PLACEMENT_SCOPES.find(
+      (scope) => name === scope || name.startsWith(scope + "."),
+    );
+    if (!namespace) continue;
     ctx.issues.push({
       path: "variables",
-      message: `variable "${name}" is named under "settings", which a segment's templates read as its placement's own settings (.settings.<name>) — rename it`,
+      message: `variable "${name}" is named under "${namespace}", which a segment's templates read as its placement's own settings (.${namespace}.<name>) — rename it`,
       line: findKeyLine(ctx.source, ["variables", name]),
     });
   }
@@ -567,7 +569,7 @@ function checkPresetRootTarget(
 }
 
 // `.settings.` — a read under it is one of the placement's settings.
-const SETTINGS_SCOPE_PREFIX = "settings.";
+const PLACEMENT_SCOPES = ["settings", "shownSettings"] as const;
 
 // [LAW:one-source-of-truth] The scope a segment's own templates check
 // against: everything any template may read, plus `settings.<name>` for each
@@ -581,7 +583,9 @@ function withSettingsScope(
     ...scope,
     names: new Set([
       ...scope.names,
-      ...Object.keys(settings).map((n) => SETTINGS_SCOPE_PREFIX + n),
+      ...PLACEMENT_SCOPES.flatMap((ns) =>
+        Object.keys(settings).map((n) => ns + "." + n),
+      ),
     ]),
   };
 }
@@ -850,10 +854,13 @@ function checkRuleSlotReads(ctx: ValidateCtx, cfg: DslConfig): void {
     seen: Set<string>,
   ): string | null => {
     for (const { path, reaches } of reads) {
-      const atSlot = EXPRESSION_SLOTS.find(
-        (slot) =>
-          SLOT_PATHS[slot] === path || SLOT_PATHS[slot].startsWith(`${path}.`),
-      );
+      const atSlot =
+        slotAt(path) ??
+        EXPRESSION_SLOTS.find(
+          (slot) =>
+            SLOT_PATHS[slot] === path ||
+            SLOT_PATHS[slot].startsWith(`${path}.`),
+        );
       if (atSlot !== undefined)
         return `reads "${SLOT_PATHS[atSlot]}", the ${atSlot}'s own name`;
       for (const name of reaches) {
@@ -1002,9 +1009,10 @@ function checkTemplateRefs(
     // [LAW:single-enforcer] A setting is the CALLER's declaration, never the
     // helper's: `.settings` binds to whichever placement renders, so a helper
     // reading one is correct and the fix is on the template that called it.
-    if (ref.startsWith(SETTINGS_SCOPE_PREFIX)) {
+    const namespace = PLACEMENT_SCOPES.find((ns) => ref.startsWith(ns + "."));
+    if (namespace) {
       const through = via === null ? "" : ` through helper "${via}"`;
-      const setting = ref.slice(SETTINGS_SCOPE_PREFIX.length);
+      const setting = ref.slice(namespace.length + 1);
       // `settings` is passed exactly for a segment's own templates — the ones
       // a placement renders; a variable (a segment-local one included) has no
       // placement, so no declaration could make its read valid.

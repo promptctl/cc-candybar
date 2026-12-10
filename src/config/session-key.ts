@@ -4,6 +4,7 @@
 
 import {
   CLICK_ERROR_KEY,
+  SETTINGS_TRANSITION_KEY,
   EDIT_MODE_KEY,
   PLACEMENT_DRAFT_NS,
   isEditNamespaced,
@@ -61,7 +62,8 @@ export function sessionKeyKind(key: string): SessionKeyKind {
   if (isMenuStateKey(key)) return { kind: "menu" };
   if (key.endsWith(CONFIRM_KEY_SUFFIX)) return { kind: "confirm" };
   if (key === DIAGNOSTICS_VIEWING) return { kind: "viewer" };
-  if (key === CLICK_ERROR_KEY) return { kind: "record" };
+  if (key === CLICK_ERROR_KEY || key === SETTINGS_TRANSITION_KEY)
+    return { kind: "record" };
   if (key === CLICK_MODE_KEY || key === HOVER_KEY) return { kind: "pointer" };
   // The rest of the bar's namespaces hold disclosures only: a group's open
   // member (`groups.`) and the settings menu's own disclosures and tabs

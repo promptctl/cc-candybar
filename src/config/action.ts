@@ -228,7 +228,11 @@ export interface Gestures {
 interface Availability {
   readonly unavailable?: string;
 }
-export type ActionDecl = ActionArm & Gestures & Availability;
+// Presentation of effective setting changes committed by this click.
+export type SettingsAnimation = "reel";
+export type ActionDecl = ActionArm &
+  Gestures &
+  Availability & { readonly animate?: SettingsAnimation };
 export interface DealScope {
   readonly globals?: readonly string[];
   readonly placements?: readonly string[];
