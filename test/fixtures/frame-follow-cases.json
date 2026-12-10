@@ -15,7 +15,7 @@
     { "end": { "kind": "closed-there" }, "then": { "kind": "reconnect" } },
     { "end": { "kind": "refused", "code": "SWITCHED_OFF" }, "then": { "kind": "off" } },
     { "end": { "kind": "refused", "code": "TIMEOUT" }, "then": { "kind": "reconnect" } },
-    { "end": { "kind": "refused", "code": "BAD_REQUEST" }, "then": { "kind": "reconnect" } },
+    { "end": { "kind": "refused", "code": "BAD_REQUEST" }, "then": { "kind": "exit", "why": "the daemon refused the stream" } },
     { "end": { "kind": "refused", "code": "VERSION_MISMATCH", "daemonV": "older" }, "then": { "kind": "reconnect", "why": "the daemon is older than this client" } },
     { "end": { "kind": "refused", "code": "VERSION_MISMATCH", "daemonV": "newer" }, "then": { "kind": "exit", "why": "the daemon refused the stream" } },
     { "end": { "kind": "refused", "code": "VERSION_MISMATCH" }, "then": { "kind": "exit", "why": "malformed daemon response" } }

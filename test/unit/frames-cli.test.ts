@@ -9,7 +9,7 @@ import { parseStdinLine, runFrames } from "../../src/frames-cli";
 import { REFUSED } from "../helpers/session-id-refused";
 import { afterStreamEnd } from "../../src/daemon/frame-follow";
 
-test("a reconnect says why: a daemon without subscribe support and a missing daemon are distinct", () => {
+test("a BAD_REQUEST refusal ends the follower with the daemon's reason, and a missing daemon reconnects", () => {
   expect(
     afterStreamEnd({
       kind: "refused",
@@ -21,9 +21,8 @@ test("a reconnect says why: a daemon without subscribe support and a missing dae
       },
     }),
   ).toEqual({
-    kind: "reconnect",
-    reason:
-      "the daemon does not take subscribe (BAD_REQUEST said)",
+    kind: "exit",
+    reason: "the daemon refused the stream: BAD_REQUEST: BAD_REQUEST said",
   });
   expect(
     afterStreamEnd({ kind: "failed", error: new Error("ENOENT") }),

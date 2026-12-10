@@ -79,11 +79,6 @@ export function afterStreamEnd(
           kind: "reconnect",
           reason: `the daemon was too busy to open the stream (${end.resp.error})`,
         };
-      if (end.resp.code === "BAD_REQUEST")
-        return {
-          kind: "reconnect",
-          reason: `the daemon does not take subscribe (${end.resp.error})`,
-        };
       // [LAW:no-silent-failure] Every daemon says its version on a mismatch;
       // one that does not is a malformed reply, as the one-shot clients read
       // it (interpretResponse, client-transport.ts).

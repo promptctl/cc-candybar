@@ -1077,8 +1077,8 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     ).toContain(HANDOFF_BUTTON);
   });
 
-  // A subscribe naming no lane is a client from before the toggles, told to
-  // update (VERSION_MISMATCH stops it; BAD_REQUEST would have it retry).
+  // A subscribe is refused only for what it got wrong: a missing lane and
+  // an unknown one take the same BAD_REQUEST, naming the lanes it can take.
   test("a subscribe that names no lane, or one nobody declared, is refused", async () => {
     await render(sockPath, "feed-nolane", projectDir, {}, args("still"));
     const subscribe = (lane: unknown) =>
@@ -1094,9 +1094,8 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       );
     expect(await subscribe(undefined)).toMatchObject({
       ok: false,
-      code: "VERSION_MISMATCH",
-      daemonV: PROTOCOL_VERSION,
-      error: expect.stringMatching(/names no lane .*predates lanes/),
+      code: "BAD_REQUEST",
+      error: expect.stringMatching(/needs a lane, one of statusline, pane/),
     });
     expect(await subscribe("everywhere")).toMatchObject({
       ok: false,
