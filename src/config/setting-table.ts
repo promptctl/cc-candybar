@@ -73,7 +73,7 @@ export interface PlacementRow extends SettingRow, PlacementSlot {
 
 export interface SettingTable {
   // Every setting's row by its session key.
-  readonly rows: ReadonlyMap<string, SettingRow>;
+  readonly rows: ReadonlyMap<string, SettingRow | PlacementRow>;
   // The globals settings, each by its name — which is its session key.
   readonly globals: Readonly<Record<SettingName, SettingRow>>;
   // The placement settings of every preset's layout, each once.
@@ -83,11 +83,9 @@ export interface SettingTable {
 type SettingConfig = Pick<DslConfig, "styles"> &
   Parameters<typeof presetRoot>[0];
 
-// [LAW:parse-dont-validate] The parse of each globals setting, by its field:
-// a selection's membership in this config's own domain, any other its row's
-// parse. A slot's membership is the one its domain's parse is built on
-// (`slotDomainsOf`), so the gate and the fold cannot admit different
-// spellings; a theme's is asked without building its palette.
+// [LAW:parse-dont-validate] Session fields parse their own spelling. For a
+// selection, check membership in the installed themes, effects or this
+// configuration's styles and presets. Checking a theme needs no palette.
 function globalParse(
   config: SettingConfig,
   field: ControlledField,
@@ -147,26 +145,24 @@ export function settingTable(config: SettingConfig): SettingTable {
   ) as Record<SettingName, SettingRow>;
   // A name label reads its placement's slots, so one slot can sit on two
   // nodes; the key names one value, so it is one row.
-  const placements = [
-    ...new Map(
-      presetNames(config.presets).flatMap((preset) =>
-        [...walkNodes(presetRoot(config, preset).node)].flatMap((node) =>
-          node.kind === "segment"
-            ? Object.values(node.drafts ?? {}).map(
-                (slot) => [slot.key, placementRow(slot)] as const,
-              )
-            : [],
-        ),
+  const placementsByKey = new Map(
+    presetNames(config.presets).flatMap((preset) =>
+      [...walkNodes(presetRoot(config, preset).node)].flatMap((node) =>
+        node.kind === "segment"
+          ? Object.values(node.drafts ?? {}).map(
+              (slot) => [slot.key, placementRow(slot)] as const,
+            )
+          : [],
       ),
-    ).values(),
-  ];
+    ),
+  );
   const table: SettingTable = {
-    rows: new Map<string, SettingRow>([
+    rows: new Map<string, SettingRow | PlacementRow>([
       ...Object.values(globals).map((row) => [row.key, row] as const),
-      ...placements.map((row) => [row.key, row] as const),
+      ...placementsByKey,
     ]),
     globals,
-    placements,
+    placements: [...placementsByKey.values()],
   };
   TABLES.set(config, table);
   return table;

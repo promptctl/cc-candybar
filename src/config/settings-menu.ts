@@ -119,7 +119,11 @@ import {
   rendererUnavailableVar,
   settingControlDomain,
 } from "./globals-fields.js";
-import { settingControl, type Affordance } from "./setting-control.js";
+import {
+  controlApply,
+  settingControl,
+  type Affordance,
+} from "./setting-control.js";
 import { declareHelp, type HelpArtifacts } from "./help.js";
 import {
   drawingVar,
@@ -139,6 +143,9 @@ export { SETTINGS_ANCHOR, SETTINGS_OPEN } from "./door.js";
 
 // The body's content segments.
 const EDIT_SEG = `${SETTINGS_NS}edit`;
+const DEAL_SEG = `${SETTINGS_NS}deal`;
+const DEAL_CELL = { template: `{{ action "${DEAL_SEG}" "🎰 deal" }}` };
+export const ARRANGE_DEAL_SEG = `${EDIT_NS}deal`;
 const TOOLBAR_SEG = `${SETTINGS_NS}toolbar`;
 const TOOLBAR = quickActions(SETTINGS_NS);
 const COMMANDS_SEG = `${SETTINGS_NS}commands`;
@@ -197,7 +204,6 @@ export const PRESET_DELETE_GLYPH = "🚮";
 // action its ↺ resets — so a control can never name a segment whose action
 // writes a different setting.
 const controlSeg = (name: string): string => `${SETTINGS_NS}${name}`;
-const controlApply = (name: string): string => `${SETTINGS_NS}apply.${name}`;
 const controlReset = (name: string): string => `${SETTINGS_NS}reset.${name}`;
 
 // ─── A theme's default look (candybar-theme-colours-6fq5.ix8) ──────────────
@@ -553,6 +559,7 @@ const nodesForControl = (name: SettingName): LayoutNode[] => {
     ...c.submenus.map((s) =>
       disclosureNode(submenuSeg(s), submenuRef(s), placeBody(s), "drop"),
     ),
+    ...(name === "theme" ? [seg(DEAL_SEG)] : []),
   ];
 };
 
@@ -1000,6 +1007,18 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       ...TOOLBAR.actions,
       ...COMMANDS.actions,
       ...AUTOCOMPACT.actions,
+      [DEAL_SEG]: {
+        deal: {
+          globals: ["theme", "style", "variation", "shade", "endcaps"],
+          placements: [
+            "theme",
+            "variation",
+            "shade",
+            "leftEndcap",
+            "rightEndcap",
+          ],
+        },
+      },
       [SAVE_SEG]: { save: true, layer: "ask" },
       [UNDO_ACTION]: { undo: true },
       // [LAW:composability] Going back can reopen a view a confirm sits in, so
@@ -1043,6 +1062,8 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         template: `{{ action "${CLICK_MODE_TOGGLE}" ${CLICK_MODES.map((m) => templateLiteral(CLICK_MODE_GLYPHS[m])).join(" ")} }}`,
         when: CLICK_MODE_WHEN,
       },
+      [DEAL_SEG]: DEAL_CELL,
+      [ARRANGE_DEAL_SEG]: DEAL_CELL,
       [TOOLBAR_SEG]: { template: TOOLBAR.template },
       [COMMANDS_SEG]: { template: COMMANDS.template },
       [AUTOCOMPACT_SEG]: {

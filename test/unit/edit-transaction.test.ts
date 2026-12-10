@@ -206,7 +206,7 @@ test("Save guards touched picks across renderer handoff and Cancel keeps the ind
   edits.open(sid,origin,config,new Map());
   const click = edits.draft(sid)!.begin(()=>{});
   click.journal.sessionState.set(sid,"theme","nord");
-  click.commit();
+  click.commit(new Map([["preset", null]]));
   const [write]=edits.drain();
   if (write?.store !== "edit" || !write.value) throw new Error("missing open draft");
   const next = new EditTransactions(committed,()=>{});
@@ -216,7 +216,10 @@ test("Save guards touched picks across renderer handoff and Cancel keeps the ind
   committed.set(sid,"shade","muted");
   const disjoint = history.begin(NO_LAYERS);
   draft.save(disjoint,NO_LAYERS,config);
-  expect([...disjoint.writes(sid)]).toEqual([["theme","nord"]]);
+  expect([...disjoint.writes(sid)]).toEqual([["theme","nord"], ["preset", null]]);
+  committed.set(sid, "preset", "compact");
+  expect(() => draft.save(history.begin(NO_LAYERS), NO_LAYERS, config)).toThrow(/preset.*changed/);
+  committed.clear(sid, "preset");
   committed.set(sid,"theme","dracula");
   expect(()=>draft.save(history.begin(NO_LAYERS),NO_LAYERS,config)).toThrow(/theme.*changed/);
   expect(next.view.get(sid,"theme")).toBe("nord");
