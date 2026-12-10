@@ -4,15 +4,22 @@
     {
       "version": "pr-1081",
       "ref": "refs/pull/1081/merge",
-      "sha": "71890b3ce2ec3e71b5cafdd0c855afe8c9ebf2e1",
-      "timestamp": "2026-12-10T03:28:23.158Z",
+      "sha": "5d3f4759732e741ec17566624474c70488006c81",
+      "timestamp": "2026-12-10T03:51:12.291Z",
       "commits": [
         {
-          "sha": "71890b3ce2ec3e71b5cafdd0c855afe8c9ebf2e1",
+          "sha": "5d3f4759732e741ec17566624474c70488006c81",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T03:27:07Z",
-          "message": "Merge eb7037a66c9282ef41046bbf06135769e232fc83 into 8655e454e824a4defd727873540e368ca0f190c3\n"
+          "timestamp": "2026-12-10T03:50:07Z",
+          "message": "Merge ed3ae933f53dd01afb87194ad3f9b600f072cffb into 8655e454e824a4defd727873540e368ca0f190c3\n"
+        },
+        {
+          "sha": "ed3ae933f53dd01afb87194ad3f9b600f072cffb",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-09T20:49:45-07:00",
+          "message": "refactor: joiner names under style are ordinary undeclared styles\n\nThe STYLE_ERA_ENDCAPS table was the last historical old-spelling\ntable: it refused styles named capsule/powerline/plain and pointed\nstyle values holding them at globals.endcaps. Under the one-build\npremise that is a migration aid for a spelling no current build\nwrites. Delete it and its special cases in styles.ts and\ncross-ref.ts; a joiner name under style now gets the generic\nundeclared-style error, and a style may be declared under a joiner\nname. Docs and tests updated to the generic outcomes.\n"
         },
         {
           "sha": "eb7037a66c9282ef41046bbf06135769e232fc83",

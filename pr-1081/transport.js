@@ -58631,14 +58631,6 @@ var EFFECT_SLOT_DOMAIN = {
 var ENDCAPS_SHAPES = Object.freeze(
   Object.keys(SEPARATOR_STYLES2)
 );
-var STYLE_ERA_ENDCAPS = [
-  "powerline",
-  "capsule",
-  "plain"
-];
-function isStyleEraEndcaps(value) {
-  return STYLE_ERA_ENDCAPS.includes(value);
-}
 var COLOR_COMPATIBILITIES = [
   "truecolor",
   "256",
@@ -83934,9 +83926,6 @@ function validateActionDecl(ctx, path36, raw, home) {
 
 // src/config/loader/styles.ts
 init_globals();
-function endcapsNameMessage(at, name, endcapsAt) {
-  return `${at}: "${name}" is an endcaps shape, not a style; write ${endcapsAt}: "${name}"`;
-}
 var STYLE_SCHEMA = {
   noun: "style key",
   fields: {
@@ -83961,14 +83950,6 @@ function validateStyles(ctx, raw) {
       ctx.issues.push({
         path: `styles.${name}`,
         message: `style name ${JSON.stringify(name)} ${clickValue.rule} on the set-state wire`,
-        line: findKeyLine(ctx.source, ["styles", name])
-      });
-      continue;
-    }
-    if (isStyleEraEndcaps(name)) {
-      ctx.issues.push({
-        path: `styles.${name}`,
-        message: endcapsNameMessage(`styles.${name}`, name, "globals.endcaps"),
         line: findKeyLine(ctx.source, ["styles", name])
       });
       continue;
@@ -87024,9 +87005,6 @@ function checkHelperIssue(ctx, helper, message, keyPath = ["helpers", helper]) {
     line: findKeyLine(ctx.source, keyPath)
   });
 }
-function endcapsHome(at) {
-  return at[0] === "themeDefaults" ? "globals.endcaps" : [...at, "endcaps"].join(".");
-}
 function undeclaredMemberMessage(domains, at, field2, name) {
   const domain2 = optionDomainOf(field2);
   const members = domain2 === null ? void 0 : domains.get(domain2)?.members;
@@ -87034,7 +87012,7 @@ function undeclaredMemberMessage(domains, at, field2, name) {
     return null;
   }
   const where = `${at.join(".")}.${field2}`;
-  return field2 === "style" && isStyleEraEndcaps(name) ? endcapsNameMessage(where, name, endcapsHome(at)) : `${where} "${name}" does not match any declared ${field2} (have: ${members.join(", ")})`;
+  return `${where} "${name}" does not match any declared ${field2} (have: ${members.join(", ")})`;
 }
 function checkPersistedValues(ctx, name, a, optionDomains) {
   const target = parsePersistTarget(a.persist);
@@ -87090,25 +87068,6 @@ function checkSettingWrites(ctx, name, a, row, optionDomains) {
   }
   const outside = writes2.filter((w) => row.parse(w.value) === null);
   if (outside.length === 0) return;
-  if (key === SETTINGS.style.sessionKey && ("from" in a && a.from === "endcaps" || writes2.every((w) => isStyleEraEndcaps(w.value)))) {
-    const endcaps = SETTINGS.endcaps.sessionKey;
-    ctx.issues.push(
-      "to" in a ? {
-        path: `actions.${name}.to`,
-        message: endcapsNameMessage(
-          `actions.${name}.to`,
-          a.to,
-          `set: "${endcaps}", to`
-        ),
-        line: findKeyLine(ctx.source, ["actions", name, "to"])
-      } : {
-        path: `actions.${name}.set`,
-        message: `actions.${name}.set: "${key}" here writes only endcaps shapes, not styles; write set: "${endcaps}"`,
-        line: findKeyLine(ctx.source, ["actions", name, "set"])
-      }
-    );
-    return;
-  }
   for (const field2 of new Set(outside.map((w) => w.field))) {
     const values2 = outside.filter((w) => w.field === field2).map((w) => w.value);
     const where = `actions.${name}.${field2}`;
