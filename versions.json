@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1085",
-      "ref": "refs/pull/1085/merge",
-      "sha": "5e3e1100fa070b4566db2f637d3cb480f3adb0b5",
-      "timestamp": "2026-12-10T11:23:36.379Z",
-      "commits": [
-        {
-          "sha": "5e3e1100fa070b4566db2f637d3cb480f3adb0b5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T11:21:48Z",
-          "message": "Merge f0a723b750002c0e8a5fb9e35f54e78d5eb2f964 into 767b5cfd11337dd2ff2727ab1214d07b88b12d2a\n"
-        },
-        {
-          "sha": "f0a723b750002c0e8a5fb9e35f54e78d5eb2f964",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T04:21:44-07:00",
-          "message": "Merge branch 'main' into codex/2cw-editable-deal"
-        },
-        {
-          "sha": "af6f550ebd1516877a6374b8caa0c41be2fa232e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T04:20:19-07:00",
-          "message": "fix: guard editable deals and replay the native menu\n"
-        },
-        {
-          "sha": "57c2a9c894700e4921ef922b4682df3a0c1e4068",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T03:58:22-07:00",
-          "message": "feat: deal an editable look through one settings transaction\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "767b5cfd11337dd2ff2727ab1214d07b88b12d2a",
-      "timestamp": "2026-12-10T11:18:21.248Z",
+      "sha": "8be258abd91e4fca06743ac5dda4c327a7f06af3",
+      "timestamp": "2026-12-10T11:32:01.393Z",
       "commits": [
         {
-          "sha": "767b5cfd11337dd2ff2727ab1214d07b88b12d2a",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-10T11:17:07Z",
-          "message": "chore(release): set `package.json` to 1.275.0\n\n## [1.275.0](https://github.com/promptctl/cc-candybar/compare/v1.274.0...v1.275.0) (2026-12-10)\n\n### Features\n\n* run the attached statusline with standalone Bun ([#1084](https://github.com/promptctl/cc-candybar/issues/1084)) ([20bf524](https://github.com/promptctl/cc-candybar/commit/20bf524d5920992b5329f019d833ecf45126726a))\n"
+          "sha": "8be258abd91e4fca06743ac5dda4c327a7f06af3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T04:30:12-07:00",
+          "message": "feat: deal an editable look through one settings transaction (#1085)\n\n* feat: deal an editable look through one settings transaction\n\n* fix: guard editable deals and replay the native menu\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     }

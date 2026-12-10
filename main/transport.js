@@ -61745,6 +61745,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "dataDirs",
   "dataHome",
   "deadline",
+  "deal",
   "decl",
   "declaration",
   "default",
@@ -62807,16 +62808,18 @@ var C341 = /* @__PURE__ */ new Set([
   "beneath"
 ]);
 var C342 = /* @__PURE__ */ new Set(["file", "entry"]);
-var C343 = /* @__PURE__ */ new Set(["settings", "on", "unavailable"]);
-var C344 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable"]);
-var C345 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable"]);
-var C346 = /* @__PURE__ */ new Set(["set", "min", "max", "by", "on", "unavailable"]);
-var C347 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable"]);
-var C348 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable"]);
-var C349 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable"]);
-var C350 = /* @__PURE__ */ new Set(["persist", "to", "layer", "on", "unavailable"]);
-var C351 = /* @__PURE__ */ new Set(["persist", "from", "layer", "on", "unavailable"]);
-var C352 = /* @__PURE__ */ new Set([
+var C343 = /* @__PURE__ */ new Set(["deal", "on", "unavailable"]);
+var C344 = /* @__PURE__ */ new Set(["globals", "placements"]);
+var C345 = /* @__PURE__ */ new Set(["settings", "on", "unavailable"]);
+var C346 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable"]);
+var C347 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable"]);
+var C348 = /* @__PURE__ */ new Set(["set", "min", "max", "by", "on", "unavailable"]);
+var C349 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable"]);
+var C350 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable"]);
+var C351 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable"]);
+var C352 = /* @__PURE__ */ new Set(["persist", "to", "layer", "on", "unavailable"]);
+var C353 = /* @__PURE__ */ new Set(["persist", "from", "layer", "on", "unavailable"]);
+var C354 = /* @__PURE__ */ new Set([
   "persist",
   "min",
   "max",
@@ -62825,15 +62828,15 @@ var C352 = /* @__PURE__ */ new Set([
   "on",
   "unavailable"
 ]);
-var C353 = /* @__PURE__ */ new Set(["persist", "cycle", "layer", "on", "unavailable"]);
-var C354 = /* @__PURE__ */ new Set([
+var C355 = /* @__PURE__ */ new Set(["persist", "cycle", "layer", "on", "unavailable"]);
+var C356 = /* @__PURE__ */ new Set([
   "persist",
   "removeSegment",
   "layer",
   "on",
   "unavailable"
 ]);
-var C355 = /* @__PURE__ */ new Set([
+var C357 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegment",
   "anchor",
@@ -62842,7 +62845,7 @@ var C355 = /* @__PURE__ */ new Set([
   "on",
   "unavailable"
 ]);
-var C356 = /* @__PURE__ */ new Set([
+var C358 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegmentFrom",
   "anchor",
@@ -62851,73 +62854,73 @@ var C356 = /* @__PURE__ */ new Set([
   "on",
   "unavailable"
 ]);
-var C357 = /* @__PURE__ */ new Set(["copy", "on", "unavailable"]);
-var C358 = /* @__PURE__ */ new Set(["open", "on", "unavailable"]);
-var C359 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable"]);
-var C360 = /* @__PURE__ */ new Set(["undo", "on", "unavailable"]);
-var C361 = /* @__PURE__ */ new Set(["redo", "on", "unavailable"]);
-var C362 = /* @__PURE__ */ new Set(["back", "on", "unavailable"]);
-var C363 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable"]);
-var C364 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable"]);
-var C365 = oneOf2("user", "project", "local", "ask");
-var C366 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable"]);
-var C367 = literal("save");
-var C368 = /* @__PURE__ */ new Set(["preset", "name", "layer", "on", "unavailable"]);
-var C369 = literal("delete");
-var C370 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable"]);
-var C371 = /* @__PURE__ */ new Set(["slash", "on", "unavailable"]);
-var C372 = /* @__PURE__ */ new Set(["run", "env", "refreshes", "cwd", "on", "unavailable"]);
-var C373 = /* @__PURE__ */ new Set(["do", "on", "unavailable"]);
-var C374 = /* @__PURE__ */ new Set(["none"]);
-var C375 = /* @__PURE__ */ new Set([
+var C359 = /* @__PURE__ */ new Set(["copy", "on", "unavailable"]);
+var C360 = /* @__PURE__ */ new Set(["open", "on", "unavailable"]);
+var C361 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable"]);
+var C362 = /* @__PURE__ */ new Set(["undo", "on", "unavailable"]);
+var C363 = /* @__PURE__ */ new Set(["redo", "on", "unavailable"]);
+var C364 = /* @__PURE__ */ new Set(["back", "on", "unavailable"]);
+var C365 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable"]);
+var C366 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable"]);
+var C367 = oneOf2("user", "project", "local", "ask");
+var C368 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable"]);
+var C369 = literal("save");
+var C370 = /* @__PURE__ */ new Set(["preset", "name", "layer", "on", "unavailable"]);
+var C371 = literal("delete");
+var C372 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable"]);
+var C373 = /* @__PURE__ */ new Set(["slash", "on", "unavailable"]);
+var C374 = /* @__PURE__ */ new Set(["run", "env", "refreshes", "cwd", "on", "unavailable"]);
+var C375 = /* @__PURE__ */ new Set(["do", "on", "unavailable"]);
+var C376 = /* @__PURE__ */ new Set(["none"]);
+var C377 = /* @__PURE__ */ new Set([
   "hueShift",
   "chromaScale",
   "lightnessScale",
   "lightnessShift"
 ]);
-var C376 = /* @__PURE__ */ new Set(["root", "globals"]);
-var C377 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
-var C378 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
-var C379 = literal("put");
-var C380 = literal("session-state");
-var C381 = literal("settings-history");
-var C382 = literal("navigation");
-var C383 = literal("edit");
-var C384 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
-var C385 = /* @__PURE__ */ new Set(["level", "line"]);
-var C386 = oneOf2("info", "warn", "error");
-var C387 = /* @__PURE__ */ new Set([
+var C378 = /* @__PURE__ */ new Set(["root", "globals"]);
+var C379 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
+var C380 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
+var C381 = literal("put");
+var C382 = literal("session-state");
+var C383 = literal("settings-history");
+var C384 = literal("navigation");
+var C385 = literal("edit");
+var C386 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
+var C387 = /* @__PURE__ */ new Set(["level", "line"]);
+var C388 = oneOf2("info", "warn", "error");
+var C389 = /* @__PURE__ */ new Set([
   "sources",
   "managedFolders",
   "lanes",
   "configs",
   "configSelections"
 ]);
-var C388 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
-var C389 = literal("plugin");
-var C390 = /* @__PURE__ */ new Set(["kind", "run"]);
-var C391 = /* @__PURE__ */ new Set(["digest", "identity"]);
-var C392 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
-var C393 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
-var C394 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
-var C395 = /* @__PURE__ */ new Set(["kind", "pattern"]);
-var C396 = literal("regex");
-var C397 = literal("json");
-var C398 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
-var C399 = literal("ttl");
-var C400 = /* @__PURE__ */ new Set(["kind", "path"]);
-var C401 = literal("watch_file");
-var C402 = /* @__PURE__ */ new Set(["kind", "hash"]);
-var C403 = literal("key");
-var C404 = literal("never");
-var C405 = /* @__PURE__ */ new Set(["kind", "name"]);
-var C406 = /* @__PURE__ */ new Set(["lane", "engine"]);
-var C407 = oneOf2("statusline", "pane");
-var C408 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
-var C409 = literal("window");
-var C410 = oneOf2("inset", "docked");
-var C411 = /* @__PURE__ */ new Set(["origin", "digest"]);
-var C412 = /* @__PURE__ */ new Set([
+var C390 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
+var C391 = literal("plugin");
+var C392 = /* @__PURE__ */ new Set(["kind", "run"]);
+var C393 = /* @__PURE__ */ new Set(["digest", "identity"]);
+var C394 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
+var C395 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
+var C396 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
+var C397 = /* @__PURE__ */ new Set(["kind", "pattern"]);
+var C398 = literal("regex");
+var C399 = literal("json");
+var C400 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
+var C401 = literal("ttl");
+var C402 = /* @__PURE__ */ new Set(["kind", "path"]);
+var C403 = literal("watch_file");
+var C404 = /* @__PURE__ */ new Set(["kind", "hash"]);
+var C405 = literal("key");
+var C406 = literal("never");
+var C407 = /* @__PURE__ */ new Set(["kind", "name"]);
+var C408 = /* @__PURE__ */ new Set(["lane", "engine"]);
+var C409 = oneOf2("statusline", "pane");
+var C410 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
+var C411 = literal("window");
+var C412 = oneOf2("inset", "docked");
+var C413 = /* @__PURE__ */ new Set(["origin", "digest"]);
+var C414 = /* @__PURE__ */ new Set([
   "frames",
   "kind",
   "record",
@@ -62930,9 +62933,9 @@ var C412 = /* @__PURE__ */ new Set([
   "secondary",
   "subscriptions"
 ]);
-var C413 = literal("threw");
-var C414 = /* @__PURE__ */ new Set(["stage", "failure"]);
-var C415 = oneOf2(
+var C415 = literal("threw");
+var C416 = /* @__PURE__ */ new Set(["stage", "failure"]);
+var C417 = oneOf2(
   "session-config",
   "subscriptions",
   "wake",
@@ -62942,16 +62945,16 @@ var C415 = oneOf2(
   "edit",
   "release-subscriptions"
 );
-var C416 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
-var C417 = literal("rejected");
-var C418 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
-var C419 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
-var C420 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
-var C421 = literal("heap-chunk");
-var C422 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
-var C424 = literal("built");
-var C426 = literal("turn");
-var C430 = literal("end");
+var C418 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
+var C419 = literal("rejected");
+var C420 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
+var C421 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
+var C422 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
+var C423 = literal("heap-chunk");
+var C424 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
+var C426 = literal("built");
+var C428 = literal("turn");
+var C432 = literal("end");
 function read_readonly_string(v) {
   return list(v, string);
 }
@@ -66034,6 +66037,21 @@ function read_Root(v) {
     ...optional(o, "distribution", C336)
   };
 }
+function read_DealScope(v) {
+  const o = closedFields(v, C344);
+  return {
+    ...optional(o, "globals", read_readonly_string),
+    ...optional(o, "placements", read_readonly_string)
+  };
+}
+function read_readonly_deal_DealScope_Gestures_Availab(v) {
+  const o = closedFields(v, C343);
+  return {
+    deal: field(o, "deal", read_DealScope),
+    ...optional(o, "on", read_Readonly_Record_string_string),
+    ...optional(o, "unavailable", string)
+  };
+}
 function read_SettingWrite(v) {
   const o = closedFields(v, C207);
   return {
@@ -66045,7 +66063,7 @@ function read_readonly_SettingWrite(v) {
   return list(v, read_SettingWrite);
 }
 function read_readonly_settings_readonly_SettingWrite_(v) {
-  const o = closedFields(v, C343);
+  const o = closedFields(v, C345);
   return {
     settings: field(o, "settings", read_readonly_SettingWrite),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66053,7 +66071,7 @@ function read_readonly_settings_readonly_SettingWrite_(v) {
   };
 }
 function read_readonly_set_string_readonly_to_string_G(v) {
-  const o = closedFields(v, C344);
+  const o = closedFields(v, C346);
   return {
     set: field(o, "set", string),
     to: field(o, "to", string),
@@ -66069,7 +66087,7 @@ function read_OptionDomain(v) {
   );
 }
 function read_readonly_set_string_readonly_from_Option(v) {
-  const o = closedFields(v, C345);
+  const o = closedFields(v, C347);
   return {
     set: field(o, "set", string),
     from: field(o, "from", read_OptionDomain),
@@ -66078,7 +66096,7 @@ function read_readonly_set_string_readonly_from_Option(v) {
   };
 }
 function read_readonly_set_string_readonly_min_number_(v) {
-  const o = closedFields(v, C346);
+  const o = closedFields(v, C348);
   return {
     set: field(o, "set", string),
     min: field(o, "min", number),
@@ -66089,7 +66107,7 @@ function read_readonly_set_string_readonly_min_number_(v) {
   };
 }
 function read_readonly_set_string_readonly_int_true_Ge(v) {
-  const o = closedFields(v, C347);
+  const o = closedFields(v, C349);
   return {
     set: field(o, "set", string),
     int: field(o, "int", C17),
@@ -66098,7 +66116,7 @@ function read_readonly_set_string_readonly_int_true_Ge(v) {
   };
 }
 function read_readonly_set_string_readonly_toggleMembe(v) {
-  const o = closedFields(v, C348);
+  const o = closedFields(v, C350);
   return {
     set: field(o, "set", string),
     toggleMember: field(o, "toggleMember", C17),
@@ -66107,7 +66125,7 @@ function read_readonly_set_string_readonly_toggleMembe(v) {
   };
 }
 function read_readonly_set_string_readonly_cycle_reado(v) {
-  const o = closedFields(v, C349);
+  const o = closedFields(v, C351);
   return {
     set: field(o, "set", string),
     cycle: field(o, "cycle", read_readonly_string),
@@ -66116,7 +66134,7 @@ function read_readonly_set_string_readonly_cycle_reado(v) {
   };
 }
 function read_readonly_persist_string_readonly_to_stri(v) {
-  const o = closedFields(v, C350);
+  const o = closedFields(v, C352);
   return {
     persist: field(o, "persist", string),
     to: field(o, "to", string),
@@ -66126,7 +66144,7 @@ function read_readonly_persist_string_readonly_to_stri(v) {
   };
 }
 function read_readonly_persist_string_readonly_from_Op(v) {
-  const o = closedFields(v, C351);
+  const o = closedFields(v, C353);
   return {
     persist: field(o, "persist", string),
     from: field(o, "from", read_OptionDomain),
@@ -66136,7 +66154,7 @@ function read_readonly_persist_string_readonly_from_Op(v) {
   };
 }
 function read_readonly_persist_string_readonly_min_num(v) {
-  const o = closedFields(v, C352);
+  const o = closedFields(v, C354);
   return {
     persist: field(o, "persist", string),
     min: field(o, "min", number),
@@ -66148,7 +66166,7 @@ function read_readonly_persist_string_readonly_min_num(v) {
   };
 }
 function read_readonly_persist_string_readonly_cycle_r(v) {
-  const o = closedFields(v, C353);
+  const o = closedFields(v, C355);
   return {
     persist: field(o, "persist", string),
     cycle: field(o, "cycle", read_readonly_string),
@@ -66158,7 +66176,7 @@ function read_readonly_persist_string_readonly_cycle_r(v) {
   };
 }
 function read_readonly_persist_string_readonly_removeS(v) {
-  const o = closedFields(v, C354);
+  const o = closedFields(v, C356);
   return {
     persist: field(o, "persist", string),
     removeSegment: field(o, "removeSegment", string),
@@ -66168,7 +66186,7 @@ function read_readonly_persist_string_readonly_removeS(v) {
   };
 }
 function read_readonly_persist_string_readonly_insertS(v) {
-  const o = closedFields(v, C355);
+  const o = closedFields(v, C357);
   return {
     persist: field(o, "persist", string),
     insertSegment: field(o, "insertSegment", string),
@@ -66180,7 +66198,7 @@ function read_readonly_persist_string_readonly_insertS(v) {
   };
 }
 function read_readonly_persist_string_readonly_insertS_2(v) {
-  const o = closedFields(v, C356);
+  const o = closedFields(v, C358);
   return {
     persist: field(o, "persist", string),
     insertSegmentFrom: field(o, "insertSegmentFrom", read_OptionDomain),
@@ -66192,7 +66210,7 @@ function read_readonly_persist_string_readonly_insertS_2(v) {
   };
 }
 function read_readonly_copy_string_Gestures_Availabili(v) {
-  const o = closedFields(v, C357);
+  const o = closedFields(v, C359);
   return {
     copy: field(o, "copy", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66200,7 +66218,7 @@ function read_readonly_copy_string_Gestures_Availabili(v) {
   };
 }
 function read_readonly_open_string_Gestures_Availabili(v) {
-  const o = closedFields(v, C358);
+  const o = closedFields(v, C360);
   return {
     open: field(o, "open", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66208,7 +66226,7 @@ function read_readonly_open_string_Gestures_Availabili(v) {
   };
 }
 function read_readonly_reset_string_Writes_Gestures_Av(v) {
-  const o = closedFields(v, C359);
+  const o = closedFields(v, C361);
   return {
     reset: field(o, "reset", string),
     ...optional(o, "layer", C120),
@@ -66217,7 +66235,7 @@ function read_readonly_reset_string_Writes_Gestures_Av(v) {
   };
 }
 function read_readonly_undo_true_Gestures_Availability(v) {
-  const o = closedFields(v, C360);
+  const o = closedFields(v, C362);
   return {
     undo: field(o, "undo", C17),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66225,7 +66243,7 @@ function read_readonly_undo_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_redo_true_Gestures_Availability(v) {
-  const o = closedFields(v, C361);
+  const o = closedFields(v, C363);
   return {
     redo: field(o, "redo", C17),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66233,7 +66251,7 @@ function read_readonly_redo_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_back_true_Gestures_Availability(v) {
-  const o = closedFields(v, C362);
+  const o = closedFields(v, C364);
   return {
     back: field(o, "back", C17),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66241,7 +66259,7 @@ function read_readonly_back_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_rewind_true_Gestures_Availabili(v) {
-  const o = closedFields(v, C363);
+  const o = closedFields(v, C365);
   return {
     rewind: field(o, "rewind", C17),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66249,27 +66267,27 @@ function read_readonly_rewind_true_Gestures_Availabili(v) {
   };
 }
 function read_readonly_save_true_readonly_layer_LayerC(v) {
-  const o = closedFields(v, C364);
+  const o = closedFields(v, C366);
   return {
     save: field(o, "save", C17),
-    ...optional(o, "layer", C365),
+    ...optional(o, "layer", C367),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_preset_save_Writes_Gestures_Ava(v) {
-  const o = closedFields(v, C366);
+  const o = closedFields(v, C368);
   return {
-    preset: field(o, "preset", C367),
+    preset: field(o, "preset", C369),
     ...optional(o, "layer", C120),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_preset_delete_readonly_name_str(v) {
-  const o = closedFields(v, C368);
+  const o = closedFields(v, C370);
   return {
-    preset: field(o, "preset", C369),
+    preset: field(o, "preset", C371),
     name: field(o, "name", string),
     ...optional(o, "layer", C120),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66277,16 +66295,16 @@ function read_readonly_preset_delete_readonly_name_str(v) {
   };
 }
 function read_readonly_themeDefault_save_Writes_Gestur(v) {
-  const o = closedFields(v, C370);
+  const o = closedFields(v, C372);
   return {
-    themeDefault: field(o, "themeDefault", C367),
+    themeDefault: field(o, "themeDefault", C369),
     ...optional(o, "layer", C120),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string)
   };
 }
 function read_readonly_slash_SlashLine_Gestures_Availa(v) {
-  const o = closedFields(v, C371);
+  const o = closedFields(v, C373);
   return {
     slash: field(o, "slash", read_SlashLine),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66298,7 +66316,7 @@ function read_readonly_string_string(v) {
   return tupleOf(item(t2, 0, string), ...itemsFrom(t2, 1, string));
 }
 function read_RunAction_Gestures_Availability(v) {
-  const o = closedFields(v, C372);
+  const o = closedFields(v, C374);
   return {
     run: field(o, "run", read_readonly_string_string),
     env: field(o, "env", read_Readonly_Record_string_string),
@@ -66309,7 +66327,7 @@ function read_RunAction_Gestures_Availability(v) {
   };
 }
 function read_readonly_do_readonly_string_string_Gestu(v) {
-  const o = closedFields(v, C373);
+  const o = closedFields(v, C375);
   return {
     do: field(o, "do", read_readonly_string_string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -66318,6 +66336,7 @@ function read_readonly_do_readonly_string_string_Gestu(v) {
 }
 function read_ActionDecl(v) {
   return firstOf(
+    read_readonly_deal_DealScope_Gestures_Availab,
     read_readonly_settings_readonly_SettingWrite_,
     read_readonly_set_string_readonly_to_string_G,
     read_readonly_set_string_readonly_from_Option,
@@ -66355,7 +66374,7 @@ function read_Readonly_Record_string_ActionDecl(v) {
   };
 }
 function read_ColorAdjustment(v) {
-  const o = closedFields(v, C375);
+  const o = closedFields(v, C377);
   return {
     hueShift: field(o, "hueShift", number),
     chromaScale: field(o, "chromaScale", number),
@@ -66366,7 +66385,7 @@ function read_ColorAdjustment(v) {
 function read_StyleSet(v) {
   const o = openFields(v);
   return {
-    ...rest(o, C374, (k) => k, read_ColorAdjustment),
+    ...rest(o, C376, (k) => k, read_ColorAdjustment),
     none: field(o, "none", read_ColorAdjustment)
   };
 }
@@ -66374,7 +66393,7 @@ function read_RootFragment_undefined(v) {
   return firstOf(read_Root, read_ContainerNode, read_SegmentNode)(v);
 }
 function read_PresetDecl(v) {
-  const o = closedFields(v, C376);
+  const o = closedFields(v, C378);
   return {
     ...optional(o, "root", read_RootFragment_undefined),
     ...optional(o, "globals", read_GlobalsOf_readonly_nativeEngine_ConfigRo)
@@ -66387,7 +66406,7 @@ function read_Readonly_Record_string_PresetDecl(v) {
   };
 }
 function read_Partial_Pick_GlobalsOf_readonly_nativeEn(v) {
-  const o = closedFields(v, C377);
+  const o = closedFields(v, C379);
   return {
     ...optional(o, "style", string),
     ...optional(o, "variation", C288),
@@ -66529,45 +66548,45 @@ function read_Tick_null(v) {
   );
 }
 function read_readonly_kind_put_readonly_store_session(v) {
-  const o = closedFields(v, C378);
+  const o = closedFields(v, C380);
   return {
-    kind: field(o, "kind", C379),
-    store: field(o, "store", C380),
+    kind: field(o, "kind", C381),
+    store: field(o, "store", C382),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionPicks_null)
   };
 }
 function read_readonly_kind_put_readonly_store_setting(v) {
-  const o = closedFields(v, C378);
+  const o = closedFields(v, C380);
   return {
-    kind: field(o, "kind", C379),
-    store: field(o, "store", C381),
+    kind: field(o, "kind", C381),
+    store: field(o, "store", C383),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionHistory_null)
   };
 }
 function read_readonly_kind_put_readonly_store_navigat(v) {
-  const o = closedFields(v, C378);
+  const o = closedFields(v, C380);
   return {
-    kind: field(o, "kind", C379),
-    store: field(o, "store", C382),
+    kind: field(o, "kind", C381),
+    store: field(o, "store", C384),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredNavigation_null)
   };
 }
 function read_readonly_kind_put_readonly_store_edit_re(v) {
-  const o = closedFields(v, C378);
+  const o = closedFields(v, C380);
   return {
-    kind: field(o, "kind", C379),
-    store: field(o, "store", C383),
+    kind: field(o, "kind", C381),
+    store: field(o, "store", C385),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredEdit_null)
   };
 }
 function read_readonly_kind_put_readonly_store_session_2(v) {
-  const o = closedFields(v, C384);
+  const o = closedFields(v, C386);
   return {
-    kind: field(o, "kind", C379),
+    kind: field(o, "kind", C381),
     store: field(o, "store", C155),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_string_null),
@@ -66602,8 +66621,8 @@ function read_UnknownLevel(v) {
 function read_LogLine_Grows(v) {
   const o = openFields(v);
   return {
-    ...unknownFields(o, C385),
-    level: field(o, "level", C386),
+    ...unknownFields(o, C387),
+    level: field(o, "level", C388),
     line: field(o, "line", string)
   };
 }
@@ -66634,15 +66653,15 @@ function read_UnknownSubscription(v) {
   };
 }
 function read_readonly_kind_plugin_readonly_source_str(v) {
-  const o = closedFields(v, C388);
+  const o = closedFields(v, C390);
   return {
-    kind: field(o, "kind", C389),
+    kind: field(o, "kind", C391),
     source: field(o, "source", string),
     folder: field(o, "folder", string)
   };
 }
 function read_readonly_kind_shell_readonly_command_str(v) {
-  const o = closedFields(v, C393);
+  const o = closedFields(v, C395);
   return {
     kind: field(o, "kind", C308),
     command: field(o, "command", string),
@@ -66651,7 +66670,7 @@ function read_readonly_kind_shell_readonly_command_str(v) {
   };
 }
 function read_readonly_kind_file_readonly_path_string_(v) {
-  const o = closedFields(v, C394);
+  const o = closedFields(v, C396);
   return {
     kind: field(o, "kind", C167),
     path: field(o, "path", string),
@@ -66675,16 +66694,16 @@ function read_readonly_kind_text(v) {
   };
 }
 function read_readonly_kind_regex_readonly_pattern_str(v) {
-  const o = closedFields(v, C395);
+  const o = closedFields(v, C397);
   return {
-    kind: field(o, "kind", C396),
+    kind: field(o, "kind", C398),
     pattern: field(o, "pattern", string)
   };
 }
 function read_readonly_kind_json(v) {
   const o = closedFields(v, C25);
   return {
-    kind: field(o, "kind", C397)
+    kind: field(o, "kind", C399)
   };
 }
 function read_ParserId(v) {
@@ -66700,30 +66719,30 @@ function read_ParserId(v) {
   }
 }
 function read_readonly_kind_ttl_readonly_durationMs_nu(v) {
-  const o = closedFields(v, C398);
+  const o = closedFields(v, C400);
   return {
-    kind: field(o, "kind", C399),
+    kind: field(o, "kind", C401),
     durationMs: field(o, "durationMs", number)
   };
 }
 function read_readonly_kind_watch_file_readonly_path_s(v) {
-  const o = closedFields(v, C400);
+  const o = closedFields(v, C402);
   return {
-    kind: field(o, "kind", C401),
+    kind: field(o, "kind", C403),
     path: field(o, "path", string)
   };
 }
 function read_readonly_kind_key_readonly_hash_string(v) {
-  const o = closedFields(v, C402);
+  const o = closedFields(v, C404);
   return {
-    kind: field(o, "kind", C403),
+    kind: field(o, "kind", C405),
     hash: field(o, "hash", string)
   };
 }
 function read_readonly_kind_never(v) {
   const o = closedFields(v, C25);
   return {
-    kind: field(o, "kind", C404)
+    kind: field(o, "kind", C406)
   };
 }
 function read_RunRefresh_2(v) {
@@ -66741,7 +66760,7 @@ function read_RunRefresh_2(v) {
   }
 }
 function read_SourceIdentity(v) {
-  const o = closedFields(v, C392);
+  const o = closedFields(v, C394);
   return {
     read: field(o, "read", read_SourceRead),
     parse: field(o, "parse", read_ParserId),
@@ -66749,7 +66768,7 @@ function read_SourceIdentity(v) {
   };
 }
 function read_Run_fields(v) {
-  const o = closedFields(v, C391);
+  const o = closedFields(v, C393);
   return {
     digest: field(o, "digest", string),
     identity: field(o, "identity", read_SourceIdentity)
@@ -66759,14 +66778,14 @@ function read_Run(v) {
   return BRANDS.Run(read_Run_fields(v));
 }
 function read_readonly_kind_run_readonly_run_Run(v) {
-  const o = closedFields(v, C390);
+  const o = closedFields(v, C392);
   return {
     kind: field(o, "kind", C5),
     run: field(o, "run", read_Run)
   };
 }
 function read_readonly_kind_env_readonly_name_string(v) {
-  const o = closedFields(v, C405);
+  const o = closedFields(v, C407);
   return {
     kind: field(o, "kind", C296),
     name: field(o, "name", string)
@@ -66800,23 +66819,23 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v) {
 }
 function read_statusline_pane_null(v) {
   if (v === null) return null;
-  if (typeof v === "string") return C407(v);
+  if (typeof v === "string") return C409(v);
   return unread(
     `expected "statusline" | "pane" | null, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
 function read_readonly_lane_statusline_pane_null_reado(v) {
-  const o = closedFields(v, C406);
+  const o = closedFields(v, C408);
   return {
     lane: field(o, "lane", read_statusline_pane_null),
     ...optional(o, "engine", C284)
   };
 }
 function read_readonly_lane_window_readonly_windowPlac(v) {
-  const o = closedFields(v, C408);
+  const o = closedFields(v, C410);
   return {
-    lane: field(o, "lane", C409),
-    ...optional(o, "windowPlacement", C410),
+    lane: field(o, "lane", C411),
+    ...optional(o, "windowPlacement", C412),
     ...optional(o, "engine", C285)
   };
 }
@@ -66836,7 +66855,7 @@ function read_readonly_RenderOrigin(v) {
   return list(v, read_RenderOrigin);
 }
 function read_ConfigSelection(v) {
-  const o = closedFields(v, C411);
+  const o = closedFields(v, C413);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     digest: field(o, "digest", read_string_null)
@@ -66846,7 +66865,7 @@ function read_readonly_ConfigSelection(v) {
   return list(v, read_ConfigSelection);
 }
 function read_Subscriptions(v) {
-  const o = closedFields(v, C387);
+  const o = closedFields(v, C389);
   return {
     sources: field(
       o,
@@ -66879,9 +66898,9 @@ function read_Omit_readonly_record_TurnRecord_readonly_2(v) {
   };
 }
 function read_FinalizationFailure(v) {
-  const o = closedFields(v, C414);
+  const o = closedFields(v, C416);
   return {
-    stage: field(o, "stage", C415),
+    stage: field(o, "stage", C417),
     failure: field(o, "failure", read_Failure)
   };
 }
@@ -66893,10 +66912,10 @@ function read_readonly_FinalizationFailure_Finalizatio(v) {
   );
 }
 function read_Omit_readonly_record_TurnRecord_readonly_3(v) {
-  const o = closedFields(v, C412);
+  const o = closedFields(v, C414);
   return {
     frames: field(o, "frames", read_readonly_PushedFrame),
-    kind: field(o, "kind", C413),
+    kind: field(o, "kind", C415),
     record: field(o, "record", read_TurnRecord),
     effects: field(o, "effects", read_readonly_Effect),
     wake: field(o, "wake", read_Tick_null),
@@ -66931,15 +66950,15 @@ function read_readonly_kind_output_readonly_n_number_r(v) {
   };
 }
 function read_readonly_kind_rejected_readonly_n_number(v) {
-  const o = closedFields(v, C416);
+  const o = closedFields(v, C418);
   return {
-    kind: field(o, "kind", C417),
+    kind: field(o, "kind", C419),
     n: field(o, "n", number),
     failure: field(o, "failure", read_Failure)
   };
 }
 function read_MemorySizes(v) {
-  const o = closedFields(v, C419);
+  const o = closedFields(v, C421);
   return {
     rss: field(o, "rss", number),
     heapTotal: field(o, "heapTotal", number)
@@ -66950,7 +66969,7 @@ function read_MemorySizes_null(v) {
   return read_MemorySizes(v);
 }
 function read_readonly_kind_ping_readonly_n_number_rea(v) {
-  const o = closedFields(v, C418);
+  const o = closedFields(v, C420);
   return {
     kind: field(o, "kind", C212),
     n: field(o, "n", number),
@@ -66958,9 +66977,9 @@ function read_readonly_kind_ping_readonly_n_number_rea(v) {
   };
 }
 function read_readonly_kind_heap_chunk_readonly_n_numb(v) {
-  const o = closedFields(v, C420);
+  const o = closedFields(v, C422);
   return {
-    kind: field(o, "kind", C421),
+    kind: field(o, "kind", C423),
     n: field(o, "n", number),
     chunk: field(o, "chunk", string)
   };
@@ -66989,7 +67008,7 @@ function read_readonly_kind_ok_readonly_kind_failed_re(v) {
   }
 }
 function read_readonly_kind_heap_snapshot_readonly_n_n_2(v) {
-  const o = closedFields(v, C422);
+  const o = closedFields(v, C424);
   return {
     kind: field(o, "kind", C213),
     n: field(o, "n", number),
@@ -67498,6 +67517,7 @@ init_globals();
 
 // src/render/option-ring.ts
 init_globals();
+var DEAL_STEP = "deal";
 var RANDOM = "random";
 var OFFSET_RE = /^-?\d+$/;
 var stepOffset = (by) => ({ kind: "offset", by });
@@ -67615,6 +67635,7 @@ function configWriteEffect(verb, session, role, ...payload) {
 }
 var sayStep = (key, by) => `step ${key} ${by.startsWith("-") ? "down" : "up"} by ${by.replace("-", "")}`;
 function sayRing(action2, raw) {
+  if (raw === DEAL_STEP) return `deal ${action2}`;
   const parsed2 = parseStep(raw);
   if (!parsed2.ok) return `step ${action2} by ${raw}`;
   const { step: step4 } = parsed2;
@@ -74105,7 +74126,13 @@ function unknownOptionDomain(from, perConfigDomains) {
 }
 
 // src/config/setting-control.ts
+var controlApply = (name) => `${SETTINGS_NS}apply.${name}`;
 var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
+function controlOptions(domain2, perConfigDomains) {
+  if (domain2 === "bool") return BOOLEAN_MEMBERS;
+  if ("multiple" in domain2 || "min" in domain2) return void 0;
+  return resolveOptionDomain(optionsOf(domain2), perConfigDomains).members;
+}
 function describeControlDomain(domain2, perConfigDomains, listing = oneOf) {
   if (domain2 === "bool") return BOOLEAN_MEMBERS.join(" or ");
   if ("multiple" in domain2) return domain2.multiple.description;
@@ -74282,24 +74309,22 @@ function settingTable(config) {
       return [name, row];
     })
   );
-  const placements = [
-    ...new Map(
-      presetNames(config.presets).flatMap(
-        (preset) => [...walkNodes(presetRoot(config, preset).node)].flatMap(
-          (node) => node.kind === "segment" ? Object.values(node.drafts ?? {}).map(
-            (slot) => [slot.key, placementRow(slot)]
-          ) : []
-        )
+  const placementsByKey = new Map(
+    presetNames(config.presets).flatMap(
+      (preset) => [...walkNodes(presetRoot(config, preset).node)].flatMap(
+        (node) => node.kind === "segment" ? Object.values(node.drafts ?? {}).map(
+          (slot) => [slot.key, placementRow(slot)]
+        ) : []
       )
-    ).values()
-  ];
+    )
+  );
   const table = {
     rows: new Map([
       ...Object.values(globals).map((row) => [row.key, row]),
-      ...placements.map((row) => [row.key, row])
+      ...placementsByKey
     ]),
     globals,
-    placements
+    placements: [...placementsByKey.values()]
   };
   TABLES.set(config, table);
   return table;
@@ -81566,7 +81591,9 @@ var LAYER_CHOICES = {
   themeDefault: LAYER_ROLES,
   save: [...LAYER_ROLES, "ask"]
 };
+var dealDeclaration = (scope) => JSON.stringify([scope.globals ?? [], scope.placements ?? []]);
 var SETTINGS_WRITE_PREFIX = "candybar.setting.";
+var settingWritePairs = (writes2) => writes2.flatMap(({ key, value }) => [SETTINGS_WRITE_PREFIX + key, value]);
 var defaultLayer = (choice2) => choice2 ?? DEFAULT_WRITE_LAYER;
 function resolveActionLayer(action2) {
   if ("save" in action2) return { ...action2, layer: defaultLayer(action2.layer) };
@@ -82520,6 +82547,9 @@ Config tooling:
 
 // src/config/settings-menu.ts
 var EDIT_SEG = `${SETTINGS_NS}edit`;
+var DEAL_SEG = `${SETTINGS_NS}deal`;
+var DEAL_CELL = { template: `{{ action "${DEAL_SEG}" "\u{1F3B0} deal" }}` };
+var ARRANGE_DEAL_SEG = `${EDIT_NS}deal`;
 var TOOLBAR_SEG = `${SETTINGS_NS}toolbar`;
 var TOOLBAR = quickActions(SETTINGS_NS);
 var COMMANDS_SEG = `${SETTINGS_NS}commands`;
@@ -82542,7 +82572,6 @@ var PRESET_SAVE = `${SETTINGS_NS}preset.save`;
 var PRESET_DELETE = `${SETTINGS_NS}preset.delete`;
 var PRESET_DELETE_GLYPH = "\u{1F6AE}";
 var controlSeg = (name) => `${SETTINGS_NS}${name}`;
-var controlApply = (name) => `${SETTINGS_NS}apply.${name}`;
 var controlReset = (name) => `${SETTINGS_NS}reset.${name}`;
 var THEME_DEFAULT_SEG = `${SETTINGS_NS}themeDefault.save`;
 var THEME_DEFAULT_DIFFERS = `${SETTINGS_NS}themeDefault.differs`;
@@ -82688,7 +82717,8 @@ var nodesForControl = (name) => {
     ...c.help,
     ...c.submenus.map(
       (s) => disclosureNode(submenuSeg(s), submenuRef(s), placeBody(s), "drop")
-    )
+    ),
+    ...name === "theme" ? [seg(DEAL_SEG)] : []
   ];
 };
 var SETTINGS_WRITTEN_KEYS = new Set(
@@ -82943,6 +82973,18 @@ function settingsArtifacts(doorGlyph) {
       ...TOOLBAR.actions,
       ...COMMANDS2.actions,
       ...AUTOCOMPACT.actions,
+      [DEAL_SEG]: {
+        deal: {
+          globals: ["theme", "style", "variation", "shade", "endcaps"],
+          placements: [
+            "theme",
+            "variation",
+            "shade",
+            "leftEndcap",
+            "rightEndcap"
+          ]
+        }
+      },
       [SAVE_SEG]: { save: true, layer: "ask" },
       [UNDO_ACTION]: { undo: true },
       // [LAW:composability] Going back can reopen a view a confirm sits in, so
@@ -82981,6 +83023,8 @@ function settingsArtifacts(doorGlyph) {
         template: `{{ action "${CLICK_MODE_TOGGLE}" ${CLICK_MODES.map((m) => templateLiteral(CLICK_MODE_GLYPHS[m])).join(" ")} }}`,
         when: CLICK_MODE_WHEN
       },
+      [DEAL_SEG]: DEAL_CELL,
+      [ARRANGE_DEAL_SEG]: DEAL_CELL,
       [TOOLBAR_SEG]: { template: TOOLBAR.template },
       [COMMANDS_SEG]: { template: COMMANDS2.template },
       [AUTOCOMPACT_SEG]: {
@@ -83692,7 +83736,8 @@ function synthesizeEditChrome(config) {
     { kind: "segment", name: EDIT_DONE_SEG },
     { kind: "segment", name: EDIT_CANCEL_SEG },
     { kind: "segment", name: ARRANGE_BACK_SEG },
-    { kind: "segment", name: HISTORY_SEG }
+    { kind: "segment", name: HISTORY_SEG },
+    { kind: "segment", name: ARRANGE_DEAL_SEG }
   ];
   const presets = { ...config.presets };
   for (const name of presetNames(config.presets)) {
@@ -83959,6 +84004,37 @@ var settingsWrites = required(
     return { value: writes2 };
   }
 );
+var settingNames = {
+  type: "array",
+  items: { type: "string", minLength: 1 },
+  minItems: 1,
+  uniqueItems: true
+};
+var dealScope = required(
+  {
+    type: "object",
+    minProperties: 1,
+    additionalProperties: false,
+    properties: { globals: settingNames, placements: settingNames }
+  },
+  (raw) => {
+    if (!isPlainObject(raw) || Object.keys(raw).length === 0)
+      return { error: "deal needs globals or placements" };
+    const scope = {};
+    for (const [key, names] of Object.entries(raw)) {
+      if (key !== "globals" && key !== "placements")
+        return { error: `unknown deal scope "${key}"` };
+      if (!Array.isArray(names) || !names.length || !names.every(
+        (n) => typeof n === "string" && n.length > 0
+      ) || new Set(names).size !== names.length)
+        return {
+          error: `deal.${key} needs a nonempty list of distinct setting names`
+        };
+      scope[key] = names;
+    }
+    return { value: scope };
+  }
+);
 var composition = required(
   { type: "array", minItems: 2, items: { type: "string", minLength: 1 } },
   (v) => Array.isArray(v) && v.length >= 2 && v.every((item2) => typeof item2 === "string" && item2 !== "") ? { value: [v[0], ...v.slice(1)] } : {
@@ -84151,6 +84227,7 @@ var presetVerbs = {
   )
 };
 var registry = {
+  deal: sole(arm2("deal", { deal: dealScope }, (p2) => p2)),
   settings: sole(arm2("settings", { settings: settingsWrites }, (p2) => p2)),
   set: writes("set"),
   persist: writes("persist"),
@@ -92287,7 +92364,8 @@ function compileActions(parse3, actions, stateKeyToVar, perConfigDomains, settin
   const out = /* @__PURE__ */ new Map();
   const entries2 = Object.entries(actions);
   for (const [name, action2] of [
-    ...entries2.filter(([, a]) => !("do" in a)),
+    ...entries2.filter(([, a]) => !("do" in a) && !("deal" in a)),
+    ...entries2.filter(([, a]) => "deal" in a),
     ...entries2.filter(([, a]) => "do" in a)
   ]) {
     const compiled2 = compileAction(
@@ -92312,6 +92390,7 @@ function compileActions(parse3, actions, stateKeyToVar, perConfigDomains, settin
   return out;
 }
 var VERB_NEEDS = {
+  deal: [],
   settings: [],
   back: [],
   copy: [],
@@ -92341,6 +92420,16 @@ var VERB_NEEDS = {
   undo: []
 };
 function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, settings, compiled2) {
+  if ("deal" in action2)
+    return {
+      kind: "deal",
+      name,
+      declaration: dealDeclaration(action2.deal),
+      controls: (action2.deal.globals ?? []).map((key) => {
+        const control2 = compiled2.get(controlApply(key));
+        return control2?.kind === "set-option" || control2?.kind === "set-cycle" ? control2 : void 0;
+      })
+    };
   if ("settings" in action2)
     return { kind: "settings", writes: action2.settings };
   if ("set" in action2) {
@@ -92638,19 +92727,32 @@ function boundWrite(binding, ...[verb, session, role, ...payload]) {
 function realizeEffects(c, display, boundValue, binding, sessionId2) {
   const { store } = binding;
   switch (c.kind) {
+    case "deal": {
+      const frame2 = c.controls.flatMap((control2) => {
+        if (!control2) return ["", "[]"];
+        const members = "options" in control2 ? control2.options : control2.members;
+        return [
+          ruledName(binding, control2),
+          spellUnavailable(unavailableMembers(control2, members, store))
+        ];
+      });
+      return {
+        active: false,
+        effects: [
+          {
+            verb: VERB_RING_STATE,
+            args: [sessionId2, c.name, DEAL_STEP, c.declaration, ...frame2]
+          }
+        ]
+      };
+    }
     case "settings":
       return {
         active: false,
         effects: [
           {
             verb: VERB_SET_STATE,
-            args: [
-              sessionId2,
-              ...c.writes.flatMap(({ key, value }) => [
-                SETTINGS_WRITE_PREFIX + key,
-                value
-              ])
-            ]
+            args: [sessionId2, ...settingWritePairs(c.writes)]
           }
         ]
       };
@@ -102248,9 +102350,14 @@ var EditDraft = class {
       files,
       journal,
       navigation: this.navigation,
-      commit: () => {
+      commit: (guarded) => {
         const before = new Map(this.writes);
         const clicked = journal.commit().get(this.session) ?? /* @__PURE__ */ new Map();
+        for (const [key, value] of guarded ?? []) {
+          if (this.writes.has(key)) continue;
+          this.original.set(key, value);
+          this.writes.set(key, value);
+        }
         const stateMoved = !sameEntries(before, this.writes);
         if (sameEntries(working, this.files))
           return { moved: stateMoved, clicked };
@@ -102471,8 +102578,8 @@ function stateKeyShown(config, sessionPick, key, readGlobal = sessionSettingValu
   if (setting !== void 0) {
     return readGlobal(config, sessionPick, setting);
   }
-  const placement = settingTable(config).placements.find((p2) => p2.key === key);
-  if (placement !== void 0) {
+  const placement = settingTable(config).rows.get(key);
+  if (placement && "setting" in placement) {
     return settingSpelling(placementFold(placement, sessionPick(key)).value);
   }
   for (const [, decl] of stateVarDecls(config)) {
@@ -103251,6 +103358,59 @@ function spliceOp(text7, path37, op, suffix, rendered) {
   }
 }
 
+// src/renderer/deal-settings.ts
+init_globals();
+function settingSeed(received, key) {
+  let seed = Math.round(received * 1e3);
+  for (const char of key)
+    seed = Math.imul(seed ^ char.codePointAt(0), 16777619);
+  return seed >>> 0;
+}
+function dealSettings(config, scope, pick2, received, frame2) {
+  const table = settingTable(config);
+  const visible = visibleSettings(config, pick2);
+  const domains = configOptionDomains(config);
+  const propose = (row, ruled = "", unavailable2 = "[]") => {
+    const members = controlOptions(row.domain, domains);
+    if (!members?.length)
+      throw new BadVerbArgs(`deal: ${row.name} has no option list`);
+    const blocked = parseUnavailable(unavailable2, members);
+    if (!blocked.ok)
+      throw new BadVerbArgs(`deal: ${row.name}: ${blocked.problem}`);
+    const options = blocked.members.length ? members.filter((m) => !blocked.members.includes(m)) : members;
+    if (!options.length)
+      throw new BadVerbArgs(`deal: no available options for ${row.name}`);
+    const index = options.indexOf(visible.get(row.key) ?? ruled);
+    const seed = settingSeed(received, row.key);
+    return {
+      key: row.key,
+      value: options[index < 0 ? seed % options.length : randomOther(seed, options.length, index)]
+    };
+  };
+  const globals = scope.globals ?? [];
+  if (frame2.length !== globals.length * 2)
+    throw new BadVerbArgs(
+      "deal: each global needs its rule seed and unavailable members"
+    );
+  const writes2 = globals.map((key, index) => {
+    const row = Object.hasOwn(table.globals, key) ? table.rows.get(key) : void 0;
+    if (!row) throw new BadVerbArgs(`deal: unknown global setting "${key}"`);
+    return propose(row, frame2[2 * index], frame2[2 * index + 1]);
+  });
+  const active2 = table.placements.filter(
+    (row) => row.preset === visible.get("preset")
+  );
+  for (const name of scope.placements ?? []) {
+    const matching = active2.filter((row) => row.setting === name);
+    if (!matching.length)
+      throw new BadVerbArgs(
+        `deal: no placement declares "${name}" in the active preset`
+      );
+    for (const row of matching) writes2.push(propose(row));
+  }
+  return writes2;
+}
+
 // src/renderer/verbs/index.ts
 function ask(ctx, act) {
   ctx.acts.ask(ctx.effects, act);
@@ -103756,6 +103916,25 @@ function landRing(verb, ctx, name, twin, [stepRaw, ruled, unavailableRaw, ...tur
 }
 function ringStatePairs(args, ctx) {
   const [name = "", ...rest3] = args;
+  if (rest3[0] === DEAL_STEP) {
+    const config = sessionConfig(ctx);
+    const action2 = config.actions[name];
+    if (!action2 || !("deal" in action2) || rest3[1] !== dealDeclaration(action2.deal))
+      throw new BadVerbArgs(
+        `deal: "${name}" no longer declares the drawn scope`
+      );
+    if (ctx.received === void 0)
+      throw new BadVerbArgs("deal needs the host's click receipt time");
+    if (action2.deal.placements) ctx.guardSetting("preset");
+    const writes2 = dealSettings(
+      config,
+      action2.deal,
+      (key) => ctx.sessionState.get(ctx.session, key),
+      ctx.received,
+      rest3.slice(2)
+    );
+    return settingWritePairs(writes2);
+  }
   const { ring, next: next3, turn } = landRing(
     "ring-state",
     ctx,
@@ -104197,6 +104376,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received) {
   const journal = edit?.journal ?? ctx.history.begin(files);
   const aside = heldAside();
   const writes2 = edit !== void 0 ? journal.sessionState : routedWrites(journal.sessionState, () => null, aside);
+  const guarded = /* @__PURE__ */ new Map();
   const requested = {};
   const failures = [];
   const sessionState = closingView(
@@ -104216,6 +104396,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received) {
       sessionState,
       journal,
       readConfigFile: (edit?.files ?? files).read,
+      guardSetting: (key) => guarded.set(key, ctx.edits.committed.get(sid, key)),
       finishEdit: (finish) => {
         if (edit === void 0) return;
         requested.finish = finish;
@@ -104284,12 +104465,14 @@ function journaled(verb, sid, context, ctx, effects, handler, received) {
     return;
   }
   const committed = saved ?? (edit === void 0 ? journal : null);
-  if (committed !== null && ctx.settingsTransactions !== false) {
-    const picks = [...committed.writes(sid)].flatMap(([key, after]) => {
-      if (!isSettingKey(key)) return [];
-      const before2 = ctx.edits.committed.get(sid, key);
-      return [{ key, before: before2, after }];
-    });
+  if (ctx.settingsTransactions !== false) {
+    const picks = [...committed?.writes(sid) ?? []].flatMap(
+      ([key, after]) => {
+        if (!isSettingKey(key)) return [];
+        const before2 = ctx.edits.committed.get(sid, key);
+        return [{ key, before: before2, after }];
+      }
+    );
     if (origin !== null && picks.some((p2) => isPlacementDraftKey(p2.key))) {
       const touched = new Set(picks.map((p2) => p2.key));
       const guards = /* @__PURE__ */ new Set();
@@ -104306,6 +104489,9 @@ function journaled(verb, sid, context, ctx, effects, handler, received) {
         picks.push({ key, before: held2, after: held2 });
       }
     }
+    const written2 = new Set(picks.map((p2) => p2.key));
+    for (const [key, before2] of guarded)
+      if (!written2.has(key)) picks.push({ key, before: before2, after: before2 });
     ctx.configWrites.sessionPicks(picks);
   }
   const pick2 = (key) => ctx.edits.view.get(sid, key);
@@ -104344,7 +104530,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received) {
         saved.commit();
         end();
       } else {
-        const { moved: moved2, clicked } = edit.commit();
+        const { moved: moved2, clicked } = edit.commit(guarded);
         const mode = clicked.get(EDIT_MODE_KEY);
         if (mode !== void 0 && mode !== EDIT_MODE_ARRANGE) {
           edit.leave(clicked);
