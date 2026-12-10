@@ -1,3 +1,9 @@
+## [1.277.0](https://github.com/promptctl/cc-candybar/compare/v1.276.0...v1.277.0) (2026-12-10)
+
+### Features
+
+* animate settings transactions on the session clock ([#1086](https://github.com/promptctl/cc-candybar/issues/1086)) ([8112e22](https://github.com/promptctl/cc-candybar/commit/8112e223fa6b427705b7a6fec04706abd6010259))
+
 ## [1.276.0](https://github.com/promptctl/cc-candybar/compare/v1.275.0...v1.276.0) (2026-12-10)
 
 ### Features
