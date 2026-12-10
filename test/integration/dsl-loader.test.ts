@@ -516,6 +516,11 @@ describe("loadDslConfig — variable source kinds", () => {
     );
   });
 
+  // An input's path points into the payload, an open document: the hook
+  // carries fields this build does not enumerate (CheckedHookData's index
+  // signature), and plugin sources add roots, so no closed domain exists to
+  // refuse a path against — the same reason an env variable's `name` is a
+  // free string. A path nothing writes reads the declared default.
   test("input: any path string loads — the payload is the reader's business", () => {
     const cfg = parseAndValidate(
       FILE,

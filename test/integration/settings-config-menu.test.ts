@@ -395,6 +395,16 @@ describe("the save action", () => {
       ),
     ).toThrow(/action must declare exactly one of:/);
   });
+
+  test("persistWhen alone beside a set arm is an unknown key", () => {
+    expect(() =>
+      parseAndValidate(
+        "<test>",
+        withActions(`{ s: { set: 'theme', to: 'x', persistWhen: 'p' } }`),
+        ALLOWED,
+      ),
+    ).toThrow(/Unknown key "persistWhen" on a set action/);
+  });
 });
 
 // ─── 2–5. The menu, from a two-segment root ──────────────────────────────────
