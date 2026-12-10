@@ -52883,7 +52883,7 @@ function resolveWeak(seq2, sos) {
 }
 function bracketPairs(seq2, codePoints) {
   const open2 = [];
-  const pairs2 = [];
+  const pairs3 = [];
   for (let at = 0; at < seq2.length; at += 1) {
     if (seq2[at] !== "ON")
       continue;
@@ -52901,12 +52901,12 @@ function bracketPairs(seq2, codePoints) {
     for (let entry = open2.length - 1; entry >= 0; entry -= 1) {
       if (open2[entry].closing !== canonical2)
         continue;
-      pairs2.push([open2[entry].at, at]);
+      pairs3.push([open2[entry].at, at]);
       open2.length = entry;
       break;
     }
   }
-  return pairs2.sort(([a], [b]) => a - b);
+  return pairs3.sort(([a], [b]) => a - b);
 }
 function resolveBrackets(seq2, originals, codePoints, embedding, sos) {
   const strongOf = (type3) => type3 === "L" ? "L" : type3 === "R" || type3 === "EN" || type3 === "AN" ? "R" : void 0;
@@ -56267,12 +56267,12 @@ function measured2(looked, frame2, depth, terminal, key) {
   let all2;
   let shown;
   const words3 = looked.flatMap(({ segment, look }) => look !== void 0 && inked(segment.text) && !look.seam ? [look.pair] : []);
-  const pairs2 = [...new Map(words3.map((pair) => [`${pair.fg.hex}/${pair.bg.hex}/${pair.terminal.fg}/${pair.terminal.bg}/${pair.reverse}`, pair])).values()];
-  const own2 = (slot) => pairs2.flatMap((pair) => pair.terminal[slot] ? [] : [pair[slot].hex]);
+  const pairs3 = [...new Map(words3.map((pair) => [`${pair.fg.hex}/${pair.bg.hex}/${pair.terminal.fg}/${pair.terminal.bg}/${pair.reverse}`, pair])).values()];
+  const own2 = (slot) => pairs3.flatMap((pair) => pair.terminal[slot] ? [] : [pair[slot].hex]);
   return {
     all: () => all2 ??= listed().map(({ cell: cell3 }) => cell3),
     cells: () => shown ??= listed().flatMap(({ cell: cell3, shows: shows2 }) => shows2 ? [cell3] : []),
-    pairs: pairs2,
+    pairs: pairs3,
     colors: /* @__PURE__ */ new Set([...own2("fg"), ...own2("bg")]),
     fills: new Set(own2("bg")),
     depth,
@@ -56687,23 +56687,23 @@ function floorOf(pair, depth) {
   return Math.min(contrastRatio(pair.fg, pair.bg), LEGIBLE) - (depth === ColorDepth.TRUECOLOR ? ROUNDING : 0);
 }
 var SIDES = ["fg", "bg"];
-function shares({ pairs: pairs2, depth, terminal }, colors, touch) {
+function shares({ pairs: pairs3, depth, terminal }, colors, touch) {
   const own2 = (pair, side) => pair.terminal[side] ? void 0 : pair[side].hex;
-  const rgba = new Map(pairs2.flatMap((pair) => SIDES.flatMap((side) => {
+  const rgba = new Map(pairs3.flatMap((pair) => SIDES.flatMap((side) => {
     const hex3 = own2(pair, side);
     return hex3 === void 0 ? [] : [[hex3, pair[side]]];
   })));
   const settled = new Map([...colors].filter((hex3) => !rgba.has(hex3)).map((hex3) => [hex3, 1]));
   const lightness2 = (hex3) => Oklch.fromRgba(rgba.get(hex3)).l;
   for (const hex3 of [...colors].filter((hex4) => rgba.has(hex4)).sort((a, b) => lightness2(b) - lightness2(a))) {
-    const facing = pairs2.flatMap((pair) => {
+    const facing2 = pairs3.flatMap((pair) => {
       const mine = SIDES.find((side) => own2(pair, side) === hex3);
       if (mine === void 0)
         return [];
       const partner = own2(pair, mine === "fg" ? "bg" : "fg");
       return [[pair, mine, partner === void 0 ? 0 : settled.get(partner) ?? 0]];
     });
-    const holds3 = (share) => facing.every(([pair, mine, theirs]) => {
+    const holds3 = (share) => facing2.every(([pair, mine, theirs]) => {
       const floor3 = floorOf(pair, depth);
       const at = (side, w) => drawnColor(touch, pair[side], w, side === mine ? share : theirs);
       return STRENGTHS.every((w) => {
@@ -56730,8 +56730,8 @@ function onColors(loop, colors) {
   };
   return staticWhereUnchanged(SIDES, litIn, atShares(loop, settle3));
 }
-function drawnKey({ depth, pairs: pairs2 }) {
-  return [depth, ...pairs2.map(pairKey)].join(" ");
+function drawnKey({ depth, pairs: pairs3 }) {
+  return [depth, ...pairs3.map(pairKey)].join(" ");
 }
 function pairKey(pair) {
   return pairKeys.get(pair, ({ fg, bg, terminal, reverse: reverse3 }) => `${fg.hex}/${bg.hex}/${terminal.fg}/${terminal.bg}/${reverse3}`);
@@ -57353,9 +57353,9 @@ var stop = (color) => Math.log((relativeLuminance(color) + 0.05) / 0.05);
 var UNBOUNDED = { lo: -Infinity, hi: Infinity };
 var STILL2 = { lo: Infinity, hi: -Infinity };
 var ROUNDING_GAP = Math.log(1.031);
-function turnedBounds(pairs2, depth, turnedAs) {
+function turnedBounds(pairs3, depth, turnedAs) {
   const bounds2 = /* @__PURE__ */ new Map();
-  for (const pair of pairs2.filter((pair2) => floorOf(pair2, depth) > 1)) {
+  for (const pair of pairs3.filter((pair2) => floorOf(pair2, depth) > 1)) {
     const spare = Math.log(contrastRatio(pair.fg, pair.bg)) - Math.log(floorOf(pair, depth));
     const share = spare / SIDES.filter((side) => turnedAs(pair, side) !== void 0).length;
     for (const side of SIDES) {
@@ -57391,10 +57391,10 @@ var MEASURE = 1e-9;
 function reachOf(depth, terminal) {
   return depth === ColorDepth.TRUECOLOR ? [0, Math.log(21)] : extent(measuredIndexed(depth, terminal).map((candidate) => candidate.stop));
 }
-function groundBounds(pairs2, depth, terminal) {
+function groundBounds(pairs3, depth, terminal) {
   const [bottom, top] = reachOf(depth, terminal);
   const bounds2 = /* @__PURE__ */ new Map();
-  for (const pair of pairs2) {
+  for (const pair of pairs3) {
     const [gap, rests] = [Math.log(floorOf(pair, depth)), stop(pair.bg)];
     const { lo, hi } = bounds2.get(pair.bg.hex) ?? UNBOUNDED;
     bounds2.set(pair.bg.hex, stop(pair.fg) >= rests ? { lo, hi: Math.min(hi, Math.max(rests, top - gap)) } : { lo: Math.max(lo, Math.min(rests, bottom + gap)), hi });
@@ -58451,6 +58451,22 @@ var sameBandRegion = sameBy({
   band: sameDisclosure,
   address: sameAddress
 });
+var worn = (decor, wear) => ({
+  variation: wear.variation ?? decor.variation,
+  shade: wear.shade ?? decor.shade
+});
+function wornRegion(region, wear) {
+  if (!wear.variation && !wear.shade) return region;
+  switch (region.kind) {
+    case "bar":
+      return { ...region, decor: worn(region.decor, wear) };
+    case "band":
+      return {
+        ...region,
+        band: { ...region.band, decor: worn(region.band.decor, wear) }
+      };
+  }
+}
 var barRoot = (decor) => ({
   kind: "bar",
   decor,
@@ -58631,6 +58647,7 @@ var EFFECT_SLOT_DOMAIN = {
 var ENDCAPS_SHAPES = Object.freeze(
   Object.keys(SEPARATOR_STYLES2)
 );
+var PLACEMENT_ENDCAPS = [FOLLOW_BAR, ...ENDCAPS_SHAPES];
 var COLOR_COMPATIBILITIES = [
   "truecolor",
   "256",
@@ -58743,7 +58760,21 @@ var IMPLIED_MEMBER_DOMAINS = {
 };
 var THEME_SETTING = "theme";
 var EFFECT_SETTING = "effect";
-var IMPLIED_SETTINGS = [THEME_SETTING, EFFECT_SETTING];
+var VARIATION_SETTING = "variation";
+var SHADE_SETTING = "shade";
+var IMPLIED_SETTINGS = [
+  THEME_SETTING,
+  EFFECT_SETTING,
+  VARIATION_SETTING,
+  SHADE_SETTING,
+  "leftEndcap",
+  "rightEndcap"
+];
+var PLACEMENT_VARIATIONS = [
+  FOLLOW_BAR,
+  ...VARIATION_NAMES
+];
+var PLACEMENT_SHADES = [FOLLOW_BAR, ...SHADE_NAMES];
 function settingBeneath(node, name, decl) {
   return node.settings?.[name] ?? decl.default;
 }
@@ -58760,6 +58791,26 @@ function settingsOf(seg2) {
     [EFFECT_SETTING]: {
       label: EFFECT_SETTING,
       domain: "effects",
+      default: FOLLOW_BAR
+    },
+    [VARIATION_SETTING]: {
+      label: VARIATION_SETTING,
+      domain: PLACEMENT_VARIATIONS,
+      default: FOLLOW_BAR
+    },
+    [SHADE_SETTING]: {
+      label: SHADE_SETTING,
+      domain: PLACEMENT_SHADES,
+      default: FOLLOW_BAR
+    },
+    leftEndcap: {
+      label: "left endcap",
+      domain: PLACEMENT_ENDCAPS,
+      default: FOLLOW_BAR
+    },
+    rightEndcap: {
+      label: "right endcap",
+      domain: PLACEMENT_ENDCAPS,
       default: FOLLOW_BAR
     }
   };
@@ -67414,8 +67465,8 @@ function saidCopy(text7) {
 }
 var said = (words3, quoted2 = "") => ({ words: words3, quoted: quoted2 });
 var SAYS = {
-  [VERB_SET_STATE]: ([, ...pairs2]) => pairs2.flatMap(
-    (key, i) => i % 2 === 0 ? [said(sayWrite(key, pairs2[i + 1]))] : []
+  [VERB_SET_STATE]: ([, ...pairs3]) => pairs3.flatMap(
+    (key, i) => i % 2 === 0 ? [said(sayWrite(key, pairs3[i + 1]))] : []
   ),
   [VERB_TOGGLE_MEMBER]: ([, key, member]) => [
     said(`toggle ${member} on ${key}`)
@@ -72981,45 +73032,122 @@ function plainWith(separator) {
 function pickJoiner(endcaps, separator) {
   return endcaps === "plain" && separator !== void 0 ? plainWith(separator) : SEPARATOR_STYLES2[endcaps];
 }
-var geometryMemo = /* @__PURE__ */ new Map();
-function stripGeometry(options) {
-  const key = JSON.stringify([options.endcaps, options.separator ?? null]);
-  const known = geometryMemo.get(key);
-  if (known !== void 0) return known;
-  const joiner = pickJoiner(options.endcaps, options.separator);
+var facing = { seam: [{ cap: "tail" }, { cap: "lead" }] };
+var pairs = /* @__PURE__ */ new WeakMap();
+function facingEnds(a, b) {
+  if (a === b) return a;
+  let ends = pairs.get(a);
+  if (!ends) pairs.set(a, ends = /* @__PURE__ */ new WeakMap());
+  let mixed = ends.get(b);
+  if (!mixed) {
+    mixed = new CellSeparator(
+      { glyph: facing, ascii: facing },
+      {
+        glyph: { tail: a.caps.glyph.tail, lead: b.caps.glyph.lead },
+        ascii: { tail: a.caps.ascii.tail, lead: b.caps.ascii.lead }
+      }
+    );
+    ends.set(b, mixed);
+  }
+  return mixed;
+}
+function shapeOf(end, options) {
+  return pickJoiner(
+    end === FOLLOW_BAR ? options.endcaps : end,
+    options.separator
+  );
+}
+function rowJoiner(items2, options) {
+  const bar = pickJoiner(options.endcaps, options.separator);
+  if (items2.every(
+    ({ placement: p2 }) => p2.leftEndcap === FOLLOW_BAR && p2.rightEndcap === FOLLOW_BAR
+  ))
+    return bar;
+  return {
+    join(left, right, ctx) {
+      const a = shapeOf(
+        items2[ctx.index - 1]?.placement.rightEndcap ?? FOLLOW_BAR,
+        options
+      );
+      const b = shapeOf(
+        items2[ctx.index]?.placement.leftEndcap ?? FOLLOW_BAR,
+        options
+      );
+      return (left === null ? b : right === null ? a : facingEnds(a, b)).join(
+        left,
+        right,
+        ctx
+      );
+    }
+  };
+}
+var geometryMemo = /* @__PURE__ */ new WeakMap();
+function geometryOf(joiner) {
+  const known = geometryMemo.get(joiner);
+  if (known) return known;
   const cell3 = (bgcolor) => new RichText("x", {
     end: "",
     overflow: "ignore",
     style: new Style({ bgcolor })
   });
-  const width = (cells) => {
-    const { lines: lines2 } = draw2(new Strip(cells, joiner), { colorSystem: null });
+  const l = cell3("#101010"), r = cell3("#202020");
+  const width = (left, right) => {
+    const { lines: lines2 } = draw2(joiner.join(left, right, { index: 1 }), {
+      colorSystem: null
+    });
     return new RichText(plainOf(lines2.flat())).cellLength;
   };
-  const one = width([cell3("#101010")]);
   const geometry = {
-    chrome: one - 1,
-    seam: width([cell3("#101010"), cell3("#202020")]) - one - 1
+    lead: width(null, r),
+    tail: width(l, null),
+    seam: width(l, r)
   };
-  geometryMemo.set(key, geometry);
+  geometryMemo.set(joiner, geometry);
   return geometry;
 }
 function stripChromeCols(options) {
-  return stripGeometry(options).chrome;
+  const { lead, tail } = geometryOf(shapeOf(FOLLOW_BAR, options));
+  return lead + tail;
 }
 function stripSeamCols(options) {
-  return stripGeometry(options).seam;
+  return geometryOf(shapeOf(FOLLOW_BAR, options)).seam;
+}
+function capBudget(ends, options) {
+  return geometryOf(shapeOf(ends.leftEndcap, options)).lead + geometryOf(shapeOf(ends.rightEndcap, options)).tail;
+}
+function joinAdjustment(left, right, options) {
+  const a = shapeOf(left, options), b = shapeOf(right, options);
+  return geometryOf(facingEnds(a, b)).seam - geometryOf(a).tail - geometryOf(b).lead;
 }
 var WIDEST_GLYPH_COLS = 2;
 function lineWidth(options) {
   return options.wrap ? options.width : Infinity;
 }
 function drawStripCells(cells, options, motion = STILL3) {
-  return drawPreparedStrip(prepareStrip(cells, options), options, motion);
+  return drawCells(
+    cells,
+    options,
+    motion,
+    pickJoiner(options.endcaps, options.separator)
+  );
 }
-function prepareStrip(cells, options) {
+function drawPlacedCells(items2, options, motion = STILL3) {
+  return drawCells(
+    items2.map((item2) => item2.owner),
+    options,
+    motion,
+    rowJoiner(items2, options)
+  );
+}
+function preparePlacedStrip(items2, options) {
+  return makeStrip(
+    items2.map((item2) => item2.owner),
+    options,
+    rowJoiner(items2, options)
+  );
+}
+function makeStrip(cells, options, joiner) {
   if (cells.length === 0) return null;
-  const joiner = pickJoiner(options.endcaps, options.separator);
   const strip2 = Number.isFinite(lineWidth(options)) ? new FlexStrip([...cells], { separator: joiner }) : new Strip([...cells], joiner);
   return SpinnerStrip.place(strip2, cells);
 }
@@ -73044,6 +73172,9 @@ function fitSpinner(strip2, options) {
     }
   });
   return { spinner, layout };
+}
+function drawCells(cells, options, motion, joiner) {
+  return drawPreparedStrip(makeStrip(cells, options, joiner), options, motion);
 }
 function drawPreparedStrip(strip2, options, motion, retain = false, at) {
   if (!strip2) return { lines: [[]], nextChange: Infinity };
@@ -73468,6 +73599,12 @@ function paletteForThemeName(name) {
 }
 function placementPalette(theme24, bar) {
   return theme24 === FOLLOW_BAR ? bar : paletteForThemeName(theme24);
+}
+function placementWear(variation, shade) {
+  return {
+    ...variation !== FOLLOW_BAR && { variation: VARIATIONS[variation] },
+    ...shade !== FOLLOW_BAR && { shade: SHADES[shade] }
+  };
 }
 function transposedPalette(base, key) {
   return TRANSPOSED(
@@ -74750,7 +74887,11 @@ function isSettingValue(v) {
 }
 var IMPLIED_HINTS = {
   theme: `its default for this segment is segments.<name>.palette, and a placement sets its own with settings: { ${THEME_SETTING}: "<theme>" }`,
-  effect: `set it on the placement with settings: { ${EFFECT_SETTING}: "wheel+shimmer" }. It accepts ${EFFECT_DOMAIN.placement.description}`
+  effect: `set it on the placement with settings: { ${EFFECT_SETTING}: "wheel+shimmer" }. It accepts ${EFFECT_DOMAIN.placement.description}`,
+  leftEndcap: "set settings.leftEndcap on the placement",
+  rightEndcap: "set settings.rightEndcap on the placement",
+  variation: `set it on the placement with settings: { ${VARIATION_SETTING}: "duo" }, or "${FOLLOW_BAR}" to follow the bar's`,
+  shade: `set it on the placement with settings: { ${SHADE_SETTING}: "light" }, or "${FOLLOW_BAR}" to follow the bar's`
 };
 function isImplied(name) {
   return IMPLIED_SETTINGS.includes(name);
@@ -84407,7 +84548,7 @@ var ValidityMark = class {
   }
 };
 var HOST_CLOCK = Timeline.play(0);
-function pairs(what, tail, value) {
+function pairs2(what, tail, value) {
   if (tail.length % 2 !== 0) {
     throw new RangeError(`last step (${String(tail[tail.length - 1])} s) has no ${what} \u2014 the arguments are <seconds> <${what}> pairs`);
   }
@@ -84444,7 +84585,7 @@ function withAnimation(config, frame2, options = {}) {
   const startedAt = (start, animation2) => Timeline.run(Timeline.play(start), animation2);
   const framesFunc = {
     fn: ((...tail) => {
-      const frames = pairs("frame", tail, asFragment).map(({ seconds, value }) => ({ seconds, text: value }));
+      const frames = pairs2("frame", tail, asFragment).map(({ seconds, value }) => ({ seconds, text: value }));
       return drawn("frames", new FrameSequence(frames), frame2());
     }),
     argTypes: ["float", "liftable"],
@@ -84453,7 +84594,7 @@ function withAnimation(config, frame2, options = {}) {
   };
   const steppedFunc = {
     fn: ((...tail) => {
-      const steps2 = pairs("color", tail, (v) => asColor(v, "stepped"));
+      const steps2 = pairs2("color", tail, (v) => asColor(v, "stepped"));
       return drawn("stepped", Animation.map(stepSequence(steps2.map((s) => s.seconds)), (step4) => steps2[step4].value.hex), frame2());
     }),
     argTypes: ["float", "string"],
@@ -91641,27 +91782,35 @@ var SourceRegistry = class _SourceRegistry {
 
 // src/render/fill.ts
 init_globals();
-function takenOnLine(before, options) {
-  if (before.length === 0) return 0;
-  const { lines: lines2 } = drawStripCells(
-    before.map(({ owner: owner2 }) => owner2),
-    options
-  );
+function takenOnLine(before, item2, options) {
+  const left = before.at(-1);
+  if (left === void 0) return 0;
+  const { lines: lines2 } = drawPlacedCells(before, options);
   const last2 = cellLen(plainOf(lines2[lines2.length - 1]));
-  return Math.max(0, last2 - stripChromeCols(options) + stripSeamCols(options));
+  return Math.max(
+    0,
+    last2 + joinAdjustment(
+      left.placement.rightEndcap,
+      item2.placement.leftEndcap,
+      options
+    )
+  );
 }
-function fits(cell3, line, options) {
+function fits(item2, line, options) {
+  const cell3 = item2.owner;
   if (cell3.cellLength <= line) return true;
-  const { lines: lines2 } = drawStripCells([cell3], { ...options, width: Infinity });
+  const { lines: lines2 } = drawPlacedCells([item2], {
+    ...options,
+    width: Infinity
+  });
   return cellLen(plainOf(lines2.flat())) <= options.width;
 }
 function dividedToLine(item2, line, before, options) {
-  if (fits(item2.owner, line, options)) return [item2];
-  let text7 = item2.owner.expandTabs();
-  const indent2 = text7.plain.trim() === "" ? 0 : Math.min(takenOnLine(before, options), line);
-  if (indent2 > 0) text7 = text7.padLeft(1).padLeft(indent2 - 1, "x");
-  text7 = text7.withFormat({ noWrap: false, overflow: "fold" });
-  const pieces = text7.wrap({ maxWidth: line });
+  if (fits(item2, line, options)) return [item2];
+  const text7 = item2.owner.expandTabs();
+  const indent2 = text7.plain.trim() === "" ? 0 : Math.min(takenOnLine(before, item2, options), line);
+  const divided2 = (indent2 > 0 ? text7.padLeft(1).padLeft(indent2 - 1, "x") : text7).withFormat({ noWrap: false, overflow: "fold" });
+  const pieces = divided2.wrap({ maxWidth: line });
   return pieces.flatMap((wrapped2, i) => {
     const piece = i === 0 && indent2 > 0 ? wrapped2.slice(indent2) : wrapped2;
     if (pieces.length > 1 && piece.plain.trim() === "") return [];
@@ -91691,12 +91840,13 @@ function placeholderPieces(cell3, widths) {
   return !trail?.plain && at === head2.plain.length ? pieces : void 0;
 }
 function fitRow(row, options, wrapped2, sizes, origins) {
-  const line = Math.max(
-    WIDEST_GLYPH_COLS,
-    lineWidth(options) - stripChromeCols(options) - options.padding
-  );
   const fitted2 = [];
   filled2(row, options, sizes).forEach((item2, i) => {
+    const { placement } = item2;
+    const line = Math.max(
+      WIDEST_GLYPH_COLS,
+      lineWidth(options) - capBudget(placement, options) - options.padding
+    );
     const cell3 = row[i];
     const held = cell3.pendingWidths && placeholderPieces(cell3, cell3.pendingWidths);
     const pieces = held ?? dividedToLine(item2, line, fitted2, options);
@@ -91719,7 +91869,7 @@ function filled2(row, options, sizes) {
   });
   if (demands.length === 0) return items2();
   if (!Number.isFinite(options.width)) return items2();
-  const natural = drawStripCells(row.map(stripItem), options).lines;
+  const natural = drawPlacedCells(items2(), options).lines;
   if (natural.length > 1) return items2();
   const deficit = Math.max(0, options.width - cellLen(plainOf(natural.flat())));
   const share = Math.floor(deficit / demands.length);
@@ -91738,6 +91888,12 @@ function filled2(row, options, sizes) {
     placement: cell3.placement
   }));
 }
+function sameLayoutOptions(a, b) {
+  return a.width === b.width && a.wrap === b.wrap && a.padding === b.padding && a.endcaps === b.endcaps && a.separator === b.separator && a.colorCompatibility === b.colorCompatibility;
+}
+function samePlacement(a, b) {
+  return a.id === b.id && a.effect === b.effect && a.ground === b.ground && a.leftEndcap === b.leftEndcap && a.rightEndcap === b.rightEndcap;
+}
 function sameStyle(a, b) {
   if (a === b) return true;
   if (typeof a === "string" || typeof b === "string") return false;
@@ -91753,24 +91909,31 @@ function sameText(a, b) {
   });
 }
 function sameCell(a, b) {
-  return a.fill?.justify === b.fill?.justify && a.fill?.truncate === b.fill?.truncate && (a.pendingWidths === b.pendingWidths || !!a.pendingWidths && !!b.pendingWidths && a.pendingWidths.length === b.pendingWidths.length && a.pendingWidths.every((w, i) => w === b.pendingWidths[i])) && sameText(a.text, b.text) && sameText(a.lead, b.lead) && sameText(a.trail, b.trail);
+  return a.fill?.justify === b.fill?.justify && a.fill?.truncate === b.fill?.truncate && (a.pendingWidths === b.pendingWidths || !!a.pendingWidths && !!b.pendingWidths && a.pendingWidths.length === b.pendingWidths.length && a.pendingWidths.every((w, i) => w === b.pendingWidths[i])) && sameText(a.text, b.text) && sameText(a.lead, b.lead) && sameText(a.trail, b.trail) && samePlacement(a.placement, b.placement);
 }
 function fittedRow(cells, options, previous2) {
-  if (previous2 && previous2.cells.length === cells.length && cells.every((cell3, i) => sameCell(cell3, previous2.cells[i])))
+  if (previous2 && sameLayoutOptions(previous2.layoutOptions, options) && previous2.cells.length === cells.length && cells.every((cell3, i) => sameCell(cell3, previous2.cells[i])))
     return previous2;
   const sized = /* @__PURE__ */ new Map();
   const wrapped2 = /* @__PURE__ */ new Map();
   const origins = [];
-  const owners = fitRow(cells, options, wrapped2, sized, origins).map(
-    (item2) => item2.owner
-  );
+  const items2 = fitRow(cells, options, wrapped2, sized, origins);
+  const owners = items2.map((item2) => item2.owner);
   return {
     cells,
     owners,
     origins,
     sized,
     wrapped: wrapped2,
-    strip: prepareStrip(owners, options)
+    layoutOptions: {
+      width: options.width,
+      wrap: options.wrap,
+      padding: options.padding,
+      endcaps: options.endcaps,
+      separator: options.separator,
+      colorCompatibility: options.colorCompatibility
+    },
+    strip: preparePlacedStrip(items2, options)
   };
 }
 
@@ -93190,11 +93353,11 @@ function pickerFuncs(runtime, activeSegment) {
           "memberChecks"
         );
         const following = domain2.inherit?.value === held;
-        const worn = following ? parent : held;
-        const selection2 = domain2.parseSelection(worn);
+        const worn2 = following ? parent : held;
+        const selection2 = domain2.parseSelection(worn2);
         if (selection2 === null)
           throw new Error(
-            `memberChecks "${name}": invalid selection "${worn}"`
+            `memberChecks "${name}": invalid selection "${worn2}"`
           );
         const members = domain2.membersOf(selection2);
         const label3 = (value, mark3) => `${mark3} ${value}`;
@@ -93620,11 +93783,10 @@ function renderLayoutPreview(rows, decor, drawnAt, available) {
   const lines2 = rows.map((row) => {
     const blocks = [];
     let width = 0;
-    for (const { name, address, palette } of row) {
+    for (const { name, address, palette, wear } of row) {
+      const region = wornRegion({ kind: "bar", decor, address }, wear);
       const block = new RichText(` ${clippedLabel(name, most)} `, {
-        style: decoratedCell(
-          decorationFor(palette, { kind: "bar", decor, address }, drawnAt)
-        )
+        style: decoratedCell(decorationFor(palette, region, drawnAt))
       });
       width += block.cellLength;
       if (width > available) break;
@@ -94078,6 +94240,7 @@ function placeChildren(node, at) {
   }));
 }
 var containerType = {
+  region: (_node, placed3) => placed3,
   compile(node, cctx) {
     const steps2 = placeChildren(node, cctx.at);
     return {
@@ -94113,6 +94276,12 @@ var OPEN_LEAD = {
   })
 };
 var segmentType = {
+  // [LAW:dataflow-not-control-flow] Read per render, as `theme` is: a
+  // configure pick lands on the next frame.
+  region: (node, placed3) => wornRegion(
+    placed3,
+    placementWear(node.settings.variation, node.settings.shade)
+  ),
   compile(node, cctx) {
     return {
       kind: "segment",
@@ -94175,6 +94344,8 @@ function drawSegment(node, ctx) {
     const placement = {
       id: node.placement.id,
       effect: node.settings.effect,
+      leftEndcap: node.settings.leftEndcap,
+      rightEndcap: node.settings.rightEndcap,
       ground: groundOf2(palette)
     };
     const layoutOf = (baseStyle) => ({
@@ -94349,7 +94520,9 @@ function brokenSegment(node, scope, ctx, message) {
           placement: {
             id: node.placement.id,
             effect: FOLLOW_BAR,
-            ground: groundOf2(ctx.palette)
+            ground: groundOf2(ctx.palette),
+            leftEndcap: FOLLOW_BAR,
+            rightEndcap: FOLLOW_BAR
           },
           lead: errorAffix(node.lead, node, scope, ctx),
           trail: errorAffix(node.trail, node, scope, ctx)
@@ -94470,7 +94643,8 @@ var ViewParts = class {
             {
               name,
               address,
-              palette: placementPalette(settings.theme, palette)
+              palette: placementPalette(settings.theme, palette),
+              wear: placementWear(settings.variation, settings.shade)
             }
           ];
         })
@@ -94643,9 +94817,9 @@ var ViewParts = class {
       void 0,
       { deep: false }
     );
-    const worn = (rule) => settledBy.get(rule) ?? unsettled;
+    const worn2 = (rule) => settledBy.get(rule) ?? unsettled;
     const draw3 = (rule) => {
-      const previous2 = untracked(() => worn(rule));
+      const previous2 = untracked(() => worn2(rule));
       const settled = settleRule(
         domain2,
         rule.where,
@@ -94672,7 +94846,7 @@ var ViewParts = class {
       if (held === void 0 || !sameSlot(held, next3)) held = next3;
       return held;
     });
-    return { state, draw: draw3, worn };
+    return { state, draw: draw3, worn: worn2 };
   }
   // The name a slot's `.effective` reads: what it settled on, or what its
   // per-draw rule last settled on.
@@ -94843,7 +95017,7 @@ function partsOf(source2, store) {
 }
 var sameSlot = (a, b) => a.kind === "per-draw" ? b.kind === "per-draw" && a.rule === b.rule : b.kind === a.kind && sameSettled(a.settled, b.settled);
 var sameSettled = (a, b) => a.decided.name === b.decided.name && a.decided.value === b.decided.value && a.warning === b.warning && a.waited?.variable === b.waited?.variable && a.waited?.why === b.waited?.why;
-function settleRule(domain2, where, outcome, worn) {
+function settleRule(domain2, where, outcome, worn2) {
   switch (outcome.kind) {
     case "named":
       return {
@@ -94852,7 +95026,7 @@ function settleRule(domain2, where, outcome, worn) {
       };
     case "pending":
       return {
-        ...worn,
+        ...worn2,
         waited: { variable: outcome.variable, why: outcome.why }
       };
     case "failed":
@@ -95616,7 +95790,8 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
       flash
     );
     const lookupSegment = (name) => config.segments[name];
-    const renderNode = (node, parent, region) => {
+    const renderNode = (node, parent, placed3) => {
+      const region = nodeType(node.kind).region(node, placed3);
       const evaluated2 = parent.kind === "hidden" ? parent : within4(parent, parts.gate(node));
       const gate2 = evaluated2.kind === "failed" ? {
         ...evaluated2,
@@ -95701,7 +95876,7 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
       const row = fittedRow(
         line.cells,
         drawOpts,
-        priorLayout?.strip.colorCompatibility === drawOpts.colorCompatibility ? priorLayout.fitted.get(line.row) : void 0
+        priorLayout?.fitted.get(line.row)
       );
       fitted2.set(line.row, row);
       row.cells.forEach((cell3, i) => {
@@ -95780,7 +95955,7 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
     );
     const frameMotion = Number.isFinite(nextChange) ? "moves" : armed() ? "can-move" : "still";
     const table = settingTable(config);
-    const worn = (name) => {
+    const worn2 = (name) => {
       switch (name) {
         case "theme":
           return theme24.name;
@@ -95797,7 +95972,7 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
     const stale = [
       ...SETTING_NAMES.flatMap((name) => {
         const decided = selection2.decidedBy[name];
-        return decided.kind === "stale" ? [{ row: table.globals[name], raw: decided.raw, wears: worn(name) }] : [];
+        return decided.kind === "stale" ? [{ row: table.globals[name], raw: decided.raw, wears: worn2(name) }] : [];
       }),
       ...drawnSlots.flatMap((row) => {
         const folded2 = placementFold(row, registry2.held(row.key));
@@ -96317,7 +96492,7 @@ function throwAll(thrown2) {
 
 // src/renderer/render-cache.ts
 var ENTRY_BYTES = 1 * 1024 * 1024;
-var COMPILE_BYTES = 12 * 1024 * 1024;
+var COMPILE_BYTES = 22 * 1024 * 1024;
 var VIEW_BYTES = 2.5 * 1024 * 1024;
 var LOAD_BYTES = 3 * 1024 * 1024;
 var RENDER_CACHE_RESERVE_BYTES = 96 * 1024 * 1024;
@@ -100757,10 +100932,10 @@ function recordingView(store, records, onChange) {
     get: (sessionId2, key) => store.get(sessionId2, key),
     revision: (sessionId2) => store.revision(sessionId2),
     set: (sessionId2, key, value) => recorded3(sessionId2, [key], () => store.set(sessionId2, key, value)),
-    setBatch: (sessionId2, pairs2) => recorded3(
+    setBatch: (sessionId2, pairs3) => recorded3(
       sessionId2,
-      pairs2.map((p2) => p2.key),
-      () => store.setBatch(sessionId2, pairs2)
+      pairs3.map((p2) => p2.key),
+      () => store.setBatch(sessionId2, pairs3)
     ),
     clear: (sessionId2, key) => recorded3(sessionId2, [key], () => store.clear(sessionId2, key))
   };
@@ -100860,15 +101035,15 @@ var SessionState = class {
   // changes nothing, and moves no session's place. A setting
   // its layer has no place for throws before anything is written: the click
   // that made it says why, and nothing holds a setting no file does.
-  setBatch(sessionId2, pairs2) {
+  setBatch(sessionId2, pairs3) {
     const session = this.handed(sessionId2);
-    if (!pairs2.some(({ key, value }) => pickOf2(session, key) !== value)) return;
+    if (!pairs3.some(({ key, value }) => pickOf2(session, key) !== value)) return;
     const layer = this.layerWith(
       session,
-      pairs2.filter(({ key }) => isSetting(key))
+      pairs3.filter(({ key }) => isSetting(key))
     );
     runInAction(() => {
-      for (const { key, value } of pairs2)
+      for (const { key, value } of pairs3)
         if (!isSetting(key)) session.values.set(key, value);
       this.layered(sessionId2, session, layer);
       this.changed(sessionId2, session);
@@ -101338,8 +101513,8 @@ function heldWrites(store) {
     revision: (sessionId2) => store.revision(sessionId2),
     writes: (sessionId2) => held.get(sessionId2) ?? /* @__PURE__ */ new Map(),
     set: (sessionId2, key, value) => put(sessionId2, key, value),
-    setBatch: (sessionId2, pairs2) => {
-      for (const { key, value } of pairs2) put(sessionId2, key, value);
+    setBatch: (sessionId2, pairs3) => {
+      for (const { key, value } of pairs3) put(sessionId2, key, value);
     },
     clear: (sessionId2, key) => put(sessionId2, key, null),
     // One transaction, so no observer sees half a click.
@@ -101363,14 +101538,14 @@ function heldWrites(store) {
 
 // src/renderer/edit-transaction.ts
 function routedWrites(store, draftOf, unheld) {
-  const write = (sid, pairs2) => {
+  const write = (sid, pairs3) => {
     const draft = draftOf(sid);
     const stored = [];
     const flush = () => {
       if (stored.length > 0) store.setBatch(sid, stored.splice(0));
     };
     runInAction(() => {
-      for (const { key, value } of pairs2)
+      for (const { key, value } of pairs3)
         if (draft !== null && isHeldByEdit(key)) draft.put(key, value);
         else if (isEditModeKey(key)) unheld.put(sid, key, value);
         else if (value === null) {
@@ -101901,7 +102076,7 @@ function closingView(store, nestOf2, log) {
       log(`close-nested: folded=${folds.join(",")} (session=${sessionId2})`);
     }
   };
-  const setBatch = (sessionId2, pairs2) => write(sessionId2, pairs2, () => store.setBatch(sessionId2, pairs2));
+  const setBatch = (sessionId2, pairs3) => write(sessionId2, pairs3, () => store.setBatch(sessionId2, pairs3));
   return {
     get: (sessionId2, key) => store.get(sessionId2, key),
     revision: (sessionId2) => store.revision(sessionId2),
@@ -102257,15 +102432,15 @@ function readDeclared(file, before, key) {
     return { kind: "integer", value: node.value };
   return node.kind === "string" ? { kind: "text", value: node.value, source: source2 } : { kind: "other", source: source2 };
 }
-function writeValues(store, into, pairs2) {
-  writeDrafts(store, into, pairs2, []);
+function writeValues(store, into, pairs3) {
+  writeDrafts(store, into, pairs3, []);
 }
-function writeDrafts(store, layer, pairs2, placements) {
+function writeDrafts(store, layer, pairs3, placements) {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
   const { text: text7 } = editedText(into.path, before);
   const under2 = inheritedOf(into);
-  const valued = pairs2.reduce(
+  const valued = pairs3.reduce(
     (text8, [key, raw]) => setValue(
       text8,
       valuePathOf(parseDocument(text8), under2, requireValueTarget(key)),
@@ -103048,19 +103223,19 @@ var save = (args, ctx) => {
     return;
   }
   const gate2 = ctx.gates.state.gateFor(config);
-  const pairs2 = drafts.map((d) => {
+  const pairs3 = drafts.map((d) => {
     const result = gate2.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save: ${result.reason}`);
     return [d.target, result.value];
   });
   gatePlacements("save", gate2, placements);
   const into = heldLayer2(ctx, origin, role);
-  releaseSaved(ctx, writeDrafts(editStore(ctx, sid), into, pairs2, placements));
+  releaseSaved(ctx, writeDrafts(editStore(ctx, sid), into, pairs3, placements));
   ctx.finishEdit("save");
   ctx.log(
     "info",
     `save: ${[
-      ...pairs2.map(([k, v]) => `${k}=${v}`),
+      ...pairs3.map(([k, v]) => `${k}=${v}`),
       ...placements.map(placementLog)
     ].join(" ")} \u2192 ${into.path} (session=${sid})`
   );
