@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1084",
+      "ref": "refs/pull/1084/merge",
+      "sha": "40349a0c4f8f572d5847097aedd8d751e254a748",
+      "timestamp": "2026-12-10T10:51:33.294Z",
+      "commits": [
+        {
+          "sha": "40349a0c4f8f572d5847097aedd8d751e254a748",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T03:50:16-07:00",
+          "message": "Merge b3361222d34173b9f353a9a8dc8ae41e1b15587f into 4be77eb66dd37d819fb99c854398e137f5d5b006\n"
+        },
+        {
+          "sha": "b3361222d34173b9f353a9a8dc8ae41e1b15587f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T03:49:47-07:00",
+          "message": "feat: run the attached statusline with standalone Bun\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "4be77eb66dd37d819fb99c854398e137f5d5b006",
