@@ -405,6 +405,7 @@ export type EffectOutcome =
   | {
       readonly kind: "ok";
       readonly sessionConfig?: { readonly text: string | null };
+      readonly rebased?: readonly LandedLayer[];
     }
   | { readonly kind: "failed"; readonly reason: string }
   // Refused before it acted: a change to a setting that moved since the
@@ -476,7 +477,13 @@ export interface SessionPickChange {
   readonly after: string | null;
 }
 
+export interface LandedLayer {
+  readonly digest: string;
+  readonly changes: readonly Change[];
+}
+
 export interface ChangeTarget {
+  readonly sourceDigest?: string;
   readonly digest?: string;
   readonly kind: "layer";
   readonly origin: RenderOrigin;

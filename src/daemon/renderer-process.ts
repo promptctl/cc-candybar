@@ -9,6 +9,7 @@
 // [LAW:no-ambient-temporal-coupling] Its life is a state, `idle → starting →
 // live → down → starting …`, and every input asks the state where it goes.
 
+import { legacyEdit } from "../renderer-interface/edit-storage.js";
 import type { RendererEngine } from "../config/lanes.js";
 import {
   webkitChannel,
@@ -803,6 +804,22 @@ export function processRenderer(own: ProcessOwner): RendererLink {
         const { received: _received, ...legacy } = e;
         toSend = { ...input, event: legacy };
       }
+      if (
+        !link.settingsTransactions &&
+        input.handed.some((h) => h.stored.edit)
+      ) {
+        toSend = {
+          ...toSend,
+          handed: input.handed.map((h) =>
+            h.stored.edit
+              ? {
+                  ...h,
+                  stored: { ...h.stored, edit: legacyEdit(h.stored.edit) },
+                }
+              : h,
+          ),
+        };
+      }
       if (e.kind === "effect-done") {
         const effect = link.receipts.get(e.of);
         // [LAW:no-silent-failure] The renderer that owed this one is gone, so
@@ -812,7 +829,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
             `renderer ${name}: effect ${e.of} was returned by a renderer that has ended`,
           );
         link.receipts.delete(e.of);
-        toSend = { ...input, event: { ...e, of: effect } };
+        toSend = { ...toSend, event: { ...e, of: effect } };
       }
       const output = link.recording?.active
         ? await link.recording.turn(toSend, link.lines.renderer.answer)

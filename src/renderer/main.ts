@@ -311,10 +311,12 @@ export function mainRenderer(
           (session) =>
             originKey(parts.worldStates.requestOf(session).requested) === key,
         );
-        runEach([
-          () => configured(event.origin, event.config),
-          ...sessions.map(openWaiting),
-        ]);
+        parts.configWrites.offer(event.origin, () =>
+          runEach([
+            () => configured(event.origin, event.config),
+            ...sessions.map(openWaiting),
+          ]),
+        );
         return;
       }
       case "request": {
@@ -792,7 +794,7 @@ function build(
   const time = new TurnTime();
   const now = () => time.at;
   const log = turnLog.add;
-  const edits = new EditTransactions(store, log);
+  const edits = new EditTransactions(store, log, booted.settingsTransactions);
   // [LAW:one-source-of-truth] Every reader takes the session as its open
   // edit shows it.
   const sessionState = edits.view;

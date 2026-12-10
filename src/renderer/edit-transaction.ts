@@ -10,6 +10,7 @@
 // hands a session's writes to its open edit, and with none open sets edit
 // mode's keys aside, so the store never holds one.
 
+import { legacyEdit } from "../renderer-interface/edit-storage.js";
 import { observable, runInAction } from "mobx";
 import {
   contentOfText,
@@ -363,6 +364,8 @@ class EditDraft implements DraftWrites {
           const applied = applyChanges(
             requireLayerText(path, target.content),
             diffChanges(requireLayerText(path, source.content), after),
+            undefined,
+            true,
           );
           if (applied.kind === "incomplete")
             throw new BadVerbArgs(`save: ${path}: ${applied.reason}`);
@@ -450,6 +453,7 @@ export class EditTransactions {
   constructor(
     readonly committed: SessionStateRW,
     private readonly log: DaemonLogger,
+    private readonly settingsTransactions = true,
   ) {
     const routed = routedWrites(committed, (sid) => this.draftWrites(sid), {
       get: () => null,
@@ -550,9 +554,14 @@ export class EditTransactions {
         kind: "put",
         store: "edit",
         key,
-        value: this.draft(key)?.stored() ?? null,
+        value: this.storedForHost(key),
       }),
     );
+  }
+
+  private storedForHost(key: SessionId): StoredEdit | null {
+    const edit = this.draft(key)?.stored() ?? null;
+    return edit && !this.settingsTransactions ? legacyEdit(edit) : edit;
   }
 
   close(sid: SessionId): void {

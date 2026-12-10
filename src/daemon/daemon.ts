@@ -1309,6 +1309,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         perform: (act, actsOn) => acts.perform(act, actsOn),
         stateDir: paths.state,
         configs: configDiscovery.forRenderer(name),
+        home: locs.home,
         writeConfigFile: inputs.writeConfigFile,
         recovery,
         closing: cancelling,

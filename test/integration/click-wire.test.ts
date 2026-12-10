@@ -527,6 +527,14 @@ describe("dispatch verb — run all, aggregate, no nesting", () => {
     ]);
   });
 
+  test("batched resets share exactly one layer guard and never join across different identities", () => {
+    const a = encodeURIComponent("@layer=first"), b = encodeURIComponent("@layer=second");
+    const reset = (value: string) => ({verb: VERB_RESET_CONFIG, value});
+    expect(batchAdjacentWrites([reset(`s/user/padding/${a}`),reset(`s/user/shade/${a}`), reset(`s/user/style/${b}`)])).toEqual([
+      reset(`s/user/padding/shade/${a}`), reset(`s/user/style/${b}`),
+    ]);
+  });
+
   test("an input-only failure keeps the BadVerbArgs (BAD_REQUEST) classification", async () => {
     // A leaf's input rejection (set-state unknown key) is BadVerbArgs; the
     // aggregate must stay BadVerbArgs so the dispatcher maps it to BAD_REQUEST,

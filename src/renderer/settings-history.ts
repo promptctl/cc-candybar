@@ -48,6 +48,7 @@ import {
   type Change as ConfigChange,
 } from "../config/config-changes.js";
 import {
+  preparedFile,
   requireLayerText,
   type ConfigWrites,
   type PreparedFile,
@@ -109,6 +110,7 @@ export type ConfigFiles = Pick<
 // behaves exactly as the same clicks made one at a time; each returns the
 // step it restored. `commit` is the click's consequence.
 export interface Journal {
+  readonly writtenFile: string | undefined;
   readonly sessionState: SessionStateRW;
   file(
     sessionId: SessionId,
@@ -214,9 +216,16 @@ export class SettingsHistory {
     const held = heldWrites(this.sessionState);
     // Each session's history as this click leaves it.
     const working = new Map<SessionId, SessionHistory>();
+    let writtenFile: string | undefined;
     const click: Click = {
       held,
-      files,
+      files: {
+        ...files,
+        land: (file, before, after) => {
+          writtenFile = file;
+          return files.land(file, before, after);
+        },
+      },
       historyOf: (sessionId) =>
         working.get(sessionId) ?? this.history(sessionId),
       move: (sessionId, history) => working.set(sessionId, history),
@@ -257,13 +266,27 @@ export class SettingsHistory {
     };
     return {
       sessionState,
+      get writtenFile() {
+        return writtenFile;
+      },
       writes: held.writes,
       file: (sessionId, file, before, after) => {
-        note(sessionId, {
-          kind: "layer",
+        const target = {
+          kind: "layer" as const,
           role: files.roleOf(file),
           digest: digestOf(file),
-          prepared: files.land(file, before, after),
+        };
+        const all = click.files.land(file, before, after);
+        // An explicit undo/redo in a composed action starts another history
+        // step, while the host still lands one delta for the entire click.
+        const earlier = pending
+          .get(sessionId)
+          ?.get(identity({ ...target, prepared: all }));
+        const start =
+          earlier?.kind === "layer" ? earlier.prepared.before : before;
+        note(sessionId, {
+          ...target,
+          prepared: all.before === start ? all : preparedFile(start, after),
         });
       },
       undo: (sessionId) => {
@@ -487,6 +510,8 @@ function stepOf(
   const applied = applyChanges(
     requireLayerText(file, click.files.read(file)),
     TOWARD[to](change.changes),
+    undefined,
+    true,
   );
   return applied.kind === "applied"
     ? { kind: "file", file, text: applied.text }

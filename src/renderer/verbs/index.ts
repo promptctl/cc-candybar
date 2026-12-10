@@ -1,3 +1,4 @@
+import { runInAction } from "mobx";
 import { scrollKey, scrollOf } from "../../render/diagnostics.js";
 import { DIAGNOSTICS_VIEWING } from "../../config/door.js";
 import {
@@ -137,6 +138,7 @@ import {
   unsavedCount,
   themeDefaultSave,
   visibleSettingValue,
+  visibleSettings,
 } from "../setting-drafts";
 import { SETTINGS } from "../../config/setting-projections";
 import { actionValueSpelling } from "../../config/loader/persist-target";
@@ -452,6 +454,14 @@ const setState: VerbHandler = (rest, ctx) => {
     }
     if (!explicit && isPlacementDraftKey(key) && ctx.edits.draft(sid) === null)
       throw staleEdit([key]);
+    if (
+      explicit &&
+      ctx.settingsTransactions === false &&
+      isPlacementDraftKey(key)
+    )
+      throw new BadVerbArgs(
+        "the host must support settings transactions to commit a placement setting",
+      );
     if (explicit) {
       const row = settingTable(config).rows.get(key);
       if (!row || row.parse(incoming) === null)
@@ -621,18 +631,48 @@ const toggleMember: VerbHandler = (args, ctx) => {
 // a threshold stepped past its neighbour is refused here, in the bar, rather
 // than written for the render's `ramp` to fail on. A write that holds no
 // placement's setting asks nothing of the session's config.
-function refuseDisorderedPicks(
-  ctx: Journaled<DaemonContext>,
+function proveSettingPicks(
+  ctx: Pick<
+    Journaled<DaemonContext>,
+    | "configFor"
+    | "snapshotFor"
+    | "locations"
+    | "session"
+    | "context"
+    | "journal"
+    | "sessionState"
+    | "readConfigFile"
+  >,
   verb: string,
-  writes: ReadonlyArray<{
-    readonly key: string;
-    readonly value: string | null;
-  }>,
 ): void {
+  const writes = [...ctx.journal.writes(ctx.session)].flatMap(([key, value]) =>
+    isSettingKey(key) ? [{ key, value }] : [],
+  );
+  if (!writes.length) return;
+  const file = ctx.journal.writtenFile;
+  const config =
+    file === undefined
+      ? sessionConfig(ctx)
+      : proveLoadsAsLayer(
+          ctx,
+          sessionOrigin(ctx),
+          file,
+          requireLayerText(file, ctx.readConfigFile(file)),
+          ctx.readConfigFile,
+        );
+  const rows = settingTable(config).rows;
+  for (const { key, value } of writes) {
+    if (value === null) continue;
+    const row = rows.get(key);
+    if (!row || row.parse(value) === null)
+      throw new BadVerbArgs(
+        `${verb}: unknown setting or invalid value ${key}=${value} in the resulting configuration`,
+      );
+  }
   const picks = writes.filter((w) => isPlacementDraftKey(w.key));
-  if (picks.length === 0) return;
+  if (!picks.length) return;
   const problems = placementPickProblems(
-    sessionConfig(ctx),
+    config,
     (k) => ctx.sessionState.get(ctx.session, k),
     picks,
   );
@@ -699,13 +739,13 @@ export function changeDone(
 ): boolean {
   const landed = ctx.configWrites.settled(id, outcome);
   if (landed === undefined) return false;
-  if (landed !== "owed") changeLanded(ctx, landed, effects);
+  if (landed !== "owed") runInAction(() => changeLanded(ctx, landed, effects));
   return true;
 }
 
 function changeLanded(
   ctx: DaemonContext,
-  { session, consequence, outcome }: Landed,
+  { session, consequence, outcome, offer }: Landed,
   effects: Effect[],
 ): void {
   const failed: string[] = [];
@@ -716,6 +756,7 @@ function changeLanded(
       failed.push(rendererFailureOf(e).message);
     }
   };
+  if (offer) step(offer);
   if (outcome.kind === "ok")
     step(() => {
       if (outcome.sessionConfig)
@@ -735,12 +776,12 @@ function changeLanded(
 // only ever wrote that session's layers, and a file it no longer renders from
 // has no chain to prove the text in.
 function proveLoadsAsLayer(
-  ctx: DaemonContext,
+  ctx: Pick<DaemonContext, "snapshotFor" | "locations">,
   origin: RenderOrigin | null,
   file: string,
   text: string | null,
   read: (file: string) => LayerContent,
-): void {
+): DslConfig {
   const layer =
     origin === null
       ? undefined
@@ -749,7 +790,7 @@ function proveLoadsAsLayer(
     throw new BadVerbArgs(
       `${file} is not a config file this session renders from — its step is not taken`,
     );
-  proveLoads(heldLayer(ctx, origin, layer.role), text, read);
+  return proveLoads(heldLayer(ctx, origin, layer.role), text, read);
 }
 
 // [LAW:one-source-of-truth] The config a session renders — what its clicks
@@ -1792,8 +1833,7 @@ function foldEffects<Step extends Exclude<ClickStep, { kind: "invalid" }>>(
 }
 
 // [LAW:single-enforcer] All effects of a session click share one journal.
-// Its commit runs even if a handler threw. If both fail, the click reports
-// both failures.
+// A failed handler discards the journal. Its diagnostic outlives the click.
 // [LAW:no-ambient-temporal-coupling] The commit and what follows it are the
 // click's consequence (src/renderer/config-writes.ts): applied at once by a
 // click that changed no config file, and otherwise in the turn its changes
@@ -1890,11 +1930,7 @@ function journaled<C extends DaemonContext>(
       menu: navigation,
     };
     handler(clickContext);
-    const pairs = [...journal.writes(sid)].map(([key, value]) => ({
-      key,
-      value,
-    }));
-    refuseDisorderedPicks(clickContext, verb, pairs);
+    proveSettingPicks(clickContext, verb);
   } catch (e) {
     failures.push(e);
   }
@@ -1908,6 +1944,17 @@ function journaled<C extends DaemonContext>(
           files,
           ctx.snapshotFor(origin),
           settingTable(scoped.configFor(origin)).rows,
+        );
+        proveSettingPicks(
+          {
+            ...ctx,
+            session: sid,
+            context: held,
+            journal: destination,
+            sessionState: destination.sessionState,
+            readConfigFile: files.read,
+          },
+          verb,
         );
         saved = destination;
       }
@@ -1950,7 +1997,7 @@ function journaled<C extends DaemonContext>(
     const picks = [...committed.writes(sid)].flatMap(([key, after]) => {
       if (!isSettingKey(key)) return [];
       const before = ctx.edits.committed.get(sid, key);
-      return before === after ? [] : [{ key, before, after }];
+      return [{ key, before, after }];
     });
     if (origin !== null && picks.some((p) => isPlacementDraftKey(p.key))) {
       const touched = new Set(picks.map((p) => p.key));
@@ -1973,12 +2020,19 @@ function journaled<C extends DaemonContext>(
   // Resolve presentation against the same layered config as the bar, once on
   // each side of the commit. Only a renderer with a consumer pays this cost.
   const pick = (key: string) => ctx.edits.view.get(sid, key);
-  const before = new Map<string, string | null>();
-  if (received !== undefined && ctx.settingsChanged && origin !== null) {
-    const prior = scoped.configFor(origin);
-    for (const key of settingTable(prior).rows.keys())
-      before.set(key, stateKeyShown(prior, pick, key));
-  }
+  const before =
+    received !== undefined &&
+    ctx.settingsChanged &&
+    origin !== null &&
+    (journal.writtenFile !== undefined ||
+      saved !== null ||
+      requested.finish !== undefined ||
+      aside.held(sid).has(EDIT_MODE_KEY) ||
+      [...journal.writes(sid).keys()].some(
+        (key) => key === EDIT_MODE_KEY || isSettingKey(key),
+      ))
+      ? visibleSettings(scoped.configFor(origin), pick)
+      : null;
   // [LAW:no-ambient-temporal-coupling] Save releases the draft only in the
   // host's successful acknowledgement turn. Conflict and failure keep the
   // original draft and its undo and redo history.
@@ -2038,11 +2092,11 @@ function journaled<C extends DaemonContext>(
       received !== undefined &&
       ctx.settingsChanged &&
       origin !== null &&
-      before.size
+      before !== null
     ) {
-      const current = ctx.configFor(origin, sid);
+      const current = visibleSettings(ctx.configFor(origin, sid), pick);
       const changes = [...before].flatMap(([key, was]) => {
-        const after = stateKeyShown(current, pick, key);
+        const after = current.get(key) ?? null;
         return was === after ? [] : [{ key, before: was, after }];
       });
       if (changes.length) {

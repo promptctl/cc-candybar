@@ -11,6 +11,7 @@
 // so each click reads the snapshot the clicks ahead of it moved, and at most
 // one click is ever landing.
 
+import { digestOf } from "../utils/plain.js";
 import { diffChanges } from "../config/config-changes.js";
 import { makeObservable, observableRef, runInAction } from "mobx";
 import type { SessionId } from "../daemon/foundations/session-id.js";
@@ -27,7 +28,7 @@ import {
   type Layer,
   type LayerContent,
 } from "../config/config-snapshot.js";
-import type { RenderOrigin } from "../config-hint.js";
+import { originKey, type RenderOrigin } from "../config-hint.js";
 import type { LayerRole } from "../config/layer-role.js";
 import type {
   ConfigChange,
@@ -53,7 +54,10 @@ export interface Landing {
 
 // How a landing ended: every change of its click landed, or the first reason
 // one did not.
-export type Landed = Landing & { readonly outcome: EffectOutcome };
+export type Landed = Landing & {
+  readonly outcome: EffectOutcome;
+  readonly offer?: () => void;
+};
 
 // [LAW:one-source-of-truth] The layers a click may read and write: its
 // session's recorded origin, and that origin's chain as the snapshot the
@@ -96,6 +100,9 @@ export function preparedFile(before: string | null, after: string | null) {
     before,
     after,
     changes: () => (changes ??= diffChanges(before, after)),
+    landed: (actual: ReturnType<typeof diffChanges>) => {
+      changes = actual;
+    },
   };
 }
 export type PreparedFile = ReturnType<typeof preparedFile>;
@@ -106,6 +113,8 @@ export class ConfigWrites {
   private inFlight: {
     readonly of: Landing;
     readonly owed: Set<EffectId>;
+    readonly prepared: ReadonlyMap<string, PreparedFile>;
+    offer?: () => void;
     outcome: EffectOutcome;
   } | null = null;
   private closed = false;
@@ -234,6 +243,7 @@ export class ConfigWrites {
           : [
               {
                 path,
+                prepared,
                 origin: this.held().origin,
                 role: this.roleOf(path),
                 digest: this.guarded
@@ -258,12 +268,15 @@ export class ConfigWrites {
       throw new Error(
         `a click with no session wrote ${[...files, ...answers.map((a) => `the answer for ${a.dir}`)].join(", ")}`,
       );
-    const layers = written.map(({ origin, role, list, digest }) => ({
+    const layers = written.map(({ origin, role, list, digest, prepared }) => ({
       target: {
         kind: "layer" as const,
         origin,
         role,
-        ...(digest && { digest }),
+        ...(digest && {
+          digest,
+          sourceDigest: digestOf(JSON.stringify(prepared.before)),
+        }),
       },
       changes: list,
     }));
@@ -299,6 +312,11 @@ export class ConfigWrites {
       this.inFlight = {
         of: { session, origin, files, consequence },
         owed: new Set(landing.map((c) => c.id)),
+        prepared: new Map(
+          written.flatMap((w) =>
+            w.digest ? [[w.digest, w.prepared] as const] : [],
+          ),
+        ),
         outcome: { kind: "ok" },
       };
     });
@@ -311,6 +329,9 @@ export class ConfigWrites {
   settled(id: EffectId, outcome: EffectOutcome): Landed | "owed" | undefined {
     const landing = this.inFlight;
     if (landing === null || !landing.owed.delete(id)) return undefined;
+    if (outcome.kind === "ok")
+      for (const { digest, changes } of outcome.rebased ?? [])
+        landing.prepared.get(digest)?.landed(changes);
     if (
       landing.outcome.kind === "ok" &&
       (outcome.kind !== "ok" || outcome.sessionConfig)
@@ -320,7 +341,21 @@ export class ConfigWrites {
     runInAction(() => {
       this.inFlight = null;
     });
-    return { ...landing.of, outcome: landing.outcome };
+    return { ...landing.of, outcome: landing.outcome, offer: landing.offer };
+  }
+
+  // A panel can sample its view between host messages. Publish the latest
+  // snapshot of the written origin in the same action as the session result.
+  offer(origin: RenderOrigin, apply: () => void): void {
+    const pending = this.inFlight;
+    if (
+      this.guarded &&
+      pending?.of.origin &&
+      pending.of.files.length &&
+      originKey(pending.of.origin) === originKey(origin)
+    ) {
+      pending.offer = apply;
+    } else apply();
   }
 
   // The origin of the click whose changes are on their way, if one's are.

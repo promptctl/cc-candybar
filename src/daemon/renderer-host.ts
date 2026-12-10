@@ -163,6 +163,7 @@ export interface SlotStores {
 // the daemon's close has begun, and where an act's failure goes that no
 // session's bar can hold.
 export interface HostWorld {
+  readonly home?: string;
   readonly turnTrace?: TurnTrace;
   readonly authorizeRun: (
     request: RequestedRun,
@@ -776,8 +777,10 @@ export function rendererHost(
       ) {
         const done = await settleInSlot(
           effect,
-          effect.kind === "settings-commit" && sessionConfig
-            ? { kind: "ok", sessionConfig }
+          effect.kind === "settings-commit" &&
+            sessionConfig &&
+            configOutcome.kind === "ok"
+            ? { ...configOutcome, sessionConfig }
             : configOutcome,
           stages,
         );
@@ -859,6 +862,7 @@ export function rendererHost(
         world.writeConfigFile,
         finish,
         world.recovery,
+        world.home,
       );
     } catch (thrown) {
       return { kind: "failed", reason: failureOf(thrown).detail };

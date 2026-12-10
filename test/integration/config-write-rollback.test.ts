@@ -1,3 +1,5 @@
+import { inProcessRenderer } from "../../src/in-process-renderer";
+import type { WindowReader } from "../../src/renderer/main";
 import { ephemeralSessionConfigs } from "../../src/daemon/session-configs";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { reportingClock } from "../../src/daemon/task-throws";
@@ -171,7 +173,20 @@ test("a refused session-layer write restores the shared layer before retry", asy
   fs.writeFileSync(file, config);
   const storage = ephemeralSessionConfigs();
   let refuse = true;
+  let view: WindowReader;
+  let observe = false;
+  const between: string[] = [];
   const daemon = startDaemon(env, {
+    renderer: inProcessRenderer(renderer => ({
+      async answer(input) {
+        const output = await renderer.answer(input);
+        if (observe && (input.event.kind === "config" || input.event.kind === "effect-done")) {
+          const draw = view(sessionIdOf("mixed"), input, { gestures: ["left"], hover: null });
+          if (draw) between.push(textOf(draw.frame));
+        }
+        return output;
+      },
+    }), undefined, read => { view = read; }),
     sessionStorage: () => ({
       config: {
         ...storage,
@@ -200,9 +215,15 @@ test("a refused session-layer write restores the shared layer before retry", asy
     expect(textOf(await draw())).toContain("padding=1 undo=0");
     expect(storage.read(sessionIdOf("mixed"))).toBeNull();
     refuse = false;
+    observe = true;
     await click(daemon, link.url);
     expect(textOf(await draw())).toContain("shade=muted padding=2 undo=1");
     expect(storage.read(sessionIdOf("mixed"))).toContain("muted");
+    expect(between.length).toBeGreaterThanOrEqual(2);
+    expect(between[0]).toContain("padding=1 undo=0");
+    expect(between.at(-1)).toContain("shade=muted padding=2 undo=1");
+    for (const frame of between)
+      expect(frame).toMatch(/shade=(?:muted padding=2 undo=1|(?!muted)\w+ padding=1 undo=0)/);
   } finally {
     await daemon.stop();
     fs.rmSync(dir, { recursive: true, force: true });

@@ -676,8 +676,8 @@ export function proveLoads(
   layer: WriteLayer,
   text: string | null,
   read: (file: string) => LayerContent,
-): void {
-  loadOrRefuse(seenBy(layer, read), text);
+): DslConfig {
+  return topConfig(loadOrRefuse(seenBy(layer, read), text));
 }
 
 // The config `text` loads to as the written layer, or the click's refusal naming why

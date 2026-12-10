@@ -829,8 +829,7 @@ describe("ids a renderer mints", () => {
       text: "x",
     } as const;
     const output = link.renderer.answer({
-      kind: "event",
-      at: 0,
+      ...pin,
       event: { kind: "retire", session: SESSION },
     } as never);
     await settled();
@@ -857,8 +856,7 @@ describe("ids a renderer mints", () => {
     const hostId = answered.effects[0]!.id;
     expect(hostId).not.toBe(7);
     void link.renderer.answer({
-      kind: "event",
-      at: 0,
+      ...pin,
       event: {
         kind: "effect-done",
         session: SESSION,
@@ -882,8 +880,7 @@ describe("ids a renderer mints", () => {
     first.say(STARTED);
     await settled();
     const output = link.renderer.answer({
-      kind: "event",
-      at: 0,
+      ...pin,
       event: { kind: "retire", session: SESSION },
     } as never);
     await settled();
@@ -921,8 +918,7 @@ describe("ids a renderer mints", () => {
     const heard = inputs(second).length;
     await expect(
       link.renderer.answer({
-        kind: "event",
-        at: 0,
+        ...pin,
         event: {
           kind: "effect-done",
           session: SESSION,

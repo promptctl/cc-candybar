@@ -712,7 +712,10 @@ export function drawRender(
     // [LAW:no-silent-failure] What the session's own config layer holds
     // that is not read decides nothing, so its bar says which and where, for
     // as long as the file holds it. Each is one message.
-    ...parts.sessionConfigProblems(sessionId).map(
+    ...[
+      ...parts.sessionConfigProblems(sessionId),
+      ...state.placementProblems(sessionId),
+    ].map(
       (problem): Standing => ({
         warning: {
           kind: "session-config",

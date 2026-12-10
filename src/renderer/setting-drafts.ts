@@ -12,7 +12,11 @@
 // list it returns, computed at click time over the same session and config,
 // so the button's count and the click's write cannot describe different sets.
 
+import type { SessionStateReader } from "../renderer-interface/session-state.js";
+import type { SessionId } from "../daemon/foundations/session-id.js";
+import { isPlacementSetting } from "../config/placement-identity.js";
 import {
+  rangeOf,
   settingOrderProblems,
   settingSpelling,
   type DslConfig,
@@ -203,6 +207,26 @@ export function visibleSettingValue(
   return spelled(visible, name);
 }
 
+// One linear snapshot of the visible bar for a presentation consumer.
+export function visibleSettings(
+  config: DslConfig,
+  pick: (key: string) => string | null,
+) {
+  const { blocked } = placementOrder(config, pick);
+  const globals = resolveEffectiveGlobals(config, pick, NOT_CUSTOMIZED);
+  const values = new Map<string, string | null>();
+  for (const [name, row] of SETTING_ROWS)
+    values.set(row.sessionKey, spelled(globals, name));
+  for (const row of settingTable(config).placements)
+    values.set(
+      row.key,
+      settingSpelling(
+        placementFold(row, blocked.has(row.key) ? null : pick(row.key)).value,
+      ),
+    );
+  return values;
+}
+
 // Every setting the session renders differently from the config file. The
 // preset is the layer every other field resolves through, so the preset
 // compares against the file alone and every other field against the file
@@ -318,28 +342,86 @@ export function placementPickProblems(
   }>,
 ): readonly string[] {
   const written = new Map(writes.map((w) => [w.key, w.value]));
-  return presetNames(config.presets).flatMap((preset) => {
-    const slots = slotsOf(config, preset);
-    const touched = new Set(
-      slots.filter((s) => written.has(s.key)).map((s) => s.id),
+  return placementOrder(
+    config,
+    (k) => (written.has(k) ? written.get(k)! : sessionPick(k)),
+    written,
+  ).problems;
+}
+
+const orders = new WeakMap<DslConfig, readonly PlacementRow[][]>();
+function orderedGroups(config: DslConfig): readonly PlacementRow[][] {
+  const known = orders.get(config);
+  if (known) return known;
+  const ranges = new Map<string, PlacementRow[]>();
+  for (const row of settingTable(config).placements) {
+    if (!rangeOf(row.decl)) continue;
+    const id = row.key.slice(0, row.key.lastIndexOf("."));
+    const group = ranges.get(id) ?? [];
+    group.push(row);
+    ranges.set(id, group);
+  }
+  const groups = [...ranges.values()].filter((group) =>
+    group.some((r) => rangeOf(r.decl)?.atLeast),
+  );
+  orders.set(config, groups);
+  return groups;
+}
+
+function placementOrder(
+  config: DslConfig,
+  pick: (key: string) => string | null,
+  touched?: ReadonlyMap<string, unknown>,
+) {
+  const problems: string[] = [];
+  const blocked = new Set<string>();
+  for (const group of orderedGroups(config)) {
+    if (touched && !group.some((r) => touched.has(r.key))) continue;
+    const values = Object.fromEntries(
+      group.map((r) => [r.setting, placementFold(r, pick(r.key)).value]),
     );
-    return [...touched].flatMap((id) => {
-      const own = slots.filter((s) => s.id === id);
-      const decls = Object.fromEntries(own.map((s) => [s.setting, s.decl]));
-      const values = Object.fromEntries(
-        own.map((s) => [
-          s.setting,
-          placementFold(
-            s,
-            written.has(s.key) ? written.get(s.key)! : sessionPick(s.key),
-          ).value,
-        ]),
-      );
-      return settingOrderProblems(decls, values).map(
-        ({ message }) => `placement "${id}": ${message}`,
-      );
-    });
-  });
+    const decls = Object.fromEntries(group.map((r) => [r.setting, r.decl]));
+    const invalid = settingOrderProblems(decls, values);
+    if (!invalid.length) continue;
+    problems.push(
+      ...invalid.map(
+        ({ message }) => `placement "${group[0]!.id}": ${message}`,
+      ),
+    );
+    // Revert the related ranges together to the loader-proved file values.
+    for (const r of group) blocked.add(r.key);
+  }
+  return { problems, blocked };
+}
+
+// A hand edit or a config reload can invalidate picks previously admitted
+// together. Keep the raw values editable and expose legal values to the draw.
+export function placementReader(config: DslConfig, raw: SessionStateReader) {
+  let held:
+    | {
+        sid: SessionId;
+        revision: number;
+        order: ReturnType<typeof placementOrder>;
+      }
+    | undefined;
+  const order = (sid: SessionId) => {
+    const revision = raw.revision(sid);
+    if (!held || held.sid !== sid || held.revision !== revision)
+      held = {
+        sid,
+        revision,
+        order: placementOrder(config, (key) => raw.get(sid, key)),
+      };
+    return held.order;
+  };
+  return {
+    revision: (sid: SessionId) => raw.revision(sid),
+    get: (sid: SessionId, key: string) =>
+      isPlacementSetting(key) && order(sid).blocked.has(key)
+        ? null
+        : raw.get(sid, key),
+    problems: (sid: SessionId) => order(sid).problems,
+  };
 }
 
 // The placement settings of one preset's layout (src/config/setting-table.ts).

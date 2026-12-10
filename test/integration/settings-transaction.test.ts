@@ -200,3 +200,82 @@ test("a drawn layer write cannot follow the session to another config file", asy
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a test reel and a bar with motion disabled have the same settled settings, frame and cadence", async () => {
+  async function run(animated: boolean) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-reel-"));
+    const config = path.join(dir, "config.json5");
+    fs.writeFileSync(config, source);
+    const clock = heldClock(new Date(1800000000000), reportingClock);
+    let latest: SettingsPresentation | undefined;
+    let pushed = 0;
+    const bar = await startBar(
+      {
+        config,
+        cwd: dir,
+        width: 250,
+        rows: 60,
+        ssh: false,
+        shell: WORKER_SHELL,
+      },
+      async ({ env }) => {
+        const daemon = startDaemon(
+          { ...process.env, ...env },
+          {
+            clock,
+            renderer: inProcessRenderer(
+              (renderer) => ({
+                async answer(input) {
+                  if (input.event.kind === "click") clock.burn(200);
+                  const result = await renderer.answer(input);
+                  pushed += result.frames.length;
+                  return result;
+                },
+              }),
+              animated
+                ? (_sid, change) => {
+                    latest = change;
+                  }
+                : undefined,
+            ),
+          },
+        );
+        return { target: daemon, stop: daemon.stop };
+      },
+    );
+    try {
+      await bar.render();
+      const receipt = clock.monotonic() / 1000;
+      const clicked = await bar.click("LOOK");
+      expect(clicked.refused).toBeNull();
+      const shade = latest?.changes.find((c) => c.key === "shade");
+      // A consumer samples the transition on its own presentation clock.
+      const displayed = () =>
+        latest && clock.monotonic() / 1000 < latest.received + 0.4
+          ? shade?.before
+          : shade?.after;
+      if (animated) {
+        expect(latest?.received).toBe(receipt);
+        expect(displayed()).toBe("middle");
+      }
+      await clock.settle(250);
+      if (animated) expect(displayed()).toBe("muted");
+      const frame = await bar.render();
+      const count = pushed;
+      await clock.settle(500);
+      expect(pushed).toBe(count);
+      return {
+        text: textOf(frame),
+        rows: frame.rows.map((r) =>
+          r.runs.map(({ text, fg, bg, attrs }) => ({ text, fg, bg, attrs })),
+        ),
+        picks: bar.stored(),
+        motion: frame.motion,
+      };
+    } finally {
+      await bar.stop();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  expect(await run(true)).toEqual(await run(false));
+});

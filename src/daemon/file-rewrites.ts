@@ -3,6 +3,7 @@ import { applyChanges, diffChanges } from "../config/config-changes.js";
 // turn share a batch and its reverse-order restoration. Each rewrite carries
 // the bytes its plan observed.
 import fs from "node:fs";
+import { directoryEntries } from "../utils/directory-entry.js";
 import path from "node:path";
 import { readTextIfPresent } from "../utils/regular-text.js";
 import { randomUUID } from "node:crypto";
@@ -102,7 +103,7 @@ function restoreFile(
 // Failed restorations are shared by every renderer and retained over host
 // restarts. Only a read-matching inverse may write a file during recovery.
 export class RewriteRecovery {
-  private readonly pending = new Map<string, Restoration>();
+  private readonly pending = new Map<string, Restoration & { entry: string }>();
   private loaded = false;
   private readonly journal: string;
 
@@ -130,7 +131,11 @@ export class RewriteRecovery {
           !(item.mode === undefined || Number.isInteger(item.mode))
         )
           throw new Error(`invalid file restoration in ${this.journal}`);
-        this.pending.set(item.file, item);
+        const entry =
+          item.entry ?? directoryEntries()(resolvedTarget(item.file));
+        if (typeof entry !== "string" || !path.isAbsolute(entry))
+          throw new Error(`invalid restoration entry in ${this.journal}`);
+        this.pending.set(entry, { ...item, entry });
       }
     }
     this.loaded = true;
@@ -148,20 +153,25 @@ export class RewriteRecovery {
 
   remember(rewrite: Restoration): void {
     this.load();
-    this.pending.set(rewrite.file, rewrite);
+    const file = directoryEntries()(resolvedTarget(rewrite.file));
+    this.pending.set(file, { ...rewrite, entry: file });
     this.keep();
   }
 
   recover(): string[] {
     this.load();
     const restored: string[] = [];
-    for (const [file, record] of this.pending) {
+    for (const [entry, record] of this.pending) {
+      const file =
+        directoryEntries()(resolvedTarget(record.file)) === entry
+          ? record.file
+          : entry;
       try {
-        restoreFile(record, readTextIfPresent(file), this.write);
+        restoreFile({ ...record, file }, readTextIfPresent(file), this.write);
       } catch {
         continue;
       } // The guard and its original diagnostic still stand.
-      this.pending.delete(file);
+      this.pending.delete(entry);
       restored.push(file);
     }
     if (restored.length) this.keep();
@@ -170,7 +180,7 @@ export class RewriteRecovery {
 
   holds(file: string): boolean {
     this.load();
-    return this.pending.has(file);
+    return this.pending.has(directoryEntries()(resolvedTarget(file)));
   }
 }
 

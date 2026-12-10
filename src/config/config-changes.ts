@@ -380,7 +380,9 @@ function layoutParts(text: string) {
       node: Node;
     }
   >();
-  for (const [id, node] of [...nodes].reverse()) {
+  for (const [id, node] of [...nodes].sort(
+    (a, b) => b[1].span.start - a[1].span.start,
+  )) {
     const value = JSON5.parse(textOf(text, node));
     const { settings = {}, ...shape } =
       typeof value === "string" ? { seg: value } : value;
@@ -403,6 +405,7 @@ function mergePlacementSettings(
   before: string,
   after: string,
   current: string,
+  proveRanges = false,
 ): string | null {
   const was = layoutParts(before),
     will = layoutParts(after),
@@ -425,6 +428,27 @@ function mergePlacementSettings(
         value = next.settings[key];
       if (sameValue(prior, value)) continue;
       if (!sameValue(prior, live.settings[key])) return null;
+      // A range may depend on another range. A caller that will validate the
+      // merged config can rebase it. A raw recovery or older caller guards the
+      // other numbers on this placement before accepting a numeric change.
+      if (
+        !proveRanges &&
+        (typeof prior === "number" || typeof value === "number")
+      ) {
+        const peers = new Set([
+          ...Object.keys(old.settings),
+          ...Object.keys(live.settings),
+        ]);
+        if (
+          [...peers].some(
+            (peer) =>
+              (typeof old.settings[peer] === "number" ||
+                typeof live.settings[peer] === "number") &&
+              !sameValue(old.settings[peer], live.settings[peer]),
+          )
+        )
+          return null;
+      }
       text =
         value === undefined
           ? deleteValue(text, ["settings", key])
@@ -457,6 +481,7 @@ export function applyChanges(
   text: string | null,
   changes: readonly Change[],
   dialect: Dialect = JSON5_DIALECT,
+  proveRanges = false,
 ): Applied {
   let current = text;
   for (const change of changes) {
@@ -486,6 +511,7 @@ export function applyChanges(
         change.op === "replace" &&
         read.kind === "value" &&
         found.kind === "value" &&
+        !change.at.includes("settings") &&
         (change.at[0] === "root" ||
           (change.at[0] === "presets" && change.at[2] === "root"))
       ) {
@@ -493,6 +519,7 @@ export function applyChanges(
           read.text,
           change.text,
           found.text,
+          proveRanges,
         );
         if (merged !== null) {
           current = applied(current, { ...change, text: merged }, dialect);

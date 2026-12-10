@@ -1,3 +1,5 @@
+import { digestOf } from "../../src/utils/plain";
+import { applyChanges, invertChanges } from "../../src/config/config-changes";
 // [LAW:verifiable-goals] The host's interpreter over real files: a turn's
 // changes splice into the files as they stand, keep every byte they do not
 // touch, and land together or not at all. A layer change lands in the file
@@ -472,4 +474,15 @@ describe("a created local layer is kept out of git", () => {
     });
     expect(fs.existsSync(local)).toBe(false);
   });
+});
+
+test("a receipt inverts the change to the layout the host actually read", () => {
+  const before = "{root:{h:['a','b']}}";
+  const intended = "{root:{h:[{seg:'a',settings:{leftEndcap:'prism'}},'b']}}";
+  const concurrent = "{root:{h:['b',/* keep */'a']}}";
+  const planned = change(user, before, intended);
+  fs.writeFileSync(user, concurrent);
+  const result = perform([{...planned, target: {...planned.target, digest: digestOf(user), sourceDigest: digestOf(JSON.stringify(before))}}], null);
+  if (result.kind !== "ok" || !result.rebased) throw new Error(JSON.stringify(result));
+  expect(applyChanges(read(user), invertChanges(result.rebased[0]!.changes))).toEqual({kind:"applied",text:concurrent});
 });

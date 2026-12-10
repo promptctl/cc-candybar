@@ -37,6 +37,14 @@ export interface StoredEdit {
   readonly navigation: StoredNavigation | null;
 }
 
+// Older private-wire readers accept only these two fields in each write.
+export function legacyEdit(edit: StoredEdit): StoredEdit {
+  return {
+    ...edit,
+    writes: edit.writes.map(({ key, value }) => ({ key, value })),
+  };
+}
+
 // [LAW:parse-dont-validate] What the shape cannot say. The unsaved work must
 // be what a save can write, unambiguously: each file a layer of the config it
 // pinned, and each file and key written once, else the edit is refused. Its
