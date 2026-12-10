@@ -4,15 +4,22 @@
     {
       "version": "pr-1084",
       "ref": "refs/pull/1084/merge",
-      "sha": "3038c67cd2920cb49f5868043f32cf80f1cafa35",
-      "timestamp": "2026-12-10T11:02:04.175Z",
+      "sha": "8423f7130dea008d7ff2ffc2fa6f5798cb0f458b",
+      "timestamp": "2026-12-10T11:09:02.578Z",
       "commits": [
         {
-          "sha": "3038c67cd2920cb49f5868043f32cf80f1cafa35",
+          "sha": "8423f7130dea008d7ff2ffc2fa6f5798cb0f458b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T11:00:44Z",
-          "message": "Merge ca979c1688214676d5f582e2e1389b925f7daed5 into 4be77eb66dd37d819fb99c854398e137f5d5b006\n"
+          "timestamp": "2026-12-10T11:07:49Z",
+          "message": "Merge 6356d6b3b2f7ad047eb9f057678694ce8fb6e6b4 into 4be77eb66dd37d819fb99c854398e137f5d5b006\n"
+        },
+        {
+          "sha": "6356d6b3b2f7ad047eb9f057678694ce8fb6e6b4",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T04:07:35-07:00",
+          "message": "fix: isolate Bun startup from the project and preserve both launcher entries\n"
         },
         {
           "sha": "ca979c1688214676d5f582e2e1389b925f7daed5",
