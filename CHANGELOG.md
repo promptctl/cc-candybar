@@ -1,3 +1,9 @@
+## [1.274.0](https://github.com/promptctl/cc-candybar/compare/v1.273.0...v1.274.0) (2026-12-10)
+
+### Features
+
+* commit coordinated bar settings as one editable change ([#1083](https://github.com/promptctl/cc-candybar/issues/1083)) ([0cee19b](https://github.com/promptctl/cc-candybar/commit/0cee19b011ff99dfb370a952c34468ec97b98a71))
+
 ## [1.273.0](https://github.com/promptctl/cc-candybar/compare/v1.272.0...v1.273.0) (2026-12-10)
 
 ### Features
