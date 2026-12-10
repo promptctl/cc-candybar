@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1083",
-      "ref": "refs/pull/1083/merge",
-      "sha": "bb0d58d80a9c790edee171a6a8fc854794963c65",
-      "timestamp": "2026-12-10T09:51:57.031Z",
-      "commits": [
-        {
-          "sha": "bb0d58d80a9c790edee171a6a8fc854794963c65",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T09:50:49Z",
-          "message": "Merge 36e79c12092399415b6d0be6ee278000c228c7c5 into 5d9a4b5b2e76f52b2344d0d624bd9789bd2c8266\n"
-        },
-        {
-          "sha": "36e79c12092399415b6d0be6ee278000c228c7c5",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T02:50:35-07:00",
-          "message": "fix: keep rebased history reversible across undo and redo\n"
-        },
-        {
-          "sha": "077dbfc4f897154c9d6e6609622fe7aa5deb06cb",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T02:48:02-07:00",
-          "message": "fix: guard settings publication and reconcile rebased undo steps\n"
-        },
-        {
-          "sha": "8f938382200bed679d2872e1a44145e3957131f6",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T02:32:44-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/settings-transactions\n"
-        },
-        {
-          "sha": "83b870aaabce32577158ac074c77f6a27cf62088",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T02:28:20-07:00",
-          "message": "feat: commit coordinated bar settings as one editable change\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "5d9a4b5b2e76f52b2344d0d624bd9789bd2c8266",
-      "timestamp": "2026-12-10T09:02:54.540Z",
+      "sha": "0cee19b011ff99dfb370a952c34468ec97b98a71",
+      "timestamp": "2026-12-10T10:10:42.159Z",
       "commits": [
         {
-          "sha": "5d9a4b5b2e76f52b2344d0d624bd9789bd2c8266",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-10T09:01:49Z",
-          "message": "chore(release): set `package.json` to 1.273.0\n\n## [1.273.0](https://github.com/promptctl/cc-candybar/compare/v1.272.0...v1.273.0) (2026-12-10)\n\n### Features\n\n* configure placement looks and per-side endcaps ([#1059](https://github.com/promptctl/cc-candybar/issues/1059)) ([1cba1c0](https://github.com/promptctl/cc-candybar/commit/1cba1c047fe09b52698dd97fec70a9539c72d9d9))\n"
+          "sha": "0cee19b011ff99dfb370a952c34468ec97b98a71",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T03:09:38-07:00",
+          "message": "feat: commit coordinated bar settings as one editable change (#1083)\n\n* feat: commit coordinated bar settings as one editable change\n\n* fix: guard settings publication and reconcile rebased undo steps\n\n* fix: keep rebased history reversible across undo and redo\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     }
