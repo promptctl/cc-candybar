@@ -9,6 +9,25 @@ import {
 } from "./claude-command-line.js";
 
 export const ATTACH_DIR = "cc-extra";
+export const ATTACH_BUN = "CC_CANDYBAR_BUN";
+export const MIN_ATTACH_BUN_VERSION = "1.4.5";
+export const SUPERVISOR_BUN_FLAGS = [
+  "--cwd=/",
+  "--no-env-file",
+  "--config=/dev/null",
+];
+// Stock Claude's Bun startup variables travel past the supervisor in its
+// environment. In particular, never put their values on the command line.
+export const CHILD_BUN_ENV = "CC_CANDYBAR_CHILD_BUN_ENV";
+
+export interface BunChildStartup {
+  cwd: string;
+  env: Record<string, string>;
+}
+
+export function bunSupervisorOf(bundle: string): string {
+  return path.join(path.dirname(bundle), ATTACH_DIR, "bun-supervisor.cjs");
+}
 
 // The launcher beside `bundle` (a `dist/index.mjs`).
 export function attachLauncherOf(bundle: string): string {

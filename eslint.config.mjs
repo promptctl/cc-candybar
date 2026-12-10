@@ -75,9 +75,9 @@ const CLOCK_GLOBALS = [
 // [LAW:effects-at-boundaries] [LAW:single-enforcer] The environment, the home
 // directory (`os.homedir` reads `HOME`) and the temporary directory
 // (`os.tmpdir` reads `TMPDIR`) are read once, by `processWorld` in
-// src/host.ts, and handed down as a `Host`. The preload's main runs apart from
-// the rest of src and reads its own. Every other file takes what it is given.
-const HOST_READERS = ["src/host.ts", "src/attach-preload-exec.ts"];
+// src/host.ts, and handed down as a `Host`. The Claude preload and standalone
+// Bun supervisor are separate process entry points with their own environment.
+const HOST_READERS = ["src/host.ts", "src/attach-preload-exec.ts", "src/attach-bun-supervisor.ts"];
 const HOST_READ_MESSAGE =
   "Take the Host you are handed: src/host.ts reads the process once. [LAW:effects-at-boundaries]";
 const HOST_PROPERTIES = [

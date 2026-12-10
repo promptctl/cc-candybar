@@ -107,19 +107,18 @@ export default defineConfig([{
     define: { 'process.env.NODE_ENV': '"production"' },
     deps: { neverBundle: ['mobx'], alwaysBundle: [/^(?!mobx$).+/] },
     outputOptions: { entryFileNames: '[name].js', globals: { mobx: 'CandybarRenderer' } },
-}, {
-	// The preload `BUN_OPTIONS='--preload <dist>/attach-preload.cjs' claude`
-	// runs inside Claude Code to start it under that launcher
-	// (src/attach-preload.ts). Its own build, so nothing it shares with the
-	// bundle above is split into a chunk the install would not stage. Bun runs
-	// it, so `bun:ffi` is Bun's, never bundled.
-	entry: { 'attach-preload': 'src/attach-preload-exec.ts' },
-	format: 'cjs',
+}, ...Object.entries({
+	'attach-preload': 'src/attach-preload-exec.ts',
+	'cc-extra/bun-supervisor': 'src/attach-bun-supervisor.ts',
+}).map(([name, file]) => ({
+	// Independent builds keep each staged entry self-contained.
+	entry: { [name]: file },
+	format: 'cjs' as const,
 	target: 'node18',
-	platform: 'node',
+	platform: 'node' as const,
 	clean: false,
 	minify: true,
 	nodeProtocol: true,
 	external: ['bun:ffi'],
 	outExtensions: () => ({ js: '.cjs' }),
-}]);
+}))]);

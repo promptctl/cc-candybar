@@ -14,7 +14,7 @@ const runStageRuntime = (source: string, dir: string, platform: NodeJS.Platform)
     launcher: { launch: async () => ({ok:true, exitCode:0, stdout:"", stderr:""}) },
     probe: installerProbe(),
   });
-import { attachLauncherOf, attachPreloadOf, ATTACH_DIR } from "../../src/attach-launcher";
+import { attachLauncherOf, attachPreloadOf, bunSupervisorOf, ATTACH_DIR } from "../../src/attach-launcher";
 
 describe("staging the runtime", () => {
   // Every stage names its own directory: the default is the user's real
@@ -47,6 +47,7 @@ describe("staging the runtime", () => {
       const bundle = path.join(root, "dist", "index.mjs");
       fs.mkdirSync(path.dirname(attachLauncherOf(bundle)), { recursive: true });
       fs.writeFileSync(attachLauncherOf(bundle), launcher);
+      fs.writeFileSync(bunSupervisorOf(bundle), "// bun supervisor\n");
     }
     if (preload !== null) {
       fs.writeFileSync(attachPreloadOf(path.join(root, "dist", "index.mjs")), preload);
@@ -57,6 +58,7 @@ describe("staging the runtime", () => {
 
   test("the launcher is staged beside the staged bundle, and a stale one is replaced whole", async () => {
     const staged = await runStageRuntime(pkg("// launcher v1\n"), stage, process.platform);
+    expect(fs.readFileSync(bunSupervisorOf(staged.distPath), "utf8")).toBe("// bun supervisor\n");
     const stale = path.join(path.dirname(staged.distPath), ATTACH_DIR, "src", "gone.js");
     fs.writeFileSync(stale, "// from an older release\n");
     fs.writeFileSync(attachLauncherOf(path.join(home, "pkg", "dist", "index.mjs")), "// launcher v2\n");
@@ -91,6 +93,16 @@ describe("staging the runtime", () => {
     await expect(runStageRuntime(pkg(null), stage, process.platform)).rejects.toThrow(
       /attach launcher was not found at .*dist\/cc-extra/,
     );
+  });
+
+  test.each([attachLauncherOf, bunSupervisorOf])("a package missing either entry preserves the installed launcher and supervisor (%p)", async (missing) => {
+    const source = pkg("// launcher v1");
+    const { distPath } = await runStageRuntime(source, stage, process.platform);
+    fs.writeFileSync(attachLauncherOf(source), "// launcher v2");
+    fs.unlinkSync(missing(source));
+    await expect(runStageRuntime(source, stage, process.platform)).rejects.toThrow(missing(source));
+    expect(fs.readFileSync(attachLauncherOf(distPath), "utf8")).toBe("// launcher v1");
+    expect(fs.readFileSync(bunSupervisorOf(distPath), "utf8")).toBe("// bun supervisor\n");
   });
 
   test("staging from the staged runtime itself leaves the launcher in place", async () => {
