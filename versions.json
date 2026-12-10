@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1086",
-      "ref": "refs/pull/1086/merge",
-      "sha": "216a3763a9b14fbc5f3b1997d399a9351ea02c07",
-      "timestamp": "2026-12-10T11:58:38.588Z",
-      "commits": [
-        {
-          "sha": "216a3763a9b14fbc5f3b1997d399a9351ea02c07",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T11:57:27Z",
-          "message": "Merge 8bf5b0462a8100782cc94a7b3e2a36a08d914548 into dd21d6ae65122290b5e71acb6bfb8a4df6c67095\n"
-        },
-        {
-          "sha": "8bf5b0462a8100782cc94a7b3e2a36a08d914548",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T04:57:12-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/8c9-settings-reel\n"
-        },
-        {
-          "sha": "92a35c8b1e1b1d4e560e7320e88615c93175926a",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T04:57:03-07:00",
-          "message": "fix: keep reel presentation independent of editable settings\n"
-        },
-        {
-          "sha": "ab7076540c991e3674dfede894a866457e512767",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T04:27:16-07:00",
-          "message": "feat: animate settings transactions on the session clock\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "dd21d6ae65122290b5e71acb6bfb8a4df6c67095",
-      "timestamp": "2026-12-10T11:35:19.463Z",
+      "sha": "8112e223fa6b427705b7a6fec04706abd6010259",
+      "timestamp": "2026-12-10T12:07:42.333Z",
       "commits": [
         {
-          "sha": "dd21d6ae65122290b5e71acb6bfb8a4df6c67095",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-10T11:33:59Z",
-          "message": "chore(release): set `package.json` to 1.276.0\n\n## [1.276.0](https://github.com/promptctl/cc-candybar/compare/v1.275.0...v1.276.0) (2026-12-10)\n\n### Features\n\n* deal an editable look through one settings transaction ([#1085](https://github.com/promptctl/cc-candybar/issues/1085)) ([8be258a](https://github.com/promptctl/cc-candybar/commit/8be258abd91e4fca06743ac5dda4c327a7f06af3))\n"
+          "sha": "8112e223fa6b427705b7a6fec04706abd6010259",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T05:06:07-07:00",
+          "message": "feat: animate settings transactions on the session clock (#1086)\n\n* feat: animate settings transactions on the session clock\n\n* fix: keep reel presentation independent of editable settings\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     }
