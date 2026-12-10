@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1083",
+      "ref": "refs/pull/1083/merge",
+      "sha": "cec77134db4d79d2ced4c1f936d7440dc0fd5c6a",
+      "timestamp": "2026-12-10T09:30:07.760Z",
+      "commits": [
+        {
+          "sha": "cec77134db4d79d2ced4c1f936d7440dc0fd5c6a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T02:28:50-07:00",
+          "message": "Merge 83b870aaabce32577158ac074c77f6a27cf62088 into 5d9a4b5b2e76f52b2344d0d624bd9789bd2c8266\n"
+        },
+        {
+          "sha": "83b870aaabce32577158ac074c77f6a27cf62088",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T02:28:20-07:00",
+          "message": "feat: commit coordinated bar settings as one editable change\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "5d9a4b5b2e76f52b2344d0d624bd9789bd2c8266",
