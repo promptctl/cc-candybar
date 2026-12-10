@@ -94,6 +94,17 @@ export type Affordance =
   | (AffordanceParts & { readonly kind: "inline" })
   | (AffordanceParts & { readonly kind: "picker"; readonly list: PickerList });
 
+// Ordered choices shared by controls and settings actions. A stepper and a
+// multi-select have distinct operations and do not declare an option list.
+export function controlOptions(
+  domain: ControlDomain,
+  perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
+): readonly string[] | undefined {
+  if (domain === "bool") return BOOLEAN_MEMBERS;
+  if ("multiple" in domain || "min" in domain) return undefined;
+  return resolveOptionDomain(optionsOf(domain), perConfigDomains).members;
+}
+
 // How a control's domain reads in a message.
 export function describeControlDomain(
   domain: ControlDomain,

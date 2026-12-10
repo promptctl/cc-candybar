@@ -87,6 +87,7 @@ declares exactly one value source:
 | `{ preset: "save" }` | keep the bar this session renders as a new preset `custom-N` in your config file, and switch the session to it — see below |
 | `{ preset: "delete", name: "template" }` | delete the preset the evaluated template names from your config file; refused for a bundled preset or one the file does not declare |
 | `{ themeDefault: "save" }` | write this session's shade, variation and style into your config file as the active theme's default (`themeDefaults.<theme>`), and drop the session's picks the file now draws; refused when a rule chose the theme — see below |
+| `{ deal: { globals: […], placements: […] } }` | Choose new options for the named settings in the active preset. |
 | `{ settings: [ … ] }` | Apply ordinary global and placement settings as one editable look and one undo step. |
 | `{ do: ["first", "second", …] }` | fire several declared actions in ONE click — the first is the click's face (its display and current-state mark), the rest ride along; their session writes land together or not at all — see below |
 | `{ copy: "template" }` | copy the evaluated template to the clipboard |
@@ -956,6 +957,22 @@ A `settings` action takes a nonempty list of absolute writes. Use a global setti
 Every member must fit the configuration when clicked. The last value listed for a target wins, and related settings must be legal together. A missing placement or invalid value refuses the group and names the problem on the bar. Reapplying the same look leaves undo depth unchanged.
 
 Outside Arrange, the click updates this session. Undo and Redo step the whole group. A wrench can then change either endcap independently. In Arrange the same click previews the group and participates in the draft's undo history. Save writes ordinary settings into the selected layer. Cancel drops the preview. Reset chooses defaults and can itself be undone.
+
+### Deal an editable look
+
+Open **🎨 look** and click **🎰 deal** to mix the bar’s look and give each placement its own theme, variation, shade and two endcaps. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.
+
+An authored deal can be as small as a single setting. This one changes the bar’s shade and the right end of each placement in the active preset.
+
+```json5 check:pass
+{
+  actions: { shuffle: { deal: { globals: ['shade'], placements: ['rightEndcap'] } } },
+  segments: { clock: { template: '{{ action "shuffle" "Shuffle" }}' } },
+  root: { h: ['clock'] },
+}
+```
+
+Supply either list or both. A placement name selects each placement declaring that setting, including placements hidden by a condition. The click samples the same choices as the setting’s control. Each choice uses the host’s click receipt time and the setting’s identity, so rearranging a row preserves its draw for that instant. A missing setting or a control without an option list refuses the whole deal.
 
 ### Several effects in one click: `do`
 

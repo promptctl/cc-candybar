@@ -5,6 +5,7 @@ import nodePath from "path-browserify";
 import {
   LAYER_CHOICES,
   type ActionDecl,
+  type DealScope,
   type SettingWrite,
   type ActionKey,
   type OptionDomain,
@@ -413,6 +414,43 @@ const settingsWrites = required<readonly SettingWrite[]>(
     return { value: writes };
   },
 );
+const settingNames = {
+  type: "array",
+  items: { type: "string", minLength: 1 },
+  minItems: 1,
+  uniqueItems: true,
+};
+const dealScope = required<DealScope>(
+  {
+    type: "object",
+    minProperties: 1,
+    additionalProperties: false,
+    properties: { globals: settingNames, placements: settingNames },
+  },
+  (raw) => {
+    if (!isPlainObject(raw) || Object.keys(raw).length === 0)
+      return { error: "deal needs globals or placements" };
+    const scope: { globals?: string[]; placements?: string[] } = {};
+    for (const [key, names] of Object.entries(raw)) {
+      if (key !== "globals" && key !== "placements")
+        return { error: `unknown deal scope "${key}"` };
+      if (
+        !Array.isArray(names) ||
+        !names.length ||
+        !names.every(
+          (n): n is string => typeof n === "string" && n.length > 0,
+        ) ||
+        new Set(names).size !== names.length
+      )
+        return {
+          error: `deal.${key} needs a nonempty list of distinct setting names`,
+        };
+      scope[key] = names;
+    }
+    return { value: scope };
+  },
+);
+
 const composition = required<readonly [string, ...string[]]>(
   { type: "array", minItems: 2, items: { type: "string", minLength: 1 } },
   (v) =>
@@ -696,6 +734,7 @@ const presetVerbs = {
   ),
 };
 const registry = {
+  deal: sole(arm("deal", { deal: dealScope }, (p) => p)),
   settings: sole(arm("settings", { settings: settingsWrites }, (p) => p)),
   set: writes("set"),
   persist: writes("persist"),

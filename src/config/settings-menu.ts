@@ -139,6 +139,7 @@ export { SETTINGS_ANCHOR, SETTINGS_OPEN } from "./door.js";
 
 // The body's content segments.
 const EDIT_SEG = `${SETTINGS_NS}edit`;
+const DEAL_SEG = `${SETTINGS_NS}deal`;
 const TOOLBAR_SEG = `${SETTINGS_NS}toolbar`;
 const TOOLBAR = quickActions(SETTINGS_NS);
 const COMMANDS_SEG = `${SETTINGS_NS}commands`;
@@ -840,7 +841,7 @@ const PLACE_BODY: Readonly<Record<Place, PlaceBody>> = {
     after: [],
   },
   // One row per control `line`, each in declaration order.
-  look: { direction: "vertical", content: [], after: [] },
+  look: { direction: "vertical", content: [], after: [seg(DEAL_SEG)] },
   // The preset, then the cell that saves the bar as a new one.
   presets: { direction: "horizontal", content: [], after: [seg(PRESET_SAVE)] },
   config: { direction: "horizontal", content: [], after: [] },
@@ -1000,6 +1001,18 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       ...TOOLBAR.actions,
       ...COMMANDS.actions,
       ...AUTOCOMPACT.actions,
+      [DEAL_SEG]: {
+        deal: {
+          globals: ["theme", "style", "variation", "shade", "endcaps"],
+          placements: [
+            "theme",
+            "variation",
+            "shade",
+            "leftEndcap",
+            "rightEndcap",
+          ],
+        },
+      },
       [SAVE_SEG]: { save: true, layer: "ask" },
       [UNDO_ACTION]: { undo: true },
       // [LAW:composability] Going back can reopen a view a confirm sits in, so
@@ -1043,6 +1056,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         template: `{{ action "${CLICK_MODE_TOGGLE}" ${CLICK_MODES.map((m) => templateLiteral(CLICK_MODE_GLYPHS[m])).join(" ")} }}`,
         when: CLICK_MODE_WHEN,
       },
+      [DEAL_SEG]: { template: `{{ action "${DEAL_SEG}" "🎰 deal" }}` },
       [TOOLBAR_SEG]: { template: TOOLBAR.template },
       [COMMANDS_SEG]: { template: COMMANDS.template },
       [AUTOCOMPACT_SEG]: {

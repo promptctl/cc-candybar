@@ -37,7 +37,7 @@ import type { SourceRegistry } from "../var-system/sources.js";
 import { toString as varToString } from "../var-system/types.js";
 import { buildScope } from "../template-engine/scope.js";
 import {
-  SETTINGS_WRITE_PREFIX,
+  settingWritePairs,
   type SettingWrite,
   bindsTemplateValue,
   runDeclaration,
@@ -76,6 +76,7 @@ import {
   VERB_REWIND,
   VERB_RESET_CONFIG,
   VERB_RING_CONFIG,
+  VERB_DEAL,
   VERB_RING_STATE,
   VERB_SAVE,
   VERB_SAVE_PRESET,
@@ -122,6 +123,7 @@ import {
 // from the template at render; a bounded carries its [min,max]/by navigation.
 // copy/open carry a pre-parsed template evaluated against the live scope.
 type CompiledActionShape =
+  | { readonly kind: "deal"; readonly name: string }
   | { readonly kind: "settings"; readonly writes: readonly SettingWrite[] }
   | {
       readonly kind: "toggle-member";
@@ -548,6 +550,7 @@ export function compileActions(
 const VERB_NEEDS: Readonly<
   Record<CompiledActionShape["kind"], readonly string[]>
 > = {
+  deal: [],
   settings: [],
   back: [],
   copy: [],
@@ -590,6 +593,7 @@ function compileAction(
   settings: ReadonlyMap<string, SettingRow>,
   compiled: CompiledActions,
 ): CompiledActionShape {
+  if ("deal" in action) return { kind: "deal", name };
   if ("settings" in action)
     return { kind: "settings", writes: action.settings };
   if ("set" in action) {
@@ -1069,19 +1073,18 @@ function realizeEffects(
 ): { effects: readonly DrawnEffect[]; active: boolean } {
   const { store } = binding;
   switch (c.kind) {
+    case "deal":
+      return {
+        active: false,
+        effects: [{ verb: VERB_DEAL, args: [sessionId, c.name] }],
+      };
     case "settings":
       return {
         active: false,
         effects: [
           {
             verb: VERB_SET_STATE,
-            args: [
-              sessionId,
-              ...c.writes.flatMap(({ key, value }) => [
-                SETTINGS_WRITE_PREFIX + key,
-                value,
-              ]),
-            ],
+            args: [sessionId, ...settingWritePairs(c.writes)],
           },
         ],
       };

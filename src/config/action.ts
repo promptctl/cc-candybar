@@ -66,6 +66,7 @@ export type { OptionDomain } from "./option-domain.js";
 // the menus, tabs, pickers and edit mode the session's last navigating click
 // changed (src/renderer/navigation-history.ts), and leaves every setting alone.
 export type ActionKey =
+  | "deal"
   | "settings"
   | "set"
   | "persist"
@@ -228,6 +229,10 @@ interface Availability {
   readonly unavailable?: string;
 }
 export type ActionDecl = ActionArm & Gestures & Availability;
+export interface DealScope {
+  readonly globals?: readonly string[];
+  readonly placements?: readonly string[];
+}
 export interface SettingWrite {
   readonly key: string;
   readonly value: string;
@@ -237,7 +242,11 @@ export interface SettingWrite {
 // addressed row at execution, including the full identity of a placement.
 export const SETTINGS_WRITE_PREFIX = "candybar.setting.";
 
+export const settingWritePairs = (writes: readonly SettingWrite[]): string[] =>
+  writes.flatMap(({ key, value }) => [SETTINGS_WRITE_PREFIX + key, value]);
+
 type ActionArm =
+  | { readonly deal: DealScope }
   | { readonly settings: readonly SettingWrite[] }
   | { readonly set: string; readonly to: string }
   | { readonly set: string; readonly from: OptionDomain }

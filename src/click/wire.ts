@@ -63,6 +63,7 @@ export const APP_NAME = "CCCandybarURLHandler";
 // [LAW:one-source-of-truth] The verb vocabulary used by emitters, the host's
 // admission and the renderer's handler table.
 export const VERB_DISPATCH = "dispatch";
+export const VERB_DEAL = "deal";
 export const VERB_SET_STATE = "set-state";
 // [LAW:types-are-the-program] A RELATIVE state nudge: its args are
 // `[sessionId, key, by]` where `by` is the signed integer delta. Distinct from
@@ -354,6 +355,7 @@ const said = (words: string, quoted = ""): Said => ({ words, quoted });
 // the click does not do. A verb says a phrase per write. VERB_DISPATCH is the
 // list these ride in, so dispatch is never an effect.
 const SAYS = {
+  [VERB_DEAL]: ([, name]) => [said(`deal ${name}`)],
   [VERB_SET_STATE]: ([, ...pairs]) =>
     pairs.flatMap((key, i) =>
       i % 2 === 0 ? [said(sayWrite(key, pairs[i + 1]!))] : [],
@@ -431,6 +433,7 @@ const spell = (text: string): string =>
 // first, but what it does is what it fires.
 export function saysOf(effects: readonly Effect[]): Said[] {
   const writesSession = (e: Effect): boolean =>
+    e.verb === VERB_DEAL ||
     e.verb === VERB_SET_STATE ||
     e.verb === VERB_STEP_STATE ||
     e.verb === VERB_TOGGLE_MEMBER ||
@@ -615,6 +618,7 @@ export function parseHandlerUrl(rawUrl: string): HandlerUrl {
 // It is what src/click/read.ts decodes a click's effects by, to describe them
 // as the handler will read them; a handler that changes codec changes its row.
 export const SEGMENTED_VERBS: ReadonlySet<string> = new Set([
+  VERB_DEAL,
   VERB_SET_STATE,
   VERB_STEP_STATE,
   VERB_TOGGLE_MEMBER,
@@ -658,7 +662,10 @@ export type GlobalStep =
 // A write to the session's state a click makes: as pairs (set-state), or as a
 // step through a ring that the click resolves to pairs (ring-state).
 export interface StateWriteEffect {
-  readonly verb: typeof VERB_SET_STATE | typeof VERB_RING_STATE;
+  readonly verb:
+    | typeof VERB_DEAL
+    | typeof VERB_SET_STATE
+    | typeof VERB_RING_STATE;
   readonly args: readonly string[];
 }
 
@@ -670,6 +677,7 @@ export type ClickStep =
         SessionVerb,
         | typeof VERB_REPO_CONFIG
         | typeof VERB_RUN
+        | typeof VERB_DEAL
         | typeof VERB_SET_STATE
         | typeof VERB_RING_STATE
       >;
@@ -814,6 +822,7 @@ export function admitClick(
           });
           break;
         }
+        case VERB_DEAL:
         case VERB_SET_STATE:
         case VERB_RING_STATE:
           joinStateWrite(scoped.steps, { verb: name, args });

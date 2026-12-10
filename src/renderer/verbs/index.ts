@@ -156,6 +156,7 @@ import {
   VERB_SAVE_THEME_DEFAULT,
   VERB_DELETE_PRESET,
   VERB_RING_CONFIG,
+  VERB_DEAL,
   VERB_RING_STATE,
   VERB_SET_CONFIG,
   VERB_STEP_CONFIG,
@@ -188,6 +189,7 @@ import type {
   SessionContext,
 } from "../../renderer-interface/request-context";
 import {
+  settingWritePairs,
   SETTINGS_WRITE_PREFIX,
   headOf,
   runDeclaration,
@@ -202,6 +204,7 @@ import {
 } from "../../daemon/foundations/verb-error";
 import type { RequestFacts } from "../../daemon/foundations/request-event";
 import type { ActsOnTheirWay } from "../acts";
+import { dealSettings } from "../deal-settings";
 import { type SessionId } from "../../daemon/foundations/session-id";
 import type { IdleSpan } from "../menu-idle";
 import { throwAll } from "../../utils/run-each";
@@ -1210,9 +1213,26 @@ function landStateWrites(
   ctx: ClickContext,
 ): void {
   setState(
-    writes.flatMap(({ verb, args }) =>
-      verb === VERB_RING_STATE ? ringStatePairs(args, ctx) : args,
-    ),
+    writes.flatMap(({ verb, args }) => {
+      if (verb === VERB_RING_STATE) return ringStatePairs(args, ctx);
+      if (verb === VERB_DEAL) {
+        const config = sessionConfig(ctx);
+        const action = config.actions[args[0] ?? ""];
+        if (args.length !== 1 || !action || !("deal" in action))
+          throw new BadVerbArgs(`deal: unknown deal action "${args[0] ?? ""}"`);
+        if (ctx.received === undefined)
+          throw new BadVerbArgs("deal needs the host's click receipt time");
+        return settingWritePairs(
+          dealSettings(
+            config,
+            action.deal,
+            (key) => ctx.sessionState.get(ctx.session, key),
+            ctx.received,
+          ),
+        );
+      }
+      return args;
+    }),
     ctx,
   );
 }
