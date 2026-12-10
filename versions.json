@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1087",
+      "ref": "refs/pull/1087/merge",
+      "sha": "29c76001713a37f85409b3cb4032021e6775e6d1",
+      "timestamp": "2026-12-10T23:32:59.395Z",
+      "commits": [
+        {
+          "sha": "29c76001713a37f85409b3cb4032021e6775e6d1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T16:31:36-07:00",
+          "message": "Merge 7a6a578a8e41ffd0a0359a263753cf108ba93944 into eb28d28a52cab57bc70c98c1009175f347e9f582\n"
+        },
+        {
+          "sha": "7a6a578a8e41ffd0a0359a263753cf108ba93944",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T16:30:34-07:00",
+          "message": "perf(window): keep animation sampling and paint local to WebKit\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "eb28d28a52cab57bc70c98c1009175f347e9f582",
