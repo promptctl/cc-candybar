@@ -960,7 +960,7 @@ Outside Arrange, the click updates this session. Undo and Redo step the whole gr
 
 ### Deal an editable look
 
-Open **🎨 look** and click **🎰 deal** to mix the bar’s look and give each placement its own theme, variation, shade and two endcaps. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.
+Click **🎰 deal** beside the theme in **🎨 look** or in the **✎ arrange** toolbar to mix the bar’s look and give each placement its own theme, variation, shade and two endcaps. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.
 
 An authored deal can be as small as a single setting. This one changes the bar’s shade and the right end of each placement in the active preset.
 
@@ -972,7 +972,7 @@ An authored deal can be as small as a single setting. This one changes the bar�
 }
 ```
 
-Supply either list or both. A placement name selects each placement declaring that setting, including placements hidden by a condition. The click samples the same choices as the setting’s control. Each choice uses the host’s click receipt time and the setting’s identity, so rearranging a row preserves its draw for that instant. A missing setting or a control without an option list refuses the whole deal.
+Supply either list or both. A placement name selects each placement declaring that setting, including placements hidden by a condition. The click samples the same choices as the setting’s control. Each choice uses the host’s click receipt time and the setting’s identity, so rearranging a row preserves its draw for that instant. The draw carries the options the control withheld and the displayed name of any rule-selected global. At click time a live pick takes precedence over that name. Changing a named deal’s scope invalidates its earlier links. A missing setting, an empty available domain or a control without an option list refuses the whole deal.
 
 ### Several effects in one click: `do`
 

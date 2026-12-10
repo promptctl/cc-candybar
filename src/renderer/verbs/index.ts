@@ -48,6 +48,7 @@ import { holdClickError } from "../../daemon/foundations/click-error";
 import type { Instant, Tick } from "../../utils/instant";
 import { stateKeyShown, configKeyShown, configKeySeed } from "./key-seeds";
 import {
+  DEAL_STEP,
   availableRing,
   centreOf,
   landing as landOnOption,
@@ -156,7 +157,6 @@ import {
   VERB_SAVE_THEME_DEFAULT,
   VERB_DELETE_PRESET,
   VERB_RING_CONFIG,
-  VERB_DEAL,
   VERB_RING_STATE,
   VERB_SET_CONFIG,
   VERB_STEP_CONFIG,
@@ -189,6 +189,7 @@ import type {
   SessionContext,
 } from "../../renderer-interface/request-context";
 import {
+  dealDeclaration,
   settingWritePairs,
   SETTINGS_WRITE_PREFIX,
   headOf,
@@ -295,6 +296,7 @@ export type Journaled<C extends DaemonContext> = C & {
   readonly context: SessionContext | null;
   readonly journal: Journal;
   readonly readConfigFile: (file: string) => LayerContent;
+  readonly guardSetting: (key: string) => void;
   readonly finishEdit: (finish: EditFinish) => void;
   readonly menu: NavigationTurn;
 };
@@ -1193,6 +1195,29 @@ function landRing(
 // same gate, the same batch (setState), the page turn riding in it.
 function ringStatePairs(args: readonly string[], ctx: ClickContext): string[] {
   const [name = "", ...rest] = args;
+  if (rest[0] === DEAL_STEP) {
+    const config = sessionConfig(ctx);
+    const action = config.actions[name];
+    if (
+      !action ||
+      !("deal" in action) ||
+      rest[1] !== dealDeclaration(action.deal)
+    )
+      throw new BadVerbArgs(
+        `deal: "${name}" no longer declares the drawn scope`,
+      );
+    if (ctx.received === undefined)
+      throw new BadVerbArgs("deal needs the host's click receipt time");
+    if (action.deal.placements) ctx.guardSetting("preset");
+    const writes = dealSettings(
+      config,
+      action.deal,
+      (key) => ctx.sessionState.get(ctx.session, key),
+      ctx.received,
+      rest.slice(2),
+    );
+    return settingWritePairs(writes);
+  }
   const { ring, next, turn } = landRing(
     "ring-state",
     ctx,
@@ -1213,26 +1238,9 @@ function landStateWrites(
   ctx: ClickContext,
 ): void {
   setState(
-    writes.flatMap(({ verb, args }) => {
-      if (verb === VERB_RING_STATE) return ringStatePairs(args, ctx);
-      if (verb === VERB_DEAL) {
-        const config = sessionConfig(ctx);
-        const action = config.actions[args[0] ?? ""];
-        if (args.length !== 1 || !action || !("deal" in action))
-          throw new BadVerbArgs(`deal: unknown deal action "${args[0] ?? ""}"`);
-        if (ctx.received === undefined)
-          throw new BadVerbArgs("deal needs the host's click receipt time");
-        return settingWritePairs(
-          dealSettings(
-            config,
-            action.deal,
-            (key) => ctx.sessionState.get(ctx.session, key),
-            ctx.received,
-          ),
-        );
-      }
-      return args;
-    }),
+    writes.flatMap(({ verb, args }) =>
+      verb === VERB_RING_STATE ? ringStatePairs(args, ctx) : args,
+    ),
     ctx,
   );
 }
@@ -1915,6 +1923,7 @@ function journaled<C extends DaemonContext>(
     edit !== undefined
       ? journal.sessionState
       : routedWrites(journal.sessionState, () => null, aside);
+  const guarded = new Map<string, string | null>();
   const requested: { finish?: EditFinish } = {};
   const failures: unknown[] = [];
   const sessionState = closingView(
@@ -1939,6 +1948,8 @@ function journaled<C extends DaemonContext>(
       sessionState,
       journal,
       readConfigFile: (edit?.files ?? files).read,
+      guardSetting: (key) =>
+        guarded.set(key, ctx.edits.committed.get(sid, key)),
       finishEdit: (finish) => {
         // A save outside an edit (the settings menu's own) has none to finish:
         // it writes through the click's journal alone. A stale edit-mode key
@@ -2013,12 +2024,14 @@ function journaled<C extends DaemonContext>(
     return;
   }
   const committed = saved ?? (edit === undefined ? journal : null);
-  if (committed !== null && ctx.settingsTransactions !== false) {
-    const picks = [...committed.writes(sid)].flatMap(([key, after]) => {
-      if (!isSettingKey(key)) return [];
-      const before = ctx.edits.committed.get(sid, key);
-      return [{ key, before, after }];
-    });
+  if (ctx.settingsTransactions !== false) {
+    const picks = [...(committed?.writes(sid) ?? [])].flatMap(
+      ([key, after]) => {
+        if (!isSettingKey(key)) return [];
+        const before = ctx.edits.committed.get(sid, key);
+        return [{ key, before, after }];
+      },
+    );
     if (origin !== null && picks.some((p) => isPlacementDraftKey(p.key))) {
       const touched = new Set(picks.map((p) => p.key));
       const guards = new Set<string>();
@@ -2035,6 +2048,9 @@ function journaled<C extends DaemonContext>(
         picks.push({ key, before: held, after: held });
       }
     }
+    const written = new Set(picks.map((p) => p.key));
+    for (const [key, before] of guarded)
+      if (!written.has(key)) picks.push({ key, before, after: before });
     ctx.configWrites.sessionPicks(picks);
   }
   // Resolve presentation against the same layered config as the bar, once on
@@ -2094,7 +2110,7 @@ function journaled<C extends DaemonContext>(
         saved.commit();
         end();
       } else {
-        const { moved, clicked } = edit.commit();
+        const { moved, clicked } = edit.commit(guarded);
         const mode = clicked.get(EDIT_MODE_KEY);
         if (mode !== undefined && mode !== EDIT_MODE_ARRANGE) {
           edit.leave(clicked);

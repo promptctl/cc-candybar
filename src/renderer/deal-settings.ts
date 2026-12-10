@@ -4,7 +4,7 @@ import { configOptionDomains } from "../config/edit-chrome";
 import { controlOptions } from "../config/setting-control";
 import { settingTable, type SettingRow } from "../config/setting-table";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
-import { randomOther } from "../render/option-ring";
+import { parseUnavailable, randomOther } from "../render/option-ring";
 import type { Tick } from "../utils/instant";
 import { visibleSettings } from "./setting-drafts";
 
@@ -24,15 +24,28 @@ export function dealSettings(
   scope: DealScope,
   pick: (key: string) => string | null,
   received: Tick,
+  frame: readonly string[],
 ): SettingWrite[] {
   const table = settingTable(config);
   const visible = visibleSettings(config, pick);
   const domains = configOptionDomains(config);
-  const propose = (row: SettingRow): SettingWrite => {
-    const options = controlOptions(row.domain, domains);
-    if (!options?.length)
+  const propose = (
+    row: SettingRow,
+    ruled = "",
+    unavailable = "[]",
+  ): SettingWrite => {
+    const members = controlOptions(row.domain, domains);
+    if (!members?.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
-    const index = options.indexOf(visible.get(row.key) ?? "");
+    const blocked = parseUnavailable(unavailable, members);
+    if (!blocked.ok)
+      throw new BadVerbArgs(`deal: ${row.name}: ${blocked.problem}`);
+    const options = blocked.members.length
+      ? members.filter((m) => !blocked.members.includes(m))
+      : members;
+    if (!options.length)
+      throw new BadVerbArgs(`deal: no available options for ${row.name}`);
+    const index = options.indexOf(visible.get(row.key) ?? ruled);
     const seed = settingSeed(received, row.key);
     return {
       key: row.key,
@@ -44,12 +57,17 @@ export function dealSettings(
         ]!,
     };
   };
-  const writes = (scope.globals ?? []).map((key) => {
+  const globals = scope.globals ?? [];
+  if (frame.length !== globals.length * 2)
+    throw new BadVerbArgs(
+      "deal: each global needs its rule seed and unavailable members",
+    );
+  const writes = globals.map((key, index) => {
     const row = Object.hasOwn(table.globals, key)
       ? table.rows.get(key)
       : undefined;
     if (!row) throw new BadVerbArgs(`deal: unknown global setting "${key}"`);
-    return propose(row);
+    return propose(row, frame[2 * index]!, frame[2 * index + 1]!);
   });
   const active = table.placements.filter(
     (row) => row.preset === visible.get("preset"),
@@ -60,7 +78,7 @@ export function dealSettings(
       throw new BadVerbArgs(
         `deal: no placement declares "${name}" in the active preset`,
       );
-    writes.push(...matching.map(propose));
+    for (const row of matching) writes.push(propose(row));
   }
   return writes;
 }

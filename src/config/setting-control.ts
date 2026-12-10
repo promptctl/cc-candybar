@@ -11,6 +11,8 @@
 // helpers — nothing about menus, presets or edit chrome — so both callers
 // depend down onto it.
 
+import { SETTINGS_NS } from "./reserved-names.js";
+
 import { IMPLIED_MEMBER_DOMAINS } from "./dsl-types.js";
 import type { MemberDomain } from "./member-domain.js";
 import type { ActionDecl } from "./action.js";
@@ -39,6 +41,9 @@ import {
   type ResolvedDomain,
 } from "./option-domain.js";
 import { BOOLEAN_MEMBERS, oneOf } from "../themes/policy.js";
+
+export const controlApply = (name: string): string =>
+  `${SETTINGS_NS}apply.${name}`;
 
 // [LAW:types-are-the-program] What a control can range: a flag, a bounded
 // integer, the members of an option domain — a registered name ("styles",

@@ -233,6 +233,11 @@ export interface DealScope {
   readonly globals?: readonly string[];
   readonly placements?: readonly string[];
 }
+// The signed scope is compared to the current declaration before expanding any
+// placements. The two lists have a fixed order regardless of object key order.
+export const dealDeclaration = (scope: DealScope): string =>
+  JSON.stringify([scope.globals ?? [], scope.placements ?? []]);
+
 export interface SettingWrite {
   readonly key: string;
   readonly value: string;

@@ -672,7 +672,6 @@ const C0 = new Set(["kind", "effects", "description", "region"]);
 const C1 = w.literal("action");
 const C2 = new Set(["args", "verb"]);
 const C3 = w.oneOf(
-  "deal",
   "set-state",
   "toggle-member",
   "step-state",
@@ -994,7 +993,7 @@ const C185 = w.oneOf(
 const C186 = new Set(["kind", "writes"]);
 const C187 = w.literal("state-writes");
 const C188 = new Set(["verb", "args"]);
-const C189 = w.oneOf("deal", "set-state", "ring-state");
+const C189 = w.oneOf("set-state", "ring-state");
 const C190 = new Set(["kind", "verb", "dir", "answer"]);
 const C191 = w.literal("repo-config");
 const C192 = new Set(["kind", "verb", "action", "capture"]);
@@ -1552,7 +1551,7 @@ const C432 = w.literal("end");
 function read_readonly_string(v: unknown) {
   return w.list(v, w.string);
 }
-function read_Omit_Effect_verb_readonly_verb_deal_set_(v: unknown) {
+function read_Omit_Effect_verb_readonly_verb_set_state(v: unknown) {
   const o = w.closedFields(v, C2);
   return {
     args: w.field(o, "args", read_readonly_string),
@@ -1587,7 +1586,7 @@ function read_DrawnRun(v: unknown): DrawnRun {
 }
 function read_DrawnEffect(v: unknown): DrawnEffect {
   return w.firstOf(
-    read_Omit_Effect_verb_readonly_verb_deal_set_,
+    read_Omit_Effect_verb_readonly_verb_set_state,
     read_DrawnRun,
   )(v);
 }

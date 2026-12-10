@@ -71,7 +71,10 @@ export interface EditTurn {
   readonly navigation: Navigation;
   // Whether the edit moved, and the click's own writes, handed back as the
   // value the commit landed.
-  commit(): { readonly moved: boolean; readonly clicked: SessionWrites };
+  commit(guarded?: SessionWrites): {
+    readonly moved: boolean;
+    readonly clicked: SessionWrites;
+  };
   save(
     committed: Journal,
     files: ConfigFiles,
@@ -334,9 +337,17 @@ class EditDraft implements DraftWrites {
       files,
       journal,
       navigation: this.navigation,
-      commit: () => {
+      commit: (guarded) => {
         const before = new Map(this.writes);
         const clicked = journal.commit().get(this.session) ?? new Map();
+        // [LAW:no-ambient-temporal-coupling] Pin read dependencies with the
+        // draft's existing before/value pairs. Save compares them again even
+        // after handoff; a compare-only pick contributes no undo step.
+        for (const [key, value] of guarded ?? []) {
+          if (this.writes.has(key)) continue;
+          this.original.set(key, value);
+          this.writes.set(key, value);
+        }
         const stateMoved = !sameEntries(before, this.writes);
         if (sameEntries(working, this.files))
           return { moved: stateMoved, clicked };

@@ -1,10 +1,27 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { startBar, linksOf } from "../../scripts/lib/drive-bar";
+import {
+  startBar,
+  linksOf,
+  type BarSession,
+} from "../../scripts/lib/drive-bar";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { textOf, type Frame } from "../../src/render/frame";
-import { startBarDaemon } from "../helpers/in-worker-daemon";
+import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
+import {
+  click,
+  clickAnswer,
+  frameRequest,
+  renderBody,
+  linkTo,
+} from "../helpers/daemon-e2e";
+import { testDir } from "../helpers/test-end";
+import { sessionsDir } from "../../src/daemon/paths";
+import { hostOf } from "../../scripts/lib/host";
+import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
+import { inProcessRenderer } from "../../src/in-process-renderer";
+import { startDaemon, startBarDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";
 import { effectsOf } from "../helpers/click";
 import { placementDraftKey } from "../../src/config/placement-identity";
@@ -18,24 +35,35 @@ jest.setTimeout(60_000);
 test("deal, undo, refine one endcap at its wrench and save a reloadable look", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-deal-"));
   const file = path.join(dir, "config.json5");
-  const cell = "{{ .settings.leftEndcap }}/{{ .settings.rightEndcap }}";
+  const globals = ["theme", "style", "variation", "shade", "endcaps"];
+  const fields = ["theme", "variation", "shade", "leftEndcap", "rightEndcap"];
+  const cell = fields.map((key) => `{{ .settings.${key} }}`).join("/");
+  const globalValues = globals
+    .map((key) => `{{ .${key}.effective }}`)
+    .join("/");
   fs.writeFileSync(
     file,
     JSON.stringify({
+      styles: { vapor: { hueShift: 30 } },
+      globals: { palette: '{{ "nord" }}', style: '{{ "vapor" }}' },
       actions: {
         undoLook: { undo: true },
         redoLook: { redo: true },
         badDeal: { deal: { globals: ["shade", "missing"] } },
       },
       segments: {
-        a: { template: "A=" + cell },
-        b: { template: "B=" + cell },
-        controls: {
+        a: { template: "A=[" + cell + "]" },
+        b: {
           template:
-            '{{ action "undoLook" "UNDO" }} {{ action "redoLook" "REDO" }} {{ action "badDeal" "BAD" }}',
+            "B=[" +
+            cell +
+            "] G=[" +
+            globalValues +
+            "]" +
+            ' {{ action "undoLook" "UNDO" }} {{ action "redoLook" "REDO" }} {{ action "badDeal" "BAD" }}',
         },
       },
-      root: { h: ["a", "b", "controls"] },
+      root: { h: ["a", "b"] },
     }),
   );
   const bar = await startBar(
@@ -49,59 +77,89 @@ test("deal, undo, refine one endcap at its wrench and save a reloadable look", a
     },
     startBarDaemon,
   );
-  const pair = (frame: Frame, name: string) => {
-    const match = new RegExp(name + "=([a-z-]+)/([a-z-]+)").exec(textOf(frame));
-    if (!match) throw new Error(`missing ${name} in ${textOf(frame)}`);
-    return [match[1]!, match[2]!];
-  };
-  try {
-    await bar.render();
-    await bar.click(DOOR_GLYPH);
-    const look = await bar.click("🎨 look");
-    const deal = linksOf(look.rendered).find((l) => l.text === "🎰 deal")!;
-    const first = await bar.stale(deal);
-    expect(first.refused).toBeNull();
-    const a = pair(first.rendered, "A"),
-      b = pair(first.rendered, "B");
-    expect([...a, ...b]).not.toContain("bar");
-    expect((await bar.click("BAD")).refused).toContain("missing");
-    const undo = await bar.click("UNDO");
-    expect(pair(undo.rendered, "A")).toEqual(["bar", "bar"]);
-    expect(pair(undo.rendered, "B")).toEqual(["bar", "bar"]);
-    const redo = await bar.click("REDO");
-    expect(pair(redo.rendered, "A")).toEqual(a);
-    expect(pair(redo.rendered, "B")).toEqual(b);
-    await bar.click("✎ arrange");
-    const draft = await bar.stale(deal);
-    expect(draft.refused).toBeNull();
-    const cancelled = await bar.click("↩ cancel");
-    expect(pair(cancelled.rendered, "A")).toEqual(a);
-    expect(pair(cancelled.rendered, "B")).toEqual(b);
-    if (!linksOf(cancelled.rendered).some((l) => l.text === "✎ arrange"))
-      await bar.click(DOOR_GLYPH);
-    await bar.click("✎ arrange");
-    const wrench = await bar.click("🔧", 1);
+  function lookOf(frame: Frame) {
+    const values = (name: string) => {
+      const match = textOf(frame)
+        .split(name + "=[")[1]
+        ?.split("]")[0];
+      if (!match) throw Error("missing " + name + " in " + textOf(frame));
+      return match.split("/");
+    };
+    return { a: values("A"), b: values("B"), globals: values("G") };
+  }
+  async function arrange(session: BarSession) {
+    if (!linksOf(await session.render()).some((l) => l.text === "✎ arrange"))
+      await session.click(DOOR_GLYPH);
+    expect((await session.click("✎ arrange")).refused).toBeNull();
+  }
+  async function refine(session: BarSession, replacement: string) {
+    const wrench = await session.click("🔧", 1);
     const picker = linksOf(wrench.rendered).find((l) =>
       l.text.includes("left endcap"),
     )!;
-    const choices = await bar.follow(picker.url);
+    const choices = await session.follow(picker.url);
     const key = placementDraftKey(
       { preset: "default", id: "a", segment: "a" },
       "leftEndcap",
     );
-    const replacement = a[0] === "prism" ? "capsule" : "prism";
     const option = linksOf(choices.rendered).find((l) =>
       effectsOf(l.url).some(
         (e) => e.args[1] === key && e.args[2] === replacement,
       ),
     )!;
-    expect((await bar.follow(option.url)).refused).toBeNull();
-    expect((await bar.click("✓ save")).refused).toBeNull();
+    expect((await session.follow(option.url)).refused).toBeNull();
+  }
+  try {
+    const initial = lookOf(await bar.render());
+    expect(initial.globals.slice(0, 2)).toEqual(["nord", "vapor"]);
+    const door = await bar.click(DOOR_GLYPH);
+    const lookTab = linksOf(door.rendered).find((l) =>
+      l.text.startsWith("🎨 look"),
+    )!;
+    const opened = await bar.follow(lookTab.url);
+    const link = linksOf(opened.rendered).find((l) => l.text === "🎰 deal")!;
+    const [effect] = effectsOf(link.url);
+    expect(effect).toMatchObject({ verb: "ring-state" });
+    expect(effect!.args.slice(4, 8)).toEqual(["nord", "[]", "vapor", "[]"]);
+    const first = await bar.click("🎰 deal");
+    expect(first.refused).toBeNull();
+    const dealt = lookOf(first.rendered);
+    for (const k of ["a", "b", "globals"] as const) {
+      expect(dealt[k]).toHaveLength(5);
+      for (const [i, value] of dealt[k].entries()) {
+        expect(value).not.toBe("");
+        expect(value).not.toBe(initial[k][i]);
+      }
+    }
+    expect((await bar.click("BAD")).refused).toContain("missing");
+    expect(lookOf((await bar.click("UNDO")).rendered)).toEqual(initial);
+    expect(lookOf((await bar.click("REDO")).rendered)).toEqual(dealt);
+    await arrange(bar);
+    expect((await bar.click("🎰 deal")).refused).toBeNull();
+    expect(lookOf((await bar.click("↩ cancel")).rendered)).toEqual(dealt);
+
+    await arrange(bar);
+    const replacement = dealt.a[3] === "prism" ? "capsule" : "prism";
+    await refine(bar, replacement);
+    const refined = { ...dealt, a: [...dealt.a] };
+    refined.a[3] = replacement;
+    expect(lookOf((await bar.click("✓ save")).rendered)).toEqual(refined);
+
     await bar.restart();
-    const reloaded = await bar.render();
-    expect(pair(reloaded, "A")).toEqual([replacement, a[1]]);
-    expect(pair(reloaded, "B")).toEqual(b);
-    expect(fs.readFileSync(bar.configPath, "utf8")).toContain(replacement);
+    const fresh = bar.session("fresh-look");
+    expect(lookOf(await fresh.render())).toEqual(refined);
+    await arrange(fresh);
+    await refine(fresh, dealt.a[3]!);
+    expect(lookOf((await fresh.click("✓ save")).rendered)).toEqual(dealt);
+    await arrange(fresh);
+    expect((await fresh.click("🎰 deal")).refused).toBeNull();
+    const saved = await fresh.click("✓ save");
+    expect(saved.refused).toBeNull();
+    const stagedLook = lookOf(saved.rendered);
+    expect(stagedLook.a[3]).not.toBe(dealt.a[3]);
+    expect(lookOf(await bar.session("saved-draft").render())).toEqual(
+      stagedLook,
+    );
   } finally {
     await bar.stop();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -122,23 +180,135 @@ test("a dealt setting uses its active preset, full placement identity and host r
   const pick = (key: string) => (key === "preset" ? "concert" : null);
   const at = tickFromMilliseconds(33152);
   const scope = { globals: ["shade"], placements: ["rightEndcap"] };
-  const writes = dealSettings(config, scope, pick, at);
+  const writes = dealSettings(config, scope, pick, at, ["", "[]"]);
   expect(writes.map((w) => w.key)).toEqual([
     "shade",
     ...["a", "b"].map((id) =>
       placementDraftKey({ preset: "concert", id, segment: id }, "rightEndcap"),
     ),
   ]);
-  expect(dealSettings(config, scope, pick, at)).toEqual(writes);
+  expect(dealSettings(config, scope, pick, at, ["", "[]"])).toEqual(writes);
   expect(
-    dealSettings(config, { placements: ["rightEndcap"] }, pick, at),
+    dealSettings(config, { placements: ["rightEndcap"] }, pick, at, []),
   ).toEqual(writes.slice(1));
+  // A signed frame's rule result is a fallback. Once a live pick exists,
+  // clicking the old link draws from that pick, just as an option ring does.
+  const themeScope = { globals: ["theme"] };
+  const fromPick = (key: string) => (key === "theme" ? "dracula" : null);
+  expect(
+    dealSettings(config, themeScope, fromPick, at, ["nord", "[]"]),
+  ).toEqual(dealSettings(config, themeScope, fromPick, at, ["", "[]"]));
   const outcomes = new Set(
     [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
       JSON.stringify(
-        dealSettings(config, scope, pick, tickFromMilliseconds(1000 + i)),
+        dealSettings(config, scope, pick, tickFromMilliseconds(1000 + i), [
+          "",
+          "[]",
+        ]),
       ),
     ),
   );
   expect(outcomes.size).toBeGreaterThan(1);
+});
+
+test("a signed deal keeps the drawn scope and the renderer choices offered in its frame", async () => {
+  const { env } = prepareIsolatedDaemonEnv("ccb-scoped-deal");
+  const root = testDir("ccb-deal-scope-");
+  const sid = "scoped-deal";
+  const daemon = startDaemon(env);
+  const draw = (file: string) =>
+    frameRequest(
+      daemon,
+      renderBody(sid, root, { termCols: 180 }, [
+        "cc-candybar",
+        "--config-only",
+        file,
+      ]),
+    );
+  const source = (globals: string[], placements?: string[]) =>
+    JSON.stringify({
+      actions: { shuffle: { deal: { globals, placements } } },
+      segments: {
+        a: {
+          template:
+            'R={{ .renderer.effective }} A={{ .settings.leftEndcap }} {{ action "shuffle" "DEAL" }}',
+        },
+      },
+      root: "a",
+    });
+  const a = path.join(root, "one.json5"),
+    b = path.join(root, "two.json5");
+  fs.writeFileSync(a, source(["renderer"]));
+  fs.writeFileSync(b, source(["renderer"], ["leftEndcap"]));
+  try {
+    const original = linkTo(await draw(a), "DEAL");
+    const blocked = JSON.parse(effectsOf(original)[0]!.args.at(-1)!);
+    expect(blocked.sort()).toEqual(["juiced", "tmux", "web"]);
+    await click(daemon, original);
+    expect(textOf(await draw(a))).toContain("R=native A=bar");
+    const current = linkTo(await draw(b), "DEAL");
+    expect(current).not.toBe(original);
+    const refused = await clickAnswer(daemon, original);
+    expect(refused).toMatchObject({ ok: false });
+    expect(JSON.stringify(refused)).toContain(
+      "no longer declares the drawn scope",
+    );
+    expect(textOf(await draw(b))).toContain("R=native A=bar");
+    await click(daemon, current);
+    expect(textOf(await draw(b))).not.toContain("A=bar");
+  } finally {
+    await daemon.stop();
+  }
+});
+
+test("a preset switch between choosing placements and host publication refuses the whole deal", async () => {
+  const { env } = prepareIsolatedDaemonEnv("ccb-deal-conflict");
+  const root = testDir("ccb-deal-race-");
+  const sid = "racing-deal";
+  const file = path.join(root, "config.json5");
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      actions: {
+        shuffle: { deal: { globals: ["shade"], placements: ["rightEndcap"] } },
+      },
+      segments: { a: { template: '{{ action "shuffle" "DEAL" }}' } },
+      presets: { other: { root: "a" } },
+      root: "a",
+    }),
+  );
+  const sessionFile = path.join(
+    sessionsDir(hostOf(env)),
+    sid,
+    SESSION_FILES.config,
+  );
+  fs.mkdirSync(path.dirname(sessionFile), { recursive: true });
+  const switched = JSON.stringify({ globals: { preset: "other" } });
+  const daemon = startDaemon(env, {
+    renderer: inProcessRenderer((renderer) => ({
+      async answer(input) {
+        const output = await renderer.answer(input);
+        if (
+          input.event.kind === "click" &&
+          output.effects.some((e) => e.kind === "settings-commit")
+        )
+          fs.writeFileSync(sessionFile, switched);
+        return output;
+      },
+    })),
+  });
+  try {
+    const frame = await frameRequest(
+      daemon,
+      renderBody(sid, root, {}, ["cc-candybar", "--config", file]),
+    );
+    const refused = await clickAnswer(daemon, linkTo(frame, "DEAL"));
+    expect(refused).toMatchObject({ ok: false });
+    expect(JSON.stringify(refused)).toMatch(
+      /preset.*changed since it was read/,
+    );
+    expect(fs.readFileSync(sessionFile, "utf8")).toBe(switched);
+  } finally {
+    await daemon.stop();
+  }
 });

@@ -65,6 +65,7 @@ import { EDIT_MODE_HELP } from "../help-text.js";
 import { ADD_GLYPH, CONFIGURE_GLYPH, REMOVE_GLYPH } from "./edit-glyphs.js";
 import {
   ARRANGE_BACK_SEG,
+  ARRANGE_DEAL_SEG,
   ARRANGE_ISSUES_SEG,
   HISTORY_SEG,
   MENU_CONTROL_STYLE,
@@ -1043,6 +1044,7 @@ export function synthesizeEditChrome(config: DslConfig): DslConfig {
     { kind: "segment", name: EDIT_CANCEL_SEG },
     { kind: "segment", name: ARRANGE_BACK_SEG },
     { kind: "segment", name: HISTORY_SEG },
+    { kind: "segment", name: ARRANGE_DEAL_SEG },
   ];
   const presets: Record<string, PresetDecl> = { ...config.presets };
   for (const name of presetNames(config.presets)) {

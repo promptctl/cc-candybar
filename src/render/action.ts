@@ -37,6 +37,7 @@ import type { SourceRegistry } from "../var-system/sources.js";
 import { toString as varToString } from "../var-system/types.js";
 import { buildScope } from "../template-engine/scope.js";
 import {
+  dealDeclaration,
   settingWritePairs,
   type SettingWrite,
   bindsTemplateValue,
@@ -61,6 +62,7 @@ import {
 } from "../config/setting-projections.js";
 import { actionValueSpelling } from "../config/loader/persist-target.js";
 import { memberDomainOf, type SettingRow } from "../config/setting-table.js";
+import { controlApply } from "../config/setting-control.js";
 import type { MemberDomain } from "../config/member-domain.js";
 import type { ExpressionSlot } from "../themes/policy.js";
 import { encodeLayoutOp, type LayoutOp } from "../config/layout-ops.js";
@@ -76,7 +78,6 @@ import {
   VERB_REWIND,
   VERB_RESET_CONFIG,
   VERB_RING_CONFIG,
-  VERB_DEAL,
   VERB_RING_STATE,
   VERB_SAVE,
   VERB_SAVE_PRESET,
@@ -91,6 +92,7 @@ import {
   VERB_SLASH,
 } from "../click/wire.js";
 import {
+  DEAL_STEP,
   availableRing,
   centreOf,
   spellStep,
@@ -123,7 +125,12 @@ import {
 // from the template at render; a bounded carries its [min,max]/by navigation.
 // copy/open carry a pre-parsed template evaluated against the live scope.
 type CompiledActionShape =
-  | { readonly kind: "deal"; readonly name: string }
+  | {
+      readonly kind: "deal";
+      readonly name: string;
+      readonly declaration: string;
+      readonly controls: ReadonlyArray<RingHead | undefined>;
+    }
   | { readonly kind: "settings"; readonly writes: readonly SettingWrite[] }
   | {
       readonly kind: "toggle-member";
@@ -510,12 +517,12 @@ export function compileActions(
   settings: ReadonlyMap<string, SettingRow>,
 ): CompiledActions {
   const out = new Map<string, CompiledActionDecl>();
-  // A `do` is built from its members' compiled entries, so every `do` compiles
-  // after every other action (the loader refuses a `do` member, so one pass of
-  // each suffices) and a member's templates are parsed once, not per `do`.
+  // Compile controls first. A deal reads its controls' availability, and
+  // a composed action can use either as a member.
   const entries = Object.entries(actions);
   for (const [name, action] of [
-    ...entries.filter(([, a]) => !("do" in a)),
+    ...entries.filter(([, a]) => !("do" in a) && !("deal" in a)),
+    ...entries.filter(([, a]) => "deal" in a),
     ...entries.filter(([, a]) => "do" in a),
   ]) {
     const compiled = compileAction(
@@ -593,7 +600,18 @@ function compileAction(
   settings: ReadonlyMap<string, SettingRow>,
   compiled: CompiledActions,
 ): CompiledActionShape {
-  if ("deal" in action) return { kind: "deal", name };
+  if ("deal" in action)
+    return {
+      kind: "deal",
+      name,
+      declaration: dealDeclaration(action.deal),
+      controls: (action.deal.globals ?? []).map((key) => {
+        const control = compiled.get(controlApply(key));
+        return control?.kind === "set-option" || control?.kind === "set-cycle"
+          ? control
+          : undefined;
+      }),
+    };
   if ("settings" in action)
     return { kind: "settings", writes: action.settings };
   if ("set" in action) {
@@ -1073,11 +1091,26 @@ function realizeEffects(
 ): { effects: readonly DrawnEffect[]; active: boolean } {
   const { store } = binding;
   switch (c.kind) {
-    case "deal":
+    case "deal": {
+      const frame = c.controls.flatMap((control) => {
+        if (!control) return ["", "[]"];
+        const members =
+          "options" in control ? control.options : control.members;
+        return [
+          ruledName(binding, control),
+          spellUnavailable(unavailableMembers(control, members, store)),
+        ];
+      });
       return {
         active: false,
-        effects: [{ verb: VERB_DEAL, args: [sessionId, c.name] }],
+        effects: [
+          {
+            verb: VERB_RING_STATE,
+            args: [sessionId, c.name, DEAL_STEP, c.declaration, ...frame],
+          },
+        ],
       };
+    }
     case "settings":
       return {
         active: false,
