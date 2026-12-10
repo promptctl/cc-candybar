@@ -62106,7 +62106,6 @@ var C0 = /* @__PURE__ */ new Set(["kind", "effects", "description", "region"]);
 var C1 = literal("action");
 var C2 = /* @__PURE__ */ new Set(["args", "verb"]);
 var C3 = oneOf2(
-  "deal",
   "set-state",
   "toggle-member",
   "step-state",
@@ -62428,7 +62427,7 @@ var C185 = oneOf2(
 var C186 = /* @__PURE__ */ new Set(["kind", "writes"]);
 var C187 = literal("state-writes");
 var C188 = /* @__PURE__ */ new Set(["verb", "args"]);
-var C189 = oneOf2("deal", "set-state", "ring-state");
+var C189 = oneOf2("set-state", "ring-state");
 var C190 = /* @__PURE__ */ new Set(["kind", "verb", "dir", "answer"]);
 var C191 = literal("repo-config");
 var C192 = /* @__PURE__ */ new Set(["kind", "verb", "action", "capture"]);
@@ -62959,7 +62958,7 @@ var C432 = literal("end");
 function read_readonly_string(v) {
   return list(v, string);
 }
-function read_Omit_Effect_verb_readonly_verb_deal_set_(v) {
+function read_Omit_Effect_verb_readonly_verb_set_state(v) {
   const o = closedFields(v, C2);
   return {
     args: field(o, "args", read_readonly_string),
@@ -62994,7 +62993,7 @@ function read_DrawnRun(v) {
 }
 function read_DrawnEffect(v) {
   return firstOf(
-    read_Omit_Effect_verb_readonly_verb_deal_set_,
+    read_Omit_Effect_verb_readonly_verb_set_state,
     read_DrawnRun
   )(v);
 }
@@ -67518,6 +67517,7 @@ init_globals();
 
 // src/render/option-ring.ts
 init_globals();
+var DEAL_STEP = "deal";
 var RANDOM = "random";
 var OFFSET_RE = /^-?\d+$/;
 var stepOffset = (by) => ({ kind: "offset", by });
@@ -67586,7 +67586,6 @@ function landing(options, current, step4, instant) {
 var URL_SCHEME = "cc-candybar";
 var isBarLink = (url) => url.startsWith(`${URL_SCHEME}://`);
 var VERB_DISPATCH = "dispatch";
-var VERB_DEAL = "deal";
 var VERB_SET_STATE = "set-state";
 var VERB_STEP_STATE = "step-state";
 var VERB_TOGGLE_MEMBER = "toggle-member";
@@ -67636,6 +67635,7 @@ function configWriteEffect(verb, session, role, ...payload) {
 }
 var sayStep = (key, by) => `step ${key} ${by.startsWith("-") ? "down" : "up"} by ${by.replace("-", "")}`;
 function sayRing(action2, raw) {
+  if (raw === DEAL_STEP) return `deal ${action2}`;
   const parsed2 = parseStep(raw);
   if (!parsed2.ok) return `step ${action2} by ${raw}`;
   const { step: step4 } = parsed2;
@@ -67666,7 +67666,6 @@ function saidCopy(text7) {
 }
 var said = (words3, quoted2 = "") => ({ words: words3, quoted: quoted2 });
 var SAYS = {
-  [VERB_DEAL]: ([, name]) => [said(`deal ${name}`)],
   [VERB_SET_STATE]: ([, ...pairs3]) => pairs3.flatMap(
     (key, i) => i % 2 === 0 ? [said(sayWrite(key, pairs3[i + 1]))] : []
   ),
@@ -67725,7 +67724,7 @@ var SAYS = {
 };
 var spell = (text7) => encodeURIComponent(text7).replaceAll("%20", "+").replaceAll("%2F", "/").replaceAll("%3A", ":");
 function saysOf(effects) {
-  const writesSession = (e) => e.verb === VERB_DEAL || e.verb === VERB_SET_STATE || e.verb === VERB_STEP_STATE || e.verb === VERB_TOGGLE_MEMBER || e.verb === VERB_RING_STATE || e.verb === VERB_TURN_PAGE;
+  const writesSession = (e) => e.verb === VERB_SET_STATE || e.verb === VERB_STEP_STATE || e.verb === VERB_TOGGLE_MEMBER || e.verb === VERB_RING_STATE || e.verb === VERB_TURN_PAGE;
   return [
     ...effects.filter((e) => !writesSession(e)),
     ...effects.filter(writesSession)
@@ -67809,7 +67808,6 @@ function parseHandlerUrl(rawUrl) {
   }
 }
 var SEGMENTED_VERBS = /* @__PURE__ */ new Set([
-  VERB_DEAL,
   VERB_SET_STATE,
   VERB_STEP_STATE,
   VERB_TOGGLE_MEMBER,
@@ -67903,7 +67901,6 @@ function admitClick(verb, value, signer) {
           });
           break;
         }
-        case VERB_DEAL:
         case VERB_SET_STATE:
         case VERB_RING_STATE:
           joinStateWrite(scoped.steps, { verb: name, args });
@@ -74129,6 +74126,7 @@ function unknownOptionDomain(from, perConfigDomains) {
 }
 
 // src/config/setting-control.ts
+var controlApply = (name) => `${SETTINGS_NS}apply.${name}`;
 var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
 function controlOptions(domain2, perConfigDomains) {
   if (domain2 === "bool") return BOOLEAN_MEMBERS;
@@ -74311,24 +74309,22 @@ function settingTable(config) {
       return [name, row];
     })
   );
-  const placements = [
-    ...new Map(
-      presetNames(config.presets).flatMap(
-        (preset) => [...walkNodes(presetRoot(config, preset).node)].flatMap(
-          (node) => node.kind === "segment" ? Object.values(node.drafts ?? {}).map(
-            (slot) => [slot.key, placementRow(slot)]
-          ) : []
-        )
+  const placementsByKey = new Map(
+    presetNames(config.presets).flatMap(
+      (preset) => [...walkNodes(presetRoot(config, preset).node)].flatMap(
+        (node) => node.kind === "segment" ? Object.values(node.drafts ?? {}).map(
+          (slot) => [slot.key, placementRow(slot)]
+        ) : []
       )
-    ).values()
-  ];
+    )
+  );
   const table = {
     rows: new Map([
       ...Object.values(globals).map((row) => [row.key, row]),
-      ...placements.map((row) => [row.key, row])
+      ...placementsByKey
     ]),
     globals,
-    placements
+    placements: [...placementsByKey.values()]
   };
   TABLES.set(config, table);
   return table;
@@ -81595,6 +81591,7 @@ var LAYER_CHOICES = {
   themeDefault: LAYER_ROLES,
   save: [...LAYER_ROLES, "ask"]
 };
+var dealDeclaration = (scope) => JSON.stringify([scope.globals ?? [], scope.placements ?? []]);
 var SETTINGS_WRITE_PREFIX = "candybar.setting.";
 var settingWritePairs = (writes2) => writes2.flatMap(({ key, value }) => [SETTINGS_WRITE_PREFIX + key, value]);
 var defaultLayer = (choice2) => choice2 ?? DEFAULT_WRITE_LAYER;
@@ -82551,6 +82548,8 @@ Config tooling:
 // src/config/settings-menu.ts
 var EDIT_SEG = `${SETTINGS_NS}edit`;
 var DEAL_SEG = `${SETTINGS_NS}deal`;
+var DEAL_CELL = { template: `{{ action "${DEAL_SEG}" "\u{1F3B0} deal" }}` };
+var ARRANGE_DEAL_SEG = `${EDIT_NS}deal`;
 var TOOLBAR_SEG = `${SETTINGS_NS}toolbar`;
 var TOOLBAR = quickActions(SETTINGS_NS);
 var COMMANDS_SEG = `${SETTINGS_NS}commands`;
@@ -82573,7 +82572,6 @@ var PRESET_SAVE = `${SETTINGS_NS}preset.save`;
 var PRESET_DELETE = `${SETTINGS_NS}preset.delete`;
 var PRESET_DELETE_GLYPH = "\u{1F6AE}";
 var controlSeg = (name) => `${SETTINGS_NS}${name}`;
-var controlApply = (name) => `${SETTINGS_NS}apply.${name}`;
 var controlReset = (name) => `${SETTINGS_NS}reset.${name}`;
 var THEME_DEFAULT_SEG = `${SETTINGS_NS}themeDefault.save`;
 var THEME_DEFAULT_DIFFERS = `${SETTINGS_NS}themeDefault.differs`;
@@ -82719,7 +82717,8 @@ var nodesForControl = (name) => {
     ...c.help,
     ...c.submenus.map(
       (s) => disclosureNode(submenuSeg(s), submenuRef(s), placeBody(s), "drop")
-    )
+    ),
+    ...name === "theme" ? [seg(DEAL_SEG)] : []
   ];
 };
 var SETTINGS_WRITTEN_KEYS = new Set(
@@ -82864,7 +82863,7 @@ var PLACE_BODY = {
     after: []
   },
   // One row per control `line`, each in declaration order.
-  look: { direction: "vertical", content: [], after: [seg(DEAL_SEG)] },
+  look: { direction: "vertical", content: [], after: [] },
   // The preset, then the cell that saves the bar as a new one.
   presets: { direction: "horizontal", content: [], after: [seg(PRESET_SAVE)] },
   config: { direction: "horizontal", content: [], after: [] },
@@ -83024,7 +83023,8 @@ function settingsArtifacts(doorGlyph) {
         template: `{{ action "${CLICK_MODE_TOGGLE}" ${CLICK_MODES.map((m) => templateLiteral(CLICK_MODE_GLYPHS[m])).join(" ")} }}`,
         when: CLICK_MODE_WHEN
       },
-      [DEAL_SEG]: { template: `{{ action "${DEAL_SEG}" "\u{1F3B0} deal" }}` },
+      [DEAL_SEG]: DEAL_CELL,
+      [ARRANGE_DEAL_SEG]: DEAL_CELL,
       [TOOLBAR_SEG]: { template: TOOLBAR.template },
       [COMMANDS_SEG]: { template: COMMANDS2.template },
       [AUTOCOMPACT_SEG]: {
@@ -83736,7 +83736,8 @@ function synthesizeEditChrome(config) {
     { kind: "segment", name: EDIT_DONE_SEG },
     { kind: "segment", name: EDIT_CANCEL_SEG },
     { kind: "segment", name: ARRANGE_BACK_SEG },
-    { kind: "segment", name: HISTORY_SEG }
+    { kind: "segment", name: HISTORY_SEG },
+    { kind: "segment", name: ARRANGE_DEAL_SEG }
   ];
   const presets = { ...config.presets };
   for (const name of presetNames(config.presets)) {
@@ -92363,7 +92364,8 @@ function compileActions(parse3, actions, stateKeyToVar, perConfigDomains, settin
   const out = /* @__PURE__ */ new Map();
   const entries2 = Object.entries(actions);
   for (const [name, action2] of [
-    ...entries2.filter(([, a]) => !("do" in a)),
+    ...entries2.filter(([, a]) => !("do" in a) && !("deal" in a)),
+    ...entries2.filter(([, a]) => "deal" in a),
     ...entries2.filter(([, a]) => "do" in a)
   ]) {
     const compiled2 = compileAction(
@@ -92418,7 +92420,16 @@ var VERB_NEEDS = {
   undo: []
 };
 function compileAction(parse3, name, action2, stateKeyToVar, perConfigDomains, settings, compiled2) {
-  if ("deal" in action2) return { kind: "deal", name };
+  if ("deal" in action2)
+    return {
+      kind: "deal",
+      name,
+      declaration: dealDeclaration(action2.deal),
+      controls: (action2.deal.globals ?? []).map((key) => {
+        const control2 = compiled2.get(controlApply(key));
+        return control2?.kind === "set-option" || control2?.kind === "set-cycle" ? control2 : void 0;
+      })
+    };
   if ("settings" in action2)
     return { kind: "settings", writes: action2.settings };
   if ("set" in action2) {
@@ -92716,11 +92727,25 @@ function boundWrite(binding, ...[verb, session, role, ...payload]) {
 function realizeEffects(c, display, boundValue, binding, sessionId2) {
   const { store } = binding;
   switch (c.kind) {
-    case "deal":
+    case "deal": {
+      const frame2 = c.controls.flatMap((control2) => {
+        if (!control2) return ["", "[]"];
+        const members = "options" in control2 ? control2.options : control2.members;
+        return [
+          ruledName(binding, control2),
+          spellUnavailable(unavailableMembers(control2, members, store))
+        ];
+      });
       return {
         active: false,
-        effects: [{ verb: VERB_DEAL, args: [sessionId2, c.name] }]
+        effects: [
+          {
+            verb: VERB_RING_STATE,
+            args: [sessionId2, c.name, DEAL_STEP, c.declaration, ...frame2]
+          }
+        ]
       };
+    }
     case "settings":
       return {
         active: false,
@@ -102325,9 +102350,14 @@ var EditDraft = class {
       files,
       journal,
       navigation: this.navigation,
-      commit: () => {
+      commit: (guarded) => {
         const before = new Map(this.writes);
         const clicked = journal.commit().get(this.session) ?? /* @__PURE__ */ new Map();
+        for (const [key, value] of guarded ?? []) {
+          if (this.writes.has(key)) continue;
+          this.original.set(key, value);
+          this.writes.set(key, value);
+        }
         const stateMoved = !sameEntries(before, this.writes);
         if (sameEntries(working, this.files))
           return { moved: stateMoved, clicked };
@@ -102548,8 +102578,8 @@ function stateKeyShown(config, sessionPick, key, readGlobal = sessionSettingValu
   if (setting !== void 0) {
     return readGlobal(config, sessionPick, setting);
   }
-  const placement = settingTable(config).placements.find((p2) => p2.key === key);
-  if (placement !== void 0) {
+  const placement = settingTable(config).rows.get(key);
+  if (placement && "setting" in placement) {
     return settingSpelling(placementFold(placement, sessionPick(key)).value);
   }
   for (const [, decl] of stateVarDecls(config)) {
@@ -103336,25 +103366,36 @@ function settingSeed(received, key) {
     seed = Math.imul(seed ^ char.codePointAt(0), 16777619);
   return seed >>> 0;
 }
-function dealSettings(config, scope, pick2, received) {
+function dealSettings(config, scope, pick2, received, frame2) {
   const table = settingTable(config);
   const visible = visibleSettings(config, pick2);
   const domains = configOptionDomains(config);
-  const propose = (row) => {
-    const options = controlOptions(row.domain, domains);
-    if (!options?.length)
+  const propose = (row, ruled = "", unavailable2 = "[]") => {
+    const members = controlOptions(row.domain, domains);
+    if (!members?.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
-    const index = options.indexOf(visible.get(row.key) ?? "");
+    const blocked = parseUnavailable(unavailable2, members);
+    if (!blocked.ok)
+      throw new BadVerbArgs(`deal: ${row.name}: ${blocked.problem}`);
+    const options = blocked.members.length ? members.filter((m) => !blocked.members.includes(m)) : members;
+    if (!options.length)
+      throw new BadVerbArgs(`deal: no available options for ${row.name}`);
+    const index = options.indexOf(visible.get(row.key) ?? ruled);
     const seed = settingSeed(received, row.key);
     return {
       key: row.key,
       value: options[index < 0 ? seed % options.length : randomOther(seed, options.length, index)]
     };
   };
-  const writes2 = (scope.globals ?? []).map((key) => {
+  const globals = scope.globals ?? [];
+  if (frame2.length !== globals.length * 2)
+    throw new BadVerbArgs(
+      "deal: each global needs its rule seed and unavailable members"
+    );
+  const writes2 = globals.map((key, index) => {
     const row = Object.hasOwn(table.globals, key) ? table.rows.get(key) : void 0;
     if (!row) throw new BadVerbArgs(`deal: unknown global setting "${key}"`);
-    return propose(row);
+    return propose(row, frame2[2 * index], frame2[2 * index + 1]);
   });
   const active2 = table.placements.filter(
     (row) => row.preset === visible.get("preset")
@@ -103365,7 +103406,7 @@ function dealSettings(config, scope, pick2, received) {
       throw new BadVerbArgs(
         `deal: no placement declares "${name}" in the active preset`
       );
-    writes2.push(...matching.map(propose));
+    for (const row of matching) writes2.push(propose(row));
   }
   return writes2;
 }
@@ -103875,6 +103916,25 @@ function landRing(verb, ctx, name, twin, [stepRaw, ruled, unavailableRaw, ...tur
 }
 function ringStatePairs(args, ctx) {
   const [name = "", ...rest3] = args;
+  if (rest3[0] === DEAL_STEP) {
+    const config = sessionConfig(ctx);
+    const action2 = config.actions[name];
+    if (!action2 || !("deal" in action2) || rest3[1] !== dealDeclaration(action2.deal))
+      throw new BadVerbArgs(
+        `deal: "${name}" no longer declares the drawn scope`
+      );
+    if (ctx.received === void 0)
+      throw new BadVerbArgs("deal needs the host's click receipt time");
+    if (action2.deal.placements) ctx.guardSetting("preset");
+    const writes2 = dealSettings(
+      config,
+      action2.deal,
+      (key) => ctx.sessionState.get(ctx.session, key),
+      ctx.received,
+      rest3.slice(2)
+    );
+    return settingWritePairs(writes2);
+  }
   const { ring, next: next3, turn } = landRing(
     "ring-state",
     ctx,
@@ -103887,26 +103947,9 @@ function ringStatePairs(args, ctx) {
 }
 function landStateWrites(writes2, ctx) {
   setState(
-    writes2.flatMap(({ verb, args }) => {
-      if (verb === VERB_RING_STATE) return ringStatePairs(args, ctx);
-      if (verb === VERB_DEAL) {
-        const config = sessionConfig(ctx);
-        const action2 = config.actions[args[0] ?? ""];
-        if (args.length !== 1 || !action2 || !("deal" in action2))
-          throw new BadVerbArgs(`deal: unknown deal action "${args[0] ?? ""}"`);
-        if (ctx.received === void 0)
-          throw new BadVerbArgs("deal needs the host's click receipt time");
-        return settingWritePairs(
-          dealSettings(
-            config,
-            action2.deal,
-            (key) => ctx.sessionState.get(ctx.session, key),
-            ctx.received
-          )
-        );
-      }
-      return args;
-    }),
+    writes2.flatMap(
+      ({ verb, args }) => verb === VERB_RING_STATE ? ringStatePairs(args, ctx) : args
+    ),
     ctx
   );
 }
@@ -104333,6 +104376,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received) {
   const journal = edit?.journal ?? ctx.history.begin(files);
   const aside = heldAside();
   const writes2 = edit !== void 0 ? journal.sessionState : routedWrites(journal.sessionState, () => null, aside);
+  const guarded = /* @__PURE__ */ new Map();
   const requested = {};
   const failures = [];
   const sessionState = closingView(
@@ -104352,6 +104396,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received) {
       sessionState,
       journal,
       readConfigFile: (edit?.files ?? files).read,
+      guardSetting: (key) => guarded.set(key, ctx.edits.committed.get(sid, key)),
       finishEdit: (finish) => {
         if (edit === void 0) return;
         requested.finish = finish;
@@ -104420,12 +104465,14 @@ function journaled(verb, sid, context, ctx, effects, handler, received) {
     return;
   }
   const committed = saved ?? (edit === void 0 ? journal : null);
-  if (committed !== null && ctx.settingsTransactions !== false) {
-    const picks = [...committed.writes(sid)].flatMap(([key, after]) => {
-      if (!isSettingKey(key)) return [];
-      const before2 = ctx.edits.committed.get(sid, key);
-      return [{ key, before: before2, after }];
-    });
+  if (ctx.settingsTransactions !== false) {
+    const picks = [...committed?.writes(sid) ?? []].flatMap(
+      ([key, after]) => {
+        if (!isSettingKey(key)) return [];
+        const before2 = ctx.edits.committed.get(sid, key);
+        return [{ key, before: before2, after }];
+      }
+    );
     if (origin !== null && picks.some((p2) => isPlacementDraftKey(p2.key))) {
       const touched = new Set(picks.map((p2) => p2.key));
       const guards = /* @__PURE__ */ new Set();
@@ -104442,6 +104489,9 @@ function journaled(verb, sid, context, ctx, effects, handler, received) {
         picks.push({ key, before: held2, after: held2 });
       }
     }
+    const written2 = new Set(picks.map((p2) => p2.key));
+    for (const [key, before2] of guarded)
+      if (!written2.has(key)) picks.push({ key, before: before2, after: before2 });
     ctx.configWrites.sessionPicks(picks);
   }
   const pick2 = (key) => ctx.edits.view.get(sid, key);
@@ -104480,7 +104530,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received) {
         saved.commit();
         end();
       } else {
-        const { moved: moved2, clicked } = edit.commit();
+        const { moved: moved2, clicked } = edit.commit(guarded);
         const mode = clicked.get(EDIT_MODE_KEY);
         if (mode !== void 0 && mode !== EDIT_MODE_ARRANGE) {
           edit.leave(clicked);
@@ -115591,7 +115641,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.274.0";
+var PACKAGE_VERSION = "1.275.0";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
