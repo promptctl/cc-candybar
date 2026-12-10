@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c9c0ed1d498f67d273a35dae2a93a4d7c87a62f1",
-      "timestamp": "2026-12-10T04:56:31.355Z",
-      "commits": [
-        {
-          "sha": "c9c0ed1d498f67d273a35dae2a93a4d7c87a62f1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T21:55:14-07:00",
-          "message": "refactor: a subscribe is refused only for what it got wrong (#1082)\n\nA subscribe naming no lane was answered VERSION_MISMATCH ('it predates\nlanes — update it'), an answer that existed only so a follower built\nbefore lanes would stop; and a follower refused BAD_REQUEST\nreconnected forever saying 'the daemon does not take subscribe',\ncoping with a host that predates subscribe. Only one build runs, so\nneither counterpart exists.\n\nA missing lane now takes the lane parser's BAD_REQUEST refusal,\nexactly like an unknown lane; VERSION_MISMATCH answers only the\nrequest-version check. Both followers (frame-follow.ts and the Rust\nfollower) fall through to exit with the daemon's reason on\nBAD_REQUEST instead of reconnecting. The shared frame-follow fixture\npins the exit in both runtimes.\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        }
-      ]
-    },
-    {
       "version": "pr-1059",
       "ref": "refs/pull/1059/merge",
-      "sha": "8e1f6dff158b18e30a8c7196a48dad0fae61b38f",
-      "timestamp": "2026-12-09T01:35:05.306Z",
+      "sha": "f5977ac4805b616d27ba60508675007c9b63b411",
+      "timestamp": "2026-12-10T08:48:32.547Z",
       "commits": [
         {
-          "sha": "8e1f6dff158b18e30a8c7196a48dad0fae61b38f",
+          "sha": "f5977ac4805b616d27ba60508675007c9b63b411",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T01:33:56Z",
-          "message": "Merge ea7560a6121009607404f98298fdbd83bf2ea22f into 7dc391f092eacde4658cc26178287b9b7dde038b\n"
+          "timestamp": "2026-12-10T01:47:14-07:00",
+          "message": "Merge fda230f9090f89dfab22cf9b34daecdbf09fc573 into c9c0ed1d498f67d273a35dae2a93a4d7c87a62f1\n"
+        },
+        {
+          "sha": "fda230f9090f89dfab22cf9b34daecdbf09fc573",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T01:46:45-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into candybar-generated-hues-uu2p.h5m\n\n# Conflicts:\n#\tsrc/render/strip.ts\n"
         },
         {
           "sha": "ea7560a6121009607404f98298fdbd83bf2ea22f",
@@ -91,6 +83,21 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-08T01:27:31-07:00",
           "message": "feat: a placement's variation, shade and the seams it leads are settings, so any look a deal leaves saves and undoes like a hand-picked one\n\nEvery placement gains implied variation and shade settings (bar, or one of the bar's own names) and a seams map keyed by its right neighbour's placement id, never by row position. The row joiner draws each seam in its own shape by rich-js's join index, and fitRow budgets the widest caps a row can break a line in.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c9c0ed1d498f67d273a35dae2a93a4d7c87a62f1",
+      "timestamp": "2026-12-10T04:56:31.355Z",
+      "commits": [
+        {
+          "sha": "c9c0ed1d498f67d273a35dae2a93a4d7c87a62f1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-09T21:55:14-07:00",
+          "message": "refactor: a subscribe is refused only for what it got wrong (#1082)\n\nA subscribe naming no lane was answered VERSION_MISMATCH ('it predates\nlanes — update it'), an answer that existed only so a follower built\nbefore lanes would stop; and a follower refused BAD_REQUEST\nreconnected forever saying 'the daemon does not take subscribe',\ncoping with a host that predates subscribe. Only one build runs, so\nneither counterpart exists.\n\nA missing lane now takes the lane parser's BAD_REQUEST refusal,\nexactly like an unknown lane; VERSION_MISMATCH answers only the\nrequest-version check. Both followers (frame-follow.ts and the Rust\nfollower) fall through to exit with the daemon's reason on\nBAD_REQUEST instead of reconnecting. The shared frame-follow fixture\npins the exit in both runtimes.\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     }
