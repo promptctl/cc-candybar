@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1081",
-      "ref": "refs/pull/1081/merge",
-      "sha": "c54300915ab823d02a8c5ebe8f965064b823f3d5",
-      "timestamp": "2026-12-10T03:58:03.846Z",
-      "commits": [
-        {
-          "sha": "c54300915ab823d02a8c5ebe8f965064b823f3d5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T03:56:43Z",
-          "message": "Merge 3301576f2c2ecb6eb0b3591c4e889df298d75f74 into 8655e454e824a4defd727873540e368ca0f190c3\n"
-        },
-        {
-          "sha": "3301576f2c2ecb6eb0b3591c4e889df298d75f74",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T20:56:20-07:00",
-          "message": "test: isolate the persistWhen refusal; say why an input path is free\n"
-        },
-        {
-          "sha": "ed3ae933f53dd01afb87194ad3f9b600f072cffb",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T20:49:45-07:00",
-          "message": "refactor: joiner names under style are ordinary undeclared styles\n\nThe STYLE_ERA_ENDCAPS table was the last historical old-spelling\ntable: it refused styles named capsule/powerline/plain and pointed\nstyle values holding them at globals.endcaps. Under the one-build\npremise that is a migration aid for a spelling no current build\nwrites. Delete it and its special cases in styles.ts and\ncross-ref.ts; a joiner name under style now gets the generic\nundeclared-style error, and a style may be declared under a joiner\nname. Docs and tests updated to the generic outcomes.\n"
-        },
-        {
-          "sha": "eb7037a66c9282ef41046bbf06135769e232fc83",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T20:26:43-07:00",
-          "message": "docs: captions say what the loader does now; a theme refusal keeps its space\n"
-        },
-        {
-          "sha": "677ddf77898c877cf64302b8811c130d0068c85e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T20:19:23-07:00",
-          "message": "refactor: old config spellings are ordinary unknown keys and values\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "8655e454e824a4defd727873540e368ca0f190c3",
-      "timestamp": "2026-12-10T02:52:01.773Z",
+      "sha": "cbab12319210b8ddc1f09d51320f8e1574c28746",
+      "timestamp": "2026-12-10T04:36:35.204Z",
       "commits": [
         {
-          "sha": "8655e454e824a4defd727873540e368ca0f190c3",
+          "sha": "cbab12319210b8ddc1f09d51320f8e1574c28746",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-09T19:50:45-07:00",
-          "message": "refactor: a linked worktree's repository answer is its project's alone (#1080)\n\n* refactor: a linked worktree's repository answer is its project's alone\n\n* refactor: recording an answer is withAnswer, at its callers\n\n* test: name the worktree-entry test for what it now asserts\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "timestamp": "2026-12-09T21:35:28-07:00",
+          "message": "refactor: old config spellings are ordinary unknown keys and values (#1081)\n\n* refactor: old config spellings are ordinary unknown keys and values\n\n* docs: captions say what the loader does now; a theme refusal keeps its space\n\n* refactor: joiner names under style are ordinary undeclared styles\n\nThe STYLE_ERA_ENDCAPS table was the last historical old-spelling\ntable: it refused styles named capsule/powerline/plain and pointed\nstyle values holding them at globals.endcaps. Under the one-build\npremise that is a migration aid for a spelling no current build\nwrites. Delete it and its special cases in styles.ts and\ncross-ref.ts; a joiner name under style now gets the generic\nundeclared-style error, and a style may be declared under a joiner\nname. Docs and tests updated to the generic outcomes.\n\n* test: isolate the persistWhen refusal; say why an input path is free\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     },
