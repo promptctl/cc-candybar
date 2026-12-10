@@ -1,9 +1,8 @@
 // [LAW:one-type-per-behavior] Three primitives, three concerns:
 //
 //   parseDslConfig (text → RawDslConfig)
-//     JSON5 syntax + per-record structural validation. Rejects the removed
-//     `layout:` key and `kind:"cells"` node with migration-pointing errors.
-//     Throws ConfigError on syntax / structural problems.
+//     JSON5 syntax + per-record structural validation. Throws ConfigError
+//     on syntax / structural problems.
 //
 //   mergeWithDefault (RawDslConfig + DslConfig → DslConfig)
 //     Cascade: shallow merge globals fields, by-name merge variables,

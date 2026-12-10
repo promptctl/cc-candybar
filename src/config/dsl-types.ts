@@ -487,9 +487,8 @@ export interface DslConfig {
   readonly segments: Readonly<Record<string, SegmentDecl>>;
   // [LAW:one-source-of-truth] The SINGLE canonical layout representation: the
   // merged rows map (see Root). Authored via the A-grammar (seg/h/v node arms,
-  // group sugar) as a whole tree or a `{ rows }` map; no legacy sugar reaches
-  // this field — the loader rejects `layout:` and `kind:"cells"` with
-  // migration errors. Consumers that walk a tree take `rootNode(root)`.
+  // group sugar) as a whole tree or a `{ rows }` map. Consumers that walk a
+  // tree take `rootNode(root)`.
   readonly root: Root;
   // [LAW:locality-or-seam] The named seam between click BEHAVIOR and the
   // clickable REPRESENTATION. Each entry is a statically-declared effect a
@@ -709,8 +708,7 @@ export interface ShellVarDecl {
 // a DOCUMENT whose fields templates read by dotted path (`.budget.spent`) —
 // the way an `input` var's payload subtree is read. The loader (parseSpec in
 // loader/variables.ts) interprets it, declareOne (src/dsl/render.ts) lowers
-// it onto the runtime's SourceParse. The retired top-level `regex:` is a
-// migration-pointing load error, not an alias — one spelling per fact.
+// it onto the runtime's SourceParse.
 export type ParseDecl =
   | { readonly text: true }
   | { readonly regex: string }

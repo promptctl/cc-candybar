@@ -24,11 +24,9 @@ import { findKeyLine } from "./diagnostics.js";
 // the preset-scoped one below are built from this map, so a field added there
 // is automatically settable from a preset — there is no second list to
 // remember to grow.
-const LIVE_GLOBALS_FIELDS = Object.fromEntries(
+const GLOBALS_FIELDS = Object.fromEntries(
   Object.entries(GLOBAL_FIELDS).map(([field, row]) => [field, row.spec]),
 ) as FieldSpecMap<Globals>;
-
-const GLOBALS_FIELDS = LIVE_GLOBALS_FIELDS;
 
 // [LAW:one-source-of-truth] A globals FRAGMENT — a delta layered over the
 // config's own globals at render time — may not carry `preset`: which preset is
@@ -36,9 +34,8 @@ const GLOBALS_FIELDS = LIVE_GLOBALS_FIELDS;
 // floor), and a fragment re-selecting a preset would be a second one. For a
 // preset's own fragment that second authority is also cyclic; for edit mode's
 // it would let a style-only fragment restage the whole layout, which edit chrome
-// already owns. Same species of bespoke, migration-pointing rejection as
-// colorCompatibility's "auto" (globals-fields.ts), and for the same reason: an author who
-// writes it deserves to be told WHY, not handed a bare unknown-key message.
+// already owns. An author who writes it deserves to be told WHY, not handed
+// a bare unknown-key message.
 //
 // [LAW:one-type-per-behavior] Both fragments reject the field identically and
 // differ only in the SUBJECT a diagnostic names, so this is one spec taking
@@ -289,7 +286,7 @@ export function editGlobalsJson(): JsonNode {
 // engine-71o.2) to catch a typo'd persist target at config-load time instead
 // of a confusing click-time "invariant broken" error.
 const GLOBALS_FIELD_NAMES: ReadonlySet<string> = new Set(
-  Object.keys(LIVE_GLOBALS_FIELDS),
+  Object.keys(GLOBALS_FIELDS),
 );
 export function isGlobalsField(key: string): key is keyof Globals {
   return GLOBALS_FIELD_NAMES.has(key);

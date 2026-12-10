@@ -1291,9 +1291,9 @@ Each entry shows a wrong config and its diagnostic. The first seven are load
 errors. The rest illustrate what the daemon reports when a template fails at
 render time.
 
-### The retired top-level `regex:`
+### A top-level `regex:`
 
-The regex is the parse step's arm now. The error spells the replacement:
+The regex is the parse step's arm now. The error:
 
 ```json5 check:fail
 {

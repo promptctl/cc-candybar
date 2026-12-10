@@ -577,7 +577,7 @@ export function isStyleEraEndcaps(value: string): value is Endcaps {
 // terminal's — rich-js env detection would silently downsample against the
 // wrong terminal [LAW:no-silent-failure]. Honoring "auto" needs a client
 // capability hint over the wire (the termCols pattern); until that lands, the
-// loader rejects "auto" with a pointer instead of shipping a lie.
+// "auto" is an ordinary value outside the enum.
 export const COLOR_COMPATIBILITIES = [
   "truecolor",
   "256",

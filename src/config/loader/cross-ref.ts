@@ -568,7 +568,7 @@ function checkPresetRootTarget(
   // authored `removeSegment` names a placement that is gone once it has run,
   // so a load-time check would refuse the very config its own click wrote.
   // The one enforcer is the click: the file store refuses an id the tree no
-  // longer holds, loudly, and leaves the file untouched. The load still
+  // longer holds, loudly, and leaves the file untouched.
   if ("insertSegment" in a) checkDeclared("insertSegment", a.insertSegment);
 }
 
@@ -1555,7 +1555,7 @@ export function validateDeclarations(
     ) {
       ctx.issues.push({
         path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" names theme "${target.theme}" which is not installed(have ${oneOf([...ctx.allowedPalettes].sort())})`,
+        message: `actions.${name}: "${key}" names theme "${target.theme}" which is not installed (have ${oneOf([...ctx.allowedPalettes].sort())})`,
         line: findKeyLine(ctx.source, ["actions", name, discriminator]),
       });
       continue;

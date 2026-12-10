@@ -32,7 +32,6 @@ export interface ValidateCtx {
   // each with its issue under that tree: the loader reports each against the
   // file that wrote it.
   readonly inherited: Array<ConfigIssue & { readonly name: string }>;
-  // Keys the config still writes that nothing reads now, each with what to
 }
 
 export type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -515,9 +514,9 @@ export function taggedUnion<T, K extends string>(
 
   // [LAW:no-silent-failure] The arm speaks first, then the generic loop reports
   // the keys it left unspoken-for. Order is the whole point: a field spec may own
-  // a sibling key it has something SPECIFIC to say about — the retired top-level
-  // `regex:` names its replacement — and that message must both precede and
-  // REPLACE "unknown key", never sit beside it as a second line about one typo.
+  // a sibling key it has something SPECIFIC to say about, and that message
+  // must both precede and REPLACE "unknown key", never sit beside it as a
+  // second line about one typo.
   // Suppression reads the issues this arm itself pushed, a value taken here
   // rather than reached for later [LAW:no-ambient-temporal-coupling].
   const arm = arms[tagValue]!;
