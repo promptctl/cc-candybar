@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1084",
+      "ref": "refs/pull/1084/merge",
+      "sha": "3038c67cd2920cb49f5868043f32cf80f1cafa35",
+      "timestamp": "2026-12-10T11:02:04.175Z",
+      "commits": [
+        {
+          "sha": "3038c67cd2920cb49f5868043f32cf80f1cafa35",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T11:00:44Z",
+          "message": "Merge ca979c1688214676d5f582e2e1389b925f7daed5 into 4be77eb66dd37d819fb99c854398e137f5d5b006\n"
+        },
+        {
+          "sha": "ca979c1688214676d5f582e2e1389b925f7daed5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T04:00:30-07:00",
+          "message": "fix: validate the Bun runtime and supervisor before handoff\n"
+        },
+        {
+          "sha": "b3361222d34173b9f353a9a8dc8ae41e1b15587f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T03:49:47-07:00",
+          "message": "feat: run the attached statusline with standalone Bun\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1085",
       "ref": "refs/pull/1085/merge",
       "sha": "3a48f4bb7cd1de3b334e8be4962f5305771d4b0c",
@@ -20,28 +49,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-10T03:58:22-07:00",
           "message": "feat: deal an editable look through one settings transaction\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1084",
-      "ref": "refs/pull/1084/merge",
-      "sha": "40349a0c4f8f572d5847097aedd8d751e254a748",
-      "timestamp": "2026-12-10T10:51:33.294Z",
-      "commits": [
-        {
-          "sha": "40349a0c4f8f572d5847097aedd8d751e254a748",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T03:50:16-07:00",
-          "message": "Merge b3361222d34173b9f353a9a8dc8ae41e1b15587f into 4be77eb66dd37d819fb99c854398e137f5d5b006\n"
-        },
-        {
-          "sha": "b3361222d34173b9f353a9a8dc8ae41e1b15587f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T03:49:47-07:00",
-          "message": "feat: run the attached statusline with standalone Bun\n"
         }
       ]
     },
