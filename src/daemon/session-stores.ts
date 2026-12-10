@@ -24,6 +24,7 @@ import type {
 import type {
   EventInput,
   HoldingMove,
+  SessionPickChange,
 } from "../renderer-interface/interface.js";
 import type { StoreReport, StoreStanding } from "./foundations/stored-file.js";
 import type { SessionId } from "./foundations/session-id.js";
@@ -406,6 +407,12 @@ export class RendererStores {
     const stored = this.stores.hand(session, this);
     this.hearing.handed(session);
     return { session, stored };
+  }
+
+  prepareSettings(session: SessionId, changes: readonly SessionPickChange[]) {
+    const refusal = this.refusal(session);
+    if (refusal !== null) throw new Error(refusal.why);
+    return this.stores.configs.prepare(session, changes);
   }
 
   // Why a write of the session is not taken, or null for one that is.

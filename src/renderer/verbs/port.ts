@@ -32,7 +32,7 @@ import {
 // turn's effects and its turn's record.
 export type ClickFacts = Pick<
   VerbContext,
-  "context" | "effects" | "record" | "placementSuffix"
+  "context" | "effects" | "record" | "placementSuffix" | "received"
 >;
 
 // The daemon's verb context, less what each click brings.

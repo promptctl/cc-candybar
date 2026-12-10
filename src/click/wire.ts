@@ -1,3 +1,4 @@
+import type { LayerIdentities } from "../config/config-snapshot.js";
 // [LAW:single-enforcer] THE click-wire codec. A click is an ordered list of
 // effects; this module is the one place that serializes that list to a URL and
 // parses it back. The frame publisher calls effectsUrl for typed targets; a
@@ -258,6 +259,15 @@ type ConfigWriteVerb =
   | typeof VERB_SAVE_PRESET
   | typeof VERB_DELETE_PRESET
   | typeof VERB_SAVE_THEME_DEFAULT;
+
+export function layerGuard(
+  identities: LayerIdentities | undefined,
+  role: LayerRole,
+): string[] {
+  return identities === undefined
+    ? []
+    : [`@layer=${identities[role] ?? "absent"}`];
+}
 
 // [LAW:single-enforcer] Durable effects address a checked session and one
 // layer before the verb's payload.

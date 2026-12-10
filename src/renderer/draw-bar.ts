@@ -1,3 +1,4 @@
+import { layerIdentities } from "../config/config-snapshot.js";
 // One render of a session, a request's or a frame's, and what it records.
 
 import { disposeSymbol } from "../utils/dispose-symbol.js";
@@ -136,6 +137,7 @@ import {
 
 // The renderer's own state, including the world state its views were handed.
 export interface RendererParts {
+  readonly settingsTransactions?: boolean;
   // The turn's time, handed in by the host: no draw reads a clock.
   readonly time: TurnTime;
   readonly sessionState: SessionStateRW;
@@ -236,6 +238,7 @@ export function renderFrame(
       parts.sessionState,
       drawn,
       handedOffTo(declared, following),
+      parts.settingsTransactions,
     );
     const handoff = statusline === bar ? null : statusline;
     const receipt = prepare({
@@ -839,6 +842,9 @@ export function drawRender(
       // fields read.
       {
         ...effective,
+        layerIds: parts.settingsTransactions
+          ? layerIdentities(entry.revision.snapshot.chain)
+          : undefined,
         retainScene: retainScene !== false,
         drawingRenderer: drawnBy,
         effects,
@@ -1295,7 +1301,13 @@ export function answerRequest(
     );
   const elsewhere = handedOffTo(declared, following);
   const { frame, waited } = toStatusline
-    ? statuslineOf(setup, parts.sessionState, drawn, elsewhere)
+    ? statuslineOf(
+        setup,
+        parts.sessionState,
+        drawn,
+        elsewhere,
+        parts.settingsTransactions,
+      )
     : { frame: drawn.body, waited: drawn.waited };
   // [LAW:nothing-unseen] Which lane the statusline handed the bar to. How
   // long the turn took is the host's `drew=`, timed around the turn.
@@ -1353,10 +1365,11 @@ export function deliver(
 // are decided together: the handoff line stands in for the bar and draws none
 // of the bar's.
 function statuslineOf(
-  { sessionId, state, view }: RenderSetup,
+  { sessionId, state, view, entry }: RenderSetup,
   picks: SessionStateRW,
   drawn: DrawnBar,
   elsewhere: Lane | null,
+  guarded?: boolean,
 ): { readonly frame: Frame; readonly waited: readonly PendingRead[] } {
   if (elsewhere === null || drawn.viewerOpen)
     return { frame: drawn.body, waited: drawn.waited };
@@ -1383,6 +1396,7 @@ function statuslineOf(
           writableRoles(view.configAccess()),
           elsewhere,
           remaining,
+          guarded ? layerIdentities(entry.revision.snapshot.chain) : undefined,
         ),
         drawn.diagnostics,
         sessionId,

@@ -59,6 +59,7 @@ import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 // region: a renderer of another build starts from the ones it has and says
 // which it has none of.
 export interface RendererBoot extends Grows {
+  readonly settingsTransactions?: true;
   readonly locations: Locations & Grows;
   readonly region: RegionalSettings & Grows;
   readonly memoryLimitBytes: ByteCount;
@@ -344,6 +345,7 @@ export type Notification =
       readonly click: AdmittedClick;
       // The host owns the identity from which this click mints placement IDs.
       readonly placementSeed: PlacementSeed;
+      readonly received?: Tick;
       // The host's snapshot when this origin has yet to be delivered.
       readonly coldConfig?: ConfigSnapshot;
       // A scoped click's context, once the host has heard from its session.
@@ -400,7 +402,10 @@ export function followingOf(viewers: SessionViewers | undefined): Set<Lane> {
 }
 
 export type EffectOutcome =
-  | { readonly kind: "ok" }
+  | {
+      readonly kind: "ok";
+      readonly sessionConfig?: { readonly text: string | null };
+    }
   | { readonly kind: "failed"; readonly reason: string }
   // Refused before it acted: a change to a setting that moved since the
   // renderer read it, so nothing made over that reading can land; or an act
@@ -452,7 +457,27 @@ export interface ConfigChange {
   readonly changes: readonly Change[];
 }
 
+// [LAW:types-are-the-program] One receipt covers the session layer and
+// every shared layer when a click changes both (in particular, Save).
+export interface SettingsCommit {
+  readonly kind: "settings-commit";
+  readonly id: EffectId;
+  readonly session: SessionId;
+  readonly picks: readonly SessionPickChange[];
+  readonly layers: ReadonlyArray<{
+    readonly target: ChangeTarget;
+    readonly changes: readonly Change[];
+  }>;
+}
+
+export interface SessionPickChange {
+  readonly key: string;
+  readonly before: string | null;
+  readonly after: string | null;
+}
+
 export interface ChangeTarget {
+  readonly digest?: string;
   readonly kind: "layer";
   readonly origin: RenderOrigin;
   readonly role: LayerRole;
@@ -529,7 +554,12 @@ export type UnknownEffect = Unknown<{
   readonly session: SessionId | null;
 }>;
 
-export type Effect = Present | ConfigChange | Act | UnknownEffect;
+export type Effect =
+  | Present
+  | ConfigChange
+  | SettingsCommit
+  | Act
+  | UnknownEffect;
 
 // [LAW:nothing-unseen] What a turn learned, in the order it learned it, which
 // the host writes beside the input's event.

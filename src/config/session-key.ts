@@ -10,6 +10,7 @@ import {
   isMenuStateKey,
   reservedNamespaceOf,
 } from "./reserved-names.js";
+import { isPlacementSetting } from "./placement-identity.js";
 import { SESSION_KEY_TO_SETTING } from "./setting-projections.js";
 import { CONFIRM_KEY_SUFFIX } from "./confirm-step.js";
 import { DIAGNOSTICS_VIEWING } from "./door.js";
@@ -42,6 +43,8 @@ export type SessionKeyKind =
   | { readonly kind: "plain" };
 
 export function sessionKeyKind(key: string): SessionKeyKind {
+  if (SESSION_KEY_TO_SETTING.has(key) || isPlacementSetting(key))
+    return { kind: "setting" };
   if (isEditNamespaced(key))
     return {
       kind: "edit",
@@ -52,7 +55,7 @@ export function sessionKeyKind(key: string): SessionKeyKind {
             ? "draft"
             : "view",
     };
-  if (SESSION_KEY_TO_SETTING.has(key)) return { kind: "setting" };
+
   // A menu's key ends in its apply action's name, which may be `armed`, so the
   // menu namespaces are told before the confirm suffix is.
   if (isMenuStateKey(key)) return { kind: "menu" };
@@ -74,11 +77,8 @@ export const isEditModeKey = (key: string): boolean =>
 export const isSettingKey = (key: string): boolean =>
   sessionKeyKind(key).kind === "setting";
 
-// A placement's unsaved value of one of its settings.
-export const isPlacementDraftKey = (key: string): boolean => {
-  const k = sessionKeyKind(key);
-  return k.kind === "edit" && k.part === "draft";
-};
+// The existing wrench key also addresses a committed placement setting.
+export const isPlacementDraftKey = isPlacementSetting;
 
 // Whether an open edit holds a write to the key: every key but the bar's own
 // record of a failed click, which says what happened to a click and belongs to
@@ -93,7 +93,7 @@ export const isHeldByEdit = (key: string): boolean => {
 // which are the edit's own settings. Every other key is navigation or the
 // bar's own.
 export function isUndoStepKey(key: string): boolean {
-  return isSettingKey(key) || isPlacementDraftKey(key);
+  return isSettingKey(key);
 }
 
 // What Back restores: the menus and an author's own state, and inside an edit

@@ -1,3 +1,4 @@
+import type { LayerIdentities } from "../config/config-snapshot.js";
 import { commitAgeHelpers } from "../config/commit-age.js";
 import {
   compileHelpers,
@@ -1312,6 +1313,7 @@ export type DrawSelection = Pick<
   // src/config/lanes.ts), whose speed the session's animation clock runs at.
   // It is the chosen renderer only while that renderer's lane draws.
   readonly retainScene?: boolean;
+  readonly layerIds?: LayerIdentities;
   readonly drawingRenderer: Renderer;
   // What the render draws its motion from: the session's effect memory, which
   // says when its effect came into force (the effect's own t = 0) and the
@@ -1383,6 +1385,7 @@ export function drawDsl(
       padding: drawOpts.padding,
       seamCols: stripSeamCols(drawOpts),
       preset: selection.preset,
+      layerIds: selection.layerIds,
     },
     projected,
     at,

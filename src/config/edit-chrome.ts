@@ -49,17 +49,13 @@ import { controlDeclOf, settingControl } from "./setting-control.js";
 import { SESSION_KEY_TO_EFFECTIVE_VAR } from "./setting-projections.js";
 import { presetRootKey } from "./loader/persist-target.js";
 import { escapedIdent } from "./ident.js";
-import {
-  placementKeyScope,
-  type PlacementIdentity,
-} from "./placement-identity.js";
+import { placementDraftKey } from "./placement-identity.js";
 import { GROUP_LABELS, LIBRARY_GROUPS, OTHER_GROUP } from "./segment-groups.js";
 import {
   configureMember,
   EDIT_MODE_GATE,
   EDIT_CONFIGURE_KEY,
   EDIT_MODE_REF,
-  PLACEMENT_DRAFT_NS,
 } from "./loader/edit-mode.js";
 import { EDIT_NS, isReservedName } from "./reserved-names.js";
 import { declareHelp } from "./help.js";
@@ -336,18 +332,7 @@ function configureRefsIn(nodes: readonly LayoutNode[]): DisclosureRef[] {
   );
 }
 
-// [LAW:one-source-of-truth] THE session key an unsaved value of one
-// placement's setting lives at: the placement's identity (its preset, id and
-// segment, so a placement whose segment changed under a kept id starts with
-// none of the old segment's drafts) and the setting. A setting name is an
-// identifier and the identity's parts hold no `.`, so the last segment is
-// always the setting — the key names one value.
-export function placementDraftKey(
-  placement: PlacementIdentity,
-  setting: string,
-): string {
-  return `${PLACEMENT_DRAFT_NS}${placementKeyScope(placement)}.${setting}`;
-}
+export { placementDraftKey } from "./placement-identity.js";
 
 // What configure mode adds to one placement: the `🔧` that
 // enters it, the controls it hangs below the placement while it is on, and the

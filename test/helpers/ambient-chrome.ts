@@ -18,7 +18,7 @@
 
 import type { ActionDecl } from "../../src/config/action";
 import type { DslConfig } from "../../src/config/dsl-types";
-import { isEditModeKey } from "../../src/config/session-key";
+import { isPlacementDraftKey, isEditModeKey } from "../../src/config/session-key";
 import {
   isReservedName,
   MENU_PAGE_NS,
@@ -51,7 +51,7 @@ function isReservedChromeKey(key: string): boolean {
       isReservedChromeKey(key.slice(MENU_PAGE_NS.length))) ||
     key.startsWith(SETTINGS_NS) ||
     // Edit mode's own keys, its menus' included.
-    isEditModeKey(key) ||
+    isEditModeKey(key) || isPlacementDraftKey(key) ||
     // The settings menu's own pickers, keyed on `candybar.<place>Pickers`.
     key.startsWith(sharedMenuStateKey(SETTINGS_NS)) ||
     // Edit chrome registers a preset-root key per preset the moment any

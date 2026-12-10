@@ -6,7 +6,16 @@
 // handed.
 
 import fs from "node:fs";
-import { sessionConfigLanded } from "../config/session-config.js";
+import type { SessionPickChange } from "../renderer-interface/interface.js";
+import { isSettingKey } from "../config/session-key.js";
+import {
+  sessionConfigLanded,
+  picksOf,
+  readSessionConfig,
+  sessionConfigWith,
+  settingPicksOf,
+  refusedPick,
+} from "../config/session-config.js";
 import type { StoreWrite } from "../renderer-interface/stored-state.js";
 import {
   asError,
@@ -167,6 +176,41 @@ export class SessionConfigs {
         this.hear(spec, () => this.reread(session)),
       );
     return text;
+  }
+
+  // [LAW:single-enforcer] Compare just the picks the transaction read. The
+  // write and its receipt include any independent edits already on disk.
+  prepare(session: SessionId, changes: readonly SessionPickChange[]) {
+    const project = (disk: string | null): string | null => {
+      const config = readSessionConfig(disk);
+      if (config.kind === "unreadable")
+        throw new Error(`${this.storage.fileOf(session)}: ${config.problem}`);
+      const next = new Map(picksOf(config));
+      for (const { key, before, after } of changes) {
+        if (!isSettingKey(key))
+          throw new Error(`unknown session setting "${key}"`);
+        if ((next.get(key) ?? null) !== before)
+          throw new Error(`session setting "${key}" changed since it was read`);
+        if (after === null) next.delete(key);
+        else {
+          const refusal = refusedPick(key, after);
+          if (refusal !== null) throw new Error(refusal);
+          next.set(key, after);
+        }
+      }
+      return sessionConfigWith(config, settingPicksOf(next));
+    };
+    const disk = this.storage.read(session);
+    const proposed = project(disk);
+    return () => {
+      // Other layer publications may have run since preflight.
+      const latest = this.storage.read(session);
+      const text = latest === disk ? proposed : project(latest);
+      if (text !== latest) this.storage.write(session, text);
+      this.held.set(session, digestOf(text));
+      this.reached(session);
+      return text;
+    };
   }
 
   // The renderer let go of the session: its file is no longer heard.

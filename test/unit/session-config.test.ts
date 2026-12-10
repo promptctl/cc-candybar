@@ -52,7 +52,7 @@ test("what is not a setting a session can pick is said, and the rest is read", (
   );
   expect(Object.fromEntries(picksOf(config))).toEqual({ endcaps: "round" });
   expect(problemsOf(config)).toEqual([
-    "`segments` is not read: a session's config holds only `globals`",
+    "`segments` is not read: a session's config holds `globals` and `placements`",
     '`globals.transitions` expects a boolean, got "yes"',
     '`globals.padding` expects an integer written plainly, got "1.5"',
     "`globals.colorCompatibility` is no setting a session can pick",

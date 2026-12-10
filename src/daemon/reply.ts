@@ -1,3 +1,4 @@
+import { tickFromMilliseconds, type Tick } from "../utils/instant.js";
 import { parsePaneHello, type PaneHello } from "./pane-subscription.js";
 import type { PaneEnrollment } from "./foundations/protocol.js";
 // A daemon's answer to a request: the checkpoint, then a reply per kind.
@@ -97,6 +98,7 @@ import { eventLine } from "../utils/logfmt.js";
 
 // A click as its connection knows it: whether its client has left.
 interface ClickInFlight {
+  readonly received: Tick;
   readonly gone: () => boolean;
 }
 
@@ -1044,6 +1046,7 @@ async function clickEvent(
   // not), so its `clientLeft` already says so. How long its turn took to come
   // refuses nothing.
   const click: ClickInFlight = {
+    received: tickFromMilliseconds(accepted.at),
     gone: () => timedOut() || clientLeft(),
   };
   // [LAW:single-enforcer] Whatever a click throws is its outcome, whichever
@@ -1312,6 +1315,7 @@ async function handleClick(
             kind: "click",
             click: admitted,
             placementSeed: placementSeedOf(randomUUID()),
+            received: click.received,
             context:
               admitted.scope === "global"
                 ? null

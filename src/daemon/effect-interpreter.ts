@@ -1,3 +1,4 @@
+import { digestOf } from "../utils/plain.js";
 // [LAW:single-enforcer] Where a config write lands: the host applies a turn's
 // `change`s to their files as the files stand, keeping every byte a change
 // does not touch, and batches them with the answers its click gave the trust
@@ -6,6 +7,7 @@
 
 import {
   writeRevisions,
+  type RewriteRecovery,
   type FileRewrite,
   type StateFileWrite,
   type WriteConfigFile,
@@ -106,6 +108,11 @@ function landsIn(
       kind: "refused",
       reason: `a change names the ${target.role} layer, and its origin's chain holds none (${originText(target.origin)})`,
     };
+  if (target.digest !== undefined && digestOf(file) !== target.digest)
+    return {
+      kind: "refused",
+      reason: `the ${target.role} layer has moved since the click read it`,
+    };
   return { kind: "at", file };
 }
 
@@ -115,10 +122,12 @@ const originText = (origin: RenderOrigin): string =>
 // [LAW:no-silent-failure] Every way the turn's changes did not land is their
 // one outcome, naming the file, and the setting when one moved.
 export function performChanges(
-  changes: readonly ConfigChange[],
+  changes: ReadonlyArray<Pick<ConfigChange, "target" | "changes">>,
   book: TrustBook | null,
   files: ConfigWriteFiles,
   write?: WriteConfigFile,
+  finish?: () => void,
+  recovery?: RewriteRecovery,
 ): ConfigLanding {
   const entryOf = directoryEntries();
   const rewrites = new Map<string, FileRewrite>();
@@ -146,6 +155,10 @@ export function performChanges(
       // Keyed by the file a write lands in, so two paths to one file are one
       // rewrite of it.
       const file = resolvedTarget(named.file);
+      if (recovery?.holds(file))
+        return refused(
+          `a previous settings write still needs to restore ${file}`,
+        );
       const entry = entryOf(file);
       if (target.role === "local") local.add(entry);
       // A file an earlier change of the turn named, as that change left it,
@@ -195,7 +208,13 @@ export function performChanges(
     };
   }
   const landed = writeRevisions(
-    { rewrites: rewrites.values(), state: bookWrite },
+    {
+      rewrites: rewrites.values(),
+      state: bookWrite,
+      finish,
+      recovery,
+      read: files.readText,
+    },
     write,
   );
   if (landed.kind === "failed") {

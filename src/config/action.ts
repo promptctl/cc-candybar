@@ -66,6 +66,7 @@ export type { OptionDomain } from "./option-domain.js";
 // the menus, tabs, pickers and edit mode the session's last navigating click
 // changed (src/renderer/navigation-history.ts), and leaves every setting alone.
 export type ActionKey =
+  | "settings"
   | "set"
   | "persist"
   | "copy"
@@ -227,7 +228,17 @@ interface Availability {
   readonly unavailable?: string;
 }
 export type ActionDecl = ActionArm & Gestures & Availability;
+export interface SettingWrite {
+  readonly key: string;
+  readonly value: string;
+}
+
+// A wire target for a settings action. The ordinary set-state gate checks the
+// addressed row at execution, including the full identity of a placement.
+export const SETTINGS_WRITE_PREFIX = "candybar.setting.";
+
 type ActionArm =
+  | { readonly settings: readonly SettingWrite[] }
   | { readonly set: string; readonly to: string }
   | { readonly set: string; readonly from: OptionDomain }
   | {

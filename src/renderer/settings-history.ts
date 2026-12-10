@@ -44,11 +44,14 @@ import { isUndoStepKey } from "../config/session-key";
 import {
   addressText,
   applyChanges,
-  diffChanges,
   invertChanges,
   type Change as ConfigChange,
 } from "../config/config-changes.js";
-import { requireLayerText, type ConfigWrites } from "./config-writes.js";
+import {
+  requireLayerText,
+  type ConfigWrites,
+  type PreparedFile,
+} from "./config-writes.js";
 import { contentOfText, type LayerContent } from "../config/config-snapshot.js";
 import type { StoreWrite } from "../renderer-interface/stored-state.js";
 import { digestOf } from "../utils/plain.js";
@@ -132,10 +135,7 @@ export type ClickWrites = ReadonlyMap<
 // (`recorded`) once the click is over.
 type Noted =
   | Extract<Change, { kind: "session" }>
-  | (LayerTarget & {
-      readonly before: string | null;
-      readonly after: string | null;
-    });
+  | (LayerTarget & { readonly prepared: PreparedFile });
 
 // A click's pending changes, keyed by what each touched, so a click that
 // writes one target twice records one change from its first `before` to its
@@ -149,8 +149,8 @@ const identity = (c: Change | Noted): string =>
 // between the click's two texts, so a step holds only what the click changed.
 const recorded = (noted: Noted): Change => {
   if (noted.kind === "session") return noted;
-  const { before, after, ...target } = noted;
-  return { ...target, changes: diffChanges(before, after) };
+  const { prepared, ...target } = noted;
+  return { ...target, changes: prepared.changes() };
 };
 
 export class SettingsHistory {
@@ -227,7 +227,9 @@ export class SettingsHistory {
       const earlier = changes.get(identity(change));
       changes.set(
         identity(change),
-        earlier === undefined ? change : { ...change, before: earlier.before },
+        change.kind === "session" && earlier?.kind === "session"
+          ? { ...change, before: earlier.before }
+          : change,
       );
       pending.set(sessionId, changes);
     };
@@ -241,8 +243,10 @@ export class SettingsHistory {
     const step = (): void => {
       for (const [sessionId, pendingChanges] of pending) {
         const changes = [...pendingChanges.values()]
-          .filter((c) => c.before !== c.after)
-          .map(recorded);
+          .map(recorded)
+          .filter((c) =>
+            c.kind === "session" ? c.before !== c.after : c.changes.length > 0,
+          );
         if (changes.length > 0)
           click.move(sessionId, {
             past: [...click.historyOf(sessionId).past, changes],
@@ -259,10 +263,8 @@ export class SettingsHistory {
           kind: "layer",
           role: files.roleOf(file),
           digest: digestOf(file),
-          before,
-          after,
+          prepared: files.land(file, before, after),
         });
-        files.land(file, before, after);
       },
       undo: (sessionId) => {
         step();
@@ -276,8 +278,9 @@ export class SettingsHistory {
         step();
         const moved = new Map(working);
         working.clear();
+        const landed = held.flush();
         for (const [sessionId, history] of moved) this.put(sessionId, history);
-        return held.flush();
+        return landed;
       },
     };
   }
@@ -333,12 +336,9 @@ export class SettingsHistory {
     const stepped = step.map((c) => stepOf(click, sessionId, c, to));
     const stale = stepped.flatMap((s) => (s.kind === "moved" ? [s] : []));
     if (stale.length > 0) {
-      click.move(
+      this.put(
         sessionId,
-        forgotten(
-          click.historyOf(sessionId),
-          new Set(stale.map((s) => s.target)),
-        ),
+        forgotten(this.history(sessionId), new Set(stale.map((s) => s.target))),
       );
       throw new BadVerbArgs(
         `${verb}: ${stale.map((s) => s.what).join(", ")} changed since that edit — refusing to overwrite it; this session's undo history no longer steps it`,

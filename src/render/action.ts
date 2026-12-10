@@ -1,3 +1,5 @@
+import type { LayerIdentities } from "../config/config-snapshot.js";
+import { isSettingKey } from "../config/session-key.js";
 // [LAW:locality-or-seam] The runtime half of the actions seam. A `{{ action
 // "name" display [boundValue] }}` call binds one clickable region (an OSC-8 span)
 // to a statically-declared, named action. This module compiles the action table
@@ -35,6 +37,8 @@ import type { SourceRegistry } from "../var-system/sources.js";
 import { toString as varToString } from "../var-system/types.js";
 import { buildScope } from "../template-engine/scope.js";
 import {
+  SETTINGS_WRITE_PREFIX,
+  type SettingWrite,
   bindsTemplateValue,
   runDeclaration,
   type ResolvedActionDecl,
@@ -63,6 +67,7 @@ import { encodeLayoutOp, type LayoutOp } from "../config/layout-ops.js";
 import type { Decor, Wear } from "../themes/decor.js";
 import {
   configWriteEffect,
+  layerGuard,
   VERB_APPLY_LAYOUT_OP,
   VERB_COPY,
   VERB_OPEN_VSCODE,
@@ -117,6 +122,7 @@ import {
 // from the template at render; a bounded carries its [min,max]/by navigation.
 // copy/open carry a pre-parsed template evaluated against the live scope.
 type CompiledActionShape =
+  | { readonly kind: "settings"; readonly writes: readonly SettingWrite[] }
   | {
       readonly kind: "toggle-member";
       readonly key: string;
@@ -365,6 +371,7 @@ export interface RenderLook extends RenderPalettes {
  * holds nothing of whichever entry drew last.
  */
 export interface RenderBinding {
+  readonly layerIds?: LayerIdentities;
   // [LAW:one-source-of-truth] The store the render reads every variable from —
   // so an action reads the current values the bar shows.
   readonly store: VariableStore;
@@ -541,6 +548,7 @@ export function compileActions(
 const VERB_NEEDS: Readonly<
   Record<CompiledActionShape["kind"], readonly string[]>
 > = {
+  settings: [],
   back: [],
   copy: [],
   do: [],
@@ -582,6 +590,8 @@ function compileAction(
   settings: ReadonlyMap<string, SettingRow>,
   compiled: CompiledActions,
 ): CompiledActionShape {
+  if ("settings" in action)
+    return { kind: "settings", writes: action.settings };
   if ("set" in action) {
     const stateVar = stateKeyToVar.get(action.set) ?? action.set;
     if ("to" in action) {
@@ -1037,6 +1047,19 @@ function cycleIndex(
 // cell of an option picker, is pure waste). set-* arms read individual vars
 // directly. This is data locality, not a control-flow guard: the scope simply
 // flows into the arms that need it.
+function boundWrite(
+  binding: RenderBinding,
+  ...[verb, session, role, ...payload]: Parameters<typeof configWriteEffect>
+): DrawnEffect {
+  return configWriteEffect(
+    verb,
+    session,
+    role,
+    ...payload,
+    ...layerGuard(binding.layerIds, role),
+  );
+}
+
 function realizeEffects(
   c: CompiledActionDecl,
   display: string,
@@ -1046,6 +1069,22 @@ function realizeEffects(
 ): { effects: readonly DrawnEffect[]; active: boolean } {
   const { store } = binding;
   switch (c.kind) {
+    case "settings":
+      return {
+        active: false,
+        effects: [
+          {
+            verb: VERB_SET_STATE,
+            args: [
+              sessionId,
+              ...c.writes.flatMap(({ key, value }) => [
+                SETTINGS_WRITE_PREFIX + key,
+                value,
+              ]),
+            ],
+          },
+        ],
+      };
     case "set-literal": {
       const current = readVar(store, c.stateVar);
       return {
@@ -1162,7 +1201,8 @@ function realizeEffects(
       const current = readVar(store, c.stateVar);
       return {
         effects: [
-          configWriteEffect(
+          boundWrite(
+            binding,
             VERB_SET_CONFIG,
             sessionId,
             c.layer,
@@ -1178,7 +1218,14 @@ function realizeEffects(
       const current = readVar(store, c.stateVar);
       return {
         effects: [
-          configWriteEffect(VERB_SET_CONFIG, sessionId, c.layer, c.key, value),
+          boundWrite(
+            binding,
+            VERB_SET_CONFIG,
+            sessionId,
+            c.layer,
+            c.key,
+            value,
+          ),
         ],
         active: current === value,
       };
@@ -1186,7 +1233,8 @@ function realizeEffects(
     case "persist-bounded": {
       return {
         effects: [
-          configWriteEffect(
+          boundWrite(
+            binding,
             VERB_STEP_CONFIG,
             sessionId,
             c.layer,
@@ -1200,7 +1248,7 @@ function realizeEffects(
     case "reset":
       return {
         effects: [
-          configWriteEffect(VERB_RESET_CONFIG, sessionId, c.layer, c.key),
+          boundWrite(binding, VERB_RESET_CONFIG, sessionId, c.layer, c.key),
         ],
         active: false,
       };
@@ -1239,27 +1287,28 @@ function realizeEffects(
           `a save that asks which layer it writes binds the layer as its value — {{ action "<save>" "💾 project" "project" }} — and ${boundValue === undefined ? "none was bound" : `${JSON.stringify(boundValue)} is not one of ${LAYER_ROLES.join(", ")}`}`,
         );
       return {
-        effects: [configWriteEffect(VERB_SAVE, sessionId, layer)],
+        effects: [boundWrite(binding, VERB_SAVE, sessionId, layer)],
         active: false,
       };
     }
     // Never "active": one-shot triggers, like save.
     case "preset-save":
       return {
-        effects: [configWriteEffect(VERB_SAVE_PRESET, sessionId, c.layer)],
+        effects: [boundWrite(binding, VERB_SAVE_PRESET, sessionId, c.layer)],
         active: false,
       };
     case "theme-default-save":
       return {
         effects: [
-          configWriteEffect(VERB_SAVE_THEME_DEFAULT, sessionId, c.layer),
+          boundWrite(binding, VERB_SAVE_THEME_DEFAULT, sessionId, c.layer),
         ],
         active: false,
       };
     case "preset-delete":
       return {
         effects: [
-          configWriteEffect(
+          boundWrite(
+            binding,
             VERB_DELETE_PRESET,
             sessionId,
             c.layer,
@@ -1311,7 +1360,8 @@ function realizeEffects(
     case "layout-op":
       return {
         effects: [
-          configWriteEffect(
+          boundWrite(
+            binding,
             VERB_APPLY_LAYOUT_OP,
             sessionId,
             c.layer,
@@ -1365,7 +1415,8 @@ function realizeEffects(
       };
       return {
         effects: [
-          configWriteEffect(
+          boundWrite(
+            binding,
             VERB_APPLY_LAYOUT_OP,
             sessionId,
             c.layer,
@@ -1476,11 +1527,16 @@ export function realizeRing(
     ruledName(binding, head),
     spellUnavailable(unavailable),
     ...turn,
+    ...(binding.layerIds === undefined ||
+    (!isSettingKey(head.key) && !head.kind.startsWith("persist"))
+      ? []
+      : [`@key=${head.key}`]),
   ];
   const stepped: DrawnEffect =
     head.kind === "set-option" || head.kind === "set-cycle"
       ? { verb: VERB_RING_STATE, args: [sessionId, name, ...ring] }
-      : configWriteEffect(
+      : boundWrite(
+          binding,
           VERB_RING_CONFIG,
           sessionId,
           head.layer,

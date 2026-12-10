@@ -1,3 +1,4 @@
+import {NO_LAYERS} from "../helpers/history-step";
 import type { ConfigSnapshot, Layer } from "../../src/config/config-snapshot";
 import type { RenderOrigin } from "../../src/config-hint";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -195,4 +196,32 @@ test("a session's edit handed again after its release moves the view revision pa
   committed.take(sid, null, null);
   edits.take(sid, write.value, null);
   expect(edits.view.revision(sid)).toBeGreaterThan(before);
+});
+
+test("Save guards touched picks across renderer handoff and Cancel keeps the independently committed values", () => {
+  const config = snapshot("approved");
+  const committed = new SessionState();
+  committed.take(sid,null,null);
+  const edits = new EditTransactions(committed,()=>{});
+  edits.open(sid,origin,config,new Map());
+  const click = edits.draft(sid)!.begin(()=>{});
+  click.journal.sessionState.set(sid,"theme","nord");
+  click.commit();
+  const [write]=edits.drain();
+  if (write?.store !== "edit" || !write.value) throw new Error("missing open draft");
+  const next = new EditTransactions(committed,()=>{});
+  next.take(sid,readStoredEdit(JSON.parse(JSON.stringify(write.value))),config);
+  const history = new SettingsHistory(committed);
+  const draft = next.draft(sid)!.begin(()=>{});
+  committed.set(sid,"shade","muted");
+  const disjoint = history.begin(NO_LAYERS);
+  draft.save(disjoint,NO_LAYERS,config);
+  expect([...disjoint.writes(sid)]).toEqual([["theme","nord"]]);
+  committed.set(sid,"theme","dracula");
+  expect(()=>draft.save(history.begin(NO_LAYERS),NO_LAYERS,config)).toThrow(/theme.*changed/);
+  expect(next.view.get(sid,"theme")).toBe("nord");
+  next.close(sid);
+  expect(next.view.get(sid,"theme")).toBe("dracula");
+  expect(next.view.get(sid,"shade")).toBe("muted");
+  expect(history.depth(sid).undo).toBe(0);
 });

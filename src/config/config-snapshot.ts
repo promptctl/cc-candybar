@@ -44,6 +44,20 @@ export interface ConfigRevision {
   readonly load: string;
 }
 
+export type LayerIdentities = Readonly<Partial<Record<LayerRole, string>>>;
+const identities = new WeakMap<readonly Layer[], LayerIdentities>();
+
+// A drawn write names the file its role meant, without exposing its path in the URL.
+export function layerIdentities(chain: readonly Layer[]): LayerIdentities {
+  const existing = identities.get(chain);
+  if (existing) return existing;
+  const result = Object.fromEntries(
+    chain.map((layer) => [layer.role, digestOf(layer.path)]),
+  );
+  identities.set(chain, result);
+  return result;
+}
+
 // The config's text is hashed once: the whole snapshot's digest is the load's
 // over what the load does not read, the absent layers' paths among it.
 export function revisionOf(snapshot: ConfigSnapshot): ConfigRevision {

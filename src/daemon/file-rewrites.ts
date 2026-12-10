@@ -1,7 +1,10 @@
+import { applyChanges, diffChanges } from "../config/config-changes.js";
 // [LAW:single-enforcer] The config files and repository decisions from one
 // turn share a batch and its reverse-order restoration. Each rewrite carries
 // the bytes its plan observed.
 import fs from "node:fs";
+import path from "node:path";
+import { readTextIfPresent } from "../utils/regular-text.js";
 import { randomUUID } from "node:crypto";
 import {
   asError,
@@ -70,11 +73,109 @@ export interface StateFileWrite {
 // One turn's batch: the config rewrites, and a state file's write.
 export interface Revisions {
   readonly rewrites: Iterable<FileRewrite>;
+  // Last atomic publication (the session layer). Its failure restores the preceding files.
+  readonly finish?: () => void;
+  readonly recovery?: RewriteRecovery;
+  readonly read?: (file: string) => string | null;
   readonly state: StateFileWrite | null;
 }
 
+interface Restoration extends FileRewrite {
+  readonly mode?: number;
+}
+
+function restoreFile(
+  { file, was, will, mode }: Restoration,
+  current: string | null,
+  write: WriteConfigFile,
+): void {
+  if (current === was) return;
+  if (current === will) return write(file, was, mode);
+  const inverse = diffChanges(will, was);
+  const restored = applyChanges(current, inverse);
+  if (restored.kind === "applied") return write(file, restored.text, mode);
+  // A previous recovery may have landed before its receipt was removed.
+  if (applyChanges(current, diffChanges(was, will)).kind === "applied") return;
+  throw new Error(`${file} changed after publication`);
+}
+
+// Failed restorations are shared by every renderer and retained over host
+// restarts. Only a read-matching inverse may write a file during recovery.
+export class RewriteRecovery {
+  private readonly pending = new Map<string, Restoration>();
+  private loaded = false;
+  private readonly journal: string;
+
+  constructor(
+    stateDir: string,
+    private readonly write: WriteConfigFile,
+  ) {
+    this.journal = path.join(stateDir, "settings-recovery.json");
+  }
+
+  private load(): void {
+    if (this.loaded) return;
+    const text = readTextIfPresent(this.journal);
+    if (text !== null) {
+      const records: unknown = JSON.parse(text);
+      if (!Array.isArray(records))
+        throw new Error(`invalid settings recovery record in ${this.journal}`);
+      for (const item of records) {
+        if (
+          !item ||
+          typeof item.file !== "string" ||
+          !path.isAbsolute(item.file) ||
+          !(typeof item.was === "string" || item.was === null) ||
+          !(typeof item.will === "string" || item.will === null) ||
+          !(item.mode === undefined || Number.isInteger(item.mode))
+        )
+          throw new Error(`invalid file restoration in ${this.journal}`);
+        this.pending.set(item.file, item);
+      }
+    }
+    this.loaded = true;
+  }
+
+  private keep(): void {
+    if (this.pending.size)
+      writeAtomic(
+        this.journal,
+        JSON.stringify([...this.pending.values()]),
+        0o600,
+      );
+    else fs.rmSync(this.journal, { force: true });
+  }
+
+  remember(rewrite: Restoration): void {
+    this.load();
+    this.pending.set(rewrite.file, rewrite);
+    this.keep();
+  }
+
+  recover(): string[] {
+    this.load();
+    const restored: string[] = [];
+    for (const [file, record] of this.pending) {
+      try {
+        restoreFile(record, readTextIfPresent(file), this.write);
+      } catch {
+        continue;
+      } // The guard and its original diagnostic still stand.
+      this.pending.delete(file);
+      restored.push(file);
+    }
+    if (restored.length) this.keep();
+    return restored;
+  }
+
+  holds(file: string): boolean {
+    this.load();
+    return this.pending.has(file);
+  }
+}
+
 export function writeRevisions(
-  { rewrites, state }: Revisions,
+  { rewrites, state, finish, recovery, read }: Revisions,
   write: WriteConfigFile = writeConfigFile,
 ): RevisionWrite {
   const log = new UndoLog();
@@ -115,8 +216,17 @@ export function writeRevisions(
       files.push(file);
       // Removing a file already absent leaves no previous entry to restore.
       if (will !== null || removedMode !== undefined)
-        log.landed(file, () => write(file, was, removedMode));
+        log.landed(file, () => {
+          const record = { file, was, will, mode: removedMode };
+          try {
+            restoreFile(record, read ? read(file) : will, write);
+          } catch (error) {
+            recovery?.remember(record);
+            throw error;
+          }
+        });
     }
+    finish?.();
     return { kind: "ok", files, setAside: aside };
   } catch (cause) {
     const error = asError(cause);

@@ -312,7 +312,10 @@ export function placementDrafts(
 export function placementPickProblems(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
-  writes: ReadonlyArray<{ readonly key: string; readonly value: string }>,
+  writes: ReadonlyArray<{
+    readonly key: string;
+    readonly value: string | null;
+  }>,
 ): readonly string[] {
   const written = new Map(writes.map((w) => [w.key, w.value]));
   return presetNames(config.presets).flatMap((preset) => {
@@ -326,7 +329,10 @@ export function placementPickProblems(
       const values = Object.fromEntries(
         own.map((s) => [
           s.setting,
-          placementFold(s, written.get(s.key) ?? sessionPick(s.key)).value,
+          placementFold(
+            s,
+            written.has(s.key) ? written.get(s.key)! : sessionPick(s.key),
+          ).value,
         ]),
       );
       return settingOrderProblems(decls, values).map(

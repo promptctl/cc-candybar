@@ -1,3 +1,4 @@
+import {preparedFile} from "../../src/renderer/config-writes";
 // [LAW:verifiable-goals] brandon-layout-edit-2gc.2 done-gates, driven through
 // the real spine (mirroring dsl-layout-edit.test.ts's model one arm over):
 //
@@ -609,7 +610,7 @@ describe("settings history: a step lands whole, and records only what landed", (
     const journal = history.begin({
       ...NO_LAYERS,
       read: () => ({ kind: "absent" }),
-      land: () => {},
+      land: (_file, before, after) => preparedFile(before, after),
       roleOf: () => "user",
     });
     journal.file(S1, "/a", file("nord"), file("dusk"));

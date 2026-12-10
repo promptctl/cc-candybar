@@ -840,6 +840,22 @@ function* nodesIn(
   }
 }
 
+// Index the placements within a layout change. A diff may start at a child
+// array rather than at the containing root. Duplicate IDs are ambiguous.
+export function placementNodes(text: string): ReadonlyMap<string, Node> | null {
+  const root = parseDocument(text);
+  const result = new Map<string, Node>();
+  for (const element of root.kind === "array" ? root.elements : [root]) {
+    for (const { node } of nodesIn(element, null)) {
+      const id = placementIdOf(node);
+      if (id === undefined) continue;
+      if (result.has(id)) return null;
+      result.set(id, node);
+    }
+  }
+  return result;
+}
+
 /** Whether the fragment holds the placement `id`, anywhere. */
 export function hasSegmentRef(root: Node, id: string): boolean {
   for (const { node } of nodesIn(root, null)) {

@@ -12,7 +12,7 @@ type ClickEvent = Extract<Event, { kind: "click" }>;
 
 export function clickTurn(
   { verbs }: Pick<MainRendererParts, "verbs">,
-  { click, context, placementSeed }: ClickEvent,
+  { click, context, placementSeed, received }: ClickEvent,
   // Where the click's config changes go, and what its turn's record notes,
   // kept by the turn even when the handler throws.
   effects: Effect[],
@@ -20,6 +20,7 @@ export function clickTurn(
 ): void {
   verbs.click(click, {
     context,
+    received,
     effects,
     record,
     placementSuffix: placementSuffixes(placementSeed),

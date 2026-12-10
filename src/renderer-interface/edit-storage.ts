@@ -11,6 +11,8 @@ import { storedNavigation, type StoredNavigation } from "./navigation-storage";
 
 // A session key the edit wrote, null for one it cleared.
 export interface EditWrite {
+  // Absent in drafts saved before session conflict checks.
+  readonly before?: string | null;
   readonly key: string;
   readonly value: string | null;
 }

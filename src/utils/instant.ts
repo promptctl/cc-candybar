@@ -77,8 +77,10 @@ export type Tick = number & { readonly __tick: unique symbol };
 
 // [LAW:single-enforcer] The clock's monotonic reading (milliseconds) as the
 // tick a schedule is measured on (seconds).
+export const tickFromMilliseconds = (ms: number): Tick => (ms / 1000) as Tick;
+
 export const tickAt = (clock: Pick<Timekeeper, "monotonic">): Tick =>
-  (clock.monotonic() / 1000) as Tick;
+  tickFromMilliseconds(clock.monotonic());
 
 // [LAW:one-source-of-truth] The earliest of some schedules' ticks, or null
 // when none holds one: what every owner of a tick, and the renderer's wake

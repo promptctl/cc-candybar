@@ -315,3 +315,17 @@ describe("applyChanges", () => {
     },
   );
 });
+
+test("editing a placement endcap rebases over its other side and a reordered row", () => {
+  const before = "{root:{h:['a','b']}}";
+  const after = "{root:{h:[{seg:'a',settings:{leftEndcap:'prism'}},'b']}}";
+  const concurrent = "{root:{h:['b',/* kept */{seg:'a',settings:{rightEndcap:'flame'}}]}}";
+  const changes = diffChanges(before,after);
+  const merged = applyChanges(concurrent,changes);
+  if (merged.kind !== "applied" || !merged.text) throw new Error("disjoint changes refused");
+  expect(merged.text).toContain("/* kept */");
+  expect(merged.text).toContain("prism");
+  expect(applyChanges(merged.text,invertChanges(changes))).toEqual({kind:"applied",text:concurrent});
+  expect(applyChanges(concurrent.replace("rightEndcap","leftEndcap"),changes).kind).toBe("moved");
+  expect(applyChanges(concurrent.replace("seg:'a'","id:'a',seg:'other'"),changes).kind).toBe("moved");
+});

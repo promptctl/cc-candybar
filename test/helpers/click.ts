@@ -39,7 +39,6 @@ import type { ConfigSnapshot } from "../../src/config/config-snapshot";
 import type { RenderOrigin } from "../../src/config-hint";
 import type {
   Act,
-  ConfigChange,
   Effect,
   EffectId,
   EffectOutcome,
@@ -228,8 +227,9 @@ class LandingAtOnce extends ConfigWrites {
     super.seal(effects, session, consequence);
     const landing = effects.splice(from);
     if (landing.length === 0) return;
+    const layers = landing.flatMap(e => e.kind === "settings-commit" ? e.layers : e.kind === "change" ? [e] : []);
     const landed = performChanges(
-      landing.filter((e): e is ConfigChange => e.kind === "change"),
+      layers,
       {
         stateDir: this.stateDir,
         answers: landing.filter(
@@ -239,7 +239,7 @@ class LandingAtOnce extends ConfigWrites {
       },
       this.places,
     );
-    if ("files" in landed) this.landed();
+    if ("files" in landed && landed.files.length) this.landed();
     const outcome = configEffectOutcome(landed);
     for (const { id } of landing)
       changeDone(this.context!, id, outcome, effects);

@@ -20,6 +20,7 @@ import {
   movableTextOf,
   nodeAt,
   parseDocument,
+  placementNodes,
   setValue,
   textOf,
   Json5EditError,
@@ -364,6 +365,87 @@ function diffMembers(
   return [...gone, ...changed];
 }
 
+// Layout arrays normally have a structural guard. For a settings-only edit,
+// verify the surrounding structure then merge by placement and setting. The
+// original diff still rebuilds the exact bytes when its guard matches.
+function layoutParts(text: string) {
+  const nodes = placementNodes(text);
+  if (!nodes) return null;
+  let structure = text;
+  const placements = new Map<
+    string,
+    {
+      segment: string;
+      settings: Record<string, unknown>;
+      node: Node;
+    }
+  >();
+  for (const [id, node] of [...nodes].reverse()) {
+    const value = JSON5.parse(textOf(text, node));
+    const { settings = {}, ...shape } =
+      typeof value === "string" ? { seg: value } : value;
+    if (
+      settings === null ||
+      typeof settings !== "object" ||
+      Array.isArray(settings)
+    )
+      return null;
+    placements.set(id, { segment: shape.seg ?? shape.name, settings, node });
+    structure =
+      structure.slice(0, node.span.start) +
+      JSON.stringify(shape) +
+      structure.slice(node.span.end);
+  }
+  return { structure: JSON5.parse(structure), placements };
+}
+
+function mergePlacementSettings(
+  before: string,
+  after: string,
+  current: string,
+): string | null {
+  const was = layoutParts(before),
+    will = layoutParts(after),
+    found = layoutParts(current);
+  if (!was || !will || !found || !sameValue(was.structure, will.structure))
+    return null;
+  const edits: Array<{ node: Node; text: string }> = [];
+  for (const [id, old] of was.placements) {
+    const next = will.placements.get(id)!;
+    if (sameValue(old.settings, next.settings)) continue;
+    const live = found.placements.get(id);
+    if (!live || live.segment !== old.segment) return null;
+    let text = textOf(current, live.node);
+    if (live.node.kind === "string") text = `{ seg: ${text} }`;
+    for (const key of new Set([
+      ...Object.keys(old.settings),
+      ...Object.keys(next.settings),
+    ])) {
+      const prior = old.settings[key],
+        value = next.settings[key];
+      if (sameValue(prior, value)) continue;
+      if (!sameValue(prior, live.settings[key])) return null;
+      text =
+        value === undefined
+          ? deleteValue(text, ["settings", key])
+          : setValue(
+              text,
+              ["settings", key],
+              JSON5.stringify(value),
+              JSON5_DIALECT,
+            );
+    }
+    edits.push({ node: live.node, text });
+  }
+  if (!edits.length) return null;
+  for (const { node, text } of edits.sort(
+    (a, b) => b.node.span.start - a.node.span.start,
+  ))
+    current =
+      current.slice(0, node.span.start) + text + current.slice(node.span.end);
+  return current;
+}
+
 /**
  * `changes` applied to `text` in order, each checked against the document as
  * it then stands. A setting that moved, or an ancestor a change needs that is
@@ -399,8 +481,26 @@ export function applyChanges(
       };
     const read = change.op === "insert" ? ABSENT : change.read;
     const found = readAt(current, parsed, change.at);
-    if (!sameRead(found, read))
+    if (!sameRead(found, read)) {
+      if (
+        change.op === "replace" &&
+        read.kind === "value" &&
+        found.kind === "value" &&
+        (change.at[0] === "root" ||
+          (change.at[0] === "presets" && change.at[2] === "root"))
+      ) {
+        const merged = mergePlacementSettings(
+          read.text,
+          change.text,
+          found.text,
+        );
+        if (merged !== null) {
+          current = applied(current, { ...change, text: merged }, dialect);
+          continue;
+        }
+      }
       return { kind: "moved", at: change.at, read, found };
+    }
     current = applied(current, change, dialect);
   }
   return { kind: "applied", text: current };

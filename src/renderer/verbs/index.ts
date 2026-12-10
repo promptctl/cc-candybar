@@ -32,7 +32,11 @@ import {
 //   cc-candybar://<verb>/<value>   where <value> may itself contain `/`.
 
 import type { Locations } from "../../config/loader/chain-places";
-import { layerAtPath, type ConfigSnapshot } from "../../config/config-snapshot";
+import {
+  layerIdentities,
+  layerAtPath,
+  type ConfigSnapshot,
+} from "../../config/config-snapshot";
 import {
   LAYER_ROLES,
   layerRoleOf,
@@ -40,7 +44,7 @@ import {
 } from "../../config/layer-role";
 import type { SessionStateRW } from "../../renderer-interface/session-state";
 import { holdClickError } from "../../daemon/foundations/click-error";
-import type { Instant } from "../../utils/instant";
+import type { Instant, Tick } from "../../utils/instant";
 import { stateKeyShown, configKeyShown, configKeySeed } from "./key-seeds";
 import {
   availableRing,
@@ -110,12 +114,18 @@ import type {
   NavigationTurn,
 } from "../navigation-history";
 import {
+  rangeOf,
   settingSpelling,
   type DslConfig,
   type Globals,
 } from "../../config/dsl-types";
 import { THEME_DEFAULT_FIELDS } from "../../config/globals-fields";
-import { isEditModeKey, isPlacementDraftKey } from "../../config/session-key";
+import {
+  sessionKeyKind,
+  isSettingKey,
+  isEditModeKey,
+  isPlacementDraftKey,
+} from "../../config/session-key";
 import {
   durableLanding,
   placementDrafts,
@@ -176,6 +186,7 @@ import type {
   SessionContext,
 } from "../../renderer-interface/request-context";
 import {
+  SETTINGS_WRITE_PREFIX,
   headOf,
   runDeclaration,
   type ActionDecl,
@@ -225,6 +236,12 @@ export interface DaemonContext {
   readonly navigation: NavigationHistory;
   // [LAW:no-ambient-temporal-coupling] A click of the session landed, in its
   // turn: the session's idle period restarts (src/renderer/menu-idle.ts).
+  readonly settingsTransactions?: boolean;
+  readonly acceptSessionConfig?: (sid: SessionId, text: string | null) => void;
+  readonly settingsChanged?: (
+    session: SessionId,
+    change: SettingsPresentation,
+  ) => void;
   readonly clickLanded: (sessionId: SessionId) => void;
   // [LAW:effects-at-boundaries] The config a session renders with, looked up
   // by the inputs its last render resolved from (the render cache owns it), so
@@ -246,7 +263,17 @@ export interface DaemonContext {
   ) => string | undefined;
 }
 
+// Session presentation data. A consumer decides whether it needs any frames.
+export interface SettingsPresentation {
+  readonly received: Tick;
+  readonly changes: ReadonlyArray<{
+    readonly key: string;
+    readonly before: string | null;
+    readonly after: string | null;
+  }>;
+}
 export interface VerbContext extends DaemonContext {
+  readonly received?: Tick;
   readonly tick: () => number;
   readonly placementSuffix: () => string;
   // THIS click's session as the host's book holds it.
@@ -404,8 +431,12 @@ const setState: VerbHandler = (rest, ctx) => {
   // about to happen is legal — once it's built, the write loop is
   // forced (no branches, no failures possible).
   const validated: Array<{ key: string; value: string }> = [];
+  const finalWrites = new Map<string, { index: number; value: string }>();
+  const explicitWrites = new Set<string>();
   for (let i = 0; i < rest.length; i += 2) {
-    const key = rest[i]!;
+    const target = rest[i]!;
+    const explicit = target.startsWith(SETTINGS_WRITE_PREFIX);
+    const key = explicit ? target.slice(SETTINGS_WRITE_PREFIX.length) : target;
     const incoming = rest[i + 1]!;
     // [LAW:types-are-the-program] An empty key is a structural error
     // (missing segment), not a semantic one (validator rejection of an
@@ -419,19 +450,43 @@ const setState: VerbHandler = (rest, ctx) => {
           `(expected <sessionId>/<key>/<value>[/<key>/<value>...] segments)`,
       );
     }
+    if (!explicit && isPlacementDraftKey(key) && ctx.edits.draft(sid) === null)
+      throw staleEdit([key]);
+    if (explicit) {
+      const row = settingTable(config).rows.get(key);
+      if (!row || row.parse(incoming) === null)
+        throw new BadVerbArgs(
+          `set-state: unknown setting or invalid value ${key}=${incoming} in the current configuration`,
+        );
+    }
     const result = gate.validate(key, incoming);
     if (!result.ok) {
       throw new BadVerbArgs(`set-state: pair ${i / 2 + 1}: ${result.reason}`);
     }
+    if (explicit) explicitWrites.add(key);
+    finalWrites.set(key, { index: validated.length, value: result.value });
     validated.push({ key, value: result.value });
   }
-  refuseDisorderedPicks(ctx, "set-state", validated);
+
   // [LAW:single-enforcer] One write call, one log line format. setBatch
   // is the seam that owns reactive atomicity — every pair lands before
   // observers fire, so an autorun never sees half-applied batch state.
   // Partial application is unrepresentable: validation already passed,
   // and the seam guarantees the writes ship as one transaction.
-  ctx.menu.choose(sid, validated, () => menuContext(ctx, sid, config));
+  const effectiveWrites = validated.filter(({ key, value }, index) => {
+    if (!explicitWrites.has(key)) return true;
+    if (finalWrites.get(key)!.index !== index) return false;
+    return (
+      stateKeyShown(
+        config,
+        (k) =>
+          (k !== key ? finalWrites.get(k)?.value : undefined) ??
+          ctx.sessionState.get(sid, k),
+        key,
+      ) !== value
+    );
+  });
+  ctx.menu.choose(sid, effectiveWrites, () => menuContext(ctx, sid, config));
   const summary = validated.map((p) => `${p.key}=${p.value}`).join(" ");
   ctx.log("info", `set-state: ${summary} (session=${sid})`);
 };
@@ -474,6 +529,8 @@ function stepWithin(
 const stepState: VerbHandler = (args, ctx) => {
   const [key = "", byRaw = ""] = args;
   const sid = ctx.session;
+  if (isPlacementDraftKey(key) && ctx.edits.draft(sid) === null)
+    throw staleEdit([key]);
   if (!key) {
     throw new BadVerbArgs(
       "step-state: <key> is required (shape: <sessionId>/<key>/<by>)",
@@ -508,7 +565,7 @@ const stepState: VerbHandler = (args, ctx) => {
   const next = stepWithin(clamped, by, params.min, params.max);
   const result = gate.validate(key, String(next));
   if (!result.ok) throw new BadVerbArgs(`step-state: ${result.reason}`);
-  refuseDisorderedPicks(ctx, "step-state", [{ key, value: result.value }]);
+
   ctx.menu.choose(sid, [{ key, value: result.value }], () =>
     menuContext(ctx, sid, config),
   );
@@ -565,9 +622,12 @@ const toggleMember: VerbHandler = (args, ctx) => {
 // than written for the render's `ramp` to fail on. A write that holds no
 // placement's setting asks nothing of the session's config.
 function refuseDisorderedPicks(
-  ctx: ClickContext,
+  ctx: Journaled<DaemonContext>,
   verb: string,
-  writes: ReadonlyArray<{ readonly key: string; readonly value: string }>,
+  writes: ReadonlyArray<{
+    readonly key: string;
+    readonly value: string | null;
+  }>,
 ): void {
   const picks = writes.filter((w) => isPlacementDraftKey(w.key));
   if (picks.length === 0) return;
@@ -656,7 +716,12 @@ function changeLanded(
       failed.push(rendererFailureOf(e).message);
     }
   };
-  if (outcome.kind === "ok") step(() => consequence(effects));
+  if (outcome.kind === "ok")
+    step(() => {
+      if (outcome.sessionConfig)
+        ctx.acceptSessionConfig?.(session, outcome.sessionConfig.text);
+      consequence(effects);
+    });
   else if (outcome.kind === "closing") return;
   else failed.push(outcome.reason);
   if (failed.length === 0) return;
@@ -735,6 +800,7 @@ function heldLayer(
 // The first decoded config write argument names its layer. The remaining
 // arguments describe the write's value or operation.
 function configArgs(
+  ctx: ClickContext,
   verb: string,
   [layer = "", ...args]: readonly string[],
 ): { role: LayerRole; args: string[] } {
@@ -743,6 +809,17 @@ function configArgs(
     throw new BadVerbArgs(
       `${verb}: "${layer}" is not a config layer (one of ${LAYER_ROLES.join(", ")})`,
     );
+  const guard = args.at(-1);
+  if (guard?.startsWith("@layer=")) {
+    const current =
+      layerIdentities(ctx.snapshotFor(sessionOrigin(ctx)).chain)[role] ??
+      "absent";
+    if (guard !== `@layer=${current}`)
+      throw new BadVerbArgs(
+        `${verb}: the ${role} layer has changed since this link was drawn`,
+      );
+    args.pop();
+  }
   return { role, args };
 }
 
@@ -766,7 +843,7 @@ const setConfig: VerbHandler = (args, ctx) => {
   const {
     role,
     args: [key = "", incoming = ""],
-  } = configArgs("set-config", args);
+  } = configArgs(ctx, "set-config", args);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin);
   const gate = ctx.gates.config.gateFor(config);
@@ -799,7 +876,7 @@ const stepConfig: VerbHandler = (args, ctx) => {
   const {
     role,
     args: [key = "", byRaw = ""],
-  } = configArgs("step-config", args);
+  } = configArgs(ctx, "step-config", args);
   if (!key) {
     throw new BadVerbArgs(
       "step-config: <key> is required (shape: <sessionId>/<layer>/<key>/<by>)",
@@ -1039,6 +1116,14 @@ function landRing(
       `${verb}: a ring step is <step>/<ruled>/<unavailable>[/<pageKey>/<pageLayout>]`,
     );
   const ring = ringOf(verb, ctx, name, twin);
+  const target = turnRaw.at(-1);
+  if (target?.startsWith("@key=")) {
+    if (target !== `@key=${ring.key}`)
+      throw new BadVerbArgs(
+        `${verb}: "${name}" now targets a different setting`,
+      );
+    turnRaw.pop();
+  }
   const turn = turnOf(verb, turnRaw, ring.options);
   const from = held(ring) ?? ruled;
   const step = stepOf(verb, stepRaw);
@@ -1115,7 +1200,7 @@ const ringConfig: VerbHandler = (args, ctx) => {
   const {
     role,
     args: [name = "", ...rest],
-  } = configArgs("ring-config", args);
+  } = configArgs(ctx, "ring-config", args);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin);
   const into = heldLayer(ctx, origin, role);
@@ -1219,7 +1304,7 @@ const turnPage: VerbHandler = (args, ctx) => {
 // refused loudly here, never written to the file.
 const save: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
-  const { role } = configArgs("save", args);
+  const { role } = configArgs(ctx, "save", args);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin);
   const pick = (key: string) => ctx.sessionState.get(sid, key);
@@ -1329,7 +1414,7 @@ function gatePlacements(
 // admitted it, as a save's do.
 const savePreset: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
-  const { role } = configArgs("save-preset", args);
+  const { role } = configArgs(ctx, "save-preset", args);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin);
   const snapshot = presetSnapshot(config, (key) =>
@@ -1379,7 +1464,7 @@ const savePreset: VerbHandler = (args, ctx) => {
 // rule, never a guess at what it would have rendered.
 const saveThemeDefault: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
-  const { role } = configArgs("save-theme-default", args);
+  const { role } = configArgs(ctx, "save-theme-default", args);
   const origin = sessionOrigin(ctx);
   const config = ctx.configFor(origin);
   const save = themeDefaultSave(config, (key) =>
@@ -1409,7 +1494,7 @@ const deletePreset: VerbHandler = (args, ctx) => {
   const {
     role,
     args: [name = ""],
-  } = configArgs("delete-preset", args);
+  } = configArgs(ctx, "delete-preset", args);
   if (!name) {
     throw new BadVerbArgs(
       "delete-preset: <name> is required (shape: <sessionId>/<layer>/<name>)",
@@ -1436,7 +1521,7 @@ const deletePreset: VerbHandler = (args, ctx) => {
 // that still holds the value.
 const resetConfig: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
-  const { role, args: keys } = configArgs("reset-config", args);
+  const { role, args: keys } = configArgs(ctx, "reset-config", args);
   const origin = sessionOrigin(ctx);
   const known = ctx.gates.config.gateFor(ctx.configFor(origin)).listKeys();
   const unknown =
@@ -1473,7 +1558,7 @@ const applyLayoutOp: VerbHandler = (args, ctx) => {
   const {
     role,
     args: [key = "", opToken = ""],
-  } = configArgs("apply-layout-op", args);
+  } = configArgs(ctx, "apply-layout-op", args);
   const origin = sessionOrigin(ctx);
   const gate = ctx.gates.config.gateFor(ctx.configFor(origin));
   if (!key) {
@@ -1724,6 +1809,7 @@ function journaled<C extends DaemonContext>(
   ctx: C,
   effects: Effect[],
   handler: (ctx: Journaled<C>) => void,
+  received?: Tick,
 ): void {
   const held = context?.session === sid ? context : null;
   const origin = held?.durable.origin ?? null;
@@ -1786,7 +1872,7 @@ function journaled<C extends DaemonContext>(
     sessionState.setBatch,
   );
   try {
-    handler({
+    const clickContext: Journaled<C> = {
       ...scoped,
       session: sid,
       context: held,
@@ -1802,7 +1888,13 @@ function journaled<C extends DaemonContext>(
         sessionState.set(sid, EDIT_MODE_KEY, DISCLOSURE_CLOSED);
       },
       menu: navigation,
-    });
+    };
+    handler(clickContext);
+    const pairs = [...journal.writes(sid)].map(([key, value]) => ({
+      key,
+      value,
+    }));
+    refuseDisorderedPicks(clickContext, verb, pairs);
   } catch (e) {
     failures.push(e);
   }
@@ -1811,12 +1903,81 @@ function journaled<C extends DaemonContext>(
     try {
       if (failures.length === 0) {
         const destination = ctx.history.begin(files);
-        edit.save(destination, files, ctx.snapshotFor(origin));
+        edit.save(
+          destination,
+          files,
+          ctx.snapshotFor(origin),
+          settingTable(scoped.configFor(origin)).rows,
+        );
         saved = destination;
       }
     } catch (e) {
       failures.push(e);
     }
+  }
+  if (failures.length > 0) {
+    ctx.configWrites.discard();
+    if (
+      failures.some(
+        (e) => !["bad-request", "threw"].includes(rendererFailureOf(e).kind),
+      )
+    ) {
+      throwAll(failures);
+      return;
+    }
+    try {
+      // A failed external command still consumes its one-shot confirmation.
+      for (const [key, value] of journal.writes(sid))
+        if (sessionKeyKind(key).kind === "confirm" && value !== null)
+          ctx.edits.view.set(sid, key, value);
+      holdClickError(
+        ctx.sessionState,
+        sid,
+        failures.map((e) => rendererFailureOf(e).message).join("\n"),
+        ctx.now(),
+      );
+    } catch (recordingError) {
+      ctx.log(
+        "warn",
+        `could not record click failure: ${rendererFailureOf(recordingError).message}`,
+      );
+    }
+    throwAll(failures);
+    return;
+  }
+  const committed = saved ?? (edit === undefined ? journal : null);
+  if (committed !== null && ctx.settingsTransactions !== false) {
+    const picks = [...committed.writes(sid)].flatMap(([key, after]) => {
+      if (!isSettingKey(key)) return [];
+      const before = ctx.edits.committed.get(sid, key);
+      return before === after ? [] : [{ key, before, after }];
+    });
+    if (origin !== null && picks.some((p) => isPlacementDraftKey(p.key))) {
+      const touched = new Set(picks.map((p) => p.key));
+      const guards = new Set<string>();
+      for (const row of settingTable(scoped.configFor(origin)).placements) {
+        const floor = rangeOf(row.decl)?.atLeast;
+        if (floor === undefined) continue;
+        const floorKey = row.key.slice(0, -row.setting.length) + floor;
+        if (touched.has(row.key) && !touched.has(floorKey))
+          guards.add(floorKey);
+        if (touched.has(floorKey) && !touched.has(row.key)) guards.add(row.key);
+      }
+      for (const key of guards) {
+        const held = ctx.edits.committed.get(sid, key);
+        picks.push({ key, before: held, after: held });
+      }
+    }
+    ctx.configWrites.sessionPicks(picks);
+  }
+  // Resolve presentation against the same layered config as the bar, once on
+  // each side of the commit. Only a renderer with a consumer pays this cost.
+  const pick = (key: string) => ctx.edits.view.get(sid, key);
+  const before = new Map<string, string | null>();
+  if (received !== undefined && ctx.settingsChanged && origin !== null) {
+    const prior = scoped.configFor(origin);
+    for (const key of settingTable(prior).rows.keys())
+      before.set(key, stateKeyShown(prior, pick, key));
   }
   // [LAW:no-ambient-temporal-coupling] Save releases the draft only in the
   // host's successful acknowledgement turn. Conflict and failure keep the
@@ -1873,6 +2034,28 @@ function journaled<C extends DaemonContext>(
       failed.push(e);
     }
     throwAll(failed);
+    if (
+      received !== undefined &&
+      ctx.settingsChanged &&
+      origin !== null &&
+      before.size
+    ) {
+      const current = ctx.configFor(origin, sid);
+      const changes = [...before].flatMap(([key, was]) => {
+        const after = stateKeyShown(current, pick, key);
+        return was === after ? [] : [{ key, before: was, after }];
+      });
+      if (changes.length) {
+        try {
+          ctx.settingsChanged(sid, { received, changes });
+        } catch (error) {
+          ctx.log(
+            "warn",
+            `settings presentation: ${rendererFailureOf(error).message}`,
+          );
+        }
+      }
+    }
   };
   try {
     ctx.configWrites.seal(effects, sid, consequence);
@@ -1895,36 +2078,44 @@ export function runClick(click: AdmittedClick, ctx: VerbContext): void {
     return;
   }
   const sid = click.session;
-  journaled(click.verb, sid, ctx.context, ctx, ctx.effects, (c) => {
-    try {
-      foldEffects(
-        click.steps,
-        c.log,
-        (step) => {
-          switch (step.kind) {
-            case "global":
-              globalAct(step, c, sid);
-              break;
-            case "session":
-              SESSION_HANDLERS[step.verb](step.args, c);
-              break;
-            case "state-writes":
-              landStateWrites(step.writes, c);
-              break;
-            case "repo-answer":
-              c.configWrites.answer(step.dir, step.answer);
-              break;
-            case "run":
-              ask(c, runOf(step, c));
-              break;
-          }
-        },
-        (message) => holdClickError(c.sessionState, sid, message, c.now()),
-      );
-    } finally {
-      ctx.clickLanded(sid);
-    }
-  });
+  journaled(
+    click.verb,
+    sid,
+    ctx.context,
+    ctx,
+    ctx.effects,
+    (c) => {
+      try {
+        foldEffects(
+          click.steps,
+          c.log,
+          (step) => {
+            switch (step.kind) {
+              case "global":
+                globalAct(step, c, sid);
+                break;
+              case "session":
+                SESSION_HANDLERS[step.verb](step.args, c);
+                break;
+              case "state-writes":
+                landStateWrites(step.writes, c);
+                break;
+              case "repo-answer":
+                c.configWrites.answer(step.dir, step.answer);
+                break;
+              case "run":
+                ask(c, runOf(step, c));
+                break;
+            }
+          },
+          () => {},
+        );
+      } finally {
+        ctx.clickLanded(sid);
+      }
+    },
+    ctx.received,
+  );
 }
 
 // [LAW:single-enforcer] A menu's idle close goes through the same

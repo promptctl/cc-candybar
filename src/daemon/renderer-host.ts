@@ -81,7 +81,8 @@ import {
   type ApproveRepo,
   type ConfigLanding,
 } from "./effect-interpreter.js";
-import type { WriteConfigFile } from "./file-rewrites.js";
+import type { RendererStores } from "./session-stores.js";
+import type { RewriteRecovery, WriteConfigFile } from "./file-rewrites.js";
 import { outlives, type HostAct, type HostOutcome } from "./acts.js";
 import type { RequestedRun, RunAct } from "./foundations/run-authorization.js";
 import type { RunEvidence } from "../click/wire.js";
@@ -151,6 +152,7 @@ type MadeClick = Made<Extract<Notification, { kind: "click" }>>;
 // (src/daemon/session-stores.ts): each input's move is made in the ledger as
 // it is stamped, and a hand-off whose input was never answered is let go of.
 export interface SlotStores {
+  prepareSettings?: RendererStores["prepareSettings"];
   take(writes: readonly StoreWrite[]): void;
   moved(move: HoldingMove): Pick<EventInput, "released" | "handed">;
   released(session: SessionId): void;
@@ -170,6 +172,7 @@ export interface HostWorld {
   readonly stateDir: string;
   readonly configs: RendererConfigs;
   readonly writeConfigFile?: WriteConfigFile;
+  readonly recovery?: RewriteRecovery;
   readonly closing: () => boolean;
   readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
   // What a store found of its file, said as every store's is.
@@ -272,6 +275,7 @@ const THREW_AS = {
 const SHOWN_BY_ITS_RENDERER = {
   present: false,
   change: true,
+  "settings-commit": true,
   "approve-repo": true,
   copy: true,
   open: true,
@@ -655,7 +659,35 @@ export function rendererHost(
     const answers = output.effects.filter(
       (effect): effect is ApproveRepo => effect.kind === "approve-repo",
     );
-    const landed = stages.time("land", () => landConfig(changes, answers));
+    const commits = output.effects.filter((e) => e.kind === "settings-commit");
+    let sessionConfig: { text: string | null } | undefined;
+    const landed = stages.time("land", (): ConfigLanding => {
+      if (commits.length === 0) return landConfig(changes, answers);
+      const [commit] = commits;
+      if (
+        commits.length !== 1 ||
+        !commit ||
+        event.kind !== "click" ||
+        event.click.session !== commit.session
+      )
+        return {
+          kind: "refused",
+          reason: "a settings commit must belong to its click",
+        };
+      try {
+        if (!collector.stores.prepareSettings)
+          throw new Error("session settings storage is unavailable");
+        const prepared = collector.stores.prepareSettings(
+          commit.session,
+          commit.picks,
+        );
+        return landConfig([...changes, ...commit.layers], answers, () => {
+          sessionConfig = { text: prepared() };
+        });
+      } catch (error) {
+        return { kind: "refused", reason: failureOf(error).message };
+      }
+    });
     if (landed.kind === "ok")
       recordTaken("landed config report", () => world.reported(landed.reports));
     const configOutcome = configEffectOutcome(landed);
@@ -737,8 +769,18 @@ export function rendererHost(
           stages,
         );
         owed.push(done.settled);
-      } else if (effect.kind === "change" || effect.kind === "approve-repo") {
-        const done = await settleInSlot(effect, configOutcome, stages);
+      } else if (
+        effect.kind === "change" ||
+        effect.kind === "settings-commit" ||
+        effect.kind === "approve-repo"
+      ) {
+        const done = await settleInSlot(
+          effect,
+          effect.kind === "settings-commit" && sessionConfig
+            ? { kind: "ok", sessionConfig }
+            : configOutcome,
+          stages,
+        );
         owed.push(done.settled);
       } else if (effect.kind === "run") {
         const checked = world.authorizeRun(effect, captures);
@@ -796,13 +838,14 @@ export function rendererHost(
   };
 
   const landConfig = (
-    changes: readonly ConfigChange[],
+    changes: ReadonlyArray<Pick<ConfigChange, "target" | "changes">>,
     answers: readonly ApproveRepo[],
+    finish?: () => void,
   ): ConfigLanding => {
     try {
       if (world.closing())
         return { kind: "closing", reason: "the daemon is closing" };
-      if (changes.length + answers.length === 0)
+      if (changes.length + answers.length === 0 && !finish)
         return { kind: "ok", files: [], reports: [] };
       return performChanges(
         changes,
@@ -814,6 +857,8 @@ export function rendererHost(
         },
         world.configs,
         world.writeConfigFile,
+        finish,
+        world.recovery,
       );
     } catch (thrown) {
       return { kind: "failed", reason: failureOf(thrown).detail };
@@ -1234,6 +1279,19 @@ export function rendererHost(
           const captured = make();
           if (captured.kind === "event") {
             const { event } = captured;
+            if (event.kind === "click") {
+              const restored = world.recovery?.recover() ?? [];
+              if (restored.length) {
+                for (const origin of world.configs.landed(restored)) {
+                  const reload = await configInSlot(
+                    origin,
+                    "config-landed",
+                    stages,
+                  );
+                  if (reload.failure) throw new CrossedFailure(reload.failure);
+                }
+              }
+            }
             if (event.kind === "start") {
               starting = true;
               const ready = prepareStart(event, (wanted) => {

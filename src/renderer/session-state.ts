@@ -14,6 +14,7 @@
 // renderer), atom.reportObserved is a no-op. Tests that construct SessionState
 // without any observer see no change in behavior.
 
+import { isSettingKey as isSetting } from "../config/session-key.js";
 import { createAtom, type IAtom, runInAction } from "mobx";
 import type { SessionId } from "../daemon/foundations/session-id";
 import type { RendererStats } from "../renderer-interface/renderer-stats";
@@ -35,7 +36,6 @@ import {
   refusedPick,
   sessionConfigTaking,
   sessionConfigWith,
-  settingFieldOf,
   settingPicksOf,
   type SessionConfig,
 } from "../config/session-config";
@@ -99,8 +99,6 @@ interface Session {
   // and the session's bar says which while this renderer lives.
   readonly lost: readonly string[];
 }
-
-const isSetting = (key: string): boolean => settingFieldOf(key) !== undefined;
 
 const pickOf = (session: Session | undefined, key: string): string | null =>
   (isSetting(key)

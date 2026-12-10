@@ -26,7 +26,7 @@ import { findKeyLine } from "./diagnostics.js";
 import { declarationsAt } from "./refs.js";
 import { sharedMenuStateKey } from "../menu-keys.js";
 import { reservedNamespaceOf } from "../reserved-names.js";
-import { isEditModeKey } from "../session-key.js";
+import { isEditNamespaced } from "../reserved-names.js";
 import { SETTINGS_ACCORDIONS } from "../settings-menu.js";
 
 // A session key as written, at the config path that writes it.
@@ -74,7 +74,7 @@ export function refuseMintedKeys(
   }
   for (const authored of accordions) {
     const ns = reservedNamespaceOf(authored.key);
-    if (isEditModeKey(authored.key))
+    if (isEditNamespaced(authored.key))
       refuse(
         authored,
         `names an accordion in the "${ns}" namespace, edit mode's, whose state ends with every edit`,
