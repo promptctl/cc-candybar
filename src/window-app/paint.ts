@@ -3,18 +3,29 @@ import type { PanelPaint } from "../bar-window/page-engine.js";
 
 export type Run = PanelPaint["rows"][number]["runs"][number];
 
+// [LAW:one-source-of-truth] DOM and canvas painting share the same defaults and reverse-color rules.
+function runForeground(run: Run, reverse = run.attrs?.includes("reverse")) {
+  return reverse ? (run.bg ?? "Canvas") : (run.fg ?? "CanvasText");
+}
+
+function runBackground(run: Run, reverse = run.attrs?.includes("reverse")) {
+  return reverse ? (run.fg ?? "CanvasText") : (run.bg ?? "transparent");
+}
+
 export function runColors(run: Run) {
   const reverse = run.attrs?.includes("reverse");
   return {
-    color: reverse ? (run.bg ?? "Canvas") : (run.fg ?? "CanvasText"),
-    backgroundColor: reverse
-      ? (run.fg ?? "CanvasText")
-      : (run.bg ?? "transparent"),
+    color: runForeground(run, reverse),
+    backgroundColor: runBackground(run, reverse),
   };
 }
 
 const clusters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const nativeEmoji = /[\p{Emoji_Presentation}\uFE0F\u20E3]/u;
+
+function isEmojiGlyph(text: string): boolean {
+  return nativeEmoji.test(text) && !text.includes("\uFE0E");
+}
 
 // Leave multi-code-point emoji to the font rasterizer. Clipping a single
 // foreground paint to the entire glyph would flatten its original colors.
@@ -24,7 +35,7 @@ export function glyphs(value: string) {
     ({ segment: text, index: offset }) => ({
       text,
       offset,
-      emoji: nativeEmoji.test(text) && !text.includes("\uFE0E"),
+      emoji: isEmojiGlyph(text),
     }),
   );
 }
@@ -43,12 +54,16 @@ interface PlacedRun {
   readonly bottom: number;
   readonly until: number;
   readonly run: Run;
+  readonly foreground: string;
 }
 interface PlacedRow {
   text: string;
-  columns: ReadonlyMap<number, number>;
+  columns: Map<number, number>;
+  scratchColumns: Map<number, number>;
   readonly edges: number[];
   readonly slots: readonly GlyphSlot[];
+  readonly scratchText: string[];
+  readonly scratchEmoji: boolean[];
   readonly runs: readonly PlacedRun[];
   readonly top: number;
   readonly bottom: number;
@@ -70,41 +85,64 @@ const mayReorder =
 
 // [LAW:one-source-of-truth] Glyph effects preserve terminal columns. UTF-16
 // offsets can change when one wide glyph is replaced by two ASCII glyphs.
+// [LAW:effects-at-boundaries] Reuse row-local scratch only inside this installed scene; swap the column map after validation so a rejected paint keeps its current geometry.
+function textMatches(rowText: string, runs: readonly Run[]): boolean {
+  let offset = 0;
+  for (const run of runs) {
+    if (!rowText.startsWith(run.text, offset)) return false;
+    offset += run.text.length;
+  }
+  return offset === rowText.length;
+}
+
+function joinRunText(runs: readonly Run[]): string {
+  let text = "";
+  for (const run of runs) text += run.text;
+  return text;
+}
+
 function updateText(row: PlacedRow, text: string): boolean {
-  if (row.text === text) return true;
   if (mayReorder.test(text)) return false;
-  const next = glyphs(text);
-  const columns = new Map<number, number>([[0, 0]]);
-  const values = row.slots.map(() => ({ text: "", emoji: false }));
+  const columns = row.scratchColumns;
+  columns.clear();
+  columns.set(0, 0);
+  const slotText = row.scratchText;
+  const slotEmoji = row.scratchEmoji;
+  slotText.fill("");
+  slotEmoji.fill(false);
   let column = 0,
     index = 0,
     runIndex = 0;
-  for (const glyph of next) {
+  for (const { segment, index: offset } of clusters.segment(text)) {
+    const emoji = isEmojiGlyph(segment);
     while (index < row.slots.length && row.slots[index]!.until <= column)
       index++;
-    const slot = values[index];
+    const slot = row.slots[index];
     if (!slot) return false;
-    if (slot.text && slot.emoji !== glyph.emoji) return false;
-    slot.text += glyph.text;
-    slot.emoji = glyph.emoji;
+    if (slotText[index] && slotEmoji[index] !== emoji) return false;
+    slotText[index] += segment;
+    slotEmoji[index] = emoji;
     while (row.runs[runIndex] && row.runs[runIndex]!.until <= column)
       runIndex++;
-    column += cellLen(glyph.text);
+    column += cellLen(segment);
     // A wide glyph spanning two separate DOM runs cannot keep both their
     // backgrounds and the font's native advance. Reconcile their new runs.
     const run = row.runs[runIndex];
     if (!run || column > run.until) return false;
-    columns.set(glyph.offset + glyph.text.length, column);
+    columns.set(offset + segment.length, column);
   }
   if (column !== row.edges.length - 1) return false;
-  for (const [i, value] of values.entries()) {
+  for (let i = 0; i < row.slots.length; i++) {
     const slot = row.slots[i]!;
-    if (slot.node.data === value.text) continue;
-    slot.node.data = value.text;
-    if (slot.element.classList.contains("paint-emoji") !== value.emoji)
-      slot.element.classList.toggle("paint-emoji", value.emoji);
+    const nextText = slotText[i]!,
+      nextEmoji = slotEmoji[i]!;
+    if (slot.node.data === nextText) continue;
+    slot.node.data = nextText;
+    if (slot.element.classList.contains("paint-emoji") !== nextEmoji)
+      slot.element.classList.toggle("paint-emoji", nextEmoji);
   }
   row.text = text;
+  row.scratchColumns = row.columns;
   row.columns = columns;
   return true;
 }
@@ -180,6 +218,7 @@ function measure(
       runs.push({
         until: column,
         run,
+        foreground: runForeground(run),
         top: box.top - base.top,
         bottom: box.bottom - base.top,
       });
@@ -188,8 +227,11 @@ function measure(
       text,
       runs,
       columns,
+      scratchColumns: new Map(),
       edges,
       slots,
+      scratchText: new Array(slots.length).fill(""),
+      scratchEmoji: new Array(slots.length).fill(false),
       top: rect.top - base.top,
       bottom: rect.bottom - base.top,
     });
@@ -207,13 +249,34 @@ function measure(
 }
 
 function sameGlyphStyle(run: Run, prior: Run): boolean {
-  return (
-    run.clickable === prior.clickable &&
-    run.action === prior.action &&
-    run.underline === prior.underline &&
-    run.underlineColor === prior.underlineColor &&
-    (run.attrs ?? []).join(" ") === (prior.attrs ?? []).join(" ")
-  );
+  if (
+    run.clickable !== prior.clickable ||
+    run.action !== prior.action ||
+    run.underline !== prior.underline ||
+    run.underlineColor !== prior.underlineColor
+  )
+    return false;
+  const attrs = run.attrs,
+    priorAttrs = prior.attrs;
+  if ((attrs?.length ?? 0) !== (priorAttrs?.length ?? 0)) return false;
+  for (let i = 0; i < (attrs?.length ?? 0); i++)
+    if (attrs![i] !== priorAttrs![i]) return false;
+  return true;
+}
+
+function needsCurrentColor(run: Run): boolean {
+  if (run.underline && !run.underlineColor) return true;
+  const attrs = run.attrs;
+  if (!attrs) return false;
+  for (const attr of attrs)
+    if (
+      attr === "strike" ||
+      attr === "overline" ||
+      attr === "frame" ||
+      attr === "encircle"
+    )
+      return true;
+  return false;
 }
 
 export function preparePalette(
@@ -271,8 +334,11 @@ export function preparePalette(
     ink.clearRect(0, 0, width, height);
     for (const [y, row] of next.rows.entries()) {
       const position = rows[y]!;
-      if (!updateText(position, row.runs.map((run) => run.text).join("")))
-        return false;
+      // Color-only motion leaves these strings unchanged. Compare their
+      // existing run slices without allocating a joined row on every tick.
+      if (!textMatches(position.text, row.runs)) {
+        if (!updateText(position, joinRunText(row.runs))) return false;
+      }
       let offset = 0,
         index = 0;
       const top = snap(position.top),
@@ -287,7 +353,10 @@ export function preparePalette(
           right = position.edges[to]!;
         while (position.runs[index] && position.runs[index]!.until <= from)
           index++;
-        const { color, backgroundColor } = runColors(run);
+        const reverse = run.attrs?.includes("reverse");
+        const color = runForeground(run, reverse);
+        const backgroundColor = runBackground(run, reverse);
+        const currentColorSensitive = needsCurrentColor(run);
         if (backgroundColor !== "transparent")
           paper.fillStyle = resolve(backgroundColor);
         let paperFrom = from;
@@ -296,13 +365,7 @@ export function preparePalette(
           if (!sameGlyphStyle(run, placed.run)) return false;
           // CSS draws outlines and inherited-decoration ink from currentColor.
           // Use the semantic draw if that color would change under the canvas.
-          if (
-            ((run.underline && !run.underlineColor) ||
-              run.attrs?.some((a) =>
-                ["strike", "overline", "frame", "encircle"].includes(a),
-              )) &&
-            runColors(run).color !== runColors(placed.run).color
-          )
+          if (currentColorSensitive && color !== placed.foreground)
             return false;
           const paperTo = Math.min(placed.until, to);
           if (backgroundColor !== "transparent") {

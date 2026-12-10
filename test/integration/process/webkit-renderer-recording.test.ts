@@ -25,6 +25,9 @@ import { windowTerminal } from "../../helpers/window-terminal";
       path.join(assets, "fixture-terminal"),
       "146 columns, 36 rows",
     );
+    // This recording needs an actually presentable child; native wheel tests
+    // separately cover panels hidden by other windows.
+    fs.writeFileSync(path.join(assets, "fixture-terminal-frontmost"), "");
     const config = path.join(root, "replay.json");
     const pipe = path.join(root, "source");
     execFileSync("mkfifo", [pipe]);
@@ -90,10 +93,39 @@ import { windowTerminal } from "../../helpers/window-terminal";
       );
     };
     await frameRequest(daemon.sockPath, request("ready"));
-    const before = await mark(
-      "narrow-ready",
-      "return opener.recordedSession().frames.some(f=>f.dom.flat().some(r=>r.text.includes('held-width'))) && document.querySelector('main').textContent.includes('held-width')",
+    const nativeGeometry = await probe(marker, "", "geometry");
+    let lastReady: unknown;
+    await eventually(
+      async () => {
+        const observation = (await show(`
+          const bar=document.querySelector('main');
+          const frames=opener.recordedSession().frames;
+          const textOf=frame=>frame.dom.flat().map(run=>run.text??"").join("");
+          const events=opener.recordedSession().events;
+          return {
+            readyFrame:frames.some(frame=>frame.dom.flat().some(run=>run.text.includes("held-width"))),
+            text:bar?.textContent?.slice(0,180)??"",
+            layout:{rows:bar?.children.length??0,clientHeight:bar?.clientHeight??0,lineHeight:bar?.style.lineHeight??""},
+            children:Array.from(opener.testChildWindows.entries()).map(([attachment,child])=>({attachment,closed:child.closed,text:child.document.body?.textContent?.slice(0,120)??""})),
+            panelStates:events.filter(event=>event.kind==="command"&&event.command?.kind==="panelState").slice(-5).map(event=>event.command),
+            frames:frames.slice(-8).map(frame=>({session:frame.session,kind:frame.kind,text:textOf(frame).slice(0,120)}))
+          };
+        `)) as {
+          readyFrame: boolean;
+          text: string;
+          layout: { rows: number; clientHeight: number; lineHeight: string };
+          children: { attachment: string; closed: boolean; text: string }[];
+          panelStates: unknown[];
+          frames: { session: string; kind: string; text: string }[];
+        };
+        lastReady = { ...observation, nativeGeometry };
+        return observation.readyFrame && observation.text.includes("held-width");
+      },
+      () => "live checkpoint narrow-ready; last=" + JSON.stringify(lastReady),
     );
+    const before = (await show(
+      'opener.recordedSession("narrow-ready"); return opener.recordedSession().events.at(-1).layout.endRunX;',
+    )) as number;
     // Exercise a real hover trail and retained color paints without depending
     // on whether this native window is on an active physical display.
     await show(

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { until } from "../../scripts/lib/until";
 import { eventually } from "./test-end";
 import { sendDaemonRequest } from "./daemon-request";
 import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
@@ -34,6 +35,29 @@ export interface TestTerminalPlacement {
   rows: number;
   state: "visible" | "covered" | "hidden";
 }
+
+type ProbeReply =
+  | { id: string; kind: "value"; value: unknown }
+  | { id: string; kind: "missing" }
+  | { id: string; kind: "error"; error: string };
+
+function parseProbeReply(json: string): ProbeReply {
+  // [LAW:parse-dont-validate] Turn the native envelope into one complete reply case at the file boundary.
+  const value: unknown = JSON.parse(json);
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("the WebKit probe returned a non-object response");
+  const record = value as Record<string, unknown>;
+  if (typeof record.id !== "string" || record.id.length === 0)
+    throw new Error("the WebKit probe response has no request ID");
+  if (typeof record.error === "string")
+    return { id: record.id, kind: "error", error: record.error };
+  if (record.missing === true)
+    return { id: record.id, kind: "missing" };
+  if (Object.prototype.hasOwnProperty.call(record, "value"))
+    return { id: record.id, kind: "value", value: record.value };
+  throw new Error("the WebKit probe response has no result");
+}
+
 export function stagePanel(root: string, extraProbe = "") {
   const bundle = stageBundle(root);
   const assets = path.join(root, "dist/bar-window");
@@ -43,9 +67,23 @@ export function stagePanel(root: string, extraProbe = "") {
     path.join(assets, "probe-scope.js"),
     `const receive = window.receiveWindow;
       window.testAttachments = new Map();
+      window.testChildWindows = new Map();
+      let openingAttachment;
+      // [LAW:one-source-of-truth] Keep page references to the native owner's attached children by attachment identity.
+      const openChild = window.open.bind(window);
+      window.open = (...args) => {
+        const child = openChild(...args);
+        if (openingAttachment && child) window.testChildWindows.set(openingAttachment, child);
+        return child;
+      };
       window.receiveWindow = command => {
-        if (command.kind === 'attachPanel') window.testAttachments.set(command.session, command);
-        return receive(command);
+        if (command.kind === 'attachPanel') {
+          window.testAttachments.set(command.session, command);
+          openingAttachment = command.attachment;
+        }
+        if (command.kind === 'detachPanel') window.testChildWindows.delete(command.attachment);
+        try { return receive(command); }
+        finally { openingAttachment = undefined; }
       };
       ${extraProbe}`,
   );
@@ -64,6 +102,7 @@ export function stagePanel(root: string, extraProbe = "") {
   if (built) fs.copyFileSync(built, bin);
   else
     execFileSync("sh", ["bar-window-native/tests/direct-panel/build.sh", bin]);
+  let probeSequence = 0;
   const probe = async (
     marker: string,
     script: string,
@@ -72,36 +111,69 @@ export function stagePanel(root: string, extraProbe = "") {
       | "geometry"
       | "reference"
       | "painted"
-      | "processes"
+      | "opener"
+      | "child"
       | TestTerminalPlacement,
+    budgetMs = 5000,
   ): Promise<unknown> => {
     let value: unknown;
-    await eventually(
+    const probeOperation =
+      typeof operation === "object" ? "placeTerminal" : operation ?? "opener";
+    // [LAW:effects-at-boundaries] The hidden child may suspend evaluation; run JavaScript reads in the opener and pass child-realm objects explicitly.
+    const probeScript =
+      probeOperation === "opener"
+        ? `const opener=globalThis;const attachment=opener.testAttachments.get(marker)?.attachment;const window=Array.from(opener.testChildWindows.entries()).find(([id,child])=>!child.closed&&(id===attachment||child.document.body?.textContent.includes(marker)))?.[1];if(!window)return "__CANDYBAR_PROBE_MISSING__";const document=window.document;const webkit=window.webkit;const PointerEvent=window.PointerEvent;const MouseEvent=window.MouseEvent;const Event=window.Event;const getComputedStyle=window.getComputedStyle.bind(window);${script}`
+        : probeOperation === "child"
+          ? `const opener=window.opener;${script}`
+        : script;
+    await until(
       async () => {
         const request = path.join(assets, "probe.json"),
           reply = path.join(assets, "reply.json");
+        const id = `${process.pid}-${++probeSequence}`;
         fs.writeFileSync(
           request + ".new",
           JSON.stringify({
+            id,
             marker,
-            script,
-            ...(typeof operation === "object"
-              ? { operation: "placeTerminal", placement: operation }
-              : { operation }),
+            script: probeScript,
+            operation: probeOperation,
+            ...(typeof operation === "object" ? { placement: operation } : {}),
           }),
         );
         fs.renameSync(request + ".new", request);
-        await eventually(
-          () => fs.existsSync(reply),
-          () => "the WebKit fixture to answer " + marker,
+        let result: ProbeReply | undefined;
+        await until(
+          () => {
+            if (!fs.existsSync(reply)) return false;
+            const received = parseProbeReply(fs.readFileSync(reply, "utf8"));
+            if (received.id !== id) {
+              fs.unlinkSync(reply);
+              return false;
+            }
+            fs.unlinkSync(reply);
+            result = received;
+            if (received.kind === "error") throw new Error(received.error);
+            return true;
+          },
+          () => `the WebKit ${probeOperation} probe to answer ${marker}`,
+          budgetMs,
         );
-        const result = JSON.parse(fs.readFileSync(reply, "utf8"));
-        fs.unlinkSync(reply);
-        if (result.error) throw new Error(result.error);
-        value = result.value;
-        return result.missing !== true;
+        const response = result;
+        if (!response) throw new Error("the WebKit probe answered without a response");
+        switch (response.kind) {
+          case "error":
+            throw new Error(response.error);
+          case "missing":
+            return false;
+          case "value":
+            value = response.value;
+            return true;
+        }
+        throw new Error("the WebKit probe returned an unsupported reply case");
       },
-      () => "a child WebKit view containing " + marker,
+      () => `an attached WebKit child for ${probeOperation} containing ${marker}`,
+      budgetMs + 5000,
     );
     return value;
   };

@@ -47,6 +47,7 @@ final class WindowObserver {
     private var remeasurementStarted: TimeInterval?
     private var last: TerminalObservation?
     private var scheduled: Refresh?
+    private var lockRetry: DispatchWorkItem?
 
     init(client: AttachedClient, report: @escaping (TerminalObservation) -> Void) {
         self.client = client
@@ -107,6 +108,7 @@ final class WindowObserver {
     deinit {
         for (center, token) in listeners { center.removeObserver(token) }
         exitWatch?.cancel()
+        lockRetry?.cancel()
         poll?.invalidate()
         if let drag { NSEvent.removeMonitor(drag) }
         detachAX()
@@ -217,13 +219,17 @@ final class WindowObserver {
     }
 
     private func moment() -> Moment {
-        Moment(now: ProcessInfo.processInfo.systemUptime,
-               locked: (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true)
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        let sessionLock = SessionLockState.parse(session: session)
+        return Moment(now: ProcessInfo.processInfo.systemUptime, sessionLock: sessionLock)
     }
 
-    private func sample(_ change: Refresh) throws -> TerminalObservation {
-        let moment = moment()
-        if moment.locked { return .hidden("Screen locked") }
+    private func sample(_ change: Refresh, at moment: Moment) throws -> TerminalObservation {
+        switch moment.sessionLock {
+        case .locked: return .hidden("Screen locked")
+        case .unknown: throw LocationFailure("Cannot determine whether the screen is locked")
+        case .unlocked: break
+        }
         guard AXIsProcessTrusted() else { throw LocationFailure("Accessibility permission required for the bar window") }
         guard let app = NSRunningApplication(processIdentifier: client.terminalPID), app.bundleIdentifier == terminal.rawValue else {
             detachAX()
@@ -273,8 +279,15 @@ final class WindowObserver {
     }
 
     private func refresh(_ change: Refresh) {
+        let moment = moment()
+        if moment.sessionLock == .unknown {
+            scheduleLockRetry()
+        } else {
+            lockRetry?.cancel()
+            lockRetry = nil
+        }
         var snapshot: TerminalObservation
-        do { snapshot = try sample(change) }
+        do { snapshot = try sample(change, at: moment) }
         catch { snapshot = .unavailable(error.localizedDescription) }
         // A single frame may be sampled across a resize. kitty supplies a
         // fresh native layout every half second; repeated disagreement cannot
@@ -288,5 +301,17 @@ final class WindowObserver {
             // Discovery belongs to the same pending measurement.
         } else { remeasurementStarted = nil }
         if snapshot != last { last = snapshot; report(snapshot) }
+    }
+
+    // [LAW:no-silent-failure] Keep an unknown lock snapshot unavailable, then retry until the system provides a classifiable state.
+    private func scheduleLockRetry() {
+        guard lockRetry == nil else { return }
+        let retry = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.lockRetry = nil
+            self.refresh(.grid)
+        }
+        lockRetry = retry
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: retry)
     }
 }

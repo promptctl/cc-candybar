@@ -63,6 +63,13 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     private let web: WKWebView
     private var opening: WindowAttachPanel?
     private var panels = [String: RelatedPanel]()
+#if DIRECT_PANEL_TEST
+    // [LAW:effects-at-boundaries] Expose owned views only to the isolated native test helper.
+    var directPanelTestOpener: WKWebView { web }
+    var directPanelTestChildren: [(session: String, web: WKWebView)] {
+        panels.values.map { ($0.source.session, $0.web) }
+    }
+#endif
     private let writes = DispatchQueue(label: "cc-candybar.renderer-writes")
     private var pendingWriteBytes = 0
     private let control = WindowControlOutput()
@@ -231,8 +238,17 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         do {
             let event = try WindowWire(object: message.body)
             if message.webView === web, message.frameInfo.request.url?.standardizedFileURL == page {
-                guard case let .rendererLine(payload) = event, !payload.line.utf8.contains(10),
-                      payload.line.utf8.count <= windowLineLimit else { throw LocationFailure("Invalid outbound renderer line") }
+                guard case let .rendererLine(payload) = event else {
+                    let kind = (message.body as? [String: Any])?["kind"] as? String ?? "unknown"
+                    throw LocationFailure("Expected an outbound renderer line, received \(kind)")
+                }
+                let lineBytes = payload.line.utf8
+                guard !lineBytes.contains(10) else {
+                    throw LocationFailure("Outbound renderer line contains a raw LF (\(lineBytes.count) bytes)")
+                }
+                guard lineBytes.count <= windowLineLimit else {
+                    throw LocationFailure("Outbound renderer line exceeds 16 MiB (\(lineBytes.count) bytes)")
+                }
                 var bytes = Data(payload.line.utf8)
                 bytes.append(10)
                 let outbound = bytes

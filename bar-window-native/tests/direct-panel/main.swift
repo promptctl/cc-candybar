@@ -3,9 +3,24 @@
 import AppKit
 import WebKit
 
-private enum Operation: String, Decodable { case painted, reference, close, geometry, processes, placeTerminal }
-private struct PlacementRequest: Codable {
-    enum State: String, Codable { case visible, covered, hidden }
+private enum Operation: Equatable {
+    case painted, reference, close, geometry, opener, child
+    case placeTerminal(PlacementRequest)
+
+    var rawValue: String {
+        switch self {
+        case .painted: return "painted"
+        case .reference: return "reference"
+        case .close: return "close"
+        case .geometry: return "geometry"
+        case .opener: return "opener"
+        case .child: return "child"
+        case .placeTerminal: return "placeTerminal"
+        }
+    }
+}
+private struct PlacementRequest: Codable, Equatable {
+    enum State: String, Codable, Equatable { case visible, covered, hidden }
     let dx: Int, dy: Int, columns: Int, rows: Int
     let state: State
 }
@@ -64,46 +79,140 @@ private final class TestTerminal {
     }
 }
 private struct Probe: Decodable {
-    let placement: PlacementRequest?
+    let id: String
     let marker: String
-    let operation: Operation?
+    let operation: Operation
     let script: String
+
+    private enum CodingKeys: String, CodingKey {
+        case id, marker, operation, placement, script
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        marker = try values.decode(String.self, forKey: .marker)
+        script = try values.decode(String.self, forKey: .script)
+        let name = try values.decode(String.self, forKey: .operation)
+        let placement = try values.decodeIfPresent(PlacementRequest.self, forKey: .placement)
+        switch name {
+        case "painted": operation = .painted
+        case "reference": operation = .reference
+        case "close": operation = .close
+        case "geometry": operation = .geometry
+        case "opener": operation = .opener
+        case "child": operation = .child
+        case "placeTerminal":
+            guard let placement else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .placement,
+                    in: values,
+                    debugDescription: "placeTerminal requires a placement",
+                )
+            }
+            operation = .placeTerminal(placement)
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .operation,
+                in: values,
+                debugDescription: "unknown direct-panel operation: \(name)",
+            )
+        }
+        if name != "placeTerminal", placement != nil {
+            throw DecodingError.dataCorruptedError(
+                forKey: .placement,
+                in: values,
+                debugDescription: "placement is only valid for placeTerminal",
+            )
+        }
+    }
 }
+private enum CaptureInvocation {
+    case window(CGWindowID, displayID: UInt32?)
+
+    // [LAW:parse-dont-validate] A supplied display ID is part of the command, not an optional hint that can be discarded.
+    static func parse(_ arguments: [String]) throws -> CaptureInvocation? {
+        guard arguments.count > 1 else { return nil }
+        switch arguments[1] {
+        case "capture":
+            guard arguments.count == 3 || arguments.count == 4 else {
+                throw LocationFailure("expected capture window ID and optional display ID")
+            }
+            guard let window = CGWindowID(arguments[2]) else {
+                throw LocationFailure("invalid capture window ID: \(arguments[2])")
+            }
+            let displayID: UInt32?
+            if arguments.count == 4 {
+                guard let parsed = UInt32(arguments[3]) else {
+                    throw LocationFailure("invalid capture display ID: \(arguments[3])")
+                }
+                displayID = parsed
+            } else {
+                displayID = nil
+            }
+            return .window(window, displayID: displayID)
+        default:
+            return nil
+        }
+    }
+}
+
 private final class Driver {
     let folder: URL
+    let opener: WKWebView
+    let attachedPanels: () -> [(session: String, web: WKWebView)]
     var busy = false
     private var painted: CGImage?
+    private var responseID: String?
     let terminal: TestTerminal?
     let lose: (WKWebView) -> Void
-    init(_ folder: URL, terminal: TestTerminal?, lose: @escaping (WKWebView) -> Void) { self.folder = folder; self.terminal = terminal; self.lose = lose }
+    init(_ folder: URL, opener: WKWebView,
+         attachedPanels: @escaping () -> [(session: String, web: WKWebView)],
+         terminal: TestTerminal?, lose: @escaping (WKWebView) -> Void) {
+        self.folder = folder
+        self.opener = opener
+        self.attachedPanels = attachedPanels
+        self.terminal = terminal
+        self.lose = lose
+    }
 
     func poll() {
         let request = folder.appendingPathComponent("probe.json")
         guard !busy, let bytes = try? Data(contentsOf: request) else { return }
         busy = true
         do {
-            let probe = try JSONDecoder().decode(Probe.self, from: bytes)
+            let envelope = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any]
+            responseID = envelope?["id"] as? String
             try FileManager.default.removeItem(at: request)
-            if probe.operation == .placeTerminal {
-                guard let terminal, let request = probe.placement else { throw LocationFailure("Missing test terminal or placement") }
-                try terminal.place(request)
+            let probe = try JSONDecoder().decode(Probe.self, from: bytes)
+            guard responseID == probe.id else {
+                throw LocationFailure("Missing direct-panel probe ID")
+            }
+            if case let .placeTerminal(placement) = probe.operation {
+                guard let terminal else { throw LocationFailure("Missing test terminal") }
+                try terminal.place(placement)
                 finish(["value": true])
                 return
             }
-            let views = NSApp.windows.compactMap { $0.contentView as? WKWebView }
-            inspect(views[...], probe)
+            if probe.operation == .opener {
+                inspectOpener(probe)
+                return
+            }
+            if probe.operation == .child {
+                inspectChild(probe)
+                return
+            }
+            inspect(probe)
         } catch { finish(["error": error.localizedDescription]) }
     }
 
-    private func inspect(_ views: ArraySlice<WKWebView>, _ probe: Probe) {
-        guard let view = views.first else { finish(["missing": true]); return }
-        view.callAsyncJavaScript("return document.body?.textContent.includes(marker) === true",
-                                 arguments: ["marker":probe.marker], in: nil, in: .page) { result in
-            guard case let .success(found) = result, found as? Bool == true else {
-                self.inspect(views.dropFirst(), probe)
-                return
-            }
-            if let picture = probe.operation, picture == .painted || picture == .reference {
+    private func inspect(_ probe: Probe) {
+        // [LAW:one-source-of-truth] RendererPeer owns the attached child views; inspect that authoritative collection directly.
+        guard let view = attachedPanel(for: probe.marker) else {
+            finish(["missing": true]); return
+        }
+        if probe.operation == .painted || probe.operation == .reference {
+            let picture = probe.operation
                 view.takeSnapshot(with:nil) { image,error in
                     guard let data=image?.tiffRepresentation, let bitmap=NSBitmapImageRep(data:data),
                           let png=bitmap.representation(using:.png,properties:[:]) else {
@@ -118,42 +227,65 @@ private final class Driver {
                         } else { throw LocationFailure("Missing painted reference") }
                     } catch { self.finish(["error":error.localizedDescription]) }
                 }
-                return
-            }
-            if probe.operation == .processes {
-                // These diagnostics belong to the test helper. Inspect this view's
-                // actual backing services; an unavailable selector yields no PID.
-                var pids = [String: Int]()
-                for (name, getter) in [("content", "_webProcessIdentifier"),
-                                       ("gpu", "_gpuProcessIdentifier"),
-                                       ("network", "_networkProcessIdentifier")] {
-                    if view.responds(to: NSSelectorFromString(getter)),
-                       let pid = view.value(forKey: getter) as? NSNumber, pid.intValue > 0 {
-                        pids[name] = pid.intValue
-                    }
-                }
-                self.finish(["value": pids])
-                return
-            }
-            if probe.operation == .geometry, let window = view.window {
+            return
+        }
+        if probe.operation == .geometry, let window = view.window {
+                let session = CGSessionCopyCurrentDictionary() as? [String:Any]
+                let screenLockStatus = SessionLockState.parse(session: session)
+                let screenNumber = window.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 ?? 0
+                let windowOrder = (CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements], kCGNullWindowID) as? [[String:Any]] ?? [])
+                    .compactMap { $0[kCGWindowNumber as String] as? Int }
+                let panelIndex = windowOrder.firstIndex(of: window.windowNumber)
+                let terminalIndex = self.terminal.flatMap { windowOrder.firstIndex(of: $0.target.windowNumber) }
                 self.finish(["value": ["number": window.windowNumber, "visible": window.isVisible,
                                         "x": window.frame.minX, "y": window.frame.minY,
+                                        "frame": NSStringFromRect(window.frame),
+                                        "level": window.level.rawValue,
+                                        "occlusionState": window.occlusionState.rawValue,
+                                        "panelIndex": panelIndex as Any? ?? NSNull(),
+                                        "terminalIndex": terminalIndex as Any? ?? NSNull(),
+                                        "aboveTerminal": panelIndex != nil && terminalIndex != nil && panelIndex! < terminalIndex!,
                                         "terminalLeft": self.terminal?.target.frame.minX ?? 0,
                                         "terminalTop": self.terminal?.target.frame.maxY ?? 0,
                                         "covered": self.terminal?.covers(window) ?? false,
-                                        "screenLocked": (CGSessionCopyCurrentDictionary() as? [String:Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false,
+                                        "screenLockStatus": screenLockStatus.rawValue,
+                                        "screenNumber": screenNumber,
                                         "width": window.frame.width, "height": window.frame.height]])
-                return
-            }
-            if probe.operation == .close { self.lose(view); self.finish(["value": true]); return }
-            view.callAsyncJavaScript(probe.script, arguments: [:], in: nil, in: .page) { result in
-                switch result {
-                case let .success(value): self.finish(["value": value])
-                case let .failure(error):
-                    self.finish(["error": (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription])
-                }
+            return
+        }
+        if probe.operation == .close { lose(view); finish(["value": true]); return }
+        finish(["error": "JavaScript probes must run through the responsive opener"])
+    }
+    private func inspectOpener(_ probe: Probe) {
+        // [LAW:effects-at-boundaries] Run JavaScript diagnostics through RendererPeer's opener, which remains responsive while its child is hidden.
+        let view = opener
+        view.callAsyncJavaScript(probe.script, arguments: ["marker": probe.marker], in: nil, in: .page) { result in
+            switch result {
+            case let .success(value) where value as? String == "__CANDYBAR_PROBE_MISSING__":
+                self.finish(["missing": true])
+            case let .success(value):
+                self.finish(["value": value])
+            case let .failure(error):
+                self.finish(["error": (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription])
             }
         }
+    }
+    private func inspectChild(_ probe: Probe) {
+        // [LAW:effects-at-boundaries] React layout work belongs to the attached child's document, so evaluate it in that owned WebView.
+        guard let view = attachedPanel(for: probe.marker) else { finish(["missing": true]); return }
+        view.callAsyncJavaScript(probe.script, arguments: [:], in: nil, in: .page) { result in
+            switch result {
+            case let .success(value): self.finish(["value": value])
+            case let .failure(error):
+                self.finish(["error": (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription])
+            }
+        }
+    }
+    // [LAW:one-source-of-truth] A session marker selects its owned child; single-panel fixtures may use a non-session label.
+    private func attachedPanel(for marker: String) -> WKWebView? {
+        let children = attachedPanels()
+        if let matching = children.first(where: { $0.session == marker }) { return matching.web }
+        return children.count == 1 ? children.first?.web : nil
     }
     private static func pixelError(_ first: CGImage, _ second: CGImage) throws -> Double {
         guard first.width == second.width, first.height == second.height else {
@@ -179,16 +311,26 @@ private final class Driver {
     }
     private func finish(_ payload: [String: Any]) {
         do {
-            let bytes = try JSONSerialization.data(withJSONObject: payload)
+            var response = payload
+            if let responseID { response["id"] = responseID }
+            let bytes = try JSONSerialization.data(withJSONObject: response)
             try bytes.write(to: folder.appendingPathComponent("reply.json"), options: .atomic)
         } catch { fputs("direct panel fixture: " + error.localizedDescription + "\n", stderr); exit(1) }
+        responseID = nil
         busy = false
     }
 }
 let args = CommandLine.arguments
-if args.count == 3, args[1] == "capture", let id = CGWindowID(args[2]) {
-    observeWindow(id, sampleColors:true)
-    exit(EXIT_SUCCESS)
+do {
+    if let capture = try CaptureInvocation.parse(args) {
+        switch capture {
+        case let .window(id, displayID): observeWindow(id, sampleColors: true, displayID: displayID)
+        }
+        exit(EXIT_SUCCESS)
+    }
+} catch {
+    fputs("direct panel fixture: \(error.localizedDescription)\n", stderr)
+    exit(EXIT_FAILURE)
 }
 guard args.count == 5, args[1] == "renderer" else { exit(EX_USAGE) }
 let app = NSApplication.shared
@@ -201,6 +343,9 @@ do {
         guard let screen = NSScreen.screens.first else { throw LocationFailure("no test display") }
         let target = NSPanel(contentRect: NSRect(x: screen.frame.minX+8, y:screen.frame.maxY-620, width:1168, height:576),
                              styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+        if FileManager.default.fileExists(atPath: page.deletingLastPathComponent().appendingPathComponent("fixture-terminal-frontmost").path) {
+            target.level = .floating
+        }
         target.hidesOnDeactivate = false
         target.orderFrontRegardless()
         terminal = try TestTerminal(target, folder: page.deletingLastPathComponent())
@@ -210,7 +355,9 @@ do {
     } else {
         peer = try RendererPeer(page: page, path: args[3], generation: args[4])
     }
-    let driver = Driver(page.deletingLastPathComponent(), terminal:terminal, lose: peer.webViewWebContentProcessDidTerminate)
+    let driver = Driver(page.deletingLastPathComponent(), opener: peer.directPanelTestOpener,
+                        attachedPanels: { peer.directPanelTestChildren },
+                        terminal:terminal, lose: peer.webViewWebContentProcessDidTerminate)
     let timer = Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { _ in driver.poll() }
     withExtendedLifetime((peer,driver,timer,terminal)) { app.run() }
 } catch { fputs("direct panel fixture: " + error.localizedDescription + "\n", stderr); exit(1) }
