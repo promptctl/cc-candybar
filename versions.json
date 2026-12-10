@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1082",
+      "ref": "refs/pull/1082/merge",
+      "sha": "86b289921d0f9b7ce1019446b21851df25957645",
+      "timestamp": "2026-12-10T04:50:55.745Z",
+      "commits": [
+        {
+          "sha": "86b289921d0f9b7ce1019446b21851df25957645",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-09T21:49:37-07:00",
+          "message": "Merge 36ad2ffcb365ff0161e039e7b4c05c79634b546a into cbab12319210b8ddc1f09d51320f8e1574c28746\n"
+        },
+        {
+          "sha": "36ad2ffcb365ff0161e039e7b4c05c79634b546a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-09T21:49:10-07:00",
+          "message": "refactor: a subscribe is refused only for what it got wrong\n\nA subscribe naming no lane was answered VERSION_MISMATCH ('it predates\nlanes — update it'), an answer that existed only so a follower built\nbefore lanes would stop; and a follower refused BAD_REQUEST\nreconnected forever saying 'the daemon does not take subscribe',\ncoping with a host that predates subscribe. Only one build runs, so\nneither counterpart exists.\n\nA missing lane now takes the lane parser's BAD_REQUEST refusal,\nexactly like an unknown lane; VERSION_MISMATCH answers only the\nrequest-version check. Both followers (frame-follow.ts and the Rust\nfollower) fall through to exit with the daemon's reason on\nBAD_REQUEST instead of reconnecting. The shared frame-follow fixture\npins the exit in both runtimes.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "cbab12319210b8ddc1f09d51320f8e1574c28746",
