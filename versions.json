@@ -4,15 +4,22 @@
     {
       "version": "pr-1083",
       "ref": "refs/pull/1083/merge",
-      "sha": "f2e87605c7fc46b8dcdcf2a3290f5e44489dc2a9",
-      "timestamp": "2026-12-10T09:49:31.111Z",
+      "sha": "bb0d58d80a9c790edee171a6a8fc854794963c65",
+      "timestamp": "2026-12-10T09:51:57.031Z",
       "commits": [
         {
-          "sha": "f2e87605c7fc46b8dcdcf2a3290f5e44489dc2a9",
+          "sha": "bb0d58d80a9c790edee171a6a8fc854794963c65",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T09:48:16Z",
-          "message": "Merge 077dbfc4f897154c9d6e6609622fe7aa5deb06cb into 5d9a4b5b2e76f52b2344d0d624bd9789bd2c8266\n"
+          "timestamp": "2026-12-10T09:50:49Z",
+          "message": "Merge 36e79c12092399415b6d0be6ee278000c228c7c5 into 5d9a4b5b2e76f52b2344d0d624bd9789bd2c8266\n"
+        },
+        {
+          "sha": "36e79c12092399415b6d0be6ee278000c228c7c5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T02:50:35-07:00",
+          "message": "fix: keep rebased history reversible across undo and redo\n"
         },
         {
           "sha": "077dbfc4f897154c9d6e6609622fe7aa5deb06cb",

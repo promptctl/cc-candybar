@@ -100592,6 +100592,10 @@ function mergePlacementSettings(before, after, current, proveRanges = false) {
     const live = found3.placements.get(id2);
     if (!live || live.segment !== old.segment) return null;
     let text7 = textOf(current, live.node);
+    if (next3.node.kind === "string" && text7 === textOf(before, old.node)) {
+      edits.push({ node: live.node, text: textOf(after, next3.node) });
+      continue;
+    }
     if (live.node.kind === "string") text7 = `{ seg: ${text7} }`;
     for (const key of /* @__PURE__ */ new Set([
       ...Object.keys(old.settings),
@@ -101779,8 +101783,12 @@ var SettingsHistory = class {
   begin(files) {
     const held = heldWrites(this.sessionState);
     const working = /* @__PURE__ */ new Map();
+    const revised = /* @__PURE__ */ new Map();
+    const current = (change) => revised.get(change)?.() ?? change;
     let writtenFile;
     const click2 = {
+      revised,
+      current,
       held,
       files: {
         ...files,
@@ -101855,7 +101863,16 @@ var SettingsHistory = class {
         const moved2 = new Map(working);
         working.clear();
         const landed = held.flush();
-        for (const [sessionId2, history] of moved2) this.put(sessionId2, history);
+        for (const [sessionId2, history] of moved2) {
+          const materialize = (step5) => step5.map(current);
+          this.put(
+            sessionId2,
+            revised.size ? {
+              past: history.past.map(materialize),
+              future: history.future.map(materialize)
+            } : history
+          );
+        }
         return landed;
       }
     };
@@ -101899,7 +101916,9 @@ var SettingsHistory = class {
   // by anyone, so it passes the gate every click's write passes before it
   // lands.
   apply(click2, sessionId2, step4, to2, verb, then) {
-    const stepped2 = step4.map((c) => stepOf2(click2, sessionId2, c, to2));
+    const stepped2 = step4.map(
+      (c) => stepOf2(click2, sessionId2, click2.current(c), to2)
+    );
     const stale = stepped2.flatMap((s) => s.kind === "moved" ? [s] : []);
     if (stale.length > 0) {
       this.put(
@@ -101917,12 +101936,18 @@ var SettingsHistory = class {
       return text7 === void 0 ? click2.files.read(file) : contentOfText(text7);
     };
     for (const { file, text: text7 } of files) click2.files.prove(file, text7, read3);
-    for (const { file, text: text7 } of files)
-      click2.files.land(
-        file,
-        requireLayerText(file, click2.files.read(file)),
-        text7
-      );
+    for (const [i, s] of stepped2.entries()) {
+      if (s.kind !== "file") continue;
+      const change = step4[i];
+      if (change.kind !== "layer") throw new Error("a file step has no layer");
+      const before = requireLayerText(s.file, click2.files.read(s.file));
+      const all2 = click2.files.land(s.file, before, s.text);
+      const delta = before === all2.before ? all2 : preparedFile(before, s.text);
+      click2.revised.set(change, () => ({
+        ...change,
+        changes: TOWARD[to2](delta.changes())
+      }));
+    }
     for (const s of stepped2)
       if (s.kind === "session")
         if (s.value === null) click2.held.clear(sessionId2, s.key);
