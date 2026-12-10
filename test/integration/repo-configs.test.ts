@@ -515,15 +515,15 @@ describe("a repository's worktrees answer as the repository", () => {
     },
   );
 
-  test("a worktree's own answer stands while its repository has none", () => {
-    expect(resolveAt(book({ [wt]: "approved" }), wt)).toMatchObject({
-      layers: [{ path: path.join(wt, ".cc-candybar.json5"), role: "project" }],
-      project: { approved: wt, question: { dir: wt, standing: "approved" } },
-    });
-    expect(resolveAt(book({ [wt]: "declined" }), wt)).toMatchObject({
-      layers: [],
-      project: { approved: null, question: { dir: wt, standing: "declined" } },
-    });
+  test("a worktree's own entry answers nothing while its repository has none", () => {
+    for (const answer of ["approved", "declined"] as const)
+      expect(resolveAt(book({ [wt]: answer }), wt)).toMatchObject({
+        layers: [],
+        project: {
+          approved: null,
+          question: { dir: project, standing: "awaiting" },
+        },
+      });
   });
 
   test("a declined repository's worktrees are declined", () => {
@@ -575,18 +575,18 @@ describe("a repository's worktrees answer as the repository", () => {
 
     const state = repoConfigs(path.join(root, "state"));
     writeStatePlan(state.plan(() => legacy));
-    expect(recordAnswer(state, project, "approved")).toEqual({ superseded: [wt], absent: [], unchecked: [] });
+    recordAnswer(state, project, "approved");
     expect(state.read()).toEqual({
       kind: "ok",
-      value: { [project]: "approved" },
+      value: { [project]: "approved", [wt]: "declined" },
     });
   });
 
-  test("an entry whose directory is gone is kept and named, and the answer is recorded", () => {
+  test("an entry whose directory is gone is kept, and the answer is recorded", () => {
     const gone = path.join(root, "removed-worktree");
     const state = repoConfigs(path.join(root, "state"));
     writeStatePlan(state.plan(() => ({ [gone]: "approved" })));
-    expect(recordAnswer(state, project, "declined")).toEqual({ superseded: [], absent: [gone], unchecked: [] });
+    recordAnswer(state, project, "declined");
     expect(state.read()).toEqual({
       kind: "ok",
       value: { [gone]: "approved", [project]: "declined" },
@@ -626,6 +626,6 @@ describe("a repository's worktrees answer as the repository", () => {
         },
       },
     );
-    expect(recordAnswer(state, project, "approved")).toEqual({ superseded: [], absent: [], unchecked: [] });
+    recordAnswer(state, project, "approved");
   });
 });

@@ -68,22 +68,15 @@ const answerOf = (book: RepoConfigBook, dir: string): RepoAnswer | null =>
   Object.hasOwn(book, dir) ? book[dir]! : null;
 
 // [LAW:one-source-of-truth] The project's decision covers every verified
-// linked worktree. A worktree's older entry serves it until the project has
-// a decision of its own. Answering the project supersedes its older entries.
-interface Ruling {
-  readonly standing: RepoStanding;
-  readonly under: string;
-}
-function ruling(answers: RepoAnswers, d: RepoDir): Ruling {
+// linked worktree. An entry kept under a worktree's own directory, from
+// before answers were kept by project, serves no ruling for that worktree:
+// while the directory is a linked worktree the project's entry alone is
+// read, and while it cannot be proven one it answers for itself, as an
+// unproven directory does, under its own entry.
+function ruling(answers: RepoAnswers, d: RepoDir): RepoStanding {
   const key = answerDir(d);
-  if (key === null) return { standing: "unread", under: d.dir };
-  const book = readOrEmpty(answers, {});
-  const repo = answerOf(book, key);
-  if (repo !== null) return { standing: repo, under: key };
-  const legacy = answerOf(book, d.dir);
-  return legacy === null
-    ? { standing: "awaiting", under: key }
-    : { standing: legacy, under: d.dir };
+  if (key === null) return "unread";
+  return answerOf(readOrEmpty(answers, {}), key) ?? "awaiting";
 }
 // [LAW:one-source-of-truth] A query reaches one project. Its approved path
 // admits all of that project's read and write roles. Its question is shown
@@ -116,12 +109,12 @@ export function projectAccess(
 ): ProjectAccess {
   const unread = answers.kind === "failed" ? answers.reason : null;
   if (project === null) return { ...NO_PROJECT_ACCESS, unread };
-  const { standing, under } = ruling(answers, project);
+  const standing = ruling(answers, project);
   return {
     approved: standing === "approved" ? (project.path as ApprovedRepo) : null,
     question: project.contributes
       ? {
-          dir: under,
+          dir: answerDir(project) ?? project.dir,
           standing,
           unproven:
             project.link.kind === "unproven" ? project.link.reason : null,
@@ -135,19 +128,14 @@ export function projectAccess(
   };
 }
 
-// The book with the repository at `dir` answered: the latest answer is the
-// repository's, and the entries it supersedes (its worktrees' own, kept from
-// before answers were kept by repository) go. The answer it already holds,
-// superseding nothing, is the book itself, which the store writes nothing for.
+// The book with the repository at `dir` answered. The answer it already
+// holds is the book itself, which the store writes nothing for.
 export function withAnswer(
   book: RepoConfigBook,
   dir: string,
   answer: RepoAnswer,
-  superseded: readonly string[],
 ): RepoConfigBook {
-  if (book[dir] === answer && superseded.length === 0) return book;
-  const rest = Object.entries(book).filter(([d]) => !superseded.includes(d));
-  return { ...Object.fromEntries(rest), [dir]: answer };
+  return book[dir] === answer ? book : { ...book, [dir]: answer };
 }
 
 // [LAW:no-silent-failure] A book that cannot be read is said wherever the
