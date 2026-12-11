@@ -138,6 +138,23 @@ Object.defineProperty(window, "candybarTestPaintObservation", {
   value: paintObservation,
 });
 Object.defineProperty(window, "wheelStats", { value: tally });
+// [LAW:verifiable-goals] Count local samples and their spacing without the
+// glyph comparison and palette serialization used by the correctness checks.
+/** @type {number[] | null} */
+let sampleTimes = null;
+Object.defineProperty(window, "wheelInterval", {
+  value: {
+    begin() {
+      sampleTimes = [];
+      return { at: performance.now(), stats: structuredClone(tally) };
+    },
+    end() {
+      const result = { at: performance.now(), stats: structuredClone(tally), sampleTimes };
+      sampleTimes = null;
+      return result;
+    },
+  },
+});
 let counterReply;
 Object.defineProperty(window, "wheelCounterReply", { get: () => counterReply });
 let retainedPaint;
@@ -229,6 +246,12 @@ window.CandybarRenderer = {
             if (documentVisibility === "hidden")
               tally.samplesInHiddenDocument++;
             if (paint) {
+              if (sampleTimes !== null) {
+                sampleTimes.push(performance.now());
+                retainedPaint = paint;
+                tally.samples++;
+                return paint;
+              }
               if (retainedPaint) {
                 for (const [rowIndex, row] of paint.rows.entries()) {
                   const previousRow = retainedPaint.rows[rowIndex];

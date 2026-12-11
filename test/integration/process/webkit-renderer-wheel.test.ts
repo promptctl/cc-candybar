@@ -16,13 +16,23 @@ import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
 import { glyphProbe, verifyGlyphPaint } from "../../helpers/webkit-glyph-paint";
 import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
+import { processes } from "../../../scripts/bench/visible-window/resources";
+import { sendRender } from "../../../scripts/lib/daemon/requests";
+import { RENDER_BUDGETS } from "../../../src/daemon/client";
+import { ClientTimeoutError } from "../../../src/daemon/foundations/protocol";
+import { TEST_ENV } from "../../helpers/session-environment";
+import { decodeAnsi } from "@promptctl/rich-js";
+import { setTimeout as delay } from "node:timers/promises";
+import os from "node:os";
 
 type ScreenLockStatus = "locked" | "unlocked" | "unknown";
 
 (process.platform === "darwin" ? test : test.skip)(
   "the visible WebKit wheel paints between host inputs and accepts a speed click",
   async () => {
-    const menuTimeout = 120;
+    const metrics = process.env.CANDYBAR_WINDOW_METRICS_DIR;
+    const menuTimeout = metrics ? 300 : 120;
+    const existing = new Set(metrics ? (await processes([])).map(p => p.pid) : []);
     const trace = process.env.CANDYBAR_WHEEL_TRACE_DIR;
     if (trace) fs.mkdirSync(trace, { recursive: true });
     const root = testDir("ccb-wheel-");
@@ -200,6 +210,114 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
       "await document.fonts.load(getComputedStyle(document.querySelector('main')).fontSize + ' Candybar Powerline', '\uE0B0'); await document.fonts.ready; return true",
     );
     const glyphs = await verifyGlyphPaint(probe, marker);
+    // [LAW:nothing-unseen] The process fixture observes local sampling and
+    // output traffic. Only a display capture can speak to presentation.
+    const measure = async (effect: string, speed: string) => {
+      if (!metrics) return;
+      fs.mkdirSync(metrics, { recursive: true });
+      const configB = path.join(
+        root,
+        "observer-" + (effect === "none" ? "control" : "loops") + ".json",
+      );
+      fs.writeFileSync(
+        configB,
+        JSON.stringify({
+          globals: { renderer: "native", nativeEngine: "webkit" },
+          variables: { echo: { kind: "input", path: "model.display_name" } },
+          segments: { echoed: { template: "{{ .echo }}" } },
+          root: { h: ["echoed", "settings"] },
+        }),
+      );
+      const ask = {
+        ...renderBody(
+          "observer",
+          root,
+          { env: { ...TEST_ENV, CC_CANDYBAR_NAME: "wheel" } },
+          ["cc-candybar", "--config", configB],
+        ),
+        client: { kind: "node" as const, bundle, source: null },
+      };
+      await frameRequest(daemon.sockPath, ask);
+      const snapshot = await windowStats(daemon.sockPath);
+      const pids = [
+        snapshot.pid,
+        ...snapshot.renderers.flatMap((r) =>
+          r.process.kind === "process" ? [r.process.memory.pid] : [],
+        ),
+      ];
+      const resources = async () => ({
+        at: performance.now(),
+        rows: (await processes(pids)).filter(
+          (p) => p.name === "WindowServer" || !existing.has(p.pid),
+        ),
+      });
+      const geometry = () => probe(marker, "", "geometry");
+      const before = await geometry();
+      const start = await show("return opener.wheelInterval.begin()");
+      const readings = [await resources()];
+      // [LAW:no-ambient-temporal-coupling] Keep quiet process intervals
+      // separate from the neighboring session's changing statusline requests.
+      for (let i = 0; i < 3; i++) {
+        await delay(10000);
+        readings.push(await resources());
+      }
+      const end = await show("return opener.wheelInterval.end()");
+      const after = await geometry();
+      const polls = [];
+      for (let i = 0; i < 60; i++) {
+        await delay(137);
+        const nonce = "second-" + i + "-end";
+        const t = performance.now();
+        const reply = await sendRender(
+          daemon.sockPath,
+          {
+            ...ask,
+            hookData: {
+              ...ask.hookData,
+              model: { id: "probe", display_name: nonce },
+            },
+          },
+          "ansi",
+          RENDER_BUDGETS.budgetMs,
+        ).catch((error: unknown) => {
+          if (error instanceof ClientTimeoutError) return null;
+          throw error;
+        });
+        const ms = performance.now() - t;
+        if (
+          reply?.ok &&
+          "output" in reply &&
+          decodeAnsi(reply.output).plain.includes(nonce)
+        )
+          polls.push({ ms, ok: true });
+        else if (!reply || (!reply.ok && reply.code === "TIMEOUT"))
+          polls.push({ ms, ok: false });
+        else
+          throw Error(
+            "unexpected second-session answer " +
+              JSON.stringify(reply).slice(0, 240),
+          );
+      }
+      fs.writeFileSync(
+        path.join(metrics, effect === "none" ? "control.json" : "loops.json"),
+        JSON.stringify({
+          effect,
+          speed,
+          host: os.cpus()[0]?.model,
+          release: os.release(),
+          pids,
+          before,
+          after,
+          start,
+          end,
+          readings,
+          polls,
+          budgetMs: RENDER_BUDGETS.budgetMs,
+          glyphs,
+        }),
+      );
+    };
+    await measure("none", "5x");
     if (trace)
       fs.writeFileSync(
         path.join(trace, "glyphs.json"),
@@ -680,6 +798,7 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     expect(all.end.views - all.start.views).toBe(0);
     expect(all.end.frames - all.start.frames).toBe(0);
     expect(all.end.frameBytes - all.start.frameBytes).toBe(0);
+    await measure(ordered.join("+"),"10x");
     await recordVisibleFrames("stack-visible.jsonl");
     tty("split-window", "-d", "-h", "-l", "62", "-t", pane, "sleep 900");
     const columns = Number(
@@ -787,7 +906,7 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     await expectSamplesAfter(samplesAfterUncover, 2, "local paints resume after uncovering");
     completed = true;
   },
-  120000,
+  process.env.CANDYBAR_WINDOW_METRICS_DIR ? 220000 : 120000,
 );
 
 interface WheelStats {
