@@ -4,15 +4,22 @@
     {
       "version": "pr-1088",
       "ref": "refs/pull/1088/merge",
-      "sha": "98549709dfb6ec82be3ad5a96e82d5be46f176af",
-      "timestamp": "2026-12-11T08:00:59.347Z",
+      "sha": "f61070c41a891a92f75a97474aacd88d96e5311a",
+      "timestamp": "2026-12-11T08:08:09.198Z",
       "commits": [
         {
-          "sha": "98549709dfb6ec82be3ad5a96e82d5be46f176af",
+          "sha": "f61070c41a891a92f75a97474aacd88d96e5311a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T00:59:54-07:00",
-          "message": "Merge 0f1e4bfbe0661d6327d83f872b1c41d45eba626a into 1628f13cffea083d5ab104d8a99c777d504063bc\n"
+          "timestamp": "2026-12-11T08:07:10Z",
+          "message": "Merge a407ca6cb21632694f919abc6e7521f241450d8d into 1628f13cffea083d5ab104d8a99c777d504063bc\n"
+        },
+        {
+          "sha": "a407ca6cb21632694f919abc6e7521f241450d8d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T01:06:57-07:00",
+          "message": "docs: laws-review one-pagers for the claim decisions\n\nThe evaluation pages from the rebase review: claim types, the two-sessions-one-pid bug, the strict laws evaluation, and the three remaining smelly decisions (heard pairing, dual hookData/sighting maps, conditional sourceConfigDir). Self-contained HTML, filed with the other design docs.\n"
         },
         {
           "sha": "0f1e4bfbe0661d6327d83f872b1c41d45eba626a",
