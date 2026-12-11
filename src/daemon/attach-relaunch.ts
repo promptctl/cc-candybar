@@ -65,6 +65,27 @@ function transcriptExists(file: string): boolean {
   return info.size > 0;
 }
 
+// An exec acknowledgement says the helper started a program. This report
+// comes from the resumed Claude's own statusline command in its new pane.
+export function reportsAttachedClaude(
+  req: Pick<CheckedRenderRequest, "hints" | "sighting"> | null,
+  sid: SessionId,
+  originalPid: number,
+  replacement: TmuxHint,
+): boolean {
+  const pane = req && paneHint(req.hints.tmux);
+  return !!(
+    req &&
+    pane &&
+    paneKey(pane) === paneKey(replacement) &&
+    req.sighting.agent === "claude-code" &&
+    req.sighting.sessionId === sid &&
+    req.sighting.pid !== originalPid &&
+    req.sighting.pid === req.hints.parentPid &&
+    launcherFollows(req.hints)
+  );
+}
+
 // A prepared pane owns the replacement terminal before the original exits.
 // Only session identity and fixed helper arguments cross tmux. Original startup
 // options and environment travel in memory over the private per-click socket.
@@ -192,7 +213,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   const directory = mkdtempSync("/tmp/candybar-resume-");
   const address = path.join(directory, "launch");
   const client = new AbortController();
-  const timeout = clock.after("prepare Claude resume", 16000, () =>
+  let timeout = clock.after("prepare Claude resume", 16000, () =>
     client.abort(),
   );
   try {
@@ -216,6 +237,14 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     ]);
     if (!/^%\d+$/.test(replacement))
       refuse("tmux could not prepare a replacement pane");
+    await tmux([
+      "set-option",
+      "-p",
+      "-t",
+      replacement,
+      "remain-on-exit",
+      "off",
+    ]);
     while (!lstatSync(address, { throwIfNoEntry: false })?.isSocket())
       await sleep(clock, "prepare replacement pane", 40, client.signal);
     const socket = createConnection({ path: address, signal: client.signal });
@@ -326,9 +355,24 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       )
         refuse("The Claude workspace changed. Reopen the renderer picker.");
       if (!task.active()) refuse("The click expired before relaunch");
+      // The helper must own recovery before the first key can reach Claude.
+      // Once armed, losing the controller cannot strand an exiting session.
+      timeout();
+      timeout = clock.after("wait for Claude resume", 30000, () =>
+        client.abort(),
+      );
+      socket.write("arm\n");
+      if ((await replies.next()).value !== "armed")
+        refuse("The replacement pane did not arm the handoff");
+      if (!task.active()) {
+        socket.write("cancel\n");
+        refuse("The click expired before relaunch");
+      }
       const typed = await task.input.type(hint, slashLine("/exit"));
-      if (typed.kind === "refused") refuse(typed.reason);
-      socket.write("exit-submitted\n");
+      if (typed.kind === "refused") {
+        socket.write("cancel\n");
+        refuse(typed.reason);
+      }
       if ((await replies.next()).value !== "starting")
         refuse(
           "The prepared pane could not start the replacement Claude session",
@@ -354,12 +398,25 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
             "#{window_id}",
           ]),
         ]);
+      await tmux(["set-option", "-pu", "-t", replacement, "remain-on-exit"]);
+      const nextPane = { ...hint, pane: replacement };
+      while (!reportsAttachedClaude(task.latest(), sid, pid, nextPane)) {
+        if (client.signal.aborted)
+          refuse(
+            `Pane ${replacement} has not reported an attached Claude for session ${sid}. Check that pane before retrying.`,
+          );
+        await sleep(
+          clock,
+          "wait for the attached Claude statusline report",
+          100,
+        );
+      }
     } finally {
       lines.close();
       socket.destroy();
     }
   } catch (error) {
-    if (client.signal.aborted)
+    if (client.signal.aborted && !(error instanceof BadVerbArgs))
       refuse(
         "Claude relaunch timed out. Check the session's pane before trying again.",
       );

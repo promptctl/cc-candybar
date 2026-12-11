@@ -3,11 +3,8 @@
 // to the next that does.
 type Arity = "none" | "one" | "optional" | "variadic";
 
-// A flag that is carried to the new start, or dropped from it because it
-// chooses, creates, or detaches a session (or makes the run a one-shot): the
-// relaunch chooses the session itself (`SessionStart`). `--worktree` is
-// dropped too: the worktree a session runs in is read off the directory it
-// runs in, which a worktree entered mid-session moves as well.
+// Resume retains the original runtime options. One-shot actions and the
+// previous choice of conversation have already taken effect.
 interface FlagRule {
   readonly arity: Arity;
   readonly keep: boolean;
@@ -49,7 +46,7 @@ const FLAGS: Readonly<Record<string, FlagRule>> = {
   "--environment": drop("one"),
   "--exclude-dynamic-system-prompt-sections": keep("none"),
   "--fallback-model": keep("one"),
-  "--file": keep("variadic"),
+  "--file": drop("variadic"),
   "--fork-session": drop("none"),
   "--forward-subagent-text": keep("none"),
   "--from-pr": drop("optional"),

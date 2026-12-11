@@ -246,20 +246,32 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
             .into(),
     );
     socket.write_all(b"ready\n")?;
-    if line(&mut reader, 32)? != b"exit-submitted" {
-        return Err(invalid("resume was not committed"));
+    if line(&mut reader, 32)? != b"arm" {
+        return Err(invalid("resume was not armed"));
     }
-    // Once the controller submits /exit, finish even if it disconnects. A
-    // live original may still be saving, so never start a second writer.
-    while unsafe { libc::kill(pid, 0) } == 0 {
-        if Instant::now() >= until {
+    socket.write_all(b"armed\n")?;
+    socket.set_nonblocking(true)?;
+    // Keep the handoff if the controller disappears during its exit request.
+    // An explicit cancellation before submission disarms it. If no exit is
+    // submitted the short lease expires without starting a duplicate.
+    let exit_deadline = Instant::now() + LEASE;
+    loop {
+        let mut cancel = [0; 1];
+        if matches!(reader.read(&mut cancel), Ok(1)) {
+            return Ok(());
+        }
+        if unsafe { libc::kill(pid, 0) } != 0 {
+            if io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH) {
+                return Err(invalid("cannot confirm Claude exited"));
+            }
+            break;
+        }
+        if Instant::now() >= exit_deadline {
             return Err(invalid("Claude did not exit before the resume deadline"));
         }
         std::thread::sleep(Duration::from_millis(40));
     }
-    if io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH) {
-        return Err(invalid("cannot confirm Claude exited"));
-    }
+    socket.set_nonblocking(false)?;
     let saved = match fs::symlink_metadata(&plan.transcript) {
         Ok(meta) if meta.is_file() => meta.len() != 0,
         Err(e) if e.kind() == io::ErrorKind::NotFound => false,

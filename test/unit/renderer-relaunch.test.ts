@@ -1,3 +1,5 @@
+import { reportsAttachedClaude } from "../../src/daemon/attach-relaunch";
+import { contextOf } from "../helpers/main-renderer";
 import {
   attachRendererFields,
   effectsUrl,
@@ -61,6 +63,8 @@ test("resume preserves exact option values without replaying a prompt or forking
       "--model=sonnet",
       "--settings",
       config,
+      "--file",
+      "file_test:startup.txt",
       "--fork-session",
       "--resume",
       "old",
@@ -78,4 +82,41 @@ test("resume preserves exact option values without replaying a prompt or forking
     "--settings",
   ])
     expect(relaunchArgs(["claude", flag]).kind).toBe("refused");
+});
+
+test("a replacement is confirmed by the new attached process in this pane and conversation", () => {
+  const req = contextOf(session);
+  const pane = {
+    socket: "/tmp/test-socket",
+    pane: "%2",
+    server: 10,
+    truecolor: null,
+  };
+  const fresh = {
+    ...req,
+    sighting: {
+      ...req.sighting,
+      sessionId: session,
+      agent: "claude-code",
+      pid: 12,
+    },
+    hints: { ...req.hints, tmux: pane, parentPid: 12, attachPid: 12 },
+  };
+  expect(reportsAttachedClaude(null, session, 11, pane)).toBe(false);
+  expect(reportsAttachedClaude(fresh, session, 11, pane)).toBe(true);
+  expect(reportsAttachedClaude(fresh, session, 12, pane)).toBe(false);
+  expect(
+    reportsAttachedClaude(fresh, session, 11, { ...pane, pane: "%3" }),
+  ).toBe(false);
+  expect(
+    reportsAttachedClaude(fresh, sessionIdOf("another-session"), 11, pane),
+  ).toBe(false);
+  expect(
+    reportsAttachedClaude(
+      { ...fresh, hints: { ...fresh.hints, attachPid: 11 } },
+      session,
+      11,
+      pane,
+    ),
+  ).toBe(false);
 });

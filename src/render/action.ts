@@ -55,7 +55,11 @@ import {
 } from "../config/option-domain.js";
 import { refuseSurplus } from "../template-engine/optional-tail.js";
 import { pickCycleDisplay } from "../config/disclosure.js";
-import { RELAUNCH_PID_VAR, RENDERER_SETTING, SLASH_UNAVAILABLE } from "../config/lanes.js";
+import {
+  RELAUNCH_PID_VAR,
+  RENDERER_SETTING,
+  SLASH_UNAVAILABLE,
+} from "../config/lanes.js";
 import { resolvedStyle } from "./rich-theme.js";
 import {
   CONFIG_KEY_TO_EFFECTIVE_VAR,
