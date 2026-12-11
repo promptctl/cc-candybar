@@ -89,7 +89,9 @@ def window_report(directory, case):
         or times[0] < start["at"]
         or times[-1] > end["at"]
         or counts["samplesInHiddenDocument"]
-        or counts["paletteWrites"] != 2 * len(times)
+        or counts["paletteWrites"] % 2
+        or (case == "loops" and counts["paletteWrites"] != 2 * len(times))
+        or (case == "control" and "textChanges" in end and not end["textChanges"])
     ):
         raise ValueError(f"{case} has incomplete or hidden paint samples")
     costs = end.get("sampleCosts")
@@ -146,6 +148,7 @@ def window_report(directory, case):
     return {
         "host": data["host"],
         "excludedTransientProcesses": len(transient),
+        "textChanges": end.get("textChanges"),
         "release": data["release"],
         "effect": data["effect"],
         "speed": data["speed"],

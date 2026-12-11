@@ -263,7 +263,9 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
       });
       const geometry = () => probe(marker, "", "geometry");
       const before = await geometry();
-      const start = await show("return opener.wheelInterval.begin()");
+      const start = await show(
+        "return opener.wheelInterval.begin(document.querySelector('main'))",
+      );
       const readings = [await resources()];
       // [LAW:no-ambient-temporal-coupling] Keep quiet process intervals
       // separate from the neighboring session's changing statusline requests.
@@ -329,6 +331,16 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
           glyphs,
         }),
       );
+      if (initiallyPresentable && effect === "none") {
+        // A live spinner edits text without invalidating either CSS image.
+        expect(end).toMatchObject({ textChanges: expect.any(Number) });
+        const first = start as { stats: WheelStats };
+        const last = end as { stats: WheelStats; textChanges: number };
+        expect(last.textChanges).toBeGreaterThan(0);
+        expect(last.stats.paletteWrites - first.stats.paletteWrites).toBe(
+          2 * (last.stats.paletteInstalls - first.stats.paletteInstalls),
+        );
+      }
     };
     await measure("none", "5x");
     if (trace)
@@ -811,7 +823,7 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     expect(all.end.views - all.start.views).toBe(0);
     expect(all.end.frames - all.start.frames).toBe(0);
     expect(all.end.frameBytes - all.start.frameBytes).toBe(0);
-    await measure(ordered.join("+"),"10x");
+    await measure(ordered.join("+"), "10x");
     await recordVisibleFrames("stack-visible.jsonl");
     tty("split-window", "-d", "-h", "-l", "62", "-t", pane, "sleep 900");
     const columns = Number(

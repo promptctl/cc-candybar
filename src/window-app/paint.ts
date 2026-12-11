@@ -279,6 +279,29 @@ function needsCurrentColor(run: Run): boolean {
   return false;
 }
 
+// A spinner can change text without moving a single painted boundary.
+// Compare terminal columns, since equal UTF-16 lengths need not be equally wide.
+function samePaletteRow(
+  before: readonly Run[],
+  after: readonly Run[],
+  oldColumns: ReadonlyMap<number, number>,
+  columns: ReadonlyMap<number, number>,
+): boolean {
+  if (before.length !== after.length) return false;
+  let oldEnd = 0,
+    end = 0;
+  for (let i = 0; i < after.length; i++) {
+    const a = before[i]!,
+      b = after[i]!;
+    if (a.fg !== b.fg || a.bg !== b.bg || !sameGlyphStyle(a, b)) return false;
+    oldEnd += a.text.length;
+    end += b.text.length;
+    const column = columns.get(end);
+    if (column === undefined || oldColumns.get(oldEnd) !== column) return false;
+  }
+  return true;
+}
+
 export function preparePalette(
   bar: HTMLElement,
   view: PanelPaint,
@@ -326,19 +349,39 @@ export function preparePalette(
         ? defaultPaper
         : color;
   const snap = (pixel: number) => Math.round(pixel * scale) / scale;
+  let published: PanelPaint["rows"] | undefined;
   // [LAW:effects-at-boundaries] All DOM measurement belongs to scene
   // installation. A paint tick samples immutable coordinates and writes pixels.
   const paint = (next: PanelPaint): boolean => {
     if (next.rows.length !== rows.length) return false;
-    paper.clearRect(0, 0, width, height);
-    ink.clearRect(0, 0, width, height);
+    let reuse = published !== undefined;
     for (const [y, row] of next.rows.entries()) {
       const position = rows[y]!;
+      const oldColumns = position.columns;
       // Color-only motion leaves these strings unchanged. Compare their
       // existing run slices without allocating a joined row on every tick.
       if (!textMatches(position.text, row.runs)) {
         if (!updateText(position, joinRunText(row.runs))) return false;
       }
+      if (
+        reuse &&
+        !samePaletteRow(
+          published![y]!.runs,
+          row.runs,
+          oldColumns,
+          position.columns,
+        )
+      )
+        reuse = false;
+    }
+    if (reuse) {
+      published = next.rows;
+      return true;
+    }
+    paper.clearRect(0, 0, width, height);
+    ink.clearRect(0, 0, width, height);
+    for (const [y, row] of next.rows.entries()) {
+      const position = rows[y]!;
       let offset = 0,
         index = 0;
       const top = snap(position.top),
@@ -391,6 +434,7 @@ export function preparePalette(
     }
     background.publish();
     foreground.publish();
+    published = next.rows;
     return true;
   };
   if (!paint(view)) return;

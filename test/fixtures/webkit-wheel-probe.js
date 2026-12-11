@@ -150,19 +150,33 @@ Object.defineProperty(window, "wheelStats", { value: tally });
 let sampleTimes = null;
 /** @type {number[]} */
 let sampleCosts = [];
+let textChanges = 0;
+let textObserver;
 Object.defineProperty(window, "wheelInterval", {
   value: {
-    begin() {
+    begin(main) {
       sampleTimes = [];
       sampleCosts = [];
+      textChanges = 0;
+      const Observer = main.ownerDocument.defaultView.MutationObserver;
+      textObserver = new Observer((records) => {
+        textChanges += records.length;
+      });
+      textObserver.observe(main, {
+        characterData: true,
+        subtree: true,
+      });
       return { at: performance.now(), stats: structuredClone(tally) };
     },
     end() {
+      textChanges += textObserver.takeRecords().length;
+      textObserver.disconnect();
       const result = {
         at: performance.now(),
         stats: structuredClone(tally),
         sampleTimes,
         sampleCosts,
+        textChanges,
       };
       sampleTimes = null;
       sampleCosts = [];
