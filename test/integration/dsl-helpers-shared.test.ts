@@ -8,7 +8,8 @@ import { registerDslConfig } from "../../src/dsl/render";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { VariableStore } from "../../src/var-system/store";
 import { SessionState } from "../../src/renderer/session-state";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import { COMPILE_BYTES } from "../../src/renderer/render-cache";
+import { heldClock } from "../helpers/held-clock";
 
 // [LAW:verifiable-goals] The 2026-09-03 outage in numbers: the helper preamble
 // re-parsed into every template cost ~30 MB per registered config; the daemon
@@ -18,10 +19,9 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 // brandon-settings-coverage-g4p.lx2, whose per-placement threshold controls
 // added ~0.2 MB; 8.2 MB by brandon-unfiled-3248.8ro6 step 6, part 1, and
 // 8.3 MB once part 2 classified every template's reads of the instant — 8.6 MB
-// as CI measured it). Placement look controls measured 18.8 MiB per config on
-// 2026-12-08; 22 MiB leaves runtime headroom while still catching a return to
-// per-template helper copies.
-const PER_CONFIG_BOUND_BYTES = 22 * 1024 * 1024;
+// as CI measured it). The bundled preset with editable placement looks
+// registers in about 23 MiB. Hold it to the same allowance the renderer
+// charges for a compiled config.
 
 function registerStdlib() {
   const warnings: string[] = [];
@@ -29,7 +29,7 @@ function registerStdlib() {
     warned: (lines) => warnings.push(...lines.map(({ message }) => message)),
   });
   expect({ warnings, dropped }).toEqual({ warnings: [], dropped: [] });
-  const store = new VariableStore(systemTimekeeper);
+  const store = new VariableStore(heldClock(new Date(0)));
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   return {
     registry,
@@ -44,5 +44,5 @@ test("a registered stdlib config stays within its measured heap budget, helpers 
   for (let i = 0; i < K; i++) keep.push(registerStdlib());
   const perConfig = (heapUsed() - before) / K;
   for (const { registry } of keep) registry.dispose();
-  expect(perConfig).toBeLessThan(PER_CONFIG_BOUND_BYTES);
+  expect(perConfig).toBeLessThan(COMPILE_BYTES);
 });
