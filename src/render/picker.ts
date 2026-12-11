@@ -52,6 +52,8 @@ import { DISCLOSURE_GLYPH_CLOSE } from "../config/disclosure.js";
 import { PAGE_HOLDING_CURRENT } from "../config/menu-keys.js";
 import { closeOn } from "./band-style.js";
 import { optionPaint, type ItemPaint } from "./option-paint.js";
+import { controlApply } from "../config/setting-control.js";
+import { RELAUNCH_PID_VAR } from "../config/lanes.js";
 import { sanitizeText } from "./diagnostic-text.js";
 import { fitCells, libraryLayout, type LibraryPageLayout } from "./library.js";
 import { refuseSurplus } from "../template-engine/optional-tail.js";
@@ -478,9 +480,21 @@ export function renderPicker(
   const optionCell = (face: RichText, i: number): RichText =>
     linkOver(
       face,
-      linkWhereOffered(pickOf(i), (effects) =>
-        actionTarget([...effects, ...closeEffects]),
-      ),
+      linkWhereOffered(pickOf(i), (effects) => {
+        if (
+          applyName === controlApply("renderer") &&
+          apply.options[i] === "juiced"
+        ) {
+          const pid = readVar(store, RELAUNCH_PID_VAR);
+          if (/^[1-9]\d*$/.test(pid))
+            return {
+              kind: "attach-renderer" as const,
+              session: sessionId,
+              pid,
+            };
+        }
+        return actionTarget([...effects, ...closeEffects]);
+      }),
     );
   // [LAW:dataflow-not-control-flow] A led picker is closed by the body's ✕.
   const nav: RichText[] =

@@ -1296,6 +1296,7 @@ async function handleClick(
   parts: DaemonParts,
   {
     click: admitted,
+    relaunchPid,
     runEvidence,
     actsOn,
     target,
@@ -1310,8 +1311,10 @@ async function handleClick(
   // [LAW:no-ambient-temporal-coupling] Made as its turn comes: a click whose
   // client took a TIMEOUT never lands, since TIMEOUT told that client it did
   // not run, and one whose client left while it waited has no one to answer.
+  if (relaunchPid !== undefined && session !== null)
+    await parts.relaunchClaude(session, relaunchPid, () => !click.gone());
   const delivered = await target.answerClick(session, actsOn, () =>
-    click.gone()
+    relaunchPid === undefined && click.gone()
       ? failureOf(new ClickAbandoned(verb))
       : {
           kind: "event",

@@ -104,6 +104,15 @@ export function claudeProcessStart(
   return fact !== null && fact.pid === pid ? fact.start : null;
 }
 
+export function claudeSessionMatches(
+  configDir: string,
+  pid: number,
+  sid: SessionId,
+): boolean {
+  const fact = record(path.join(configDir, "sessions", `${pid}.json`));
+  return fact?.pid === pid && fact.sid === sid;
+}
+
 // No directory scan and no unbounded read. A missing PID file is ordinary for
 // every foreground helper that is not Claude.
 function record(file: string): RecordFact | null {

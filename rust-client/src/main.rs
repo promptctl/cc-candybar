@@ -25,6 +25,7 @@
 
 mod deadline_stream;
 mod error_glyph;
+mod attach_session;
 mod follow;
 mod launch;
 
@@ -145,7 +146,10 @@ fn parse_stdin() -> Result<ParsedInput, BadInput> {
 // from Node's SUBCOMMANDS so neither shadows the other. A native subcommand
 // owns its whole argv, `--help` included.
 type NativeSubcommand = fn(&[String]) -> !;
-const NATIVE_SUBCOMMANDS: [(&str, NativeSubcommand); 1] = [("follow", follow::run)];
+const NATIVE_SUBCOMMANDS: [(&str, NativeSubcommand); 2] = [
+    ("follow", follow::run),
+    ("attach-session", attach_session::run),
+];
 
 fn native_subcommand(argv: &[String]) -> Option<NativeSubcommand> {
     let first = argv.get(1)?;

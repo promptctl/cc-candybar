@@ -100,7 +100,10 @@ import type { LayerRole } from "../config/layer-role.js";
 
 // What can draw a session's bar, as its payload carries it: the host's
 // observations of its displays and what its hints say of the attach launcher.
-export type PayloadDisplays = DisplayFacts & { readonly attached: boolean };
+export type PayloadDisplays = DisplayFacts & {
+  readonly attached: boolean;
+  readonly relaunchPid?: number;
+};
 
 export function renderOptionsOf(
   effective: EffectiveGlobals,
@@ -1010,7 +1013,16 @@ export function composePayload(
     ...(home !== undefined && { home }),
     ...(git !== undefined && { git }),
     ...(location !== undefined && { location }),
-    displays: { ...facts.displays, attached: launcherFollows(hints) },
+    displays: {
+      ...facts.displays,
+      attached: launcherFollows(hints),
+      ...(tmuxPane &&
+        !launcherFollows(hints) &&
+        sighting.agent === "claude-code" &&
+        sighting.capabilities.actions === "pane" &&
+        hints.parentPid === sighting.pid &&
+        sighting.pid && { relaunchPid: sighting.pid }),
+    },
     ...(tmuxPane !== null && {
       tmux: {
         pane: tmuxPane.pane,

@@ -17,6 +17,18 @@ export function sourceCheckoutOf(bundlePath: string): string | null {
   return fs.existsSync(path.join(root, "src")) ? root : null;
 }
 
+// Launch helpers are staged with the build, including when the host itself
+// was started from TypeScript in a development checkout.
+export function attachBundleOf(
+  runningBundle: string,
+  installedBundle: string,
+): string {
+  const checkout = sourceCheckoutOf(runningBundle);
+  return checkout === null
+    ? installedBundle
+    : path.join(checkout, "dist", "index.mjs");
+}
+
 // [LAW:one-source-of-truth] The digest this bundle was stamped with, `null`
 // when it carries none (untranspiled under Jest, or built by something other
 // than tsdown.config.ts). The one read of `__SOURCE_DIGEST__`: the daemon

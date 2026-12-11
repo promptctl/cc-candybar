@@ -34,6 +34,11 @@ import type { SessionId } from "./foundations/session-id.js";
 // (src/daemon/daemon.ts) and read by the request handling, which keeps none of
 // its own.
 export interface DaemonParts {
+  readonly relaunchClaude: (
+    sid: SessionId,
+    pid: number,
+    active: () => boolean,
+  ) => Promise<void>;
   readonly recordRenderer: (command: RecordingCommand) => Promise<string>;
   readonly accountHome: () => string;
   // The user's home: the default Claude Code directory is under it.

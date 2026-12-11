@@ -1,5 +1,7 @@
 // The daemon as a value: what it holds, built from its inputs, and its one close.
 
+import { attachBundleOf } from "./build-currency.js";
+import { attachRelaunch } from "./attach-relaunch.js";
 import { originKey } from "../config-hint.js";
 import { Saturation, saturatedText, type Saturated } from "./saturation.js";
 import { SessionBook } from "./session-book.js";
@@ -818,8 +820,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     clock,
     log,
   });
+  const tmuxSourceEdges = inputs.tmuxSourceEdges(launcher);
   const authority = new TmuxSourceAuthority({
-    ...inputs.tmuxSourceEdges(launcher),
+    ...tmuxSourceEdges,
     confirmed: (source, session) => {
       const key = paneKey(source);
       for (const [sid, previous] of confirmedLocations) {
@@ -1527,6 +1530,33 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   };
 
   const parts: DaemonParts = {
+    relaunchClaude: async (sid, pid, active) => {
+      const latest = () => frameFeeds.latest(sid);
+      const req = latest();
+      const hint = req && paneHint(req.hints.tmux);
+      const context = sessionBook.programContextOf(sid);
+      if (!hint || !context)
+        throw new BadVerbArgs("The session no longer reports a tmux pane");
+      await acts.inPaneTurn(hint, () =>
+        attachRelaunch({
+          sid,
+          pid,
+          hint,
+          latest,
+          active: () => serving() && active(),
+          bundle: attachBundleOf(
+            inputs.rendererEntry ?? bundle.path,
+            bundle.path,
+          ),
+          home: host.home,
+          environment: context.environment,
+          launcher,
+          input: desktopPrograms.claudeInput,
+          sources: tmuxSourceEdges,
+          clock,
+        }),
+      );
+    },
     recordRenderer: (command) => {
       if (recordings === undefined)
         throw new BadVerbArgs("recording is unavailable on this host");

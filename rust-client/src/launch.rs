@@ -147,6 +147,20 @@ pub fn spawn_node_detached_daemon(node_script: &Path) -> bool {
     cmd.spawn().is_ok()
 }
 
+/// Replace the prepared tmux pane with its verified Claude executable and
+/// session environment. The original Claude has already saved and exited.
+pub fn exec_resumed_claude(
+    program: &Path,
+    argv: &[String],
+    env: std::collections::BTreeMap<String, String>,
+) -> io::Error {
+    Command::new(program)
+        .args(argv)
+        .env_clear()
+        .envs(env)
+        .exec()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{heap_cap_mb, DEFAULT_RSS_LIMIT_MB};

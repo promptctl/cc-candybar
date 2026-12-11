@@ -219,6 +219,10 @@ Run the install once to stage the runtime, then point `~/.claude/settings.json` 
 
 ### Run the attached statusline with standalone Bun
 
+In an interactive Claude Code session in **tmux**, open **🎨 look → 📺 renderer → juiced statusline**. Candybar prepares a replacement pane, asks Claude to exit at an empty prompt, and resumes the conversation in the same place on screen. An empty conversation keeps its session ID too. When Claude was started from a shell, that shell stays available in a separate tmux window. Selecting the renderer in an already attached session takes effect immediately.
+
+Automatic relaunch checks that the running Claude binary matches the executable on the session’s PATH, then uses its launch options, project directory and reported environment. The macOS and Linux platform packages include the native client that performs the handoff. Candybar leaves a busy session, a draft, or a worktree Claude manages on exit open. An unrecognized launch option also leaves the session open so an older Candybar cannot silently drop a newer Claude setting. Outside tmux, use the launch command below.
+
 For the **juiced statusline** on a Bun-compiled Claude Code release, select an installed Bun 1.4.5 or newer by its absolute path. For example, if Bun is installed in its usual location:
 
 ```sh

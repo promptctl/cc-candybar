@@ -55,7 +55,7 @@ import {
 } from "../config/option-domain.js";
 import { refuseSurplus } from "../template-engine/optional-tail.js";
 import { pickCycleDisplay } from "../config/disclosure.js";
-import { SLASH_UNAVAILABLE } from "../config/lanes.js";
+import { RELAUNCH_PID_VAR, RENDERER_SETTING, SLASH_UNAVAILABLE } from "../config/lanes.js";
 import { resolvedStyle } from "./rich-theme.js";
 import {
   CONFIG_KEY_TO_EFFECTIVE_VAR,
@@ -921,7 +921,15 @@ export function ringOffer(
   readonly moves: boolean;
 } {
   const { options } = apply;
-  const unavailable = unavailableMembers(declared, options, store);
+  const withheld = unavailableMembers(declared, options, store);
+  // Arrows change a setting immediately. Only the labeled renderer row
+  // offers to restart a running session.
+  const unavailable =
+    apply.kind === "set-option" &&
+    apply.key === RENDERER_SETTING &&
+    Number(readVar(store, RELAUNCH_PID_VAR)) > 0
+      ? [...withheld, "juiced"]
+      : withheld;
   const centre: string | undefined =
     options[centreOf(options, readVar(store, apply.stateVar))];
   return {

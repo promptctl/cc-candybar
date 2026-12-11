@@ -1,0 +1,371 @@
+import {
+  constants,
+  lstatSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
+import { createConnection } from "node:net";
+import path from "node:path";
+import { createInterface } from "node:readline";
+import {
+  ATTACH_BUN,
+  SUPERVISOR_BUN_FLAGS,
+  ATTACHED_PID_VARIABLE,
+  attachLauncherOf,
+  attachPreloadOf,
+  bunSupervisorOf,
+  preloadOption,
+} from "../attach-launcher.js";
+import {
+  draftShown,
+  promptState,
+  REFUSALS,
+  turnRunning,
+} from "../claude-input/prompt-screen.js";
+import { slashLine } from "../claude-input/slash-line.js";
+import type { ClaudeInputEdge } from "../claude-input/typing.js";
+import { executableOn, regularFileWith } from "../path-search.js";
+import type { Launcher } from "../proc/launcher.js";
+import { packageRootOf } from "./build-currency.js";
+import { runTmuxAsync, type Command } from "../proc/tmux.js";
+import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
+import { sleep, type Timekeeper } from "../time.js";
+import { paneHint, paneKey, type TmuxHint } from "../tmux-hint.js";
+import { relaunchArgs } from "./claude-relaunch.js";
+import { launcherFollows } from "./foundations/protocol.js";
+import type { Environment } from "./foundations/session-env.js";
+import type { SessionId } from "./foundations/session-id.js";
+import { BadVerbArgs } from "./foundations/verb-error.js";
+import type { SourceEdges } from "./tmux-source-authority.js";
+import { claudeSessionMatches } from "./tmux-source-edge.js";
+
+interface Relaunch {
+  sid: SessionId;
+  pid: number;
+  hint: TmuxHint;
+  latest(): CheckedRenderRequest | null;
+  active(): boolean;
+  bundle: string;
+  home: string;
+  environment: Environment;
+  launcher: Pick<Launcher, "launch">;
+  input: ClaudeInputEdge;
+  sources: SourceEdges;
+  clock: Timekeeper;
+}
+function refuse(reason: string): never {
+  throw new BadVerbArgs(reason);
+}
+
+function transcriptExists(file: string): boolean {
+  const info = lstatSync(file, { throwIfNoEntry: false });
+  if (info === undefined) return false;
+  if (!info.isFile()) refuse("Claude's transcript is not a regular file");
+  return info.size > 0;
+}
+
+// A prepared pane owns the replacement terminal before the original exits.
+// Only session identity and fixed helper arguments cross tmux. Original startup
+// options and environment travel in memory over the private per-click socket.
+export async function attachRelaunch(task: Relaunch): Promise<void> {
+  const { sid, pid, hint, launcher, clock, environment } = task;
+  async function tmux(command: Command): Promise<string> {
+    const r = await runTmuxAsync(launcher, hint, "lane.tmux", [command]);
+    return r.kind === "ok" ? r.stdout.trim() : refuse(r.reason);
+  }
+  async function source() {
+    const req = task.latest();
+    const pane = req && paneHint(req.hints.tmux);
+    if (
+      !task.active() ||
+      !req ||
+      !pane ||
+      paneKey(pane) !== paneKey(hint) ||
+      req.sighting.sessionId !== sid ||
+      req.sighting.agent !== "claude-code" ||
+      req.sighting.capabilities.actions !== "pane" ||
+      req.sighting.pid !== pid ||
+      req.hints.parentPid !== pid ||
+      launcherFollows(req.hints)
+    )
+      refuse(
+        "This renderer link has expired. Open the renderer picker in the current session.",
+      );
+    const dir = req.hints.claudeConfigDir ?? path.join(task.home, ".claude");
+    if (!claudeSessionMatches(dir, pid, sid))
+      refuse("Claude's live session record no longer matches this click");
+    const row = await tmux([
+      "display-message",
+      "-p",
+      "-t",
+      hint.pane,
+      "#{pane_pid}|#{pane_tty}|#{session_id}",
+    ]);
+    const m = /^(\d+)\|([^|]+)\|(\$\d+)$/.exec(row);
+    if (!m) refuse("tmux could not identify the source pane");
+    const proof = await task.sources.inspect(
+      { pid: Number(m[1]), tty: m[2]! },
+      [{ pid, sid }],
+    );
+    if (proof.kind !== "confirmed" || proof.sid !== sid)
+      refuse("Claude is no longer in the foreground of the selected pane");
+    const read = await task.input.read(hint);
+    if (read.kind !== "screen") refuse(read.reason);
+    const state = promptState(read.snapshot);
+    if (state.kind !== "ready") refuse(REFUSALS[state.kind]);
+    if (
+      req.sighting.facts?.activity === "busy" ||
+      turnRunning(read.snapshot) ||
+      draftShown(read.snapshot)
+    )
+      refuse(
+        "Finish the current turn or save your draft before changing renderer",
+      );
+    return { req, tmuxSession: m[3]! };
+  }
+  const { req, tmuxSession } = await source();
+  const cwd = req.sighting.workspace.projectDir;
+  if (
+    [cwd, req.sighting.workspace.currentDir].some((dir) =>
+      dir.includes("/.claude/worktrees/"),
+    )
+  )
+    refuse(
+      "Claude manages this worktree on exit. Start its attached session explicitly.",
+    );
+  const transcript = req.sighting.transcript?.path;
+  if (
+    !transcript ||
+    !path.isAbsolute(transcript) ||
+    path.basename(transcript) !== sid + ".jsonl" ||
+    !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(sid)
+  )
+    refuse("Claude has not reported a resumable session and transcript");
+  const hadTranscript = transcriptExists(transcript);
+  if (!hadTranscript && req.sighting.facts?.context?.currentUsage !== null)
+    refuse(
+      "The conversation transcript is unavailable. The current session is still open.",
+    );
+  const binary = executableOn("claude", environment.PATH, (f) =>
+    regularFileWith(f, constants.X_OK),
+  );
+  if (!binary) refuse("Could not locate the session's Claude executable");
+  const executable = realpathSync(binary);
+  const bundle = task.bundle;
+  const preload = attachPreloadOf(bundle);
+  const bin = path.join(packageRootOf(bundle), "bin");
+  const checkoutClient = path.join(bin, "cc-candybar-native");
+  const helper = regularFileWith(checkoutClient, constants.X_OK)
+    ? checkoutClient
+    : path.join(bin, "cc-candybar");
+  const missing = [
+    preload,
+    attachLauncherOf(bundle),
+    bunSupervisorOf(bundle),
+  ].find((file) => !regularFileWith(file, constants.R_OK));
+  if (missing)
+    refuse(
+      `Cannot read ${missing}. Reinstall or rebuild cc-candybar before changing renderer.`,
+    );
+  const capability = await launcher.launch({
+    cwd: "/",
+    environment: {},
+    bin: helper,
+    args: ["attach-session", "--capability"],
+    category: "lane.tmux",
+    timeoutMs: 2000,
+  });
+  if (
+    !capability.ok ||
+    capability.stdout.trim() !== "candybar-attach-session-v1"
+  )
+    refuse(
+      "Automatic relaunch needs the matching Candybar native client. Reinstall the platform package or build the checkout’s native client.",
+    );
+  const extra = req.sighting.workspace.addedDirs ?? [];
+  if (extra.some((dir) => !path.isAbsolute(dir)))
+    refuse(
+      "Claude reported an additional working directory that is not absolute",
+    );
+  const option = preloadOption(preload);
+  const directory = mkdtempSync("/tmp/candybar-resume-");
+  const address = path.join(directory, "launch");
+  const client = new AbortController();
+  const timeout = clock.after("prepare Claude resume", 16000, () =>
+    client.abort(),
+  );
+  try {
+    const replacement = await tmux([
+      "new-window",
+      "-d",
+      "-P",
+      "-F",
+      "#{pane_id}",
+      "-t",
+      tmuxSession + ":",
+      "-c",
+      "/",
+      "--",
+      helper,
+      "attach-session",
+      directory,
+      String(process.pid),
+      String(pid),
+      executable,
+    ]);
+    if (!/^%\d+$/.test(replacement))
+      refuse("tmux could not prepare a replacement pane");
+    while (!lstatSync(address, { throwIfNoEntry: false })?.isSocket())
+      await sleep(clock, "prepare replacement pane", 40, client.signal);
+    const socket = createConnection({ path: address, signal: client.signal });
+    const lines = createInterface({ input: socket, crlfDelay: Infinity });
+    socket.on("error", () => lines.close());
+    const replies = lines[Symbol.asyncIterator]();
+    try {
+      const greeting = await replies.next();
+      if (greeting.done) refuse("The replacement pane did not identify itself");
+      const hello: unknown = JSON.parse(greeting.value);
+      if (hello && typeof hello === "object" && "error" in hello)
+        refuse(
+          "The running Claude binary differs from the session’s Claude on PATH. The session is still open.",
+        );
+      if (
+        !hello ||
+        typeof hello !== "object" ||
+        !("pane" in hello) ||
+        hello.pane !== replacement ||
+        !("argv" in hello) ||
+        !Array.isArray(hello.argv) ||
+        !hello.argv.length ||
+        !hello.argv.every((v) => typeof v === "string")
+      )
+        refuse(
+          "The replacement pane could not verify Claude's original arguments",
+        );
+      const carried = relaunchArgs(hello.argv);
+      if (carried.kind === "refused") refuse(carried.reason);
+      const probe = await launcher.launch({
+        cwd: "/",
+        environment: {
+          HOME: task.home,
+          PATH: environment.PATH ?? "",
+          BUN_OPTIONS: option,
+          ...(environment[ATTACH_BUN] !== undefined && {
+            [ATTACH_BUN]: environment[ATTACH_BUN],
+          }),
+        },
+        bin: executable,
+        args: ["--print", "--version"],
+        category: "lane.tmux",
+        timeoutMs: 5000,
+      });
+      if (!probe.ok || !/^\d+\.\d+\.\d+.*Claude Code/m.test(probe.stdout))
+        refuse(
+          "Claude could not start with the installed attach launcher. Check your configured runtime.",
+        );
+      const bun = environment[ATTACH_BUN];
+      const runtime =
+        bun ??
+        executableOn("node", environment.PATH, (f) =>
+          regularFileWith(f, constants.X_OK),
+        );
+      if (!runtime) refuse("Could not locate the configured attach runtime");
+      const check = await launcher.launch({
+        cwd: "/",
+        environment: {},
+        bin: runtime,
+        args: [
+          ...(bun ? SUPERVISOR_BUN_FLAGS : []),
+          bunSupervisorOf(bundle),
+          "--check",
+          executable,
+        ],
+        category: "lane.tmux",
+        timeoutMs: 5000,
+      });
+      if (!check.ok || check.stdout.trim() !== "supported")
+        refuse(
+          "The installed statusline adapter does not recognize this Claude binary. The original session is still open.",
+        );
+      const env = {
+        ...environment,
+        BUN_OPTIONS: [option, environment.BUN_OPTIONS]
+          .filter(Boolean)
+          .join(" "),
+      };
+      for (const key of [
+        "BUN_BE_BUN",
+        ATTACHED_PID_VARIABLE,
+        "CLAUDECODE",
+        "CLAUDE_CODE_SESSION_ID",
+      ])
+        delete (env as Record<string, string>)[key];
+      socket.write(
+        JSON.stringify({
+          cwd,
+          env,
+          session: sid,
+          transcript,
+          had_transcript: hadTranscript,
+          args: [
+            ...carried.args,
+            ...(extra.length ? ["--add-dir", ...extra] : []),
+          ],
+        }) + "\n",
+      );
+      if ((await replies.next()).value !== "ready")
+        refuse("The replacement pane could not prepare to resume");
+      const current = (await source()).req.sighting;
+      if (
+        current.workspace.projectDir !== cwd ||
+        current.workspace.currentDir !== req.sighting.workspace.currentDir ||
+        current.transcript?.path !== transcript ||
+        JSON.stringify(current.workspace.addedDirs) !==
+          JSON.stringify(req.sighting.workspace.addedDirs)
+      )
+        refuse("The Claude workspace changed. Reopen the renderer picker.");
+      if (!task.active()) refuse("The click expired before relaunch");
+      const typed = await task.input.type(hint, slashLine("/exit"));
+      if (typed.kind === "refused") refuse(typed.reason);
+      socket.write("exit-submitted\n");
+      if ((await replies.next()).value !== "starting")
+        refuse(
+          "The prepared pane could not start the replacement Claude session",
+        );
+      // The socket is close-on-exec. A failed exec reports a final line.
+      if (!(await replies.next()).done)
+        refuse(
+          `Claude could not start. Resume the saved session with claude --resume ${sid}.`,
+        );
+      // A direct-exec source may have closed its window as it exited.
+      const swap = await runTmuxAsync(launcher, hint, "lane.tmux", [
+        ["swap-pane", "-d", "-s", replacement, "-t", hint.pane],
+      ]);
+      if (swap.kind !== "ok")
+        await tmux([
+          "select-window",
+          "-t",
+          await tmux([
+            "display-message",
+            "-p",
+            "-t",
+            replacement,
+            "#{window_id}",
+          ]),
+        ]);
+    } finally {
+      lines.close();
+      socket.destroy();
+    }
+  } catch (error) {
+    if (client.signal.aborted)
+      refuse(
+        "Claude relaunch timed out. Check the session's pane before trying again.",
+      );
+    throw error;
+  } finally {
+    timeout();
+    rmSync(directory, { force: true, recursive: true });
+  }
+}

@@ -1,6 +1,8 @@
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import {
   effectsUrl,
+  VERB_ATTACH_RENDERER,
+  attachRendererFields,
   repoAnswerFields,
   runLinkFields,
   VERB_RUN,
@@ -26,7 +28,7 @@ export type DrawnEffect =
   | (Omit<Effect, "verb"> & {
       readonly verb: Exclude<
         Effect["verb"],
-        typeof VERB_RUN | typeof VERB_REPO_CONFIG
+        typeof VERB_RUN | typeof VERB_REPO_CONFIG | typeof VERB_ATTACH_RENDERER
       >;
     })
   | DrawnRun;
@@ -75,6 +77,11 @@ export interface DrawnRepoAnswer {
 }
 
 export type LinkTarget =
+  | {
+      readonly kind: "attach-renderer";
+      readonly session: SessionId;
+      readonly pid: string;
+    }
   | DrawnAction
   | DrawnRepoAnswer
   | { readonly kind: "href"; readonly url: string };
@@ -100,6 +107,17 @@ export function publishedHref(
 function drawnHref(link: DrawnLink, proof: LinkSigner["sign"]): string {
   if (typeof link === "string") return link;
   switch (link.kind) {
+    case "attach-renderer":
+      return effectsUrl([
+        {
+          verb: VERB_ATTACH_RENDERER,
+          args: [
+            link.session,
+            link.pid,
+            proof(attachRendererFields(link.session, link.pid)),
+          ],
+        },
+      ]);
     case "href":
       return link.url;
     case "repo-answer": {
