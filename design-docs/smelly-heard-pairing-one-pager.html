@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two loose halves — heard(req, environment) · one-pager</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0f1115;color:#e8eaf0;margin:0;padding:32px;max-width:1100px;margin-inline:auto}
+  h1{font-size:42px;line-height:1.05;margin:0 0 8px}
+  .sub{font-size:19px;color:#a8b0c0;margin:0 0 26px;line-height:1.5}
+  .card{background:#171b23;border:1px solid #262c38;border-radius:14px;padding:20px;margin:16px 0}
+  .card h2{font-size:24px;margin:0 0 10px}
+  .note{color:#c6cbd6;font-size:16px;line-height:1.55}
+  .bag{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+  .box{flex:1;min-width:220px;border-radius:10px;padding:14px;font-size:16px;line-height:1.5;background:#10141c;border:1px solid #222834}
+  .bad{background:#3d1717}.good{background:#12351f}.warn{background:#3a2a10}
+  .arrow{align-self:center;font-size:24px;color:#5ec8e0}
+  code{color:#ffd479}
+  .bad-t{color:#ff9a9a}.good-t{color:#5ee08a}.warn-t{color:#f0b95e}
+  footer{color:#8b93a3;font-size:14px;margin-top:26px;line-height:1.6}
+  .sig{font-size:20px;background:#10141c;border:1px solid #222834;border-radius:10px;padding:16px;overflow-x:auto}
+</style>
+</head>
+<body>
+<h1>Two loose halves that must travel together.</h1>
+<p class="sub">Smelly decision #1, skipped from the claim fix: <code>SessionBook.heard(req, environment)</code> takes two arguments. They only make sense as a pair. The type lets you pair any request with any session's environment.</p>
+
+<div class="card">
+<h2>The seam today</h2>
+<div class="sig"><code>heard(req: CheckedRenderRequest, environment: RegisteredEnvironment)</code></div>
+<p class="note">Inside, the book files the environment under <code>req.sighting.sessionId</code> — the request names the drawer, the second argument fills it. Nothing in the signature says the environment was made for that session. In fact <code>RegisteredEnvironment</code> does not even carry a session id to check against: it carries a key, a project dir, and an <code>execution</code> environment with the session id already baked in.</p>
+<div class="bag">
+  <div class="box"><b>Request A</b><br>session A · project /a</div>
+  <div class="arrow">+</div>
+  <div class="box"><b>Environment B</b><br>session B baked in · project /b</div>
+  <div class="arrow">→</div>
+  <div class="box bad"><b>Filed under A</b><br>Programs run "for A" start with B's session id, B's project, B's keys.</div>
+</div>
+<p class="note bad-t">That call compiles. No guard stops it, no test would name it, and the failure surfaces far away — a click or a spawned program running in the wrong session's environment.</p>
+</div>
+
+<div class="card">
+<h2>Why it has not bitten yet</h2>
+<p class="note">The one production caller passes both halves from a single checked value: <code>sessionBook.heard(checked.req, checked.registration)</code> in <code>reply.ts</code>. The checkpoint built them together, so today they cannot diverge.</p>
+<p class="note warn-t">That is safety by caller discipline, not by type. The next caller — a test helper, a second reply path, a refactor — inherits a seam that admits the wrong pairing silently.</p>
+</div>
+
+<div class="card">
+<h2>The law it strains</h2>
+<p class="note"><b>types-are-the-program</b> and <b>parse-dont-validate</b>. The checkpoint already did the work of stamping a checked request; the stamp should travel as one value. Two separate parameters throw the proof away and ask every caller to re-derive "these belong together" — the exact inland re-checking the checkpoint exists to delete.</p>
+</div>
+
+<div class="card">
+<h2>The fix shape</h2>
+<div class="bag">
+  <div class="box bad"><b>Now</b><br><code>heard(req, env)</code><br>Two loose halves. Wrong pairs representable.</div>
+  <div class="arrow">→</div>
+  <div class="box good"><b>Fixed</b><br><code>heard(checked)</code><br>One stamped value: request + its registration, paired where the checkpoint made them.</div>
+</div>
+<p class="note good-t">Same behavior, less code at the seam. The wrong call stops being writable, not merely unlikely.</p>
+</div>
+
+<footer>
+In the code now: <code>heard</code> at <code>src/daemon/session-book.ts:107</code>; its caller at <code>src/daemon/reply.ts:799</code>; <code>RegisteredEnvironment</code> at <code>src/daemon/foundations/session-env.ts:38</code>. Verdict: real smell, currently harmless, cheap to close. Not fixed in this pass — this page is the finding.
+</footer>
+</body>
+</html>

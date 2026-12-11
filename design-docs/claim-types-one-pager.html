@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Why are there two claim types? — one-pager</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0f1115;color:#e8eaf0;margin:0;padding:32px;max-width:1100px;margin-inline:auto}
+  h1{font-size:42px;line-height:1.05;margin:0 0 8px}
+  .sub{font-size:19px;color:#a8b0c0;margin:0 0 26px;line-height:1.5}
+  .q{background:#171b23;border:1px solid #262c38;border-radius:14px;padding:22px;text-align:center;margin:20px 0}
+  .q b{font-size:30px;display:block;line-height:1.25}
+  .q span{color:#9aa3b2;font-size:16px}
+  .cols{display:flex;gap:16px;flex-wrap:wrap}
+  .card{flex:1;min-width:320px;background:#171b23;border:1px solid #262c38;border-radius:14px;padding:20px}
+  .card h2{font-size:24px;margin:0 0 4px}
+  .tag{color:#8ea0c2;font-size:14px;margin:0 0 14px}
+  .step{background:#10141c;border:1px solid #222834;border-radius:10px;padding:12px 14px;font-size:16px;line-height:1.45}
+  .arrow{text-align:center;font-size:22px;color:#5ec8e0;padding:4px 0}
+  .claim{background:#12303f;border-radius:10px;padding:12px 14px;font-size:16px}
+  .claim code{color:#ffd479}
+  .meet{background:#12351f;border:1px solid #1f5133;border-radius:14px;padding:20px;text-align:center;margin:20px 0}
+  .meet b{font-size:26px;display:block}
+  .meet span{color:#b9d9c4;font-size:16px}
+  .card h3{font-size:18px;margin:18px 0 6px}
+  .note{color:#c6cbd6;font-size:15px;line-height:1.55}
+  .bad{color:#ff9a9a}.good{color:#5ee08a}
+  footer{color:#8b93a3;font-size:14px;margin-top:26px;line-height:1.6}
+  code{color:#ffd479}
+</style>
+</head>
+<body>
+<h1>Why are there two claim types at all?</h1>
+<p class="sub">Because two kinds of agent can prove the same fact with different evidence. The claim type records <b>which proof the session can offer</b>. It is not two kinds of session. It is two kinds of evidence.</p>
+
+<div class="q">
+<b>“Which session owns this pane?”</b>
+<span>The daemon will not split a bar over a pane on a request’s say-so. A request can name any pane and any session. So before a bar appears, the daemon checks the claim against facts the request does not control.</span>
+</div>
+
+<div class="cols">
+<div class="card">
+<h2>Claude Code</h2>
+<p class="tag">The original agent. It leaves a paper trail.</p>
+<div class="step">Claude writes its own record on disk:<br><code>&lt;configDir&gt;/sessions/&lt;pid&gt;.json</code><br>It names the session, the process, and when that process started.</div>
+<div class="arrow">↓</div>
+<div class="claim">Claim carries: <code>sid</code> + <code>parentPid</code> + <code>configDir</code><br>“Check the record of the process that invoked me, in this directory.”</div>
+<div class="arrow">↓</div>
+<div class="step">Daemon checks: that process (or its foreground ancestor) stands in the pane, its record names this session, and the record’s start matches the live process.</div>
+<p class="note good">The record itself names the session. The daemon discovers who owns the pane; it does not have to trust the request.</p>
+</div>
+
+<div class="card">
+<h2>Feeder agents</h2>
+<p class="tag">Third-party agents, e.g. Muse via muse-feed. No Claude record exists.</p>
+<div class="step">The feeder watches its agent and reports a sighting:<br>this session, in this pane, run by <b>this process</b>.</div>
+<div class="arrow">↓</div>
+<div class="claim">Claim carries: <code>sid</code> + <code>pid</code><br>“The agent’s own process is in that pane. Go look.”</div>
+<div class="arrow">↓</div>
+<div class="step">Daemon checks: that exact process stands in the pane’s foreground group.</div>
+<p class="note good">The feeder asserts which session the process belongs to. The daemon verifies the one part the feeder cannot fake: where the process is standing.</p>
+</div>
+</div>
+
+<div class="meet">
+<b>Both proofs end at the same place: pane → session</b>
+<span>One authority owns that answer. Two kinds of evidence arrive; one election decides. That shared ending is why the types live near each other — and why they keep being mistaken for one thing.</span>
+</div>
+
+<div class="cols">
+<div class="card">
+<h3>Force feeders to use the record claim?</h3>
+<p class="note bad">They have no records to check. The only way in is to fake Claude’s paper trail — an empty <code>configDir: ""</code> and a directory nobody reads. That is exactly the shape that started this: a claim that carries fields its proof never uses.</p>
+</div>
+<div class="card">
+<h3>Force Claude to use the process claim?</h3>
+<p class="note bad">Standing in the pane proves a process is there. It does not prove which session it is running now. One Claude process survives <code>/clear</code> and starts a new session; a reused pid can point at a new process. The record, with its start stamp, is what ties process to session.</p>
+</div>
+</div>
+
+<div class="card" style="margin-top:16px">
+<h3>Update: the bar is now one</h3>
+<p class="note">Decision taken after this page was first drafted: Claude is not a privileged consumer of the bar. There is now one claim — session plus agent process — proven by that process standing in the pane foreground, for every agent. The record proof above survives only in the page as history; in the code it remains only for continuity, a different question. Claims key by pid, so a process that changes session over time replaces its old claim instead of competing with it.</p>
+</div>
+
+<footer>
+Grounded in the code: the record proof reads <code>&lt;configDir&gt;/sessions/&lt;pid&gt;.json</code> in <code>src/daemon/tmux-source-edge.ts</code>; the process proof is the sighting’s <code>agent.pid</code> (<code>docs/feeder-authoring.md</code>: “This is the field that gets your bar its pane”); claims are built in <code>src/daemon/daemon.ts</code> and decided in <code>src/daemon/tmux-source-authority.ts</code>.
+</footer>
+
+</body>
+</html>

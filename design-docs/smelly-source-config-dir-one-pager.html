@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The field that is only sometimes there — sourceConfigDir · one-pager</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0f1115;color:#e8eaf0;margin:0;padding:32px;max-width:1100px;margin-inline:auto}
+  h1{font-size:42px;line-height:1.05;margin:0 0 8px}
+  .sub{font-size:19px;color:#a8b0c0;margin:0 0 26px;line-height:1.5}
+  .card{background:#171b23;border:1px solid #262c38;border-radius:14px;padding:20px;margin:16px 0}
+  .card h2{font-size:24px;margin:0 0 10px}
+  .note{color:#c6cbd6;font-size:16px;line-height:1.55}
+  .bag{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+  .box{flex:1;min-width:220px;border-radius:10px;padding:14px;font-size:16px;line-height:1.5;background:#10141c;border:1px solid #222834}
+  .bad{background:#3d1717}.good{background:#12351f}.warn{background:#3a2a10}
+  .arrow{align-self:center;font-size:24px;color:#5ec8e0}
+  code{color:#ffd479}
+  .bad-t{color:#ff9a9a}.good-t{color:#5ee08a}.warn-t{color:#f0b95e}
+  footer{color:#8b93a3;font-size:14px;margin-top:26px;line-height:1.6}
+  .sig{font-size:17px;background:#10141c;border:1px solid #222834;border-radius:10px;padding:16px;overflow-x:auto;line-height:1.6}
+</style>
+</head>
+<body>
+<h1>The field that is only sometimes there.</h1>
+<p class="sub">Smelly decision #3, skipped from the claim fix: <code>sourceConfigDir</code> — where a session's Claude Code keeps its process records — is spread into the checked request only when a pane or a parent pid exists. Omit-when-absent: the same spelling that made the old claim unrepresentable.</p>
+
+<div class="card">
+<h2>The shape</h2>
+<div class="sig"><code>...((paneHint(hints.tmux) || hints.parentPid !== undefined) &amp;&amp; { sourceConfigDir: claudeConfigDir(...) })</code></div>
+<p class="note">So a checked request has two spellings for one fact — "there is a record to read" is said by the key existing, and "there is none" by it not existing. The type spells this as <code>sourceConfigDir?: string</code>, which also admits a third, meaningless reading: present but empty. Nothing forbids it; only the one builder's discipline does.</p>
+<div class="bag">
+  <div class="box"><b>With pane or pid</b><br>Key present. A record may be read.</div>
+  <div class="box"><b>Without</b><br>Key absent. No record.</div>
+  <div class="box bad"><b>Also writable</b><br><code>sourceConfigDir: ""</code> — the fake empty directory the claim fix just deleted, one field over.</div>
+</div>
+</div>
+
+<div class="card">
+<h2>Who pays for it</h2>
+<p class="note">Exactly one reader remains: session continuity, which asks what a process showed before a <code>/clear</code>. It must re-derive the fact inline — <code>if (pid === undefined || configDir === undefined) return … "process-not-reported"</code> (<code>session-continuity.ts:73</code>). A guard compensating for an under-constrained type, inland, far from the checkpoint that knew the answer.</p>
+<p class="note">And the field rides further than its reader: it is part of <code>CheckedRenderRequest</code>, so it crosses the wire to the renderer — which never reads it — because the checked type is one bag for host and renderer alike.</p>
+</div>
+
+<div class="card">
+<h2>The drift has already started</h2>
+<p class="note bad-t">The comment at the builder still says this directory exists because "a source pane is confirmed by one [a record]". That stopped being true when pane confirmation was unified onto the single process proof — records now serve continuity only. The map was not redrawn when the territory moved. This is the framing in miniature: a representation that <i>can</i> drift, drifting.</p>
+</div>
+
+<div class="card">
+<h2>The law it strains</h2>
+<p class="note"><b>parse-dont-validate</b> and <b>types-are-the-program</b>. The checkpoint knows, at the moment it stamps the request, whether a record can be read. An optional key throws that knowledge away; an explicit either/or keeps it, and the one reader stops guarding.</p>
+</div>
+
+<div class="card">
+<h2>The fix shape</h2>
+<div class="bag">
+  <div class="box bad"><b>Now</b><br><code>sourceConfigDir?: string</code>, conditionally spread. Presence is the fact; emptiness is representable; the reader guards.</div>
+  <div class="arrow">→</div>
+  <div class="box good"><b>Fixed</b><br>An always-present sum: <code>{ kind: "record", configDir } | { kind: "none" }</code> — or the directory handed to continuity as its own input at the checkpoint, off the checked request entirely.</div>
+</div>
+<p class="note good-t">Either way: no omitted keys, no empty-string state, no inland guard, and nothing host-only crossing the wire.</p>
+</div>
+
+<footer>
+In the code now: the conditional spread at <code>src/daemon/render-checkpoint.ts:357</code>; the optional field at <code>src/renderer-interface/request-context.ts:73</code>; the guard at <code>src/daemon/session-continuity.ts:70</code>. Verdict: the claim's disease, one field over, currently contained to one reader. Not fixed in this pass — this page is the finding.
+</footer>
+</body>
+</html>
