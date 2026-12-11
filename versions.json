@@ -4,15 +4,22 @@
     {
       "version": "pr-1093",
       "ref": "refs/pull/1093/merge",
-      "sha": "bd200f324b8ae627272822cdbe971b10356a77fc",
-      "timestamp": "2026-12-11T19:48:27.171Z",
+      "sha": "42957aa5d627ca16a90bcbf8c77211f3a05ca1cb",
+      "timestamp": "2026-12-11T20:05:58.589Z",
       "commits": [
         {
-          "sha": "bd200f324b8ae627272822cdbe971b10356a77fc",
+          "sha": "42957aa5d627ca16a90bcbf8c77211f3a05ca1cb",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T19:46:50Z",
-          "message": "Merge fb8f6169c7cff0b9376d499563cd6b631ce3a2fb into e994cac1551840c5a34ef2512ac64ec1b0603e02\n"
+          "timestamp": "2026-12-11T20:04:42Z",
+          "message": "Merge 4c875d31746f8f9e6e3a077cd66b1e425beb9349 into e994cac1551840c5a34ef2512ac64ec1b0603e02\n"
+        },
+        {
+          "sha": "4c875d31746f8f9e6e3a077cd66b1e425beb9349",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T13:04:17-07:00",
+          "message": "fix: preserve editable deals and harmony across layout, colour depths, and session handoffs\n"
         },
         {
           "sha": "fb8f6169c7cff0b9376d499563cd6b631ce3a2fb",
