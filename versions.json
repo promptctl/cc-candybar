@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "7ac89f72ef96569ef48680e65b05730e2cb84c60",
-      "timestamp": "2026-12-11T01:35:05.245Z",
+      "sha": "1628f13cffea083d5ab104d8a99c777d504063bc",
+      "timestamp": "2026-12-11T01:39:59.082Z",
       "commits": [
         {
-          "sha": "7ac89f72ef96569ef48680e65b05730e2cb84c60",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-10T18:33:50-07:00",
-          "message": "perf(window): keep animation sampling and paint local to WebKit (#1087)\n\n* perf(window): keep animation sampling and paint local to WebKit\n\n* test(window): refresh WebKit recording fixtures\n\n* test(window): wait for pointer trail pixels\n\n* test(window): diagnose missing pointer trail paint\n\n* test(window): patch reduced motion in child realm\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "1628f13cffea083d5ab104d8a99c777d504063bc",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-11T01:38:46Z",
+          "message": "chore(release): set `package.json` to 1.277.1\n\n## [1.277.1](https://github.com/promptctl/cc-candybar/compare/v1.277.0...v1.277.1) (2026-12-11)\n\n### Performance Improvements\n\n* **window:** keep animation sampling and paint local to WebKit ([#1087](https://github.com/promptctl/cc-candybar/issues/1087)) ([7ac89f7](https://github.com/promptctl/cc-candybar/commit/7ac89f72ef96569ef48680e65b05730e2cb84c60))\n"
         }
       ]
     }
