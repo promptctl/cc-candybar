@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "33238fd4133f3f1ac798822fdafa70c882c6e19f",
-      "timestamp": "2026-12-11T20:34:08.600Z",
+      "sha": "6fe8872cdf4514e1b6ef2186f9298eb054144894",
+      "timestamp": "2026-12-11T20:42:35.438Z",
       "commits": [
         {
-          "sha": "33238fd4133f3f1ac798822fdafa70c882c6e19f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T13:32:41-07:00",
-          "message": "feat: deal editable placement looks in real time and add harmony variations (#1093)\n\n* test: drive placement renders and scripted bar requests on the fixture clock\n\n* feat(themes): add independent harmony variations and editable fan controls\n\n* feat(renderer): deal editable placement looks and joins on independent real-time reels\n\n* test: verify harmony payloads and registered placement memory\n\n* fix: preserve editable deals and harmony across layout, colour depths, and session handoffs\n\n* ci: distribute the expanded worker suite within its four-minute limit and apply lint fixes\n\n* perf: reuse unescaped template literals across generated placement controls\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "6fe8872cdf4514e1b6ef2186f9298eb054144894",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-11T20:41:21Z",
+          "message": "chore(release): set `package.json` to 1.280.0\n\n## [1.280.0](https://github.com/promptctl/cc-candybar/compare/v1.279.0...v1.280.0) (2026-12-11)\n\n### Features\n\n* deal editable placement looks in real time and add harmony variations ([#1093](https://github.com/promptctl/cc-candybar/issues/1093)) ([33238fd](https://github.com/promptctl/cc-candybar/commit/33238fd4133f3f1ac798822fdafa70c882c6e19f))\n"
         }
       ]
     }
