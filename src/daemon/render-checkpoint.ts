@@ -135,13 +135,22 @@ function parseRenderEncoding(
       };
 }
 
+declare const VERIFIED_RENDER: unique symbol;
+
+// [LAW:types-are-the-program][LAW:parse-dont-validate] One stamped result
+// pairing a checked render request with the session environment registered
+// alongside it. Only checkRenderRequest constructs it, so a caller cannot
+// pair one session's request with another session's environment.
+export interface VerifiedRender {
+  readonly ok: true;
+  readonly req: CheckedRenderRequest;
+  // Host-only; the renderer receives only req.
+  readonly registration: RegisteredEnvironment;
+  readonly [VERIFIED_RENDER]: true;
+}
+
 type CheckedRender =
-  | {
-      ok: true;
-      req: CheckedRenderRequest;
-      // It stays with the host. The renderer receives only req.
-      registration: RegisteredEnvironment;
-    }
+  | VerifiedRender
   // A refused request keeps the deadline it stated, if that much parsed.
   | { ok: false; problems: string[]; deadline: ClientDeadline | null };
 
@@ -376,7 +385,7 @@ export function checkRenderRequest(
       claudeConfigDir: hints.claudeConfigDir,
     }),
     req: checked as CheckedRenderRequest,
-  };
+  } as VerifiedRender;
 }
 
 // The hook as the checkpoint passes it on, as templates read it, from one

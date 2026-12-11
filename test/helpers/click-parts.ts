@@ -74,7 +74,7 @@ export function clickParts(
   clock: Timekeeper = systemTimekeeper,
 ): Pick<DaemonParts, "renderer" | "linkSigner"> & {
   collector: Pick<Collector, "referenceSession" | "clicked">;
-  sessionBook: Pick<SessionBook, "heard" | "contextOf">;
+  sessionBook: Pick<SessionBook, "record" | "contextOf">;
   // Another turn, held in the renderer's mailbox until `open`: every input
   // sent after it waits there, in flight.
   park: () => { readonly open: () => void; readonly holding: Promise<unknown> };
@@ -168,7 +168,7 @@ export function clickParts(
     // The host's book of the rig's sessions: what the test's book holds of
     // each, live once the host has heard the session's request.
     sessionBook: {
-      heard: () => {},
+      record: () => {},
       contextOf: (session, live) =>
         live === null
           ? bookedContext(verbCtx.sessionState, session)

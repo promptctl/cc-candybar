@@ -798,7 +798,7 @@ export async function replyTo(
             ]),
           );
         if (frameFeeds.latest(checked.req.sighting.sessionId) === checked.req)
-          parts.sessionBook.heard(checked.req, checked.registration);
+          parts.sessionBook.record(checked);
         const { waitEndsAt, clientEndsAt } = renderDeadlines(
           checked.req.deadline,
           accepted.at,
