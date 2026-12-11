@@ -96,7 +96,7 @@ describe("a reported environment", () => {
     );
   });
 
-  test("source verification uses the invoking client’s home and per-invocation PID", () => {
+  test("process record source pairs the invoking client's home with a valid parent PID", () => {
     const env = { HOME: "home", TMUX: "/private/server,1,0", TMUX_PANE: "%2" };
     for (const parentPid of [undefined, 0, -1, 1.5, "42", 42]) {
       const checked = check(env, {
@@ -104,7 +104,12 @@ describe("a reported environment", () => {
         parentPid,
       });
       if (!checked.ok) throw new Error(checked.problems.join("; "));
-      expect(checked.req.sourceConfigDir).toBe("/p/home/.claude");
+      expect(checked.processRecord).toEqual(
+        parentPid === 42
+          ? { kind: "process", pid: 42, configDir: "/p/home/.claude" }
+          : { kind: "none" },
+      );
+      expect(checked.req).not.toHaveProperty("sourceConfigDir");
       expect(checked.req.hints.parentPid).toBe(
         parentPid === 42 ? 42 : undefined,
       );
@@ -151,7 +156,11 @@ describe("a reported environment", () => {
       parentPid: 42,
     });
     if (!checked.ok) throw new Error(checked.problems.join("; "));
-    expect(checked.req.sourceConfigDir).toBe("/p/home/.claude");
+    expect(checked.processRecord).toEqual({
+      kind: "process",
+      pid: 42,
+      configDir: "/p/home/.claude",
+    });
   });
 
   // Both client runtimes report the environment, so this one reading is what

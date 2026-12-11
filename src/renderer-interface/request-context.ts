@@ -38,11 +38,6 @@ export interface CheckedRenderRequest {
   readonly cwd: string;
   readonly sighting: SessionSighting;
   readonly location?: CheckoutLocation;
-  // Where the session's Claude Code keeps its process records, for a request
-  // that reports a source pane or its parent process: the client's own
-  // report of it, else the default under the home it reported or the
-  // account's. A wrong one finds no record, which ties nothing.
-  readonly sourceConfigDir?: string;
   readonly deadline: ClientDeadline;
   readonly encoding: RenderEncoding;
   readonly hints: ClientHints;

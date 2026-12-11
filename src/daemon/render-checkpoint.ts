@@ -43,6 +43,7 @@ import {
   type RegisteredEnvironment,
   type SessionFacts,
 } from "./foundations/session-env.js";
+import type { ProcessRecordSource } from "./session-continuity.js";
 
 // [LAW:single-enforcer][LAW:no-silent-failure] Both config flags name paths
 // relative to the client. The last config flag decides the path and scope.
@@ -143,6 +144,8 @@ export interface VerifiedRender {
   readonly req: CheckedRenderRequest;
   // Host-only; the renderer receives only req.
   readonly registration: RegisteredEnvironment;
+  // Host-only; links `/clear` continuity without riding on the renderer wire.
+  readonly processRecord: ProcessRecordSource;
   readonly [VERIFIED_RENDER]: true;
 }
 
@@ -347,19 +350,22 @@ export function checkRenderRequest(
     req.cwd,
     hints.parentPid,
   );
+  // [LAW:parse-dont-validate][LAW:effects-at-boundaries] Resolve the process
+  // record source once at the checkpoint from the client's parent pid and
+  // home/config hints; stays on the host and never crosses the renderer wire.
+  const processRecord: ProcessRecordSource =
+    hints.parentPid !== undefined
+      ? {
+          kind: "process",
+          pid: hints.parentPid,
+          configDir: claudeConfigDir(hints.claudeConfigDir, clientHome()),
+        }
+      : { kind: "none" };
   // [LAW:types-are-the-program] Every field the record holds, made by its
   // type here.
   const checked: CheckedRequestFields = {
     cwd: req.cwd,
     sighting,
-    // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
-    // own HOME too. Where the session's Claude Code keeps its process
-    // records, for a request with a record to read: a source pane is
-    // confirmed by one, and a session new to the host is tied by its
-    // process's to the session that process showed before.
-    ...((paneHint(hints.tmux) || hints.parentPid !== undefined) && {
-      sourceConfigDir: claudeConfigDir(hints.claudeConfigDir, clientHome()),
-    }),
     deadline,
     encoding: encoding.encoding,
     hints,
@@ -378,6 +384,7 @@ export function checkRenderRequest(
       projectDir: sighting.workspace.projectDir,
       claudeConfigDir: hints.claudeConfigDir,
     }),
+    processRecord,
     req: checked as CheckedRenderRequest,
   } as VerifiedRender;
 }

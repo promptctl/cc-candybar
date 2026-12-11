@@ -765,8 +765,9 @@ export async function replyTo(
         // never one that arrived behind it.
         // Before the book hears it: a session the book holds nothing of is
         // new to the host, and may continue the one its process showed.
-        const continuity = parts.continuity.heard(
-          checked.req,
+        const continuity = parts.continuity.observe(
+          checked.req.sighting.sessionId,
+          checked.processRecord,
           !parts.sessionBook.holds(checked.req.sighting.sessionId),
         );
         // [LAW:one-source-of-truth] A session that continues another starts
