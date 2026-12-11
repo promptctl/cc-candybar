@@ -147,7 +147,10 @@ if (checkpoint) {
         fs.readFileSync(path.join(checkpoint, "after-quit.json.gz")),
       ).toString("utf8"),
     );
-    type RecordedFrame = { session: string; dom: { text: string }[][] };
+    interface RecordedFrame {
+      session: string;
+      dom: Array<Array<{ text: string }>>;
+    }
     const frames: RecordedFrame[] = recording.frames;
     const sibling = frames.find(
       (f) =>
@@ -159,9 +162,36 @@ if (checkpoint) {
         f.session === "after-clear" &&
         f.dom.flat().some((r) => r.text.includes("successor-only")),
     );
-    if (!sibling || !successor)
-      throw Error("Both independently updated windows are required");
-    successor.dom = sibling.dom;
+    if (!successor) throw Error("Missing updated successor frame");
+    if (sibling) {
+      successor.dom = sibling.dom;
+    } else {
+      // The native checkpoint verifies both children's text, but a fully
+      // obscured sibling has no accepted DOM to copy. Require that exact
+      // state and inject its marker into the presented window instead.
+      interface Command {
+        kind: string;
+        session?: string;
+        state?: string;
+        reason?: string;
+      }
+      const events: Array<{ kind: string; command?: Command }> =
+        recording.events;
+      const states = events
+        .filter((event) => event.kind === "command")
+        .map((event) => event.command)
+        .filter((c) => c?.kind === "panelState" && c.session === "sibling");
+      expect(states.at(-1)).toMatchObject({
+        state: "hidden",
+        reason: "Panel is fully obscured",
+      });
+      expect(frames.some((f) => f.session === "sibling")).toBe(false);
+      const marker = successor.dom
+        .flat()
+        .find((r) => r.text.includes("successor-only"));
+      if (!marker) throw Error("Missing successor marker");
+      marker.text = marker.text.replace("successor-only", "sibling-only");
+    }
     const file = path.join(testDir("ccb-sibling-dom-"), "session.gz");
     fs.writeFileSync(file, gzipSync(JSON.stringify(recording)));
     const result = await play(file);

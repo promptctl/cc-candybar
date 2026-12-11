@@ -19,8 +19,11 @@ Each interval records local samples, character edits when available, palette pub
 | [Original renderer](https://github.com/promptctl/cc-candybar/actions/runs/48762738125) | 31 s | 21.45 | 247 ms | 119% | 472 → 746 → 915 → 1,156 MiB | 22/60 |
 | [One blend per light](https://github.com/promptctl/cc-candybar/actions/runs/48766930389) | 31 s | 25.86 | 106 ms | 106% | 413 → 472 → 559 → 570 MiB | 1/60 |
 | [Plus palette reuse](https://github.com/promptctl/cc-candybar/actions/runs/48771088777) | 122 s | 29.61 | 98 ms | 108% | 395 → 537 → 538 MiB at 0, 60, 120 s | 1/60 |
+| [Final bounded table](https://github.com/promptctl/cc-candybar/actions/runs/48773694442) | 122 s | 28.37 | 105 ms | 103% | 406 → 534 → 523 MiB at 0, 60, 120 s | 5/60 |
 
-The original run produced a complete interval before the WebContent process exited during the subsequent lifecycle test. The second run passed recovery and recording replay. All three moving intervals carried zero window animation frames and zero frame bytes through the relay. The respective controls missed 1, 5 and 5 requests. These machines are shared, and the control results vary. A single run cannot establish better cross-session latency on every Mac.
+The original run produced a complete interval before the WebContent process exited during the subsequent lifecycle test. The second run passed recovery and recording replay. All four moving intervals carried zero window animation frames and zero frame bytes through the relay. The respective controls missed 1, 5, 5 and 0 requests. These machines are shared, and the control results vary. A single run cannot establish better cross-session latency on every Mac.
+
+The final table at `365931754` produced 3,469 samples with a 19 ms p95 sampling cost. WebContent peaked at 542 MiB. Its spinner control made 907 text edits without a palette write and used 29% of a core. The neighboring session's p95 response rose from 62 to 142 ms with the stack. Three requests timed out and two replies arrived over budget. The native job passed. The subsequent replay test assumed a fully obscured sibling had presented a frame. The corrected test verifies the recorded occlusion before injecting that sibling's text into the visible frame to check rejection.
 
 The extended run at `1c8a8c50e` recorded 876 spinner text edits and zero palette writes during 880 control samples. The moving stack published 7,252 images in 3,626 samples. WebContent used 31% of one core in the control and 108% with the stack. The GPU process used 0.5% and 12.4%, the relay 5.6% and 4.6%, the three Node processes together 3.5% and 1.2%, and WindowServer 10.5% and 10.0%. The observer's p95 response rose from 64 to 122 ms even though both p95 mailbox waits were zero.
 
@@ -47,6 +50,8 @@ Each row covers two 180-request runs per condition. The baseline is the 1.277.1 
 The original two controls per route set the comparison tolerance before measuring motion. Investigate repeated values above the higher control plus the control spread, allowing at least 1 ms for the queue clock. The original shared queue ranges were 4–5 ms for WebKit, 1–2 ms for the Node pane and 3 ms for the Node statusline. **Shared queue delay still exceeds that tolerance.** A context or request can wait for a feed turn already using the same renderer. Separate renderers had 0 ms p95 queue wait in every short run.
 
 Shared moving misses fell from 26/1,080 to 0/1,080. The complete optimized matrix had no misses in 4,500 attempts, including 1,800 moving, 1,800 effects-off and 900 idle attempts. In each 31-second idle run the host saw 32 turns with frames and the subscriber received only one changed update. A moving Node renderer used 39–42% of one core before and 27% after. Its ending RSS fell from 1,029–1,133 MiB to 612–619 MiB across the shared routes.
+
+On the final bounded table, the same two moving runs per route again passed all 1,800 requests. Shared p95 queue waits were 11–14 ms for WebKit, 12–14 ms for the Node pane and 14–15 ms for the Node statusline. The corresponding response ranges were 16.6–20.1, 14.7–18.8 and 18.3–19.9 ms. The two independent routes had 0 ms p95 queue wait and 8.5–8.8 ms p95 response. All 1,800 effects-off controls met the deadline.
 
 ### Four-minute runs
 
