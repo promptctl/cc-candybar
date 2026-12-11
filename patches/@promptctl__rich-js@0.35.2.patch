@@ -281,20 +281,30 @@ index e2565fa..52eaed0 100644
  export { Oklch, IDENTITY, INVERT_LIGHTNESS, isIdentityKey, } from "./core/oklch.js";
  // Themes — semantic palettes (distinct from ColorTable quantization LUTs)
 diff --git a/dist/renderables/effects.js b/dist/renderables/effects.js
-index 68a84e1..9a50085 100644
+index 68a84e1..ecc600a 100644
 --- a/dist/renderables/effects.js
 +++ b/dist/renderables/effects.js
-@@ -409,8 +409,11 @@ function blend(from, to, w, lightness = to.l) {
+@@ -409,11 +409,19 @@ function blend(from, to, w, lightness = to.l) {
   */
  export function light(glow) {
      const to = Oklch.fromRgba(glow);
 -    const colors = new WeakMemo();
 -    return (color, w) => colors.get(color, () => new Memo()).get(w, () => {
-+    // [LAW:single-enforcer] Bound the light's entire working set. In a stack,
-+    // earlier layers produce new colors every tick. A memo per input color
-+    // retains another generation of maps and colors for every downstream light.
-+    const colors = new Memo();
-+    return (color, w) => colors.get(`${colorKey(color)}:${w}`, () => {
++    // A run often repeats the same input. Keep only its last blend. A stack
++    // generates new colors on every tick, so memoizing all input/weight pairs
++    // spends more on keys and retained colors than it saves in later frames.
++    let lastColor, lastWeight, lastBlend;
++    return (color, w) => {
++        if (lastColor === color && lastWeight === w)
++            return lastBlend;
          const from = Oklch.fromRgba(color);
-         return blend(from, to, w, Math.max(from.l, to.l)).toRgba();
-     });
+-        return blend(from, to, w, Math.max(from.l, to.l)).toRgba();
+-    });
++        const result = blend(from, to, w, Math.max(from.l, to.l)).toRgba();
++        lastColor = color;
++        lastWeight = w;
++        return lastBlend = result;
++    };
+ }
+ /** How long a swell `k` strong lasts, in turns. */
+ const lasts = (shape, k) => k * shape[shape.length - 1][0];
