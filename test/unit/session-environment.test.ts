@@ -163,6 +163,24 @@ describe("a reported environment", () => {
     });
   });
 
+  test("non-Claude feeders do not produce a Claude Code process record source", () => {
+    const checked = check({ HOME: "home" }, {
+      envKey: environmentKey({ HOME: "home" }),
+      parentPid: 42,
+      hookData: {
+        hook_event_name: "Status",
+        session_id: "s1",
+        transcript_path: "/p/transcript.jsonl",
+        cwd: "/p",
+        model: { id: "muse-1", display_name: "Muse" },
+        workspace: { current_dir: "/p", project_dir: "/p", added_dirs: [] },
+        agent: { name: "muse" },
+      },
+    });
+    if (!checked.ok) throw new Error(checked.problems.join("; "));
+    expect(checked.processRecord).toEqual({ kind: "none" });
+  });
+
   // Both client runtimes report the environment, so this one reading is what
   // names the server for a session of either.
   test("the snapshot's $TMUX names the tmux server the session's hint carries", () => {

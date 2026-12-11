@@ -68,7 +68,7 @@
 </div>
 
 <footer>
-In the code now: both fields on <code>CheckedRenderRequest</code> at <code>src/renderer-interface/request-context.ts:61</code>; built together at <code>src/daemon/render-checkpoint.ts:326</code>; the third copy at <code>src/daemon/foundations/session-sighting.ts:222</code>. Verdict: legitimate pair, wrong container. Not fixed in this pass — this page is the finding.
+Historical finding — <b>resolved in this branch</b>: <code>CheckedRenderRequest</code> (<code>src/renderer-interface/request-context.ts</code>) carries only <code>sighting</code>; <code>sightingOfHook</code> strips already-modeled core keys from <code>sighting.fields</code> (<code>src/daemon/foundations/session-sighting.ts</code>); and <code>hookFieldsOf</code> projects template fields once at the payload boundary (<code>src/renderer/render-payload.ts</code>).
 </footer>
 </body>
 </html>

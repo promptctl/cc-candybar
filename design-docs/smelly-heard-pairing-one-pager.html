@@ -60,7 +60,7 @@
 </div>
 
 <footer>
-In the code now: <code>heard</code> at <code>src/daemon/session-book.ts:107</code>; its caller at <code>src/daemon/reply.ts:799</code>; <code>RegisteredEnvironment</code> at <code>src/daemon/foundations/session-env.ts:38</code>. Verdict: real smell, currently harmless, cheap to close. Not fixed in this pass — this page is the finding.
+Historical finding — <b>resolved in this branch</b>: <code>checkRenderRequest</code> returns a branded <code>VerifiedRender</code> (<code>src/daemon/render-checkpoint.ts</code>) and <code>SessionBook.record(verified)</code> (<code>src/daemon/session-book.ts</code>) consumes the paired value directly.
 </footer>
 </body>
 </html>

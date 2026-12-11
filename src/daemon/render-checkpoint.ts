@@ -149,6 +149,9 @@ export interface VerifiedRender {
   readonly [VERIFIED_RENDER]: true;
 }
 
+// What checkRenderRequest builds before stamping it as VerifiedRender.
+type VerifiedRenderFields = Omit<VerifiedRender, typeof VERIFIED_RENDER>;
+
 type CheckedRender =
   | VerifiedRender
   // A refused request keeps the deadline it stated, if that much parsed.
@@ -350,11 +353,13 @@ export function checkRenderRequest(
     req.cwd,
     hints.parentPid,
   );
-  // [LAW:parse-dont-validate][LAW:effects-at-boundaries] Resolve the process
-  // record source once at the checkpoint from the client's parent pid and
-  // home/config hints; stays on the host and never crosses the renderer wire.
+  // [LAW:parse-dont-validate][LAW:effects-at-boundaries][LAW:types-are-the-program]
+  // Resolve the Claude Code process record source once at the checkpoint from
+  // the client's parent pid and home/config hints. Only Claude Code writes
+  // startup records under claudeConfigDir; third-party feeders (e.g. muse-feed)
+  // share one feeder process across sessions and never have Claude records.
   const processRecord: ProcessRecordSource =
-    hints.parentPid !== undefined
+    sighting.agent === "claude-code" && hints.parentPid !== undefined
       ? {
           kind: "process",
           pid: hints.parentPid,
@@ -377,7 +382,7 @@ export function checkRenderRequest(
     },
     refusedArgs,
   };
-  return {
+  const verified: VerifiedRenderFields = {
     ok: true,
     registration: registrationFor(reported, {
       sessionId: sessionId.id,
@@ -386,7 +391,8 @@ export function checkRenderRequest(
     }),
     processRecord,
     req: checked as CheckedRenderRequest,
-  } as VerifiedRender;
+  };
+  return verified as VerifiedRender;
 }
 
 // An environment a request sent whole, with the digest it is named by.

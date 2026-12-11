@@ -96,4 +96,46 @@ describe("sightingOfHook", () => {
     const bare = sightingOfHook(hook(), sessionId, hookSectionsOf(hook()));
     expect(bare.facts?.context).toBeUndefined();
   });
+
+  it("omits already-modeled core keys from sighting.fields while preserving extra template fields", () => {
+    const rich = hook({
+      model: { id: "claude-sonnet-5", display_name: "Sonnet 5", tier: "max" } as never,
+      workspace: {
+        current_dir: "/work",
+        project_dir: "/work",
+        added_dirs: ["/extra"],
+        custom: "keep",
+      } as never,
+      version: "2.1.0",
+    });
+    const sighting = sightingOfHook(rich, sessionId, hookSectionsOf(rich));
+    expect(sighting.fields).toEqual({
+      cwd: "/work",
+      version: "2.1.0",
+      model: { tier: "max" },
+      workspace: { custom: "keep" },
+    });
+    expect(sighting.fields).not.toHaveProperty("session_id");
+    expect(sighting.fields).not.toHaveProperty("transcript_path");
+  });
+
+  it("ignores malformed agent, pid, effort, and session_name fields from untrusted hooks", () => {
+    const bad = hook({
+      agent: { name: 42, pid: 0 } as never,
+      effort: { level: 99 } as never,
+      session_name: 123 as never,
+    });
+    const sighting = sightingOfHook(
+      bad,
+      sessionId,
+      hookSectionsOf(bad),
+      undefined,
+      "/work",
+      777,
+    );
+    expect(sighting.agent).toBe("claude-code");
+    expect(sighting.pid).toBe(777);
+    expect(sighting.facts?.effortLevel).toBeUndefined();
+    expect(sighting.facts?.sessionName).toBeUndefined();
+  });
 });

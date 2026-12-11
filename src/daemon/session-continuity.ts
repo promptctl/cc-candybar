@@ -72,10 +72,11 @@ export class SessionContinuity {
     private readonly startOf: (configDir: string, pid: number) => string | null,
   ) {}
 
-  // [LAW:types-are-the-program][LAW:parse-dont-validate] Determine whether a
-  // new session continues the previous session shown by the same Claude Code
-  // process. Returns undefined when the session is not new or unchanged. A
-  // reused pid only continues when the process start timestamp matches.
+  // [LAW:types-are-the-program] Determine whether a new session continues the
+  // previous session shown by the same Claude Code process, consuming the
+  // ProcessRecordSource already parsed by checkRenderRequest. Returns
+  // undefined when the session is not new or unchanged. A reused pid only
+  // continues when the process start timestamp matches.
   observe(
     session: SessionId,
     source: ProcessRecordSource,

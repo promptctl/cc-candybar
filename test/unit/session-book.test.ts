@@ -62,9 +62,6 @@ function checked(
   return checked;
 }
 
-const request = (...args: Parameters<typeof checked>): CheckedRenderRequest =>
-  checked(...args).req;
-
 // `book` records a verified request with the environment the checkpoint paired with it.
 function hear(
   book: SessionBook,

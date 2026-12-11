@@ -88,9 +88,7 @@
 </div>
 
 <footer>
-<b>What changed because of this evaluation:</b> <code>SourceClaim</code> is a discriminated union; the daemon builds it once; the edge partitions by kind; no fake <code>""</code> config dir, no omitted keys, no positional optionals. Tests updated in the same change (unit authority + pid-claim, integration edge + lane e2e).<br>
-<b>Verified:</b> <code>pnpm typecheck</code> ✓ · <code>pnpm lint</code> ✓ · <code>pnpm check:wire</code> ✓ · 11 unit tests ✓ · 10 integration tests ✓. Nothing committed or pushed.<br>
-<b>Left on the table (4 WATCH rows):</b> feeder-pid veto in the edge, the <code>heard(req, environment)</code> pairing seam, the dual hook/sighting maps, and the checkpoint's conditional <code>sourceConfigDir</code>. Each is named above with its law; none was silently absorbed into this fix.
+<b>What changed because of this evaluation:</b> <code>SourceClaim</code> was later unified further to a single <code>{ sid, pid }</code> shape keyed by process, and the three WATCH items below (<code>SessionBook.record(verified)</code>, single-map <code>CheckedRenderRequest</code>, and host-only <code>ProcessRecordSource</code>) have since been resolved in follow-up commits on this branch.
 </footer>
 
 </body>

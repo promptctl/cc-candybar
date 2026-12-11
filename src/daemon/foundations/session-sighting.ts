@@ -13,6 +13,7 @@ import type {
   HookRateWindow,
 } from "../../utils/claude.js";
 import type { JsonValue } from "../../var-system/types.js";
+import { sanitizePid } from "./protocol.js";
 
 // The parse failure of each fact a feeder read and could not use, by the
 // section it came from: the reason, in the feeder's words. A failed fact is
@@ -119,7 +120,7 @@ export function sightingOfHook(
   sections: HookSections,
   pane?: SessionSighting["pane"],
   // The request's cwd: the workspace's current directory when the hook
-  // leaves its own out, as the checkpoint stamps it (checkedHook).
+  // leaves its own out.
   currentDir?: string,
   // The agent process a client reports beside the hook (the statusline
   // client's parent, for Claude Code): the feeder's own stated pid wins.
@@ -177,8 +178,10 @@ export function sightingOfHook(
       ...(fiveHour !== undefined && { fiveHour }),
       ...(sevenDay !== undefined && { sevenDay }),
     };
-  if (hook.effort?.level !== undefined) facts.effortLevel = hook.effort.level;
-  if (hook.session_name !== undefined) facts.sessionName = hook.session_name;
+  if (typeof hook.effort?.level === "string")
+    facts.effortLevel = hook.effort.level;
+  if (typeof hook.session_name === "string")
+    facts.sessionName = hook.session_name;
   const factsFailed: {
     -readonly [K in keyof SightingFactsFailed]: SightingFactsFailed[K];
   } = {};
@@ -192,14 +195,18 @@ export function sightingOfHook(
     factsFailed.fiveHour = sections.fiveHour.reason;
   if (sections.sevenDay.kind === "failed")
     factsFailed.sevenDay = sections.sevenDay.reason;
-  // The hook's own agent name when a feeder states one (Claude Code's schema
-  // carries it); Claude Code itself states none.
-  const agent = hook.agent?.name ?? "claude-code";
-  const statedPid = (hook.agent as { pid?: unknown } | undefined)?.pid;
-  const pid =
-    typeof statedPid === "number" && Number.isSafeInteger(statedPid)
-      ? statedPid
-      : reportedPid;
+  // [LAW:parse-dont-validate] Validate optional agent identity fields off the
+  // raw hook rather than trusting unvalidated JSON past the checkpoint.
+  const rawAgent = hook.agent as { name?: unknown; pid?: unknown } | undefined;
+  const agent =
+    typeof rawAgent?.name === "string" && rawAgent.name !== ""
+      ? rawAgent.name
+      : "claude-code";
+  const pid = sanitizePid(rawAgent?.pid) ?? sanitizePid(reportedPid);
+  // [LAW:one-source-of-truth] Carry only extra template fields that are not
+  // already modeled on the sighting itself, so identity, transcript, model id/
+  // displayName, and workspace directories never exist in two places.
+  const fields = passthroughFieldsOf(hook);
   return {
     v: 1,
     sessionId,
@@ -219,7 +226,7 @@ export function sightingOfHook(
     }),
     ...(Object.keys(facts).length > 0 && { facts }),
     ...(Object.keys(factsFailed).length > 0 && { factsFailed }),
-    fields: hook as unknown as Readonly<Record<string, JsonValue>>,
+    ...(fields !== undefined && { fields }),
     capabilities:
       agent === "claude-code"
         ? {
@@ -235,6 +242,45 @@ export function sightingOfHook(
             actions: "menu",
           },
   };
+}
+
+// [LAW:one-source-of-truth] Keep only raw hook fields not already owned by
+// SessionSighting's typed properties (identity, transcript, model id/name,
+// workspace dirs), preserving extra nested properties on model/workspace and
+// any unknown top-level keys for user templates.
+function passthroughFieldsOf(
+  hook: RenderHookData,
+): Readonly<Record<string, JsonValue>> | undefined {
+  const {
+    session_id: _sid,
+    transcript_path: _tp,
+    model: rawModel,
+    workspace: rawWorkspace,
+    ...rest
+  } = hook as unknown as Record<string, JsonValue>;
+  const extraModel = omitKeys(rawModel, ["id", "display_name"]);
+  const extraWorkspace = omitKeys(rawWorkspace, [
+    "current_dir",
+    "project_dir",
+    "added_dirs",
+  ]);
+  const out: Record<string, JsonValue> = {
+    ...rest,
+    ...(extraModel !== undefined && { model: extraModel }),
+    ...(extraWorkspace !== undefined && { workspace: extraWorkspace }),
+  };
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function omitKeys(
+  value: JsonValue | undefined,
+  keys: readonly string[],
+): Record<string, JsonValue> | undefined {
+  if (value === null || typeof value !== "object" || Array.isArray(value))
+    return undefined;
+  const skip = new Set(keys);
+  const entries = Object.entries(value).filter(([k]) => !skip.has(k));
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 // [LAW:one-source-of-truth] The hook sections a sighting carries, rebuilt

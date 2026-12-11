@@ -1,14 +1,13 @@
 // The sections of Claude Code's hook payload the program reads, whose shapes
 // its declaration states (src/utils/claude.ts), and their one reader. A
-// template still reads the hook as Claude Code sent it (CheckedHookData), so
-// a field Claude Code adds reaches it unparsed.
+// template still reads extra raw fields carried in sighting.fields, so a field
+// Claude Code adds reaches it unparsed.
 //
-// [LAW:parse-dont-validate] Each process reads them once, where it takes a
-// request, into an outcome: what Claude Code sent, `absent` where it sent
-// none, or the `parse` failure that names the field. The host reads them for
-// its sightings and a renderer for what it draws, each by its own build's
-// reader, so how the bar reads Claude Code's hook never crosses the wire.
-// Nothing inland reads a section again.
+// [LAW:parse-dont-validate] The checkpoint reads these once into outcomes:
+// what Claude Code sent, `absent` where it sent none, or the `parse` failure
+// that names the field. sightingOfHook projects them into sighting.facts and
+// sighting.factsFailed, and the renderer rebuilds HookSections from the
+// sighting (sectionsOfSighting). Nothing inland parses raw hook sections again.
 
 import {
   field,

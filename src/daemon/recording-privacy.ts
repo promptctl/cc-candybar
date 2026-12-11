@@ -78,8 +78,10 @@ function hookCarriesEnvironment(hook: unknown): boolean {
 }
 
 function contextProblem(request: CheckedRenderRequest): string | null {
-  // [LAW:one-source-of-truth] Inspect the raw agent fields carried on the
-  // sighting itself — the exact bag that crosses into the recording.
+  // [LAW:no-silent-failure] Fail closed on export: inspect the raw agent
+  // passthrough bag that crosses into the recording and refuse unrecognized
+  // top-level keys or nested env/environment entries rather than exporting
+  // unvetted client fields.
   const fields = request.sighting.fields;
   if (
     fields !== undefined &&

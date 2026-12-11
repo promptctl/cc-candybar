@@ -62,7 +62,7 @@
 </div>
 
 <footer>
-In the code now: the conditional spread at <code>src/daemon/render-checkpoint.ts:357</code>; the optional field at <code>src/renderer-interface/request-context.ts:73</code>; the guard at <code>src/daemon/session-continuity.ts:70</code>. Verdict: the claim's disease, one field over, currently contained to one reader. Not fixed in this pass — this page is the finding.
+Historical finding — <b>resolved in this branch</b>: <code>sourceConfigDir</code> is removed from <code>CheckedRenderRequest</code> (<code>src/renderer-interface/request-context.ts</code>) and replaced by a host-only <code>ProcessRecordSource</code> union resolved on <code>VerifiedRender</code> (<code>src/daemon/render-checkpoint.ts</code>) and consumed by <code>SessionContinuity.observe</code> (<code>src/daemon/session-continuity.ts</code>).
 </footer>
 </body>
 </html>

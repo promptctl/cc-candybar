@@ -380,27 +380,38 @@ interface CheckedHookData {
   readonly [field: string]: JsonValue;
 }
 
-// The agent's own fields as templates read them, less every name the daemon
-// answers: the sighting's unread fields bag, with its core facts spelled in
-// the agent's own names, as the checked hook spelled them.
+function isJsonRecord(
+  value: JsonValue | undefined,
+): value is Readonly<Record<string, JsonValue>> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// [LAW:types-are-the-program] Project template-facing hook fields once at the
+// payload boundary: sighting owns identity, transcript, model id/name, and
+// workspace dirs; optional extra fields from sighting.fields are narrowed
+// before spreading so untyped wire values cannot corrupt payload structure.
 function hookFieldsOf(sighting: SessionSighting): CheckedHookData {
   const fields = sighting.fields ?? {};
-  const rawModel = fields.model as Record<string, JsonValue> | undefined;
+  const rawModel = isJsonRecord(fields.model) ? fields.model : undefined;
   const model = {
     ...rawModel,
     id: sighting.model.id,
     display_name: sighting.model.displayName,
   };
-  const rawWorkspace = fields.workspace as
-    | Record<string, JsonValue>
-    | undefined;
+  const rawWorkspace = isJsonRecord(fields.workspace)
+    ? fields.workspace
+    : undefined;
+  const passthrough: Record<string, JsonValue> = Object.fromEntries(
+    Object.entries(fields).filter(([key]) => !DAEMON_KEYS.has(key)),
+  );
   return {
-    ...Object.fromEntries(
-      Object.entries(fields).filter(([key]) => !DAEMON_KEYS.has(key)),
-    ),
+    ...passthrough,
     session_id: sighting.sessionId,
     transcript_path: sighting.transcript?.path ?? "",
-    cwd: (fields.cwd as string | undefined) ?? sighting.workspace.currentDir,
+    cwd:
+      typeof fields.cwd === "string"
+        ? fields.cwd
+        : sighting.workspace.currentDir,
     model,
     workspace: {
       ...rawWorkspace,
@@ -408,7 +419,7 @@ function hookFieldsOf(sighting: SessionSighting): CheckedHookData {
       project_dir: sighting.workspace.projectDir,
       added_dirs: sighting.workspace.addedDirs ?? [],
     },
-  } as CheckedHookData;
+  };
 }
 
 // The readings of a view's sources, nested by plugin and source.

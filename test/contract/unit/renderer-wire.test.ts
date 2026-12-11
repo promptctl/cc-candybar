@@ -547,11 +547,10 @@ test("a request as the checkpoint made it crosses to the renderer whole", () => 
   expect(line.input.event.context).toEqual(JSON.parse(JSON.stringify(context)));
 });
 
-// [LAW:locality-or-seam] How the bar reads Claude Code's hook is the
-// renderer's own: the sections cross inside the hook as Claude Code sent
-// them, and the renderer that takes the request reads them by its build's
-// reader, so changing that reading changes no host and no wire.
-test("the hook's sections cross as Claude Code sent them, and the renderer that takes the request reads them", () => {
+// [LAW:one-source-of-truth] The checkpoint translates hook sections once into
+// sighting.facts; the wire carries no separate `sections` field, and
+// takenRequestOf rebuilds HookSections from sighting.facts (sectionsOfSighting).
+test("parsed hook sections cross on sighting.facts with no wire `sections` field, and takenRequestOf rebuilds them", () => {
   const dir = "/p";
   // A Claude Code before 2.1.6 sends its window with no percentages.
   const window = {
