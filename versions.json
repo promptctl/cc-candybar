@@ -2,32 +2,52 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "3440c300af83833e385ece33a19251c2c042612e",
-      "timestamp": "2026-12-11T10:53:12.747Z",
-      "commits": [
-        {
-          "sha": "3440c300af83833e385ece33a19251c2c042612e",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-11T10:51:55Z",
-          "message": "chore(release): set `package.json` to 1.277.2\n\n## [1.277.2](https://github.com/promptctl/cc-candybar/compare/v1.277.1...v1.277.2) (2026-12-11)\n\n### Bug Fixes\n\n* install the correct native statusline client and report the active runtime ([#1090](https://github.com/promptctl/cc-candybar/issues/1090)) ([73bd2dc](https://github.com/promptctl/cc-candybar/commit/73bd2dcce743bf49f60b098620c5d1e7911c7fd4))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1089",
       "ref": "refs/pull/1089/merge",
-      "sha": "0d9330cb766b36921c9c2cdeb7469bbdbda2dc0e",
-      "timestamp": "2026-12-11T10:48:20.815Z",
+      "sha": "9d1903c940c156dfbef561e73d7b6f89b7451ecf",
+      "timestamp": "2026-12-11T11:06:16.427Z",
       "commits": [
         {
-          "sha": "0d9330cb766b36921c9c2cdeb7469bbdbda2dc0e",
+          "sha": "9d1903c940c156dfbef561e73d7b6f89b7451ecf",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T10:46:59Z",
-          "message": "Merge 747765c1c2467674cd22ea267b2385249893ac18 into 1628f13cffea083d5ab104d8a99c777d504063bc\n"
+          "timestamp": "2026-12-11T11:05:13Z",
+          "message": "Merge 842bc21f54e08d4ad55ed717b13cb9c06ca00198 into 3440c300af83833e385ece33a19251c2c042612e\n"
+        },
+        {
+          "sha": "842bc21f54e08d4ad55ed717b13cb9c06ca00198",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T04:04:58-07:00",
+          "message": "perf(window): reuse unchanged palette images for text-only ticks\n"
+        },
+        {
+          "sha": "433a5f1ee2c3a1762695a829ce79b59067f48f5a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T04:02:38-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/sustained-animation\n"
+        },
+        {
+          "sha": "63df6c19f26a663b845a9a48b60c8693c8798aa4",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T04:02:38-07:00",
+          "message": "docs: explain window, terminal draw and lag indicators\n"
+        },
+        {
+          "sha": "718407e4b1755afdee36ce470852c63e2b1308e4",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T04:02:34-07:00",
+          "message": "test: summarize direct window sampling, resource use and observer latency\n"
+        },
+        {
+          "sha": "873d2acfd025cd411b8311d86315181a6045aa0f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T04:01:59-07:00",
+          "message": "test: resolve batched WebKit attribute transitions from consecutive old values\n"
         },
         {
           "sha": "747765c1c2467674cd22ea267b2385249893ac18",
@@ -77,6 +97,21 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-11T03:20:16-07:00",
           "message": "test: trace sustained WebKit sampling and paired terminal latency\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "3440c300af83833e385ece33a19251c2c042612e",
+      "timestamp": "2026-12-11T10:53:12.747Z",
+      "commits": [
+        {
+          "sha": "3440c300af83833e385ece33a19251c2c042612e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-11T10:51:55Z",
+          "message": "chore(release): set `package.json` to 1.277.2\n\n## [1.277.2](https://github.com/promptctl/cc-candybar/compare/v1.277.1...v1.277.2) (2026-12-11)\n\n### Bug Fixes\n\n* install the correct native statusline client and report the active runtime ([#1090](https://github.com/promptctl/cc-candybar/issues/1090)) ([73bd2dc](https://github.com/promptctl/cc-candybar/commit/73bd2dcce743bf49f60b098620c5d1e7911c7fd4))\n"
         }
       ]
     },
