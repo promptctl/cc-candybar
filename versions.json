@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "73bd2dcce743bf49f60b098620c5d1e7911c7fd4",
+      "timestamp": "2026-12-11T10:48:55.782Z",
+      "commits": [
+        {
+          "sha": "73bd2dcce743bf49f60b098620c5d1e7911c7fd4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T03:47:37-07:00",
+          "message": "fix: install the correct native statusline client and report the active runtime (#1090)\n\n* fix: install the native statusline client from a source checkout\n\n* fix: verify the staged client and record the configured host for cold starts\n\n* test: exercise staged client execution in the process adapter suite\n\n* fix: reuse an exact native package installed in the checkout\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+        }
+      ]
+    },
+    {
       "version": "pr-1089",
       "ref": "refs/pull/1089/merge",
       "sha": "0d9330cb766b36921c9c2cdeb7469bbdbda2dc0e",
@@ -182,21 +197,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-09T14:50:27-07:00",
           "message": "wip(agent-feed): sighting contract, Claude feed on the seam, Muse feeder\n\nEpic brandon-agent-feed-45t9: SessionSighting contract in\ndocs/design/contracts.md; the Claude Code feed translated at the\ncheckpoint with daemon and renderer reading the sighting (766, tiers\ngreen); muse-feed subcommand watching Muse session logs, sighting\nagent + pid so source panes confirm by the agent's own process (2o3,\nbar pane opens in the process proof; follower paint still open).\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "1628f13cffea083d5ab104d8a99c777d504063bc",
-      "timestamp": "2026-12-11T01:39:59.082Z",
-      "commits": [
-        {
-          "sha": "1628f13cffea083d5ab104d8a99c777d504063bc",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-11T01:38:46Z",
-          "message": "chore(release): set `package.json` to 1.277.1\n\n## [1.277.1](https://github.com/promptctl/cc-candybar/compare/v1.277.0...v1.277.1) (2026-12-11)\n\n### Performance Improvements\n\n* **window:** keep animation sampling and paint local to WebKit ([#1087](https://github.com/promptctl/cc-candybar/issues/1087)) ([7ac89f7](https://github.com/promptctl/cc-candybar/commit/7ac89f72ef96569ef48680e65b05730e2cb84c60))\n"
         }
       ]
     }
