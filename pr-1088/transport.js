@@ -99317,22 +99317,26 @@ var DAEMON_KEYS = /* @__PURE__ */ new Set([
   }),
   ...VALUED_FIELDS
 ]);
+function isJsonRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 function hookFieldsOf(sighting2) {
   const fields4 = sighting2.fields ?? {};
-  const rawModel = fields4.model;
+  const rawModel = isJsonRecord(fields4.model) ? fields4.model : void 0;
   const model = {
     ...rawModel,
     id: sighting2.model.id,
     display_name: sighting2.model.displayName
   };
-  const rawWorkspace = fields4.workspace;
+  const rawWorkspace = isJsonRecord(fields4.workspace) ? fields4.workspace : void 0;
+  const passthrough = Object.fromEntries(
+    Object.entries(fields4).filter(([key]) => !DAEMON_KEYS.has(key))
+  );
   return {
-    ...Object.fromEntries(
-      Object.entries(fields4).filter(([key]) => !DAEMON_KEYS.has(key))
-    ),
+    ...passthrough,
     session_id: sighting2.sessionId,
     transcript_path: sighting2.transcript?.path ?? "",
-    cwd: fields4.cwd ?? sighting2.workspace.currentDir,
+    cwd: typeof fields4.cwd === "string" ? fields4.cwd : sighting2.workspace.currentDir,
     model,
     workspace: {
       ...rawWorkspace,
@@ -105492,8 +105496,10 @@ function sightingOfHook(hook, sessionId2, sections, pane, currentDir, reportedPi
       ...fiveHour !== void 0 && { fiveHour },
       ...sevenDay !== void 0 && { sevenDay }
     };
-  if (hook.effort?.level !== void 0) facts.effortLevel = hook.effort.level;
-  if (hook.session_name !== void 0) facts.sessionName = hook.session_name;
+  if (typeof hook.effort?.level === "string")
+    facts.effortLevel = hook.effort.level;
+  if (typeof hook.session_name === "string")
+    facts.sessionName = hook.session_name;
   const factsFailed = {};
   if (sections.totalCostUsd.kind === "failed")
     factsFailed.cost = sections.totalCostUsd.reason;
@@ -105505,9 +105511,10 @@ function sightingOfHook(hook, sessionId2, sections, pane, currentDir, reportedPi
     factsFailed.fiveHour = sections.fiveHour.reason;
   if (sections.sevenDay.kind === "failed")
     factsFailed.sevenDay = sections.sevenDay.reason;
-  const agent = hook.agent?.name ?? "claude-code";
-  const statedPid = hook.agent?.pid;
-  const pid2 = typeof statedPid === "number" && Number.isSafeInteger(statedPid) ? statedPid : reportedPid;
+  const rawAgent = hook.agent;
+  const agent = typeof rawAgent?.name === "string" && rawAgent.name !== "" ? rawAgent.name : "claude-code";
+  const pid2 = sanitizePid(rawAgent?.pid) ?? sanitizePid(reportedPid);
+  const fields4 = passthroughFieldsOf(hook);
   return {
     v: 1,
     sessionId: sessionId2,
@@ -105527,7 +105534,7 @@ function sightingOfHook(hook, sessionId2, sections, pane, currentDir, reportedPi
     },
     ...Object.keys(facts).length > 0 && { facts },
     ...Object.keys(factsFailed).length > 0 && { factsFailed },
-    fields: hook,
+    ...fields4 !== void 0 && { fields: fields4 },
     capabilities: agent === "claude-code" ? {
       // Activity is the transcript fold's to derive, not this feeder's.
       facts: ["cost", "context", "rateLimits", "effort", "sessionName"],
@@ -105540,6 +105547,34 @@ function sightingOfHook(hook, sessionId2, sections, pane, currentDir, reportedPi
       actions: "menu"
     }
   };
+}
+function passthroughFieldsOf(hook) {
+  const {
+    session_id: _sid,
+    transcript_path: _tp,
+    model: rawModel,
+    workspace: rawWorkspace,
+    ...rest3
+  } = hook;
+  const extraModel = omitKeys(rawModel, ["id", "display_name"]);
+  const extraWorkspace = omitKeys(rawWorkspace, [
+    "current_dir",
+    "project_dir",
+    "added_dirs"
+  ]);
+  const out = {
+    ...rest3,
+    ...extraModel !== void 0 && { model: extraModel },
+    ...extraWorkspace !== void 0 && { workspace: extraWorkspace }
+  };
+  return Object.keys(out).length > 0 ? out : void 0;
+}
+function omitKeys(value, keys3) {
+  if (value === null || typeof value !== "object" || Array.isArray(value))
+    return void 0;
+  const skip = new Set(keys3);
+  const entries2 = Object.entries(value).filter(([k]) => !skip.has(k));
+  return entries2.length > 0 ? Object.fromEntries(entries2) : void 0;
 }
 function sectionsOfSighting(sighting2) {
   const { facts, factsFailed } = sighting2;
@@ -111246,7 +111281,7 @@ function checkRenderRequest(req, stats, log, lookup) {
     req.cwd,
     hints.parentPid
   );
-  const processRecord = hints.parentPid !== void 0 ? {
+  const processRecord = sighting2.agent === "claude-code" && hints.parentPid !== void 0 ? {
     kind: "process",
     pid: hints.parentPid,
     configDir: claudeConfigDir(hints.claudeConfigDir, clientHome())
@@ -111265,7 +111300,7 @@ function checkRenderRequest(req, stats, log, lookup) {
     },
     refusedArgs
   };
-  return {
+  const verified = {
     ok: true,
     registration: registrationFor(reported2, {
       sessionId: sessionId2.id,
@@ -111275,6 +111310,7 @@ function checkRenderRequest(req, stats, log, lookup) {
     processRecord,
     req: checked
   };
+  return verified;
 }
 var sentOf = (report2) => report2.kind === "sent" ? report2 : {
   kind: "sent",
@@ -111807,10 +111843,11 @@ var SessionContinuity = class {
   }
   startOf;
   shown = /* @__PURE__ */ new Map();
-  // [LAW:types-are-the-program][LAW:parse-dont-validate] Determine whether a
-  // new session continues the previous session shown by the same Claude Code
-  // process. Returns undefined when the session is not new or unchanged. A
-  // reused pid only continues when the process start timestamp matches.
+  // [LAW:types-are-the-program] Determine whether a new session continues the
+  // previous session shown by the same Claude Code process, consuming the
+  // ProcessRecordSource already parsed by checkRenderRequest. Returns
+  // undefined when the session is not new or unchanged. A reused pid only
+  // continues when the process start timestamp matches.
   observe(session, source2, isNewSession) {
     if (source2.kind === "none")
       return isNewSession ? { kind: "none", why: "process-not-reported" } : void 0;
