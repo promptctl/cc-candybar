@@ -1,3 +1,9 @@
+## [1.280.0](https://github.com/promptctl/cc-candybar/compare/v1.279.0...v1.280.0) (2026-12-11)
+
+### Features
+
+* deal editable placement looks in real time and add harmony variations ([#1093](https://github.com/promptctl/cc-candybar/issues/1093)) ([33238fd](https://github.com/promptctl/cc-candybar/commit/33238fd4133f3f1ac798822fdafa70c882c6e19f))
+
 ## [1.279.0](https://github.com/promptctl/cc-candybar/compare/v1.278.1...v1.279.0) (2026-12-11)
 
 ### Features
