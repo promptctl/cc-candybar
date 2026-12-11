@@ -8,10 +8,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { __test__ as installer } from "../../src/install/index";
-import { installerProbe } from "../helpers/installer-probe";
+import { installerProbe, stagedClientOutput } from "../helpers/installer-probe";
 const runStageRuntime = (source: string, dir: string, platform: NodeJS.Platform) =>
   installer.runStageRuntime(source, dir, platform, {
-    launcher: { launch: async () => ({ok:true, exitCode:0, stdout:"", stderr:""}) },
+    launcher: { launch: async (opts) => ({ok:true, exitCode:0, stdout:stagedClientOutput(opts), stderr:""}) },
     probe: installerProbe(),
   });
 import { attachLauncherOf, attachPreloadOf, bunSupervisorOf, ATTACH_DIR } from "../../src/attach-launcher";

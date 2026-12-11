@@ -204,7 +204,7 @@ describe("currencyReport", () => {
       currencyReport(PKG, { kind: "current", installed: [1, 41, 3] }),
     ).toEqual({
       stream: "stdout",
-      text: "✓ cc-candybar 1.41.3 is the latest release.\n",
+      text: "cc-candybar 1.41.3 is the latest release.\n",
     });
     const ahead = currencyReport(PKG, {
       kind: "ahead",

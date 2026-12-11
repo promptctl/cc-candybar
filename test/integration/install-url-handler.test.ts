@@ -15,7 +15,7 @@ import {
   type InstallWorld,
 } from "../../src/install/index";
 import type { LaunchOpts, LaunchResult } from "../../src/proc/launcher";
-import { installerProbe } from "../helpers/installer-probe";
+import { installerProbe, stagedClientOutput } from "../helpers/installer-probe";
 import { URL_SCHEME } from "../../src/click/wire";
 
 describe("assembling the URL handler app", () => {
@@ -75,7 +75,7 @@ describe("assembling the URL handler app", () => {
         ran.push(`${path.basename(opts.bin)} ${(opts.args ?? []).join(" ")}`);
         return {
           ok: true,
-          stdout: "",
+          stdout: stagedClientOutput(opts),
           stderr: "",
           exitCode: 0,
           ...(opts.args?.includes("--verify") ? {} : answers[path.basename(opts.bin)]),
@@ -129,11 +129,12 @@ describe("assembling the URL handler app", () => {
           `^codesign --force --sign - ${app()}\\.\\d+\\.[0-9a-f]+\\.tmp$`,
         ),
       ),
+      "cc-candybar ",
       "killall CCCandybarURLHandler",
       `lsregister -f ${app()}`,
     ]);
     expect(applications()).toEqual(["CCCandybarURLHandler.app"]);
-    expect(out.join("")).toContain("CCCandybarURLHandler was not running");
+    expect(out.join("")).toContain("Registered cc-candybar:// links with macOS.");
   });
 
   // [LAW:effects-at-boundaries] The app is assembled and signed beside its
@@ -155,13 +156,13 @@ describe("assembling the URL handler app", () => {
   // [LAW:no-ambient-temporal-coupling] Launch Services never relaunches a
   // running app, so a reinstall that left the old forwarder resident would
   // keep delivering through it until logout.
-  test("a resident instance is quit before the scheme is registered, and the user is told", async () => {
+  test("a resident instance is quit before the scheme is registered", async () => {
     const { ran, launcher: l } = launcher();
     await installHandler(checkout("MACHO"), world(l));
     expect(ran.indexOf("killall CCCandybarURLHandler")).toBeLessThan(
       ran.findIndex((c) => c.startsWith("lsregister")),
     );
-    expect(out.join("")).toContain("Quit the running CCCandybarURLHandler");
+    expect(out.join("")).toContain("Registered cc-candybar:// links with macOS.");
   });
 
   test("a previous bundle is replaced whole", async () => {
