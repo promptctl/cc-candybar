@@ -40,6 +40,8 @@ import { BadVerbArgs } from "./foundations/verb-error.js";
 import type { SourceEdges } from "./tmux-source-authority.js";
 import { claudeSessionMatches } from "./tmux-source-edge.js";
 
+const NATIVE_HANDOFF = "candybar-attach-session-v2";
+
 interface Relaunch {
   sid: SessionId;
   pid: number;
@@ -197,10 +199,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     category: "lane.tmux",
     timeoutMs: 2000,
   });
-  if (
-    !capability.ok ||
-    capability.stdout.trim() !== "candybar-attach-session-v1"
-  )
+  if (!capability.ok || capability.stdout.trim() !== NATIVE_HANDOFF)
     refuse(
       "Automatic relaunch needs the matching Candybar native client. Reinstall the platform package or build the checkout’s native client.",
     );
@@ -262,6 +261,8 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       if (
         !hello ||
         typeof hello !== "object" ||
+        !("protocol" in hello) ||
+        hello.protocol !== NATIVE_HANDOFF ||
         !("pane" in hello) ||
         hello.pane !== replacement ||
         !("argv" in hello) ||
@@ -368,8 +369,46 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         socket.write("cancel\n");
         refuse("The click expired before relaunch");
       }
+      // Startup diagnostics belong to the user's terminal once Claude may exit.
+      const remain = await tmux([
+        "show-options",
+        "-A",
+        "-p",
+        "-v",
+        "-t",
+        hint.pane,
+        "remain-on-exit",
+      ]);
+      await tmux([
+        "set-option",
+        "-p",
+        "-t",
+        replacement,
+        "remain-on-exit",
+        remain,
+      ]);
+      if (!task.active()) {
+        await tmux([
+          "set-option",
+          "-p",
+          "-t",
+          replacement,
+          "remain-on-exit",
+          "off",
+        ]);
+        socket.write("cancel\n");
+        refuse("The click expired before relaunch");
+      }
       const typed = await task.input.type(hint, slashLine("/exit"));
       if (typed.kind === "refused") {
+        await tmux([
+          "set-option",
+          "-p",
+          "-t",
+          replacement,
+          "remain-on-exit",
+          "off",
+        ]);
         socket.write("cancel\n");
         refuse(typed.reason);
       }
@@ -398,7 +437,6 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
             "#{window_id}",
           ]),
         ]);
-      await tmux(["set-option", "-pu", "-t", replacement, "remain-on-exit"]);
       const nextPane = { ...hint, pane: replacement };
       while (!reportsAttachedClaude(task.latest(), sid, pid, nextPane)) {
         if (client.signal.aborted)

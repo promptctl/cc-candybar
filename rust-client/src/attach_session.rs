@@ -12,6 +12,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+const CAPABILITY: &str = "candybar-attach-session-v2";
 const MAX_BYTES: usize = 4 * 1024 * 1024;
 const LEASE: Duration = Duration::from_secs(20);
 
@@ -206,7 +207,10 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
     }
     let original = fs::metadata(&exe)?;
     let pane = env::var("TMUX_PANE").map_err(|_| invalid("missing tmux pane"))?;
-    serde_json::to_writer(&socket, &serde_json::json!({"pane":pane, "argv":argv}))?;
+    serde_json::to_writer(
+        &socket,
+        &serde_json::json!({"protocol":CAPABILITY, "pane":pane, "argv":argv}),
+    )?;
     socket.write_all(b"\n")?;
     let mut reader = BufReader::new(socket.try_clone()?);
     let plan: Plan = serde_json::from_slice(&line(&mut reader, MAX_BYTES)?)?;
@@ -297,7 +301,7 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
 
 pub fn run(args: &[String]) -> ! {
     if args == ["--capability"] {
-        println!("candybar-attach-session-v1");
+        println!("{CAPABILITY}");
         std::process::exit(0);
     }
     let result = match args {
