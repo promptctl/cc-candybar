@@ -4,15 +4,22 @@
     {
       "version": "pr-1089",
       "ref": "refs/pull/1089/merge",
-      "sha": "2cb99af7aa0de138432b25097f95b81a68dff9ff",
-      "timestamp": "2026-12-11T11:31:46.122Z",
+      "sha": "5b1b4f919309cc6aa518acc1aee0436c4a1c8416",
+      "timestamp": "2026-12-11T11:45:12.274Z",
       "commits": [
         {
-          "sha": "2cb99af7aa0de138432b25097f95b81a68dff9ff",
+          "sha": "5b1b4f919309cc6aa518acc1aee0436c4a1c8416",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T11:30:23Z",
-          "message": "Merge 365931754ee13e54cf811aa04047e42a0b137508 into 3440c300af83833e385ece33a19251c2c042612e\n"
+          "timestamp": "2026-12-11T11:43:54Z",
+          "message": "Merge 5a244c3c0ebbf67ebc67c1e09948ed8a7278a4bb into 3440c300af83833e385ece33a19251c2c042612e\n"
+        },
+        {
+          "sha": "5a244c3c0ebbf67ebc67c1e09948ed8a7278a4bb",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T04:43:38-07:00",
+          "message": "test: verify sibling isolation when the Mac fully obscures the second panel\n"
         },
         {
           "sha": "365931754ee13e54cf811aa04047e42a0b137508",
