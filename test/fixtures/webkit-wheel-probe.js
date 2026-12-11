@@ -39,7 +39,7 @@ const paintObservation = (() => {
   let firstCharacterDataChanges = 0;
   const events = [];
   const recordMutations = (records) => {
-    for (const record of records) {
+    for (const [index, record] of records.entries()) {
       if (record.type === "childList")
         remember({ type: "childList", added: record.addedNodes.length });
       else if (characterDataObserved && record.type === "characterData") {
@@ -53,7 +53,12 @@ const paintObservation = (() => {
           run: record.target.parentElement?.closest("[data-run]")?.getAttribute("data-run") ?? null,
         });
       }
-      else if (record.type === "attributes")
+      else if (record.type === "attributes") {
+        // MutationObserver delivers a batch. A synchronous restore and
+        // reinstall can change the same attribute twice before delivery.
+        const next = records.slice(index + 1).find((later) =>
+          later.type === "attributes" && later.target === record.target &&
+          later.attributeName === record.attributeName);
         remember({
           type: "attributes",
           name: record.attributeName,
@@ -61,8 +66,9 @@ const paintObservation = (() => {
           id: record.target.id,
           className: record.target.className,
           oldValue: record.oldValue,
-          value: record.target.getAttribute(record.attributeName),
+          value: next ? next.oldValue : record.target.getAttribute(record.attributeName),
         });
+      }
     }
   };
   const stopObservation = () => {
@@ -138,6 +144,46 @@ Object.defineProperty(window, "candybarTestPaintObservation", {
   value: paintObservation,
 });
 Object.defineProperty(window, "wheelStats", { value: tally });
+// [LAW:verifiable-goals] Count local samples and their spacing without the
+// glyph comparison and palette serialization used by the correctness checks.
+/** @type {number[] | null} */
+let sampleTimes = null;
+/** @type {number[]} */
+let sampleCosts = [];
+let textChanges = 0;
+let textObserver;
+Object.defineProperty(window, "wheelInterval", {
+  value: {
+    begin(main) {
+      sampleTimes = [];
+      sampleCosts = [];
+      textChanges = 0;
+      const Observer = main.ownerDocument.defaultView.MutationObserver;
+      textObserver = new Observer((records) => {
+        textChanges += records.length;
+      });
+      textObserver.observe(main, {
+        characterData: true,
+        subtree: true,
+      });
+      return { at: performance.now(), stats: structuredClone(tally) };
+    },
+    end() {
+      textChanges += textObserver.takeRecords().length;
+      textObserver.disconnect();
+      const result = {
+        at: performance.now(),
+        stats: structuredClone(tally),
+        sampleTimes,
+        sampleCosts,
+        textChanges,
+      };
+      sampleTimes = null;
+      sampleCosts = [];
+      return result;
+    },
+  },
+});
 let counterReply;
 Object.defineProperty(window, "wheelCounterReply", { get: () => counterReply });
 let retainedPaint;
@@ -150,6 +196,14 @@ const freeze = {
 Object.defineProperty(window, "wheelFreeze", { value: freeze });
 /** @type {{ visibilityState: string }} */
 let childDocument;
+// This fixture changes only colors and equal-width spinner glyphs. Compare
+// the requested colors independently of the canvas writes that publish them.
+const paletteOf = (paint) =>
+  JSON.stringify(
+    paint.rows.map((row) => row.runs.map((run) => [run.fg, run.bg])),
+  );
+let installedView;
+let palette;
 const createPanel = window.open.bind(window);
 window.open = (...args) => {
   const panel = createPanel(...args);
@@ -174,7 +228,11 @@ window.open = (...args) => {
   const getCanvas = doc.getCSSCanvasContext.bind(doc);
   const observed = new WeakSet();
   doc.getCSSCanvasContext = (type, name, ...args) => {
-    if (name === "candybar-ink") tally.paletteInstalls++;
+    if (name === "candybar-ink") {
+      tally.paletteInstalls++;
+      // A resize can reinstall the semantic view between two local samples.
+      if (installedView) palette = paletteOf(installedView);
+    }
     const context = getCanvas(type, name, ...args);
     if (context && !observed.has(context)) {
       observed.add(context);
@@ -213,22 +271,31 @@ window.CandybarRenderer = {
         ports.send(line);
       },
     });
-    let palette;
     return {
       ...engine,
       view(session, pointer) {
         tally.views++;
         const view = engine.view(session, pointer);
+        installedView = view;
         if (!view.sample) return view;
         return {
           ...view,
           sample() {
             if (freeze.active && retainedPaint) return retainedPaint;
+            const started = sampleTimes === null ? 0 : performance.now();
             const paint = view.sample();
             const documentVisibility = childDocument.visibilityState;
             if (documentVisibility === "hidden")
               tally.samplesInHiddenDocument++;
             if (paint) {
+              if (sampleTimes !== null) {
+                const finished = performance.now();
+                sampleTimes.push(finished);
+                sampleCosts.push(finished - started);
+                retainedPaint = paint;
+                tally.samples++;
+                return paint;
+              }
               if (retainedPaint) {
                 for (const [rowIndex, row] of paint.rows.entries()) {
                   const previousRow = retainedPaint.rows[rowIndex];
@@ -247,11 +314,7 @@ window.CandybarRenderer = {
               }
               retainedPaint = paint;
               tally.samples++;
-              const next = paint.rows
-                .flatMap((row) =>
-                  row.runs.map((run) => (run.fg ?? "") + (run.bg ?? "")),
-                )
-                .join("/");
+              const next = paletteOf(paint);
               if (next !== palette) tally.changed++;
               palette = next;
             }

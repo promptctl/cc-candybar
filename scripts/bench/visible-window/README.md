@@ -46,11 +46,13 @@ The all-loop test counts writes to the two named WebKit canvas images. Each acce
 
 The glyph comparison opens its own document in the test panel so the live menu and comparison never write to the same WebKit canvases. Ordinary rows share the two palette images across their glyphs. A run with independent opacity or visibility keeps its own clipping. A resize still has to deliver a fresh terminal frame under the normal host deadline.
 
-### Performance evidence and repository policy
+### Sustained measurements on the hosted Mac
 
-The root `CLAUDE.md` says to judge negligible load by reading and simplifying work on each tick, render and event. It forbids writing, running or tuning a machine-load gate. The visible WebKit process test is a correctness check: it exercises the production panel, local effects, clicks, glyph output, zero frame traffic, resize, hide/resume and attachment recovery. Its optional `CANDYBAR_WHEEL_TRACE_DIR` output can help inspect a specific behavior; it does not establish sustained cadence, CPU cost or the ticket's numeric thresholds.
+The WebKit panel lifetime workflow sets `CANDYBAR_WINDOW_METRICS_DIR` on the packaged wheel fixture. Download its `webkit-window-metrics` artifact and run `python3 scripts/bench/sustained-report.py PATH_TO_EXTRACTED_DIRECTORY`. This reads the completed capture without opening a window. The [sustained measurements](../sustained.md) explain the controls, terminal runner and evidence limits.
 
-No accepted production cadence or CPU result is available for this checkout. Review the local scheduling and paint code at the tick/render/event boundaries, and keep the `≥99%` presentation and `≤0.1 ms/frame` CPU targets explicitly unproven. A legacy frame-fed trace or a callback counter cannot substitute for product presentation and CPU evidence.
+Each case records local sample times, writes to both palette images, relay frame traffic and process readings every ten seconds. The spinner control runs for 30 seconds and the seven-effect stack runs for two minutes. Then a second session on the same WebKit renderer requests 60 changing statuslines. Host turn timings use the same monotonic clock as those requests. CPU and RSS describe the quiet intervals before those polls. WindowServer is system-wide. The WebKit GPU process figure measures its CPU time.
+
+These are observations, with no machine-load pass threshold. Local sampling and palette publication cannot establish the fraction of physical refreshes presented or the CPU cost per presented frame.
 
 ### Replay the native window in Chrome
 

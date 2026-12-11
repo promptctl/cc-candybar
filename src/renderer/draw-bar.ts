@@ -150,7 +150,7 @@ export interface RendererParts {
   readonly worldStates: WorldStates;
   // What the feeds know of who watches each session, which a request's
   // answer hands the bar to and shows the rate of.
-  readonly feeds: Pick<Feeds, "following" | "feedsOf">;
+  readonly feeds: Pick<Feeds, "following" | "feedsOf" | "overrunOf">;
   // What the daemon started this renderer with that its build has no form
   // for, at any depth of the boot.
   readonly unknownBoot: readonly UnknownAt[];
@@ -695,7 +695,16 @@ export function drawRender(
       about: aboutSubject(shown.kind, shown.about),
     }),
   );
+  const lagMs = parts.feeds.overrunOf(sessionId, readings.tick);
   const standing: readonly Standing[] = [
+    ...(lagMs === null
+      ? []
+      : [
+          alone({
+            kind: "feed-lag",
+            message: `Terminal animation fell behind. A scheduled draw was ${lagMs} ms late.`,
+          }),
+        ]),
     ...(document.displays.windowIssue !== ""
       ? [alone({ kind: "window", message: document.displays.windowIssue })]
       : []),
@@ -1209,6 +1218,7 @@ const sessionConfigName = (session: SessionId): string =>
 // for (`unknown-read`).
 interface MessageWarning {
   readonly kind:
+    | "feed-lag"
     | "load"
     | "config-watch"
     | "facts"

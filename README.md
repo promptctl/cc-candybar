@@ -175,11 +175,26 @@ These are the segment names `DEFAULT_DSL_CONFIG` declares, each available to a u
 | `metrics` | `Δ` last response time, `⧖` response time, `⧗` session duration, `◆` message count, lines changed | when any of those exist |
 | `activity` | `⌘` the slash command that opened the turn, `☐` the in-progress todo with its position, `⟳` tools in flight and `✓` tools finished this turn | while the session is doing something |
 
-Every bar also carries, right after the settings menu's door, a cell saying how it is redrawn: `≤30 fps` while an animation lane draws it where you can see it, ` ≤1 fps` while that lane's bar is off screen, and ` polled` when Claude Code reruns the statusline itself. The number gives the animation rate. A click that changes a visible pane or window sends the updated view immediately. Claude Code picks up statusline changes on its next poll. It sits wherever the door does, so no layout has to place it, and none can leave it out. On the statusline, which can't see the pointer move or deliver an alt+click, a click-mode toggle sits beside it: `☝` clicks as usual, `⌖` hovers and `⌥` runs each region's alt+click binding. The tmux bar pane delivers those gestures itself, so it shows no toggle there.
-
 The lit ticket a checkout is working on is not bundled: it is a plugin, installed with `cc-candybar plugin install promptctl/links-issue-tracker`, whose one segment (`plugins.lit.ticket`, each of its parts a setting) is in edit mode's add-segment library. It reads the `.lit/statusline.json` lit keeps in each checkout, so no lit process runs for the bar.
 
 Each segment is a DSL declaration with a `template` (text + interpolation + style functions), a `bg`/`fg` palette spec, and optional `when` predicate. Templates compose freely — every formatter in the bundled function library (`formatCost`, `formatTokens`, `formatLongTimeRemaining`, `budgetStatus`, `link`, `urlEncode`, the sprig string/list/dict library, …) is available in every segment.
+
+## Reading the animation rate
+
+The cell beside the menu door tells you when the bar can redraw.
+
+| Readout | What drives the next update |
+| --- | --- |
+| `display` | The WebKit window samples the animation locally on display callbacks. A covered or detached panel stops painting. |
+| `≤30 fps` | A visible tmux pane or attached statusline can request up to 30 scheduled draws per second. A click can update the bar sooner. |
+| `≤1 fps` | The terminal feed is off screen. |
+| `polled` | Claude Code requests the next statusline. |
+
+In **🎨 look → 📺 renderer**, `local display` identifies the direct window. A numeric rate counts changed terminal frames over the last second. A steady bar can read zero. The count cannot tell you when the terminal showed a frame. If motion stutters, check the warning indicator. Three missed draw intervals within a second trigger a warning with the delay in milliseconds for that session. It clears after two seconds without another overrun, or when the feed becomes still or hidden. A slow terminal connection can also delay a frame after the renderer finishes.
+
+Terminal outputs default to Node, including over SSH and on Linux. On macOS with a GUI, set `globals.nativeEngine`, `globals.juicedEngine` or `globals.tmuxEngine` to `"webkit"` to run that output in WebKit. A terminal can use WebKit with the panel closed. If the GUI disconnects, that terminal reports the engine as unavailable until it reconnects. Keep `"node"` for terminals that need to stay independent of the window. [Engine selection and recovery](docs/design/host-and-renderer.md#selecting-a-terminal-engine)
+
+On the statusline, which can't see the pointer move or deliver an alt+click, a click-mode toggle sits beside it: `☝` clicks as usual, `⌖` hovers and `⌥` runs each region's alt+click binding. The tmux bar pane delivers those gestures itself, so it shows no toggle there.
 
 ## Themes
 

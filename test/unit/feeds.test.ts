@@ -148,6 +148,53 @@ const view =
   (f: Feeds) =>
     f.view(viewers, tick(at));
 
+describe("late terminal draws", () => {
+  test("reports a long stall only on the affected session and expires after recovery", () => {
+    const r = rig();
+    r.script.changeIn = 0.001;
+    view({ [S]: watched() })(r.feeds);
+    r.turn(0);
+    view({ [S]: watched(), [T]: watched() }, 0.55)(r.feeds);
+    r.turn(0.55);
+    expect(r.feeds.overrunOf(S, tick(0.55))).toBe(450);
+    expect(r.feeds.overrunOf(T, tick(0.55))).toBeNull();
+    r.run(0.55, 2.65);
+    expect(r.feeds.overrunOf(S, tick(2.65))).toBeNull();
+  });
+
+  test("counts repeated misses on the statusline and clears on hiding, even after a coalesced wake", () => {
+    const r = rig();
+    r.script.changeIn = 0.001;
+    view({ [S]: watched(true, ["statusline"]) })(r.feeds);
+    r.turn(0);
+    r.turn(0.22);
+    r.turn(0.45);
+    expect(r.feeds.overrunOf(S, tick(0.45))).toBeNull();
+    r.turn(0.66);
+    expect(r.feeds.overrunOf(S, tick(0.66))).toBe(130);
+    view({ [S]: watched(false, ["statusline"]) }, 0.67)(r.feeds);
+    r.turn(2);
+    view({ [S]: watched(true, ["statusline"]) }, 2.1)(r.feeds);
+    r.turn(2.1);
+    expect(r.feeds.overrunOf(S, tick(2.1))).toBeNull();
+  });
+
+  test("a late first draw, still bar or window alone cannot report terminal lag", () => {
+    const r = rig();
+    view({ [S]: watched(), [T]: watched(true, ["window"]) })(r.feeds);
+    r.turn(2);
+    r.script.changeIn = 0.001;
+    r.turn(8);
+    expect(r.feeds.overrunOf(S, tick(8))).toBeNull();
+    r.turn(9);
+    expect(r.feeds.overrunOf(T, tick(9))).toBeNull();
+    expect(r.feeds.overrunOf(S, tick(9))).toBe(900);
+    r.script.changeIn = Infinity;
+    r.turn(9.11);
+    expect(r.feeds.overrunOf(S, tick(9.11))).toBeNull();
+  });
+});
+
 describe("a feed's life", () => {
   test("opens for a session the viewers name, pinning its view, and closes for one they no longer name, summing up what it drew", () => {
     const r = rig();

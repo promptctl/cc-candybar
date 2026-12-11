@@ -6,9 +6,10 @@ function color(
   value: string | undefined,
   background: boolean,
 ): string | undefined {
-  return value === undefined
-    ? undefined
-    : ColorSpec.parse(value).getTruecolor(undefined, !background).hex;
+  // The renderer already emits opaque truecolor in the panel's exact format.
+  // Avoid filling the parser's cache with every color of a moving gradient.
+  if (value === undefined || /^#[0-9a-f]{6}$/.test(value)) return value;
+  return ColorSpec.parse(value).getTruecolor(undefined, !background).hex;
 }
 
 export function panelRows<Link>(

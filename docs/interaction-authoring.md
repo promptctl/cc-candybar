@@ -1641,7 +1641,8 @@ the bar's first row, and it wears the theme's tint like every other cell.
 `globals.menuGlyph` sets the closed glyph (top-level `globals` only — one menu
 is shared by every preset). Place the reserved `candybar.menu` segment name
 yourself to move it anywhere else. The cell beside it, saying how the bar is
-redrawn (`≤30 fps`, ` ≤1 fps` or ` polled`), goes wherever the door goes, and
+redrawn (`display` for a local WebKit window, `≤30 fps` or `≤1 fps` for a
+terminal feed, or `polled` for a client request), goes wherever the door goes, and
 stays on the bar while the menu is open. Beside it sits the click-mode toggle
 (see *Other gestures, hover and the click mode*), where the surface needs it.
 

@@ -118,10 +118,10 @@ index 14a6296..d405e79 100644
      };
  }
 diff --git a/dist/core/color.d.ts b/dist/core/color.d.ts
-index 2575f68..224871b 100644
+index 7467e1a..a4bfa59 100644
 --- a/dist/core/color.d.ts
 +++ b/dist/core/color.d.ts
-@@ -232,6 +232,8 @@ export interface DestinationOptions extends DetectColorOptions {
+@@ -234,6 +234,8 @@ export interface DestinationOptions extends DetectColorOptions {
   * color preferences, leave them alone. A FORCE_COLOR that forces color on
   * declares the destination takes escapes, so it keeps links on a pipe too.
   */
@@ -131,10 +131,35 @@ index 2575f68..224871b 100644
  /**
   * Resolve a color system name into a `ColorDepth` (or `null` for no color).
 diff --git a/dist/core/color.js b/dist/core/color.js
-index 8948031..c964897 100644
+index c5235bf..5b42c48 100644
 --- a/dist/core/color.js
 +++ b/dist/core/color.js
-@@ -407,6 +407,9 @@ const PLAIN_UNDERLINES = { styles: false, color: false };
+@@ -8,7 +8,6 @@ import { detectTextOrder } from "./text-order.js";
+ // --- ColorRgba ---
+ const HEX_BYTES = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"));
+ const hex2 = (byte) => HEX_BYTES[byte];
+-const hexOf = new WeakMemo();
+ const truecolorMoves = new Memo();
+ const movesMemo = new WeakMemo();
+ // [LAW:one-source-of-truth] The one statement of a color byte's range: the
+@@ -50,12 +49,12 @@ export class ColorRgba {
+             throw new RangeError(`ColorRgba.alpha must be a finite number in [0, 1]; got ${alpha}`);
+         }
+     }
++    #hex;
+     /** 6-char `#RRGGBB` when fully opaque, 8-char `#RRGGBBAA` otherwise. */
+     get hex() {
+-        return hexOf.get(this, ({ red, green, blue, alpha }) => {
+-            const rgb = "#" + hex2(red) + hex2(green) + hex2(blue);
+-            return alpha === 1 ? rgb : rgb + hex2(Math.round(alpha * 255));
+-        });
++        if (this.#hex !== undefined) return this.#hex;
++        const rgb = "#" + hex2(this.red) + hex2(this.green) + hex2(this.blue);
++        return this.#hex = this.alpha === 1 ? rgb : rgb + hex2(Math.round(this.alpha * 255));
+     }
+     /** `rgb(r,g,b)` when fully opaque, `rgba(r,g,b,a)` otherwise. */
+     get rgb() {
+@@ -411,6 +410,9 @@ const PLAIN_UNDERLINES = { styles: false, color: false };
   * color preferences, leave them alone. A FORCE_COLOR that forces color on
   * declares the destination takes escapes, so it keeps links on a pipe too.
   */
@@ -144,7 +169,7 @@ index 8948031..c964897 100644
  export function resolveOutputTarget(spec, options = {}) {
      const reducedMotion = options.reducedMotion ?? false;
      // Ahead of both arms: a color spec says nothing about order.
-@@ -414,14 +417,7 @@ export function resolveOutputTarget(spec, options = {}) {
+@@ -418,14 +420,7 @@ export function resolveOutputTarget(spec, options = {}) {
      const isTerminal = isTTYOf(options);
      const underlines = options.underlines ?? (isTerminal ? PLAIN_UNDERLINES : ALL_UNDERLINES);
      if (spec !== "auto") {
@@ -160,7 +185,7 @@ index 8948031..c964897 100644
      }
      return {
          colorSystem: detectColorSystem(options),
-@@ -445,6 +441,9 @@ export function resolveOutputTarget(spec, options = {}) {
+@@ -449,6 +444,9 @@ export function resolveOutputTarget(spec, options = {}) {
  export function resolveColorSystem(spec, options) {
      if (spec === "auto")
          return detectColorSystem(options);
@@ -170,6 +195,36 @@ index 8948031..c964897 100644
      if (Object.hasOwn(COLOR_SYSTEM_DEPTHS, spec))
          return COLOR_SYSTEM_DEPTHS[spec];
      throw new ColorParseError(`Unknown color system name: ${JSON.stringify(spec)} (expected "auto", "truecolor", "256", "ansi", or "none")`);
+diff --git a/dist/core/oklch.js b/dist/core/oklch.js
+index d6c2cb4..e634a76 100644
+--- a/dist/core/oklch.js
++++ b/dist/core/oklch.js
+@@ -22,7 +22,7 @@
+  */
+ var _a;
+ import { ColorRgba, CHANNEL_LUMINANCE, linearLuminance } from "./color.js";
+-import { Memo, WeakMemo } from "./memo.js";
++import { Memo } from "./memo.js";
+ // The axes `mixAxes` checks, named once so a weights object's own keys — a
+ // missing one, or an extra field riding along — never decide what is checked.
+ const OKLCH_AXES = ["l", "c", "h", "alpha"];
+@@ -142,7 +142,7 @@ export class Oklch {
+     static fromRgba(color) {
+         // Equal RGB bytes have equal coordinates even when successive animation
+         // samples created different objects. Continuous alpha keeps its exact value.
+-        return coordinates.get(color, _a.coordinatesOf);
++        return _a.coordinatesOf(color);
+     }
+     static coordinatesOf(color) {
+         return color.alpha === 1
+@@ -317,7 +317,6 @@ export class Oklch {
+ }
+ _a = Oklch;
+ const opaqueCoordinates = new Memo();
+-const coordinates = new WeakMemo();
+ const LAB_TO_LMS = [
+     [0.3963377774, 0.2158037573],
+     [-0.1055613458, -0.0638541728],
 diff --git a/dist/core/wrap.js b/dist/core/wrap.js
 index e9beb6c..eaf0718 100644
 --- a/dist/core/wrap.js
@@ -228,3 +283,33 @@ index e2565fa..52eaed0 100644
  // Perceptually-uniform color space (manipulation, adjustment).
  export { Oklch, IDENTITY, INVERT_LIGHTNESS, isIdentityKey, } from "./core/oklch.js";
  // Themes — semantic palettes (distinct from ColorTable quantization LUTs)
+diff --git a/dist/renderables/effects.js b/dist/renderables/effects.js
+index 68a84e1..23bc613 100644
+--- a/dist/renderables/effects.js
++++ b/dist/renderables/effects.js
+@@ -409,11 +409,21 @@ function blend(from, to, w, lightness = to.l) {
+  */
+ export function light(glow) {
+     const to = Oklch.fromRgba(glow);
+-    const colors = new WeakMemo();
+-    return (color, w) => colors.get(color, () => new Memo()).get(w, () => {
++    // [LAW:single-enforcer] One 256-slot table per light, even when another
++    // effect creates new input colors every tick. Mix the high bits of a
++    // multiplicative RGB hash with the weight to keep recurring blends.
++    // The full key decides every hit. Collisions never quantize the result.
++    const slots = [];
++    return (color, w) => {
++        const index = (Math.imul(ColorRgba.rgb24(color), 0x9e3779b1) >>> 24) ^ (Math.floor(w * 4096) & 255);
++        const prior = slots[index];
++        if (prior && prior.color === color && prior.weight === w)
++            return prior.result;
+         const from = Oklch.fromRgba(color);
+-        return blend(from, to, w, Math.max(from.l, to.l)).toRgba();
+-    });
++        const result = blend(from, to, w, Math.max(from.l, to.l)).toRgba();
++        slots[index] = { color, weight: w, result };
++        return result;
++    };
+ }
+ /** How long a swell `k` strong lasts, in turns. */
+ const lasts = (shape, k) => k * shape[shape.length - 1][0];
