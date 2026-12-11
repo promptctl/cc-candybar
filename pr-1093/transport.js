@@ -97548,7 +97548,9 @@ function compileDslConfig({
     }
     for (const [short, qualified] of Object.entries(QUALIFIED_LOOK)) {
       if (Object.hasOwn(settings, qualified)) continue;
-      Object.defineProperty(settings, qualified, { get: () => settings[short] });
+      Object.defineProperty(settings, qualified, {
+        get: () => settings[short]
+      });
       if (shown !== settings)
         Object.defineProperty(shown, qualified, { get: () => shown[short] });
     }
