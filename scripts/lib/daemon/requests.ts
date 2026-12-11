@@ -38,7 +38,7 @@ import {
   type DaemonTarget,
 } from "./wire";
 
-type WaitForLog = (reached: Condition, what: What) => Promise<void>;
+export type WaitForLog = (reached: Condition, what: What) => Promise<void>;
 
 // [LAW:types-are-the-program] A render request as a client sends one, less
 // its version. A full render states the environment its session was started

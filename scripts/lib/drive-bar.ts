@@ -42,8 +42,13 @@ import { hostOf } from "./host";
 import { BAR_SESSION_ID, barHook } from "./hook-data";
 import { withStamp } from "./version-stamp.cjs";
 import { textOf, type Frame } from "../../src/render/frame";
-import { renderFrame, saidOf, sendClick } from "./daemon/requests";
-import { REPLY_BUDGET_MS, type DaemonTarget } from "./daemon/wire";
+import {
+  renderFrame,
+  saidOf,
+  sendClick,
+  type WaitForLog,
+} from "./daemon/requests";
+import { endpointOf, REPLY_BUDGET_MS, type DaemonTarget } from "./daemon/wire";
 import {
   prepareIsolatedDaemonEnv,
   startDaemonWithEnv,
@@ -135,6 +140,9 @@ export interface Bar extends BarSession {
 /** The daemon a bar draws on, and how it goes. */
 interface BarDaemon {
   readonly target: DaemonTarget;
+  // [LAW:effects-at-boundaries] A held daemon supplies the lifetime of its
+  // requests and how log writes settle on that same clock.
+  readonly waits?: { end(ms: number): AbortSignal; log: WaitForLog };
   stop(): void | Promise<void>;
 }
 
@@ -151,6 +159,11 @@ const outsideThePool: AcquireSlot = async () => ({ release: () => {} });
 // render or click twelve seconds to be answered, asks again included, and
 // then report where it stopped. Each invocation owns its own deadline.
 const TOOL_TIMEOUT_MS = 12_000;
+
+const TOOL_WAITS: NonNullable<BarDaemon["waits"]> = {
+  end: (ms) => AbortSignal.timeout(ms),
+  log: (reached, what) => until(reached, what, REPLY_BUDGET_MS),
+};
 
 /** A real daemon that dies with this process: the one a hand-run tool draws on. */
 export const realBarDaemon: StartBarDaemon = async ({ env }) => {
@@ -274,7 +287,11 @@ export async function startBar(
         {
           env,
           hookData: {
-            ...barHook(opts.cwd, path.join(scratch, "transcript.jsonl")),
+            ...barHook(
+              opts.cwd,
+              path.join(scratch, "transcript.jsonl"),
+              endpointOf(daemon.target).now(),
+            ),
             session_id: sessionId,
           },
           args: ["cc-candybar", "--config", configPath],
@@ -283,8 +300,8 @@ export async function startBar(
           termRows: size.rows,
         },
         REPLY_BUDGET_MS,
-        (reached, what) => until(reached, what, REPLY_BUDGET_MS),
-        AbortSignal.timeout(TOOL_TIMEOUT_MS),
+        (daemon.waits ?? TOOL_WAITS).log,
+        (daemon.waits ?? TOOL_WAITS).end(TOOL_TIMEOUT_MS),
       );
       last = frame;
       return frame;
@@ -326,11 +343,7 @@ export async function startBar(
           rendered: await render(),
         };
       }
-      const answer = await sendClick(
-        daemon.target,
-        hit.url,
-        AbortSignal.timeout(TOOL_TIMEOUT_MS),
-      );
+      const answer = await sendClick(daemon.target, hit.url, (daemon.waits ?? TOOL_WAITS).end(TOOL_TIMEOUT_MS));
       return {
         refused: answer.ok ? null : saidOf(answer),
         rendered: await render(),

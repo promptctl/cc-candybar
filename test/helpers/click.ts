@@ -65,9 +65,10 @@ import { SessionState } from "../../src/renderer/session-state";
 import { handedIn } from "./stored-state";
 import type { DslConfig } from "../../src/config/dsl-types";
 import type { ActionDecl } from "../../src/config/action";
-import { instantOf } from "../../src/utils/instant";
+import { instantAt, tickAt } from "../../src/utils/instant";
 import { locations, stateDir } from "../../src/daemon/paths";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import { heldClock } from "./held-clock";
 import { NO_CONFIGS } from "./renderers";
 
 // [LAW:one-source-of-truth] A rig's host book: each session's context, kept
@@ -285,6 +286,7 @@ export function testVerbContext(
     new SettingsHistory(store),
   config?: DslConfig,
   host: Host = HOST,
+  clock = heldClock(new Date(0)),
 ): VerbContext {
   // As the renderer wires it: every reader takes the session as its open
   // edit shows it.
@@ -303,7 +305,7 @@ export function testVerbContext(
     placementSuffix: placementSuffixes(placementSeedOf("test-clicks")),
     snapshotFor: discovered.snapshotOf,
     acts: new ActsOnTheirWay(mint, (session, reason) =>
-      holdClickError(sessionState, session, reason, instantOf(new Date())),
+      holdClickError(sessionState, session, reason, instantAt(clock)),
     ),
     effects: [],
     record: [],
@@ -317,8 +319,8 @@ export function testVerbContext(
     context: null,
     clickLanded: () => {},
     log: () => {},
-    now: () => instantOf(new Date()),
-    tick: () => 0,
+    now: () => instantAt(clock),
+    tick: () => tickAt(clock),
     // The config the session renders with: a test whose click reads it (a
     // save, a step from an unset key, any session write once the session has
     // rendered — the write closes what it closes in that config) hands it in;

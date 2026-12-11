@@ -48,8 +48,12 @@ export function statusHook(
 
 // The Status hook Claude Code sends, with every field the bundled bar reads
 // set, so each of its segments draws: context, cost, both rate-limit windows.
-export function barHook(cwd: string, transcriptPath: string): ClaudeHookData {
-  const nowSec = Math.floor(Date.now() / 1000);
+export function barHook(
+  cwd: string,
+  transcriptPath: string,
+  nowMs: number,
+): ClaudeHookData {
+  const nowSec = Math.floor(nowMs / 1000);
   return {
     ...statusHook(BAR_SESSION_ID, cwd, transcriptPath),
     version: "2.1.0",

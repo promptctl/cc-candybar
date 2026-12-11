@@ -1,5 +1,6 @@
 import { WatcherRegistry, type WatchDirectory } from "../../src/daemon/cache/watchers";
-import type { Timekeeper } from "../../src/time";
+import { type Timekeeper, timeoutSignal } from "../../src/time";
+import type { HeldClock } from "./held-clock";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:one-source-of-truth] The tests' one composition root for a daemon in a
 // jest worker. It is the shell a process puts over the daemon, and no more: the
@@ -46,7 +47,7 @@ import type { DaemonLogger } from "../../src/utils/logger";
 import { duringRequest, requestOn, type DaemonEndpoint } from "../../scripts/lib/daemon/wire";
 import type { StartBarDaemon } from "../../scripts/lib/drive-bar";
 import { memoryConnection } from "./memory-connection";
-import { atTestEnd } from "./test-end";
+import { atTestEnd, untilTestEnds } from "./test-end";
 import type { FetchPricing } from "../../src/daemon/cache/pricing";
 import { ok } from "../../src/utils/outcome";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
@@ -260,6 +261,30 @@ export const startBarDaemon: StartBarDaemon = async ({ env }) => {
   const daemon = startDaemon({ ...process.env, ...env });
   return { target: daemon, stop: daemon.stop };
 };
+
+// A scripted render, its signed click, and the daemon all read the clock
+// the case advances. Log I/O settles without spending animation time.
+export const startHeldBarDaemon =
+  (makeClock: () => HeldClock & DaemonInputs["clock"]): StartBarDaemon =>
+  async ({ env }) => {
+    // A restarted daemon needs its own task-throw inbox.
+    const clock = makeClock();
+    const daemon = startDaemon({ ...process.env, ...env }, { clock });
+    return {
+      target: daemon,
+      stop: daemon.stop,
+      waits: {
+        end: (ms) => timeoutSignal(clock, "scripted bar request", ms),
+        log: (reached, what) =>
+          untilTestEnds(async (end) => {
+            while (!(await reached())) {
+              end.throwIfAborted();
+              await clock.settle(0);
+            }
+          }, what),
+      },
+    };
+  };
 
 // [LAW:no-shared-mutable-globals] The env that daemons started here hold, and
 // how many, with the env the first of them found, which the last to stop puts
