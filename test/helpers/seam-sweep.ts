@@ -62,7 +62,7 @@ import {
   VARIATIONS,
   bandFor,
   hueOf,
-  shadeRole,
+  decorEntryColour,
   type Decor,
   type DecorHue,
   type Disclosure,
@@ -203,11 +203,12 @@ export interface SweepScope {
 function flatShades(
   palette: Palette,
   drawnAt: ColorDepth,
+  hues: readonly DecorHue[],
 ): ReadonlySet<string> {
   const named = (hue: DecorHue, shade: RoleShade) =>
-    palette.get(shadeRole(hue, shade));
+    decorEntryColour(palette, { hue, shade });
   return new Set(
-    DECOR_HUES.flatMap((hue) =>
+    hues.flatMap((hue) =>
       new Set(LADDER.map((rung) => compositedColor(named(hue, rung), drawnAt).hex))
         .size === 1
         ? ROLE_SHADES.map((shade) => named(hue, shade).hex)
@@ -229,7 +230,7 @@ function pressHasNoneToGive(
   const hue = hueOf({ decor, depth });
   const taken = besidePress(palette, decor, depth, drawnAt);
   return LADDER.every((rung) =>
-    taken.has(compositedColor(palette.get(shadeRole(hue, rung)), drawnAt).hex),
+    taken.has(compositedColor(decorEntryColour(palette, { hue, shade: rung }), drawnAt).hex),
   );
 }
 
@@ -329,14 +330,15 @@ export function sweepSeams(
           getThemePalette(theme)!,
           STYLES[look.style]!,
         );
-        const flat = flatShades(palette, drawnAt);
+        const hues = [...new Set([...DECOR_HUES, ...decor.variation.hues, ...decor.variation.open])];
+        const flat = flatShades(palette, drawnAt, hues);
         const noneToGive = pressesWithNoneToGive(palette, decor, drawnAt);
         const alerts = new Set(
           (["warning", "error"] as const).map((role) => palette.get(role).hex),
         );
         const tints = new Set(
-          DECOR_HUES.flatMap((hue) =>
-            ROLE_SHADES.map((shade) => palette.get(shadeRole(hue, shade)).hex),
+          hues.flatMap((hue) =>
+            ROLE_SHADES.map((shade) => decorEntryColour(palette, { hue, shade }).hex),
           ),
         );
         bar.pick("theme", theme);

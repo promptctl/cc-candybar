@@ -545,7 +545,17 @@ function stepWithin(
   by: number,
   min: number,
   max: number,
+  domain: import("../../config/setting-control.js").ControlDomain | undefined,
 ): number {
+  if (
+    domain && domain !== "bool" &&
+    "min" in domain && domain.multipleOf !== undefined
+  ) {
+    if (by % domain.multipleOf !== 0) {
+      throw new BadVerbArgs(`step delta must be a multiple of ${domain.multipleOf}`);
+    }
+    return Math.max(min, Math.min(max, current + by));
+  }
   const n = current + by;
   if (n > max) return current === max ? min : max;
   if (n < min) return current === min ? max : min;
@@ -597,7 +607,9 @@ const stepState: VerbHandler = (args, ctx) => {
     params,
     stateKeyShown(config, (k) => ctx.sessionState.get(sid, k), key),
   );
-  const next = stepWithin(clamped, by, params.min, params.max);
+  const next = stepWithin(
+    clamped, by, params.min, params.max, settingTable(config).rows.get(key)?.domain,
+  );
   const result = gate.validate(key, String(next));
   if (!result.ok) throw new BadVerbArgs(`step-state: ${result.reason}`);
 
@@ -996,7 +1008,9 @@ const stepConfig: VerbHandler = (args, ctx) => {
           params,
           configKeySeed(landing.globals, key),
         );
-  const next = stepWithin(current, by, params.min, params.max);
+  const next = stepWithin(
+    current, by, params.min, params.max, settingTable(config).rows.get(key)?.domain,
+  );
   const result = gate.validate(key, String(next));
   if (!result.ok) throw new BadVerbArgs(`step-config: ${result.reason}`);
   writeValues(editStore(ctx, sid), into, [[landing.key, result.value]]);

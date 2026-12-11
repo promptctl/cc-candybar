@@ -12,7 +12,11 @@ import {
   type SourceKind,
 } from "../dsl-types.js";
 import { findKeyLine, type ConfigIssue } from "./diagnostics.js";
-import { oneOf } from "../../themes/policy.js";
+import {
+  inIntegerRange,
+  oneOf,
+  type IntegerBounds,
+} from "../../themes/policy.js";
 
 export interface ValidateCtx {
   readonly source: string;
@@ -689,21 +693,23 @@ export function optionalBooleanSpec(): FieldSpec<boolean> {
 // are DATA feeding both interpreters — `parse` checks them and interpolates them
 // into the one message, `json` emits them as minimum/maximum — so the validator
 // and the editor-facing schema cannot describe different ranges.
-export function optionalIntSpec(bounds: {
-  readonly min: number;
-  readonly max: number;
-}): FieldSpec<number> {
+export function optionalIntSpec(bounds: IntegerBounds): FieldSpec<number> {
   const { min, max } = bounds;
   return {
     required: false,
-    json: { type: "integer", minimum: min, maximum: max },
+    json: {
+      type: "integer",
+      minimum: min,
+      maximum: max,
+      ...(bounds.multipleOf && { multipleOf: bounds.multipleOf }),
+    },
     parse: (ctx, path, field, raw) => {
       const v = raw[field];
       if (v === undefined) return undefined;
-      if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max) {
+      if (typeof v !== "number" || !inIntegerRange(v, bounds)) {
         ctx.issues.push({
           path: `${path}.${field}`,
-          message: `${field} must be an integer between ${min} and ${max}, got ${describeValue(v)}`,
+          message: `${field} must be an integer between ${min} and ${max}${bounds.multipleOf ? ` in steps of ${bounds.multipleOf}` : ""}, got ${describeValue(v)}`,
           line: findKeyLine(ctx.source, [field]),
         });
         return undefined;

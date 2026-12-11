@@ -1,3 +1,4 @@
+import { decorRole } from "../../src/themes/harmony";
 // [LAW:verifiable-goals] candybar-render-ai7.1: the colour function. Each
 // `describe` is one line of the ticket's Done-when, pinned as a property over
 // generated tree SHAPES (test/helpers/seeded-trees.ts), not over hand-picked
@@ -215,7 +216,9 @@ describe("the shade dial", () => {
   test("every variation steps only through decorative hues, closed and open, and the default reaches the keystone hue", () => {
     for (const { hues, open } of Object.values(VARIATIONS)) {
       expect(hues.length).toBeGreaterThan(0);
-      for (const hue of [...hues, ...open]) expect(DECOR_HUES).toContain(hue);
+      for (const hue of [...hues, ...open]) {
+        expect(decorRole(DRACULA, hue)).toMatch(/^(primary|secondary|accent)(-|$)/);
+      }
     }
     expect(DECOR_HUES).toContain(KEYSTONE_HUE);
     // The bundled default (brandon-theme-picker-bgw.7g6) wears the accent on

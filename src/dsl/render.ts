@@ -158,13 +158,14 @@ import {
 } from "../config/loader/projections.js";
 import { valueReads } from "../config/loader/value-reads.js";
 import { SEGMENT_TEMPLATE_FIELDS } from "../config/loader/plugins.js";
+import { fanVariation } from "../themes/harmony.js";
 import {
   barRoot,
   bandRoot,
   descend,
   textOn,
   SHADES,
-  VARIATIONS,
+  variationFor,
   type AddressStep,
   type Decor,
   type Region,
@@ -1416,8 +1417,9 @@ export function drawDsl(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- held for its disposal
   using _bound = bindRender(compiled.menuRuntime.action, parts.binding);
   const { preset, transitions } = selection;
+  const fan = fanVariation(selection);
   const decor: Decor = {
-    variation: VARIATIONS[selection.variation],
+    variation: variationFor(selection.variation, fan),
     shade: SHADES[selection.shade],
   };
   // The record of this frame, read once its rows serialize, and the sources
@@ -1488,7 +1490,7 @@ export function drawDsl(
   // The look the walk below draws in, published before it evaluates a template
   // that reads it (`renderLook`).
   parts.publishLook(
-    { basePalette, palette, decor },
+    { basePalette, palette, decor, fan },
     rules.has("palette") ? theme.name : undefined,
     rules.has("style") ? style.name : undefined,
     rules.has("effect") ? effectiveEffect.name : undefined,
@@ -1543,7 +1545,7 @@ export function drawDsl(
     parent: Visibility,
     placed: Region,
   ): RenderedLines => {
-    const region = nodeType(node.kind).region(node, placed);
+    const region = nodeType(node.kind).region(node, placed, fan);
     // A hidden parent's child is hidden without its `when` being asked; under
     // a parent not answered yet it is as `within` says.
     const evaluated =

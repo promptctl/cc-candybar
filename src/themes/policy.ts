@@ -671,15 +671,22 @@ export function parseSessionBoolean(raw: string): boolean | null {
 // here — the padding pick, a placement's range setting, and the loader's
 // check of what a `set` may write — so the three cannot admit different
 // strings.
+export interface IntegerBounds {
+  readonly min: number;
+  readonly max: number;
+  readonly multipleOf?: number;
+}
+
+export const inIntegerRange = (value: number, range: IntegerBounds): boolean =>
+  Number.isInteger(value) &&
+  value >= range.min &&
+  value <= range.max &&
+  (range.multipleOf === undefined || value % range.multipleOf === 0);
+
 export function parseSessionInt(
   raw: string,
-  range: { readonly min: number; readonly max: number },
+  range: IntegerBounds,
 ): number | null {
   const value = Number(raw);
-  return Number.isInteger(value) &&
-    String(value) === raw &&
-    value >= range.min &&
-    value <= range.max
-    ? value
-    : null;
+  return String(value) === raw && inIntegerRange(value, range) ? value : null;
 }

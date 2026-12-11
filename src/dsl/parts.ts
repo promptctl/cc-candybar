@@ -235,6 +235,7 @@ const sameLook = sameBy<RenderLook>({
   basePalette: is,
   palette: is,
   decor: sameDecor,
+  fan: is,
 });
 
 // Where the walk draws a placement: the palette its colours resolve from, and
@@ -378,7 +379,7 @@ export class ViewParts {
       // compiled one before it publishes it, and publishes its look before
       // the walk, the one place outside a rule the layout is read.
       const root = source.roots.get(drawn.preset)!;
-      const palette = look.get()!.palette;
+      const {palette, fan} = look.get()!;
       return layoutRows(root, (node) => this.shown(node)).map((row) =>
         row.flatMap(({ name: placedName, address, settings }) => {
           const name = arrangedSegment(placedName);
@@ -389,7 +390,7 @@ export class ViewParts {
                   name,
                   address,
                   palette: placementPalette(settings.theme, palette),
-                  wear: placementWear(settings.variation, settings.shade),
+                  wear: placementWear(settings.variation, settings.shade, fan),
                 },
               ];
         }),

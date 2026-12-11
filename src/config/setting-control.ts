@@ -56,7 +56,7 @@ export const controlApply = (name: string): string =>
 export type ThemeDomain = "themes" | typeof PLACEMENT_THEMES;
 export type ControlDomain =
   | "bool"
-  | SettingRange
+  | (SettingRange & { readonly multipleOf?: number })
   | { readonly from: OptionDomain }
   | { readonly themes: ThemeDomain }
   | { readonly multiple: MemberDomain };
@@ -106,7 +106,14 @@ export function controlOptions(
   perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
 ): readonly string[] | undefined {
   if (domain === "bool") return BOOLEAN_MEMBERS;
-  if ("multiple" in domain || "min" in domain) return undefined;
+  if ("multiple" in domain) return undefined;
+  if ("min" in domain) {
+    const { min, max, multipleOf } = domain;
+    if (multipleOf === undefined) return undefined;
+    return Array.from({ length: (max - min) / multipleOf + 1 }, (_, i) =>
+      String(min + i * multipleOf),
+    );
+  }
   return resolveOptionDomain(optionsOf(domain), perConfigDomains).members;
 }
 

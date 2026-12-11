@@ -296,6 +296,7 @@ function samePlacement(a: CellPlacement, b: CellPlacement): boolean {
     a.id === b.id &&
     a.effect === b.effect &&
     a.ground === b.ground &&
+    a.light === b.light &&
     a.leftEndcap === b.leftEndcap &&
     a.rightEndcap === b.rightEndcap
   );

@@ -19,7 +19,8 @@ import type { ColorAdjustment, Palette } from "@promptctl/rich-js";
 import { memoPerPalette } from "./palette-memo.js";
 import {
   SHADES,
-  VARIATIONS,
+  variationFor,
+  type Variation,
   type ShadeName,
   type VariationName,
   type Wear,
@@ -80,9 +81,12 @@ export function placementPalette(theme: string, bar: Palette): Palette {
 export function placementWear(
   variation: VariationName | typeof FOLLOW_BAR,
   shade: ShadeName | typeof FOLLOW_BAR,
+  fan: Variation,
 ): Wear {
   return {
-    ...(variation !== FOLLOW_BAR && { variation: VARIATIONS[variation] }),
+    ...(variation !== FOLLOW_BAR && {
+      variation: variationFor(variation, fan),
+    }),
     ...(shade !== FOLLOW_BAR && { shade: SHADES[shade] }),
   };
 }

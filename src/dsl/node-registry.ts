@@ -61,6 +61,7 @@ import { splitCellsIntoLines } from "../render/split-lines.js";
 import type { Drop } from "../render/active-segment.js";
 import type { RowName } from "../render/effect.js";
 import {
+  effectLightFor,
   placedBy,
   wornRegion,
   type Address,
@@ -69,6 +70,7 @@ import {
   type Region,
   type ShadeName,
   type VariationName,
+  type Variation,
 } from "../themes/decor.js";
 import {
   fragmentsToCells,
@@ -590,7 +592,7 @@ export interface NodeType<K extends NodeKind> {
   // The region the node draws in, given the one it was placed in: a
   // placement's own decor over its place's (`wornRegion`), a container's
   // place as it stands.
-  region(node: Extract<CompiledNode, { kind: K }>, placed: Region): Region;
+  region(node: Extract<CompiledNode, { kind: K }>, placed: Region, fan: Variation): Region;
 }
 
 // [LAW:one-source-of-truth] THE address step of a container's `index`th child,
@@ -779,10 +781,10 @@ const OPEN_LEAD: Record<
 const segmentType: NodeType<"segment"> = {
   // [LAW:dataflow-not-control-flow] Read per render, as `theme` is: a
   // configure pick lands on the next frame.
-  region: (node, placed) =>
+  region: (node, placed, fan) =>
     wornRegion(
       placed,
-      placementWear(node.shownSettings.variation, node.shownSettings.shade),
+      placementWear(node.shownSettings.variation, node.shownSettings.shade, fan),
     ),
   compile(node, cctx) {
     return {
@@ -898,6 +900,7 @@ function drawSegment(
       leftEndcap: node.shownSettings.leftEndcap,
       rightEndcap: node.shownSettings.rightEndcap,
       ground: groundOf(palette),
+      light: effectLightFor(palette, ctx.region),
     };
     const layoutOf = (baseStyle: Style) =>
       ({

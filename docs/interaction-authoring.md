@@ -470,7 +470,7 @@ marks with 🧪 in the `🎼` control's list:
 ```
 
 ```error
-globals.variation must be one of: accent, duo, mono, alt, door-primary, door-secondary, door-alternate, start-primary, start-secondary, start-alternate, end-primary, end-secondary, end-alternate, ends-primary, ends-secondary, ends-alternate; got "accent-primary"
+globals.variation must be one of: accent, duo, mono, alt, door-primary, door-secondary, door-alternate, start-primary, start-secondary, start-alternate, end-primary, end-secondary, end-alternate, ends-primary, ends-secondary, ends-alternate, harmony-analogous, harmony-split, harmony-triad, harmony-square, harmony-golden, harmony-arc, fan; got "accent-primary"
 ```
 
 ### The bar's shade
@@ -2691,7 +2691,7 @@ Give the second its own id and each copy's menu opens on its own:
 ### A setting value the setting does not have
 
 A `set` on a setting's key (`theme`, `style`, `effect`, `preset`, `endcaps`,
-`variation`, `shade`, `autoWrap`, `padding`, `menuTimeout`,
+`variation`, `shade`, `harmonySpread`, `harmonyCount`, `harmonyRun`, `autoWrap`, `padding`, `menuTimeout`,
 `transitions`, `renderer`, `nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`) may only write members of
 that setting's domain. Anything else would load, be admitted by the click
 gate, and change nothing. The check covers a `to`, a `cycle`'s members, a

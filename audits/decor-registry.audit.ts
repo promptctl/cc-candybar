@@ -10,12 +10,14 @@
 // WHOLE registry. The floor is TEXT_MIN_CONTRAST: every colour the bar draws
 // behind text is one its palette names, and the text on it is chosen to read.
 
+import { decorRole } from "../src/themes/harmony";
 import { ColorDepth } from "@promptctl/rich-js";
 import {
   contrastFor,
   contrastRatio,
   ensureContrast,
   Oklch,
+  resolveColorRef,
   relativeLuminance,
 } from "@promptctl/rich-js";
 import {
@@ -74,7 +76,7 @@ describe("done-when: a decorated cell's text clears the text floor on every them
               }
               // Its role's own text, slid by rich-js until it reads — the hue
               // kept, the lightness moved — and untouched where it already does.
-              const own = palette.get(`text-${hue}`);
+              const own = resolveColorRef(palette, `text-${decorRole(palette, hue)}`);
               const slid = ensureContrast(own, tint, TEXT_MIN_CONTRAST, drawnAt);
               if (text.hex !== slid.hex) wrong.push(`${where}: ${text.hex}, not its own ${own.hex} slid to the floor (${slid.hex})`);
               else if (slid.hex === own.hex) kept++;

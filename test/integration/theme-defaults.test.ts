@@ -38,11 +38,11 @@ import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
 import { registerDslConfig } from "../../src/dsl/render";
 import { resolvedStyle } from "../../src/render/rich-theme.js";
 import { SessionState } from "../../src/renderer/session-state";
-import { listResolvablePaletteNames } from "../../src/themes/policy";
+import { listResolvablePaletteNames, VARIATION_NAMES } from "../../src/themes/policy";
 import { instantOf } from "../../src/utils/instant";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { VariableStore } from "../../src/var-system/store";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import { heldClock } from "../helpers/held-clock";
 
 const ALLOWED = new Set(listResolvablePaletteNames());
 const load = (source: string): ValidatedConfig =>
@@ -78,7 +78,7 @@ describe("themeDefaults at load", () => {
     [
       "a variation outside the table",
       `{ themeDefaults: { nord: { variation: 'rainbow' } } }`,
-      'themeDefaults.nord.variation must be one of: accent, duo, mono, alt, door-primary, door-secondary, door-alternate, start-primary, start-secondary, start-alternate, end-primary, end-secondary, end-alternate, ends-primary, ends-secondary, ends-alternate; got "rainbow"',
+      `themeDefaults.nord.variation must be one of: ${VARIATION_NAMES.join(", ")}; got "rainbow"`,
     ],
     [
       "a style the merged styles block does not declare",
@@ -263,7 +263,8 @@ const SID = "theme-defaults";
 // as a compile-only caller that resolves nothing.
 function cellBg(source: string): { daemon: string; compileOnly: string } {
   const config = load(source);
-  const store = new VariableStore(systemTimekeeper);
+  const now = new Date("2026-01-01T00:00:00Z");
+  const store = new VariableStore(heldClock(now));
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   const bg = (segments: ReadonlyMap<string, readonly RichText[]>): string => {
@@ -273,7 +274,7 @@ function cellBg(source: string): { daemon: string; compileOnly: string } {
   };
   try {
     const effective = resolveEffectiveGlobals(config, () => null, () => false);
-    const at = instantOf(new Date());
+    const at = instantOf(now);
     const daemonDrawn = drawPayload(
       config,
       compiled,

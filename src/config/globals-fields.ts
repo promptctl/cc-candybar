@@ -74,6 +74,7 @@ import type {
 import { SETTINGS_NS } from "./reserved-names.js";
 import type { ControlDomain } from "./setting-control.js";
 import type { SettingRange, TemplateVarDecl } from "./dsl-types.js";
+import { FAN_SETTINGS } from "../themes/harmony.js";
 import { MENU_TIMEOUT_DEFAULT, MENU_TIMEOUT_RANGE } from "./menu-timeout.js";
 import type { Place, PreviewName } from "./menu-places.js";
 
@@ -298,7 +299,7 @@ function boolSetting(
 }
 
 function intSetting(
-  range: SettingRange,
+  range: SettingRange & { readonly multipleOf?: number },
   floor: number,
   shown: Control,
 ): SessionRow<number, false> {
@@ -309,6 +310,15 @@ function intSetting(
     control: shown,
     themeDefault: false,
   };
+}
+
+function fanSetting(key: keyof typeof FAN_SETTINGS, label: string) {
+  const { min, max, step, floor } = FAN_SETTINGS[key];
+  return intSetting(
+    { min, max, step, multipleOf: step },
+    floor,
+    control(label, "gear", { line: 1 }),
+  );
 }
 
 function selection<const S extends string, const D extends boolean = false>(
@@ -547,6 +557,9 @@ export const GLOBAL_FIELDS = {
       themeDefault: true,
     },
   ),
+  harmonySpread: fanSetting("harmonySpread", "fan spread °"),
+  harmonyCount: fanSetting("harmonyCount", "fan hues"),
+  harmonyRun: fanSetting("harmonyRun", "fan run"),
   // Which of its role's shades each CELL of the closed bar wears — a named
   // position of the shade dial, SHADES (src/themes/decor.ts): a window of the
   // role's darkenings and lightenings, or its muted form. The default is the

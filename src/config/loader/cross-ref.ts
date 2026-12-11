@@ -1268,6 +1268,7 @@ function valuesWritten(
     return [
       { field: "min", value: String(a.min) },
       { field: "max", value: String(a.max) },
+      { field: "by", value: String(Math.min(a.max, a.min + Math.abs(a.by))) },
     ];
   }
   return "int" in a ? ANY_INTEGER : null;

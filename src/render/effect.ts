@@ -56,6 +56,7 @@ export interface CellPlacement extends PlacementEndcaps {
   // (`groundOf`): the stand-in its `bg: "none"` cells' `{{ bgOf }}` answers
   // with for the terminal ground the detached daemon cannot see.
   readonly ground: ColorRgba;
+  readonly light?: ColorRgba | undefined;
 }
 
 // One item of a row's strip — the strip stamps its cells with the item itself,
@@ -242,6 +243,7 @@ function selected(
 // retains each surviving LoopStart object across edits. Those references key
 // the composite and layer caches, respectively.
 interface RowEffect {
+  readonly light: ColorRgba | undefined;
   readonly selection: InForce;
   readonly layers: ReadonlyMap<LoopStart, Effect>;
   readonly effect: Effect;
@@ -349,6 +351,7 @@ interface Placed<Line> {
 
 // Which effect of a row a cell is drawn under, and on which clock.
 interface Part {
+  readonly light?: ColorRgba | undefined;
   // What the row's made effect is kept under, so every cell following the bar
   // shares one.
   readonly scope: Scope;
@@ -750,14 +753,14 @@ export class SessionEffects<Line> {
     };
     const effectOf = (
       rowKey: string,
-      { scope, selection }: MovingPart,
+      { scope, selection, light }: MovingPart,
     ): Effect => {
       const row = made.get(rowKey) ?? new Map<Scope, RowEffect>();
       made.set(rowKey, row);
       const current = row.get(scope);
       if (current !== undefined) return current.effect;
       const last = known.get(rowKey)?.get(scope);
-      if (last?.selection === selection) {
+      if (last?.selection === selection && last.light === light) {
         frame.reused++;
         row.set(scope, last);
         return last.effect;
@@ -769,15 +772,20 @@ export class SessionEffects<Line> {
         // row for a global loop, the row and id for a placement's own. A
         // placement detaching from the bar keeps its surviving loops' pattern
         // as well as their phase, even on a row that must make them afresh.
+        const inherited = known.get(rowKey)?.get(start.origin);
         let layer =
-          last?.layers.get(start) ??
-          known.get(rowKey)?.get(start.origin)?.layers.get(start);
+          (last && last.light === light ? last.layers.get(start) : undefined) ??
+          (inherited && inherited.light === light
+            ? inherited.layers.get(start)
+            : undefined);
         if (layer === undefined) {
           const element =
             start.origin === BAR_SCOPE ? rowKey : `${rowKey}@${start.origin}`;
-          const loop = EFFECT_CATALOGUE.loops[start.name]({
+          const target = {
             z: noiseOffset(element) * NOISE_DEPTH,
-          });
+            ...(light && { light }),
+          };
+          const loop = EFFECT_CATALOGUE.loops[start.name](target);
           // This inner timeline reads elapsed time on the session clock.
           // together() applies the host-to-session timeline to this composite.
           const timeline = Timeline.play(start.since);
@@ -794,7 +802,7 @@ export class SessionEffects<Line> {
       const effect =
         others.length === 0 ? base : layered(base, ...others.map(paint));
       frame.made++;
-      row.set(scope, { selection, layers, effect });
+      row.set(scope, { selection, layers, effect, light });
       return effect;
     };
 
@@ -807,9 +815,17 @@ export class SessionEffects<Line> {
           placement.effect === FOLLOW_BAR
             ? bar
             : ownPart(placement.id, placement.effect);
-        const seen = parts.get(part.scope);
+        // A fan-lit placement shares the bar loop's start and noise origin.
+        // Its measured light belongs to the placement that supplied the hue.
+        const scope = placement.light ? placement.id : part.scope;
+        const seen = parts.get(scope);
         if (seen === undefined)
-          parts.set(part.scope, { ...part, owners: [owner] });
+          parts.set(scope, {
+            ...part,
+            scope,
+            light: placement.light,
+            owners: [owner],
+          });
         else seen.owners.push(owner);
       }
       return [...parts.values()];
@@ -873,6 +889,7 @@ export class SessionEffects<Line> {
       // confining.
       let hasOwn = false;
       for (const { placement } of items) {
+        if (placement.light) hasOwn = true;
         if (placement.effect !== FOLLOW_BAR) hasOwn = true;
         else if (inForce.loops.length > 0)
           placements.set(placement.id, inForce);

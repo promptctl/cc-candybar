@@ -313,3 +313,35 @@ index 68a84e1..23bc613 100644
  }
  /** How long a swell `k` strong lasts, in turns. */
  const lasts = (shape, k) => k * shape[shape.length - 1][0];
+@@ -1684,13 +1694,13 @@
+  */
+ export const EFFECT_CATALOGUE = {
+     loops: {
+-        shimmer: (element, curve = EFFECT_CURVES.shimmer) => onColors(shimmer(curve, SHIMMER_WIDTH, EFFECT_LIGHTS[LOOP_LIGHTS.shimmer], element.z)),
+-        pulse: (element, curve = EFFECT_CURVES.pulse) => onColors(pulse(curve, EFFECT_LIGHTS[LOOP_LIGHTS.pulse], element.z)),
+-        sparkle: (element, curve = EFFECT_CURVES.sparkle) => onColors(sparkle(curve, EFFECT_LIGHTS[LOOP_LIGHTS.sparkle], element.z)),
++        shimmer: (element, curve = EFFECT_CURVES.shimmer) => onColors(shimmer(curve, SHIMMER_WIDTH, element.light ?? EFFECT_LIGHTS[LOOP_LIGHTS.shimmer], element.z)),
++        pulse: (element, curve = EFFECT_CURVES.pulse) => onColors(pulse(curve, element.light ?? EFFECT_LIGHTS[LOOP_LIGHTS.pulse], element.z)),
++        sparkle: (element, curve = EFFECT_CURVES.sparkle) => onColors(sparkle(curve, element.light ?? EFFECT_LIGHTS[LOOP_LIGHTS.sparkle], element.z)),
+         wheel: (element, curve = EFFECT_CURVES.wheel) => wheel(curve, element.z),
+-        tide: (element, curve = EFFECT_CURVES.tide) => onColors(tide(curve, EFFECT_LIGHTS[LOOP_LIGHTS.tide], element.z)),
+-        ember: (element, curve = EFFECT_CURVES.ember) => onColors(ember(curve, EFFECT_LIGHTS[LOOP_LIGHTS.ember], element.z)),
+-        dapple: (element, curve = EFFECT_CURVES.dapple) => onColors(dapple(curve, EFFECT_LIGHTS[LOOP_LIGHTS.dapple], element.z)),
++        tide: (element, curve = EFFECT_CURVES.tide) => onColors(tide(curve, element.light ?? EFFECT_LIGHTS[LOOP_LIGHTS.tide], element.z)),
++        ember: (element, curve = EFFECT_CURVES.ember) => onColors(ember(curve, element.light ?? EFFECT_LIGHTS[LOOP_LIGHTS.ember], element.z)),
++        dapple: (element, curve = EFFECT_CURVES.dapple) => onColors(dapple(curve, element.light ?? EFFECT_LIGHTS[LOOP_LIGHTS.dapple], element.z)),
+     },
+     transitions: {
+         fade: (element, curve = EFFECT_CURVES.fade) => fadeIn(curve, element.z),
+diff --git a/dist/renderables/effects.d.ts b/dist/renderables/effects.d.ts
+--- a/dist/renderables/effects.d.ts
++++ b/dist/renderables/effects.d.ts
+@@ -558,6 +558,8 @@
+  * wide the element is, the effect reads off each frame (`Drawn.cells`).
+  */
+ export interface EffectTarget {
++    /** Optional light for catalogue lighting loops. */
++    readonly light?: ColorRgba;
+     readonly z: number;
+ }
+ /** The names of the loops that light an element's colors, each casting its light in `LOOP_LIGHTS`. */
