@@ -188,7 +188,7 @@ describe("the files whose change ends a host", () => {
 // client says it runs, asked through a real shell: the command, a wrapper, a
 // launcher script, a symlink, whatever stands between them.
 describe("the statusline's client says which bundle is recorded", () => {
-  test("the bundle the statusline's client names is recorded, and the message says which command named it", async () => {
+  test("the bundle the statusline's client names is recorded, and the message identifies the effective settings", async () => {
     const { root, world, userFile } = machine();
     const { bundle, client } = checkoutClient(root, "checkout");
     writeJson(userFile, running(shellWord(client)));
@@ -196,7 +196,7 @@ describe("the statusline's client says which bundle is recorded", () => {
     expect(outcome).toMatchObject({ kind: "recorded", bundle });
     expect(recorded(world)).toEqual({ kind: "ok", value: bundle });
     expect(recordingMessage(outcome)).toBe(
-      `Recorded ${bundle} as the host's bundle: the statusLine command in ${userFile} runs it (${client}).\n`,
+      `Claude Code is configured to use ${bundle}\n  Settings  ${userFile}\n`,
     );
   });
 
@@ -264,7 +264,7 @@ describe("the statusline's client says which bundle is recorded", () => {
 
     expect(recorded(world)).toEqual({ kind: "ok", value: bundle });
     expect(recordingMessage(outcome)).toBe(
-      `Host bundle not recorded: ${worktree} is not the install. The statusLine command in ${userFile} is ${client}, and it runs ${bundle}.\n`,
+      `Claude Code uses a separate installation.\n  Runtime   ${bundle}\n  Command   ${client}\n  Settings  ${userFile}\n`,
     );
   });
 
@@ -287,7 +287,7 @@ describe("the statusline's client says which bundle is recorded", () => {
       const outcome = await recordIfInstall(bundle, world);
       expect(recordingFails(outcome)).toBe(true);
       expect(recordingMessage(outcome)).toBe(
-        `Host bundle not recorded: the statusLine command in ${userFile} is ${command}, and it did not say which bundle it runs: ${why}.\n`,
+        `Could not verify the Claude Code statusline.\n  Settings  ${userFile}\n  Command   ${command}\n  Reason    ${why}\n`,
       );
       expect(recorded(world).kind).toBe("absent");
     },
@@ -318,7 +318,7 @@ describe("the statusline's client says which bundle is recorded", () => {
     const outcome = await recordIfInstall(bundle, unanswering);
     expect(recordingFails(outcome)).toBe(true);
     expect(recordingMessage(outcome)).toBe(
-      `Host bundle not recorded: the statusLine command in ${userFile} is ${client}, and it did not say which bundle it runs: timed out after 10000ms.\n`,
+      `Could not verify the Claude Code statusline.\n  Settings  ${userFile}\n  Command   ${client}\n  Reason    timed out after 10000ms\n`,
     );
     expect(recorded(world).kind).toBe("absent");
   });
@@ -340,7 +340,7 @@ describe("the statusline's client says which bundle is recorded", () => {
     const outcome = await testAnswer(asking, "the timed-out statusline command to finish");
     expect(recordingFails(outcome)).toBe(true);
     expect(recordingMessage(outcome)).toMatch(
-      /and it did not say which bundle it runs: timed out after .+\.\n$/,
+      /Reason    timed out after .+\n$/,
     );
     await started.ended();
   });
@@ -391,8 +391,8 @@ describe("the statusline's client says which bundle is recorded", () => {
       const outcome = await recordIfInstall(bundleIn(root, "checkout"), world);
       expect(recordingMessage(outcome)).toBe(
         "statusLine" in settings
-          ? `Host bundle not recorded: the statusLine in ${userFile} sets no command.\n`
-          : `Host bundle not recorded: no statusLine is set in ${userFile} or in the managed settings in ${managedDir}.\n`,
+          ? `No statusline command is configured in ${userFile}.\n`
+          : `No Claude Code statusline is configured in ${userFile} or ${managedDir}.\n`,
       );
       expect(recorded(world).kind).toBe("absent");
     },
@@ -477,7 +477,7 @@ describe("the statusline's client says which bundle is recorded", () => {
       writeJson(off, running(""));
       const outcome = await recordIfInstall(bundle, world);
       expect(recordingMessage(outcome)).toBe(
-        `Host bundle not recorded: the statusLine in ${off} sets no command.\n`,
+        `No statusline command is configured in ${off}.\n`,
       );
       expect(recorded(world).kind).toBe("absent");
     });
@@ -492,7 +492,7 @@ describe("the statusline's client says which bundle is recorded", () => {
       writeJson(managed, { statusLine: { refreshInterval: 2 } });
       const outcome = await recordIfInstall(bundle, world);
       expect(recordingMessage(outcome)).toBe(
-        `Host bundle not recorded: the statusLine in ${managed} sets no command.\n`,
+        `No statusline command is configured in ${managed}.\n`,
       );
     });
 
@@ -536,12 +536,12 @@ describe("the deploy's recorder", () => {
 
     seedHostBundle(world.host, bundleIn(root, "published"));
     expect(await said(() => recordIfInstall(checkout, world))).toBe(
-      `Recorded ${checkout} as the host's bundle: the statusLine command in ${userFile} runs it (${client}).\n`,
+      `Claude Code is configured to use ${checkout}\n  Settings  ${userFile}\n`,
     );
     expect(recorded(world)).toEqual({ kind: "ok", value: checkout });
 
     expect(await said(() => recordIfInstall(worktree, world))).toContain(
-      `Host bundle not recorded: ${worktree} is not the install.`,
+      `Claude Code uses a separate installation.`,
     );
     expect(recorded(world)).toEqual({ kind: "ok", value: checkout });
   });

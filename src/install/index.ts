@@ -14,8 +14,8 @@ import {
   attachLauncherOf,
   bunSupervisorOf,
 } from "../attach-launcher.js";
-import { regularFileWith } from "../path-search.js";
-import { sourceCheckoutOf } from "../daemon/build-currency.js";
+import { canonical, regularFileWith } from "../path-search.js";
+import { packageRootOf, sourceCheckoutOf } from "../daemon/build-currency.js";
 import fs from "node:fs";
 import path from "node:path";
 import { stageWindow } from "./window-runtime.js";
@@ -29,7 +29,6 @@ import { tryClickViaDaemon } from "../daemon/client";
 import type { BusyPhase, FailureOutcome } from "../daemon/client-transport";
 import type { PermanentOutcome } from "../daemon/foundations/protocol";
 import { APP_NAME, URL_SCHEME } from "../click/wire";
-import { DOOR_GLYPH } from "../config/disclosure";
 import { PACKAGE_VERSION } from "../version";
 import { shellWord, singleQuoted } from "../shell-word";
 import {
@@ -54,7 +53,12 @@ import {
   REGISTRY_URL,
 } from "./currency";
 import { platformPackageFile, machinePlatform } from "./platforms";
-import { recordingFails, recordingStep, type Recording } from "./record";
+import {
+  recordingFails,
+  recordingMessage,
+  recordingStep,
+  type Recording,
+} from "./record";
 import { readTextIfPresent } from "../utils/regular-text";
 import {
   changeInstallation,
@@ -174,18 +178,73 @@ function resolveForwarder(
   }
 }
 
-// The path the render entry is staged from: the prebuilt native binary when
-// this platform has one, else the node bin shim. Same contract either way —
-// read hookData on stdin, resolve ../dist/index.mjs by adjacency — so it is one
-// path, and downstream code never cares which flavor it is.
-// [LAW:one-type-per-behavior]
-function resolveRenderEntry(sourceDist: string, platform: string): string {
-  const shipped = platformPackageFile(sourceDist, "bin/cc-candybar", platform);
-  if (shipped.kind === "found") return shipped.path;
-  // No package for this platform, or the optional dependency absent (pruned
-  // optionals): the node shim — announced by the caller, never silent.
-  // [LAW:no-silent-failure]
-  return path.resolve(path.dirname(sourceDist), "..", "bin", "cc-candybar");
+interface RenderEntry {
+  readonly bytes: Buffer;
+  readonly description: string;
+}
+
+// [LAW:one-source-of-truth] Identify the captured bytes that will be staged.
+// A concurrent checkout build can replace the source path after this read.
+function readRenderEntry(
+  file: string,
+  detail: string,
+  expected?: "Native" | "Node.js",
+): RenderEntry {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+  try {
+    if (!fs.fstatSync(fd).isFile())
+      throw new Error(`install: expected a regular client file at ${file}`);
+    const bytes = fs.readFileSync(fd);
+    if (bytes.length < 2)
+      throw new Error(`install: truncated statusline client at ${file}`);
+    const kind = bytes.toString("latin1", 0, 2) === "#!" ? "Node.js" : "Native";
+    if (expected !== undefined && expected !== kind)
+      throw new Error(`install: expected the ${expected} client at ${file}`);
+    if (kind === "Native") fs.accessSync(file, fs.constants.X_OK);
+    return { bytes, description: `${kind} ${detail}` };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function resolveRenderEntry(
+  sourceDist: string,
+  platform: string,
+  stagingDir: string,
+): RenderEntry {
+  const bundle = fs.realpathSync(sourceDist);
+  const root = packageRootOf(bundle);
+  const adjacent = stagedBinPath(root);
+  // A reinstall inherits the client beside this exact runtime, even if npm
+  // can resolve an unrelated platform package higher in its directory tree.
+  if (root === canonical(stagingDir))
+    return readRenderEntry(adjacent, "(existing staged runtime)");
+
+  const checkout = sourceCheckoutOf(bundle);
+  if (checkout !== null) {
+    const built = path.join(checkout, "bin", "cc-candybar-native");
+    // Only absence permits the fallback. A broken link or a filesystem error
+    // at the checkout's build path must retain its own diagnostic.
+    if (fs.lstatSync(built, { throwIfNoEntry: false }) !== undefined)
+      return readRenderEntry(built, "(source checkout)", "Native");
+    return readRenderEntry(
+      adjacent,
+      "(no native build in this checkout). Run just install-rust to build it.",
+      "Node.js",
+    );
+  }
+  const shipped = platformPackageFile(bundle, "bin/cc-candybar", platform);
+  if (shipped.kind === "found")
+    return readRenderEntry(
+      shipped.path,
+      `(platform package for ${platform})`,
+      "Native",
+    );
+  const reason =
+    shipped.kind === "missing"
+      ? `(native client unavailable from optional package ${shipped.pkgName})`
+      : `(no prebuilt client published for ${platform})`;
+  return readRenderEntry(adjacent, reason, "Node.js");
 }
 
 // A file staged by a copy of its bytes and mode. The bytes are read before
@@ -200,32 +259,6 @@ function stageFile(
   changes.replaceFile(dest, fs.readFileSync(source), mode);
 }
 
-// [LAW:one-source-of-truth] The staged file is the authority on what got
-// staged. On a re-run from the staged runtime the source lookup resolves the
-// identity path (source === dest), preserving whatever is on disk — possibly a
-// native binary from a prior install that the lookup couldn't see. So the
-// announced flavor derives from the artifact itself: both flavors are ours,
-// and the node shim is a "#!" script while the native binary is Mach-O/ELF.
-function stagedEntryKind(binPath: string): "native" | "node-shim" {
-  const fd = fs.openSync(binPath, "r");
-  try {
-    const magic = Buffer.alloc(2);
-    const bytesRead = fs.readSync(fd, magic, 0, 2, 0);
-    // [LAW:no-silent-failure] Under 2 bytes neither flavor exists — the file
-    // is a corrupt artifact (a re-run from the staged runtime copies its own
-    // entry as it finds it), not a native binary.
-    if (bytesRead < 2) {
-      throw new Error(
-        `install: staged render entry at ${binPath} is truncated ` +
-          `(${bytesRead} byte(s)). Re-run: pnpm dlx ${PACKAGE_NAME}@latest install`,
-      );
-    }
-    return magic.toString("latin1") === "#!" ? "node-shim" : "native";
-  } finally {
-    fs.closeSync(fd);
-  }
-}
-
 export interface StagedRuntime {
   binPath: string;
   distPath: string;
@@ -236,7 +269,7 @@ export interface StagedRuntime {
 interface RuntimeSources {
   readonly renderer: RendererAsset;
   readonly dist: string;
-  readonly entry: string;
+  readonly entry: RenderEntry;
   readonly attach: string;
   readonly preload: string;
 }
@@ -244,6 +277,7 @@ interface RuntimeSources {
 function runtimeSources(
   sourceDist: string,
   platform: NodeJS.Platform,
+  stagingDir: string,
 ): RuntimeSources {
   if (!fs.existsSync(sourceDist)) {
     throw new Error(
@@ -251,12 +285,11 @@ function runtimeSources(
     );
   }
 
-  const entry = resolveRenderEntry(sourceDist, machinePlatform(platform));
-  if (!fs.existsSync(entry)) {
-    throw new Error(
-      `install: render entry not found at ${entry}. Reinstall the package.`,
-    );
-  }
+  const entry = resolveRenderEntry(
+    sourceDist,
+    machinePlatform(platform),
+    stagingDir,
+  );
 
   const attach = path.join(path.dirname(sourceDist), ATTACH_DIR);
   const launcher = attachLauncherOf(sourceDist);
@@ -344,19 +377,16 @@ async function stageRuntime(
   // A fresh inode in one rename, as the deploy script's stageExecutable
   // publishes it too: Darwin can keep the old inode's signature while an
   // earlier exec still has it mapped.
-  stageFile(changes, sources.entry, binPath, 0o755);
+  changes.replaceFile(binPath, sources.entry.bytes, 0o755);
 
   // The pre-1.21 layout kept a second copy of the bundle as url-handler.mjs;
   // dist/index.mjs is the one staged bundle now. Remove the stale copy so it
   // can't drift. [LAW:one-source-of-truth]
   changes.remove(path.join(dir, "url-handler.mjs"));
 
-  const machine = machinePlatform(platform);
   changes.report(
-    `Staged cc-candybar v${PACKAGE_VERSION} runtime at ${dir}\n` +
-      (stagedEntryKind(sources.entry) === "native"
-        ? `  render entry: native binary (${machine})\n`
-        : `  render entry: node shim (no native binary for ${machine}; renders are correct but pay node startup)\n`),
+    `Installed runtime  ${dir}\n` +
+      `Statusline client  ${sources.entry.description}\n`,
   );
   return { binPath, distPath };
 }
@@ -368,7 +398,7 @@ async function runStageRuntime(
   platform: NodeJS.Platform,
   { launcher, probe }: Pick<InstallWorld, "launcher" | "probe">,
 ): Promise<StagedRuntime> {
-  const sources = runtimeSources(sourceDist, platform);
+  const sources = runtimeSources(sourceDist, platform, dir);
   return changeInstallation(
     { host: { home: path.dirname(dir) }, probe },
     async (changes) => {
@@ -449,7 +479,6 @@ async function buildUrlHandler(
   changes: InstallChanges,
 ): Promise<void> {
   const bundle = appBundlePath(host);
-  process.stdout.write(`Building ${bundle}\n`);
   changes.mkdir(path.dirname(bundle));
   await changes.replaceDir(bundle, async (staging) => {
     const executable = forwarderExecutable(staging);
@@ -495,13 +524,6 @@ async function registerUrlHandler({
     process.stderr.write(quit.stderr);
     throw new Error(`killall ${APP_NAME} failed (${whyFailed(quit)})`);
   }
-  process.stdout.write(
-    quit.ok
-      ? `Quit the running ${APP_NAME}; the next click starts the new one\n`
-      : `${APP_NAME} was not running\n`,
-  );
-
-  process.stdout.write(`Registering ${URL_SCHEME}:// with Launch Services\n`);
   const lsr = await launcher.launch({
     ...OWNER_CONTEXT,
     bin: "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister",
@@ -512,8 +534,6 @@ async function registerUrlHandler({
     process.stderr.write(lsr.stderr);
     throw new Error(`lsregister failed (${whyFailed(lsr)})`);
   }
-
-  process.stdout.write(`✓ ${APP_NAME}.app installed and registered.\n`);
 }
 
 // Both installer commands prepare the same runtime and platform-owned app: the
@@ -528,21 +548,18 @@ async function prepareInstallation(
     platform === "darwin"
       ? resolveForwarder(bundle, platform, world.host)
       : null;
-  const sources = runtimeSources(bundle, platform);
+  const dir = supportDir(world.host, platform);
+  const sources = runtimeSources(bundle, platform, dir);
   if (forwarder !== null) prepareForwardDirectory(world.host, changes);
-  await stageRuntime(
-    sources,
-    supportDir(world.host, platform),
-    platform,
-    changes,
-    world.launcher,
-  );
+  await stageRuntime(sources, dir, platform, changes, world.launcher);
   if (forwarder === null) {
-    changes.report("Skipping URL handler (cmd-click verbs are macOS-only).\n");
     return async () => {};
   }
   await buildUrlHandler(forwarder, world, changes);
-  return () => registerUrlHandler(world);
+  return async () => {
+    await registerUrlHandler(world);
+    changes.report(`Registered ${URL_SCHEME}:// links with macOS.\n`);
+  };
 }
 
 export async function runInstallUrlHandler(
@@ -657,33 +674,13 @@ function formatPermanent(outcome: PermanentOutcome): string {
   }
 }
 
-// [LAW:effects-at-boundaries] Pure string builder — runInstall performs the
-// actual write. Kept separate so the message content is testable without
-// driving the full (fs + Launch Services) install side effects.
-// [LAW:one-source-of-truth] The door's glyph comes from config/disclosure.ts,
-// the same constant the bar's own settings door renders with, so this tip
-// can't drift from what the bar actually shows.
-// [LAW:no-silent-failure] A restart picks up the staged runtime only when the
-// statusline runs it, so the message says which happened, and an install whose
-// statusline did not say is not called complete.
+// [LAW:no-silent-failure] Report the runtime the launcher identified. A
+// higher-priority setting can point to a working installation elsewhere.
 function installMessage(recording: Recording): string {
-  const tip =
-    `  Tip: every bar carries a settings menu — click it (${DOOR_GLYPH} by\n` +
-    `  default) for quick actions, preset switching, edit mode, and clickable\n` +
-    `  theme/style/variation/shade/endcaps/wrap/padding controls.\n`;
-  if (recordingFails(recording))
-    return (
-      `✗ install incomplete: the host bundle was not recorded (above).\n` +
-      `  The rest of the install stands. Run it again once the statusLine\n` +
-      `  command says which bundle it runs.\n`
-    );
-  return (
-    `✓ install complete.\n` +
-    (recording.kind === "recorded"
-      ? `  Restart Claude Code to pick up the new statusline.\n`
-      : `  The bar does not run it: the host bundle was not recorded (above).\n`) +
-    tip
-  );
+  const result = recordingFails(recording)
+    ? "Runtime installed. Check the statusline command and run install again."
+    : "Installation complete.";
+  return recordingMessage(recording) + result + "\n";
 }
 
 // [LAW:effects-at-boundaries] The install's arguments, read before anything
@@ -722,9 +719,13 @@ export async function install(
     // [LAW:one-source-of-truth] The statusline every session runs once this
     // install lands: the managed settings over the user's file as the install
     // leaves it.
+    const statusLine = sessionStatusLine(world.claudeSettings, [
+      settings.leaves,
+    ]);
+    const staged = stagedDistPath(dir);
     const record = recordingStep(
-      stagedDistPath(dir),
-      sessionStatusLine(world.claudeSettings, [settings.leaves]),
+      sourceCheckoutOf(bundle) === null ? [staged] : [staged, bundle],
+      statusLine,
       world,
       changes,
     );
@@ -737,17 +738,14 @@ export async function install(
     );
 
     const { change } = settings;
-    if (change.kind === "set") {
+    if (statusLine.kind !== "unset" && statusLine.from !== settingsPath) {
+      changes.expectText(settingsPath, settings.was);
+    } else if (change.kind === "set") {
       changes.writeText(settingsPath, settings.was, change.text);
-      changes.report(
-        `Set the statusLine command in ${settingsPath}: ${change.command}\n`,
-      );
     } else {
       changes.expectText(settingsPath, settings.was);
-      process.stderr.write(
-        `Skipping settings.json update: existing statusLine.command appears customized.\n` +
-          `  Current: ${change.command}\n` +
-          `  To overwrite, re-run with --force.\n`,
+      changes.report(
+        `Kept the custom statusline command in ${settingsPath}. Use install --force to replace it.\n`,
       );
     }
     // [LAW:no-ambient-temporal-coupling] The record is a file, so it lands
@@ -766,14 +764,13 @@ export async function install(
 export async function runInstall(
   args: readonly string[],
   bundle: string,
-  world: World & RecordWorld,
+  world: Pick<World, "clock"> & RecordWorld,
   platform: NodeJS.Platform,
 ): Promise<number> {
+  process.stdout.write(`Installing cc-candybar ${PACKAGE_VERSION}…\n`);
   const recording = await install(args, bundle, world, platform);
   const fails = recordingFails(recording);
-  process[fails ? "stderr" : "stdout"].write(installMessage(recording));
 
-  // Last: a stale-version warning is the final thing on screen.
   // [LAW:no-silent-failure] The staged runtime works either way; the verdict
   // is shown, and it never fails the install.
   const report = currencyReport(
@@ -784,6 +781,7 @@ export async function runInstall(
     ),
   );
   process[report.stream].write(report.text);
+  process[fails ? "stderr" : "stdout"].write(installMessage(recording));
   return fails ? 1 : 0;
 }
 
@@ -883,6 +881,5 @@ export const __test__ = {
   infoPlist,
   planSettings,
   resolveRenderEntry,
-  stagedEntryKind,
   installMessage,
 };

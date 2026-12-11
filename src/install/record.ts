@@ -24,11 +24,9 @@ import type { InstallWorld, RecordWorld } from "./world";
 // Claude Code runs in every session: the bundle is the install when that
 // command's client names it as the bundle it runs. The record the host starts
 // from is that fact, resolved once and kept where a client that finds no host
-// can read it. Both writers record through here, each for the bundle it holds:
-// the install for the bundle it staged, once that is in place, and a
-// checkout's deploy for itself. A bundle the statusline does not run (a
-// worktree built beside the install, a staged copy a launcher passes over)
-// records nothing, so building or staging one never moves the host.
+// can read it. A deploy can record its own checkout. An install can record
+// the runtime it staged or the checkout it installed from. Both require the
+// configured client to confirm the exact path.
 //
 // The command is run and its client asked, never read for words: a launcher
 // script, a wrapper or a pipeline can stand between the text and the client,
@@ -60,7 +58,6 @@ export type Recording =
     }
   | {
       readonly kind: "runs-another";
-      readonly bundle: string;
       readonly statusLine: StatusLineCommand;
       // The bundle the statusline's client runs, by its real path.
       readonly runs: string;
@@ -118,7 +115,7 @@ function clientAnswer(r: LaunchResult): ClientAnswer {
 }
 
 async function recordingOf(
-  bundle: string,
+  bundles: readonly [string, ...string[]],
   statusLine: SessionStatusLine,
   world: InstallWorld,
 ): Promise<Recording> {
@@ -129,9 +126,13 @@ async function recordingOf(
     return { kind: "unanswered", statusLine, why: client.why };
   // [LAW:one-source-of-truth] Real paths for exact equality, never a prefix:
   // a worktree can sit inside a checkout. The record holds the path compared.
-  return client.bundle === fs.realpathSync(bundle)
+  return bundles.some((bundle) => client.bundle === fs.realpathSync(bundle))
     ? { kind: "recorded", bundle: client.bundle, statusLine }
-    : { kind: "runs-another", bundle, statusLine, runs: client.bundle };
+    : {
+        kind: "runs-another",
+        statusLine,
+        runs: client.bundle,
+      };
 }
 
 // [LAW:single-enforcer] Whether a recording fails the command that made it:
@@ -149,7 +150,7 @@ export function recordingFails(recording: Recording): boolean {
 // then can a client the install staged answer. The record is written as a
 // change of that install, so a write that fails puts the install back.
 export function recordingStep(
-  bundle: string,
+  bundles: readonly [string, ...string[]],
   statusLine: SessionStatusLine,
   world: InstallWorld,
   changes: InstallChanges,
@@ -157,50 +158,54 @@ export function recordingStep(
   const record = hostBundlePath(world.host);
   const was = readTextIfPresent(record);
   return async () => {
-    const recording = await recordingOf(bundle, statusLine, world);
+    const recording = await recordingOf(bundles, statusLine, world);
     if (recording.kind === "recorded")
       changes.writeText(record, was, hostBundleRecordText(recording.bundle));
-    changes.report(recordingMessage(recording));
     return recording;
   };
 }
 
 // A checkout's deploy: it stages nothing, so recording is its whole install.
-export function recordIfInstall(
+export async function recordIfInstall(
   bundle: string,
   world: RecordWorld,
 ): Promise<Recording> {
-  return changeInstallation(world, async (changes) =>
+  const outcome = await changeInstallation(world, async (changes) =>
     recordingStep(
-      bundle,
+      [bundle],
       readSessionStatusLine(world.claudeSettings),
       world,
       changes,
     ),
   );
+  process.stdout.write(recordingMessage(outcome));
+  return outcome;
 }
 
 export function recordingMessage(recording: Recording): string {
   switch (recording.kind) {
-    case "recorded": {
-      const { from, command } = recording.statusLine;
-      return `Recorded ${recording.bundle} as the host's bundle: the statusLine command in ${from} runs it (${command}).\n`;
-    }
-    case "no-statusline": {
-      const { statusLine } = recording;
-      return `Host bundle not recorded: ${
-        statusLine.kind === "unset"
-          ? `no statusLine is set in ${statusLine.files.userFile} or in the managed settings in ${statusLine.files.managedDir}`
-          : `the statusLine in ${statusLine.from} sets no command`
-      }.\n`;
-    }
-    case "runs-another": {
-      const { from, command } = recording.statusLine;
-      return `Host bundle not recorded: ${recording.bundle} is not the install. The statusLine command in ${from} is ${command}, and it runs ${recording.runs}.\n`;
-    }
-    case "unanswered": {
-      const { from, command } = recording.statusLine;
-      return `Host bundle not recorded: the statusLine command in ${from} is ${command}, and it did not say which bundle it runs: ${recording.why}.\n`;
-    }
+    case "recorded":
+      return (
+        `Claude Code is configured to use ${recording.bundle}\n` +
+        `  Settings  ${recording.statusLine.from}\n`
+      );
+    case "runs-another":
+      return (
+        "Claude Code uses a separate installation.\n" +
+        `  Runtime   ${recording.runs}\n` +
+        `  Command   ${recording.statusLine.command}\n` +
+        `  Settings  ${recording.statusLine.from}\n`
+      );
+    case "no-statusline":
+      return recording.statusLine.kind === "unset"
+        ? `No Claude Code statusline is configured in ${recording.statusLine.files.userFile} or ${recording.statusLine.files.managedDir}.\n`
+        : `No statusline command is configured in ${recording.statusLine.from}.\n`;
+    case "unanswered":
+      return (
+        "Could not verify the Claude Code statusline.\n" +
+        `  Settings  ${recording.statusLine.from}\n` +
+        `  Command   ${recording.statusLine.command}\n` +
+        `  Reason    ${recording.why}\n`
+      );
   }
 }

@@ -1,13 +1,11 @@
 import fs from "node:fs";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
 import path from "node:path";
 import os from "node:os";
 import { __test__ } from "../../src/install";
 import { PLATFORM_PACKAGES } from "../../src/install/platforms";
 import { shellWord } from "../../src/shell-word";
 
-const { planSettings, stagedEntryKind, resolveRenderEntry, installMessage } =
-  __test__;
+const { planSettings, resolveRenderEntry, installMessage } = __test__;
 
 // Every temp dir is registered here and removed once after the whole file, so
 // tests stay free to create as many as they need without leaking into /tmp.
@@ -181,9 +179,6 @@ describe("a settings file that is not the shape install reads", () => {
 });
 
 describe("installMessage", () => {
-  // Same contract as --help's own text (test/help-text.test.ts): the tip names
-  // the surface the controls live on, with the glyph read from the synthesis
-  // that renders it rather than spelled again here.
   const statusLine = {
     kind: "command",
     command: shellWord(BIN),
@@ -192,103 +187,123 @@ describe("installMessage", () => {
   } as const;
   const recorded = { kind: "recorded", bundle: "/b", statusLine } as const;
 
-  test("points at the settings menu, with the glyph the bar actually renders", () => {
-    const msg = installMessage(recorded);
-    expect(msg).toMatch(
-      /theme\/style\/variation\/shade\/endcaps\/wrap\/padding controls/i,
-    );
-    expect(msg).toContain(DOOR_GLYPH);
+  test("names the selected runtime and the settings file", () => {
+    expect(installMessage(recorded)).toContain(recorded.bundle + "\n");
+    expect(installMessage(recorded)).toContain(FILE);
+    expect(installMessage(recorded)).toMatch(/Installation complete\.\n$/);
   });
 
-  // A restart picks up only what the statusline runs.
-  test("says to restart only when the statusline runs what was installed", () => {
-    expect(installMessage(recorded)).toContain("Restart Claude Code");
-    const another = installMessage({
+  test("identifies an existing installation selected by the configured command", () => {
+    const message = installMessage({
       kind: "runs-another",
-      bundle: "/b",
       statusLine,
       runs: "/other",
     });
-    expect(another).not.toContain("Restart Claude Code");
-    expect(another).toContain("The bar does not run it");
+    expect(message).toContain(statusLine.command);
+    expect(message).toContain(FILE);
+    expect(message).toContain("/other");
   });
 
-  // A statusline that did not say which bundle it runs says nothing about
-  // what the bar runs, so the install is neither complete nor run by no bar.
-  test("calls an install whose statusline did not say incomplete, and claims nothing of the bar", () => {
-    const unanswered = installMessage({
+  test("reports an inconclusive probe with the reason and a recovery step", () => {
+    const message = installMessage({
       kind: "unanswered",
       statusLine,
-      why: "exited with code 1",
+      why: "timed out",
     });
-    expect(unanswered).toMatch(/^✗ install incomplete/);
-    expect(unanswered).not.toContain("✓");
-    expect(unanswered).not.toContain("The bar does not run it");
-    expect(unanswered).not.toContain("Restart Claude Code");
+    expect(message).toContain("timed out");
+    expect(message).toContain("run install again");
+    expect(message).not.toContain("Installation complete.");
   });
 });
 
 describe("resolveRenderEntry", () => {
+  const shim = Buffer.from("#!/usr/bin/env node\n");
+  const native = Buffer.from([0xcf, 0xfa, 0xed, 0xfe]);
+  function fixture() {
+    const root = mkTmpDir("ccb-render-entry-");
+    const bundle = path.join(root, "dist", "index.mjs");
+    const built = path.join(root, "bin", "cc-candybar-native");
+    fs.mkdirSync(path.dirname(bundle));
+    fs.mkdirSync(path.dirname(built));
+    fs.writeFileSync(bundle, "// fixture");
+    fs.writeFileSync(path.join(root, "bin", "cc-candybar"), shim);
+    return {
+      root,
+      built,
+      resolve: (platform: string) =>
+        resolveRenderEntry(bundle, platform, path.join(root, "staged")),
+    };
+  }
+
   test.each(Object.entries(PLATFORM_PACKAGES))(
-    "on %s, resolves %s's native binary from node_modules beside the dist",
+    "%s uses the client shipped in %s",
     (platform, pkgName) => {
-      // The platform package is staged here, not read from the checkout: the
-      // repository's package.json names no platform package, because
-      // publishing writes those optionalDependencies (scripts/publish.mjs).
-      const dir = mkTmpDir("cpwl-entry-test-");
-      fs.mkdirSync(path.join(dir, "dist"));
-      const pkgDir = path.join(dir, "node_modules", ...pkgName.split("/"));
-      fs.mkdirSync(path.join(pkgDir, "bin"), { recursive: true });
-      fs.writeFileSync(
-        path.join(pkgDir, "package.json"),
-        JSON.stringify({ name: pkgName }),
-      );
-      fs.writeFileSync(path.join(pkgDir, "bin", "cc-candybar"), "");
-      const entry = resolveRenderEntry(
-        path.join(dir, "dist", "index.mjs"),
-        platform,
-      );
-      expect(entry).toBe(
-        fs.realpathSync(path.join(pkgDir, "bin", "cc-candybar")),
-      );
+      const { root, resolve } = fixture();
+      const bin = path.join(root, "node_modules", pkgName, "bin");
+      fs.mkdirSync(bin, { recursive: true });
+      fs.writeFileSync(path.join(bin, "cc-candybar"), native, { mode: 0o755 });
+      expect(resolve(platform).bytes).toEqual(native);
     },
   );
 
-  // A platform whose package is not installed, and one no package ships for.
-  test.each(["linux-x64", "win32-x64"])(
-    "on %s with no platform package beside the dist, falls back to the sibling node shim",
-    (platform) => {
-      const dir = mkTmpDir("cpwl-entry-test-");
-      fs.mkdirSync(path.join(dir, "dist"));
-      const entry = resolveRenderEntry(
-        path.join(dir, "dist", "index.mjs"),
-        platform,
-      );
-      expect(entry).toBe(path.join(dir, "bin", "cc-candybar"));
-    },
-  );
-});
-
-describe("stagedEntryKind", () => {
-  test("a '#!' script is the node shim", () => {
-    const dir = mkTmpDir("cpwl-kind-test-");
-    const f = path.join(dir, "cc-candybar");
-    fs.writeFileSync(f, "#!/usr/bin/env node\nimport('../dist/index.mjs');\n");
-    expect(stagedEntryKind(f)).toBe("node-shim");
+  test.each([
+    [
+      "darwin-arm64",
+      "native client unavailable from optional package @promptctl/cc-candybar-darwin-arm64",
+    ],
+    ["freebsd-x64", "no prebuilt client published for freebsd-x64"],
+  ])("%s explains its Node.js fallback", (platform, reason) => {
+    const { resolve } = fixture();
+    expect(resolve(platform)).toEqual({
+      bytes: shim,
+      description: `Node.js (${reason})`,
+    });
   });
 
-  test("a truncated (<2 byte) file throws instead of passing as native", () => {
-    const dir = mkTmpDir("cpwl-kind-test-");
-    const f = path.join(dir, "cc-candybar");
-    fs.writeFileSync(f, "#");
-    expect(() => stagedEntryKind(f)).toThrow(/truncated/);
+  test.each([
+    [
+      "a directory",
+      (file: string) => fs.mkdirSync(file),
+      /regular client file/,
+    ],
+    [
+      "a non-executable file",
+      (file: string) => fs.writeFileSync(file, native, { mode: 0o644 }),
+      /executable|EACCES/,
+    ],
+    [
+      "a broken link",
+      (file: string) => fs.symlinkSync(file + ".missing", file),
+      /ENOENT/,
+    ],
+    ["a link loop", (file: string) => fs.symlinkSync(file, file), /ELOOP/],
+    [
+      "a truncated file",
+      (file: string) => fs.writeFileSync(file, "#", { mode: 0o755 }),
+      /truncated/,
+    ],
+  ] as const)("reports %s at the checkout client path", (_, arrange, why) => {
+    const { root, built, resolve } = fixture();
+    fs.mkdirSync(path.join(root, "src"));
+    arrange(built);
+    expect(() => resolve("darwin-arm64")).toThrow(why);
+    expect(() => resolve("darwin-arm64")).toThrow(built);
   });
 
-  test("a binary (non-shebang) file is native", () => {
-    const dir = mkTmpDir("cpwl-kind-test-");
-    const f = path.join(dir, "cc-candybar");
-    // Mach-O 64-bit magic — what a previously staged Rust binary starts with.
-    fs.writeFileSync(f, Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 0x07, 0x00]));
-    expect(stagedEntryKind(f)).toBe("native");
+  test("an error looking up the checkout build is reported at that path", () => {
+    const { root, built, resolve } = fixture();
+    fs.mkdirSync(path.join(root, "src"));
+    const bin = path.dirname(built);
+    fs.renameSync(bin, bin + ".original");
+    fs.symlinkSync(bin, bin);
+    expect(() => resolve("darwin-arm64")).toThrow(/ELOOP/);
+    expect(() => resolve("darwin-arm64")).toThrow(built);
+  });
+
+  test("a missing Node.js client names the file needed for fallback", () => {
+    const { root, resolve } = fixture();
+    const client = path.join(root, "bin", "cc-candybar");
+    fs.unlinkSync(client);
+    expect(() => resolve("darwin-arm64")).toThrow(client);
   });
 });

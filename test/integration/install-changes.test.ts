@@ -23,7 +23,7 @@ test("a file is never installed over a directory: the install refuses and the di
       changes.replaceFile(dest, "bundle");
       return async () => {};
     }),
-  ).rejects.toThrow(/The install put back every change it made/);
+  ).rejects.toThrow(/All file changes were rolled back/);
 
   expect(fs.readFileSync(path.join(dest, "mine"), "utf8")).toBe("kept");
   expect(fs.readdirSync(home)).toEqual(["cc-candybar"]);

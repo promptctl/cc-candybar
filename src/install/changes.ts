@@ -180,8 +180,8 @@ export function changeInstallation<T>(
       }
       throw new Error(
         unrestored.length === 0
-          ? `${error.message}\nThe install put back every change it made.`
-          : `${error.message}\nThe install could not put back:\n${unrestored.join("\n")}`,
+          ? `${error.message}\nInstallation failed. All file changes were rolled back.`
+          : `${error.message}\nInstallation failed. These files could not be restored:\n${unrestored.join("\n")}`,
         { cause: error },
       );
     }
