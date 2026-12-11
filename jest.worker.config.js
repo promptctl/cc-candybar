@@ -7,6 +7,10 @@ import { PROCESS_TIER_DIR, UNIT_DIRS, ignoring } from "./test/helpers/tiers.cjs"
 
 export default {
   ...base,
+  // Recycle workers after idle memory exceeds 512MB so long-lived Node 24
+  // workers running ~80 ESM VM-context suites do not trip V8's MarkCompact GC
+  // crash (`ClearStaleLeftTrimmedPointerVisitor`).
+  workerIdleMemoryLimit: "512MB",
   testMatch: TEST_MATCH,
   reporters: reportersFor("worker"),
   testPathIgnorePatterns: [PROCESS_TIER_DIR, ...UNIT_DIRS].map(ignoring),
