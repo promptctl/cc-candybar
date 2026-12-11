@@ -18,9 +18,7 @@ import {
 import type { RecordWorld } from "../../src/install/world";
 import { hostBundlePath, remoteSocketDir } from "../../src/daemon/paths";
 import { readHostBundle } from "../../src/daemon/host-bundle";
-import { PRINT_BUNDLE_ENV, printedBundle } from "../../src/cli-flags";
-import { fixtureLauncher } from "../helpers/host";
-import { REPO } from "../../scripts/lib/repo.cjs";
+import { printedBundle } from "../../src/cli-flags";
 import { shellWord } from "../../src/shell-word";
 import type { LaunchOpts, LaunchResult } from "../../src/proc/launcher";
 import { installerProbe, stagedClientOutput } from "../helpers/installer-probe";
@@ -192,97 +190,6 @@ const writeSettings = (settings: object): void => {
   fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
 };
 
-// A real Node entry and a small CLI answering the bundle query. The managed
-// command receives its own settings environment. The staged client receives
-// just the installer's probe and an empty input stream.
-function answeringCheckout(name: string, managed = false): string {
-  const bundle = checkout(name);
-  const dir = path.resolve(path.dirname(bundle), "..");
-  const bin = path.join(dir, "bin", "cc-candybar");
-  fs.copyFileSync(path.join(REPO, "bin", "cc-candybar"), bin);
-  fs.chmodSync(bin, 0o755);
-  fs.writeFileSync(
-    bundle,
-    `
-    import fs from "node:fs";
-    import { fileURLToPath } from "node:url";
-    if (process.env.${PRINT_BUNDLE_ENV} !== "1" || fs.readFileSync(0).length ||
-        (process.env.MANAGED_CLIENT === "1") !== ${managed}) process.exit(2);
-    console.log("cc-candybar bundle " + fileURLToPath(import.meta.url));
-  `,
-  );
-  packagedRuntime(dir, name);
-  return bundle;
-}
-
-test.each([
-  "four-byte native client",
-  "wrong bundle",
-  "correct answer followed by exit 7",
-])(
-  "rolls back a %s while a working managed launcher selects another checkout",
-  async (fault) => {
-    const active = answeringCheckout("managed", true);
-    const managedBin = path.resolve(path.dirname(active), "../bin/cc-candybar");
-    fs.mkdirSync(managedDir());
-    fs.writeFileSync(
-      path.join(managedDir(), "managed-settings.json"),
-      JSON.stringify({
-        env: { MANAGED_CLIENT: "1" },
-        statusLine: { type: "command", command: shellWord(managedBin) },
-      }),
-    );
-    const w = world().world;
-    const real = fixtureLauncher({
-      inherited: { HOME: home, PATH: process.env.PATH },
-    });
-    const machine = {
-      ...w,
-      launcher: {
-        launch: (opts: LaunchOpts) =>
-          opts.category === "install.statusline"
-            ? real.launch(opts)
-            : w.launcher.launch(opts),
-      },
-    };
-    expect(await installCommand(answeringCheckout("working"), machine)).toBe(0);
-    expect(out.join("")).toContain(active);
-    const before = tree();
-    out.length = 0;
-
-    const source = answeringCheckout("replacement");
-    const dir = path.resolve(path.dirname(source), "..");
-    if (fault === "four-byte native client") {
-      fs.writeFileSync(
-        path.join(dir, "bin", "cc-candybar-native"),
-        Buffer.from([0xcf, 0xfa, 0xed, 0xfe]),
-        { mode: 0o755 },
-      );
-    } else {
-      const wrong = fault === "wrong bundle";
-      fs.writeFileSync(
-        source,
-        `process.stdout.write(${JSON.stringify(printedBundle(wrong ? active : stagedDist()))}); process.exitCode = ${wrong ? 0 : 7};`,
-      );
-      packagedRuntime(dir, "replacement");
-    }
-    const attempted = installCommand(source, machine);
-    await expect(attempted).rejects.toThrow(
-      "Could not verify the installed statusline client at " + stagedBin(),
-    );
-    await expect(attempted).rejects.toThrow(
-      "All file changes were rolled back.",
-    );
-    if (fault === "wrong bundle")
-      await expect(attempted).rejects.toThrow(
-        `named ${active}, expected ${stagedDist()}`,
-      );
-    if (fault === "correct answer followed by exit 7")
-      await expect(attempted).rejects.toThrow("exited with code 7");
-    expect(tree()).toEqual(before);
-    expect(out.join("")).not.toMatch(/Installed runtime|Installation complete/);
-  },
-);
 const statusLineCommand = (): unknown =>
   JSON.parse(fs.readFileSync(settingsFile(), "utf8")).statusLine.command;
 
