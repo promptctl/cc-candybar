@@ -40162,10 +40162,10 @@ function chainName(paths2, none2 = "bundled default (no config file loaded)") {
 // src/renderer/settings-presentation.ts
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/cells.js
 init_globals();
 
 // node_modules/.pnpm/unicode-segmenter@0.17.3/node_modules/unicode-segmenter/grapheme.js
@@ -40330,7 +40330,7 @@ function* graphemeSegments(input) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
 init_globals();
 var RANGES = [
   [0, 31, 0],
@@ -41033,7 +41033,7 @@ function widensToEmoji(codePoint) {
   return NARROW_TO_WIDE.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/control-codes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/control-codes.js
 init_globals();
 var strip = (first2, last2) => ({ first: first2, last: last2, disposition: "strip" });
 var keep = (first2, last2) => ({ first: first2, last: last2, disposition: "keep" });
@@ -41156,7 +41156,7 @@ function rowOf(codePoint) {
   return void 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
 init_globals();
 var PREPEND = /* @__PURE__ */ new Set([
   1536,
@@ -41192,7 +41192,7 @@ function isPrependCodePoint(codePoint) {
   return PREPEND.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/memo.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/memo.js
 init_globals();
 var MEMO_MAX = 4096;
 var Memo = class {
@@ -41229,7 +41229,7 @@ var WeakMemo = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/pattern.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/pattern.js
 init_globals();
 function pattern(re) {
   if (re.global || re.sticky) {
@@ -41238,7 +41238,7 @@ function pattern(re) {
   return re;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/cells.js
 var cellLenMemo = new Memo();
 var ZWJ = 8205;
 var ZWJ_CHARACTER = String.fromCodePoint(ZWJ);
@@ -41600,16 +41600,16 @@ function expandTabs(text7, tabSize) {
   return { text: expanded, offsetOf };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/color.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/color.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/text-order.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/text-order.js
 init_globals();
 function laidOutVisually(order3) {
   return order3 === "visual" || order3 === "words";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/color.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/color.js
 var HEX_BYTES = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"));
 var hex2 = (byte) => HEX_BYTES[byte];
 var truecolorMoves = new Memo();
@@ -42659,7 +42659,7 @@ var ANSI_COLOR_NAMES = withGrayAliases({
 });
 var COLOR_NAMES = ["default", ...Object.keys(ANSI_COLOR_NAMES)];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/oklch.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/oklch.js
 init_globals();
 var _a;
 var OKLCH_AXES = ["l", "c", "h", "alpha"];
@@ -42968,16 +42968,16 @@ function byteOf(linear2) {
   return v < edge ? byte : byte + 1;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/palette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/palette.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/harmony.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/harmony.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
 init_globals();
 var LEVEL_STEP = 0.1;
 function rgbToHsl(c) {
@@ -43138,7 +43138,7 @@ function ensureContrastToward(fg, bg, minRatio, toward) {
   return new Oklch(pass, lab.c, lab.h, lab.alpha).toRgba();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/text-on.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/text-on.js
 init_globals();
 var DRAWN_AT_TRUECOLOR = { depth: ColorDepth.TRUECOLOR };
 function readsOn(fg, ground, floor3, drawnAt = DRAWN_AT_TRUECOLOR) {
@@ -43330,7 +43330,7 @@ function slotted(palette, text7, ground, fit, drawnAt, terminal, table) {
   return chosen === void 0 ? { color: over2[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
 var ACCENT_KEYS = ["primary", "secondary", "accent", "success", "warning", "error"];
 var MUTED_BLEND = 0.7;
 var TEXT_ALPHA = 0.66;
@@ -43358,7 +43358,7 @@ function heldAccentText(at, accent2) {
   return heldOn(at(`text-${accent2}`), [...textGrounds(at), muted], () => textFloor(`text-${accent2}`), contrastFor(at("background")));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/harmony.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/harmony.js
 var NAMED = {
   complement: { spread: 0, count: 1, n: 1 },
   "split-1": { spread: 60, count: 2, n: 1 },
@@ -43421,7 +43421,7 @@ function harmonyColor(palette, { hue, turn, member }) {
   return member === `text-${hue}` ? heldAccentText(at, hue) : at(member);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/palette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/palette.js
 var Palette = class {
   name;
   dark;
@@ -43453,7 +43453,7 @@ function drawnOn(name, background) {
   return (color) => color.alpha === 0 ? color : color.compositeOver(background);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
 init_globals();
 var ColorRefError = class extends Error {
   ref;
@@ -43488,7 +43488,7 @@ function suggest(palette, miss) {
   return near.length === 0 ? "" : `; did you mean: ${near.join(", ")}`;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
 init_globals();
 var SURFACE_LIFT = 0.05;
 var SURFACE_ACTIVE_LIFT = 0.06;
@@ -43647,16 +43647,16 @@ function statedRoles(name, given) {
   return new Map(stated);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/registry.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
 init_globals();
 var theme = {
   name: "atom-one-dark",
@@ -43835,7 +43835,7 @@ var theme = {
 };
 var atom_one_dark_default = theme;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
 init_globals();
 var theme2 = {
   name: "atom-one-light",
@@ -44014,7 +44014,7 @@ var theme2 = {
 };
 var atom_one_light_default = theme2;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
 init_globals();
 var theme3 = {
   name: "catppuccin-frappe",
@@ -44193,7 +44193,7 @@ var theme3 = {
 };
 var catppuccin_frappe_default = theme3;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
 init_globals();
 var theme4 = {
   name: "catppuccin-latte",
@@ -44372,7 +44372,7 @@ var theme4 = {
 };
 var catppuccin_latte_default = theme4;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
 init_globals();
 var theme5 = {
   name: "catppuccin-macchiato",
@@ -44551,7 +44551,7 @@ var theme5 = {
 };
 var catppuccin_macchiato_default = theme5;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
 init_globals();
 var theme6 = {
   name: "catppuccin-mocha",
@@ -44730,13 +44730,13 @@ var theme6 = {
 };
 var catppuccin_mocha_default = theme6;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/types.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/types.js
 init_globals();
 var ANSI_SLOTS = [
   "black",
@@ -44757,7 +44757,7 @@ var ANSI_SLOTS = [
   "brightWhite"
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 var VGA_ANSI = Object.fromEntries(ANSI_SLOTS.map((slot, n) => [slot, STANDARD_TABLE.get(n).hex]));
 var TEXTUAL_DARK_ANSI = {
   black: "#1A1A1A",
@@ -44796,7 +44796,7 @@ var TEXTUAL_LIGHT_ANSI = {
   brightWhite: "#F7F7F7"
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 var theme7 = {
   name: "cyberpunk",
   dark: true,
@@ -44975,7 +44975,7 @@ var theme7 = {
 };
 var cyberpunk_default = theme7;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/default.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/default.js
 init_globals();
 var theme8 = {
   name: "default",
@@ -45136,7 +45136,7 @@ var theme8 = {
 };
 var default_default = theme8;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
 init_globals();
 var theme9 = {
   name: "dracula",
@@ -45315,7 +45315,7 @@ var theme9 = {
 };
 var dracula_default = theme9;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
 init_globals();
 var theme10 = {
   name: "flexoki",
@@ -45494,7 +45494,7 @@ var theme10 = {
 };
 var flexoki_default = theme10;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
 init_globals();
 var theme11 = {
   name: "gruvbox",
@@ -45673,7 +45673,7 @@ var theme11 = {
 };
 var gruvbox_default = theme11;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
 init_globals();
 var theme12 = {
   name: "monokai",
@@ -45852,7 +45852,7 @@ var theme12 = {
 };
 var monokai_default = theme12;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
 init_globals();
 var theme13 = {
   name: "nord",
@@ -46031,7 +46031,7 @@ var theme13 = {
 };
 var nord_default = theme13;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
 init_globals();
 var theme14 = {
   name: "rose-pine",
@@ -46210,7 +46210,7 @@ var theme14 = {
 };
 var rose_pine_default = theme14;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
 init_globals();
 var theme15 = {
   name: "rose-pine-dawn",
@@ -46389,7 +46389,7 @@ var theme15 = {
 };
 var rose_pine_dawn_default = theme15;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
 init_globals();
 var theme16 = {
   name: "rose-pine-moon",
@@ -46568,7 +46568,7 @@ var theme16 = {
 };
 var rose_pine_moon_default = theme16;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
 init_globals();
 var theme17 = {
   name: "solarized-dark",
@@ -46747,7 +46747,7 @@ var theme17 = {
 };
 var solarized_dark_default = theme17;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
 init_globals();
 var theme18 = {
   name: "solarized-light",
@@ -46926,7 +46926,7 @@ var theme18 = {
 };
 var solarized_light_default = theme18;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
 init_globals();
 var theme19 = {
   name: "svg-export",
@@ -47105,7 +47105,7 @@ var theme19 = {
 };
 var svg_export_default = theme19;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
 init_globals();
 var theme20 = {
   name: "textual-ansi",
@@ -47126,7 +47126,7 @@ var theme20 = {
 };
 var textual_ansi_default = theme20;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
 init_globals();
 var theme21 = {
   name: "textual-dark",
@@ -47287,7 +47287,7 @@ var theme21 = {
 };
 var textual_dark_default = theme21;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
 init_globals();
 var theme22 = {
   name: "textual-light",
@@ -47448,7 +47448,7 @@ var theme22 = {
 };
 var textual_light_default = theme22;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
 init_globals();
 var theme23 = {
   name: "tokyo-night",
@@ -47627,7 +47627,7 @@ var theme23 = {
 };
 var tokyo_night_default = theme23;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 var THEMES = {
   "atom-one-dark": atom_one_dark_default,
   "atom-one-light": atom_one_light_default,
@@ -47654,7 +47654,7 @@ var THEMES = {
   "tokyo-night": tokyo_night_default
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/registry.js
 var THEME_NAMES = Object.freeze(Object.keys(THEMES).sort());
 var cache = new Memo();
 function listThemePalettes() {
@@ -47709,7 +47709,7 @@ function parseOpaqueHex(value, theme24, key) {
   return color;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 function defineTheme(name) {
   const palette = getThemePalette(name);
   const { ansi, ansiMuted } = getThemeBaseColors(name);
@@ -47739,7 +47739,7 @@ var TEXTUAL_DARK = defineTheme("textual-dark");
 var TEXTUAL_LIGHT = defineTheme("textual-light");
 var TEXTUAL_ANSI = defineTheme("textual-ansi");
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/adjust.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/adjust.js
 init_globals();
 var HUE_LOCKED_ROOTS = /* @__PURE__ */ new Set([
   "error",
@@ -47765,13 +47765,13 @@ function adjustPalette(palette, key, name) {
   return new Palette(name ?? palette.name, newDark, next3);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/animation.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/easing.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/easing.js
 init_globals();
 function cubicBezier(x1, y1, x2, y2) {
   for (const [name, v] of [["x1", x1], ["y1", y1], ["x2", x2], ["y2", y2]]) {
@@ -48078,16 +48078,16 @@ var WrapMode = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/measure.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/protocol.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/style.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/anchor.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/anchor.js
 init_globals();
 function shiftAnchor(anchor, cells) {
   return {
@@ -48107,7 +48107,7 @@ function levelOf(anchor, owner2) {
   return level;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/style.js
 var ATTRIBUTE_NAMES = [
   "bold",
   "dim",
@@ -48923,7 +48923,7 @@ function anchorsEqual(a, b) {
   return a.owner === b.owner && a.row === b.row && a.col === b.col && anchorsEqual(a.inner, b.inner);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/protocol.js
 var isAscii = (text7) => /^[\x00-\x7F]*$/.test(text7);
 function drawable(options, chosen, ascii2, glyphs2 = String) {
   return options.asciiOnly === true && !isAscii(glyphs2(chosen)) ? ascii2 : chosen;
@@ -49049,7 +49049,7 @@ function isMeasurable(obj) {
   return typeof obj === "object" && obj !== null && "measure" in obj && typeof obj.measure === "function";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/measure.js
 var Measurement = class _Measurement {
   minimum;
   maximum;
@@ -49102,7 +49102,7 @@ var Measurement = class _Measurement {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/segment.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/segment.js
 init_globals();
 var ControlType;
 (function(ControlType2) {
@@ -49690,7 +49690,7 @@ function rowClusters(pieces) {
   return out;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/animation.js
 var PAINT = /* @__PURE__ */ Symbol("paint");
 var LAYOUT = () => NEVER_CHANGES;
 function shownAt(animation3, t2, motion) {
@@ -49971,7 +49971,7 @@ var Animation = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/tween.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/tween.js
 init_globals();
 function tween(from, to2, timing) {
   for (const [name, v] of [["from", from], ["to", to2]]) {
@@ -49997,7 +49997,7 @@ function tween(from, to2, timing) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 var ColorRamp = class _ColorRamp {
   ease;
   stops;
@@ -50116,7 +50116,7 @@ function turnOf2(what, v) {
   return into < 1 ? into : 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/timeline.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/timeline.js
 init_globals();
 function finiteSeconds(what, seconds) {
   if (!Number.isFinite(seconds))
@@ -50225,13 +50225,13 @@ var Timeline = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/text.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/bidi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/bidi.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
 init_globals();
 var BIDI_CLASSES = ["R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON", "LRE", "LRO", "RLE", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"];
 var JOINING_TYPES = ["R", "L", "D", "C", "T"];
@@ -52106,7 +52106,7 @@ var PRESENTATION_FORMS = [
   [1747, 64432, 64433, 0, 0]
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/bidi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/bidi.js
 var REMOVED = -1;
 var MAX_DEPTH = 125;
 var MAX_OPEN_BRACKETS = 63;
@@ -52620,7 +52620,7 @@ function shaped(clusters) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/orient.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/orient.js
 init_globals();
 var TRAILING_WHITESPACE_RE = pattern(/\s+$/);
 var THROUGH_CONTENT = pattern(/^[^]*[^\s\p{Cf}]/u);
@@ -52788,7 +52788,7 @@ function ordered(text7, direction) {
   return visualOrder(lineLevels(text7, levels, level));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/wrap.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/wrap.js
 init_globals();
 var SOFT_HYPHEN = "\xAD";
 var ZWSP = "\u200B";
@@ -52875,10 +52875,10 @@ function divideLine(text7, width, options) {
   return breaks;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/osc8.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
 init_globals();
 var FNV1A_START = 2166136261;
 var utf8 = new TextEncoder();
@@ -52903,7 +52903,7 @@ function fnv1aUnit(text7, from = FNV1A_START) {
   return (fnv1aAfter(text7, from) >>> 0) / 4294967296;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/osc8.js
 var ABORTS = "\\x18\\x1a";
 var STRING_STOPS = `\\x1b\\x07${ABORTS}\\x80-\\x9f`;
 function stripOscControls(text7) {
@@ -52924,7 +52924,7 @@ function osc8Sequences(text7) {
   }));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/state.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/state.js
 init_globals();
 var RenderWriteError = class extends Error {
   constructor() {
@@ -52979,7 +52979,7 @@ function refuseRenderWrite(owner2) {
     throw new RenderWriteError();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/text.js
 var STRIPPED = pattern(new RegExp(controlClass((disposition) => disposition === "strip"), "u"));
 var STOOD_IN_FOR = pattern(new RegExp(controlClass((disposition) => disposition === "line-break" || disposition === "pictured"), "u"));
 function standIn(character) {
@@ -54071,7 +54071,7 @@ function clustered(draft) {
   return { text: text7, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/strip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/strip.js
 init_globals();
 var JOIN = Object.freeze({ name: "join" });
 function drawJoin(separator, left, right, context) {
@@ -54481,10 +54481,10 @@ var SEPARATOR_STYLES2 = Object.freeze({
   plain: new CellSeparator(SEPARATORS.plain, END_CAPS.flat)
 });
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/render.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/seal.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/seal.js
 init_globals();
 var LRI = "\u2066";
 var RLI = "\u2067";
@@ -54708,7 +54708,7 @@ function* contained(segments, order3) {
   yield* flush();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/render.js
 function shownOn(segment, destination) {
   const style2 = destination.reducedMotion ? segment.style?.reduced() : segment.style;
   return style2 === segment.style ? segment : new Segment(segment.text, style2, segment.control);
@@ -54731,7 +54731,7 @@ function segmentsToString(segments, destination) {
   return parts.join("");
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/ansi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/ansi.js
 init_globals();
 var BOLD = new Style({ bold: true });
 var UNDERLINED = new Style({ underline: true });
@@ -55340,16 +55340,16 @@ function assembled(cells) {
   return RichText.assemble(runs);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/renderables/embed.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/renderables/embed.js
 init_globals();
 function setIntoLine(text7) {
   return text7.withFormat({ end: "" }).withPlain(text7.plain.replaceAll("\n", " ")).expandTabs();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/renderables/effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/renderables/effect.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/renderables/retained-layout.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/renderables/retained-layout.js
 init_globals();
 var layoutOptions = {
   maxWidth: true,
@@ -55448,7 +55448,7 @@ function retainedLayout(element, options) {
   return drawing2.segments;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/renderables/drawing-memo.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/renderables/drawing-memo.js
 init_globals();
 var DrawingMemo = class {
   elements = new WeakMemo();
@@ -55460,7 +55460,7 @@ var DrawingMemo = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/renderables/effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/renderables/effect.js
 function validityOver(anyCell, shown, t2) {
   return anyCell ? validityOf(shown, t2) : NEVER_CHANGES;
 }
@@ -55880,10 +55880,10 @@ function sameColor(a, b) {
   return a.red === b.red && a.green === b.green && a.blue === b.blue && a.alpha === b.alpha;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/core/noise.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/core/noise.js
 init_globals();
 var PERMUTATION = [
   151,
@@ -56198,7 +56198,7 @@ function smoothstep(a, b, x) {
   return t2 * t2 * (3 - 2 * t2);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 var LEGIBLE = 4.5;
 var LEVELS = 96;
 var STRENGTHS = Array.from({ length: LEVELS }, (_, i) => (i + 1) / LEVELS);
@@ -56352,11 +56352,16 @@ function blend(from, to2, w, lightness2 = to2.l) {
 }
 function light(glow) {
   const to2 = Oklch.fromRgba(glow);
-  const colors = new Memo();
-  return (color, w) => colors.get(`${colorKey(color)}:${w}`, () => {
+  let lastColor, lastWeight, lastBlend;
+  return (color, w) => {
+    if (lastColor === color && lastWeight === w)
+      return lastBlend;
     const from = Oklch.fromRgba(color);
-    return blend(from, to2, w, Math.max(from.l, to2.l)).toRgba();
-  });
+    const result = blend(from, to2, w, Math.max(from.l, to2.l)).toRgba();
+    lastColor = color;
+    lastWeight = w;
+    return lastBlend = result;
+  };
 }
 var lasts = (shape, k) => k * shape[shape.length - 1][0];
 function swell(shape, s, k) {
@@ -57012,7 +57017,7 @@ var EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
 init_globals();
 var glyphDrawings = new DrawingMemo();
 function placeGlyphs(segments, key) {
@@ -57089,7 +57094,7 @@ function standsApart(placed3, shown, counts) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
 init_globals();
 function blank(glyph) {
   return " ".repeat(cellLen(glyph));
@@ -57264,7 +57269,7 @@ var GLYPH_EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/renderables/frames.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/renderables/frames.js
 init_globals();
 var FrameSequence = class _FrameSequence {
   /** Which frame is in progress when: the steps are the frames' seconds, in order. */
@@ -57322,7 +57327,7 @@ var FrameSequence = class _FrameSequence {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
 init_globals();
 function renderToBlock(r, options) {
   const segments = [...Segment.settled(render(r, { ...options, justify: void 0 }))];
@@ -85066,13 +85071,13 @@ function unwrapDocument(name, doc) {
   }
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
 init_globals();
 function applyStyleToFragment(child, style2) {
   return styleOver(asFragment(child), style2);
@@ -85087,7 +85092,7 @@ function asFragment(child) {
   return child;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 function attrFunc(style2) {
   return {
     fn: ((child) => applyStyleToFragment(child, style2)),
@@ -85151,7 +85156,7 @@ function richTextStyleFuncs() {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
 init_globals();
 function asColor(value, func) {
   let color;
@@ -85227,7 +85232,7 @@ function colorFuncs(drawnAt = () => DRAWN_AT_TRUECOLOR) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
 init_globals();
 function colorStops(tail, palette) {
   if (tail.length % 2 !== 0) {
@@ -85270,7 +85275,7 @@ function paletteFuncs(getPalette, place = {}) {
   return { color: colorFunc2, ramp: rampFunc, textOn: textOnFunc };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
 init_globals();
 var ValidityMark = class {
   validity;
@@ -85391,7 +85396,7 @@ function withAnimation(config, frame2, options = {}) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=a7e492ffd2feb5a5c7e1e8262d11c54835ca7cf33deab19cd4_2ddddb5da8ccdd7fec265392e1f1fb5e/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=009ff068d873b35f42bad97ee4228a148d51bedce6d1aee6c0_1b5abf96146cfba9aedc0ed7d6b6fdb2/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 function richTextFuncs(drawnAt) {
   return { ...richTextStyleFuncs(), ...colorFuncs(drawnAt) };
 }
@@ -99998,7 +100003,14 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
       about: aboutSubject(shown2.kind, shown2.about)
     })
   );
+  const lagMs = parts.feeds.overrunOf(sessionId2, readings.tick);
   const standing2 = [
+    ...lagMs === null ? [] : [
+      alone({
+        kind: "feed-lag",
+        message: `Terminal animation fell behind. A scheduled draw was ${lagMs} ms late.`
+      })
+    ],
     ...document.displays.windowIssue !== "" ? [alone({ kind: "window", message: document.displays.windowIssue })] : [],
     ...daemon2.fileEvents.map(alone),
     ...daemon2.launcher === null ? [] : [alone(daemon2.launcher)],
@@ -100695,6 +100707,8 @@ var WAKE_CAUSES = [
   "interaction"
 ];
 var RATE_WINDOW_S = 1;
+var MISSED_INTERVALS = 3;
+var LAG_HOLD_S = 2;
 var TIMER_RESOLUTION_S = 2e-3;
 var SUMMARY_EVERY_S = 60;
 function sameDraw(previous2, next3, lane) {
@@ -100739,6 +100753,7 @@ var Feeds = class {
     }
     const before = feed2.viewers;
     feed2.viewers = seen;
+    if (!terminalDrawing(seen)) clearLag(feed2);
     this.keepRates(feed2);
     if (before.shown !== seen.shown) this.wake(sessionId2, "visibility", tick);
     else if (JSON.stringify(before) !== JSON.stringify(seen))
@@ -100778,13 +100793,16 @@ var Feeds = class {
         const { next: next3 } = feed2.schedule;
         return next3 !== null && next3 <= tick ? [{ feed: feed2, next: next3 }] : [];
       }).map(({ feed: feed2, next: next3 }) => () => {
-        recordMs(feed2.lateness, (tick - next3) * 1e3);
+        const lateMs = (tick - next3) * 1e3;
+        recordMs(feed2.lateness, lateMs);
+        this.noteLag(feed2, tick, lateMs);
         try {
           const frame2 = this.drawOne(feed2, readings, prepare2);
           if (frame2 !== null) frames.push(frame2);
           if (tick - feed2.summarizedAt >= SUMMARY_EVERY_S)
             this.summarize(feed2, "running", tick);
         } catch (thrown2) {
+          clearLag(feed2);
           feed2.schedule = {
             kind: "retry",
             next: tick + this.deps.periods.still / 1e3
@@ -100797,6 +100815,30 @@ var Feeds = class {
   // The lanes that follow the session and draw it now.
   following(sessionId2) {
     return followingOf(this.feeds.get(sessionId2)?.viewers);
+  }
+  // [LAW:nothing-unseen] Delay at the scheduled draw, independent of
+  // unchanged frames, transport backpressure and terminal presentation.
+  overrunOf(sessionId2, tick) {
+    const warning = this.feeds.get(sessionId2)?.warning;
+    return warning && tick < warning.until ? warning.lateMs : null;
+  }
+  noteLag(feed2, tick, lateMs) {
+    const { schedule } = feed2;
+    if (schedule.kind !== "frame" || schedule.movingMs === void 0 || !terminalDrawing(feed2.viewers))
+      return;
+    const missed = Math.floor(lateMs / schedule.movingMs);
+    if (!missed) return;
+    if (!feed2.lag || tick - feed2.lag.first >= RATE_WINDOW_S)
+      feed2.lag = { first: tick, missed: 0, worstMs: 0 };
+    feed2.lag.missed += missed;
+    feed2.lag.worstMs = Math.max(feed2.lag.worstMs, Math.round(lateMs));
+    if (feed2.lag.missed >= MISSED_INTERVALS) {
+      feed2.warning = {
+        until: tick + LAG_HOLD_S,
+        lateMs: feed2.lag.worstMs
+      };
+      feed2.lag = null;
+    }
   }
   // [LAW:one-source-of-truth] What the follower that owns the session's
   // pointer last said of it, as the host handed it with who watches: none
@@ -100832,6 +100874,8 @@ var Feeds = class {
     const feed2 = {
       sessionId: sessionId2,
       viewers,
+      lag: null,
+      warning: null,
       inputs: /* @__PURE__ */ Symbol(),
       schedule: { kind: "frame", next: tick, change: null },
       last: -Infinity,
@@ -100902,6 +100946,7 @@ var Feeds = class {
       feed2.inputs
     );
     if (drawn === null) {
+      clearLag(feed2);
       feed2.noView++;
       feed2.schedule = { kind: "waiting", next: null };
       return null;
@@ -100946,9 +100991,11 @@ var Feeds = class {
     if (shownPeriod < still && shown) feed2.moving++;
     if (shownPeriod < still && !shown) feed2.unseen++;
     const period = shown ? shownPeriod : still;
+    if (period === still) clearLag(feed2);
     feed2.schedule = {
       kind: "frame",
       next: tick + period / 1e3,
+      ...period < still && { movingMs: period },
       change: Number.isFinite(nextChange) ? nextChange : null
     };
   }
@@ -100967,6 +101014,13 @@ var Feeds = class {
     feed2.summarizedAt = tick;
   }
 };
+function terminalDrawing({ shown, lanes }) {
+  return shown && !!(lanes.pane?.drawing || lanes.statusline?.drawing);
+}
+function clearLag(feed2) {
+  feed2.lag = null;
+  feed2.warning = null;
+}
 function noteSent(rate, tick) {
   const kept2 = rate.filter((sent) => sent > tick - RATE_WINDOW_S);
   rate.splice(0, rate.length, ...kept2, tick);
