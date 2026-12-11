@@ -157,11 +157,18 @@ import { windowTerminal } from "../../helpers/window-terminal";
         if (!canvas || !canvas.width || !canvas.height)
           return { painted: false, width: canvas?.width ?? 0, height: canvas?.height ?? 0,
             clientWidth: canvas?.clientWidth ?? 0, clientHeight: canvas?.clientHeight ?? 0 };
-        const pixels = canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;
+        const scale = window.devicePixelRatio || 1;
+        const x = Math.floor(4 * scale);
+        const y = 0;
+        const width = Math.min(Math.ceil(48 * scale), canvas.width - x);
+        const height = Math.min(Math.ceil(24 * scale), canvas.height - y);
+        const pixels = canvas.getContext("2d").getImageData(x,y,width,height).data;
         let alphaPixels = 0;
         for(let i=3;i<pixels.length;i+=4) if(pixels[i]>0) alphaPixels++;
         return { painted: alphaPixels > 0, alphaPixels, width: canvas.width, height: canvas.height,
-          clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight };
+          clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight,
+          hidden: document.hidden, reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          pointers: opener.recordedSession().events.filter(e=>e.kind==="pointer").slice(window.pointerTrailEventBaseline).map(e=>({motion:e.motion,state:e.state})) };
       };
       Object.defineProperty(document,"hidden",{configurable:true,value:false});
       Object.defineProperty(MediaQueryList.prototype,"matches",{...query, get(){
@@ -170,7 +177,8 @@ import { windowTerminal } from "../../helpers/window-terminal";
       document.dispatchEvent(new Event("visibilitychange"));
       const bar = document.querySelector("main");
       const bounds = canvas.getBoundingClientRect();
-      for(const x of [bounds.left+1,bounds.left+30]) bar.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:bounds.top+4}));
+      window.pointerTrailEventBaseline = opener.recordedSession().events.filter(e=>e.kind==="pointer").length;
+      for(const x of [bounds.left+8,bounds.left+38]) bar.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:bounds.top+8}));
       return true;`);
       let lastTrailProbe: unknown;
       await eventually(async () => {
@@ -188,6 +196,7 @@ import { windowTerminal } from "../../helpers/window-terminal";
         const restore = window.restorePointerTrailProbe;
         delete window.restorePointerTrailProbe;
         delete window.pointerTrailProbe;
+        delete window.pointerTrailEventBaseline;
         if (typeof restore === "function") restore();
         return true;`);
     }
