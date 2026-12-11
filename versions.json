@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1087",
-      "ref": "refs/pull/1087/merge",
-      "sha": "43eb54a3b4af39f1c94f0fac23cfed53d7ffee3f",
-      "timestamp": "2026-12-11T01:25:10.165Z",
-      "commits": [
-        {
-          "sha": "43eb54a3b4af39f1c94f0fac23cfed53d7ffee3f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T01:23:53Z",
-          "message": "Merge 113ee66bfcc3311118f2ed16f72459a6af73771f into eb28d28a52cab57bc70c98c1009175f347e9f582\n"
-        },
-        {
-          "sha": "113ee66bfcc3311118f2ed16f72459a6af73771f",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T18:23:35-07:00",
-          "message": "test(window): patch reduced motion in child realm\n"
-        },
-        {
-          "sha": "eb0fc72e90ad8447ad1be81c585f2f41182debb5",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T17:58:27-07:00",
-          "message": "test(window): diagnose missing pointer trail paint\n"
-        },
-        {
-          "sha": "02dc2d850a523c1afd11ae6f4d6dd34f7394f586",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T17:41:57-07:00",
-          "message": "test(window): wait for pointer trail pixels\n"
-        },
-        {
-          "sha": "72d70913b9f36d70bafd0fcf2d0ad050f9ef3aa9",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T17:26:08-07:00",
-          "message": "test(window): refresh WebKit recording fixtures\n"
-        },
-        {
-          "sha": "7a6a578a8e41ffd0a0359a263753cf108ba93944",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-10T16:30:34-07:00",
-          "message": "perf(window): keep animation sampling and paint local to WebKit\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "eb28d28a52cab57bc70c98c1009175f347e9f582",
-      "timestamp": "2026-12-10T12:12:16.586Z",
+      "sha": "7ac89f72ef96569ef48680e65b05730e2cb84c60",
+      "timestamp": "2026-12-11T01:35:05.245Z",
       "commits": [
         {
-          "sha": "eb28d28a52cab57bc70c98c1009175f347e9f582",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-10T12:10:57Z",
-          "message": "chore(release): set `package.json` to 1.277.0\n\n## [1.277.0](https://github.com/promptctl/cc-candybar/compare/v1.276.0...v1.277.0) (2026-12-10)\n\n### Features\n\n* animate settings transactions on the session clock ([#1086](https://github.com/promptctl/cc-candybar/issues/1086)) ([8112e22](https://github.com/promptctl/cc-candybar/commit/8112e223fa6b427705b7a6fec04706abd6010259))\n"
+          "sha": "7ac89f72ef96569ef48680e65b05730e2cb84c60",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-10T18:33:50-07:00",
+          "message": "perf(window): keep animation sampling and paint local to WebKit (#1087)\n\n* perf(window): keep animation sampling and paint local to WebKit\n\n* test(window): refresh WebKit recording fixtures\n\n* test(window): wait for pointer trail pixels\n\n* test(window): diagnose missing pointer trail paint\n\n* test(window): patch reduced motion in child realm\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     }
