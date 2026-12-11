@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "64b10f9fa5358dd52a3efdae74dea605978de9f1",
-      "timestamp": "2026-12-11T16:15:28.690Z",
+      "sha": "e994cac1551840c5a34ef2512ac64ec1b0603e02",
+      "timestamp": "2026-12-11T16:20:09.060Z",
       "commits": [
         {
-          "sha": "64b10f9fa5358dd52a3efdae74dea605978de9f1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T09:14:04-07:00",
-          "message": "feat(renderer): resume Claude from the juiced statusline picker (#1092)\n\n* feat(renderer): resume Claude from the juiced statusline picker\n\n* fix(renderer): arm the handoff before exit and verify the resumed session\n\n* fix(renderer): verify handoff protocol and preserve startup diagnostics\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "e994cac1551840c5a34ef2512ac64ec1b0603e02",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-11T16:18:53Z",
+          "message": "chore(release): set `package.json` to 1.279.0\n\n## [1.279.0](https://github.com/promptctl/cc-candybar/compare/v1.278.1...v1.279.0) (2026-12-11)\n\n### Features\n\n* **renderer:** resume Claude from the juiced statusline picker ([#1092](https://github.com/promptctl/cc-candybar/issues/1092)) ([64b10f9](https://github.com/promptctl/cc-candybar/commit/64b10f9fa5358dd52a3efdae74dea605978de9f1))\n"
         }
       ]
     }
