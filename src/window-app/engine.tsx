@@ -4,6 +4,7 @@ import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useLayoutEffect } from "react";
 import { WINDOW_GESTURES, type PanelView } from "../bar-window/page-engine.js";
+import { nextAnimationSchedule } from "./animation-scheduler.js";
 import { mountPrismWake } from "./prism-wake.js";
 import { preparePalette } from "./paint.js";
 import { FrameRows } from "./rows.js";
@@ -56,14 +57,14 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         }
       };
       const model = observable.box(sample(), { deep: false });
-      let visible = false;
+      let panelReady = false;
       let pending = false;
       let paint: ReturnType<typeof preparePalette>;
       function installPalette() {
         paint?.restore();
         paint = undefined;
         paint =
-          visible && displayed?.sample
+          panelReady && displayed?.sample
             ? preparePalette(bar, displayed, child.devicePixelRatio)
             : undefined;
       }
@@ -82,8 +83,9 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       }
       function animate(delay: number) {
         cancelAnimation();
-        if (!visible || !Number.isFinite(delay)) return;
         const tick = () => {
+          animation = undefined;
+          timer = undefined;
           if (pending) return;
           const frame = paint && displayed?.sample?.();
           if (frame && paint?.paint(frame)) {
@@ -92,10 +94,25 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           } else refresh();
         };
         const onDisplay = () => {
+          timer = undefined;
           animation = child.requestAnimationFrame(tick);
         };
-        if (delay <= 16) onDisplay();
-        else timer = child.setTimeout(onDisplay, Math.min(delay, 2147483647));
+        const schedule = nextAnimationSchedule(
+          panelReady,
+          doc.visibilityState,
+          delay,
+        );
+        if (schedule.kind === "stopped") return;
+        if (schedule.kind === "frame") {
+          onDisplay();
+          return;
+        }
+        // [LAW:no-ambient-temporal-coupling] A hidden child cannot receive RAF
+        // callbacks; its timer samples directly while the native panel is ready.
+        timer = child.setTimeout(
+          schedule.afterDeadline === "sample" ? tick : onDisplay,
+          schedule.delayMs,
+        );
       }
       const fit = () => {
         if (!metrics || height < 1 || !bar.clientHeight) return;
@@ -128,7 +145,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           }
           installPalette();
           reportPointer();
-          if (visible && displayed) {
+          if (panelReady && displayed) {
             displayed.commit("presentation");
             animate(displayed.nextChangeMs);
           }
@@ -151,6 +168,13 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       resize.observe(bar);
       const events = new AbortController();
       const on = { signal: events.signal };
+      doc.addEventListener(
+        "visibilitychange",
+        () => {
+          if (panelReady && displayed) animate(displayed.nextChangeMs);
+        },
+        on,
+      );
       doc.fonts.addEventListener("loadingdone", remeasure, on);
       sheet.addEventListener("load", remeasure, on);
       child.addEventListener("resize", remeasure, on);
@@ -234,9 +258,9 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             remeasure();
           } else if (event.kind === "panelState") {
             const ready = event.state === "ready";
-            if (visible === ready) return;
-            visible = ready;
-            if (visible) schedule();
+            if (panelReady === ready) return;
+            panelReady = ready;
+            if (panelReady) schedule();
             else cancelAnimation();
           } else if (event.action !== hover) {
             hover = event.action;
@@ -244,7 +268,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           }
         },
         dispose() {
-          visible = false;
+          panelReady = false;
           cancelAnimation();
           tasks.port1.close();
           tasks.port2.close();

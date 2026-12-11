@@ -421,6 +421,9 @@ interface Geometry {
         beforeQuit.height,
       ]);
       await status("GUI recovered", { replacement, geometry: recovered });
+      // The independent fixture uses the same visible strip. Capture the
+      // recovered session's updated child before the sibling panel occludes it.
+      await fresh("successor-only");
       const sibling = await windowTerminal(
         testDir("ccb-sibling-"),
         "checkpoint",
@@ -436,21 +439,72 @@ interface Geometry {
       paneSessionRecord(claude, siblingPid)("sibling");
       const siblingMark = "sibling-only";
       await draw(siblingMark, sibling, "sibling", siblingPid);
-      await box(siblingMark, (b) => b.visible, "independent second panel");
-      await fresh("successor-only");
+      await box("sibling", (b) => b.visible, "independent second panel");
+      let lastOwnershipObservation: unknown;
       await eventually(
-        async () =>
-          (await probe(
+        async () => {
+          const observation = (await probe(
             "successor-only",
             `
+        const children=Array.from(opener.testChildWindows.entries()).map(([attachment,child])=>({
+          attachment,
+          session:Array.from(opener.testAttachments.values()).find(panel=>panel.attachment===attachment)?.session,
+          closed:child.closed,
+          body:child.document.body?.textContent?.slice(0,160)
+        }));
         const frames=opener.recordedSession().frames;
         const text=f=>f.dom.flat().map(run=>run.text).join("");
-        return frames.some(f=>f.session==="sibling" && text(f).includes("sibling-only"))
-          && frames.some(f=>f.session==="after-clear" && text(f).includes("successor-only"))
-          && !frames.some(f=>f.session==="after-clear" && text(f).includes("sibling-only"));
+        const panelStates=opener.recordedSession().events
+          .filter(event=>event.kind==="command"&&event.command?.kind==="panelState")
+          .map(event=>event.command);
+        return {
+          children,
+          panelStates,
+          hasSiblingFrame:frames.some(f=>f.session==="sibling" && text(f).includes("sibling-only")),
+          hasSuccessorFrame:frames.some(f=>f.session==="after-clear" && text(f).includes("successor-only")),
+          hasMisroutedSibling:frames.some(f=>f.session==="after-clear" && text(f).includes("sibling-only")),
+          hasMisroutedSuccessor:frames.some(f=>f.session==="sibling" && text(f).includes("successor-only")),
+          frames:frames.slice(-8).map(f=>({session:f.session,text:text(f).slice(0,200)}))
+        };
       `,
-          )) === true,
-        "both newly presented frames belong to their own WebKit child",
+          )) as {
+            children?: { attachment: string; session?: string; closed: boolean; body?: string }[];
+            panelStates?: { session: string; state: string; reason?: string }[];
+            hasSiblingFrame?: boolean;
+            hasSuccessorFrame?: boolean;
+            hasMisroutedSibling?: boolean;
+            hasMisroutedSuccessor?: boolean;
+            frames?: { session: string; text: string }[];
+          };
+          lastOwnershipObservation = observation;
+          const children = observation.children ?? [];
+          const siblingState = observation.panelStates
+            ?.filter((state) => state.session === "sibling")
+            .at(-1);
+          const siblingHasExpectedContent = children.some(
+            (child) => child.session === "sibling" && child.body?.includes("sibling-only"),
+          );
+          const successorHasExpectedContent = children.some(
+            (child) => child.session === "after-clear" && child.body?.includes("successor-only"),
+          );
+          const siblingPresentabilityHandled =
+            siblingState?.state === "ready"
+              ? observation.hasSiblingFrame === true
+              : siblingState?.state === "hidden" &&
+                siblingState.reason === "Panel is fully obscured" &&
+                observation.hasSiblingFrame === false;
+          return (
+            siblingHasExpectedContent &&
+            successorHasExpectedContent &&
+            siblingPresentabilityHandled &&
+            observation.hasSuccessorFrame === true &&
+            observation.hasMisroutedSibling === false &&
+            observation.hasMisroutedSuccessor === false
+          );
+        },
+        () =>
+          "each WebKit child keeps its session content and only presentable panels paint; last observation " +
+          JSON.stringify(lastOwnershipObservation),
       );
       await capture("successor-only", "after-quit");
       select("node");

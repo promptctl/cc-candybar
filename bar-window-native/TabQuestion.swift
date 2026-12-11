@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 // One lookup of which tab holds the tty, asked of one terminal process. Only
@@ -14,10 +15,28 @@ enum Landing: Equatable {
     case landed(next: Question?)
 }
 
+enum SessionLockState: String, Equatable {
+    case locked
+    case unlocked
+    case unknown
+
+    // [LAW:parse-dont-validate] The undocumented lock flag is absent while an on-console session is unlocked; off-console or malformed state remains unknown.
+    static func parse(session: [String: Any]?) -> SessionLockState {
+        guard let session else { return .unknown }
+        if let flag = session["CGSSessionScreenIsLocked"] {
+            guard let locked = flag as? Bool else { return .unknown }
+            if locked { return .locked }
+        }
+        return session[kCGSessionOnConsoleKey] as? Bool == true
+            ? .unlocked
+            : .unknown
+    }
+}
+
 // When an input arrives, as the observer reads it then.
 struct Moment {
     let now: TimeInterval
-    let locked: Bool
+    let sessionLock: SessionLockState
 }
 
 // Which tab holds the tty is a question only the terminal answers, by a
@@ -96,7 +115,7 @@ struct TabQuestion<Location> {
     // Nothing is asked while the screen is locked: the unlock is an event,
     // and it asks what is owed.
     private mutating func ask(at moment: Moment) -> Question? {
-        guard let process, !moment.locked, asking == nil, landed?.question.count != doubts else { return nil }
+        guard let process, moment.sessionLock == .unlocked, asking == nil, landed?.question.count != doubts else { return nil }
         let question = Question(process: process, count: doubts)
         asking = question
         return question

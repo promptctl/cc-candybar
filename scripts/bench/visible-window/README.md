@@ -1,16 +1,11 @@
-# Visible window benchmark
+# Visible window observations
 
-On macOS 14 or later with an unlocked display, allow Screen Recording for the terminal running the benchmark. From the repository root, install the locked dependencies with `pnpm install --frozen-lockfile`, then run the following command. Choose a new output directory on every run.
+`run.sh` is a legacy frame-fed comparison. It does not measure the production locally animated `RelatedPanel`, and its timed workload numbers do not establish negligible load. The repository policy forbids using a machine-load gate for that requirement, so this guide does not provide a timed-run command. Use the reducer only to inspect traces that already exist.
 
-```sh
-scripts/bench/visible-window/run.sh /tmp/candybar-visible-baseline 30
-```
+> **Scope:** `run.sh` is the legacy frame-fed baseline. It captures `WindowPanel(page:)`; its cadence and CPU results do not describe the production window's locally animated `RelatedPanel`.
 
-The command builds this checkout’s release bundle and a native fixture, starts a private daemon per case, and displays a nonactivating 146-column panel. The fixture supplies the attaching terminal’s grid. The native panel, page, JSON bridge, host, renderer, subscription and follower’s presentation queue come from the checkout. State and sockets are private. The benchmark seeds a session and uses a synthetic mouse-down on the displayed door and Look controls. Every menu case then closes the door and opens it again, so the second opening is recorded as its own cold action (the re-show measurement), and returns to the Look tab before the timed run. The wheel case starts with effects off, opens the effect picker, selects wheel, observes its selected frame, and closes the picker for the timed run. WebKit resolves the hit, the follower resolves the link for that revision, and the host commits it. The cold clock starts when the driver issues the input. Physical mouse and terminal discovery latency are outside that interval.
 
-Run still/closed, still/open, wheel, wheel+sparkle, the storyboard’s four loops and the current catalogue. Speed is 20×. A menu can animate its spinner even with the effect setting off. Keep the panel onscreen and avoid interacting with it. The fixture selects a menu timeout long enough to cover the requested interval and its startup allowance, within the supported 600-second limit. The window closes and its private daemon stops after each case. The launch script removes its scratch files. A shorter interval is useful for checking setup.
-
-## Reading the trace
+## Reading an existing trace
 
 - A benchmark script paints the revision as a black-and-white marker in an 84 × 4 point strip in the same JavaScript task as the bar. A separate ScreenCaptureKit process captures that strip from a display filtered to the fixture’s window. It keeps numbers and timestamps. The timestamp is WindowServer’s display time for the sample. One revision can occur in many samples. The report counts its first occurrence once. The capture does not measure panel scanout or photon latency.
 - The native display link requests the display’s maximum rate. Its callback timestamps report the opportunities observed while tracing. A separate WebKit callback records the rate at which the page runs animation callbacks. The report gives both the observed cadence and the count of slots at the target refresh rate. Variable refresh, callback starvation and sampling loss can each affect these figures.
@@ -38,23 +33,30 @@ On a Mac with tmux, an unlocked display and screen-recording access, run the fol
 
 ```sh
 pnpm build
+just install-bar-window
 trace_dir=$(mktemp -d /tmp/candybar-wheel.XXXXXX)
 CANDYBAR_WHEEL_TRACE_DIR="$trace_dir" pnpm test:process --runInBand --testPathPatterns=webkit-renderer-wheel
 ```
 
 The fixture attaches a real PTY to a private tmux server and supplies a known terminal window and grid to native discovery. The packaged JavaScript, host, follower, reservation, click dispatch and WebKit child execute their production code. The test opens Look, selects wheel, advances its speed, splits the source pane, hides the panel and shows it again.
 
-`wheel.json` records the renderers' draw counters, host publications, page samples, DOM mutations and input counts. A separate observer samples an 84 × 4 point strip of the window through ScreenCaptureKit. `visible.jsonl` records its pixel hashes and WindowServer timestamps. The two PNGs compare the same effect sample painted onto retained glyphs and freshly styled spans. The capture demonstrates visible color changes. The all-effects release benchmark measures sustained cadence and aggregate CPU.
+`wheel.json` records the renderers' draw counters, host publications, page samples, DOM mutations and input counts. A separate observer samples an 84 × 4 point strip of the window through ScreenCaptureKit. `visible.jsonl` records its pixel hashes and WindowServer timestamps. The two PNGs compare the same effect sample painted onto retained glyphs and freshly styled spans. This is correctness and diagnostic data; it does not establish sustained display cadence or negligible CPU cost.
 
-The all-loop test counts writes to the two named WebKit canvas images. Each accepted palette publishes one foreground and one background image after all run rectangles have been drawn into detached canvases. The stats command retains its public 100 ms wait. When the WebKit response misses it, the fixture records the numbered stats response at the renderer relay and its actual draw count in `lateCounters`.
+The all-loop test counts writes to the two named WebKit canvas images. Each accepted palette publishes one foreground and one background image after all run rectangles have been drawn into detached canvases. The stats command retains its public 100 ms wait. If the WebKit response misses that deadline, the fixture accepts a numbered late reply at the renderer relay and uses its draw count in the `engines.drawn` snapshot in `wheel.json`; it does not retain the late reply number as a separate trace field.
 
 The glyph comparison opens its own document in the test panel so the live menu and comparison never write to the same WebKit canvases. Ordinary rows share the two palette images across their glyphs. A run with independent opacity or visibility keeps its own clipping. A resize still has to deliver a fresh terminal frame under the normal host deadline.
+
+### Performance evidence and repository policy
+
+The root `CLAUDE.md` says to judge negligible load by reading and simplifying work on each tick, render and event. It forbids writing, running or tuning a machine-load gate. The visible WebKit process test is a correctness check: it exercises the production panel, local effects, clicks, glyph output, zero frame traffic, resize, hide/resume and attachment recovery. Its optional `CANDYBAR_WHEEL_TRACE_DIR` output can help inspect a specific behavior; it does not establish sustained cadence, CPU cost or the ticket's numeric thresholds.
+
+No accepted production cadence or CPU result is available for this checkout. Review the local scheduling and paint code at the tick/render/event boundaries, and keep the `≥99%` presentation and `≤0.1 ms/frame` CPU targets explicitly unproven. A legacy frame-fed trace or a callback counter cannot substitute for product presentation and CPU evidence.
 
 ### Replay the native window in Chrome
 
 Run `pnpm build`, then `pnpm test:process --runInBand --testPathPatterns=window-session-replay`. To inspect the same recording in DevTools, run `pnpm exec tsx test/helpers/stage-window-replay.ts test/fixtures/window-session.json.gz NEW_DIRECTORY` and open the resulting HTML. It contains the packaged page, renderer and recorded inputs. It runs with the daemon and terminal stopped.
 
-On macOS, set `CANDYBAR_SESSION_CAPTURE` to a new gzip file and run the process test matching `webkit-renderer-recording` to capture a private WebKit session. Set `CANDYBAR_REPLAY_INPUT` to its path for the Chrome test. The fixture exercises pending content in a narrow pane, menu fitting, local color changes, a visible pointer trail and two menu presses. A locked Mac can advance a pending display callback for this correctness check. The capture preserves that callback's timestamp. The paint benchmark measures natural display cadence.
+On macOS, set `CANDYBAR_SESSION_CAPTURE` to a new gzip file and run the process test matching `webkit-renderer-recording` to capture a private WebKit session. Set `CANDYBAR_REPLAY_INPUT` to its path for the Chrome test. The fixture exercises pending content in a narrow pane, menu fitting, local color changes, a visible pointer trail and two menu presses. A locked Mac can advance a pending display callback for this correctness check. The capture preserves that callback's timestamp; it does not measure natural presentation cadence.
 
 The player checks fitted rows, glyph targets, accepted local paints, native activation messages and requested heights against the recording. Chrome uses its own font advances to check the pending cell. It also checks the final row against the viewport and the published CSS images against the palette canvases. The suite exercises both standard and double display scale.
 

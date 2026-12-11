@@ -2,11 +2,14 @@ import AppKit
 import ScreenCaptureKit
 import CoreMedia
 import QuartzCore
+import CoreGraphics
 
 @available(macOS 14.0, *)
 final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     private let sampleColors: Bool
-    init(sampleColors: Bool) { self.sampleColors = sampleColors }
+    init(sampleColors: Bool) {
+        self.sampleColors = sampleColors
+    }
     private var stream: SCStream?
     private var displayLink: CADisplayLink?
     private var refreshes = [Double]()
@@ -27,15 +30,39 @@ final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1_000_000
     }
 
-    @MainActor func start(window: CGWindowID, screen: NSScreen) async throws {
+    @MainActor func start(window: CGWindowID, displayID requestedDisplayID: UInt32? = nil) async throws {
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-        let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32
-        guard let display = content.displays.first(where: { $0.displayID == displayID }),
-              let bar = content.windows.first(where: { $0.windowID == window }) else {
-            throw LocationFailure("the benchmark window is absent from the visible display")
+        guard let bar = content.windows.first(where: { $0.windowID == window }) else {
+            throw LocationFailure("the benchmark window is absent from the visible displays")
         }
-        // [LAW:effects-at-boundaries] Capture only the bar on its display and
-        // retain only numeric markers, never pixels from other applications.
+        let markerRect = CGRect(x: bar.frame.minX, y: bar.frame.minY, width: 84, height: 4)
+        // [LAW:effects-at-boundaries] Resolve display selection against the actual window before starting capture.
+        let selectedDisplay = content.displays.first(where: { display in
+            if let requestedDisplayID { return display.displayID == requestedDisplayID }
+            return display.frame.contains(markerRect)
+        })
+        let availableDisplays = content.displays
+            .map { "\($0.displayID)=\($0.frame)" }
+            .joined(separator: ", ")
+        guard let display = selectedDisplay else {
+            throw LocationFailure(
+                "no ScreenCaptureKit display matches the requested id and benchmark window: requested=\(String(describing: requestedDisplayID)), marker=\(markerRect), available=[\(availableDisplays)]"
+            )
+        }
+        guard display.frame.contains(markerRect) else {
+            throw LocationFailure(
+                "the 84 x 4 point capture strip is outside the selected display: window=\(bar.frame), marker=\(markerRect), display=\(display.displayID) frame=\(display.frame)"
+            )
+        }
+        guard let screen = NSScreen.screens.first(where: {
+            $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 == display.displayID
+        }) else {
+            throw LocationFailure(
+                "the selected ScreenCaptureKit display has no AppKit screen: display=\(display.displayID), available=[\(NSScreen.screens.map { String(describing: $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]) }.joined(separator: ", "))]"
+            )
+        }
+        let activeRefreshRate = CGDisplayCopyDisplayMode(display.displayID)?.refreshRate ?? 0
+        // [LAW:effects-at-boundaries] Capture only the selected window on its display and retain numeric markers only.
         let filter = SCContentFilter(display: display, including: [bar])
         let config = SCStreamConfiguration()
         config.sourceRect = CGRect(x: bar.frame.minX - display.frame.minX, y: bar.frame.minY - display.frame.minY,
@@ -52,9 +79,17 @@ final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         link.preferredFrameRateRange = CAFrameRateRange(minimum: Float(1), maximum: Float(screen.maximumFramesPerSecond),
                                         preferred: Float(screen.maximumFramesPerSecond))
         displayLink = link
-        link.add(to: .main, forMode: .common)
-        writeMessage(["kind": "captureStarted", "pid": ProcessInfo.processInfo.processIdentifier])
         try await capture.startCapture()
+        link.add(to: .main, forMode: .common)
+        writeMessage([
+            "kind": "captureStarted",
+            "pid": ProcessInfo.processInfo.processIdentifier,
+            "displayID": display.displayID,
+            "activeRefreshRate": activeRefreshRate,
+            "maximumFramesPerSecond": screen.maximumFramesPerSecond,
+            "unixMs": Date().timeIntervalSince1970 * 1000,
+            "machMs": Self.milliseconds(mach_absolute_time())
+        ])
     }
 
     func finish() {
@@ -78,16 +113,20 @@ final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
             CVPixelBufferLockBaseAddress(pixels, .readOnly)
             defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
             if let base = CVPixelBufferGetBaseAddress(pixels) {
-                let line = (base + 2 * CVPixelBufferGetBytesPerRow(pixels)).assumingMemoryBound(to: UInt8.self)
+                let bytesPerRow = CVPixelBufferGetBytesPerRow(pixels)
                 if sampleColors {
-                    // Sum a rolling hash of the visible strip's BGRA samples.
+                    // Sum a rolling hash of every row in the visible strip.
                     // This reports changes in the real window without a DOM marker.
                     var hash: UInt32 = 2166136261
-                    for i in 0..<(84 * 4) { hash = (hash ^ UInt32(line[i])) &* 16777619 }
+                    for row in 0..<4 {
+                        let line = (base + row * bytesPerRow).assumingMemoryBound(to: UInt8.self)
+                        for i in 0..<(84 * 4) { hash = (hash ^ UInt32(line[i])) &* 16777619 }
+                    }
                     event["colorHash"] = hash
                 }
+                let markerLine = (base + 2 * bytesPerRow).assumingMemoryBound(to: UInt8.self)
                 var code = 0
-                for bit in 0..<28 { code = (code << 1) | (line[(3 * bit + 1) * 4] > 127 ? 1 : 0) }
+                for bit in 0..<28 { code = (code << 1) | (markerLine[(3 * bit + 1) * 4] > 127 ? 1 : 0) }
                 if code >> 24 == 0b1010 { event["revision"] = code & 0xffffff }
             }
         }
@@ -95,7 +134,7 @@ final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 }
 
-func observeWindow(_ id: CGWindowID, sampleColors: Bool = false) {
+func observeWindow(_ id: CGWindowID, sampleColors: Bool = false, displayID: UInt32? = nil) {
     guard #available(macOS 14.0, *) else {
         writeMessage(["kind":"captureUnavailable","reason":"Display-link capture requires macOS 14"])
         return
@@ -111,8 +150,7 @@ func observeWindow(_ id: CGWindowID, sampleColors: Bool = false) {
     }
     Task { @MainActor in
         do {
-            guard let screen = NSScreen.screens.first else { throw LocationFailure("no visible display") }
-            try await capture.start(window: id, screen: screen)
+            try await capture.start(window: id, displayID: displayID)
         } catch {
             writeMessage(["kind": "captureUnavailable", "reason": error.localizedDescription])
         }

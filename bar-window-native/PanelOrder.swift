@@ -97,6 +97,11 @@ final class PanelStacking {
             else { report("unavailable", "WindowServer could not read window order") }
             return
         }
+        // [LAW:effects-at-boundaries] Native occlusion, not NSWindow.isVisible, decides whether the child can present pixels.
+        guard panel.occlusionState.contains(.visible) else {
+            report("hidden", "Panel is fully obscured")
+            return
+        }
         report("ready", "")
     }
 }

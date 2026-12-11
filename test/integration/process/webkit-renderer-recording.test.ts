@@ -25,6 +25,9 @@ import { windowTerminal } from "../../helpers/window-terminal";
       path.join(assets, "fixture-terminal"),
       "146 columns, 36 rows",
     );
+    // This recording needs an actually presentable child; native wheel tests
+    // separately cover panels hidden by other windows.
+    fs.writeFileSync(path.join(assets, "fixture-terminal-frontmost"), "");
     const config = path.join(root, "replay.json");
     const pipe = path.join(root, "source");
     execFileSync("mkfifo", [pipe]);
@@ -90,10 +93,39 @@ import { windowTerminal } from "../../helpers/window-terminal";
       );
     };
     await frameRequest(daemon.sockPath, request("ready"));
-    const before = await mark(
-      "narrow-ready",
-      "return opener.recordedSession().frames.some(f=>f.dom.flat().some(r=>r.text.includes('held-width'))) && document.querySelector('main').textContent.includes('held-width')",
+    const nativeGeometry = await probe(marker, "", "geometry");
+    let lastReady: unknown;
+    await eventually(
+      async () => {
+        const observation = (await show(`
+          const bar=document.querySelector('main');
+          const frames=opener.recordedSession().frames;
+          const textOf=frame=>frame.dom.flat().map(run=>run.text??"").join("");
+          const events=opener.recordedSession().events;
+          return {
+            readyFrame:frames.some(frame=>frame.dom.flat().some(run=>run.text.includes("held-width"))),
+            text:bar?.textContent?.slice(0,180)??"",
+            layout:{rows:bar?.children.length??0,clientHeight:bar?.clientHeight??0,lineHeight:bar?.style.lineHeight??""},
+            children:Array.from(opener.testChildWindows.entries()).map(([attachment,child])=>({attachment,closed:child.closed,text:child.document.body?.textContent?.slice(0,120)??""})),
+            panelStates:events.filter(event=>event.kind==="command"&&event.command?.kind==="panelState").slice(-5).map(event=>event.command),
+            frames:frames.slice(-8).map(frame=>({session:frame.session,kind:frame.kind,text:textOf(frame).slice(0,120)}))
+          };
+        `)) as {
+          readyFrame: boolean;
+          text: string;
+          layout: { rows: number; clientHeight: number; lineHeight: string };
+          children: { attachment: string; closed: boolean; text: string }[];
+          panelStates: unknown[];
+          frames: { session: string; kind: string; text: string }[];
+        };
+        lastReady = { ...observation, nativeGeometry };
+        return observation.readyFrame && observation.text.includes("held-width");
+      },
+      () => "live checkpoint narrow-ready; last=" + JSON.stringify(lastReady),
     );
+    const before = (await show(
+      'opener.recordedSession("narrow-ready"); return opener.recordedSession().events.at(-1).layout.endRunX;',
+    )) as number;
     // Exercise a real hover trail and retained color paints without depending
     // on whether this native window is on an active physical display.
     await show(
@@ -109,26 +141,72 @@ import { windowTerminal } from "../../helpers/window-terminal";
     );
     // Exercise the positive trail case on a locked or reduced-motion Mac.
     // The recording includes these display inputs and real canvas pixels.
-    expect(
-      await show(`
-      const query = Object.getOwnPropertyDescriptor(MediaQueryList.prototype,"matches");
-      const hidden = Object.getOwnPropertyDescriptor(document,"hidden");
-      Object.defineProperty(document,"hidden",{configurable:true,value:false});
-      Object.defineProperty(MediaQueryList.prototype,"matches",{...query, get(){
-        return this.media === "(prefers-reduced-motion: reduce)" ? false : query.get.call(this);
+    // [LAW:no-ambient-temporal-coupling] A future color change can wait on a timer
+    // before WebKit queues RAF. Wait for and step that frame.
+    try {
+      const reducedMotion = await show(`
+      // [LAW:locality-or-seam] The probe runs in the opener; patch the attached page's media API.
+      const query = Object.getOwnPropertyDescriptor(window.MediaQueryList.prototype,"matches");
+      const motionQuery = "(prefers-reduced-motion: reduce)";
+      const setReducedMotion = (matches) => Object.defineProperty(window.MediaQueryList.prototype,"matches",{...query, get(){
+        return this.media === motionQuery ? matches : query.get.call(this);
       }});
-      try {
-        document.dispatchEvent(new Event("visibilitychange"));
-        const bar = document.querySelector("main");
-        for(const x of [1,30]) bar.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:4}));
-        window.stepRecordedDisplay();
-        return opener.recordedSession("pointer-trail").events.at(-1).layout.trailPainted;
-      } finally {
+      const hidden = Object.getOwnPropertyDescriptor(document,"hidden");
+      window.restorePointerTrailProbe = () => {
         if(hidden)Object.defineProperty(document,"hidden",hidden);else delete document.hidden;
-        Object.defineProperty(MediaQueryList.prototype,"matches",query);
+        Object.defineProperty(window.MediaQueryList.prototype,"matches",query);
         document.dispatchEvent(new Event("visibilitychange"));
-      }`),
-    ).toBe(true);
+      };
+      const canvas = document.querySelector("#prism-wake");
+      window.pointerTrailProbe = () => {
+        if (!canvas || !canvas.width || !canvas.height)
+          return { painted: false, width: canvas?.width ?? 0, height: canvas?.height ?? 0,
+            clientWidth: canvas?.clientWidth ?? 0, clientHeight: canvas?.clientHeight ?? 0 };
+        const scale = window.devicePixelRatio || 1;
+        const x = Math.floor(4 * scale);
+        const y = 0;
+        const width = Math.min(Math.ceil(48 * scale), canvas.width - x);
+        const height = Math.min(Math.ceil(24 * scale), canvas.height - y);
+        const pixels = canvas.getContext("2d").getImageData(x,y,width,height).data;
+        let alphaPixels = 0;
+        for(let i=3;i<pixels.length;i+=4) if(pixels[i]>0) alphaPixels++;
+        return { painted: alphaPixels > 0, alphaPixels, width: canvas.width, height: canvas.height,
+          clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight,
+          hidden: document.hidden, reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          pointers: opener.recordedSession().events.filter(e=>e.kind==="pointer").slice(window.pointerTrailEventBaseline).map(e=>({motion:e.motion,state:e.state})) };
+      };
+      Object.defineProperty(document,"hidden",{configurable:true,value:false});
+      setReducedMotion(true);
+      if (!window.matchMedia(motionQuery).matches) throw Error("Could not enable the reduced-motion test precondition");
+      setReducedMotion(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      const bar = document.querySelector("main");
+      const bounds = canvas.getBoundingClientRect();
+      window.pointerTrailEventBaseline = opener.recordedSession().events.filter(e=>e.kind==="pointer").length;
+      for(const x of [bounds.left+8,bounds.left+38]) bar.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:bounds.top+8}));
+      return window.matchMedia(motionQuery).matches;`);
+      // [LAW:verifiable-goals] Prove the child's animation precondition before waiting for paint.
+      expect(reducedMotion).toBe(false);
+      let lastTrailProbe: unknown;
+      await eventually(async () => {
+        await show("window.stepRecordedDisplay();");
+        lastTrailProbe = await show("return window.pointerTrailProbe();");
+        return (lastTrailProbe as { painted?: boolean }).painted === true;
+      }, () => "a positive pointer-trail paint; last=" + JSON.stringify(lastTrailProbe));
+      const trailPainted = await show(`
+        opener.recordedSession("pointer-trail");
+        return opener.recordedSession().events.at(-1).layout.trailPainted;
+      `);
+      expect(trailPainted).toBe(true);
+    } finally {
+      await show(`
+        const restore = window.restorePointerTrailProbe;
+        delete window.restorePointerTrailProbe;
+        delete window.pointerTrailProbe;
+        delete window.pointerTrailEventBaseline;
+        if (typeof restore === "function") restore();
+        return true;`);
+    }
     const answer = await sendRender(
       daemon.sockPath,
       request("pending"),

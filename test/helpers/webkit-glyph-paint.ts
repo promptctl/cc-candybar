@@ -88,7 +88,7 @@ export async function verifyGlyphPaint(
     try {
       const result = (await probe(
         marker,
-        `return glyphScene.paint(${JSON.stringify(next)})`,
+        `return window.glyphScene.paint(${JSON.stringify(next)})`,
       )) as {
         painted: boolean;
         added: number;
@@ -105,7 +105,7 @@ export async function verifyGlyphPaint(
       await probe(marker, "", "painted");
       await probe(
         marker,
-        `glyphScene.reference(${JSON.stringify(next)});return true`,
+        `window.glyphScene.reference(${JSON.stringify(next)});return true`,
       );
       const meanRgbError = await probe(marker, "", "reference");
       if (images) {
@@ -123,7 +123,7 @@ export async function verifyGlyphPaint(
       expect(meanRgbError).toBeLessThan(0.01);
       observations.push({ from, to, meanRgbError, ...result });
     } finally {
-      await probe(marker, "glyphScene.close();return true");
+      await probe(marker, "window.glyphScene.close();return true");
     }
   }
   const run = (text: string, bg: string) => ({
@@ -148,17 +148,17 @@ export async function verifyGlyphPaint(
   try {
     const result = await probe(
       marker,
-      `return glyphScene.paint(${JSON.stringify(nextEllipse)})`,
+      `return window.glyphScene.paint(${JSON.stringify(nextEllipse)})`,
     );
     expect(result).toMatchObject({ painted: true, added: 0, retained: true });
     await probe(marker, "", "painted");
     await probe(
       marker,
-      `glyphScene.reference(${JSON.stringify(nextEllipse)});return true`,
+      `window.glyphScene.reference(${JSON.stringify(nextEllipse)});return true`,
     );
     expect(await probe(marker, "", "reference")).toBeLessThan(0.002);
   } finally {
-    await probe(marker, "glyphScene.close();return true");
+    await probe(marker, "window.glyphScene.close();return true");
   }
   for (const [first, next] of [
     [view(run("A", "green"), run("B", "red")), view(run("👩‍💻", "blue"))],
@@ -171,11 +171,11 @@ export async function verifyGlyphPaint(
     try {
       const result = await probe(
         marker,
-        `return glyphScene.paint(${JSON.stringify(next)})`,
+        `return window.glyphScene.paint(${JSON.stringify(next)})`,
       );
       expect(result).toMatchObject({ painted: false, text: "AB" });
     } finally {
-      await probe(marker, "glyphScene.close();return true");
+      await probe(marker, "window.glyphScene.close();return true");
     }
   }
   return observations;

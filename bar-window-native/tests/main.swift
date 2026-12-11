@@ -8,6 +8,26 @@ func expect(_ condition: @autoclosure () -> Bool, _ explanation: String) {
 let first = CGRect(x: -1000, y: 160, width: 9.5, height: 17)
 let view = CGRect(x: -1005, y: 159, width: 771, height: 410)
 let size = first.size
+let onConsole: [String: Any] = [kCGSessionOnConsoleKey: true]
+expect(SessionLockState.parse(session: onConsole) == .unlocked,
+       "The public on-console flag identifies an unlocked session when the private lock flag is absent")
+expect(SessionLockState.parse(session: [
+    kCGSessionOnConsoleKey: true,
+    "CGSSessionScreenIsLocked": true
+]) == .locked, "A locked session remains hidden")
+expect(SessionLockState.parse(session: [
+    kCGSessionOnConsoleKey: true,
+    "CGSSessionScreenIsLocked": false
+]) == .unlocked, "A false lock flag on the console is unlocked")
+expect(SessionLockState.parse(session: [
+    kCGSessionOnConsoleKey: true,
+    "CGSSessionScreenIsLocked": "true"
+]) == .unknown, "A malformed lock flag cannot authorize a visible panel")
+expect(SessionLockState.parse(session: [
+    kCGSessionOnConsoleKey: false
+]) == .unknown, "A session that is not on the console cannot authorize a visible panel")
+expect(SessionLockState.parse(session: nil) == .unknown,
+       "A missing WindowServer session cannot authorize a visible panel")
 let empty = CellGrid.measure(viewport: view, columns: 80, rows: 24, ttyCell: size) { _ in first }
 expect(empty?.firstCell == first, "A blank line retains the terminal's measured cell size")
 expect(empty?.frame(column: 2, row: 22, width: 32, height: 2) ==
@@ -73,7 +93,7 @@ print("Panel order expectations passed")
 // Each lookup below is held open while events land, so every interleaving is
 // forced in order rather than raced.
 struct Refused: Error {}
-let open = Moment(now: 100, locked: false)
+let open = Moment(now: 100, sessionLock: .unlocked)
 func tabNamed(_ name: String) -> Result<String, Error> { .success(name) }
 var tab = TabQuestion<String>()
 func shown() -> String? { try? tab.answer?.get() }
@@ -98,18 +118,20 @@ let polled = tab.moved(at: open)
 expect(polled != nil && shown() == "tab 4", "An event asks again and leaves the answer standing")
 expect(tab.poll(at: open) == nil && tab.land(tabNamed("tab 5"), for: polled!, at: open) == .landed(next: nil),
        "A poll during a lookup is answered by it, so polls never queue lookups end to end")
-let locked = Moment(now: 101, locked: true)
+let locked = Moment(now: 101, sessionLock: .locked)
 expect(tab.moved(at: locked) == nil && tab.poll(at: locked) == nil, "Nothing is asked while the screen is locked")
-let unlocked = tab.moved(at: Moment(now: 102, locked: false))
+let unknown = Moment(now: 101.5, sessionLock: .unknown)
+expect(tab.moved(at: unknown) == nil && tab.poll(at: unknown) == nil, "Unknown lock state never authorizes a terminal lookup")
+let unlocked = tab.moved(at: Moment(now: 102, sessionLock: .unlocked))
 expect(unlocked != nil && shown() == "tab 5", "The unlock asks what is owed")
-expect(tab.land(.failure(Refused()), for: unlocked!, at: Moment(now: 103, locked: false)) == .landed(next: nil),
+expect(tab.land(.failure(Refused()), for: unlocked!, at: Moment(now: 103, sessionLock: .unlocked)) == .landed(next: nil),
        "A failed answer lands like any other")
-expect(tab.poll(at: Moment(now: 107, locked: false)) == nil, "Polls rest after a failed lookup")
-let retried = tab.moved(at: Moment(now: 104, locked: false))
+expect(tab.poll(at: Moment(now: 107, sessionLock: .unlocked)) == nil, "Polls rest after a failed lookup")
+let retried = tab.moved(at: Moment(now: 104, sessionLock: .unlocked))
 expect(retried != nil, "An event retries a failed lookup at once")
-expect(tab.land(tabNamed("tab 6"), for: retried!, at: Moment(now: 105, locked: false)) == .landed(next: nil),
+expect(tab.land(tabNamed("tab 6"), for: retried!, at: Moment(now: 105, sessionLock: .unlocked)) == .landed(next: nil),
        "A retried answer lands")
-let pending = tab.poll(at: Moment(now: 105.5, locked: false))
+let pending = tab.poll(at: Moment(now: 105.5, sessionLock: .unlocked))
 expect(pending != nil, "An answer that lands ends the rest")
 let fresh = tab.attach(200, at: open)
 expect(fresh?.process == 200 && tab.answer == nil, "A new terminal process forgets the last one's answer and asks")
