@@ -4,15 +4,22 @@
     {
       "version": "pr-1092",
       "ref": "refs/pull/1092/merge",
-      "sha": "c2228335336f22de0b958119d73119bcad00c660",
-      "timestamp": "2026-12-11T15:54:45.836Z",
+      "sha": "c7d955e163e11d60f673618a320055afd7bacfef",
+      "timestamp": "2026-12-11T16:02:12.808Z",
       "commits": [
         {
-          "sha": "c2228335336f22de0b958119d73119bcad00c660",
+          "sha": "c7d955e163e11d60f673618a320055afd7bacfef",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T08:53:46-07:00",
-          "message": "Merge 9d321835ffe77732373be944b5465e8b07ce9344 into 62f302fe229026cd4e90ce4d03fb76eeef3b23d9\n"
+          "timestamp": "2026-12-11T16:01:00Z",
+          "message": "Merge ed3a2df462df7519f0816f706345fd9d062d1d2d into 62f302fe229026cd4e90ce4d03fb76eeef3b23d9\n"
+        },
+        {
+          "sha": "ed3a2df462df7519f0816f706345fd9d062d1d2d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T09:00:46-07:00",
+          "message": "fix(renderer): arm the handoff before exit and verify the resumed session\n"
         },
         {
           "sha": "9d321835ffe77732373be944b5465e8b07ce9344",
