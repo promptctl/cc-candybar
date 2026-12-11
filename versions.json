@@ -4,135 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "eb5e2bd99a4b9cec367007975c62adf7494c7890",
-      "timestamp": "2026-12-11T11:55:24.210Z",
+      "sha": "a3ec6cf2ce83b005ba011f4b94fb1903a2ea9c31",
+      "timestamp": "2026-12-11T12:09:12.756Z",
       "commits": [
         {
-          "sha": "eb5e2bd99a4b9cec367007975c62adf7494c7890",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-11T11:54:07Z",
-          "message": "chore(release): set `package.json` to 1.277.3\n\n## [1.277.3](https://github.com/promptctl/cc-candybar/compare/v1.277.2...v1.277.3) (2026-12-11)\n\n### Performance Improvements\n\n* bound animation color caches, reuse WebKit palettes and report terminal lag ([#1089](https://github.com/promptctl/cc-candybar/issues/1089)) ([7766175](https://github.com/promptctl/cc-candybar/commit/77661751c2d33bb422d5098bd7697836afc95f29))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1088",
-      "ref": "refs/pull/1088/merge",
-      "sha": "d11ee9d00d9ae0a191710b3c6b33098c92ce7dcc",
-      "timestamp": "2026-12-11T10:21:29.101Z",
-      "commits": [
-        {
-          "sha": "d11ee9d00d9ae0a191710b3c6b33098c92ce7dcc",
+          "sha": "a3ec6cf2ce83b005ba011f4b94fb1903a2ea9c31",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T10:20:01Z",
-          "message": "Merge 6166f37cc4c464b52b35eb7b641cea1f448db986 into 1628f13cffea083d5ab104d8a99c777d504063bc\n"
-        },
-        {
-          "sha": "6166f37cc4c464b52b35eb7b641cea1f448db986",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T03:19:46-07:00",
-          "message": "fix(sighting): restrict reportedPid fallback to claude-code sightings\n"
-        },
-        {
-          "sha": "2d7f4b89c2b9d3d472898385bf7679ffb5413ba7",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T03:16:22-07:00",
-          "message": "fix(sighting): address law-review findings across sighting, payload, checkpoint, and docs\n"
-        },
-        {
-          "sha": "8775f97e6f15d798cb07290fb1d43adb18dd418d",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T02:12:17-07:00",
-          "message": "chore(test): recycle Jest worker processes at 512MB idle memory limit\n"
-        },
-        {
-          "sha": "9df24e0e2d1eda71d867fd42791040faa11616dd",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T02:01:22-07:00",
-          "message": "test(window): refresh window-session.json.gz for sighting-only wire format\n"
-        },
-        {
-          "sha": "785efe24e9254dd182b00d9cf2bab76e257bbdfa",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T02:00:22-07:00",
-          "message": "fix(test): unlink directory symlink in daemon-watchers polled-path test\n"
-        },
-        {
-          "sha": "6e53e32aee5f0264fc13213e4b337fe16ab89d00",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T01:27:41-07:00",
-          "message": "refactor(continuity): replace optional sourceConfigDir with host-only ProcessRecordSource\n"
-        },
-        {
-          "sha": "ae744f03fb0d965b5da57d321fa97d5eed9124c5",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T01:25:29-07:00",
-          "message": "refactor(request-context): drop duplicate hookData map from CheckedRenderRequest\n"
-        },
-        {
-          "sha": "43c45c04f4370dde03aad9513471a096eeb7bec2",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T01:19:16-07:00",
-          "message": "fix(session-book): pair verified request and registration in one stamped value\n"
-        },
-        {
-          "sha": "a407ca6cb21632694f919abc6e7521f241450d8d",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T01:06:57-07:00",
-          "message": "docs: laws-review one-pagers for the claim decisions\n\nThe evaluation pages from the rebase review: claim types, the two-sessions-one-pid bug, the strict laws evaluation, and the three remaining smelly decisions (heard pairing, dual hookData/sighting maps, conditional sourceConfigDir). Self-contained HTML, filed with the other design docs.\n"
-        },
-        {
-          "sha": "0f1e4bfbe0661d6327d83f872b1c41d45eba626a",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T00:49:32-07:00",
-          "message": "fix(tmux-source): one claim, one proof, keyed by process\n\nUnify SourceClaim to a single { sid, pid } shape: every reporter names its agent process and meets the same pane-foreground proof, so Claude Code is not a privileged consumer of the confirmation bar. Claims key by pid, not session id, so the newest report for a process replaces the session it shows — a /clear no longer leaves a stale bar behind. Removes the process-record path, its file watches, and the feeder-only confirmation branch.\n"
-        },
-        {
-          "sha": "816935cd7994f1a684d4345bdeb7606aa10f8017",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T15:26:07-07:00",
-          "message": "refactor(muse-feed): run on the handed World\n\nThe feeder took the machine directly (child_process, os, process.env,\nDate.now, setInterval), which the lint laws refuse. It now runs on the\nWorld the process main hands it: host facts name the session and\ntranscript files, the probe answers process life, the launcher spawns\ndeliveries under a new muse-feed.client category, and the clock paces\nthe poll.\n\nThe tmux discovery a delivery needs stays in the one place that spells\ntmux -S: the process main asks the server at a Muse pane's socket for\nits pid and session (runTmuxAtSocket, allowlisted for src/index.ts) and\nhands the feeder the answer as tmuxEnvForPane, with OWNER_CONTEXT as its\nlaunch context. The feeder therefore holds only type imports from the\nproc modules, so dist/index.mjs stays a self-contained bundle again —\na runtime import had split a shared chunk that standalone copies of\nthe bundle cannot resolve.\n\ntmuxEnvValue, the pure socket,pid,session spelling, moves to parse.ts\nwith unit tests. Bundle proof: daemon-managed-storage, daemon-recording,\ndaemon-renderer-process and muse-feed-pane process suites pass; lint,\ntypecheck, unit (2951) and worker (6737) tiers are green.\n"
-        },
-        {
-          "sha": "9bb9ea81214cebd0a96f786a6bea04a0d69fdd45",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T14:56:34-07:00",
-          "message": "docs: feeder authoring guide for third-party agent adapters\n"
-        },
-        {
-          "sha": "8a4243fe10119fb5b590242ca9604d7a31f1ae55",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T14:54:39-07:00",
-          "message": "feat(muse-feed): translate Muse usage into a transcript the daemon folds read\n"
-        },
-        {
-          "sha": "98fbaeefce21e203a5c87ab616b7183f64a3f15e",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T14:51:45-07:00",
-          "message": "fix(muse-feed): accept --config as two words as well as --config=\n"
-        },
-        {
-          "sha": "b93d01ac10441d03895ac09f1fdd8f1d0960ce85",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-09T14:50:27-07:00",
-          "message": "wip(agent-feed): sighting contract, Claude feed on the seam, Muse feeder\n\nEpic brandon-agent-feed-45t9: SessionSighting contract in\ndocs/design/contracts.md; the Claude Code feed translated at the\ncheckpoint with daemon and renderer reading the sighting (766, tiers\ngreen); muse-feed subcommand watching Muse session logs, sighting\nagent + pid so source panes confirm by the agent's own process (2o3,\nbar pane opens in the process proof; follower paint still open).\n"
+          "timestamp": "2026-12-11T05:07:58-07:00",
+          "message": "feat: agent feed seam and unified tmux source claim (#1088)\n\n* wip(agent-feed): sighting contract, Claude feed on the seam, Muse feeder\n\nEpic brandon-agent-feed-45t9: SessionSighting contract in\ndocs/design/contracts.md; the Claude Code feed translated at the\ncheckpoint with daemon and renderer reading the sighting (766, tiers\ngreen); muse-feed subcommand watching Muse session logs, sighting\nagent + pid so source panes confirm by the agent's own process (2o3,\nbar pane opens in the process proof; follower paint still open).\n\n* fix(muse-feed): accept --config as two words as well as --config=\n\n* feat(muse-feed): translate Muse usage into a transcript the daemon folds read\n\n* docs: feeder authoring guide for third-party agent adapters\n\n* refactor(muse-feed): run on the handed World\n\nThe feeder took the machine directly (child_process, os, process.env,\nDate.now, setInterval), which the lint laws refuse. It now runs on the\nWorld the process main hands it: host facts name the session and\ntranscript files, the probe answers process life, the launcher spawns\ndeliveries under a new muse-feed.client category, and the clock paces\nthe poll.\n\nThe tmux discovery a delivery needs stays in the one place that spells\ntmux -S: the process main asks the server at a Muse pane's socket for\nits pid and session (runTmuxAtSocket, allowlisted for src/index.ts) and\nhands the feeder the answer as tmuxEnvForPane, with OWNER_CONTEXT as its\nlaunch context. The feeder therefore holds only type imports from the\nproc modules, so dist/index.mjs stays a self-contained bundle again —\na runtime import had split a shared chunk that standalone copies of\nthe bundle cannot resolve.\n\ntmuxEnvValue, the pure socket,pid,session spelling, moves to parse.ts\nwith unit tests. Bundle proof: daemon-managed-storage, daemon-recording,\ndaemon-renderer-process and muse-feed-pane process suites pass; lint,\ntypecheck, unit (2951) and worker (6737) tiers are green.\n\n* fix(tmux-source): one claim, one proof, keyed by process\n\nUnify SourceClaim to a single { sid, pid } shape: every reporter names its agent process and meets the same pane-foreground proof, so Claude Code is not a privileged consumer of the confirmation bar. Claims key by pid, not session id, so the newest report for a process replaces the session it shows — a /clear no longer leaves a stale bar behind. Removes the process-record path, its file watches, and the feeder-only confirmation branch.\n\n* docs: laws-review one-pagers for the claim decisions\n\nThe evaluation pages from the rebase review: claim types, the two-sessions-one-pid bug, the strict laws evaluation, and the three remaining smelly decisions (heard pairing, dual hookData/sighting maps, conditional sourceConfigDir). Self-contained HTML, filed with the other design docs.\n\n* fix(session-book): pair verified request and registration in one stamped value\n\n* refactor(request-context): drop duplicate hookData map from CheckedRenderRequest\n\n* refactor(continuity): replace optional sourceConfigDir with host-only ProcessRecordSource\n\n* fix(test): unlink directory symlink in daemon-watchers polled-path test\n\n* test(window): refresh window-session.json.gz for sighting-only wire format\n\n* chore(test): recycle Jest worker processes at 512MB idle memory limit\n\n* fix(sighting): address law-review findings across sighting, payload, checkpoint, and docs\n\n* fix(sighting): restrict reportedPid fallback to claude-code sightings\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     }
