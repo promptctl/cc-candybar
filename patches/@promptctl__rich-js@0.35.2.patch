@@ -134,7 +134,25 @@ diff --git a/dist/core/color.js b/dist/core/color.js
 index 8948031..c964897 100644
 --- a/dist/core/color.js
 +++ b/dist/core/color.js
-@@ -407,6 +407,9 @@ const PLAIN_UNDERLINES = { styles: false, color: false };
+@@ -9,5 +9,4 @@
+ const HEX_BYTES = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"));
+ const hex2 = (byte) => HEX_BYTES[byte];
+-const hexOf = new WeakMemo();
+ const truecolorMoves = new Memo();
+ const movesMemo = new WeakMemo();
+@@ -53,8 +52,7 @@
+     /** 6-char `#RRGGBB` when fully opaque, 8-char `#RRGGBBAA` otherwise. */
+     get hex() {
+-        return hexOf.get(this, ({ red, green, blue, alpha }) => {
+-            const rgb = "#" + hex2(red) + hex2(green) + hex2(blue);
+-            return alpha === 1 ? rgb : rgb + hex2(Math.round(alpha * 255));
+-        });
++        // Avoid registering every transient animation color in a global weak table.
++        const rgb = "#" + hex2(this.red) + hex2(this.green) + hex2(this.blue);
++        return this.alpha === 1 ? rgb : rgb + hex2(Math.round(this.alpha * 255));
+     }
+     /** `rgb(r,g,b)` when fully opaque, `rgba(r,g,b,a)` otherwise. */
+@@ -407,6 +405,9 @@ const PLAIN_UNDERLINES = { styles: false, color: false };
   * color preferences, leave them alone. A FORCE_COLOR that forces color on
   * declares the destination takes escapes, so it keeps links on a pipe too.
   */
@@ -144,7 +162,7 @@ index 8948031..c964897 100644
  export function resolveOutputTarget(spec, options = {}) {
      const reducedMotion = options.reducedMotion ?? false;
      // Ahead of both arms: a color spec says nothing about order.
-@@ -414,14 +417,7 @@ export function resolveOutputTarget(spec, options = {}) {
+@@ -414,14 +415,7 @@ export function resolveOutputTarget(spec, options = {}) {
      const isTerminal = isTTYOf(options);
      const underlines = options.underlines ?? (isTerminal ? PLAIN_UNDERLINES : ALL_UNDERLINES);
      if (spec !== "auto") {
@@ -160,7 +178,7 @@ index 8948031..c964897 100644
      }
      return {
          colorSystem: detectColorSystem(options),
-@@ -445,6 +441,9 @@ export function resolveOutputTarget(spec, options = {}) {
+@@ -445,6 +439,9 @@ export function resolveOutputTarget(spec, options = {}) {
  export function resolveColorSystem(spec, options) {
      if (spec === "auto")
          return detectColorSystem(options);
@@ -228,3 +246,43 @@ index e2565fa..52eaed0 100644
  // Perceptually-uniform color space (manipulation, adjustment).
  export { Oklch, IDENTITY, INVERT_LIGHTNESS, isIdentityKey, } from "./core/oklch.js";
  // Themes — semantic palettes (distinct from ColorTable quantization LUTs)
+diff --git a/dist/renderables/effects.js b/dist/renderables/effects.js
+--- a/dist/renderables/effects.js
++++ b/dist/renderables/effects.js
+@@ -410,7 +410,10 @@
+ export function light(glow) {
+     const to = Oklch.fromRgba(glow);
+-    const colors = new WeakMemo();
+-    return (color, w) => colors.get(color, () => new Memo()).get(w, () => {
++    // [LAW:single-enforcer] Bound the light's entire working set. In a stack,
++    // earlier layers produce new colors every tick. A memo per input color
++    // retains another generation of maps and colors for every downstream light.
++    const colors = new Memo();
++    return (color, w) => colors.get(`${colorKey(color)}:${w}`, () => {
+         const from = Oklch.fromRgba(color);
+         return blend(from, to, w, Math.max(from.l, to.l)).toRgba();
+     });
+ }
+diff --git a/dist/core/oklch.js b/dist/core/oklch.js
+--- a/dist/core/oklch.js
++++ b/dist/core/oklch.js
+@@ -23,5 +23,5 @@
+ var _a;
+ import { ColorRgba, CHANNEL_LUMINANCE, linearLuminance } from "./color.js";
+-import { Memo, WeakMemo } from "./memo.js";
++import { Memo } from "./memo.js";
+ // The axes `mixAxes` checks, named once so a weights object's own keys — a
+ // missing one, or an extra field riding along — never decide what is checked.
+@@ -143,5 +143,5 @@
+         // Equal RGB bytes have equal coordinates even when successive animation
+         // samples created different objects. Continuous alpha keeps its exact value.
+-        return coordinates.get(color, _a.coordinatesOf);
++        return _a.coordinatesOf(color);
+     }
+     static coordinatesOf(color) {
+@@ -318,5 +318,4 @@
+ _a = Oklch;
+ const opaqueCoordinates = new Memo();
+-const coordinates = new WeakMemo();
+ const LAB_TO_LMS = [
+     [0.3963377774, 0.2158037573],

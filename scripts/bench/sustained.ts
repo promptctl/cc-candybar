@@ -23,7 +23,10 @@ import {
   openFrameStream,
   type FrameStream,
 } from "../../src/daemon/client-frames";
-import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
+import {
+  ClientTimeoutError,
+  PROTOCOL_VERSION,
+} from "../../src/daemon/foundations/protocol";
 import { PARENT_PID_ENV } from "../../src/daemon/parent-watchdog";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { TAB_LABEL } from "../../src/config/menu-places";
@@ -132,7 +135,7 @@ const named = engine === "node" && binding === "separate";
 const poll = async (
   index: number,
   retries = 8,
-): Promise<{ start: number; end: number }> => {
+): Promise<{ start: number; end: number; timeout: boolean }> => {
   const nonce = "poll-" + index + "-end";
   const ask = {
     env: {
@@ -157,15 +160,21 @@ const poll = async (
     ask,
     "ansi",
     index < 0 ? 5000 : RENDER_BUDGETS.budgetMs,
-  );
+  ).catch((error: unknown) => {
+    if (error instanceof ClientTimeoutError) return null;
+    throw error;
+  });
   const end = now();
   // [LAW:no-ambient-temporal-coupling] Only initial unmeasured requests can
   // retry the host's startup timeout. A sampled request gets one attempt.
-  if (index < 0 && !r.ok && r.code === "TIMEOUT" && retries > 0)
-    return poll(index, retries - 1);
+  if (!r || (!r.ok && r.code === "TIMEOUT")) {
+    if (index >= 0) return { start, end, timeout: true };
+    if (retries > 0) return poll(index, retries - 1);
+    throw Error("warmup did not settle");
+  }
   if (!r.ok || !("output" in r) || !decodeAnsi(r.output).plain.includes(nonce))
     throw Error("bad poll " + index + " " + JSON.stringify(r).slice(0, 300));
-  return { start, end };
+  return { start, end, timeout: false };
 };
 let stream: FrameStream | undefined;
 try {
@@ -251,7 +260,7 @@ try {
     received,
   };
   fs.writeFileSync(path.join(dir, "observations.json"), JSON.stringify(result));
-  console.log(after, received.length, "delivered", polls.length, "answers");
+  console.log(after, received.length, "delivered", polls.length, "attempts");
 } finally {
   stream?.close();
   await bar.stop();
