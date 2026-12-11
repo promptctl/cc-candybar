@@ -144,12 +144,17 @@ import { windowTerminal } from "../../helpers/window-terminal";
     // [LAW:no-ambient-temporal-coupling] A future color change can wait on a timer
     // before WebKit queues RAF. Wait for and step that frame.
     try {
-      await show(`
-      const query = Object.getOwnPropertyDescriptor(MediaQueryList.prototype,"matches");
+      const reducedMotion = await show(`
+      // [LAW:locality-or-seam] The probe runs in the opener; patch the attached page's media API.
+      const query = Object.getOwnPropertyDescriptor(window.MediaQueryList.prototype,"matches");
+      const motionQuery = "(prefers-reduced-motion: reduce)";
+      const setReducedMotion = (matches) => Object.defineProperty(window.MediaQueryList.prototype,"matches",{...query, get(){
+        return this.media === motionQuery ? matches : query.get.call(this);
+      }});
       const hidden = Object.getOwnPropertyDescriptor(document,"hidden");
       window.restorePointerTrailProbe = () => {
         if(hidden)Object.defineProperty(document,"hidden",hidden);else delete document.hidden;
-        Object.defineProperty(MediaQueryList.prototype,"matches",query);
+        Object.defineProperty(window.MediaQueryList.prototype,"matches",query);
         document.dispatchEvent(new Event("visibilitychange"));
       };
       const canvas = document.querySelector("#prism-wake");
@@ -171,15 +176,17 @@ import { windowTerminal } from "../../helpers/window-terminal";
           pointers: opener.recordedSession().events.filter(e=>e.kind==="pointer").slice(window.pointerTrailEventBaseline).map(e=>({motion:e.motion,state:e.state})) };
       };
       Object.defineProperty(document,"hidden",{configurable:true,value:false});
-      Object.defineProperty(MediaQueryList.prototype,"matches",{...query, get(){
-        return this.media === "(prefers-reduced-motion: reduce)" ? false : query.get.call(this);
-      }});
+      setReducedMotion(true);
+      if (!window.matchMedia(motionQuery).matches) throw Error("Could not enable the reduced-motion test precondition");
+      setReducedMotion(false);
       document.dispatchEvent(new Event("visibilitychange"));
       const bar = document.querySelector("main");
       const bounds = canvas.getBoundingClientRect();
       window.pointerTrailEventBaseline = opener.recordedSession().events.filter(e=>e.kind==="pointer").length;
       for(const x of [bounds.left+8,bounds.left+38]) bar.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:bounds.top+8}));
-      return true;`);
+      return window.matchMedia(motionQuery).matches;`);
+      // [LAW:verifiable-goals] Prove the child's animation precondition before waiting for paint.
+      expect(reducedMotion).toBe(false);
       let lastTrailProbe: unknown;
       await eventually(async () => {
         await show("window.stepRecordedDisplay();");
