@@ -50,7 +50,7 @@ The glyph comparison opens its own document in the test panel so the live menu a
 
 The WebKit panel lifetime workflow sets `CANDYBAR_WINDOW_METRICS_DIR` on the packaged wheel fixture. Download its `webkit-window-metrics` artifact and run `python3 scripts/bench/sustained-report.py PATH_TO_EXTRACTED_DIRECTORY`. This reads the completed capture without opening a window. The [sustained measurements](../sustained.md) explain the controls, terminal runner and evidence limits.
 
-Each case records local sample times, writes to both palette images, relay frame traffic and four process readings across three ten-second intervals. Then a second session on the same WebKit renderer requests 60 changing statuslines. Host turn timings use the same monotonic clock as those requests. CPU and RSS describe the quiet intervals before those polls. WindowServer is system-wide. The WebKit GPU process figure measures its CPU time.
+Each case records local sample times, writes to both palette images, relay frame traffic and process readings every ten seconds. The spinner control runs for 30 seconds and the seven-effect stack runs for two minutes. Then a second session on the same WebKit renderer requests 60 changing statuslines. Host turn timings use the same monotonic clock as those requests. CPU and RSS describe the quiet intervals before those polls. WindowServer is system-wide. The WebKit GPU process figure measures its CPU time.
 
 These are observations, with no machine-load pass threshold. Local sampling and palette publication cannot establish the fraction of physical refreshes presented or the CPU cost per presented frame.
 
