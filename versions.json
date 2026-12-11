@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1089",
+      "ref": "refs/pull/1089/merge",
+      "sha": "ec56ac764aea94eb4bfbc81a54950f4fa9457ab5",
+      "timestamp": "2026-12-11T10:21:56.017Z",
+      "commits": [
+        {
+          "sha": "ec56ac764aea94eb4bfbc81a54950f4fa9457ab5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T03:20:40-07:00",
+          "message": "Merge 72af48477af91a77fa51830adf01d9fe06974c17 into 1628f13cffea083d5ab104d8a99c777d504063bc\n"
+        },
+        {
+          "sha": "72af48477af91a77fa51830adf01d9fe06974c17",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T03:20:16-07:00",
+          "message": "test: trace sustained WebKit sampling and paired terminal latency\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1088",
       "ref": "refs/pull/1088/merge",
       "sha": "d11ee9d00d9ae0a191710b3c6b33098c92ce7dcc",
