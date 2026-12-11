@@ -4,15 +4,22 @@
     {
       "version": "pr-1093",
       "ref": "refs/pull/1093/merge",
-      "sha": "55f8450de3fab65749eaad0616b9fd5359618d9c",
-      "timestamp": "2026-12-11T20:07:24.732Z",
+      "sha": "22454bedeb9cad76526c660e43276e70899e734a",
+      "timestamp": "2026-12-11T20:10:24.260Z",
       "commits": [
         {
-          "sha": "55f8450de3fab65749eaad0616b9fd5359618d9c",
+          "sha": "22454bedeb9cad76526c660e43276e70899e734a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T20:06:13Z",
-          "message": "Merge 9ac30fef7192e907957aa5f9c07abf2abf8de9c4 into e994cac1551840c5a34ef2512ac64ec1b0603e02\n"
+          "timestamp": "2026-12-11T20:09:02Z",
+          "message": "Merge c3914f443fee0d0627cde2abc5954c3b6913a07c into e994cac1551840c5a34ef2512ac64ec1b0603e02\n"
+        },
+        {
+          "sha": "c3914f443fee0d0627cde2abc5954c3b6913a07c",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T13:08:47-07:00",
+          "message": "perf: reuse unescaped template literals across generated placement controls\n"
         },
         {
           "sha": "9ac30fef7192e907957aa5f9c07abf2abf8de9c4",
