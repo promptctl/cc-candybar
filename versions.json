@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "77661751c2d33bb422d5098bd7697836afc95f29",
-      "timestamp": "2026-12-11T11:50:11.676Z",
+      "sha": "eb5e2bd99a4b9cec367007975c62adf7494c7890",
+      "timestamp": "2026-12-11T11:55:24.210Z",
       "commits": [
         {
-          "sha": "77661751c2d33bb422d5098bd7697836afc95f29",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T04:48:58-07:00",
-          "message": "perf: bound animation color caches, reuse WebKit palettes and report terminal lag (#1089)\n\nKeep at most 256 exact blends per light and reuse unchanged WebKit images during text-only ticks. Surface repeated terminal draw overruns on the affected session. Retain the 30 Hz terminal default and add sustained process, delivery, and cross-session measurements."
+          "sha": "eb5e2bd99a4b9cec367007975c62adf7494c7890",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-11T11:54:07Z",
+          "message": "chore(release): set `package.json` to 1.277.3\n\n## [1.277.3](https://github.com/promptctl/cc-candybar/compare/v1.277.2...v1.277.3) (2026-12-11)\n\n### Performance Improvements\n\n* bound animation color caches, reuse WebKit palettes and report terminal lag ([#1089](https://github.com/promptctl/cc-candybar/issues/1089)) ([7766175](https://github.com/promptctl/cc-candybar/commit/77661751c2d33bb422d5098bd7697836afc95f29))\n"
         }
       ]
     },
