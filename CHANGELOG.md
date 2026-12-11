@@ -1,3 +1,9 @@
+## [1.277.2](https://github.com/promptctl/cc-candybar/compare/v1.277.1...v1.277.2) (2026-12-11)
+
+### Bug Fixes
+
+* install the correct native statusline client and report the active runtime ([#1090](https://github.com/promptctl/cc-candybar/issues/1090)) ([73bd2dc](https://github.com/promptctl/cc-candybar/commit/73bd2dcce743bf49f60b098620c5d1e7911c7fd4))
+
 ## [1.277.1](https://github.com/promptctl/cc-candybar/compare/v1.277.0...v1.277.1) (2026-12-11)
 
 ### Performance Improvements
