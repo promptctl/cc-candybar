@@ -1,3 +1,9 @@
+## [1.277.1](https://github.com/promptctl/cc-candybar/compare/v1.277.0...v1.277.1) (2026-12-11)
+
+### Performance Improvements
+
+* **window:** keep animation sampling and paint local to WebKit ([#1087](https://github.com/promptctl/cc-candybar/issues/1087)) ([7ac89f7](https://github.com/promptctl/cc-candybar/commit/7ac89f72ef96569ef48680e65b05730e2cb84c60))
+
 ## [1.277.0](https://github.com/promptctl/cc-candybar/compare/v1.276.0...v1.277.0) (2026-12-10)
 
 ### Features
