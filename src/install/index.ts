@@ -52,7 +52,11 @@ import {
   PACKAGE_NAME,
   REGISTRY_URL,
 } from "./currency";
-import { platformPackageFile, machinePlatform } from "./platforms";
+import {
+  checkoutPackageClient,
+  platformPackageFile,
+  machinePlatform,
+} from "./platforms";
 import {
   recordingFails,
   recordingMessage,
@@ -228,6 +232,13 @@ function resolveRenderEntry(
     // at the checkout's build path must retain its own diagnostic.
     if (fs.lstatSync(built, { throwIfNoEntry: false }) !== undefined)
       return readRenderEntry(built, "(source checkout)", "Native");
+    const packaged = checkoutPackageClient(checkout, platform, PACKAGE_VERSION);
+    if (packaged !== undefined)
+      return readRenderEntry(
+        packaged,
+        `(platform package for ${platform})`,
+        "Native",
+      );
     return readRenderEntry(
       adjacent,
       "(no native build in this checkout). Run just install-rust to build it.",

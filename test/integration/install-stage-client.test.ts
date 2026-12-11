@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { PACKAGE_VERSION } from "../../src/version";
 import { __test__ as installer } from "../../src/install";
 import {
   machinePlatform,
@@ -65,7 +66,12 @@ describe("staging the statusline client", () => {
     return installer.runStageRuntime(from, stage, os, {
       probe: installerProbe(),
       launcher: {
-        launch: async (opts) => ({ ok: true, exitCode: 0, stdout: stagedClientOutput(opts), stderr: "" }),
+        launch: async (opts) => ({
+          ok: true,
+          exitCode: 0,
+          stdout: stagedClientOutput(opts),
+          stderr: "",
+        }),
       },
     });
   }
@@ -78,7 +84,11 @@ describe("staging the statusline client", () => {
     );
   }
 
-  function platformClient(parent: string) {
+  function platformClient(parent: string, version = PACKAGE_VERSION) {
+    write(
+      path.join(parent, "node_modules", pkgName, "package.json"),
+      JSON.stringify({ name: pkgName, version }),
+    );
     write(
       path.join(parent, "node_modules", pkgName, "bin", "cc-candybar"),
       shipped,
@@ -91,6 +101,26 @@ describe("staging the statusline client", () => {
     write(path.join(source, "bin", "cc-candybar-native"), local, 0o755);
     platformClient(source);
     expectClient((await install()).binPath, local, "Native (source checkout)");
+  });
+
+  test("a checkout without a build uses its own matching platform package", async () => {
+    fs.mkdirSync(path.join(source, "src"));
+    platformClient(source);
+    expectClient(
+      (await install()).binPath,
+      shipped,
+      `Native (platform package for ${machine})`,
+    );
+  });
+
+  test("a checkout skips a directly installed native client from a different version", async () => {
+    fs.mkdirSync(path.join(source, "src"));
+    platformClient(source, "0.0.0");
+    expectClient(
+      (await install()).binPath,
+      shim,
+      "Node.js (no native build in this checkout). Run just install-rust to build it.",
+    );
   });
 
   test("a checkout without a native build ignores an ancestor's package and replaces the old staged binary with its own Node.js client", async () => {
