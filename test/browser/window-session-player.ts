@@ -286,7 +286,15 @@ export async function playWindowSession(recording: WindowSession) {
       }
       case "callback": {
         const cb = surface?.callbacks.get(event.id);
-        if (!cb) fail("missing scheduled callback " + event.id);
+        // [LAW:nothing-unseen] Include outstanding IDs in replay drift failures.
+        if (!cb)
+          fail(
+            "missing scheduled callback " +
+              event.id +
+              " (pending " +
+              [...(surface?.callbacks.keys() ?? [])].join(",") +
+              ")",
+          );
         surface!.callbacks.delete(event.id);
         cb(...event.values);
         break;

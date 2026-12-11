@@ -141,26 +141,47 @@ import { windowTerminal } from "../../helpers/window-terminal";
     );
     // Exercise the positive trail case on a locked or reduced-motion Mac.
     // The recording includes these display inputs and real canvas pixels.
-    expect(
+    // [LAW:no-ambient-temporal-coupling] A future color change can wait on a timer
+    // before WebKit queues RAF. Wait for and step that frame.
+    try {
       await show(`
       const query = Object.getOwnPropertyDescriptor(MediaQueryList.prototype,"matches");
       const hidden = Object.getOwnPropertyDescriptor(document,"hidden");
+      window.restorePointerTrailProbe = () => {
+        if(hidden)Object.defineProperty(document,"hidden",hidden);else delete document.hidden;
+        Object.defineProperty(MediaQueryList.prototype,"matches",query);
+        document.dispatchEvent(new Event("visibilitychange"));
+      };
       Object.defineProperty(document,"hidden",{configurable:true,value:false});
       Object.defineProperty(MediaQueryList.prototype,"matches",{...query, get(){
         return this.media === "(prefers-reduced-motion: reduce)" ? false : query.get.call(this);
       }});
-      try {
-        document.dispatchEvent(new Event("visibilitychange"));
-        const bar = document.querySelector("main");
-        for(const x of [1,30]) bar.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:4}));
-        window.stepRecordedDisplay();
-        return opener.recordedSession("pointer-trail").events.at(-1).layout.trailPainted;
-      } finally {
-        if(hidden)Object.defineProperty(document,"hidden",hidden);else delete document.hidden;
-        Object.defineProperty(MediaQueryList.prototype,"matches",query);
-        document.dispatchEvent(new Event("visibilitychange"));
-      }`),
-    ).toBe(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      const bar = document.querySelector("main");
+      for(const x of [1,30]) bar.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:4}));
+      window.pointerTrailFrameBaseline = opener.recordedSession().frames.filter(f=>f.kind==="paint").length;
+      return true;`);
+      await eventually(async () => {
+        await show("window.stepRecordedDisplay();");
+        return (
+          (await show(`
+            return opener.recordedSession().frames.filter(f=>f.kind==="paint").length > window.pointerTrailFrameBaseline;
+          `)) === true
+        );
+      }, "a positive pointer-trail paint");
+      const trailPainted = await show(`
+        opener.recordedSession("pointer-trail");
+        return opener.recordedSession().events.at(-1).layout.trailPainted;
+      `);
+      expect(trailPainted).toBe(true);
+    } finally {
+      await show(`
+        const restore = window.restorePointerTrailProbe;
+        delete window.restorePointerTrailProbe;
+        delete window.pointerTrailFrameBaseline;
+        if (typeof restore === "function") restore();
+        return true;`);
+    }
     const answer = await sendRender(
       daemon.sockPath,
       request("pending"),
