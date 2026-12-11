@@ -1,3 +1,9 @@
+## [1.277.3](https://github.com/promptctl/cc-candybar/compare/v1.277.2...v1.277.3) (2026-12-11)
+
+### Performance Improvements
+
+* bound animation color caches, reuse WebKit palettes and report terminal lag ([#1089](https://github.com/promptctl/cc-candybar/issues/1089)) ([7766175](https://github.com/promptctl/cc-candybar/commit/77661751c2d33bb422d5098bd7697836afc95f29))
+
 ## [1.277.2](https://github.com/promptctl/cc-candybar/compare/v1.277.1...v1.277.2) (2026-12-11)
 
 ### Bug Fixes
