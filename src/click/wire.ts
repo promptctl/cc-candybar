@@ -183,6 +183,18 @@ export const VERB_RUN = "run";
 // approved or declined, and `mac` signs the session, directory and answer
 // so only an answer the bar drew is recorded.
 export const VERB_REPO_CONFIG = "repo-config";
+export const VERB_ATTACH_RENDERER = "attach-renderer";
+export function attachRendererFields(
+  sessionId: SessionId,
+  pid: string,
+): SignedFields {
+  return {
+    sessionId,
+    action: VERB_ATTACH_RENDERER,
+    declaration: "juiced",
+    evaluated: pid,
+  };
+}
 
 // [LAW:single-enforcer] The same fields sign a drawn decision and verify an
 // answer from a terminal. Their spelling preserves already-issued links.
@@ -358,6 +370,9 @@ const said = (words: string, quoted = ""): Said => ({ words, quoted });
 // the click does not do. A verb says a phrase per write. VERB_DISPATCH is the
 // list these ride in, so dispatch is never an effect.
 const SAYS = {
+  [VERB_ATTACH_RENDERER]: () => [
+    said("restart and resume this Claude session with the juiced statusline"),
+  ],
   [VERB_SET_STATE]: ([, ...pairs]) =>
     pairs.flatMap((key, i) =>
       i % 2 === 0 ? [said(sayWrite(key, pairs[i + 1]!))] : [],
@@ -631,6 +646,7 @@ export function parseHandlerUrl(rawUrl: string): HandlerUrl {
 // It is what src/click/read.ts decodes a click's effects by, to describe them
 // as the handler will read them; a handler that changes codec changes its row.
 export const SEGMENTED_VERBS: ReadonlySet<string> = new Set([
+  VERB_ATTACH_RENDERER,
   VERB_SET_STATE,
   VERB_STEP_STATE,
   VERB_TOGGLE_MEMBER,
@@ -685,6 +701,7 @@ export type ClickStep =
       readonly verb: Exclude<
         SessionVerb,
         | typeof VERB_REPO_CONFIG
+        | typeof VERB_ATTACH_RENDERER
         | typeof VERB_RUN
         | typeof VERB_SET_STATE
         | typeof VERB_RING_STATE
@@ -732,6 +749,7 @@ export type AdmittedClick =
 // [LAW:effects-at-boundaries] Only the click crosses into the renderer.
 // Its capture index refers to evidence the host holds in this turn.
 export interface ClickAdmission {
+  readonly relaunchPid?: number;
   readonly click: AdmittedClick;
   readonly runEvidence: readonly RunEvidence[];
 }
@@ -763,6 +781,7 @@ export function admitClick(
   const raw = params ? parseEffects(params) : [{ verb, value }];
   const global: GlobalStep[] = [];
   const runEvidence: RunEvidence[] = [];
+  let relaunchPid: number | undefined;
   let scoped: { id: SessionId; steps: ClickStep[] } | undefined;
 
   for (const step of batchAdjacentWrites(raw)) {
@@ -819,6 +838,24 @@ export function admitClick(
                 .map(decodeURIComponent),
             );
       switch (name) {
+        case VERB_ATTACH_RENDERER: {
+          const [pid = "", mac = ""] = args;
+          if (
+            raw.length !== 1 ||
+            args.length !== 2 ||
+            !/^[1-9]\d{0,8}$/.test(pid) ||
+            !signer.verify(attachRendererFields(scoped.id, pid), mac)
+          )
+            throw new BadVerbArgs(
+              "invalid Claude relaunch link; reopen the renderer picker",
+            );
+          relaunchPid = Number(pid);
+          joinStateWrite(scoped.steps, {
+            verb: VERB_SET_STATE,
+            args: ["renderer", "juiced"],
+          });
+          break;
+        }
         case VERB_REPO_CONFIG:
           scoped.steps.push(admitRepoAnswer(scoped.id, args, signer));
           break;
@@ -864,7 +901,11 @@ export function admitClick(
           ...(reel && { animate: "reel" }),
           ...(seeds.length > 0 && { ruleSeeds: Object.fromEntries(seeds) }),
         };
-  return { click, runEvidence };
+  return {
+    click,
+    runEvidence,
+    ...(relaunchPid !== undefined && { relaunchPid }),
+  };
 }
 
 // [LAW:single-enforcer] A click's adjacent state writes are one step: the

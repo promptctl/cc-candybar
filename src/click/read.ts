@@ -11,6 +11,7 @@ import {
   isBarLink,
   parseHandlerUrl,
   VERB_RUN,
+  VERB_ATTACH_RENDERER,
   VERB_COPY,
   VERB_COPY_DIAGNOSTIC,
   VERB_SCROLL_DIAGNOSTIC,
@@ -106,6 +107,7 @@ export function describeLink(link: DrawnLink, sessionId: string): string {
  * refuses the click). Its refusals go on the bar.
  */
 export const HOST_VERBS: ReadonlyMap<string, string> = new Map([
+  [VERB_ATTACH_RENDERER, "restarts the selected Claude session"],
   [VERB_COPY, "copies to the clipboard"],
   [VERB_SCROLL_DIAGNOSTIC, "scrolls the diagnostic viewer"],
   [VERB_COPY_DIAGNOSTIC, "copies a diagnostic to the clipboard"],

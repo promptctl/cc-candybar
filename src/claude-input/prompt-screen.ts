@@ -51,7 +51,10 @@ function inputBox(
   const rules = lines.flatMap((l, i) => (RULE.test(l) ? [i] : []));
   const top = rules.at(-2);
   if (top === undefined || !PROMPT.test(lines[top + 1] ?? "")) return null;
-  return { hint: lines[top - 1] ?? "", prompt: lines[top + 1]! };
+  return {
+    hint: lines[top - 1] ?? "",
+    prompt: lines.slice(top + 1, rules.at(-1)).join("\n"),
+  };
 }
 
 export function promptState(snapshot: PaneSnapshot): PromptState {
@@ -61,7 +64,7 @@ export function promptState(snapshot: PaneSnapshot): PromptState {
   return STASHED.test(box.hint) ? { kind: "stashed" } : { kind: "ready" };
 }
 
-// Whether the input box holds a draft: text after the `❯` on its first row.
+// Whether the input box holds a draft: text after the `❯`, including any continuation rows.
 // An empty box draws `❯` and the cursor alone (a no-break space, which `\s`
 // matches). A screen with no input box holds no draft this can see.
 export function draftShown(snapshot: PaneSnapshot): boolean {

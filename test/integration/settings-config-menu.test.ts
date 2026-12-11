@@ -1953,12 +1953,28 @@ describe("the renderer", () => {
     }
   });
 
+  test("an unattached Claude pane offers a process-bound restart only on the juiced row", async () => {
+    const { r } = await openRenderer({
+      tmuxPane: "%1",
+      displays: { ...NO_DISPLAY_ISSUES, attached: false, relaunchPid: 314 },
+    });
+    try {
+      const frame = r.render();
+      const [effect] = effectsOf(linkOf(frame, "juiced")!.url);
+      expect(effect?.verb).toEqual("attach-renderer");
+      expect(effect?.args.slice(0, 2)).toEqual([SID, "314"]);
+      expect(effectsOf(linkOf(frame, "native")!.url).map(e => e.verb)).not.toContain("attach-renderer");
+    } finally {
+      r.dispose();
+    }
+  });
+
   test("a renderer the session cannot use stays listed, says what it needs, and takes no click", async () => {
     const { r } = await openRenderer();
     try {
       const frame = r.render();
       expect(rowOf(frame, "juiced")).toContain(
-        "needs Claude Code started with the attach command printed by cc-candybar --help",
+        "needs an attached Claude session or an interactive Claude session in tmux",
       );
       expect(rowOf(frame, "tmux")).toContain(
         "needs Claude Code running in a tmux pane",

@@ -14,6 +14,7 @@ import {
   LANE_NAMES,
   laneFeedVar,
   NEEDS_TMUX,
+  RELAUNCH_PID_VAR,
   SLASH_UNAVAILABLE,
   UNFOLLOWED,
   type Drawing,
@@ -221,6 +222,12 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
     path: "displays.attached",
     type: "boolean",
     default: false,
+  },
+  [RELAUNCH_PID_VAR]: {
+    kind: "input",
+    path: RELAUNCH_PID_VAR,
+    type: "number",
+    default: 0,
   },
   "displays.windowIssue": {
     kind: "input",

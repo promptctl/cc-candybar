@@ -66,15 +66,16 @@ export const ATTACHED_PID_VARIABLE = "CC_EXTRA_ATTACHED_PID";
 // next character (quotes it does not read, and `--preload=` keeps the
 // backslash), so a space in the path is escaped for Bun, and the whole value
 // then quoted for the shell.
+export function preloadOption(preload: string): string {
+  return `--preload ${preload.replace(/[\\\s]/g, "\\$&")}`;
+}
+
 export function attachCommandLine(
   preload: string,
   command: ClaudeCommand,
 ): string {
   return claudeCommandLine({
     ...command,
-    env: [
-      ...command.env,
-      [PRELOAD_VARIABLE, `--preload ${preload.replace(/[\\\s]/g, "\\$&")}`],
-    ],
+    env: [...command.env, [PRELOAD_VARIABLE, preloadOption(preload)]],
   });
 }

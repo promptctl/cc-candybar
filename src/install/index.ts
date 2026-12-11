@@ -15,7 +15,11 @@ import {
   bunSupervisorOf,
 } from "../attach-launcher.js";
 import { canonical, regularFileWith } from "../path-search.js";
-import { packageRootOf, sourceCheckoutOf } from "../daemon/build-currency.js";
+import {
+  attachBundleOf,
+  packageRootOf,
+  sourceCheckoutOf,
+} from "../daemon/build-currency.js";
 import fs from "node:fs";
 import path from "node:path";
 import { stageWindow } from "./window-runtime.js";
@@ -118,11 +122,8 @@ export function stableAttachPreload(
   host: Host,
   platform: NodeJS.Platform,
 ): string {
-  const checkout = sourceCheckoutOf(runningBundle);
   return attachPreloadOf(
-    checkout === null
-      ? stagedDistPath(supportDir(host, platform))
-      : path.join(checkout, "dist", "index.mjs"),
+    attachBundleOf(runningBundle, stagedDistPath(supportDir(host, platform))),
   );
 }
 
