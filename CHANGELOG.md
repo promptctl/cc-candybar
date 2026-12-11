@@ -1,3 +1,9 @@
+## [1.278.1](https://github.com/promptctl/cc-candybar/compare/v1.278.0...v1.278.1) (2026-12-11)
+
+### Bug Fixes
+
+* **release:** publish the current installer and native clients together ([#1091](https://github.com/promptctl/cc-candybar/issues/1091)) ([56cc86b](https://github.com/promptctl/cc-candybar/commit/56cc86bec1be2192d96d384b44d82fed0524dc67))
+
 ## [1.278.0](https://github.com/promptctl/cc-candybar/compare/v1.277.3...v1.278.0) (2026-12-11)
 
 ### Features
