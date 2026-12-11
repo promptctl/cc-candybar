@@ -4,15 +4,22 @@
     {
       "version": "pr-1087",
       "ref": "refs/pull/1087/merge",
-      "sha": "dea7ff0a19a2c252a11d3b62871750f8ab15488a",
-      "timestamp": "2026-12-11T00:27:51.540Z",
+      "sha": "4295bc680c1ff7278969afe48fc07951cf67b42e",
+      "timestamp": "2026-12-11T00:43:42.198Z",
       "commits": [
         {
-          "sha": "dea7ff0a19a2c252a11d3b62871750f8ab15488a",
+          "sha": "4295bc680c1ff7278969afe48fc07951cf67b42e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T00:26:22Z",
-          "message": "Merge 72d70913b9f36d70bafd0fcf2d0ad050f9ef3aa9 into eb28d28a52cab57bc70c98c1009175f347e9f582\n"
+          "timestamp": "2026-12-11T00:42:24Z",
+          "message": "Merge 02dc2d850a523c1afd11ae6f4d6dd34f7394f586 into eb28d28a52cab57bc70c98c1009175f347e9f582\n"
+        },
+        {
+          "sha": "02dc2d850a523c1afd11ae6f4d6dd34f7394f586",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T17:41:57-07:00",
+          "message": "test(window): wait for pointer trail pixels\n"
         },
         {
           "sha": "72d70913b9f36d70bafd0fcf2d0ad050f9ef3aa9",
