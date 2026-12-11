@@ -4,15 +4,29 @@
     {
       "version": "pr-1089",
       "ref": "refs/pull/1089/merge",
-      "sha": "e4a0f4ba2a530be9b0909b69e8213bbafc24759e",
-      "timestamp": "2026-12-11T11:14:53.674Z",
+      "sha": "2cb99af7aa0de138432b25097f95b81a68dff9ff",
+      "timestamp": "2026-12-11T11:31:46.122Z",
       "commits": [
         {
-          "sha": "e4a0f4ba2a530be9b0909b69e8213bbafc24759e",
+          "sha": "2cb99af7aa0de138432b25097f95b81a68dff9ff",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T11:13:38Z",
-          "message": "Merge 1c8a8c50ec904abbe082d1ce970cf9c49e45a896 into 3440c300af83833e385ece33a19251c2c042612e\n"
+          "timestamp": "2026-12-11T11:30:23Z",
+          "message": "Merge 365931754ee13e54cf811aa04047e42a0b137508 into 3440c300af83833e385ece33a19251c2c042612e\n"
+        },
+        {
+          "sha": "365931754ee13e54cf811aa04047e42a0b137508",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T04:30:10-07:00",
+          "message": "docs: publish paired cost, sustained memory and terminal capacity measurements\n"
+        },
+        {
+          "sha": "5ec6796b6c2af80add2886503a2dcaac4db5b25b",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T04:28:53-07:00",
+          "message": "perf: keep repeated light blends in a fixed table and memoize hex on immutable colors\n"
         },
         {
           "sha": "1c8a8c50ec904abbe082d1ce970cf9c49e45a896",
