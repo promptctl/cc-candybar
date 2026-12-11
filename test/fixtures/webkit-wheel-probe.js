@@ -196,6 +196,14 @@ const freeze = {
 Object.defineProperty(window, "wheelFreeze", { value: freeze });
 /** @type {{ visibilityState: string }} */
 let childDocument;
+// This fixture changes only colors and equal-width spinner glyphs. Compare
+// the requested colors independently of the canvas writes that publish them.
+const paletteOf = (paint) =>
+  JSON.stringify(
+    paint.rows.map((row) => row.runs.map((run) => [run.fg, run.bg])),
+  );
+let installedView;
+let palette;
 const createPanel = window.open.bind(window);
 window.open = (...args) => {
   const panel = createPanel(...args);
@@ -220,7 +228,11 @@ window.open = (...args) => {
   const getCanvas = doc.getCSSCanvasContext.bind(doc);
   const observed = new WeakSet();
   doc.getCSSCanvasContext = (type, name, ...args) => {
-    if (name === "candybar-ink") tally.paletteInstalls++;
+    if (name === "candybar-ink") {
+      tally.paletteInstalls++;
+      // A resize can reinstall the semantic view between two local samples.
+      if (installedView) palette = paletteOf(installedView);
+    }
     const context = getCanvas(type, name, ...args);
     if (context && !observed.has(context)) {
       observed.add(context);
@@ -259,12 +271,12 @@ window.CandybarRenderer = {
         ports.send(line);
       },
     });
-    let palette;
     return {
       ...engine,
       view(session, pointer) {
         tally.views++;
         const view = engine.view(session, pointer);
+        installedView = view;
         if (!view.sample) return view;
         return {
           ...view,
@@ -302,11 +314,7 @@ window.CandybarRenderer = {
               }
               retainedPaint = paint;
               tally.samples++;
-              const next = paint.rows
-                .flatMap((row) =>
-                  row.runs.map((run) => (run.fg ?? "") + (run.bg ?? "")),
-                )
-                .join("/");
+              const next = paletteOf(paint);
               if (next !== palette) tally.changed++;
               palette = next;
             }

@@ -34,7 +34,7 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
   "the visible WebKit wheel paints between host inputs and accepts a speed click",
   async () => {
     const metrics = process.env.CANDYBAR_WINDOW_METRICS_DIR;
-    const menuTimeout = metrics ? 300 : 120;
+    const menuTimeout = metrics ? 480 : 120;
     const existing = new Set(metrics ? (await processes([])).map((p) => p.pid) : []);
     const trace = process.env.CANDYBAR_WHEEL_TRACE_DIR;
     if (trace) fs.mkdirSync(trace, { recursive: true });
@@ -269,7 +269,9 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
       const readings = [await resources()];
       // [LAW:no-ambient-temporal-coupling] Keep quiet process intervals
       // separate from the neighboring session's changing statusline requests.
-      for (let i = 0; i < 3; i++) {
+      // Allow time for collections after the initial rise in working set.
+      const intervals = effect === "none" ? 3 : 12;
+      for (let i = 0; i < intervals; i++) {
         await delay(10000);
         readings.push(await resources());
       }
@@ -326,6 +328,7 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
           start,
           end,
           readings,
+          intervals,
           polls,
           budgetMs: RENDER_BUDGETS.budgetMs,
           glyphs,
@@ -690,13 +693,12 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     );
     expect(observed.paletteInstalls).toBeLessThanOrEqual(1);
     expect(observed.paletteStateChanges).toBe(2 * observed.paletteInstalls);
-    // A palette installation publishes its initial two layers outside the
-    // sample counter; each subsequent local sample publishes two layers.
-    const wheelSamples = observed.end.samples - observed.start.samples;
+    // Repeated colors and text-only ticks reuse both images. The probe
+    // compares sampled colors independently of the actual canvas writes.
     const wheelPaletteWrites =
       observed.end.paletteWrites - observed.start.paletteWrites;
     const expectedWheelPaletteWrites =
-      2 * wheelSamples + 2 * observed.paletteInstalls;
+      2 * (changedSamples + observed.paletteInstalls);
     if (!initiallyPresentable) {
       expect(wheelPaletteWrites).toBeLessThanOrEqual(expectedWheelPaletteWrites);
     } else {
@@ -796,6 +798,7 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     ).toBe(true);
     const allSamples = all.end.samples - all.start.samples;
     const allPaletteWrites = all.end.paletteWrites - all.start.paletteWrites;
+    const changedPalettes = all.end.changed - all.start.changed;
     if (!initiallyPresentable) {
       expect(allSamples).toBeLessThanOrEqual(1);
       expect(all.end.changed - all.start.changed).toBeLessThanOrEqual(1);
@@ -814,11 +817,11 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
         all.end.rafCallbacksInHiddenDocument -
           all.start.rafCallbacksInHiddenDocument,
       ).toBe(0);
-      expect(allPaletteWrites).toBe(2 * allSamples);
+      expect(allPaletteWrites).toBe(2 * changedPalettes);
     } else {
       expect(allSamples).toBeGreaterThan(2);
-      expect(all.end.changed - all.start.changed).toBeGreaterThan(0);
-      expect(allPaletteWrites).toBe(2 * allSamples);
+      expect(changedPalettes).toBeGreaterThan(0);
+      expect(allPaletteWrites).toBe(2 * changedPalettes);
     }
     expect(all.end.views - all.start.views).toBe(0);
     expect(all.end.frames - all.start.frames).toBe(0);
@@ -931,7 +934,7 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     await expectSamplesAfter(samplesAfterUncover, 2, "local paints resume after uncovering");
     completed = true;
   },
-  process.env.CANDYBAR_WINDOW_METRICS_DIR ? 220000 : 120000,
+  process.env.CANDYBAR_WINDOW_METRICS_DIR ? 340000 : 120000,
 );
 
 interface WheelStats {

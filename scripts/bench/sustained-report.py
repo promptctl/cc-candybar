@@ -82,6 +82,9 @@ def window_report(directory, case):
             "samplesInHiddenDocument",
         )
     }
+    installs = end["stats"].get("paletteInstalls", 0) - start["stats"].get(
+        "paletteInstalls", 0
+    )
     if (
         seconds < 30
         or not times
@@ -90,15 +93,25 @@ def window_report(directory, case):
         or times[-1] > end["at"]
         or counts["samplesInHiddenDocument"]
         or counts["paletteWrites"] % 2
-        or (case == "loops" and counts["paletteWrites"] != 2 * len(times))
-        or (case == "control" and "textChanges" in end and not end["textChanges"])
+        or counts["paletteWrites"] > 2 * (len(times) + installs)
+        or (case == "loops" and counts["paletteWrites"] <= 2 * installs)
+        or (
+            case == "control"
+            and "textChanges" in end
+            and (not end["textChanges"] or counts["paletteWrites"] != 2 * installs)
+        )
     ):
         raise ValueError(f"{case} has incomplete or hidden paint samples")
     costs = end.get("sampleCosts")
     if costs is not None and len(costs) != len(times):
         raise ValueError("incomplete sample timing")
     readings = data["readings"]
-    if len(readings) < 2 or readings[-1]["at"] <= readings[0]["at"]:
+    intervals = data.get("intervals", 3)
+    if (
+        intervals < 3
+        or len(readings) != intervals + 1
+        or readings[-1]["at"] - readings[0]["at"] < intervals * 10000
+    ):
         raise ValueError("missing process intervals")
     processes = {}
     # A second fixture can launch WebKit during the run. Only a unique
@@ -106,6 +119,8 @@ def window_report(directory, case):
     continuous = set.intersection(
         *({(p["name"], p["pid"]) for p in r["rows"]} for r in readings)
     )
+    if not set(data["pids"]).issubset(pid for _, pid in continuous):
+        raise ValueError("a tracked process disappeared")
     transient = {
         (p["name"], p["pid"]) for r in readings for p in r["rows"]
     } - continuous
@@ -126,7 +141,7 @@ def window_report(directory, case):
         stamps = [r["at"] for r in readings]
         if cpu != sorted(cpu) or any(y <= x for x, y in zip(stamps, stamps[1:])):
             raise ValueError("non-monotonic process observations")
-        processes[f'{name}-{p["pid"]}'] = {
+        processes[f"{name}-{p['pid']}"] = {
             "corePct": round(100 * (cpu[-1] - cpu[0]) / (stamps[-1] - stamps[0]), 2),
             "rssMiB": [round(s["rssKiB"] / 1024, 1) for s in samples],
         }
@@ -149,6 +164,7 @@ def window_report(directory, case):
         "host": data["host"],
         "excludedTransientProcesses": len(transient),
         "textChanges": end.get("textChanges"),
+        "paletteInstalls": installs,
         "release": data["release"],
         "effect": data["effect"],
         "speed": data["speed"],
@@ -248,6 +264,7 @@ def report(directory):
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit("supply one or more completed run directories")
-    print(
-        json.dumps({str(p.name): report(p) for p in map(Path, sys.argv[1:])}, indent=2)
-    )
+    directories = list(map(Path, sys.argv[1:]))
+    if len({p.name for p in directories}) != len(directories):
+        sys.exit("give each run directory a unique name")
+    print(json.dumps({p.name: report(p) for p in directories}, indent=2))
