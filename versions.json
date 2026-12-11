@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1092",
+      "ref": "refs/pull/1092/merge",
+      "sha": "c2228335336f22de0b958119d73119bcad00c660",
+      "timestamp": "2026-12-11T15:54:45.836Z",
+      "commits": [
+        {
+          "sha": "c2228335336f22de0b958119d73119bcad00c660",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T08:53:46-07:00",
+          "message": "Merge 9d321835ffe77732373be944b5465e8b07ce9344 into 62f302fe229026cd4e90ce4d03fb76eeef3b23d9\n"
+        },
+        {
+          "sha": "9d321835ffe77732373be944b5465e8b07ce9344",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T08:53:06-07:00",
+          "message": "feat(renderer): resume Claude from the juiced statusline picker\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "62f302fe229026cd4e90ce4d03fb76eeef3b23d9",
