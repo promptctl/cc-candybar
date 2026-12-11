@@ -2,81 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1093",
-      "ref": "refs/pull/1093/merge",
-      "sha": "22454bedeb9cad76526c660e43276e70899e734a",
-      "timestamp": "2026-12-11T20:10:24.260Z",
-      "commits": [
-        {
-          "sha": "22454bedeb9cad76526c660e43276e70899e734a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T20:09:02Z",
-          "message": "Merge c3914f443fee0d0627cde2abc5954c3b6913a07c into e994cac1551840c5a34ef2512ac64ec1b0603e02\n"
-        },
-        {
-          "sha": "c3914f443fee0d0627cde2abc5954c3b6913a07c",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T13:08:47-07:00",
-          "message": "perf: reuse unescaped template literals across generated placement controls\n"
-        },
-        {
-          "sha": "9ac30fef7192e907957aa5f9c07abf2abf8de9c4",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T13:05:49-07:00",
-          "message": "ci: distribute the expanded worker suite within its four-minute limit and apply lint fixes\n"
-        },
-        {
-          "sha": "4c875d31746f8f9e6e3a077cd66b1e425beb9349",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T13:04:17-07:00",
-          "message": "fix: preserve editable deals and harmony across layout, colour depths, and session handoffs\n"
-        },
-        {
-          "sha": "fb8f6169c7cff0b9376d499563cd6b631ce3a2fb",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T12:46:37-07:00",
-          "message": "test: verify harmony payloads and registered placement memory\n"
-        },
-        {
-          "sha": "5fa13811c34510cafdfe805ed5c519a38da26866",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T12:45:23-07:00",
-          "message": "feat(renderer): deal editable placement looks and joins on independent real-time reels\n"
-        },
-        {
-          "sha": "79b862b5b8da3f648e3cc1703ff48502f4de92f4",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T12:44:43-07:00",
-          "message": "feat(themes): add independent harmony variations and editable fan controls\n"
-        },
-        {
-          "sha": "924ffe20747ba2b418952a96682cfa35b3789d08",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-11T12:28:21-07:00",
-          "message": "test: drive placement renders and scripted bar requests on the fixture clock\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e994cac1551840c5a34ef2512ac64ec1b0603e02",
-      "timestamp": "2026-12-11T16:20:09.060Z",
+      "sha": "33238fd4133f3f1ac798822fdafa70c882c6e19f",
+      "timestamp": "2026-12-11T20:34:08.600Z",
       "commits": [
         {
-          "sha": "e994cac1551840c5a34ef2512ac64ec1b0603e02",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-11T16:18:53Z",
-          "message": "chore(release): set `package.json` to 1.279.0\n\n## [1.279.0](https://github.com/promptctl/cc-candybar/compare/v1.278.1...v1.279.0) (2026-12-11)\n\n### Features\n\n* **renderer:** resume Claude from the juiced statusline picker ([#1092](https://github.com/promptctl/cc-candybar/issues/1092)) ([64b10f9](https://github.com/promptctl/cc-candybar/commit/64b10f9fa5358dd52a3efdae74dea605978de9f1))\n"
+          "sha": "33238fd4133f3f1ac798822fdafa70c882c6e19f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T13:32:41-07:00",
+          "message": "feat: deal editable placement looks in real time and add harmony variations (#1093)\n\n* test: drive placement renders and scripted bar requests on the fixture clock\n\n* feat(themes): add independent harmony variations and editable fan controls\n\n* feat(renderer): deal editable placement looks and joins on independent real-time reels\n\n* test: verify harmony payloads and registered placement memory\n\n* fix: preserve editable deals and harmony across layout, colour depths, and session handoffs\n\n* ci: distribute the expanded worker suite within its four-minute limit and apply lint fixes\n\n* perf: reuse unescaped template literals across generated placement controls\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
         }
       ]
     }

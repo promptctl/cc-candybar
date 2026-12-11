@@ -2410,408 +2410,6 @@ var init_globals = __esm({
   }
 });
 
-// node_modules/.pnpm/path-browserify@1.0.1_patch_hash=557de3c49368a6655a7fb8a795342fe698717f3fa672f5c18476ee67c02d82f3/node_modules/path-browserify/index.js
-var require_path_browserify = __commonJS({
-  "node_modules/.pnpm/path-browserify@1.0.1_patch_hash=557de3c49368a6655a7fb8a795342fe698717f3fa672f5c18476ee67c02d82f3/node_modules/path-browserify/index.js"(exports, module) {
-    "use strict";
-    init_globals();
-    function assertPath(path40) {
-      if (typeof path40 !== "string") {
-        throw new TypeError("Path must be a string. Received " + JSON.stringify(path40));
-      }
-    }
-    function normalizeStringPosix(path40, allowAboveRoot) {
-      var res = "";
-      var lastSegmentLength = 0;
-      var lastSlash = -1;
-      var dots = 0;
-      var code;
-      for (var i = 0; i <= path40.length; ++i) {
-        if (i < path40.length)
-          code = path40.charCodeAt(i);
-        else if (code === 47)
-          break;
-        else
-          code = 47;
-        if (code === 47) {
-          if (lastSlash === i - 1 || dots === 1) {
-          } else if (lastSlash !== i - 1 && dots === 2) {
-            if (res.length < 2 || lastSegmentLength !== 2 || res.charCodeAt(res.length - 1) !== 46 || res.charCodeAt(res.length - 2) !== 46) {
-              if (res.length > 2) {
-                var lastSlashIndex = res.lastIndexOf("/");
-                if (lastSlashIndex !== res.length - 1) {
-                  if (lastSlashIndex === -1) {
-                    res = "";
-                    lastSegmentLength = 0;
-                  } else {
-                    res = res.slice(0, lastSlashIndex);
-                    lastSegmentLength = res.length - 1 - res.lastIndexOf("/");
-                  }
-                  lastSlash = i;
-                  dots = 0;
-                  continue;
-                }
-              } else if (res.length === 2 || res.length === 1) {
-                res = "";
-                lastSegmentLength = 0;
-                lastSlash = i;
-                dots = 0;
-                continue;
-              }
-            }
-            if (allowAboveRoot) {
-              if (res.length > 0)
-                res += "/..";
-              else
-                res = "..";
-              lastSegmentLength = 2;
-            }
-          } else {
-            if (res.length > 0)
-              res += "/" + path40.slice(lastSlash + 1, i);
-            else
-              res = path40.slice(lastSlash + 1, i);
-            lastSegmentLength = i - lastSlash - 1;
-          }
-          lastSlash = i;
-          dots = 0;
-        } else if (code === 46 && dots !== -1) {
-          ++dots;
-        } else {
-          dots = -1;
-        }
-      }
-      return res;
-    }
-    function _format(sep2, pathObject) {
-      var dir = pathObject.dir || pathObject.root;
-      var base = pathObject.base || (pathObject.name || "") + (pathObject.ext || "");
-      if (!dir) {
-        return base;
-      }
-      if (dir === pathObject.root) {
-        return dir + base;
-      }
-      return dir + sep2 + base;
-    }
-    var posix = {
-      // path.resolve([from ...], to)
-      resolve: function resolve2() {
-        var resolvedPath = "";
-        var resolvedAbsolute = false;
-        for (var i = arguments.length - 1; i >= 0 && !resolvedAbsolute; i--) {
-          var path40 = arguments[i];
-          assertPath(path40);
-          if (path40.length === 0) {
-            continue;
-          }
-          resolvedPath = path40 + "/" + resolvedPath;
-          resolvedAbsolute = path40.charCodeAt(0) === 47;
-        }
-        if (!resolvedAbsolute)
-          throw new TypeError("Resolving a relative path requires an absolute base");
-        resolvedPath = normalizeStringPosix(resolvedPath, !resolvedAbsolute);
-        if (resolvedAbsolute) {
-          if (resolvedPath.length > 0)
-            return "/" + resolvedPath;
-          else
-            return "/";
-        } else if (resolvedPath.length > 0) {
-          return resolvedPath;
-        } else {
-          return ".";
-        }
-      },
-      normalize: function normalize(path40) {
-        assertPath(path40);
-        if (path40.length === 0) return ".";
-        var isAbsolute5 = path40.charCodeAt(0) === 47;
-        var trailingSeparator = path40.charCodeAt(path40.length - 1) === 47;
-        path40 = normalizeStringPosix(path40, !isAbsolute5);
-        if (path40.length === 0 && !isAbsolute5) path40 = ".";
-        if (path40.length > 0 && trailingSeparator) path40 += "/";
-        if (isAbsolute5) return "/" + path40;
-        return path40;
-      },
-      isAbsolute: function isAbsolute5(path40) {
-        assertPath(path40);
-        return path40.length > 0 && path40.charCodeAt(0) === 47;
-      },
-      join: function join5() {
-        if (arguments.length === 0)
-          return ".";
-        var joined2;
-        for (var i = 0; i < arguments.length; ++i) {
-          var arg = arguments[i];
-          assertPath(arg);
-          if (arg.length > 0) {
-            if (joined2 === void 0)
-              joined2 = arg;
-            else
-              joined2 += "/" + arg;
-          }
-        }
-        if (joined2 === void 0)
-          return ".";
-        return posix.normalize(joined2);
-      },
-      relative: function relative2(from, to2) {
-        assertPath(from);
-        assertPath(to2);
-        if (from === to2) return "";
-        from = posix.resolve(from);
-        to2 = posix.resolve(to2);
-        if (from === to2) return "";
-        var fromStart = 1;
-        for (; fromStart < from.length; ++fromStart) {
-          if (from.charCodeAt(fromStart) !== 47)
-            break;
-        }
-        var fromEnd = from.length;
-        var fromLen = fromEnd - fromStart;
-        var toStart = 1;
-        for (; toStart < to2.length; ++toStart) {
-          if (to2.charCodeAt(toStart) !== 47)
-            break;
-        }
-        var toEnd = to2.length;
-        var toLen = toEnd - toStart;
-        var length = fromLen < toLen ? fromLen : toLen;
-        var lastCommonSep = -1;
-        var i = 0;
-        for (; i <= length; ++i) {
-          if (i === length) {
-            if (toLen > length) {
-              if (to2.charCodeAt(toStart + i) === 47) {
-                return to2.slice(toStart + i + 1);
-              } else if (i === 0) {
-                return to2.slice(toStart + i);
-              }
-            } else if (fromLen > length) {
-              if (from.charCodeAt(fromStart + i) === 47) {
-                lastCommonSep = i;
-              } else if (i === 0) {
-                lastCommonSep = 0;
-              }
-            }
-            break;
-          }
-          var fromCode = from.charCodeAt(fromStart + i);
-          var toCode = to2.charCodeAt(toStart + i);
-          if (fromCode !== toCode)
-            break;
-          else if (fromCode === 47)
-            lastCommonSep = i;
-        }
-        var out = "";
-        for (i = fromStart + lastCommonSep + 1; i <= fromEnd; ++i) {
-          if (i === fromEnd || from.charCodeAt(i) === 47) {
-            if (out.length === 0)
-              out += "..";
-            else
-              out += "/..";
-          }
-        }
-        if (out.length > 0)
-          return out + to2.slice(toStart + lastCommonSep);
-        else {
-          toStart += lastCommonSep;
-          if (to2.charCodeAt(toStart) === 47)
-            ++toStart;
-          return to2.slice(toStart);
-        }
-      },
-      _makeLong: function _makeLong(path40) {
-        return path40;
-      },
-      dirname: function dirname2(path40) {
-        assertPath(path40);
-        if (path40.length === 0) return ".";
-        var code = path40.charCodeAt(0);
-        var hasRoot = code === 47;
-        var end = -1;
-        var matchedSlash = true;
-        for (var i = path40.length - 1; i >= 1; --i) {
-          code = path40.charCodeAt(i);
-          if (code === 47) {
-            if (!matchedSlash) {
-              end = i;
-              break;
-            }
-          } else {
-            matchedSlash = false;
-          }
-        }
-        if (end === -1) return hasRoot ? "/" : ".";
-        if (hasRoot && end === 1) return "//";
-        return path40.slice(0, end);
-      },
-      basename: function basename(path40, ext) {
-        if (ext !== void 0 && typeof ext !== "string") throw new TypeError('"ext" argument must be a string');
-        assertPath(path40);
-        var start = 0;
-        var end = -1;
-        var matchedSlash = true;
-        var i;
-        if (ext !== void 0 && ext.length > 0 && ext.length <= path40.length) {
-          if (ext.length === path40.length && ext === path40) return "";
-          var extIdx = ext.length - 1;
-          var firstNonSlashEnd = -1;
-          for (i = path40.length - 1; i >= 0; --i) {
-            var code = path40.charCodeAt(i);
-            if (code === 47) {
-              if (!matchedSlash) {
-                start = i + 1;
-                break;
-              }
-            } else {
-              if (firstNonSlashEnd === -1) {
-                matchedSlash = false;
-                firstNonSlashEnd = i + 1;
-              }
-              if (extIdx >= 0) {
-                if (code === ext.charCodeAt(extIdx)) {
-                  if (--extIdx === -1) {
-                    end = i;
-                  }
-                } else {
-                  extIdx = -1;
-                  end = firstNonSlashEnd;
-                }
-              }
-            }
-          }
-          if (start === end) end = firstNonSlashEnd;
-          else if (end === -1) end = path40.length;
-          return path40.slice(start, end);
-        } else {
-          for (i = path40.length - 1; i >= 0; --i) {
-            if (path40.charCodeAt(i) === 47) {
-              if (!matchedSlash) {
-                start = i + 1;
-                break;
-              }
-            } else if (end === -1) {
-              matchedSlash = false;
-              end = i + 1;
-            }
-          }
-          if (end === -1) return "";
-          return path40.slice(start, end);
-        }
-      },
-      extname: function extname(path40) {
-        assertPath(path40);
-        var startDot = -1;
-        var startPart = 0;
-        var end = -1;
-        var matchedSlash = true;
-        var preDotState = 0;
-        for (var i = path40.length - 1; i >= 0; --i) {
-          var code = path40.charCodeAt(i);
-          if (code === 47) {
-            if (!matchedSlash) {
-              startPart = i + 1;
-              break;
-            }
-            continue;
-          }
-          if (end === -1) {
-            matchedSlash = false;
-            end = i + 1;
-          }
-          if (code === 46) {
-            if (startDot === -1)
-              startDot = i;
-            else if (preDotState !== 1)
-              preDotState = 1;
-          } else if (startDot !== -1) {
-            preDotState = -1;
-          }
-        }
-        if (startDot === -1 || end === -1 || // We saw a non-dot character immediately before the dot
-        preDotState === 0 || // The (right-most) trimmed path component is exactly '..'
-        preDotState === 1 && startDot === end - 1 && startDot === startPart + 1) {
-          return "";
-        }
-        return path40.slice(startDot, end);
-      },
-      format: function format(pathObject) {
-        if (pathObject === null || typeof pathObject !== "object") {
-          throw new TypeError('The "pathObject" argument must be of type Object. Received type ' + typeof pathObject);
-        }
-        return _format("/", pathObject);
-      },
-      parse: function parse3(path40) {
-        assertPath(path40);
-        var ret = { root: "", dir: "", base: "", ext: "", name: "" };
-        if (path40.length === 0) return ret;
-        var code = path40.charCodeAt(0);
-        var isAbsolute5 = code === 47;
-        var start;
-        if (isAbsolute5) {
-          ret.root = "/";
-          start = 1;
-        } else {
-          start = 0;
-        }
-        var startDot = -1;
-        var startPart = 0;
-        var end = -1;
-        var matchedSlash = true;
-        var i = path40.length - 1;
-        var preDotState = 0;
-        for (; i >= start; --i) {
-          code = path40.charCodeAt(i);
-          if (code === 47) {
-            if (!matchedSlash) {
-              startPart = i + 1;
-              break;
-            }
-            continue;
-          }
-          if (end === -1) {
-            matchedSlash = false;
-            end = i + 1;
-          }
-          if (code === 46) {
-            if (startDot === -1) startDot = i;
-            else if (preDotState !== 1) preDotState = 1;
-          } else if (startDot !== -1) {
-            preDotState = -1;
-          }
-        }
-        if (startDot === -1 || end === -1 || // We saw a non-dot character immediately before the dot
-        preDotState === 0 || // The (right-most) trimmed path component is exactly '..'
-        preDotState === 1 && startDot === end - 1 && startDot === startPart + 1) {
-          if (end !== -1) {
-            if (startPart === 0 && isAbsolute5) ret.base = ret.name = path40.slice(1, end);
-            else ret.base = ret.name = path40.slice(startPart, end);
-          }
-        } else {
-          if (startPart === 0 && isAbsolute5) {
-            ret.name = path40.slice(1, startDot);
-            ret.base = path40.slice(1, end);
-          } else {
-            ret.name = path40.slice(startPart, startDot);
-            ret.base = path40.slice(startPart, end);
-          }
-          ret.ext = path40.slice(startDot, end);
-        }
-        if (startPart > 0) ret.dir = path40.slice(0, startPart - 1);
-        else if (isAbsolute5) ret.dir = "/";
-        return ret;
-      },
-      sep: "/",
-      delimiter: ":",
-      win32: null,
-      posix: null
-    };
-    posix.posix = posix;
-    module.exports = posix;
-  }
-});
-
 // node_modules/.pnpm/json5@2.2.3/node_modules/json5/dist/index.js
 var require_dist = __commonJS({
   "node_modules/.pnpm/json5@2.2.3/node_modules/json5/dist/index.js"(exports, module) {
@@ -4192,6 +3790,408 @@ var require_dist = __commonJS({
       var es5 = lib;
       return es5;
     }));
+  }
+});
+
+// node_modules/.pnpm/path-browserify@1.0.1_patch_hash=557de3c49368a6655a7fb8a795342fe698717f3fa672f5c18476ee67c02d82f3/node_modules/path-browserify/index.js
+var require_path_browserify = __commonJS({
+  "node_modules/.pnpm/path-browserify@1.0.1_patch_hash=557de3c49368a6655a7fb8a795342fe698717f3fa672f5c18476ee67c02d82f3/node_modules/path-browserify/index.js"(exports, module) {
+    "use strict";
+    init_globals();
+    function assertPath(path40) {
+      if (typeof path40 !== "string") {
+        throw new TypeError("Path must be a string. Received " + JSON.stringify(path40));
+      }
+    }
+    function normalizeStringPosix(path40, allowAboveRoot) {
+      var res = "";
+      var lastSegmentLength = 0;
+      var lastSlash = -1;
+      var dots = 0;
+      var code;
+      for (var i = 0; i <= path40.length; ++i) {
+        if (i < path40.length)
+          code = path40.charCodeAt(i);
+        else if (code === 47)
+          break;
+        else
+          code = 47;
+        if (code === 47) {
+          if (lastSlash === i - 1 || dots === 1) {
+          } else if (lastSlash !== i - 1 && dots === 2) {
+            if (res.length < 2 || lastSegmentLength !== 2 || res.charCodeAt(res.length - 1) !== 46 || res.charCodeAt(res.length - 2) !== 46) {
+              if (res.length > 2) {
+                var lastSlashIndex = res.lastIndexOf("/");
+                if (lastSlashIndex !== res.length - 1) {
+                  if (lastSlashIndex === -1) {
+                    res = "";
+                    lastSegmentLength = 0;
+                  } else {
+                    res = res.slice(0, lastSlashIndex);
+                    lastSegmentLength = res.length - 1 - res.lastIndexOf("/");
+                  }
+                  lastSlash = i;
+                  dots = 0;
+                  continue;
+                }
+              } else if (res.length === 2 || res.length === 1) {
+                res = "";
+                lastSegmentLength = 0;
+                lastSlash = i;
+                dots = 0;
+                continue;
+              }
+            }
+            if (allowAboveRoot) {
+              if (res.length > 0)
+                res += "/..";
+              else
+                res = "..";
+              lastSegmentLength = 2;
+            }
+          } else {
+            if (res.length > 0)
+              res += "/" + path40.slice(lastSlash + 1, i);
+            else
+              res = path40.slice(lastSlash + 1, i);
+            lastSegmentLength = i - lastSlash - 1;
+          }
+          lastSlash = i;
+          dots = 0;
+        } else if (code === 46 && dots !== -1) {
+          ++dots;
+        } else {
+          dots = -1;
+        }
+      }
+      return res;
+    }
+    function _format(sep2, pathObject) {
+      var dir = pathObject.dir || pathObject.root;
+      var base = pathObject.base || (pathObject.name || "") + (pathObject.ext || "");
+      if (!dir) {
+        return base;
+      }
+      if (dir === pathObject.root) {
+        return dir + base;
+      }
+      return dir + sep2 + base;
+    }
+    var posix = {
+      // path.resolve([from ...], to)
+      resolve: function resolve2() {
+        var resolvedPath = "";
+        var resolvedAbsolute = false;
+        for (var i = arguments.length - 1; i >= 0 && !resolvedAbsolute; i--) {
+          var path40 = arguments[i];
+          assertPath(path40);
+          if (path40.length === 0) {
+            continue;
+          }
+          resolvedPath = path40 + "/" + resolvedPath;
+          resolvedAbsolute = path40.charCodeAt(0) === 47;
+        }
+        if (!resolvedAbsolute)
+          throw new TypeError("Resolving a relative path requires an absolute base");
+        resolvedPath = normalizeStringPosix(resolvedPath, !resolvedAbsolute);
+        if (resolvedAbsolute) {
+          if (resolvedPath.length > 0)
+            return "/" + resolvedPath;
+          else
+            return "/";
+        } else if (resolvedPath.length > 0) {
+          return resolvedPath;
+        } else {
+          return ".";
+        }
+      },
+      normalize: function normalize(path40) {
+        assertPath(path40);
+        if (path40.length === 0) return ".";
+        var isAbsolute5 = path40.charCodeAt(0) === 47;
+        var trailingSeparator = path40.charCodeAt(path40.length - 1) === 47;
+        path40 = normalizeStringPosix(path40, !isAbsolute5);
+        if (path40.length === 0 && !isAbsolute5) path40 = ".";
+        if (path40.length > 0 && trailingSeparator) path40 += "/";
+        if (isAbsolute5) return "/" + path40;
+        return path40;
+      },
+      isAbsolute: function isAbsolute5(path40) {
+        assertPath(path40);
+        return path40.length > 0 && path40.charCodeAt(0) === 47;
+      },
+      join: function join5() {
+        if (arguments.length === 0)
+          return ".";
+        var joined2;
+        for (var i = 0; i < arguments.length; ++i) {
+          var arg = arguments[i];
+          assertPath(arg);
+          if (arg.length > 0) {
+            if (joined2 === void 0)
+              joined2 = arg;
+            else
+              joined2 += "/" + arg;
+          }
+        }
+        if (joined2 === void 0)
+          return ".";
+        return posix.normalize(joined2);
+      },
+      relative: function relative2(from, to2) {
+        assertPath(from);
+        assertPath(to2);
+        if (from === to2) return "";
+        from = posix.resolve(from);
+        to2 = posix.resolve(to2);
+        if (from === to2) return "";
+        var fromStart = 1;
+        for (; fromStart < from.length; ++fromStart) {
+          if (from.charCodeAt(fromStart) !== 47)
+            break;
+        }
+        var fromEnd = from.length;
+        var fromLen = fromEnd - fromStart;
+        var toStart = 1;
+        for (; toStart < to2.length; ++toStart) {
+          if (to2.charCodeAt(toStart) !== 47)
+            break;
+        }
+        var toEnd = to2.length;
+        var toLen = toEnd - toStart;
+        var length = fromLen < toLen ? fromLen : toLen;
+        var lastCommonSep = -1;
+        var i = 0;
+        for (; i <= length; ++i) {
+          if (i === length) {
+            if (toLen > length) {
+              if (to2.charCodeAt(toStart + i) === 47) {
+                return to2.slice(toStart + i + 1);
+              } else if (i === 0) {
+                return to2.slice(toStart + i);
+              }
+            } else if (fromLen > length) {
+              if (from.charCodeAt(fromStart + i) === 47) {
+                lastCommonSep = i;
+              } else if (i === 0) {
+                lastCommonSep = 0;
+              }
+            }
+            break;
+          }
+          var fromCode = from.charCodeAt(fromStart + i);
+          var toCode = to2.charCodeAt(toStart + i);
+          if (fromCode !== toCode)
+            break;
+          else if (fromCode === 47)
+            lastCommonSep = i;
+        }
+        var out = "";
+        for (i = fromStart + lastCommonSep + 1; i <= fromEnd; ++i) {
+          if (i === fromEnd || from.charCodeAt(i) === 47) {
+            if (out.length === 0)
+              out += "..";
+            else
+              out += "/..";
+          }
+        }
+        if (out.length > 0)
+          return out + to2.slice(toStart + lastCommonSep);
+        else {
+          toStart += lastCommonSep;
+          if (to2.charCodeAt(toStart) === 47)
+            ++toStart;
+          return to2.slice(toStart);
+        }
+      },
+      _makeLong: function _makeLong(path40) {
+        return path40;
+      },
+      dirname: function dirname2(path40) {
+        assertPath(path40);
+        if (path40.length === 0) return ".";
+        var code = path40.charCodeAt(0);
+        var hasRoot = code === 47;
+        var end = -1;
+        var matchedSlash = true;
+        for (var i = path40.length - 1; i >= 1; --i) {
+          code = path40.charCodeAt(i);
+          if (code === 47) {
+            if (!matchedSlash) {
+              end = i;
+              break;
+            }
+          } else {
+            matchedSlash = false;
+          }
+        }
+        if (end === -1) return hasRoot ? "/" : ".";
+        if (hasRoot && end === 1) return "//";
+        return path40.slice(0, end);
+      },
+      basename: function basename(path40, ext) {
+        if (ext !== void 0 && typeof ext !== "string") throw new TypeError('"ext" argument must be a string');
+        assertPath(path40);
+        var start = 0;
+        var end = -1;
+        var matchedSlash = true;
+        var i;
+        if (ext !== void 0 && ext.length > 0 && ext.length <= path40.length) {
+          if (ext.length === path40.length && ext === path40) return "";
+          var extIdx = ext.length - 1;
+          var firstNonSlashEnd = -1;
+          for (i = path40.length - 1; i >= 0; --i) {
+            var code = path40.charCodeAt(i);
+            if (code === 47) {
+              if (!matchedSlash) {
+                start = i + 1;
+                break;
+              }
+            } else {
+              if (firstNonSlashEnd === -1) {
+                matchedSlash = false;
+                firstNonSlashEnd = i + 1;
+              }
+              if (extIdx >= 0) {
+                if (code === ext.charCodeAt(extIdx)) {
+                  if (--extIdx === -1) {
+                    end = i;
+                  }
+                } else {
+                  extIdx = -1;
+                  end = firstNonSlashEnd;
+                }
+              }
+            }
+          }
+          if (start === end) end = firstNonSlashEnd;
+          else if (end === -1) end = path40.length;
+          return path40.slice(start, end);
+        } else {
+          for (i = path40.length - 1; i >= 0; --i) {
+            if (path40.charCodeAt(i) === 47) {
+              if (!matchedSlash) {
+                start = i + 1;
+                break;
+              }
+            } else if (end === -1) {
+              matchedSlash = false;
+              end = i + 1;
+            }
+          }
+          if (end === -1) return "";
+          return path40.slice(start, end);
+        }
+      },
+      extname: function extname(path40) {
+        assertPath(path40);
+        var startDot = -1;
+        var startPart = 0;
+        var end = -1;
+        var matchedSlash = true;
+        var preDotState = 0;
+        for (var i = path40.length - 1; i >= 0; --i) {
+          var code = path40.charCodeAt(i);
+          if (code === 47) {
+            if (!matchedSlash) {
+              startPart = i + 1;
+              break;
+            }
+            continue;
+          }
+          if (end === -1) {
+            matchedSlash = false;
+            end = i + 1;
+          }
+          if (code === 46) {
+            if (startDot === -1)
+              startDot = i;
+            else if (preDotState !== 1)
+              preDotState = 1;
+          } else if (startDot !== -1) {
+            preDotState = -1;
+          }
+        }
+        if (startDot === -1 || end === -1 || // We saw a non-dot character immediately before the dot
+        preDotState === 0 || // The (right-most) trimmed path component is exactly '..'
+        preDotState === 1 && startDot === end - 1 && startDot === startPart + 1) {
+          return "";
+        }
+        return path40.slice(startDot, end);
+      },
+      format: function format(pathObject) {
+        if (pathObject === null || typeof pathObject !== "object") {
+          throw new TypeError('The "pathObject" argument must be of type Object. Received type ' + typeof pathObject);
+        }
+        return _format("/", pathObject);
+      },
+      parse: function parse3(path40) {
+        assertPath(path40);
+        var ret = { root: "", dir: "", base: "", ext: "", name: "" };
+        if (path40.length === 0) return ret;
+        var code = path40.charCodeAt(0);
+        var isAbsolute5 = code === 47;
+        var start;
+        if (isAbsolute5) {
+          ret.root = "/";
+          start = 1;
+        } else {
+          start = 0;
+        }
+        var startDot = -1;
+        var startPart = 0;
+        var end = -1;
+        var matchedSlash = true;
+        var i = path40.length - 1;
+        var preDotState = 0;
+        for (; i >= start; --i) {
+          code = path40.charCodeAt(i);
+          if (code === 47) {
+            if (!matchedSlash) {
+              startPart = i + 1;
+              break;
+            }
+            continue;
+          }
+          if (end === -1) {
+            matchedSlash = false;
+            end = i + 1;
+          }
+          if (code === 46) {
+            if (startDot === -1) startDot = i;
+            else if (preDotState !== 1) preDotState = 1;
+          } else if (startDot !== -1) {
+            preDotState = -1;
+          }
+        }
+        if (startDot === -1 || end === -1 || // We saw a non-dot character immediately before the dot
+        preDotState === 0 || // The (right-most) trimmed path component is exactly '..'
+        preDotState === 1 && startDot === end - 1 && startDot === startPart + 1) {
+          if (end !== -1) {
+            if (startPart === 0 && isAbsolute5) ret.base = ret.name = path40.slice(1, end);
+            else ret.base = ret.name = path40.slice(startPart, end);
+          }
+        } else {
+          if (startPart === 0 && isAbsolute5) {
+            ret.name = path40.slice(1, startDot);
+            ret.base = path40.slice(1, end);
+          } else {
+            ret.name = path40.slice(startPart, startDot);
+            ret.base = path40.slice(startPart, end);
+          }
+          ret.ext = path40.slice(startDot, end);
+        }
+        if (startPart > 0) ret.dir = path40.slice(0, startPart - 1);
+        else if (isAbsolute5) ret.dir = "/";
+        return ret;
+      },
+      sep: "/",
+      delimiter: ":",
+      win32: null,
+      posix: null
+    };
+    posix.posix = posix;
+    module.exports = posix;
   }
 });
 
@@ -7362,15 +7362,15 @@ var require_deflate = __commonJS({
       if (!strm) {
         return Z_STREAM_ERROR;
       }
-      var wrap2 = 1;
+      var wrap3 = 1;
       if (level === Z_DEFAULT_COMPRESSION) {
         level = 6;
       }
       if (windowBits < 0) {
-        wrap2 = 0;
+        wrap3 = 0;
         windowBits = -windowBits;
       } else if (windowBits > 15) {
-        wrap2 = 2;
+        wrap3 = 2;
         windowBits -= 16;
       }
       if (memLevel < 1 || memLevel > MAX_MEM_LEVEL || method !== Z_DEFLATED || windowBits < 8 || windowBits > 15 || level < 0 || level > 9 || strategy < 0 || strategy > Z_FIXED) {
@@ -7382,7 +7382,7 @@ var require_deflate = __commonJS({
       var s = new DeflateState();
       strm.state = s;
       s.strm = strm;
-      s.wrap = wrap2;
+      s.wrap = wrap3;
       s.gzhead = null;
       s.w_bits = windowBits;
       s.w_size = 1 << s.w_bits;
@@ -7675,7 +7675,7 @@ var require_deflate = __commonJS({
       var dictLength = dictionary.length;
       var s;
       var str, n;
-      var wrap2;
+      var wrap3;
       var avail;
       var next3;
       var input;
@@ -7684,16 +7684,16 @@ var require_deflate = __commonJS({
         return Z_STREAM_ERROR;
       }
       s = strm.state;
-      wrap2 = s.wrap;
-      if (wrap2 === 2 || wrap2 === 1 && s.status !== INIT_STATE || s.lookahead) {
+      wrap3 = s.wrap;
+      if (wrap3 === 2 || wrap3 === 1 && s.status !== INIT_STATE || s.lookahead) {
         return Z_STREAM_ERROR;
       }
-      if (wrap2 === 1) {
+      if (wrap3 === 1) {
         strm.adler = adler32(strm.adler, dictionary, dictLength, 0);
       }
       s.wrap = 0;
       if (dictLength >= s.w_size) {
-        if (wrap2 === 0) {
+        if (wrap3 === 0) {
           zero(s.head);
           s.strstart = 0;
           s.block_start = 0;
@@ -7733,7 +7733,7 @@ var require_deflate = __commonJS({
       strm.next_in = next3;
       strm.input = input;
       strm.avail_in = avail;
-      s.wrap = wrap2;
+      s.wrap = wrap3;
       return Z_OK;
     }
     exports.deflateInit = deflateInit;
@@ -8759,17 +8759,17 @@ var require_inflate = __commonJS({
       return inflateResetKeep(strm);
     }
     function inflateReset2(strm, windowBits) {
-      var wrap2;
+      var wrap3;
       var state;
       if (!strm || !strm.state) {
         return Z_STREAM_ERROR;
       }
       state = strm.state;
       if (windowBits < 0) {
-        wrap2 = 0;
+        wrap3 = 0;
         windowBits = -windowBits;
       } else {
-        wrap2 = (windowBits >> 4) + 1;
+        wrap3 = (windowBits >> 4) + 1;
         if (windowBits < 48) {
           windowBits &= 15;
         }
@@ -8780,7 +8780,7 @@ var require_inflate = __commonJS({
       if (state.window !== null && state.wbits !== windowBits) {
         state.window = null;
       }
-      state.wrap = wrap2;
+      state.wrap = wrap3;
       state.wbits = windowBits;
       return inflateReset(strm);
     }
@@ -34956,7 +34956,7 @@ function getInternalSlots(x, initialize2 = false) {
 }
 function UnpackTimeZoneData(data) {
   const abbrvs = data.abbrvs.split("|");
-  const offsets = data.offsets.split("|").map((n) => parseInt(n, 36));
+  const offsets2 = data.offsets.split("|").map((n) => parseInt(n, 36));
   const packedZones = data.zones;
   const zones = {};
   for (let index = 0; index < packedZones.length; index++) {
@@ -34970,7 +34970,7 @@ function UnpackTimeZoneData(data) {
         rows.push([
           row[0] === "" ? -Infinity : parseInt(row[0], 36),
           abbrvs[+row[1]],
-          offsets[+row[2]],
+          offsets2[+row[2]],
           row[3] === "1"
         ]);
       }
@@ -40107,65 +40107,187 @@ init_globals();
 // src/renderer/draw-bar.ts
 init_globals();
 
-// src/config-hint.ts
+// src/renderer-interface/settings-transition.ts
 init_globals();
 
-// src/utils/user-path.ts
+// src/config/loader/validate-core.ts
 init_globals();
-var import_path_browserify = __toESM(require_path_browserify(), 1);
-function expandHome(p2, home) {
-  return p2 === "~" || p2.startsWith("~/") || p2.startsWith("~\\") ? (typeof home === "function" ? home() : home) + p2.slice(1) : p2;
+
+// src/config/ident.ts
+init_globals();
+var IDENTIFIER_TOKEN = "[A-Za-z_][A-Za-z0-9_]*";
+var IDENTIFIER = new RegExp(`^${IDENTIFIER_TOKEN}(?![\\s\\S])`);
+var ESCAPE = "Z";
+var MAX_CODE_POINT = 1114111;
+function escapedIdent(name) {
+  return Array.from(
+    name,
+    (c) => /^[A-Za-z0-9]$/.test(c) && c !== ESCAPE ? c : (
+      // [LAW:no-defensive-null-guards] Array.from yields whole code points.
+      `${ESCAPE}${c.codePointAt(0).toString(16).padStart(6, "0")}`
+    )
+  ).join("");
 }
-function resolveFrom(base, value) {
-  if (!import_path_browserify.default.isAbsolute(value) && !import_path_browserify.default.isAbsolute(base))
-    throw new Error(
-      `relative path ${JSON.stringify(value)} needs an absolute base, got ${JSON.stringify(base)}`
-    );
-  return import_path_browserify.default.resolve(base, value);
-}
-function resolveUserPath(base, p2, home) {
-  return resolveFrom(base, expandHome(p2, home));
-}
-function explicitConfigPath(base, p2, home) {
-  return typeof p2 === "string" && p2 !== "" ? resolveUserPath(base, p2, home) : void 0;
+function unescapedIdent(spelled4) {
+  const name = spelled4.replace(
+    new RegExp(`${ESCAPE}([0-9a-f]{6})`, "g"),
+    (escape, hex3) => parseInt(hex3, 16) > MAX_CODE_POINT ? escape : String.fromCodePoint(parseInt(hex3, 16))
+  );
+  return escapedIdent(name) === spelled4 ? name : void 0;
 }
 
-// src/config-hint.ts
-var CONFIG_ENV = "CC_CANDYBAR_CONFIG";
-function detectConfigEnv({ env: env2, home }, cwd2) {
-  return explicitConfigPath(cwd2, env2[CONFIG_ENV], home);
+// src/config/dsl-types.ts
+init_globals();
+
+// src/config/placement-identity.ts
+init_globals();
+
+// src/config/reserved-names.ts
+init_globals();
+var GROUP_NS = "groups.";
+var MENU_NS = "menus.";
+var MENU_PAGE_NS = "menupages.";
+var EDIT_NS = "edit.";
+var SETTINGS_NS = "candybar.";
+var CLICK_ERROR_KEY = `${SETTINGS_NS}clickError`;
+var SETTINGS_TRANSITION_KEY = `${SETTINGS_NS}settingsTransition`;
+var DEAL_TRANSITION_KEY = `${SETTINGS_NS}dealTransition`;
+var EDIT_MODE_KEY = `${EDIT_NS}mode`;
+var PLACEMENT_DRAFT_NS = `${EDIT_NS}draft.`;
+var RESERVED_NAMESPACES = [
+  GROUP_NS,
+  MENU_NS,
+  MENU_PAGE_NS,
+  EDIT_NS,
+  SETTINGS_NS
+];
+function reservedNamespaceOf(name) {
+  return RESERVED_NAMESPACES.find((ns) => name.startsWith(ns));
 }
-var CONFIG_FLAGS = {
-  config: { type: "string" },
-  "config-only": { type: "string" }
+function isEditNamespaced(name) {
+  return name.startsWith(EDIT_NS);
+}
+function isMenuStateKey(key) {
+  return key.startsWith(MENU_NS) || key.startsWith(MENU_PAGE_NS);
+}
+function isReservedName(name) {
+  return reservedNamespaceOf(name) !== void 0;
+}
+
+// src/config/placement-identity.ts
+var QUALIFIED_LOOK = {
+  seam: "look:seam",
+  paletteStyle: "look:paletteStyle"
 };
-var isConfigFlag = (name) => Object.hasOwn(CONFIG_FLAGS, name);
-function requestedConfigTarget(argument, environment2, flag2 = "config") {
-  if (argument !== void 0)
-    return {
-      source: flag2 === "config-only" ? "argument-only" : "argument",
-      path: argument
-    };
-  if (environment2 !== void 0) {
-    return { source: "environment", path: environment2 };
-  }
-  return { source: "search" };
+function qualifiedLook(name) {
+  return Object.hasOwn(QUALIFIED_LOOK, name) ? QUALIFIED_LOOK[name] : void 0;
 }
-function originKey({ projectDir, cwd: cwd2, target }) {
-  const scope = target.source === "argument-only" ? "\0only" : "";
-  return `${projectDir}\0${cwd2}\0${target.path ?? ""}${scope}`;
+function placementKeyScope(identity3) {
+  return `p${escapedIdent(identity3.preset)}.d${escapedIdent(identity3.id)}.s${escapedIdent(identity3.segment)}`;
 }
-function chainName(paths2, none2 = "bundled default (no config file loaded)") {
-  return paths2.join(" < ") || none2;
+function placementOfKeyScope(scope) {
+  const [preset, id2, segment, ...more] = scope.split(".");
+  if (preset === void 0 || id2 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id2.startsWith("d") || !segment.startsWith("s"))
+    return void 0;
+  const parts = [preset, id2, segment].map(
+    (part) => unescapedIdent(part.slice(1))
+  );
+  return parts.includes(void 0) ? void 0 : {
+    preset: parts[0],
+    id: parts[1],
+    segment: parts[2]
+  };
+}
+function placementDraftKey(placement, setting) {
+  const scope = placementKeyScope(placement);
+  const name = setting.slice("look:".length);
+  return setting === qualifiedLook(name) ? `${PLACEMENT_DRAFT_NS}look.${scope}.${name}` : `${PLACEMENT_DRAFT_NS}${scope}.${setting}`;
+}
+function isPlacementSetting(key) {
+  if (!key.startsWith(PLACEMENT_DRAFT_NS)) return false;
+  const end = key.lastIndexOf(".");
+  const scope = key.slice(PLACEMENT_DRAFT_NS.length, end);
+  const name = key.slice(end + 1);
+  if (scope.startsWith("look."))
+    return qualifiedLook(name) !== void 0 && placementOfKeyScope(scope.slice("look.".length)) !== void 0;
+  return IDENTIFIER.test(name) && placementOfKeyScope(scope) !== void 0;
 }
 
-// src/renderer/settings-presentation.ts
+// src/themes/policy.ts
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/index.js
+// src/config/member-domain.ts
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/cells.js
+// src/click/wire-value.ts
+init_globals();
+var clickDelimiters = [
+  { chars: "/", rule: "slash-free" },
+  { chars: "\r\n", rule: "newline-free" }
+];
+function wireShape(delimiters) {
+  const excluded = delimiters.map(({ chars }) => JSON.stringify(chars).slice(1, -1)).join("");
+  const pattern2 = `^[^${excluded}]+(?![\\s\\S])`;
+  const expression = new RegExp(pattern2);
+  const conditions = ["non-empty", ...delimiters.map(({ rule: rule2 }) => rule2)];
+  const rule = "must be " + conditions.slice(0, -1).join(", ") + ", and " + conditions.at(-1);
+  return {
+    json: { type: "string", minLength: 1, pattern: pattern2 },
+    rule,
+    parse(raw) {
+      return typeof raw === "string" && expression.test(raw) ? raw : null;
+    }
+  };
+}
+var clickValue = wireShape(clickDelimiters);
+var layoutComponent = wireShape([
+  ...clickDelimiters,
+  { chars: ":", rule: "colon-free" }
+]);
+
+// src/config/member-domain.ts
+function memberDomain(options) {
+  const { empty: empty3, inherit, noun } = options;
+  const members = Object.freeze([...options.members]);
+  const singletons = [...inherit ? [inherit.value] : [], empty3, ...members];
+  if (members.length === 0 || singletons.some(
+    (name) => clickValue.parse(name) === null || name.includes("+")
+  ) || new Set(singletons).size !== singletons.length)
+    throw new Error(`Invalid member domain: ${JSON.stringify(singletons)}`);
+  const word = `(?:${members.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`;
+  const repeated2 = `(?:${word}\\+)*(${word})(?:\\+${word})*\\+\\1(?:\\+|$)`;
+  const compound = new RegExp(
+    `^(?!${repeated2})${word}(?:\\+${word})+(?![\\s\\S])`
+  );
+  const known = new Set(members);
+  const isMember = (name) => known.has(name);
+  const membersOf2 = (selection2) => selection2 === empty3 ? [] : selection2.split("+");
+  const parseSelection = (raw) => raw === empty3 || isMember(raw) || compound.test(raw) ? raw : null;
+  const choices = `${JSON.stringify(empty3)} or distinct ${noun} joined by "+", applied in the order written (${noun}: ${members.join(", ")})`;
+  return {
+    members,
+    empty: empty3,
+    inherit,
+    description: inherit ? `${JSON.stringify(inherit.value)} (${inherit.label}), ${choices}` : choices,
+    schema: [{ enum: singletons }, { pattern: compound.source }],
+    parse: (raw) => inherit && raw === inherit.value ? inherit.value : parseSelection(raw),
+    parseSelection,
+    isMember,
+    // [LAW:parse-dont-validate] The parser has already proved this selection.
+    // Draws can read the members without validating again.
+    membersOf: membersOf2,
+    toggle(selection2, member) {
+      const names = membersOf2(selection2);
+      const next3 = names.includes(member) ? names.filter((name) => name !== member) : [...names, member];
+      return next3.length > 1 ? next3.join("+") : next3[0] ?? empty3;
+    }
+  };
+}
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/index.js
+init_globals();
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/cells.js
 init_globals();
 
 // node_modules/.pnpm/unicode-segmenter@0.17.3/node_modules/unicode-segmenter/grapheme.js
@@ -40330,7 +40452,7 @@ function* graphemeSegments(input) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/cell-widths.js
 init_globals();
 var RANGES = [
   [0, 31, 0],
@@ -41033,7 +41155,7 @@ function widensToEmoji(codePoint) {
   return NARROW_TO_WIDE.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/control-codes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/control-codes.js
 init_globals();
 var strip = (first2, last2) => ({ first: first2, last: last2, disposition: "strip" });
 var keep = (first2, last2) => ({ first: first2, last: last2, disposition: "keep" });
@@ -41156,7 +41278,7 @@ function rowOf(codePoint) {
   return void 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/grapheme-data.js
 init_globals();
 var PREPEND = /* @__PURE__ */ new Set([
   1536,
@@ -41192,7 +41314,7 @@ function isPrependCodePoint(codePoint) {
   return PREPEND.has(codePoint);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/memo.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/memo.js
 init_globals();
 var MEMO_MAX = 4096;
 var Memo = class {
@@ -41229,7 +41351,7 @@ var WeakMemo = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/pattern.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/pattern.js
 init_globals();
 function pattern(re) {
   if (re.global || re.sticky) {
@@ -41238,7 +41360,7 @@ function pattern(re) {
   return re;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/cells.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/cells.js
 var cellLenMemo = new Memo();
 var ZWJ = 8205;
 var ZWJ_CHARACTER = String.fromCodePoint(ZWJ);
@@ -41600,16 +41722,16 @@ function expandTabs(text7, tabSize) {
   return { text: expanded, offsetOf };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/color.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/color.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/text-order.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/text-order.js
 init_globals();
 function laidOutVisually(order3) {
   return order3 === "visual" || order3 === "words";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/color.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/color.js
 var HEX_BYTES = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"));
 var hex2 = (byte) => HEX_BYTES[byte];
 var truecolorMoves = new Memo();
@@ -42661,7 +42783,7 @@ var ANSI_COLOR_NAMES = withGrayAliases({
 });
 var COLOR_NAMES = ["default", ...Object.keys(ANSI_COLOR_NAMES)];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/oklch.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/oklch.js
 init_globals();
 var _a;
 var OKLCH_AXES = ["l", "c", "h", "alpha"];
@@ -42970,16 +43092,16 @@ function byteOf(linear2) {
   return v < edge ? byte : byte + 1;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/palette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/palette.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/harmony.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/harmony.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/colorMath.js
 init_globals();
 var LEVEL_STEP = 0.1;
 function rgbToHsl(c) {
@@ -43140,7 +43262,7 @@ function ensureContrastToward(fg, bg, minRatio, toward) {
   return new Oklch(pass, lab.c, lab.h, lab.alpha).toRgba();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/text-on.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/text-on.js
 init_globals();
 var DRAWN_AT_TRUECOLOR = { depth: ColorDepth.TRUECOLOR };
 function readsOn(fg, ground, floor3, drawnAt = DRAWN_AT_TRUECOLOR) {
@@ -43332,7 +43454,7 @@ function slotted(palette, text7, ground, fit, drawnAt, terminal, table) {
   return chosen === void 0 ? { color: over2[0], bgcolor: groundSpec, dim: true } : { color: chosen[0], bgcolor: groundSpec };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/accent-family.js
 var ACCENT_KEYS = ["primary", "secondary", "accent", "success", "warning", "error"];
 var MUTED_BLEND = 0.7;
 var TEXT_ALPHA = 0.66;
@@ -43360,7 +43482,7 @@ function heldAccentText(at, accent2) {
   return heldOn(at(`text-${accent2}`), [...textGrounds(at), muted], () => textFloor(`text-${accent2}`), contrastFor(at("background")));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/harmony.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/harmony.js
 var NAMED = {
   complement: { spread: 0, count: 1, n: 1 },
   "split-1": { spread: 60, count: 2, n: 1 },
@@ -43423,18 +43545,18 @@ function harmonyColor(palette, { hue, turn, member }) {
   return member === `text-${hue}` ? heldAccentText(at, hue) : at(member);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/palette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/palette.js
 var Palette = class {
   name;
   dark;
   vars;
   #draw;
   #harmonies = new Memo();
-  constructor(name, dark, roles) {
+  constructor(name, dark, roles2) {
     this.name = name;
     this.dark = dark;
-    this.#draw = drawnOn(name, roles.background);
-    this.vars = new Map(Object.entries(roles).map(([role, color]) => [role, this.#draw(color)]));
+    this.#draw = drawnOn(name, roles2.background);
+    this.vars = new Map(Object.entries(roles2).map(([role, color]) => [role, this.#draw(color)]));
   }
   get(role) {
     return this.vars.get(role) ?? this.#harmony(role);
@@ -43455,7 +43577,7 @@ function drawnOn(name, background) {
   return (color) => color.alpha === 0 ? color : color.compositeOver(background);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/colorRef.js
 init_globals();
 var ColorRefError = class extends Error {
   ref;
@@ -43490,7 +43612,7 @@ function suggest(palette, miss) {
   return near.length === 0 ? "" : `; did you mean: ${near.join(", ")}`;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/buildPalette.js
 init_globals();
 var SURFACE_LIFT = 0.05;
 var SURFACE_ACTIVE_LIFT = 0.06;
@@ -43649,16 +43771,16 @@ function statedRoles(name, given) {
   return new Map(stated);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/registry.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-dark.js
 init_globals();
 var theme = {
   name: "atom-one-dark",
@@ -43837,7 +43959,7 @@ var theme = {
 };
 var atom_one_dark_default = theme;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/atom-one-light.js
 init_globals();
 var theme2 = {
   name: "atom-one-light",
@@ -44016,7 +44138,7 @@ var theme2 = {
 };
 var atom_one_light_default = theme2;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-frappe.js
 init_globals();
 var theme3 = {
   name: "catppuccin-frappe",
@@ -44195,7 +44317,7 @@ var theme3 = {
 };
 var catppuccin_frappe_default = theme3;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-latte.js
 init_globals();
 var theme4 = {
   name: "catppuccin-latte",
@@ -44374,7 +44496,7 @@ var theme4 = {
 };
 var catppuccin_latte_default = theme4;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-macchiato.js
 init_globals();
 var theme5 = {
   name: "catppuccin-macchiato",
@@ -44553,7 +44675,7 @@ var theme5 = {
 };
 var catppuccin_macchiato_default = theme5;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/catppuccin-mocha.js
 init_globals();
 var theme6 = {
   name: "catppuccin-mocha",
@@ -44732,13 +44854,13 @@ var theme6 = {
 };
 var catppuccin_mocha_default = theme6;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/types.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/types.js
 init_globals();
 var ANSI_SLOTS = [
   "black",
@@ -44759,7 +44881,7 @@ var ANSI_SLOTS = [
   "brightWhite"
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/ansi-tables.js
 var VGA_ANSI = Object.fromEntries(ANSI_SLOTS.map((slot, n) => [slot, STANDARD_TABLE.get(n).hex]));
 var TEXTUAL_DARK_ANSI = {
   black: "#1A1A1A",
@@ -44798,7 +44920,7 @@ var TEXTUAL_LIGHT_ANSI = {
   brightWhite: "#F7F7F7"
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/cyberpunk.js
 var theme7 = {
   name: "cyberpunk",
   dark: true,
@@ -44977,7 +45099,7 @@ var theme7 = {
 };
 var cyberpunk_default = theme7;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/default.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/default.js
 init_globals();
 var theme8 = {
   name: "default",
@@ -45138,7 +45260,7 @@ var theme8 = {
 };
 var default_default = theme8;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/dracula.js
 init_globals();
 var theme9 = {
   name: "dracula",
@@ -45317,7 +45439,7 @@ var theme9 = {
 };
 var dracula_default = theme9;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/flexoki.js
 init_globals();
 var theme10 = {
   name: "flexoki",
@@ -45496,7 +45618,7 @@ var theme10 = {
 };
 var flexoki_default = theme10;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/gruvbox.js
 init_globals();
 var theme11 = {
   name: "gruvbox",
@@ -45675,7 +45797,7 @@ var theme11 = {
 };
 var gruvbox_default = theme11;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/monokai.js
 init_globals();
 var theme12 = {
   name: "monokai",
@@ -45854,7 +45976,7 @@ var theme12 = {
 };
 var monokai_default = theme12;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/nord.js
 init_globals();
 var theme13 = {
   name: "nord",
@@ -46033,7 +46155,7 @@ var theme13 = {
 };
 var nord_default = theme13;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine.js
 init_globals();
 var theme14 = {
   name: "rose-pine",
@@ -46212,7 +46334,7 @@ var theme14 = {
 };
 var rose_pine_default = theme14;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-dawn.js
 init_globals();
 var theme15 = {
   name: "rose-pine-dawn",
@@ -46391,7 +46513,7 @@ var theme15 = {
 };
 var rose_pine_dawn_default = theme15;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/rose-pine-moon.js
 init_globals();
 var theme16 = {
   name: "rose-pine-moon",
@@ -46570,7 +46692,7 @@ var theme16 = {
 };
 var rose_pine_moon_default = theme16;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/solarized-dark.js
 init_globals();
 var theme17 = {
   name: "solarized-dark",
@@ -46749,7 +46871,7 @@ var theme17 = {
 };
 var solarized_dark_default = theme17;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/solarized-light.js
 init_globals();
 var theme18 = {
   name: "solarized-light",
@@ -46928,7 +47050,7 @@ var theme18 = {
 };
 var solarized_light_default = theme18;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/svg-export.js
 init_globals();
 var theme19 = {
   name: "svg-export",
@@ -47107,7 +47229,7 @@ var theme19 = {
 };
 var svg_export_default = theme19;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/textual-ansi.js
 init_globals();
 var theme20 = {
   name: "textual-ansi",
@@ -47128,7 +47250,7 @@ var theme20 = {
 };
 var textual_ansi_default = theme20;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/textual-dark.js
 init_globals();
 var theme21 = {
   name: "textual-dark",
@@ -47289,7 +47411,7 @@ var theme21 = {
 };
 var textual_dark_default = theme21;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/textual-light.js
 init_globals();
 var theme22 = {
   name: "textual-light",
@@ -47450,7 +47572,7 @@ var theme22 = {
 };
 var textual_light_default = theme22;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/tokyo-night.js
 init_globals();
 var theme23 = {
   name: "tokyo-night",
@@ -47629,7 +47751,7 @@ var theme23 = {
 };
 var tokyo_night_default = theme23;
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/data/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/data/index.js
 var THEMES = {
   "atom-one-dark": atom_one_dark_default,
   "atom-one-light": atom_one_light_default,
@@ -47656,7 +47778,7 @@ var THEMES = {
   "tokyo-night": tokyo_night_default
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/registry.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/registry.js
 var THEME_NAMES = Object.freeze(Object.keys(THEMES).sort());
 var cache = new Memo();
 function listThemePalettes() {
@@ -47711,7 +47833,7 @@ function parseOpaqueHex(value, theme24, key) {
   return color;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/terminalThemes.js
 function defineTheme(name) {
   const palette = getThemePalette(name);
   const { ansi, ansiMuted } = getThemeBaseColors(name);
@@ -47741,7 +47863,7 @@ var TEXTUAL_DARK = defineTheme("textual-dark");
 var TEXTUAL_LIGHT = defineTheme("textual-light");
 var TEXTUAL_ANSI = defineTheme("textual-ansi");
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/adjust.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/adjust.js
 init_globals();
 var HUE_LOCKED_ROOTS = /* @__PURE__ */ new Set([
   "error",
@@ -47767,13 +47889,13 @@ function adjustPalette(palette, key, name) {
   return new Palette(name ?? palette.name, newDark, next3);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/animation.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/easing.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/easing.js
 init_globals();
 function cubicBezier(x1, y1, x2, y2) {
   for (const [name, v] of [["x1", x1], ["y1", y1], ["x2", x2], ["y2", y2]]) {
@@ -48075,21 +48197,21 @@ var WrapMode = {
   /** 0 → 1 → 0 every `period` seconds: there in the first half, back in the second. */
   pingPong(period) {
     positiveSeconds("WrapMode.pingPong period", period);
-    const wrap2 = WrapMode.loop(period);
-    return (t2) => 1 - Math.abs(2 * wrap2(t2) - 1);
+    const wrap3 = WrapMode.loop(period);
+    return (t2) => 1 - Math.abs(2 * wrap3(t2) - 1);
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/measure.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/protocol.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/style.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/anchor.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/anchor.js
 init_globals();
 function shiftAnchor(anchor, cells) {
   return {
@@ -48109,7 +48231,7 @@ function levelOf(anchor, owner2) {
   return level;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/style.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/style.js
 var ATTRIBUTE_NAMES = [
   "bold",
   "dim",
@@ -48925,10 +49047,13 @@ function anchorsEqual(a, b) {
   return a.owner === b.owner && a.row === b.row && a.col === b.col && anchorsEqual(a.inner, b.inner);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/protocol.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/protocol.js
 var isAscii = (text7) => /^[\x00-\x7F]*$/.test(text7);
 function drawable(options, chosen, ascii2, glyphs2 = String) {
   return options.asciiOnly === true && !isAscii(glyphs2(chosen)) ? ascii2 : chosen;
+}
+function stackedHeight(height) {
+  return height && { rows: cellCount(height.rows), exact: false };
 }
 function getStyle(options, style2) {
   return (options.theme ?? DEFAULT_THEME).resolve(style2);
@@ -49051,7 +49176,7 @@ function isMeasurable(obj) {
   return typeof obj === "object" && obj !== null && "measure" in obj && typeof obj.measure === "function";
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/measure.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/measure.js
 var Measurement = class _Measurement {
   minimum;
   maximum;
@@ -49103,8 +49228,20 @@ var Measurement = class _Measurement {
     return new _Measurement(minimum, Math.min(maximum, options.maxWidth)).normalize();
   }
 };
+function measureRenderables(options, renderables) {
+  if (renderables.length === 0)
+    return new Measurement(0, 0);
+  let minOfAll = 0;
+  let maxOfAll = 0;
+  for (const m of renderables) {
+    const measurement = Measurement.get(options, m);
+    minOfAll = Math.max(minOfAll, measurement.minimum);
+    maxOfAll = Math.max(maxOfAll, measurement.maximum);
+  }
+  return new Measurement(minOfAll, maxOfAll);
+}
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/segment.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/segment.js
 init_globals();
 var ControlType;
 (function(ControlType2) {
@@ -49692,7 +49829,7 @@ function rowClusters(pieces) {
   return out;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/animation.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/animation.js
 var PAINT = /* @__PURE__ */ Symbol("paint");
 var LAYOUT = () => NEVER_CHANGES;
 function shownAt(animation3, t2, motion) {
@@ -49949,7 +50086,7 @@ var Animation = {
    */
   repeat(period, nth) {
     positiveSeconds("Animation.repeat period", period);
-    const turns = stepSequence([period]);
+    const turns2 = stepSequence([period]);
     const carried = (n, began, local) => Number.isFinite(local) ? firstReaching(began + local, (x) => {
       const { pass, into } = passAt("Animation.repeat", x, period);
       return pass > n || pass === n && into >= local;
@@ -49961,11 +50098,11 @@ var Animation = {
       },
       validUntil(t2, moves) {
         const { pass, into } = passAt("Animation.repeat", t2, period);
-        return Math.max(t2, Math.min(turns.validUntil(t2), carried(pass, turns.validFrom(t2), nth(pass).validUntil(into, moves))));
+        return Math.max(t2, Math.min(turns2.validUntil(t2), carried(pass, turns2.validFrom(t2), nth(pass).validUntil(into, moves))));
       },
       validFrom(t2, moves) {
         const { pass, into } = passAt("Animation.repeat", t2, period);
-        const began = turns.validFrom(t2);
+        const began = turns2.validFrom(t2);
         return Math.min(t2, Math.max(began, carried(pass, began, nth(pass).validFrom(into, moves))));
       },
       reduced: () => Animation.repeat(period, (n) => nth(n).reduced())
@@ -49973,7 +50110,7 @@ var Animation = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/tween.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/tween.js
 init_globals();
 function tween(from, to2, timing) {
   for (const [name, v] of [["from", from], ["to", to2]]) {
@@ -49999,7 +50136,7 @@ function tween(from, to2, timing) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/themes/ramp.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/themes/ramp.js
 var ColorRamp = class _ColorRamp {
   ease;
   stops;
@@ -50118,7 +50255,7 @@ function turnOf2(what, v) {
   return into < 1 ? into : 0;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/timeline.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/timeline.js
 init_globals();
 function finiteSeconds(what, seconds) {
   if (!Number.isFinite(seconds))
@@ -50227,13 +50364,13 @@ var Timeline = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/text.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/bidi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/bidi.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/bidi-data.js
 init_globals();
 var BIDI_CLASSES = ["R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON", "LRE", "LRO", "RLE", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"];
 var JOINING_TYPES = ["R", "L", "D", "C", "T"];
@@ -52108,7 +52245,7 @@ var PRESENTATION_FORMS = [
   [1747, 64432, 64433, 0, 0]
 ];
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/bidi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/bidi.js
 var REMOVED = -1;
 var MAX_DEPTH = 125;
 var MAX_OPEN_BRACKETS = 63;
@@ -52622,7 +52759,7 @@ function shaped(clusters) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/orient.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/orient.js
 init_globals();
 var TRAILING_WHITESPACE_RE = pattern(/\s+$/);
 var THROUGH_CONTENT = pattern(/^[^]*[^\s\p{Cf}]/u);
@@ -52781,8 +52918,8 @@ function drawnOffsets(text7) {
 }
 function edges(text7, order3, direction) {
   const units2 = order3 === "plain" || direction === void 0 && !isBidi(text7) ? Array.from({ length: text7.length }, (_, unit) => unit) : ordered(text7, direction);
-  const offsets = drawnOffsets(text7);
-  const drawn = units2.filter((unit) => offsets.has(unit));
+  const offsets2 = drawnOffsets(text7);
+  const drawn = units2.filter((unit) => offsets2.has(unit));
   return { left: drawn[0] ?? 0, right: drawn.at(-1) ?? 0 };
 }
 function ordered(text7, direction) {
@@ -52790,7 +52927,7 @@ function ordered(text7, direction) {
   return visualOrder(lineLevels(text7, levels, level));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/wrap.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/wrap.js
 init_globals();
 var SOFT_HYPHEN = "\xAD";
 var ZWSP = "\u200B";
@@ -52877,10 +53014,10 @@ function divideLine(text7, width, options) {
   return breaks;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/osc8.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/fnv1a.js
 init_globals();
 var FNV1A_START = 2166136261;
 var utf8 = new TextEncoder();
@@ -52905,7 +53042,7 @@ function fnv1aUnit(text7, from = FNV1A_START) {
   return (fnv1aAfter(text7, from) >>> 0) / 4294967296;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/osc8.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/osc8.js
 var ABORTS = "\\x18\\x1a";
 var STRING_STOPS = `\\x1b\\x07${ABORTS}\\x80-\\x9f`;
 function stripOscControls(text7) {
@@ -52926,7 +53063,7 @@ function osc8Sequences(text7) {
   }));
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/state.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/state.js
 init_globals();
 var RenderWriteError = class extends Error {
   constructor() {
@@ -52981,7 +53118,7 @@ function refuseRenderWrite(owner2) {
     throw new RenderWriteError();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/text.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/text.js
 var STRIPPED = pattern(new RegExp(controlClass((disposition) => disposition === "strip"), "u"));
 var STOOD_IN_FOR = pattern(new RegExp(controlClass((disposition) => disposition === "line-break" || disposition === "pictured"), "u"));
 function standIn(character) {
@@ -53364,12 +53501,12 @@ var TextContent = class {
     }
     return parts;
   }
-  divide(offsets) {
-    if (offsets.length === 0)
+  divide(offsets2) {
+    if (offsets2.length === 0)
       return [this.copy()];
     const parts = [];
     let prev = 0;
-    for (const offset of offsets) {
+    for (const offset of offsets2) {
       parts.push(this.slice(prev, offset));
       prev = offset;
     }
@@ -54073,7 +54210,7 @@ function clustered(draft) {
   return { text: text7, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/strip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/strip.js
 init_globals();
 var JOIN = Object.freeze({ name: "join" });
 function drawJoin(separator, left, right, context) {
@@ -54483,10 +54620,10 @@ var SEPARATOR_STYLES2 = Object.freeze({
   plain: new CellSeparator(SEPARATORS.plain, END_CAPS.flat)
 });
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/render.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/seal.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/seal.js
 init_globals();
 var LRI = "\u2066";
 var RLI = "\u2067";
@@ -54710,7 +54847,7 @@ function* contained(segments, order3) {
   yield* flush();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/render.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/render.js
 function shownOn(segment, destination) {
   const style2 = destination.reducedMotion ? segment.style?.reduced() : segment.style;
   return style2 === segment.style ? segment : new Segment(segment.text, style2, segment.control);
@@ -54733,7 +54870,7 @@ function segmentsToString(segments, destination) {
   return parts.join("");
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/ansi.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/ansi.js
 init_globals();
 var BOLD = new Style({ bold: true });
 var UNDERLINED = new Style({ underline: true });
@@ -55342,16 +55479,16 @@ function assembled(cells) {
   return RichText.assemble(runs);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/renderables/embed.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/embed.js
 init_globals();
 function setIntoLine(text7) {
   return text7.withFormat({ end: "" }).withPlain(text7.plain.replaceAll("\n", " ")).expandTabs();
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/renderables/effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/effect.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/renderables/retained-layout.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/retained-layout.js
 init_globals();
 var layoutOptions = {
   maxWidth: true,
@@ -55450,7 +55587,7 @@ function retainedLayout(element, options) {
   return drawing2.segments;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/renderables/drawing-memo.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/drawing-memo.js
 init_globals();
 var DrawingMemo = class {
   elements = new WeakMemo();
@@ -55462,7 +55599,7 @@ var DrawingMemo = class {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/renderables/effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/effect.js
 function validityOver(anyCell, shown, t2) {
   return anyCell ? validityOf(shown, t2) : NEVER_CHANGES;
 }
@@ -55882,10 +56019,10 @@ function sameColor(a, b) {
   return a.red === b.red && a.green === b.green && a.blue === b.blue && a.alpha === b.alpha;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/core/noise.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/noise.js
 init_globals();
 var PERMUTATION = [
   151,
@@ -56200,7 +56337,7 @@ function smoothstep(a, b, x) {
   return t2 * t2 * (3 - 2 * t2);
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/renderables/effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/effects.js
 var LEGIBLE = 4.5;
 var LEVELS = 96;
 var STRENGTHS = Array.from({ length: LEVELS }, (_, i) => (i + 1) / LEVELS);
@@ -56865,15 +57002,15 @@ function wheel(curve, z) {
             region = { degrees: turned(seed, t2), turns: /* @__PURE__ */ new Map() };
             regionsAtTime.set(seed, region);
           }
-          let turns = region.turns.get(bound);
-          if (!turns)
-            region.turns.set(bound, turns = /* @__PURE__ */ new Map());
+          let turns2 = region.turns.get(bound);
+          if (!turns2)
+            region.turns.set(bound, turns2 = /* @__PURE__ */ new Map());
           const rgb = colorKey(shown[side]);
-          const found3 = turns.get(rgb);
+          const found3 = turns2.get(rgb);
           if (found3)
             return found3;
           const result = choose(shown[side], pair[side], bound, region.degrees);
-          turns.set(rgb, result);
+          turns2.set(rgb, result);
           return result;
         };
         return { ...shown, fg: turn("fg"), bg: turn("bg") };
@@ -57002,13 +57139,13 @@ var ATTRIBUTE_DEFAULTS = {
 };
 var EFFECT_CATALOGUE = {
   loops: {
-    shimmer: (element, curve = EFFECT_CURVES.shimmer) => onColors(shimmer(curve, SHIMMER_WIDTH, EFFECT_LIGHTS[LOOP_LIGHTS.shimmer], element.z)),
-    pulse: (element, curve = EFFECT_CURVES.pulse) => onColors(pulse(curve, EFFECT_LIGHTS[LOOP_LIGHTS.pulse], element.z)),
-    sparkle: (element, curve = EFFECT_CURVES.sparkle) => onColors(sparkle(curve, EFFECT_LIGHTS[LOOP_LIGHTS.sparkle], element.z)),
+    shimmer: (element, curve = EFFECT_CURVES.shimmer) => onColors(shimmer(curve, SHIMMER_WIDTH, element.light ?? EFFECT_LIGHTS[LOOP_LIGHTS.shimmer], element.z)),
+    pulse: (element, curve = EFFECT_CURVES.pulse) => onColors(pulse(curve, element.light ?? EFFECT_LIGHTS[LOOP_LIGHTS.pulse], element.z)),
+    sparkle: (element, curve = EFFECT_CURVES.sparkle) => onColors(sparkle(curve, element.light ?? EFFECT_LIGHTS[LOOP_LIGHTS.sparkle], element.z)),
     wheel: (element, curve = EFFECT_CURVES.wheel) => wheel(curve, element.z),
-    tide: (element, curve = EFFECT_CURVES.tide) => onColors(tide(curve, EFFECT_LIGHTS[LOOP_LIGHTS.tide], element.z)),
-    ember: (element, curve = EFFECT_CURVES.ember) => onColors(ember(curve, EFFECT_LIGHTS[LOOP_LIGHTS.ember], element.z)),
-    dapple: (element, curve = EFFECT_CURVES.dapple) => onColors(dapple(curve, EFFECT_LIGHTS[LOOP_LIGHTS.dapple], element.z))
+    tide: (element, curve = EFFECT_CURVES.tide) => onColors(tide(curve, element.light ?? EFFECT_LIGHTS[LOOP_LIGHTS.tide], element.z)),
+    ember: (element, curve = EFFECT_CURVES.ember) => onColors(ember(curve, element.light ?? EFFECT_LIGHTS[LOOP_LIGHTS.ember], element.z)),
+    dapple: (element, curve = EFFECT_CURVES.dapple) => onColors(dapple(curve, element.light ?? EFFECT_LIGHTS[LOOP_LIGHTS.dapple], element.z))
   },
   transitions: {
     fade: (element, curve = EFFECT_CURVES.fade) => fadeIn(curve, element.z),
@@ -57020,7 +57157,7 @@ var EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/glyph-effect.js
 init_globals();
 var glyphDrawings = new DrawingMemo();
 function placeGlyphs(segments, key) {
@@ -57097,7 +57234,7 @@ function standsApart(placed3, shown, counts) {
   });
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/glyph-effects.js
 init_globals();
 function blank(glyph) {
   return " ".repeat(cellLen(glyph));
@@ -57272,7 +57409,26 @@ var GLYPH_EFFECT_CATALOGUE = {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/renderables/frames.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/group.js
+init_globals();
+var Group = class {
+  renderables;
+  constructor(...renderables) {
+    this.renderables = renderables;
+  }
+  *render(options) {
+    const memberOptions = { ...options, height: stackedHeight(options.height) };
+    for (const renderable of this.renderables) {
+      yield* render(renderable, memberOptions);
+    }
+  }
+  /** As wide as its widest member: the reference's `measure_renderables`. */
+  measure(options) {
+    return measureRenderables(options, this.renderables);
+  }
+};
+
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/frames.js
 init_globals();
 var FrameSequence = class _FrameSequence {
   /** Which frame is in progress when: the steps are the frames' seconds, in order. */
@@ -57330,7 +57486,7 @@ var FrameSequence = class _FrameSequence {
   }
 };
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/renderables/flexStrip.js
 init_globals();
 function renderToBlock(r, options) {
   const segments = [...Segment.settled(render(r, { ...options, justify: void 0 }))];
@@ -57485,84 +57641,10 @@ var FlexStrip = class _FlexStrip {
   }
 };
 
-// src/config/setting-projections.ts
-init_globals();
-
-// src/config/globals-fields.ts
-init_globals();
-
-// src/themes/policy.ts
-init_globals();
-
-// src/config/member-domain.ts
-init_globals();
-
-// src/click/wire-value.ts
-init_globals();
-var clickDelimiters = [
-  { chars: "/", rule: "slash-free" },
-  { chars: "\r\n", rule: "newline-free" }
-];
-function wireShape(delimiters) {
-  const excluded = delimiters.map(({ chars }) => JSON.stringify(chars).slice(1, -1)).join("");
-  const pattern2 = `^[^${excluded}]+(?![\\s\\S])`;
-  const expression = new RegExp(pattern2);
-  const conditions = ["non-empty", ...delimiters.map(({ rule: rule2 }) => rule2)];
-  const rule = "must be " + conditions.slice(0, -1).join(", ") + ", and " + conditions.at(-1);
-  return {
-    json: { type: "string", minLength: 1, pattern: pattern2 },
-    rule,
-    parse(raw) {
-      return typeof raw === "string" && expression.test(raw) ? raw : null;
-    }
-  };
-}
-var clickValue = wireShape(clickDelimiters);
-var layoutComponent = wireShape([
-  ...clickDelimiters,
-  { chars: ":", rule: "colon-free" }
-]);
-
-// src/config/member-domain.ts
-function memberDomain(options) {
-  const { empty: empty3, inherit, noun } = options;
-  const members = Object.freeze([...options.members]);
-  const singletons = [...inherit ? [inherit.value] : [], empty3, ...members];
-  if (members.length === 0 || singletons.some(
-    (name) => clickValue.parse(name) === null || name.includes("+")
-  ) || new Set(singletons).size !== singletons.length)
-    throw new Error(`Invalid member domain: ${JSON.stringify(singletons)}`);
-  const word = `(?:${members.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`;
-  const repeated2 = `(?:${word}\\+)*(${word})(?:\\+${word})*\\+\\1(?:\\+|$)`;
-  const compound = new RegExp(
-    `^(?!${repeated2})${word}(?:\\+${word})+(?![\\s\\S])`
-  );
-  const known = new Set(members);
-  const isMember = (name) => known.has(name);
-  const membersOf2 = (selection2) => selection2 === empty3 ? [] : selection2.split("+");
-  const parseSelection = (raw) => raw === empty3 || isMember(raw) || compound.test(raw) ? raw : null;
-  const choices = `${JSON.stringify(empty3)} or distinct ${noun} joined by "+", applied in the order written (${noun}: ${members.join(", ")})`;
-  return {
-    members,
-    empty: empty3,
-    inherit,
-    description: inherit ? `${JSON.stringify(inherit.value)} (${inherit.label}), ${choices}` : choices,
-    schema: [{ enum: singletons }, { pattern: compound.source }],
-    parse: (raw) => inherit && raw === inherit.value ? inherit.value : parseSelection(raw),
-    parseSelection,
-    isMember,
-    // [LAW:parse-dont-validate] The parser has already proved this selection.
-    // Draws can read the members without validating again.
-    membersOf: membersOf2,
-    toggle(selection2, member) {
-      const names = membersOf2(selection2);
-      const next3 = names.includes(member) ? names.filter((name) => name !== member) : [...names, member];
-      return next3.length > 1 ? next3.join("+") : next3[0] ?? empty3;
-    }
-  };
-}
-
 // src/themes/decor.ts
+init_globals();
+
+// src/themes/harmony.ts
 init_globals();
 
 // src/themes/palette-memo.ts
@@ -57582,6 +57664,222 @@ function memoPerPalette() {
     return value;
   };
 }
+
+// src/themes/harmony-settings.ts
+init_globals();
+var FAN_SETTINGS = {
+  harmonySpread: { min: 5, max: 90, step: 5, floor: 40 },
+  harmonyCount: { min: 2, max: 7, step: 1, floor: 3 },
+  harmonyRun: { min: 2, max: 8, step: 1, floor: 3 }
+};
+
+// src/themes/harmony.ts
+var ARC = {
+  "arc-start": ["primary", "primary"],
+  "arc-first-half": ["primary", "secondary"],
+  "arc-middle": ["secondary", "secondary"],
+  "arc-second-half": ["secondary", "accent"],
+  "arc-end": ["accent", "accent"]
+};
+var wrap = (degrees) => (degrees % 360 + 360) % 360;
+var distance2 = (a, b) => Math.abs(wrap(a - b + 180) - 180);
+var ALERT_MARGIN = 20;
+var ACHROMATIC = 1e-6;
+function roleAt(root, degrees) {
+  const turn = wrap(degrees);
+  switch (turn) {
+    case 0:
+      return root;
+    case 150:
+      return `${root}-split-1`;
+    case 180:
+      return `${root}-complement`;
+    case 210:
+      return `${root}-split-2`;
+    default:
+      return `${root}-fan-${2 * Math.abs(turn - 180)}-2-${turn < 180 ? 1 : 2}`;
+  }
+}
+var polar = (colour) => {
+  const { c, h } = Oklch.fromRgba(colour);
+  return { hex: colour.hex, hue: c < ACHROMATIC ? void 0 : h };
+};
+function clearance(colour, alerts) {
+  let margin = Infinity;
+  for (const alert of alerts) {
+    if (colour.hex === alert.hex) return -1;
+    if (colour.hue !== void 0 && alert.hue !== void 0)
+      margin = Math.min(margin, distance2(colour.hue, alert.hue));
+  }
+  return margin;
+}
+var wheels = memoPerPalette();
+function wheel2(p2, root, depth, suffix) {
+  return wheels(p2, `${root}|${depth}|${suffix}`, () => {
+    const alerts = [...HUE_LOCKED_ROOTS].map((key) => resolveColorRef(p2, key));
+    const drawn = alerts.map((c) => polar(compositedColor(c, depth)));
+    const samples = /* @__PURE__ */ new Map();
+    return (degrees) => {
+      const turn = wrap(Math.round(2 * degrees) / 2);
+      const hit = samples.get(turn);
+      if (hit) return hit;
+      const role = roleAt(root, turn);
+      const ink = polar(
+        compositedColor(resolveColorRef(p2, role + suffix), depth)
+      );
+      const sample = {
+        role,
+        turn,
+        ...ink,
+        clearance: clearance(ink, drawn)
+      };
+      samples.set(turn, sample);
+      return sample;
+    };
+  });
+}
+function* offsets(limit) {
+  yield 0;
+  for (let half = 1; half <= limit * 2; half++) {
+    yield half / 2;
+    if (half !== 360) yield -half / 2;
+  }
+}
+function closest(at, turn) {
+  let best = at(turn);
+  for (const offset of offsets(180)) {
+    const sample = at(turn + offset);
+    if (sample.clearance >= ALERT_MARGIN) return sample;
+    if (sample.clearance > best.clearance) best = sample;
+  }
+  return best;
+}
+var fanSamples = memoPerPalette();
+var spoke = (i, count, spread) => (i - (count - 1) / 2) * spread;
+function fitFan(p2, spread, count, depth, suffix) {
+  return fanSamples(p2, `${spread}/${count}/${depth}/${suffix}`, () => {
+    const at = wheel2(p2, "primary", depth, suffix);
+    const turns2 = depth === ColorDepth.TRUECOLOR && suffix === "" ? Array.from({ length: count }, (_, i) => wrap(spoke(i, count, spread))) : fitFan(p2, spread, count, ColorDepth.TRUECOLOR, "").map((s) => s.turn);
+    const unique = [...new Set(turns2)].sort((a, b) => a - b);
+    const gaps = unique.map(
+      (t2, i) => wrap(unique[(i + 1) % unique.length] - t2)
+    );
+    const gap = gaps.indexOf(Math.max(...gaps));
+    const cut = wrap(unique[gap] + gaps[gap] / 2);
+    const order3 = unique.sort((a, b) => wrap(a - cut) - wrap(b - cut));
+    const origin = Oklch.fromRgba(p2.get("primary")).h;
+    const position = (s) => wrap((s.hue === void 0 ? s.turn : s.hue - origin) - cut);
+    for (const offset of offsets(ALERT_MARGIN)) {
+      const samples = order3.map((t2) => at(t2 + offset));
+      if (new Set(samples.map((s) => s.hex)).size === order3.length && samples.every(
+        (s, i) => s.clearance >= ALERT_MARGIN && (i === 0 || position(s) > position(samples[i - 1]))
+      )) {
+        return turns2.map((t2) => samples[order3.indexOf(t2)]);
+      }
+    }
+    const slots = /* @__PURE__ */ new Map();
+    for (const t2 of order3) {
+      const nearby = Array.from(
+        offsets(ALERT_MARGIN),
+        (offset) => at(t2 + offset)
+      );
+      const safe = nearby.filter((s) => s.clearance >= ALERT_MARGIN);
+      const eligible = safe.length > 0 ? safe : [closest(at, t2)];
+      for (const s of eligible) if (!slots.has(s.hex)) slots.set(s.hex, s);
+    }
+    const choices = [...slots.values()].sort(
+      (a, b) => position(a) - position(b)
+    );
+    let last2 = -1;
+    const selected2 = order3.map((t2, i) => {
+      const enough = choices.length >= order3.length;
+      const remaining = order3.length - i;
+      const lo = enough ? last2 + 1 : Math.max(0, last2, choices.length - remaining);
+      const hi = enough ? choices.length - remaining : Math.min(last2 + 1, choices.length - 1);
+      const target = wrap(t2 - cut);
+      let pick2 = lo;
+      for (let k = lo + 1; k <= hi; k++)
+        if (Math.abs(position(choices[k]) - target) < Math.abs(position(choices[pick2]) - target))
+          pick2 = k;
+      last2 = pick2;
+      return choices[pick2];
+    });
+    return turns2.map((t2) => selected2[order3.indexOf(t2)]);
+  });
+}
+var roles = memoPerPalette();
+var turnPoint = (degrees) => `turn-${degrees}`;
+function decorRole(p2, hue, depth = ColorDepth.TRUECOLOR, suffix = "") {
+  if (hue === "primary" || hue === "secondary" || hue === "accent") return hue;
+  return roles(p2, `${hue}|${depth}|${suffix}`, () => {
+    if (hue.startsWith("fan-")) {
+      if (polar(p2.get("primary")).hue === void 0) return "primary";
+      const [, spread, count, index] = hue.split("-");
+      return fitFan(p2, Number(spread), Number(count), depth, suffix)[Number(index)].role;
+    }
+    const arc = ARC[hue];
+    let root = "primary";
+    let turn = Number(hue.slice("turn-".length));
+    if (arc) {
+      const from = Oklch.fromRgba(p2.get(arc[0])), to2 = Oklch.fromRgba(p2.get(arc[1]));
+      root = from.c < ACHROMATIC ? arc[1] : arc[0];
+      turn = from.mix(to2, 0.5).h - Oklch.fromRgba(p2.get(root)).h;
+    }
+    if (polar(p2.get(root)).hue === void 0) return root;
+    const base = closest(wheel2(p2, root, ColorDepth.TRUECOLOR, ""), turn);
+    return closest(wheel2(p2, root, depth, suffix), base.turn).role;
+  });
+}
+var scheme = (hues, run2 = FAN_SETTINGS.harmonyRun.floor) => ({ hues, open: hues, run: run2, keystones: [] });
+function fanHues(spread, count) {
+  const at = (i) => `fan-${spread}-${count}-${i}`;
+  return [at(0), ...Array.from({ length: count - 1 }, (_, i) => at(i + 1))];
+}
+var fans = /* @__PURE__ */ new Map();
+function fanVariation({
+  harmonySpread,
+  harmonyCount,
+  harmonyRun
+}) {
+  const key = `${harmonySpread}/${harmonyCount}/${harmonyRun}`;
+  let fan = fans.get(key);
+  if (fan === void 0) {
+    fan = {
+      ...scheme(fanHues(harmonySpread, harmonyCount), harmonyRun),
+      lightWithHue: true
+    };
+    fans.set(key, fan);
+  }
+  return fan;
+}
+var defaultFan = fanVariation({
+  harmonySpread: FAN_SETTINGS.harmonySpread.floor,
+  harmonyCount: FAN_SETTINGS.harmonyCount.floor,
+  harmonyRun: FAN_SETTINGS.harmonyRun.floor
+});
+var turns = (first2, ...rest3) => scheme([turnPoint(first2), ...rest3.map(turnPoint)]);
+var goldenAngle = 180 * (3 - Math.sqrt(5));
+var HARMONY_SCHEMES = {
+  "harmony-analogous": scheme(defaultFan.hues),
+  "harmony-split": turns(0, 150, 210),
+  "harmony-triad": turns(0, 120, 240),
+  "harmony-square": turns(0, 90, 180, 270),
+  "harmony-golden": turns(
+    0,
+    goldenAngle,
+    2 * goldenAngle,
+    3 * goldenAngle,
+    4 * goldenAngle
+  ),
+  "harmony-arc": scheme([
+    "arc-start",
+    "arc-first-half",
+    "arc-middle",
+    "arc-second-half",
+    "arc-end"
+  ]),
+  fan: defaultFan
+};
 
 // src/utils/same.ts
 init_globals();
@@ -57614,8 +57912,13 @@ var SHADE_SUFFIX = {
   muted: "-muted"
 };
 var shadeRole = (hue, shade) => `${hue}${SHADE_SUFFIX[shade]}`;
-var poleText = (palette, _hue, background, drawnAt) => textOn2(palette, background, drawnAt);
-var roleText = (palette, hue, background, drawnAt) => legibleOn(palette, palette.get(`text-${hue}`), background, drawnAt);
+var poleText = (palette, _entry, background, drawnAt) => textOn2(palette, background, drawnAt);
+var roleText = (palette, entry, background, drawnAt) => legibleOn(
+  palette,
+  resolveColorRef(palette, `text-${entryRole(palette, entry, drawnAt)}`),
+  background,
+  drawnAt
+);
 var ladderWindow = (from) => ({
   // [LAW:no-defensive-null-guards] Every position below starts at most four
   // rungs up a ladder of seven; the `!`s state that, they do not guard it.
@@ -57698,8 +58001,10 @@ var VARIATIONS = {
   // per keystone placement and open-menu lineage. Every closed cell wears
   // `secondary` but the keystones, which wear the accent, and no depth of an
   // open menu wears it.
-  ...TUNINGS
+  ...TUNINGS,
+  ...HARMONY_SCHEMES
 };
+var variationFor = (name, fan) => name === "fan" ? fan() : VARIATIONS[name];
 var TRIAL_VARIATION_NAMES = Object.keys(
   TUNINGS
 );
@@ -57752,7 +58057,10 @@ var inWalkOrder = (window2) => {
 };
 var windowSize = (count, colours) => Math.max(2, Math.min(count, colours - 1));
 var WINDOWS = memoPerPalette();
-var drawnIn2 = (palette, hue, drawnAt) => (tone) => compositedColor(palette.get(shadeRole(hue, tone)), drawnAt).hex;
+var drawnIn2 = (palette, hue, drawnAt) => (tone) => compositedColor(
+  decorEntryColour(palette, { hue, shade: tone }, drawnAt),
+  drawnAt
+).hex;
 function widen(palette, hue, from, taken2, drawnAt) {
   const drawn = drawnIn2(palette, hue, drawnAt);
   return ladderFrom(from, palette.dark).find(
@@ -57767,7 +58075,7 @@ function ladderFrom(from, dark) {
     rung,
     at,
     distance: Math.min(...from.map((shade) => Math.abs(at - place(shade))))
-  })).filter(({ distance: distance2 }) => distance2 > 0).sort((a, b) => a.distance - b.distance || (b.at - a.at) * away).map(({ rung }) => rung);
+  })).filter(({ distance: distance3 }) => distance3 > 0).sort((a, b) => a.distance - b.distance || (b.at - a.at) * away).map(({ rung }) => rung);
 }
 var inBin = (placement, size) => Math.floor(placement * size);
 var inHalves = (placement, size) => {
@@ -57825,22 +58133,25 @@ function rowAndCell(address) {
   const rows = at === -1 ? address : address.slice(0, at);
   return { row: rows.at(-1), cell: address.findLast(isCell) };
 }
-var rowStart = (variation, row) => entryOf2(row, variation.hues.length);
+var rowStart = (variation, row) => row?.distribution === DISTRIBUTIONS["van-der-corput"] ? row.index % variation.hues.length : entryOf2(row, variation.hues.length);
 function decorEntryFor(palette, decor, address, drawnAt) {
   const { row, cell: cell3 } = rowAndCell(address);
   if (cell3 === void 0) return dealtAt(palette, decor, row, cell3, drawnAt);
   return lineAt(palette, decor, row, cell3, drawnAt)[cell3.index - cell3.lineStart];
 }
 function dealtAt(palette, decor, row, cell3, drawnAt) {
-  const { hues, run: run2, keystones } = decor.variation;
-  const turn = cell3 === void 0 ? 0 : Math.floor(cell3.index / run2);
-  const stepped2 = hues[(rowStart(decor.variation, row) + turn) % hues.length];
-  if (stepped2 === void 0) throw new Error("decorEntryFor: empty variation");
-  const hue = keystones.some((at) => KEYSTONE_AT[at](row, cell3)) ? KEYSTONE_HUE : stepped2;
+  const hue = placementHue(decor, row, cell3);
   return {
     hue,
     shade: vocabularySelect(windowAt(palette, hue, decor.shade, drawnAt), cell3)
   };
+}
+function placementHue(decor, row, cell3) {
+  const { hues, run: run2, keystones } = decor.variation;
+  const turn = cell3 === void 0 ? 0 : Math.floor(cell3.index / run2);
+  const stepped2 = hues[(rowStart(decor.variation, row) + turn) % hues.length];
+  if (stepped2 === void 0) throw new Error("decorEntryFor: empty variation");
+  return keystones.some((at) => KEYSTONE_AT[at](row, cell3)) ? KEYSTONE_HUE : stepped2;
 }
 function lineAt(palette, decor, row, cell3, drawnAt) {
   const { hues, run: run2, keystones, open: open2 } = decor.variation;
@@ -57944,7 +58255,11 @@ var KEYSTONE_AT = {
   "line-end": (_row, cell3) => cell3 === void 0 || cell3.index === cell3.lineEnd
 };
 var PLANE_ROLE = "surface";
-var decorEntryColour = (palette, entry) => palette.get(shadeRole(entry.hue, entry.shade));
+var entryRole = (palette, { hue, shade }, depth) => decorRole(palette, hue, depth, SHADE_SUFFIX[shade]);
+var decorEntryColour = (palette, entry, drawnAt = ColorDepth.TRUECOLOR) => resolveColorRef(
+  palette,
+  shadeRole(entryRole(palette, entry, drawnAt), entry.shade)
+);
 var TEXT_MIN_CONTRAST = 4.5;
 function textOn2(palette, background, drawnAt) {
   return POLE_TEXT(palette, `${background.hex}|${drawnAt}`, () => {
@@ -58007,29 +58322,46 @@ var nestedIn = (disclosure) => ({
 });
 function bandFor(palette, disclosure, drawnAt) {
   return {
-    state: palette.get(
-      shadeRole(hueOf2(disclosure), pressedAt(palette, disclosure, drawnAt))
+    state: decorEntryColour(
+      palette,
+      {
+        hue: hueOf2(disclosure),
+        shade: pressedAt(palette, disclosure, drawnAt)
+      },
+      drawnAt
     ),
     plane: palette.get(PLANE_ROLE),
     items: bandEntries(palette, disclosure, drawnAt).map(
-      (entry) => decorEntryColour(palette, entry)
+      (entry) => decorEntryColour(palette, entry, drawnAt)
     )
   };
-}
-function bandItemFor(palette, disclosure, place, drawnAt) {
-  return vocabularySelect(bandFor(palette, disclosure, drawnAt).items, place);
 }
 function bandItem(palette, disclosure, place, drawnAt) {
-  const tint = bandItemFor(palette, disclosure, place, drawnAt);
+  const entry = vocabularySelect(
+    bandEntries(palette, disclosure, drawnAt),
+    place
+  );
+  const tint = decorEntryColour(palette, entry, drawnAt);
   return {
     tint,
-    text: disclosure.decor.shade.text(
-      palette,
-      hueOf2(disclosure),
-      tint,
-      drawnAt
-    )
+    text: disclosure.decor.shade.text(palette, entry, tint, drawnAt)
   };
+}
+function effectLightFor(palette, region, drawnAt) {
+  if (region.kind === "band") {
+    return region.band.decor.variation.lightWithHue ? decorEntryColour(
+      palette,
+      { hue: hueOf2(region.band), shade: "base" },
+      drawnAt
+    ) : void 0;
+  }
+  if (!region.decor.variation.lightWithHue) return void 0;
+  const { row, cell: cell3 } = rowAndCell(region.address);
+  return decorEntryColour(
+    palette,
+    { hue: placementHue(region.decor, row, cell3), shade: "base" },
+    drawnAt
+  );
 }
 function sameRegion(a, b) {
   switch (a.kind) {
@@ -58099,10 +58431,10 @@ function decorationFor(palette, region, drawnAt) {
     case "bar": {
       const { decor, address } = region;
       const entry = decorEntryFor(palette, decor, address, drawnAt);
-      const tint = decorEntryColour(palette, entry);
+      const tint = decorEntryColour(palette, entry, drawnAt);
       return {
         tint,
-        text: decor.shade.text(palette, entry.hue, tint, drawnAt),
+        text: decor.shade.text(palette, entry, tint, drawnAt),
         disclosure: { decor, depth: 0 }
       };
     }
@@ -58205,6 +58537,24 @@ function ruleFloorMessage(where, domain2, why) {
   return `${where} rendered "${domain2.floor.name}": ${why}`;
 }
 var STYLE_FLOOR = "none";
+var STYLE_PREFIX = "style:";
+var placementStyleLists = /* @__PURE__ */ new WeakMap();
+function placementStyleNames(styles) {
+  const existing = placementStyleLists.get(styles);
+  if (existing) return existing;
+  const choices = [
+    FOLLOW_BAR,
+    ...Object.keys(styles).map(
+      (name) => name === FOLLOW_BAR || name.startsWith(STYLE_PREFIX) ? STYLE_PREFIX + name : name
+    )
+  ];
+  placementStyleLists.set(styles, choices);
+  return choices;
+}
+function selectedPlacementStyle(choice2) {
+  if (choice2 === FOLLOW_BAR) return null;
+  return choice2.startsWith(STYLE_PREFIX) ? choice2.slice(STYLE_PREFIX.length) : choice2;
+}
 function namedStyle(name, styles) {
   if (!Object.hasOwn(styles, name)) return null;
   return { kind: "decided", name, value: styles[name] };
@@ -58261,6 +58611,8 @@ var ENDCAPS_SHAPES = Object.freeze(
   Object.keys(SEPARATOR_STYLES2)
 );
 var PLACEMENT_ENDCAPS = [FOLLOW_BAR, ...ENDCAPS_SHAPES];
+var FACING_ENDS = "ends";
+var PLACEMENT_SEAMS = [FACING_ENDS, ...ENDCAPS_SHAPES];
 var COLOR_COMPATIBILITIES = [
   "truecolor",
   "256",
@@ -58284,39 +58636,13 @@ var PADDING_RANGE = { min: 0, max: 16 };
 function parseSessionBoolean(raw) {
   return raw === BOOLEAN_TRUE ? true : raw === BOOLEAN_FALSE ? false : null;
 }
+var inIntegerRange = (value, range) => Number.isInteger(value) && value >= range.min && value <= range.max && (range.multipleOf === void 0 || value % range.multipleOf === 0);
 function parseSessionInt(raw, range) {
   const value = Number(raw);
-  return Number.isInteger(value) && String(value) === raw && value >= range.min && value <= range.max ? value : null;
-}
-
-// src/config/loader/validate-core.ts
-init_globals();
-
-// src/config/ident.ts
-init_globals();
-var IDENTIFIER_TOKEN = "[A-Za-z_][A-Za-z0-9_]*";
-var IDENTIFIER = new RegExp(`^${IDENTIFIER_TOKEN}(?![\\s\\S])`);
-var ESCAPE = "Z";
-var MAX_CODE_POINT = 1114111;
-function escapedIdent(name) {
-  return Array.from(
-    name,
-    (c) => /^[A-Za-z0-9]$/.test(c) && c !== ESCAPE ? c : (
-      // [LAW:no-defensive-null-guards] Array.from yields whole code points.
-      `${ESCAPE}${c.codePointAt(0).toString(16).padStart(6, "0")}`
-    )
-  ).join("");
-}
-function unescapedIdent(spelled4) {
-  const name = spelled4.replace(
-    new RegExp(`${ESCAPE}([0-9a-f]{6})`, "g"),
-    (escape, hex3) => parseInt(hex3, 16) > MAX_CODE_POINT ? escape : String.fromCodePoint(parseInt(hex3, 16))
-  );
-  return escapedIdent(name) === spelled4 ? name : void 0;
+  return String(value) === raw && inIntegerRange(value, range) ? value : null;
 }
 
 // src/config/dsl-types.ts
-init_globals();
 var DIRECTIONS = ["vertical", "horizontal"];
 var AXIS_OF = {
   vertical: "row",
@@ -58402,14 +58728,26 @@ var THEME_SETTING = "theme";
 var EFFECT_SETTING = "effect";
 var VARIATION_SETTING = "variation";
 var SHADE_SETTING = "shade";
+var PALETTE_STYLE_SETTING = "paletteStyle";
 var IMPLIED_SETTINGS = [
   THEME_SETTING,
   EFFECT_SETTING,
   VARIATION_SETTING,
   SHADE_SETTING,
+  PALETTE_STYLE_SETTING,
   "leftEndcap",
-  "rightEndcap"
+  "rightEndcap",
+  "seam"
 ];
+function impliedSettingAddress(segment, name) {
+  return segment.settings && Object.hasOwn(segment.settings, name) ? qualifiedLook(name) ?? name : name;
+}
+var RESERVED_IMPLIED_SETTINGS = IMPLIED_SETTINGS.filter(
+  (name) => qualifiedLook(name) === void 0
+);
+var PLACEMENT_LOOK_SETTINGS = IMPLIED_SETTINGS.filter(
+  (name) => name !== EFFECT_SETTING
+);
 var PLACEMENT_VARIATIONS = [
   FOLLOW_BAR,
   ...VARIATION_NAMES
@@ -58418,7 +58756,7 @@ var PLACEMENT_SHADES = [FOLLOW_BAR, ...SHADE_NAMES];
 function settingBeneath(node, name, decl) {
   return node.settings?.[name] ?? decl.default;
 }
-function settingsOf(seg2) {
+function settingsOf(seg2, styles) {
   return {
     ...seg2.settings,
     [THEME_SETTING]: {
@@ -58443,6 +58781,11 @@ function settingsOf(seg2) {
       domain: PLACEMENT_SHADES,
       default: FOLLOW_BAR
     },
+    [impliedSettingAddress(seg2, PALETTE_STYLE_SETTING)]: {
+      label: "palette style",
+      domain: placementStyleNames(styles),
+      default: FOLLOW_BAR
+    },
     leftEndcap: {
       label: "left endcap",
       domain: PLACEMENT_ENDCAPS,
@@ -58452,6 +58795,11 @@ function settingsOf(seg2) {
       label: "right endcap",
       domain: PLACEMENT_ENDCAPS,
       default: FOLLOW_BAR
+    },
+    [impliedSettingAddress(seg2, "seam")]: {
+      label: "outgoing seam",
+      domain: PLACEMENT_SEAMS,
+      default: FACING_ENDS
     }
   };
 }
@@ -59523,14 +59871,19 @@ function optionalIntSpec(bounds2) {
   const { min: min2, max: max2 } = bounds2;
   return {
     required: false,
-    json: { type: "integer", minimum: min2, maximum: max2 },
+    json: {
+      type: "integer",
+      minimum: min2,
+      maximum: max2,
+      ...bounds2.multipleOf && { multipleOf: bounds2.multipleOf }
+    },
     parse: (ctx, path40, field2, raw) => {
       const v = raw[field2];
       if (v === void 0) return void 0;
-      if (typeof v !== "number" || !Number.isInteger(v) || v < min2 || v > max2) {
+      if (typeof v !== "number" || !inIntegerRange(v, bounds2)) {
         ctx.issues.push({
           path: `${path40}.${field2}`,
-          message: `${field2} must be an integer between ${min2} and ${max2}, got ${describeValue2(v)}`,
+          message: `${field2} must be an integer between ${min2} and ${max2}${bounds2.multipleOf ? ` in steps of ${bounds2.multipleOf}` : ""}, got ${describeValue2(v)}`,
           line: findKeyLine(ctx.source, [field2])
         });
         return void 0;
@@ -59628,6 +59981,107 @@ function oneOfPresentJson(schema) {
     }))
   };
 }
+
+// src/renderer-interface/settings-transition.ts
+var sameClock = (left, right) => left?.playing === true && left.rate === right.rate && left.origin === right.origin && left.time === right.time;
+var sameTracks = (a, b) => a.origin === b.origin && a.tracks.length === b.tracks.length && a.tracks.every((left, i) => {
+  const right = b.tracks[i];
+  return left.key === right.key && left.received === right.received && left.start === right.start && left.from === right.from && left.to === right.to && left.minHold === right.minHold;
+});
+var finite = (value) => typeof value === "number" && Number.isFinite(value);
+function isChoices(track2) {
+  return isPlainObject(track2) && typeof track2.key === "string" && track2.key.length > 0 && typeof track2.to === "string" && finite(track2.start) && finite(track2.received);
+}
+function isTrack(track2) {
+  return isChoices(track2) && "from" in track2 && typeof track2.from === "string" && track2.from !== track2.to && (!("clock" in track2) || track2.clock === "session") && "minHold" in track2 && finite(track2.minHold) && track2.minHold > 0 && Number.isFinite(2 * track2.minHold);
+}
+function isDealTrack(track2) {
+  return isChoices(track2) && "clock" in track2 && track2.clock === "wall" && (!("from" in track2) || typeof track2.from === "string") && (!("options" in track2) || Array.isArray(track2.options) && track2.options.every((option) => typeof option === "string") && track2.options.includes(track2.to) && new Set(track2.options).size === track2.options.length);
+}
+function hasTracks(record3, isTrack2) {
+  return isPlainObject(record3) && typeof record3.origin === "string" && Array.isArray(record3.tracks) && record3.tracks.length > 0 && record3.tracks.every(isTrack2) && new Set(record3.tracks.map((t2) => t2.key)).size === record3.tracks.length;
+}
+function isTransition(record3) {
+  if (!hasTracks(record3, isTrack) || !("clock" in record3)) return false;
+  const { clock } = record3;
+  return isPlainObject(clock) && clock.playing === true && finite(clock.origin) && finite(clock.time) && finite(clock.rate) && clock.rate > 0;
+}
+function readRecord(raw, accepts2) {
+  if (raw === null) return null;
+  try {
+    const parsed2 = JSON.parse(raw);
+    return accepts2(parsed2) ? parsed2 : null;
+  } catch {
+    return null;
+  }
+}
+var readTransition = (raw) => readRecord(raw, isTransition);
+var readDealTransition = (raw) => readRecord(
+  raw,
+  (value) => hasTracks(value, isDealTrack)
+);
+var dealOrigin = (origin, hostClock) => hostClock === void 0 ? null : JSON.stringify([hostClock, origin]);
+
+// src/config-hint.ts
+init_globals();
+
+// src/utils/user-path.ts
+init_globals();
+var import_path_browserify = __toESM(require_path_browserify(), 1);
+function expandHome(p2, home) {
+  return p2 === "~" || p2.startsWith("~/") || p2.startsWith("~\\") ? (typeof home === "function" ? home() : home) + p2.slice(1) : p2;
+}
+function resolveFrom(base, value) {
+  if (!import_path_browserify.default.isAbsolute(value) && !import_path_browserify.default.isAbsolute(base))
+    throw new Error(
+      `relative path ${JSON.stringify(value)} needs an absolute base, got ${JSON.stringify(base)}`
+    );
+  return import_path_browserify.default.resolve(base, value);
+}
+function resolveUserPath(base, p2, home) {
+  return resolveFrom(base, expandHome(p2, home));
+}
+function explicitConfigPath(base, p2, home) {
+  return typeof p2 === "string" && p2 !== "" ? resolveUserPath(base, p2, home) : void 0;
+}
+
+// src/config-hint.ts
+var CONFIG_ENV = "CC_CANDYBAR_CONFIG";
+function detectConfigEnv({ env: env2, home }, cwd2) {
+  return explicitConfigPath(cwd2, env2[CONFIG_ENV], home);
+}
+var CONFIG_FLAGS = {
+  config: { type: "string" },
+  "config-only": { type: "string" }
+};
+var isConfigFlag = (name) => Object.hasOwn(CONFIG_FLAGS, name);
+function requestedConfigTarget(argument, environment2, flag2 = "config") {
+  if (argument !== void 0)
+    return {
+      source: flag2 === "config-only" ? "argument-only" : "argument",
+      path: argument
+    };
+  if (environment2 !== void 0) {
+    return { source: "environment", path: environment2 };
+  }
+  return { source: "search" };
+}
+function originKey({ projectDir, cwd: cwd2, target }) {
+  const scope = target.source === "argument-only" ? "\0only" : "";
+  return `${projectDir}\0${cwd2}\0${target.path ?? ""}${scope}`;
+}
+function chainName(paths2, none2 = "bundled default (no config file loaded)") {
+  return paths2.join(" < ") || none2;
+}
+
+// src/renderer/settings-presentation.ts
+init_globals();
+
+// src/config/setting-projections.ts
+init_globals();
+
+// src/config/globals-fields.ts
+init_globals();
 
 // src/config/disclosure.ts
 init_globals();
@@ -59817,37 +60271,6 @@ function feedsFact(feeds) {
   }).join(",") || "-";
 }
 
-// src/config/reserved-names.ts
-init_globals();
-var GROUP_NS = "groups.";
-var MENU_NS = "menus.";
-var MENU_PAGE_NS = "menupages.";
-var EDIT_NS = "edit.";
-var SETTINGS_NS = "candybar.";
-var CLICK_ERROR_KEY = `${SETTINGS_NS}clickError`;
-var SETTINGS_TRANSITION_KEY = `${SETTINGS_NS}settingsTransition`;
-var EDIT_MODE_KEY = `${EDIT_NS}mode`;
-var PLACEMENT_DRAFT_NS = `${EDIT_NS}draft.`;
-var RESERVED_NAMESPACES = [
-  GROUP_NS,
-  MENU_NS,
-  MENU_PAGE_NS,
-  EDIT_NS,
-  SETTINGS_NS
-];
-function reservedNamespaceOf(name) {
-  return RESERVED_NAMESPACES.find((ns) => name.startsWith(ns));
-}
-function isEditNamespaced(name) {
-  return name.startsWith(EDIT_NS);
-}
-function isMenuStateKey(key) {
-  return key.startsWith(MENU_NS) || key.startsWith(MENU_PAGE_NS);
-}
-function isReservedName(name) {
-  return reservedNamespaceOf(name) !== void 0;
-}
-
 // src/config/menu-timeout.ts
 init_globals();
 var flashes = (count, seconds) => Array.from({ length: count * 2 }, (_, i) => ({ lit: i % 2 === 0, seconds }));
@@ -59958,6 +60381,14 @@ function intSetting(range, floor3, shown) {
     control: shown,
     themeDefault: false
   };
+}
+function fanSetting(key, label3) {
+  const { min: min2, max: max2, step: step4, floor: floor3 } = FAN_SETTINGS[key];
+  return intSetting(
+    { min: min2, max: max2, step: step4, multipleOf: step4 },
+    floor3,
+    control(label3, "gear", { line: 1 })
+  );
 }
 function selection(sessionKey, spec, domain2, shown, extra = {}) {
   return {
@@ -60124,6 +60555,9 @@ var GLOBAL_FIELDS = {
       themeDefault: true
     }
   ),
+  harmonySpread: fanSetting("harmonySpread", "fan spread \xB0"),
+  harmonyCount: fanSetting("harmonyCount", "fan hues"),
+  harmonyRun: fanSetting("harmonyRun", "fan run"),
   // Which of its role's shades each CELL of the closed bar wears — a named
   // position of the shade dial, SHADES (src/themes/decor.ts): a window of the
   // role's darkenings and lightenings, or its muted form. The default is the
@@ -60600,37 +61034,10 @@ function presetGlobals(config, name) {
 // src/config/loader/edit-mode.ts
 init_globals();
 
-// src/config/placement-identity.ts
-init_globals();
-function placementKeyScope(identity3) {
-  return `p${escapedIdent(identity3.preset)}.d${escapedIdent(identity3.id)}.s${escapedIdent(identity3.segment)}`;
-}
-function placementOfKeyScope(scope) {
-  const [preset, id2, segment, ...more] = scope.split(".");
-  if (preset === void 0 || id2 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id2.startsWith("d") || !segment.startsWith("s"))
-    return void 0;
-  const parts = [preset, id2, segment].map(
-    (part) => unescapedIdent(part.slice(1))
-  );
-  return parts.includes(void 0) ? void 0 : {
-    preset: parts[0],
-    id: parts[1],
-    segment: parts[2]
-  };
-}
-function placementDraftKey(placement, setting) {
-  return PLACEMENT_DRAFT_NS + placementKeyScope(placement) + "." + setting;
-}
-function isPlacementSetting(key) {
-  if (!key.startsWith(PLACEMENT_DRAFT_NS)) return false;
-  const end = key.lastIndexOf(".");
-  return IDENTIFIER.test(key.slice(end + 1)) && placementOfKeyScope(key.slice(PLACEMENT_DRAFT_NS.length, end)) !== void 0;
-}
-
 // src/config/loader/syntax-engine.ts
 init_globals();
 
-// node_modules/.pnpm/@promptctl+go-template-js@0.14.0_patch_hash=317f7e3c9ee178ee0d8c2c2360751dcf4401b5e87c3ddea60aabb1ae6ac41a85/node_modules/@promptctl/go-template-js/dist/index.js
+// node_modules/.pnpm/@promptctl+go-template-js@0.14.0_patch_hash=f05c3c653a6c7ca1cc3ed24e4c7b3522ba68120f3c60a22cdefed7f3c477d938/node_modules/@promptctl/go-template-js/dist/index.js
 init_globals();
 
 // node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/_md.js
@@ -60982,7 +61389,7 @@ var sha256 = /* @__PURE__ */ createHasher(
   /* @__PURE__ */ oidNist(1)
 );
 
-// node_modules/.pnpm/@promptctl+go-template-js@0.14.0_patch_hash=317f7e3c9ee178ee0d8c2c2360751dcf4401b5e87c3ddea60aabb1ae6ac41a85/node_modules/@promptctl/go-template-js/dist/index.js
+// node_modules/.pnpm/@promptctl+go-template-js@0.14.0_patch_hash=f05c3c653a6c7ca1cc3ed24e4c7b3522ba68120f3c60a22cdefed7f3c477d938/node_modules/@promptctl/go-template-js/dist/index.js
 var TemplateError = class extends Error {
   name = "TemplateError";
   kind = "EvalError";
@@ -62113,7 +62520,7 @@ function parseFloatLiteral(text7) {
   return Number(text7);
 }
 function decodeStringLiteral(raw, pos, source2) {
-  if (raw.startsWith("`")) return raw.slice(1, -1);
+  if (raw.startsWith("`") || !raw.includes("\\")) return raw.slice(1, -1);
   let out = "";
   for (let i = 1; i < raw.length - 1; i++) {
     const c = raw[i];
@@ -65698,7 +66105,7 @@ function untitle(s) {
 function upper(s) {
   return s.toUpperCase();
 }
-function wrap(width, s) {
+function wrap2(width, s) {
   return wrapWithSeparator(width, "\n", s);
 }
 function wrapWithSeparator(width, sep2, s) {
@@ -65923,7 +66330,7 @@ function sprigStrings() {
       arity: { kind: "exact" }
     },
     wrap: {
-      fn: (w, s) => wrap(w, s),
+      fn: (w, s) => wrap2(w, s),
       argTypes: ["int", "string"],
       arity: { kind: "exact" }
     },
@@ -65949,12 +66356,12 @@ init_globals();
 init_globals();
 var LAYER_ROLES = ["user", "project", "local"];
 var DEFAULT_WRITE_LAYER = "user";
-function layerFlags(roles) {
+function layerFlags(roles2) {
   const [user, project, local] = LAYER_ROLES;
   return {
-    [user]: roles.includes(user),
-    [project]: roles.includes(project),
-    [local]: roles.includes(local)
+    [user]: roles2.includes(user),
+    [project]: roles2.includes(project),
+    [local]: roles2.includes(local)
   };
 }
 function layerRoleOf(raw) {
@@ -66456,6 +66863,13 @@ function isPayloadInput(name) {
 // src/config/door.ts
 init_globals();
 var SETTINGS_ANCHOR = `${SETTINGS_NS}menu`;
+var FPS_SEG = `${SETTINGS_NS}fps`;
+var FIXED_PLACEMENTS = [
+  SETTINGS_ANCHOR,
+  FPS_SEG,
+  CLICK_MODE_KEY
+];
+var isFixedPlacement = (id2) => FIXED_PLACEMENTS.some((name) => name === id2);
 var SETTINGS_OPEN = DISCLOSURE_OPEN;
 var SETTINGS_REF = {
   variable: SETTINGS_ANCHOR,
@@ -66562,9 +66976,11 @@ function paletteForThemeName(name) {
 function placementPalette(theme24, bar) {
   return theme24 === FOLLOW_BAR ? bar : paletteForThemeName(theme24);
 }
-function placementWear(variation, shade) {
+function placementWear(variation, shade, fan) {
   return {
-    ...variation !== FOLLOW_BAR && { variation: VARIATIONS[variation] },
+    ...variation !== FOLLOW_BAR && {
+      variation: variationFor(variation, fan)
+    },
     ...shade !== FOLLOW_BAR && { shade: SHADES[shade] }
   };
 }
@@ -66866,10 +67282,22 @@ function unknownOptionDomain(from, perConfigDomains) {
 
 // src/config/setting-control.ts
 var controlApply = (name) => `${SETTINGS_NS}apply.${name}`;
+function stepDeltaIssue(domain2, by) {
+  const step4 = typeof domain2 === "object" && "min" in domain2 ? domain2.multipleOf : void 0;
+  return step4 !== void 0 && by % step4 !== 0 ? `step delta must be a multiple of ${step4}, got ${by}` : null;
+}
 var optionsOf = (domain2) => "from" in domain2 ? domain2.from : domain2.themes;
 function controlOptions(domain2, perConfigDomains) {
   if (domain2 === "bool") return BOOLEAN_MEMBERS;
-  if ("multiple" in domain2 || "min" in domain2) return void 0;
+  if ("multiple" in domain2) return void 0;
+  if ("min" in domain2) {
+    const { min: min2, max: max2, multipleOf } = domain2;
+    if (multipleOf === void 0) return void 0;
+    return Array.from(
+      { length: (max2 - min2) / multipleOf + 1 },
+      (_, i) => String(min2 + i * multipleOf)
+    );
+  }
   return resolveOptionDomain(optionsOf(domain2), perConfigDomains).members;
 }
 function describeControlDomain(domain2, perConfigDomains, listing = oneOf) {
@@ -67003,6 +67431,12 @@ function optionPicker(apply5, name, listKey, face) {
 }
 
 // src/config/setting-table.ts
+function dealOptions(row, domains) {
+  const options = controlOptions(row.domain, domains);
+  if (row.look === void 0) return options;
+  const inherit = row.look === "seam" ? FACING_ENDS : FOLLOW_BAR;
+  return options?.filter((name) => name !== inherit);
+}
 function memberDomainOf(row) {
   const domain2 = row?.domain;
   return domain2 && domain2 !== "bool" && "multiple" in domain2 ? domain2.multiple : void 0;
@@ -67021,9 +67455,10 @@ function globalParse(config, field2) {
       return presetMember(config.presets);
   }
 }
-function placementRow(slot) {
+function placementRow(slot, look) {
   return {
     ...slot,
+    look,
     name: `"${slot.setting}" of placement "${slot.id}"`,
     domain: controlDeclOf(slot.decl).domain,
     parse: (raw) => parseSettingSpelling(slot.decl, raw) ?? null
@@ -67031,6 +67466,16 @@ function placementRow(slot) {
 }
 function placementFold(row, raw) {
   return foldSetting(void 0, heldBy(raw, row.parse), row.beneath);
+}
+function placementRows(drafts) {
+  const looks2 = new Map(
+    PLACEMENT_LOOK_SETTINGS.map(
+      (look) => [drafts[qualifiedLook(look) ?? look] ?? drafts[look], look]
+    )
+  );
+  return Object.values(drafts).map(
+    (slot) => placementRow(slot, looks2.get(slot))
+  );
 }
 var TABLES = /* @__PURE__ */ new WeakMap();
 function settingTable(config) {
@@ -67051,9 +67496,7 @@ function settingTable(config) {
   const placementsByKey = new Map(
     presetNames(config.presets).flatMap(
       (preset) => [...walkNodes(presetRoot(config, preset).node)].flatMap(
-        (node) => node.kind === "segment" ? Object.values(node.drafts ?? {}).map(
-          (slot) => [slot.key, placementRow(slot)]
-        ) : []
+        (node) => node.kind === "segment" && node.drafts ? placementRows(node.drafts).map((row) => [row.key, row]) : []
       )
     )
   );
@@ -67842,13 +68285,15 @@ function isSettingValue(v) {
 var IMPLIED_HINTS = {
   theme: `its default for this segment is segments.<name>.palette, and a placement sets its own with settings: { ${THEME_SETTING}: "<theme>" }`,
   effect: `set it on the placement with settings: { ${EFFECT_SETTING}: "wheel+shimmer" }. It accepts ${EFFECT_DOMAIN.placement.description}`,
+  seam: "set settings.seam on the placement to choose its outgoing join",
   leftEndcap: "set settings.leftEndcap on the placement",
   rightEndcap: "set settings.rightEndcap on the placement",
   variation: `set it on the placement with settings: { ${VARIATION_SETTING}: "duo" }, or "${FOLLOW_BAR}" to follow the bar's`,
-  shade: `set it on the placement with settings: { ${SHADE_SETTING}: "light" }, or "${FOLLOW_BAR}" to follow the bar's`
+  shade: `set it on the placement with settings: { ${SHADE_SETTING}: "light" }, or "${FOLLOW_BAR}" to follow the bar's`,
+  paletteStyle: "set settings.paletteStyle on the placement to a named palette style"
 };
 function isImplied(name) {
-  return IMPLIED_SETTINGS.includes(name);
+  return RESERVED_IMPLIED_SETTINGS.includes(name);
 }
 function settingsDeclSpec() {
   return {
@@ -67857,7 +68302,7 @@ function settingsDeclSpec() {
       type: "object",
       propertyNames: {
         ...SETTING_NAME_JSON,
-        not: { enum: [...IMPLIED_SETTINGS] }
+        not: { enum: [...RESERVED_IMPLIED_SETTINGS] }
       },
       additionalProperties: SETTING_DECL_JSON
     },
@@ -67920,19 +68365,71 @@ function placementIdSpec() {
     }
   };
 }
+var impliedProperties = {
+  [PALETTE_STYLE_SETTING]: {
+    ...clickValue.json,
+    description: "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+    examples: [FOLLOW_BAR, "vivid", "style:bar"]
+  },
+  [EFFECT_SETTING]: {
+    type: "string",
+    description: `Use ${EFFECT_DOMAIN.placement.description}.`,
+    examples: [FOLLOW_BAR, "wheel+shimmer"],
+    anyOf: EFFECT_DOMAIN.placement.schema
+  }
+};
+var fixedFields = {
+  ...impliedProperties,
+  variation: { type: "string", enum: PLACEMENT_VARIATIONS },
+  shade: { type: "string", enum: PLACEMENT_SHADES },
+  leftEndcap: { type: "string", enum: PLACEMENT_ENDCAPS },
+  rightEndcap: { type: "string", enum: PLACEMENT_ENDCAPS },
+  seam: { type: "string", enum: PLACEMENT_SEAMS },
+  theme: { type: "string" }
+};
+var effectValue = (ctx, path40, value) => (typeof value === "string" ? placementEffect(value) : null) ?? issue(
+  ctx,
+  path40,
+  `a placement's effect must be ${EFFECT_DOMAIN.placement.description}, got ${describeValue2(value)}`
+);
+function fixedPlacementSettingsSpec() {
+  const schema = {
+    noun: "fixed placement setting",
+    fields: Object.fromEntries(
+      IMPLIED_SETTINGS.map((name) => [
+        name,
+        {
+          ...optionalStringSpec(),
+          json: fixedFields[name],
+          ...name === EFFECT_SETTING && {
+            parse: (ctx, path40, field2, raw) => raw[field2] === void 0 ? void 0 : effectValue(ctx, `${path40}.${field2}`, raw[field2])
+          }
+        }
+      ])
+    )
+  };
+  return {
+    required: false,
+    json: recordJson(schema),
+    parse: (ctx, path40, field2, raw) => raw[field2] === void 0 ? void 0 : record(
+      ctx,
+      schema,
+      `${path40}.${field2}`,
+      raw[field2]
+    ) ?? void 0
+  };
+}
 function placementSettingsSpec() {
   return {
     required: false,
     json: {
       type: "object",
-      propertyNames: SETTING_NAME_JSON,
+      propertyNames: {
+        anyOf: [SETTING_NAME_JSON, { enum: Object.values(QUALIFIED_LOOK) }]
+      },
       properties: {
-        [EFFECT_SETTING]: {
-          type: "string",
-          description: `Use ${EFFECT_DOMAIN.placement.description}.`,
-          examples: [FOLLOW_BAR, "wheel+shimmer"],
-          anyOf: EFFECT_DOMAIN.placement.schema
-        }
+        [QUALIFIED_LOOK.paletteStyle]: impliedProperties[PALETTE_STYLE_SETTING],
+        [EFFECT_SETTING]: impliedProperties[EFFECT_SETTING]
       },
       additionalProperties: SETTING_VALUE_JSON
     },
@@ -67950,14 +68447,8 @@ function placementSettingsSpec() {
       const out = /* @__PURE__ */ Object.create(null);
       for (const [name, value] of Object.entries(v)) {
         if (name === EFFECT_SETTING) {
-          const selection2 = typeof value === "string" ? placementEffect(value) : null;
-          if (selection2 !== null) out[name] = selection2;
-          else
-            issue(
-              ctx,
-              `${at}.${name}`,
-              `a placement's effect must be ${EFFECT_DOMAIN.placement.description}, got ${describeValue2(value)}`
-            );
+          const selection2 = effectValue(ctx, `${at}.${name}`, value);
+          if (selection2 !== void 0) out[name] = selection2;
         } else if (isSettingValue(value)) out[name] = value;
         else
           issue(
@@ -68820,7 +69311,6 @@ var rendererReadout = () => RENDERER_NAMES.map((name) => {
 }).join("");
 var DIAGNOSTICS_INDICATOR = `{{ if .diagnostics.label }} {{ bg .diagnostics.bg (fg .diagnostics.fg (action "${DIAGNOSTICS_VIEWING}" .diagnostics.label .diagnostics.open)) }}{{ end }}`;
 var OUTSIDE_ARRANGE = `{{ not ${disclosureTerm(EDIT_MODE_REF)} }}`;
-var FPS_SEG = `${SETTINGS_NS}fps`;
 var CLICK_MODE_CYCLE = `${CLICK_MODE_KEY}.cycle`;
 var CLICK_MODE_TOGGLE = `${CLICK_MODE_KEY}.toggle`;
 var CLICK_MODE_GLYPHS = {
@@ -68908,7 +69398,7 @@ var counted = (count, body) => ({
   shown: `(gt .${saveCountVar(count)} 0)`
 });
 var SAVE_LABEL = `(printf "\u{1F4BE} save %d" .${UNSAVED_VAR})`;
-var writableLayers = (roles) => `(or ${roles.map((role) => `.${layerVar(role)}`).join(" ")})`;
+var writableLayers = (roles2) => `(or ${roles2.map((role) => `.${layerVar(role)}`).join(" ")})`;
 var HAS_WRITABLE_LAYER = writableLayers(LAYER_ROLES);
 var HAS_OTHER_LAYER = writableLayers(
   LAYER_ROLES.filter((role) => role !== DEFAULT_WRITE_LAYER)
@@ -69063,19 +69553,24 @@ function placeBody(place) {
     ]
   };
 }
-function expandAnchor(node) {
+function expandAnchor(node, fixed2) {
   if (node.kind === "segment") {
     return isSettingsAnchor(node.name) ? {
       kind: "container",
       direction: "horizontal",
-      children: [
-        disclosureNode(node.name, SETTINGS_REF, DOOR_BODY, "above"),
-        seg(FPS_SEG),
-        seg(CLICK_MODE_KEY)
-      ]
+      // [LAW:one-source-of-truth] Materialize each preset's permanent
+      // cells with their settings before the editor and render read them.
+      children: FIXED_PLACEMENTS.map((name) => {
+        const cell3 = name === SETTINGS_ANCHOR ? disclosureNode(name, SETTINGS_REF, DOOR_BODY, "above") : seg(name);
+        const settings = fixed2?.[name];
+        return settings ? { ...cell3, settings } : cell3;
+      })
     } : node;
   }
-  return expandContainer(node);
+  return {
+    ...node,
+    children: node.children.map((child) => expandAnchor(child, fixed2))
+  };
 }
 function doorBody() {
   return {
@@ -69097,12 +69592,6 @@ function doorBody() {
   };
 }
 var DOOR_BODY = doorBody();
-function expandContainer(node) {
-  return {
-    ...node,
-    children: node.children.map((child) => expandAnchor(child))
-  };
-}
 function settingsArtifacts(doorGlyph) {
   const artifacts = {
     variables: {
@@ -69145,13 +69634,9 @@ function settingsArtifacts(doorGlyph) {
         animate: "reel",
         deal: {
           globals: ["theme", "style", "variation", "shade", "endcaps"],
-          placements: [
-            "theme",
-            "variation",
-            "shade",
-            "leftEndcap",
-            "rightEndcap"
-          ]
+          placements: PLACEMENT_LOOK_SETTINGS.map(
+            (look) => qualifiedLook(look) ?? look
+          )
         }
       },
       [SAVE_SEG]: { save: true, layer: "ask" },
@@ -69340,8 +69825,9 @@ function synthesizeSettingsMenu(config) {
   const presets = { ...config.presets };
   for (const name of presetNames(config.presets)) {
     const { node } = presetRoot(config, name);
-    const root = expandAnchor(withAnchor(node));
-    presets[name] = { ...presetByName(config.presets, name), root };
+    const preset = presetByName(config.presets, name);
+    const root = expandAnchor(withAnchor(node), preset.fixedPlacements);
+    presets[name] = { ...preset, root };
   }
   return {
     ...config,
@@ -69525,7 +70011,7 @@ function labelChrome(child, decl, ctx, configure) {
   const name = labelSegment(ctx, id2, child, decl, id2);
   const settings = Object.fromEntries(
     IMPLIED_SETTINGS.flatMap((setting) => {
-      const value = child.settings?.[setting];
+      const value = child.settings?.[impliedSettingAddress(decl, setting)];
       return value === void 0 ? [] : [[setting, value]];
     })
   );
@@ -69539,7 +70025,10 @@ function labelChrome(child, decl, ctx, configure) {
     ),
     ...Object.keys(settings).length > 0 && { settings },
     drafts: Object.fromEntries(
-      IMPLIED_SETTINGS.map((setting) => [setting, configure.drafts[setting]])
+      IMPLIED_SETTINGS.map((setting) => [
+        setting,
+        configure.drafts[impliedSettingAddress(decl, setting)]
+      ])
     )
   };
 }
@@ -69553,20 +70042,26 @@ function labelSegment(ctx, key, child, decl, text7) {
 }
 function editableUnit(child, spliced2, first2, ctx) {
   const id2 = placementId(child);
-  const leading = first2 ? [insertTerm(ctx, id2, "before")] : [];
-  const after = insertTerm(ctx, id2, "after");
-  const remove = removeTerm(ctx, id2);
   const decl = ctx.segments[child.name];
-  const configure = configureParts(ctx, child, settingsOf(decl));
-  const lead = inArrangeMode(remove);
+  const configure = configureParts(ctx, child, settingsOf(decl, ctx.styles));
   const trail = inArrangeMode(configure.term);
+  const label3 = labelChrome(child, decl, ctx, configure);
+  if (isFixedPlacement(child.name)) {
+    return [
+      { ...label3, when: EDIT_MODE_GATE, trail },
+      { ...spliced2, drafts: configure.drafts }
+    ];
+  }
+  const leading = first2 ? [insertTerm(ctx, id2, "before")] : [];
+  const trailing = insertTerm(ctx, id2, "after");
+  const lead = inArrangeMode(removeTerm(ctx, id2));
   return [
     ...leading.map(
       (lead2) => chromeCell(lead2.host, lead2.template, ctx.artifacts)
     ),
     // Labelled by the placement's id: two placements of one segment are
     // told apart by it, and a bare placement's id is its segment's name.
-    { ...labelChrome(child, decl, ctx, configure), lead, trail },
+    { ...label3, lead, trail },
     {
       ...spliced2,
       when: inNamesView(ctx.presetIdent, "false", child.when ?? "true"),
@@ -69574,7 +70069,7 @@ function editableUnit(child, spliced2, first2, ctx) {
       trail,
       drafts: configure.drafts
     },
-    chromeCell(after.host, after.template, ctx.artifacts)
+    chromeCell(trailing.host, trailing.template, ctx.artifacts)
   ];
 }
 function fileLabel(file) {
@@ -69665,7 +70160,7 @@ function spliceContainer(node, ctx) {
       continue;
     }
     const spliced2 = mapOpens(child, splice2);
-    if (isChromeExempt(child.name)) {
+    if (isChromeExempt(child.name) && !isFixedPlacement(child.name)) {
       children2.push(spliced2);
       continue;
     }
@@ -69748,6 +70243,7 @@ function spliceEditChromeForPreset(config, presetName, artifacts, lead, live, ta
     presetIdent: escapedIdent(presetName),
     rootKey: presetRootKey(presetName),
     segments: config.segments,
+    styles: config.styles,
     artifacts,
     configured: []
   };
@@ -69838,32 +70334,6 @@ function synthesizeEditChrome(config) {
   };
 }
 
-// src/renderer-interface/settings-transition.ts
-init_globals();
-var sameClock = (left, right) => left?.playing === true && left.rate === right.rate && left.origin === right.origin && left.time === right.time;
-var sameTracks = (a, b) => a.origin === b.origin && a.tracks.length === b.tracks.length && a.tracks.every((left, i) => {
-  const right = b.tracks[i];
-  return left.key === right.key && left.received === right.received && left.start === right.start && left.from === right.from && left.to === right.to && left.minHold === right.minHold;
-});
-var finite = (value) => typeof value === "number" && Number.isFinite(value);
-function isTrack(track2) {
-  return isPlainObject(track2) && typeof track2.key === "string" && track2.key.length > 0 && typeof track2.from === "string" && typeof track2.to === "string" && track2.from !== track2.to && finite(track2.start) && finite(track2.received) && finite(track2.minHold) && track2.minHold > 0 && Number.isFinite(2 * track2.minHold);
-}
-function isTransition(record3) {
-  if (!isPlainObject(record3)) return false;
-  const { origin, clock, tracks } = record3;
-  return typeof origin === "string" && isPlainObject(clock) && clock.playing === true && finite(clock.origin) && finite(clock.time) && finite(clock.rate) && clock.rate > 0 && Array.isArray(tracks) && tracks.length > 0 && tracks.every(isTrack) && new Set(tracks.map((track2) => track2.key)).size === tracks.length;
-}
-function readTransition(raw) {
-  if (raw === null) return null;
-  try {
-    const parsed2 = JSON.parse(raw);
-    return isTransition(parsed2) ? parsed2 : null;
-  } catch {
-    return null;
-  }
-}
-
 // src/render/setting-reel.ts
 init_globals();
 
@@ -69874,6 +70344,74 @@ function settingSeed(received, key) {
   for (const char of key)
     seed = Math.imul(seed ^ char.codePointAt(0), 16777619);
   return seed >>> 0;
+}
+
+// src/render/option-ring.ts
+init_globals();
+var DEAL_STEP = "deal";
+var RANDOM = "random";
+var OFFSET_RE = /^-?\d+$/;
+var stepOffset = (by) => ({ kind: "offset", by });
+var STEP_RANDOM = { kind: "random" };
+function spellStep(step4) {
+  return step4.kind === "random" ? RANDOM : String(step4.by);
+}
+function parseOffset(raw) {
+  const by = Number(raw);
+  return OFFSET_RE.test(raw) && Number.isSafeInteger(by) ? { ok: true, by } : {
+    ok: false,
+    problem: `a whole number was expected, got ${JSON.stringify(raw)}`
+  };
+}
+function parseStep(raw) {
+  if (raw === RANDOM) return { ok: true, step: STEP_RANDOM };
+  const offset = parseOffset(raw);
+  if (offset.ok) return { ok: true, step: stepOffset(offset.by) };
+  return {
+    ok: false,
+    problem: `a step is a whole number of options or "${RANDOM}", got ${JSON.stringify(raw)}`
+  };
+}
+var spellUnavailable = (members) => JSON.stringify(members);
+function parseUnavailable(raw, options) {
+  const problem = (why) => ({
+    ok: false,
+    problem: `the unavailable members are ${why}, got ${JSON.stringify(raw)}`
+  });
+  let parsed2;
+  try {
+    parsed2 = JSON.parse(raw);
+  } catch {
+    return problem("a JSON list of names");
+  }
+  if (!Array.isArray(parsed2) || !parsed2.every((m) => typeof m === "string"))
+    return problem("a JSON list of names");
+  return parsed2.every((m) => options.includes(m)) ? { ok: true, members: parsed2 } : problem(`members of the ring (${options.join(", ")})`);
+}
+var availableRing = (options, unavailable2, centre) => options.filter(
+  (option) => option === centre || !unavailable2.includes(option)
+);
+var centreOf = (options, current) => Math.max(options.indexOf(current), 0);
+function ringAround(options, current) {
+  const count = options.length;
+  const centre = centreOf(options, current);
+  return (offset) => ((centre + offset % count) % count + count) % count;
+}
+function randomOther(seed, count, centre) {
+  let h = Math.imul(seed ^ seed >>> 16, 73244475);
+  h = Math.imul(h ^ h >>> 16, 73244475);
+  h ^= h >>> 16;
+  if (centre < 0) return (h >>> 0) % count;
+  return (centre + 1 + (h >>> 0) % Math.max(count - 1, 1)) % count;
+}
+function landing(options, current, step4, instant) {
+  const at = ringAround(options, current);
+  switch (step4.kind) {
+    case "offset":
+      return options[at(step4.by)];
+    case "random":
+      return options[randomOther(Math.round(instant * 1e3), options.length, at(0))];
+  }
 }
 
 // src/render/setting-reel.ts
@@ -69900,36 +70438,102 @@ function settingReel(track2, options) {
   }
   return Animation.sequence(Animation.constant(track2.from), remaining, after);
 }
-function onSessionClock(clock, start, animation3) {
-  return Timeline.run(clock, Timeline.run(Timeline.play(start), animation3));
+function dealFraction(track2, draw3) {
+  return settingSeed(track2.received, `${track2.key}:${draw3}`) / 2 ** 32;
+}
+function dealReelSeconds(track2) {
+  return 3 + 5 * dealFraction(track2, "stop");
+}
+var CRUISE_HZ = 14;
+function dealReel(track2, options) {
+  const strip2 = options.includes(track2.to) ? options : [track2.to, ...options];
+  const start = Math.floor(dealFraction(track2, "start") * strip2.length);
+  const stop2 = dealReelSeconds(track2);
+  const resolution = 2 ** (Math.floor(Math.log2(stop2)) - 52);
+  const gapLimit = Math.min(1.4, 0.8 * stop2 * (1 - 1 / BRAKE));
+  const finalGap = Math.floor(gapLimit / resolution) * resolution;
+  const tailSpan = (count) => finalGap * (1 - BRAKE ** -count) / (1 - 1 / BRAKE);
+  let tail = Math.max(
+    1,
+    1 + Math.floor(Math.log(finalGap * CRUISE_HZ) / Math.log(BRAKE))
+  );
+  const nominal = Math.ceil(CRUISE_HZ * (stop2 - tailSpan(tail))) + tail;
+  const ticks = nominal + ringAround(strip2, track2.to)(-start - nominal);
+  while (tail + 1 < ticks) {
+    const candidate = tail + 1;
+    const cruiseSpan = stop2 - tailSpan(candidate);
+    if (cruiseSpan <= 0 || finalGap / BRAKE ** tail < cruiseSpan / (ticks - candidate))
+      break;
+    tail = candidate;
+  }
+  const cruiseTicks = ticks - tail;
+  const cruiseGap = (stop2 - tailSpan(tail)) / cruiseTicks;
+  function boundary(tick) {
+    if (tick === 0) return -Infinity;
+    if (tick > ticks) return Infinity;
+    return tick < cruiseTicks ? tick * cruiseGap : stop2 - tailSpan(ticks - tick);
+  }
+  function tickAt2(elapsed) {
+    let low = 0;
+    let high = ticks + 1;
+    while (high - low > 1) {
+      const mid = Math.floor((low + high) / 2);
+      if (boundary(mid) <= elapsed) low = mid;
+      else high = mid;
+    }
+    return low;
+  }
+  return Animation.of({
+    at: (t2) => strip2[(start + tickAt2(t2)) % strip2.length],
+    validFrom: (t2) => boundary(tickAt2(t2)),
+    validUntil: (t2) => boundary(tickAt2(t2) + 1),
+    reduced: () => Animation.cut(strip2[start], track2.to)
+  });
 }
 
 // src/renderer/settings-presentation.ts
 var catalogues = /* @__PURE__ */ new WeakMap();
-function stripFor(config, track2) {
+function catalogueFor(config) {
   let catalogue = catalogues.get(config);
   if (!catalogue) {
-    catalogue = { domains: configOptionDomains(config), strips: /* @__PURE__ */ new WeakMap() };
+    catalogue = { domains: configOptionDomains(config), reels: /* @__PURE__ */ new WeakMap() };
     catalogues.set(config, catalogue);
   }
-  const known = catalogue.strips.get(track2);
+  return catalogue;
+}
+function reelFor(config, track2) {
+  const catalogue = catalogueFor(config);
+  const known = catalogue.reels.get(track2);
   if (known !== void 0) return known;
   const row = settingTable(config).rows.get(track2.key);
-  const options = row && controlOptions(row.domain, catalogue.domains);
-  const strip2 = row && options?.length && row.parse(track2.to) !== null ? settingReel(track2, options) : null;
-  catalogue.strips.set(track2, strip2);
-  return strip2;
+  const options = track2.clock === "wall" ? track2.options : row && controlOptions(row.domain, catalogue.domains);
+  const strip2 = row && options?.length && row.parse(track2.to) !== null && (track2.clock !== "wall" || options.every((option) => row.parse(option) !== null)) ? track2.clock === "wall" ? dealReel(track2, options) : settingReel(track2, options) : null;
+  const reel = strip2 && Timeline.run(Timeline.play(startOf(track2)), strip2);
+  catalogue.reels.set(track2, reel);
+  return reel;
+}
+var secondsOf = (track2) => track2.clock === "wall" ? dealReelSeconds(track2) : reelSeconds(track2);
+var startOf = (track2) => track2.clock === "wall" ? track2.received : track2.start;
+function reelAt(config, track2, session) {
+  const reel = reelFor(config, track2);
+  return reel && track2.clock !== "wall" ? Timeline.run(session, reel) : reel;
 }
 var recordEnds = /* @__PURE__ */ new WeakMap();
-function endsAt(record3) {
-  const cached = recordEnds.get(record3);
-  if (cached !== void 0) return cached;
-  const end = record3.tracks.reduce(
-    (latest, t2) => Math.max(latest, t2.start + reelSeconds(t2)),
-    -Infinity
-  );
-  recordEnds.set(record3, end);
-  return end;
+function stillSpinning(record3, time) {
+  let end = recordEnds.get(record3);
+  if (!end) {
+    end = { at: -Infinity, roundedDown: false };
+    for (const track2 of record3.tracks) {
+      const duration2 = secondsOf(track2);
+      const start = startOf(track2);
+      const at = start + duration2;
+      const roundedDown = at - start < duration2;
+      if (at > end.at || at === end.at && roundedDown)
+        end = { at, roundedDown };
+    }
+    recordEnds.set(record3, end);
+  }
+  return time < end.at || time === end.at && end.roundedDown;
 }
 function shownGlobals(settled, shown, resolve2) {
   const keys3 = [...shown.keys()].flatMap((key) => {
@@ -69946,30 +70550,63 @@ function shownGlobals(settled, shown, resolve2) {
     }
   };
 }
-function settingsFrame(config, record3, clock, at, values2) {
-  const time = Timeline.at(clock, at);
-  if (time >= endsAt(record3)) return null;
+function settingsFrame(config, records, clock, { at, tick }, values2) {
+  const { session, deal } = records;
+  const active2 = [
+    ...session && stillSpinning(session, Timeline.at(clock, at)) ? [session] : [],
+    ...deal && stillSpinning(deal, tick) ? [deal] : []
+  ];
+  if (!active2.length) return null;
   const visible = values2();
   const shown = /* @__PURE__ */ new Map();
+  let usesSessionClock = false;
   let validUntil = Infinity;
-  for (const track2 of record3.tracks) {
-    if (time >= track2.start + reelSeconds(track2) || visible.get(track2.key) !== track2.to)
-      continue;
-    const strip2 = stripFor(config, track2);
-    if (!strip2) continue;
-    const reel = onSessionClock(clock, track2.start, strip2);
-    const next3 = reel.validUntil(at);
-    if (Number.isFinite(next3)) {
-      shown.set(track2.key, reel.at(at));
-      validUntil = Math.min(validUntil, next3);
+  let nextDealTick = Infinity;
+  let nextDeal;
+  for (const record3 of active2)
+    for (const track2 of record3.tracks) {
+      if (visible.get(track2.key) !== track2.to) continue;
+      const reel = reelAt(config, track2, clock);
+      if (!reel) continue;
+      const now3 = track2.clock === "wall" ? tick : at;
+      const next3 = reel.validUntil(now3);
+      if (!Number.isFinite(next3)) continue;
+      shown.set(track2.key, reel.at(now3));
+      if (track2.clock !== "wall") {
+        usesSessionClock = true;
+        validUntil = Math.min(validUntil, next3);
+      } else if (next3 < nextDealTick) {
+        nextDealTick = next3;
+        nextDeal = reel;
+      }
     }
+  if (nextDeal) {
+    const tickClock = {
+      playing: true,
+      origin: at,
+      time: tick,
+      rate: 1
+    };
+    validUntil = Math.min(
+      validUntil,
+      Timeline.run(tickClock, nextDeal).validUntil(at)
+    );
   }
-  return shown.size ? { shown, validFrom: at, validUntil } : null;
+  return shown.size ? {
+    shown,
+    usesSessionClock,
+    usesDealClock: !!nextDeal,
+    validFrom: at,
+    validUntil
+  } : null;
 }
-function observeTransition(store, frames, session, origin, configFor, received, readings, animate, ruleSeeds) {
+function observeTransition(store, frames, session, origin, configFor, received, readings, hostClock, animate, ruleSeeds) {
   const raw = store.get(session, SETTINGS_TRANSITION_KEY);
-  if (!animate && raw === null) return void 0;
+  const rawDeal = store.get(session, DEAL_TRANSITION_KEY);
+  if (!animate && raw === null && rawDeal === null) return void 0;
   const id2 = originKey(origin);
+  const scope = dealOrigin(id2, hostClock);
+  const oldDeal = readDealTransition(rawDeal);
   const prior = readTransition(raw);
   const previous2 = prior?.origin === id2 ? prior : null;
   const wall = readings.at - (readings.tick - received);
@@ -69982,37 +70619,67 @@ function observeTransition(store, frames, session, origin, configFor, received, 
     );
     return ANIMATION_SPEEDS[globals.nativeSpeed];
   });
-  if (!clock.playing) return void 0;
   const start = Timeline.at(clock, wall);
-  const alive = previous2?.tracks.filter((t2) => t2.start + reelSeconds(t2) > start) ?? [];
-  if (!animate && !alive.length) return void 0;
+  const alive = [
+    ...previous2?.tracks ?? [],
+    ...oldDeal?.origin === scope ? oldDeal.tracks : []
+  ].filter(
+    (track2) => (track2.clock === "wall" ? received : start) - startOf(track2) < secondsOf(track2)
+  );
   const config = configFor();
-  const minHold = clock.rate / frames.drawingFps(session);
-  return (change, values2, reselected) => {
+  const sessionHold = clock.playing ? clock.rate / frames.drawingFps(session) : 0;
+  return (change, values2, reselected, dealt) => {
     const tracks = new Map(alive.map((track2) => [track2.key, track2]));
     const transitions = values2.get("transitions") === "true";
     if (!transitions) tracks.clear();
-    for (const key of reselected) tracks.delete(key);
-    for (const { key, before, after } of change.changes) {
+    const choices = [...change.changes];
+    for (const key of reselected) {
+      const value = values2.get(key) ?? null;
+      if (dealt.has(key)) choices.push({ key, before: value, after: value });
+      else tracks.delete(key);
+    }
+    for (const { key, before, after } of choices) {
       const outgoing = tracks.get(key);
       tracks.delete(key);
       if (!transitions || !animate || after === null) continue;
-      const strip2 = outgoing && outgoing.to === before && stripFor(config, outgoing);
-      const from = strip2 && outgoing ? onSessionClock(clock, outgoing.start, strip2).at(wall) : before ?? ruleSeeds?.get(key);
-      if (from === void 0 || from === after) continue;
-      const track2 = { key, from, to: after, start, received, minHold };
-      if (stripFor(config, track2)) tracks.set(key, track2);
+      const reel = outgoing && outgoing.to === before && reelAt(config, outgoing, clock);
+      const from = (reel ? reel.at(outgoing?.clock === "wall" ? received : wall) : before) ?? ruleSeeds?.get(key);
+      const endpoints = { key, to: after, received };
+      let track2;
+      if (dealt.has(key)) {
+        if (scope === null) continue;
+        const signed = dealt.get(key);
+        if (signed && !signed.includes(after)) continue;
+        const row = settingTable(config).rows.get(key);
+        const offered = signed ?? (row && dealOptions(row, catalogueFor(config).domains));
+        if (!offered?.length) continue;
+        const options = offered.includes(after) ? offered : [after, ...offered];
+        track2 = { ...endpoints, from, clock: "wall", start: wall, options };
+      } else {
+        if (from === void 0 || from === after || !clock.playing) continue;
+        track2 = { ...endpoints, from, start, minHold: sessionHold };
+      }
+      if (reelFor(config, track2)) tracks.set(key, track2);
     }
-    if (tracks.size) {
-      const next3 = {
-        origin: id2,
-        clock,
-        tracks: [...tracks.values()]
-      };
-      const serialized = JSON.stringify(next3);
-      if (serialized !== raw)
-        store.set(session, SETTINGS_TRANSITION_KEY, serialized);
-    } else if (raw !== null) store.clear(session, SETTINGS_TRANSITION_KEY);
+    const all2 = [...tracks.values()];
+    const sessions = all2.filter((track2) => track2.clock !== "wall");
+    const deals = all2.filter((track2) => track2.clock === "wall");
+    const keep3 = (key, was, record3) => {
+      const serialized = record3 && JSON.stringify(record3);
+      if (was === serialized) return;
+      if (serialized === null) store.clear(session, key);
+      else store.set(session, key, serialized);
+    };
+    keep3(
+      SETTINGS_TRANSITION_KEY,
+      raw,
+      sessions.length && clock.playing ? { origin: id2, clock, tracks: sessions } : null
+    );
+    keep3(
+      DEAL_TRANSITION_KEY,
+      rawDeal,
+      deals.length && scope !== null ? { origin: scope, tracks: deals } : null
+    );
   };
 }
 
@@ -70495,7 +71162,7 @@ function sessionKeyKind(key) {
   if (isMenuStateKey(key)) return { kind: "menu" };
   if (key.endsWith(CONFIRM_KEY_SUFFIX)) return { kind: "confirm" };
   if (key === DIAGNOSTICS_VIEWING) return { kind: "viewer" };
-  if (key === CLICK_ERROR_KEY || key === SETTINGS_TRANSITION_KEY)
+  if (key === CLICK_ERROR_KEY || key === SETTINGS_TRANSITION_KEY || key === DEAL_TRANSITION_KEY)
     return { kind: "record" };
   if (key === CLICK_MODE_KEY || key === HOVER_KEY) return { kind: "pointer" };
   return reservedNamespaceOf(key) === void 0 ? { kind: "plain" } : { kind: "menu" };
@@ -70635,6 +71302,8 @@ function retiredBecause(key, value) {
     return "no menu is keyed that way in this build";
   if (key === SETTINGS_TRANSITION_KEY && !readTransition(value))
     return "unreadable settings transition";
+  if (key === DEAL_TRANSITION_KEY && !readDealTransition(value))
+    return "unreadable deal transition";
   if (key === CLICK_ERROR_KEY && !isClickErrorRecord(value))
     return "not a record of a failed click this build reads";
   return void 0;
@@ -70770,6 +71439,9 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "cacheRead",
   "cacheReadInputTokens",
   "calculatedCost",
+  "candybar.clickMode",
+  "candybar.fps",
+  "candybar.menu",
   "capabilities",
   "capture",
   "chain",
@@ -70842,6 +71514,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "effectCache",
   "effects",
   "effortLevel",
+  "enclosing",
   "encoding",
   "endcaps",
   "engine",
@@ -70863,6 +71536,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "fileEvents",
   "files",
   "fiveHour",
+  "fixedPlacements",
   "folder",
   "frame",
   "frames",
@@ -70875,6 +71549,9 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "group",
   "handed",
   "handoff",
+  "harmonyCount",
+  "harmonyRun",
+  "harmonySpread",
   "hash",
   "head",
   "heapTotal",
@@ -70884,6 +71561,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "hints",
   "history",
   "home",
+  "hostClock",
   "hostName",
   "hostUser",
   "hover",
@@ -70915,6 +71593,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "layers",
   "layout",
   "lead",
+  "leftEndcap",
   "level",
   "lightnessScale",
   "lightnessShift",
@@ -70971,6 +71650,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "own",
   "padding",
   "palette",
+  "paletteStyle",
   "pane",
   "paneId",
   "parentPid",
@@ -71039,6 +71719,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "retiredViews",
   "revision",
   "rewind",
+  "rightEndcap",
   "role",
   "root",
   "rows",
@@ -71050,6 +71731,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "samples",
   "save",
   "scope",
+  "seam",
   "secondary",
   "segments",
   "sent",
@@ -71065,6 +71747,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "setting",
   "settings",
   "settingsReels",
+  "settingsSchema",
   "settingsTransactions",
   "sevenDay",
   "sha",
@@ -71111,6 +71794,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "termRows",
   "terminalEnv",
   "text",
+  "theme",
   "themeDefault",
   "themeDefaults",
   "tick",
@@ -71169,6 +71853,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "webSpeed",
   "what",
   "when",
+  "whitespace",
   "why",
   "width",
   "window",
@@ -71235,6 +71920,8 @@ var C16 = literal("href");
 var C17 = /* @__PURE__ */ new Set(["kind", "boot"]);
 var C18 = literal("boot");
 var C19 = /* @__PURE__ */ new Set([
+  "hostClock",
+  "settingsSchema",
   "settingsReels",
   "settingsTransactions",
   "locations",
@@ -71518,14 +72205,15 @@ var C180 = /* @__PURE__ */ new Set(["op", "at", "text", "read"]);
 var C181 = literal("replace");
 var C182 = literal("value");
 var C183 = literal("file");
-var C184 = /* @__PURE__ */ new Set(["op", "at", "text", "precedes"]);
-var C185 = /* @__PURE__ */ new Set(["op", "at", "read", "precedes"]);
-var C186 = literal("remove");
-var C187 = /* @__PURE__ */ new Set(["kind", "reason"]);
-var C188 = literal("refused");
-var C189 = literal("closing");
-var C190 = literal("skipped");
-var C191 = /* @__PURE__ */ new Set([
+var C184 = /* @__PURE__ */ new Set(["op", "at", "text", "precedes", "enclosing"]);
+var C185 = /* @__PURE__ */ new Set(["depth", "whitespace"]);
+var C186 = /* @__PURE__ */ new Set(["op", "at", "read", "precedes", "enclosing"]);
+var C187 = literal("remove");
+var C188 = /* @__PURE__ */ new Set(["kind", "reason"]);
+var C189 = literal("refused");
+var C190 = literal("closing");
+var C191 = literal("skipped");
+var C192 = /* @__PURE__ */ new Set([
   "kind",
   "click",
   "placementSeed",
@@ -71533,13 +72221,13 @@ var C191 = /* @__PURE__ */ new Set([
   "coldConfig",
   "context"
 ]);
-var C192 = literal("click");
-var C193 = /* @__PURE__ */ new Set(["scope", "session", "verb", "steps"]);
-var C194 = literal("global");
-var C195 = literal("invalid");
-var C196 = /* @__PURE__ */ new Set(["kind", "verb", "value"]);
-var C197 = oneOf2("copy", "open-vscode");
-var C198 = /* @__PURE__ */ new Set([
+var C193 = literal("click");
+var C194 = /* @__PURE__ */ new Set(["scope", "session", "verb", "steps"]);
+var C195 = literal("global");
+var C196 = literal("invalid");
+var C197 = /* @__PURE__ */ new Set(["kind", "verb", "value"]);
+var C198 = oneOf2("copy", "open-vscode");
+var C199 = /* @__PURE__ */ new Set([
   "scope",
   "animate",
   "ruleSeeds",
@@ -71547,9 +72235,9 @@ var C198 = /* @__PURE__ */ new Set([
   "session",
   "steps"
 ]);
-var C199 = literal("session");
-var C200 = /* @__PURE__ */ new Set(["kind", "verb", "args"]);
-var C201 = oneOf2(
+var C200 = literal("session");
+var C201 = /* @__PURE__ */ new Set(["kind", "verb", "args"]);
+var C202 = oneOf2(
   "toggle-member",
   "step-state",
   "turn-page",
@@ -71570,29 +72258,29 @@ var C201 = oneOf2(
   "scroll-diagnostic",
   "copy-diagnostic"
 );
-var C202 = /* @__PURE__ */ new Set(["kind", "writes"]);
-var C203 = literal("state-writes");
-var C204 = /* @__PURE__ */ new Set(["verb", "args"]);
-var C205 = oneOf2("set-state", "ring-state");
-var C206 = /* @__PURE__ */ new Set(["kind", "verb", "dir", "answer"]);
-var C207 = literal("repo-config");
-var C208 = /* @__PURE__ */ new Set(["kind", "verb", "action", "capture"]);
-var C209 = /* @__PURE__ */ new Set(["session", "durable", "live"]);
-var C210 = /* @__PURE__ */ new Set(["origin", "claudeConfigDir"]);
-var C211 = /* @__PURE__ */ new Set(["kind", "viewers"]);
-var C212 = literal("viewers");
-var C213 = /* @__PURE__ */ new Set(["kind", "pendingClicks"]);
-var C214 = literal("due");
-var C215 = /* @__PURE__ */ new Set(["session", "stored"]);
-var C216 = /* @__PURE__ */ new Set(["picks", "config", "history", "navigation", "edit"]);
-var C217 = /* @__PURE__ */ new Set(["past", "future"]);
-var C218 = /* @__PURE__ */ new Set(["kind", "key", "before", "after"]);
-var C219 = /* @__PURE__ */ new Set(["kind", "role", "digest", "changes"]);
-var C220 = literal("layer");
-var C221 = /* @__PURE__ */ new Set(["visits", "cursor"]);
-var C222 = /* @__PURE__ */ new Set(["from", "to"]);
-var C223 = /* @__PURE__ */ new Set(["key", "value"]);
-var C224 = /* @__PURE__ */ new Set([
+var C203 = /* @__PURE__ */ new Set(["kind", "writes"]);
+var C204 = literal("state-writes");
+var C205 = /* @__PURE__ */ new Set(["verb", "args"]);
+var C206 = oneOf2("set-state", "ring-state");
+var C207 = /* @__PURE__ */ new Set(["kind", "verb", "dir", "answer"]);
+var C208 = literal("repo-config");
+var C209 = /* @__PURE__ */ new Set(["kind", "verb", "action", "capture"]);
+var C210 = /* @__PURE__ */ new Set(["session", "durable", "live"]);
+var C211 = /* @__PURE__ */ new Set(["origin", "claudeConfigDir"]);
+var C212 = /* @__PURE__ */ new Set(["kind", "viewers"]);
+var C213 = literal("viewers");
+var C214 = /* @__PURE__ */ new Set(["kind", "pendingClicks"]);
+var C215 = literal("due");
+var C216 = /* @__PURE__ */ new Set(["session", "stored"]);
+var C217 = /* @__PURE__ */ new Set(["picks", "config", "history", "navigation", "edit"]);
+var C218 = /* @__PURE__ */ new Set(["past", "future"]);
+var C219 = /* @__PURE__ */ new Set(["kind", "key", "before", "after"]);
+var C220 = /* @__PURE__ */ new Set(["kind", "role", "digest", "changes"]);
+var C221 = literal("layer");
+var C222 = /* @__PURE__ */ new Set(["visits", "cursor"]);
+var C223 = /* @__PURE__ */ new Set(["from", "to"]);
+var C224 = /* @__PURE__ */ new Set(["key", "value"]);
+var C225 = /* @__PURE__ */ new Set([
   "origin",
   "base",
   "writes",
@@ -71600,19 +72288,19 @@ var C224 = /* @__PURE__ */ new Set([
   "history",
   "navigation"
 ]);
-var C225 = /* @__PURE__ */ new Set(["before", "key", "value"]);
-var C226 = /* @__PURE__ */ new Set(["path", "text"]);
-var C227 = /* @__PURE__ */ new Set(["kind", "n"]);
-var C228 = literal("ping");
-var C229 = literal("heap-snapshot");
-var C230 = /* @__PURE__ */ new Set(["kind", "settingsTransactions", "settingsReels"]);
-var C231 = literal("started");
-var C232 = /* @__PURE__ */ new Set(["kind", "failure"]);
-var C233 = /* @__PURE__ */ new Set(["kind", "message", "detail"]);
-var C234 = oneOf2("closing", "bad-request", "threw", "abandoned", "down");
-var C235 = /* @__PURE__ */ new Set(["kind", "n", "output"]);
-var C236 = literal("output");
-var C237 = /* @__PURE__ */ new Set([
+var C226 = /* @__PURE__ */ new Set(["before", "key", "value"]);
+var C227 = /* @__PURE__ */ new Set(["path", "text"]);
+var C228 = /* @__PURE__ */ new Set(["kind", "n"]);
+var C229 = literal("ping");
+var C230 = literal("heap-snapshot");
+var C231 = /* @__PURE__ */ new Set(["kind", "settingsTransactions", "settingsReels"]);
+var C232 = literal("started");
+var C233 = /* @__PURE__ */ new Set(["kind", "failure"]);
+var C234 = /* @__PURE__ */ new Set(["kind", "message", "detail"]);
+var C235 = oneOf2("closing", "bad-request", "threw", "abandoned", "down");
+var C236 = /* @__PURE__ */ new Set(["kind", "n", "output"]);
+var C237 = literal("output");
+var C238 = /* @__PURE__ */ new Set([
   "frames",
   "kind",
   "record",
@@ -71624,14 +72312,14 @@ var C237 = /* @__PURE__ */ new Set([
   "turnMs",
   "subscriptions"
 ]);
-var C238 = /* @__PURE__ */ new Set(["session", "frame"]);
-var C239 = /* @__PURE__ */ new Set(["kind", "receipt", "bar", "handoff", "displayedEvents"]);
-var C240 = literal("drawn");
-var C241 = /* @__PURE__ */ new Set(["pending", "depth", "rows", "motion", "nextChange"]);
-var C242 = oneOf2("ansi", "none", "truecolor", "256");
-var C243 = /* @__PURE__ */ new Set(["kind", "runs"]);
-var C244 = oneOf2("menu", "bar", "diagnostic");
-var C245 = /* @__PURE__ */ new Set([
+var C239 = /* @__PURE__ */ new Set(["session", "frame"]);
+var C240 = /* @__PURE__ */ new Set(["kind", "receipt", "bar", "handoff", "displayedEvents"]);
+var C241 = literal("drawn");
+var C242 = /* @__PURE__ */ new Set(["pending", "depth", "rows", "motion", "nextChange"]);
+var C243 = oneOf2("ansi", "none", "truecolor", "256");
+var C244 = /* @__PURE__ */ new Set(["kind", "runs"]);
+var C245 = oneOf2("menu", "bar", "diagnostic");
+var C246 = /* @__PURE__ */ new Set([
   "text",
   "fg",
   "bg",
@@ -71641,7 +72329,7 @@ var C245 = /* @__PURE__ */ new Set([
   "link",
   "region"
 ]);
-var C246 = oneOf2(
+var C247 = oneOf2(
   "reverse",
   "frame",
   "bold",
@@ -71654,11 +72342,11 @@ var C246 = oneOf2(
   "encircle",
   "overline"
 );
-var C247 = oneOf2("single", "double", "curly", "dotted", "dashed");
-var C248 = /* @__PURE__ */ new Set(["name", "gestures"]);
-var C249 = oneOf2("moves", "can-move", "still");
-var C250 = literal("answered");
-var C251 = /* @__PURE__ */ new Set([
+var C248 = oneOf2("single", "double", "curly", "dotted", "dashed");
+var C249 = /* @__PURE__ */ new Set(["name", "gestures"]);
+var C250 = oneOf2("moves", "can-move", "still");
+var C251 = literal("answered");
+var C252 = /* @__PURE__ */ new Set([
   "kind",
   "id",
   "session",
@@ -71669,30 +72357,30 @@ var C251 = /* @__PURE__ */ new Set([
   "awaiting",
   "trouble"
 ]);
-var C252 = literal("present");
-var C253 = literal("statusline");
-var C254 = /* @__PURE__ */ new Set(["kind", "seq"]);
-var C255 = literal("settled");
-var C256 = /* @__PURE__ */ new Set(["kind", "seq", "names"]);
-var C257 = literal("owed");
-var C258 = /* @__PURE__ */ new Set(["kind", "seq", "names", "reason"]);
-var C259 = literal("stalled");
-var C260 = /* @__PURE__ */ new Set(["faults", "failedSources"]);
-var C261 = /* @__PURE__ */ new Set(["name", "failedAt", "reason"]);
-var C262 = /* @__PURE__ */ new Set(["kind", "id", "session", "target", "changes"]);
-var C263 = literal("change");
-var C264 = /* @__PURE__ */ new Set(["sourceDigest", "digest", "kind", "origin", "role"]);
-var C265 = /* @__PURE__ */ new Set(["kind", "id", "session", "picks", "layers"]);
-var C266 = literal("settings-commit");
-var C267 = /* @__PURE__ */ new Set(["key", "before", "after"]);
-var C268 = /* @__PURE__ */ new Set(["target", "changes"]);
-var C269 = /* @__PURE__ */ new Set(["id", "kind", "session", "text"]);
-var C270 = literal("copy");
-var C271 = /* @__PURE__ */ new Set(["id", "kind", "session", "target"]);
-var C272 = literal("open");
-var C273 = /* @__PURE__ */ new Set(["id", "kind", "session", "pane", "line"]);
-var C274 = literal("type-slash");
-var C275 = /* @__PURE__ */ new Set([
+var C253 = literal("present");
+var C254 = literal("statusline");
+var C255 = /* @__PURE__ */ new Set(["kind", "seq"]);
+var C256 = literal("settled");
+var C257 = /* @__PURE__ */ new Set(["kind", "seq", "names"]);
+var C258 = literal("owed");
+var C259 = /* @__PURE__ */ new Set(["kind", "seq", "names", "reason"]);
+var C260 = literal("stalled");
+var C261 = /* @__PURE__ */ new Set(["faults", "failedSources"]);
+var C262 = /* @__PURE__ */ new Set(["name", "failedAt", "reason"]);
+var C263 = /* @__PURE__ */ new Set(["kind", "id", "session", "target", "changes"]);
+var C264 = literal("change");
+var C265 = /* @__PURE__ */ new Set(["sourceDigest", "digest", "kind", "origin", "role"]);
+var C266 = /* @__PURE__ */ new Set(["kind", "id", "session", "picks", "layers"]);
+var C267 = literal("settings-commit");
+var C268 = /* @__PURE__ */ new Set(["key", "before", "after"]);
+var C269 = /* @__PURE__ */ new Set(["target", "changes"]);
+var C270 = /* @__PURE__ */ new Set(["id", "kind", "session", "text"]);
+var C271 = literal("copy");
+var C272 = /* @__PURE__ */ new Set(["id", "kind", "session", "target"]);
+var C273 = literal("open");
+var C274 = /* @__PURE__ */ new Set(["id", "kind", "session", "pane", "line"]);
+var C275 = literal("type-slash");
+var C276 = /* @__PURE__ */ new Set([
   "id",
   "kind",
   "session",
@@ -71702,11 +72390,11 @@ var C275 = /* @__PURE__ */ new Set([
   "cwd",
   "refreshes"
 ]);
-var C276 = /* @__PURE__ */ new Set(["name", "folder"]);
-var C277 = /* @__PURE__ */ new Set(["id", "kind", "session", "origin", "dir", "answer"]);
-var C278 = literal("approve-repo");
-var C279 = /* @__PURE__ */ new Set(["kind", "stats"]);
-var C280 = /* @__PURE__ */ new Set([
+var C277 = /* @__PURE__ */ new Set(["name", "folder"]);
+var C278 = /* @__PURE__ */ new Set(["id", "kind", "session", "origin", "dir", "answer"]);
+var C279 = literal("approve-repo");
+var C280 = /* @__PURE__ */ new Set(["kind", "stats"]);
+var C281 = /* @__PURE__ */ new Set([
   "renderCache",
   "effectCache",
   "menuIdle",
@@ -71714,7 +72402,7 @@ var C280 = /* @__PURE__ */ new Set([
   "sessionState",
   "framesDrawn"
 ]);
-var C281 = /* @__PURE__ */ new Set([
+var C282 = /* @__PURE__ */ new Set([
   "size",
   "referenced",
   "retired",
@@ -71727,15 +72415,15 @@ var C281 = /* @__PURE__ */ new Set([
   "accountedBytes",
   "budgetBytes"
 ]);
-var C282 = /* @__PURE__ */ new Set(["sessions", "effects"]);
-var C283 = /* @__PURE__ */ new Set(["sessions", "armed"]);
-var C284 = /* @__PURE__ */ new Set(["parked", "presents", "deferrals"]);
-var C285 = /* @__PURE__ */ new Set(["sessions", "observers", "revision"]);
-var C286 = /* @__PURE__ */ new Set(["kind", "snapshot"]);
-var C287 = /* @__PURE__ */ new Set(["what", "vars"]);
-var C288 = literal("vars");
-var C289 = /* @__PURE__ */ new Set(["name", "source", "type", "value", "lastError", "ageMs"]);
-var C290 = oneOf2(
+var C283 = /* @__PURE__ */ new Set(["sessions", "effects"]);
+var C284 = /* @__PURE__ */ new Set(["sessions", "armed"]);
+var C285 = /* @__PURE__ */ new Set(["parked", "presents", "deferrals"]);
+var C286 = /* @__PURE__ */ new Set(["sessions", "observers", "revision"]);
+var C287 = /* @__PURE__ */ new Set(["kind", "snapshot"]);
+var C288 = /* @__PURE__ */ new Set(["what", "vars"]);
+var C289 = literal("vars");
+var C290 = /* @__PURE__ */ new Set(["name", "source", "type", "value", "lastError", "ageMs"]);
+var C291 = oneOf2(
   "input",
   "file",
   "literal",
@@ -71748,20 +72436,20 @@ var C290 = oneOf2(
   "source",
   "setting"
 );
-var C291 = oneOf2("string", "number", "boolean", "document");
-var C292 = /* @__PURE__ */ new Set(["timestampMs", "message"]);
-var C293 = /* @__PURE__ */ new Set(["what", "segments"]);
-var C294 = literal("segments");
-var C295 = /* @__PURE__ */ new Set([
+var C292 = oneOf2("string", "number", "boolean", "document");
+var C293 = /* @__PURE__ */ new Set(["timestampMs", "message"]);
+var C294 = /* @__PURE__ */ new Set(["what", "segments"]);
+var C295 = literal("segments");
+var C296 = /* @__PURE__ */ new Set([
   "name",
   "description",
   "template",
   "referencedVars",
   "placements"
 ]);
-var C296 = /* @__PURE__ */ new Set(["id", "lastRender"]);
-var C297 = /* @__PURE__ */ new Set(["what", "config"]);
-var C298 = /* @__PURE__ */ new Set([
+var C297 = /* @__PURE__ */ new Set(["id", "lastRender"]);
+var C298 = /* @__PURE__ */ new Set(["what", "config"]);
+var C299 = /* @__PURE__ */ new Set([
   "globals",
   "variables",
   "segments",
@@ -71773,7 +72461,7 @@ var C298 = /* @__PURE__ */ new Set([
   "editGlobals",
   "helpers"
 ]);
-var C299 = /* @__PURE__ */ new Set([
+var C300 = /* @__PURE__ */ new Set([
   "nativeEngine",
   "juicedEngine",
   "tmuxEngine",
@@ -71792,6 +72480,9 @@ var C299 = /* @__PURE__ */ new Set([
   "endcaps",
   "effect",
   "variation",
+  "harmonySpread",
+  "harmonyCount",
+  "harmonyRun",
   "shade",
   "transitions",
   "autoWrap",
@@ -71799,10 +72490,10 @@ var C299 = /* @__PURE__ */ new Set([
   "menuTimeout",
   "renderer"
 ]);
-var C300 = oneOf2("node", "webkit");
-var C301 = literal("webkit");
-var C302 = oneOf2("1x", "5x", "10x", "20x");
-var C303 = oneOf2(
+var C301 = oneOf2("node", "webkit");
+var C302 = literal("webkit");
+var C303 = oneOf2("1x", "5x", "10x", "20x");
+var C304 = oneOf2(
   "powerline",
   "prism",
   "slant",
@@ -71818,7 +72509,7 @@ var C303 = oneOf2(
   "torn",
   "plain"
 );
-var C304 = oneOf2(
+var C305 = oneOf2(
   "accent",
   "duo",
   "mono",
@@ -71834,9 +72525,16 @@ var C304 = oneOf2(
   "end-alternate",
   "ends-secondary",
   "ends-primary",
-  "ends-alternate"
+  "ends-alternate",
+  "harmony-analogous",
+  "harmony-split",
+  "harmony-triad",
+  "harmony-square",
+  "harmony-golden",
+  "harmony-arc",
+  "fan"
 );
-var C305 = oneOf2(
+var C306 = oneOf2(
   "muted",
   "wide",
   "widest",
@@ -71848,44 +72546,44 @@ var C305 = oneOf2(
   "brighter",
   "brightest"
 );
-var C306 = oneOf2("native", "tmux", "juiced", "web");
-var C307 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
-var C308 = literal("literal");
-var C309 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
-var C310 = oneOf2("string", "number", "boolean");
-var C311 = /* @__PURE__ */ new Set(["kind", "name", "default"]);
-var C312 = literal("env");
-var C313 = /* @__PURE__ */ new Set(["kind", "path", "readMode", "parse", "cache", "default"]);
-var C314 = /* @__PURE__ */ new Set(["checkout"]);
-var C315 = oneOf2("whole", "first-line");
-var C316 = /* @__PURE__ */ new Set(["regex"]);
-var C317 = /* @__PURE__ */ new Set(["json"]);
-var C318 = /* @__PURE__ */ new Set(["ttl"]);
-var C319 = /* @__PURE__ */ new Set(["watch_file"]);
-var C320 = /* @__PURE__ */ new Set(["depends_on"]);
-var C321 = /* @__PURE__ */ new Set(["key"]);
-var C322 = /* @__PURE__ */ new Set(["never"]);
-var C323 = /* @__PURE__ */ new Set(["kind", "command", "env", "parse", "cache", "default"]);
-var C324 = literal("shell");
-var C325 = /* @__PURE__ */ new Set(["kind", "template", "type", "default"]);
-var C326 = literal("template");
-var C327 = /* @__PURE__ */ new Set(["kind", "layout", "default"]);
-var C328 = literal("time");
-var C329 = /* @__PURE__ */ new Set(["kind", "key", "default", "within"]);
-var C330 = literal("state");
-var C331 = /* @__PURE__ */ new Set(["variable", "key", "member"]);
-var C332 = /* @__PURE__ */ new Set(["kind", "reason", "definition"]);
-var C333 = literal("dropped");
-var C334 = /* @__PURE__ */ new Set(["kind", "storage"]);
-var C335 = literal("source");
-var C336 = /* @__PURE__ */ new Set(["kind", "slot"]);
-var C337 = literal("setting");
-var C338 = /* @__PURE__ */ new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
-var C339 = /* @__PURE__ */ new Set(["label", "domain", "default"]);
-var C340 = literal("bool");
-var C341 = /* @__PURE__ */ new Set(["min", "max", "step", "atLeast"]);
-var C342 = oneOf2("effects", "theme");
-var C343 = /* @__PURE__ */ new Set([
+var C307 = oneOf2("native", "tmux", "juiced", "web");
+var C308 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
+var C309 = literal("literal");
+var C310 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
+var C311 = oneOf2("string", "number", "boolean");
+var C312 = /* @__PURE__ */ new Set(["kind", "name", "default"]);
+var C313 = literal("env");
+var C314 = /* @__PURE__ */ new Set(["kind", "path", "readMode", "parse", "cache", "default"]);
+var C315 = /* @__PURE__ */ new Set(["checkout"]);
+var C316 = oneOf2("whole", "first-line");
+var C317 = /* @__PURE__ */ new Set(["regex"]);
+var C318 = /* @__PURE__ */ new Set(["json"]);
+var C319 = /* @__PURE__ */ new Set(["ttl"]);
+var C320 = /* @__PURE__ */ new Set(["watch_file"]);
+var C321 = /* @__PURE__ */ new Set(["depends_on"]);
+var C322 = /* @__PURE__ */ new Set(["key"]);
+var C323 = /* @__PURE__ */ new Set(["never"]);
+var C324 = /* @__PURE__ */ new Set(["kind", "command", "env", "parse", "cache", "default"]);
+var C325 = literal("shell");
+var C326 = /* @__PURE__ */ new Set(["kind", "template", "type", "default"]);
+var C327 = literal("template");
+var C328 = /* @__PURE__ */ new Set(["kind", "layout", "default"]);
+var C329 = literal("time");
+var C330 = /* @__PURE__ */ new Set(["kind", "key", "default", "within"]);
+var C331 = literal("state");
+var C332 = /* @__PURE__ */ new Set(["variable", "key", "member"]);
+var C333 = /* @__PURE__ */ new Set(["kind", "reason", "definition"]);
+var C334 = literal("dropped");
+var C335 = /* @__PURE__ */ new Set(["kind", "storage"]);
+var C336 = literal("source");
+var C337 = /* @__PURE__ */ new Set(["kind", "slot"]);
+var C338 = literal("setting");
+var C339 = /* @__PURE__ */ new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
+var C340 = /* @__PURE__ */ new Set(["label", "domain", "default"]);
+var C341 = literal("bool");
+var C342 = /* @__PURE__ */ new Set(["min", "max", "step", "atLeast"]);
+var C343 = oneOf2("effects", "theme");
+var C344 = /* @__PURE__ */ new Set([
   "template",
   "description",
   "group",
@@ -71900,7 +72598,7 @@ var C343 = /* @__PURE__ */ new Set([
   "settings",
   "partials"
 ]);
-var C344 = oneOf2(
+var C345 = oneOf2(
   "activity",
   "location",
   "git",
@@ -71908,11 +72606,11 @@ var C344 = oneOf2(
   "cost-limits",
   "session-tools"
 );
-var C345 = oneOf2("fill", "auto");
-var C346 = oneOf2("left", "center", "right");
-var C347 = oneOf2("middle", "left", "right");
-var C348 = /* @__PURE__ */ new Set(["rows", "when", "distribution"]);
-var C349 = /* @__PURE__ */ new Set([
+var C346 = oneOf2("fill", "auto");
+var C347 = oneOf2("left", "center", "right");
+var C348 = oneOf2("middle", "left", "right");
+var C349 = /* @__PURE__ */ new Set(["rows", "when", "distribution"]);
+var C350 = /* @__PURE__ */ new Set([
   "kind",
   "direction",
   "children",
@@ -71920,16 +72618,16 @@ var C349 = /* @__PURE__ */ new Set([
   "distribution",
   "unit"
 ]);
-var C350 = literal("container");
-var C351 = oneOf2("vertical", "horizontal");
-var C352 = oneOf2(
+var C351 = literal("container");
+var C352 = oneOf2("vertical", "horizontal");
+var C353 = oneOf2(
   "van-der-corput",
   "golden-angle",
   "ends-interleaved",
   "monotonic",
   "uniform"
 );
-var C353 = /* @__PURE__ */ new Set([
+var C354 = /* @__PURE__ */ new Set([
   "kind",
   "name",
   "id",
@@ -71941,10 +72639,10 @@ var C353 = /* @__PURE__ */ new Set([
   "drafts",
   "insertedBy"
 ]);
-var C354 = literal("segment");
-var C355 = /* @__PURE__ */ new Set(["ref", "body", "placement"]);
-var C356 = oneOf2("drop", "above");
-var C357 = /* @__PURE__ */ new Set([
+var C355 = literal("segment");
+var C356 = /* @__PURE__ */ new Set(["ref", "body", "placement"]);
+var C357 = oneOf2("drop", "above");
+var C358 = /* @__PURE__ */ new Set([
   "variable",
   "preset",
   "id",
@@ -71953,13 +72651,13 @@ var C357 = /* @__PURE__ */ new Set([
   "key",
   "beneath"
 ]);
-var C358 = /* @__PURE__ */ new Set(["file", "entry"]);
-var C359 = /* @__PURE__ */ new Set(["deal", "on", "unavailable", "animate"]);
-var C360 = /* @__PURE__ */ new Set(["globals", "placements"]);
-var C361 = /* @__PURE__ */ new Set(["settings", "on", "unavailable", "animate"]);
-var C362 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable", "animate"]);
-var C363 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable", "animate"]);
-var C364 = /* @__PURE__ */ new Set([
+var C359 = /* @__PURE__ */ new Set(["file", "entry"]);
+var C360 = /* @__PURE__ */ new Set(["deal", "on", "unavailable", "animate"]);
+var C361 = /* @__PURE__ */ new Set(["globals", "placements"]);
+var C362 = /* @__PURE__ */ new Set(["settings", "on", "unavailable", "animate"]);
+var C363 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable", "animate"]);
+var C364 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable", "animate"]);
+var C365 = /* @__PURE__ */ new Set([
   "set",
   "min",
   "max",
@@ -71968,10 +72666,10 @@ var C364 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C365 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable", "animate"]);
-var C366 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable", "animate"]);
-var C367 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable", "animate"]);
-var C368 = /* @__PURE__ */ new Set([
+var C366 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable", "animate"]);
+var C367 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable", "animate"]);
+var C368 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable", "animate"]);
+var C369 = /* @__PURE__ */ new Set([
   "persist",
   "to",
   "layer",
@@ -71979,7 +72677,7 @@ var C368 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C369 = /* @__PURE__ */ new Set([
+var C370 = /* @__PURE__ */ new Set([
   "persist",
   "from",
   "layer",
@@ -71987,7 +72685,7 @@ var C369 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C370 = /* @__PURE__ */ new Set([
+var C371 = /* @__PURE__ */ new Set([
   "persist",
   "min",
   "max",
@@ -71997,7 +72695,7 @@ var C370 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C371 = /* @__PURE__ */ new Set([
+var C372 = /* @__PURE__ */ new Set([
   "persist",
   "cycle",
   "layer",
@@ -72005,7 +72703,7 @@ var C371 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C372 = /* @__PURE__ */ new Set([
+var C373 = /* @__PURE__ */ new Set([
   "persist",
   "removeSegment",
   "layer",
@@ -72013,7 +72711,7 @@ var C372 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C373 = /* @__PURE__ */ new Set([
+var C374 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegment",
   "anchor",
@@ -72023,7 +72721,7 @@ var C373 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C374 = /* @__PURE__ */ new Set([
+var C375 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegmentFrom",
   "anchor",
@@ -72033,18 +72731,18 @@ var C374 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C375 = /* @__PURE__ */ new Set(["copy", "on", "unavailable", "animate"]);
-var C376 = /* @__PURE__ */ new Set(["open", "on", "unavailable", "animate"]);
-var C377 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable", "animate"]);
-var C378 = /* @__PURE__ */ new Set(["undo", "on", "unavailable", "animate"]);
-var C379 = /* @__PURE__ */ new Set(["redo", "on", "unavailable", "animate"]);
-var C380 = /* @__PURE__ */ new Set(["back", "on", "unavailable", "animate"]);
-var C381 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable", "animate"]);
-var C382 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable", "animate"]);
-var C383 = oneOf2("user", "project", "local", "ask");
-var C384 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable", "animate"]);
-var C385 = literal("save");
-var C386 = /* @__PURE__ */ new Set([
+var C376 = /* @__PURE__ */ new Set(["copy", "on", "unavailable", "animate"]);
+var C377 = /* @__PURE__ */ new Set(["open", "on", "unavailable", "animate"]);
+var C378 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable", "animate"]);
+var C379 = /* @__PURE__ */ new Set(["undo", "on", "unavailable", "animate"]);
+var C380 = /* @__PURE__ */ new Set(["redo", "on", "unavailable", "animate"]);
+var C381 = /* @__PURE__ */ new Set(["back", "on", "unavailable", "animate"]);
+var C382 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable", "animate"]);
+var C383 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable", "animate"]);
+var C384 = oneOf2("user", "project", "local", "ask");
+var C385 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable", "animate"]);
+var C386 = literal("save");
+var C387 = /* @__PURE__ */ new Set([
   "preset",
   "name",
   "layer",
@@ -72052,10 +72750,10 @@ var C386 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C387 = literal("delete");
-var C388 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable", "animate"]);
-var C389 = /* @__PURE__ */ new Set(["slash", "on", "unavailable", "animate"]);
-var C390 = /* @__PURE__ */ new Set([
+var C388 = literal("delete");
+var C389 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable", "animate"]);
+var C390 = /* @__PURE__ */ new Set(["slash", "on", "unavailable", "animate"]);
+var C391 = /* @__PURE__ */ new Set([
   "run",
   "env",
   "refreshes",
@@ -72064,57 +72762,68 @@ var C390 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C391 = /* @__PURE__ */ new Set(["do", "on", "unavailable", "animate"]);
-var C392 = /* @__PURE__ */ new Set(["none"]);
-var C393 = /* @__PURE__ */ new Set([
+var C392 = /* @__PURE__ */ new Set(["do", "on", "unavailable", "animate"]);
+var C393 = /* @__PURE__ */ new Set(["none"]);
+var C394 = /* @__PURE__ */ new Set([
   "hueShift",
   "chromaScale",
   "lightnessScale",
   "lightnessShift"
 ]);
-var C394 = /* @__PURE__ */ new Set(["root", "globals"]);
-var C395 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
-var C396 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
-var C397 = literal("put");
-var C398 = literal("session-state");
-var C399 = literal("settings-history");
-var C400 = literal("navigation");
-var C401 = literal("edit");
-var C402 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
-var C403 = /* @__PURE__ */ new Set(["level", "line"]);
-var C404 = oneOf2("info", "warn", "error");
-var C405 = /* @__PURE__ */ new Set([
+var C395 = /* @__PURE__ */ new Set(["fixedPlacements", "root", "globals"]);
+var C396 = /* @__PURE__ */ new Set(["candybar.menu", "candybar.fps", "candybar.clickMode"]);
+var C397 = /* @__PURE__ */ new Set([
+  "theme",
+  "effect",
+  "variation",
+  "shade",
+  "paletteStyle",
+  "leftEndcap",
+  "rightEndcap",
+  "seam"
+]);
+var C398 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
+var C399 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
+var C400 = literal("put");
+var C401 = literal("session-state");
+var C402 = literal("settings-history");
+var C403 = literal("navigation");
+var C404 = literal("edit");
+var C405 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
+var C406 = /* @__PURE__ */ new Set(["level", "line"]);
+var C407 = oneOf2("info", "warn", "error");
+var C408 = /* @__PURE__ */ new Set([
   "sources",
   "managedFolders",
   "lanes",
   "configs",
   "configSelections"
 ]);
-var C406 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
-var C407 = literal("plugin");
-var C408 = /* @__PURE__ */ new Set(["kind", "run"]);
-var C409 = /* @__PURE__ */ new Set(["digest", "identity"]);
-var C410 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
-var C411 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
-var C412 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
-var C413 = /* @__PURE__ */ new Set(["kind", "pattern"]);
-var C414 = literal("regex");
-var C415 = literal("json");
-var C416 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
-var C417 = literal("ttl");
-var C418 = /* @__PURE__ */ new Set(["kind", "path"]);
-var C419 = literal("watch_file");
-var C420 = /* @__PURE__ */ new Set(["kind", "hash"]);
-var C421 = literal("key");
-var C422 = literal("never");
-var C423 = /* @__PURE__ */ new Set(["kind", "name"]);
-var C424 = /* @__PURE__ */ new Set(["lane", "engine"]);
-var C425 = oneOf2("statusline", "pane");
-var C426 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
-var C427 = literal("window");
-var C428 = oneOf2("inset", "docked");
-var C429 = /* @__PURE__ */ new Set(["origin", "digest"]);
-var C430 = /* @__PURE__ */ new Set([
+var C409 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
+var C410 = literal("plugin");
+var C411 = /* @__PURE__ */ new Set(["kind", "run"]);
+var C412 = /* @__PURE__ */ new Set(["digest", "identity"]);
+var C413 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
+var C414 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
+var C415 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
+var C416 = /* @__PURE__ */ new Set(["kind", "pattern"]);
+var C417 = literal("regex");
+var C418 = literal("json");
+var C419 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
+var C420 = literal("ttl");
+var C421 = /* @__PURE__ */ new Set(["kind", "path"]);
+var C422 = literal("watch_file");
+var C423 = /* @__PURE__ */ new Set(["kind", "hash"]);
+var C424 = literal("key");
+var C425 = literal("never");
+var C426 = /* @__PURE__ */ new Set(["kind", "name"]);
+var C427 = /* @__PURE__ */ new Set(["lane", "engine"]);
+var C428 = oneOf2("statusline", "pane");
+var C429 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
+var C430 = literal("window");
+var C431 = oneOf2("inset", "docked");
+var C432 = /* @__PURE__ */ new Set(["origin", "digest"]);
+var C433 = /* @__PURE__ */ new Set([
   "frames",
   "kind",
   "record",
@@ -72127,9 +72836,9 @@ var C430 = /* @__PURE__ */ new Set([
   "secondary",
   "subscriptions"
 ]);
-var C431 = literal("threw");
-var C432 = /* @__PURE__ */ new Set(["stage", "failure"]);
-var C433 = oneOf2(
+var C434 = literal("threw");
+var C435 = /* @__PURE__ */ new Set(["stage", "failure"]);
+var C436 = oneOf2(
   "session-config",
   "subscriptions",
   "wake",
@@ -72139,16 +72848,16 @@ var C433 = oneOf2(
   "edit",
   "release-subscriptions"
 );
-var C434 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
-var C435 = literal("rejected");
-var C436 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
-var C437 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
-var C438 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
-var C439 = literal("heap-chunk");
-var C440 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
-var C442 = literal("built");
-var C444 = literal("turn");
-var C448 = literal("end");
+var C437 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
+var C438 = literal("rejected");
+var C439 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
+var C440 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
+var C441 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
+var C442 = literal("heap-chunk");
+var C443 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
+var C445 = literal("built");
+var C447 = literal("turn");
+var C451 = literal("end");
 function read_SessionId(v) {
   return BRANDS.SessionId(v);
 }
@@ -72302,6 +73011,8 @@ function read_RendererBoot(v) {
   const o = openFields(v);
   return {
     ...unknownFields(o, C19),
+    ...optional(o, "hostClock", string),
+    ...optional(o, "settingsSchema", number),
     ...optional(o, "settingsReels", C20),
     ...optional(o, "settingsTransactions", C20),
     locations: field(o, "locations", read_Locations_Grows),
@@ -73884,22 +74595,31 @@ function read_readonly_op_replace_readonly_at_Address_(v) {
     read: field(o, "read", read_Held)
   };
 }
+function read_EnclosingObject(v) {
+  const o = closedFields(v, C185);
+  return {
+    depth: field(o, "depth", number),
+    ...optional(o, "whitespace", string)
+  };
+}
 function read_readonly_op_insert_readonly_at_Address_r(v) {
   const o = closedFields(v, C184);
   return {
     op: field(o, "op", C159),
     at: field(o, "at", read_Address),
     text: field(o, "text", string),
-    precedes: field(o, "precedes", read_string_null)
+    precedes: field(o, "precedes", read_string_null),
+    ...optional(o, "enclosing", read_EnclosingObject)
   };
 }
 function read_readonly_op_remove_readonly_at_Address_r(v) {
-  const o = closedFields(v, C185);
+  const o = closedFields(v, C186);
   return {
-    op: field(o, "op", C186),
+    op: field(o, "op", C187),
     at: field(o, "at", read_Address),
     read: field(o, "read", read_Held),
-    precedes: field(o, "precedes", read_string_null)
+    precedes: field(o, "precedes", read_string_null),
+    ...optional(o, "enclosing", read_EnclosingObject)
   };
 }
 function read_Change(v) {
@@ -73936,30 +74656,30 @@ function read_readonly_kind_ok_readonly_sessionConfig_(v) {
   };
 }
 function read_readonly_kind_failed_readonly_reason_str_3(v) {
-  const o = closedFields(v, C187);
+  const o = closedFields(v, C188);
   return {
     kind: field(o, "kind", C88),
     reason: field(o, "reason", string)
   };
 }
 function read_readonly_kind_refused_readonly_reason_st(v) {
-  const o = closedFields(v, C187);
-  return {
-    kind: field(o, "kind", C188),
-    reason: field(o, "reason", string)
-  };
-}
-function read_readonly_kind_closing_readonly_reason_st(v) {
-  const o = closedFields(v, C187);
+  const o = closedFields(v, C188);
   return {
     kind: field(o, "kind", C189),
     reason: field(o, "reason", string)
   };
 }
-function read_readonly_kind_skipped_readonly_reason_st(v) {
-  const o = closedFields(v, C187);
+function read_readonly_kind_closing_readonly_reason_st(v) {
+  const o = closedFields(v, C188);
   return {
     kind: field(o, "kind", C190),
+    reason: field(o, "reason", string)
+  };
+}
+function read_readonly_kind_skipped_readonly_reason_st(v) {
+  const o = closedFields(v, C188);
+  return {
+    kind: field(o, "kind", C191),
     reason: field(o, "reason", string)
   };
 }
@@ -73989,17 +74709,17 @@ function read_readonly_kind_effect_done_readonly_sessi(v) {
   };
 }
 function read_RejectedStep(v) {
-  const o = closedFields(v, C187);
+  const o = closedFields(v, C188);
   return {
-    kind: field(o, "kind", C195),
+    kind: field(o, "kind", C196),
     reason: field(o, "reason", string)
   };
 }
 function read_readonly_kind_global_readonly_verb_Globa(v) {
-  const o = closedFields(v, C196);
+  const o = closedFields(v, C197);
   return {
-    kind: field(o, "kind", C194),
-    verb: field(o, "verb", C197),
+    kind: field(o, "kind", C195),
+    verb: field(o, "verb", C198),
     value: field(o, "value", string)
   };
 }
@@ -74017,26 +74737,26 @@ function read_readonly_GlobalStep(v) {
   return list2(v, read_GlobalStep);
 }
 function read_readonly_scope_global_readonly_session_S(v) {
-  const o = closedFields(v, C193);
+  const o = closedFields(v, C194);
   return {
-    scope: field(o, "scope", C194),
+    scope: field(o, "scope", C195),
     ...optional(o, "session", read_SessionId),
     verb: field(o, "verb", string),
     steps: field(o, "steps", read_readonly_GlobalStep)
   };
 }
 function read_readonly_kind_session_readonly_verb_togg(v) {
-  const o = closedFields(v, C200);
+  const o = closedFields(v, C201);
   return {
-    kind: field(o, "kind", C199),
-    verb: field(o, "verb", C201),
+    kind: field(o, "kind", C200),
+    verb: field(o, "verb", C202),
     args: field(o, "args", read_readonly_string)
   };
 }
 function read_StateWriteEffect(v) {
-  const o = closedFields(v, C204);
+  const o = closedFields(v, C205);
   return {
-    verb: field(o, "verb", C205),
+    verb: field(o, "verb", C206),
     args: field(o, "args", read_readonly_string)
   };
 }
@@ -74044,23 +74764,23 @@ function read_readonly_StateWriteEffect(v) {
   return list2(v, read_StateWriteEffect);
 }
 function read_readonly_kind_state_writes_readonly_writ(v) {
-  const o = closedFields(v, C202);
+  const o = closedFields(v, C203);
   return {
-    kind: field(o, "kind", C203),
+    kind: field(o, "kind", C204),
     writes: field(o, "writes", read_readonly_StateWriteEffect)
   };
 }
 function read_readonly_kind_repo_answer_readonly_verb_(v) {
-  const o = closedFields(v, C206);
+  const o = closedFields(v, C207);
   return {
     kind: field(o, "kind", C13),
-    verb: field(o, "verb", C207),
+    verb: field(o, "verb", C208),
     dir: field(o, "dir", string),
     answer: field(o, "answer", C14)
   };
 }
 function read_readonly_kind_run_readonly_verb_run_read(v) {
-  const o = closedFields(v, C208);
+  const o = closedFields(v, C209);
   return {
     kind: field(o, "kind", C9),
     verb: field(o, "verb", C9),
@@ -74090,9 +74810,9 @@ function read_readonly_ClickStep(v) {
   return list2(v, read_ClickStep);
 }
 function read_readonly_scope_session_readonly_animate_(v) {
-  const o = closedFields(v, C198);
+  const o = closedFields(v, C199);
   return {
-    scope: field(o, "scope", C199),
+    scope: field(o, "scope", C200),
     ...optional(o, "animate", C6),
     ...optional(o, "ruleSeeds", read_Readonly_Record_string_string),
     verb: field(o, "verb", string),
@@ -74117,7 +74837,7 @@ function read_Tick(v) {
   return BRANDS.Tick(v);
 }
 function read_DurableContext(v) {
-  const o = closedFields(v, C210);
+  const o = closedFields(v, C211);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     ...optional(o, "claudeConfigDir", string)
@@ -74128,7 +74848,7 @@ function read_CheckedRenderRequest_null(v) {
   return read_CheckedRenderRequest(v);
 }
 function read_SessionContext(v) {
-  const o = closedFields(v, C209);
+  const o = closedFields(v, C210);
   return {
     session: field(o, "session", read_SessionId),
     durable: field(o, "durable", read_DurableContext),
@@ -74140,9 +74860,9 @@ function read_SessionContext_null(v) {
   return read_SessionContext(v);
 }
 function read_readonly_kind_click_readonly_click_Admit(v) {
-  const o = closedFields(v, C191);
+  const o = closedFields(v, C192);
   return {
-    kind: field(o, "kind", C192),
+    kind: field(o, "kind", C193),
     click: field(o, "click", read_AdmittedClick),
     placementSeed: field(o, "placementSeed", read_PlacementSeed),
     ...optional(o, "received", read_Tick),
@@ -74151,9 +74871,9 @@ function read_readonly_kind_click_readonly_click_Admit(v) {
   };
 }
 function read_readonly_kind_viewers_readonly_viewers_R(v) {
-  const o = closedFields(v, C211);
+  const o = closedFields(v, C212);
   return {
-    kind: field(o, "kind", C212),
+    kind: field(o, "kind", C213),
     viewers: field(
       o,
       "viewers",
@@ -74165,9 +74885,9 @@ function read_readonly_SessionId(v) {
   return list2(v, read_SessionId);
 }
 function read_readonly_kind_due_readonly_pendingClicks(v) {
-  const o = closedFields(v, C213);
+  const o = closedFields(v, C214);
   return {
-    kind: field(o, "kind", C214),
+    kind: field(o, "kind", C215),
     ...optional(o, "pendingClicks", read_readonly_SessionId)
   };
 }
@@ -74223,18 +74943,18 @@ function read_SessionPicks_null(v) {
   return read_SessionPicks(v);
 }
 function read_readonly_kind_session_readonly_key_strin(v) {
-  const o = closedFields(v, C218);
+  const o = closedFields(v, C219);
   return {
-    kind: field(o, "kind", C199),
+    kind: field(o, "kind", C200),
     key: field(o, "key", string),
     before: field(o, "before", read_string_null),
     after: field(o, "after", read_string_null)
   };
 }
 function read_LayerTarget_readonly_changes_readonly_Ch(v) {
-  const o = closedFields(v, C219);
+  const o = closedFields(v, C220);
   return {
-    kind: field(o, "kind", C220),
+    kind: field(o, "kind", C221),
     role: field(o, "role", C136),
     digest: field(o, "digest", string),
     changes: field(o, "changes", read_readonly_Change)
@@ -74257,7 +74977,7 @@ function read_readonly_Step(v) {
   return list2(v, read_Step);
 }
 function read_SessionHistory(v) {
-  const o = closedFields(v, C217);
+  const o = closedFields(v, C218);
   return {
     past: field(o, "past", read_readonly_Step),
     future: field(o, "future", read_readonly_Step)
@@ -74268,7 +74988,7 @@ function read_SessionHistory_null(v) {
   return read_SessionHistory(v);
 }
 function read_ViewValue(v) {
-  const o = closedFields(v, C223);
+  const o = closedFields(v, C224);
   return {
     key: field(o, "key", string),
     value: field(o, "value", string)
@@ -74278,7 +74998,7 @@ function read_readonly_ViewValue(v) {
   return list2(v, read_ViewValue);
 }
 function read_StoredVisit(v) {
-  const o = closedFields(v, C222);
+  const o = closedFields(v, C223);
   return {
     from: field(o, "from", read_readonly_ViewValue),
     to: field(o, "to", read_readonly_ViewValue)
@@ -74288,7 +75008,7 @@ function read_readonly_StoredVisit(v) {
   return list2(v, read_StoredVisit);
 }
 function read_StoredNavigation(v) {
-  const o = closedFields(v, C221);
+  const o = closedFields(v, C222);
   return {
     visits: field(o, "visits", read_readonly_StoredVisit),
     cursor: field(o, "cursor", number)
@@ -74306,7 +75026,7 @@ function read_string_null_undefined(v) {
   );
 }
 function read_EditWrite(v) {
-  const o = closedFields(v, C225);
+  const o = closedFields(v, C226);
   return {
     ...optional(o, "before", read_string_null_undefined),
     key: field(o, "key", string),
@@ -74317,7 +75037,7 @@ function read_readonly_EditWrite(v) {
   return list2(v, read_EditWrite);
 }
 function read_EditFile(v) {
-  const o = closedFields(v, C226);
+  const o = closedFields(v, C227);
   return {
     path: field(o, "path", string),
     text: field(o, "text", read_string_null)
@@ -74327,7 +75047,7 @@ function read_readonly_EditFile(v) {
   return list2(v, read_EditFile);
 }
 function read_StoredEdit(v) {
-  const o = closedFields(v, C224);
+  const o = closedFields(v, C225);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     base: field(o, "base", read_ConfigSnapshot),
@@ -74342,7 +75062,7 @@ function read_StoredEdit_null(v) {
   return read_StoredEdit(v);
 }
 function read_StoredSession(v) {
-  const o = closedFields(v, C216);
+  const o = closedFields(v, C217);
   return {
     picks: field(o, "picks", read_SessionPicks_null),
     config: field(o, "config", read_string_null),
@@ -74352,7 +75072,7 @@ function read_StoredSession(v) {
   };
 }
 function read_HandedSession(v) {
-  const o = closedFields(v, C215);
+  const o = closedFields(v, C216);
   return {
     session: field(o, "session", read_SessionId),
     stored: field(o, "stored", read_StoredSession)
@@ -74381,16 +75101,16 @@ function read_readonly_kind_input_readonly_n_number_re(v) {
   };
 }
 function read_readonly_kind_ping_readonly_n_number(v) {
-  const o = closedFields(v, C227);
+  const o = closedFields(v, C228);
   return {
-    kind: field(o, "kind", C228),
+    kind: field(o, "kind", C229),
     n: field(o, "n", number)
   };
 }
 function read_readonly_kind_heap_snapshot_readonly_n_n(v) {
-  const o = closedFields(v, C227);
+  const o = closedFields(v, C228);
   return {
-    kind: field(o, "kind", C229),
+    kind: field(o, "kind", C230),
     n: field(o, "n", number)
   };
 }
@@ -74410,25 +75130,25 @@ function read_HostLine(v) {
 }
 var readHostLine = read_HostLine;
 function read_readonly_kind_started_readonly_settingsT(v) {
-  const o = closedFields(v, C230);
+  const o = closedFields(v, C231);
   return {
-    kind: field(o, "kind", C231),
+    kind: field(o, "kind", C232),
     ...optional(o, "settingsTransactions", C20),
     ...optional(o, "settingsReels", C20)
   };
 }
 function read_Failure(v) {
-  const o = closedFields(v, C233);
+  const o = closedFields(v, C234);
   return {
-    kind: field(o, "kind", C234),
+    kind: field(o, "kind", C235),
     message: field(o, "message", string),
     detail: field(o, "detail", string)
   };
 }
 function read_readonly_kind_refused_readonly_failure_F(v) {
-  const o = closedFields(v, C232);
+  const o = closedFields(v, C233);
   return {
-    kind: field(o, "kind", C188),
+    kind: field(o, "kind", C189),
     failure: field(o, "failure", read_Failure)
   };
 }
@@ -74440,7 +75160,7 @@ function read_readonly_kind_failed_readonly_message_st(v) {
   };
 }
 function read_readonly_Attribute(v) {
-  return list2(v, C246);
+  return list2(v, C247);
 }
 function read_DrawnLink_undefined(v) {
   if (typeof v === "string") return string(v);
@@ -74458,20 +75178,20 @@ function read_DrawnLink_undefined(v) {
   }
 }
 function read_PublishedRegion(v) {
-  const o = closedFields(v, C248);
+  const o = closedFields(v, C249);
   return {
     name: field(o, "name", string),
     gestures: field(o, "gestures", read_Readonly_Record_string_string)
   };
 }
 function read_Run_DrawnLink(v) {
-  const o = closedFields(v, C245);
+  const o = closedFields(v, C246);
   return {
     text: field(o, "text", string),
     ...optional(o, "fg", string),
     ...optional(o, "bg", string),
     ...optional(o, "attrs", read_readonly_Attribute),
-    ...optional(o, "underline", C247),
+    ...optional(o, "underline", C248),
     ...optional(o, "underlineColor", string),
     ...optional(o, "link", read_DrawnLink_undefined),
     ...optional(o, "region", read_PublishedRegion)
@@ -74481,9 +75201,9 @@ function read_readonly_Run_DrawnLink(v) {
   return list2(v, read_Run_DrawnLink);
 }
 function read_Row_DrawnLink(v) {
-  const o = closedFields(v, C243);
+  const o = closedFields(v, C244);
   return {
-    kind: field(o, "kind", C244),
+    kind: field(o, "kind", C245),
     runs: field(o, "runs", read_readonly_Run_DrawnLink)
   };
 }
@@ -74491,12 +75211,12 @@ function read_readonly_Row_DrawnLink(v) {
   return list2(v, read_Row_DrawnLink);
 }
 function read_WireFrame(v) {
-  const o = closedFields(v, C241);
+  const o = closedFields(v, C242);
   return {
     pending: field(o, "pending", read_readonly_string),
-    depth: field(o, "depth", C242),
+    depth: field(o, "depth", C243),
     rows: field(o, "rows", read_readonly_Row_DrawnLink),
-    motion: field(o, "motion", C249),
+    motion: field(o, "motion", C250),
     nextChange: field(o, "nextChange", read_number_null)
   };
 }
@@ -74505,9 +75225,9 @@ function read_WireFrame_null(v) {
   return read_WireFrame(v);
 }
 function read_readonly_kind_drawn_readonly_receipt_Eff(v) {
-  const o = closedFields(v, C239);
+  const o = closedFields(v, C240);
   return {
-    kind: field(o, "kind", C240),
+    kind: field(o, "kind", C241),
     receipt: field(o, "receipt", read_EffectId),
     bar: field(o, "bar", read_WireFrame),
     handoff: field(o, "handoff", read_WireFrame_null),
@@ -74525,7 +75245,7 @@ function read_FeedFrame_WireFrame(v) {
   }
 }
 function read_PushedFrame(v) {
-  const o = closedFields(v, C238);
+  const o = closedFields(v, C239);
   return {
     session: field(o, "session", read_SessionId),
     frame: field(o, "frame", read_FeedFrame_WireFrame)
@@ -74551,24 +75271,24 @@ function read_UnknownEffect(v) {
   };
 }
 function read_readonly_kind_settled_readonly_seq_numbe(v) {
-  const o = closedFields(v, C254);
+  const o = closedFields(v, C255);
   return {
-    kind: field(o, "kind", C255),
+    kind: field(o, "kind", C256),
     seq: field(o, "seq", number)
   };
 }
 function read_readonly_kind_owed_readonly_seq_number_r(v) {
-  const o = closedFields(v, C256);
+  const o = closedFields(v, C257);
   return {
-    kind: field(o, "kind", C257),
+    kind: field(o, "kind", C258),
     seq: field(o, "seq", number),
     names: field(o, "names", read_readonly_string)
   };
 }
 function read_readonly_kind_stalled_readonly_seq_numbe(v) {
-  const o = closedFields(v, C258);
+  const o = closedFields(v, C259);
   return {
-    kind: field(o, "kind", C259),
+    kind: field(o, "kind", C260),
     seq: field(o, "seq", number),
     names: field(o, "names", read_readonly_string),
     reason: field(o, "reason", string)
@@ -74587,7 +75307,7 @@ function read_Awaiting(v) {
   }
 }
 function read_FailedSource(v) {
-  const o = closedFields(v, C261);
+  const o = closedFields(v, C262);
   return {
     name: field(o, "name", string),
     failedAt: field(o, "failedAt", C89),
@@ -74598,19 +75318,19 @@ function read_readonly_FailedSource(v) {
   return list2(v, read_FailedSource);
 }
 function read_Trouble(v) {
-  const o = closedFields(v, C260);
+  const o = closedFields(v, C261);
   return {
     faults: field(o, "faults", string),
     failedSources: field(o, "failedSources", read_readonly_FailedSource)
   };
 }
 function read_Present(v) {
-  const o = closedFields(v, C251);
+  const o = closedFields(v, C252);
   return {
-    kind: field(o, "kind", C252),
+    kind: field(o, "kind", C253),
     id: field(o, "id", read_EffectId),
     session: field(o, "session", read_SessionId),
-    surface: field(o, "surface", C253),
+    surface: field(o, "surface", C254),
     request: field(o, "request", read_RequestId),
     frame: field(o, "frame", read_WireFrame),
     ...optional(o, "displayedEvents", read_readonly_DaemonEvent),
@@ -74619,19 +75339,19 @@ function read_Present(v) {
   };
 }
 function read_ChangeTarget(v) {
-  const o = closedFields(v, C264);
+  const o = closedFields(v, C265);
   return {
     ...optional(o, "sourceDigest", string),
     ...optional(o, "digest", string),
-    kind: field(o, "kind", C220),
+    kind: field(o, "kind", C221),
     origin: field(o, "origin", read_RenderOrigin),
     role: field(o, "role", C136)
   };
 }
 function read_ConfigChange(v) {
-  const o = closedFields(v, C262);
+  const o = closedFields(v, C263);
   return {
-    kind: field(o, "kind", C263),
+    kind: field(o, "kind", C264),
     id: field(o, "id", read_EffectId),
     session: field(o, "session", read_SessionId),
     target: field(o, "target", read_ChangeTarget),
@@ -74639,7 +75359,7 @@ function read_ConfigChange(v) {
   };
 }
 function read_SessionPickChange(v) {
-  const o = closedFields(v, C267);
+  const o = closedFields(v, C268);
   return {
     key: field(o, "key", string),
     before: field(o, "before", read_string_null),
@@ -74650,7 +75370,7 @@ function read_readonly_SessionPickChange(v) {
   return list2(v, read_SessionPickChange);
 }
 function read_readonly_target_ChangeTarget_readonly_ch(v) {
-  const o = closedFields(v, C268);
+  const o = closedFields(v, C269);
   return {
     target: field(o, "target", read_ChangeTarget),
     changes: field(o, "changes", read_readonly_Change)
@@ -74660,9 +75380,9 @@ function read_readonly_readonly_target_ChangeTarget_re(v) {
   return list2(v, read_readonly_target_ChangeTarget_readonly_ch);
 }
 function read_SettingsCommit(v) {
-  const o = closedFields(v, C265);
+  const o = closedFields(v, C266);
   return {
-    kind: field(o, "kind", C266),
+    kind: field(o, "kind", C267),
     id: field(o, "id", read_EffectId),
     session: field(o, "session", read_SessionId),
     picks: field(o, "picks", read_readonly_SessionPickChange),
@@ -74670,19 +75390,19 @@ function read_SettingsCommit(v) {
   };
 }
 function read_readonly_id_EffectId_readonly_kind_copy_(v) {
-  const o = closedFields(v, C269);
+  const o = closedFields(v, C270);
   return {
     id: field(o, "id", read_EffectId),
-    kind: field(o, "kind", C270),
+    kind: field(o, "kind", C271),
     session: field(o, "session", read_SessionId_null),
     text: field(o, "text", string)
   };
 }
 function read_readonly_id_EffectId_readonly_kind_open_(v) {
-  const o = closedFields(v, C271);
+  const o = closedFields(v, C272);
   return {
     id: field(o, "id", read_EffectId),
-    kind: field(o, "kind", C272),
+    kind: field(o, "kind", C273),
     session: field(o, "session", read_SessionId_null),
     target: field(o, "target", string)
   };
@@ -74691,17 +75411,17 @@ function read_SlashLine(v) {
   return BRANDS.SlashLine(v);
 }
 function read_readonly_id_EffectId_readonly_kind_type_(v) {
-  const o = closedFields(v, C273);
+  const o = closedFields(v, C274);
   return {
     id: field(o, "id", read_EffectId),
-    kind: field(o, "kind", C274),
+    kind: field(o, "kind", C275),
     session: field(o, "session", read_SessionId),
     pane: field(o, "pane", read_TmuxHint),
     line: field(o, "line", read_SlashLine)
   };
 }
 function read_RunRefresh(v) {
-  const o = closedFields(v, C276);
+  const o = closedFields(v, C277);
   return {
     name: field(o, "name", string),
     folder: field(o, "folder", string)
@@ -74711,7 +75431,7 @@ function read_readonly_RunRefresh(v) {
   return list2(v, read_RunRefresh);
 }
 function read_readonly_id_EffectId_readonly_kind_run_r(v) {
-  const o = closedFields(v, C275);
+  const o = closedFields(v, C276);
   return {
     id: field(o, "id", read_EffectId),
     kind: field(o, "kind", C9),
@@ -74724,10 +75444,10 @@ function read_readonly_id_EffectId_readonly_kind_run_r(v) {
   };
 }
 function read_readonly_id_EffectId_readonly_kind_appro(v) {
-  const o = closedFields(v, C277);
+  const o = closedFields(v, C278);
   return {
     id: field(o, "id", read_EffectId),
-    kind: field(o, "kind", C278),
+    kind: field(o, "kind", C279),
     session: field(o, "session", read_SessionId),
     origin: field(o, "origin", read_RenderOrigin),
     dir: field(o, "dir", string),
@@ -74760,7 +75480,7 @@ function read_readonly_Effect(v) {
   return list2(v, read_Effect);
 }
 function read_RenderCacheStats(v) {
-  const o = closedFields(v, C281);
+  const o = closedFields(v, C282);
   return {
     size: field(o, "size", number),
     referenced: field(o, "referenced", number),
@@ -74776,21 +75496,21 @@ function read_RenderCacheStats(v) {
   };
 }
 function read_readonly_sessions_number_readonly_effect(v) {
-  const o = closedFields(v, C282);
+  const o = closedFields(v, C283);
   return {
     sessions: field(o, "sessions", number),
     effects: field(o, "effects", number)
   };
 }
 function read_MenuIdleStats(v) {
-  const o = closedFields(v, C283);
+  const o = closedFields(v, C284);
   return {
     sessions: field(o, "sessions", number),
     armed: field(o, "armed", number)
   };
 }
 function read_readonly_parked_number_readonly_presents(v) {
-  const o = closedFields(v, C284);
+  const o = closedFields(v, C285);
   return {
     parked: field(o, "parked", number),
     presents: field(o, "presents", number),
@@ -74798,7 +75518,7 @@ function read_readonly_parked_number_readonly_presents(v) {
   };
 }
 function read_readonly_sessions_number_readonly_observ(v) {
-  const o = closedFields(v, C285);
+  const o = closedFields(v, C286);
   return {
     sessions: field(o, "sessions", number),
     observers: field(o, "observers", number),
@@ -74806,7 +75526,7 @@ function read_readonly_sessions_number_readonly_observ(v) {
   };
 }
 function read_RendererStats(v) {
-  const o = closedFields(v, C280);
+  const o = closedFields(v, C281);
   return {
     renderCache: field(o, "renderCache", read_RenderCacheStats),
     effectCache: field(
@@ -74829,7 +75549,7 @@ function read_RendererStats(v) {
   };
 }
 function read_readonly_kind_stats_readonly_stats_Rende(v) {
-  const o = closedFields(v, C279);
+  const o = closedFields(v, C280);
   return {
     kind: field(o, "kind", C29),
     stats: field(o, "stats", read_RendererStats)
@@ -74837,7 +75557,7 @@ function read_readonly_kind_stats_readonly_stats_Rende(v) {
 }
 function read_input_file_literal_env_shell_template_ti(v) {
   if (v === null) return null;
-  if (typeof v === "string") return C290(v);
+  if (typeof v === "string") return C291(v);
   return unread(
     `expected "input" | "file" | "literal" | "env" | "shell" | "template" | "time" | "state" | "dropped" | "source" | "setting" | null, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
@@ -74851,7 +75571,7 @@ function read_VarValue(v) {
   );
 }
 function read_readonly_timestampMs_number_readonly_mes_2(v) {
-  const o = closedFields(v, C292);
+  const o = closedFields(v, C293);
   return {
     timestampMs: field(o, "timestampMs", number),
     message: field(o, "message", string)
@@ -74862,11 +75582,11 @@ function read_readonly_timestampMs_number_readonly_mes(v) {
   return read_readonly_timestampMs_number_readonly_mes_2(v);
 }
 function read_VarSnapshot(v) {
-  const o = closedFields(v, C289);
+  const o = closedFields(v, C290);
   return {
     name: field(o, "name", string),
     source: field(o, "source", read_input_file_literal_env_shell_template_ti),
-    type: field(o, "type", C291),
+    type: field(o, "type", C292),
     value: field(o, "value", read_VarValue),
     lastError: field(
       o,
@@ -74880,14 +75600,14 @@ function read_readonly_VarSnapshot(v) {
   return list2(v, read_VarSnapshot);
 }
 function read_readonly_what_vars_readonly_vars_readonl(v) {
-  const o = closedFields(v, C287);
+  const o = closedFields(v, C288);
   return {
-    what: field(o, "what", C288),
+    what: field(o, "what", C289),
     vars: field(o, "vars", read_readonly_VarSnapshot)
   };
 }
 function read_PlacementSnapshot(v) {
-  const o = closedFields(v, C296);
+  const o = closedFields(v, C297);
   return {
     id: field(o, "id", string),
     lastRender: field(o, "lastRender", read_string_null)
@@ -74897,7 +75617,7 @@ function read_readonly_PlacementSnapshot(v) {
   return list2(v, read_PlacementSnapshot);
 }
 function read_SegmentSnapshot(v) {
-  const o = closedFields(v, C295);
+  const o = closedFields(v, C296);
   return {
     name: field(o, "name", string),
     description: field(o, "description", read_string_null),
@@ -74910,39 +75630,42 @@ function read_readonly_SegmentSnapshot(v) {
   return list2(v, read_SegmentSnapshot);
 }
 function read_readonly_what_segments_readonly_segments(v) {
-  const o = closedFields(v, C293);
+  const o = closedFields(v, C294);
   return {
-    what: field(o, "what", C294),
+    what: field(o, "what", C295),
     segments: field(o, "segments", read_readonly_SegmentSnapshot)
   };
 }
 function read_GlobalsOf_readonly_nativeEngine_ConfigRo(v) {
-  const o = closedFields(v, C299);
+  const o = closedFields(v, C300);
   return {
-    ...optional(o, "nativeEngine", C300),
-    ...optional(o, "juicedEngine", C300),
-    ...optional(o, "tmuxEngine", C300),
-    ...optional(o, "webEngine", C301),
-    ...optional(o, "colorCompatibility", C242),
+    ...optional(o, "nativeEngine", C301),
+    ...optional(o, "juicedEngine", C301),
+    ...optional(o, "tmuxEngine", C301),
+    ...optional(o, "webEngine", C302),
+    ...optional(o, "colorCompatibility", C243),
     ...optional(o, "default_empty_value", string),
     ...optional(o, "default_separator", string),
     ...optional(o, "menuGlyph", string),
-    ...optional(o, "nativeSpeed", C302),
-    ...optional(o, "tmuxSpeed", C302),
-    ...optional(o, "juicedSpeed", C302),
-    ...optional(o, "webSpeed", C302),
+    ...optional(o, "nativeSpeed", C303),
+    ...optional(o, "tmuxSpeed", C303),
+    ...optional(o, "juicedSpeed", C303),
+    ...optional(o, "webSpeed", C303),
     ...optional(o, "palette", string),
     ...optional(o, "preset", string),
     ...optional(o, "style", string),
-    ...optional(o, "endcaps", C303),
+    ...optional(o, "endcaps", C304),
     ...optional(o, "effect", string),
-    ...optional(o, "variation", C304),
-    ...optional(o, "shade", C305),
+    ...optional(o, "variation", C305),
+    ...optional(o, "harmonySpread", number),
+    ...optional(o, "harmonyCount", number),
+    ...optional(o, "harmonyRun", number),
+    ...optional(o, "shade", C306),
     ...optional(o, "transitions", boolean),
     ...optional(o, "autoWrap", boolean),
     ...optional(o, "padding", number),
     ...optional(o, "menuTimeout", number),
-    ...optional(o, "renderer", C306)
+    ...optional(o, "renderer", C307)
   };
 }
 function read_string_number_boolean(v) {
@@ -74954,9 +75677,9 @@ function read_string_number_boolean(v) {
   );
 }
 function read_LiteralVarDecl(v) {
-  const o = closedFields(v, C307);
+  const o = closedFields(v, C308);
   return {
-    kind: field(o, "kind", C308),
+    kind: field(o, "kind", C309),
     value: field(o, "value", read_string_number_boolean),
     ...optional(o, "default", string)
   };
@@ -74970,18 +75693,18 @@ function read_string_number_boolean_undefined(v) {
   );
 }
 function read_InputVarDecl(v) {
-  const o = closedFields(v, C309);
+  const o = closedFields(v, C310);
   return {
     kind: field(o, "kind", C25),
     path: field(o, "path", string),
-    ...optional(o, "type", C310),
+    ...optional(o, "type", C311),
     ...optional(o, "default", read_string_number_boolean_undefined)
   };
 }
 function read_EnvVarDecl(v) {
-  const o = closedFields(v, C311);
+  const o = closedFields(v, C312);
   return {
-    kind: field(o, "kind", C312),
+    kind: field(o, "kind", C313),
     name: field(o, "name", string),
     ...optional(o, "default", string)
   };
@@ -74990,7 +75713,7 @@ function read_CheckoutPath(v) {
   return BRANDS.CheckoutPath(v);
 }
 function read_readonly_checkout_CheckoutPath(v) {
-  const o = closedFields(v, C314);
+  const o = closedFields(v, C315);
   return {
     checkout: field(o, "checkout", read_CheckoutPath)
   };
@@ -75006,13 +75729,13 @@ function read_readonly_text_true(v) {
   };
 }
 function read_readonly_regex_string(v) {
-  const o = closedFields(v, C316);
+  const o = closedFields(v, C317);
   return {
     regex: field(o, "regex", string)
   };
 }
 function read_readonly_json_true(v) {
-  const o = closedFields(v, C317);
+  const o = closedFields(v, C318);
   return {
     json: field(o, "json", C20)
   };
@@ -75025,31 +75748,31 @@ function read_ParseDecl_undefined(v) {
   )(v);
 }
 function read_TtlCacheDecl(v) {
-  const o = closedFields(v, C318);
+  const o = closedFields(v, C319);
   return {
     ttl: field(o, "ttl", string)
   };
 }
 function read_readonly_watch_file_SourcePath(v) {
-  const o = closedFields(v, C319);
+  const o = closedFields(v, C320);
   return {
     watch_file: field(o, "watch_file", read_SourcePath)
   };
 }
 function read_readonly_depends_on_readonly_string(v) {
-  const o = closedFields(v, C320);
+  const o = closedFields(v, C321);
   return {
     depends_on: field(o, "depends_on", read_readonly_string)
   };
 }
 function read_readonly_key_string(v) {
-  const o = closedFields(v, C321);
+  const o = closedFields(v, C322);
   return {
     key: field(o, "key", string)
   };
 }
 function read_readonly_never_true(v) {
-  const o = closedFields(v, C322);
+  const o = closedFields(v, C323);
   return {
     never: field(o, "never", C20)
   };
@@ -75071,20 +75794,20 @@ function read_SourceDefault_undefined(v) {
   return read_readonly_key_string_JsonValue(v);
 }
 function read_FileVarDecl(v) {
-  const o = closedFields(v, C313);
+  const o = closedFields(v, C314);
   return {
     kind: field(o, "kind", C183),
     path: field(o, "path", read_SourcePath),
-    ...optional(o, "readMode", C315),
+    ...optional(o, "readMode", C316),
     ...optional(o, "parse", read_ParseDecl_undefined),
     cache: field(o, "cache", read_CacheDecl),
     ...optional(o, "default", read_SourceDefault_undefined)
   };
 }
 function read_ShellVarDecl(v) {
-  const o = closedFields(v, C323);
+  const o = closedFields(v, C324);
   return {
-    kind: field(o, "kind", C324),
+    kind: field(o, "kind", C325),
     command: field(o, "command", string),
     ...optional(o, "env", read_readonly_string),
     ...optional(o, "parse", read_ParseDecl_undefined),
@@ -75093,24 +75816,24 @@ function read_ShellVarDecl(v) {
   };
 }
 function read_TemplateVarDecl(v) {
-  const o = closedFields(v, C325);
+  const o = closedFields(v, C326);
   return {
-    kind: field(o, "kind", C326),
+    kind: field(o, "kind", C327),
     template: field(o, "template", string),
-    ...optional(o, "type", C310),
+    ...optional(o, "type", C311),
     ...optional(o, "default", read_string_number_boolean_undefined)
   };
 }
 function read_TimeVarDecl(v) {
-  const o = closedFields(v, C327);
+  const o = closedFields(v, C328);
   return {
-    kind: field(o, "kind", C328),
+    kind: field(o, "kind", C329),
     layout: field(o, "layout", string),
     ...optional(o, "default", string)
   };
 }
 function read_DisclosureRef(v) {
-  const o = closedFields(v, C331);
+  const o = closedFields(v, C332);
   return {
     variable: field(o, "variable", string),
     key: field(o, "key", string),
@@ -75121,39 +75844,39 @@ function read_readonly_DisclosureRef(v) {
   return list2(v, read_DisclosureRef);
 }
 function read_StateVarDecl(v) {
-  const o = closedFields(v, C329);
+  const o = closedFields(v, C330);
   return {
-    kind: field(o, "kind", C330),
+    kind: field(o, "kind", C331),
     key: field(o, "key", string),
     ...optional(o, "default", string),
     ...optional(o, "within", read_readonly_DisclosureRef)
   };
 }
 function read_DroppedVarDecl(v) {
-  const o = closedFields(v, C332);
+  const o = closedFields(v, C333);
   return {
-    kind: field(o, "kind", C333),
+    kind: field(o, "kind", C334),
     reason: field(o, "reason", string),
     definition: field(o, "definition", string)
   };
 }
 function read_SourceVarDecl(v) {
-  const o = closedFields(v, C334);
+  const o = closedFields(v, C335);
   return {
-    kind: field(o, "kind", C335),
+    kind: field(o, "kind", C336),
     storage: field(o, "storage", string)
   };
 }
 function read_readonly_label_string_readonly_domain_bo(v) {
-  const o = closedFields(v, C339);
+  const o = closedFields(v, C340);
   return {
     label: field(o, "label", string),
-    domain: field(o, "domain", C340),
+    domain: field(o, "domain", C341),
     default: field(o, "default", boolean)
   };
 }
 function read_readonly_label_string_readonly_domain_re(v) {
-  const o = closedFields(v, C339);
+  const o = closedFields(v, C340);
   return {
     label: field(o, "label", string),
     domain: field(o, "domain", read_readonly_string),
@@ -75161,7 +75884,7 @@ function read_readonly_label_string_readonly_domain_re(v) {
   };
 }
 function read_SettingRange(v) {
-  const o = closedFields(v, C341);
+  const o = closedFields(v, C342);
   return {
     min: field(o, "min", number),
     max: field(o, "max", number),
@@ -75170,7 +75893,7 @@ function read_SettingRange(v) {
   };
 }
 function read_readonly_label_string_readonly_domain_Se(v) {
-  const o = closedFields(v, C339);
+  const o = closedFields(v, C340);
   return {
     label: field(o, "label", string),
     domain: field(o, "domain", read_SettingRange),
@@ -75178,10 +75901,10 @@ function read_readonly_label_string_readonly_domain_Se(v) {
   };
 }
 function read_readonly_label_string_readonly_domain_ef(v) {
-  const o = closedFields(v, C339);
+  const o = closedFields(v, C340);
   return {
     label: field(o, "label", string),
-    domain: field(o, "domain", C342),
+    domain: field(o, "domain", C343),
     default: field(o, "default", string)
   };
 }
@@ -75202,7 +75925,7 @@ function read_SettingValue(v) {
   );
 }
 function read_PlacementSlot(v) {
-  const o = closedFields(v, C338);
+  const o = closedFields(v, C339);
   return {
     preset: field(o, "preset", string),
     id: field(o, "id", string),
@@ -75213,9 +75936,9 @@ function read_PlacementSlot(v) {
   };
 }
 function read_SettingVarDecl(v) {
-  const o = closedFields(v, C336);
+  const o = closedFields(v, C337);
   return {
-    kind: field(o, "kind", C337),
+    kind: field(o, "kind", C338),
     slot: field(o, "slot", read_PlacementSlot)
   };
 }
@@ -75254,7 +75977,7 @@ function read_Readonly_Record_string_VariableDecl(v) {
   };
 }
 function read_number_fill_auto_undefined(v) {
-  if (typeof v === "string") return C345(v);
+  if (typeof v === "string") return C346(v);
   if (typeof v === "number") return number(v);
   return unread(
     `expected number | "fill" | "auto" | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
@@ -75267,14 +75990,14 @@ function read_Readonly_Record_string_SettingDecl(v) {
   };
 }
 function read_SegmentDecl(v) {
-  const o = closedFields(v, C343);
+  const o = closedFields(v, C344);
   return {
     template: field(o, "template", string),
     ...optional(o, "description", string),
-    ...optional(o, "group", C344),
+    ...optional(o, "group", C345),
     ...optional(o, "width", read_number_fill_auto_undefined),
-    ...optional(o, "justify", C346),
-    ...optional(o, "truncate", C347),
+    ...optional(o, "justify", C347),
+    ...optional(o, "truncate", C348),
     ...optional(o, "bg", string),
     ...optional(o, "fg", string),
     ...optional(o, "when", string),
@@ -75294,13 +76017,13 @@ function read_readonly_LayoutNode(v) {
   return list2(v, read_LayoutNode);
 }
 function read_ContainerNode(v) {
-  const o = closedFields(v, C349);
+  const o = closedFields(v, C350);
   return {
-    kind: field(o, "kind", C350),
-    direction: field(o, "direction", C351),
+    kind: field(o, "kind", C351),
+    direction: field(o, "direction", C352),
     children: field(o, "children", read_readonly_LayoutNode),
     ...optional(o, "when", string),
-    ...optional(o, "distribution", C352),
+    ...optional(o, "distribution", C353),
     ...optional(o, "unit", C20)
   };
 }
@@ -75311,15 +76034,15 @@ function read_Readonly_Record_string_SettingValue(v) {
   };
 }
 function read_Opens(v) {
-  const o = closedFields(v, C355);
+  const o = closedFields(v, C356);
   return {
     ref: field(o, "ref", read_DisclosureRef),
     body: field(o, "body", read_ContainerNode),
-    placement: field(o, "placement", C356)
+    placement: field(o, "placement", C357)
   };
 }
 function read_DraftSlot(v) {
-  const o = closedFields(v, C357);
+  const o = closedFields(v, C358);
   return {
     variable: field(o, "variable", string),
     preset: field(o, "preset", string),
@@ -75337,16 +76060,16 @@ function read_Readonly_Record_string_DraftSlot(v) {
   };
 }
 function read_InsertedBy(v) {
-  const o = closedFields(v, C358);
+  const o = closedFields(v, C359);
   return {
     file: field(o, "file", string),
     entry: field(o, "entry", string)
   };
 }
 function read_SegmentNode(v) {
-  const o = closedFields(v, C353);
+  const o = closedFields(v, C354);
   return {
-    kind: field(o, "kind", C354),
+    kind: field(o, "kind", C355),
     name: field(o, "name", string),
     ...optional(o, "id", string),
     ...optional(o, "settings", read_Readonly_Record_string_SettingValue),
@@ -75375,22 +76098,22 @@ function read_Readonly_Record_string_LayoutNode(v) {
   };
 }
 function read_Root(v) {
-  const o = closedFields(v, C348);
+  const o = closedFields(v, C349);
   return {
     rows: field(o, "rows", read_Readonly_Record_string_LayoutNode),
     ...optional(o, "when", string),
-    ...optional(o, "distribution", C352)
+    ...optional(o, "distribution", C353)
   };
 }
 function read_DealScope(v) {
-  const o = closedFields(v, C360);
+  const o = closedFields(v, C361);
   return {
     ...optional(o, "globals", read_readonly_string),
     ...optional(o, "placements", read_readonly_string)
   };
 }
 function read_readonly_deal_DealScope_Gestures_Availab(v) {
-  const o = closedFields(v, C359);
+  const o = closedFields(v, C360);
   return {
     deal: field(o, "deal", read_DealScope),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75399,7 +76122,7 @@ function read_readonly_deal_DealScope_Gestures_Availab(v) {
   };
 }
 function read_SettingWrite(v) {
-  const o = closedFields(v, C223);
+  const o = closedFields(v, C224);
   return {
     key: field(o, "key", string),
     value: field(o, "value", string)
@@ -75409,7 +76132,7 @@ function read_readonly_SettingWrite(v) {
   return list2(v, read_SettingWrite);
 }
 function read_readonly_settings_readonly_SettingWrite_(v) {
-  const o = closedFields(v, C361);
+  const o = closedFields(v, C362);
   return {
     settings: field(o, "settings", read_readonly_SettingWrite),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75418,7 +76141,7 @@ function read_readonly_settings_readonly_SettingWrite_(v) {
   };
 }
 function read_readonly_set_string_readonly_to_string_G(v) {
-  const o = closedFields(v, C362);
+  const o = closedFields(v, C363);
   return {
     set: field(o, "set", string),
     to: field(o, "to", string),
@@ -75435,7 +76158,7 @@ function read_OptionDomain(v) {
   );
 }
 function read_readonly_set_string_readonly_from_Option(v) {
-  const o = closedFields(v, C363);
+  const o = closedFields(v, C364);
   return {
     set: field(o, "set", string),
     from: field(o, "from", read_OptionDomain),
@@ -75445,7 +76168,7 @@ function read_readonly_set_string_readonly_from_Option(v) {
   };
 }
 function read_readonly_set_string_readonly_min_number_(v) {
-  const o = closedFields(v, C364);
+  const o = closedFields(v, C365);
   return {
     set: field(o, "set", string),
     min: field(o, "min", number),
@@ -75457,7 +76180,7 @@ function read_readonly_set_string_readonly_min_number_(v) {
   };
 }
 function read_readonly_set_string_readonly_int_true_Ge(v) {
-  const o = closedFields(v, C365);
+  const o = closedFields(v, C366);
   return {
     set: field(o, "set", string),
     int: field(o, "int", C20),
@@ -75467,7 +76190,7 @@ function read_readonly_set_string_readonly_int_true_Ge(v) {
   };
 }
 function read_readonly_set_string_readonly_toggleMembe(v) {
-  const o = closedFields(v, C366);
+  const o = closedFields(v, C367);
   return {
     set: field(o, "set", string),
     toggleMember: field(o, "toggleMember", C20),
@@ -75477,7 +76200,7 @@ function read_readonly_set_string_readonly_toggleMembe(v) {
   };
 }
 function read_readonly_set_string_readonly_cycle_reado(v) {
-  const o = closedFields(v, C367);
+  const o = closedFields(v, C368);
   return {
     set: field(o, "set", string),
     cycle: field(o, "cycle", read_readonly_string),
@@ -75487,7 +76210,7 @@ function read_readonly_set_string_readonly_cycle_reado(v) {
   };
 }
 function read_readonly_persist_string_readonly_to_stri(v) {
-  const o = closedFields(v, C368);
+  const o = closedFields(v, C369);
   return {
     persist: field(o, "persist", string),
     to: field(o, "to", string),
@@ -75498,7 +76221,7 @@ function read_readonly_persist_string_readonly_to_stri(v) {
   };
 }
 function read_readonly_persist_string_readonly_from_Op(v) {
-  const o = closedFields(v, C369);
+  const o = closedFields(v, C370);
   return {
     persist: field(o, "persist", string),
     from: field(o, "from", read_OptionDomain),
@@ -75509,7 +76232,7 @@ function read_readonly_persist_string_readonly_from_Op(v) {
   };
 }
 function read_readonly_persist_string_readonly_min_num(v) {
-  const o = closedFields(v, C370);
+  const o = closedFields(v, C371);
   return {
     persist: field(o, "persist", string),
     min: field(o, "min", number),
@@ -75522,7 +76245,7 @@ function read_readonly_persist_string_readonly_min_num(v) {
   };
 }
 function read_readonly_persist_string_readonly_cycle_r(v) {
-  const o = closedFields(v, C371);
+  const o = closedFields(v, C372);
   return {
     persist: field(o, "persist", string),
     cycle: field(o, "cycle", read_readonly_string),
@@ -75533,7 +76256,7 @@ function read_readonly_persist_string_readonly_cycle_r(v) {
   };
 }
 function read_readonly_persist_string_readonly_removeS(v) {
-  const o = closedFields(v, C372);
+  const o = closedFields(v, C373);
   return {
     persist: field(o, "persist", string),
     removeSegment: field(o, "removeSegment", string),
@@ -75544,7 +76267,7 @@ function read_readonly_persist_string_readonly_removeS(v) {
   };
 }
 function read_readonly_persist_string_readonly_insertS(v) {
-  const o = closedFields(v, C373);
+  const o = closedFields(v, C374);
   return {
     persist: field(o, "persist", string),
     insertSegment: field(o, "insertSegment", string),
@@ -75557,7 +76280,7 @@ function read_readonly_persist_string_readonly_insertS(v) {
   };
 }
 function read_readonly_persist_string_readonly_insertS_2(v) {
-  const o = closedFields(v, C374);
+  const o = closedFields(v, C375);
   return {
     persist: field(o, "persist", string),
     insertSegmentFrom: field(o, "insertSegmentFrom", read_OptionDomain),
@@ -75570,7 +76293,7 @@ function read_readonly_persist_string_readonly_insertS_2(v) {
   };
 }
 function read_readonly_copy_string_Gestures_Availabili(v) {
-  const o = closedFields(v, C375);
+  const o = closedFields(v, C376);
   return {
     copy: field(o, "copy", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75579,7 +76302,7 @@ function read_readonly_copy_string_Gestures_Availabili(v) {
   };
 }
 function read_readonly_open_string_Gestures_Availabili(v) {
-  const o = closedFields(v, C376);
+  const o = closedFields(v, C377);
   return {
     open: field(o, "open", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75588,7 +76311,7 @@ function read_readonly_open_string_Gestures_Availabili(v) {
   };
 }
 function read_readonly_reset_string_Writes_Gestures_Av(v) {
-  const o = closedFields(v, C377);
+  const o = closedFields(v, C378);
   return {
     reset: field(o, "reset", string),
     ...optional(o, "layer", C136),
@@ -75598,7 +76321,7 @@ function read_readonly_reset_string_Writes_Gestures_Av(v) {
   };
 }
 function read_readonly_undo_true_Gestures_Availability(v) {
-  const o = closedFields(v, C378);
+  const o = closedFields(v, C379);
   return {
     undo: field(o, "undo", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75607,7 +76330,7 @@ function read_readonly_undo_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_redo_true_Gestures_Availability(v) {
-  const o = closedFields(v, C379);
+  const o = closedFields(v, C380);
   return {
     redo: field(o, "redo", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75616,7 +76339,7 @@ function read_readonly_redo_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_back_true_Gestures_Availability(v) {
-  const o = closedFields(v, C380);
+  const o = closedFields(v, C381);
   return {
     back: field(o, "back", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75625,7 +76348,7 @@ function read_readonly_back_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_rewind_true_Gestures_Availabili(v) {
-  const o = closedFields(v, C381);
+  const o = closedFields(v, C382);
   return {
     rewind: field(o, "rewind", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75634,19 +76357,19 @@ function read_readonly_rewind_true_Gestures_Availabili(v) {
   };
 }
 function read_readonly_save_true_readonly_layer_LayerC(v) {
-  const o = closedFields(v, C382);
+  const o = closedFields(v, C383);
   return {
     save: field(o, "save", C20),
-    ...optional(o, "layer", C383),
+    ...optional(o, "layer", C384),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
     ...optional(o, "animate", C6)
   };
 }
 function read_readonly_preset_save_Writes_Gestures_Ava(v) {
-  const o = closedFields(v, C384);
+  const o = closedFields(v, C385);
   return {
-    preset: field(o, "preset", C385),
+    preset: field(o, "preset", C386),
     ...optional(o, "layer", C136),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
@@ -75654,9 +76377,9 @@ function read_readonly_preset_save_Writes_Gestures_Ava(v) {
   };
 }
 function read_readonly_preset_delete_readonly_name_str(v) {
-  const o = closedFields(v, C386);
+  const o = closedFields(v, C387);
   return {
-    preset: field(o, "preset", C387),
+    preset: field(o, "preset", C388),
     name: field(o, "name", string),
     ...optional(o, "layer", C136),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75665,9 +76388,9 @@ function read_readonly_preset_delete_readonly_name_str(v) {
   };
 }
 function read_readonly_themeDefault_save_Writes_Gestur(v) {
-  const o = closedFields(v, C388);
+  const o = closedFields(v, C389);
   return {
-    themeDefault: field(o, "themeDefault", C385),
+    themeDefault: field(o, "themeDefault", C386),
     ...optional(o, "layer", C136),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
@@ -75675,7 +76398,7 @@ function read_readonly_themeDefault_save_Writes_Gestur(v) {
   };
 }
 function read_readonly_slash_SlashLine_Gestures_Availa(v) {
-  const o = closedFields(v, C389);
+  const o = closedFields(v, C390);
   return {
     slash: field(o, "slash", read_SlashLine),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75688,7 +76411,7 @@ function read_readonly_string_string(v) {
   return tupleOf(item(t2, 0, string), ...itemsFrom(t2, 1, string));
 }
 function read_RunAction_Gestures_Availability_readonly(v) {
-  const o = closedFields(v, C390);
+  const o = closedFields(v, C391);
   return {
     run: field(o, "run", read_readonly_string_string),
     env: field(o, "env", read_Readonly_Record_string_string),
@@ -75700,7 +76423,7 @@ function read_RunAction_Gestures_Availability_readonly(v) {
   };
 }
 function read_readonly_do_readonly_string_string_Gestu(v) {
-  const o = closedFields(v, C391);
+  const o = closedFields(v, C392);
   return {
     do: field(o, "do", read_readonly_string_string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75748,7 +76471,7 @@ function read_Readonly_Record_string_ActionDecl(v) {
   };
 }
 function read_ColorAdjustment(v) {
-  const o = closedFields(v, C393);
+  const o = closedFields(v, C394);
   return {
     hueShift: field(o, "hueShift", number),
     chromaScale: field(o, "chromaScale", number),
@@ -75759,16 +76482,54 @@ function read_ColorAdjustment(v) {
 function read_StyleSet(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C392, (k) => k, read_ColorAdjustment),
+    ...rest2(o, C393, (k) => k, read_ColorAdjustment),
     none: field(o, "none", read_ColorAdjustment)
+  };
+}
+function read_Readonly_Partial_Record_theme_effect_var(v) {
+  const o = closedFields(v, C397);
+  return {
+    ...optional(o, "theme", string),
+    ...optional(o, "effect", string),
+    ...optional(o, "variation", string),
+    ...optional(o, "shade", string),
+    ...optional(o, "paletteStyle", string),
+    ...optional(o, "leftEndcap", string),
+    ...optional(o, "rightEndcap", string),
+    ...optional(o, "seam", string)
+  };
+}
+function read_Readonly_Partial_Record_candybar_menu_ca(v) {
+  const o = closedFields(v, C396);
+  return {
+    ...optional(
+      o,
+      "candybar.menu",
+      read_Readonly_Partial_Record_theme_effect_var
+    ),
+    ...optional(
+      o,
+      "candybar.fps",
+      read_Readonly_Partial_Record_theme_effect_var
+    ),
+    ...optional(
+      o,
+      "candybar.clickMode",
+      read_Readonly_Partial_Record_theme_effect_var
+    )
   };
 }
 function read_RootFragment_undefined(v) {
   return firstOf(read_Root, read_ContainerNode, read_SegmentNode)(v);
 }
 function read_PresetDecl(v) {
-  const o = closedFields(v, C394);
+  const o = closedFields(v, C395);
   return {
+    ...optional(
+      o,
+      "fixedPlacements",
+      read_Readonly_Partial_Record_candybar_menu_ca
+    ),
     ...optional(o, "root", read_RootFragment_undefined),
     ...optional(o, "globals", read_GlobalsOf_readonly_nativeEngine_ConfigRo)
   };
@@ -75780,11 +76541,11 @@ function read_Readonly_Record_string_PresetDecl(v) {
   };
 }
 function read_Partial_Pick_GlobalsOf_readonly_nativeEn(v) {
-  const o = closedFields(v, C395);
+  const o = closedFields(v, C398);
   return {
     ...optional(o, "style", string),
-    ...optional(o, "variation", C304),
-    ...optional(o, "shade", C305)
+    ...optional(o, "variation", C305),
+    ...optional(o, "shade", C306)
   };
 }
 function read_Readonly_Record_string_Partial_Pick_Glob(v) {
@@ -75799,36 +76560,39 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v) {
   };
 }
 function read_Partial_GlobalsOf_readonly_nativeEngine_(v) {
-  const o = closedFields(v, C299);
+  const o = closedFields(v, C300);
   return {
-    ...optional(o, "nativeEngine", C300),
-    ...optional(o, "juicedEngine", C300),
-    ...optional(o, "tmuxEngine", C300),
-    ...optional(o, "webEngine", C301),
-    ...optional(o, "colorCompatibility", C242),
+    ...optional(o, "nativeEngine", C301),
+    ...optional(o, "juicedEngine", C301),
+    ...optional(o, "tmuxEngine", C301),
+    ...optional(o, "webEngine", C302),
+    ...optional(o, "colorCompatibility", C243),
     ...optional(o, "default_empty_value", string),
     ...optional(o, "default_separator", string),
     ...optional(o, "menuGlyph", string),
-    ...optional(o, "nativeSpeed", C302),
-    ...optional(o, "tmuxSpeed", C302),
-    ...optional(o, "juicedSpeed", C302),
-    ...optional(o, "webSpeed", C302),
+    ...optional(o, "nativeSpeed", C303),
+    ...optional(o, "tmuxSpeed", C303),
+    ...optional(o, "juicedSpeed", C303),
+    ...optional(o, "webSpeed", C303),
     ...optional(o, "palette", string),
     ...optional(o, "preset", string),
     ...optional(o, "style", string),
-    ...optional(o, "endcaps", C303),
+    ...optional(o, "endcaps", C304),
     ...optional(o, "effect", string),
-    ...optional(o, "variation", C304),
-    ...optional(o, "shade", C305),
+    ...optional(o, "variation", C305),
+    ...optional(o, "harmonySpread", number),
+    ...optional(o, "harmonyCount", number),
+    ...optional(o, "harmonyRun", number),
+    ...optional(o, "shade", C306),
     ...optional(o, "transitions", boolean),
     ...optional(o, "autoWrap", boolean),
     ...optional(o, "padding", number),
     ...optional(o, "menuTimeout", number),
-    ...optional(o, "renderer", C306)
+    ...optional(o, "renderer", C307)
   };
 }
 function read_DslConfig(v) {
-  const o = closedFields(v, C298);
+  const o = closedFields(v, C299);
   return {
     globals: field(
       o,
@@ -75863,7 +76627,7 @@ function read_DslConfig_null(v) {
   return read_DslConfig(v);
 }
 function read_readonly_what_config_readonly_config_Dsl(v) {
-  const o = closedFields(v, C297);
+  const o = closedFields(v, C298);
   return {
     what: field(o, "what", C165),
     config: field(o, "config", read_DslConfig_null)
@@ -75882,7 +76646,7 @@ function read_DebugSnapshot(v) {
   }
 }
 function read_readonly_kind_debug_readonly_snapshot_De(v) {
-  const o = closedFields(v, C286);
+  const o = closedFields(v, C287);
   return {
     kind: field(o, "kind", C31),
     snapshot: field(o, "snapshot", read_DebugSnapshot)
@@ -75922,45 +76686,45 @@ function read_Tick_null(v) {
   );
 }
 function read_readonly_kind_put_readonly_store_session(v) {
-  const o = closedFields(v, C396);
+  const o = closedFields(v, C399);
   return {
-    kind: field(o, "kind", C397),
-    store: field(o, "store", C398),
+    kind: field(o, "kind", C400),
+    store: field(o, "store", C401),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionPicks_null)
   };
 }
 function read_readonly_kind_put_readonly_store_setting(v) {
-  const o = closedFields(v, C396);
+  const o = closedFields(v, C399);
   return {
-    kind: field(o, "kind", C397),
-    store: field(o, "store", C399),
+    kind: field(o, "kind", C400),
+    store: field(o, "store", C402),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionHistory_null)
   };
 }
 function read_readonly_kind_put_readonly_store_navigat(v) {
-  const o = closedFields(v, C396);
+  const o = closedFields(v, C399);
   return {
-    kind: field(o, "kind", C397),
-    store: field(o, "store", C400),
+    kind: field(o, "kind", C400),
+    store: field(o, "store", C403),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredNavigation_null)
   };
 }
 function read_readonly_kind_put_readonly_store_edit_re(v) {
-  const o = closedFields(v, C396);
+  const o = closedFields(v, C399);
   return {
-    kind: field(o, "kind", C397),
-    store: field(o, "store", C401),
+    kind: field(o, "kind", C400),
+    store: field(o, "store", C404),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredEdit_null)
   };
 }
 function read_readonly_kind_put_readonly_store_session_2(v) {
-  const o = closedFields(v, C402);
+  const o = closedFields(v, C405);
   return {
-    kind: field(o, "kind", C397),
+    kind: field(o, "kind", C400),
     store: field(o, "store", C171),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_string_null),
@@ -75995,8 +76759,8 @@ function read_UnknownLevel(v) {
 function read_LogLine_Grows(v) {
   const o = openFields(v);
   return {
-    ...unknownFields(o, C403),
-    level: field(o, "level", C404),
+    ...unknownFields(o, C406),
+    level: field(o, "level", C407),
     line: field(o, "line", string)
   };
 }
@@ -76027,28 +76791,28 @@ function read_UnknownSubscription(v) {
   };
 }
 function read_readonly_kind_plugin_readonly_source_str(v) {
-  const o = closedFields(v, C406);
+  const o = closedFields(v, C409);
   return {
-    kind: field(o, "kind", C407),
+    kind: field(o, "kind", C410),
     source: field(o, "source", string),
     folder: field(o, "folder", string)
   };
 }
 function read_readonly_kind_shell_readonly_command_str(v) {
-  const o = closedFields(v, C411);
+  const o = closedFields(v, C414);
   return {
-    kind: field(o, "kind", C324),
+    kind: field(o, "kind", C325),
     command: field(o, "command", string),
     cwd: field(o, "cwd", string),
     env: field(o, "env", read_readonly_string)
   };
 }
 function read_readonly_kind_file_readonly_path_string_(v) {
-  const o = closedFields(v, C412);
+  const o = closedFields(v, C415);
   return {
     kind: field(o, "kind", C183),
     path: field(o, "path", string),
-    readMode: field(o, "readMode", C315)
+    readMode: field(o, "readMode", C316)
   };
 }
 function read_SourceRead(v) {
@@ -76068,16 +76832,16 @@ function read_readonly_kind_text(v) {
   };
 }
 function read_readonly_kind_regex_readonly_pattern_str(v) {
-  const o = closedFields(v, C413);
+  const o = closedFields(v, C416);
   return {
-    kind: field(o, "kind", C414),
+    kind: field(o, "kind", C417),
     pattern: field(o, "pattern", string)
   };
 }
 function read_readonly_kind_json(v) {
   const o = closedFields(v, C28);
   return {
-    kind: field(o, "kind", C415)
+    kind: field(o, "kind", C418)
   };
 }
 function read_ParserId(v) {
@@ -76093,30 +76857,30 @@ function read_ParserId(v) {
   }
 }
 function read_readonly_kind_ttl_readonly_durationMs_nu(v) {
-  const o = closedFields(v, C416);
+  const o = closedFields(v, C419);
   return {
-    kind: field(o, "kind", C417),
+    kind: field(o, "kind", C420),
     durationMs: field(o, "durationMs", number)
   };
 }
 function read_readonly_kind_watch_file_readonly_path_s(v) {
-  const o = closedFields(v, C418);
+  const o = closedFields(v, C421);
   return {
-    kind: field(o, "kind", C419),
+    kind: field(o, "kind", C422),
     path: field(o, "path", string)
   };
 }
 function read_readonly_kind_key_readonly_hash_string(v) {
-  const o = closedFields(v, C420);
+  const o = closedFields(v, C423);
   return {
-    kind: field(o, "kind", C421),
+    kind: field(o, "kind", C424),
     hash: field(o, "hash", string)
   };
 }
 function read_readonly_kind_never(v) {
   const o = closedFields(v, C28);
   return {
-    kind: field(o, "kind", C422)
+    kind: field(o, "kind", C425)
   };
 }
 function read_RunRefresh_2(v) {
@@ -76134,7 +76898,7 @@ function read_RunRefresh_2(v) {
   }
 }
 function read_SourceIdentity(v) {
-  const o = closedFields(v, C410);
+  const o = closedFields(v, C413);
   return {
     read: field(o, "read", read_SourceRead),
     parse: field(o, "parse", read_ParserId),
@@ -76142,7 +76906,7 @@ function read_SourceIdentity(v) {
   };
 }
 function read_Run_fields(v) {
-  const o = closedFields(v, C409);
+  const o = closedFields(v, C412);
   return {
     digest: field(o, "digest", string),
     identity: field(o, "identity", read_SourceIdentity)
@@ -76152,16 +76916,16 @@ function read_Run(v) {
   return BRANDS.Run(read_Run_fields(v));
 }
 function read_readonly_kind_run_readonly_run_Run(v) {
-  const o = closedFields(v, C408);
+  const o = closedFields(v, C411);
   return {
     kind: field(o, "kind", C9),
     run: field(o, "run", read_Run)
   };
 }
 function read_readonly_kind_env_readonly_name_string(v) {
-  const o = closedFields(v, C423);
+  const o = closedFields(v, C426);
   return {
-    kind: field(o, "kind", C312),
+    kind: field(o, "kind", C313),
     name: field(o, "name", string)
   };
 }
@@ -76193,24 +76957,24 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v) {
 }
 function read_statusline_pane_null(v) {
   if (v === null) return null;
-  if (typeof v === "string") return C425(v);
+  if (typeof v === "string") return C428(v);
   return unread(
     `expected "statusline" | "pane" | null, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
 function read_readonly_lane_statusline_pane_null_reado(v) {
-  const o = closedFields(v, C424);
+  const o = closedFields(v, C427);
   return {
     lane: field(o, "lane", read_statusline_pane_null),
-    ...optional(o, "engine", C300)
+    ...optional(o, "engine", C301)
   };
 }
 function read_readonly_lane_window_readonly_windowPlac(v) {
-  const o = closedFields(v, C426);
+  const o = closedFields(v, C429);
   return {
-    lane: field(o, "lane", C427),
-    ...optional(o, "windowPlacement", C428),
-    ...optional(o, "engine", C301)
+    lane: field(o, "lane", C430),
+    ...optional(o, "windowPlacement", C431),
+    ...optional(o, "engine", C302)
   };
 }
 function read_DeclaredLane(v) {
@@ -76229,7 +76993,7 @@ function read_readonly_RenderOrigin(v) {
   return list2(v, read_RenderOrigin);
 }
 function read_ConfigSelection(v) {
-  const o = closedFields(v, C429);
+  const o = closedFields(v, C432);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     digest: field(o, "digest", read_string_null)
@@ -76239,7 +77003,7 @@ function read_readonly_ConfigSelection(v) {
   return list2(v, read_ConfigSelection);
 }
 function read_Subscriptions(v) {
-  const o = closedFields(v, C405);
+  const o = closedFields(v, C408);
   return {
     sources: field(
       o,
@@ -76257,10 +77021,10 @@ function read_Subscriptions(v) {
   };
 }
 function read_Omit_readonly_record_TurnRecord_readonly_2(v) {
-  const o = closedFields(v, C237);
+  const o = closedFields(v, C238);
   return {
     frames: field(o, "frames", read_readonly_PushedFrame),
-    kind: field(o, "kind", C250),
+    kind: field(o, "kind", C251),
     record: field(o, "record", read_TurnRecord),
     effects: field(o, "effects", read_readonly_Effect),
     ...optional(o, "reply", read_CommandReply_undefined),
@@ -76272,9 +77036,9 @@ function read_Omit_readonly_record_TurnRecord_readonly_2(v) {
   };
 }
 function read_FinalizationFailure(v) {
-  const o = closedFields(v, C432);
+  const o = closedFields(v, C435);
   return {
-    stage: field(o, "stage", C433),
+    stage: field(o, "stage", C436),
     failure: field(o, "failure", read_Failure)
   };
 }
@@ -76286,10 +77050,10 @@ function read_readonly_FinalizationFailure_Finalizatio(v) {
   );
 }
 function read_Omit_readonly_record_TurnRecord_readonly_3(v) {
-  const o = closedFields(v, C430);
+  const o = closedFields(v, C433);
   return {
     frames: field(o, "frames", read_readonly_PushedFrame),
-    kind: field(o, "kind", C431),
+    kind: field(o, "kind", C434),
     record: field(o, "record", read_TurnRecord),
     effects: field(o, "effects", read_readonly_Effect),
     wake: field(o, "wake", read_Tick_null),
@@ -76316,23 +77080,23 @@ function read_Omit_readonly_record_TurnRecord_readonly(v) {
   }
 }
 function read_readonly_kind_output_readonly_n_number_r(v) {
-  const o = closedFields(v, C235);
+  const o = closedFields(v, C236);
   return {
-    kind: field(o, "kind", C236),
+    kind: field(o, "kind", C237),
     n: field(o, "n", number),
     output: field(o, "output", read_Omit_readonly_record_TurnRecord_readonly)
   };
 }
 function read_readonly_kind_rejected_readonly_n_number(v) {
-  const o = closedFields(v, C434);
+  const o = closedFields(v, C437);
   return {
-    kind: field(o, "kind", C435),
+    kind: field(o, "kind", C438),
     n: field(o, "n", number),
     failure: field(o, "failure", read_Failure)
   };
 }
 function read_MemorySizes(v) {
-  const o = closedFields(v, C437);
+  const o = closedFields(v, C440);
   return {
     rss: field(o, "rss", number),
     heapTotal: field(o, "heapTotal", number)
@@ -76343,17 +77107,17 @@ function read_MemorySizes_null(v) {
   return read_MemorySizes(v);
 }
 function read_readonly_kind_ping_readonly_n_number_rea(v) {
-  const o = closedFields(v, C436);
+  const o = closedFields(v, C439);
   return {
-    kind: field(o, "kind", C228),
+    kind: field(o, "kind", C229),
     n: field(o, "n", number),
     usage: field(o, "usage", read_MemorySizes_null)
   };
 }
 function read_readonly_kind_heap_chunk_readonly_n_numb(v) {
-  const o = closedFields(v, C438);
+  const o = closedFields(v, C441);
   return {
-    kind: field(o, "kind", C439),
+    kind: field(o, "kind", C442),
     n: field(o, "n", number),
     chunk: field(o, "chunk", string)
   };
@@ -76365,7 +77129,7 @@ function read_readonly_kind_ok(v) {
   };
 }
 function read_readonly_kind_failed_readonly_failure_Fa(v) {
-  const o = closedFields(v, C232);
+  const o = closedFields(v, C233);
   return {
     kind: field(o, "kind", C88),
     failure: field(o, "failure", read_Failure)
@@ -76382,9 +77146,9 @@ function read_readonly_kind_ok_readonly_kind_failed_re(v) {
   }
 }
 function read_readonly_kind_heap_snapshot_readonly_n_n_2(v) {
-  const o = closedFields(v, C440);
+  const o = closedFields(v, C443);
   return {
-    kind: field(o, "kind", C229),
+    kind: field(o, "kind", C230),
     n: field(o, "n", number),
     taken: field(o, "taken", read_readonly_kind_ok_readonly_kind_failed_re)
   };
@@ -76888,75 +77652,6 @@ init_globals();
 
 // src/click/wire.ts
 init_globals();
-
-// src/render/option-ring.ts
-init_globals();
-var DEAL_STEP = "deal";
-var RANDOM = "random";
-var OFFSET_RE = /^-?\d+$/;
-var stepOffset = (by) => ({ kind: "offset", by });
-var STEP_RANDOM = { kind: "random" };
-function spellStep(step4) {
-  return step4.kind === "random" ? RANDOM : String(step4.by);
-}
-function parseOffset(raw) {
-  const by = Number(raw);
-  return OFFSET_RE.test(raw) && Number.isSafeInteger(by) ? { ok: true, by } : {
-    ok: false,
-    problem: `a whole number was expected, got ${JSON.stringify(raw)}`
-  };
-}
-function parseStep(raw) {
-  if (raw === RANDOM) return { ok: true, step: STEP_RANDOM };
-  const offset = parseOffset(raw);
-  if (offset.ok) return { ok: true, step: stepOffset(offset.by) };
-  return {
-    ok: false,
-    problem: `a step is a whole number of options or "${RANDOM}", got ${JSON.stringify(raw)}`
-  };
-}
-var spellUnavailable = (members) => JSON.stringify(members);
-function parseUnavailable(raw, options) {
-  const problem = (why) => ({
-    ok: false,
-    problem: `the unavailable members are ${why}, got ${JSON.stringify(raw)}`
-  });
-  let parsed2;
-  try {
-    parsed2 = JSON.parse(raw);
-  } catch {
-    return problem("a JSON list of names");
-  }
-  if (!Array.isArray(parsed2) || !parsed2.every((m) => typeof m === "string"))
-    return problem("a JSON list of names");
-  return parsed2.every((m) => options.includes(m)) ? { ok: true, members: parsed2 } : problem(`members of the ring (${options.join(", ")})`);
-}
-var availableRing = (options, unavailable2, centre) => options.filter(
-  (option) => option === centre || !unavailable2.includes(option)
-);
-var centreOf = (options, current) => Math.max(options.indexOf(current), 0);
-function ringAround(options, current) {
-  const count = options.length;
-  const centre = centreOf(options, current);
-  return (offset) => ((centre + offset % count) % count + count) % count;
-}
-function randomOther(seed, count, centre) {
-  let h = Math.imul(seed ^ seed >>> 16, 73244475);
-  h = Math.imul(h ^ h >>> 16, 73244475);
-  h ^= h >>> 16;
-  return (centre + 1 + (h >>> 0) % Math.max(count - 1, 1)) % count;
-}
-function landing(options, current, step4, instant) {
-  const at = ringAround(options, current);
-  switch (step4.kind) {
-    case "offset":
-      return options[at(step4.by)];
-    case "random":
-      return options[randomOther(Math.round(instant * 1e3), options.length, at(0))];
-  }
-}
-
-// src/click/wire.ts
 var URL_SCHEME = "cc-candybar";
 var isBarLink = (url) => url.startsWith(`${URL_SCHEME}://`);
 var VERB_DISPATCH = "dispatch";
@@ -77894,6 +78589,7 @@ var withoutEffects = (effects) => ({
 });
 var STILL3 = { kind: "still" };
 var BAR_SCOPE = /* @__PURE__ */ Symbol("bar");
+var paintKey = (scope, light2) => (light2?.hex ?? "") + (scope === BAR_SCOPE ? "/" : "//" + scope);
 function selected(name, at, origin, last2) {
   if (last2?.name === name) return last2;
   return {
@@ -78148,25 +78844,29 @@ var SessionEffects = class {
       }
       return { scope: placement, selection: selection2 };
     };
-    const effectOf = (rowKey, { scope, selection: selection2 }) => {
+    const effectOf = (rowKey, { scope, selection: selection2, light: light2 }) => {
       const row2 = made.get(rowKey) ?? /* @__PURE__ */ new Map();
       made.set(rowKey, row2);
-      const current = row2.get(scope);
+      const key = paintKey(scope, light2);
+      const current = row2.get(key);
       if (current !== void 0) return current.effect;
-      const last3 = known.get(rowKey)?.get(scope);
+      const last3 = known.get(rowKey)?.get(key);
       if (last3?.selection === selection2) {
         frame2.reused++;
-        row2.set(scope, last3);
+        row2.set(key, last3);
         return last3.effect;
       }
       const layers = /* @__PURE__ */ new Map();
       const paint = (start) => {
-        let layer = last3?.layers.get(start) ?? known.get(rowKey)?.get(start.origin)?.layers.get(start);
+        const inherited = known.get(rowKey)?.get(paintKey(start.origin, light2));
+        let layer = last3?.layers.get(start) ?? inherited?.layers.get(start);
         if (layer === void 0) {
           const element = start.origin === BAR_SCOPE ? rowKey : `${rowKey}@${start.origin}`;
-          const loop = EFFECT_CATALOGUE.loops[start.name]({
-            z: noiseOffset(element) * NOISE_DEPTH
-          });
+          const target = {
+            z: noiseOffset(element) * NOISE_DEPTH,
+            ...light2 && { light: light2 }
+          };
+          const loop = EFFECT_CATALOGUE.loops[start.name](target);
           const timeline = Timeline.play(start.since);
           layer = (drawn) => Timeline.run(timeline, loop(drawn));
         }
@@ -78177,16 +78877,21 @@ var SessionEffects = class {
       const base = paint(first2);
       const effect = others.length === 0 ? base : layered(base, ...others.map(paint));
       frame2.made++;
-      row2.set(scope, { selection: selection2, layers, effect });
+      row2.set(key, { selection: selection2, layers, effect });
       return effect;
     };
     const byScope = (items2) => {
       const parts = /* @__PURE__ */ new Map();
       for (const { owner: owner2, placement } of items2) {
         const part = placement.effect === FOLLOW_BAR ? bar : ownPart(placement.id, placement.effect);
-        const seen = parts.get(part.scope);
+        const key = paintKey(part.scope, placement.light);
+        const seen = parts.get(key);
         if (seen === void 0)
-          parts.set(part.scope, { ...part, owners: [owner2] });
+          parts.set(key, {
+            ...part,
+            light: placement.light,
+            owners: [owner2]
+          });
         else seen.owners.push(owner2);
       }
       return [...parts.values()];
@@ -78222,6 +78927,7 @@ var SessionEffects = class {
     const row = (rowName, kind, items2) => {
       let hasOwn3 = false;
       for (const { placement } of items2) {
+        if (placement.light) hasOwn3 = true;
         if (placement.effect !== FOLLOW_BAR) hasOwn3 = true;
         else if (inForce.loops.length > 0)
           placements.set(placement.id, inForce);
@@ -82719,27 +83425,32 @@ function shapeOf(end, options) {
     options.separator
   );
 }
+function interiorJoin(left, right, options) {
+  const shape = left.seam ?? FACING_ENDS;
+  return shape === FACING_ENDS ? facingEnds(
+    shapeOf(left.rightEndcap, options),
+    shapeOf(right.leftEndcap, options)
+  ) : pickJoiner(shape, options.separator);
+}
+function boundaryShape(left, right, options) {
+  if (left === null) return shapeOf(right.placement.leftEndcap, options);
+  if (right === null) return shapeOf(left.placement.rightEndcap, options);
+  return interiorJoin(left.placement, right.placement, options);
+}
 function rowJoiner(items2, options) {
   const bar = pickJoiner(options.endcaps, options.separator);
   if (items2.every(
-    ({ placement: p2 }) => p2.leftEndcap === FOLLOW_BAR && p2.rightEndcap === FOLLOW_BAR
+    ({ placement: p2 }) => p2.leftEndcap === FOLLOW_BAR && p2.rightEndcap === FOLLOW_BAR && (p2.seam ?? FACING_ENDS) === FACING_ENDS
   ))
     return bar;
   return {
     join(left, right, ctx) {
-      const a = shapeOf(
-        items2[ctx.index - 1]?.placement.rightEndcap ?? FOLLOW_BAR,
+      const joiner = boundaryShape(
+        left === null ? null : items2[ctx.index - 1],
+        right === null ? null : items2[ctx.index],
         options
       );
-      const b = shapeOf(
-        items2[ctx.index]?.placement.leftEndcap ?? FOLLOW_BAR,
-        options
-      );
-      return (left === null ? b : right === null ? a : facingEnds(a, b)).join(
-        left,
-        right,
-        ctx
-      );
+      return joiner.join(left, right, ctx);
     }
   };
 }
@@ -82753,16 +83464,10 @@ function geometryOf(joiner) {
     style: new Style({ bgcolor })
   });
   const l = cell3("#101010"), r = cell3("#202020");
-  const width = (left, right) => {
-    const { lines: lines2 } = draw2(joiner.join(left, right, { index: 1 }), {
-      colorSystem: null
-    });
-    return new RichText(plainOf(lines2.flat())).cellLength;
-  };
   const geometry = {
-    lead: width(null, r),
-    tail: width(l, null),
-    seam: width(l, r)
+    lead: joinWidth(joiner, null, r),
+    tail: joinWidth(joiner, l, null),
+    seam: joinWidth(joiner, l, r)
   };
   geometryMemo.set(joiner, geometry);
   return geometry;
@@ -82774,38 +83479,62 @@ function stripChromeCols(options) {
 function stripSeamCols(options) {
   return geometryOf(shapeOf(FOLLOW_BAR, options)).seam;
 }
-function capBudget(ends, options) {
+function joinWidth(joiner, left, right, colorSystem = null) {
+  const { segments } = drawSegments(joiner.join(left, right, { index: 1 }), {
+    colorSystem
+  });
+  return Segment.getLineLength(segments);
+}
+function maxCapBudget(ends, options) {
   return geometryOf(shapeOf(ends.leftEndcap, options)).lead + geometryOf(shapeOf(ends.rightEndcap, options)).tail;
 }
+function boundaryWidth(left, right, options) {
+  return joinWidth(
+    boundaryShape(left, right, options),
+    left?.owner ?? null,
+    right?.owner ?? null,
+    options.colorCompatibility
+  );
+}
+function capBudget(item2, options) {
+  return boundaryWidth(null, item2, options) + boundaryWidth(item2, null, options);
+}
 function joinAdjustment(left, right, options) {
-  const a = shapeOf(left, options), b = shapeOf(right, options);
-  return geometryOf(facingEnds(a, b)).seam - geometryOf(a).tail - geometryOf(b).lead;
+  return boundaryWidth(left, right, options) - boundaryWidth(left, null, options) - boundaryWidth(null, right, options);
 }
 var WIDEST_GLYPH_COLS = 2;
 function lineWidth(options) {
   return options.wrap ? options.width : Infinity;
 }
 function drawStripCells(cells, options, motion = STILL3) {
-  return drawCells(
-    cells,
-    options,
-    motion,
-    pickJoiner(options.endcaps, options.separator)
-  );
+  return drawPreparedStrip(prepareStrip(cells, options), options, motion);
 }
 function drawPlacedCells(items2, options, motion = STILL3) {
-  return drawCells(
-    items2.map((item2) => item2.owner),
-    options,
-    motion,
-    rowJoiner(items2, options)
-  );
+  return drawPreparedStrip(preparePlacedStrip(items2, options), options, motion);
 }
 function preparePlacedStrip(items2, options) {
+  const cells = items2.map(({ owner: owner2 }) => owner2);
+  const joiner = rowJoiner(items2, options);
+  if (!Number.isFinite(lineWidth(options)) || !items2.some((item2) => item2.breakBefore))
+    return makeStrip(cells, options, joiner);
+  const strips = [];
+  let start = 0;
+  for (let end = 1; end <= cells.length; end++) {
+    if (end < cells.length && !items2[end].breakBefore) continue;
+    const offset = start;
+    const separator = {
+      join: (left, right, { index }) => joiner.join(left, right, { index: offset + index })
+    };
+    strips.push(new FlexStrip(cells.slice(start, end), { separator }));
+    start = end;
+  }
+  return SpinnerStrip.place(new Group(...strips), cells);
+}
+function prepareStrip(cells, options) {
   return makeStrip(
-    items2.map((item2) => item2.owner),
+    cells,
     options,
-    rowJoiner(items2, options)
+    pickJoiner(options.endcaps, options.separator)
   );
 }
 function makeStrip(cells, options, joiner) {
@@ -82834,9 +83563,6 @@ function fitSpinner(strip2, options) {
     }
   });
   return { spinner, layout };
-}
-function drawCells(cells, options, motion, joiner) {
-  return drawPreparedStrip(makeStrip(cells, options, joiner), options, motion);
 }
 function drawPreparedStrip(strip2, options, motion, retain = false, at) {
   if (!strip2) return { lines: [[]], nextChange: Infinity };
@@ -83256,7 +83982,18 @@ function presetDeltas(base, over2) {
   return Object.fromEntries(
     Object.entries(over2).map(([name, delta]) => [
       name,
-      delta.globals === void 0 ? delta : { ...delta, globals: { ...base[name]?.globals, ...delta.globals } }
+      {
+        ...delta,
+        ...delta.globals && {
+          globals: { ...base[name]?.globals, ...delta.globals }
+        },
+        ...delta.fixedPlacements && {
+          fixedPlacements: overlayByName(
+            base[name]?.fixedPlacements ?? {},
+            delta.fixedPlacements
+          )
+        }
+      }
     ])
   );
 }
@@ -85118,9 +85855,23 @@ var presetGlobalsSpec = {
   json: presetGlobalsJson(),
   parse: (ctx, path40, field2, raw) => raw[field2] === void 0 ? void 0 : validatePresetGlobals(ctx, `${path40}.${field2}`, raw[field2])
 };
+var fixedSchema = {
+  noun: "fixed placement",
+  fields: Object.fromEntries(
+    FIXED_PLACEMENTS.map((id2) => [id2, fixedPlacementSettingsSpec()])
+  )
+};
 var PRESET_SCHEMA = {
   noun: "preset key",
-  fields: { root: presetRootSpec, globals: presetGlobalsSpec }
+  fields: {
+    root: presetRootSpec,
+    globals: presetGlobalsSpec,
+    fixedPlacements: {
+      required: false,
+      json: recordJson(fixedSchema),
+      parse: (ctx, path40, field2, raw) => raw[field2] === void 0 ? void 0 : record(ctx, fixedSchema, `${path40}.${field2}`, raw[field2]) ?? void 0
+    }
+  }
 };
 function validatePresets(ctx, raw) {
   if (!isPlainObject(raw)) {
@@ -85338,13 +86089,13 @@ function unwrapDocument(name, doc) {
   }
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 init_globals();
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/helpers.js
 init_globals();
 function applyStyleToFragment(child, style2) {
   return styleOver(asFragment(child), style2);
@@ -85359,7 +86110,7 @@ function asFragment(child) {
   return child;
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/style-funcs.js
 function attrFunc(style2) {
   return {
     fn: ((child) => applyStyleToFragment(child, style2)),
@@ -85423,7 +86174,7 @@ function richTextStyleFuncs() {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/color-funcs.js
 init_globals();
 function asColor(value, func) {
   let color;
@@ -85499,7 +86250,7 @@ function colorFuncs(drawnAt = () => DRAWN_AT_TRUECOLOR) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/palette-funcs.js
 init_globals();
 function colorStops(tail, palette) {
   if (tail.length % 2 !== 0) {
@@ -85542,7 +86293,7 @@ function paletteFuncs(getPalette, place = {}) {
   return { color: colorFunc2, ramp: rampFunc, textOn: textOnFunc };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/animation-funcs.js
 init_globals();
 var ValidityMark = class {
   validity;
@@ -85663,7 +86414,7 @@ function withAnimation(config, frame2, options = {}) {
   };
 }
 
-// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=d01868567a9cf3ea77b00a6f97313d364ebf34cd70b0e6925d_3e140efcf7ea07759c069cde0dc2511e/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
+// node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/template-bindings/index.js
 function richTextFuncs(drawnAt) {
   return { ...richTextStyleFuncs(), ...colorFuncs(drawnAt) };
 }
@@ -87790,7 +88541,7 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
         if (node.id !== void 0 || node.settings !== void 0) {
           ctx.issues.push({
             path: path40,
-            message: `${layoutKey} gives the global settings menu anchor "${SETTINGS_ANCHOR}" an id or settings \u2014 the anchor only marks where the menu goes, so place it as the bare name "${SETTINGS_ANCHOR}"`,
+            message: `${layoutKey} gives the global settings menu anchor "${SETTINGS_ANCHOR}" an id or settings \u2014 the anchor only marks where the menu goes, so place it as the bare name "${SETTINGS_ANCHOR}" and put its settings under the preset's fixedPlacements`,
             line
           });
         }
@@ -87805,13 +88556,31 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
           line
         });
       }
-      checkPlacementSettings(ctx, cfg, node, path40, line);
+      if (Object.hasOwn(cfg.segments, node.name))
+        checkPlacementSettings(
+          ctx,
+          settingsOf(cfg.segments[node.name], cfg.styles),
+          node,
+          path40,
+          line
+        );
     }
   };
   if (authored.root !== void 0) checkLayoutTree(authored.root, "root");
   for (const [name, preset] of Object.entries(authored.presets ?? {})) {
-    if (preset.root !== void 0) {
+    if (preset.root !== void 0)
       checkLayoutTree(preset.root, `presets.${name}.root`);
+  }
+  for (const [name, preset] of Object.entries(cfg.presets)) {
+    for (const [id2, settings] of Object.entries(preset.fixedPlacements ?? {})) {
+      const path40 = ["presets", name, "fixedPlacements", id2];
+      checkPlacementSettings(
+        ctx,
+        settingsOf({}, cfg.styles),
+        { kind: "segment", name: id2, settings },
+        path40.join("."),
+        findKeyLine(ctx.source, path40)
+      );
     }
   }
   const rendered = /* @__PURE__ */ new Map([["root", rootNode(cfg.root)]]);
@@ -87955,10 +88724,7 @@ function own(settings, name) {
 function rangeSettingNames(settings, except) {
   return Object.entries(settings).filter(([n, decl]) => n !== except && rangeOf(decl) !== void 0).map(([n]) => n);
 }
-function checkPlacementSettings(ctx, cfg, node, layoutKey, line) {
-  const seg2 = Object.prototype.hasOwnProperty.call(cfg.segments, node.name) ? cfg.segments[node.name] : void 0;
-  if (seg2 === void 0) return;
-  const declared = settingsOf(seg2);
+function checkPlacementSettings(ctx, declared, node, layoutKey, line) {
   const where = `${layoutKey}: placement "${placementId(node)}" of segment "${node.name}"`;
   for (const [setting, value] of Object.entries(node.settings ?? {})) {
     const decl = Object.prototype.hasOwnProperty.call(declared, setting) ? declared[setting] : void 0;
@@ -88168,6 +88934,17 @@ function undeclaredMemberMessage(domains, at, field2, name) {
   const where = `${at.join(".")}.${field2}`;
   return `${where} "${name}" does not match any declared ${field2} (have: ${members.join(", ")})`;
 }
+function checkStepDelta(ctx, name, domain2, by) {
+  const issue2 = stepDeltaIssue(domain2, by);
+  if (issue2) {
+    const path40 = `actions.${name}.by`;
+    ctx.issues.push({
+      path: path40,
+      message: `${path40}: ${issue2}`,
+      line: findKeyLine(ctx.source, ["actions", name, "by"])
+    });
+  }
+}
 function checkPersistedValues(ctx, name, a, optionDomains) {
   const target = parsePersistTarget(a.persist);
   const writes2 = valuesWritten(a, optionDomains);
@@ -88181,6 +88958,9 @@ function checkPersistedValues(ctx, name, a, optionDomains) {
       line: findKeyLine(ctx.source, ["actions", name, "min"])
     });
     return;
+  }
+  if ("min" in a && "field" in target) {
+    checkStepDelta(ctx, name, globalsControlDomain(target.field), a.by);
   }
   const steps2 = persistPath(target);
   const at = steps2.slice(0, -1);
@@ -88220,6 +89000,7 @@ function checkSettingWrites(ctx, name, a, row, optionDomains) {
     });
     return;
   }
+  if ("min" in a) checkStepDelta(ctx, name, domain2, a.by);
   const outside = writes2.filter((w) => row.parse(w.value) === null);
   if (outside.length === 0) return;
   for (const field2 of new Set(outside.map((w) => w.field))) {
@@ -88428,7 +89209,7 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
         );
       }
     }
-    const settings = settingsOf(seg2);
+    const settings = settingsOf(seg2, cfg.styles);
     checkSettingOrder(ctx, segName, settings);
     if (seg2.partials !== void 0) {
       for (const name of Object.keys(seg2.partials)) {
@@ -89691,6 +90472,23 @@ var RAW_DEFAULT_DSL_CONFIG = {
   // authored here. A template with leading/trailing spaces would render them
   // IN ADDITION to the structural padding.
   segments: {
+    // [LAW:composability] This optional placement uses ordinary bounded steps
+    // and the same effect carousel an author can put in a template.
+    harmony: {
+      group: "session-tools",
+      description: "Select the harmony fan, tune its spread, hue count and run, and step through effects.",
+      template: [
+        '{{ action "harmonyFan" "\u{1F308}" }}',
+        ...[
+          ["harmonySpread", "", "\xB0"],
+          ["harmonyCount", "\xD7", ""],
+          ["harmonyRun", "run ", ""]
+        ].map(
+          ([key, prefix2, suffix]) => `{{ action "${key}.down" "\u25C0" }}${prefix2}{{ .${key}.effective }}${suffix}{{ action "${key}.up" "\u25B6" }}`
+        ),
+        '{{ carousel "harmonyEffect" "harmonyClearEffect" (printf "\u2728 %s" .effect.effective) }}'
+      ].join(" ")
+    },
     directory: {
       group: "location",
       description: "The main checkout's path, shortened fish-style \u2014 `~` under home \u2014 plus the subpath and, in a linked worktree, the worktree's name. Click to copy the full path.",
@@ -90085,6 +90883,15 @@ var RAW_DEFAULT_DSL_CONFIG = {
   // editor opens directly — NOT a `vscode://` URL (which `open -a` would treat
   // as a literal filename, not a deep link).
   actions: {
+    ...Object.fromEntries(
+      Object.entries(FAN_SETTINGS).flatMap(([key, { min: min2, max: max2, step: step4 }]) => [
+        [`${key}.down`, { set: key, min: min2, max: max2, by: -step4 }],
+        [`${key}.up`, { set: key, min: min2, max: max2, by: step4 }]
+      ])
+    ),
+    harmonyFan: { set: "variation", to: "fan" },
+    harmonyEffect: { set: "effect", from: [EFFECT_FLOOR, ...LOOP_NAMES] },
+    harmonyClearEffect: { set: "effect", to: EFFECT_FLOOR },
     ...quickActions("").actions,
     ...COMMAND_TRAY.actions,
     // The `directory` cell's click: the full path its abbreviation hides.
@@ -90750,7 +91557,8 @@ function slotsOf(config, preset) {
 }
 function presetSnapshot(config, sessionPick) {
   const session = sessionGlobals(config, sessionPick);
-  const globals = presetByName(config.presets, session.preset).globals ?? {};
+  const preset = presetByName(config.presets, session.preset);
+  const globals = preset.globals ?? {};
   const picks = differing(
     SETTING_ROWS.filter(([name]) => name !== "preset"),
     session,
@@ -92731,14 +93539,7 @@ function takenOnLine(before, item2, options) {
   if (left === void 0) return 0;
   const { lines: lines2 } = drawPlacedCells(before, options);
   const last2 = cellLen(plainOf(lines2[lines2.length - 1]));
-  return Math.max(
-    0,
-    last2 + joinAdjustment(
-      left.placement.rightEndcap,
-      item2.placement.leftEndcap,
-      options
-    )
-  );
+  return Math.max(0, last2 + joinAdjustment(left, item2, options));
 }
 function fits(item2, line, options) {
   const cell3 = item2.owner;
@@ -92749,17 +93550,35 @@ function fits(item2, line, options) {
   });
   return cellLen(plainOf(lines2.flat())) <= options.width;
 }
-function dividedToLine(item2, line, before, options) {
-  if (fits(item2, line, options)) return [item2];
+function dividedToLine(item2, before, options) {
+  const available = lineWidth(options) - options.padding;
+  const maxCaps = maxCapBudget(item2.placement, options);
+  if (fits(item2, available - maxCaps, options)) return [item2];
   const text7 = item2.owner.expandTabs();
-  const indent2 = text7.plain.trim() === "" ? 0 : Math.min(takenOnLine(before, item2, options), line);
-  const divided2 = (indent2 > 0 ? text7.padLeft(1).padLeft(indent2 - 1, "x") : text7).withFormat({ noWrap: false, overflow: "fold" });
-  const pieces = divided2.wrap({ maxWidth: line });
-  return pieces.flatMap((wrapped2, i) => {
-    const piece = i === 0 && indent2 > 0 ? wrapped2.slice(indent2) : wrapped2;
-    if (pieces.length > 1 && piece.plain.trim() === "") return [];
-    return [{ ...item2, owner: piece.padLeft(i > 0 ? options.padding : 0) }];
-  });
+  const taken2 = text7.plain.trim() === "" ? 0 : takenOnLine(before, item2, options);
+  const fold = (line2) => {
+    const indent2 = Math.min(taken2, line2);
+    const divided2 = (indent2 > 0 ? text7.padLeft(1).padLeft(indent2 - 1, "x") : text7).withFormat({ noWrap: false, overflow: "fold" });
+    const pieces2 = divided2.wrap({ maxWidth: line2 });
+    return pieces2.flatMap((wrapped2, i) => {
+      const piece = i === 0 && indent2 > 0 ? wrapped2.slice(indent2) : wrapped2;
+      if (pieces2.length > 1 && piece.plain.trim() === "") return [];
+      return [{ ...item2, owner: piece.padLeft(i > 0 ? options.padding : 0) }];
+    });
+  };
+  const minimum = Math.max(WIDEST_GLYPH_COLS, available - maxCaps);
+  let line = Math.max(minimum, available - capBudget(item2, options));
+  let pieces = fold(line);
+  while (line > minimum) {
+    const excess = pieces.reduce((max2, piece) => {
+      const room = options.width - piece.owner.cellLength;
+      return room >= maxCaps ? max2 : Math.max(max2, capBudget(piece, options) - room);
+    }, 0);
+    if (excess === 0) break;
+    line = Math.max(minimum, line - excess);
+    pieces = fold(line);
+  }
+  return pieces;
 }
 function placeholderPieces(cell3, widths) {
   const { text: text7, placement, lead } = cell3;
@@ -92786,22 +93605,18 @@ function placeholderPieces(cell3, widths) {
 function fitRow(row, options, wrapped2, sizes, origins) {
   const fitted2 = [];
   filled2(row, options, sizes).forEach((item2, i) => {
-    const { placement } = item2;
-    const line = Math.max(
-      WIDEST_GLYPH_COLS,
-      lineWidth(options) - capBudget(placement, options) - options.padding
-    );
     const cell3 = row[i];
     const held = cell3.pendingWidths && placeholderPieces(cell3, cell3.pendingWidths);
-    const pieces = held ?? dividedToLine(item2, line, fitted2, options);
+    const pieces = held ?? dividedToLine(item2, fitted2, options);
     if (pieces.length > 1)
       wrapped2?.set(
         cell3,
         pieces.map(({ owner: owner2 }) => owner2.cellLength)
       );
-    fitted2.push(...pieces);
-    if (origins)
-      for (let piece = 0; piece < pieces.length; piece++) origins.push(i);
+    pieces.forEach((piece, index) => {
+      fitted2.push(index === 0 ? piece : { ...piece, breakBefore: true });
+      origins?.push(i);
+    });
   });
   return fitted2;
 }
@@ -92836,7 +93651,7 @@ function sameLayoutOptions(a, b) {
   return a.width === b.width && a.wrap === b.wrap && a.padding === b.padding && a.endcaps === b.endcaps && a.separator === b.separator && a.colorCompatibility === b.colorCompatibility;
 }
 function samePlacement(a, b) {
-  return a.id === b.id && a.effect === b.effect && a.ground === b.ground && a.leftEndcap === b.leftEndcap && a.rightEndcap === b.rightEndcap;
+  return a.id === b.id && a.effect === b.effect && a.ground === b.ground && a.light === b.light && a.leftEndcap === b.leftEndcap && a.rightEndcap === b.rightEndcap && a.seam === b.seam;
 }
 function sameStyle(a, b) {
   if (a === b) return true;
@@ -94728,11 +95543,11 @@ function previewRows(palette, decor, opens, drawnAt) {
   return [
     [
       vocabularyOf(palette, decor, drawnAt).map((entry, i) => {
-        const colour = decorEntryColour(palette, entry);
+        const colour = decorEntryColour(palette, entry, drawnAt);
         return {
           text: BAR_WORDS[i % BAR_WORDS.length],
           colour,
-          ink: decor.shade.text(palette, entry.hue, colour, drawnAt)
+          ink: decor.shade.text(palette, entry, colour, drawnAt)
         };
       })
     ],
@@ -95328,9 +96143,13 @@ var OPEN_LEAD = {
 var segmentType = {
   // [LAW:dataflow-not-control-flow] Read per render, as `theme` is: a
   // configure pick lands on the next frame.
-  region: (node, placed3) => wornRegion(
+  region: (node, placed3, fan) => wornRegion(
     placed3,
-    placementWear(node.shownSettings.variation, node.shownSettings.shade)
+    placementWear(
+      node.shownSettings.variation,
+      node.shownSettings.shade,
+      fan
+    )
   ),
   compile(node, cctx) {
     return {
@@ -95339,7 +96158,7 @@ var segmentType = {
       name: node.name,
       placement: placementIdentityOf(cctx.preset, node),
       ...cctx.placementSettings(node),
-      slots: Object.values(node.drafts ?? {}).map(placementRow),
+      slots: node.drafts ? placementRows(node.drafts) : [],
       // [LAW:one-source-of-truth] The body's openness is the ref, spelled as a
       // predicate by the one `disclosureGate` every disclosure reads through.
       ...node.opens !== void 0 && {
@@ -95390,15 +96209,16 @@ function drawSegment(node, ctx) {
     if (bodyGate.kind === "failed") {
       return brokenSegment(node, scope, ctx, bodyGate.message);
     }
-    const palette = placementPalette(node.shownSettings.theme, ctx.palette);
+    const palette = ctx.paletteForPlacement(node.shownSettings);
     const placement = {
       id: node.placement.id,
       effect: node.shownSettings.effect,
+      seam: node.shownSettings[QUALIFIED_LOOK.seam],
       leftEndcap: node.shownSettings.leftEndcap,
       rightEndcap: node.shownSettings.rightEndcap,
       ground: groundOf2(palette)
     };
-    const layoutOf = (baseStyle) => ({
+    const layoutOf = (baseStyle, disclosure) => ({
       width: seg2.width ?? "auto",
       justify: seg2.justify ?? "left",
       truncate: seg2.truncate ?? "right",
@@ -95409,7 +96229,14 @@ function drawSegment(node, ctx) {
       // at its pagination seam so a padded band still fits the width
       // budget.
       padding: ctx.padding,
-      placement
+      placement: {
+        ...placement,
+        light: effectLightFor(
+          palette,
+          disclosure ? { kind: "band", band: disclosure, address: ctx.region.address } : ctx.region,
+          ctx.drawnAt
+        )
+      }
     });
     const bodyOpen = bodyGate.kind === "shown";
     const waits = gate2.kind === "pending" ? gate2 : bodyGate;
@@ -95495,10 +96322,10 @@ function drawnRows2(segment, layoutOf, id2) {
     styles,
     inline,
     drops: drops.map((drop2, i) => ({
-      cells: applySegmentLayout(fragmentsToCells([drop2.body], styles.band), {
-        ...layout,
-        baseStyle: styles.band
-      }),
+      cells: applySegmentLayout(
+        fragmentsToCells([drop2.body], styles.band),
+        layoutOf(styles.band, styles.disclosure)
+      ),
       band: "deeper",
       place: "flow",
       row: dropRow(
@@ -95708,7 +96535,6 @@ var ViewParts = class {
     };
     this.layout = this.drawPart("layout", source2.layoutReadsInstant, () => {
       const root = source2.roots.get(drawn.preset);
-      const palette = look.get().palette;
       return layoutRows(root, (node) => this.shown(node)).map(
         (row) => row.flatMap(({ name: placedName, address, settings }) => {
           const name = arrangedSegment(placedName);
@@ -95716,8 +96542,12 @@ var ViewParts = class {
             {
               name,
               address,
-              palette: placementPalette(settings.theme, palette),
-              wear: placementWear(settings.variation, settings.shade)
+              palette: this.paletteForPlacement(settings),
+              wear: placementWear(
+                settings.variation,
+                settings.shade,
+                () => this.fan.get()
+              )
             }
           ];
         })
@@ -95755,6 +96585,7 @@ var ViewParts = class {
     deep: false,
     equals: (a, b) => a !== void 0 && b !== void 0 && sameLook2(a, b)
   });
+  fan = observable.box(void 0, { deep: false });
   layout;
   // [LAW:no-ambient-temporal-coupling] A globals rule is evaluated before the
   // draw resolves its look — the look is what the rules decide — so while one
@@ -95957,10 +96788,23 @@ var ViewParts = class {
     requireDrawInput(slot + ".effective");
     return this.slots[slot].worn(state.rule).decided.name;
   }
+  // [LAW:one-source-of-truth] Both the bar and its layout preview read this
+  // palette. A pin traditionally wears its raw theme. An explicit style
+  // transposes the local base exactly once, including when it is the bar's base.
+  paletteForPlacement(settings) {
+    const bar = this.look.get();
+    const style2 = selectedPlacementStyle(settings[QUALIFIED_LOOK.paletteStyle]);
+    if (style2 === null) return placementPalette(settings.theme, bar.palette);
+    return transposedPalette(
+      placementPalette(settings.theme, bar.basePalette),
+      this.source.domains.style.named(style2).value
+    );
+  }
   // The look the draw resolved, before its walk.
-  publishLook(look, theme24, style2, effect) {
+  publishLook(look, fan, theme24, style2, effect) {
     runInAction(() => {
       this.look.set(look);
+      this.fan.set(fan);
       this.ruledNames.theme = theme24;
       this.ruledNames.style = style2;
       this.ruledNames.effect = effect;
@@ -96615,17 +97459,17 @@ function compileDslConfig({
     sources.set(parsed2, src);
     return parsed2;
   };
-  const nodeTemplates = /* @__PURE__ */ new Map();
+  const sharedTemplates = /* @__PURE__ */ new Map();
   const parseShared = (src) => {
-    const known = nodeTemplates.get(src);
+    const known = sharedTemplates.get(src);
     if (known !== void 0) return known;
     const parsed2 = parse3(src);
-    nodeTemplates.set(src, parsed2);
+    sharedTemplates.set(src, parsed2);
     return parsed2;
   };
   const stateKeyToVar = new Map(stateReads);
   actionRuntime.compiled = compileActions(
-    parse3,
+    parseShared,
     config.actions,
     stateKeyToVar,
     perConfigDomains,
@@ -96637,7 +97481,8 @@ function compileDslConfig({
   for (const [segName, seg2] of Object.entries(config.segments)) {
     const segDefines = seg2.partials === void 0 ? helpers : compileHelpers(seg2.partials, `segments.${segName}.partials`, helpers);
     const segParse = (src) => parse3(src, segDefines);
-    const parseField = (src, field2, read3 = seg2.partials === void 0 ? parseShared : segParse) => {
+    const read3 = seg2.partials === void 0 ? parseShared : segParse;
+    const parseField = (src, field2) => {
       try {
         return read3(src);
       } catch (e) {
@@ -96649,9 +97494,9 @@ function compileDslConfig({
     };
     compiled2[segName] = {
       when: seg2.when !== void 0 ? parseField(seg2.when, "when") : void 0,
-      template: parseField(seg2.template, "template", segParse),
-      bg: seg2.bg !== void 0 ? parseField(seg2.bg, "bg", segParse) : void 0,
-      fg: seg2.fg !== void 0 ? parseField(seg2.fg, "fg", segParse) : void 0
+      template: parseField(seg2.template, "template"),
+      bg: seg2.bg !== void 0 ? parseField(seg2.bg, "bg") : void 0,
+      fg: seg2.fg !== void 0 ? parseField(seg2.fg, "fg") : void 0
     };
   }
   const parseNodeField = (src, path40, field2) => {
@@ -96664,35 +97509,53 @@ function compileDslConfig({
       );
     }
   };
+  const implied = /* @__PURE__ */ new Map();
   const resolvedSettings = (node) => {
+    const segment = config.segments[node.name];
+    const onlyImplied = !node.drafts && !node.settings && !segment.settings;
+    if (onlyImplied) {
+      const existing = implied.get(segment.palette);
+      if (existing) return { settings: existing, shownSettings: existing };
+    }
     const settings = /* @__PURE__ */ Object.create(null);
-    const shown = /* @__PURE__ */ Object.create(null);
+    const shown = node.drafts ? /* @__PURE__ */ Object.create(null) : settings;
     for (const [name, decl] of Object.entries(
-      settingsOf(config.segments[node.name])
+      settingsOf(segment, config.styles)
     )) {
       const draft = node.drafts?.[name];
-      const row = draft && placementRow(draft);
-      const effective = draft && row ? () => placementFold(
+      if (!draft) {
+        settings[name] = shown[name] = settingBeneath(node, name, decl);
+        continue;
+      }
+      const row = placementRow(draft);
+      const effective = () => placementFold(
         row,
-        String(
-          renderBinding(actionRuntime, name).store.read(draft.variable)
-        )
-      ).value : () => settingBeneath(node, name, decl);
+        String(renderBinding(actionRuntime, name).store.read(draft.variable))
+      ).value;
       Object.defineProperty(settings, name, {
         enumerable: true,
         get: effective
       });
       Object.defineProperty(shown, name, {
         enumerable: true,
-        get: row ? () => {
-          const value = renderBinding(
-            actionRuntime,
-            name
-          ).shownSettings?.get(row.key);
+        get: () => {
+          const value = renderBinding(actionRuntime, name).shownSettings?.get(
+            row.key
+          );
           return value === void 0 ? effective() : placementFold(row, value).value;
-        } : effective
+        }
       });
     }
+    for (const [short, qualified] of Object.entries(QUALIFIED_LOOK)) {
+      if (Object.hasOwn(settings, qualified)) continue;
+      Object.defineProperty(settings, qualified, {
+        get: () => settings[short]
+      });
+      if (shown !== settings)
+        Object.defineProperty(shown, qualified, { get: () => shown[short] });
+    }
+    if (onlyImplied)
+      implied.set(segment.palette, settings);
     return {
       settings: Object.freeze(settings),
       shownSettings: Object.freeze(shown)
@@ -96855,8 +97718,10 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
     const evaluatedBefore = parts.evaluated;
     const _bound = __using(_stack, bindRender(compiled2.menuRuntime.action, parts.binding));
     const { preset, transitions } = selection2;
+    const fan = fanVariation(selection2);
+    const readFan = () => fan;
     const decor = {
-      variation: VARIATIONS[selection2.variation],
+      variation: variationFor(selection2.variation, readFan),
       shade: SHADES[selection2.shade]
     };
     const source2 = {
@@ -96895,16 +97760,18 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
     );
     parts.publishLook(
       { basePalette, palette, decor },
+      fan,
       rules.has("palette") ? theme24.name : void 0,
       rules.has("style") ? style2.name : void 0,
       rules.has("effect") ? effectiveEffect.name : void 0
     );
+    const drawnDepth2 = registry2.drawnAt();
     const flashFill = palette.get("warning");
     const flash = selection2.idleSince === void 0 ? null : {
       idleSince: selection2.idleSince,
       timeoutS: selection2.menuTimeout,
       fill: flashFill,
-      text: textOn2(palette, flashFill, registry2.drawnAt())
+      text: textOn2(palette, flashFill, drawnDepth2)
     };
     const motion = effects.motion(
       effect.value,
@@ -96920,7 +97787,7 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
     );
     const lookupSegment = (name) => config.segments[name];
     const renderNode = (node, parent, placed3) => {
-      const region = nodeType(node.kind).region(node, placed3);
+      const region = nodeType(node.kind).region(node, placed3, readFan);
       const evaluated2 = parent.kind === "hidden" ? parent : within4(parent, parts.gate(node));
       const gate2 = evaluated2.kind === "failed" ? {
         ...evaluated2,
@@ -96935,8 +97802,10 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
         }
       } : evaluated2;
       const ctx = {
+        drawnAt: drawnDepth2,
         scope: parts.scope,
         palette,
+        paletteForPlacement: (settings) => parts.paletteForPlacement(settings),
         gate: gate2,
         padding: drawOpts.padding,
         region,
@@ -96952,7 +97821,7 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
           node2,
           palette2,
           region,
-          registry2.drawnAt(),
+          drawnDepth2,
           body,
           scope
         ),
@@ -96987,7 +97856,7 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
           node2,
           palette2,
           region,
-          registry2.drawnAt()
+          drawnDepth2
         )
       };
       return nodeType(node.kind).render(node, ctx);
@@ -97621,16 +98490,18 @@ function throwAll(thrown2) {
 
 // src/renderer/render-cache.ts
 var ENTRY_BYTES = 1 * 1024 * 1024;
-var COMPILE_BYTES = 22 * 1024 * 1024;
-var VIEW_BYTES = 2.5 * 1024 * 1024;
+var COMPILE_BYTES = 23 * 1024 * 1024;
+var VIEW_BYTES = 3.75 * 1024 * 1024;
 var LOAD_BYTES = 3 * 1024 * 1024;
 var RENDER_CACHE_RESERVE_BYTES = 96 * 1024 * 1024;
+var FOUR_SESSION_BYTES = LOAD_BYTES + COMPILE_BYTES + 4 * (ENTRY_BYTES + VIEW_BYTES);
 function renderCacheBudget(memoryLimitBytes2) {
+  const available = memoryLimitBytes2 - RENDER_CACHE_RESERVE_BYTES;
   return byteCountOf(
     Math.floor(
       Math.max(
         memoryLimitBytes2 / 4,
-        // [LAW:single-enforcer] The near line is the one a reading is judged by.
+        Math.min(FOUR_SESSION_BYTES, available),
         nearAtOf(memoryLimitBytes2) - RENDER_CACHE_RESERVE_BYTES
       )
     )
@@ -100205,18 +101076,20 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const declared = declaredLane(settled);
   const drawnBy2 = drawingRenderer(declared, following);
   const runs = runsEffects(drawing2, drawnBy2);
-  const transition2 = settled.transitions ? view.source.transition() : null;
-  const record3 = transition2 && transition2.origin === originKey(entry.origin) ? transition2 : null;
+  const transition2 = settled.transitions && parts.settingsAnimation !== false ? view.source.transition() : null;
+  const origin = originKey(entry.origin);
+  const record3 = transition2?.session?.origin === origin ? transition2.session : null;
+  const deal = transition2?.deal?.origin === dealOrigin(origin, parts.hostClock) ? transition2.deal : null;
   const held = presentations.effects(sessionId2, record3?.clock);
   const clock = held.clockAt(
     at,
     ANIMATION_SPEEDS[settled[speedSettingOf(drawnBy2)]]
   );
-  const shown = record3 && settingsFrame(
+  const shown = (record3 || deal) && settingsFrame(
     state.config,
-    record3,
+    { session: record3, deal },
     clock.timeline,
-    at,
+    readings,
     view.source.settingValues
   );
   const effective = shown ? shownGlobals(
@@ -100436,7 +101309,8 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const renderOpts = renderOptionsOf(effective, width);
   const layout = presentations.layout(sessionId2, drawing2.by, target);
   const viewParts = partsOf(state.compiled, view.store);
-  const prior = layout?.feedScene;
+  const retain = shown?.usesDealClock ? false : retainScene;
+  const prior = retain ? layout?.feedScene : void 0;
   const sampled = prior && prior.inputs === retainScene && prior.viewInputs === view.inputs() && prior.renderer === drawnBy2 && prior.drawn.memory.record.source.width === width && prior.drawn.memory.record.source.revision === view.registry.stateRevision() && wornBy(prior.drawn.memory.motion) === held.lastFrame() && prior.fitsProjection(projected) ? sampleFeedScene(prior, at, idle, effective.menuTimeout) : void 0;
   const effects = runs ? held : withoutEffects(held);
   const draw3 = () => drawDsl(
@@ -100459,7 +101333,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
       settingsHold: shown ?? void 0,
       settingsAnimation: parts.settingsAnimation,
       layerIds: parts.settingsTransactions ? layerIdentities(entry.revision.snapshot.chain) : void 0,
-      retainScene: retainScene !== false,
+      retainScene: retain !== false,
       drawingRenderer: drawnBy2,
       effects,
       record: layout?.record,
@@ -100468,8 +101342,8 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   );
   const projectedDraw = shown ? () => viewParts.withShown(shown.shown, effective, draw3) : draw3;
   const result = sampled ?? (width === payload.term.cols ? projectedDraw() : viewParts.withTerminalWidth(width, projectedDraw));
-  const feedScene = typeof retainScene === "symbol" ? {
-    inputs: retainScene,
+  const feedScene = typeof retain === "symbol" ? {
+    inputs: retain,
     viewInputs: view.inputs(),
     at,
     renderer: drawnBy2,
@@ -100579,7 +101453,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     // The message the viewer showed in the body's place, `-` while closed.
     viewer: viewing === null ? "-" : `${viewing.index}/${diagnostics.length}@${panel.top.line + 1}+${panel.top.offset}`
   });
-  const projectedUntil = retainScene === true && sample && !panel ? Math.min(
+  const projectedUntil = retain === true && sample && !panel ? Math.min(
     clickHold.kind === "held" ? eventExpiresAt(clickHold.error, CLICK_ERROR_HOLD_S) : Infinity,
     ...daemonEvents.map(
       ({ shown: shown2, hold: hold2 }) => hold2 === "held" ? eventExpiresAt(shown2.event, DAEMON_EVENT_HOLD_S) : Infinity
@@ -100618,7 +101492,9 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
       session: sessionId2,
       by: drawing2.by,
       drawing: drawing2,
-      transition: shown && record3 ? record3 : void 0,
+      // [LAW:no-ambient-temporal-coupling] Only active session reels need
+      // the accepted speed checkpoint. Deal receipts stay on the host tick clock.
+      transition: shown?.usesSessionClock && record3 ? record3 : void 0,
       target,
       frame: {
         config,
@@ -101373,14 +102249,16 @@ function invertChanges(changes) {
           op: "remove",
           at: change.at,
           read: heldAt(change.at, change.text),
-          precedes: change.precedes
+          precedes: change.precedes,
+          ...change.enclosing && { enclosing: change.enclosing }
         };
       case "remove":
         return {
           op: "insert",
           at: change.at,
           text: change.read.text,
-          precedes: change.precedes
+          precedes: change.precedes,
+          ...change.enclosing && { enclosing: change.enclosing }
         };
     }
   });
@@ -101447,10 +102325,15 @@ function sameValue(a, b) {
 }
 function diffChanges(before, after) {
   if (before === after) return [];
-  if (before === null)
-    return [{ op: "insert", at: [], text: after, precedes: null }];
+  if (before === null || after === null) {
+    const text7 = before ?? after;
+    const additions = parse2(text7).kind === "document" ? fixedLeafInsertions(EMPTY_DOCUMENT, text7, []) : void 0;
+    const create6 = additions ? additions.map(
+      (op, i) => i === 0 && op.op === "insert" ? { ...op, enclosing: { ...op.enclosing, depth: -1 } } : op
+    ) : [{ op: "insert", at: [], text: text7, precedes: null }];
+    return before === null ? create6 : invertChanges(create6);
+  }
   const read3 = { kind: "file", text: before };
-  if (after === null) return [{ op: "remove", at: [], read: read3, precedes: null }];
   const whole2 = [
     { op: "replace", at: [], text: after, read: read3 }
   ];
@@ -101458,7 +102341,56 @@ function diffChanges(before, after) {
   const will = parse2(after);
   if (was.kind !== "document" || will.kind !== "document") return whole2;
   const members = diffNode([], before, was.root, after, will.root);
-  return reversibly(before, members) === after ? members : whole2;
+  const changes = reversibly(before, members) === after ? members : whole2;
+  let current = before;
+  return changes.flatMap((change) => {
+    const next3 = applied(current, change, JSON5_DIALECT);
+    const additions = fixedLeafInsertions(current, next3, change.at);
+    const removals = additions === void 0 ? fixedLeafInsertions(next3, current, change.at) : void 0;
+    current = next3;
+    return additions ?? (removals ? invertChanges(removals) : [change]);
+  });
+}
+function onFixedPath(path40) {
+  return (path40.length < 1 || path40[0] === "presets") && (path40.length < 3 || path40[2] === "fixedPlacements") && (path40.length < 4 || isFixedPlacement(path40[3]));
+}
+function fixedLeafInsertions(before, after, at) {
+  if (at.length >= 5 || !onFixedPath(at)) return void 0;
+  const root = parseDocument(after);
+  const branch = nodeAt(root, at);
+  if (branch?.kind !== "object") return void 0;
+  const changes = [];
+  let current = before;
+  let fixed2 = false;
+  function visit(node, path40) {
+    if (onFixedPath(path40) && path40.length < 5 && node.kind === "object") {
+      for (const { key, value } of node.entries) visit(value, [...path40, key]);
+      return;
+    }
+    const doc = parseDocument(current);
+    if (nodeAt(doc, path40) !== void 0) return;
+    let depth = path40.length - 1;
+    while (depth && nodeAt(doc, path40.slice(0, depth)) === void 0) depth--;
+    const parent = nodeAt(doc, path40.slice(0, depth));
+    if (parent.kind !== "object") return;
+    const inside = parent.entries.length === 0 ? textOf(current, parent).slice(1, -1) : void 0;
+    const enclosing = {
+      depth,
+      ...inside?.trim() === "" && { whitespace: inside }
+    };
+    const change = {
+      op: "insert",
+      at: path40,
+      text: movableTextOf(after, node),
+      precedes: null,
+      enclosing
+    };
+    changes.push(change);
+    current = applied(current, change, JSON5_DIALECT);
+    if (path40.length === 5 && onFixedPath(path40)) fixed2 = true;
+  }
+  visit(branch, at);
+  return fixed2 && current === after && reversibly(before, changes) === after ? changes : void 0;
 }
 function reversibly(text7, changes) {
   const forward2 = applyChanges(text7, changes);
@@ -101597,8 +102529,23 @@ function applyChanges(text7, changes, dialect = JSON5_DIALECT, proveRanges = fal
   for (const change of changes) {
     if (change.at.length === 0 && (current !== null && holdsNoValue(current) || change.op !== "remove" && holdsNoValue(change.text)))
       return { kind: "incomplete", at: [], reason: HOLDS_NO_VALUE };
+    if (change.op !== "replace" && change.enclosing) {
+      const { depth, whitespace } = change.enclosing;
+      if (!Number.isSafeInteger(depth) || depth < -1 || depth >= change.at.length || whitespace !== void 0 && whitespace.trim() !== "")
+        return {
+          kind: "incomplete",
+          at: change.at,
+          reason: "invalid enclosing object for setting change"
+        };
+    }
+    if (current === null && change.op === "insert" && change.enclosing?.depth === -1)
+      current = EMPTY_DOCUMENT;
     const parsed2 = parse2(current);
-    const ancestor = movedAncestor(parsed2, change.at);
+    const ancestor = movedAncestor(
+      parsed2,
+      change.at,
+      change.op === "insert" ? change.enclosing : void 0
+    );
     if (ancestor !== null)
       return {
         kind: "moved",
@@ -101627,12 +102574,15 @@ function applyChanges(text7, changes, dialect = JSON5_DIALECT, proveRanges = fal
   }
   return { kind: "applied", text: current };
 }
-function movedAncestor(parsed2, at) {
+function movedAncestor(parsed2, at, enclosing) {
   if (at.length === 0) return null;
   if (parsed2.kind !== "document") return [];
   for (let depth = 0; depth < at.length; depth++) {
     const up = at.slice(0, depth);
-    if (nodeAt(parsed2.root, up)?.kind !== "object") return up;
+    const ancestor = nodeAt(parsed2.root, up);
+    if (ancestor === void 0 && enclosing && depth > enclosing.depth)
+      return null;
+    if (ancestor?.kind !== "object") return up;
   }
   return null;
 }
@@ -101643,6 +102593,8 @@ function applied(text7, change, dialect) {
     case "replace":
       return setValue(text7, change.at, change.text, dialect);
     case "insert":
+      if (change.enclosing)
+        return setValue(text7, change.at, change.text, dialect);
       return insertValue(
         text7,
         change.at,
@@ -101650,8 +102602,17 @@ function applied(text7, change, dialect) {
         dialect,
         change.precedes
       );
-    case "remove":
-      return deleteValue(text7, change.at, change.at.length - 1);
+    case "remove": {
+      const keep3 = Math.max(0, change.enclosing?.depth ?? change.at.length - 1);
+      const removed = deleteValue(text7, change.at, keep3);
+      const whitespace = change.enclosing?.whitespace;
+      if (whitespace === void 0) return removed;
+      const parent = nodeAt(parseDocument(removed), change.at.slice(0, keep3));
+      if (parent?.kind !== "object" || parent.entries.length || textOf(removed, parent).slice(1, -1).trim() !== "")
+        return removed;
+      const restored = removed.slice(0, parent.span.start) + "{" + whitespace + "}" + removed.slice(parent.span.end);
+      return change.enclosing?.depth === -1 && restored === EMPTY_DOCUMENT ? null : restored;
+    }
   }
 }
 function addressText(at) {
@@ -102250,6 +103211,13 @@ init_globals();
 // src/renderer/session-state.ts
 init_globals();
 
+// src/renderer-interface/settings-schema.ts
+init_globals();
+var HARMONY_SETTINGS_SCHEMA = 2;
+var CURRENT_SETTINGS_SCHEMA = HARMONY_SETTINGS_SCHEMA;
+var supportsHarmonySettings = (version = CURRENT_SETTINGS_SCHEMA) => version >= HARMONY_SETTINGS_SCHEMA;
+var isHarmonySetting = (key) => Object.hasOwn(FAN_SETTINGS, key);
+
 // src/config/session-config.ts
 init_globals();
 var FIELD_OF_KEY = new Map(
@@ -102437,6 +103405,7 @@ function recordingView(store, records, onChange) {
     clear: (sessionId2, key) => recorded3(sessionId2, [key], () => store.clear(sessionId2, key))
   };
 }
+var LEGACY_CONFLICT = SETTINGS_NS + "legacyPick.";
 var pickOf2 = (session, key) => (isSettingKey(key) ? picksOf(session?.config ?? NO_SESSION_CONFIG).get(key) : session?.values.get(key)) ?? null;
 var SessionState = class {
   // [LAW:one-source-of-truth] The host decides which sessions there are and
@@ -102461,18 +103430,38 @@ var SessionState = class {
   // it, since its files are the authority.
   take(sessionId2, picks, text7) {
     const entries2 = Object.entries(picks ?? {});
-    const session = {
-      values: new Map(entries2.filter(([key]) => !isSettingKey(key))),
-      revision: 0,
-      config: readSessionConfig(text7),
-      lost: entries2.flatMap(([key, pick2]) => {
-        const refused2 = refusedPick(key, pick2);
-        return refused2 === null ? [] : [`${refused2}, so it is dropped`];
-      })
-    };
+    const config = readSessionConfig(text7);
+    const values2 = /* @__PURE__ */ new Map();
+    const settings = [];
+    const lost = [];
+    for (const [key, raw] of entries2) {
+      if (isHarmonySetting(key)) {
+        const valid = GLOBAL_FIELDS[key].parse(raw) !== null;
+        const landed = picksOf(config).get(key);
+        if (valid && landed === raw) continue;
+        if (valid && landed !== void 0) {
+          values2.set(`${LEGACY_CONFLICT}${key}.${raw}`, raw);
+          continue;
+        }
+        const why = valid ? "its session config did not adopt that value" : "outside its harmony setting domain";
+        lost.push(`legacy ${key} kept in session-state: ${why}`);
+      } else if (isSettingKey(key)) {
+        settings.push([key, raw]);
+        const refused2 = refusedPick(key, raw);
+        if (refused2 !== null) lost.push(`${refused2}, so it is dropped`);
+        continue;
+      }
+      values2.set(key, raw);
+    }
+    for (const key of values2.keys()) {
+      if (key.startsWith(LEGACY_CONFLICT))
+        lost.push(
+          `legacy ${key.slice(LEGACY_CONFLICT.length).split(".")[0]} conflicted with session config; recover the original from session-state key ${key}`
+        );
+    }
+    const session = { values: values2, revision: 0, config, lost };
     runInAction(() => {
-      const settings = entries2.filter(([key]) => isSettingKey(key));
-      if (settings.length > 0) this.moved.put(sessionId2);
+      if (entries2.some(([key]) => !values2.has(key))) this.moved.put(sessionId2);
       if (text7 === null)
         this.layered(
           sessionId2,
@@ -102550,7 +103539,7 @@ var SessionState = class {
     const session = this.handed(sessionId2);
     if (pickOf2(session, key) === null) return;
     runInAction(() => {
-      session.values.delete(key);
+      if (!isSettingKey(key)) session.values.delete(key);
       const settings = new Map(picksOf(session.config));
       settings.delete(key);
       this.layered(
@@ -103650,7 +104639,8 @@ function has2(doc, p2) {
 }
 function authoredLayout(node) {
   if (node.kind === "segment") {
-    return node.when === void 0 ? node.name : { seg: node.name, when: node.when };
+    const { name, id: id2, settings, when: when2 } = node;
+    return id2 === void 0 && settings === void 0 && when2 === void 0 ? name : { seg: name, id: id2, settings, when: when2 };
   }
   if (node.kind === "container") {
     const { kind, direction, children: children2, ...own2 } = node;
@@ -103914,6 +104904,10 @@ function topConfig(chain) {
   return chain.layers.at(-1)?.config ?? chain.base;
 }
 function changedPaths(a, b, at = "") {
+  if (a === void 0 && isPlainObject4(b) && Object.keys(b).length)
+    return changedPaths({}, b, at);
+  if (b === void 0 && isPlainObject4(a) && Object.keys(a).length)
+    return changedPaths(a, {}, at);
   if (!isPlainObject4(a) || !isPlainObject4(b)) {
     return JSON.stringify(a) === JSON.stringify(b) ? [] : [at];
   }
@@ -103997,6 +104991,13 @@ function writeDrafts(store, layer, pairs3, placements) {
 function withPlacements(text7, under2, file, placements, own2) {
   const landed = /* @__PURE__ */ new Map();
   return placements.reduce((prior, { preset, id: id2, setting, value }) => {
+    if (isFixedPlacement(id2))
+      return setValue(
+        prior,
+        ["presets", preset, "fixedPlacements", id2, setting],
+        json5Text(value),
+        JSON5_DIALECT
+      );
     const acc = own2(prior, under2, preset, id2);
     const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id2);
     const spelled4 = json5Text(value);
@@ -104089,6 +105090,35 @@ function freePresetName(doc, under2, into) {
     (_, i) => `${SAVED_PRESET_PREFIX}${i + 1}`
   ).find((candidate) => !taken2.has(candidate));
 }
+function authoredRootText(source2, name, root) {
+  try {
+    return movableTextOf(
+      source2,
+      nodeAt(parseDocument(source2), ["presets", name, "root"])
+    );
+  } catch (error) {
+    if (!(error instanceof Json5EditError)) throw error;
+    return json5Text(authoredFragment(root));
+  }
+}
+function copiedRoot(chain, into, name) {
+  const visible = topConfig(chain);
+  const root = visible.presets[name]?.root;
+  if (into.above.length && (root === void 0 || isRowsFragment(root))) {
+    const shown = presetRoot(visible, name).node;
+    const copied3 = presetRoot(
+      { root: writtenConfig(into, chain).root, presets: visible.presets },
+      name
+    ).node;
+    if (JSON.stringify(shown) !== JSON.stringify(copied3))
+      return json5Text(authoredLayout(shown));
+  }
+  if (root === void 0 || !restages(root)) return void 0;
+  const layer = chain.layers.findLast(
+    (file) => file.raw.presets?.[name]?.root !== void 0
+  );
+  return layer === void 0 ? json5Text(authoredFragment(root)) : authoredRootText(layer.source, name, root);
+}
 function writePreset(store, layer, from, globals, picks, placements) {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
@@ -104096,14 +105126,15 @@ function writePreset(store, layer, from, globals, picks, placements) {
   const under2 = inheritedOf(into);
   const name = freePresetName(doc, under2, into);
   const own2 = ["presets", name];
-  const staged = writtenOnly(into, () => presetLayer(doc, under2, from));
+  const source2 = loadOrRefuse(into, before);
+  const visible = topConfig(source2);
+  const preset = visible.presets[from];
+  requireDeclared(doc, ["presets", from], preset, `presets.${from}.root`);
+  const fixedPlacements = preset?.fixedPlacements;
+  const rootText = copiedRoot(source2, into, from);
   const copied3 = [
-    ...staged === null ? [] : [
-      [
-        [...own2, "root"],
-        staged.unit === null ? movableTextOf(text7, staged.fragment) : json5Text(staged.unit.value)
-      ]
-    ],
+    ...rootText === void 0 ? [] : [[[...own2, "root"], rootText]],
+    ...fixedPlacements ? [[[...own2, "fixedPlacements"], json5Text(fixedPlacements)]] : [],
     ...Object.keys(globals).length === 0 ? [] : [[[...own2, "globals"], json5Text(globals)]]
   ];
   const pinned = picks.map(([field2, raw]) => {
@@ -104225,7 +105256,7 @@ function dealSettings(config, scope, pick2, received, frame2) {
   const visible = visibleSettings(config, pick2);
   const domains = configOptionDomains(config);
   const propose = (row, ruled = "", unavailable2 = "[]") => {
-    const members = controlOptions(row.domain, domains);
+    const members = dealOptions(row, domains);
     if (!members?.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
     const blocked = parseUnavailable(unavailable2, members);
@@ -104238,7 +105269,8 @@ function dealSettings(config, scope, pick2, received, frame2) {
     const seed = settingSeed(received, row.key);
     return {
       key: row.key,
-      value: options[index < 0 ? seed % options.length : randomOther(seed, options.length, index)]
+      options,
+      value: options[randomOther(seed, options.length, index)]
     };
   };
   const globals = scope.globals ?? [];
@@ -104254,14 +105286,18 @@ function dealSettings(config, scope, pick2, received, frame2) {
   const active2 = table.placements.filter(
     (row) => row.preset === visible.get("preset")
   );
+  const selected2 = /* @__PURE__ */ new Set();
   for (const name of scope.placements ?? []) {
-    const matching = active2.filter((row) => row.setting === name);
+    const matching = active2.filter(
+      (row) => row.setting === name || row.look && qualifiedLook(row.look) === name
+    );
     if (!matching.length)
       throw new BadVerbArgs(
         `deal: no placement declares "${name}" in the active preset`
       );
-    for (const row of matching) writes2.push(propose(row));
+    for (const row of matching) selected2.add(row);
   }
+  for (const row of selected2) writes2.push(propose(row));
   return writes2;
 }
 
@@ -104314,53 +105350,62 @@ var scrollDiagnostic = (args, ctx) => {
     })
   );
 };
-var setState = (rest3, ctx) => {
+var setState = (rest3, ctx) => writeState([{ pairs: rest3 }], ctx);
+function writeState(batches, ctx) {
   const sid = ctx.session;
   const config = sessionConfig(ctx);
   const gate2 = ctx.gates.state.gateFor(config);
-  if (rest3.length === 0)
-    throw new BadVerbArgs(
-      `set-state: <key>/<value> is required (have keys: ${gate2.listKeys().join(", ")})`
-    );
-  if (rest3.length % 2 !== 0) {
-    throw new BadVerbArgs(
-      `set-state: expected even-count <key>/<value> pairs, got ${rest3.length} segment(s) after session id (have keys: ${gate2.listKeys().join(", ")})`
-    );
-  }
   const validated = [];
   const finalWrites = /* @__PURE__ */ new Map();
   const explicitWrites = /* @__PURE__ */ new Set();
-  for (let i = 0; i < rest3.length; i += 2) {
-    const target = rest3[i];
-    const explicit = target.startsWith(SETTINGS_WRITE_PREFIX);
-    const key = explicit ? target.slice(SETTINGS_WRITE_PREFIX.length) : target;
-    const incoming = rest3[i + 1];
-    if (!key) {
+  for (const { pairs: rest3, options } of batches) {
+    if (rest3.length % 2 !== 0) {
       throw new BadVerbArgs(
-        `set-state: empty key at pair ${i / 2 + 1} (expected <sessionId>/<key>/<value>[/<key>/<value>...] segments)`
+        `set-state: expected even-count <key>/<value> pairs, got ${rest3.length} segment(s) after session id (have keys: ${gate2.listKeys().join(", ")})`
       );
     }
-    if (!explicit && isPlacementDraftKey(key) && ctx.edits.draft(sid) === null)
-      throw staleEdit([key]);
-    if (explicit && ctx.settingsTransactions === false && isPlacementDraftKey(key))
-      throw new BadVerbArgs(
-        "the host must support settings transactions to commit a placement setting"
-      );
-    if (explicit) {
-      const row = settingTable(config).rows.get(key);
-      if (!row || row.parse(incoming) === null)
+    for (let i = 0; i < rest3.length; i += 2) {
+      const target = rest3[i];
+      const explicit = target.startsWith(SETTINGS_WRITE_PREFIX);
+      const key = explicit ? target.slice(SETTINGS_WRITE_PREFIX.length) : target;
+      const incoming = rest3[i + 1];
+      if (!key) {
         throw new BadVerbArgs(
-          `set-state: unknown setting or invalid value ${key}=${incoming} in the current configuration`
+          `set-state: empty key at pair ${validated.length + 1} (expected <sessionId>/<key>/<value>[/<key>/<value>...] segments)`
         );
+      }
+      if (!explicit && isPlacementDraftKey(key) && ctx.edits.draft(sid) === null)
+        throw staleEdit([key]);
+      if (explicit && ctx.settingsTransactions === false && isPlacementDraftKey(key))
+        throw new BadVerbArgs(
+          "the host must support settings transactions to commit a placement setting"
+        );
+      if (explicit) {
+        const row = settingTable(config).rows.get(key);
+        if (!row || row.parse(incoming) === null)
+          throw new BadVerbArgs(
+            `set-state: unknown setting or invalid value ${key}=${incoming} in the current configuration`
+          );
+      }
+      const result = gate2.validate(key, incoming);
+      if (!result.ok) {
+        throw new BadVerbArgs(
+          `set-state: pair ${validated.length + 1}: ${result.reason}`
+        );
+      }
+      if (explicit) explicitWrites.add(key);
+      finalWrites.set(key, {
+        index: validated.length,
+        value: result.value,
+        options: options?.get(key)
+      });
+      validated.push({ key, value: result.value });
     }
-    const result = gate2.validate(key, incoming);
-    if (!result.ok) {
-      throw new BadVerbArgs(`set-state: pair ${i / 2 + 1}: ${result.reason}`);
-    }
-    if (explicit) explicitWrites.add(key);
-    finalWrites.set(key, { index: validated.length, value: result.value });
-    validated.push({ key, value: result.value });
   }
+  if (validated.length === 0)
+    throw new BadVerbArgs(
+      `set-state: <key>/<value> is required (have keys: ${gate2.listKeys().join(", ")})`
+    );
   const effectiveWrites = validated.filter(({ key, value }, index) => {
     if (!explicitWrites.has(key)) return true;
     if (finalWrites.get(key).index !== index) return false;
@@ -104370,14 +105415,19 @@ var setState = (rest3, ctx) => {
       key
     ) !== value;
   });
-  for (const [key, { value }] of finalWrites)
-    if (isSettingKey(key)) ctx.chooseSetting(key, value);
+  for (const [key, { value, options }] of finalWrites)
+    if (isSettingKey(key)) ctx.chooseSetting(key, value, options);
   ctx.menu.choose(sid, effectiveWrites, () => menuContext(ctx, sid, config));
   const summary = validated.map((p2) => `${p2.key}=${p2.value}`).join(" ");
   ctx.log("info", `set-state: ${summary} (session=${sid})`);
-};
+}
 var STEP_INT_RE = /^-?\d+$/;
-function stepWithin(current, by, min2, max2) {
+function stepWithin(current, by, min2, max2, domain2) {
+  if (domain2 && domain2 !== "bool" && "min" in domain2 && domain2.multipleOf !== void 0) {
+    const issue2 = stepDeltaIssue(domain2, by);
+    if (issue2) throw new BadVerbArgs(issue2);
+    return Math.max(min2, Math.min(max2, current + by));
+  }
   const n = current + by;
   if (n > max2) return current === max2 ? min2 : max2;
   if (n < min2) return current === min2 ? max2 : min2;
@@ -104413,7 +105463,13 @@ var stepState = (args, ctx) => {
     params,
     stateKeyShown(config, (k) => ctx.sessionState.get(sid, k), key)
   );
-  const next3 = stepWithin(clamped, by, params.min, params.max);
+  const next3 = stepWithin(
+    clamped,
+    by,
+    params.min,
+    params.max,
+    settingTable(config).rows.get(key)?.domain
+  );
   const result = gate2.validate(key, String(next3));
   if (!result.ok) throw new BadVerbArgs(`step-state: ${result.reason}`);
   ctx.menu.choose(
@@ -104469,6 +105525,10 @@ function proveSettingPicks(ctx, verb) {
   );
   const rows = settingTable(config).rows;
   for (const { key, value } of writes2) {
+    if (!supportsHarmonySettings(ctx.settingsSchema) && isHarmonySetting(key))
+      throw new BadVerbArgs(
+        `${verb}: update the host to commit harmony setting "${key}"; this click was not applied`
+      );
     if (value === null) continue;
     const row = rows.get(key);
     if (!row || row.parse(value) === null)
@@ -104665,7 +105725,13 @@ var stepConfig = (args, ctx) => {
     params,
     configKeySeed(landing2.globals, key)
   );
-  const next3 = stepWithin(current, by, params.min, params.max);
+  const next3 = stepWithin(
+    current,
+    by,
+    params.min,
+    params.max,
+    settingTable(config).rows.get(key)?.domain
+  );
   const result = gate2.validate(key, String(next3));
   if (!result.ok) throw new BadVerbArgs(`step-config: ${result.reason}`);
   writeValues(editStore(ctx, sid), into, [[landing2.key, result.value]]);
@@ -104791,7 +105857,11 @@ function ringStatePairs(args, ctx) {
       ctx.received,
       rest3.slice(2)
     );
-    return settingWritePairs(writes2);
+    for (const pick2 of writes2) ctx.guardSetting(pick2.key);
+    return {
+      pairs: settingWritePairs(writes2),
+      options: new Map(writes2.map((pick2) => [pick2.key, pick2.options]))
+    };
   }
   const { ring, next: next3, turn } = landRing(
     "ring-state",
@@ -104801,12 +105871,12 @@ function ringStatePairs(args, ctx) {
     rest3,
     (r) => r.shown
   );
-  return [ring.key, next3, ...turn];
+  return { pairs: [ring.key, next3, ...turn] };
 }
 function landStateWrites(writes2, ctx) {
-  setState(
-    writes2.flatMap(
-      ({ verb, args }) => verb === VERB_RING_STATE ? ringStatePairs(args, ctx) : args
+  writeState(
+    writes2.map(
+      ({ verb, args }) => verb === VERB_RING_STATE ? ringStatePairs(args, ctx) : { pairs: args }
     ),
     ctx
   );
@@ -105259,7 +106329,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
       sessionState,
       journal,
       readConfigFile: (edit?.files ?? files).read,
-      chooseSetting: (key, value) => chosen.set(key, value),
+      chooseSetting: (key, value, options) => chosen.set(key, { value, options }),
       guardSetting: (key) => guarded.set(key, ctx.edits.committed.get(sid, key)),
       finishEdit: (finish) => {
         if (edit === void 0) return;
@@ -105367,9 +106437,18 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
     animate,
     ruleSeeds
   ) : void 0;
-  const before = received !== void 0 && (ctx.settingsChanged || observe2) && origin !== null && (observe2 && chosen.size > 0 || journal.writtenFile !== void 0 || saved !== null || requested.finish !== void 0 || aside.held(sid).has(EDIT_MODE_KEY) || [...journal.writes(sid).keys()].some(
+  const before = received !== void 0 && (ctx.settingsChanged || observe2) && origin !== null && (observe2 || journal.writtenFile !== void 0 || saved !== null || requested.finish !== void 0 || aside.held(sid).has(EDIT_MODE_KEY) || [...journal.writes(sid).keys()].some(
     (key) => key === EDIT_MODE_KEY || isSettingKey(key)
   )) ? visibleSettings(scoped.configFor(origin), pick2) : null;
+  const dealPicks = new Map(
+    [...chosen].flatMap(
+      ([key, choice2]) => choice2.options ? [[key, choice2]] : []
+    )
+  );
+  const dealValues = observe2 && animate && origin !== null && dealPicks.size ? visibleSettings(
+    scoped.configFor(origin),
+    (key) => dealPicks.get(key)?.value ?? pick2(key)
+  ) : null;
   const consequence = () => {
     if (requested.finish === "save" && saved === null) return;
     const failed3 = [];
@@ -105423,19 +106502,25 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
         return was === after ? [] : [{ key, before: was, after }];
       });
       const reselected = [...chosen].flatMap(
-        ([key, value]) => current.get(key) === value && before.get(key) === value ? [key] : []
+        ([key, { value }]) => current.get(key) === value && before.get(key) === value ? [key] : []
       );
-      if (changes.length || reselected.length) {
-        try {
-          const change = { received, changes };
-          observe2?.(change, current, reselected);
-          if (changes.length) ctx.settingsChanged?.(sid, change);
-        } catch (error) {
-          ctx.log(
-            "warn",
-            `settings presentation: ${rendererFailureOf(error).message}`
+      try {
+        const change = { received, changes };
+        if (observe2) {
+          const dealt = new Map(
+            [...dealPicks].map(([key, choice2]) => [key, choice2.options])
           );
+          for (const { key, after } of changes)
+            if (!chosen.has(key) && dealValues?.get(key) === after)
+              dealt.set(key, void 0);
+          observe2(change, current, reselected, dealt);
         }
+        if (changes.length) ctx.settingsChanged?.(sid, change);
+      } catch (error) {
+        ctx.log(
+          "warn",
+          `settings presentation: ${rendererFailureOf(error).message}`
+        );
       }
     }
   };
@@ -105835,11 +106920,12 @@ function sessionSource(deps) {
         (preset) => state.authoredRoots.has(preset)
       )
     );
-    const transition2 = store.derive(
-      "session.transition",
-      "computed",
-      () => readTransition(pick2(SETTINGS_TRANSITION_KEY))
-    );
+    const record3 = (key, parse3) => {
+      const raw = store.derive(key, "computed", () => pick2(key));
+      return store.derive(key + ".parsed", "computed", () => parse3(raw.read()));
+    };
+    const sessionReels = record3(SETTINGS_TRANSITION_KEY, readTransition);
+    const dealReels = record3(DEAL_TRANSITION_KEY, readDealTransition);
     const settingValues = store.derive(
       "session.settingValues",
       "computed",
@@ -105882,7 +106968,10 @@ function sessionSource(deps) {
     );
     return {
       session: sessionId2,
-      transition: () => transition2.read(),
+      transition: () => ({
+        session: sessionReels.read(),
+        deal: dealReels.read()
+      }),
       settingValues: () => settingValues.read(),
       payload: () => payload.read(),
       effective: () => draw3.read().effective,
@@ -105902,14 +106991,17 @@ function sessionSource(deps) {
 
 // src/renderer/debug.ts
 init_globals();
-function buildDebugSnapshot(what, state, settingsAnimation = true) {
+function buildDebugSnapshot(what, state, settingsAnimation = true, settingsSchema) {
   switch (what) {
     case "vars":
       return { what, vars: introspectVars(state) };
     case "segments":
       return { what, segments: introspectSegments(state) };
     case "config":
-      return { what, config: introspectConfig(state, settingsAnimation) };
+      return {
+        what,
+        config: introspectConfig(state, settingsAnimation, settingsSchema)
+      };
   }
 }
 function introspectVars(state) {
@@ -106045,15 +107137,44 @@ function extractReferencedVars(template, helpers, declared) {
   );
   return Array.from(found3).sort();
 }
-function introspectConfig(state, settingsAnimation = true) {
-  if (!state || settingsAnimation) return state?.config ?? null;
+function legacyGlobals(globals) {
+  return Object.fromEntries(
+    Object.entries(globals).filter(
+      ([key, value]) => !isHarmonySetting(key) && !(key === "variation" && typeof value === "string" && Object.hasOwn(HARMONY_SCHEMES, value))
+    )
+  );
+}
+function introspectConfig(state, settingsAnimation = true, settingsSchema) {
+  if (!state) return null;
+  const config = state.config;
+  const projected = supportsHarmonySettings(settingsSchema) ? config : {
+    ...config,
+    globals: legacyGlobals(config.globals),
+    editGlobals: legacyGlobals(config.editGlobals),
+    presets: Object.fromEntries(
+      Object.entries(config.presets).map(([name, { root, globals }]) => [
+        name,
+        {
+          ...root && { root },
+          ...globals && { globals: legacyGlobals(globals) }
+        }
+      ])
+    ),
+    themeDefaults: Object.fromEntries(
+      Object.entries(config.themeDefaults).map(([name, look]) => [
+        name,
+        legacyGlobals(look)
+      ])
+    )
+  };
+  if (settingsAnimation) return projected;
   const actions = /* @__PURE__ */ Object.create(null);
   for (const [name, action2] of Object.entries(state.config.actions)) {
     if ("deal" in action2) continue;
     const { animate, ...legacy } = action2;
     actions[name] = legacy;
   }
-  return { ...state.config, actions };
+  return { ...projected, actions };
 }
 var RENDER_OPTS_BASE = {
   endcaps: floorOf2("endcaps"),
@@ -106123,7 +107244,8 @@ function mainRenderer(parts, stores) {
       snapshot: debugOf(
         parts.renderCache,
         what,
-        parts.settingsAnimation !== false
+        parts.settingsAnimation !== false,
+        parts.settingsSchema
       )
     }),
     // [LAW:no-ambient-temporal-coupling] No journal opens after this: a turn
@@ -106523,7 +107645,9 @@ function bootedOf(boot) {
   return {
     store,
     settingsHistory: new SettingsHistory(store),
+    hostClock: boot.hostClock,
     settingsAnimation: boot.settingsReels === true,
+    settingsSchema: boot.settingsSchema ?? 1,
     settingsTransactions: boot.settingsTransactions === true,
     locations: boot.locations,
     region: boot.region,
@@ -106632,6 +107756,7 @@ function build(booted, attached, settingsChanged) {
     worldStates,
     feeds,
     unknownBoot: booted.unknownBoot,
+    hostClock: booted.hostClock,
     settingsAnimation: booted.settingsAnimation,
     settingsTransactions: booted.settingsTransactions,
     sessionConfigProblems: (session) => store.configProblems(session)
@@ -106655,10 +107780,12 @@ function build(booted, attached, settingsChanged) {
       config,
       received,
       { at: time.at, tick: time.tick },
+      booted.hostClock,
       animate,
       ruleSeeds
     ),
     settingsTransactions: booted.settingsTransactions,
+    settingsSchema: booted.settingsSchema,
     acceptSessionConfig: (sid, text7) => {
       store.configured(sid, text7);
     },
@@ -106681,6 +107808,7 @@ function build(booted, attached, settingsChanged) {
   return mainRenderer(
     {
       ...parts,
+      settingsSchema: booted.settingsSchema,
       turnLog,
       menuIdle,
       feeds,
@@ -106733,7 +107861,7 @@ function build(booted, attached, settingsChanged) {
     }
   );
 }
-function debugOf(cache2, what, settingsAnimation) {
+function debugOf(cache2, what, settingsAnimation, settingsSchema) {
   const view = cache2.latestView();
   const frame2 = what === "segments" && view !== null ? cache2.presentations.latestLayout(
     view.sessionId,
@@ -106751,7 +107879,8 @@ function debugOf(cache2, what, settingsAnimation) {
         view.state.config.globals.colorCompatibility ?? floorOf2("colorCompatibility")
       ) : EMPTY_RENDER_MAP
     },
-    settingsAnimation
+    settingsAnimation,
+    settingsSchema
   );
 }
 
@@ -112795,8 +113924,8 @@ init_globals();
 var MAX_PROCESSES = 256;
 var continuityFacts = (continuity) => continuity.kind === "continues" ? { continuity: "continues", continues: continuity.session } : { continuity: continuity.why };
 var SessionContinuity = class {
-  constructor(startOf) {
-    this.startOf = startOf;
+  constructor(startOf2) {
+    this.startOf = startOf2;
   }
   startOf;
   shown = /* @__PURE__ */ new Map();
@@ -123231,8 +124360,9 @@ var SessionConfigs = class {
   // setting written there by hand or by another program reaches its bar
   // within the poll's period. A file that cannot be read stands on every bar
   // and is handed as none.
-  handed(session) {
-    const text7 = this.read(session).value;
+  handed(session, picks = null) {
+    const disk = this.read(session);
+    const text7 = standingOf(disk) === "unreadable" ? disk.value : this.adoptHarmony(session, disk.value, picks);
     this.held.set(session, digestOf2(text7));
     const spec = this.storage.watchOf(session);
     if (spec !== null && !this.watches.has(session))
@@ -123241,6 +124371,29 @@ var SessionConfigs = class {
         this.hear(spec, () => this.reread(session))
       );
     return text7;
+  }
+  // [LAW:no-ambient-temporal-coupling] The host publishes the adopted values
+  // first. The renderer removes a legacy pick only upon seeing the same value
+  // in its handed config, so a failed write or restart cannot lose the source.
+  adoptHarmony(session, text7, picks) {
+    const entries2 = Object.entries(picks ?? {});
+    const candidates = entries2.filter(
+      ([key, raw]) => isHarmonySetting(key) && GLOBAL_FIELDS[key].parse(raw) !== null
+    );
+    if (!candidates.length) return text7;
+    const config = readSessionConfig(text7);
+    if (config.kind === "unreadable") return text7;
+    const document = text7 === null ? null : parseDocument(text7);
+    const missing = candidates.filter(
+      ([key]) => document === null || nodeAt(document, ["globals", key]) === void 0
+    );
+    if (!missing.length) return text7;
+    const prior = text7 === null ? entries2.filter(([key]) => !isHarmonySetting(key)) : config.picks;
+    const next3 = sessionConfigWith(
+      config,
+      settingPicksOf([...prior, ...missing])
+    );
+    return this.wrote(session, next3) ? next3 : text7;
   }
   // [LAW:single-enforcer] Compare just the picks the transaction read. The
   // write and its receipt include any independent edits already on disk.
@@ -123450,11 +124603,12 @@ var SessionStores = class {
         );
       this.holds.set(session, { holder: to2, leaving: false });
     }
+    const picks = this.picks.read(session).value;
     return {
-      picks: this.picks.read(session).value,
+      picks,
       // Only the holder hears the layer's file, so what is heard always has
       // a renderer to go to.
-      config: holds3 ? this.configs.handed(session) : this.configs.read(session).value,
+      config: holds3 ? this.configs.handed(session, picks) : this.configs.read(session).value,
       history: this.history.read(session).value,
       navigation: this.navigation.read(session).value,
       edit: this.edit.read(session).value
@@ -123837,6 +124991,11 @@ function frameHasActionEnvironment({ rows }) {
   );
 }
 function recordingOutputProblem(output) {
+  for (const write of output.stored) {
+    if (write.store !== "edit" || write.value === null) continue;
+    const problem = storedProblem({ edit: write.value });
+    if (problem !== null) return problem;
+  }
   return output.effects.some(
     (effect) => effect.kind === "present" && frameHasActionEnvironment(effect.frame)
   ) || output.frames.some(
@@ -123857,19 +125016,20 @@ function knownPick(gate2, unrestricted, key, value) {
   return result.ok && result.value === value;
 }
 function storedProblem({
-  picks,
-  config,
-  history,
-  navigation,
-  edit
+  picks = null,
+  config = null,
+  history = null,
+  navigation = null,
+  edit = null
 }) {
   let judge = null;
   const known = (key, value) => {
-    if (value === null) return true;
     if (judge === null) {
       const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
+      const gate2 = makeStateKeyspace().gateFor(bundled);
       judge = {
-        gate: makeStateKeyspace().gateFor(bundled),
+        gate: gate2,
+        keys: /* @__PURE__ */ new Set([...gate2.listKeys(), HOVER_KEY]),
         unrestricted: new Set(
           Object.values(bundled.actions).flatMap(
             (action2) => "set" in action2 && "int" in action2 ? [action2.set] : []
@@ -123877,7 +125037,7 @@ function storedProblem({
         )
       };
     }
-    return knownPick(judge.gate, judge.unrestricted, key, value);
+    return value === null ? judge.keys.has(key) : knownPick(judge.gate, judge.unrestricted, key, value);
   };
   const visitsProblem = (held) => held !== null && !held.visits.every(
     ({ from, to: to2 }) => [...from, ...to2].every(({ key, value }) => known(key, value))
@@ -123899,7 +125059,9 @@ function storedProblem({
     return null;
   };
   const editProblem = (open2) => {
-    if (!open2.writes.every(({ key, value }) => known(key, value)))
+    if (!open2.writes.every(
+      ({ key, before, value }) => (before === void 0 || known(key, before)) && known(key, value)
+    ))
       return UNKNOWN_SESSION_STATE;
     for (const { text: text7 } of open2.files) {
       const problem = text7 === null ? null : configTextProblem(text7);
@@ -125215,6 +126377,7 @@ function checkoutObservations(files, clock) {
 // src/daemon/daemon.ts
 var RENDERS_JUDGED_WITHIN_MS = 100;
 function createDaemon(inputs) {
+  const hostClock = randomUUID();
   const { bundle, memoryLimitBytes: memoryLimitBytes2, clock, exit: exit2, paths: paths2, host } = inputs;
   const locs = locations(host);
   const instant = () => instantAt(clock);
@@ -125786,6 +126949,8 @@ function createDaemon(inputs) {
       handed: (session) => collector.handed(session)
     });
     const boot = () => ({
+      hostClock,
+      settingsSchema: CURRENT_SETTINGS_SCHEMA,
       settingsReels: true,
       settingsTransactions: true,
       locations: locs,
@@ -126529,12 +127694,12 @@ function logLine(level, msg, at) {
   return `${new Date(at).toISOString()} [${level}] ${msg}
 `;
 }
-function sizeOnceLanded(clock, fd, endsAt2, waitMs) {
+function sizeOnceLanded(clock, fd, endsAt, waitMs) {
   const until2 = clock.monotonic() + waitMs;
   const nap = new Int32Array(new SharedArrayBuffer(4));
   for (; ; ) {
     const { size } = fs_default.fstatSync(fd);
-    if (size >= endsAt2 || clock.monotonic() >= until2) return size;
+    if (size >= endsAt || clock.monotonic() >= until2) return size;
     Atomics.wait(nap, 0, 0, 1);
   }
 }
@@ -126732,15 +127897,15 @@ var DaemonLog = class {
     const { held, size } = await this.sinkAt();
     if (batch.state.kind === "landed") return;
     const { bytes } = batch;
-    const endsAt2 = size + bytes.length;
-    batch.state = { kind: "issued", fd: held.fd, endsAt: endsAt2 };
+    const endsAt = size + bytes.length;
+    batch.state = { kind: "issued", fd: held.fd, endsAt };
     for (let done = 0; done < bytes.length; ) {
       const written2 = await writeAt(held.fd, bytes.subarray(done));
       if (written2 === 0) throw new Error("the disk took 0 bytes of a write");
       done += written2;
     }
     batch.state = { kind: "landed" };
-    if (endsAt2 >= MAX_BYTES2) {
+    if (endsAt >= MAX_BYTES2) {
       this.closeSink();
       const now3 = await fs_default.promises.stat(held.path).catch(() => null);
       if (now3 !== null && idOf3(now3) === held.id) await rotate(held.path);
@@ -126766,16 +127931,16 @@ var DaemonLog = class {
     }
     let stillOut = null;
     if (out !== null && out.state.kind === "issued") {
-      const { fd, endsAt: endsAt2 } = out.state;
+      const { fd, endsAt } = out.state;
       try {
-        const size = sizeOnceLanded(this.clock, fd, endsAt2, waitMs);
-        if (size < endsAt2 && finishing) {
+        const size = sizeOnceLanded(this.clock, fd, endsAt, waitMs);
+        if (size < endsAt && finishing) {
           first2 = out.bytes.subarray(
-            Math.max(0, size - (endsAt2 - out.bytes.length))
+            Math.max(0, size - (endsAt - out.bytes.length))
           );
           out.state = { kind: "landed" };
-        } else if (size < endsAt2) {
-          stillOut = { fd, endsAt: endsAt2 };
+        } else if (size < endsAt) {
+          stillOut = { fd, endsAt };
         }
       } catch (e) {
         if (finishing) {
