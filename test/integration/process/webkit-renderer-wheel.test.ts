@@ -12,7 +12,10 @@ import { daemonArgs } from "../../../src/daemon/acquire";
 import { windowTerminal } from "../../helpers/window-terminal";
 import { endpointOf } from "../../../scripts/lib/daemon/wire";
 import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
-import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
+import {
+  prepareIsolatedDaemonEnv,
+  spawnDaemonWithEnv,
+} from "../../helpers/spawn-isolated-daemon";
 import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
 import { glyphProbe, verifyGlyphPaint } from "../../helpers/webkit-glyph-paint";
 import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
@@ -32,7 +35,7 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
   async () => {
     const metrics = process.env.CANDYBAR_WINDOW_METRICS_DIR;
     const menuTimeout = metrics ? 300 : 120;
-    const existing = new Set(metrics ? (await processes([])).map(p => p.pid) : []);
+    const existing = new Set(metrics ? (await processes([])).map((p) => p.pid) : []);
     const trace = process.env.CANDYBAR_WHEEL_TRACE_DIR;
     if (trace) fs.mkdirSync(trace, { recursive: true });
     const root = testDir("ccb-wheel-");
@@ -66,7 +69,15 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     );
     const terminal = await windowTerminal(root, "wheel");
     const { tty, pane } = terminal;
-    const daemon = await spawnIsolatedDaemon("wh", (env) => ({
+    const daemon = prepareIsolatedDaemonEnv("wh");
+    if (metrics) {
+      fs.mkdirSync(metrics, { recursive: true });
+      daemon.env.CANDYBAR_BENCH_DIR = metrics;
+      daemon.env.NODE_OPTIONS =
+        "--require " +
+        JSON.stringify(path.resolve("scripts/bench/visible-window/process-sample.cjs"));
+    }
+    await spawnDaemonWithEnv(daemon.env, (env) => ({
       bin: process.execPath,
       args: daemonArgs(path.resolve("dist/index.mjs"), env),
     }));
@@ -214,7 +225,6 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     // output traffic. Only a display capture can speak to presentation.
     const measure = async (effect: string, speed: string) => {
       if (!metrics) return;
-      fs.mkdirSync(metrics, { recursive: true });
       const configB = path.join(
         root,
         "observer-" + (effect === "none" ? "control" : "loops") + ".json",
@@ -267,7 +277,9 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
       for (let i = 0; i < 60; i++) {
         await delay(137);
         const nonce = "second-" + i + "-end";
-        const t = performance.now();
+        // Use the daemon sampler's clock to join completed mailbox turns
+        // to each timed poll without changing any production messages.
+        const start = Number(process.hrtime.bigint()) / 1e6;
         const reply = await sendRender(
           daemon.sockPath,
           {
@@ -283,15 +295,16 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
           if (error instanceof ClientTimeoutError) return null;
           throw error;
         });
-        const ms = performance.now() - t;
+        const end = Number(process.hrtime.bigint()) / 1e6;
+        const ms = end - start;
         if (
           reply?.ok &&
           "output" in reply &&
           decodeAnsi(reply.output).plain.includes(nonce)
         )
-          polls.push({ ms, ok: true });
+          polls.push({ start, end, ms, ok: true });
         else if (!reply || (!reply.ok && reply.code === "TIMEOUT"))
-          polls.push({ ms, ok: false });
+          polls.push({ start, end, ms, ok: false });
         else
           throw Error(
             "unexpected second-session answer " +

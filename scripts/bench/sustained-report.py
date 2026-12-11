@@ -14,6 +14,38 @@ def distribution(xs):
     return {f"p{p}": round(values[len(values) * p // 100], 3) for p in (50, 95, 99)}
 
 
+def poll_summary(polls, budget, renderer, turns):
+    requests = [t for t in turns if t["detail"]["kind"] in ("context", "request")]
+    queue, draw, response = [], [], []
+    # A timed-out context can leave the mailbox during a subsequent poll.
+    # Preserve every response time, but never assign ambiguous turns to it.
+    ambiguous = 0
+    misses = 0
+    for poll in polls:
+        if poll.get("timeout") or poll.get("ok") is False:
+            misses += 1
+            continue
+        pair = [t["detail"] for t in requests if poll["start"] <= t["ms"] <= poll["end"]]
+        response.append(poll["end"] - poll["start"])
+        if any(t["renderer"] != renderer for t in pair):
+            raise ValueError(f"wrong renderer for {poll}")
+        if [t["kind"] for t in pair] != ["context", "request"]:
+            if misses or not turns:
+                ambiguous += 1
+                continue
+            raise ValueError(f"cannot attribute poll to {renderer}: {poll} {pair}")
+        queue.append(sum(t["queuedMs"] for t in pair))
+        draw.append(pair[-1]["turnMs"])
+    if turns and not misses and len(requests) != len(response) * 2:
+        raise ValueError("unattributed requests")
+    return {
+        "timeouts": misses, "ambiguous": ambiguous,
+        "deadlineMisses": misses + sum(ms > budget for ms in response),
+        "queueMs": distribution(queue), "requestTurnMs": distribution(draw),
+        "responseMs": distribution(response), "maxMs": round(max(response), 3) if response else None,
+    }
+
+
 def report(directory):
     data = json.loads((directory / "observations.json").read_text())
     start, end = data["start"], data["end"]
@@ -39,6 +71,8 @@ def report(directory):
         processes[file.stem] = {
             "corePct": round(cpu(samples[0], samples[-1]), 2),
             "intervalPct": distribution(cpu(x, y) for x, y in zip(samples, samples[1:])),
+            "peakMiB": round(max(r["rss"] for r in samples) / 2**20, 1),
+            "midMiB": round(samples[len(samples) // 2]["rss"] / 2**20, 1),
             "rssMiB": [round(r["rss"] / 2**20, 1) for r in (samples[0], samples[-1])],
         }
     # Only a unique new WebKit candidate present at both endpoints can be
@@ -57,40 +91,18 @@ def report(directory):
     active = [t for t in turns if t["detail"]["frames"]]
     if any(t["detail"]["renderer"] != a for t in active):
         raise ValueError("unexpected feed renderer")
-    requests = [t for t in turns if t["detail"]["kind"] in ("context", "request")]
-    queue, draw, response = [], [], []
-    # A timed-out context can leave the mailbox during a subsequent poll.
-    # Preserve every response time, but never assign ambiguous turns to it.
-    ambiguous = 0
-    misses = 0
-    for poll in data["polls"]:
-        if poll.get("timeout"):
-            misses += 1
-            continue
-        pair = [t["detail"] for t in requests if poll["start"] <= t["ms"] <= poll["end"]]
-        response.append(poll["end"] - poll["start"])
-        if any(t["renderer"] != b for t in pair):
-            raise ValueError(f"wrong renderer for {poll}")
-        if [t["kind"] for t in pair] != ["context", "request"]:
-            if misses:
-                ambiguous += 1
-                continue
-            raise ValueError(f"cannot attribute poll to {b}: {poll} {pair}")
-        queue.append(sum(t["queuedMs"] for t in pair))
-        draw.append(pair[-1]["turnMs"])
-    if not misses and len(requests) != len(response) * 2:
-        raise ValueError("unattributed requests")
+    if not turns:
+        raise ValueError("no renderer turns recorded")
     frames = data["received"]
     if data["motion"] != "idle" and (not active or not frames):
         raise ValueError("no feed activity")
     return {
         "seconds": round(seconds, 3), "polls": len(data["polls"]),
-        "timeouts": misses, "ambiguous": ambiguous,
-        "deadlineMisses": misses + sum(ms > data["budgetMs"] for ms in response),
-        "queueMs": distribution(queue), "requestTurnMs": distribution(draw),
-        "responseMs": distribution(response), "maxMs": round(max(response), 3),
+        **poll_summary(data["polls"], data["budgetMs"], b, turns),
         "drawn": sum(t["detail"]["frames"] for t in active),
         "feedTurnMs": distribution(t["detail"]["turnMs"] for t in active),
+        "changed": sum(f["changed"] for f in frames),
+        "feedHopMs": distribution(t["detail"]["hopMs"] for t in active),
         "received": len(frames), "fps": round(len(frames) / seconds, 2),
         "gapMs": distribution(y["ms"] - x["ms"] for x, y in zip(frames, frames[1:])),
         "KiBps": round(sum(f["bytes"] for f in frames) / seconds / 1024, 1),

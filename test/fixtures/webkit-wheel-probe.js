@@ -142,15 +142,24 @@ Object.defineProperty(window, "wheelStats", { value: tally });
 // glyph comparison and palette serialization used by the correctness checks.
 /** @type {number[] | null} */
 let sampleTimes = null;
+/** @type {number[]} */
+let sampleCosts = [];
 Object.defineProperty(window, "wheelInterval", {
   value: {
     begin() {
       sampleTimes = [];
+      sampleCosts = [];
       return { at: performance.now(), stats: structuredClone(tally) };
     },
     end() {
-      const result = { at: performance.now(), stats: structuredClone(tally), sampleTimes };
+      const result = {
+        at: performance.now(),
+        stats: structuredClone(tally),
+        sampleTimes,
+        sampleCosts,
+      };
       sampleTimes = null;
+      sampleCosts = [];
       return result;
     },
   },
@@ -241,13 +250,16 @@ window.CandybarRenderer = {
           ...view,
           sample() {
             if (freeze.active && retainedPaint) return retainedPaint;
+            const started = sampleTimes === null ? 0 : performance.now();
             const paint = view.sample();
             const documentVisibility = childDocument.visibilityState;
             if (documentVisibility === "hidden")
               tally.samplesInHiddenDocument++;
             if (paint) {
               if (sampleTimes !== null) {
-                sampleTimes.push(performance.now());
+                const finished = performance.now();
+                sampleTimes.push(finished);
+                sampleCosts.push(finished - started);
                 retainedPaint = paint;
                 tally.samples++;
                 return paint;
