@@ -4,15 +4,22 @@
     {
       "version": "pr-1092",
       "ref": "refs/pull/1092/merge",
-      "sha": "c7d955e163e11d60f673618a320055afd7bacfef",
-      "timestamp": "2026-12-11T16:02:12.808Z",
+      "sha": "bc09e03681e81ac32443c9a13ad7e1f230dded84",
+      "timestamp": "2026-12-11T16:04:40.287Z",
       "commits": [
         {
-          "sha": "c7d955e163e11d60f673618a320055afd7bacfef",
+          "sha": "bc09e03681e81ac32443c9a13ad7e1f230dded84",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T16:01:00Z",
-          "message": "Merge ed3a2df462df7519f0816f706345fd9d062d1d2d into 62f302fe229026cd4e90ce4d03fb76eeef3b23d9\n"
+          "timestamp": "2026-12-11T16:03:27Z",
+          "message": "Merge 24d27affec4319bfdc1885b096cc20889de4238a into 62f302fe229026cd4e90ce4d03fb76eeef3b23d9\n"
+        },
+        {
+          "sha": "24d27affec4319bfdc1885b096cc20889de4238a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T09:03:13-07:00",
+          "message": "fix(renderer): verify handoff protocol and preserve startup diagnostics\n"
         },
         {
           "sha": "ed3a2df462df7519f0816f706345fd9d062d1d2d",

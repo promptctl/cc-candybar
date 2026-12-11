@@ -109062,6 +109062,7 @@ function createTmuxSourceEdges(launcher) {
 }
 
 // src/daemon/attach-relaunch.ts
+var NATIVE_HANDOFF = "candybar-attach-session-v2";
 function refuse3(reason) {
   throw new BadVerbArgs(reason);
 }
@@ -109161,7 +109162,7 @@ async function attachRelaunch(task) {
     category: "lane.tmux",
     timeoutMs: 2e3
   });
-  if (!capability.ok || capability.stdout.trim() !== "candybar-attach-session-v1")
+  if (!capability.ok || capability.stdout.trim() !== NATIVE_HANDOFF)
     refuse3(
       "Automatic relaunch needs the matching Candybar native client. Reinstall the platform package or build the checkout\u2019s native client."
     );
@@ -109222,7 +109223,7 @@ async function attachRelaunch(task) {
         refuse3(
           "The running Claude binary differs from the session\u2019s Claude on PATH. The session is still open."
         );
-      if (!hello || typeof hello !== "object" || !("pane" in hello) || hello.pane !== replacement || !("argv" in hello) || !Array.isArray(hello.argv) || !hello.argv.length || !hello.argv.every((v) => typeof v === "string"))
+      if (!hello || typeof hello !== "object" || !("protocol" in hello) || hello.protocol !== NATIVE_HANDOFF || !("pane" in hello) || hello.pane !== replacement || !("argv" in hello) || !Array.isArray(hello.argv) || !hello.argv.length || !hello.argv.every((v) => typeof v === "string"))
         refuse3(
           "The replacement pane could not verify Claude's original arguments"
         );
@@ -109314,8 +109315,45 @@ async function attachRelaunch(task) {
         socket.write("cancel\n");
         refuse3("The click expired before relaunch");
       }
+      const remain = await tmux2([
+        "show-options",
+        "-A",
+        "-p",
+        "-v",
+        "-t",
+        hint.pane,
+        "remain-on-exit"
+      ]);
+      await tmux2([
+        "set-option",
+        "-p",
+        "-t",
+        replacement,
+        "remain-on-exit",
+        remain
+      ]);
+      if (!task.active()) {
+        await tmux2([
+          "set-option",
+          "-p",
+          "-t",
+          replacement,
+          "remain-on-exit",
+          "off"
+        ]);
+        socket.write("cancel\n");
+        refuse3("The click expired before relaunch");
+      }
       const typed = await task.input.type(hint, slashLine("/exit"));
       if (typed.kind === "refused") {
+        await tmux2([
+          "set-option",
+          "-p",
+          "-t",
+          replacement,
+          "remain-on-exit",
+          "off"
+        ]);
         socket.write("cancel\n");
         refuse3(typed.reason);
       }
@@ -109342,7 +109380,6 @@ async function attachRelaunch(task) {
             "#{window_id}"
           ])
         ]);
-      await tmux2(["set-option", "-pu", "-t", replacement, "remain-on-exit"]);
       const nextPane = { ...hint, pane: replacement };
       while (!reportsAttachedClaude(task.latest(), sid, pid2, nextPane)) {
         if (client.signal.aborted)
