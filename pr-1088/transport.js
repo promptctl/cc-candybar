@@ -105513,7 +105513,7 @@ function sightingOfHook(hook, sessionId2, sections, pane, currentDir, reportedPi
     factsFailed.sevenDay = sections.sevenDay.reason;
   const rawAgent = hook.agent;
   const agent = typeof rawAgent?.name === "string" && rawAgent.name !== "" ? rawAgent.name : "claude-code";
-  const pid2 = sanitizePid(rawAgent?.pid) ?? sanitizePid(reportedPid);
+  const pid2 = sanitizePid(rawAgent?.pid) ?? (agent === "claude-code" ? sanitizePid(reportedPid) : void 0);
   const fields4 = passthroughFieldsOf(hook);
   return {
     v: 1,

@@ -4,15 +4,22 @@
     {
       "version": "pr-1088",
       "ref": "refs/pull/1088/merge",
-      "sha": "aa3f1bb155d3d38940444d8ef2c7a1728a8aa40e",
-      "timestamp": "2026-12-11T10:17:52.807Z",
+      "sha": "d11ee9d00d9ae0a191710b3c6b33098c92ce7dcc",
+      "timestamp": "2026-12-11T10:21:29.101Z",
       "commits": [
         {
-          "sha": "aa3f1bb155d3d38940444d8ef2c7a1728a8aa40e",
+          "sha": "d11ee9d00d9ae0a191710b3c6b33098c92ce7dcc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T10:16:37Z",
-          "message": "Merge 2d7f4b89c2b9d3d472898385bf7679ffb5413ba7 into 1628f13cffea083d5ab104d8a99c777d504063bc\n"
+          "timestamp": "2026-12-11T10:20:01Z",
+          "message": "Merge 6166f37cc4c464b52b35eb7b641cea1f448db986 into 1628f13cffea083d5ab104d8a99c777d504063bc\n"
+        },
+        {
+          "sha": "6166f37cc4c464b52b35eb7b641cea1f448db986",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T03:19:46-07:00",
+          "message": "fix(sighting): restrict reportedPid fallback to claude-code sightings\n"
         },
         {
           "sha": "2d7f4b89c2b9d3d472898385bf7679ffb5413ba7",
