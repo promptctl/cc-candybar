@@ -25,9 +25,13 @@ index e8e1251a8a3fc7aa9dc036e28c0ea6a7a0a53c60..dba4a48bc4a7986d26fb4f3153ca4946
  //# sourceMappingURL=index.d.ts.map
 \ No newline at end of file
 diff --git a/dist/index.js b/dist/index.js
-index 39e6e8cf8b52a6aedd7680896fbb3bc75e3bc8b6..1cb1037cb8fb120aa236b011501d778d0e6bbf43 100644
+index 39e6e8cf8b52a6aedd7680896fbb3bc75e3bc8b6..f68cfae784f1a716251b37ea947df109b4d2e7c5 100644
 --- a/dist/index.js
 +++ b/dist/index.js
+@@ -1183,2 +1183,2 @@ function parseFloatLiteral(text) {
+ function decodeStringLiteral(raw, pos, source) {
+-	if (raw.startsWith("`")) return raw.slice(1, -1);
++	if (raw.startsWith("`") || !raw.includes("\\")) return raw.slice(1, -1);
 @@ -3333,12 +3333,12 @@ function secondsToNs(s) {
  * [LAW:single-enforcer] One place owns `t → Date` normalisation.
  * All date functions call this; none duplicate the logic.

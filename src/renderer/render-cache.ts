@@ -124,8 +124,8 @@ import type { RenderCacheStats } from "../renderer-interface/renderer-stats";
 export const ENTRY_BYTES = 1 * 1024 * 1024;
 // A compile includes its retained config and all the per-placement wrench
 // controls. The bundled bar with independently editable looks is about
-// 22 MiB after drawing. Charge headroom for V8 and platform variation.
-export const COMPILE_BYTES = 27 * 1024 * 1024;
+// 19 MiB after drawing. Charge headroom for V8 and platform variation.
+export const COMPILE_BYTES = 23 * 1024 * 1024;
 // A view retains the placement and menu parts it has visited. Walking every
 // tested menu in the bundled bar retained about 3 MiB per session.
 export const VIEW_BYTES = 3.75 * 1024 * 1024;
