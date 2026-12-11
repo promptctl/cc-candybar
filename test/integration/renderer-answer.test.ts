@@ -1498,6 +1498,22 @@ describe("a statusline request for a bar a lane draws", () => {
     },
   );
 
+  test("a stalled pane reports its scheduled draw delay through the bar's warnings", async () => {
+    const t = renderer();
+    await configure(t, wheeling("tmux", { transitions: false }));
+    answered(await viewing(t.r, ["pane"]));
+    const first = await dueFrame(t.r);
+    answered(await done(t.r, { session: SESSION, id: first.receipt }, true));
+    const late = await dueFrame(t.r, 0.5);
+    const confirmed = answered(
+      await done(t.r, { session: SESSION, id: late.receipt }, true),
+    );
+    expect(confirmed.record).toContainEqual([
+      "faults",
+      expect.stringContaining("A scheduled draw was 467 ms late."),
+    ]);
+  });
+
   test.each(["native", "web"] as const)(
     "under the %s renderer with no lane followed, turns the wheel as before",
     async (chosen) => {

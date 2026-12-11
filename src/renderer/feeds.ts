@@ -82,6 +82,11 @@ export type WakeCause = (typeof WAKE_CAUSES)[number];
 // The window a lane's frame rate is counted over, in seconds of ticks.
 const RATE_WINDOW_S = 1;
 
+// One late timer should not make a warning flicker. Count whole missed
+// intervals within a second and hold the last report across recovery.
+const MISSED_INTERVALS = 3;
+const LAG_HOLD_S = 2;
+
 // [LAW:no-ambient-temporal-coupling] How far after the due's wall instant the
 // change a frame was set for may lie, and the frame still be drawn for the
 // change: the wall reads whole milliseconds and a change lands at an exact
@@ -135,11 +140,14 @@ type FeedSchedule =
       readonly kind: "frame";
       readonly next: Tick;
       readonly change: Instant | null;
+      readonly movingMs?: number;
     }
   | { readonly kind: "retry"; readonly next: Tick };
 
 interface Feed {
   readonly sessionId: SessionId;
+  lag: { first: Tick; missed: number; worstMs: number } | null;
+  warning: { until: Tick; lateMs: number } | null;
   inputs: symbol;
   viewers: SessionViewers;
   schedule: FeedSchedule;
@@ -236,6 +244,7 @@ export class Feeds {
     }
     const before = feed.viewers;
     feed.viewers = seen;
+    if (!terminalDrawing(seen)) clearLag(feed);
     this.keepRates(feed);
     if (before.shown !== seen.shown) this.wake(sessionId, "visibility", tick);
     else if (JSON.stringify(before) !== JSON.stringify(seen))
@@ -292,13 +301,16 @@ export class Feeds {
           return next !== null && next <= tick ? [{ feed, next }] : [];
         })
         .map(({ feed, next }) => () => {
-          recordMs(feed.lateness, (tick - next) * 1000);
+          const lateMs = (tick - next) * 1000;
+          recordMs(feed.lateness, lateMs);
+          this.noteLag(feed, tick, lateMs);
           try {
             const frame = this.drawOne(feed, readings, prepare);
             if (frame !== null) frames.push(frame);
             if (tick - feed.summarizedAt >= SUMMARY_EVERY_S)
               this.summarize(feed, "running", tick);
           } catch (thrown) {
+            clearLag(feed);
             feed.schedule = {
               kind: "retry",
               next: (tick + this.deps.periods.still / 1000) as Tick,
@@ -312,6 +324,38 @@ export class Feeds {
   // The lanes that follow the session and draw it now.
   following(sessionId: SessionId): ReadonlySet<Lane> {
     return followingOf(this.feeds.get(sessionId)?.viewers);
+  }
+
+  // [LAW:nothing-unseen] Delay at the scheduled draw, independent of
+  // unchanged frames, transport backpressure and terminal presentation.
+  overrunOf(sessionId: SessionId, tick: Tick): number | null {
+    const warning = this.feeds.get(sessionId)?.warning;
+    return warning && tick < warning.until ? warning.lateMs : null;
+  }
+
+  private noteLag(feed: Feed, tick: Tick, lateMs: number): void {
+    const { schedule } = feed;
+    if (
+      schedule.kind !== "frame" ||
+      schedule.movingMs === undefined ||
+      !terminalDrawing(feed.viewers)
+    )
+      return;
+    // Only a naturally scheduled change has a period. An initial draw,
+    // an early wake and a retry have no animation deadline to miss.
+    const missed = Math.floor(lateMs / schedule.movingMs);
+    if (!missed) return;
+    if (!feed.lag || tick - feed.lag.first >= RATE_WINDOW_S)
+      feed.lag = { first: tick, missed: 0, worstMs: 0 };
+    feed.lag.missed += missed;
+    feed.lag.worstMs = Math.max(feed.lag.worstMs, Math.round(lateMs));
+    if (feed.lag.missed >= MISSED_INTERVALS) {
+      feed.warning = {
+        until: (tick + LAG_HOLD_S) as Tick,
+        lateMs: feed.lag.worstMs,
+      };
+      feed.lag = null;
+    }
   }
 
   // [LAW:one-source-of-truth] What the follower that owns the session's
@@ -352,6 +396,8 @@ export class Feeds {
     const feed: Feed = {
       sessionId,
       viewers,
+      lag: null,
+      warning: null,
       inputs: Symbol(),
       schedule: { kind: "frame", next: tick, change: null },
       last: -Infinity as Tick,
@@ -437,6 +483,7 @@ export class Feeds {
     // [LAW:no-ambient-temporal-coupling] No view to draw: the feed waits until
     // the event that opens one wakes it. A frame not drawn spaces nothing.
     if (drawn === null) {
+      clearLag(feed);
       feed.noView++;
       feed.schedule = { kind: "waiting", next: null };
       return null;
@@ -490,9 +537,11 @@ export class Feeds {
     if (shownPeriod < still && shown) feed.moving++;
     if (shownPeriod < still && !shown) feed.unseen++;
     const period = shown ? shownPeriod : still;
+    if (period === still) clearLag(feed);
     feed.schedule = {
       kind: "frame",
       next: (tick + period / 1000) as Tick,
+      ...(period < still && { movingMs: period }),
       change: Number.isFinite(nextChange) ? (nextChange as Instant) : null,
     };
   }
@@ -515,6 +564,15 @@ export class Feeds {
     );
     feed.summarizedAt = tick;
   }
+}
+
+function terminalDrawing({ shown, lanes }: SessionViewers): boolean {
+  return shown && !!(lanes.pane?.drawing || lanes.statusline?.drawing);
+}
+
+function clearLag(feed: Feed): void {
+  feed.lag = null;
+  feed.warning = null;
 }
 
 // Note a frame going out to a lane at `tick`, keeping only the sends of the
