@@ -1,3 +1,9 @@
+## [1.278.0](https://github.com/promptctl/cc-candybar/compare/v1.277.3...v1.278.0) (2026-12-11)
+
+### Features
+
+* agent feed seam and unified tmux source claim ([#1088](https://github.com/promptctl/cc-candybar/issues/1088)) ([a3ec6cf](https://github.com/promptctl/cc-candybar/commit/a3ec6cf2ce83b005ba011f4b94fb1903a2ea9c31))
+
 ## [1.277.3](https://github.com/promptctl/cc-candybar/compare/v1.277.2...v1.277.3) (2026-12-11)
 
 ### Performance Improvements
