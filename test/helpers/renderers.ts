@@ -143,7 +143,7 @@ export function drawRecords(): {
         const output = await real.answer(input);
         const { event } = input;
         if (event.kind === "request") {
-          const session = event.context.hookData.session_id;
+          const session = event.context.sighting.sessionId;
           kept.set(session, [
             ...(kept.get(session) ?? []),
             new Map(output.record),

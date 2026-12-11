@@ -120,8 +120,8 @@ export function hearRender(
   req: CheckedRenderRequest,
 ): void {
   if (sessionState instanceof SessionState)
-    handedIn(sessionState, req.hookData.session_id);
-  bookOf(sessionState).set(req.hookData.session_id, heardContextOf(req));
+    handedIn(sessionState, req.sighting.sessionId);
+  bookOf(sessionState).set(req.sighting.sessionId, heardContextOf(req));
 }
 
 // A statusline request of `sessionId` from `dir`, its client reporting

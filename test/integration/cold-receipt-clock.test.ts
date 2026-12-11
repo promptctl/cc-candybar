@@ -35,7 +35,7 @@ const boot = {
   settingsReels: true,
 } as const;
 const context = contextOf("s1");
-const session = context.hookData.session_id;
+const session = context.sighting.sessionId;
 const source = { session, renderer: DEFAULT_RENDERER_NAME };
 const config = (nativeSpeed: "1x" | "5x") =>
   JSON.stringify({

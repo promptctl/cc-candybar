@@ -249,7 +249,7 @@ async function answer(
     meets.publish ?? publishingFrames(TEST_SIGNER),
     {
       requested: (req) => {
-        named.add(req.hookData.session_id);
+        named.add(req.sighting.sessionId);
         return WORLD;
       },
       referenceSession,
@@ -610,7 +610,7 @@ test("the request holds its session from its context to its answer, wait include
       config.kind === "threw" ? ["context:2"] : ["context:2", "request:2"],
     );
     // Each turn's hold names the session the request's document was read for.
-    expect(new Set(references.sessions)).toEqual(new Set([REQ.hookData.session_id]));
+    expect(new Set(references.sessions)).toEqual(new Set([REQ.sighting.sessionId]));
     expect(references.count).toBe(0);
   }
 });

@@ -44,7 +44,7 @@ async function drawing(
   worldState: (clean: WorldState) => WorldState = (clean) => clean,
 ) {
   const { context } = await openedSession(r, CONFIG, { worldState });
-  const session = context.hookData.session_id;
+  const session = context.sighting.sessionId;
   let id = 0;
   const request = async () =>
     presentOf(

@@ -875,7 +875,7 @@ test("failed replacement starts leave the accepted declaration until a complete 
     ...config,
     checkout: { root: added.cwd, git: false },
   };
-  const worldState = worldStateOf(context.hookData.session_id);
+  const worldState = worldStateOf(context.sighting.sessionId);
   const previous = { ...NONE, sources: { kept: [] }, configs: [origin] };
   const selectedPlan = {
     ...previous,

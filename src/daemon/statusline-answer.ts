@@ -28,6 +28,7 @@ import { timeoutResponse } from "./foundations/request-deadline.js";
 import type { FrameSeen } from "./foundations/sightings";
 import type { Collector } from "./collector.js";
 import type { SessionEnvironment } from "./foundations/session-env.js";
+import type { SessionId } from "./foundations/session-id.js";
 import type { HostTurn, Made, RendererHost } from "./renderer-host.js";
 import { noteFacts, type RequestFacts } from "./foundations/request-event.js";
 import type { Rendered, Stated } from "./stated-troubles.js";
@@ -158,7 +159,7 @@ function recorded(facts: RequestFacts, delivered: TurnOutcome): void {
 }
 
 export type SelectedAfterContext = (
-  session: CheckedRenderRequest["hookData"]["session_id"],
+  session: SessionId,
   initial: RendererHost,
   result: HostTurn,
 ) => Promise<{ host: RendererHost; configured: HostTurn }>;

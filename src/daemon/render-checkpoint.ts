@@ -27,12 +27,9 @@ import type { RuntimeStats } from "./stats";
 import type { DaemonLogger } from "../utils/logger";
 import { validateHookData } from "../utils/schema-validator.js";
 import type {
-  CheckedHookData,
   CheckedRenderRequest,
   CheckedRequestFields,
 } from "../renderer-interface/request-context.js";
-import type { JsonValue } from "../var-system/types";
-import type { RenderHookData } from "../utils/claude";
 import { hookSectionsOf } from "./foundations/hook-sections.js";
 import { sightingOfHook } from "./foundations/session-sighting.js";
 import {
@@ -332,11 +329,9 @@ export function checkRenderRequest(
       );
     }
   }
-  const hookData = checkedHook(req.hookData, sessionId.id, req.cwd);
-  const { workspace } = hookData;
-  // [LAW:locality-or-seam] The one translation of a Claude hook into the
-  // agent-blind sighting, at the checkpoint that checked it. Everything
-  // downstream reads identity, workspace, model and facts from the sighting.
+  // [LAW:one-source-of-truth][LAW:locality-or-seam] Translate the Claude hook
+  // once into the agent-blind sighting at the checkpoint. CheckedRenderRequest
+  // carries only the sighting; templates project raw fields from sighting.fields.
   const tmuxPane = paneHint(hints.tmux);
   const sighting = sightingOfHook(
     req.hookData,
@@ -356,7 +351,6 @@ export function checkRenderRequest(
   // type here.
   const checked: CheckedRequestFields = {
     cwd: req.cwd,
-    hookData,
     sighting,
     // [LAW:effects-at-boundaries] A legacy unkeyed client can report its
     // own HOME too. Where the session's Claude Code keeps its process
@@ -371,7 +365,7 @@ export function checkRenderRequest(
     hints,
     refusedHints: refusedHints(req, hints),
     requested: {
-      projectDir: workspace.project_dir,
+      projectDir: sighting.workspace.projectDir,
       cwd: req.cwd,
       target,
     },
@@ -381,51 +375,12 @@ export function checkRenderRequest(
     ok: true,
     registration: registrationFor(reported, {
       sessionId: sessionId.id,
-      projectDir: workspace.project_dir,
+      projectDir: sighting.workspace.projectDir,
       claudeConfigDir: hints.claudeConfigDir,
     }),
     req: checked as CheckedRenderRequest,
   } as VerifiedRender;
 }
-
-// The hook as the checkpoint passes it on, as templates read it, from one
-// whose core fields the checkpoint checked: its parsed session id, the
-// request's cwd as the current directory when the hook leaves that out, and
-// no added directories when it leaves those out.
-// [LAW:locality-or-seam] The sections the program reads cross inside it as
-// Claude Code sent them, and each side reads what it reads of them where it
-// takes the request (./foundations/hook-sections.ts), so how the bar reads
-// Claude Code's hook is no part of the wire.
-export function checkedHook(
-  hook: RenderHookData,
-  sessionId: SessionId,
-  cwd: string,
-): CheckedHookData {
-  const { model, workspace } = hook;
-  return {
-    ...asJson(hook),
-    session_id: sessionId,
-    transcript_path: hook.transcript_path,
-    cwd: hook.cwd,
-    model: {
-      ...asJson(model),
-      id: model.id,
-      display_name: model.display_name,
-    },
-    workspace: {
-      ...asJson(workspace),
-      current_dir: workspace.current_dir ?? cwd,
-      project_dir: workspace.project_dir,
-      added_dirs: workspace.added_dirs ?? [],
-    },
-  };
-}
-
-// [LAW:types-are-the-program] exception: a request is read off its JSON
-// line, so what of its hook the checkpoint did not check is JSON, whatever
-// documented shape its type spells.
-const asJson = (value: object): { readonly [field: string]: JsonValue } =>
-  value as { readonly [field: string]: JsonValue };
 
 // An environment a request sent whole, with the digest it is named by.
 interface SentEnvironment {

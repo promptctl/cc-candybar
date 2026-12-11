@@ -811,7 +811,6 @@ describe("a statusline request", () => {
     const second = sessionIdOf("another-session");
     const theirs: CheckedRenderRequest = {
       ...mine,
-      hookData: { ...mine.hookData, session_id: second },
       sighting: { ...mine.sighting, sessionId: second },
     };
     await configure(t, mine);
@@ -906,7 +905,6 @@ describe("a statusline request", () => {
     const other = sessionIdOf("other-session");
     const theirs: CheckedRenderRequest = {
       ...mine,
-      hookData: { ...mine.hookData, session_id: other },
       sighting: { ...mine.sighting, sessionId: other },
     };
     rig.cache.configs.follow(mine.requested);
@@ -1796,10 +1794,6 @@ describe("a feed's frame", () => {
 
     await configure(t, {
       ...context,
-      hookData: {
-        ...context.hookData,
-        model: { id: "fixture", display_name: "expanded" },
-      },
       sighting: {
         ...context.sighting,
         model: { id: "fixture", displayName: "expanded" },

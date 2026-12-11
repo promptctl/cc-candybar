@@ -78,10 +78,13 @@ function hookCarriesEnvironment(hook: unknown): boolean {
 }
 
 function contextProblem(request: CheckedRenderRequest): string | null {
-  const hook = request.hookData;
+  // [LAW:one-source-of-truth] Inspect the raw agent fields carried on the
+  // sighting itself — the exact bag that crosses into the recording.
+  const fields = request.sighting.fields;
   if (
-    validateHookData(hook).report.unknownTopLevelFields.length > 0 ||
-    hookCarriesEnvironment(hook)
+    fields !== undefined &&
+    (validateHookData(fields).report.unknownTopLevelFields.length > 0 ||
+      hookCarriesEnvironment(fields))
   )
     return "the client hook contains unrecognized data; record with a supported hook payload";
   // [LAW:one-source-of-truth] Only the hint checkpoint knows which values

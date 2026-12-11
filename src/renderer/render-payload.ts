@@ -86,10 +86,8 @@ import type { Fact } from "../facts/fact.js";
 import { spelled } from "../facts/awaited.js";
 import type { JsonValue } from "../var-system/types.js";
 import type { SourceRun } from "../var-system/sources.js";
-import type {
-  CheckedHookData,
-  ViewFacts,
-} from "../renderer-interface/request-context";
+import type { ViewFacts } from "../renderer-interface/request-context";
+import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { SessionSighting } from "../daemon/foundations/session-sighting.js";
 import type { FailedSource } from "../renderer-interface/trouble.js";
 import type { LayerRole } from "../config/layer-role.js";
@@ -360,6 +358,27 @@ const DAEMON_KEYS: ReadonlySet<string> = new Set([
   >),
   ...VALUED_FIELDS,
 ]);
+
+// [LAW:locality-or-seam] Template-facing hook shape projected once at the
+// payload boundary from a sighting and its unread raw `fields` bag. Daemon and
+// renderer core code never see this type; only template payload assembly does.
+interface CheckedHookData {
+  readonly session_id: SessionId;
+  readonly transcript_path: string;
+  readonly cwd: string;
+  readonly model: {
+    readonly id: string;
+    readonly display_name: string;
+    readonly [field: string]: JsonValue;
+  };
+  readonly workspace: {
+    readonly current_dir: string;
+    readonly project_dir: string;
+    readonly added_dirs: readonly string[];
+    readonly [field: string]: JsonValue;
+  };
+  readonly [field: string]: JsonValue;
+}
 
 // The agent's own fields as templates read them, less every name the daemon
 // answers: the sighting's unread fields bag, with its core facts spelled in

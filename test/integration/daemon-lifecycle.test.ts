@@ -55,7 +55,7 @@ test("a renderer restart restores live sessions beyond the feed's request histor
                         {
                           kind: "present",
                           id: Number(event.id) as EffectId,
-                          session: event.context.hookData.session_id,
+                          session: event.context.sighting.sessionId,
                           surface: "statusline",
                           request: event.id,
                           frame: renderFailedFrame("test frame"),
@@ -99,7 +99,7 @@ test("a renderer restart restores live sessions beyond the feed's request histor
     );
     expect(restored).toMatchObject({
       context: {
-        hookData: { session_id: first },
+        sighting: { sessionId: first },
         location: expect.any(Object),
         requested: { target: { source: "argument", path: selected } },
       },

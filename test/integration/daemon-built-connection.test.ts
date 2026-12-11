@@ -781,7 +781,7 @@ describe("a connection to a daemon built in this worker", () => {
           answer: async (input) => {
             const { event } = input;
             if (event.kind === "context") {
-              const session = event.context.hookData.session_id;
+              const session = event.context.sighting.sessionId;
               contexts.push(session);
               if (session === "draw-a" && occupyNext) {
                 occupyNext = false;
@@ -789,7 +789,7 @@ describe("a connection to a daemon built in this worker", () => {
               }
             }
             if (event.kind === "request")
-              draws.push(event.context.hookData.session_id);
+              draws.push(event.context.sighting.sessionId);
             if (event.kind === "stats" && occupiedTurn !== undefined) {
               occupied.resolve();
               await release.promise;

@@ -574,7 +574,7 @@ test("the hook's sections cross as Claude Code sent them, and the renderer that 
     },
   });
   expect(context).not.toHaveProperty("sections");
-  expect(context.hookData.context_window).toEqual(window);
+  expect(context.sighting.fields?.context_window).toEqual(window);
   expect(() =>
     hostLineOf(
       JSON.stringify({
