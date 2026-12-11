@@ -1,17 +1,7 @@
-import {
-  closeSync,
-  constants,
-  fstatSync,
-  openSync,
-  readFileSync,
-  readlinkSync,
-  readSync,
-} from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import path from "node:path";
 import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import type { DaemonLogger } from "../utils/logger.js";
-import type { WatcherRegistry } from "./cache/watchers.js";
-import { watchTargetsOf } from "./foundations/watch-targets.js";
 import { parseSessionId, type SessionId } from "./foundations/session-id.js";
 import type { PaneProcess } from "./pane-visibility.js";
 import type { SourceEdges, SourceProof } from "./tmux-source-authority.js";
@@ -80,44 +70,6 @@ export function foregroundMembers(
       p.foreground === root.foreground &&
       rooted(p.pid, pane.pid, members),
   );
-}
-
-interface Identity {
-  readonly start: string;
-  readonly domain: string;
-}
-
-// Claude on Darwin writes C-locale UTC ps lstart. On Linux it writes the
-// kernel's start ticks and its PID namespace. Neither token is a timestamp
-// to convert; compare the representations each implementation actually writes.
-function identity(member: Member): Identity | null {
-  if (process.platform === "darwin")
-    return { domain: "darwin", start: member.start };
-  if (process.platform !== "linux")
-    throw new Error(
-      `unsupported foreground process identity on ${process.platform}`,
-    );
-  try {
-    const ns = readlinkSync(`/proc/${member.pid}/ns/pid`);
-    if (ns !== readlinkSync("/proc/self/ns/pid")) return null;
-    const stat = readFileSync(`/proc/${member.pid}/stat`, "utf8");
-    // comm is parenthesized and can itself contain spaces and parentheses.
-    const fields = stat
-      .slice(stat.lastIndexOf(")") + 2)
-      .trim()
-      .split(/\s+/);
-    if (
-      Number(fields[1]) !== member.parent ||
-      Number(fields[2]) !== member.group ||
-      Number(fields[5]) !== member.foreground ||
-      !/^\d+$/.test(fields[19] ?? "")
-    )
-      return null;
-    return { domain: `linux::${ns}`, start: fields[19]! };
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw err;
-  }
 }
 
 interface RecordFact {
@@ -199,20 +151,11 @@ function record(file: string): RecordFact | null {
   }
 }
 
-function revision(file: string): string {
-  try {
-    return JSON.stringify(record(file));
-  } catch (error) {
-    return String(error);
-  }
-}
-
 export function createTmuxSourceEdges(
   launcher: Pick<Launcher, "launch">,
-  watchers: Pick<WatcherRegistry, "acquire">,
 ): SourceEdges {
   return {
-    async inspect(pane, claims, watch) {
+    async inspect(pane, claims) {
       if (!/^\/dev\/(?:tty[a-zA-Z0-9]+|pts\/\d+)$/.test(pane.tty))
         return unknown("invalid source pane tty");
       const result = await launcher.launch({
@@ -232,120 +175,15 @@ export function createTmuxSourceEdges(
         return unknown(`source tty lookup failed: ${result.reason}`);
       const members = foregroundMembers(pane, result.stdout);
       const table = new Map(members.map((p) => [p.pid, p]));
-      const outside = claims.filter(
-        (c) => c.parentPid !== undefined && !table.has(c.parentPid),
-      );
-      // [LAW:one-source-of-truth] A feeder-reported agent process confirms
-      // its session by standing in the pane's foreground — the same proof
-      // Claude's process record gives, from the feeder's own record.
-      const byPid = claims.filter(
-        (c) => c.pid !== undefined && table.has(c.pid),
-      );
-      if (byPid.length === 1)
-        return { kind: "confirmed", sid: byPid[0]!.sid, outside };
+      // [LAW:one-source-of-truth] The one bar, for every agent: the agent
+      // process a claim names confirms its session by standing in the
+      // pane's foreground. No record outranks it and no agent is held to
+      // a stronger proof.
+      const byPid = claims.filter((c) => table.has(c.pid));
+      if (byPid.length === 1) return { kind: "confirmed", sid: byPid[0]!.sid };
       if (byPid.length > 1)
-        return {
-          ...unknown("ambiguous feeder-reported processes in the source pane"),
-          outside,
-        };
-      // A feeder that reported a process has made its claim decidable by
-      // that process alone: no match is a refusal of this claim, not a
-      // reason to go read another agent's records for it.
-      if (byPid.length === 0 && claims.some((c) => c.pid !== undefined))
-        return {
-          ...unknown(
-            "no feeder-reported process in the source pane foreground",
-          ),
-          outside,
-        };
-      const candidates = new Map<string, Member>();
-      // The invoker narrows the record read to that process and its
-      // foreground ancestors.
-      for (const claim of claims) {
-        if (outside.includes(claim)) continue;
-        if (claim.parentPid === undefined) continue;
-        for (const member of members) {
-          if (!rooted(claim.parentPid, member.pid, table)) continue;
-          candidates.set(
-            path.join(claim.configDir, "sessions", `${member.pid}.json`),
-            member,
-          );
-          if (candidates.size > MAX_TTY_PROCESSES)
-            return {
-              ...unknown("too many possible foreground process records"),
-              outside,
-            };
-        }
-      }
-      watch([...candidates.keys()]);
-      const owners = new Map<number, { sid: SessionId; files: Set<string> }>();
-      let unreadable: string | undefined;
-      for (const [file, member] of candidates) {
-        let fact: RecordFact | null;
-        try {
-          fact = record(file);
-        } catch (error) {
-          unreadable ??= String(error);
-          continue;
-        }
-        if (!fact || fact.pid !== member.pid) continue;
-        const live = identity(member);
-        if (!live || live.start !== fact.start || live.domain !== fact.domain)
-          continue;
-        const prior = owners.get(member.pid);
-        if (prior && prior.sid !== fact.sid)
-          return unknown(
-            "conflicting Claude records for the foreground process",
-          );
-        if (prior) prior.files.add(file);
-        else owners.set(member.pid, { sid: fact.sid, files: new Set([file]) });
-      }
-      const outer = [...owners].filter(([pid]) =>
-        [...owners.keys()].every((other) => rooted(other, pid, table)),
-      );
-      if (outer.length !== 1)
-        return {
-          ...unknown(
-            owners.size
-              ? "ambiguous foreground Claude processes"
-              : (unreadable ??
-                  "no matching live interactive Claude record in the source pane"),
-          ),
-          outside,
-        };
-      const [pid, owner] = outer[0]!;
-      const matching = claims.some(
-        (c) =>
-          c.sid === owner.sid &&
-          c.parentPid === pid &&
-          owner.files.has(path.join(c.configDir, "sessions", `${pid}.json`)),
-      );
-      return matching
-        ? { kind: "confirmed", sid: owner.sid, outside }
-        : {
-            ...unknown(
-              "foreground Claude record does not confirm a reported session and parent",
-            ),
-            outside,
-          };
-    },
-    watch(file, changed) {
-      const spec = watchTargetsOf({
-        named: [file],
-        whole: [path.dirname(file)],
-      });
-      let previous: string;
-      const handle = watchers.acquire(spec.key, spec.targets, () => {
-        // Session records also change on ordinary activity. Only their owner
-        // fields changing can justify re-reading the tty process table.
-        const next = revision(file);
-        if (previous !== next) {
-          previous = next;
-          changed();
-        }
-      });
-      previous = revision(file);
-      return () => handle.release();
+        return unknown("ambiguous reported processes in the source pane");
+      return unknown("no reported process in the source pane foreground");
     },
   };
 }

@@ -82,7 +82,6 @@ describe("tmux panes follow effective display settings", () => {
     view?: "hidden" | "closed";
     fail: boolean;
     snapshot?: (raw: string) => void;
-    changed?: () => void;
   }
   const placements = testChanges();
   const servers = new Map<string, Fixture>();
@@ -169,27 +168,17 @@ describe("tmux panes follow effective display settings", () => {
         },
       }),
       tmuxSourceEdges: () => ({
-        async inspect(pane, claims, watch) {
+        async inspect(pane, claims) {
           const s = [...servers.values()].find((s) => s.root === pane.pid)!;
-          watch([s.socket]);
           const confirmed = claims.some(
-            (c) =>
-              c.sid === s.session &&
-              c.parentPid === s.root,
+            (c) => c.sid === s.session && c.pid === s.root,
           );
           return confirmed
             ? { kind: "confirmed", sid: sessionIdOf(s.session) }
             : {
                 kind: "unknown",
-                reason: "fixture Claude record holds another session",
+                reason: "fixture pane holds another session",
               };
-        },
-        watch(socket, changed) {
-          const s = servers.get(socket)!;
-          s.changed = changed;
-          return () => {
-            if (s.changed === changed) delete s.changed;
-          };
         },
       }),
       barPaneEdge: () => ({
@@ -329,7 +318,6 @@ describe("tmux panes follow effective display settings", () => {
     await render(daemon, "unrelated-tool", projectDir, inTmux(sid), args());
     expect(source.instance).not.toBeNull();
     source.session = "lane-pane-next";
-    source.changed?.();
     await render(daemon, "lane-pane-next", projectDir, inTmux(sid), args());
     await placements.waitFor(
       () => source.instance === null,
@@ -425,7 +413,6 @@ describe("tmux panes follow effective display settings", () => {
     await ask(next, files[1]!, source.root);
     await ask("unrelated-handoff", files[0]!, process.pid);
     source.session = next;
-    source.changed?.();
     expect(await ask(next, files[1]!, source.root)).toContain(HANDOFF_BUTTON);
     expect(source.text).not.toContain(next);
     delete source.view;

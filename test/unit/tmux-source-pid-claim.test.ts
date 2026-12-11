@@ -19,30 +19,23 @@ const launcher = {
   }),
 } as unknown as Pick<Launcher, "launch">;
 
-const watchers = { acquire: () => () => {} };
-
-describe("a feeder-reported pid claim", () => {
+describe("a reported pid claim", () => {
   it("confirms the session whose process stands in the pane foreground", async () => {
-    const edges = createTmuxSourceEdges(launcher, watchers as never);
-    const proof = await edges.inspect(
-      { pid: 100, tty: "/dev/ttys001" },
-      [{ sid: sessionIdOf("muse-session"), configDir: "", pid: 200 }],
-      () => {},
-    );
+    const edges = createTmuxSourceEdges(launcher);
+    const proof = await edges.inspect({ pid: 100, tty: "/dev/ttys001" }, [
+      { sid: sessionIdOf("muse-session"), pid: 200 },
+    ]);
     expect(proof).toEqual({
       kind: "confirmed",
       sid: sessionIdOf("muse-session"),
-      outside: [],
     });
   });
 
   it("does not confirm a pid outside the pane foreground", async () => {
-    const edges = createTmuxSourceEdges(launcher, watchers as never);
-    const proof = await edges.inspect(
-      { pid: 100, tty: "/dev/ttys001" },
-      [{ sid: sessionIdOf("muse-session"), configDir: "", pid: 999 }],
-      () => {},
-    );
+    const edges = createTmuxSourceEdges(launcher);
+    const proof = await edges.inspect({ pid: 100, tty: "/dev/ttys001" }, [
+      { sid: sessionIdOf("muse-session"), pid: 999 },
+    ]);
     expect(proof.kind).not.toBe("confirmed");
   });
 });
