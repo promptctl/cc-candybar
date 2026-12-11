@@ -4,15 +4,57 @@
     {
       "version": "pr-1088",
       "ref": "refs/pull/1088/merge",
-      "sha": "f61070c41a891a92f75a97474aacd88d96e5311a",
-      "timestamp": "2026-12-11T08:08:09.198Z",
+      "sha": "0b94435801cdceca666da7b8a2a62d59d75b6b2a",
+      "timestamp": "2026-12-11T10:06:48.512Z",
       "commits": [
         {
-          "sha": "f61070c41a891a92f75a97474aacd88d96e5311a",
+          "sha": "0b94435801cdceca666da7b8a2a62d59d75b6b2a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T08:07:10Z",
-          "message": "Merge a407ca6cb21632694f919abc6e7521f241450d8d into 1628f13cffea083d5ab104d8a99c777d504063bc\n"
+          "timestamp": "2026-12-11T10:05:32Z",
+          "message": "Merge 8775f97e6f15d798cb07290fb1d43adb18dd418d into 1628f13cffea083d5ab104d8a99c777d504063bc\n"
+        },
+        {
+          "sha": "8775f97e6f15d798cb07290fb1d43adb18dd418d",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T02:12:17-07:00",
+          "message": "chore(test): recycle Jest worker processes at 512MB idle memory limit\n"
+        },
+        {
+          "sha": "9df24e0e2d1eda71d867fd42791040faa11616dd",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T02:01:22-07:00",
+          "message": "test(window): refresh window-session.json.gz for sighting-only wire format\n"
+        },
+        {
+          "sha": "785efe24e9254dd182b00d9cf2bab76e257bbdfa",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T02:00:22-07:00",
+          "message": "fix(test): unlink directory symlink in daemon-watchers polled-path test\n"
+        },
+        {
+          "sha": "6e53e32aee5f0264fc13213e4b337fe16ab89d00",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T01:27:41-07:00",
+          "message": "refactor(continuity): replace optional sourceConfigDir with host-only ProcessRecordSource\n"
+        },
+        {
+          "sha": "ae744f03fb0d965b5da57d321fa97d5eed9124c5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T01:25:29-07:00",
+          "message": "refactor(request-context): drop duplicate hookData map from CheckedRenderRequest\n"
+        },
+        {
+          "sha": "43c45c04f4370dde03aad9513471a096eeb7bec2",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T01:19:16-07:00",
+          "message": "fix(session-book): pair verified request and registration in one stamped value\n"
         },
         {
           "sha": "a407ca6cb21632694f919abc6e7521f241450d8d",
