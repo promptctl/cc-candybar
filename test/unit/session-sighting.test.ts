@@ -138,4 +138,18 @@ describe("sightingOfHook", () => {
     expect(sighting.facts?.effortLevel).toBeUndefined();
     expect(sighting.facts?.sessionName).toBeUndefined();
   });
+
+  it("does not fall back to reportedPid for non-Claude feeders that omit agent.pid", () => {
+    const museHook = hook({ agent: { name: "muse" } as never });
+    const sighting = sightingOfHook(
+      museHook,
+      sessionId,
+      hookSectionsOf(museHook),
+      undefined,
+      "/work",
+      777,
+    );
+    expect(sighting.agent).toBe("muse");
+    expect(sighting.pid).toBeUndefined();
+  });
 });

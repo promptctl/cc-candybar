@@ -202,7 +202,13 @@ export function sightingOfHook(
     typeof rawAgent?.name === "string" && rawAgent.name !== ""
       ? rawAgent.name
       : "claude-code";
-  const pid = sanitizePid(rawAgent?.pid) ?? sanitizePid(reportedPid);
+  // [LAW:one-source-of-truth] Only Claude Code's statusline client is spawned
+  // directly by the agent process, so reportedPid (client ppid) names the
+  // agent for Claude Code only; third-party feeders must state agent.pid
+  // explicitly or omit pid so the feeder's own PID never claims a pane.
+  const pid =
+    sanitizePid(rawAgent?.pid) ??
+    (agent === "claude-code" ? sanitizePid(reportedPid) : undefined);
   // [LAW:one-source-of-truth] Carry only extra template fields that are not
   // already modeled on the sighting itself, so identity, transcript, model id/
   // displayName, and workspace directories never exist in two places.
