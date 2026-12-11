@@ -188,13 +188,15 @@ describe("installMessage", () => {
   const recorded = { kind: "recorded", bundle: "/b", statusLine } as const;
 
   test("names the selected runtime and the settings file", () => {
-    expect(installMessage(recorded)).toContain(recorded.bundle + "\n");
-    expect(installMessage(recorded)).toContain(FILE);
-    expect(installMessage(recorded)).toMatch(/Installation complete\.\n$/);
+    expect(installMessage(FILE, recorded)).toContain(recorded.bundle + "\n");
+    expect(installMessage(FILE, recorded)).toContain(FILE);
+    expect(installMessage(FILE, recorded)).toMatch(
+      /Installation complete\.\n$/,
+    );
   });
 
   test("identifies an existing installation selected by the configured command", () => {
-    const message = installMessage({
+    const message = installMessage(FILE, {
       kind: "runs-another",
       statusLine,
       runs: "/other",
@@ -205,7 +207,7 @@ describe("installMessage", () => {
   });
 
   test("reports an inconclusive probe with the reason and a recovery step", () => {
-    const message = installMessage({
+    const message = installMessage(FILE, {
       kind: "unanswered",
       statusLine,
       why: "timed out",

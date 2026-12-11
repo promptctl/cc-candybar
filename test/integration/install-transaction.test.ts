@@ -18,10 +18,12 @@ import {
 import type { RecordWorld } from "../../src/install/world";
 import { hostBundlePath, remoteSocketDir } from "../../src/daemon/paths";
 import { readHostBundle } from "../../src/daemon/host-bundle";
-import { printedBundle } from "../../src/cli-flags";
+import { PRINT_BUNDLE_ENV, printedBundle } from "../../src/cli-flags";
+import { fixtureLauncher } from "../helpers/host";
+import { REPO } from "../../scripts/lib/repo.cjs";
 import { shellWord } from "../../src/shell-word";
 import type { LaunchOpts, LaunchResult } from "../../src/proc/launcher";
-import { installerProbe } from "../helpers/installer-probe";
+import { installerProbe, stagedClientOutput } from "../helpers/installer-probe";
 
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { PACKAGE_VERSION } from "../../src/version";
@@ -118,7 +120,10 @@ function world(
       const bundle = bin === "sh" ? reached[opts.args![1]!] : undefined;
       return {
         ok: true,
-        stdout: bundle === undefined ? "" : printedBundle(bundle),
+        stdout:
+          bundle === undefined
+            ? stagedClientOutput(opts)
+            : printedBundle(bundle),
         stderr: "",
         exitCode: 0,
         ...answers[bin],
@@ -186,6 +191,98 @@ const writeSettings = (settings: object): void => {
   fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
   fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2));
 };
+
+// A real Node entry and a small CLI answering the bundle query. The managed
+// command receives its own settings environment. The staged client receives
+// just the installer's probe and an empty input stream.
+function answeringCheckout(name: string, managed = false): string {
+  const bundle = checkout(name);
+  const dir = path.resolve(path.dirname(bundle), "..");
+  const bin = path.join(dir, "bin", "cc-candybar");
+  fs.copyFileSync(path.join(REPO, "bin", "cc-candybar"), bin);
+  fs.chmodSync(bin, 0o755);
+  fs.writeFileSync(
+    bundle,
+    `
+    import fs from "node:fs";
+    import { fileURLToPath } from "node:url";
+    if (process.env.${PRINT_BUNDLE_ENV} !== "1" || fs.readFileSync(0).length ||
+        (process.env.MANAGED_CLIENT === "1") !== ${managed}) process.exit(2);
+    console.log("cc-candybar bundle " + fileURLToPath(import.meta.url));
+  `,
+  );
+  packagedRuntime(dir, name);
+  return bundle;
+}
+
+test.each([
+  "four-byte native client",
+  "wrong bundle",
+  "correct answer followed by exit 7",
+])(
+  "rolls back a %s while a working managed launcher selects another checkout",
+  async (fault) => {
+    const active = answeringCheckout("managed", true);
+    const managedBin = path.resolve(path.dirname(active), "../bin/cc-candybar");
+    fs.mkdirSync(managedDir());
+    fs.writeFileSync(
+      path.join(managedDir(), "managed-settings.json"),
+      JSON.stringify({
+        env: { MANAGED_CLIENT: "1" },
+        statusLine: { type: "command", command: shellWord(managedBin) },
+      }),
+    );
+    const w = world().world;
+    const real = fixtureLauncher({
+      inherited: { HOME: home, PATH: process.env.PATH },
+    });
+    const machine = {
+      ...w,
+      launcher: {
+        launch: (opts: LaunchOpts) =>
+          opts.category === "install.statusline"
+            ? real.launch(opts)
+            : w.launcher.launch(opts),
+      },
+    };
+    expect(await installCommand(answeringCheckout("working"), machine)).toBe(0);
+    expect(out.join("")).toContain(active);
+    const before = tree();
+    out.length = 0;
+
+    const source = answeringCheckout("replacement");
+    const dir = path.resolve(path.dirname(source), "..");
+    if (fault === "four-byte native client") {
+      fs.writeFileSync(
+        path.join(dir, "bin", "cc-candybar-native"),
+        Buffer.from([0xcf, 0xfa, 0xed, 0xfe]),
+        { mode: 0o755 },
+      );
+    } else {
+      const wrong = fault === "wrong bundle";
+      fs.writeFileSync(
+        source,
+        `process.stdout.write(${JSON.stringify(printedBundle(wrong ? active : stagedDist()))}); process.exitCode = ${wrong ? 0 : 7};`,
+      );
+      packagedRuntime(dir, "replacement");
+    }
+    const attempted = installCommand(source, machine);
+    await expect(attempted).rejects.toThrow(
+      "Could not verify the installed statusline client at " + stagedBin(),
+    );
+    await expect(attempted).rejects.toThrow(
+      "All file changes were rolled back.",
+    );
+    if (fault === "wrong bundle")
+      await expect(attempted).rejects.toThrow(
+        `named ${active}, expected ${stagedDist()}`,
+      );
+    if (fault === "correct answer followed by exit 7")
+      await expect(attempted).rejects.toThrow("exited with code 7");
+    expect(tree()).toEqual(before);
+    expect(out.join("")).not.toMatch(/Installed runtime|Installation complete/);
+  },
+);
 const statusLineCommand = (): unknown =>
   JSON.parse(fs.readFileSync(settingsFile(), "utf8")).statusLine.command;
 
@@ -206,6 +303,7 @@ describe("an install that lands", () => {
     expect(ran).toEqual([
       "codesign",
       "codesign",
+      "cc-candybar",
       "sh",
       "killall",
       "lsregister",
@@ -219,11 +317,11 @@ describe("an install that lands", () => {
     expect(Object.keys(tree()).filter((k) => k.endsWith(".tmp"))).toEqual([]);
   });
 
-  test("on a machine with no URL handler, runs only the statusline it asks", async () => {
+  test("on a machine with no URL handler, checks the installed client and the configured command", async () => {
     const { ran, world: w } = world();
     await install([], checkout("v1"), w, "linux");
     expect(statusLineCommand()).toBe(shellWord(linuxStaged("bin/cc-candybar")));
-    expect(ran).toEqual(["sh"]);
+    expect(ran).toEqual(["cc-candybar", "sh"]);
     expect(readHostBundle(w.host)).toEqual({
       kind: "ok",
       value: linuxStaged("dist/index.mjs"),
@@ -292,36 +390,56 @@ describe("what install does to a command it did not write", () => {
     );
   });
 
-  test.each([true, false])(
-    "managed launcher selects the installing checkout: %s",
-    async (sameCheckout) => {
-      const source = checkout("source");
-      const active = sameCheckout ? source : checkout("another");
-      const previous = checkout("previous");
-      const command = "/opt/managed/cc-candybar";
-      const { world: w } = world({}, {}, { [command]: active });
-      const settings = path.join(managedDir(), "managed-settings.json");
-      fs.mkdirSync(managedDir());
-      fs.writeFileSync(
-        settings,
-        JSON.stringify({ statusLine: { type: "command", command } }),
-      );
+  test.each([
+    ["the installing checkout", "source", null],
+    ["a separate checkout on first install", "elsewhere", null],
+    [
+      "a separate checkout with a stale host record",
+      "elsewhere",
+      "/gone/dist/index.mjs",
+    ],
+  ] as const)("managed settings select %s", async (_, selected, previous) => {
+    const source = checkout("source");
+    const active = selected === "source" ? source : checkout(selected);
+    const command = "/opt/managed/cc-candybar";
+    const { world: w } = world({}, {}, { [command]: active });
+    const settings = path.join(managedDir(), "managed-settings.json");
+    fs.mkdirSync(managedDir());
+    fs.writeFileSync(
+      settings,
+      JSON.stringify({ statusLine: { type: "command", command } }),
+    );
+    if (previous !== null) {
       fs.mkdirSync(path.dirname(record()), { recursive: true });
       fs.writeFileSync(record(), previous + "\n");
-
-      expect(await installCommand(source, w, ["--force"])).toBe(0);
-      expect(fs.existsSync(settingsFile())).toBe(false);
-      expect(readHostBundle(w.host)).toEqual({
-        kind: "ok",
-        value: sameCheckout ? source : previous,
+      writeSettings({
+        statusLine: { type: "command", command: "my-personal-launcher" },
       });
-      const report = out.join("");
-      expect(report).toContain(settings);
-      expect(report).toContain(active);
-      expect(report).toMatch(/Installation complete\.\n$/);
-      expect(report).not.toContain("install --force");
-    },
-  );
+    }
+    expect(await installCommand(source, w, ["--force"])).toBe(0);
+    if (previous === null) expect(fs.existsSync(settingsFile())).toBe(false);
+    else expect(statusLineCommand()).toBe("my-personal-launcher");
+    expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: active });
+    const report = out.join("");
+    expect(report).toContain(`Managed settings  ${settings}`);
+    expect(report).toContain(active);
+    expect(report).toMatch(/Installation complete\.\n$/);
+    expect(report).not.toContain("install --force");
+  });
+
+  test("a disabled managed statusline needs no activation or personal settings change", async () => {
+    const { world: w } = world();
+    const settings = path.join(managedDir(), "managed-settings.json");
+    fs.mkdirSync(managedDir());
+    fs.writeFileSync(settings, JSON.stringify({ statusLine: {} }));
+
+    expect(await installCommand(checkout("source"), w, ["--force"])).toBe(0);
+    expect(fs.existsSync(settingsFile())).toBe(false);
+    expect(readHostBundle(w.host).kind).toBe("absent");
+    expect(out.join("")).toContain(
+      `No statusline command is configured in ${settings}`,
+    );
+  });
 
   // A statusline that never answers says nothing of which bundle the bar runs,
   // and nothing else the install does rests on the answer.
@@ -387,6 +505,7 @@ describe("an install that fails", () => {
     expect(ran).toEqual([
       "codesign",
       "codesign",
+      "cc-candybar",
       "sh",
       "killall",
       "lsregister",

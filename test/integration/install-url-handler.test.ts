@@ -15,7 +15,7 @@ import {
   type InstallWorld,
 } from "../../src/install/index";
 import type { LaunchOpts, LaunchResult } from "../../src/proc/launcher";
-import { installerProbe } from "../helpers/installer-probe";
+import { installerProbe, stagedClientOutput } from "../helpers/installer-probe";
 import { URL_SCHEME } from "../../src/click/wire";
 
 describe("assembling the URL handler app", () => {
@@ -75,7 +75,7 @@ describe("assembling the URL handler app", () => {
         ran.push(`${path.basename(opts.bin)} ${(opts.args ?? []).join(" ")}`);
         return {
           ok: true,
-          stdout: "",
+          stdout: stagedClientOutput(opts),
           stderr: "",
           exitCode: 0,
           ...(opts.args?.includes("--verify") ? {} : answers[path.basename(opts.bin)]),
@@ -129,6 +129,7 @@ describe("assembling the URL handler app", () => {
           `^codesign --force --sign - ${app()}\\.\\d+\\.[0-9a-f]+\\.tmp$`,
         ),
       ),
+      "cc-candybar ",
       "killall CCCandybarURLHandler",
       `lsregister -f ${app()}`,
     ]);

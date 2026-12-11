@@ -72,6 +72,7 @@ test.each([
     import fs from "node:fs";
     import path from "node:path";
     import { install } from "./src/install/index.ts";
+    import { stagedClientOutput } from "./test/helpers/installer-probe.ts";
     import { processWorld } from "./src/host.ts";
     const [home,entry,when,force]=process.argv.slice(1);
     const die = () => process.kill(process.pid,"SIGKILL");
@@ -92,7 +93,7 @@ test.each([
       probe:real.probe,
       launcher:{async launch(opts){
         if(when.startsWith("registration") && opts.category==="install.lsregister") die();
-        return {ok:true,exitCode:0,stdout:"",stderr:""};
+        return {ok:true,exitCode:0,stdout:stagedClientOutput(opts),stderr:""};
       }}
     },"darwin");
   `;

@@ -57,6 +57,7 @@ import {
   recordingFails,
   recordingMessage,
   recordingStep,
+  verifyStagedClient,
   type Recording,
 } from "./record";
 import { readTextIfPresent } from "../utils/regular-text";
@@ -351,7 +352,8 @@ async function stageRuntime(
   platform: NodeJS.Platform,
   changes: InstallChanges,
   launcher: InstallWorld["launcher"],
-): Promise<StagedRuntime> {
+  home: string,
+): Promise<Finish<StagedRuntime>> {
   const distPath = stagedDistPath(dir);
   const binPath = stagedBinPath(dir);
   changes.mkdir(path.dirname(distPath));
@@ -388,7 +390,10 @@ async function stageRuntime(
     `Installed runtime  ${dir}\n` +
       `Statusline client  ${sources.entry.description}\n`,
   );
-  return { binPath, distPath };
+  return async () => {
+    await verifyStagedClient(binPath, distPath, home, launcher);
+    return { binPath, distPath };
+  };
 }
 
 // The runtime staged on its own, as one change that stands or is put back.
@@ -399,18 +404,9 @@ async function runStageRuntime(
   { launcher, probe }: Pick<InstallWorld, "launcher" | "probe">,
 ): Promise<StagedRuntime> {
   const sources = runtimeSources(sourceDist, platform, dir);
-  return changeInstallation(
-    { host: { home: path.dirname(dir) }, probe },
-    async (changes) => {
-      const staged = await stageRuntime(
-        sources,
-        dir,
-        platform,
-        changes,
-        launcher,
-      );
-      return async () => staged;
-    },
+  const home = path.dirname(dir);
+  return changeInstallation({ host: { home }, probe }, (changes) =>
+    stageRuntime(sources, dir, platform, changes, launcher, home),
   );
 }
 
@@ -543,7 +539,7 @@ async function prepareInstallation(
   world: InstallWorld,
   platform: NodeJS.Platform,
   changes: InstallChanges,
-): Promise<Finish<void>> {
+): Promise<{ verify: Finish<StagedRuntime>; register: Finish<void> }> {
   const forwarder =
     platform === "darwin"
       ? resolveForwarder(bundle, platform, world.host)
@@ -551,14 +547,22 @@ async function prepareInstallation(
   const dir = supportDir(world.host, platform);
   const sources = runtimeSources(bundle, platform, dir);
   if (forwarder !== null) prepareForwardDirectory(world.host, changes);
-  await stageRuntime(sources, dir, platform, changes, world.launcher);
-  if (forwarder === null) {
-    return async () => {};
-  }
-  await buildUrlHandler(forwarder, world, changes);
-  return async () => {
-    await registerUrlHandler(world);
-    changes.report(`Registered ${URL_SCHEME}:// links with macOS.\n`);
+  const verify = await stageRuntime(
+    sources,
+    dir,
+    platform,
+    changes,
+    world.launcher,
+    world.host.home,
+  );
+  if (forwarder !== null) await buildUrlHandler(forwarder, world, changes);
+  return {
+    verify,
+    register: async () => {
+      if (forwarder === null) return;
+      await registerUrlHandler(world);
+      changes.report(`Registered ${URL_SCHEME}:// links with macOS.\n`);
+    },
   };
 }
 
@@ -570,9 +574,18 @@ export async function runInstallUrlHandler(
   // Preconditions before any side effect: on a non-mac this fails with zero
   // files written, not after staging the runtime.
   ensureMacOS(platform);
-  await changeInstallation(world, (changes) =>
-    prepareInstallation(bundle, world, platform, changes),
-  );
+  await changeInstallation(world, async (changes) => {
+    const { verify, register } = await prepareInstallation(
+      bundle,
+      world,
+      platform,
+      changes,
+    );
+    return async () => {
+      await verify();
+      await register();
+    };
+  });
 }
 
 // [LAW:single-enforcer] The URL handler sends the raw link to the host and
@@ -676,11 +689,11 @@ function formatPermanent(outcome: PermanentOutcome): string {
 
 // [LAW:no-silent-failure] Report the runtime the launcher identified. A
 // higher-priority setting can point to a working installation elsewhere.
-function installMessage(recording: Recording): string {
+function installMessage(userFile: string, recording: Recording): string {
   const result = recordingFails(recording)
     ? "Runtime installed. Check the statusline command and run install again."
     : "Installation complete.";
-  return recordingMessage(recording) + result + "\n";
+  return recordingMessage(userFile, recording) + result + "\n";
 }
 
 // [LAW:effects-at-boundaries] The install's arguments, read before anything
@@ -698,8 +711,8 @@ function installOptions(args: readonly string[]): { readonly force: boolean } {
 
 // The install, whole or not at all: every precondition is read before the
 // first change, and a step that fails puts back each change before it
-// (src/install/changes.ts). Its last file is the host bundle's record, which
-// a statusline that runs another bundle, or does not say, leaves as it was.
+// (src/install/changes.ts). The configured statusline identifies the host
+// bundle. Without an answer, the existing record survives.
 export async function install(
   args: readonly string[],
   bundle: string,
@@ -722,15 +735,9 @@ export async function install(
     const statusLine = sessionStatusLine(world.claudeSettings, [
       settings.leaves,
     ]);
-    const staged = stagedDistPath(dir);
-    const record = recordingStep(
-      sourceCheckoutOf(bundle) === null ? [staged] : [staged, bundle],
-      statusLine,
-      world,
-      changes,
-    );
+    const record = recordingStep(null, statusLine, world, changes);
 
-    const register = await prepareInstallation(
+    const { verify, register } = await prepareInstallation(
       bundle,
       world,
       platform,
@@ -752,6 +759,7 @@ export async function install(
     // before the app is registered: no file step follows an effect outside
     // the user's files.
     return async () => {
+      await verify();
       const recording = await record();
       await register();
       return recording;
@@ -781,7 +789,9 @@ export async function runInstall(
     ),
   );
   process[report.stream].write(report.text);
-  process[fails ? "stderr" : "stdout"].write(installMessage(recording));
+  process[fails ? "stderr" : "stdout"].write(
+    installMessage(world.claudeSettings.userFile, recording),
+  );
   return fails ? 1 : 0;
 }
 

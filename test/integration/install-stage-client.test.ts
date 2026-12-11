@@ -11,7 +11,7 @@ import {
   attachPreloadOf,
   bunSupervisorOf,
 } from "../../src/attach-launcher";
-import { installerProbe } from "../helpers/installer-probe";
+import { installerProbe, stagedClientOutput } from "../helpers/installer-probe";
 import { packagedRuntime } from "../helpers/packaged-runtime";
 
 const shim = Buffer.from("#!/usr/bin/env node\nimport('../dist/index.mjs');\n");
@@ -65,7 +65,7 @@ describe("staging the statusline client", () => {
     return installer.runStageRuntime(from, stage, os, {
       probe: installerProbe(),
       launcher: {
-        launch: async () => ({ ok: true, exitCode: 0, stdout: "", stderr: "" }),
+        launch: async (opts) => ({ ok: true, exitCode: 0, stdout: stagedClientOutput(opts), stderr: "" }),
       },
     });
   }

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import { hostBundleRecordText } from "../daemon/host-bundle";
 import { hostBundlePath } from "../daemon/paths";
 import {
@@ -11,7 +12,7 @@ import {
   failureText,
   type LaunchResult,
 } from "../proc/launcher";
-import { presence } from "../utils/presence";
+import { regularFileWith } from "../path-search";
 import { readTextIfPresent } from "../utils/regular-text";
 import {
   changeInstallation,
@@ -24,9 +25,9 @@ import type { InstallWorld, RecordWorld } from "./world";
 // Claude Code runs in every session: the bundle is the install when that
 // command's client names it as the bundle it runs. The record the host starts
 // from is that fact, resolved once and kept where a client that finds no host
-// can read it. A deploy can record its own checkout. An install can record
-// the runtime it staged or the checkout it installed from. Both require the
-// configured client to confirm the exact path.
+// can read it. An explicit install records the configured runtime, including
+// one selected by managed settings. Deploying a checkout only updates the
+// record if the configured client selects that checkout.
 //
 // The command is run and its client asked, never read for words: a launcher
 // script, a wrapper or a pipeline can stand between the text and the client,
@@ -95,6 +96,41 @@ async function askStatusLineClient(
   );
 }
 
+// A staged client is invoked directly, at its installed location. Both entry
+// types need Node on PATH. Claude's environment and shell wrappers belong
+// only to the separate question of which client its configured command runs.
+export async function verifyStagedClient(
+  binPath: string,
+  distPath: string,
+  home: string,
+  launcher: InstallWorld["launcher"],
+): Promise<void> {
+  const result = await launcher.launch({
+    bin: binPath,
+    cwd: home,
+    environment: {
+      HOME: home,
+      PATH: path.dirname(process.execPath),
+      [PRINT_BUNDLE_ENV]: "1",
+    },
+    stdinInput: "",
+    timeoutMs: ANSWER_TIMEOUT_MS,
+    category: "install.statusline",
+  });
+  const failure = (why: string) =>
+    new Error(
+      `Could not verify the installed statusline client at ${binPath}: ${why}`,
+    );
+  if (!result.ok) throw failure(failureText(result));
+  if (result.exitCode !== 0)
+    throw failure(`expected exit code 0, received ${result.exitCode}`);
+  const answer = clientAnswer(result);
+  if (answer.kind === "unanswered") throw failure(answer.why);
+  const expected = fs.realpathSync(distPath);
+  if (answer.bundle !== expected)
+    throw failure(`named ${answer.bundle}, expected ${expected}`);
+}
+
 // [LAW:parse-dont-validate] The client's answer is what the command printed,
 // however the command then ended: a wrapper can fail, or hang, after its
 // client has answered. How it ended is only the reason there is no answer.
@@ -102,20 +138,27 @@ function clientAnswer(r: LaunchResult): ClientAnswer {
   const answer = parseBundleAnswer(r.stdout);
   if (answer.kind === "unanswered")
     return { kind: "unanswered", why: r.ok ? answer.why : failureText(r) };
-  const there = presence(answer.bundle);
-  return there === "present"
-    ? { kind: "named", bundle: fs.realpathSync(answer.bundle) }
-    : {
-        kind: "unanswered",
-        why:
-          there === "absent"
-            ? `named ${answer.bundle}, which is not there`
-            : `named ${answer.bundle}, which cannot be read: ${there.error}`,
-      };
+  try {
+    const bundle = fs.realpathSync(answer.bundle);
+    return regularFileWith(bundle, fs.constants.R_OK)
+      ? { kind: "named", bundle }
+      : {
+          kind: "unanswered",
+          why: `named ${bundle}, which is not a readable file`,
+        };
+  } catch (error) {
+    return {
+      kind: "unanswered",
+      why:
+        (error as NodeJS.ErrnoException).code === "ENOENT"
+          ? `named ${answer.bundle}, which is not there`
+          : `named ${answer.bundle}, which cannot be read: ${String(error)}`,
+    };
+  }
 }
 
 async function recordingOf(
-  bundles: readonly [string, ...string[]],
+  onlyBundle: string | null,
   statusLine: SessionStatusLine,
   world: InstallWorld,
 ): Promise<Recording> {
@@ -126,7 +169,7 @@ async function recordingOf(
     return { kind: "unanswered", statusLine, why: client.why };
   // [LAW:one-source-of-truth] Real paths for exact equality, never a prefix:
   // a worktree can sit inside a checkout. The record holds the path compared.
-  return bundles.some((bundle) => client.bundle === fs.realpathSync(bundle))
+  return onlyBundle === null || client.bundle === fs.realpathSync(onlyBundle)
     ? { kind: "recorded", bundle: client.bundle, statusLine }
     : {
         kind: "runs-another",
@@ -150,7 +193,7 @@ export function recordingFails(recording: Recording): boolean {
 // then can a client the install staged answer. The record is written as a
 // change of that install, so a write that fails puts the install back.
 export function recordingStep(
-  bundles: readonly [string, ...string[]],
+  onlyBundle: string | null,
   statusLine: SessionStatusLine,
   world: InstallWorld,
   changes: InstallChanges,
@@ -158,7 +201,7 @@ export function recordingStep(
   const record = hostBundlePath(world.host);
   const was = readTextIfPresent(record);
   return async () => {
-    const recording = await recordingOf(bundles, statusLine, world);
+    const recording = await recordingOf(onlyBundle, statusLine, world);
     if (recording.kind === "recorded")
       changes.writeText(record, was, hostBundleRecordText(recording.bundle));
     return recording;
@@ -172,29 +215,36 @@ export async function recordIfInstall(
 ): Promise<Recording> {
   const outcome = await changeInstallation(world, async (changes) =>
     recordingStep(
-      [bundle],
+      bundle,
       readSessionStatusLine(world.claudeSettings),
       world,
       changes,
     ),
   );
-  process.stdout.write(recordingMessage(outcome));
+  process.stdout.write(
+    recordingMessage(world.claudeSettings.userFile, outcome),
+  );
   return outcome;
 }
 
-export function recordingMessage(recording: Recording): string {
+export function recordingMessage(
+  userFile: string,
+  recording: Recording,
+): string {
+  const settingsLine = (file: string): string =>
+    `  ${file === userFile ? "User settings" : "Managed settings"}  ${file}\n`;
   switch (recording.kind) {
     case "recorded":
       return (
         `Claude Code is configured to use ${recording.bundle}\n` +
-        `  Settings  ${recording.statusLine.from}\n`
+        settingsLine(recording.statusLine.from)
       );
     case "runs-another":
       return (
         "Claude Code uses a separate installation.\n" +
         `  Runtime   ${recording.runs}\n` +
         `  Command   ${recording.statusLine.command}\n` +
-        `  Settings  ${recording.statusLine.from}\n`
+        settingsLine(recording.statusLine.from)
       );
     case "no-statusline":
       return recording.statusLine.kind === "unset"
@@ -203,7 +253,7 @@ export function recordingMessage(recording: Recording): string {
     case "unanswered":
       return (
         "Could not verify the Claude Code statusline.\n" +
-        `  Settings  ${recording.statusLine.from}\n` +
+        settingsLine(recording.statusLine.from) +
         `  Command   ${recording.statusLine.command}\n` +
         `  Reason    ${recording.why}\n`
       );
