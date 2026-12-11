@@ -152,23 +152,32 @@ import { windowTerminal } from "../../helpers/window-terminal";
         Object.defineProperty(MediaQueryList.prototype,"matches",query);
         document.dispatchEvent(new Event("visibilitychange"));
       };
+      const canvas = document.querySelector("#prism-wake");
+      window.pointerTrailProbe = () => {
+        if (!canvas || !canvas.width || !canvas.height)
+          return { painted: false, width: canvas?.width ?? 0, height: canvas?.height ?? 0,
+            clientWidth: canvas?.clientWidth ?? 0, clientHeight: canvas?.clientHeight ?? 0 };
+        const pixels = canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;
+        let alphaPixels = 0;
+        for(let i=3;i<pixels.length;i+=4) if(pixels[i]>0) alphaPixels++;
+        return { painted: alphaPixels > 0, alphaPixels, width: canvas.width, height: canvas.height,
+          clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight };
+      };
       Object.defineProperty(document,"hidden",{configurable:true,value:false});
       Object.defineProperty(MediaQueryList.prototype,"matches",{...query, get(){
         return this.media === "(prefers-reduced-motion: reduce)" ? false : query.get.call(this);
       }});
       document.dispatchEvent(new Event("visibilitychange"));
       const bar = document.querySelector("main");
-      for(const x of [1,30]) bar.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:4}));
-      window.pointerTrailFrameBaseline = opener.recordedSession().frames.filter(f=>f.kind==="paint").length;
+      const bounds = canvas.getBoundingClientRect();
+      for(const x of [bounds.left+1,bounds.left+30]) bar.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:x,clientY:bounds.top+4}));
       return true;`);
+      let lastTrailProbe: unknown;
       await eventually(async () => {
         await show("window.stepRecordedDisplay();");
-        return (
-          (await show(`
-            return opener.recordedSession().frames.filter(f=>f.kind==="paint").length > window.pointerTrailFrameBaseline;
-          `)) === true
-        );
-      }, "a positive pointer-trail paint");
+        lastTrailProbe = await show("return window.pointerTrailProbe();");
+        return (lastTrailProbe as { painted?: boolean }).painted === true;
+      }, () => "a positive pointer-trail paint; last=" + JSON.stringify(lastTrailProbe));
       const trailPainted = await show(`
         opener.recordedSession("pointer-trail");
         return opener.recordedSession().events.at(-1).layout.trailPainted;
@@ -178,7 +187,7 @@ import { windowTerminal } from "../../helpers/window-terminal";
       await show(`
         const restore = window.restorePointerTrailProbe;
         delete window.restorePointerTrailProbe;
-        delete window.pointerTrailFrameBaseline;
+        delete window.pointerTrailProbe;
         if (typeof restore === "function") restore();
         return true;`);
     }
