@@ -34,15 +34,15 @@ pnpm 11 delays freshly published packages (`minimumReleaseAge`), so on or near a
 
 That single command (re-run it any time to update to the latest release):
 
-1. Stages the runtime at a stable path independent of any package-manager cache — `~/Library/Application Support/CCCandybar/` on macOS, `$XDG_DATA_HOME/cc-candybar/` on Linux — as `bin/cc-candybar` (the prebuilt native render binary for your platform, or a node entry where none exists) beside `dist/index.mjs` (the daemon and CLI) and the portable renderer module that the CLI imports.
+1. Stages the runtime at a stable path independent of any package-manager cache — `~/Library/Application Support/CCCandybar/` on macOS, `$XDG_DATA_HOME/cc-candybar/` on Linux — as `bin/cc-candybar` (the native statusline client when available, with a Node.js fallback) beside `dist/index.mjs` (the daemon and CLI) and the portable renderer module that the CLI imports.
 2. On macOS, builds `~/Applications/CCCandybarURLHandler.app` and registers the `cc-candybar://` URL scheme with Launch Services.
-3. Writes the staged `bin/cc-candybar` path alone as the statusline command in `~/.claude/settings.json`. Install preserves a customized command, including arguments you added. Pass `install --force` to replace it. Configure the bar in its config file.
+3. Configures the statusline in `~/.claude/settings.json` and verifies which runtime Claude Code will use. A custom command is preserved unless you run `install --force`. When managed settings control the statusline, the installer leaves your personal settings alone and records the runtime selected by the managed command so the client can start it on the next refresh. The report identifies the runtime and its settings file.
 
 On an upgrade, install prepares the new runtime and signs the macOS app while the previous installation remains available. A second installer reports which process is active. If that process is killed, the next installer recovers its filesystem changes before reading settings. It restores interrupted publications and cleans up backups from a completed publication.
 
 Install creates a missing settings file. If an existing settings file is blank, malformed, or has an invalid statusline declaration, install reports the path and leaves the file intact.
 
-If installation fails, it restores the files it changed and reports any path it could not restore.
+The installer runs the staged statusline client before committing the upgrade. If the client cannot start or identifies the wrong bundle, the installer restores the previous files and reports any path it could not restore. If the staged client works but a custom statusline command fails verification, the runtime stays installed. The installer prints the command, its settings file, and the error so you can correct it and run install again.
 
 Restart Claude Code. The statusline appears with the bundled default layout — an identity row (host, directory, gitaculous) over a status row (model, context, autocompact, cacheTimer, block, weekly, activity). On macOS, Cmd-clicking clickable cells fires `cc-candybar://` URL verbs that the daemon dispatches (via the URL handler registered in step 2).
 
@@ -234,7 +234,7 @@ The debugger stays connected while the interactive statusline is active so it ca
 
 ### Developing against a checkout
 
-`just deploy` builds `dist/index.mjs` and stages the native binary at `bin/cc-candybar-native` — point your statusline command at that path. On a machine without cargo, `pnpm install && pnpm build` builds only the bundle — point your statusline at the committed `bin/cc-candybar` node entry instead. Either way the bar renders HEAD once the statusline command reaches this checkout's client (directly, or through a launcher script) and its bundle is recorded: `just deploy` records it, and on a machine without cargo run `node dist/index.mjs record-host-bundle` after the build. Recording runs the statusline command once, with nothing on stdin, to ask its client which bundle it runs. The daemon watches the built bundle and the record, and respawns itself on a rebuild.
+`just deploy` builds `dist/index.mjs` and stages the native binary at `bin/cc-candybar-native` — point your statusline command at that path. On a machine without cargo, `pnpm install && pnpm build` builds only the bundle — point your statusline at the committed `bin/cc-candybar` node entry instead. Either way the bar renders HEAD once the statusline command reaches this checkout's client (directly, or through a launcher script) and its bundle is recorded: `just deploy` records it, and on a machine without cargo run `node dist/index.mjs record-host-bundle` after the build. Running `install` from a checkout prefers its locally built native client, then a matching platform package installed in that checkout, and falls back to its Node.js client. Recording runs the statusline command once, with nothing on stdin, to ask its client which bundle it runs. The daemon watches the built bundle and the record, and respawns itself on a rebuild.
 
 `pnpm bar:web` serves the bar at http://127.0.0.1:7317/ in a browser terminal you can click: an isolated daemon (`--config my.json5` starts it from a copy of your config, `--ssh` shows the host segment). `pnpm site:build` builds the GitHub Pages version into `site/dist`, the same page with the daemon running inside it against a simulated machine (`site/`). `pnpm site:dev` serves that page at http://127.0.0.1:8931/ (`--port` picks another) and reloads it whenever the sources or the page change.
 

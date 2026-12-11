@@ -176,24 +176,23 @@ export function currencyReport(
     case "current":
       return {
         stream: "stdout",
-        text: `✓ cc-candybar ${formatVersion(currency.installed)} is the latest release.\n`,
+        text: `cc-candybar ${formatVersion(currency.installed)} is the latest release.\n`,
       };
     case "ahead":
       return {
         stream: "stdout",
         text:
           `cc-candybar ${formatVersion(currency.installed)} is newer than the registry's latest release ` +
-          `(${formatVersion(currency.latest)}): an unpublished build.\n`,
+          `(${formatVersion(currency.latest)}).\n`,
       };
     case "stale": {
       const latest = formatVersion(currency.latest);
       return {
         stream: "stderr",
         text:
-          `⚠ cc-candybar ${formatVersion(currency.installed)} was staged, but the latest release is ${latest}.\n` +
-          `  pnpm's release-age gate (minimumReleaseAge) and its dlx cache can both\n` +
-          `  resolve \`@latest\` to an older release without saying so.\n` +
-          `  To install ${latest} now, name it explicitly:\n` +
+          `Installed cc-candybar ${formatVersion(currency.installed)}. The latest release is ${latest}.\n` +
+          `  pnpm may select an older version because of its cache or minimumReleaseAge setting.\n` +
+          `  To update, run\n` +
           `    pnpm dlx ${packageName}@${latest} install\n`,
       };
     }
@@ -201,8 +200,8 @@ export function currencyReport(
       return {
         stream: "stderr",
         text:
-          `⚠ Could not check for a cc-candybar release newer than ${currency.installed} ` +
-          `(${currency.reason}); the registry check was skipped.\n`,
+          `Version check skipped for cc-candybar ${currency.installed} ` +
+          `(${currency.reason}).\n`,
       };
   }
 }

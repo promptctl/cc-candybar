@@ -1,4 +1,7 @@
+import fs from "node:fs";
 import { createRequire } from "node:module";
+import path from "node:path";
+import { readTextIfPresent } from "../utils/regular-text";
 
 import platforms from "../../npm/platforms.json" with { type: "json" };
 
@@ -51,4 +54,32 @@ export function platformPackageFile(
   } catch {
     return { kind: "missing", pkgName };
   }
+}
+
+// A source build can use an explicitly installed copy of its matching client.
+// npm resolution alone can find an unrelated version higher in the tree.
+export function checkoutPackageClient(
+  checkout: string,
+  platform: string,
+  version: string,
+): string | undefined {
+  const name = PLATFORM_PACKAGES[platform];
+  if (name === undefined) return undefined;
+  const dir = path.join(checkout, "node_modules", name);
+  const manifestPath = path.join(dir, "package.json");
+  const text = readTextIfPresent(manifestPath);
+  if (text === null) return undefined;
+  let manifest;
+  try {
+    manifest = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`Cannot read ${manifestPath}: ${String(error)}`, {
+      cause: error,
+    });
+  }
+  if (manifest?.name !== name || manifest.version !== version) return undefined;
+  const file = path.join(dir, "bin", "cc-candybar");
+  return fs.lstatSync(file, { throwIfNoEntry: false }) === undefined
+    ? undefined
+    : file;
 }
