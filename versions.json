@@ -4,15 +4,22 @@
     {
       "version": "pr-1087",
       "ref": "refs/pull/1087/merge",
-      "sha": "4295bc680c1ff7278969afe48fc07951cf67b42e",
-      "timestamp": "2026-12-11T00:43:42.198Z",
+      "sha": "c9b9861828ab0ee5116a53ee82f8e3d2369f114e",
+      "timestamp": "2026-12-11T01:00:16.500Z",
       "commits": [
         {
-          "sha": "4295bc680c1ff7278969afe48fc07951cf67b42e",
+          "sha": "c9b9861828ab0ee5116a53ee82f8e3d2369f114e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T00:42:24Z",
-          "message": "Merge 02dc2d850a523c1afd11ae6f4d6dd34f7394f586 into eb28d28a52cab57bc70c98c1009175f347e9f582\n"
+          "timestamp": "2026-12-11T00:59:00Z",
+          "message": "Merge eb0fc72e90ad8447ad1be81c585f2f41182debb5 into eb28d28a52cab57bc70c98c1009175f347e9f582\n"
+        },
+        {
+          "sha": "eb0fc72e90ad8447ad1be81c585f2f41182debb5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-10T17:58:27-07:00",
+          "message": "test(window): diagnose missing pointer trail paint\n"
         },
         {
           "sha": "02dc2d850a523c1afd11ae6f4d6dd34f7394f586",
