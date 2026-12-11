@@ -203,6 +203,12 @@ export type MenuFlash = null | {
 const BAR_SCOPE = Symbol("bar");
 type Scope = typeof BAR_SCOPE | string;
 
+// A row measures one effect for every distinct selection owner and light.
+// Colours contain no slash. The second slash distinguishes placement IDs
+// (including an empty ID) from the bar, whatever characters an author used.
+const paintKey = (scope: Scope, light?: ColorRgba): string =>
+  (light?.hex ?? "") + (scope === BAR_SCOPE ? "/" : "//" + scope);
+
 // [LAW:no-ambient-temporal-coupling] Each loop keeps the instant it began on
 // the session clock while other loops join or leave its selection.
 interface LoopStart {
@@ -243,7 +249,6 @@ function selected(
 // retains each surviving LoopStart object across edits. Those references key
 // the composite and layer caches, respectively.
 interface RowEffect {
-  readonly light: ColorRgba | undefined;
   readonly selection: InForce;
   readonly layers: ReadonlyMap<LoopStart, Effect>;
   readonly effect: Effect;
@@ -494,7 +499,7 @@ export interface SessionMotion {
   // starts an empty map and keeps only what it draws, so a row that stopped
   // being drawn (a menu closed) takes its effects and their settled shares with
   // it.
-  readonly made: ReadonlyMap<string, ReadonlyMap<Scope, RowEffect>>;
+  readonly made: ReadonlyMap<string, ReadonlyMap<string, RowEffect>>;
   // [LAW:nothing-unseen] What the latest frame wore, for the render's event.
   readonly frame: EffectFrame;
 }
@@ -614,7 +619,7 @@ export class SessionEffects<Line> {
     const knownPlacements = kept.placements;
     const placements = new Map<string, InForce>();
     const known = kept.made;
-    const made = new Map<string, Map<Scope, RowEffect>>();
+    const made = new Map<string, Map<string, RowEffect>>();
     const own: OwnEffectFrame[] = [];
     const { last } = given;
     const inFlight = last?.passages ?? null;
@@ -755,14 +760,15 @@ export class SessionEffects<Line> {
       rowKey: string,
       { scope, selection, light }: MovingPart,
     ): Effect => {
-      const row = made.get(rowKey) ?? new Map<Scope, RowEffect>();
+      const row = made.get(rowKey) ?? new Map<string, RowEffect>();
       made.set(rowKey, row);
-      const current = row.get(scope);
+      const key = paintKey(scope, light);
+      const current = row.get(key);
       if (current !== undefined) return current.effect;
-      const last = known.get(rowKey)?.get(scope);
-      if (last?.selection === selection && last.light === light) {
+      const last = known.get(rowKey)?.get(key);
+      if (last?.selection === selection) {
         frame.reused++;
-        row.set(scope, last);
+        row.set(key, last);
         return last.effect;
       }
 
@@ -772,12 +778,8 @@ export class SessionEffects<Line> {
         // row for a global loop, the row and id for a placement's own. A
         // placement detaching from the bar keeps its surviving loops' pattern
         // as well as their phase, even on a row that must make them afresh.
-        const inherited = known.get(rowKey)?.get(start.origin);
-        let layer =
-          (last && last.light === light ? last.layers.get(start) : undefined) ??
-          (inherited && inherited.light === light
-            ? inherited.layers.get(start)
-            : undefined);
+        const inherited = known.get(rowKey)?.get(paintKey(start.origin, light));
+        let layer = last?.layers.get(start) ?? inherited?.layers.get(start);
         if (layer === undefined) {
           const element =
             start.origin === BAR_SCOPE ? rowKey : `${rowKey}@${start.origin}`;
@@ -802,14 +804,14 @@ export class SessionEffects<Line> {
       const effect =
         others.length === 0 ? base : layered(base, ...others.map(paint));
       frame.made++;
-      row.set(scope, { selection, layers, effect, light });
+      row.set(key, { selection, layers, effect });
       return effect;
     };
 
     // [LAW:one-type-per-behavior] A row's parts by scope: each effect the row
     // wears, once, confined to every item wearing it.
     const byScope = (items: readonly RowItem[]): Part[] => {
-      const parts = new Map<Scope, Part & { owners: RichText[] }>();
+      const parts = new Map<string, Part & { owners: RichText[] }>();
       for (const { owner, placement } of items) {
         const part =
           placement.effect === FOLLOW_BAR
@@ -817,12 +819,11 @@ export class SessionEffects<Line> {
             : ownPart(placement.id, placement.effect);
         // A fan-lit placement shares the bar loop's start and noise origin.
         // Its measured light belongs to the placement that supplied the hue.
-        const scope = placement.light ? placement.id : part.scope;
-        const seen = parts.get(scope);
+        const key = paintKey(part.scope, placement.light);
+        const seen = parts.get(key);
         if (seen === undefined)
-          parts.set(scope, {
+          parts.set(key, {
             ...part,
-            scope,
             light: placement.light,
             owners: [owner],
           });

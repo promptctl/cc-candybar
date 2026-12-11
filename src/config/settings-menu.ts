@@ -36,6 +36,7 @@
 //     `✓ done` fires — so the ordering is load-bearing in that direction too,
 //     not merely tidy.
 
+import { qualifiedLook } from "./placement-identity.js";
 import { shownVarOf } from "./globals-fields.js";
 import { sharedMenuStateKey } from "./menu-keys.js";
 import { QUIET_TEXT } from "./quiet-text.js";
@@ -1018,7 +1019,9 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         animate: "reel",
         deal: {
           globals: ["theme", "style", "variation", "shade", "endcaps"],
-          placements: PLACEMENT_LOOK_SETTINGS,
+          placements: PLACEMENT_LOOK_SETTINGS.map(
+            (look) => qualifiedLook(look) ?? look,
+          ),
         },
       },
       [SAVE_SEG]: { save: true, layer: "ask" },

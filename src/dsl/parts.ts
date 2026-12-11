@@ -70,6 +70,7 @@ import {
   type RenderLook,
 } from "../render/action.js";
 import { closeCell, stateCell } from "../render/band-style.js";
+import { QUALIFIED_LOOK } from "../config/placement-identity.js";
 import { arrangedSegment } from "../config/edit-chrome.js";
 import {
   placementPalette,
@@ -105,6 +106,7 @@ import {
   sameRegion,
   type Disclosure,
   type Region,
+  type Variation,
 } from "../themes/decor.js";
 import {
   layoutRows,
@@ -240,7 +242,6 @@ const sameLook = sameBy<RenderLook>({
   basePalette: is,
   palette: is,
   decor: sameDecor,
-  fan: is,
 });
 
 // Where the walk draws a placement: the palette its colours resolve from, and
@@ -271,6 +272,7 @@ export class ViewParts {
     deep: false,
     equals: (a, b) => a !== undefined && b !== undefined && sameLook(a, b),
   });
+  private readonly fan = observable.box<Variation>(undefined, { deep: false });
   private readonly layout: Derived<PreviewRows>;
   // [LAW:no-ambient-temporal-coupling] A globals rule is evaluated before the
   // draw resolves its look — the look is what the rules decide — so while one
@@ -397,7 +399,7 @@ export class ViewParts {
                   wear: placementWear(
                     settings.variation,
                     settings.shade,
-                    look.get()!.fan,
+                    () => this.fan.get()!,
                   ),
                 },
               ];
@@ -657,7 +659,7 @@ export class ViewParts {
   // transposes the local base exactly once, including when it is the bar's base.
   paletteForPlacement(settings: PlacementSettings): Palette {
     const bar = this.look.get()!;
-    const style = selectedPlacementStyle(settings.paletteStyle);
+    const style = selectedPlacementStyle(settings[QUALIFIED_LOOK.paletteStyle]);
     if (style === null) return placementPalette(settings.theme, bar.palette);
     return transposedPalette(
       placementPalette(settings.theme, bar.basePalette),
@@ -668,12 +670,14 @@ export class ViewParts {
   // The look the draw resolved, before its walk.
   publishLook(
     look: RenderLook,
+    fan: Variation,
     theme?: string,
     style?: string,
     effect?: string,
   ): void {
     runInAction(() => {
       this.look.set(look);
+      this.fan.set(fan);
       this.ruledNames.theme = theme;
       this.ruledNames.style = style;
       this.ruledNames.effect = effect;

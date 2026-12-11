@@ -235,7 +235,16 @@ function frameHasActionEnvironment({ rows }: WireFrame): boolean {
 // [LAW:one-source-of-truth] Both surfaces carry the same typed action links.
 // The run's environment stays in the link at draw time. On click it is kept
 // as host-only run evidence and is absent from the renderer's run request.
-export function recordingOutputProblem(output: RendererOutput): string | null {
+export function recordingOutputProblem(
+  output: Pick<RendererOutput, "effects" | "frames" | "stored">,
+): string | null {
+  // [LAW:effects-at-boundaries] A recording carries edits produced during
+  // a turn as well as edits handed in after a restart.
+  for (const write of output.stored) {
+    if (write.store !== "edit" || write.value === null) continue;
+    const problem = storedProblem({ edit: write.value });
+    if (problem !== null) return problem;
+  }
   return output.effects.some(
     (effect) =>
       effect.kind === "present" && frameHasActionEnvironment(effect.frame),
@@ -294,24 +303,26 @@ function knownPick(
 // [LAW:single-enforcer] Each value is held to the one rule its kind has,
 // wherever in the session it is held: a pick's, a config text's.
 function storedProblem({
-  picks,
-  config,
-  history,
-  navigation,
-  edit,
-}: StoredSession): string | null {
+  picks = null,
+  config = null,
+  history = null,
+  navigation = null,
+  edit = null,
+}: Partial<StoredSession>): string | null {
   // [LAW:carrying-cost] The bundled menu is built only for a session that
   // holds a value to judge by it.
   let judge: {
     readonly gate: Gate;
+    readonly keys: ReadonlySet<string>;
     readonly unrestricted: Set<string>;
   } | null = null;
   const known = (key: string, value: string | null): boolean => {
-    if (value === null) return true;
     if (judge === null) {
       const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
+      const gate = makeStateKeyspace().gateFor(bundled);
       judge = {
-        gate: makeStateKeyspace().gateFor(bundled),
+        gate,
+        keys: new Set([...gate.listKeys(), HOVER_KEY]),
         unrestricted: new Set(
           Object.values(bundled.actions).flatMap((action) =>
             "set" in action && "int" in action ? [action.set] : [],
@@ -319,7 +330,10 @@ function storedProblem({
         ),
       };
     }
-    return knownPick(judge.gate, judge.unrestricted, key, value);
+    // A cleared write still publishes its key, which can be an author's name.
+    return value === null
+      ? judge.keys.has(key)
+      : knownPick(judge.gate, judge.unrestricted, key, value);
   };
   const visitsProblem = (held: StoredNavigation | null): string | null =>
     held !== null &&
@@ -345,7 +359,13 @@ function storedProblem({
     return null;
   };
   const editProblem = (open: StoredEdit): string | null => {
-    if (!open.writes.every(({ key, value }) => known(key, value)))
+    // [LAW:single-enforcer] A guarded draft exports both sides of its write.
+    if (
+      !open.writes.every(
+        ({ key, before, value }) =>
+          (before === undefined || known(key, before)) && known(key, value),
+      )
+    )
       return UNKNOWN_SESSION_STATE;
     for (const { text } of open.files) {
       const problem = text === null ? null : configTextProblem(text);

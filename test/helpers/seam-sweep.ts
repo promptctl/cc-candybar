@@ -206,7 +206,7 @@ function flatShades(
   hues: readonly DecorHue[],
 ): ReadonlySet<string> {
   const named = (hue: DecorHue, shade: RoleShade) =>
-    decorEntryColour(palette, { hue, shade });
+    decorEntryColour(palette, { hue, shade }, drawnAt);
   return new Set(
     hues.flatMap((hue) =>
       new Set(LADDER.map((rung) => compositedColor(named(hue, rung), drawnAt).hex))
@@ -230,7 +230,7 @@ function pressHasNoneToGive(
   const hue = hueOf({ decor, depth });
   const taken = besidePress(palette, decor, depth, drawnAt);
   return LADDER.every((rung) =>
-    taken.has(compositedColor(decorEntryColour(palette, { hue, shade: rung }), drawnAt).hex),
+    taken.has(compositedColor(decorEntryColour(palette, { hue, shade: rung }, drawnAt), drawnAt).hex),
   );
 }
 
@@ -338,7 +338,7 @@ export function sweepSeams(
         );
         const tints = new Set(
           hues.flatMap((hue) =>
-            ROLE_SHADES.map((shade) => decorEntryColour(palette, { hue, shade }).hex),
+            ROLE_SHADES.map((shade) => decorEntryColour(palette, { hue, shade }, drawnAt).hex),
           ),
         );
         bar.pick("theme", theme);

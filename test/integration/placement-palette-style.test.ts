@@ -12,6 +12,9 @@ import {
   configureMember,
   EDIT_CONFIGURE_KEY,
 } from "../../src/config/loader/edit-mode";
+import { hostOf } from "../../scripts/lib/host";
+import { sessionsDir } from "../../src/daemon/paths";
+import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
 import { reportingClock } from "../../src/daemon/task-throws";
 import { plainOf, textOf, type Frame } from "../../src/render/frame";
 import { linkTo, renderBody, urlWriting } from "../helpers/daemon-e2e";
@@ -77,10 +80,45 @@ test("a placement can select only styles declared in its merged config", () => {
   );
 });
 
-function fixture() {
+test.each(["seam", "paletteStyle"])(
+  "a custom %s does not admit an invalid built-in look",
+  (name) => {
+    const config = {
+      segments: {
+        meter: {
+          template: "M",
+          settings: {
+            [name]: { label: "compact", domain: "bool", default: false },
+          },
+        },
+      },
+      root: {
+        h: [
+          {
+            seg: "meter",
+            settings: { [name]: true, [`look:${name}`]: "unlisted" },
+          },
+        ],
+      },
+    };
+    expect(() =>
+      parseAndValidate("<collision>", JSON.stringify(config)),
+    ).toThrow(`sets "look:${name}" to "unlisted"`);
+  },
+);
+
+function fixture(config: object = authored, previous?: Record<string, string>) {
   const { root, env } = prepareIsolatedDaemonEnv("ccb-placement-style");
   const file = path.join(root, "config.json5");
-  fs.writeFileSync(file, JSON.stringify(authored));
+  fs.writeFileSync(file, JSON.stringify(config));
+  if (previous) {
+    const dir = path.join(sessionsDir(hostOf(env)), "styled");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, SESSION_FILES.config),
+      JSON.stringify({ placements: previous }),
+    );
+  }
   const clock = heldClock(new Date("2026-01-01T00:00:00Z"), reportingClock);
   const { daemon } = startDaemon(env, { clock });
   const draw = (session = "styled") =>
@@ -201,4 +239,85 @@ test("the wrench saves a literal style named bar on the active preset alongside 
     picked: "style:bar",
     shown: "style:bar",
   });
+});
+
+// [LAW:behavior-not-structure] Start the host with the literal keys a previous
+// release wrote. Drive its signed links, then reopen the saved file in a fresh
+// session so a successful preview cannot stand in for a durable edit.
+test("legacy seam and paletteStyle picks coexist with the dealt and saved looks in their preset", async () => {
+  const root = { h: [{ seg: "meter", id: "one" }, "tail"] };
+  const config = {
+    styles,
+    globals: {
+      preset: "concert",
+      palette: "nord",
+      padding: 0,
+      transitions: false,
+    },
+    segments: {
+      meter: {
+        settings: {
+          seam: { label: "join text", domain: ["bar", "ends"], default: "bar" },
+          paletteStyle: { label: "compact", domain: "bool", default: false },
+        },
+        template:
+          'M[{{ .settings.seam }}/{{ .shownSettings.paletteStyle }}|{{ index .settings "look:seam" }}/{{ index .shownSettings "look:paletteStyle" }}|{{ color "primary" }}]',
+      },
+      tail: {
+        template:
+          'T {{ action "custom" "CUSTOM" }} {{ action "undoLook" "UNDO" }}',
+      },
+    },
+    root,
+    presets: { concert: { root } },
+    actions: {
+      custom: { deal: { placements: ["seam", "paletteStyle"] } },
+      undoLook: { undo: true },
+    },
+  };
+  const { draw, click, follow, file } = fixture(config, {
+    "edit.draft.pconcert.done.smeter.seam": "ends",
+    "edit.draft.pconcert.done.smeter.paletteStyle": "true",
+  });
+  const before = await draw();
+  expect(textOf(before)).toContain("M[ends/true|ends/bar|");
+  // An explicitly named custom deal keeps its full domain, including "bar".
+  const custom = await click(before, "CUSTOM");
+  expect(textOf(custom)).toContain("M[bar/false|ends/bar|");
+  const undone = await click(custom, "UNDO");
+  const door = await click(undone, DOOR_GLYPH);
+  const arrange = await click(door, "✎ arrange");
+  const live = await click(arrange, "☐ Live View");
+  const mixed = await click(live, "🎰 deal");
+  expect(textOf(mixed)).toMatch(
+    /M\[ends\/true\|(?!ends\/)[^/|]+\/(?!bar\|)[^|]+\|/,
+  );
+  const member = configureMember({
+    preset: "concert",
+    id: "one",
+    segment: "meter",
+  });
+  let wrench = await follow(urlWriting(mixed, EDIT_CONFIGURE_KEY, member));
+  async function choose(label: string, value: string) {
+    const picker = linksOf(wrench).find((link) => link.text.includes(label));
+    if (!picker) throw new Error("Missing " + label + " in " + textOf(wrench));
+    wrench = await click(await follow(picker.url), value);
+  }
+  await choose("outgoing seam", "prism");
+  await choose("palette style", "style:bar");
+  await click(wrench, "✓ save");
+  const saved = JSON5.parse(fs.readFileSync(file, "utf8"));
+  expect(saved.root).toEqual(root);
+  expect(saved.presets.concert.root.h[0].settings).toMatchObject({
+    seam: "ends",
+    paletteStyle: true,
+    "look:seam": "prism",
+    "look:paletteStyle": "style:bar",
+  });
+  const base = getThemePalette(saved.presets.concert.root.h[0].settings.theme)!;
+  const primary = adjustPalette(base, styles.bar!).get("primary")!.hex;
+  const fresh = textOf(await draw("fresh"));
+  expect(fresh.toLowerCase()).toContain(
+    `m[ends/true|prism/style:bar|${primary.toLowerCase()}]\ue0b0\ue0b0\ue0b0t`,
+  );
 });

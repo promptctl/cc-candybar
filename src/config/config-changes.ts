@@ -10,8 +10,10 @@
 // comments included.
 
 import JSON5 from "json5";
+import { isFixedPlacement } from "./door.js";
 import {
   deleteValue,
+  EMPTY_DOCUMENT,
   followingKey,
   holdsNoValue,
   HOLDS_NO_VALUE,
@@ -54,6 +56,15 @@ export type Held = Exclude<Read, { kind: "absent" }>;
 // before the member it `precedes`, or last. A remove names the member it
 // stood before the same way, so every change has an inverse
 // (`invertChanges`).
+// A leaf inserted under missing objects remembers how far its inverse may
+// prune. An empty parent's original whitespace restores its authored braces.
+export interface EnclosingObject {
+  // Depth zero keeps the document. Depth -1 removes the file this write
+  // created if its final inverse leaves the original empty document.
+  readonly depth: number;
+  readonly whitespace?: string;
+}
+
 export type Change =
   | {
       readonly op: "replace";
@@ -66,12 +77,14 @@ export type Change =
       readonly at: Address;
       readonly text: string;
       readonly precedes: string | null;
+      readonly enclosing?: EnclosingObject;
     }
   | {
       readonly op: "remove";
       readonly at: Address;
       readonly read: Held;
       readonly precedes: string | null;
+      readonly enclosing?: EnclosingObject;
     };
 
 // What a change read at its address, as `read` was there to be read: the
@@ -98,6 +111,7 @@ export function invertChanges(changes: readonly Change[]): readonly Change[] {
           at: change.at,
           read: heldAt(change.at, change.text),
           precedes: change.precedes,
+          ...(change.enclosing && { enclosing: change.enclosing }),
         };
       case "remove":
         return {
@@ -105,6 +119,7 @@ export function invertChanges(changes: readonly Change[]): readonly Change[] {
           at: change.at,
           text: change.read.text,
           precedes: change.precedes,
+          ...(change.enclosing && { enclosing: change.enclosing }),
         };
     }
   });
@@ -244,10 +259,22 @@ export function diffChanges(
   after: string | null,
 ): readonly Change[] {
   if (before === after) return [];
-  if (before === null)
-    return [{ op: "insert", at: [], text: after!, precedes: null }];
+  if (before === null || after === null) {
+    const text = before ?? after!;
+    const additions =
+      parse(text).kind === "document"
+        ? fixedLeafInsertions(EMPTY_DOCUMENT, text, [])
+        : undefined;
+    const create: readonly Change[] = additions
+      ? additions.map((op, i) =>
+          i === 0 && op.op === "insert"
+            ? { ...op, enclosing: { ...op.enclosing, depth: -1 } }
+            : op,
+        )
+      : [{ op: "insert", at: [], text, precedes: null }];
+    return before === null ? create : invertChanges(create);
+  }
   const read: Held = { kind: "file", text: before };
-  if (after === null) return [{ op: "remove", at: [], read, precedes: null }];
   const whole: readonly Change[] = [
     { op: "replace", at: [], text: after, read },
   ];
@@ -255,7 +282,80 @@ export function diffChanges(
   const will = parse(after);
   if (was.kind !== "document" || will.kind !== "document") return whole;
   const members = diffNode([], before, was.root, after, will.root);
-  return reversibly(before, members) === after ? members : whole;
+  const changes = reversibly(before, members) === after ? members : whole;
+  // [LAW:one-type-per-behavior] A first pin addresses the same setting as
+  // its next edit, even when adding it also created several enclosing maps.
+  let current = before;
+  return changes.flatMap((change) => {
+    const next = applied(current, change, JSON5_DIALECT)!;
+    const additions = fixedLeafInsertions(current, next, change.at);
+    const removals =
+      additions === undefined
+        ? fixedLeafInsertions(next, current, change.at)
+        : undefined;
+    current = next;
+    return additions ?? (removals ? invertChanges(removals) : [change]);
+  });
+}
+
+// A config write may create several levels above a pin. Replay its fixed
+// branch down to each setting, leaving sibling writes at their ordinary
+// addresses. Keep this representation only if it preserves both byte images.
+function onFixedPath(path: Address): boolean {
+  return (
+    (path.length < 1 || path[0] === "presets") &&
+    (path.length < 3 || path[2] === "fixedPlacements") &&
+    (path.length < 4 || isFixedPlacement(path[3]!))
+  );
+}
+
+function fixedLeafInsertions(
+  before: string,
+  after: string,
+  at: Address,
+): Change[] | undefined {
+  if (at.length >= 5 || !onFixedPath(at)) return undefined;
+  const root = parseDocument(after);
+  const branch = nodeAt(root, at);
+  if (branch?.kind !== "object") return undefined;
+  const changes: Change[] = [];
+  let current = before;
+  let fixed = false;
+
+  function visit(node: Node, path: Address): void {
+    if (onFixedPath(path) && path.length < 5 && node.kind === "object") {
+      for (const { key, value } of node.entries) visit(value, [...path, key]);
+      return;
+    }
+    const doc = parseDocument(current);
+    if (nodeAt(doc, path) !== undefined) return;
+    let depth = path.length - 1;
+    while (depth && nodeAt(doc, path.slice(0, depth)) === undefined) depth--;
+    const parent = nodeAt(doc, path.slice(0, depth))!;
+    if (parent.kind !== "object") return;
+    const inside =
+      parent.entries.length === 0
+        ? textOf(current, parent).slice(1, -1)
+        : undefined;
+    const enclosing = {
+      depth,
+      ...(inside?.trim() === "" && { whitespace: inside }),
+    };
+    const change: Change = {
+      op: "insert",
+      at: path,
+      text: movableTextOf(after, node),
+      precedes: null,
+      enclosing,
+    };
+    changes.push(change);
+    current = applied(current, change, JSON5_DIALECT)!;
+    if (path.length === 5 && onFixedPath(path)) fixed = true;
+  }
+  visit(branch, at);
+  return fixed && current === after && reversibly(before, changes) === after
+    ? changes
+    : undefined;
 }
 
 // The text `changes` take `text` to, when their inverse takes that back to
@@ -501,8 +601,32 @@ export function applyChanges(
     )
       return { kind: "incomplete", at: [], reason: HOLDS_NO_VALUE };
 
+    if (change.op !== "replace" && change.enclosing) {
+      const { depth, whitespace } = change.enclosing;
+      if (
+        !Number.isSafeInteger(depth) ||
+        depth < -1 ||
+        depth >= change.at.length ||
+        (whitespace !== undefined && whitespace.trim() !== "")
+      )
+        return {
+          kind: "incomplete",
+          at: change.at,
+          reason: "invalid enclosing object for setting change",
+        };
+    }
+    if (
+      current === null &&
+      change.op === "insert" &&
+      change.enclosing?.depth === -1
+    )
+      current = EMPTY_DOCUMENT;
     const parsed = parse(current);
-    const ancestor = movedAncestor(parsed, change.at);
+    const ancestor = movedAncestor(
+      parsed,
+      change.at,
+      change.op === "insert" ? change.enclosing : undefined,
+    );
     if (ancestor !== null)
       return {
         kind: "moved",
@@ -541,12 +665,19 @@ export function applyChanges(
 
 // The first ancestor of a setting that is not an object holding it, or null
 // when every one is. The document is the first ancestor of every setting.
-function movedAncestor(parsed: Parsed, at: Address): Address | null {
+function movedAncestor(
+  parsed: Parsed,
+  at: Address,
+  enclosing?: EnclosingObject,
+): Address | null {
   if (at.length === 0) return null;
   if (parsed.kind !== "document") return [];
   for (let depth = 0; depth < at.length; depth++) {
     const up = at.slice(0, depth);
-    if (nodeAt(parsed.root, up)?.kind !== "object") return up;
+    const ancestor = nodeAt(parsed.root, up);
+    if (ancestor === undefined && enclosing && depth > enclosing.depth)
+      return null;
+    if (ancestor?.kind !== "object") return up;
   }
   return null;
 }
@@ -558,13 +689,14 @@ function applied(
 ): string | null {
   if (change.at.length === 0)
     return change.op === "remove" ? null : change.text;
-  // Every ancestor is an object and the read matched, so a remove finds its
-  // member, and leaves every ancestor standing even when it empties one: the
-  // diff removes an ancestor by its own change.
+  // An ordinary member change preserves its parent. A pin that created its
+  // own parents prunes them only as far as the object the save found.
   switch (change.op) {
     case "replace":
       return setValue(text!, change.at, change.text, dialect);
     case "insert":
+      if (change.enclosing)
+        return setValue(text!, change.at, change.text, dialect);
       return insertValue(
         text!,
         change.at,
@@ -572,8 +704,28 @@ function applied(
         dialect,
         change.precedes,
       );
-    case "remove":
-      return deleteValue(text!, change.at, change.at.length - 1);
+    case "remove": {
+      const keep = Math.max(0, change.enclosing?.depth ?? change.at.length - 1);
+      const removed = deleteValue(text!, change.at, keep);
+      const whitespace = change.enclosing?.whitespace;
+      if (whitespace === undefined) return removed;
+      const parent = nodeAt(parseDocument(removed), change.at.slice(0, keep));
+      if (
+        parent?.kind !== "object" ||
+        parent.entries.length ||
+        textOf(removed, parent).slice(1, -1).trim() !== ""
+      )
+        return removed;
+      const restored =
+        removed.slice(0, parent.span.start) +
+        "{" +
+        whitespace +
+        "}" +
+        removed.slice(parent.span.end);
+      return change.enclosing?.depth === -1 && restored === EMPTY_DOCUMENT
+        ? null
+        : restored;
+    }
   }
 }
 

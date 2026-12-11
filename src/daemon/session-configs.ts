@@ -16,7 +16,10 @@ import {
   settingPicksOf,
   refusedPick,
 } from "../config/session-config.js";
-import type { StoreWrite } from "../renderer-interface/stored-state.js";
+import { isHarmonySetting } from "../renderer-interface/settings-schema.js";
+import { GLOBAL_FIELDS } from "../config/globals-fields.js";
+import { nodeAt, parseDocument } from "../config/json5-edit.js";
+import type { SessionPicks, StoreWrite } from "../renderer-interface/stored-state.js";
 import {
   asError,
   filePermissions,
@@ -166,8 +169,12 @@ export class SessionConfigs {
   // setting written there by hand or by another program reaches its bar
   // within the poll's period. A file that cannot be read stands on every bar
   // and is handed as none.
-  handed(session: SessionId): string | null {
-    const text = this.read(session).value;
+  handed(session: SessionId, picks: SessionPicks | null = null): string | null {
+    const disk = this.read(session);
+    const text =
+      standingOf(disk) === "unreadable"
+        ? disk.value
+        : this.adoptHarmony(session, disk.value, picks);
     this.held.set(session, digestOf(text));
     const spec = this.storage.watchOf(session);
     if (spec !== null && !this.watches.has(session))
@@ -176,6 +183,41 @@ export class SessionConfigs {
         this.hear(spec, () => this.reread(session)),
       );
     return text;
+  }
+
+  // [LAW:no-ambient-temporal-coupling] The host publishes the adopted values
+  // first. The renderer removes a legacy pick only upon seeing the same value
+  // in its handed config, so a failed write or restart cannot lose the source.
+  private adoptHarmony(
+    session: SessionId,
+    text: string | null,
+    picks: SessionPicks | null,
+  ): string | null {
+    const entries = Object.entries(picks ?? {});
+    const candidates = entries.filter(
+      ([key, raw]) =>
+        isHarmonySetting(key) && GLOBAL_FIELDS[key].parse(raw) !== null,
+    );
+    if (!candidates.length) return text;
+    const config = readSessionConfig(text);
+    if (config.kind === "unreadable") return text;
+    const document = text === null ? null : parseDocument(text);
+    const missing = candidates.filter(
+      ([key]) =>
+        document === null || nodeAt(document, ["globals", key]) === undefined,
+    );
+    if (!missing.length) return text;
+    // A pre-config session also has legacy settings which the renderer used
+    // to adopt on first boot. Creating its first file must carry those along.
+    const prior =
+      text === null
+        ? entries.filter(([key]) => !isHarmonySetting(key))
+        : config.picks;
+    const next = sessionConfigWith(
+      config,
+      settingPicksOf([...prior, ...missing]),
+    );
+    return this.wrote(session, next) ? next : text;
   }
 
   // [LAW:single-enforcer] Compare just the picks the transaction read. The

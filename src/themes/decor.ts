@@ -32,7 +32,7 @@ import {
   compositedColor,
   ensureContrast,
   resolveColorRef,
-  type ColorDepth,
+  ColorDepth,
   type ColorRgba,
   type Palette,
 } from "@promptctl/rich-js";
@@ -106,13 +106,13 @@ export const shadeRole = <H extends PaletteHue>(
  */
 export type DecorText = (
   palette: Palette,
-  hue: DecorHue,
+  entry: DecorEntry,
   background: ColorRgba,
   drawnAt: ColorDepth,
 ) => ColorRgba;
 
 /** On a rung of the ladder: the theme pole that reads on it (`textOn`). */
-const poleText: DecorText = (palette, _hue, background, drawnAt) =>
+const poleText: DecorText = (palette, _entry, background, drawnAt) =>
   textOn(palette, background, drawnAt);
 
 /**
@@ -122,10 +122,10 @@ const poleText: DecorText = (palette, _hue, background, drawnAt) =>
  * TEXT_MIN_CONTRAST — so a muted row's text is coloured the way Textual's
  * labels are, and reads on both.
  */
-const roleText: DecorText = (palette, hue, background, drawnAt) =>
+const roleText: DecorText = (palette, entry, background, drawnAt) =>
   legibleOn(
     palette,
-    resolveColorRef(palette, `text-${decorRole(palette, hue)}`),
+    resolveColorRef(palette, `text-${entryRole(palette, entry, drawnAt)}`),
     background,
     drawnAt,
   );
@@ -383,8 +383,8 @@ export const VARIATIONS = {
 export type VariationName = keyof typeof VARIATIONS;
 // [LAW:single-enforcer] Every placement and preview resolves a tuned fan
 // against the same draw as the bar, including a placement pinned to the fan.
-export const variationFor = (name: VariationName, fan: Variation): Variation =>
-  name === "fan" ? fan : VARIATIONS[name];
+export const variationFor = (name: VariationName, fan: () => Variation): Variation =>
+  name === "fan" ? fan() : VARIATIONS[name];
 
 export const TRIAL_VARIATION_NAMES = Object.keys(
   TUNINGS,
@@ -583,8 +583,10 @@ const WINDOWS = memoPerPalette<Tones>();
 const drawnIn =
   (palette: Palette, hue: DecorHue, drawnAt: ColorDepth) =>
   (tone: RoleShade): string =>
-    compositedColor(decorEntryColour(palette, { hue, shade: tone }), drawnAt)
-      .hex;
+    compositedColor(
+      decorEntryColour(palette, { hue, shade: tone }, drawnAt),
+      drawnAt,
+    ).hex;
 
 /**
  * [LAW:single-enforcer] The one widening, for a window and for a pressed
@@ -1192,6 +1194,14 @@ const KEYSTONE_AT: Record<
  */
 const PLANE_ROLE = "surface";
 
+// [LAW:one-source-of-truth] A muted fill and its ink share the role
+// selected for this rung at this drawing depth.
+export const entryRole = (
+  palette: Palette,
+  { hue, shade }: DecorEntry,
+  depth: ColorDepth,
+) => decorRole(palette, hue, depth, SHADE_SUFFIX[shade]);
+
 /**
  * The colour of one vocabulary entry in `palette`: the palette's own entry for
  * the role at that shade, byte for byte. [LAW:one-source-of-truth] The one
@@ -1202,10 +1212,11 @@ const PLANE_ROLE = "surface";
 export const decorEntryColour = (
   palette: Palette,
   entry: DecorEntry,
+  drawnAt: ColorDepth = ColorDepth.TRUECOLOR,
 ): ColorRgba =>
   resolveColorRef(
     palette,
-    shadeRole(decorRole(palette, entry.hue), entry.shade),
+    shadeRole(entryRole(palette, entry, drawnAt), entry.shade),
   );
 
 /** A node's decorative background: the colour of the entry its address selects. */
@@ -1215,7 +1226,11 @@ export const decorFor = (
   address: Address,
   drawnAt: ColorDepth,
 ): ColorRgba =>
-  decorEntryColour(palette, decorEntryFor(palette, decor, address, drawnAt));
+  decorEntryColour(
+    palette,
+    decorEntryFor(palette, decor, address, drawnAt),
+    drawnAt,
+  );
 
 // --- Text ----------------------------------------------------------------------
 
@@ -1462,13 +1477,17 @@ export function bandFor(
   drawnAt: ColorDepth,
 ): Band {
   return {
-    state: decorEntryColour(palette, {
-      hue: hueOf(disclosure),
-      shade: pressedAt(palette, disclosure, drawnAt),
-    }),
+    state: decorEntryColour(
+      palette,
+      {
+        hue: hueOf(disclosure),
+        shade: pressedAt(palette, disclosure, drawnAt),
+      },
+      drawnAt,
+    ),
     plane: palette.get(PLANE_ROLE),
     items: bandEntries(palette, disclosure, drawnAt).map((entry) =>
-      decorEntryColour(palette, entry),
+      decorEntryColour(palette, entry, drawnAt),
     ),
   };
 }
@@ -1492,7 +1511,11 @@ export function bandItemFor(
   place: PlacedStep | undefined,
   drawnAt: ColorDepth,
 ): ColorRgba {
-  return vocabularySelect(bandFor(palette, disclosure, drawnAt).items, place);
+  const entry = vocabularySelect(
+    bandEntries(palette, disclosure, drawnAt),
+    place,
+  );
+  return decorEntryColour(palette, entry, drawnAt);
 }
 
 /**
@@ -1507,15 +1530,14 @@ export function bandItem(
   place: PlacedStep | undefined,
   drawnAt: ColorDepth,
 ): Pick<Decoration, "tint" | "text"> {
-  const tint = bandItemFor(palette, disclosure, place, drawnAt);
+  const entry = vocabularySelect(
+    bandEntries(palette, disclosure, drawnAt),
+    place,
+  );
+  const tint = decorEntryColour(palette, entry, drawnAt);
   return {
     tint,
-    text: disclosure.decor.shade.text(
-      palette,
-      hueOf(disclosure),
-      tint,
-      drawnAt,
-    ),
+    text: disclosure.decor.shade.text(palette, entry, tint, drawnAt),
   };
 }
 
@@ -1548,18 +1570,24 @@ export type Region =
 export function effectLightFor(
   palette: Palette,
   region: Region,
+  drawnAt: ColorDepth,
 ): ColorRgba | undefined {
   if (region.kind === "band") {
     return region.band.decor.variation.lightWithHue
-      ? decorEntryColour(palette, { hue: hueOf(region.band), shade: "base" })
+      ? decorEntryColour(
+          palette,
+          { hue: hueOf(region.band), shade: "base" },
+          drawnAt,
+        )
       : undefined;
   }
   if (!region.decor.variation.lightWithHue) return undefined;
   const { row, cell } = rowAndCell(region.address);
-  return decorEntryColour(palette, {
-    hue: placementHue(region.decor, row, cell),
-    shade: "base",
-  });
+  return decorEntryColour(
+    palette,
+    { hue: placementHue(region.decor, row, cell), shade: "base" },
+    drawnAt,
+  );
 }
 
 // [LAW:one-source-of-truth] Whether two regions are one place: the same arm,
@@ -1694,10 +1722,10 @@ export function decorationFor(
     case "bar": {
       const { decor, address } = region;
       const entry = decorEntryFor(palette, decor, address, drawnAt);
-      const tint = decorEntryColour(palette, entry);
+      const tint = decorEntryColour(palette, entry, drawnAt);
       return {
         tint,
-        text: decor.shade.text(palette, entry.hue, tint, drawnAt),
+        text: decor.shade.text(palette, entry, tint, drawnAt),
         disclosure: { decor, depth: 0 },
       };
     }

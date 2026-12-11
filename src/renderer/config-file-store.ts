@@ -49,7 +49,12 @@ import type {
 } from "../config/dsl-types.js";
 import type { ThemeDefaultField } from "../config/globals-fields.js";
 import { isFixedPlacement } from "../config/door.js";
-import { isRowsFragment, ROW_NAME_RE, rootNode } from "../config/root.js";
+import {
+  isRowsFragment,
+  restages,
+  ROW_NAME_RE,
+  rootNode,
+} from "../config/root.js";
 import { presetNames, presetRoot } from "../config/presets.js";
 import {
   deleteValue,
@@ -145,9 +150,10 @@ interface Placement {
 // already authoring grammar (the raw default's group sugar) passes through.
 function authoredLayout(node: LayoutNode): unknown {
   if (node.kind === "segment") {
-    return node.when === undefined
-      ? node.name
-      : { seg: node.name, when: node.when };
+    const { name, id, settings, when } = node;
+    return id === undefined && settings === undefined && when === undefined
+      ? name
+      : { seg: name, id, settings, when };
   }
   if (node.kind === "container") {
     const { kind, direction, children, ...own } = node;
@@ -658,6 +664,12 @@ function topConfig(chain: LoadedChain): DslConfig {
 // differ, down to the first level where one side is not a plain object —
 // one walk over the data, total over any pair.
 function changedPaths(a: unknown, b: unknown, at = ""): string[] {
+  // [LAW:one-source-of-truth] Adding an object introduces its leaves. A
+  // higher file that already holds a sibling still exposes those same paths.
+  if (a === undefined && isPlainObject(b) && Object.keys(b).length)
+    return changedPaths({}, b, at);
+  if (b === undefined && isPlainObject(a) && Object.keys(a).length)
+    return changedPaths(a, {}, at);
   if (!isPlainObject(a) || !isPlainObject(b)) {
     return JSON.stringify(a) === JSON.stringify(b) ? [] : [at];
   }
@@ -979,13 +991,58 @@ function freePresetName(doc: Node, under: DslConfig, into: Seen): string {
   ).find((candidate) => !taken.has(candidate))!;
 }
 
+// Preserve the authored spelling of a copied fragment. A readable layer may
+// have duplicate keys outside it that the span editor refuses to address.
+function authoredRootText(
+  source: string,
+  name: string,
+  root: RootFragment,
+): string {
+  try {
+    return movableTextOf(
+      source,
+      nodeAt(parseDocument(source), ["presets", name, "root"])!,
+    );
+  } catch (error) {
+    if (!(error instanceof Json5EditError)) throw error;
+    return json5Text(authoredFragment(root));
+  }
+}
+
+// [LAW:one-source-of-truth] Copy the source fragment when it renders the
+// same tree at the destination. If it inherits rows a higher layer supplies,
+// capture its complete layout through the same projection the renderer uses.
+function copiedRoot(
+  chain: LoadedChain,
+  into: Seen,
+  name: string,
+): string | undefined {
+  const visible = topConfig(chain);
+  const root = visible.presets[name]?.root;
+  if (into.above.length && (root === undefined || isRowsFragment(root))) {
+    const shown = presetRoot(visible, name).node;
+    const copied = presetRoot(
+      { root: writtenConfig(into, chain).root, presets: visible.presets },
+      name,
+    ).node;
+    if (JSON.stringify(shown) !== JSON.stringify(copied))
+      return json5Text(authoredLayout(shown));
+  }
+  if (root === undefined || !restages(root)) return undefined;
+  const layer = chain.layers.findLast(
+    (file) => file.raw.presets?.[name]?.root !== undefined,
+  );
+  return layer === undefined
+    ? json5Text(authoredFragment(root))
+    : authoredRootText(layer.source, name, root);
+}
+
 /**
  * Save as preset: declare `presets.<name>` as ONE tracked write and return the
- * name and the config the written file loads as — a copy of preset `from`: the
- * root it stages, as the file spells it (comments included) or as the bundled preset's authored text, and its
- * `globals`; then each `presets.<name>.globals.<field>` of `picks` over them.
- * A preset that stages the config's own root carries no root, and one with
- * nothing to pin is `{}`: the name alone is the declaration.
+ * name and the config the written file loads as. The new preset carries the
+ * source layout and fixed looks visible across the config chain, with session
+ * picks over its globals and each placement draft in its own row. It can
+ * continue to inherit a shared root that renders the same tree at the target.
  */
 export function writePreset(
   store: EditStore,
@@ -994,7 +1051,6 @@ export function writePreset(
   globals: Globals,
   picks: ReadonlyArray<readonly [field: keyof Globals, raw: string]>,
   placements: ReadonlyArray<Omit<PlacementValue, "preset">>,
-  fixedPlacements?: PresetDecl["fixedPlacements"],
 ): { readonly name: string; readonly config: DslConfig } {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
@@ -1002,18 +1058,16 @@ export function writePreset(
   const under = inheritedOf(into);
   const name = freePresetName(doc, under, into);
   const own: ConfigPath = ["presets", name];
-  const staged = writtenOnly(into, () => presetLayer(doc, under, from));
+  // [LAW:one-source-of-truth] A copy reads its layout and permanent cells
+  // from the same visible chain. The write target decides only their address.
+  const source = loadOrRefuse(into, before);
+  const visible = topConfig(source);
+  const preset = visible.presets[from];
+  requireDeclared(doc, ["presets", from], preset, `presets.${from}.root`);
+  const fixedPlacements = preset?.fixedPlacements;
+  const rootText = copiedRoot(source, into, from);
   const copied: ReadonlyArray<readonly [ConfigPath, string]> = [
-    ...(staged === null
-      ? []
-      : [
-          [
-            [...own, "root"],
-            staged.unit === null
-              ? movableTextOf(text, staged.fragment)
-              : json5Text(staged.unit.value),
-          ] as const,
-        ]),
+    ...(rootText === undefined ? [] : [[[...own, "root"], rootText] as const]),
     ...(fixedPlacements
       ? [[[...own, "fixedPlacements"], json5Text(fixedPlacements)] as const]
       : []),

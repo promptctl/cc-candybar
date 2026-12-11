@@ -1,4 +1,5 @@
 import { clickValue, layoutComponent } from "../../click/wire-value.js";
+import { QUALIFIED_LOOK } from "../placement-identity.js";
 import { IDENTIFIER } from "../ident.js";
 // [LAW:types-are-the-program] Per-placement settings at the load boundary
 // (brandon-segment-settings-i4n): a segment's `settings` DECLARATION, and the
@@ -11,13 +12,17 @@ import { IDENTIFIER } from "../ident.js";
 import {
   inSettingDomain,
   IMPLIED_SETTINGS,
+  RESERVED_IMPLIED_SETTINGS,
   THEME_SETTING,
   EFFECT_SETTING,
   VARIATION_SETTING,
   SHADE_SETTING,
   PALETTE_STYLE_SETTING,
   describeSettingDomain,
+  type FixedPlacementSettings,
   type ImpliedSetting,
+  PLACEMENT_VARIATIONS,
+  PLACEMENT_SHADES,
   type SettingDecl,
   type SettingValue,
 } from "../dsl-types.js";
@@ -25,6 +30,8 @@ import {
   EFFECT_DOMAIN,
   FOLLOW_BAR,
   placementEffect,
+  PLACEMENT_SEAMS,
+  PLACEMENT_ENDCAPS,
 } from "../../themes/policy.js";
 import { isReservedName, RESERVED_NAMESPACES } from "../reserved-names.js";
 import {
@@ -33,6 +40,10 @@ import {
   describeValue,
   isPlainObject,
   type FieldSpec,
+  type FieldSpecMap,
+  optionalStringSpec,
+  record,
+  recordJson,
   type ValidateCtx,
 } from "./validate-core.js";
 
@@ -219,7 +230,7 @@ const IMPLIED_HINTS: Readonly<Record<ImpliedSetting, string>> = {
 };
 
 function isImplied(name: string): name is ImpliedSetting {
-  return (IMPLIED_SETTINGS as readonly string[]).includes(name);
+  return (RESERVED_IMPLIED_SETTINGS as readonly string[]).includes(name);
 }
 
 // A segment's `settings` block: name → declaration.
@@ -232,7 +243,7 @@ export function settingsDeclSpec(): FieldSpec<
       type: "object",
       propertyNames: {
         ...SETTING_NAME_JSON,
-        not: { enum: [...IMPLIED_SETTINGS] },
+        not: { enum: [...RESERVED_IMPLIED_SETTINGS] },
       },
       additionalProperties: SETTING_DECL_JSON,
     },
@@ -309,6 +320,80 @@ export function placementIdSpec(): FieldSpec<string> {
   };
 }
 
+const impliedProperties = {
+  [PALETTE_STYLE_SETTING]: {
+    ...clickValue.json,
+    description:
+      "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+    examples: [FOLLOW_BAR, "vivid", "style:bar"],
+  },
+  [EFFECT_SETTING]: {
+    type: "string",
+    description: `Use ${EFFECT_DOMAIN.placement.description}.`,
+    examples: [FOLLOW_BAR, "wheel+shimmer"],
+    anyOf: EFFECT_DOMAIN.placement.schema,
+  },
+};
+
+// [LAW:one-source-of-truth] The fixed cells have only the implied settings.
+// Config-dependent names are checked against the merged catalogue in cross-ref.
+const fixedFields = {
+  ...impliedProperties,
+  variation: { type: "string", enum: PLACEMENT_VARIATIONS },
+  shade: { type: "string", enum: PLACEMENT_SHADES },
+  leftEndcap: { type: "string", enum: PLACEMENT_ENDCAPS },
+  rightEndcap: { type: "string", enum: PLACEMENT_ENDCAPS },
+  seam: { type: "string", enum: PLACEMENT_SEAMS },
+  theme: { type: "string" },
+} satisfies Record<ImpliedSetting, object>;
+
+const effectValue = (ctx: ValidateCtx, path: string, value: unknown) =>
+  (typeof value === "string" ? placementEffect(value) : null) ??
+  issue(
+    ctx,
+    path,
+    `a placement's effect must be ${EFFECT_DOMAIN.placement.description}, got ${describeValue(value)}`,
+  );
+
+export function fixedPlacementSettingsSpec(): FieldSpec<FixedPlacementSettings> {
+  const schema = {
+    noun: "fixed placement setting",
+    fields: Object.fromEntries<FieldSpec<string>>(
+      IMPLIED_SETTINGS.map((name) => [
+        name,
+        {
+          ...optionalStringSpec(),
+          json: fixedFields[name],
+          ...(name === EFFECT_SETTING && {
+            parse: (
+              ctx: ValidateCtx,
+              path: string,
+              field: string,
+              raw: Record<string, unknown>,
+            ) =>
+              raw[field] === undefined
+                ? undefined
+                : effectValue(ctx, `${path}.${field}`, raw[field]),
+          }),
+        },
+      ]),
+    ) as FieldSpecMap<FixedPlacementSettings>,
+  };
+  return {
+    required: false,
+    json: recordJson(schema),
+    parse: (ctx, path, field, raw) =>
+      raw[field] === undefined
+        ? undefined
+        : (record<FixedPlacementSettings>(
+            ctx,
+            schema,
+            `${path}.${field}`,
+            raw[field],
+          ) ?? undefined),
+  };
+}
+
 // The implied effect setting has the same domain on every placement, so
 // its spelling can be resolved while reading the file. The merged segment
 // supplies the declarations and domains for its own settings.
@@ -319,20 +404,12 @@ export function placementSettingsSpec(): FieldSpec<
     required: false,
     json: {
       type: "object",
-      propertyNames: SETTING_NAME_JSON,
+      propertyNames: {
+        anyOf: [SETTING_NAME_JSON, { enum: Object.values(QUALIFIED_LOOK) }],
+      },
       properties: {
-        [PALETTE_STYLE_SETTING]: {
-          ...clickValue.json,
-          description:
-            "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
-          examples: [FOLLOW_BAR, "vivid", "style:bar"],
-        },
-        [EFFECT_SETTING]: {
-          type: "string",
-          description: `Use ${EFFECT_DOMAIN.placement.description}.`,
-          examples: [FOLLOW_BAR, "wheel+shimmer"],
-          anyOf: EFFECT_DOMAIN.placement.schema,
-        },
+        [QUALIFIED_LOOK.paletteStyle]: impliedProperties[PALETTE_STYLE_SETTING],
+        [EFFECT_SETTING]: impliedProperties[EFFECT_SETTING],
       },
       additionalProperties: SETTING_VALUE_JSON,
     },
@@ -350,15 +427,8 @@ export function placementSettingsSpec(): FieldSpec<
       const out = Object.create(null) as Record<string, SettingValue>;
       for (const [name, value] of Object.entries(v)) {
         if (name === EFFECT_SETTING) {
-          const selection =
-            typeof value === "string" ? placementEffect(value) : null;
-          if (selection !== null) out[name] = selection;
-          else
-            issue(
-              ctx,
-              `${at}.${name}`,
-              `a placement's effect must be ${EFFECT_DOMAIN.placement.description}, got ${describeValue(value)}`,
-            );
+          const selection = effectValue(ctx, `${at}.${name}`, value);
+          if (selection !== undefined) out[name] = selection;
         } else if (isSettingValue(value)) out[name] = value;
         else
           issue(

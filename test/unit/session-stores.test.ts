@@ -118,6 +118,132 @@ test("a session is handed once, read from its files, and again only once it is l
   expect(handed).toEqual([S1, S1]);
 });
 
+test("a handoff adopts compatible legacy harmony picks into the actual config before releasing their originals", () => {
+  const storage = ephemeralSessionStorage();
+  storage.config.write(
+    S1,
+    "{ /* keep */ globals: { padding: 2, harmonyRun: 6 } }",
+  );
+  storage.session.put(
+    S1,
+    picksOf({
+      harmonyCount: "4",
+      harmonySpread: "13",
+      harmonyRun: "3",
+      menu: "open",
+    }),
+  );
+  const host = stores(storage);
+  const first = handOff(host, S1)!.stored;
+  expect(storage.config.read(S1)).toContain("/* keep */");
+  const renderer = new SessionState();
+  renderer.take(S1, first.picks, first.config);
+  expect(renderer.get(S1, "harmonyCount")).toBe("4");
+  expect(renderer.get(S1, "harmonyRun")).toBe("6");
+  expect(renderer.get(S1, "harmonySpread")).toBeNull();
+  expect(renderer.get(S1, "padding")).toBe("2");
+  expect(renderer.configProblems(S1)).toEqual(
+    expect.arrayContaining([
+      expect.stringContaining("legacy harmonySpread"),
+      expect.stringContaining("legacy harmonyRun"),
+    ]),
+  );
+  host.take(renderer.drain());
+  expect(storage.session.read(S1).value).toEqual({
+    harmonySpread: "13",
+    "candybar.legacyPick.harmonyRun.3": "3",
+    menu: "open",
+  });
+  host.released(S1);
+  const again = handOff(host, S1)!.stored;
+  expect(again).toEqual({ ...first, picks: storage.session.read(S1).value });
+  const next = new SessionState();
+  next.take(S1, again.picks, again.config);
+  expect(next.drain()).toEqual([]);
+  expect(next.configProblems(S1)).toEqual(
+    expect.arrayContaining(renderer.configProblems(S1)),
+  );
+  next.clear(S1, "harmonyRun");
+  host.take([...next.drain(), ...next.drainConfigs()]);
+  host.released(S1);
+  expect(handOff(host, S1)!.stored.config).not.toContain("harmonyRun");
+});
+
+test.each(["{ globals: ", "{ globals: { harmonyCount: 'manual' } }"])(
+  "legacy adoption preserves unreadable or malformed config text (%s)",
+  (text) => {
+    const storage = ephemeralSessionStorage();
+    storage.config.write(S1, text);
+    storage.session.put(S1, picksOf({ harmonyCount: "4" }));
+    const host = stores(storage);
+    const { picks, config } = handOff(host, S1)!.stored;
+    const state = new SessionState();
+    state.take(S1, picks, config);
+    expect(state.get(S1, "harmonyCount")).toBeNull();
+    expect(state.configProblems(S1)).toContainEqual(expect.stringContaining("legacy harmonyCount"));
+    state.set(S1, SETTINGS_ANCHOR, SETTINGS_OPEN);
+    host.take([...state.drain(), ...state.drainConfigs()]);
+    expect(storage.config.read(S1)).toBe(text);
+    expect(storage.session.read(S1).value?.harmonyCount).toBe("4");
+  },
+);
+
+test("a first config adopts legacy harmony and pre-config settings together", () => {
+  const storage = ephemeralSessionStorage();
+  storage.session.put(S1, picksOf({ theme: "nord", harmonyCount: "4" }));
+  const host = stores(storage);
+  const { picks, config } = handOff(host, S1)!.stored;
+  const state = new SessionState();
+  state.take(S1, picks, config);
+  expect(state.get(S1, "harmonyCount")).toBe("4");
+  expect(state.get(S1, "theme")).toBe("nord");
+  host.take(state.drain());
+  expect(storage.session.read(S1).value).toBeNull();
+  expect(storage.config.read(S1)).toBe(config);
+});
+
+test("a refused adoption retains a legacy value through an unrelated write and retries on the next handoff", () => {
+  const storage = ephemeralSessionStorage();
+  storage.session.put(
+    S1,
+    picksOf({ harmonyCount: "4", harmonySpread: "private-text" }),
+  );
+  let writable = false;
+  const host = stores({
+    ...storage,
+    config: {
+      ...storage.config,
+      write: (sid, text) => {
+        if (!writable) throw new Error("write refused");
+        storage.config.write(sid, text);
+      },
+    },
+  });
+  const take = () => {
+    const { picks, config } = handOff(host, S1)!.stored;
+    const renderer = new SessionState();
+    renderer.take(S1, picks, config);
+    return renderer;
+  };
+  const failed = take();
+  expect(failed.get(S1, "harmonyCount")).toBeNull();
+  failed.set(S1, SETTINGS_ANCHOR, SETTINGS_OPEN);
+  host.take([...failed.drain(), ...failed.drainConfigs()]);
+  expect(storage.session.read(S1).value).toMatchObject({
+    harmonyCount: "4",
+    harmonySpread: "private-text",
+  });
+  host.released(S1);
+  writable = true;
+  const retried = take();
+  expect(retried.get(S1, "harmonyCount")).toBe("4");
+  host.take(retried.drain());
+  expect(storage.session.read(S1).value).toEqual({
+    [SETTINGS_ANCHOR]: SETTINGS_OPEN,
+    harmonySpread: "private-text",
+  });
+});
+
 test("a renderer built again restores a committed menu and confirmation without restoring edit-mode keys", () => {
   const renderer = stores();
   const first = new SessionState();

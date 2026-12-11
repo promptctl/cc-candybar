@@ -427,7 +427,7 @@ describe("a dial window at a depth", () => {
       const shown = shownAt(drawnAt);
       for (const palette of REGISTRY) {
         const drawn = (entry: DecorEntry): string =>
-          shown(decorEntryColour(palette, entry)).hex;
+          shown(decorEntryColour(palette, entry, drawnAt)).hex;
         for (const shade of SHADE_NAMES) {
           for (const name of ["accent", "duo", "alt"] as const) {
             const decor: Decor = {
@@ -702,7 +702,7 @@ describe("the colour is its role at a shade, as the palette names it", () => {
                   ],
                   drawnAt,
                 );
-                return shown(decorEntryColour(palette, entry)).hex;
+                return shown(decorEntryColour(palette, entry, drawnAt)).hex;
               };
               for (let count = 2; count <= 16; count++) {
                 rows++;
@@ -982,7 +982,7 @@ describe("where a row turns hue", () => {
             const key = `${entry.hue} ${entry.shade}`;
             const known = drawnOf.get(key);
             if (known !== undefined) return known;
-            const hex = shown(decorEntryColour(palette, entry)).hex;
+            const hex = shown(decorEntryColour(palette, entry, drawnAt)).hex;
             drawnOf.set(key, hex);
             return hex;
           };
@@ -1195,7 +1195,7 @@ describe("where a row turns hue", () => {
       );
       const drawn = line.map(
         (entry) =>
-          shownAt(ColorDepth.STANDARD)(decorEntryColour(palette, entry)).hex,
+          shownAt(ColorDepth.STANDARD)(decorEntryColour(palette, entry, ColorDepth.STANDARD)).hex,
       );
       expect(line.map((entry) => entry.hue)).toEqual([
         ...Array(3).fill("accent"),

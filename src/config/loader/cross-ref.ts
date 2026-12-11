@@ -46,9 +46,13 @@ import {
 } from "../option-domain.js";
 import { configOptionDomains } from "../edit-chrome.js";
 import { listGlobalsFieldNames } from "./globals.js";
-import { optionDomainOf } from "../globals-fields.js";
+import { globalsControlDomain, optionDomainOf } from "../globals-fields.js";
 import { CONFIG_ONLY_KEYS } from "../setting-projections.js";
-import { describeControlDomain } from "../setting-control.js";
+import {
+  describeControlDomain,
+  stepDeltaIssue,
+  type ControlDomain,
+} from "../setting-control.js";
 import {
   memberDomainOf,
   settingTable,
@@ -459,6 +463,12 @@ export function validateCrossReferences(
   };
   if (authored.root !== undefined) checkLayoutTree(authored.root, "root");
   for (const [name, preset] of Object.entries(authored.presets ?? {})) {
+    if (preset.root !== undefined)
+      checkLayoutTree(preset.root, `presets.${name}.root`);
+  }
+  // [LAW:single-enforcer] Style names and their fixed placements may be
+  // declared in different files. Judge both against the final catalogue.
+  for (const [name, preset] of Object.entries(cfg.presets)) {
     for (const [id, settings] of Object.entries(preset.fixedPlacements ?? {})) {
       const path = ["presets", name, "fixedPlacements", id];
       checkPlacementSettings(
@@ -468,9 +478,6 @@ export function validateCrossReferences(
         path.join("."),
         findKeyLine(ctx.source, path),
       );
-    }
-    if (preset.root !== undefined) {
-      checkLayoutTree(preset.root, `presets.${name}.root`);
     }
   }
   // [LAW:one-source-of-truth] Placement counts run over the tree each preset
@@ -1132,6 +1139,23 @@ function undeclaredMemberMessage(
 
 type PersistAction = Extract<ActionDecl, { readonly persist: string }>;
 
+function checkStepDelta(
+  ctx: ValidateCtx,
+  name: string,
+  domain: ControlDomain | "text",
+  by: number,
+): void {
+  const issue = stepDeltaIssue(domain, by);
+  if (issue) {
+    const path = `actions.${name}.by`;
+    ctx.issues.push({
+      path,
+      message: `${path}: ${issue}`,
+      line: findKeyLine(ctx.source, ["actions", name, "by"]),
+    });
+  }
+}
+
 // [LAW:no-silent-failure] A `persist` writes the file the loader reads, so each
 // value it can write gets the verdict the loader gives that value in that
 // file: the schema of the place it lands (persistedValueIssue), then the
@@ -1158,6 +1182,9 @@ function checkPersistedValues(
       line: findKeyLine(ctx.source, ["actions", name, "min"]),
     });
     return;
+  }
+  if ("min" in a && "field" in target) {
+    checkStepDelta(ctx, name, globalsControlDomain(target.field), a.by);
   }
   const steps = persistPath(target);
   const at = steps.slice(0, -1);
@@ -1218,6 +1245,7 @@ function checkSettingWrites(
     });
     return;
   }
+  if ("min" in a) checkStepDelta(ctx, name, domain, a.by);
   const outside = writes.filter((w) => row.parse(w.value) === null);
   if (outside.length === 0) return;
   for (const field of new Set(outside.map((w) => w.field))) {
@@ -1280,7 +1308,6 @@ function valuesWritten(
     return [
       { field: "min", value: String(a.min) },
       { field: "max", value: String(a.max) },
-      { field: "by", value: String(Math.min(a.max, a.min + Math.abs(a.by))) },
     ];
   }
   return "int" in a ? ANY_INTEGER : null;

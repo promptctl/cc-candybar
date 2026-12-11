@@ -23,7 +23,7 @@
 // backgrounds.
 
 import { RichText } from "@promptctl/rich-js";
-import type { ColorRgba, Palette, Style } from "@promptctl/rich-js";
+import type { ColorDepth, ColorRgba, Palette, Style } from "@promptctl/rich-js";
 import type { Template } from "@promptctl/go-template-js";
 import type {
   ContainerNode,
@@ -42,9 +42,12 @@ import {
   placementIdentityOf,
   walkNodes,
 } from "../config/dsl-types.js";
-import type { PlacementIdentity } from "../config/placement-identity.js";
+import {
+  QUALIFIED_LOOK,
+  type PlacementIdentity,
+} from "../config/placement-identity.js";
 import { isEditNamespaced } from "../config/reserved-names.js";
-import { placementRow, type PlacementRow } from "../config/setting-table.js";
+import { placementRows, type PlacementRow } from "../config/setting-table.js";
 import { placementWear } from "../themes/palette-resolvers.js";
 import { groundOf } from "../template-engine/colors.js";
 import {
@@ -257,10 +260,10 @@ export interface NodeCompileCtx {
 // `theme` a theme's name or `bar`, `effect` an effect's name or `bar`, and
 // `variation` and `shade` one of the bar's own names or `bar`.
 export type PlacementSettings = Readonly<Record<string, SettingValue>> &
-  PlacementEndcaps & {
-    readonly seam: PlacementSeam;
+  Omit<PlacementEndcaps, "seam"> & {
+    readonly [QUALIFIED_LOOK.seam]: PlacementSeam;
     readonly theme: string;
-    readonly paletteStyle: string;
+    readonly [QUALIFIED_LOOK.paletteStyle]: string;
     readonly effect: PlacementEffect;
     readonly variation: VariationName | typeof FOLLOW_BAR;
     readonly shade: ShadeName | typeof FOLLOW_BAR;
@@ -309,6 +312,7 @@ export interface NodeRenderCtx {
   // globals.padding), threaded by the driver from BuildLineOptions into every
   // segment's layout — one value per render, never re-defaulted per node.
   readonly padding: number;
+  readonly drawnAt: ColorDepth;
   // [LAW:effects-at-boundaries] THIS node's region: the bar with the
   // (index, count) steps from the root, or the band a disclosure body hangs
   // on with the steps since that body — extended by one step per container
@@ -594,7 +598,7 @@ export interface NodeType<K extends NodeKind> {
   region(
     node: Extract<CompiledNode, { kind: K }>,
     placed: Region,
-    fan: Variation,
+    fan: () => Variation,
   ): Region;
 }
 
@@ -800,7 +804,7 @@ const segmentType: NodeType<"segment"> = {
       name: node.name,
       placement: placementIdentityOf(cctx.preset, node),
       ...cctx.placementSettings(node),
-      slots: Object.values(node.drafts ?? {}).map(placementRow),
+      slots: node.drafts ? placementRows(node.drafts) : [],
       // [LAW:one-source-of-truth] The body's openness is the ref, spelled as a
       // predicate by the one `disclosureGate` every disclosure reads through.
       ...(node.opens !== undefined && {
@@ -899,13 +903,12 @@ function drawSegment(
     const placement = {
       id: node.placement.id,
       effect: node.shownSettings.effect,
-      seam: node.shownSettings.seam,
+      seam: node.shownSettings[QUALIFIED_LOOK.seam],
       leftEndcap: node.shownSettings.leftEndcap,
       rightEndcap: node.shownSettings.rightEndcap,
       ground: groundOf(palette),
-      light: effectLightFor(palette, ctx.region),
     };
-    const layoutOf = (baseStyle: Style) =>
+    const layoutOf = (baseStyle: Style, disclosure?: Disclosure) =>
       ({
         width: seg.width ?? "auto",
         justify: seg.justify ?? "left",
@@ -917,7 +920,16 @@ function drawSegment(
         // at its pagination seam so a padded band still fits the width
         // budget.
         padding: ctx.padding,
-        placement,
+        placement: {
+          ...placement,
+          light: effectLightFor(
+            palette,
+            disclosure
+              ? { kind: "band", band: disclosure, address: ctx.region.address }
+              : ctx.region,
+            ctx.drawnAt,
+          ),
+        },
       }) as const;
 
     // The disclosure body this segment opens (a group's, the settings menu's,
@@ -1063,7 +1075,7 @@ interface OwnRows {
 // menu it drops as one full-width line beneath them.
 function drawnRows(
   segment: EvaluatedSegment,
-  layoutOf: (baseStyle: Style) => Layout,
+  layoutOf: (baseStyle: Style, disclosure?: Disclosure) => Layout,
   id: string,
 ): OwnRows {
   // [LAW:dataflow-not-control-flow] `open` is the PRESENCE of something
@@ -1108,10 +1120,10 @@ function drawnRows(
     styles,
     inline,
     drops: drops.map((drop, i) => ({
-      cells: applySegmentLayout(fragmentsToCells([drop.body], styles.band), {
-        ...layout,
-        baseStyle: styles.band,
-      }),
+      cells: applySegmentLayout(
+        fragmentsToCells([drop.body], styles.band),
+        layoutOf(styles.band, styles.disclosure),
+      ),
       band: "deeper",
       place: "flow",
       row: dropRow(

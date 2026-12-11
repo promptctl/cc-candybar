@@ -189,12 +189,13 @@ export class SessionStores {
         );
       this.holds.set(session, { holder: to, leaving: false });
     }
+    const picks = this.picks.read(session).value;
     return {
-      picks: this.picks.read(session).value,
+      picks,
       // Only the holder hears the layer's file, so what is heard always has
       // a renderer to go to.
       config: holds
-        ? this.configs.handed(session)
+        ? this.configs.handed(session, picks)
         : this.configs.read(session).value,
       history: this.history.read(session).value,
       navigation: this.navigation.read(session).value,

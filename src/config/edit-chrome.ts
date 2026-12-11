@@ -29,6 +29,7 @@ import {
   settingBeneath,
   settingsOf,
   IMPLIED_SETTINGS,
+  impliedSettingAddress,
   walkNodes,
   type ContainerNode,
   type DisclosureRef,
@@ -479,7 +480,7 @@ function labelChrome(
   // its placement would.
   const settings = Object.fromEntries(
     IMPLIED_SETTINGS.flatMap((setting) => {
-      const value = child.settings?.[setting];
+      const value = child.settings?.[impliedSettingAddress(decl, setting)];
       return value === undefined ? [] : [[setting, value]];
     }),
   );
@@ -493,7 +494,10 @@ function labelChrome(
     ),
     ...(Object.keys(settings).length > 0 && { settings }),
     drafts: Object.fromEntries(
-      IMPLIED_SETTINGS.map((setting) => [setting, configure.drafts[setting]!]),
+      IMPLIED_SETTINGS.map((setting) => [
+        setting,
+        configure.drafts[impliedSettingAddress(decl, setting)]!,
+      ]),
     ),
   };
 }

@@ -135,11 +135,9 @@ export const VIEW_BYTES = 3.75 * 1024 * 1024;
 // merge more into it.
 export const LOAD_BYTES = 3 * 1024 * 1024;
 
-// The render cache's share of the memory limit: what is left under the line
-// a reading calls near the limit once the rest of the process holding it is
-// reserved — so a share full at its charges, which a test holds real heap
-// under and so are the most the cache can cost, never puts that process past
-// that line while the rest of it fits the reserve. The limit judges each
+// At the default limit, the render cache gets the space below the near line
+// after reserving the rest of the process. Heap measurements bound the
+// charges for real entries, compiles, loads and views. The limit judges each
 // process alone, and the cache lives in its renderer's: a process of its own,
 // or the host's for an in-process renderer. The reserve is the ~60 MB one
 // process doing the host's work and a renderer's was charged serving one
@@ -156,14 +154,19 @@ const RENDER_CACHE_RESERVE_BYTES = 96 * 1024 * 1024;
 // from, so sessions spread over many worktrees still hit. The default limit is
 // sized to it (limits.ts).
 export const SESSIONS_AT_DEFAULT_LIMIT = 100;
-// Never less than a quarter of the limit, which a small limit has always had:
-// there the reserve would leave the cache too little to hold two sessions.
+// Allow a modest limit to keep four sessions sharing one compiled config.
+// That working set can cross the soft near line only while the hard limit
+// still leaves the entire process reserve. At smaller limits the original
+// quarter-share floor applies.
+const FOUR_SESSION_BYTES =
+  LOAD_BYTES + COMPILE_BYTES + 4 * (ENTRY_BYTES + VIEW_BYTES);
 export function renderCacheBudget(memoryLimitBytes: ByteCount): ByteCount {
+  const available = memoryLimitBytes - RENDER_CACHE_RESERVE_BYTES;
   return byteCountOf(
     Math.floor(
       Math.max(
         memoryLimitBytes / 4,
-        // [LAW:single-enforcer] The near line is the one a reading is judged by.
+        Math.min(FOUR_SESSION_BYTES, available),
         nearAtOf(memoryLimitBytes) - RENDER_CACHE_RESERVE_BYTES,
       ),
     ),

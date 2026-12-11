@@ -14,6 +14,9 @@
 // renderer), atom.reportObserved is a no-op. Tests that construct SessionState
 // without any observer see no change in behavior.
 
+import { SETTINGS_NS } from "../config/reserved-names.js";
+import { isHarmonySetting } from "../renderer-interface/settings-schema.js";
+import { GLOBAL_FIELDS } from "../config/globals-fields.js";
 import { isSettingKey as isSetting } from "../config/session-key.js";
 import { createAtom, type IAtom, runInAction } from "mobx";
 import type { SessionId } from "../daemon/foundations/session-id";
@@ -94,11 +97,14 @@ interface Session {
   readonly values: Map<string, string>;
   revision: number;
   config: SessionConfig;
-  // [LAW:no-silent-failure] Each setting kept for the session before
-  // settings had a layer, whose pick a layer has no place for: it is dropped,
-  // and the session's bar says which while this renderer lives.
+  // [LAW:no-silent-failure] What this handoff retained or dropped during migration.
   readonly lost: readonly string[];
 }
+
+// [LAW:no-ambient-temporal-coupling] Keep conflicting historical values
+// recoverable under a reserved key. Clearing the newer pick must never
+// re-adopt the old one. Only a validated integer occurs in this suffix.
+const LEGACY_CONFLICT = SETTINGS_NS + "legacyPick.";
 
 const pickOf = (session: Session | undefined, key: string): string | null =>
   (isSetting(key)
@@ -140,22 +146,46 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     text: string | null,
   ): void {
     const entries = Object.entries(picks ?? {});
-    const session: Session = {
-      values: new Map(entries.filter(([key]) => !isSetting(key))),
-      revision: 0,
-      config: readSessionConfig(text),
-      lost: entries.flatMap(([key, pick]) => {
-        const refused = refusedPick(key, pick);
-        return refused === null ? [] : [`${refused}, so it is dropped`];
-      }),
-    };
+    const config = readSessionConfig(text);
+    // [LAW:one-source-of-truth] Formerly author-owned keys may hold anything.
+    // Keep the original bytes until the host hands back a matching, valid pick.
+    const values = new Map<string, string>();
+    const settings: [string, string][] = [];
+    const lost: string[] = [];
+    for (const [key, raw] of entries) {
+      if (isHarmonySetting(key)) {
+        const valid = GLOBAL_FIELDS[key].parse(raw) !== null;
+        const landed = picksOf(config).get(key);
+        if (valid && landed === raw) continue;
+        if (valid && landed !== undefined) {
+          values.set(`${LEGACY_CONFLICT}${key}.${raw}`, raw);
+          continue;
+        }
+        const why = valid
+          ? "its session config did not adopt that value"
+          : "outside its harmony setting domain";
+        lost.push(`legacy ${key} kept in session-state: ${why}`);
+      } else if (isSetting(key)) {
+        settings.push([key, raw]);
+        const refused = refusedPick(key, raw);
+        if (refused !== null) lost.push(`${refused}, so it is dropped`);
+        continue;
+      }
+      values.set(key, raw);
+    }
+    for (const key of values.keys()) {
+      if (key.startsWith(LEGACY_CONFLICT))
+        lost.push(
+          `legacy ${key.slice(LEGACY_CONFLICT.length).split(".")[0]} conflicted with session config; recover the original from session-state key ${key}`,
+        );
+    }
+    const session: Session = { values, revision: 0, config, lost };
     runInAction(() => {
       // [LAW:one-source-of-truth] Picks kept before settings had a layer
       // hold them. With no layer yet they are written into one; a layer with
       // a file is the store already. Either way the picks' file is told, so
       // it stops holding a setting.
-      const settings = entries.filter(([key]) => isSetting(key));
-      if (settings.length > 0) this.moved.put(sessionId);
+      if (entries.some(([key]) => !values.has(key))) this.moved.put(sessionId);
       if (text === null)
         this.layered(
           sessionId,
@@ -247,7 +277,8 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     const session = this.handed(sessionId);
     if (pickOf(session, key) === null) return;
     runInAction(() => {
-      session.values.delete(key);
+      // Clearing the active setting does not erase an unadopted historical value.
+      if (!isSetting(key)) session.values.delete(key);
       const settings = new Map(picksOf(session.config));
       settings.delete(key);
       this.layered(

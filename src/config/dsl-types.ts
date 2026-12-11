@@ -15,7 +15,7 @@
 // the reverse, so that shape can be lifted out without a cycle.
 import type { ActionDecl, ResolvedActionDecl } from "./action.js";
 import type { FixedPlacement } from "./door.js";
-import type { PlacementIdentity } from "./placement-identity.js";
+import { qualifiedLook, type PlacementIdentity } from "./placement-identity.js";
 // [LAW:one-source-of-truth] A style IS a rich-js ColorAdjustment (four numeric axes:
 // hueShift / chromaScale / lightnessScale / lightnessShift) — the config type
 // references the vocabulary owner's type verbatim, so a rich-js axis rename is
@@ -423,7 +423,7 @@ export function childrenOf(node: LayoutNode): readonly LayoutNode[] {
 export interface PresetDecl {
   // The appearance of the permanent bar items, even when the layout is inherited.
   readonly fixedPlacements?: Readonly<
-    Partial<Record<FixedPlacement, NonNullable<SegmentNode["settings"]>>>
+    Partial<Record<FixedPlacement, FixedPlacementSettings>>
   >;
   // The preset's layout as a FRAGMENT over the config's own root (root.ts's
   // mergeRoot): a tree restages the whole bar, a rows map restages only the
@@ -974,6 +974,21 @@ export const IMPLIED_SETTINGS = [
   "rightEndcap",
   "seam",
 ] as const;
+// [LAW:single-enforcer] An author's declaration owns its original name and
+// all picks filed there. Only the colliding built-in gets a qualified address.
+export function impliedSettingAddress(
+  segment: Partial<SegmentDecl>,
+  name: ImpliedSetting,
+) {
+  return segment.settings && Object.hasOwn(segment.settings, name)
+    ? qualifiedLook(name) ?? name
+    : name;
+}
+
+export const RESERVED_IMPLIED_SETTINGS = IMPLIED_SETTINGS.filter(
+  (name) => qualifiedLook(name) === undefined,
+);
+
 // [LAW:one-source-of-truth] A deal chooses the visual fields a wrench can
 // refine. Loops stay under the dedicated effect control.
 export const PLACEMENT_LOOK_SETTINGS = IMPLIED_SETTINGS.filter(
@@ -989,6 +1004,9 @@ export const PLACEMENT_VARIATIONS: readonly string[] = [
 ];
 export const PLACEMENT_SHADES: readonly string[] = [FOLLOW_BAR, ...SHADE_NAMES];
 export type ImpliedSetting = (typeof IMPLIED_SETTINGS)[number];
+export type FixedPlacementSettings = Readonly<
+  Partial<Record<ImpliedSetting, string>>
+>;
 
 // [LAW:single-enforcer] THE settings a segment's placements have: what its
 // definition declares, plus the IMPLIED_SETTINGS every placement has — `theme`
@@ -998,8 +1016,7 @@ export type ImpliedSetting = (typeof IMPLIED_SETTINGS)[number];
 // resolution, and save all read one set. The definition's `palette:` is the
 // theme's default for every copy; every copy follows the bar's effect unless
 // it sets its own. A placement's own value overrides either for that copy
-// alone. A segment cannot declare an implied setting itself
-// (loader/settings.ts), so nothing here shadows another.
+// alone. The implied address preserves any earlier authored declaration.
 
 // [LAW:one-source-of-truth] The value a placement's setting holds with no
 // session pick: its own, else its declaration's default. The load check, the
@@ -1040,7 +1057,7 @@ export function settingsOf(
       domain: PLACEMENT_SHADES,
       default: FOLLOW_BAR,
     },
-    [PALETTE_STYLE_SETTING]: {
+    [impliedSettingAddress(seg, PALETTE_STYLE_SETTING)]: {
       label: "palette style",
       domain: placementStyleNames(styles),
       default: FOLLOW_BAR,
@@ -1055,7 +1072,7 @@ export function settingsOf(
       domain: PLACEMENT_ENDCAPS,
       default: FOLLOW_BAR,
     },
-    seam: {
+    [impliedSettingAddress(seg, "seam")]: {
       label: "outgoing seam",
       domain: PLACEMENT_SEAMS,
       default: FACING_ENDS,

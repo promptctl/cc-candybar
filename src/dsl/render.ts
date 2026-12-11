@@ -44,6 +44,7 @@ import {
   settingsOf,
   stateVarDecls,
 } from "../config/dsl-types.js";
+import { QUALIFIED_LOOK } from "../config/placement-identity.js";
 import type { EffectiveGlobals } from "../config/effective-globals.js";
 import type { Checkout } from "../utils/git-root.js";
 import { resolveFrom } from "../utils/user-path.js";
@@ -963,6 +964,14 @@ export function compileDslConfig({
         },
       });
     }
+    // [LAW:one-source-of-truth] A look has one value. Its qualified render
+    // address reads the ordinary getter wherever the short name was free.
+    for (const [short, qualified] of Object.entries(QUALIFIED_LOOK)) {
+      if (Object.hasOwn(settings, qualified)) continue;
+      Object.defineProperty(settings, qualified, { get: () => settings[short] });
+      if (shown !== settings)
+        Object.defineProperty(shown, qualified, { get: () => shown[short] });
+    }
     if (onlyImplied)
       implied.set(segment.palette, settings as PlacementSettings);
     return {
@@ -1420,8 +1429,9 @@ export function drawDsl(
   using _bound = bindRender(compiled.menuRuntime.action, parts.binding);
   const { preset, transitions } = selection;
   const fan = fanVariation(selection);
+  const readFan = () => fan;
   const decor: Decor = {
-    variation: variationFor(selection.variation, fan),
+    variation: variationFor(selection.variation, readFan),
     shade: SHADES[selection.shade],
   };
   // The record of this frame, read once its rows serialize, and the sources
@@ -1490,7 +1500,8 @@ export function drawDsl(
   // The look the walk below draws in, published before it evaluates a template
   // that reads it (`renderLook`).
   parts.publishLook(
-    { basePalette, palette, decor, fan },
+    { basePalette, palette, decor },
+    fan,
     rules.has("palette") ? theme.name : undefined,
     rules.has("style") ? style.name : undefined,
     rules.has("effect") ? effectiveEffect.name : undefined,
@@ -1504,6 +1515,7 @@ export function drawDsl(
   // daemon's timer closes the menus (src/config/menu-timeout.ts), across the
   // whole idle period, lit in the theme's `warning` — something is about to
   // happen — under the text chosen for it.
+  const drawnDepth = registry.drawnAt();
   const flashFill = palette.get("warning");
   const flash: MenuFlash =
     selection.idleSince === undefined
@@ -1512,7 +1524,7 @@ export function drawDsl(
           idleSince: selection.idleSince,
           timeoutS: selection.menuTimeout,
           fill: flashFill,
-          text: textOn(palette, flashFill, registry.drawnAt()),
+          text: textOn(palette, flashFill, drawnDepth),
         };
   const motion = effects.motion(
     effect.value,
@@ -1545,7 +1557,7 @@ export function drawDsl(
     parent: Visibility,
     placed: Region,
   ): RenderedLines => {
-    const region = nodeType(node.kind).region(node, placed, fan);
+    const region = nodeType(node.kind).region(node, placed, readFan);
     // A hidden parent's child is hidden without its `when` being asked; under
     // a parent not answered yet it is as `within` says.
     const evaluated =
@@ -1566,6 +1578,7 @@ export function drawDsl(
           }
         : evaluated;
     const ctx: NodeRenderCtx = {
+      drawnAt: drawnDepth,
       scope: parts.scope,
       palette,
       paletteForPlacement: (settings) => parts.paletteForPlacement(settings),
@@ -1586,7 +1599,7 @@ export function drawDsl(
           node,
           palette,
           region,
-          registry.drawnAt(),
+          drawnDepth,
           body,
           scope,
         ),
@@ -1627,7 +1640,7 @@ export function drawDsl(
           node,
           palette,
           region,
-          registry.drawnAt(),
+          drawnDepth,
         ),
     };
     return nodeType(node.kind).render(node, ctx);

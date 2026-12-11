@@ -78,7 +78,7 @@ export function placementPalette(theme: string, bar: Palette): Palette {
 export function placementWear(
   variation: VariationName | typeof FOLLOW_BAR,
   shade: ShadeName | typeof FOLLOW_BAR,
-  fan: Variation,
+  fan: () => Variation,
 ): Wear {
   return {
     ...(variation !== FOLLOW_BAR && {

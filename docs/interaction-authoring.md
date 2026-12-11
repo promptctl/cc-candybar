@@ -989,6 +989,11 @@ An authored deal can be as small as a single setting. This one changes the bar�
 
 Supply either list or both. A placement name selects each placement declaring that setting, including placements hidden by a condition. A placement’s look reel samples concrete choices from its wrench. Inheritance (`bar` for a look or endcap and `ends` for an outgoing seam) stays available as a manual choice. A seam takes its colours from the adjacent cells and keeps its shape when a neighbour changes colour. Effects and the harmony fan controls retain their dedicated settings. Each choice uses the host’s click receipt time and the setting’s identity, so rearranging a row preserves its draw for that instant. The draw carries the options the control withheld and the displayed name of any rule-selected global. At click time a live pick takes precedence over that name. Changing a named deal’s scope invalidates its earlier links. A missing setting, an empty available domain or a control without an option list refuses the whole deal.
 
+In a deal scope, `placements: ["look:seam", "look:paletteStyle"]` selects the
+two built-in looks across all placements. The bundled deal uses these names.
+Bare names select each placement's ordinary setting, including a custom
+`seam` or `paletteStyle` declared by its segment.
+
 ### Several effects in one click: `do`
 
 `do` names actions you already declared and fires them all from one click, in

@@ -74,7 +74,7 @@ import type {
 import { SETTINGS_NS } from "./reserved-names.js";
 import type { ControlDomain } from "./setting-control.js";
 import type { SettingRange, TemplateVarDecl } from "./dsl-types.js";
-import { FAN_SETTINGS } from "../themes/harmony.js";
+import { FAN_SETTINGS } from "../themes/harmony-settings.js";
 import { MENU_TIMEOUT_DEFAULT, MENU_TIMEOUT_RANGE } from "./menu-timeout.js";
 import type { Place, PreviewName } from "./menu-places.js";
 

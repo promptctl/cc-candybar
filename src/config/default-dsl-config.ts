@@ -42,7 +42,7 @@ import {
   commitAgeLabel,
   formatCommitAge,
 } from "./commit-age.js";
-import { FAN_SETTINGS } from "../themes/harmony.js";
+import { FAN_SETTINGS } from "../themes/harmony-settings.js";
 import { EFFECT_FLOOR, LOOP_NAMES } from "../themes/policy.js";
 import { formatTokenCount } from "./format-token-count.js";
 // [LAW:one-source-of-truth] The contrast floor coloured text is held to is the

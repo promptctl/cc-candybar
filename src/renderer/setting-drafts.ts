@@ -22,7 +22,6 @@ import {
   type DslConfig,
   type Globals,
   type RawDslConfig,
-  type PresetDecl,
   type SettingValue,
 } from "../config/dsl-types.js";
 import {
@@ -437,7 +436,6 @@ function slotsOf(config: DslConfig, preset: string): readonly PlacementRow[] {
 // the session's picks are what it renders. The name is the writer's to
 // choose, from the file it writes.
 export interface PresetSnapshot {
-  readonly fixedPlacements: PresetDecl["fixedPlacements"];
   readonly from: string;
   readonly globals: Globals;
   readonly picks: readonly SettingDraft[];
@@ -464,7 +462,6 @@ export function presetSnapshot(
       : session.theme.source;
   return {
     from: session.preset,
-    fixedPlacements: preset.fixedPlacements,
     // The writer applies explicit picks over these globals. Capture an
     // inherited palette here, including the source of a theme rule.
     globals: picks.some((pick) => pick.configKey === "palette")

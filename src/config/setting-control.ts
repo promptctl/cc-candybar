@@ -61,6 +61,21 @@ export type ControlDomain =
   | { readonly themes: ThemeDomain }
   | { readonly multiple: MemberDomain };
 
+// [LAW:single-enforcer] A step is a displacement on the setting's grid.
+// The loader and signed click handler check the displacement before clamping.
+export function stepDeltaIssue(
+  domain: ControlDomain | "text" | undefined,
+  by: number,
+): string | null {
+  const step =
+    typeof domain === "object" && "min" in domain
+      ? domain.multipleOf
+      : undefined;
+  return step !== undefined && by % step !== 0
+    ? `step delta must be a multiple of ${step}, got ${by}`
+    : null;
+}
+
 // The option domain a control over named options ranges.
 const optionsOf = (
   domain: { readonly from: OptionDomain } | { readonly themes: ThemeDomain },

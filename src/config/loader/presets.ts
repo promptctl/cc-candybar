@@ -27,7 +27,7 @@ import { findKeyLine } from "./diagnostics.js";
 import { presetGlobalsJson, validatePresetGlobals } from "./globals.js";
 import { ROOT_FRAGMENT_REF, validateRootFragment } from "./layout.js";
 import { FIXED_PLACEMENTS } from "../door.js";
-import { placementSettingsSpec } from "./settings.js";
+import { fixedPlacementSettingsSpec } from "./settings.js";
 import type { PresetDecl } from "../dsl-types.js";
 
 // [LAW:one-source-of-truth] A preset's `root` runs through THE layout validator
@@ -66,7 +66,7 @@ type FixedPlacements = NonNullable<PresetDecl["fixedPlacements"]>;
 const fixedSchema: RecordSchema<FixedPlacements> = {
   noun: "fixed placement",
   fields: Object.fromEntries(
-    FIXED_PLACEMENTS.map((id) => [id, placementSettingsSpec()]),
+    FIXED_PLACEMENTS.map((id) => [id, fixedPlacementSettingsSpec()]),
   ) as RecordSchema<FixedPlacements>["fields"],
 };
 

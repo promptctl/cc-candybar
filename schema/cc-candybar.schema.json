@@ -2257,20 +2257,9 @@
             "properties": {
               "candybar.menu": {
                 "type": "object",
-                "propertyNames": {
-                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
-                },
                 "properties": {
-                  "paletteStyle": {
-                    "type": "string",
-                    "minLength": 1,
-                    "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
-                    "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
-                    "examples": [
-                      "bar",
-                      "vivid",
-                      "style:bar"
-                    ]
+                  "theme": {
+                    "type": "string"
                   },
                   "effect": {
                     "type": "string",
@@ -2297,38 +2286,131 @@
                         "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
                       }
                     ]
+                  },
+                  "variation": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "accent",
+                      "duo",
+                      "mono",
+                      "alt",
+                      "door-primary",
+                      "door-secondary",
+                      "door-alternate",
+                      "start-primary",
+                      "start-secondary",
+                      "start-alternate",
+                      "end-primary",
+                      "end-secondary",
+                      "end-alternate",
+                      "ends-primary",
+                      "ends-secondary",
+                      "ends-alternate",
+                      "harmony-analogous",
+                      "harmony-split",
+                      "harmony-triad",
+                      "harmony-square",
+                      "harmony-golden",
+                      "harmony-arc",
+                      "fan"
+                    ]
+                  },
+                  "shade": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "muted",
+                      "deepest",
+                      "deeper",
+                      "middle",
+                      "brighter",
+                      "brightest",
+                      "wide",
+                      "widest",
+                      "pair",
+                      "pair-wide"
+                    ]
+                  },
+                  "paletteStyle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                    "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                    "examples": [
+                      "bar",
+                      "vivid",
+                      "style:bar"
+                    ]
+                  },
+                  "leftEndcap": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  },
+                  "rightEndcap": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  },
+                  "seam": {
+                    "type": "string",
+                    "enum": [
+                      "ends",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
                   }
                 },
-                "additionalProperties": {
-                  "anyOf": [
-                    {
-                      "type": "boolean"
-                    },
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "integer"
-                    }
-                  ]
-                }
+                "additionalProperties": false
               },
               "candybar.fps": {
                 "type": "object",
-                "propertyNames": {
-                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
-                },
                 "properties": {
-                  "paletteStyle": {
-                    "type": "string",
-                    "minLength": 1,
-                    "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
-                    "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
-                    "examples": [
-                      "bar",
-                      "vivid",
-                      "style:bar"
-                    ]
+                  "theme": {
+                    "type": "string"
                   },
                   "effect": {
                     "type": "string",
@@ -2355,38 +2437,131 @@
                         "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
                       }
                     ]
+                  },
+                  "variation": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "accent",
+                      "duo",
+                      "mono",
+                      "alt",
+                      "door-primary",
+                      "door-secondary",
+                      "door-alternate",
+                      "start-primary",
+                      "start-secondary",
+                      "start-alternate",
+                      "end-primary",
+                      "end-secondary",
+                      "end-alternate",
+                      "ends-primary",
+                      "ends-secondary",
+                      "ends-alternate",
+                      "harmony-analogous",
+                      "harmony-split",
+                      "harmony-triad",
+                      "harmony-square",
+                      "harmony-golden",
+                      "harmony-arc",
+                      "fan"
+                    ]
+                  },
+                  "shade": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "muted",
+                      "deepest",
+                      "deeper",
+                      "middle",
+                      "brighter",
+                      "brightest",
+                      "wide",
+                      "widest",
+                      "pair",
+                      "pair-wide"
+                    ]
+                  },
+                  "paletteStyle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                    "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                    "examples": [
+                      "bar",
+                      "vivid",
+                      "style:bar"
+                    ]
+                  },
+                  "leftEndcap": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  },
+                  "rightEndcap": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  },
+                  "seam": {
+                    "type": "string",
+                    "enum": [
+                      "ends",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
                   }
                 },
-                "additionalProperties": {
-                  "anyOf": [
-                    {
-                      "type": "boolean"
-                    },
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "integer"
-                    }
-                  ]
-                }
+                "additionalProperties": false
               },
               "candybar.clickMode": {
                 "type": "object",
-                "propertyNames": {
-                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
-                },
                 "properties": {
-                  "paletteStyle": {
-                    "type": "string",
-                    "minLength": 1,
-                    "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
-                    "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
-                    "examples": [
-                      "bar",
-                      "vivid",
-                      "style:bar"
-                    ]
+                  "theme": {
+                    "type": "string"
                   },
                   "effect": {
                     "type": "string",
@@ -2413,21 +2588,125 @@
                         "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
                       }
                     ]
+                  },
+                  "variation": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "accent",
+                      "duo",
+                      "mono",
+                      "alt",
+                      "door-primary",
+                      "door-secondary",
+                      "door-alternate",
+                      "start-primary",
+                      "start-secondary",
+                      "start-alternate",
+                      "end-primary",
+                      "end-secondary",
+                      "end-alternate",
+                      "ends-primary",
+                      "ends-secondary",
+                      "ends-alternate",
+                      "harmony-analogous",
+                      "harmony-split",
+                      "harmony-triad",
+                      "harmony-square",
+                      "harmony-golden",
+                      "harmony-arc",
+                      "fan"
+                    ]
+                  },
+                  "shade": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "muted",
+                      "deepest",
+                      "deeper",
+                      "middle",
+                      "brighter",
+                      "brightest",
+                      "wide",
+                      "widest",
+                      "pair",
+                      "pair-wide"
+                    ]
+                  },
+                  "paletteStyle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                    "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                    "examples": [
+                      "bar",
+                      "vivid",
+                      "style:bar"
+                    ]
+                  },
+                  "leftEndcap": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  },
+                  "rightEndcap": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  },
+                  "seam": {
+                    "type": "string",
+                    "enum": [
+                      "ends",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
                   }
                 },
-                "additionalProperties": {
-                  "anyOf": [
-                    {
-                      "type": "boolean"
-                    },
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "integer"
-                    }
-                  ]
-                }
+                "additionalProperties": false
               }
             },
             "additionalProperties": false
@@ -3621,10 +3900,8 @@
                 "effect",
                 "variation",
                 "shade",
-                "paletteStyle",
                 "leftEndcap",
-                "rightEndcap",
-                "seam"
+                "rightEndcap"
               ]
             }
           },
@@ -4277,10 +4554,8 @@
                 "effect",
                 "variation",
                 "shade",
-                "paletteStyle",
                 "leftEndcap",
-                "rightEndcap",
-                "seam"
+                "rightEndcap"
               ]
             }
           },
@@ -4440,10 +4715,20 @@
             "settings": {
               "type": "object",
               "propertyNames": {
-                "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                "anyOf": [
+                  {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                  },
+                  {
+                    "enum": [
+                      "look:seam",
+                      "look:paletteStyle"
+                    ]
+                  }
+                ]
               },
               "properties": {
-                "paletteStyle": {
+                "look:paletteStyle": {
                   "type": "string",
                   "minLength": 1,
                   "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
@@ -4583,10 +4868,20 @@
             "settings": {
               "type": "object",
               "propertyNames": {
-                "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                "anyOf": [
+                  {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                  },
+                  {
+                    "enum": [
+                      "look:seam",
+                      "look:paletteStyle"
+                    ]
+                  }
+                ]
               },
               "properties": {
-                "paletteStyle": {
+                "look:paletteStyle": {
                   "type": "string",
                   "minLength": 1,
                   "pattern": "^[^/\\r\\n]+(?![\\s\\S])",

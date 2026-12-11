@@ -82,6 +82,7 @@ test.each(["DEAL", "SET", "RING", "COMPOUND"])(
       ...bootOf(),
       settingsTransactions: true,
       settingsReels: true,
+      hostClock: "host-a",
     } as const;
     const warm = rendererOf(boot);
     const { context } = await openedSession(warm, config);

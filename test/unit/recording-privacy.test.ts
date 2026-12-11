@@ -726,6 +726,30 @@ test("a hand-off's menu visits and open edit are refused as their values are", (
     navigation: visitTo(DISCLOSURE_OPEN),
   };
   expect(handedProblem({ [SESSION]: { edit } })).toBeNull();
+  for (const [key, before, value, allowed] of [
+    ["style", null, "vivid", true],
+    ["style", "vivid", null, true],
+    ["style", SECRET, "vivid", false],
+    ["style", "vivid", SECRET, false],
+    ["style", SECRET, null, false],
+    ["style", null, null, true],
+    [SECRET, null, null, false],
+  ] as const) {
+    const guarded = { ...edit, writes: [{ key, before, value }] };
+    const problem = handedProblem({ [SESSION]: { edit: guarded } });
+    expect(
+      recordingOutputProblem({
+        stored: [{ kind: "put", store: "edit", key: SESSION, value: guarded }],
+        effects: [],
+        frames: [],
+      }),
+    ).toBe(problem);
+    if (allowed) expect(problem).toBeNull();
+    else {
+      expect(problem).toMatch(/saved state contains values of unknown origin/);
+      expect(problem).not.toContain(SECRET);
+    }
+  }
   const refusals: ReadonlyArray<readonly [string, typeof edit, RegExp]> = [
     [
       "a pinned config",

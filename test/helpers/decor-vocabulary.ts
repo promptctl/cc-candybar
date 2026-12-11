@@ -107,7 +107,7 @@ export function besidePress(
   const { variation, shade } = decor;
   const dealt = (hue: DecorHue): string[] =>
     windowAt(palette, hue, shade, drawnAt).map(
-      (tone) => compositedColor(decorEntryColour(palette, { hue, shade: tone }), drawnAt).hex,
+      (tone) => compositedColor(decorEntryColour(palette, { hue, shade: tone }, drawnAt), drawnAt).hex,
     );
   const keystone: readonly DecorHue[] =
     variation.keystones.length > 0 ? [KEYSTONE_HUE] : [];

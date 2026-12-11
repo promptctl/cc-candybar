@@ -17,6 +17,7 @@
 
 import {
   PLACEMENT_LOOK_SETTINGS,
+  type DraftSlot,
   parseSettingSpelling,
   walkNodes,
   type DslConfig,
@@ -37,6 +38,7 @@ import {
   type ControlDomain,
 } from "./setting-control.js";
 import type { MemberDomain } from "./member-domain.js";
+import { qualifiedLook } from "./placement-identity.js";
 import { presetMember, presetNames, presetRoot } from "./presets.js";
 import {
   FACING_ENDS,
@@ -59,6 +61,7 @@ export interface SettingRow {
   readonly key: string;
   readonly name: string;
   readonly domain: ControlDomain;
+  readonly look?: (typeof PLACEMENT_LOOK_SETTINGS)[number];
   readonly parse: (raw: string) => Admitted | null;
 }
 
@@ -70,12 +73,8 @@ export function dealOptions(
   domains: Parameters<typeof controlOptions>[1],
 ): readonly string[] | undefined {
   const options = controlOptions(row.domain, domains);
-  if (
-    !("setting" in row) ||
-    !PLACEMENT_LOOK_SETTINGS.some((name) => name === row.setting)
-  )
-    return options;
-  const inherit = row.setting === "seam" ? FACING_ENDS : FOLLOW_BAR;
+  if (row.look === undefined) return options;
+  const inherit = row.look === "seam" ? FACING_ENDS : FOLLOW_BAR;
   return options?.filter((name) => name !== inherit);
 }
 
@@ -129,9 +128,13 @@ function globalParse(
 }
 
 // A placement's row from the slot edit chrome minted for it.
-export function placementRow(slot: PlacementSlot): PlacementRow {
+export function placementRow(
+  slot: PlacementSlot,
+  look?: SettingRow["look"],
+): PlacementRow {
   return {
     ...slot,
+    look,
     name: `"${slot.setting}" of placement "${slot.id}"`,
     domain: controlDeclOf(slot.decl).domain,
     parse: (raw) => parseSettingSpelling(slot.decl, raw) ?? null,
@@ -146,6 +149,23 @@ export function placementFold(
   raw: string | null,
 ): Folded<SettingValue> {
   return foldSetting(undefined, heldBy(raw, row.parse), row.beneath);
+}
+
+// [LAW:one-source-of-truth] A label can bind its ordinary look name to a
+// qualified draft. Index the slot the placement actually wears so the deal
+// and its reel can distinguish that look from an author's namesake.
+export function placementRows(
+  drafts: Readonly<Record<string, DraftSlot>>,
+): PlacementRow[] {
+  const looks = new Map(
+    PLACEMENT_LOOK_SETTINGS.map(
+      (look) =>
+        [drafts[qualifiedLook(look) ?? look] ?? drafts[look], look] as const,
+    ),
+  );
+  return Object.values(drafts).map((slot) =>
+    placementRow(slot, looks.get(slot)),
+  );
 }
 
 const TABLES = new WeakMap<SettingConfig, SettingTable>();
@@ -172,10 +192,8 @@ export function settingTable(config: SettingConfig): SettingTable {
   const placementsByKey = new Map(
     presetNames(config.presets).flatMap((preset) =>
       [...walkNodes(presetRoot(config, preset).node)].flatMap((node) =>
-        node.kind === "segment"
-          ? Object.values(node.drafts ?? {}).map(
-              (slot) => [slot.key, placementRow(slot)] as const,
-            )
+        node.kind === "segment" && node.drafts
+          ? placementRows(node.drafts).map((row) => [row.key, row] as const)
           : [],
       ),
     ),

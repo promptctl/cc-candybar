@@ -11,7 +11,8 @@ interface TrackChoices {
   readonly start: number;
 }
 
-// [LAW:types-are-the-program] A deal starts at the receipt's wall instant.
+// [LAW:types-are-the-program] The wall instant stays readable by older
+// renderers. A clock-identified deal measures elapsed seconds from received.
 // Existing untagged records carry a session-time start and cadence.
 export interface SettingTrack extends TrackChoices {
   readonly from: string;
@@ -24,6 +25,8 @@ export interface DealTrack extends TrackChoices {
   // A rule can have no signed prior choice on a cold click. The deal's
   // seeded strip needs only its address, receipt and destination.
   readonly from?: string;
+  // The ordered strip offered by the signed click. Older records omit it.
+  readonly options?: readonly string[];
 }
 export type TransitionTrack = SettingTrack | DealTrack;
 export interface SettingsTransition {
@@ -103,7 +106,12 @@ function isDealTrack(track: unknown): track is DealTrack {
     isChoices(track) &&
     "clock" in track &&
     track.clock === "wall" &&
-    (!("from" in track) || typeof track.from === "string")
+    (!("from" in track) || typeof track.from === "string") &&
+    (!("options" in track) ||
+      (Array.isArray(track.options) &&
+        track.options.every((option) => typeof option === "string") &&
+        track.options.includes(track.to) &&
+        new Set(track.options).size === track.options.length))
   );
 }
 
@@ -152,3 +160,9 @@ export const readDealTransition = (raw: string | null) =>
   readRecord(raw, (value): value is DealTransition =>
     hasTracks(value, isDealTrack),
   );
+
+// [LAW:locality-or-seam] The clock and config together identify a resumable
+// deal. JSON escapes the config origin's NUL separators, so a renderer that
+// understands only wall-time deals can retain this record but never play it.
+export const dealOrigin = (origin: string, hostClock: string | undefined) =>
+  hostClock === undefined ? null : JSON.stringify([hostClock, origin]);

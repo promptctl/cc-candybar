@@ -25,6 +25,9 @@ import { testDir } from "../helpers/test-end";
 import { sessionsDir } from "../../src/daemon/paths";
 import { hostOf } from "../../scripts/lib/host";
 import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
+import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
+import { frameOf, replyOf } from "../helpers/in-worker-daemon";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import { startDaemon, startHeldBarDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";
@@ -377,5 +380,66 @@ test("a preset switch between choosing placements and host publication refuses t
     expect(fs.readFileSync(sessionFile, "utf8")).toBe(switched);
   } finally {
     await daemon.stop();
+  }
+});
+
+test("a concurrent change to a reselected renderer refuses the whole deal", async () => {
+  const { env } = prepareIsolatedDaemonEnv("ccb-reselected");
+  const root = testDir("ccb-reselected-");
+  const sid = "native-only";
+  const file = path.join(root, "config.json5");
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      globals: { renderer: "native", shade: "middle", transitions: true },
+      actions: {
+        spin: { deal: { globals: ["renderer", "shade"] }, animate: "reel" },
+      },
+      segments: { row: { template: '{{ action "spin" "SPIN" }}' } },
+      root: "row",
+    }),
+  );
+  const sessionFile = path.join(
+    sessionsDir(hostOf(env)),
+    sid,
+    SESSION_FILES.config,
+  );
+  fs.mkdirSync(path.dirname(sessionFile), { recursive: true });
+  const concurrent = JSON.stringify({
+    globals: { renderer: "tmux" },
+  });
+  const clock = dealClock();
+  const { daemon, stop } = startDaemon(env, {
+    clock,
+    renderer: inProcessRenderer((renderer) => ({
+      async answer(input) {
+        const output = await renderer.answer(input);
+        if (
+          input.event.kind === "click" &&
+          output.effects.some((e) => e.kind === "settings-commit")
+        )
+          fs.writeFileSync(sessionFile, concurrent);
+        return output;
+      },
+    })),
+  });
+  try {
+    const frame = await frameOf(daemon, {
+      ...renderRequestOf(
+        renderBody(sid, root, {}, ["cc-candybar", "--config", file]),
+      ),
+      encoding: "frame",
+      deadline: clock.now() + 5000,
+    });
+    await expect(
+      replyOf(daemon, {
+        v: PROTOCOL_VERSION,
+        kind: "click",
+        url: linkTo(frame, "SPIN"),
+      }),
+    ).rejects.toThrow(/renderer.*changed since it was read/);
+    expect(fs.readFileSync(sessionFile, "utf8")).toBe(concurrent);
+  } finally {
+    await stop();
   }
 });

@@ -29,13 +29,13 @@ const opts: BuildLineOptions = {
 };
 function placed(
   label: string,
-  color: string,
+  color: string | undefined,
   ends: PlacementEndcaps,
 ): LaidCell {
   return {
     text: new RichText(label, {
       end: "",
-      style: new Style({ bgcolor: color }),
+      ...(color !== undefined && { style: new Style({ bgcolor: color }) }),
     }),
     placement: {
       ...ends,
@@ -193,4 +193,74 @@ test("a wide cell fits beside the preceding seam or wraps with both ends intact"
       );
     }
   }
+});
+
+test("an unpainted placement wraps at full width without drawing its outgoing seam inside the text", () => {
+  const item = placed("abcdefghijklm", undefined, {
+    leftEndcap: "metro",
+    rightEndcap: "metro",
+    seam: "plain",
+  });
+  const options = { ...opts, width: 8, separator: "!" };
+  expect(drawn([item], options).map(plainOf)).toEqual(["abcdefgh", "ijklm"]);
+});
+
+test("wrapping across a painted span reserves its exposed caps", () => {
+  const item = placed("abcdefghijklm", undefined, {
+    leftEndcap: "metro",
+    rightEndcap: "metro",
+    seam: "plain",
+  });
+  const paint = new Style({ bgcolor: "#336633" });
+  const spanned = { ...item, text: item.text.stylize(paint, 3, 9) };
+  const lines = drawn([spanned], { ...opts, width: 8, separator: "!" });
+  const first = placed("abcdefg", "#336633", item.placement);
+  const second = placed("hijklm", "#336633", item.placement);
+  expect(lines.map(plainOf)).toEqual([
+    "abcdefg" + edges(catalogue("metro", [first]), "g", null)[0]!.glyph,
+    edges(catalogue("metro", [second]), null, "h")[0]!.glyph + "hijklm",
+  ]);
+});
+
+test("short continuation pieces never acquire a placement seam, but the following neighbour does", () => {
+  const item = placed("abcdefghijklmnopqrs", undefined, {
+    leftEndcap: "metro",
+    rightEndcap: "metro",
+    seam: "plain",
+  });
+  const paint = new Style({ bgcolor: "#336633" });
+  const spanned = { ...item, text: item.text.stylize(paint, 0, 7) };
+  const next = placed("Z", undefined, item.placement);
+  const options = { ...opts, width: 8, separator: "!" };
+  const fitted = fittedRow([spanned, next], options);
+  const lines = drawPreparedStrip(
+    fitted.strip,
+    options,
+    STILL,
+    false,
+    0,
+  ).lines.map(plainOf);
+  expect(lines.join("").replace(/[^a-z!Z]/g, "")).toBe(item.text.plain + "!Z");
+  expect(lines.every((line) => cellLen(line) <= options.width)).toBe(true);
+});
+
+test("a prism join with one painted neighbour leaves six columns for the first wrapped word", () => {
+  const ends = { leftEndcap: "plain", rightEndcap: "plain" } as const;
+  const left = placed("A", undefined, { ...ends, seam: "prism" });
+  const right = placed("BBBBBB BB BB", "#336633", ends);
+  const [first, ...rest] = drawn([left, right], { ...opts, width: 8 });
+  const join = edges(catalogue("prism", [left, right]), "A", "B");
+  expect(join.map(({ glyph }) => cellLen(glyph))).toEqual([1]);
+  expect(edges(first!, "A", "B")).toEqual(join);
+  expect(plainOf(first!)).toBe("A" + join[0]!.glyph + "BBBBBB");
+  expect(rest.map(plainOf)).toEqual(["BB BB"]);
+
+  const fill: LaidCell = {
+    ...placed("BBB", "#336633", ends),
+    fill: { justify: "left", truncate: "right" },
+  };
+  const [filled, ...more] = drawn([left, fill], { ...opts, width: 8 });
+  expect(edges(filled!, "A", "B")).toEqual(join);
+  expect(plainOf(filled!)).toBe("A" + join[0]!.glyph + "BBB   ");
+  expect(more).toEqual([]);
 });

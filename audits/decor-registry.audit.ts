@@ -10,7 +10,6 @@
 // WHOLE registry. The floor is TEXT_MIN_CONTRAST: every colour the bar draws
 // behind text is one its palette names, and the text on it is chosen to read.
 
-import { decorRole } from "../src/themes/harmony";
 import { ColorDepth } from "@promptctl/rich-js";
 import {
   contrastFor,
@@ -25,6 +24,7 @@ import {
   SHADES,
   DECOR_HUES,
   bandFor,
+  entryRole,
   decorEntryColour,
   decorEntryFor,
   decorationFor,
@@ -65,7 +65,8 @@ describe("done-when: a decorated cell's text clears the text floor on every them
           for (const variation of VARIATION_NAMES) {
             const decor: Decor = { variation: VARIATIONS[variation], shade: SHADES[shade] };
             for (const address of [[row(0, 2), cell(1, 4)], [row(1, 2), cell(2, 4)]]) {
-              const { hue } = decorEntryFor(palette, decor, address, drawnAt);
+              const entry = decorEntryFor(palette, decor, address, drawnAt);
+              const { hue } = entry;
               const { tint, text } = decorationFor(palette, { kind: "bar", decor, address }, drawnAt);
               const where = `${palette.name} ${variation}/${shade} ${hue} at ${ColorDepth[drawnAt]}`;
               const ratio = contrastRatio(shown(tint), shown(text));
@@ -76,7 +77,10 @@ describe("done-when: a decorated cell's text clears the text floor on every them
               }
               // Its role's own text, slid by rich-js until it reads — the hue
               // kept, the lightness moved — and untouched where it already does.
-              const own = resolveColorRef(palette, `text-${decorRole(palette, hue)}`);
+              const own = resolveColorRef(
+                palette,
+                `text-${entryRole(palette, entry, drawnAt)}`,
+              );
               const slid = ensureContrast(own, tint, TEXT_MIN_CONTRAST, drawnAt);
               if (text.hex !== slid.hex) wrong.push(`${where}: ${text.hex}, not its own ${own.hex} slid to the floor (${slid.hex})`);
               else if (slid.hex === own.hex) kept++;

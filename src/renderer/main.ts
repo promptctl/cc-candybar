@@ -178,6 +178,7 @@ export function mainRenderer(
         parts.renderCache,
         what,
         parts.settingsAnimation !== false,
+        parts.settingsSchema,
       ),
     }),
     // [LAW:no-ambient-temporal-coupling] No journal opens after this: a turn
@@ -758,7 +759,9 @@ export function mainRendererOf(
 // host hands each session in, the boot's places, region and render budget,
 // and what in it this build has no form for.
 interface Booted {
+  readonly hostClock?: string;
   readonly settingsAnimation: boolean;
+  readonly settingsSchema: number;
   readonly settingsTransactions: boolean;
   readonly store: SessionState;
   readonly settingsHistory: SettingsHistory;
@@ -777,7 +780,9 @@ function bootedOf(boot: RendererBoot): Booted {
   return {
     store,
     settingsHistory: new SettingsHistory(store),
+    hostClock: boot.hostClock,
     settingsAnimation: boot.settingsReels === true,
+    settingsSchema: boot.settingsSchema ?? 1,
     settingsTransactions: boot.settingsTransactions === true,
     locations: boot.locations,
     region: boot.region,
@@ -918,6 +923,7 @@ function build(
     worldStates,
     feeds,
     unknownBoot: booted.unknownBoot,
+    hostClock: booted.hostClock,
     settingsAnimation: booted.settingsAnimation,
     settingsTransactions: booted.settingsTransactions,
     sessionConfigProblems: (session) => store.configProblems(session),
@@ -942,10 +948,12 @@ function build(
         config,
         received,
         { at: time.at, tick: time.tick },
+        booted.hostClock,
         animate,
         ruleSeeds,
       ),
     settingsTransactions: booted.settingsTransactions,
+    settingsSchema: booted.settingsSchema,
     acceptSessionConfig: (sid, text) => {
       store.configured(sid, text);
     },
@@ -970,6 +978,7 @@ function build(
   return mainRenderer(
     {
       ...parts,
+      settingsSchema: booted.settingsSchema,
       turnLog,
       menuIdle,
       feeds,
@@ -1051,6 +1060,7 @@ function debugOf(
   cache: RenderCache<SessionSource, TakenRequest>,
   what: DebugWhat,
   settingsAnimation: boolean,
+  settingsSchema: number | undefined,
 ): DebugSnapshot {
   const view = cache.latestView();
   const frame =
@@ -1079,5 +1089,6 @@ function debugOf(
               : EMPTY_RENDER_MAP,
         },
     settingsAnimation,
+    settingsSchema,
   );
 }

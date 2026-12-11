@@ -1,14 +1,14 @@
 import { mkdtempSync, rmSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getThemePalette, resolveColorRef } from "@promptctl/rich-js";
+import { Oklch, getThemePalette, resolveColorRef } from "@promptctl/rich-js";
 import { startBar } from "../../scripts/lib/drive-bar";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { GLOBAL_FIELDS } from "../../src/config/globals-fields";
 import { controlOptions } from "../../src/config/setting-control";
 import { reportingClock } from "../../src/daemon/task-throws";
 import { textOf, type Frame } from "../../src/render/frame";
-import { runUnder } from "../helpers/frame";
+import { runUnder, truecolorOf } from "../helpers/frame";
 import { heldClock } from "../helpers/held-clock";
 import { startHeldBarDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";
@@ -36,7 +36,15 @@ test("the Tokyo Night example draws split at startup and tunes the fan from its 
         (s) => resolveColorRef(p, role + s).hex,
       );
     // The door, rate and interaction controls occupy the first three places. Place 3 starts hue 1.
-    const [branch, review, build, checks, deploy] = backgrounds(split);
+    const rest = backgrounds(split);
+    expect(rest).toEqual([
+      "#c7ae39",
+      "#b19a23",
+      "#c7ae39",
+      "#7ddb95",
+      "#68c681",
+    ]);
+    const [branch, review, build, checks, deploy] = rest;
     expect(ladder("primary")).toContain(runUnder(split, "☝")?.bg);
     for (const bg of [branch, review, build])
       expect(ladder("primary-fan-46-2-1")).toContain(bg);
@@ -156,5 +164,75 @@ test.each([
     );
     for (const value of values) expect(config(value).globals[key]).toBe(value);
     expect(() => config(invalid)).toThrow(key);
+  },
+);
+
+test.each([
+  { set: "harmonySpread" },
+  { persist: "harmonySpread" },
+  { persist: "presets.mine.globals.harmonySpread" },
+])("spread steppers validate their own signed delta at load: %j", (target) => {
+  const load = (by: number) =>
+    parseAndValidate(
+      "<fan step>",
+      JSON.stringify({
+        presets: { mine: { globals: { harmonySpread: 40 } } },
+        actions: { adjust: { ...target, min: 5, max: 90, by } },
+      }),
+    );
+  for (const by of [-86, 86])
+    expect(() => load(by)).toThrow(/actions\.adjust\.by.*multiple of 5/);
+  for (const by of [-10, 5, 90]) expect(load(by).actions.adjust).toBeDefined();
+});
+
+test.each([
+  ["tokyo-night", "256", "muted", "place3", "#d7875f", "#d7af5f"],
+  ["nord", "truecolor", "brightest", "place6", "#ffe8d3", "#eacb8b"],
+] as const)(
+  "%s %s %s draws its split cell away from the authored warning",
+  async (palette, colorCompatibility, shade, marker, expected, warning) => {
+    const dir = mkdtempSync(join(tmpdir(), "ccb-harmony-alert-"));
+    const config = join(dir, "config.json5");
+    const names = ["place3", "place4", "place5", "place6", "place7", "place8"];
+    writeFileSync(
+      config,
+      JSON.stringify({
+        globals: {
+          palette,
+          colorCompatibility,
+          shade,
+          variation: "harmony-split",
+        },
+        segments: {
+          ...Object.fromEntries(
+            names.map((template) => [template, { template }]),
+          ),
+          alarm: { template: "ALERT", bg: "warning" },
+        },
+        root: { v: [{ h: names }, "alarm"] },
+      }),
+    );
+    const bar = await startBar(
+      {
+        config,
+        cwd: dir,
+        width: 160,
+        rows: 40,
+        ssh: false,
+        shell: WORKER_SHELL,
+      },
+      startHeldBarDaemon(() => heldClock(new Date(0), reportingClock)),
+    );
+    try {
+      const frame = await bar.render();
+      const fill = truecolorOf(runUnder(frame, marker)?.bg);
+      const alert = truecolorOf(runUnder(frame, "ALERT")?.bg);
+      expect([fill.hex, alert.hex]).toEqual([expected, warning]);
+      const diff = Oklch.fromRgba(fill).h - Oklch.fromRgba(alert).h;
+      expect(Math.abs(((diff + 540) % 360) - 180)).toBeGreaterThanOrEqual(20);
+    } finally {
+      await bar.stop();
+      rmSync(dir, { recursive: true, force: true });
+    }
   },
 );

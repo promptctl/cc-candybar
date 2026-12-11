@@ -901,6 +901,14 @@ Matching ends draw their catalogue join. Different ends draw the outgoing tail
 and the incoming lead. Choosing a shape such as `"prism"` draws that whole
 catalogue join, coloured by its current neighbours.
 
+A segment can already declare a setting named `seam` or `paletteStyle`.
+Its template, placement values, and saved picks keep the bare name. For each
+such collision, put the built-in under the quoted key `"look:seam"` or
+`"look:paletteStyle"` in the placement's `settings`. For example,
+`settings: { seam: "hem", "look:seam": "prism" }` keeps the segment's
+`{{ .settings.seam }}` equal to `hem`. Read its displayed join with
+`{{ index .shownSettings "look:seam" }}`. The wrench lists both controls.
+
 The outgoing seam moves with its placement when you rearrange the bar. Hiding
 its neighbour joins it to the next visible cell. A physical line break exposes
 the trailing and leading endcaps on the two lines. On a single-cell line both

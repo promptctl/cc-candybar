@@ -72,7 +72,7 @@ import { controlApply } from "../config/setting-control.js";
 import type { MemberDomain } from "../config/member-domain.js";
 import type { ExpressionSlot } from "../themes/policy.js";
 import { encodeLayoutOp, type LayoutOp } from "../config/layout-ops.js";
-import type { Decor, Wear, Variation } from "../themes/decor.js";
+import type { Decor, Wear } from "../themes/decor.js";
 import {
   configWriteEffect,
   layerGuard,
@@ -376,7 +376,6 @@ export interface RenderLook extends RenderPalettes {
   // colours its blocks and `{{ themePreview }}` its bar swatches under it, so
   // neither can show a cell in a role or shade the bar is not wearing.
   readonly decor: Decor;
-  readonly fan: Variation;
 }
 
 /**

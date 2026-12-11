@@ -6,6 +6,7 @@ import { originKey } from "../config-hint.js";
 import { Saturation, saturatedText, type Saturated } from "./saturation.js";
 import { SessionBook } from "./session-book.js";
 import type { ListedSessionFileStorage } from "./session-state-file.js";
+import { CURRENT_SETTINGS_SCHEMA } from "../renderer-interface/settings-schema.js";
 import type { DurableContext } from "../renderer-interface/request-context.js";
 import { Runs } from "./runs.js";
 import { locations, type DaemonPaths } from "./paths";
@@ -124,6 +125,7 @@ import {
   rendererNameOf,
   type RendererName,
 } from "./foundations/renderer-name.js";
+import { randomUUID } from "node:crypto";
 import { sessionIdOf, type SessionId } from "./foundations/session-id.js";
 import type {
   RendererBoot,
@@ -330,6 +332,9 @@ type DaemonPhase =
 export const RENDERS_JUDGED_WITHIN_MS = 100;
 
 export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
+  // [LAW:no-ambient-temporal-coupling] performance.now() starts again with
+  // the host process. All renderers of this host share this clock identity.
+  const hostClock = randomUUID();
   const { bundle, memoryLimitBytes, clock, exit, paths, host } = inputs;
   // Parsed once, here, and handed to everything that loads a config.
   const locs = locations(host);
@@ -1121,6 +1126,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // [LAW:one-source-of-truth] A renderer starts holding no session's
     // stored state: each is handed with the input that names it.
     const boot = (): RendererBoot => ({
+      hostClock,
+      settingsSchema: CURRENT_SETTINGS_SCHEMA,
       settingsReels: true,
       settingsTransactions: true,
       locations: locs,

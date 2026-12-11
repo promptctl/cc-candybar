@@ -12,7 +12,9 @@ Set `globals.variation` to colour an ordinary bar from its active theme. A place
 | `harmony-arc` | Primary, midpoint to secondary, secondary, midpoint to accent, accent. Both midpoints follow the shorter OKLCH hue arc. |
 | `fan` | A configurable sequence centred on primary, in ascending order |
 
-The palette supplies the base colour, darkenings, lightenings, muted fill and ink for each hue. Harmony selects the nearest available half-degree turn that leaves the **base hue** at least 20° from the theme’s chromatic error, warning and success colours. Achromatic colours have no hue to reserve.
+Each hue starts on a rich-js palette role. Its darkenings, lightenings, muted fill and ink come from that role’s family. Before drawing a rung, Candybar checks its colour against the theme’s error, warning and success at the requested terminal depth. If the rung comes within 20° of a chromatic alert, Candybar searches nearby half-degree turns for a role whose **same rung** clears the margin. Authored alert colours keep their palette values.
+
+A grey terminal slot has no hue. Candybar avoids an exact alert slot, including a grey one, whenever another slot on that rung is available. If the entire rung falls inside the reserved colours, it uses the slot with the greatest available separation. An achromatic palette root keeps its own ladder.
 
 ## Playing the fan
 
@@ -24,7 +26,9 @@ Place the bundled `harmony` segment anywhere in your root. Click 🌈 to select 
 | `harmonyCount` | 2–7 | 3 | Number of hues |
 | `harmonyRun` | 2–8 | 3 | Placements per hue |
 
-With four hues and 25° spacing the offsets are −37.5°, −12.5°, +12.5° and +37.5°. At wide spreads the fan can wrap around the circle and revisit a hue. The defaults draw the same resting colours as `harmony-analogous`. A restarted session restores its picks. An author can also set all three integers directly in `globals`.
+A fan first moves its spokes together by up to 20° to retain their spacing. If the terminal still merges them, it uses distinct safe slots in angular order within the fan’s neighbourhood. An indexed terminal can show fewer hues than requested. For example, Catppuccin Mocha at 5° spacing and count 7 has seven distinct base colours in truecolour, three at 256 colours and one white slot at 16 colours.
+
+With four hues and 25° spacing the offsets are −37.5°, −12.5°, +12.5° and +37.5°. At wide spreads the fan can wrap around the circle and revisit a hue. The defaults draw the same resting colours as `harmony-analogous`. A restarted session restores its picks. An author can also set all three integers directly in `globals`. For an authored spread stepper, `by` must be a signed multiple of 5. The loader checks the delta even when a click would stop at an endpoint.
 
 ## Tokyo Night example
 
