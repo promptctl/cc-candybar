@@ -4,9 +4,20 @@
 // the conversation a new id, and the new session starts from what was kept
 // for that one.
 
-import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { evictedPast, putNewest } from "../utils/recency.js";
 import type { SessionId } from "./foundations/session-id.js";
+
+// [LAW:types-are-the-program][LAW:parse-dont-validate] Whether a render
+// request identified a Claude Code process whose startup record can link
+// `/clear` session continuity: both pid and its config directory together,
+// or absent. Host-only — never crosses the renderer wire.
+export type ProcessRecordSource =
+  | {
+      readonly kind: "process";
+      readonly pid: number;
+      readonly configDir: string;
+    }
+  | { readonly kind: "none" };
 
 // [LAW:carrying-cost] Nothing says when a process ends, so the record is
 // bounded by count: past it the process heard longest ago goes, which is one
@@ -61,34 +72,36 @@ export class SessionContinuity {
     private readonly startOf: (configDir: string, pid: number) => string | null,
   ) {}
 
-  // [LAW:types-are-the-program] Where this request's session came from, when
-  // `fresh` says the host holds nothing of it and its process has just begun
-  // to show it: undefined otherwise. A process id is reused once its process
-  // ends, so the earlier session counts only when the process that showed it
-  // started when this one did: a process with no record of its start
-  // continues nothing.
-  heard(req: CheckedRenderRequest, fresh: boolean): Continuity | undefined {
-    const pid = req.hints.parentPid;
-    const configDir = req.sourceConfigDir;
-    if (pid === undefined || configDir === undefined)
-      return fresh ? { kind: "none", why: "process-not-reported" } : undefined;
-    const session = req.hookData.session_id;
-    const before = this.shown.get(pid);
-    // The steady state: no file read. The process keeps its place as one
-    // still heard.
-    if (before?.session === session) {
-      putNewest(this.shown, pid, before);
+  // [LAW:types-are-the-program] Determine whether a new session continues the
+  // previous session shown by the same Claude Code process, consuming the
+  // ProcessRecordSource already parsed by checkRenderRequest. Returns
+  // undefined when the session is not new or unchanged. A reused pid only
+  // continues when the process start timestamp matches.
+  observe(
+    session: SessionId,
+    source: ProcessRecordSource,
+    isNewSession: boolean,
+  ): Continuity | undefined {
+    if (source.kind === "none")
+      return isNewSession
+        ? { kind: "none", why: "process-not-reported" }
+        : undefined;
+    const { pid, configDir } = source;
+    const previous = this.shown.get(pid);
+    // Steady state: no file read; keep an active process fresh in the LRU.
+    if (previous?.session === session) {
+      putNewest(this.shown, pid, previous);
       return undefined;
     }
     const start = this.startOf(configDir, pid);
     putNewest(this.shown, pid, { session, start });
     evictedPast(this.shown, MAX_PROCESSES);
-    if (!fresh) return undefined;
-    if (before === undefined)
+    if (!isNewSession) return undefined;
+    if (previous === undefined)
       return { kind: "none", why: "process-showed-none" };
     if (start === null) return { kind: "none", why: "process-has-no-record" };
-    return before.start === start
-      ? { kind: "continues", session: before.session }
+    return previous.start === start
+      ? { kind: "continues", session: previous.session }
       : { kind: "none", why: "process-id-reused" };
   }
 }

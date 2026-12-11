@@ -160,7 +160,7 @@ describe("the session book's file", () => {
       nothingHeard("/nowhere/home"),
     );
     if (!checked.ok) throw new Error(checked.problems.join("; "));
-    book.heard(checked.req, checked.registration);
+    book.record(checked);
   };
   const bookOver = () => {
     const book = new SessionBook(

@@ -284,7 +284,7 @@ export function mainRenderer(
       }
       case "context": {
         const { context, worldState } = event;
-        const session = context.hookData.session_id;
+        const session = context.sighting.sessionId;
         const previous = parts.worldStates.contextOf(session);
         const origin = context.requested;
         // [LAW:one-source-of-truth] A view cannot observe a new context
@@ -328,7 +328,7 @@ export function mainRenderer(
         // [LAW:one-source-of-truth] The request supplies its own presentation
         // and reply slot. The current session record supplies what is drawn.
         const current = parts.worldStates.requestOf(
-          event.context.hookData.session_id,
+          event.context.sighting.sessionId,
         );
         // [LAW:no-silent-failure] The host settles this request's answer in
         // this turn, so it sends one only once the origin's config is held.
@@ -336,16 +336,16 @@ export function mainRenderer(
         // its edit draft loads without asking for the delivery.
         if (!parts.renderCache.holdsConfig(current.requested))
           throw new Error(
-            `config is pending for session ${JSON.stringify(current.hookData.session_id)}`,
+            `config is pending for session ${JSON.stringify(current.sighting.sessionId)}`,
           );
         const { frame, delivery, displayedEvents, awaiting, trouble } =
           answerRequest(parts, current, event.context.hints, record);
         // Its answer opened the session's view, so it waits for none.
-        opening.delete(current.hookData.session_id);
+        opening.delete(current.sighting.sessionId);
         effects.push({
           kind: "present",
           id: prepare(delivery),
-          session: event.context.hookData.session_id,
+          session: event.context.sighting.sessionId,
           surface: "statusline",
           request: event.id,
           frame,

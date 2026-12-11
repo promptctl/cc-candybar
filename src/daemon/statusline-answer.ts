@@ -28,6 +28,7 @@ import { timeoutResponse } from "./foundations/request-deadline.js";
 import type { FrameSeen } from "./foundations/sightings";
 import type { Collector } from "./collector.js";
 import type { SessionEnvironment } from "./foundations/session-env.js";
+import type { SessionId } from "./foundations/session-id.js";
 import type { HostTurn, Made, RendererHost } from "./renderer-host.js";
 import { noteFacts, type RequestFacts } from "./foundations/request-event.js";
 import type { Rendered, Stated } from "./stated-troubles.js";
@@ -135,7 +136,7 @@ function located(
   req: CheckedRenderRequest,
   locate: Locate,
 ): { readonly req: CheckedRenderRequest; readonly error: string | null } {
-  const found = locate(req.hookData.workspace.current_dir);
+  const found = locate(req.sighting.workspace.currentDir);
   const location =
     found.kind === "ok"
       ? found.value
@@ -158,7 +159,7 @@ function recorded(facts: RequestFacts, delivered: TurnOutcome): void {
 }
 
 export type SelectedAfterContext = (
-  session: CheckedRenderRequest["hookData"]["session_id"],
+  session: SessionId,
   initial: RendererHost,
   result: HostTurn,
 ) => Promise<{ host: RendererHost; configured: HostTurn }>;
@@ -185,7 +186,7 @@ export async function answerStatusline(
   selectedAfterContext?: SelectedAfterContext,
 ): Promise<StatuslineAnswer> {
   const { req, error: checkoutError } = located(arrived, locate);
-  const session = req.hookData.session_id;
+  const session = req.sighting.sessionId;
   // [LAW:single-enforcer] Each present a turn returned is settled once,
   // whichever path ends the request: a renderer is owed one `effect-done`
   // for each.

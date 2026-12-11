@@ -10,10 +10,12 @@ import {
 import {
   environmentKey,
   NOT_HEARD,
-  type RegisteredEnvironment,
 } from "../../src/daemon/foundations/session-env";
 import { tmuxEnvOf } from "../../src/tmux-hint";
-import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
+import {
+  checkRenderRequest,
+  type VerifiedRender,
+} from "../../src/daemon/render-checkpoint";
 import { TEST_ENV } from "../helpers/session-environment";
 import { SESSION_BOOK_FILE, SessionBook } from "../../src/daemon/session-book";
 import type { ListedSessionFileStorage } from "../../src/daemon/session-state-file";
@@ -33,7 +35,7 @@ function checked(
   session: string,
   dir = "/p",
   { env = {}, ...observed }: Partial<RenderRequest> = {},
-): { req: CheckedRenderRequest; registration: RegisteredEnvironment } {
+): VerifiedRender {
   const checked = checkRenderRequest(
     {
       v: PROTOCOL_VERSION,
@@ -60,17 +62,14 @@ function checked(
   return checked;
 }
 
-const request = (...args: Parameters<typeof checked>): CheckedRenderRequest =>
-  checked(...args).req;
-
-// `book` hears a request, with the environment the checkpoint registered.
+// `book` records a verified request with the environment the checkpoint paired with it.
 function hear(
   book: SessionBook,
   ...args: Parameters<typeof checked>
 ): CheckedRenderRequest {
-  const { req, registration } = checked(...args);
-  book.heard(req, registration);
-  return req;
+  const verified = checked(...args);
+  book.record(verified);
+  return verified.req;
 }
 
 const durable = (dir: string): DurableContext => ({
@@ -248,14 +247,9 @@ describe("the book", () => {
     const { storage: kept, saves, evict } = storage();
     const book = loaded(kept);
     const reported = { TOKEN: "synthetic-private-value" };
-    const registration = {
-      key: "a".repeat(64),
-      reported,
-      projectDir: "/p",
-      claudeConfigDir: undefined,
-      execution: reported,
-    };
-    book.heard(request("s1"), registration);
+    const verified = checked("s1", "/p", { env: reported });
+    const { registration } = verified;
+    book.record(verified);
     expect(book.reportedFor(S1, registration.key)).toBe(registration);
     expect(book.reportedFor(S2, registration.key)).toBeNull();
     expect(book.reportedFor(S1, "b".repeat(64))).toBeNull();
@@ -266,7 +260,7 @@ describe("the book", () => {
     expect(restarted.reportedFor(S1, registration.key)).toBeNull();
     hear(book, "s1");
     expect(book.reportedFor(S1, registration.key)).toBeNull();
-    book.heard(request("s1"), registration);
+    book.record(verified);
     evict(S1);
     expect(book.reportedFor(S1, registration.key)).toBeNull();
   });

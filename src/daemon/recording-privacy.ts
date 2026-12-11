@@ -78,10 +78,15 @@ function hookCarriesEnvironment(hook: unknown): boolean {
 }
 
 function contextProblem(request: CheckedRenderRequest): string | null {
-  const hook = request.hookData;
+  // [LAW:no-silent-failure] Fail closed on export: inspect the raw agent
+  // passthrough bag that crosses into the recording and refuse unrecognized
+  // top-level keys or nested env/environment entries rather than exporting
+  // unvetted client fields.
+  const fields = request.sighting.fields;
   if (
-    validateHookData(hook).report.unknownTopLevelFields.length > 0 ||
-    hookCarriesEnvironment(hook)
+    fields !== undefined &&
+    (validateHookData(fields).report.unknownTopLevelFields.length > 0 ||
+      hookCarriesEnvironment(fields))
   )
     return "the client hook contains unrecognized data; record with a supported hook payload";
   // [LAW:one-source-of-truth] Only the hint checkpoint knows which values

@@ -36,6 +36,139 @@ The payload a template reads is composed in the renderer by `payloadOf`, from th
 
 `PENDING` is compared by identity, so a JSON copy stops meaning pending. The parse at the receiving edge restores it.
 
+## SessionSighting
+
+Status: design (brandon-agent-feed-45t9.nqw). The normalized session one agent
+feeder reports to the daemon, whatever agent it speaks for. Today the daemon's
+front door is `ClaudeHookData` (`src/utils/claude.ts`): the Claude Code
+statusLine command pipes it in and the daemon builds a session from it. The
+sighting is that door rebuilt agent-blind. A feeder is a process outside the
+daemon that watches one agent and reports sightings; Claude Code's statusline
+client becomes the first feeder, Muse's log watcher the second.
+
+```ts
+interface SessionSighting {
+  v: 1;                              // contract version, below
+  sessionId: SessionId;              // stable for the session's whole life
+  agent: string;                     // who runs it: "claude-code", "muse", …
+  workspace: {
+    currentDir: string;              // where the agent works
+    projectDir: string;              // where its project settings live
+    addedDirs?: string[];            // further roots the session reads
+  };
+  model: { id: string; displayName: string };
+  pane?: { socket: string; server: number; paneId: string };  // its tmux pane
+  pid?: number;                      // the agent's own process, if nameable
+  transcript?: { path: string };     // a log the daemon's folds can read
+  facts?: SightingFacts;             // what the feeder measured itself
+  factsFailed?: SightingFactsFailed; // what it could not parse, and why
+  fields?: Readonly<Record<string, JsonValue>>;  // the agent's own, unread
+  capabilities: {
+    facts: readonly SightingFactKind[];   // which facts this feeder can supply
+    actions: "none" | "menu" | "pane";    // what clicks may ask of the agent
+  };
+}
+
+type SightingFactKind =
+  | "cost" | "context" | "rateLimits" | "activity" | "effort" | "sessionName";
+
+// The parse failure of each fact a feeder read and could not use, by the
+// section it came from: the reason, in the feeder's words.
+interface SightingFactsFailed {
+  cost?: string; costMetrics?: string; context?: string;
+  fiveHour?: string; sevenDay?: string;
+}
+
+interface SightingFacts {
+  costUsd?: number;
+  durationMs?: number;
+  apiDurationMs?: number;
+  linesAdded?: number;
+  linesRemoved?: number;
+  context?: {
+    windowSize: number;
+    usedPercentage?: number | null;
+    currentUsage?: { inputTokens: number; cacheCreationInputTokens: number; cacheReadInputTokens: number } | null;
+  };
+  rateLimits?: {
+    fiveHour?: { usedPercentage: number; resetsAt: number } | null;
+    sevenDay?: { usedPercentage: number; resetsAt: number } | null;
+  };
+  activity?: "busy" | "idle";
+  effortLevel?: string;
+  sessionName?: string;
+}
+```
+
+### Why each field exists
+
+Every field names its consumer; a field no daemon or renderer code reads is
+not in the shape, however freely an agent offers it.
+
+| Field | Consumer |
+|---|---|
+| `sessionId` | The daemon's session key everywhere: stores, feeds, pane declarations (`SessionId`, `src/daemon/foundations/session-id.ts`) |
+| `agent` | Stats and diagnostics, which name the agent a session runs (`RenderSighting`, `src/daemon/foundations/sightings.ts`); the word a user reads when two agents share a daemon |
+| `workspace` | Config discovery and project settings, git gathering, payload workspace normalization (`composePayload`, `src/renderer/render-payload.ts`) |
+| `model` | Payload model fields and the context controls capped to the model's window (`composePayload`) |
+| `pane` | The session-to-pane binding the declared bar pane and click hit-testing follow (`src/daemon/declared-bar-panes.ts`). Claude feeders take it from the client's tmux environment; Muse feeders from the log's `route_facts` record. Same field, two sources |
+| `pid` | Source-pane confirmation (`src/daemon/tmux-source-edge.ts`): the pane is confirmed by this process standing in its foreground, as Claude's is confirmed by its process record. A feeder that cannot name its agent's process omits it and its pane is not confirmed |
+| `transcript` | The daemon's folds, which derive usage, activity, cache and speed from the session's log (`foldAppended`, `src/utils/claude.ts`). Claimed only when the daemon's fold reads that log's format |
+| `facts` | The payload overlays the hook carries today — cost, context window, rate limits (`hookSectionsOf`, `src/daemon/foundations/hook-sections.ts`; laid over the folds in `composePayload`). A feeder with no readable transcript supplies these itself; one with a transcript may omit what the fold derives |
+| `factsFailed` | The bar's naming of a section the feeder could not parse (`hookSectionsError` today). A failed fact is a different fact from an absent one, so it carries its reason, never a zero |
+| `fields` | The template surface: templates read the agent's own fields (`.model`, `.workspace`, and whatever else the agent sends) as payload data. The daemon carries this bag unread — it is data for templates, never a fact the daemon reasons from |
+| `capabilities.facts` | Which of the above a feeder can ever supply, so absent data means "this agent cannot say", never "measured zero" |
+| `capabilities.actions` | Click routing: `pane` for actions typed into the agent's pane, `menu` for bar-owned menu state only, `none` for a display-only feed. A click beyond the declared level is refused visibly, never silently dropped |
+
+What a sighting never carries: git state, tmux's view of panes, host name and
+user, file facts. The daemon gathers those itself from the workspace and the
+pane, once, for every agent (`SessionFacts.builtins`). A feeder that reported
+them would be a second source for the same fact.
+
+### Absence
+
+One representation per fact: an omitted optional. There is no zero, empty
+string or null spelling of "not measured" in a sighting — `null` survives only
+inside `facts.context` and `facts.rateLimits`, where it already means "the
+agent answered and the answer is: not yet" (a session before its first
+response), a different fact from "this feeder cannot measure it", which is
+the field's absence plus its kind missing from `capabilities.facts`. A feeder
+never invents a number for a fact it cannot see.
+
+### Lifecycle
+
+Three moves, all feeder-initiated, all on the daemon connection the feeder
+already holds:
+
+- **Sight.** The first sighting for a `sessionId` opens the session. A
+  sighting is a whole replacement, never a patch: the feeder sends the
+  newest complete sighting it can build, so a lost message costs one
+  heartbeat, not a corrupt merge.
+- **Heartbeat.** The feeder re-sights on change and at least once per its
+  declared cadence while the session lives. The daemon's record of a session
+  is only ever as old as its last sighting, which the stats reply already
+  reports (`RenderSighting.ago`).
+- **Retire.** A feeder that sees its session end says so and the daemon
+  retires the session and its surfaces. A feeder that dies without retiring
+  is found by silence: past a bound the daemon names, an unheartbeated
+  session retires the same way. Explicit retire and expiry are one code path
+  with two triggers.
+
+Feeder identity is its connection, not a credential: one feeder speaks for
+the sessions of the one agent it watches, and a second connection claiming a
+live `sessionId` is refused loudly, as a second renderer `attach` under a
+live name already is.
+
+### Versioning
+
+`v` is the contract's version, carried on every sighting and refused loudly
+when the daemon does not speak it — the `PROTOCOL_VERSION` pattern
+(`src/daemon/foundations/protocol.ts`), whose rule this contract adopts:
+daemon and feeders that ship with candybar move together in one release, and
+a third-party feeder names the `v` it speaks and gets a refusal it can read,
+never a silent reinterpretation. New optional fields do not move `v`; a
+changed meaning, a removed field or a new required field does.
+
 ## Renderer to Gather
 
 One connection, dialled by the renderer and held. Its close is the fact that the renderer has gone.

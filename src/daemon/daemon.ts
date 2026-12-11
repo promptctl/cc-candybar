@@ -61,6 +61,7 @@ import { PaneVisibility } from "./pane-visibility.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import {
   TmuxSourceAuthority,
+  type SourceClaim,
   type createTmuxSourceEdges,
 } from "./tmux-source-authority.js";
 import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
@@ -818,7 +819,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     log,
   });
   const authority = new TmuxSourceAuthority({
-    ...inputs.tmuxSourceEdges(launcher, watcherRegistry),
+    ...inputs.tmuxSourceEdges(launcher),
     confirmed: (source, session) => {
       const key = paneKey(source);
       for (const [sid, previous] of confirmedLocations) {
@@ -904,27 +905,23 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
 
   function reportSource(req: CheckedRenderRequest, incoming = false): void {
     const pane = paneHint(req.hints.tmux);
-    const parentPid = req.hints.parentPid;
-    const configDir = req.sourceConfigDir;
-    // A claim names its invoker. A parentPid the checkpoint refused is
-    // shown in the bar by the refused-hints report; one never sent names
-    // no invoker, so no claim is made and no source confirms.
-    if (
-      pane &&
-      parentPid !== undefined &&
-      configDir !== undefined &&
-      interestedSources.has(paneKey(pane))
-    ) {
+    // [LAW:types-are-the-program] The claim is built once, as one value:
+    // the session and the agent process its sighting names. Every agent
+    // meets the same bar — that process standing in the pane's foreground
+    // — and no agent's record outranks another agent's process. A sighting
+    // that names no process makes no claim, and a parentPid the checkpoint
+    // refused is shown in the bar by the refused-hints report.
+    const claim: SourceClaim | null =
+      req.sighting.pid !== undefined
+        ? { sid: req.sighting.sessionId, pid: req.sighting.pid }
+        : null;
+    if (pane && claim && interestedSources.has(paneKey(pane))) {
       clock.detach(`confirm source ${pane.pane}`, () =>
-        authority.report(pane, req.hookData.session_id, parentPid, configDir),
+        authority.report(pane, claim),
       );
       if (incoming)
-        declaredSurfaces.retryOnReport(pane, req.hookData.session_id, () =>
-          authority.verifies(pane, {
-            sid: req.hookData.session_id,
-            parentPid,
-            configDir,
-          }),
+        declaredSurfaces.retryOnReport(pane, req.sighting.sessionId, () =>
+          authority.verifies(pane, claim),
         );
     }
   }
@@ -1474,7 +1471,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     environment: Environment,
     order: RequestId,
   ): RendererHost => {
-    const session = request.hookData.session_id;
+    const session = request.sighting.sessionId;
     const route = routes.get(session);
     const asked = variableOf(environment, "CC_CANDYBAR_NAME");
     const client = request.hints.client;

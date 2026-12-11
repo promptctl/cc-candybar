@@ -24,76 +24,46 @@ const A = sessionIdOf("old"),
   TOOL = sessionIdOf("tool");
 
 function fixture() {
-  let sid = A;
-  const listeners = new Set<() => void>();
   const confirmed = jest.fn();
   const log = jest.fn();
   const inspected: SourceClaim[][] = [];
-  const inspect: SourceEdges["inspect"] = async (pane, claims, watch) => {
+  const inspect: SourceEdges["inspect"] = async (pane, claims) => {
     inspected.push([...claims]);
-    watch(["record"]);
-    const claim = claims.find(
-      (c) => c.sid === sid && c.parentPid === pane.pid,
-    );
+    const claim = claims.find((c) => c.pid === pane.pid);
     return claim
       ? { kind: "confirmed", sid: claim.sid }
       : { kind: "unknown", reason: "no matching candidate" };
   };
-  const deps: SourceEdges = {
-    inspect,
-    watch: (_file, listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  };
+  const deps: SourceEdges = { inspect };
   const authority = new TmuxSourceAuthority({ ...deps, confirmed, log });
-  const replace = (next: typeof A) => {
-    sid = next;
-    for (const l of listeners) l();
-  };
-  return { authority, confirmed, log, replace, listeners, inspected, deps };
+  return { authority, confirmed, log, inspected, deps };
 }
 
-test.each(["request first", "record first"])(
-  "a genuine clear survives unrelated claims with %s",
-  async (order) => {
-    const {
-      authority: a,
-      confirmed,
-      replace,
-      listeners,
-      inspected,
-    } = fixture();
-    a.report(source, A, 51, "/claude"); // Cold saved preference.
-    a.observed(source.socket, view(1));
-    await a.report(source, A, 51, "/claude");
-    expect(a.session(source)).toBe(A);
-    expect(listeners.size).toBe(0);
-    a.report(source, TOOL, 91, "/claude");
-    await a.report(source, A, 91, "/claude");
-    if (order === "record first") replace(B);
-    a.report(source, B, 51, "/claude");
-    await a.report(source, TOOL, 91, "/claude");
-    if (order === "request first") {
-      expect(a.session(source)).toBe(A);
-      replace(B); // No new render.
-    }
-    await a.report(source, B, 51, "/claude");
-    expect(confirmed.mock.calls).toEqual([
-      [source, A],
-      [source, B],
-    ]);
-    const before = inspected.length;
-    a.report(source, B, 51, "/claude");
-    a.observed(source.socket, view(1));
-    expect(inspected).toHaveLength(before);
-    a.release(source);
-    expect(listeners.size).toBe(0);
-    expect(a.session(source)).toBeNull();
-  },
-);
+test("a genuine clear takes the pane on the new session's first report, and unrelated claims do not disturb it", async () => {
+  const { authority: a, confirmed, inspected } = fixture();
+  a.report(source, { sid: A, pid: 51 }); // Cold saved preference.
+  a.observed(source.socket, view(1));
+  await a.report(source, { sid: A, pid: 51 });
+  expect(a.session(source)).toBe(A);
+  a.report(source, { sid: TOOL, pid: 91 });
+  await a.report(source, { sid: A, pid: 91 });
+  expect(a.session(source)).toBe(A);
+  // The same process now shows a new session: its next report replaces
+  // the session it named for that process, and the pane follows.
+  await a.report(source, { sid: B, pid: 51 });
+  await a.report(source, { sid: TOOL, pid: 91 });
+  expect(a.session(source)).toBe(B);
+  expect(confirmed.mock.calls).toEqual([
+    [source, A],
+    [source, B],
+  ]);
+  const before = inspected.length;
+  a.report(source, { sid: B, pid: 51 });
+  a.observed(source.socket, view(1));
+  expect(inspected).toHaveLength(before);
+  a.release(source);
+  expect(a.session(source)).toBeNull();
+});
 
 test("a new server, changed pane root or retired observer invalidates an outstanding lookup, and the new server's pane is another source", async () => {
   const reads: ReturnType<
@@ -104,7 +74,6 @@ test("a new server, changed pane root or retired observer invalidates an outstan
   const a = new TmuxSourceAuthority({
     confirmed,
     log: jest.fn(),
-    watch: () => () => {},
     inspect: async () => {
       const result =
         Promise.withResolvers<Awaited<ReturnType<SourceEdges["inspect"]>>>();
@@ -115,7 +84,7 @@ test("a new server, changed pane root or retired observer invalidates an outstan
   });
   const replacement = { ...source, server: 2 };
   a.observed(source.socket, view(1));
-  const accepted = a.report(source, A, 51, "/c");
+  const accepted = a.report(source, { sid: A, pid: 51 });
   a.observed(source.socket, null);
   a.observed(source.socket, view(2));
   // The pane id `%0` is the replacement's now: the first server's source has no pane.
@@ -123,7 +92,7 @@ test("a new server, changed pane root or retired observer invalidates an outstan
   reads[0]!.resolve({ kind: "confirmed", sid: A });
   await accepted;
   expect(confirmed).not.toHaveBeenCalled();
-  const adopted = a.report(replacement, A, 51, "/c");
+  const adopted = a.report(replacement, { sid: A, pid: 51 });
   await second.promise;
   reads[1]!.resolve({ kind: "confirmed", sid: A });
   await adopted;
@@ -134,7 +103,7 @@ test("a new server, changed pane root or retired observer invalidates an outstan
   expect(a.session(other)).toBeNull();
   a.observed(source.socket, view(2, { pid: 88, tty: "/dev/pts/9" }));
   expect(confirmed.mock.calls.at(-1)).toEqual([replacement, null]);
-  const interrupted = a.report(replacement, A, 51, "/c");
+  const interrupted = a.report(replacement, { sid: A, pid: 51 });
   a.close();
   reads[2]!.resolve({ kind: "confirmed", sid: B });
   await interrupted;
@@ -163,7 +132,7 @@ test("only foreground descendants on the full source tty can own the pane", () =
 test("a pane that runs no process holds no Claude, so nothing is inspected and its interest ends", async () => {
   const { authority: a, confirmed, inspected } = fixture();
   a.observed(source.socket, view(1, null));
-  await a.report(source, A, 51, "/c");
+  await a.report(source, { sid: A, pid: 51 });
   expect(inspected).toEqual([]);
   expect(confirmed).not.toHaveBeenCalled();
   expect(a.session(source)).toBeNull();
@@ -172,11 +141,11 @@ test("a pane that runs no process holds no Claude, so nothing is inspected and i
 
 test("candidate interest survives unknown topology but ends on positive removal or release", async () => {
   const { authority: a } = fixture();
-  await a.report(source, A, 51, "/c");
+  await a.report(source, { sid: A, pid: 51 });
   expect([...a.candidates(source)]).toEqual([A]);
   expect([...a.candidates(source, true)]).toEqual([]);
   a.observed(source.socket, view(1));
-  await a.report(source, A, 51, "/c");
+  await a.report(source, { sid: A, pid: 51 });
   expect([...a.candidates(source)]).toEqual([A]);
   a.observed(source.socket, null);
   expect([...a.candidates(source, true)]).toEqual([A]);
@@ -190,17 +159,17 @@ test("candidate interest survives unknown topology but ends on positive removal 
 test("a retry checks its own claim even when another invocation already established the same session", async () => {
   const { authority: a, inspected } = fixture();
   a.observed(source.socket, view(1));
-  const claim = { sid: A, parentPid: process.pid, configDir: "/claude" };
-  await a.report(source, claim.sid, claim.parentPid, claim.configDir);
+  const claim: SourceClaim = { sid: A, pid: process.pid };
+  await a.report(source, claim);
   expect(a.session(source)).toBe(A);
-  expect(await a.verifies(source, { ...claim, parentPid: 99 })).toBe(false);
-  expect(inspected.at(-1)).toEqual([{ ...claim, parentPid: 99 }]);
+  expect(await a.verifies(source, { ...claim, pid: 99 })).toBe(false);
+  expect(inspected.at(-1)).toEqual([{ ...claim, pid: 99 }]);
   expect(await a.verifies(source, claim)).toBe(true);
   a.release(source);
   expect(await a.verifies(source, claim)).toBe(false);
 });
 
-test("a repeated report can recover a failed foreground lookup before any record was watched", async () => {
+test("a repeated report can recover a failed foreground lookup", async () => {
   const { deps, confirmed } = fixture();
   const inspect = jest
     .fn(deps.inspect)
@@ -212,11 +181,11 @@ test("a repeated report can recover a failed foreground lookup before any record
     log: jest.fn(),
   });
   authority.observed(source.socket, view(1));
-  await authority.report(source, A, 51, "/c");
+  await authority.report(source, { sid: A, pid: 51 });
   expect(authority.session(source)).toBeNull();
-  await authority.report(source, A, 51, "/c");
+  await authority.report(source, { sid: A, pid: 51 });
   expect(authority.session(source)).toBe(A);
-  await authority.report(source, A, 51, "/c");
+  await authority.report(source, { sid: A, pid: 51 });
   expect(inspect).toHaveBeenCalledTimes(2);
   authority.close();
 });
@@ -224,14 +193,12 @@ test("a repeated report can recover a failed foreground lookup before any record
 test("a full history of unproven reports still admits a genuine new owner", async () => {
   const { authority, inspected } = fixture();
   for (let index = 0; index < 300; index++)
-    await authority.report(
-      source,
-      sessionIdOf("unresolved-" + index),
-      91,
-      "/c",
-    );
+    await authority.report(source, {
+      sid: sessionIdOf("unresolved-" + index),
+      pid: 91,
+    });
   authority.observed(source.socket, view(1));
-  await authority.report(source, A, 51, "/c");
+  await authority.report(source, { sid: A, pid: 51 });
   expect(authority.session(source)).toBe(A);
   expect(inspected.at(-1)!.length).toBeLessThan(300);
   authority.close();

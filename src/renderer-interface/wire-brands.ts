@@ -83,11 +83,11 @@ export const BRANDS: WireBrands = {
   // request itself shows them: its directories are absolute. What the host
   // made of the client's environment is not here to check again.
   CheckedRenderRequest: (value) => {
-    const { workspace } = value.hookData;
+    const { workspace } = value.sighting;
     const dirs = {
       cwd: value.cwd,
-      "hookData.workspace.current_dir": workspace.current_dir,
-      "hookData.workspace.project_dir": workspace.project_dir,
+      "sighting.workspace.currentDir": workspace.currentDir,
+      "sighting.workspace.projectDir": workspace.projectDir,
     };
     for (const [field, dir] of Object.entries(dirs))
       if (!path.isAbsolute(dir))

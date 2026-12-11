@@ -331,8 +331,8 @@ export function refusedArgsError(
   return lines.length === 0 ? null : lines.join("\n");
 }
 
-// A process id: a positive integer, or not reported.
-function sanitizePid(v: unknown): number | undefined {
+// [LAW:single-enforcer] A process id: a positive safe integer, or not reported.
+export function sanitizePid(v: unknown): number | undefined {
   return typeof v === "number" && Number.isSafeInteger(v) && v > 0
     ? v
     : undefined;

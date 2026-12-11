@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two sessions, one process, one pid — one-pager</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0f1115;color:#e8eaf0;margin:0;padding:32px;max-width:1100px;margin-inline:auto}
+  h1{font-size:42px;line-height:1.05;margin:0 0 8px}
+  .sub{font-size:19px;color:#a8b0c0;margin:0 0 26px;line-height:1.5}
+  .card{background:#171b23;border:1px solid #262c38;border-radius:14px;padding:20px;margin:16px 0}
+  .card h2{font-size:24px;margin:0 0 10px}
+  .note{color:#c6cbd6;font-size:16px;line-height:1.55}
+  .tl{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+  .evt{flex:1;min-width:200px;background:#10141c;border:1px solid #222834;border-radius:10px;padding:14px}
+  .evt b{font-size:19px;display:block;margin-bottom:4px}
+  .evt span{color:#9aa3b2;font-size:14px;line-height:1.45;display:block}
+  .arrow{align-self:center;font-size:24px;color:#5ec8e0}
+  .bag{display:flex;gap:12px;flex-wrap:wrap}
+  .claim{flex:1;min-width:220px;border-radius:10px;padding:14px;font-size:16px;line-height:1.5}
+  .old{background:#3d1717}.new{background:#12351f}.both{background:#3a2a10}
+  code{color:#ffd479}
+  .bad{color:#ff9a9a}.good{color:#5ee08a}
+  footer{color:#8b93a3;font-size:14px;margin-top:26px;line-height:1.6}
+</style>
+</head>
+<body>
+<h1>Two sessions. One process. One pid.</h1>
+<p class="sub">A Claude process does not end when its session does. Type <code>/clear</code> and the same process, with the same pid, starts showing a new session. Every report that process ever sends names the same pid — under two different session ids.</p>
+
+<div class="card">
+<h2>The timeline</h2>
+<div class="tl">
+  <div class="evt"><b>Session A · pid 1234</b><span>Claude runs in the pane. Its reports say: “session A, process 1234.” The daemon confirms the pane and draws A’s bar.</span></div>
+  <div class="arrow">→</div>
+  <div class="evt"><b><code>/clear</code></b><span>The conversation resets. The process does not. Same pid, new session id.</span></div>
+  <div class="arrow">→</div>
+  <div class="evt"><b>Session B · pid 1234</b><span>New reports say: “session B, process 1234.” Nothing about the process evidence changed. Only the name did.</span></div>
+</div>
+</div>
+
+<div class="card">
+<h2>Where it breaks</h2>
+<p class="note">Suppose the daemon keeps every claim it has heard, keyed by session and pid. After the clear, it holds both of these at once:</p>
+<div class="bag">
+  <div class="claim old"><b>Claim A</b><br>session A · pid 1234</div>
+  <div class="claim new"><b>Claim B</b><br>session B · pid 1234</div>
+  <div class="claim both"><b>One foreground pid</b><br>…claimed by two sessions</div>
+</div>
+<p class="note bad">Now ask the process proof “who owns this pane?” Two claims name the one process standing there. The honest answer is “ambiguous” — so the pane keeps the old owner, or gets none. The bar stays on a session that no longer exists, or never follows the new one.</p>
+<p class="note">If you have seen a bar stuck on the pre-clear session, a bar that vanishes after <code>/clear</code>, or a pane that only recovers after a restart or a new pane: this is a candidate mechanism. The evidence never changed; the bookkeeping could not tell an old name from a current one.</p>
+</div>
+
+<div class="card">
+<h2>How the old record proof dodged it</h2>
+<p class="note">Claude’s record file is named by pid, and Claude rewrites it on <code>/clear</code>. One file per process means the record can only ever name the current session. The daemon watched that file, so the clear itself woke it up and re-decided. The proof carried the answer; the claim never had to.</p>
+</div>
+
+<div class="card">
+<h2>How the single bar handles it now</h2>
+<div class="bag">
+  <div class="claim new"><b>Claims key by pid</b><br>One process holds one claim: the newest report for pid 1234 says session B, so session A’s claim for that process is replaced, not kept beside it.</div>
+  <div class="claim new"><b>One process, one current session</b><br>That is a fact of the territory — a process shows one session at a time — so the type now says it, instead of every reader re-deriving it.</div>
+</div>
+<p class="note good">Session B takes the pane on its first report after the clear. No file is watched, no record is read, and the same rule covers every agent, because every agent’s process does the same thing over time.</p>
+<p class="note">Claims for different pids still coexist. Two agent processes in one pane is a real ambiguity, and the proof still says so loudly. Only the same-pid case changed: there, “two sessions” is not ambiguity. It is history.</p>
+</div>
+
+<footer>
+In the code now: claims are keyed by process in <code>src/daemon/tmux-source-authority.ts</code>, with the newest report replacing the session named for that process. Verified with the full unit tier (2,895 tests) and the full worker tier (782 tests), including the rewritten clear test: a genuine clear takes the pane on the new session’s first report.
+</footer>
+
+</body>
+</html>

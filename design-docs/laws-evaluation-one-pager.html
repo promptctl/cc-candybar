@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rebase decisions under the laws — one-pager</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0f1115;color:#e8eaf0;margin:0;padding:32px;max-width:1100px;margin-inline:auto}
+  h1{font-size:42px;line-height:1.05;margin:0 0 8px}
+  .sub{font-size:19px;color:#aab; margin:0 0 28px}
+  .big{display:flex;gap:16px;flex-wrap:wrap;margin:24px 0}
+  .stat{flex:1;min-width:180px;background:#171b23;border:1px solid #262c38;border-radius:14px;padding:20px}
+  .stat b{font-size:44px;display:block}
+  .stat span{color:#9aa3b2;font-size:15px}
+  .card{background:#171b23;border:1px solid #262c38;border-radius:14px;padding:18px 20px;margin:14px 0}
+  .card h2{font-size:21px;margin:0 0 10px}
+  .row{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-top:1px solid #222834}
+  .row:first-of-type{border-top:none}
+  .chip{flex:0 0 86px;text-align:center;font-weight:700;font-size:13px;padding:4px 0;border-radius:999px;margin-top:2px}
+  .pass{background:#12351f;color:#5ee08a}.fixed{background:#12303f;color:#5ec8e0}.left{background:#3a2a10;color:#f0b95e}.fail{background:#3d1717;color:#ff7a7a}
+  .what{flex:1;font-size:16px}.law{color:#8ea0c2;font-size:14px;white-space:nowrap}
+  .note{color:#c6cbd6;font-size:15px}
+  footer{color:#8b93a3;font-size:14px;margin-top:28px;line-height:1.6}
+  code{color:#ffd479}
+</style>
+</head>
+<body>
+<h1>Seven files. Fifteen decisions.</h1>
+<p class="sub">Strict reading of <b>/laws:code</b> on the rebase conflict resolutions. There was not one decision per file — most files hid two or three. One was a real law failure. It is now fixed in the type, not patched around.</p>
+
+<div class="big">
+  <div class="stat"><b>7</b><span>files in conflict</span></div>
+  <div class="stat"><b>15</b><span>actual decisions found</span></div>
+  <div class="stat"><b>1</b><span>hard failure — the claim</span></div>
+  <div class="stat"><b>4</b><span>leftovers to watch</span></div>
+</div>
+
+<div class="card">
+<h2>The headline: the claim could say nothing</h2>
+<p class="note">Old <code>SourceClaim</code>: every field optional, key omitted when absent, plus a fake <code>configDir: ""</code> when no directory existed. That type allows a claim with <b>no deciding process at all</b> — a claim that can confirm nothing, that every consumer must re-check. Strict verdict: textbook bag-of-optionals.</p>
+<p class="note">Now: <code>SourceClaim = record { parentPid, configDir } | process { pid }</code>. Each kind carries exactly the process that decides it. The empty claim cannot be written down. The daemon builds the claim <b>once</b>; the edge sorts claims by kind and runs each kind's own proof.</p>
+</div>
+
+<div class="card">
+<h2>1 · daemon.ts — who may claim a pane</h2>
+<div class="row"><div class="chip fixed">FIXED</div><div class="what">A feeder's sighting pid may claim the pane, not only an invoker with a config dir. Right idea — a second proof kind. Wrong shape: it rode in on optional fields and a fake <code>""</code> directory.</div><div class="law">types-are-the-program</div></div>
+<div class="row"><div class="chip pass">PASS</div><div class="what">Identity reads from the sighting. The checkpoint translates the hook once; everything downstream reads that one translation.</div><div class="law">one-source-of-truth</div></div>
+<div class="row"><div class="chip fixed">FIXED</div><div class="what">The claim was built twice (report, then again for verify) with two conditional spreads that could drift apart. Now built once, passed to both.</div><div class="law">single-enforcer</div></div>
+<div class="row"><div class="chip pass">PASS</div><div class="what">A sighting pid that just repeats the invoker now makes a record claim, so Claude's stronger record proof decides — the feeder proof no longer jumps the queue at this boundary.</div><div class="law">parse-dont-validate</div></div>
+</div>
+
+<div class="card">
+<h2>2 · tmux-source-authority.ts — the failed decision</h2>
+<div class="row"><div class="chip fixed">FIXED</div><div class="what"><code>parentPid</code> optional again. A feeder claim has no invoker, so the field was made optional for everyone — including claims where it is the whole proof.</div><div class="law">types-are-the-program</div></div>
+<div class="row"><div class="chip fixed">FIXED</div><div class="what">"The claim omits the key when absent." Same fact, two spellings; every reader re-derives which proof applies. Deleted with the type.</div><div class="law">one-source-of-truth</div></div>
+<div class="row"><div class="chip fixed">FIXED</div><div class="what">Positional <code>report(source, sid, parentPid, configDir, pid?)</code> — five arguments, two optional, order doing the type's job. Now <code>report(source, claim)</code>.</div><div class="law">domain-language</div></div>
+</div>
+
+<div class="card">
+<h2>3 · tmux-source-edge.ts — two proofs in one room</h2>
+<div class="row"><div class="chip pass">PASS</div><div class="what">Feeder-pid confirmation kept: the agent process standing in the pane foreground confirms its session, the same weight as Claude's process record.</div><div class="law">one-source-of-truth</div></div>
+<div class="row"><div class="chip fixed">FIXED</div><div class="what">Invokers-less claims were skipped in the record path by an inline <code>parentPid === undefined</code> guard — a guard compensating for the old type. Now the record path only ever sees record claims.</div><div class="law">no-defensive-null-guards</div></div>
+<div class="row"><div class="chip left">WATCH</div><div class="what">One unmatched feeder pid still vetoes every record claim in the pane (returns "unknown" for all). Loud, not silent — but one kind's absence blocks the other kind's proof. Left as found; flagged here, not fixed.</div><div class="law">dataflow-not-control-flow</div></div>
+</div>
+
+<div class="card">
+<h2>4 · reply.ts — spend the checkpoint's stamp</h2>
+<div class="row"><div class="chip pass">PASS</div><div class="what">Kept <code>checked.registration.execution</code> and <code>sessionBook.heard(req, checked.registration)</code>. The checkpoint checked the environment once and stamped it; the reply spends the stamp and checks nothing again.</div><div class="law">parse-dont-validate</div></div>
+<div class="row"><div class="chip pass">PASS</div><div class="what">Sessions keyed by <code>sighting.sessionId</code> everywhere (frame feed, book, continuity). One name for the session, from the one translation.</div><div class="law">one-source-of-truth</div></div>
+<div class="row"><div class="chip pass">PASS</div><div class="what">WIP's <code>retiredTmuxStatus.observe</code> dropped. Verified: no such symbol remains in the tree, and observation now runs through the daemon's window-follower reconcile — one observer, not two.</div><div class="law">polishing-by-subtraction</div></div>
+</div>
+
+<div class="card">
+<h2>5 · session-book.ts — one environment type</h2>
+<div class="row"><div class="chip pass">PASS</div><div class="what">Kept upstream's single <code>RegisteredEnvironment</code>; the WIP union's second variant could never occur, because a checked request always carries a registration. Dead variant deleted, not carried.</div><div class="law">types-are-the-program</div></div>
+<div class="row"><div class="chip left">WATCH</div><div class="what"><code>heard(req, environment)</code> takes two arguments that must belong together, but the signature lets a caller pair any request with any session's environment. Today the only caller passes both from one checked value, so it cannot diverge — the seam still admits it.</div><div class="law">types-are-the-program</div></div>
+</div>
+
+<div class="card">
+<h2>6 · render-checkpoint.ts — keep both maps?</h2>
+<div class="row"><div class="chip left">WATCH</div><div class="what">Both <code>hookData</code> (raw, for templates) and <code>sighting</code> (agent-blind translation) ride in the checked request. Two maps of one hook. They are built once, together, from one input, and never edited — so they cannot drift in practice. But every downstream reader must still choose the right map, every time.</div><div class="law">one-source-of-truth</div></div>
+<div class="row"><div class="chip left">WATCH</div><div class="what"><code>sourceConfigDir</code> is present only when a pane or invoker exists — the same omit-when-absent spelling that forced the daemon's old checks. Defensible here (presence itself is the fact "there is a record to read"), and it is the upstream half of the claim problem.</div><div class="law">parse-dont-validate</div></div>
+</div>
+
+<div class="card">
+<h2>7 · wire-parse.generated.ts — never hand-merge a generated file</h2>
+<div class="row"><div class="chip pass">PASS</div><div class="what">Took upstream's copy, regenerated with <code>pnpm gen:wire</code>. The generator is the source; the file is a derived copy the machine redraws. 233 conflict blocks were never a decision at all.</div><div class="law">one-source-of-truth</div></div>
+<div class="row"><div class="chip pass">PASS</div><div class="what">Verified, not assumed: <code>pnpm check:wire</code> reports the committed file matches the generator's output.</div><div class="law">verifiable-goals</div></div>
+</div>
+
+<footer>
+<b>What changed because of this evaluation:</b> <code>SourceClaim</code> was later unified further to a single <code>{ sid, pid }</code> shape keyed by process, and the three WATCH items below (<code>SessionBook.record(verified)</code>, single-map <code>CheckedRenderRequest</code>, and host-only <code>ProcessRecordSource</code>) have since been resolved in follow-up commits on this branch.
+</footer>
+
+</body>
+</html>

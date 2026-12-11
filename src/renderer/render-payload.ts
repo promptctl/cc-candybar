@@ -86,10 +86,9 @@ import type { Fact } from "../facts/fact.js";
 import { spelled } from "../facts/awaited.js";
 import type { JsonValue } from "../var-system/types.js";
 import type { SourceRun } from "../var-system/sources.js";
-import type {
-  CheckedHookData,
-  ViewFacts,
-} from "../renderer-interface/request-context";
+import type { ViewFacts } from "../renderer-interface/request-context";
+import type { SessionId } from "../daemon/foundations/session-id.js";
+import type { SessionSighting } from "../daemon/foundations/session-sighting.js";
 import type { FailedSource } from "../renderer-interface/trouble.js";
 import type { LayerRole } from "../config/layer-role.js";
 
@@ -360,18 +359,66 @@ const DAEMON_KEYS: ReadonlySet<string> = new Set([
   ...VALUED_FIELDS,
 ]);
 
-// The hook as templates read it, less every name the daemon answers.
-function hookFieldsOf(hookData: CheckedHookData): CheckedHookData {
-  const { session_id, transcript_path, cwd, model, workspace } = hookData;
+// [LAW:locality-or-seam] Template-facing hook shape projected once at the
+// payload boundary from a sighting and its unread raw `fields` bag. Daemon and
+// renderer core code never see this type; only template payload assembly does.
+interface CheckedHookData {
+  readonly session_id: SessionId;
+  readonly transcript_path: string;
+  readonly cwd: string;
+  readonly model: {
+    readonly id: string;
+    readonly display_name: string;
+    readonly [field: string]: JsonValue;
+  };
+  readonly workspace: {
+    readonly current_dir: string;
+    readonly project_dir: string;
+    readonly added_dirs: readonly string[];
+    readonly [field: string]: JsonValue;
+  };
+  readonly [field: string]: JsonValue;
+}
+
+function isJsonRecord(
+  value: JsonValue | undefined,
+): value is Readonly<Record<string, JsonValue>> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// [LAW:types-are-the-program] Project template-facing hook fields once at the
+// payload boundary: sighting owns identity, transcript, model id/name, and
+// workspace dirs; optional extra fields from sighting.fields are narrowed
+// before spreading so untyped wire values cannot corrupt payload structure.
+function hookFieldsOf(sighting: SessionSighting): CheckedHookData {
+  const fields = sighting.fields ?? {};
+  const rawModel = isJsonRecord(fields.model) ? fields.model : undefined;
+  const model = {
+    ...rawModel,
+    id: sighting.model.id,
+    display_name: sighting.model.displayName,
+  };
+  const rawWorkspace = isJsonRecord(fields.workspace)
+    ? fields.workspace
+    : undefined;
+  const passthrough: Record<string, JsonValue> = Object.fromEntries(
+    Object.entries(fields).filter(([key]) => !DAEMON_KEYS.has(key)),
+  );
   return {
-    ...Object.fromEntries(
-      Object.entries(hookData).filter(([key]) => !DAEMON_KEYS.has(key)),
-    ),
-    session_id,
-    transcript_path,
-    cwd,
+    ...passthrough,
+    session_id: sighting.sessionId,
+    transcript_path: sighting.transcript?.path ?? "",
+    cwd:
+      typeof fields.cwd === "string"
+        ? fields.cwd
+        : sighting.workspace.currentDir,
     model,
-    workspace,
+    workspace: {
+      ...rawWorkspace,
+      current_dir: sighting.workspace.currentDir,
+      project_dir: sighting.workspace.projectDir,
+      added_dirs: sighting.workspace.addedDirs ?? [],
+    },
   };
 }
 
@@ -806,7 +853,7 @@ function firstPending(
 // and the user's home.
 export type ComposeInputs = Pick<
   ViewFacts,
-  "hookData" | "sections" | "location" | "hints"
+  "sighting" | "sections" | "location" | "hints"
 > & {
   readonly home: string | undefined;
 };
@@ -838,8 +885,8 @@ export function composePayload(
   inputs: ComposeInputs,
   draw: DrawInputs,
 ): ViewPayload {
-  const { hookData, sections, hints } = inputs;
-  const sessionId = hookData.session_id;
+  const { sighting, sections, hints } = inputs;
+  const sessionId = sighting.sessionId;
   const { effective, configFacts } = draw;
   const { configPath, ...settingCounts } = configFacts;
   const built = facts.builtins;
@@ -952,10 +999,14 @@ export function composePayload(
 
   // The supported hosts report POSIX paths. A backslash in one is data.
   const { home, location } = inputs;
-  const { workspace } = hookData;
+  const workspace = {
+    current_dir: sighting.workspace.currentDir,
+    project_dir: sighting.workspace.projectDir,
+    added_dirs: sighting.workspace.addedDirs ?? [],
+  };
 
   const payload: ViewPayload = {
-    ...hookFieldsOf(hookData),
+    ...hookFieldsOf(sighting),
     ...(home !== undefined && { home }),
     ...(git !== undefined && { git }),
     ...(location !== undefined && { location }),

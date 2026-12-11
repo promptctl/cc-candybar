@@ -27,12 +27,11 @@ import type { RuntimeStats } from "./stats";
 import type { DaemonLogger } from "../utils/logger";
 import { validateHookData } from "../utils/schema-validator.js";
 import type {
-  CheckedHookData,
   CheckedRenderRequest,
   CheckedRequestFields,
 } from "../renderer-interface/request-context.js";
-import type { JsonValue } from "../var-system/types";
-import type { RenderHookData } from "../utils/claude";
+import { hookSectionsOf } from "./foundations/hook-sections.js";
+import { sightingOfHook } from "./foundations/session-sighting.js";
 import {
   parseClientDeadline,
   type ClientDeadline,
@@ -44,6 +43,7 @@ import {
   type RegisteredEnvironment,
   type SessionFacts,
 } from "./foundations/session-env.js";
+import type { ProcessRecordSource } from "./session-continuity.js";
 
 // [LAW:single-enforcer][LAW:no-silent-failure] Both config flags name paths
 // relative to the client. The last config flag decides the path and scope.
@@ -133,13 +133,27 @@ function parseRenderEncoding(
       };
 }
 
+declare const VERIFIED_RENDER: unique symbol;
+
+// [LAW:types-are-the-program][LAW:parse-dont-validate] One stamped result
+// pairing a checked render request with the session environment registered
+// alongside it. Only checkRenderRequest constructs it, so a caller cannot
+// pair one session's request with another session's environment.
+export interface VerifiedRender {
+  readonly ok: true;
+  readonly req: CheckedRenderRequest;
+  // Host-only; the renderer receives only req.
+  readonly registration: RegisteredEnvironment;
+  // Host-only; links `/clear` continuity without riding on the renderer wire.
+  readonly processRecord: ProcessRecordSource;
+  readonly [VERIFIED_RENDER]: true;
+}
+
+// What checkRenderRequest builds before stamping it as VerifiedRender.
+type VerifiedRenderFields = Omit<VerifiedRender, typeof VERIFIED_RENDER>;
+
 type CheckedRender =
-  | {
-      ok: true;
-      req: CheckedRenderRequest;
-      // It stays with the host. The renderer receives only req.
-      registration: RegisteredEnvironment;
-    }
+  | VerifiedRender
   // A refused request keeps the deadline it stated, if that much parsed.
   | { ok: false; problems: string[]; deadline: ClientDeadline | null };
 
@@ -321,80 +335,65 @@ export function checkRenderRequest(
       );
     }
   }
-  const hookData = checkedHook(req.hookData, sessionId.id, req.cwd);
-  const { workspace } = hookData;
+  // [LAW:one-source-of-truth][LAW:locality-or-seam] Translate the Claude hook
+  // once into the agent-blind sighting at the checkpoint. CheckedRenderRequest
+  // carries only the sighting; templates project raw fields from sighting.fields.
+  const tmuxPane = paneHint(hints.tmux);
+  const sighting = sightingOfHook(
+    req.hookData,
+    sessionId.id,
+    hookSectionsOf(req.hookData),
+    tmuxPane
+      ? {
+          socket: tmuxPane.socket,
+          server: tmuxPane.server,
+          paneId: tmuxPane.pane,
+        }
+      : undefined,
+    req.cwd,
+    hints.parentPid,
+  );
+  // [LAW:parse-dont-validate][LAW:effects-at-boundaries][LAW:types-are-the-program]
+  // Resolve the Claude Code process record source once at the checkpoint from
+  // the client's parent pid and home/config hints. Only Claude Code writes
+  // startup records under claudeConfigDir; third-party feeders (e.g. muse-feed)
+  // share one feeder process across sessions and never have Claude records.
+  const processRecord: ProcessRecordSource =
+    sighting.agent === "claude-code" && hints.parentPid !== undefined
+      ? {
+          kind: "process",
+          pid: hints.parentPid,
+          configDir: claudeConfigDir(hints.claudeConfigDir, clientHome()),
+        }
+      : { kind: "none" };
   // [LAW:types-are-the-program] Every field the record holds, made by its
   // type here.
   const checked: CheckedRequestFields = {
     cwd: req.cwd,
-    hookData,
-    // [LAW:effects-at-boundaries] Where the session's Claude Code keeps its
-    // process records, for a request with a record to read: a source pane is
-    // confirmed by one, and a session new to the host is tied by its
-    // process's to the session that process showed before.
-    ...((paneHint(hints.tmux) || hints.parentPid !== undefined) && {
-      sourceConfigDir: claudeConfigDir(hints.claudeConfigDir, clientHome()),
-    }),
+    sighting,
     deadline,
     encoding: encoding.encoding,
     hints,
     refusedHints: refusedHints(req, hints),
     requested: {
-      projectDir: workspace.project_dir,
+      projectDir: sighting.workspace.projectDir,
       cwd: req.cwd,
       target,
     },
     refusedArgs,
   };
-  return {
+  const verified: VerifiedRenderFields = {
     ok: true,
     registration: registrationFor(reported, {
       sessionId: sessionId.id,
-      projectDir: workspace.project_dir,
+      projectDir: sighting.workspace.projectDir,
       claudeConfigDir: hints.claudeConfigDir,
     }),
+    processRecord,
     req: checked as CheckedRenderRequest,
   };
+  return verified as VerifiedRender;
 }
-
-// The hook as the checkpoint passes it on, as templates read it, from one
-// whose core fields the checkpoint checked: its parsed session id, the
-// request's cwd as the current directory when the hook leaves that out, and
-// no added directories when it leaves those out.
-// [LAW:locality-or-seam] The sections the program reads cross inside it as
-// Claude Code sent them, and each side reads what it reads of them where it
-// takes the request (./foundations/hook-sections.ts), so how the bar reads
-// Claude Code's hook is no part of the wire.
-export function checkedHook(
-  hook: RenderHookData,
-  sessionId: SessionId,
-  cwd: string,
-): CheckedHookData {
-  const { model, workspace } = hook;
-  return {
-    ...asJson(hook),
-    session_id: sessionId,
-    transcript_path: hook.transcript_path,
-    cwd: hook.cwd,
-    model: {
-      ...asJson(model),
-      id: model.id,
-      display_name: model.display_name,
-    },
-    workspace: {
-      ...asJson(workspace),
-      current_dir: workspace.current_dir ?? cwd,
-      project_dir: workspace.project_dir,
-      added_dirs: workspace.added_dirs ?? [],
-    },
-  };
-}
-
-// [LAW:types-are-the-program] exception: a request is read off its JSON
-// line, so what of its hook the checkpoint did not check is JSON, whatever
-// documented shape its type spells.
-const asJson = (value: object): { readonly [field: string]: JsonValue } =>
-  value as { readonly [field: string]: JsonValue };
 
 // An environment a request sent whole, with the digest it is named by.
 interface SentEnvironment {

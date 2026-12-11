@@ -1,0 +1,155 @@
+import { sightingOfHook } from "../../src/daemon/foundations/session-sighting";
+import { hookSectionsOf } from "../../src/daemon/foundations/hook-sections";
+import { parseSessionId } from "../../src/daemon/foundations/session-id";
+import type { RenderHookData } from "../../src/utils/claude";
+
+const sessionId = (() => {
+  const parsed = parseSessionId("11111111-2222-3333-4444-555555555555");
+  if (!parsed.ok) throw new Error(parsed.problem);
+  return parsed.id;
+})();
+
+function hook(extra: Partial<RenderHookData> = {}): RenderHookData {
+  return {
+    session_id: sessionId,
+    transcript_path: "/tmp/transcript.jsonl",
+    cwd: "/work",
+    model: { id: "claude-sonnet-5", display_name: "Sonnet 5" },
+    workspace: { current_dir: "/work", project_dir: "/work" },
+    ...extra,
+  } as RenderHookData;
+}
+
+describe("sightingOfHook", () => {
+  it("carries identity, workspace, model and transcript", () => {
+    const sighting = sightingOfHook(hook(), sessionId, hookSectionsOf(hook()));
+    expect(sighting).toMatchObject({
+      v: 1,
+      sessionId,
+      agent: "claude-code",
+      workspace: { currentDir: "/work", projectDir: "/work" },
+      model: { id: "claude-sonnet-5", displayName: "Sonnet 5" },
+      transcript: { path: "/tmp/transcript.jsonl" },
+      capabilities: { actions: "pane" },
+    });
+    expect(sighting.capabilities.facts).not.toContain("activity");
+  });
+
+  it("maps cost, context and rate limits from the parsed sections", () => {
+    const full = hook({
+      cost: {
+        total_cost_usd: 1.5,
+        total_duration_ms: 2000,
+        total_api_duration_ms: 900,
+        total_lines_added: 10,
+        total_lines_removed: 3,
+      },
+      context_window: {
+        context_window_size: 200000,
+        used_percentage: 42,
+        current_usage: {
+          input_tokens: 100,
+          cache_creation_input_tokens: 5,
+          cache_read_input_tokens: 80,
+        },
+      },
+      rate_limits: {
+        five_hour: { used_percentage: 12, resets_at: 1890000000 },
+      },
+      effort: { level: "high" },
+      session_name: "my session",
+    });
+    const sighting = sightingOfHook(full, sessionId, hookSectionsOf(full));
+    expect(sighting.facts).toEqual({
+      costUsd: 1.5,
+      durationMs: 2000,
+      apiDurationMs: 900,
+      linesAdded: 10,
+      linesRemoved: 3,
+      context: {
+        windowSize: 200000,
+        usedPercentage: 42,
+        currentUsage: {
+          inputTokens: 100,
+          cacheCreationInputTokens: 5,
+          cacheReadInputTokens: 80,
+        },
+      },
+      rateLimits: { fiveHour: { usedPercentage: 12, resetsAt: 1890000000 } },
+      effortLevel: "high",
+      sessionName: "my session",
+    });
+  });
+
+  it("omits a section that failed to parse instead of reading it as zero", () => {
+    const broken = hook({ cost: { total_cost_usd: "lots" } as never });
+    const sighting = sightingOfHook(broken, sessionId, hookSectionsOf(broken));
+    expect(sighting.facts?.costUsd).toBeUndefined();
+  });
+
+  it("keeps 'answered: not yet' null distinct from an absent fact", () => {
+    const fresh = hook({
+      context_window: { context_window_size: 200000, current_usage: null },
+    });
+    const sighting = sightingOfHook(fresh, sessionId, hookSectionsOf(fresh));
+    expect(sighting.facts?.context?.currentUsage).toBeNull();
+    const bare = sightingOfHook(hook(), sessionId, hookSectionsOf(hook()));
+    expect(bare.facts?.context).toBeUndefined();
+  });
+
+  it("omits already-modeled core keys from sighting.fields while preserving extra template fields", () => {
+    const rich = hook({
+      model: { id: "claude-sonnet-5", display_name: "Sonnet 5", tier: "max" } as never,
+      workspace: {
+        current_dir: "/work",
+        project_dir: "/work",
+        added_dirs: ["/extra"],
+        custom: "keep",
+      } as never,
+      version: "2.1.0",
+    });
+    const sighting = sightingOfHook(rich, sessionId, hookSectionsOf(rich));
+    expect(sighting.fields).toEqual({
+      cwd: "/work",
+      version: "2.1.0",
+      model: { tier: "max" },
+      workspace: { custom: "keep" },
+    });
+    expect(sighting.fields).not.toHaveProperty("session_id");
+    expect(sighting.fields).not.toHaveProperty("transcript_path");
+  });
+
+  it("ignores malformed agent, pid, effort, and session_name fields from untrusted hooks", () => {
+    const bad = hook({
+      agent: { name: 42, pid: 0 } as never,
+      effort: { level: 99 } as never,
+      session_name: 123 as never,
+    });
+    const sighting = sightingOfHook(
+      bad,
+      sessionId,
+      hookSectionsOf(bad),
+      undefined,
+      "/work",
+      777,
+    );
+    expect(sighting.agent).toBe("claude-code");
+    expect(sighting.pid).toBe(777);
+    expect(sighting.facts?.effortLevel).toBeUndefined();
+    expect(sighting.facts?.sessionName).toBeUndefined();
+  });
+
+  it("does not fall back to reportedPid for non-Claude feeders that omit agent.pid", () => {
+    const museHook = hook({ agent: { name: "muse" } as never });
+    const sighting = sightingOfHook(
+      museHook,
+      sessionId,
+      hookSectionsOf(museHook),
+      undefined,
+      "/work",
+      777,
+    );
+    expect(sighting.agent).toBe("muse");
+    expect(sighting.pid).toBeUndefined();
+  });
+});

@@ -175,7 +175,7 @@ export interface LanedInputs extends PayloadInputs {
 export function documentOf(inputs: LanedInputs) {
   return assembleFacts(
     undefined,
-    inputs.hookData.session_id,
+    inputs.sighting.sessionId,
     readingsOf(inputs, inputs.lanes()),
     daemonFactsOf(),
     instantOf(new Date(0)),
@@ -208,7 +208,7 @@ export function payloadOf(
   return composePayload(
     documentOf(inputs),
     {
-      hookData: inputs.hookData,
+      sighting: inputs.sighting,
       sections: inputs.sections,
       ...(inputs.location !== undefined && { location: inputs.location }),
       hints: inputs.hints,

@@ -12,31 +12,34 @@ interface ServerView {
   readonly panes: ReadonlyMap<string, Pick<PaneFacts, "process">>;
 }
 
-// [LAW:types-are-the-program] A claim names the process that ran the
-// statusline: a current client always sends it, and the checkpoint's
-// refusal of it is shown in the bar instead of a claim that confirms nothing.
+// [LAW:types-are-the-program] One claim, one bar, for every agent: a
+// claim names the session and the agent process its reporter names for
+// it, and it is confirmed by that process standing in the pane's
+// foreground. No agent is a privileged consumer of this bar: a reporter
+// that can name its agent's process — Claude Code's client naming its
+// parent, a feeder naming the process it watches — meets the same proof,
+// and a claim that names no process cannot be expressed.
 export interface SourceClaim {
   readonly sid: SessionId;
-  readonly parentPid: number;
-  readonly configDir: string;
+  readonly pid: number;
 }
 
-export type SourceProof = (
+export type SourceProof =
   | { readonly kind: "confirmed"; readonly sid: SessionId }
-  | { readonly kind: "unknown"; readonly reason: string }
-) & { readonly outside?: readonly SourceClaim[] };
+  | { readonly kind: "unknown"; readonly reason: string };
 
 export interface SourceEdges {
   inspect(
     pane: PaneProcess,
     claims: readonly SourceClaim[],
-    watch: (files: readonly string[]) => void,
   ): Promise<SourceProof>;
-  watch(file: string, changed: () => void): () => void;
 }
 
-const claimKey = ({ sid, parentPid, configDir }: SourceClaim) =>
-  JSON.stringify([sid, parentPid, configDir]);
+// [LAW:one-source-of-truth] A claim speaks for one process, and a process
+// shows one session at a time: the newest report for a process replaces
+// the session an older report named for it, as a /clear replaces the
+// session its process shows. Claims key by process, not by session.
+const claimKey = (claim: SourceClaim): string => JSON.stringify([claim.pid]);
 // Two servers at one socket can each hold a pane %0; a log line names which.
 const describe = ({ socket, server, pane }: TmuxHint) =>
   `pane ${pane} on ${socket} (server ${server})`;
@@ -47,7 +50,6 @@ const MAX_PENDING_CLAIMS = 256;
 interface Held {
   readonly source: TmuxHint;
   readonly claims: Map<string, SourceClaim>;
-  readonly watches: Map<string, () => void>;
   physical: PaneProcess | null;
   located: boolean;
   owner: ({ sid: SessionId } & PaneProcess) | null;
@@ -56,8 +58,9 @@ interface Held {
   reason: string | null;
 }
 
-// [LAW:one-source-of-truth] A render names a candidate. Only the foreground
-// Claude process in the addressed pane and that process's own record elect it.
+// [LAW:one-source-of-truth] A render names a candidate. Only the agent
+// process a claim names, standing in the addressed pane's foreground,
+// elects it.
 export class TmuxSourceAuthority {
   private closed = false;
   private readonly held = new Map<string, Held>();
@@ -77,7 +80,7 @@ export class TmuxSourceAuthority {
   }
 
   // A later request can lose its tmux hint while an earlier genuine
-  // candidate awaits its process record. The host keeps observing that pane
+  // candidate awaits its process check. The host keeps observing that pane
   // until it positively holds no Claude, being gone or running no process,
   // or no interested session claims it.
   candidates(
@@ -106,7 +109,7 @@ export class TmuxSourceAuthority {
     if (!held?.physical || held.owner?.sid !== claim.sid) return false;
     const physical = held.physical;
     const version = held.version;
-    const proof = await this.deps.inspect(physical, [claim], () => {});
+    const proof = await this.deps.inspect(physical, [claim]);
     return (
       held.version === version &&
       held.physical === physical &&
@@ -115,12 +118,7 @@ export class TmuxSourceAuthority {
     );
   }
 
-  report(
-    source: TmuxHint,
-    sid: SessionId,
-    parentPid: number,
-    configDir: string,
-  ): Promise<void> {
+  report(source: TmuxHint, claim: SourceClaim): Promise<void> {
     if (this.closed) return Promise.resolve();
     const key = paneKey(source);
     let held = this.held.get(key);
@@ -128,7 +126,6 @@ export class TmuxSourceAuthority {
       held = {
         source,
         claims: new Map(),
-        watches: new Map(),
         physical: null,
         located: false,
         owner: null,
@@ -139,19 +136,16 @@ export class TmuxSourceAuthority {
       this.held.set(key, held);
       this.locate(held, this.views.get(source.socket) ?? null);
     }
-    const claim = { sid, parentPid, configDir };
     const id = claimKey(claim);
-    if (held.claims.has(id)) {
+    if (held.claims.get(id)?.sid === claim.sid) {
       if (held.running) return held.running;
-      // A failure before reading the tty can leave no watched record to
-      // wake this proof. A new report can recover it without an idle timer.
-      return held.reason !== null && !held.watches.size
-        ? this.changed(held)
-        : Promise.resolve();
+      // A failure before reading the tty leaves nothing to wake this
+      // proof. A new report can recover it without an idle timer.
+      return held.reason !== null ? this.changed(held) : Promise.resolve();
     }
-    // Retain interleaved reports across atomic record replacement, but
-    // always admit a new candidate. Eviction cannot confer or erase ownership.
-    if (held.claims.size >= MAX_PENDING_CLAIMS) {
+    // Retain interleaved reports, but always admit a new candidate.
+    // Eviction cannot confer or erase ownership.
+    if (!held.claims.has(id) && held.claims.size >= MAX_PENDING_CLAIMS) {
       const oldest = held.claims.keys().next();
       if (!oldest.done) held.claims.delete(oldest.value);
     }
@@ -185,27 +179,7 @@ export class TmuxSourceAuthority {
     )
       this.clearOwner(held);
     held.physical = pane ? { pid: pane.pid, tty: pane.tty } : null;
-    this.watch(held, []);
     this.refresh(held);
-  }
-
-  private watch(held: Held, files: readonly string[]): void {
-    const next = new Set(files);
-    for (const file of next) {
-      if (!held.watches.has(file))
-        held.watches.set(
-          file,
-          this.deps.watch(file, () => {
-            this.refresh(held);
-          }),
-        );
-    }
-    for (const [file, release] of held.watches) {
-      if (!next.has(file)) {
-        release();
-        held.watches.delete(file);
-      }
-    }
   }
 
   private refresh(held: Held): void {
@@ -232,27 +206,16 @@ export class TmuxSourceAuthority {
       while (held.physical && held.claims.size) {
         const version = held.version;
         let proof: SourceProof;
-        let watched = false;
         try {
-          proof = await this.deps.inspect(
-            held.physical,
-            [...held.claims.values()],
-            (files) => {
-              if (held.version === version) {
-                this.watch(held, files);
-                watched = true;
-              }
-            },
-          );
+          proof = await this.deps.inspect(held.physical, [
+            ...held.claims.values(),
+          ]);
         } catch (error) {
           proof = { kind: "unknown", reason: failureOf(error).message };
         }
         // [LAW:no-ambient-temporal-coupling] A replaced server, foreground
-        // pane, record or candidate set invalidates every outstanding read.
+        // pane or candidate set invalidates every outstanding read.
         if (version !== held.version) continue;
-        if (!watched) this.watch(held, []);
-        for (const outside of proof.outside ?? [])
-          held.claims.delete(claimKey(outside));
         if (proof.kind === "unknown") {
           if (held.reason !== proof.reason)
             this.deps.log(
@@ -270,10 +233,6 @@ export class TmuxSourceAuthority {
             this.deps.confirmed(held.source, proof.sid);
           }
           held.reason = null;
-          if (
-            [...held.claims.values()].every((claim) => claim.sid === proof.sid)
-          )
-            this.watch(held, []);
         }
         if (version === held.version) break;
       }
@@ -298,7 +257,6 @@ export class TmuxSourceAuthority {
     held.version++;
     held.physical = null;
     held.claims.clear();
-    this.watch(held, []);
     this.clearOwner(held);
   }
 

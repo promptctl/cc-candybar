@@ -96,7 +96,7 @@ describe("a reported environment", () => {
     );
   });
 
-  test("source verification uses the invoking client’s home and per-invocation PID", () => {
+  test("process record source pairs the invoking client's home with a valid parent PID", () => {
     const env = { HOME: "home", TMUX: "/private/server,1,0", TMUX_PANE: "%2" };
     for (const parentPid of [undefined, 0, -1, 1.5, "42", 42]) {
       const checked = check(env, {
@@ -104,7 +104,12 @@ describe("a reported environment", () => {
         parentPid,
       });
       if (!checked.ok) throw new Error(checked.problems.join("; "));
-      expect(checked.req.sourceConfigDir).toBe("/p/home/.claude");
+      expect(checked.processRecord).toEqual(
+        parentPid === 42
+          ? { kind: "process", pid: 42, configDir: "/p/home/.claude" }
+          : { kind: "none" },
+      );
+      expect(checked.req).not.toHaveProperty("sourceConfigDir");
       expect(checked.req.hints.parentPid).toBe(
         parentPid === 42 ? 42 : undefined,
       );
@@ -151,7 +156,29 @@ describe("a reported environment", () => {
       parentPid: 42,
     });
     if (!checked.ok) throw new Error(checked.problems.join("; "));
-    expect(checked.req.sourceConfigDir).toBe("/p/home/.claude");
+    expect(checked.processRecord).toEqual({
+      kind: "process",
+      pid: 42,
+      configDir: "/p/home/.claude",
+    });
+  });
+
+  test("non-Claude feeders do not produce a Claude Code process record source", () => {
+    const checked = check({ HOME: "home" }, {
+      envKey: environmentKey({ HOME: "home" }),
+      parentPid: 42,
+      hookData: {
+        hook_event_name: "Status",
+        session_id: "s1",
+        transcript_path: "/p/transcript.jsonl",
+        cwd: "/p",
+        model: { id: "muse-1", display_name: "Muse" },
+        workspace: { current_dir: "/p", project_dir: "/p", added_dirs: [] },
+        agent: { name: "muse" },
+      },
+    });
+    if (!checked.ok) throw new Error(checked.problems.join("; "));
+    expect(checked.processRecord).toEqual({ kind: "none" });
   });
 
   // Both client runtimes report the environment, so this one reading is what

@@ -48,18 +48,18 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
                 origins.clear();
                 for (const { context } of event.sessions) {
                   origins.set(
-                    context.hookData.session_id,
+                    context.sighting.sessionId,
                     originKey(context.requested),
                   );
-                  affected.add(context.hookData.session_id);
+                  affected.add(context.sighting.sessionId);
                 }
                 break;
               case "context":
                 origins.set(
-                  event.context.hookData.session_id,
+                  event.context.sighting.sessionId,
                   originKey(event.context.requested),
                 );
-                affected.add(event.context.hookData.session_id);
+                affected.add(event.context.sighting.sessionId);
                 break;
               case "config": {
                 const key = originKey(event.origin);

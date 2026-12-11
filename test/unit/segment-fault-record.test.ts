@@ -42,7 +42,7 @@ const noted = (output: RendererOutput, field: string): string => {
 test("a placement's error draws its ⚠ cell, reaches the ⚠ list in full, and is stated once in the frame's trouble", async () => {
   const r = rendererOf();
   const context = contextOf("s1");
-  const session = context.hookData.session_id;
+  const session = context.sighting.sessionId;
   answered(await handIn(r, { kind: "start", viewers: {}, sessions: [], configs: [] }));
   answered(
     await handIn(r, {

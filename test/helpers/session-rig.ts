@@ -279,7 +279,7 @@ export async function settledRequest(
   );
   cleanups.push(() => held[Symbol.dispose]());
   await settledWorld(
-    () => rig.served.worldStates.of(request.hookData.session_id),
+    () => rig.served.worldStates.of(request.sighting.sessionId),
     () => [...held.view.registry.namedRuns().values()].map((r) => r.digest),
   );
   return held.view;

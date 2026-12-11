@@ -468,7 +468,7 @@ describe("the daemon is a value", () => {
             answer: async (input) => {
               if (
                 input.event.kind === "context" &&
-                input.event.context.hookData.session_id === session
+                input.event.context.sighting.sessionId === session
               )
                 await context.wait();
               if (

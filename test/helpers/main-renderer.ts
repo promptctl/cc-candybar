@@ -192,7 +192,7 @@ export async function openedSession(
     await handIn(r, {
       kind: "context",
       context,
-      worldState: worldState(worldStateOf(context.hookData.session_id)),
+      worldState: worldState(worldStateOf(context.sighting.sessionId)),
     }),
   );
   const opened = answered(

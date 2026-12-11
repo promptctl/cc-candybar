@@ -42,6 +42,8 @@ import {
   MIN_ATTACH_BUN_VERSION,
   attachCommandLine,
 } from "./attach-launcher";
+import { runTmuxAtSocket } from "./proc/tmux.js";
+import { OWNER_CONTEXT } from "./proc/launcher.js";
 import fs from "node:fs";
 import { RENDERER_NAMES, RENDERERS } from "./config/lanes";
 import { NODE_FLAGS, PRINT_BUNDLE_ENV, printedBundle } from "./cli-flags";
@@ -217,6 +219,36 @@ const SUBCOMMANDS = commandTable(
     },
     "bar-pane": async (args) => {
       process.exit(await runBarPane(args, commandWorld()));
+    },
+    // Feeds Muse sessions to the daemon from their logs. Runs until killed.
+    "muse-feed": async (args) => {
+      const { runMuseFeed, museFeedOptions } =
+        await import("./muse-feed/index.js");
+      const { tmuxEnvValue } = await import("./muse-feed/parse.js");
+      const world = commandWorld();
+      await runMuseFeed(
+        world,
+        museFeedOptions(
+          args,
+          world.host,
+          RUNNING_BUNDLE,
+          process.execPath,
+          process.execArgv,
+          async (socketPath, paneId) => {
+            const run = await runTmuxAtSocket(
+              world.launcher,
+              socketPath,
+              "tmux",
+              ["display-message", "-p", "-t", paneId, "#{pid}|#{session_id}"],
+            );
+            return run.kind === "ok"
+              ? tmuxEnvValue(socketPath, run.stdout)
+              : undefined;
+          },
+          OWNER_CONTEXT,
+          (level, message) => console.error(`[${level}] ${message}`),
+        ),
+      );
     },
   },
   // [LAW:one-source-of-truth] A renderer's name is its command, from the one

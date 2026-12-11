@@ -79,7 +79,7 @@ test.each(["DEAL", "SET", "RING", "COMPOUND"])(
     } as const;
     const warm = rendererOf(boot);
     const { context } = await openedSession(warm, config);
-    const session = context.hookData.session_id;
+    const session = context.sighting.sessionId;
     const source = { renderer: DEFAULT_RENDERER_NAME, session };
     const publish = (frame: WireFrame) =>
       publishingFrames(TEST_SIGNER)(frame, source);
@@ -262,7 +262,7 @@ test.each([
     );
     const bar = publishingFrames(TEST_SIGNER)(request.frame, {
       renderer: DEFAULT_RENDERER_NAME,
-      session: context.hookData.session_id,
+      session: context.sighting.sessionId,
     });
     const deal = linksOf(bar).find((link) => link.text === "DEAL")!;
     expect(deal.url.includes("animate=reel")).toBe(supported);

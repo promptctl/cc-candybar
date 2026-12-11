@@ -32,6 +32,7 @@ import type { Asked } from "../utils/outcome.js";
 import { HeldFile } from "./held-file.js";
 import { SESSION_FILES } from "./foundations/session-files.js";
 import type { StoreReport } from "./foundations/stored-file.js";
+import type { VerifiedRender } from "./render-checkpoint.js";
 
 export const SESSION_BOOK_FILE: SessionFileKind<DurableContext> = {
   name: "session-book",
@@ -102,12 +103,15 @@ export class SessionBook {
     return this.book.load().report;
   }
 
-  // The session's newest request: what it says the session is, saved when
-  // it moved.
-  heard(req: CheckedRenderRequest, environment: RegisteredEnvironment): void {
-    const session = req.hookData.session_id;
-    this.environments.set(session, environment);
-    this.book.take([{ kind: "put", key: session, value: durableOf(req) }]);
+  // [LAW:types-are-the-program][LAW:parse-dont-validate] Record the session's
+  // newest verified request and its paired environment together so a caller
+  // cannot file one session's environment under another session's id.
+  record(verified: VerifiedRender): void {
+    const session = verified.req.sighting.sessionId;
+    this.environments.set(session, verified.registration);
+    this.book.take([
+      { kind: "put", key: session, value: durableOf(verified.req) },
+    ]);
   }
 
   // Whether the book holds anything of the session: one it does not is new

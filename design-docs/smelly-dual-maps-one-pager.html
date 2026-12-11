@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two maps of one hook — hookData + sighting · one-pager</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0f1115;color:#e8eaf0;margin:0;padding:32px;max-width:1100px;margin-inline:auto}
+  h1{font-size:42px;line-height:1.05;margin:0 0 8px}
+  .sub{font-size:19px;color:#a8b0c0;margin:0 0 26px;line-height:1.5}
+  .card{background:#171b23;border:1px solid #262c38;border-radius:14px;padding:20px;margin:16px 0}
+  .card h2{font-size:24px;margin:0 0 10px}
+  .note{color:#c6cbd6;font-size:16px;line-height:1.55}
+  .bag{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+  .box{flex:1;min-width:220px;border-radius:10px;padding:14px;font-size:16px;line-height:1.5;background:#10141c;border:1px solid #222834}
+  .bad{background:#3d1717}.good{background:#12351f}.warn{background:#3a2a10}
+  .arrow{align-self:center;font-size:24px;color:#5ec8e0}
+  code{color:#ffd479}
+  .bad-t{color:#ff9a9a}.good-t{color:#5ee08a}.warn-t{color:#f0b95e}
+  footer{color:#8b93a3;font-size:14px;margin-top:26px;line-height:1.6}
+  table{border-collapse:collapse;width:100%;margin:12px 0;font-size:15px}
+  td,th{border-top:1px solid #222834;padding:8px 10px;text-align:left;vertical-align:top}
+  th{color:#8ea0c2;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Two maps of one hook, in every checked request.</h1>
+<p class="sub">Smelly decision #2, skipped from the claim fix: a checked request carries both <code>hookData</code> — Claude's payload, checked — and <code>sighting</code> — the agent-blind translation of that same payload. Every downstream reader must pick the right map, every time.</p>
+
+<div class="card">
+<h2>One hook, drawn twice</h2>
+<div class="bag">
+  <div class="box"><b>hookData</b><br>Claude's shape: <code>session_id</code>, <code>workspace.project_dir</code>, <code>model.display_name</code>, plus every field Claude ever adds, carried for templates.</div>
+  <div class="box"><b>sighting</b><br>The translation: <code>sessionId</code>, <code>workspace.projectDir</code>, <code>model.displayName</code> — same facts, agent-blind names, typed for the daemon.</div>
+</div>
+<p class="note">Both are built once, together, in the checkpoint (<code>render-checkpoint.ts:326–345</code>), from the one incoming hook, and neither is ever edited. So they cannot drift <i>in practice</i>.</p>
+<p class="note warn-t">"In practice" is doing the work there. The type holds two representations of session, workspace, and model — and agreement between them is folklore, not a theorem.</p>
+</div>
+
+<div class="card">
+<h2>Why both exist — and why that part is right</h2>
+<table>
+<tr><th>Map</th><th>Real job</th></tr>
+<tr><td><code>hookData</code></td><td>Templates read Claude's raw fields, including ones this host has never heard of. Deleting it would blind user templates.</td></tr>
+<tr><td><code>sighting</code></td><td>Daemon logic must be agent-blind: other agents' feeders produce sightings with no Claude hook at all.</td></tr>
+</table>
+<p class="note">This is not a dead variant or a fake field. Both maps earn their place. The smell is narrower: <b>both ride in the one <code>CheckedRenderRequest</code> that everyone receives</b>, so the choice of map is re-made at every read site instead of once at a seam.</p>
+</div>
+
+<div class="card">
+<h2>Where the choice leaks</h2>
+<p class="note">Greppable today: daemon and renderer code reads identity, workspace, and facts from <code>sighting</code> — by convention, stated in a comment at the checkpoint. But <code>hookData</code> is right there in the same object, with the same facts under different names. A new reader who reaches for <code>req.hookData.session_id</code> gets a value that agrees today and is answerable to nothing.</p>
+<p class="note bad-t">Worse, the sighting itself carries a third copy: <code>sighting.fields</code> is the whole hook again, unread (<code>session-sighting.ts:222</code>). One hook, three representations, one of them inside another.</p>
+</div>
+
+<div class="card">
+<h2>The law it strains</h2>
+<p class="note"><b>one-source-of-truth</b> — a man with two clocks never knows the time — with <b>locality-or-seam</b> underneath: the translation should be a boundary readers cross, not a second drawer in every room. The fix is not deleting a map; it is narrowing who can see which.</p>
+</div>
+
+<div class="card">
+<h2>The fix shape</h2>
+<div class="bag">
+  <div class="box warn"><b>Now</b><br>One request type, both maps inside. Every reader chooses, every time.</div>
+  <div class="arrow">→</div>
+  <div class="box good"><b>Fixed</b><br>Daemon core receives the sighting only. The template/payload layer — the one place that needs Claude's raw fields — receives <code>hookData</code>. The choice is made once, at the seam that hands each layer its view.</div>
+</div>
+<p class="note good-t">Each layer then holds exactly one map of the hook, and reading the wrong one stops being writable in the layer where it would do harm.</p>
+</div>
+
+<footer>
+Historical finding — <b>resolved in this branch</b>: <code>CheckedRenderRequest</code> (<code>src/renderer-interface/request-context.ts</code>) carries only <code>sighting</code>; <code>sightingOfHook</code> strips already-modeled core keys from <code>sighting.fields</code> (<code>src/daemon/foundations/session-sighting.ts</code>); and <code>hookFieldsOf</code> projects template fields once at the payload boundary (<code>src/renderer/render-payload.ts</code>).
+</footer>
+</body>
+</html>

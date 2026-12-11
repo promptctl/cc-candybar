@@ -1,14 +1,8 @@
 import { once } from "node:events";
 import { createInterface } from "node:readline";
-import { paneSessionRecord } from "../helpers/pane-session-record";
 import { privatePty } from "../helpers/private-pty";
 import { processLauncher } from "../helpers/host";
 import path from "node:path";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
-import {
-  systemWatchDirectory,
-  WatcherRegistry,
-} from "../../src/daemon/cache/watchers";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import {
   createTmuxSourceEdges,
@@ -16,12 +10,8 @@ import {
 } from "../../src/daemon/tmux-source-authority";
 import { eventually, testDir } from "../helpers/test-end";
 
-test("a render finds only the interactive record on its own private pane, including an atomic /clear before the next render", async () => {
+test("a reported process confirms only its own private pane, and a new session on the same process takes it on its next report", async () => {
   const root = testDir("candy-owner-");
-  const registry = new WatcherRegistry({
-    clock: systemTimekeeper,
-    watchDirectory: systemWatchDirectory,
-  });
   const first = sessionIdOf("old"),
     next = sessionIdOf("new");
   const handoff = Promise.withResolvers<void>();
@@ -62,7 +52,7 @@ test("a render finds only the interactive record on its own private pane, includ
     }),
   );
   const authority = new TmuxSourceAuthority({
-    ...createTmuxSourceEdges(processLauncher, registry),
+    ...createTmuxSourceEdges(processLauncher),
     confirmed,
     log: () => {},
   });
@@ -75,32 +65,25 @@ test("a render finds only the interactive record on its own private pane, includ
     }
     const [a, b] = targets;
     const pid = a!.pid;
-    const put = paneSessionRecord(root, pid);
-    put(first, "reused-pid");
-    await authority.report(a!.source, first, pid, root);
-    expect(authority.session(a!.source)).toBeNull();
-    put(first);
-    // The corrected record is watched: its change re-reads the pane.
-    await eventually(
-      async () => authority.session(a!.source) === first,
-      "the corrected record to confirm its pane",
-    );
-    await authority.report(b!.source, first, pid, root);
+    // The one bar: the named process stands in this pane's foreground.
+    await authority.report(a!.source, { sid: first, pid });
+    expect(authority.session(a!.source)).toBe(first);
+    // The same process names nothing in another pane.
+    await authority.report(b!.source, { sid: first, pid });
     expect(authority.session(b!.source)).toBeNull();
     expect(authority.session(a!.source)).toBe(first);
-    await authority.report(a!.source, next, pid, root);
-    await authority.report(
-      a!.source,
-      sessionIdOf("unrelated"),
-      process.pid,
-      root,
-    );
+    // A process that stands in no pane confirms nothing.
+    await authority.report(a!.source, {
+      sid: sessionIdOf("unrelated"),
+      pid: process.pid,
+    });
     expect(authority.session(a!.source)).toBe(first);
-    put(next);
+    // A new session on the same process takes the pane on its next report,
+    // as after a /clear: no record is read and nothing is watched.
+    await authority.report(a!.source, { sid: next, pid });
     await handoff.promise;
     expect(authority.session(a!.source)).toBe(next);
   } finally {
     authority.close();
-    registry.closeAll();
   }
 });

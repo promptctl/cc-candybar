@@ -247,7 +247,7 @@ describe("WatcherRegistry", () => {
       const under = path.join(dir, "b", "f");
       const heardViaLink = polling(viaLink);
       const heardUnder = polling(under);
-      fs.rmSync(link);
+      fs.unlinkSync(link);
       fs.symlinkSync(path.join(dir, "b"), link);
       fs.rmSync(path.join(dir, "b"), { recursive: true });
       swept();

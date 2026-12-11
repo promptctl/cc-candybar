@@ -41,6 +41,10 @@ export const LAUNCH_CATEGORIES = [
   // (src/install/record.ts), before the host bundle is recorded.
   "install.statusline",
   "daemon-spawn",
+  // A Muse feeder's delivery through the statusline client
+  // (src/muse-feed/index.ts): one spawn per sighting change or heartbeat,
+  // paced by its own poll, so no rate limit.
+  "muse-feed.client",
   // Process start-time fingerprint (`ps -o lstart=`) for socket-lease liveness
   // (process-fingerprint.ts). Spawned at daemon start and during socket
   // arbitration.

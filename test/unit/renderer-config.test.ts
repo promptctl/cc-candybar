@@ -244,7 +244,7 @@ test("rotating an in-process renderer disposes its previous view before serving 
   });
   const open = async (session: string) => {
     const context = contextOf(session);
-    const { requested: origin, hookData } = context;
+    const { requested: origin, sighting } = context;
     answered(
       await handIn(link.renderer, {
         kind: "start",
@@ -257,7 +257,7 @@ test("rotating an in-process renderer disposes its previous view before serving 
       await handIn(link.renderer, {
         kind: "context",
         context,
-        worldState: worldStateOf(hookData.session_id),
+        worldState: worldStateOf(sighting.sessionId),
       }),
     );
     answered(

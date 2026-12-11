@@ -14,43 +14,20 @@ import type { ClientDeadline } from "../daemon/foundations/request-deadline";
 import type { SessionId } from "../daemon/foundations/session-id";
 import type { HookSections } from "../daemon/foundations/hook-sections";
 import type { CheckoutLocation } from "../utils/git-root";
-import type { JsonValue } from "../var-system/types";
 import type { Judged } from "../daemon/foundations/judge-run.js";
+import type { SessionSighting } from "../daemon/foundations/session-sighting.js";
 
-// [LAW:types-are-the-program] Claude Code's hook payload past the checkpoint,
-// as templates read it: the fields it checked, with their types, and every
-// other field as Claude Code sent it, so a field Claude Code adds reaches a
-// template with no change to the host. The sections the program itself reads
-// cross in it unread, and each side reads them where it takes the request.
-// [LAW:one-source-of-truth] The hook's session id is the one the checkpoint
-// parsed, so the session a template reads is the session every store keys by.
-export interface CheckedHookData {
-  readonly session_id: SessionId;
-  readonly transcript_path: string;
-  readonly cwd: string;
-  readonly model: {
-    readonly id: string;
-    readonly display_name: string;
-    readonly [field: string]: JsonValue;
-  };
-  // Both directories absolute; the current one is the request's cwd when the
-  // hook leaves it out, and no added directories when it leaves those out.
-  readonly workspace: {
-    readonly current_dir: string;
-    readonly project_dir: string;
-    readonly added_dirs: readonly string[];
-    readonly [field: string]: JsonValue;
-  };
-  readonly [field: string]: JsonValue;
-}
-
-// A render request that crossed the checkpoint, holding only what it made of
-// the request: its hook data (above), its absolute cwd, the client hints it
-// took and the ones it refused, its args parsed into `requested` — the config
-// inputs it named, its explicit path the `--config` flag over the client's
-// `CC_CANDYBAR_CONFIG` hint — and `refusedArgs`, when its client hangs up,
-// and how its answer is spelled. `location` is where its directory sits in its repository, which
-// the host reads before a renderer takes the request.
+// A render request that crossed the checkpoint, holding only what the
+// checkpoint made of it: its agent-blind sighting, its absolute cwd, the
+// client hints it accepted and refused, its parsed config request (`requested`)
+// and `refusedArgs`, its client deadline, and its requested encoding.
+// `location` is where its directory sits in its repository, filled by the host
+// before a renderer takes the request.
+// [LAW:one-source-of-truth][LAW:locality-or-seam] A checked request carries
+// only `sighting`, never a second `hookData` map alongside it. Daemon and
+// renderer code read identity, workspace, model, and facts from `sighting`;
+// raw agent fields for user templates ride unread in `sighting.fields` and are
+// projected once at the payload layer.
 // [LAW:types-are-the-program] Two make one. The checkpoint's
 // (checkRenderRequest) proves every rule it holds a client's request to. The
 // wire's read of one (./wire-brands.ts) proves what the request itself still
@@ -59,13 +36,8 @@ export interface CheckedHookData {
 declare const CHECKED: unique symbol;
 export interface CheckedRenderRequest {
   readonly cwd: string;
-  readonly hookData: CheckedHookData;
+  readonly sighting: SessionSighting;
   readonly location?: CheckoutLocation;
-  // Where the session's Claude Code keeps its process records, for a request
-  // that reports a source pane or its parent process: the client's own
-  // report of it, else the default under the home it reported or the
-  // account's. A wrong one finds no record, which ties nothing.
-  readonly sourceConfigDir?: string;
   readonly deadline: ClientDeadline;
   readonly encoding: RenderEncoding;
   readonly hints: ClientHints;
@@ -111,7 +83,7 @@ export function durableOf(req: CheckedRenderRequest): DurableContext {
 // A session as a request heard now names it, live.
 export function heardContextOf(req: CheckedRenderRequest): SessionContext {
   return {
-    session: req.hookData.session_id,
+    session: req.sighting.sessionId,
     durable: durableOf(req),
     live: req,
   };
@@ -121,7 +93,7 @@ export function heardContextOf(req: CheckedRenderRequest): SessionContext {
 // reads every keyed lane at, the session among them, and the hook's sections
 // its payload composes, as the renderer read them where it took the request.
 export interface ViewFacts {
-  readonly hookData: CheckedHookData;
+  readonly sighting: SessionSighting;
   readonly sections: HookSections;
   readonly location?: CheckoutLocation;
   readonly cwd: string | undefined;

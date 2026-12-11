@@ -263,12 +263,9 @@ export function settledLanes(
 // [LAW:one-source-of-truth] The repo a request names.
 function gitAt({
   cwd,
-  hookData,
+  sighting,
 }: LaneKeys): readonly [workingDir: string, projectDir: string | undefined] {
-  return [
-    cwd ?? hookData.workspace?.current_dir,
-    hookData.workspace?.project_dir,
-  ];
+  return [cwd ?? sighting.workspace.currentDir, sighting.workspace.projectDir];
 }
 
 // [LAW:single-enforcer] A session's declaration (brandon-unfiled-3248.8ro6,
@@ -321,8 +318,8 @@ export function declareLanes(
     ),
     transcript: declare("transcript", () =>
       owners.transcriptLanes.declare(references, {
-        session: facts.hookData.session_id,
-        transcript: facts.hookData.transcript_path,
+        session: facts.sighting.sessionId,
+        transcript: facts.sighting.transcript?.path ?? "",
         settings: settingsPathOf(facts.hints, owners.home),
       }),
     ),
@@ -335,7 +332,7 @@ export function declareLanes(
           owners.managedStorage.declare(
             references,
             folder,
-            facts.hookData.session_id,
+            facts.sighting.sessionId,
           ),
         ),
       ]),
@@ -380,7 +377,7 @@ export function readingsOf(
   lanes: DeclaredLanes,
 ): Readings {
   const { deps } = inputs;
-  const sessionId = inputs.hookData.session_id;
+  const sessionId = inputs.sighting.sessionId;
   // [LAW:no-silent-failure] A read that throws is a bug in its owner: logged
   // here, by the read that met it — a frame's included, whose failures go
   // nowhere else — and that lane's failure, so it costs its own cells, never
