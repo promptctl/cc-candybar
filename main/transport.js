@@ -116202,7 +116202,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.277.1";
+var PACKAGE_VERSION = "1.277.2";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;

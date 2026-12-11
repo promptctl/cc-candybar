@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "73bd2dcce743bf49f60b098620c5d1e7911c7fd4",
-      "timestamp": "2026-12-11T10:48:55.782Z",
+      "sha": "3440c300af83833e385ece33a19251c2c042612e",
+      "timestamp": "2026-12-11T10:53:12.747Z",
       "commits": [
         {
-          "sha": "73bd2dcce743bf49f60b098620c5d1e7911c7fd4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-11T03:47:37-07:00",
-          "message": "fix: install the correct native statusline client and report the active runtime (#1090)\n\n* fix: install the native statusline client from a source checkout\n\n* fix: verify the staged client and record the configured host for cold starts\n\n* test: exercise staged client execution in the process adapter suite\n\n* fix: reuse an exact native package installed in the checkout\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "3440c300af83833e385ece33a19251c2c042612e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-11T10:51:55Z",
+          "message": "chore(release): set `package.json` to 1.277.2\n\n## [1.277.2](https://github.com/promptctl/cc-candybar/compare/v1.277.1...v1.277.2) (2026-12-11)\n\n### Bug Fixes\n\n* install the correct native statusline client and report the active runtime ([#1090](https://github.com/promptctl/cc-candybar/issues/1090)) ([73bd2dc](https://github.com/promptctl/cc-candybar/commit/73bd2dcce743bf49f60b098620c5d1e7911c7fd4))\n"
         }
       ]
     },
