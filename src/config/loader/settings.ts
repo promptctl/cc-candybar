@@ -15,6 +15,7 @@ import {
   EFFECT_SETTING,
   VARIATION_SETTING,
   SHADE_SETTING,
+  PALETTE_STYLE_SETTING,
   describeSettingDomain,
   type ImpliedSetting,
   type SettingDecl,
@@ -208,10 +209,13 @@ export function isSettingValue(v: unknown): v is SettingValue {
 const IMPLIED_HINTS: Readonly<Record<ImpliedSetting, string>> = {
   theme: `its default for this segment is segments.<name>.palette, and a placement sets its own with settings: { ${THEME_SETTING}: "<theme>" }`,
   effect: `set it on the placement with settings: { ${EFFECT_SETTING}: "wheel+shimmer" }. It accepts ${EFFECT_DOMAIN.placement.description}`,
+  seam: "set settings.seam on the placement to choose its outgoing join",
   leftEndcap: "set settings.leftEndcap on the placement",
   rightEndcap: "set settings.rightEndcap on the placement",
   variation: `set it on the placement with settings: { ${VARIATION_SETTING}: "duo" }, or "${FOLLOW_BAR}" to follow the bar's`,
   shade: `set it on the placement with settings: { ${SHADE_SETTING}: "light" }, or "${FOLLOW_BAR}" to follow the bar's`,
+  paletteStyle:
+    "set settings.paletteStyle on the placement to a named palette style",
 };
 
 function isImplied(name: string): name is ImpliedSetting {
@@ -317,6 +321,12 @@ export function placementSettingsSpec(): FieldSpec<
       type: "object",
       propertyNames: SETTING_NAME_JSON,
       properties: {
+        [PALETTE_STYLE_SETTING]: {
+          ...clickValue.json,
+          description:
+            "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+          examples: [FOLLOW_BAR, "vivid", "style:bar"],
+        },
         [EFFECT_SETTING]: {
           type: "string",
           description: `Use ${EFFECT_DOMAIN.placement.description}.`,

@@ -63,6 +63,9 @@ import {
 } from "../../src/renderer/setting-drafts";
 import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import { SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/settings-menu";
+import { heldClock } from "../helpers/held-clock";
+import { FIXED_PLACEMENTS } from "../../src/config/door";
+import { CLICK_MODE_KEY } from "../../src/config/click-mode";
 import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { picked, selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import { EDIT_NS, MENU_PAGE_NS } from "../../src/config/reserved-names";
@@ -100,8 +103,10 @@ const SRC = `{
 `;
 
 let durable: DurableConfig;
+let clock: ReturnType<typeof heldClock>;
 beforeEach(() => {
-  durable = durableConfig("cc-candybar-configure-");
+  clock = heldClock(new Date(0));
+  durable = durableConfig("cc-candybar-configure-", clock);
 });
 afterEach(() => {
   durable.dispose();
@@ -112,6 +117,7 @@ function configureBar(src: string, preset?: string) {
   const sessionState = new SessionState();
   durable.seedOrigin(sessionState, SID);
   const rig = buildRig({
+    clock,
     source: src,
     sessionId: SID,
     sessionState,
@@ -219,6 +225,21 @@ function placementOf(config: DslConfig, id: string): SegmentNode {
   return node!;
 }
 
+test.each([
+  [
+    "candybar.save",
+    { shade: "middle" },
+    'Unknown fixed placement "candybar.save"',
+  ],
+  ["edit.done", { shade: "middle" }, 'Unknown fixed placement "edit.done"'],
+  [CLICK_MODE_KEY, { shade: "missing" }, 'sets "shade" to "missing"'],
+] as const)("rejects an invalid saved look for %s", (id, settings, problem) => {
+  const source = JSON.stringify({
+    presets: { default: { fixedPlacements: { [id]: settings } } },
+  });
+  expect(() => parseAndValidate("<test>", source, ALLOWED)).toThrow(problem);
+});
+
 describe("configure mode: one placement's settings at a time", () => {
   test("arrange mode offers ⚙ on every placement — theme is a setting each one has", () => {
     durable.write(SRC);
@@ -226,10 +247,7 @@ describe("configure mode: one placement's settings at a time", () => {
     expect(configureUrls(rt.render())).toEqual([]);
     arrange(rt.ctx, SID);
     const urls = configureUrls(rt.render());
-    // Two placements of `vcs`, and `plain`, which declares nothing but still
-    // has `theme` (brandon-settings-menu-6c5). Each ⚙ is drawn in
-    // the label and the live view, so a placement's url shows up once per view
-    // it is drawn in — one member per placement is what counts.
+    // Both copies of vcs, plain, and each permanent bar cell configure.
     const members = new Set(
       urls.flatMap((u) =>
         effectsOf(u)
@@ -238,9 +256,29 @@ describe("configure mode: one placement's settings at a time", () => {
       ),
     );
     expect(members).toEqual(
-      new Set([memberOf("vcs"), memberOf("vcs2"), memberOf("plain")]),
+      new Set([...FIXED_PLACEMENTS, "vcs", "vcs2", "plain"].map(memberOf)),
     );
     expect(textOf(rt.render())).toContain(CONFIGURE_GLYPH);
+  });
+
+  test("arranging in a nondefault click mode keeps exactly one toggle to get back", async () => {
+    durable.write(SRC);
+    const rt = configureBar(SRC);
+    rt.sessionState.set(SID, CLICK_MODE_KEY, "hover");
+    arrange(rt.ctx, SID);
+    for (const glyph of ["⌖", "⌥"]) {
+      const frame = rt.render();
+      const toggle = linksOf(frame).filter((link) => link.text === glyph);
+      expect(toggle).toHaveLength(1);
+      await rt.click(toggle[0]!.url);
+    }
+    const normal = textOf(rt.render());
+    expect(normal).not.toMatch(/[☝⌖⌥]/u);
+    expect(
+      configureUrls(rt.render()).filter((url) =>
+        effectsOf(url).some((e) => e.args[2] === memberOf(CLICK_MODE_KEY)),
+      ),
+    ).toHaveLength(1);
   });
 
   test("a configure visit opens with every list closed, whatever the last one left open", async () => {

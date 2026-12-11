@@ -45,15 +45,13 @@ import {
 import type { PlacementIdentity } from "../config/placement-identity.js";
 import { isEditNamespaced } from "../config/reserved-names.js";
 import { placementRow, type PlacementRow } from "../config/setting-table.js";
-import {
-  placementPalette,
-  placementWear,
-} from "../themes/palette-resolvers.js";
+import { placementWear } from "../themes/palette-resolvers.js";
 import { groundOf } from "../template-engine/colors.js";
 import {
   FOLLOW_BAR,
   type PlacementEffect,
   type PlacementEndcaps,
+  type PlacementSeam,
 } from "../themes/policy.js";
 
 import { disclosureGate } from "../config/disclosure.js";
@@ -260,7 +258,9 @@ export interface NodeCompileCtx {
 // `variation` and `shade` one of the bar's own names or `bar`.
 export type PlacementSettings = Readonly<Record<string, SettingValue>> &
   PlacementEndcaps & {
+    readonly seam: PlacementSeam;
     readonly theme: string;
+    readonly paletteStyle: string;
     readonly effect: PlacementEffect;
     readonly variation: VariationName | typeof FOLLOW_BAR;
     readonly shade: ShadeName | typeof FOLLOW_BAR;
@@ -301,10 +301,9 @@ export interface NodeRenderCtx {
   // The render's scope. A placement's own templates evaluate in it with
   // `.settings` bound (`placementScope`); everything else reads it as is.
   readonly scope: object;
-  // [LAW:one-source-of-truth] The render's palette: the base theme (session
-  // choice over config default) under the render's style, transposed ONCE by
-  // the driver — every unpinned segment colours from this one object.
+  // The bar's styled palette, also the ground for its diagnostic cells.
   readonly palette: Palette;
+  paletteForPlacement(settings: PlacementSettings): Palette;
   readonly gate: NodeGate;
   // [LAW:one-source-of-truth] The render-wide intra-cell padding (resolved
   // globals.padding), threaded by the driver from BuildLineOptions into every
@@ -592,7 +591,11 @@ export interface NodeType<K extends NodeKind> {
   // The region the node draws in, given the one it was placed in: a
   // placement's own decor over its place's (`wornRegion`), a container's
   // place as it stands.
-  region(node: Extract<CompiledNode, { kind: K }>, placed: Region, fan: Variation): Region;
+  region(
+    node: Extract<CompiledNode, { kind: K }>,
+    placed: Region,
+    fan: Variation,
+  ): Region;
 }
 
 // [LAW:one-source-of-truth] THE address step of a container's `index`th child,
@@ -784,7 +787,11 @@ const segmentType: NodeType<"segment"> = {
   region: (node, placed, fan) =>
     wornRegion(
       placed,
-      placementWear(node.shownSettings.variation, node.shownSettings.shade, fan),
+      placementWear(
+        node.shownSettings.variation,
+        node.shownSettings.shade,
+        fan,
+      ),
     ),
   compile(node, cctx) {
     return {
@@ -877,18 +884,13 @@ function drawSegment(
       return brokenSegment(node, scope, ctx, bodyGate.message);
     }
 
-    // [LAW:dataflow-not-control-flow] The per-placement variability is
-    // WHICH palette, and it is a value: this placement's `theme` setting,
-    // the render's palette (the base theme under the style) when it follows
-    // the bar, else the named theme, which ignores the style as it ignores
-    // the session theme.
     // [LAW:one-source-of-truth] ONE palette for this segment: its `bg:`, its
     // `fg:`, and every `{{ color }}` in its body resolve from this same
     // object. That is the whole reason the segment is entered before its body
     // evaluates rather than after — a body coloured from a palette resolved
     // independently of the cell it sits in is two palettes in one segment,
     // and they diverge the moment a theme or style moves.
-    const palette = placementPalette(node.shownSettings.theme, ctx.palette);
+    const palette = ctx.paletteForPlacement(node.shownSettings);
     // Every cell this placement lays is its own — its inline rows, the menu
     // bands it drops, the lead of each row of the body it opens — and names
     // it: its `effect` setting moves every one (the per-segment sink's
@@ -897,6 +899,7 @@ function drawSegment(
     const placement = {
       id: node.placement.id,
       effect: node.shownSettings.effect,
+      seam: node.shownSettings.seam,
       leftEndcap: node.shownSettings.leftEndcap,
       rightEndcap: node.shownSettings.rightEndcap,
       ground: groundOf(palette),

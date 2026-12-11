@@ -558,9 +558,12 @@ export function drawRender(
   const drawnBy = drawingRenderer(declared, following);
   const runs = runsEffects(drawing, drawnBy);
   const transition = settled.transitions ? view.source.transition() : null;
+  const origin = originKey(entry.origin);
   const record =
-    transition && transition.origin === originKey(entry.origin)
-      ? transition
+    transition?.session?.origin === origin ? transition.session : null;
+  const deal =
+    transition?.deal?.origin === origin && parts.settingsAnimation !== false
+      ? transition.deal
       : null;
   const held = presentations.effects(sessionId, record?.clock);
   const clock = held.clockAt(
@@ -568,10 +571,10 @@ export function drawRender(
     ANIMATION_SPEEDS[settled[speedSettingOf(drawnBy)]],
   );
   const shown =
-    record &&
+    (record || deal) &&
     settingsFrame(
       state.config,
-      record,
+      { session: record, deal },
       clock.timeline,
       at,
       view.source.settingValues,
@@ -1133,7 +1136,9 @@ export function drawRender(
       session: sessionId,
       by: drawing.by,
       drawing,
-      transition: shown && record ? record : undefined,
+      // [LAW:no-ambient-temporal-coupling] Only active session reels need
+      // the accepted speed checkpoint. Deal starts stay in wall seconds.
+      transition: shown?.usesSessionClock && record ? record : undefined,
       target,
       frame: {
         config,

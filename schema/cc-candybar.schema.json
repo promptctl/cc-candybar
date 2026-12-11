@@ -2251,6 +2251,186 @@
               }
             },
             "additionalProperties": false
+          },
+          "fixedPlacements": {
+            "type": "object",
+            "properties": {
+              "candybar.menu": {
+                "type": "object",
+                "propertyNames": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                },
+                "properties": {
+                  "paletteStyle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                    "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                    "examples": [
+                      "bar",
+                      "vivid",
+                      "style:bar"
+                    ]
+                  },
+                  "effect": {
+                    "type": "string",
+                    "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
+                    "examples": [
+                      "bar",
+                      "wheel+shimmer"
+                    ],
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "bar",
+                          "none",
+                          "shimmer",
+                          "pulse",
+                          "sparkle",
+                          "wheel",
+                          "tide",
+                          "ember",
+                          "dapple"
+                        ]
+                      },
+                      {
+                        "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                }
+              },
+              "candybar.fps": {
+                "type": "object",
+                "propertyNames": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                },
+                "properties": {
+                  "paletteStyle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                    "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                    "examples": [
+                      "bar",
+                      "vivid",
+                      "style:bar"
+                    ]
+                  },
+                  "effect": {
+                    "type": "string",
+                    "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
+                    "examples": [
+                      "bar",
+                      "wheel+shimmer"
+                    ],
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "bar",
+                          "none",
+                          "shimmer",
+                          "pulse",
+                          "sparkle",
+                          "wheel",
+                          "tide",
+                          "ember",
+                          "dapple"
+                        ]
+                      },
+                      {
+                        "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                }
+              },
+              "candybar.clickMode": {
+                "type": "object",
+                "propertyNames": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                },
+                "properties": {
+                  "paletteStyle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                    "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                    "examples": [
+                      "bar",
+                      "vivid",
+                      "style:bar"
+                    ]
+                  },
+                  "effect": {
+                    "type": "string",
+                    "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
+                    "examples": [
+                      "bar",
+                      "wheel+shimmer"
+                    ],
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "bar",
+                          "none",
+                          "shimmer",
+                          "pulse",
+                          "sparkle",
+                          "wheel",
+                          "tide",
+                          "ember",
+                          "dapple"
+                        ]
+                      },
+                      {
+                        "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                }
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false
@@ -3441,8 +3621,10 @@
                 "effect",
                 "variation",
                 "shade",
+                "paletteStyle",
                 "leftEndcap",
-                "rightEndcap"
+                "rightEndcap",
+                "seam"
               ]
             }
           },
@@ -4095,8 +4277,10 @@
                 "effect",
                 "variation",
                 "shade",
+                "paletteStyle",
                 "leftEndcap",
-                "rightEndcap"
+                "rightEndcap",
+                "seam"
               ]
             }
           },
@@ -4259,6 +4443,17 @@
                 "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
               },
               "properties": {
+                "paletteStyle": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                  "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                  "examples": [
+                    "bar",
+                    "vivid",
+                    "style:bar"
+                  ]
+                },
                 "effect": {
                   "type": "string",
                   "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
@@ -4391,6 +4586,17 @@
                 "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
               },
               "properties": {
+                "paletteStyle": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                  "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                  "examples": [
+                    "bar",
+                    "vivid",
+                    "style:bar"
+                  ]
+                },
                 "effect": {
                   "type": "string",
                   "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",

@@ -48,6 +48,7 @@ import type {
   SettingValue,
 } from "../config/dsl-types.js";
 import type { ThemeDefaultField } from "../config/globals-fields.js";
+import { isFixedPlacement } from "../config/door.js";
 import { isRowsFragment, ROW_NAME_RE, rootNode } from "../config/root.js";
 import { presetNames, presetRoot } from "../config/presets.js";
 import {
@@ -827,6 +828,15 @@ function withPlacements(
   // refused naming both presets, never resolved by whichever is written last.
   const landed = new Map<string, { preset: string; value: string }>();
   return placements.reduce((prior, { preset, id, setting, value }) => {
+    // [LAW:locality-or-seam] The permanent items have no authored row to
+    // materialize. Only the destination of their ordinary placement write differs.
+    if (isFixedPlacement(id))
+      return setValue(
+        prior,
+        ["presets", preset, "fixedPlacements", id, setting],
+        json5Text(value),
+        JSON5_DIALECT,
+      );
     const acc = own(prior, under, preset, id);
     const placement = layoutPlacementOf(parseDocument(acc), under, preset, id);
     const spelled = json5Text(value);
@@ -984,6 +994,7 @@ export function writePreset(
   globals: Globals,
   picks: ReadonlyArray<readonly [field: keyof Globals, raw: string]>,
   placements: ReadonlyArray<Omit<PlacementValue, "preset">>,
+  fixedPlacements?: PresetDecl["fixedPlacements"],
 ): { readonly name: string; readonly config: DslConfig } {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
@@ -1003,6 +1014,9 @@ export function writePreset(
               : json5Text(staged.unit.value),
           ] as const,
         ]),
+    ...(fixedPlacements
+      ? [[[...own, "fixedPlacements"], json5Text(fixedPlacements)] as const]
+      : []),
     ...(Object.keys(globals).length === 0
       ? []
       : [[[...own, "globals"], json5Text(globals)] as const]),

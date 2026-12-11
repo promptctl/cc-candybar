@@ -1,8 +1,11 @@
 import type { DealScope, SettingWrite } from "../config/action";
 import type { DslConfig } from "../config/dsl-types";
 import { configOptionDomains } from "../config/edit-chrome";
-import { controlOptions } from "../config/setting-control";
-import { settingTable, type SettingRow } from "../config/setting-table";
+import {
+  dealOptions,
+  settingTable,
+  type SettingRow,
+} from "../config/setting-table";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import { settingSeed } from "../config/setting-seed";
 import { parseUnavailable, randomOther } from "../render/option-ring";
@@ -26,7 +29,7 @@ export function dealSettings(
     ruled = "",
     unavailable = "[]",
   ): SettingWrite => {
-    const members = controlOptions(row.domain, domains);
+    const members = dealOptions(row, domains);
     if (!members?.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
     const blocked = parseUnavailable(unavailable, members);
@@ -41,12 +44,7 @@ export function dealSettings(
     const seed = settingSeed(received, row.key);
     return {
       key: row.key,
-      value:
-        options[
-          index < 0
-            ? seed % options.length
-            : randomOther(seed, options.length, index)
-        ]!,
+      value: options[randomOther(seed, options.length, index)]!,
     };
   };
   const globals = scope.globals ?? [];

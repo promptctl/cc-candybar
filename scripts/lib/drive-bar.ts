@@ -343,7 +343,11 @@ export async function startBar(
           rendered: await render(),
         };
       }
-      const answer = await sendClick(daemon.target, hit.url, (daemon.waits ?? TOOL_WAITS).end(TOOL_TIMEOUT_MS));
+      const answer = await sendClick(
+        daemon.target,
+        hit.url,
+        (daemon.waits ?? TOOL_WAITS).end(TOOL_TIMEOUT_MS),
+      );
       return {
         refused: answer.ok ? null : saidOf(answer),
         rendered: await render(),

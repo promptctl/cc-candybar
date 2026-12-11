@@ -122,20 +122,13 @@ import type { RenderCacheStats } from "../renderer-interface/renderer-stats";
 // exceeded. Measured 2026-12-07 over the bundled default: a rendered entry
 // 0.2 MB; a user config's directory sources add to it.
 export const ENTRY_BYTES = 1 * 1024 * 1024;
-// A compile, counted as an evicted builder leaves it: its own heap and the
-// part of that builder's config it still reaches. The bundled default now
-// includes per-placement variation, shade and independent endcap controls;
-// measured 17.6 MiB after drawing on 2026-12-08. The 22 MiB charge includes
-// headroom for V8 and platform variation. A user config merged over the
-// default compiles to about the same.
-export const COMPILE_BYTES = 22 * 1024 * 1024;
-// A session's view (SessionView): its store of the session's values over the
-// entry's, and the parts of every placement it has drawn, kept until it is
-// disposed (src/dsl/parts.ts). Measured 2026-10-23 over the bundled default:
-// 1.0 MB a view drawn once, and 1.6 MB a view that has opened every list the
-// menu hangs and every tab — the most it draws — so the constant charges that,
-// with headroom for a user config's further placements.
-export const VIEW_BYTES = 2.5 * 1024 * 1024;
+// A compile includes its retained config and all the per-placement wrench
+// controls. The bundled bar with independently editable looks is about
+// 22 MiB after drawing. Charge headroom for V8 and platform variation.
+export const COMPILE_BYTES = 27 * 1024 * 1024;
+// A view retains the placement and menu parts it has visited. Walking every
+// tested menu in the bundled bar retained about 3 MiB per session.
+export const VIEW_BYTES = 3.75 * 1024 * 1024;
 // A load (`Load`): the chain's parsed and merged layers and the validated
 // config, shared by every entry drawn from one set of config files. Measured
 // 2026-12-07 over the bundled default: 1.4 MB; a user config and its plugins

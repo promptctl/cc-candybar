@@ -720,10 +720,10 @@ one as your default with `globals: { preset: "compact" }`.
 }
 ```
 
-A fragment may carry `root` and `globals` and nothing else. The rule behind
-that is lifetime: a preset carries what the bar *resolves* on every render,
-never what the daemon *registers* once per process. `variables` and `actions`
-are registered once — the timers, watchers and click gate they build are shared
+A preset may supply a layout in `root`, display defaults in `globals`, and
+looks for the settings door, rate indicator, and click-mode toggle in
+`fixedPlacements`. The bar resolves all three fields for the active preset.
+`variables` and `actions` are registered once — the timers, watchers and click gate they build are shared
 by every session on that project — so a per-session pick cannot reach them, and
 naming one in a preset is a load error. A preset's `globals` also may not carry
 `preset`, which would make a second authority on which preset is active.
@@ -967,11 +967,15 @@ An action reads the editable value throughout the spin. For example, when a shad
 
 To label a button with the passing shade and pin the landing, use `{{ action "pin" .shade.shown .shade.effective }}`. The last argument is the value the action writes. If you omit it on an option action, the label supplies the value, so `{{ action "pin" .shade.shown }}` deliberately picks the shade visible when the link was drawn. Literal options and values supplied through variables, helpers or pipelines follow the same binding rule.
 
-Turn on **fade in/out** in **🎨 look**, or set `globals.transitions` to `true`, to see reels. They follow the speed of the renderer drawing the bar, such as `globals.nativeSpeed` on the polled statusline. On a polled statusline the reel reserves a whole refresh for the starting option and a whole refresh for an intermediate choice, even at a faster speed. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.
+Turn on **fade in/out** in **🎨 look**, or set `globals.transitions` to `true`, to see reels. An ordinary setting change follows the speed of the renderer drawing the bar, such as `globals.nativeSpeed` on the polled statusline. On a polled statusline the reel reserves a whole refresh for the starting option and a whole refresh for an intermediate choice, even at a faster speed. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.
 
 ### Deal an editable look
 
-Click **🎰 deal** beside the theme in **🎨 look** or in the **✎ arrange** toolbar to mix the bar’s look and give each placement its own theme, variation, shade and two endcaps. With transitions enabled, the deal spins through those settings’ options. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.
+Click **🎰 deal** beside the theme in **🎨 look** or in the **✎ arrange** toolbar to mix the bar’s look and give each placement its own theme, named palette style, variation, shade, two outer endcaps and an outgoing seam. With transitions enabled, the deal spins through those settings’ options. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.
+
+Each reel in a deal runs on elapsed **real seconds** from the click. It cycles through its choices, then leaves progressively longer gaps between clicks. Each setting has its own starting position and lands between three and eight seconds after receipt. A placement can keep changing shade after its theme has landed. A join can hold its final shape while its neighbours still change its colours.
+
+The statusline and a feed sample the same deal. At one poll per second you see fewer of the early clicks. Changing renderer or adjusting its animation speed during a deal keeps every reel’s original stop time. With transitions off, the mixed look appears on the first draw.
 
 An authored deal can be as small as a single setting. This one changes the bar’s shade and the right end of each placement in the active preset.
 
@@ -983,7 +987,7 @@ An authored deal can be as small as a single setting. This one changes the bar�
 }
 ```
 
-Supply either list or both. A placement name selects each placement declaring that setting, including placements hidden by a condition. The click samples the same choices as the setting’s control. Each choice uses the host’s click receipt time and the setting’s identity, so rearranging a row preserves its draw for that instant. The draw carries the options the control withheld and the displayed name of any rule-selected global. At click time a live pick takes precedence over that name. Changing a named deal’s scope invalidates its earlier links. A missing setting, an empty available domain or a control without an option list refuses the whole deal.
+Supply either list or both. A placement name selects each placement declaring that setting, including placements hidden by a condition. A placement’s look reel samples concrete choices from its wrench. Inheritance (`bar` for a look or endcap and `ends` for an outgoing seam) stays available as a manual choice. A seam takes its colours from the adjacent cells and keeps its shape when a neighbour changes colour. Effects and the harmony fan controls retain their dedicated settings. Each choice uses the host’s click receipt time and the setting’s identity, so rearranging a row preserves its draw for that instant. The draw carries the options the control withheld and the displayed name of any rule-selected global. At click time a live pick takes precedence over that name. Changing a named deal’s scope invalidates its earlier links. A missing setting, an empty available domain or a control without an option list refuses the whole deal.
 
 ### Several effects in one click: `do`
 
@@ -1650,6 +1654,27 @@ stays on the bar while the menu is open. Beside it sits the click-mode toggle
 { globals: { menuGlyph: "🍬" } }
 ```
 
+The door (`candybar.menu`), rate indicator (`candybar.fps`), and click-mode
+toggle (`candybar.clickMode`) each have their own wrench in **Arrange**.
+**🎰 deal** spins their looks alongside the authored placements. Save keeps
+their settings under the active preset, even when the bar uses the default
+door position. This example gives the door and toggle different themes and
+the polled cell a muted shade.
+
+```json5 check:pass
+{
+  presets: {
+    default: {
+      fixedPlacements: {
+        "candybar.menu": { theme: "nord" },
+        "candybar.fps": { shade: "muted" },
+        "candybar.clickMode": { theme: "gruvbox" },
+      },
+    },
+  },
+}
+```
+
 Opening it shows the always-available functionality. The menu opens
 **above** the bar: one line over the bar's rows, wrapping when the bar is
 too narrow for it, with the body of its open tab below it. The door rises
@@ -1705,7 +1730,7 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   `webSpeed`: `1x`, `5x`, `10x` or `20x`; the bundled default draws the
   native statusline at `1x`, which its slow polling draws smoothly, and the
   renderers that push their own frames at `5x`). The bar animates at the speed of
-  the renderer drawing it, and a renderer not drawing it keeps its speed for
+  the renderer drawing it. A slot-machine deal runs in real seconds. A renderer not drawing the bar keeps its speed for
   when it does. A renderer chosen whose lane is not drawing the session (a
   tmux pane outside tmux, or one still starting) leaves the bar to the native
   statusline, which draws it at `nativeSpeed`.
@@ -2050,11 +2075,9 @@ the domain counts as the domain's first option.
 
 ## `styles`: named theme adaptations (the third option domain)
 
-A **style** is a named color *transform* applied on top of whatever base theme
-is active — not a palette. Because it is a transform, every style composes with
-every theme: pick theme, then pick style. Declare styles in the top-level
-`styles:` block; each axis mirrors a rich-js ThemeKey field verbatim, all
-optional, absent = identity:
+A **style** adjusts the colours of a base theme. Declare a name in the top-level
+`styles` block and set any of the four rich-js `ColorAdjustment` axes.
+Each omitted axis keeps its identity value.
 
 | axis | meaning |
 |---|---|
@@ -2068,8 +2091,11 @@ Selection reuses the standard seam: one session key (`style`), one action with
 (session pick wins); `.style.effective` is the resolved active name for
 trigger labels. The bundled stdlib (`none`, `vivid`, `muted`, `dim`, `bright`,
 `inverted`) merges under your names — `none` is the identity style and the
-resolution floor. A placement whose `theme` setting names a theme ignores the
-style, exactly as it ignores the session theme.
+resolution floor. A placement can select the same named adjustments with
+`settings.paletteStyle`. For example, `{ theme: "nord", paletteStyle: "vivid" }`
+inside a placement's `settings` applies `vivid` to Nord. Without an override,
+a pinned theme uses its original palette and a placement following the bar
+uses the bar's styled palette.
 
 ```json5 check:pass
 {

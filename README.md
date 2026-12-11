@@ -152,7 +152,7 @@ These are the segment names `DEFAULT_DSL_CONFIG` declares, each available to a u
 
 | Segment | Shows | Visible |
 |---------|-------|---------|
-| `harmony` | 🌈 fan controls for hue spacing, hue count, run length and the current effect | when placed |
+| `harmony` | 🌈 [harmony fan controls](docs/harmony.md) for hue spacing, hue count, run length and the current effect | when placed |
 | `directory` | the cwd, abbreviated fish-style (`~/c/cc-candybar`) | always |
 | `model` | `✱` and the model's display name | always |
 | `sessionId` | `⌗` and the first 8 characters of the session id | always |

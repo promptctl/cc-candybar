@@ -28,7 +28,7 @@ import { resolvedStyle } from "../../src/render/rich-theme.js";
 import { runUrl } from "../helpers/frame";
 import { settingsOf } from "../../src/config/dsl-types";
 import { clickUrl, effectsOf, menuTriggerOf, CLICK_VERBS } from "../helpers/click";
-import { buildRig } from "../helpers/rig";
+import { buildRig, EMPTY_DEFAULT } from "../helpers/rig";
 import { VERB_SAVE } from "../../src/click/wire";
 import { type VerbContext } from "../../src/renderer/verbs";
 import { stateGate } from "../helpers/gates";
@@ -123,11 +123,12 @@ describe("the theme domain", () => {
   });
 
   test("every segment has `theme`, defaulting to its definition's palette, else the bar", () => {
-    expect(settingsOf({ template: "x" }).theme).toMatchObject({
+    const { styles } = EMPTY_DEFAULT;
+    expect(settingsOf({}, styles).theme).toMatchObject({
       domain: "theme",
       default: FOLLOW_BAR,
     });
-    expect(settingsOf({ template: "x", palette: PIN }).theme).toMatchObject({
+    expect(settingsOf({ palette: PIN }, styles).theme).toMatchObject({
       default: PIN,
     });
   });

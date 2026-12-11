@@ -67,7 +67,6 @@ import type { DslConfig } from "../../src/config/dsl-types";
 import type { ActionDecl } from "../../src/config/action";
 import { instantAt, tickAt } from "../../src/utils/instant";
 import { locations, stateDir } from "../../src/daemon/paths";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { heldClock } from "./held-clock";
 import { NO_CONFIGS } from "./renderers";
 
@@ -427,7 +426,7 @@ export function testActs(
     read: missing("claude input read"), type: missing("claude input type"),
   }, ...rest } = deps;
   return new Acts({
-    detach: systemTimekeeper.detach,
+    detach: heldClock(new Date(0)).detach,
     programsFor: () => ({ launch, claudeInput }),
     run: missing("run"),
     closing: () => false,

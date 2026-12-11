@@ -58,12 +58,7 @@ function takenOnLine(
   const last = cellLen(plainOf(lines[lines.length - 1]!));
   return Math.max(
     0,
-    last +
-      joinAdjustment(
-        left.placement.rightEndcap,
-        item.placement.leftEndcap,
-        options,
-      ),
+    last + joinAdjustment(left.placement, item.placement, options),
   );
 }
 
@@ -298,7 +293,8 @@ function samePlacement(a: CellPlacement, b: CellPlacement): boolean {
     a.ground === b.ground &&
     a.light === b.light &&
     a.leftEndcap === b.leftEndcap &&
-    a.rightEndcap === b.rightEndcap
+    a.rightEndcap === b.rightEndcap &&
+    a.seam === b.seam
   );
 }
 

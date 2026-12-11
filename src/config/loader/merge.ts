@@ -137,9 +137,18 @@ function presetDeltas(
   return Object.fromEntries(
     Object.entries(over).map(([name, delta]) => [
       name,
-      delta.globals === undefined
-        ? delta
-        : { ...delta, globals: { ...base[name]?.globals, ...delta.globals } },
+      {
+        ...delta,
+        ...(delta.globals && {
+          globals: { ...base[name]?.globals, ...delta.globals },
+        }),
+        ...(delta.fixedPlacements && {
+          fixedPlacements: overlayByName(
+            base[name]?.fixedPlacements ?? {},
+            delta.fixedPlacements,
+          ),
+        }),
+      },
     ]),
   );
 }

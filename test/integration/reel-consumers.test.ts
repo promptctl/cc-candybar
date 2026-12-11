@@ -5,15 +5,20 @@ import JSON5 from "json5";
 import { linksOf, startBar, type Bar } from "../../scripts/lib/drive-bar";
 import { BAR_SESSION_ID } from "../../scripts/lib/hook-data";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { effectsOf } from "../../src/click/read";
+import {
+  placementDraftKey,
+  placementKeyScope,
+} from "../../src/config/placement-identity";
 import { reportingClock } from "../../src/daemon/task-throws";
 import { textOf, type Frame } from "../../src/render/frame";
 import {
   listResolvablePaletteNames,
   PLACEMENT_ENDCAPS,
 } from "../../src/themes/policy";
+import { boldUrls } from "../helpers/frame";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
-import { startDaemon } from "../helpers/in-worker-daemon";
+import { startHeldBarDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";
 
 const themes = listResolvablePaletteNames();
@@ -66,10 +71,7 @@ async function withBar(
         ssh: false,
         shell: WORKER_SHELL,
       },
-      async ({ env }) => {
-        const daemon = startDaemon({ ...process.env, ...env }, { clock });
-        return { target: daemon, stop: daemon.stop };
-      },
+      startHeldBarDaemon(() => clock),
     );
     try {
       await bar.render();
@@ -176,8 +178,8 @@ test("the bundled deal reels both placement ends onto the editable batch and one
       expect(PLACEMENT_ENDCAPS).toContain(cap);
       expect(cap).not.toBe("bar");
     }
-    expect(look(clicked)).toEqual(before);
-    const polls = [];
+    // The deal starts at a seeded member of each placement's concrete strip.
+    const polls = [look(clicked)];
     for (let i = 0; i < 8; i++) {
       await clock.settle(1000);
       polls.push(look(await bar.render()));
@@ -195,6 +197,44 @@ test("the bundled deal reels both placement ends onto the editable batch and one
     expect(look(await click(bar, "REDO"))).toEqual(landed);
     await click(bar, "KEEP");
     expect(look(await bar.session("fresh-deal").render())).toEqual(landed);
+  });
+});
+
+test("the open wrench marks the committed endcap while its placement shows passing values", async () => {
+  await withBar({ transitions: true }, async (bar, clock) => {
+    await clock.settle(10_000);
+    const spinning = await click(bar, "🎰 deal");
+    const key = placementDraftKey(placement, "leftEndcap");
+    const committed = bar.stored()[BAR_SESSION_ID]![key];
+    expect(PLACEMENT_ENDCAPS).toContain(committed);
+    const arrange = await click(bar, "✎ arrange");
+    const wrench = linksOf(arrange).find(
+      (link) =>
+        link.text === "🔧" &&
+        effectsOf(link.url).some((e) =>
+          e.args.includes(placementKeyScope(placement)),
+        ),
+    );
+    if (!wrench) throw new Error("Missing sample wrench");
+    const opened = await bar.follow(wrench.url);
+    expect(opened.refused).toBeNull();
+    await click(bar, "left endcap");
+
+    // A marked action in the open list must still apply the saved destination
+    // as its placement passes other members of the same strip.
+    const shown = new Set([look(spinning).left]);
+    for (let i = 0; i < 5; i++) {
+      await clock.settle(250);
+      const frame = await bar.render();
+      shown.add(look(frame).left);
+      const marked = boldUrls(frame).flatMap((url) =>
+        effectsOf(url)
+          .filter((e) => e.args[1] === key)
+          .map((e) => e.args[2]),
+      );
+      expect(marked).toEqual([committed]);
+    }
+    expect(shown.size).toBeGreaterThan(2);
   });
 });
 

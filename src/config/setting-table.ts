@@ -16,6 +16,7 @@
 // and the control generator and below the loader's checks and the render.
 
 import {
+  PLACEMENT_LOOK_SETTINGS,
   parseSettingSpelling,
   walkNodes,
   type DslConfig,
@@ -30,10 +31,16 @@ import {
   type ControlledField,
   type SettingName,
 } from "./globals-fields.js";
-import { controlDeclOf, type ControlDomain } from "./setting-control.js";
+import {
+  controlDeclOf,
+  controlOptions,
+  type ControlDomain,
+} from "./setting-control.js";
 import type { MemberDomain } from "./member-domain.js";
 import { presetMember, presetNames, presetRoot } from "./presets.js";
 import {
+  FACING_ENDS,
+  FOLLOW_BAR,
   foldSetting,
   heldBy,
   installedTheme,
@@ -53,6 +60,23 @@ export interface SettingRow {
   readonly name: string;
   readonly domain: ControlDomain;
   readonly parse: (raw: string) => Admitted | null;
+}
+
+// [LAW:single-enforcer] Both the draw at click receipt and the visible reel
+// use concrete placement looks. A stopped seam must keep its shape even
+// while the neighbour or the bar is still spinning.
+export function dealOptions(
+  row: SettingRow,
+  domains: Parameters<typeof controlOptions>[1],
+): readonly string[] | undefined {
+  const options = controlOptions(row.domain, domains);
+  if (
+    !("setting" in row) ||
+    !PLACEMENT_LOOK_SETTINGS.some((name) => name === row.setting)
+  )
+    return options;
+  const inherit = row.setting === "seam" ? FACING_ENDS : FOLLOW_BAR;
+  return options?.filter((name) => name !== inherit);
 }
 
 export function memberDomainOf(
@@ -83,9 +107,9 @@ export interface SettingTable {
 type SettingConfig = Pick<DslConfig, "styles"> &
   Parameters<typeof presetRoot>[0];
 
-// [LAW:parse-dont-validate] Session fields parse their own spelling. For a
-// selection, check membership in the installed themes, effects or this
-// configuration's styles and presets. Checking a theme needs no palette.
+// [LAW:parse-dont-validate] A valued setting owns its parser. Selection
+// names resolve against the installed theme and effect catalogues or the
+// styles and presets in this config. A theme pick only needs its name here.
 function globalParse(
   config: SettingConfig,
   field: ControlledField,

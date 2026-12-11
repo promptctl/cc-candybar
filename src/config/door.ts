@@ -3,6 +3,7 @@
 // lives inside the door (src/config/loader/edit-mode.ts), so both name one
 // door [LAW:one-way-deps].
 
+import { CLICK_MODE_KEY } from "./click-mode.js";
 import { DISCLOSURE_OPEN } from "./disclosure.js";
 import type { DisclosureRef } from "./dsl-types.js";
 import { SETTINGS_NS } from "./reserved-names.js";
@@ -14,6 +15,18 @@ import { SETTINGS_NS } from "./reserved-names.js";
 // `groups.<name>` string for the same reason — one name means the toggle's
 // click and the body's `when` cannot address different keys.
 export const SETTINGS_ANCHOR = `${SETTINGS_NS}menu`;
+export const FPS_SEG = `${SETTINGS_NS}fps`;
+
+// [LAW:types-are-the-program] Only these permanent cells own placement settings
+// without a node in the authored layout. Their reserved names are their ids.
+export const FIXED_PLACEMENTS = [
+  SETTINGS_ANCHOR,
+  FPS_SEG,
+  CLICK_MODE_KEY,
+] as const;
+export type FixedPlacement = (typeof FIXED_PLACEMENTS)[number];
+export const isFixedPlacement = (id: string): id is FixedPlacement =>
+  FIXED_PLACEMENTS.some((name) => name === id);
 
 // The open member of every binary disclosure this menu mints — each holds the
 // CLOSED sentinel or this. The tab key is the accordion exception: it holds

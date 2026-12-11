@@ -425,14 +425,14 @@ export function validateCrossReferences(
       if (node.kind !== "segment") continue;
       // [LAW:one-source-of-truth] The anchor is a position, not a declared
       // segment: synthesizeSettingsMenu lowers it in every config, right after
-      // these checks pass. The menu it lowers to is chrome, not a placement:
-      // an `id` or `settings` on it would configure nothing.
+      // these checks pass. Its position stays bare. Its look is filed under
+      // the preset's fixedPlacements whether this anchor was authored or synthesized.
       // [LAW:no-silent-failure]
       if (isSettingsAnchor(node.name)) {
         if (node.id !== undefined || node.settings !== undefined) {
           ctx.issues.push({
             path,
-            message: `${layoutKey} gives the global settings menu anchor "${SETTINGS_ANCHOR}" an id or settings — the anchor only marks where the menu goes, so place it as the bare name "${SETTINGS_ANCHOR}"`,
+            message: `${layoutKey} gives the global settings menu anchor "${SETTINGS_ANCHOR}" an id or settings — the anchor only marks where the menu goes, so place it as the bare name "${SETTINGS_ANCHOR}" and put its settings under the preset's fixedPlacements`,
             line,
           });
         }
@@ -447,11 +447,28 @@ export function validateCrossReferences(
           line,
         });
       }
-      checkPlacementSettings(ctx, cfg, node, path, line);
+      if (Object.hasOwn(cfg.segments, node.name))
+        checkPlacementSettings(
+          ctx,
+          settingsOf(cfg.segments[node.name]!, cfg.styles),
+          node,
+          path,
+          line,
+        );
     }
   };
   if (authored.root !== undefined) checkLayoutTree(authored.root, "root");
   for (const [name, preset] of Object.entries(authored.presets ?? {})) {
+    for (const [id, settings] of Object.entries(preset.fixedPlacements ?? {})) {
+      const path = ["presets", name, "fixedPlacements", id];
+      checkPlacementSettings(
+        ctx,
+        settingsOf({}, cfg.styles),
+        { kind: "segment", name: id, settings },
+        path.join("."),
+        findKeyLine(ctx.source, path),
+      );
+    }
     if (preset.root !== undefined) {
       checkLayoutTree(preset.root, `presets.${name}.root`);
     }
@@ -705,16 +722,11 @@ function rangeSettingNames(
 // reported by the layout walk; nothing here is asked of it.
 function checkPlacementSettings(
   ctx: ValidateCtx,
-  cfg: DslConfig,
+  declared: Readonly<Record<string, SettingDecl>>,
   node: SegmentNode,
   layoutKey: string,
   line: number | undefined,
 ): void {
-  const seg = Object.prototype.hasOwnProperty.call(cfg.segments, node.name)
-    ? cfg.segments[node.name]!
-    : undefined;
-  if (seg === undefined) return;
-  const declared = settingsOf(seg);
   const where = `${layoutKey}: placement "${placementId(node)}" of segment "${node.name}"`;
   for (const [setting, value] of Object.entries(node.settings ?? {})) {
     const decl = Object.prototype.hasOwnProperty.call(declared, setting)
@@ -1566,7 +1578,7 @@ export function validateDeclarations(
     // [LAW:one-source-of-truth] A segment's own templates also read
     // `.settings.<name>` — the placement's value for each setting the
     // segment declares, and nothing else under that name.
-    const settings = settingsOf(seg);
+    const settings = settingsOf(seg, cfg.styles);
     checkSettingOrder(ctx, segName, settings);
     // [LAW:one-source-of-truth] A segment's own `partials` are visible to its
     // own `{{ template "name" ctx }}`/action-ref checks, same as a helper —

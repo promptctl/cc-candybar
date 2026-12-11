@@ -71,13 +71,17 @@ import {
 } from "../render/action.js";
 import { closeCell, stateCell } from "../render/band-style.js";
 import { arrangedSegment } from "../config/edit-chrome.js";
-import { placementPalette } from "../themes/index.js";
-import { placementWear } from "../themes/palette-resolvers.js";
+import {
+  placementPalette,
+  placementWear,
+  transposedPalette,
+} from "../themes/palette-resolvers.js";
 import {
   decideRuleResult,
   drawnDepth,
   isColorCompatibility,
   ruleFloorMessage,
+  selectedPlacementStyle,
   type ColorCompatibility,
   type Decided,
   type ExpressionSlot,
@@ -109,6 +113,7 @@ import {
   type CompiledSegments,
   type EvaluatedSegment,
   type PlacementParts,
+  type PlacementSettings,
   type SegmentStyles,
 } from "./node-registry.js";
 import { readPending, type PendingRead } from "../var-system/types.js";
@@ -379,7 +384,6 @@ export class ViewParts {
       // compiled one before it publishes it, and publishes its look before
       // the walk, the one place outside a rule the layout is read.
       const root = source.roots.get(drawn.preset)!;
-      const {palette, fan} = look.get()!;
       return layoutRows(root, (node) => this.shown(node)).map((row) =>
         row.flatMap(({ name: placedName, address, settings }) => {
           const name = arrangedSegment(placedName);
@@ -389,8 +393,12 @@ export class ViewParts {
                 {
                   name,
                   address,
-                  palette: placementPalette(settings.theme, palette),
-                  wear: placementWear(settings.variation, settings.shade, fan),
+                  palette: this.paletteForPlacement(settings),
+                  wear: placementWear(
+                    settings.variation,
+                    settings.shade,
+                    look.get()!.fan,
+                  ),
                 },
               ];
         }),
@@ -642,6 +650,19 @@ export class ViewParts {
     if (state.kind !== "per-draw") return state.settled.decided.name;
     requireDrawInput(slot + ".effective");
     return this.slots[slot].worn(state.rule).decided.name;
+  }
+
+  // [LAW:one-source-of-truth] Both the bar and its layout preview read this
+  // palette. A pin traditionally wears its raw theme. An explicit style
+  // transposes the local base exactly once, including when it is the bar's base.
+  paletteForPlacement(settings: PlacementSettings): Palette {
+    const bar = this.look.get()!;
+    const style = selectedPlacementStyle(settings.paletteStyle);
+    if (style === null) return placementPalette(settings.theme, bar.palette);
+    return transposedPalette(
+      placementPalette(settings.theme, bar.basePalette),
+      this.source.domains.style.named(style)!.value,
+    );
   }
 
   // The look the draw resolved, before its walk.

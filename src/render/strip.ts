@@ -15,6 +15,7 @@ import {
 import {
   type PlacementEndcaps,
   FOLLOW_BAR,
+  FACING_ENDS,
   type ColorCompatibility,
   type Endcaps,
   type Endcap,
@@ -219,30 +220,46 @@ interface Placed {
   readonly placement: PlacementEndcaps;
   readonly owner: RichText;
 }
+// [LAW:one-source-of-truth] The outgoing placement holds one shape for
+// both faces of an interior boundary. Its default honours the authored ends.
+function interiorJoin(
+  left: PlacementEndcaps,
+  right: PlacementEndcaps,
+  options: StripShape,
+): CellSeparator {
+  const shape = left.seam ?? FACING_ENDS;
+  return shape === FACING_ENDS
+    ? facingEnds(
+        shapeOf(left.rightEndcap, options),
+        shapeOf(right.leftEndcap, options),
+      )
+    : pickJoiner(shape, options.separator);
+}
+
 function rowJoiner(items: readonly Placed[], options: StripShape): Separator {
   const bar = pickJoiner(options.endcaps, options.separator);
   if (
     items.every(
       ({ placement: p }) =>
-        p.leftEndcap === FOLLOW_BAR && p.rightEndcap === FOLLOW_BAR,
+        p.leftEndcap === FOLLOW_BAR &&
+        p.rightEndcap === FOLLOW_BAR &&
+        (p.seam ?? FACING_ENDS) === FACING_ENDS,
     )
   )
     return bar;
   return {
     join(left, right, ctx) {
-      const a = shapeOf(
-        items[ctx.index - 1]?.placement.rightEndcap ?? FOLLOW_BAR,
-        options,
-      );
-      const b = shapeOf(
-        items[ctx.index]?.placement.leftEndcap ?? FOLLOW_BAR,
-        options,
-      );
-      return (left === null ? b : right === null ? a : facingEnds(a, b)).join(
-        left,
-        right,
-        ctx,
-      );
+      // FlexStrip supplies original item indices across wraps. Only a
+      // physical edge uses an endcap; an interior join sees both neighbours.
+      const outgoing = items[ctx.index - 1];
+      const incoming = items[ctx.index];
+      const joiner =
+        left === null
+          ? shapeOf(incoming!.placement.leftEndcap, options)
+          : right === null
+            ? shapeOf(outgoing!.placement.rightEndcap, options)
+            : interiorJoin(outgoing!.placement, incoming!.placement, options);
+      return joiner.join(left, right, ctx);
     },
   };
 }
@@ -311,14 +328,14 @@ export function capBudget(ends: PlacementEndcaps, options: StripShape): number {
   );
 }
 export function joinAdjustment(
-  left: Endcap,
-  right: Endcap,
+  left: PlacementEndcaps,
+  right: PlacementEndcaps,
   options: StripShape,
 ): number {
-  const a = shapeOf(left, options),
-    b = shapeOf(right, options);
   return (
-    geometryOf(facingEnds(a, b)).seam - geometryOf(a).tail - geometryOf(b).lead
+    geometryOf(interiorJoin(left, right, options)).seam -
+    geometryOf(shapeOf(left.rightEndcap, options)).tail -
+    geometryOf(shapeOf(right.leftEndcap, options)).lead
   );
 }
 

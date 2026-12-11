@@ -43,6 +43,7 @@ import {
   type SettingDecl,
   type VariableDecl,
 } from "./dsl-types.js";
+import { isFixedPlacement } from "./door.js";
 import { presetByName, presetNames, presetRoot } from "./presets.js";
 import { perConfigDomainsFor, type ResolvedDomain } from "./option-domain.js";
 import { controlDeclOf, settingControl } from "./setting-control.js";
@@ -527,26 +528,35 @@ function editableUnit(
   ctx: SpliceCtx,
 ): LayoutNode[] {
   const id = placementId(child);
-  const leading = first ? [insertTerm(ctx, id, "before")] : [];
-  const after = insertTerm(ctx, id, "after");
-  const remove = removeTerm(ctx, id);
   // Every placement has settings — `theme` at least (settingsOf) — so
   // every placement configures. [LAW:no-defensive-null-guards] the loader
   // drops every placement of an undeclared segment before chrome is spliced
   // (loader/unplaced.ts).
   const decl = ctx.segments[child.name]!;
-  const configure = configureParts(ctx, child, settingsOf(decl));
+  const configure = configureParts(ctx, child, settingsOf(decl, ctx.styles));
   // The buttons are drawn inside the cell of the placement they act on, in
   // whichever of the two views shows it, so nothing sits between them.
-  const lead = inArrangeMode(remove);
   const trail = inArrangeMode(configure.term);
+  const label = labelChrome(child, decl, ctx, configure);
+  // [LAW:single-enforcer] Fixed cells already declare when their live control
+  // is needed, including the way out of a nondefault click mode in Arrange.
+  // Put their sole wrench on the label and preserve the live declaration.
+  if (isFixedPlacement(child.name)) {
+    return [
+      { ...label, when: EDIT_MODE_GATE, trail },
+      { ...spliced, drafts: configure.drafts },
+    ];
+  }
+  const leading = first ? [insertTerm(ctx, id, "before")] : [];
+  const trailing = insertTerm(ctx, id, "after");
+  const lead = inArrangeMode(removeTerm(ctx, id));
   return [
     ...leading.map((lead) =>
       chromeCell(lead.host, lead.template, ctx.artifacts),
     ),
     // Labelled by the placement's id: two placements of one segment are
     // told apart by it, and a bare placement's id is its segment's name.
-    { ...labelChrome(child, decl, ctx, configure), lead, trail },
+    { ...label, lead, trail },
     {
       ...spliced,
       when: inNamesView(ctx.presetIdent, "false", child.when ?? "true"),
@@ -554,7 +564,7 @@ function editableUnit(
       trail,
       drafts: configure.drafts,
     },
-    chromeCell(after.host, after.template, ctx.artifacts),
+    chromeCell(trailing.host, trailing.template, ctx.artifacts),
   ];
 }
 
@@ -713,6 +723,7 @@ interface SpliceCtx {
   readonly presetIdent: string;
   readonly rootKey: string;
   readonly segments: DslConfig["segments"];
+  readonly styles: DslConfig["styles"];
   readonly artifacts: ChromeArtifacts;
   // Every configure member the splice mints, collected for configuringVar.
   readonly configured: string[];
@@ -750,7 +761,7 @@ function spliceContainer(node: ContainerNode, ctx: SpliceCtx): ContainerNode {
       continue;
     }
     const spliced = mapOpens(child, splice);
-    if (isChromeExempt(child.name)) {
+    if (isChromeExempt(child.name) && !isFixedPlacement(child.name)) {
       children.push(spliced);
       continue;
     }
@@ -945,6 +956,7 @@ function spliceEditChromeForPreset(
     presetIdent: escapedIdent(presetName),
     rootKey: presetRootKey(presetName),
     segments: config.segments,
+    styles: config.styles,
     artifacts,
     configured: [],
   };

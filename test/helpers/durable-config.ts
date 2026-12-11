@@ -42,6 +42,8 @@ import { HISTORY_FILE } from "../../src/daemon/history-file";
 import { sessionFileAtOnce } from "../../src/daemon/session-state-file";
 import { SessionDirs } from "../../src/daemon/session-dirs";
 import { recordRender } from "./click";
+import { heldClock } from "./held-clock";
+import type { Timekeeper } from "../../src/time";
 
 export interface DurableConfig {
   /** The machine the fixture's files are under: its XDG pair names them. */
@@ -80,7 +82,10 @@ export interface DurableConfig {
   dispose(): void;
 }
 
-export function durableConfig(prefix = "cc-candybar-durable-"): DurableConfig {
+export function durableConfig(
+  prefix = "cc-candybar-durable-",
+  clock: Pick<Timekeeper, "now"> = heldClock(new Date(0)),
+): DurableConfig {
   const root = mkdtempSync(join(tmpdir(), prefix));
   const host = hostOf({
     ...process.env,
@@ -100,7 +105,7 @@ export function durableConfig(prefix = "cc-candybar-durable-"): DurableConfig {
   const readText = (): string | null => readOrNull(configPath);
   let made: SettingsHistory | null = null;
   // The host's storage of this fixture's history file, as a daemon keeps it.
-  const dirs = new SessionDirs(sessionsDir(host), { now: Date.now });
+  const dirs = new SessionDirs(sessionsDir(host), clock);
   const historyFile = sessionFileAtOnce(
     HISTORY_FILE.name,
     dirs.file(HISTORY_FILE),
