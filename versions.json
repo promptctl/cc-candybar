@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1090",
+      "ref": "refs/pull/1090/merge",
+      "sha": "6a35bbdae90b5fe2e319ec20d495ebe778f4795d",
+      "timestamp": "2026-12-11T10:30:04.043Z",
+      "commits": [
+        {
+          "sha": "6a35bbdae90b5fe2e319ec20d495ebe778f4795d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T03:28:49-07:00",
+          "message": "Merge 3e71ebd73529c181e36e08c46c278e8908c7f4b6 into 1628f13cffea083d5ab104d8a99c777d504063bc\n"
+        },
+        {
+          "sha": "3e71ebd73529c181e36e08c46c278e8908c7f4b6",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T03:28:35-07:00",
+          "message": "fix: install the native statusline client from a source checkout\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1089",
       "ref": "refs/pull/1089/merge",
       "sha": "ec56ac764aea94eb4bfbc81a54950f4fa9457ab5",
