@@ -62,10 +62,10 @@ export const TEST_ENVIRONMENT: SessionEnvironment = {
 
 // What a view reads when the host read `env` for its `env` sources and
 // nothing else yet.
-export function readingsIn(env: Environment): HostReadings {
+export function readingsIn(env: Environment, at = instantOf(new Date(0))): HostReadings {
   return {
     ...NOTHING_READ,
-    env: (name) => ({ ...variableOf(env, name), at: instantOf(new Date()) }),
+    env: (name) => ({ ...variableOf(env, name), at }),
   };
 }
 

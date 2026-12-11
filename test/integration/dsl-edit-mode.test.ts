@@ -86,8 +86,9 @@ import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { contrastRatio } from "@promptctl/rich-js";
 import { TEXT_MIN_CONTRAST } from "../../src/themes/decor";
 import { menuMember, menuStateKey } from "../../src/config/menu-keys";
-import { instantOf } from "../../src/utils/instant";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import { instantAt } from "../../src/utils/instant";
+import { heldClock } from "../helpers/held-clock";
+import { FIXED_PLACEMENTS } from "../../src/config/door";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { NO_LAYERS } from "../helpers/history-step";
 import { EDIT_NS, MENU_NS } from "../../src/config/reserved-names";
@@ -178,12 +179,14 @@ function buildEditRuntime(src: string, sessionId = S1) {
   const config = parseAndValidate("<test>", src, ALLOWED);
   const sessionState = new SessionState();
   durable.seedOrigin(sessionState, sessionId);
-  let store = new VariableStore(systemTimekeeper);
+  const clock = heldClock(new Date(0));
+  let store = new VariableStore(clock);
   const base = testVerbContext(
     sessionState,
     durable.historyFor,
     undefined,
     durable.host,
+    clock,
   );
   const history = base.history;
   const context = bookedContext(sessionState, sessionId)!;
@@ -201,7 +204,7 @@ function buildEditRuntime(src: string, sessionId = S1) {
       loaded = text;
       authored = parseAndValidate("<test>", text, ALLOWED);
       registry.dispose();
-      store = new VariableStore(systemTimekeeper);
+      store = new VariableStore(clock);
       registry = new SourceRegistry(store, SAMPLE_REGION, "", base.edits.view);
       compiled = registerDslConfig(authored, registry, withoutCheckout(process.cwd()));
     }
@@ -219,7 +222,7 @@ function buildEditRuntime(src: string, sessionId = S1) {
         history: base.edits.depth(sessionId, history),
         layers: layerFlags(["user"]),
       },
-      instantOf(new Date()),
+      instantAt(clock),
       opts(width),
     ).frame;
   const ctx: VerbContext = verbContextWith(base, { configFor: effective });
@@ -431,7 +434,7 @@ describe("edit chrome: what's spliced into the resolved preset root", () => {
       .filter((n) => n.startsWith("edit."))
       .map(arrangedSegment)
       .filter((n) => n !== undefined);
-    expect(labelled.sort()).toEqual(["directory", "git", "trigger"]);
+    expect(labelled.sort()).toEqual([...FIXED_PLACEMENTS, "directory", "git", "trigger"].sort());
     // N+1 `+` positions per row, each in its own cell (a segment's `-` is
     // drawn inside the segment's own cell): 3 for the 2-segment row (before
     // directory, after directory, after git) + 2 for the single-segment
@@ -508,9 +511,10 @@ describe("edit chrome: what's spliced into the resolved preset root", () => {
       )!;
     await click(open(EDIT_MODE_KEY, EDIT_MODE_ARRANGE));
     await click(open(EDIT_LIVE_KEY, "open"));
-    const row = textOf(render(60))
+    // Leave room for the fixed controls and enough space for the fill pad.
+    const row = textOf(render(120))
       .split("\n")
-      .find((line) => line.includes(`d`) && line.includes(REMOVE_GLYPH))!;
+      .find((line) => line.includes(`${REMOVE_GLYPH}d`))!;
     expect(row).toMatch(new RegExp(`${REMOVE_GLYPH}d {4,}${CONFIGURE_GLYPH}`));
   });
 
@@ -834,7 +838,7 @@ describe("edit mode shows the arrangement: each content cell reads as its name",
       .filter((n) => n.startsWith("edit."))
       .map(arrangedSegment)
       .filter((n) => n !== undefined);
-    expect(stands.sort()).toEqual(["directory", "git", "trigger"]);
+    expect(stands.sort()).toEqual([...FIXED_PLACEMENTS, "directory", "git", "trigger"].sort());
   });
 });
 
@@ -974,7 +978,8 @@ describe("edit chrome is ordinary segment data — no special-cased render path"
     const config = parseAndValidate("<test>", BASE, ALLOWED);
     const sessionState = new SessionState();
     sessionState.take(S1, null, null);
-    const store = new VariableStore(systemTimekeeper);
+    const clock = heldClock(new Date(0));
+    const store = new VariableStore(clock);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
     const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
     const basePalette = getThemePalette("textual-dark"!);
@@ -986,7 +991,7 @@ describe("edit chrome is ordinary segment data — no special-cased render path"
         store,
         registry,
         { session_id: "s1", project_dir: "/tmp/proj" },
-        instantOf(new Date()),
+        instantAt(clock),
         { ...opts(), padding },
       ).frame;
     const padded0 = textOf(renderWith(0));

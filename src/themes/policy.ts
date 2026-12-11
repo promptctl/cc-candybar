@@ -418,6 +418,35 @@ export type StyleSet = Readonly<Record<string, ColorAdjustment>> & {
   readonly [STYLE_FLOOR]: ColorAdjustment;
 };
 
+// [LAW:types-are-the-program] "bar" selects the placement's inherited palette.
+// Escape a literal style of that name and the escape prefix itself, so adding a
+// style to a config can never change what an older placement selection means.
+const STYLE_PREFIX = "style:";
+// [LAW:one-source-of-truth] All placements of an immutable config share one
+// ordered style list, including the controls synthesized for duplicate placements.
+const placementStyleLists = new WeakMap<StyleSet, readonly string[]>();
+export function placementStyleNames(styles: StyleSet): readonly string[] {
+  const existing = placementStyleLists.get(styles);
+  if (existing) return existing;
+  const choices = [
+    FOLLOW_BAR,
+    ...Object.keys(styles).map((name) =>
+      name === FOLLOW_BAR || name.startsWith(STYLE_PREFIX)
+        ? STYLE_PREFIX + name
+        : name,
+    ),
+  ];
+  placementStyleLists.set(styles, choices);
+  return choices;
+}
+
+export function selectedPlacementStyle(choice: string): string | null {
+  if (choice === FOLLOW_BAR) return null;
+  return choice.startsWith(STYLE_PREFIX)
+    ? choice.slice(STYLE_PREFIX.length)
+    : choice;
+}
+
 // The style instances of the two types above.
 export type StyleSelection = Selection<ColorAdjustment>;
 export type DecidedStyle = Decided<ColorAdjustment>;
@@ -543,7 +572,14 @@ export type Endcaps = (typeof ENDCAPS_SHAPES)[number];
 // [LAW:one-source-of-truth] Placement controls share the global shape catalogue.
 export type Endcap = typeof FOLLOW_BAR | Endcaps;
 export const PLACEMENT_ENDCAPS = [FOLLOW_BAR, ...ENDCAPS_SHAPES] as const;
+// [LAW:types-are-the-program] An interior boundary either follows its two
+// authored ends, or has a catalogue shape of its own.
+export const FACING_ENDS = "ends";
+export const PLACEMENT_SEAMS = [FACING_ENDS, ...ENDCAPS_SHAPES] as const;
+export type PlacementSeam = (typeof PLACEMENT_SEAMS)[number];
+
 export interface PlacementEndcaps {
+  readonly seam?: PlacementSeam;
   readonly leftEndcap: Endcap;
   readonly rightEndcap: Endcap;
 }
@@ -671,15 +707,22 @@ export function parseSessionBoolean(raw: string): boolean | null {
 // here — the padding pick, a placement's range setting, and the loader's
 // check of what a `set` may write — so the three cannot admit different
 // strings.
+export interface IntegerBounds {
+  readonly min: number;
+  readonly max: number;
+  readonly multipleOf?: number;
+}
+
+export const inIntegerRange = (value: number, range: IntegerBounds): boolean =>
+  Number.isInteger(value) &&
+  value >= range.min &&
+  value <= range.max &&
+  (range.multipleOf === undefined || value % range.multipleOf === 0);
+
 export function parseSessionInt(
   raw: string,
-  range: { readonly min: number; readonly max: number },
+  range: IntegerBounds,
 ): number | null {
   const value = Number(raw);
-  return Number.isInteger(value) &&
-    String(value) === raw &&
-    value >= range.min &&
-    value <= range.max
-    ? value
-    : null;
+  return String(value) === raw && inIntegerRange(value, range) ? value : null;
 }

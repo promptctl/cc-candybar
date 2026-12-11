@@ -432,7 +432,7 @@ export function drawn(
 // The Status hook Claude Code sends at tick `n` of a session: what moves
 // between ticks (cost, duration) moves.
 function hookDataOf(session: Session, n: number): ClaudeHookData {
-  const base = barHook(session.cwd, session.transcript);
+  const base = barHook(session.cwd, session.transcript, Date.now());
   return {
     ...base,
     session_id: session.id,

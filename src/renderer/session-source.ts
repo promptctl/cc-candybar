@@ -40,10 +40,14 @@ import {
 } from "./render-payload.js";
 import type { SessionStateReader } from "../renderer-interface/session-state.js";
 import type { HistoryDepth } from "./settings-history.js";
-import { SETTINGS_TRANSITION_KEY } from "../config/reserved-names.js";
+import {
+  DEAL_TRANSITION_KEY,
+  SETTINGS_TRANSITION_KEY,
+} from "../config/reserved-names.js";
 import {
   readTransition,
-  type SettingsTransition,
+  readDealTransition,
+  type SettingsTransitions,
 } from "../renderer-interface/settings-transition.js";
 import { settingCounts, visibleSettings } from "./setting-drafts.js";
 import { layerFlags } from "../config/layer-role.js";
@@ -55,7 +59,7 @@ import { layerFlags } from "../config/layer-role.js";
 export interface SessionSource extends ViewSource {
   readonly payload: () => ViewPayload;
   readonly effective: () => EffectiveGlobals;
-  readonly transition: () => SettingsTransition | null;
+  readonly transition: () => SettingsTransitions;
   readonly settingValues: () => ReadonlyMap<string, string | null>;
   // The session's world state (src/facts/world-state.ts), as the host last
   // handed it in.
@@ -103,9 +107,15 @@ export function sessionSource(
         state.authoredRoots.has(preset),
       ),
     );
-    const transition = store.derive("session.transition", "computed", () =>
-      readTransition(pick(SETTINGS_TRANSITION_KEY)),
-    );
+    // [LAW:one-source-of-truth] A speed checkpoint changes just the session
+    // record. Keep each parsed record (and its cached strips) for the lifetime
+    // of its own serialized value, including across unrelated store writes.
+    const record = <T>(key: string, parse: (raw: string | null) => T) => {
+      const raw = store.derive(key, "computed", () => pick(key));
+      return store.derive(key + ".parsed", "computed", () => parse(raw.read()));
+    };
+    const sessionReels = record(SETTINGS_TRANSITION_KEY, readTransition);
+    const dealReels = record(DEAL_TRANSITION_KEY, readDealTransition);
     const settingValues = store.derive(
       "session.settingValues",
       "computed",
@@ -149,7 +159,10 @@ export function sessionSource(
     );
     return {
       session: sessionId,
-      transition: () => transition.read(),
+      transition: () => ({
+        session: sessionReels.read(),
+        deal: dealReels.read(),
+      }),
       settingValues: () => settingValues.read(),
       payload: () => payload.read(),
       effective: () => draw.read().effective,

@@ -59,6 +59,11 @@ import type { ByteCount } from "../daemon/foundations/memory-limit.js";
 // region: a renderer of another build starts from the ones it has and says
 // which it has none of.
 export interface RendererBoot extends Grows {
+  // Monotonic ticks share an origin for every renderer served by this host.
+  readonly hostClock?: string;
+  // [LAW:locality-or-seam] The settings vocabulary the host can persist and
+  // receive in a debug snapshot. Absence denotes the first version.
+  readonly settingsSchema?: number;
   readonly settingsReels?: true;
   readonly settingsTransactions?: true;
   readonly locations: Locations & Grows;

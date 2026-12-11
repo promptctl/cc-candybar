@@ -1,6 +1,9 @@
 import { linksOf } from "../../scripts/lib/drive-bar";
 import { placementSeedOf } from "../../src/config/layout-ops";
-import { SETTINGS_TRANSITION_KEY } from "../../src/config/reserved-names";
+import {
+  DEAL_TRANSITION_KEY,
+  SETTINGS_TRANSITION_KEY,
+} from "../../src/config/reserved-names";
 import { parseClick } from "../../src/daemon/click-reading";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
@@ -12,7 +15,10 @@ import type {
   RendererOutput,
   RequestId,
 } from "../../src/renderer-interface/interface";
-import { readTransition } from "../../src/renderer-interface/settings-transition";
+import {
+  readDealTransition,
+  readTransition,
+} from "../../src/renderer-interface/settings-transition";
 import { rendererPeer } from "../../src/renderer-interface/line-peer";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
 import { hostLineOf, rendererLineOf } from "../../src/renderer-interface/wire";
@@ -76,6 +82,7 @@ test.each(["DEAL", "SET", "RING", "COMPOUND"])(
       ...bootOf(),
       settingsTransactions: true,
       settingsReels: true,
+      hostClock: "host-a",
     } as const;
     const warm = rendererOf(boot);
     const { context } = await openedSession(warm, config);
@@ -188,9 +195,11 @@ test.each(["DEAL", "SET", "RING", "COMPOUND"])(
       });
       const ack = await turn(renderer, receipt(commit.id));
       const picks = ack.stored.find((w) => w.store === "session-state");
-      const track = readTransition(
-        picks?.value?.[SETTINGS_TRANSITION_KEY] ?? null,
-      )?.tracks.find((t) => t.key === "theme");
+      const record =
+        label === "DEAL"
+          ? readDealTransition(picks?.value?.[DEAL_TRANSITION_KEY] ?? null)
+          : readTransition(picks?.value?.[SETTINGS_TRANSITION_KEY] ?? null);
+      const track = record?.tracks.find((t) => t.key === "theme");
       expect(track).toMatchObject({
         from: "nord",
         to: "dracula",

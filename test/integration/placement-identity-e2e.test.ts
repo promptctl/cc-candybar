@@ -8,6 +8,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import JSON5 from "json5";
+import { FIXED_PLACEMENTS, FPS_SEG, SETTINGS_ANCHOR } from "../../src/config/door";
+import { CLICK_MODE_KEY } from "../../src/config/click-mode";
+import { POLLED } from "../../src/config/settings-menu";
+import { placementDraftKey } from "../../src/config/placement-identity";
+import { runUnder } from "../helpers/frame";
 
 import { textOf, type Frame } from "../../src/render/frame";
 import { DISCLOSURE_OPEN, DOOR_GLYPH } from "../../src/config/disclosure";
@@ -26,7 +32,10 @@ import {
   type BarSession,
   type DrawnLink,
 } from "../../scripts/lib/drive-bar";
-import { startBarDaemon } from "../helpers/in-worker-daemon";
+import { clickWrench } from "../helpers/configure";
+import { heldClock } from "../helpers/held-clock";
+import { reportingClock } from "../../src/daemon/task-throws";
+import { startHeldBarDaemon } from "../helpers/in-worker-daemon";
 import { BAR_SESSION_ID as SESSION } from "../../scripts/lib/hook-data";
 import { WORKER_SHELL } from "../helpers/session-environment";
 
@@ -58,7 +67,9 @@ afterEach(async () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-async function barOf(config: string): Promise<Bar> {
+const makeClock = () =>
+  heldClock(new Date("2026-01-01T00:00:00Z"), reportingClock);
+async function barOf(config: string, clockFactory = makeClock): Promise<Bar> {
   const file = path.join(dir, "config.json5");
   fs.writeFileSync(file, config);
   bar = await startBar(
@@ -70,7 +81,7 @@ async function barOf(config: string): Promise<Bar> {
       ssh: false,
       shell: WORKER_SHELL,
     },
-    startBarDaemon,
+    startHeldBarDaemon(clockFactory),
   );
   await bar.render();
   return bar;
@@ -86,6 +97,9 @@ async function storedEditKeys(b: Bar): Promise<string[]> {
       .map((key) => `${sid} ${key}`),
   );
 }
+
+const configureClock = (b: BarSession) =>
+  clickWrench(b, { preset: "default", id: "clock", segment: "clock" });
 
 // The ids of the placements a render offers to remove, in its order.
 const placementIds = (frame: Frame): string[] =>
@@ -135,7 +149,7 @@ describe("a placement removed and added back is a new placement", () => {
     await b.click("▸");
     await other.click("▸");
     await enter(b);
-    await b.click("🔧", 2);
+    await configureClock(b);
     expect(textOf((await b.click("▶")).rendered)).toContain("n 2");
     await b.click("✖", 2);
     let frame = await addFromLibrary(b, "clock", 2);
@@ -185,7 +199,7 @@ describe("edit mode leaves nothing behind", () => {
       const b = await barOf(CONFIG);
       await enter(b);
       await b.click("☐ Live View");
-      await b.click("🔧", 2);
+      await configureClock(b);
       await b.click("▶");
       await b.click("✚", 1);
       await b.click("→");
@@ -272,7 +286,7 @@ describe("a write to an edit-mode key with no edit open", () => {
   test("a stale placement-setting click records no undo step", async () => {
     const b = await barOf(CONFIG);
     await enter(b);
-    await b.click("🔧", 2);
+    await configureClock(b);
     const effects = (await b.click("effect")).rendered;
     const wheel = linksOf(effects).find((link) => link.text === "☐ wheel")!;
     await b.click("✓ done");
@@ -287,7 +301,7 @@ describe("one view of the session, in edit mode and out of it", () => {
   test("a draft on a removed placement does not come back with an undone save", async () => {
     const b = await barOf(CONFIG);
     await enter(b);
-    await b.click("🔧", 2);
+    await configureClock(b);
     expect(textOf((await b.click("▶")).rendered)).toContain("n 2");
     await b.click("✖", 2);
     await b.click("✓ save");
@@ -332,7 +346,7 @@ describe("one view of the session, in edit mode and out of it", () => {
     await b.click("✚");
     await b.click("✓ done");
     await b.click("✎ arrange");
-    await b.click("🔧", 2);
+    await configureClock(b);
     const back = (await b.click("◁")).rendered;
     expect(library(back)).toBe(false);
     expect(textOf(back)).not.toContain("n 1");
@@ -341,7 +355,7 @@ describe("one view of the session, in edit mode and out of it", () => {
   test("↶ in an edit steps a placement's unsaved value back", async () => {
     const b = await barOf(CONFIG);
     await enter(b);
-    await b.click("🔧", 2);
+    await configureClock(b);
     expect(textOf((await b.click("▶")).rendered)).toContain("n 2");
     expect(textOf((await b.click("↶")).rendered)).toContain("n 1");
   });
@@ -349,10 +363,10 @@ describe("one view of the session, in edit mode and out of it", () => {
   test("◁ steps the panels, never a placement's unsaved value", async () => {
     const b = await barOf(CONFIG);
     await enter(b);
-    await b.click("🔧", 2);
+    await configureClock(b);
     expect(textOf((await b.click("▶")).rendered)).toContain("n 2");
     expect(textOf((await b.click("◁")).rendered)).not.toContain("n 2");
-    expect(textOf((await b.click("🔧", 2)).rendered)).toContain("n 2");
+    expect(textOf((await configureClock(b)).rendered)).toContain("n 2");
   });
 });
 
@@ -376,4 +390,155 @@ describe("an author's menu key and a placement's id never share state", () => {
     expect(row).toContain("k ▾");
     expect(row).toContain("c ▾");
   });
+});
+
+// [LAW:behavior-not-structure] Read the actual terminal paint, including the
+// permanent cells the layout did not author. A written draft alone proves no spin.
+function barPaint(frame: Frame) {
+  return [DOOR_GLYPH, POLLED, "☝", "TILE"].map((marker) => {
+    expect(textOf(frame)).toContain(marker);
+    const bg = runUnder(frame, marker)?.bg;
+    expect(bg).toMatch(/^#[0-9a-f]{6}$/i);
+    return bg!;
+  });
+}
+
+const lookControls = {
+  globals: {
+    palette: "nord",
+    padding: 0,
+    nativeSpeed: "20x",
+    colorCompatibility: "truecolor",
+    transitions: true,
+  },
+  actions: {
+    roll: { deal: { placements: ["theme"] }, animate: "reel" },
+    saveLook: { save: true },
+    copyLook: { preset: "save" },
+    undoLook: { undo: true },
+    redoLook: { redo: true },
+  },
+  segments: {
+    tile: {
+      template:
+        'TILE {{ action "roll" "ROLL" }} {{ action "saveLook" "SAVE" }} {{ action "copyLook" "COPY" }} {{ action "undoLook" "UNDO" }} {{ action "redoLook" "REDO" }}',
+    },
+  },
+  root: { h: ["tile"] },
+};
+
+test("the three synthesized cells spin independently of the authored cell, undo and reload", async () => {
+  const clock = makeClock();
+  const b = await barOf(JSON.stringify(lookControls), () => clock);
+  const before = barPaint(await b.render());
+  clock.advance(1234);
+  const samples = [barPaint((await b.click("ROLL")).rendered)];
+  for (let ms = 250; ms <= 8500; ms += 250) {
+    clock.advance(250);
+    samples.push(barPaint(await b.render()));
+  }
+  const landed = samples.at(-1)!;
+  const stops = landed.map((bg, index) => {
+    const colours = samples.map((sample) => sample[index]);
+    expect(new Set(colours).size).toBeGreaterThan(2);
+    return colours.findLastIndex((value) => value !== bg) + 1;
+  });
+  expect(new Set(stops).size).toBe(landed.length);
+  expect(barPaint((await b.click("UNDO")).rendered)).toEqual(before);
+  expect(barPaint((await b.click("REDO")).rendered)).toEqual(landed);
+  expect((await b.click("SAVE")).refused).toBeNull();
+  expect(barPaint(await b.session("fresh-look").render())).toEqual(landed);
+
+  const file = JSON5.parse(fs.readFileSync(b.configPath, "utf8"));
+  expect(Object.keys(file.presets.default.fixedPlacements).sort()).toEqual(
+    [...FIXED_PLACEMENTS].sort(),
+  );
+  expect(file.root.h).toHaveLength(1);
+  expect(file.root.h[0].seg).toBe("tile");
+});
+
+test("fixed-cell wrenches refine a named preset and its saved copy keeps all three looks", async () => {
+  const from = "concert";
+  const b = await barOf(
+    JSON.stringify({
+      ...lookControls,
+      globals: { ...lookControls.globals, preset: from },
+      actions: {
+        ...lookControls.actions,
+        wholeBrightest: { set: "shade", to: "brightest" },
+        wholeDeepest: { set: "shade", to: "deepest" },
+      },
+      segments: {
+        tile: {
+          template:
+            lookControls.segments.tile.template +
+            ' {{ action "wholeBrightest" "BRIGHTEST" }} {{ action "wholeDeepest" "DEEPEST" }}',
+        },
+      },
+      // An explicit anchor positions the group after the tile.
+      root: { h: ["tile", SETTINGS_ANCHOR] },
+      presets: {
+        [from]: {
+          fixedPlacements: {
+            [SETTINGS_ANCHOR]: { theme: "nord" },
+            [FPS_SEG]: { theme: "dracula" },
+            [CLICK_MODE_KEY]: { theme: "gruvbox" },
+          },
+        },
+      },
+    }),
+  );
+  const before = barPaint(await b.render());
+  // [LAW:behavior-not-structure] Draw each shade on the whole bar in another
+  // session. It gives the expected paint for the same palette and position
+  // without reading any placement's configured shade.
+  const reference = b.session("shade-reference");
+  await reference.render();
+  const [, fps] = barPaint((await reference.click("BRIGHTEST")).rendered);
+  const [door, , mode] = barPaint((await reference.click("DEEPEST")).rendered);
+  expect(door).not.toBe(before[0]);
+  expect(fps).not.toBe(before[1]);
+  expect(mode).not.toBe(before[2]);
+  const arranged = await enter(b);
+  expect(placementIds(arranged)).toEqual(["tile"]);
+  for (const [id, value] of [
+    [SETTINGS_ANCHOR, "deepest"],
+    [FPS_SEG, "brightest"],
+    [CLICK_MODE_KEY, "deepest"],
+  ] as const) {
+    const placement = { preset: from, id, segment: id };
+    const configured = await clickWrench(b, placement);
+    const label = linksOf(configured.rendered).find((l) =>
+      l.text.includes("shade"),
+    );
+    if (!label) throw new Error("No shade control for " + id);
+    const choices = await b.follow(label.url);
+    const key = placementDraftKey(placement, "shade");
+    const choice = linksOf(choices.rendered).find((l) =>
+      effectsOf(l.url).some((e) => e.args[1] === key && e.args[2] === value),
+    );
+    if (!choice)
+      throw new Error(
+        "No shade choice for " + key + ": " + textOf(choices.rendered),
+      );
+    expect((await b.follow(choice.url)).refused).toBeNull();
+  }
+  expect((await b.click("✓ save")).refused).toBeNull();
+  // Restart the daemon so the new session can only recover the saved file.
+  await b.restart();
+  const fresh = b.session("fresh-preset");
+  const saved = barPaint(await fresh.render());
+  expect(saved).toEqual([door, fps, mode, before[3]]);
+  const copied = await fresh.click("COPY");
+  expect(copied.refused).toBeNull();
+  expect(barPaint(copied.rendered)).toEqual(saved);
+  const file = JSON5.parse(fs.readFileSync(b.configPath, "utf8"));
+  expect(file.root.h).toEqual(["tile", SETTINGS_ANCHOR]);
+  const looks = {
+    [SETTINGS_ANCHOR]: { theme: "nord", shade: "deepest" },
+    [FPS_SEG]: { theme: "dracula", shade: "brightest" },
+    [CLICK_MODE_KEY]: { theme: "gruvbox", shade: "deepest" },
+  };
+  expect(file.presets.concert.fixedPlacements).toEqual(looks);
+  expect(file.presets["custom-1"].fixedPlacements).toEqual(looks);
 });

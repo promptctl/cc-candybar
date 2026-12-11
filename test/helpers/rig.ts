@@ -43,8 +43,8 @@ import type { SessionStateRW } from "../../src/renderer-interface/session-state"
 import type { Host } from "../../src/host";
 import type { BuildLineOptions } from "../../src/render/strip";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
-import { instantOf, type Instant } from "../../src/utils/instant";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import { instantAt, type Instant } from "../../src/utils/instant";
+import { heldClock, type HeldClock } from "./held-clock";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { VariableStore } from "../../src/var-system/store";
 import {
@@ -77,6 +77,7 @@ export const RIG_OPTS: BuildLineOptions = {
 };
 
 export interface RigInit {
+  readonly clock?: HeldClock;
   /** The authored config, JSON5. Empty is a config that declares nothing. */
   readonly source?: string;
   /** The file name a parse failure names. */
@@ -223,8 +224,9 @@ export function buildRig(init: RigInit = {}): Rig {
   const sessionState = init.sessionState ?? new SessionState();
   // The session the rig draws is served, so its renderer was handed it.
   handedIn(sessionState, sessionId);
-  const store = new VariableStore(systemTimekeeper);
-  const ctx = testVerbContext(sessionState, init.history, config, init.host);
+  const clock = init.clock ?? heldClock(new Date(0));
+  const store = new VariableStore(clock);
+  const ctx = testVerbContext(sessionState, init.history, config, init.host, clock);
   // A fixture can set up a disclosure directly. Use the production view
   // once a real click opens an edit transaction.
   const view = {
@@ -235,7 +237,7 @@ export function buildRig(init: RigInit = {}): Rig {
         : ctx.edits.view.get(sid, key),
   };
   const registry = new SourceRegistry(store, SAMPLE_REGION, "", view, null);
-  const readings = readingsIn(init.env ?? {});
+  const readings = readingsIn(init.env ?? {}, instantAt(clock));
   const registered = registerCompiled(
     compileIdentityOf(drawn, registry.region),
     registry,
@@ -283,7 +285,7 @@ export function buildRig(init: RigInit = {}): Rig {
           store,
           registry,
           payload,
-          draw.at ?? instantOf(new Date()),
+          draw.at ?? instantAt(clock),
           { ...RIG_OPTS, ...draw.opts },
           selection,
           readings,

@@ -44,6 +44,7 @@ import {
   settingsOf,
   stateVarDecls,
 } from "../config/dsl-types.js";
+import { QUALIFIED_LOOK } from "../config/placement-identity.js";
 import type { EffectiveGlobals } from "../config/effective-globals.js";
 import type { Checkout } from "../utils/git-root.js";
 import { resolveFrom } from "../utils/user-path.js";
@@ -158,13 +159,14 @@ import {
 } from "../config/loader/projections.js";
 import { valueReads } from "../config/loader/value-reads.js";
 import { SEGMENT_TEMPLATE_FIELDS } from "../config/loader/plugins.js";
+import { fanVariation } from "../themes/harmony.js";
 import {
   barRoot,
   bandRoot,
   descend,
   textOn,
   SHADES,
-  VARIATIONS,
+  variationFor,
   type AddressStep,
   type Decor,
   type Region,
@@ -825,12 +827,12 @@ export function compileDslConfig({
   // and draws one segment's remove lead and configure trail on both its label and its content —
   // so each distinct source is parsed once and its template shared. A parsed
   // template holds no evaluation state, so sharing one is sharing its AST.
-  const nodeTemplates = new Map<string, Template<RichText>>();
+  const sharedTemplates = new Map<string, Template<RichText>>();
   const parseShared = (src: string): Template<RichText> => {
-    const known = nodeTemplates.get(src);
+    const known = sharedTemplates.get(src);
     if (known !== undefined) return known;
     const parsed = parse(src);
-    nodeTemplates.set(src, parsed);
+    sharedTemplates.set(src, parsed);
     return parsed;
   };
   const stateKeyToVar = new Map(stateReads);
@@ -838,7 +840,7 @@ export function compileDslConfig({
   // variable through the stateKeyToVar map, so an apply action and the picker
   // that references it read one value.
   actionRuntime.compiled = compileActions(
-    parse,
+    parseShared,
     config.actions,
     stateKeyToVar,
     perConfigDomains,
@@ -869,20 +871,11 @@ export function compileDslConfig({
         : compileHelpers(seg.partials, `segments.${segName}.partials`, helpers);
     const segParse = (src: string): Template<RichText> =>
       parse(src, segDefines);
-    // [LAW:one-source-of-truth] `nodeTemplates` (parseShared) is keyed by
-    // source text alone, under the one assumption every entry in it parsed
-    // against the SAME Defines — true of every layout-node `when` and, before
-    // this segment had its own `partials`, of every segment `when` too. A
-    // segment with no partials keeps that assumption (its Defines IS
-    // `helpers`) and stays on the shared cache; one with partials parses
-    // against its own Defines and is never placed in that cache, so it can
-    // never be handed back for a DIFFERENT segment's or node's `when` that
-    // happens to share its source text.
-    const parseField = (
-      src: string,
-      field: string,
-      read = seg.partials === undefined ? parseShared : segParse,
-    ) => {
+    // [LAW:one-source-of-truth] A template can share its parsed tree with
+    // every field and action using the same helpers. Segment-local partials
+    // give that segment its own scope, even for identical source text.
+    const read = seg.partials === undefined ? parseShared : segParse;
+    const parseField = (src: string, field: string) => {
       try {
         return read(src);
       } catch (e) {
@@ -894,9 +887,9 @@ export function compileDslConfig({
     };
     compiled[segName] = {
       when: seg.when !== undefined ? parseField(seg.when, "when") : undefined,
-      template: parseField(seg.template, "template", segParse),
-      bg: seg.bg !== undefined ? parseField(seg.bg, "bg", segParse) : undefined,
-      fg: seg.fg !== undefined ? parseField(seg.fg, "fg", segParse) : undefined,
+      template: parseField(seg.template, "template"),
+      bg: seg.bg !== undefined ? parseField(seg.bg, "bg") : undefined,
+      fg: seg.fg !== undefined ? parseField(seg.fg, "fg") : undefined,
     };
   }
 
@@ -925,43 +918,64 @@ export function compileDslConfig({
   // setting's fold — so the render shows a session's unsaved pick the moment
   // it lands, and the value beneath it while there is none or the pick is
   // stale. The variable spells a member of the domain, so it folds to itself.
+  // The synthesized menu and list cells all use the implied settings. Their
+  // defaults differ only when their segment pins a palette.
+  const implied = new Map<string | undefined, PlacementSettings>();
   const resolvedSettings = (node: SegmentNode) => {
+    const segment = config.segments[node.name]!;
+    const onlyImplied = !node.drafts && !node.settings && !segment.settings;
+    if (onlyImplied) {
+      const existing = implied.get(segment.palette);
+      if (existing) return { settings: existing, shownSettings: existing };
+    }
     const settings = Object.create(null) as Record<string, SettingValue>;
-    const shown = Object.create(null) as Record<string, SettingValue>;
+    // Only editable placements need a live view of the passing options. Static
+    // menu cells share their immutable values between display and editing.
+    const shown = node.drafts
+      ? (Object.create(null) as Record<string, SettingValue>)
+      : settings;
     for (const [name, decl] of Object.entries(
-      settingsOf(config.segments[node.name]!),
+      settingsOf(segment, config.styles),
     )) {
       const draft = node.drafts?.[name];
-      const row = draft && placementRow(draft);
-      const effective =
-        draft && row
-          ? () =>
-              placementFold(
-                row,
-                String(
-                  renderBinding(actionRuntime, name).store.read(draft.variable),
-                ),
-              ).value
-          : () => settingBeneath(node, name, decl);
+      if (!draft) {
+        settings[name] = shown[name] = settingBeneath(node, name, decl);
+        continue;
+      }
+      const row = placementRow(draft);
+      const effective = () =>
+        placementFold(
+          row,
+          String(renderBinding(actionRuntime, name).store.read(draft.variable)),
+        ).value;
       Object.defineProperty(settings, name, {
         enumerable: true,
         get: effective,
       });
       Object.defineProperty(shown, name, {
         enumerable: true,
-        get: row
-          ? () => {
-              const value = renderBinding(
-                actionRuntime,
-                name,
-              ).shownSettings?.get(row.key);
-              return value === undefined
-                ? effective()
-                : placementFold(row, value).value;
-            }
-          : effective,
+        get: () => {
+          const value = renderBinding(actionRuntime, name).shownSettings?.get(
+            row.key,
+          );
+          return value === undefined
+            ? effective()
+            : placementFold(row, value).value;
+        },
       });
     }
+    // [LAW:one-source-of-truth] A look has one value. Its qualified render
+    // address reads the ordinary getter wherever the short name was free.
+    for (const [short, qualified] of Object.entries(QUALIFIED_LOOK)) {
+      if (Object.hasOwn(settings, qualified)) continue;
+      Object.defineProperty(settings, qualified, {
+        get: () => settings[short],
+      });
+      if (shown !== settings)
+        Object.defineProperty(shown, qualified, { get: () => shown[short] });
+    }
+    if (onlyImplied)
+      implied.set(segment.palette, settings as PlacementSettings);
     return {
       settings: Object.freeze(settings) as PlacementSettings,
       shownSettings: Object.freeze(shown) as PlacementSettings,
@@ -1416,8 +1430,10 @@ export function drawDsl(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- held for its disposal
   using _bound = bindRender(compiled.menuRuntime.action, parts.binding);
   const { preset, transitions } = selection;
+  const fan = fanVariation(selection);
+  const readFan = () => fan;
   const decor: Decor = {
-    variation: VARIATIONS[selection.variation],
+    variation: variationFor(selection.variation, readFan),
     shade: SHADES[selection.shade],
   };
   // The record of this frame, read once its rows serialize, and the sources
@@ -1478,9 +1494,7 @@ export function drawDsl(
   // base by definition.
   const basePalette = parts.displayed("palette", theme).value;
   // [LAW:one-source-of-truth] The render's palette: the base theme under the
-  // session's style, transposed ONCE here — every unpinned segment colours from
-  // this one object, so a style click recolours the whole bar from one
-  // transposition, not one per segment.
+  // session's style. Placements inheriting both theme and style share this palette.
   const palette = transposedPalette(
     basePalette,
     parts.displayed("style", style).value,
@@ -1489,6 +1503,7 @@ export function drawDsl(
   // that reads it (`renderLook`).
   parts.publishLook(
     { basePalette, palette, decor },
+    fan,
     rules.has("palette") ? theme.name : undefined,
     rules.has("style") ? style.name : undefined,
     rules.has("effect") ? effectiveEffect.name : undefined,
@@ -1502,6 +1517,7 @@ export function drawDsl(
   // daemon's timer closes the menus (src/config/menu-timeout.ts), across the
   // whole idle period, lit in the theme's `warning` — something is about to
   // happen — under the text chosen for it.
+  const drawnDepth = registry.drawnAt();
   const flashFill = palette.get("warning");
   const flash: MenuFlash =
     selection.idleSince === undefined
@@ -1510,7 +1526,7 @@ export function drawDsl(
           idleSince: selection.idleSince,
           timeoutS: selection.menuTimeout,
           fill: flashFill,
-          text: textOn(palette, flashFill, registry.drawnAt()),
+          text: textOn(palette, flashFill, drawnDepth),
         };
   const motion = effects.motion(
     effect.value,
@@ -1543,7 +1559,7 @@ export function drawDsl(
     parent: Visibility,
     placed: Region,
   ): RenderedLines => {
-    const region = nodeType(node.kind).region(node, placed);
+    const region = nodeType(node.kind).region(node, placed, readFan);
     // A hidden parent's child is hidden without its `when` being asked; under
     // a parent not answered yet it is as `within` says.
     const evaluated =
@@ -1564,8 +1580,10 @@ export function drawDsl(
           }
         : evaluated;
     const ctx: NodeRenderCtx = {
+      drawnAt: drawnDepth,
       scope: parts.scope,
       palette,
+      paletteForPlacement: (settings) => parts.paletteForPlacement(settings),
       gate,
       padding: drawOpts.padding,
       region,
@@ -1583,7 +1601,7 @@ export function drawDsl(
           node,
           palette,
           region,
-          registry.drawnAt(),
+          drawnDepth,
           body,
           scope,
         ),
@@ -1624,7 +1642,7 @@ export function drawDsl(
           node,
           palette,
           region,
-          registry.drawnAt(),
+          drawnDepth,
         ),
     };
     return nodeType(node.kind).render(node, ctx);

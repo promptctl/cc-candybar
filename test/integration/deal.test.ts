@@ -6,6 +6,11 @@ import {
   linksOf,
   type BarSession,
 } from "../../scripts/lib/drive-bar";
+import {
+  configureMember,
+  EDIT_CONFIGURE_KEY,
+} from "../../src/config/loader/edit-mode";
+import { FIXED_PLACEMENTS } from "../../src/config/door";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { textOf, type Frame } from "../../src/render/frame";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
@@ -20,8 +25,11 @@ import { testDir } from "../helpers/test-end";
 import { sessionsDir } from "../../src/daemon/paths";
 import { hostOf } from "../../scripts/lib/host";
 import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
+import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
+import { frameOf, replyOf } from "../helpers/in-worker-daemon";
 import { inProcessRenderer } from "../../src/in-process-renderer";
-import { startDaemon, startBarDaemon } from "../helpers/in-worker-daemon";
+import { startDaemon, startHeldBarDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";
 import { effectsOf } from "../helpers/click";
 import { placementDraftKey } from "../../src/config/placement-identity";
@@ -30,13 +38,27 @@ import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-vali
 import { dealSettings } from "../../src/renderer/deal-settings";
 import { tickFromMilliseconds } from "../../src/utils/instant";
 
+import { heldClock } from "../helpers/held-clock";
+import { reportingClock } from "../../src/daemon/task-throws";
+
+const dealClock = () =>
+  heldClock(new Date("2026-01-01T00:00:00Z"), reportingClock);
+
 jest.setTimeout(60_000);
 
 test("deal, undo, refine one endcap at its wrench and save a reloadable look", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-deal-"));
   const file = path.join(dir, "config.json5");
   const globals = ["theme", "style", "variation", "shade", "endcaps"];
-  const fields = ["theme", "variation", "shade", "leftEndcap", "rightEndcap"];
+  const fields = [
+    "theme",
+    "variation",
+    "shade",
+    "leftEndcap",
+    "rightEndcap",
+    "seam",
+    "paletteStyle",
+  ];
   const cell = fields.map((key) => `{{ .settings.${key} }}`).join("/");
   const globalValues = globals
     .map((key) => `{{ .${key}.effective }}`)
@@ -75,7 +97,7 @@ test("deal, undo, refine one endcap at its wrench and save a reloadable look", a
       ssh: false,
       shell: WORKER_SHELL,
     },
-    startBarDaemon,
+    startHeldBarDaemon(dealClock),
   );
   function lookOf(frame: Frame) {
     const values = (name: string) => {
@@ -92,16 +114,27 @@ test("deal, undo, refine one endcap at its wrench and save a reloadable look", a
       await session.click(DOOR_GLYPH);
     expect((await session.click("✎ arrange")).refused).toBeNull();
   }
-  async function refine(session: BarSession, replacement: string) {
-    const wrench = await session.click("🔧", 1);
+  async function refine(
+    session: BarSession,
+    replacement: string,
+    field: "leftEndcap" | "seam" = "leftEndcap",
+  ) {
+    const placement = { preset: "default", id: "a", segment: "a" };
+    const member = configureMember(placement);
+    const configure = linksOf(await session.render()).find(
+      ({ text, url }) =>
+        text === "🔧" &&
+        effectsOf(url).some(
+          ({ args }) => args[1] === EDIT_CONFIGURE_KEY && args[2] === member,
+        ),
+    );
+    if (!configure) throw new Error("Missing wrench for placement a");
+    const wrench = await session.follow(configure.url);
     const picker = linksOf(wrench.rendered).find((l) =>
-      l.text.includes("left endcap"),
+      l.text.includes(field === "seam" ? "outgoing seam" : "left endcap"),
     )!;
     const choices = await session.follow(picker.url);
-    const key = placementDraftKey(
-      { preset: "default", id: "a", segment: "a" },
-      "leftEndcap",
-    );
+    const key = placementDraftKey(placement, field);
     const option = linksOf(choices.rendered).find((l) =>
       effectsOf(l.url).some(
         (e) => e.args[1] === key && e.args[2] === replacement,
@@ -125,7 +158,9 @@ test("deal, undo, refine one endcap at its wrench and save a reloadable look", a
     expect(first.refused).toBeNull();
     const dealt = lookOf(first.rendered);
     for (const k of ["a", "b", "globals"] as const) {
-      expect(dealt[k]).toHaveLength(5);
+      expect(dealt[k]).toHaveLength(
+        k === "globals" ? globals.length : fields.length,
+      );
       for (const [i, value] of dealt[k].entries()) {
         expect(value).not.toBe("");
         expect(value).not.toBe(initial[k][i]);
@@ -160,6 +195,17 @@ test("deal, undo, refine one endcap at its wrench and save a reloadable look", a
     expect(lookOf(await bar.session("saved-draft").render())).toEqual(
       stagedLook,
     );
+
+    const seam = fields.indexOf("seam");
+    const replacementSeam = stagedLook.a[seam] === "prism" ? "flame" : "prism";
+    await arrange(fresh);
+    await refine(fresh, replacementSeam, "seam");
+    const rejoined = { ...stagedLook, a: [...stagedLook.a] };
+    rejoined.a[seam] = replacementSeam;
+    const savedSeam = await fresh.click("✓ save");
+    expect(savedSeam.refused).toBeNull();
+    expect(lookOf(savedSeam.rendered)).toEqual(rejoined);
+    expect(lookOf(await bar.session("saved-seam").render())).toEqual(rejoined);
   } finally {
     await bar.stop();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -183,7 +229,7 @@ test("a dealt setting uses its active preset, full placement identity and host r
   const writes = dealSettings(config, scope, pick, at, ["", "[]"]);
   expect(writes.map((w) => w.key)).toEqual([
     "shade",
-    ...["a", "b"].map((id) =>
+    ...[...FIXED_PLACEMENTS, "a", "b"].map((id) =>
       placementDraftKey({ preset: "concert", id, segment: id }, "rightEndcap"),
     ),
   ]);
@@ -211,11 +257,34 @@ test("a dealt setting uses its active preset, full placement identity and host r
   expect(outcomes.size).toBeGreaterThan(1);
 });
 
+test("a first deal can land bare placements on different choices in a two-style catalogue", () => {
+  const ids = ["a", "b", "c", "git", "clock", "model", "extra"];
+  const config = parseAndValidate(
+    "<test>",
+    JSON.stringify({
+      segments: Object.fromEntries(ids.map((id) => [id, { template: id }])),
+      root: { h: ids },
+      styles: { warm: { hueShift: 10 } },
+    }),
+  );
+  const writes = dealSettings(
+    config,
+    { placements: ["paletteStyle"] },
+    () => null,
+    tickFromMilliseconds(100_000),
+    [],
+  );
+  expect(writes).toHaveLength(ids.length + FIXED_PLACEMENTS.length);
+  expect(new Set(writes.map((write) => write.value))).toEqual(
+    new Set(["none", "warm"]),
+  );
+});
+
 test("a signed deal keeps the drawn scope and the renderer choices offered in its frame", async () => {
   const { env } = prepareIsolatedDaemonEnv("ccb-scoped-deal");
   const root = testDir("ccb-deal-scope-");
   const sid = "scoped-deal";
-  const daemon = startDaemon(env);
+  const daemon = startDaemon(env, { clock: dealClock() });
   const draw = (file: string) =>
     frameRequest(
       daemon,
@@ -285,6 +354,7 @@ test("a preset switch between choosing placements and host publication refuses t
   fs.mkdirSync(path.dirname(sessionFile), { recursive: true });
   const switched = JSON.stringify({ globals: { preset: "other" } });
   const daemon = startDaemon(env, {
+    clock: dealClock(),
     renderer: inProcessRenderer((renderer) => ({
       async answer(input) {
         const output = await renderer.answer(input);
@@ -310,5 +380,66 @@ test("a preset switch between choosing placements and host publication refuses t
     expect(fs.readFileSync(sessionFile, "utf8")).toBe(switched);
   } finally {
     await daemon.stop();
+  }
+});
+
+test("a concurrent change to a reselected renderer refuses the whole deal", async () => {
+  const { env } = prepareIsolatedDaemonEnv("ccb-reselected");
+  const root = testDir("ccb-reselected-");
+  const sid = "native-only";
+  const file = path.join(root, "config.json5");
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      globals: { renderer: "native", shade: "middle", transitions: true },
+      actions: {
+        spin: { deal: { globals: ["renderer", "shade"] }, animate: "reel" },
+      },
+      segments: { row: { template: '{{ action "spin" "SPIN" }}' } },
+      root: "row",
+    }),
+  );
+  const sessionFile = path.join(
+    sessionsDir(hostOf(env)),
+    sid,
+    SESSION_FILES.config,
+  );
+  fs.mkdirSync(path.dirname(sessionFile), { recursive: true });
+  const concurrent = JSON.stringify({
+    globals: { renderer: "tmux" },
+  });
+  const clock = dealClock();
+  const { daemon, stop } = startDaemon(env, {
+    clock,
+    renderer: inProcessRenderer((renderer) => ({
+      async answer(input) {
+        const output = await renderer.answer(input);
+        if (
+          input.event.kind === "click" &&
+          output.effects.some((e) => e.kind === "settings-commit")
+        )
+          fs.writeFileSync(sessionFile, concurrent);
+        return output;
+      },
+    })),
+  });
+  try {
+    const frame = await frameOf(daemon, {
+      ...renderRequestOf(
+        renderBody(sid, root, {}, ["cc-candybar", "--config", file]),
+      ),
+      encoding: "frame",
+      deadline: clock.now() + 5000,
+    });
+    await expect(
+      replyOf(daemon, {
+        v: PROTOCOL_VERSION,
+        kind: "click",
+        url: linkTo(frame, "SPIN"),
+      }),
+    ).rejects.toThrow(/renderer.*changed since it was read/);
+    expect(fs.readFileSync(sessionFile, "utf8")).toBe(concurrent);
+  } finally {
+    await stop();
   }
 });

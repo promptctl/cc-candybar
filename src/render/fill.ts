@@ -34,9 +34,11 @@ import {
   preparePlacedStrip,
   lineWidth,
   capBudget,
+  maxCapBudget,
   joinAdjustment,
   WIDEST_GLYPH_COLS,
   type BuildLineOptions,
+  type Placed,
 } from "./strip.js";
 import { linkFromStyle } from "./link-style.js";
 import { plainOf } from "./frame.js";
@@ -44,9 +46,7 @@ import { type CellPlacement, type RowItem } from "./effect.js";
 
 // The cells `item` joining `before` finds taken on its line. Measured through
 // the draw that will write them, as a fill's leftover is, and the seam it joins
-// at in that seam's own shape. An unpainted line draws no caps to take back, so
-// this reads two short of it, and a piece that doesn't fit there takes the next
-// line as any strip item does.
+// at between the two actual owners.
 function takenOnLine(
   before: readonly RowItem[],
   item: RowItem,
@@ -56,15 +56,7 @@ function takenOnLine(
   if (left === undefined) return 0;
   const { lines } = drawPlacedCells(before, options);
   const last = cellLen(plainOf(lines[lines.length - 1]!));
-  return Math.max(
-    0,
-    last +
-      joinAdjustment(
-        left.placement.rightEndcap,
-        item.placement.leftEndcap,
-        options,
-      ),
-  );
+  return Math.max(0, last + joinAdjustment(left, item, options));
 }
 
 // Whether a cell stands as it is. One that clears a line does, however it is
@@ -85,25 +77,45 @@ function fits(item: RowItem, line: number, options: BuildLineOptions): boolean {
 // when a soft hyphen becomes visible or hanging whitespace is cropped.
 function dividedToLine(
   item: RowItem,
-  line: number,
   before: readonly RowItem[],
   options: BuildLineOptions,
 ): readonly RowItem[] {
-  if (fits(item, line, options)) return [item];
+  const available = lineWidth(options) - options.padding;
+  const maxCaps = maxCapBudget(item.placement, options);
+  if (fits(item, available - maxCaps, options)) return [item];
   const text = item.owner.expandTabs();
-  const indent =
-    text.plain.trim() === ""
-      ? 0
-      : Math.min(takenOnLine(before, item, options), line);
-  const divided = (
-    indent > 0 ? text.padLeft(1).padLeft(indent - 1, "x") : text
-  ).withFormat({ noWrap: false, overflow: "fold" });
-  const pieces = divided.wrap({ maxWidth: line });
-  return pieces.flatMap((wrapped, i) => {
-    const piece = i === 0 && indent > 0 ? wrapped.slice(indent) : wrapped;
-    if (pieces.length > 1 && piece.plain.trim() === "") return [];
-    return [{ ...item, owner: piece.padLeft(i > 0 ? options.padding : 0) }];
-  });
+  const taken =
+    text.plain.trim() === "" ? 0 : takenOnLine(before, item, options);
+  const fold = (line: number) => {
+    const indent = Math.min(taken, line);
+    const divided = (
+      indent > 0 ? text.padLeft(1).padLeft(indent - 1, "x") : text
+    ).withFormat({ noWrap: false, overflow: "fold" });
+    const pieces = divided.wrap({ maxWidth: line });
+    return pieces.flatMap((wrapped, i) => {
+      const piece = i === 0 && indent > 0 ? wrapped.slice(indent) : wrapped;
+      if (pieces.length > 1 && piece.plain.trim() === "") return [];
+      return [{ ...item, owner: piece.padLeft(i > 0 ? options.padding : 0) }];
+    });
+  };
+
+  // A break can expose a painted span inside an otherwise unpainted cell.
+  // Refold only if those exposed caps actually push a piece outside the row.
+  const minimum = Math.max(WIDEST_GLYPH_COLS, available - maxCaps);
+  let line = Math.max(minimum, available - capBudget(item, options));
+  let pieces = fold(line);
+  while (line > minimum) {
+    const excess = pieces.reduce((max, piece) => {
+      const room = options.width - piece.owner.cellLength;
+      return room >= maxCaps
+        ? max
+        : Math.max(max, capBudget(piece, options) - room);
+    }, 0);
+    if (excess === 0) break;
+    line = Math.max(minimum, line - excess);
+    pieces = fold(line);
+  }
+  return pieces;
 }
 
 // A pending value wears its current controls. Anchor the trail at the right
@@ -155,26 +167,22 @@ export function fitRow(
   wrapped?: Map<LaidCell, readonly number[]>,
   sizes?: Map<LaidCell, RichText>,
   origins?: number[],
-): readonly RowItem[] {
-  const fitted: RowItem[] = [];
+): ReadonlyArray<Placed<CellPlacement>> {
+  const fitted: Array<Placed<CellPlacement>> = [];
   filled(row, options, sizes).forEach((item, i) => {
-    const { placement } = item;
-    const line = Math.max(
-      WIDEST_GLYPH_COLS,
-      lineWidth(options) - capBudget(placement, options) - options.padding,
-    );
     const cell = row[i]!;
     const held =
       cell.pendingWidths && placeholderPieces(cell, cell.pendingWidths);
-    const pieces = held ?? dividedToLine(item, line, fitted, options);
+    const pieces = held ?? dividedToLine(item, fitted, options);
     if (pieces.length > 1)
       wrapped?.set(
         cell,
         pieces.map(({ owner }) => owner.cellLength),
       );
-    fitted.push(...pieces);
-    if (origins)
-      for (let piece = 0; piece < pieces.length; piece++) origins.push(i);
+    pieces.forEach((piece, index) => {
+      fitted.push(index === 0 ? piece : { ...piece, breakBefore: true });
+      origins?.push(i);
+    });
   });
   return fitted;
 }
@@ -296,8 +304,10 @@ function samePlacement(a: CellPlacement, b: CellPlacement): boolean {
     a.id === b.id &&
     a.effect === b.effect &&
     a.ground === b.ground &&
+    a.light === b.light &&
     a.leftEndcap === b.leftEndcap &&
-    a.rightEndcap === b.rightEndcap
+    a.rightEndcap === b.rightEndcap &&
+    a.seam === b.seam
   );
 }
 

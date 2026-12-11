@@ -27,6 +27,7 @@ import type { StoreNode, VariableStore } from "../var-system/store";
 import type { SourceRegistry } from "../var-system/sources";
 import {
   type DslConfig,
+  type Globals,
   type VariableDecl,
   placementId,
   walkNodes,
@@ -47,6 +48,11 @@ import {
   type BuildLineOptions,
   type ColorCompatibility,
 } from "../render/strip.js";
+import { HARMONY_SCHEMES } from "../themes/harmony.js";
+import {
+  supportsHarmonySettings,
+  isHarmonySetting,
+} from "../renderer-interface/settings-schema.js";
 import { floorOf } from "../config/globals-fields.js";
 import type { RichText } from "@promptctl/rich-js";
 
@@ -74,6 +80,7 @@ export function buildDebugSnapshot(
   what: DebugWhat,
   state: DaemonDslState | null,
   settingsAnimation = true,
+  settingsSchema?: number,
 ): DebugSnapshot {
   switch (what) {
     case "vars":
@@ -81,7 +88,10 @@ export function buildDebugSnapshot(
     case "segments":
       return { what, segments: introspectSegments(state) };
     case "config":
-      return { what, config: introspectConfig(state, settingsAnimation) };
+      return {
+        what,
+        config: introspectConfig(state, settingsAnimation, settingsSchema),
+      };
   }
 }
 
@@ -326,11 +336,52 @@ export function extractReferencedVars(
 
 // ─── config ──────────────────────────────────────────────────────────────────
 
+// [LAW:locality-or-seam] Older hosts decode closed globals and variation
+// enums. Project only at the debug wire boundary, across every globals layer.
+function legacyGlobals(globals: Globals): Globals {
+  return Object.fromEntries(
+    Object.entries(globals).filter(
+      ([key, value]) =>
+        !isHarmonySetting(key) &&
+        !(
+          key === "variation" &&
+          typeof value === "string" &&
+          Object.hasOwn(HARMONY_SCHEMES, value)
+        ),
+    ),
+  );
+}
+
 export function introspectConfig(
   state: DaemonDslState | null,
   settingsAnimation = true,
+  settingsSchema?: number,
 ): DslConfig | null {
-  if (!state || settingsAnimation) return state?.config ?? null;
+  if (!state) return null;
+  const config = state.config;
+  const projected = supportsHarmonySettings(settingsSchema)
+    ? config
+    : {
+        ...config,
+        globals: legacyGlobals(config.globals),
+        editGlobals: legacyGlobals(config.editGlobals),
+        presets: Object.fromEntries(
+          Object.entries(config.presets).map(([name, { root, globals }]) => [
+            name,
+            {
+              ...(root && { root }),
+              ...(globals && { globals: legacyGlobals(globals) }),
+            },
+          ]),
+        ),
+        themeDefaults: Object.fromEntries(
+          Object.entries(config.themeDefaults).map(([name, look]) => [
+            name,
+            legacyGlobals(look),
+          ]),
+        ),
+      };
+  if (settingsAnimation) return projected;
   // The legacy debug decoder has a closed action union. Hosts predating
   // deal and hosts supporting deal alone advertised the same boot fields.
   const actions: Record<string, DslConfig["actions"][string]> =
@@ -340,7 +391,7 @@ export function introspectConfig(
     const { animate, ...legacy } = action;
     actions[name] = legacy;
   }
-  return { ...state.config, actions };
+  return { ...projected, actions };
 }
 
 // [LAW:single-enforcer] Style + color compatibility shared by the render

@@ -16,6 +16,20 @@
 import { PLACEMENT_DRAFT_NS } from "./reserved-names.js";
 import { IDENTIFIER, escapedIdent, unescapedIdent } from "./ident.js";
 
+// [LAW:one-source-of-truth] Authored declarations are identifiers. A qualified
+// look name can therefore always address the built-in on a segment whose
+// author already used the short name.
+export const QUALIFIED_LOOK = {
+  seam: "look:seam",
+  paletteStyle: "look:paletteStyle",
+} as const;
+
+export function qualifiedLook(name: string) {
+  return Object.hasOwn(QUALIFIED_LOOK, name)
+    ? QUALIFIED_LOOK[name as keyof typeof QUALIFIED_LOOK]
+    : undefined;
+}
+
 export interface PlacementIdentity {
   readonly preset: string;
   readonly id: string;
@@ -59,14 +73,24 @@ export function placementDraftKey(
   placement: PlacementIdentity,
   setting: string,
 ): string {
-  return PLACEMENT_DRAFT_NS + placementKeyScope(placement) + "." + setting;
+  // A separate branch keeps the variable a template field path, even when
+  // the segment also declares a setting literally named "look".
+  const scope = placementKeyScope(placement);
+  const name = setting.slice("look:".length);
+  return setting === qualifiedLook(name)
+    ? `${PLACEMENT_DRAFT_NS}look.${scope}.${name}`
+    : `${PLACEMENT_DRAFT_NS}${scope}.${setting}`;
 }
 
 export function isPlacementSetting(key: string): boolean {
   if (!key.startsWith(PLACEMENT_DRAFT_NS)) return false;
   const end = key.lastIndexOf(".");
-  return (
-    IDENTIFIER.test(key.slice(end + 1)) &&
-    placementOfKeyScope(key.slice(PLACEMENT_DRAFT_NS.length, end)) !== undefined
-  );
+  const scope = key.slice(PLACEMENT_DRAFT_NS.length, end);
+  const name = key.slice(end + 1);
+  if (scope.startsWith("look."))
+    return (
+      qualifiedLook(name) !== undefined &&
+      placementOfKeyScope(scope.slice("look.".length)) !== undefined
+    );
+  return IDENTIFIER.test(name) && placementOfKeyScope(scope) !== undefined;
 }

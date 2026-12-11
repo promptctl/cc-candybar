@@ -31,10 +31,12 @@ import {
   contrastRatio,
   compositedColor,
   ensureContrast,
-  type ColorDepth,
+  resolveColorRef,
+  ColorDepth,
   type ColorRgba,
   type Palette,
 } from "@promptctl/rich-js";
+import { HARMONY_SCHEMES, decorRole, type HarmonyPoint } from "./harmony.js";
 import { memoPerPalette } from "./palette-memo.js";
 import { is, sameBy, sameEach } from "../utils/same.js";
 
@@ -49,7 +51,7 @@ import { is, sameBy, sameEach } from "../utils/same.js";
  * (textual-dark's `accent` is its `warning`); that is the theme's own choice.
  */
 export const DECOR_HUES = ["primary", "secondary", "accent"] as const;
-export type DecorHue = (typeof DECOR_HUES)[number];
+export type DecorHue = (typeof DECOR_HUES)[number] | HarmonyPoint;
 
 /**
  * The shades of a role a dial position can reach, darkest first: three
@@ -89,10 +91,13 @@ const SHADE_SUFFIX = {
 } as const satisfies Record<RoleShade, string>;
 
 /** The palette entry naming a role at a shade: `secondary-lighten-1`, `accent`, `primary-muted`. */
-export type ShadeRole = `${DecorHue}${(typeof SHADE_SUFFIX)[RoleShade]}`;
+type PaletteHue = ReturnType<typeof decorRole>;
+export type ShadeRole = `${PaletteHue}${(typeof SHADE_SUFFIX)[RoleShade]}`;
 
-export const shadeRole = (hue: DecorHue, shade: RoleShade): ShadeRole =>
-  `${hue}${SHADE_SUFFIX[shade]}`;
+export const shadeRole = <H extends PaletteHue>(
+  hue: H,
+  shade: RoleShade,
+): `${H}${(typeof SHADE_SUFFIX)[RoleShade]}` => `${hue}${SHADE_SUFFIX[shade]}`;
 
 /**
  * The text a decorated cell wears, chosen for its background the way its
@@ -101,13 +106,13 @@ export const shadeRole = (hue: DecorHue, shade: RoleShade): ShadeRole =>
  */
 export type DecorText = (
   palette: Palette,
-  hue: DecorHue,
+  entry: DecorEntry,
   background: ColorRgba,
   drawnAt: ColorDepth,
 ) => ColorRgba;
 
 /** On a rung of the ladder: the theme pole that reads on it (`textOn`). */
-const poleText: DecorText = (palette, _hue, background, drawnAt) =>
+const poleText: DecorText = (palette, _entry, background, drawnAt) =>
   textOn(palette, background, drawnAt);
 
 /**
@@ -117,8 +122,13 @@ const poleText: DecorText = (palette, _hue, background, drawnAt) =>
  * TEXT_MIN_CONTRAST — so a muted row's text is coloured the way Textual's
  * labels are, and reads on both.
  */
-const roleText: DecorText = (palette, hue, background, drawnAt) =>
-  legibleOn(palette, palette.get(`text-${hue}`), background, drawnAt);
+const roleText: DecorText = (palette, entry, background, drawnAt) =>
+  legibleOn(
+    palette,
+    resolveColorRef(palette, `text-${entryRole(palette, entry, drawnAt)}`),
+    background,
+    drawnAt,
+  );
 
 /**
  * One position of the shade dial: the shades a row's cells wear, in the order
@@ -270,14 +280,10 @@ export const KEYSTONE_HUE = "accent" satisfies DecorHue;
  * is a sequence of roles the way a chord progression is a sequence of
  * degrees, and it is a VALUE the render carries, so every one ships through
  * the same selection.
- * [LAW:types-are-the-program] One or two hues, no more: a row's starting step
- * is read off its placement as a cell's shade is, which under van der Corput
- * (0, ½, ¼, ¾, …) steps in order through one or two hues and not through
- * three (rows 0–3 of a three-step variation would land on steps 0, 2, 1, 2).
- * A longer one needs a different selection, so the type does not admit it.
+ * [LAW:types-are-the-program] A variation steps through a nonempty lineage.
  */
 export interface Variation {
-  readonly hues: readonly [DecorHue] | readonly [DecorHue, DecorHue];
+  readonly hues: Lineage;
   /**
    * How many cells along a row wear one hue before the row steps to the
    * next. `WHOLE_ROW` keeps one hue across the row, so the hue changes only
@@ -285,6 +291,8 @@ export interface Variation {
    * not a mode: ⌊index / ∞⌋ is 0 for every cell.
    */
   readonly run: RunLength;
+  /** A lighting loop on this cell casts its decorative hue. */
+  readonly lightWithHue?: true;
   /**
    * The places along each line whose cell wears `KEYSTONE_HUE` instead of the
    * row's stepped hue, at the shade its place deals it like any cell. Empty is
@@ -370,8 +378,16 @@ export const VARIATIONS = {
   // `secondary` but the keystones, which wear the accent, and no depth of an
   // open menu wears it.
   ...TUNINGS,
+  ...HARMONY_SCHEMES,
 } as const satisfies Record<string, Variation>;
 export type VariationName = keyof typeof VARIATIONS;
+// [LAW:single-enforcer] Every placement and preview resolves a tuned fan
+// against the same draw as the bar, including a placement pinned to the fan.
+export const variationFor = (
+  name: VariationName,
+  fan: () => Variation,
+): Variation => (name === "fan" ? fan() : VARIATIONS[name]);
+
 export const TRIAL_VARIATION_NAMES = Object.keys(
   TUNINGS,
 ) as readonly TuningName[];
@@ -569,7 +585,10 @@ const WINDOWS = memoPerPalette<Tones>();
 const drawnIn =
   (palette: Palette, hue: DecorHue, drawnAt: ColorDepth) =>
   (tone: RoleShade): string =>
-    compositedColor(palette.get(shadeRole(hue, tone)), drawnAt).hex;
+    compositedColor(
+      decorEntryColour(palette, { hue, shade: tone }, drawnAt),
+      drawnAt,
+    ).hex;
 
 /**
  * [LAW:single-enforcer] The one widening, for a window and for a pressed
@@ -849,8 +868,13 @@ function rowAndCell(address: Address): {
 }
 
 /** The step of the variation a row starts on: the hue its placement selects. */
-const rowStart = (variation: Variation, row: AddressStep | undefined): number =>
-  entryOf(row, variation.hues.length);
+const rowStart = (
+  variation: Variation,
+  row: AddressStep | undefined,
+): number =>
+  row?.distribution === DISTRIBUTIONS["van-der-corput"]
+    ? row.index % variation.hues.length
+    : entryOf(row, variation.hues.length);
 
 /**
  * The decorative entry a bar node's address selects under `decor`: the last
@@ -910,17 +934,25 @@ function dealtAt(
   cell: AddressStep | undefined,
   drawnAt: ColorDepth,
 ): DecorEntry {
-  const { hues, run, keystones } = decor.variation;
-  const turn = cell === undefined ? 0 : Math.floor(cell.index / run);
-  const stepped = hues[(rowStart(decor.variation, row) + turn) % hues.length];
-  if (stepped === undefined) throw new Error("decorEntryFor: empty variation");
-  const hue = keystones.some((at) => KEYSTONE_AT[at](row, cell))
-    ? KEYSTONE_HUE
-    : stepped;
+  const hue = placementHue(decor, row, cell);
   return {
     hue,
     shade: vocabularySelect(windowAt(palette, hue, decor.shade, drawnAt), cell),
   };
+}
+
+function placementHue(
+  decor: Decor,
+  row: AddressStep | undefined,
+  cell: AddressStep | undefined,
+): DecorHue {
+  const { hues, run, keystones } = decor.variation;
+  const turn = cell === undefined ? 0 : Math.floor(cell.index / run);
+  const stepped = hues[(rowStart(decor.variation, row) + turn) % hues.length];
+  if (stepped === undefined) throw new Error("decorEntryFor: empty variation");
+  return keystones.some((at) => KEYSTONE_AT[at](row, cell))
+    ? KEYSTONE_HUE
+    : stepped;
 }
 
 /**
@@ -1164,19 +1196,30 @@ const KEYSTONE_AT: Record<
  */
 const PLANE_ROLE = "surface";
 
+// [LAW:one-source-of-truth] A muted fill and its ink share the role
+// selected for this rung at this drawing depth.
+export const entryRole = (
+  palette: Palette,
+  { hue, shade }: DecorEntry,
+  depth: ColorDepth,
+) => decorRole(palette, hue, depth, SHADE_SUFFIX[shade]);
+
 /**
  * The colour of one vocabulary entry in `palette`: the palette's own entry for
  * the role at that shade, byte for byte. [LAW:one-source-of-truth] The one
  * place an entry becomes a colour — `decorFor` renders a closed cell through
- * it and `bandFor` a menu's items. [LAW:types-are-the-program] `Palette.get`
- * answers a `PaletteRole` with a colour on every palette, and `shadeRole`
- * builds only roles of that type, so the `undefined` it can answer for other names
- * (an unknown name, or a refused harmony name) never reaches a reader here.
+ * it and `bandFor` a menu's items. rich-js resolves stored and generated
+ * roles at the same boundary and diagnoses an invalid role by name.
  */
 export const decorEntryColour = (
   palette: Palette,
   entry: DecorEntry,
-): ColorRgba => palette.get(shadeRole(entry.hue, entry.shade));
+  drawnAt: ColorDepth = ColorDepth.TRUECOLOR,
+): ColorRgba =>
+  resolveColorRef(
+    palette,
+    shadeRole(entryRole(palette, entry, drawnAt), entry.shade),
+  );
 
 /** A node's decorative background: the colour of the entry its address selects. */
 export const decorFor = (
@@ -1185,7 +1228,11 @@ export const decorFor = (
   address: Address,
   drawnAt: ColorDepth,
 ): ColorRgba =>
-  decorEntryColour(palette, decorEntryFor(palette, decor, address, drawnAt));
+  decorEntryColour(
+    palette,
+    decorEntryFor(palette, decor, address, drawnAt),
+    drawnAt,
+  );
 
 // --- Text ----------------------------------------------------------------------
 
@@ -1432,12 +1479,17 @@ export function bandFor(
   drawnAt: ColorDepth,
 ): Band {
   return {
-    state: palette.get(
-      shadeRole(hueOf(disclosure), pressedAt(palette, disclosure, drawnAt)),
+    state: decorEntryColour(
+      palette,
+      {
+        hue: hueOf(disclosure),
+        shade: pressedAt(palette, disclosure, drawnAt),
+      },
+      drawnAt,
     ),
     plane: palette.get(PLANE_ROLE),
     items: bandEntries(palette, disclosure, drawnAt).map((entry) =>
-      decorEntryColour(palette, entry),
+      decorEntryColour(palette, entry, drawnAt),
     ),
   };
 }
@@ -1461,7 +1513,11 @@ export function bandItemFor(
   place: PlacedStep | undefined,
   drawnAt: ColorDepth,
 ): ColorRgba {
-  return vocabularySelect(bandFor(palette, disclosure, drawnAt).items, place);
+  const entry = vocabularySelect(
+    bandEntries(palette, disclosure, drawnAt),
+    place,
+  );
+  return decorEntryColour(palette, entry, drawnAt);
 }
 
 /**
@@ -1476,15 +1532,14 @@ export function bandItem(
   place: PlacedStep | undefined,
   drawnAt: ColorDepth,
 ): Pick<Decoration, "tint" | "text"> {
-  const tint = bandItemFor(palette, disclosure, place, drawnAt);
+  const entry = vocabularySelect(
+    bandEntries(palette, disclosure, drawnAt),
+    place,
+  );
+  const tint = decorEntryColour(palette, entry, drawnAt);
   return {
     tint,
-    text: disclosure.decor.shade.text(
-      palette,
-      hueOf(disclosure),
-      tint,
-      drawnAt,
-    ),
+    text: disclosure.decor.shade.text(palette, entry, tint, drawnAt),
   };
 }
 
@@ -1512,6 +1567,30 @@ export type Region =
       readonly band: Disclosure;
       readonly address: Address;
     };
+
+/** The unshaded fan hue of a lighting loop, including on authored fills. */
+export function effectLightFor(
+  palette: Palette,
+  region: Region,
+  drawnAt: ColorDepth,
+): ColorRgba | undefined {
+  if (region.kind === "band") {
+    return region.band.decor.variation.lightWithHue
+      ? decorEntryColour(
+          palette,
+          { hue: hueOf(region.band), shade: "base" },
+          drawnAt,
+        )
+      : undefined;
+  }
+  if (!region.decor.variation.lightWithHue) return undefined;
+  const { row, cell } = rowAndCell(region.address);
+  return decorEntryColour(
+    palette,
+    { hue: placementHue(region.decor, row, cell), shade: "base" },
+    drawnAt,
+  );
+}
 
 // [LAW:one-source-of-truth] Whether two regions are one place: the same arm,
 // the same decor or band, and the same address step for step — so whatever is
@@ -1645,10 +1724,10 @@ export function decorationFor(
     case "bar": {
       const { decor, address } = region;
       const entry = decorEntryFor(palette, decor, address, drawnAt);
-      const tint = decorEntryColour(palette, entry);
+      const tint = decorEntryColour(palette, entry, drawnAt);
       return {
         tint,
-        text: decor.shade.text(palette, entry.hue, tint, drawnAt),
+        text: decor.shade.text(palette, entry, tint, drawnAt),
         disclosure: { decor, depth: 0 },
       };
     }

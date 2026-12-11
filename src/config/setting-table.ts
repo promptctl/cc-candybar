@@ -16,6 +16,8 @@
 // and the control generator and below the loader's checks and the render.
 
 import {
+  PLACEMENT_LOOK_SETTINGS,
+  type DraftSlot,
   parseSettingSpelling,
   walkNodes,
   type DslConfig,
@@ -30,10 +32,17 @@ import {
   type ControlledField,
   type SettingName,
 } from "./globals-fields.js";
-import { controlDeclOf, type ControlDomain } from "./setting-control.js";
+import {
+  controlDeclOf,
+  controlOptions,
+  type ControlDomain,
+} from "./setting-control.js";
 import type { MemberDomain } from "./member-domain.js";
+import { qualifiedLook } from "./placement-identity.js";
 import { presetMember, presetNames, presetRoot } from "./presets.js";
 import {
+  FACING_ENDS,
+  FOLLOW_BAR,
   foldSetting,
   heldBy,
   installedTheme,
@@ -52,7 +61,21 @@ export interface SettingRow {
   readonly key: string;
   readonly name: string;
   readonly domain: ControlDomain;
+  readonly look?: (typeof PLACEMENT_LOOK_SETTINGS)[number];
   readonly parse: (raw: string) => Admitted | null;
+}
+
+// [LAW:single-enforcer] Both the draw at click receipt and the visible reel
+// use concrete placement looks. A stopped seam must keep its shape even
+// while the neighbour or the bar is still spinning.
+export function dealOptions(
+  row: SettingRow,
+  domains: Parameters<typeof controlOptions>[1],
+): readonly string[] | undefined {
+  const options = controlOptions(row.domain, domains);
+  if (row.look === undefined) return options;
+  const inherit = row.look === "seam" ? FACING_ENDS : FOLLOW_BAR;
+  return options?.filter((name) => name !== inherit);
 }
 
 export function memberDomainOf(
@@ -83,9 +106,9 @@ export interface SettingTable {
 type SettingConfig = Pick<DslConfig, "styles"> &
   Parameters<typeof presetRoot>[0];
 
-// [LAW:parse-dont-validate] Session fields parse their own spelling. For a
-// selection, check membership in the installed themes, effects or this
-// configuration's styles and presets. Checking a theme needs no palette.
+// [LAW:parse-dont-validate] A valued setting owns its parser. Selection
+// names resolve against the installed theme and effect catalogues or the
+// styles and presets in this config. A theme pick only needs its name here.
 function globalParse(
   config: SettingConfig,
   field: ControlledField,
@@ -105,9 +128,13 @@ function globalParse(
 }
 
 // A placement's row from the slot edit chrome minted for it.
-export function placementRow(slot: PlacementSlot): PlacementRow {
+export function placementRow(
+  slot: PlacementSlot,
+  look?: SettingRow["look"],
+): PlacementRow {
   return {
     ...slot,
+    look,
     name: `"${slot.setting}" of placement "${slot.id}"`,
     domain: controlDeclOf(slot.decl).domain,
     parse: (raw) => parseSettingSpelling(slot.decl, raw) ?? null,
@@ -122,6 +149,23 @@ export function placementFold(
   raw: string | null,
 ): Folded<SettingValue> {
   return foldSetting(undefined, heldBy(raw, row.parse), row.beneath);
+}
+
+// [LAW:one-source-of-truth] A label can bind its ordinary look name to a
+// qualified draft. Index the slot the placement actually wears so the deal
+// and its reel can distinguish that look from an author's namesake.
+export function placementRows(
+  drafts: Readonly<Record<string, DraftSlot>>,
+): PlacementRow[] {
+  const looks = new Map(
+    PLACEMENT_LOOK_SETTINGS.map(
+      (look) =>
+        [drafts[qualifiedLook(look) ?? look] ?? drafts[look], look] as const,
+    ),
+  );
+  return Object.values(drafts).map((slot) =>
+    placementRow(slot, looks.get(slot)),
+  );
 }
 
 const TABLES = new WeakMap<SettingConfig, SettingTable>();
@@ -148,10 +192,8 @@ export function settingTable(config: SettingConfig): SettingTable {
   const placementsByKey = new Map(
     presetNames(config.presets).flatMap((preset) =>
       [...walkNodes(presetRoot(config, preset).node)].flatMap((node) =>
-        node.kind === "segment"
-          ? Object.values(node.drafts ?? {}).map(
-              (slot) => [slot.key, placementRow(slot)] as const,
-            )
+        node.kind === "segment" && node.drafts
+          ? placementRows(node.drafts).map((row) => [row.key, row] as const)
           : [],
       ),
     ),

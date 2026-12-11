@@ -42,6 +42,8 @@ import {
   commitAgeLabel,
   formatCommitAge,
 } from "./commit-age.js";
+import { FAN_SETTINGS } from "../themes/harmony-settings.js";
+import { EFFECT_FLOOR, LOOP_NAMES } from "../themes/policy.js";
 import { formatTokenCount } from "./format-token-count.js";
 // [LAW:one-source-of-truth] The contrast floor coloured text is held to is the
 // same one the renderer holds chosen text to (textOn).
@@ -633,6 +635,27 @@ export const RAW_DEFAULT_DSL_CONFIG = {
   // authored here. A template with leading/trailing spaces would render them
   // IN ADDITION to the structural padding.
   segments: {
+    // [LAW:composability] This optional placement uses ordinary bounded steps
+    // and the same effect carousel an author can put in a template.
+    harmony: {
+      group: "session-tools",
+      description:
+        "Select the harmony fan, tune its spread, hue count and run, and step through effects.",
+      template: [
+        '{{ action "harmonyFan" "🌈" }}',
+        ...(
+          [
+            ["harmonySpread", "", "°"],
+            ["harmonyCount", "×", ""],
+            ["harmonyRun", "run ", ""],
+          ] as const
+        ).map(
+          ([key, prefix, suffix]) =>
+            `{{ action "${key}.down" "◀" }}${prefix}{{ .${key}.effective }}${suffix}{{ action "${key}.up" "▶" }}`,
+        ),
+        '{{ carousel "harmonyEffect" "harmonyClearEffect" (printf "✨ %s" .effect.effective) }}',
+      ].join(" "),
+    },
     directory: {
       group: "location",
       description:
@@ -1097,6 +1120,15 @@ export const RAW_DEFAULT_DSL_CONFIG = {
   // editor opens directly — NOT a `vscode://` URL (which `open -a` would treat
   // as a literal filename, not a deep link).
   actions: {
+    ...Object.fromEntries(
+      Object.entries(FAN_SETTINGS).flatMap(([key, { min, max, step }]) => [
+        [`${key}.down`, { set: key, min, max, by: -step }],
+        [`${key}.up`, { set: key, min, max, by: step }],
+      ]),
+    ),
+    harmonyFan: { set: "variation", to: "fan" },
+    harmonyEffect: { set: "effect", from: [EFFECT_FLOOR, ...LOOP_NAMES] },
+    harmonyClearEffect: { set: "effect", to: EFFECT_FLOOR },
     ...quickActions("").actions,
     ...COMMAND_TRAY.actions,
     // The `directory` cell's click: the full path its abbreviation hides.

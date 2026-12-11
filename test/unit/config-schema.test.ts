@@ -51,6 +51,10 @@ beforeAll(() => {
 // Structurally valid AND semantically valid — schema accepts, loader accepts.
 const GOOD: ReadonlyArray<readonly [string, string]> = [
   ["empty config", `{}`],
+  [
+    "fixed look",
+    `{presets:{default:{fixedPlacements:{"candybar.menu":{shade:"muted",paletteStyle:"bar"}}}}}`,
+  ],
   ["WebKit terminals and window", `{globals:{nativeEngine:"webkit",juicedEngine:"webkit",tmuxEngine:"webkit",webEngine:"webkit"}}`],
   [
     "rows-form root (merges by row name)",
@@ -185,6 +189,14 @@ const GOOD: ReadonlyArray<readonly [string, string]> = [
 
 // Structurally broken — schema rejects, loader rejects.
 const BAD_STRUCTURAL: ReadonlyArray<readonly [string, string]> = [
+  [
+    "misspelled fixed setting",
+    `{presets:{default:{fixedPlacements:{"candybar.menu":{shdae:"muted"}}}}}`,
+  ],
+  [
+    "numeric fixed shade",
+    `{presets:{default:{fixedPlacements:{"candybar.fps":{shade:7}}}}}`,
+  ],
   ["unknown terminal engine", `{globals:{nativeEngine:"chrome"}}`],
   ["window with no WebKit renderer", `{globals:{webEngine:"node"}}`],
   ["unknown top-level key", `{ segmnets: {} }`],

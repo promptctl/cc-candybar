@@ -1,21 +1,48 @@
 // A renderer can resume the last transition using just the session handoff.
-// Each track measures its age on the same animation clock as the frame.
+// Each track carries the time domain of its start.
 import type { Timeline } from "@promptctl/rich-js";
 import { isPlainObject } from "../config/loader/validate-core.js";
-import type { Tick } from "../utils/instant.js";
+import type { Instant, Tick } from "../utils/instant.js";
 
-export interface SettingTrack {
+interface TrackChoices {
   readonly key: string;
-  readonly from: string;
   readonly to: string;
   readonly received: Tick;
   readonly start: number;
+}
+
+// [LAW:types-are-the-program] The wall instant stays readable by older
+// renderers. A clock-identified deal measures elapsed seconds from received.
+// Existing untagged records carry a session-time start and cadence.
+export interface SettingTrack extends TrackChoices {
+  readonly from: string;
+  readonly clock?: "session";
   readonly minHold: number;
 }
+export interface DealTrack extends TrackChoices {
+  readonly clock: "wall";
+  readonly start: Instant;
+  // A rule can have no signed prior choice on a cold click. The deal's
+  // seeded strip needs only its address, receipt and destination.
+  readonly from?: string;
+  // The ordered strip offered by the signed click. Older records omit it.
+  readonly options?: readonly string[];
+}
+export type TransitionTrack = SettingTrack | DealTrack;
 export interface SettingsTransition {
   readonly origin: string;
   readonly clock: Extract<Timeline, { playing: true }>;
   readonly tracks: readonly SettingTrack[];
+}
+
+export interface DealTransition {
+  readonly origin: string;
+  readonly tracks: readonly DealTrack[];
+}
+
+export interface SettingsTransitions {
+  readonly session: SettingsTransition | null;
+  readonly deal: DealTransition | null;
 }
 
 export const sameClock = (
@@ -49,45 +76,93 @@ export const sameTracks = (
 const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
-function isTrack(track: unknown): track is SettingTrack {
+function isChoices(track: unknown): track is TrackChoices {
   return (
     isPlainObject(track) &&
     typeof track.key === "string" &&
     track.key.length > 0 &&
-    typeof track.from === "string" &&
     typeof track.to === "string" &&
-    track.from !== track.to &&
     finite(track.start) &&
-    finite(track.received) &&
+    finite(track.received)
+  );
+}
+
+function isTrack(track: unknown): track is SettingTrack {
+  return (
+    isChoices(track) &&
+    "from" in track &&
+    typeof track.from === "string" &&
+    track.from !== track.to &&
+    (!("clock" in track) || track.clock === "session") &&
+    "minHold" in track &&
     finite(track.minHold) &&
     track.minHold > 0 &&
     Number.isFinite(2 * track.minHold)
   );
 }
 
-function isTransition(record: unknown): record is SettingsTransition {
-  if (!isPlainObject(record)) return false;
-  const { origin, clock, tracks } = record;
+function isDealTrack(track: unknown): track is DealTrack {
   return (
-    typeof origin === "string" &&
+    isChoices(track) &&
+    "clock" in track &&
+    track.clock === "wall" &&
+    (!("from" in track) || typeof track.from === "string") &&
+    (!("options" in track) ||
+      (Array.isArray(track.options) &&
+        track.options.every((option) => typeof option === "string") &&
+        track.options.includes(track.to) &&
+        new Set(track.options).size === track.options.length))
+  );
+}
+
+function hasTracks<T extends TrackChoices>(
+  record: unknown,
+  isTrack: (track: unknown) => track is T,
+): record is { origin: string; tracks: T[] } {
+  return (
+    isPlainObject(record) &&
+    typeof record.origin === "string" &&
+    Array.isArray(record.tracks) &&
+    record.tracks.length > 0 &&
+    record.tracks.every(isTrack) &&
+    new Set(record.tracks.map((t) => t.key)).size === record.tracks.length
+  );
+}
+
+function isTransition(record: unknown): record is SettingsTransition {
+  if (!hasTracks(record, isTrack) || !("clock" in record)) return false;
+  const { clock } = record;
+  return (
     isPlainObject(clock) &&
     clock.playing === true &&
     finite(clock.origin) &&
     finite(clock.time) &&
     finite(clock.rate) &&
-    clock.rate > 0 &&
-    Array.isArray(tracks) &&
-    tracks.length > 0 &&
-    tracks.every(isTrack) &&
-    new Set(tracks.map((track) => track.key)).size === tracks.length
+    clock.rate > 0
   );
 }
-export function readTransition(raw: string | null): SettingsTransition | null {
+
+function readRecord<T>(
+  raw: string | null,
+  accepts: (value: unknown) => value is T,
+): T | null {
   if (raw === null) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
-    return isTransition(parsed) ? parsed : null;
+    return accepts(parsed) ? parsed : null;
   } catch {
     return null;
   }
 }
+export const readTransition = (raw: string | null) =>
+  readRecord(raw, isTransition);
+export const readDealTransition = (raw: string | null) =>
+  readRecord(raw, (value): value is DealTransition =>
+    hasTracks(value, isDealTrack),
+  );
+
+// [LAW:locality-or-seam] The clock and config together identify a resumable
+// deal. JSON escapes the config origin's NUL separators, so a renderer that
+// understands only wall-time deals can retain this record but never play it.
+export const dealOrigin = (origin: string, hostClock: string | undefined) =>
+  hostClock === undefined ? null : JSON.stringify([hostClock, origin]);

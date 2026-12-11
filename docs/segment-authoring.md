@@ -858,7 +858,7 @@ The segment's `when`, `bg:` and `fg:` read the same `.settings` as its
 template. No variable may be named `settings` or `settings.<x>` — inside a
 segment that name is the placement's.
 
-Every placement also has six settings its segment never declares. `theme` is
+Every placement also has built-in look settings. `theme` is
 the palette that placement renders in. It is `"bar"` (the bar's own theme,
 style included) or an installed theme name, which pins that placement to that
 theme whatever the bar's theme and style are. A segment's `palette:` is the
@@ -881,14 +881,38 @@ would be if the whole bar used that value, while every other cell keeps the
 bar's. A template can read these settings as `.settings.theme`,
 `.settings.effect`, `.settings.variation` and `.settings.shade`.
 
+The wrench's **palette style** control selects a named `styles` adjustment for
+this copy of the segment. Set `settings.paletteStyle` to its name to apply it
+once to the placement's base theme. Omit it or choose `"bar"` to keep the
+placement's usual colours. A placement following the bar then wears the bar's
+current style, and a placement pinned to a theme wears that theme as supplied.
+Use `"style:bar"` for a style literally named `bar`. For a style name that
+already starts with `style:`, prepend another `style:`. The separate
+`paletteStyle` key lets segments keep their own custom `settings.style`.
+
 During a settings animation, `.settings` still holds the editable values. Read `.shownSettings` in the same placement to follow its visible shape or colour. For example, `{{ .shownSettings.leftEndcap }}` labels the end the bar currently draws. Global setting inputs follow the same convention with `{{ .theme.effective }}` for the editable theme and `{{ .theme.shown }}` for the frame. An input alias of `theme.shown` follows the animation on each draw.
 
-In the wrench panel, **left endcap** and **right endcap** choose the two ends
-of this placement. In config, write `settings.leftEndcap` and
-`settings.rightEndcap`. Each defaults to `"bar"` and follows the global
-endcaps. Matching shapes draw their usual join (including prism's repeats).
-Different shapes draw the first placement's tail followed by the next
-placement's lead. At a line break each placement keeps its own end.
+The wrench has three shape controls. **Left endcap** (`settings.leftEndcap`)
+and **right endcap** (`settings.rightEndcap`) choose the two ends of the
+placement. Each defaults to `"bar"` and follows the global endcaps.
+**Outgoing seam** (`settings.seam`) chooses the join to the next visible
+placement on the same line. Its default, `"ends"`, honours the facing endcaps.
+Matching ends draw their catalogue join. Different ends draw the outgoing tail
+and the incoming lead. Choosing a shape such as `"prism"` draws that whole
+catalogue join, coloured by its current neighbours.
+
+A segment can already declare a setting named `seam` or `paletteStyle`.
+Its template, placement values, and saved picks keep the bare name. For each
+such collision, put the built-in under the quoted key `"look:seam"` or
+`"look:paletteStyle"` in the placement's `settings`. For example,
+`settings: { seam: "hem", "look:seam": "prism" }` keeps the segment's
+`{{ .settings.seam }}` equal to `hem`. Read its displayed join with
+`{{ index .shownSettings "look:seam" }}`. The wrench lists both controls.
+
+The outgoing seam moves with its placement when you rearrange the bar. Hiding
+its neighbour joins it to the next visible cell. A physical line break exposes
+the trailing and leading endcaps on the two lines. On a single-cell line both
+endcaps are visible. Choose `"ends"` at the wrench to restore the authored join.
 
 ```json5 check:pass
 {
@@ -902,17 +926,17 @@ placement's lead. At a line break each placement keeps its own end.
       id: "barTag",
       settings: { theme: "bar", effect: "wheel+pulse", rightEndcap: "flame" },
     },
-    { seg: "modelTag", id: "duoTag", settings: { variation: "duo", shade: "muted" } },
+    { seg: "modelTag", id: "duoTag", settings: { paletteStyle: "vivid", variation: "duo", shade: "muted" } },
   ] },
 }
 ```
 
 A setting is also changeable from the bar. In edit mode every placement
-carries a `🔧` after its name (every placement has `theme`, `effect`, `variation` and `shade`); clicking it
+carries a `🔧` after its name. Clicking it
 configures that one placement: the `+`/`-` chrome goes away and one control
 per setting hangs below the cell, one row each (a toggle for `"bool"`, a `◀ label ▶` control over a list for a word
 list, a `◀ ▶` stepper for `{ min, max }`, a list of loop toggles for `effect`, and for `theme` the theme picker,
-whose every option is drawn in the palette it would put on the placement),
+whose swatches show the available themes),
 bounded by the declaration. A change shows at once and is unsaved until `💾 save`, which
 writes it into that placement in the config file — a bare `"modelTag"`
 becomes `{ seg: "modelTag", settings: { … } }`. One placement is configured at
@@ -1844,7 +1868,7 @@ placement "modelTag" of segment "modelTag" sets "length" to "tiny", but it must 
 ```
 
 ```error
-Template reads ".settings.icon", but segment "modelTag" has no setting "icon" (it has: theme, effect, variation, shade, leftEndcap, rightEndcap)
+Template reads ".settings.icon", but segment "modelTag" has no setting "icon"
 ```
 
 ### A segment declaring `theme`

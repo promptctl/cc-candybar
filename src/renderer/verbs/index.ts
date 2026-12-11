@@ -43,6 +43,10 @@ import {
   layerRoleOf,
   type LayerRole,
 } from "../../config/layer-role";
+import {
+  supportsHarmonySettings,
+  isHarmonySetting,
+} from "../../renderer-interface/settings-schema.js";
 import type { SessionStateRW } from "../../renderer-interface/session-state";
 import { holdClickError } from "../../daemon/foundations/click-error";
 import type { Instant, Tick } from "../../utils/instant";
@@ -146,6 +150,10 @@ import {
   SETTINGS,
 } from "../../config/setting-projections";
 import { actionValueSpelling } from "../../config/loader/persist-target";
+import {
+  stepDeltaIssue,
+  type ControlDomain,
+} from "../../config/setting-control.js";
 import { memberDomainOf, settingTable } from "../../config/setting-table";
 import { decodeLayoutOp } from "../../config/layout-ops";
 import {
@@ -246,6 +254,7 @@ export interface DaemonContext {
   // [LAW:no-ambient-temporal-coupling] A click of the session landed, in its
   // turn: the session's idle period restarts (src/renderer/menu-idle.ts).
   readonly settingsTransactions?: boolean;
+  readonly settingsSchema?: number;
   readonly acceptSessionConfig?: (sid: SessionId, text: string | null) => void;
   readonly observeSettings?: (
     sid: SessionId,
@@ -259,6 +268,7 @@ export interface DaemonContext {
         change: SettingsPresentation,
         visible: ReadonlyMap<string, string | null>,
         reselected: readonly string[],
+        dealt: ReadonlyMap<string, readonly string[] | undefined>,
       ) => void)
     | undefined;
   readonly settingsChanged?: (
@@ -314,7 +324,11 @@ export type Journaled<C extends DaemonContext> = C & {
   readonly journal: Journal;
   readonly readConfigFile: (file: string) => LayerContent;
   readonly guardSetting: (key: string) => void;
-  readonly chooseSetting: (key: string, value: string) => void;
+  readonly chooseSetting: (
+    key: string,
+    value: string,
+    options?: readonly string[],
+  ) => void;
   readonly finishEdit: (finish: EditFinish) => void;
   readonly menu: NavigationTurn;
 };
@@ -435,71 +449,96 @@ const scrollDiagnostic: VerbHandler = (args, ctx) => {
 //   the loader and the state-validator factories reject slash-bearing keys and
 //   option values upstream, so a slash never reaches here in practice. The N=1
 //   form is the degenerate single-pair case — the parser walks pairs uniformly.
-const setState: VerbHandler = (rest, ctx) => {
+interface StatePairs {
+  readonly pairs: readonly string[];
+  readonly options?: ReadonlyMap<string, readonly string[]>;
+}
+
+const setState: VerbHandler = (rest, ctx) => writeState([{ pairs: rest }], ctx);
+
+function writeState(batches: readonly StatePairs[], ctx: ClickContext): void {
   const sid = ctx.session;
   const config = sessionConfig(ctx);
   const gate = ctx.gates.state.gateFor(config);
-  if (rest.length === 0)
-    throw new BadVerbArgs(
-      `set-state: <key>/<value> is required (have keys: ${gate.listKeys().join(", ")})`,
-    );
-  // [LAW:dataflow-not-control-flow] The pair count emerges from the data. The
-  // loop walks the same path for N=1 and N=K — no branch on "is this a batch."
-  if (rest.length % 2 !== 0) {
-    throw new BadVerbArgs(
-      `set-state: expected even-count <key>/<value> pairs, got ${rest.length} ` +
-        `segment(s) after session id (have keys: ${gate.listKeys().join(", ")})`,
-    );
-  }
   // [LAW:types-are-the-program] Validate the entire batch before any
   // write. The "validated pairs" array IS the proof that every write
   // about to happen is legal — once it's built, the write loop is
   // forced (no branches, no failures possible).
   const validated: Array<{ key: string; value: string }> = [];
-  const finalWrites = new Map<string, { index: number; value: string }>();
+  const finalWrites = new Map<
+    string,
+    { index: number; value: string; options?: readonly string[] }
+  >();
   const explicitWrites = new Set<string>();
-  for (let i = 0; i < rest.length; i += 2) {
-    const target = rest[i]!;
-    const explicit = target.startsWith(SETTINGS_WRITE_PREFIX);
-    const key = explicit ? target.slice(SETTINGS_WRITE_PREFIX.length) : target;
-    const incoming = rest[i + 1]!;
-    // [LAW:types-are-the-program] An empty key is a structural error
-    // (missing segment), not a semantic one (validator rejection of an
-    // unknown key). Routing it to the unknown-key validator message
-    // ("unknown state key \"\"") would mislead the operator about
-    // where their mistake was. Catch it here, name the pair index so
-    // batches are localizable.
-    if (!key) {
+  for (const { pairs: rest, options } of batches) {
+    // [LAW:dataflow-not-control-flow] The pair count emerges from the data. The
+    // loop walks the same path for N=1 and N=K — no branch on "is this a batch."
+    if (rest.length % 2 !== 0) {
       throw new BadVerbArgs(
-        `set-state: empty key at pair ${i / 2 + 1} ` +
-          `(expected <sessionId>/<key>/<value>[/<key>/<value>...] segments)`,
+        `set-state: expected even-count <key>/<value> pairs, got ${rest.length} ` +
+          `segment(s) after session id (have keys: ${gate.listKeys().join(", ")})`,
       );
     }
-    if (!explicit && isPlacementDraftKey(key) && ctx.edits.draft(sid) === null)
-      throw staleEdit([key]);
-    if (
-      explicit &&
-      ctx.settingsTransactions === false &&
-      isPlacementDraftKey(key)
-    )
-      throw new BadVerbArgs(
-        "the host must support settings transactions to commit a placement setting",
-      );
-    if (explicit) {
-      const row = settingTable(config).rows.get(key);
-      if (!row || row.parse(incoming) === null)
+    for (let i = 0; i < rest.length; i += 2) {
+      const target = rest[i]!;
+      const explicit = target.startsWith(SETTINGS_WRITE_PREFIX);
+      const key = explicit
+        ? target.slice(SETTINGS_WRITE_PREFIX.length)
+        : target;
+      const incoming = rest[i + 1]!;
+      // [LAW:types-are-the-program] An empty key is a structural error
+      // (missing segment), not a semantic one (validator rejection of an
+      // unknown key). Routing it to the unknown-key validator message
+      // ("unknown state key \"\"") would mislead the operator about
+      // where their mistake was. Catch it here, name the pair index so
+      // batches are localizable.
+      if (!key) {
         throw new BadVerbArgs(
-          `set-state: unknown setting or invalid value ${key}=${incoming} in the current configuration`,
+          `set-state: empty key at pair ${validated.length + 1} ` +
+            `(expected <sessionId>/<key>/<value>[/<key>/<value>...] segments)`,
         );
+      }
+      if (
+        !explicit &&
+        isPlacementDraftKey(key) &&
+        ctx.edits.draft(sid) === null
+      )
+        throw staleEdit([key]);
+      if (
+        explicit &&
+        ctx.settingsTransactions === false &&
+        isPlacementDraftKey(key)
+      )
+        throw new BadVerbArgs(
+          "the host must support settings transactions to commit a placement setting",
+        );
+      if (explicit) {
+        const row = settingTable(config).rows.get(key);
+        if (!row || row.parse(incoming) === null)
+          throw new BadVerbArgs(
+            `set-state: unknown setting or invalid value ${key}=${incoming} in the current configuration`,
+          );
+      }
+      const result = gate.validate(key, incoming);
+      if (!result.ok) {
+        throw new BadVerbArgs(
+          `set-state: pair ${validated.length + 1}: ${result.reason}`,
+        );
+      }
+      if (explicit) explicitWrites.add(key);
+      finalWrites.set(key, {
+        index: validated.length,
+        value: result.value,
+        options: options?.get(key),
+      });
+      validated.push({ key, value: result.value });
     }
-    const result = gate.validate(key, incoming);
-    if (!result.ok) {
-      throw new BadVerbArgs(`set-state: pair ${i / 2 + 1}: ${result.reason}`);
-    }
-    if (explicit) explicitWrites.add(key);
-    finalWrites.set(key, { index: validated.length, value: result.value });
-    validated.push({ key, value: result.value });
   }
+
+  if (validated.length === 0)
+    throw new BadVerbArgs(
+      `set-state: <key>/<value> is required (have keys: ${gate.listKeys().join(", ")})`,
+    );
 
   // [LAW:single-enforcer] One write call, one log line format. setBatch
   // is the seam that owns reactive atomicity — every pair lands before
@@ -519,12 +558,12 @@ const setState: VerbHandler = (rest, ctx) => {
       ) !== value
     );
   });
-  for (const [key, { value }] of finalWrites)
-    if (isSettingKey(key)) ctx.chooseSetting(key, value);
+  for (const [key, { value, options }] of finalWrites)
+    if (isSettingKey(key)) ctx.chooseSetting(key, value, options);
   ctx.menu.choose(sid, effectiveWrites, () => menuContext(ctx, sid, config));
   const summary = validated.map((p) => `${p.key}=${p.value}`).join(" ");
   ctx.log("info", `set-state: ${summary} (session=${sid})`);
-};
+}
 
 // [LAW:single-enforcer] One integer-shape boundary, mirroring the range
 // validator's canonical `^-?\d+$`: the `by` delta and a stored current value are
@@ -545,7 +584,18 @@ function stepWithin(
   by: number,
   min: number,
   max: number,
+  domain: ControlDomain | undefined,
 ): number {
+  if (
+    domain &&
+    domain !== "bool" &&
+    "min" in domain &&
+    domain.multipleOf !== undefined
+  ) {
+    const issue = stepDeltaIssue(domain, by);
+    if (issue) throw new BadVerbArgs(issue);
+    return Math.max(min, Math.min(max, current + by));
+  }
   const n = current + by;
   if (n > max) return current === max ? min : max;
   if (n < min) return current === min ? max : min;
@@ -597,7 +647,13 @@ const stepState: VerbHandler = (args, ctx) => {
     params,
     stateKeyShown(config, (k) => ctx.sessionState.get(sid, k), key),
   );
-  const next = stepWithin(clamped, by, params.min, params.max);
+  const next = stepWithin(
+    clamped,
+    by,
+    params.min,
+    params.max,
+    settingTable(config).rows.get(key)?.domain,
+  );
   const result = gate.validate(key, String(next));
   if (!result.ok) throw new BadVerbArgs(`step-state: ${result.reason}`);
 
@@ -667,6 +723,7 @@ function proveSettingPicks(
     | "journal"
     | "sessionState"
     | "readConfigFile"
+    | "settingsSchema"
   >,
   verb: string,
 ): void {
@@ -687,6 +744,12 @@ function proveSettingPicks(
         );
   const rows = settingTable(config).rows;
   for (const { key, value } of writes) {
+    // [LAW:single-enforcer] Check the entire journal before any file or pick
+    // leaves the renderer, including a compound click, undo or draft save.
+    if (!supportsHarmonySettings(ctx.settingsSchema) && isHarmonySetting(key))
+      throw new BadVerbArgs(
+        `${verb}: update the host to commit harmony setting "${key}"; this click was not applied`,
+      );
     if (value === null) continue;
     const row = rows.get(key);
     if (!row || row.parse(value) === null)
@@ -996,7 +1059,13 @@ const stepConfig: VerbHandler = (args, ctx) => {
           params,
           configKeySeed(landing.globals, key),
         );
-  const next = stepWithin(current, by, params.min, params.max);
+  const next = stepWithin(
+    current,
+    by,
+    params.min,
+    params.max,
+    settingTable(config).rows.get(key)?.domain,
+  );
   const result = gate.validate(key, String(next));
   if (!result.ok) throw new BadVerbArgs(`step-config: ${result.reason}`);
   writeValues(editStore(ctx, sid), into, [[landing.key, result.value]]);
@@ -1215,7 +1284,10 @@ function landRing(
 
 // A step lands in SessionState through the write every set action makes: the
 // same gate, the same batch (setState), the page turn riding in it.
-function ringStatePairs(args: readonly string[], ctx: ClickContext): string[] {
+function ringStatePairs(
+  args: readonly string[],
+  ctx: ClickContext,
+): StatePairs {
   const [name = "", ...rest] = args;
   if (rest[0] === DEAL_STEP) {
     const config = sessionConfig(ctx);
@@ -1238,7 +1310,13 @@ function ringStatePairs(args: readonly string[], ctx: ClickContext): string[] {
       ctx.received,
       rest.slice(2),
     );
-    return settingWritePairs(writes);
+    // [LAW:one-source-of-truth] Every selected member belongs to the atomic
+    // deal, including a sole available member whose value was already held.
+    for (const pick of writes) ctx.guardSetting(pick.key);
+    return {
+      pairs: settingWritePairs(writes),
+      options: new Map(writes.map((pick) => [pick.key, pick.options])),
+    };
   }
   const { ring, next, turn } = landRing(
     "ring-state",
@@ -1248,7 +1326,7 @@ function ringStatePairs(args: readonly string[], ctx: ClickContext): string[] {
     rest,
     (r) => r.shown,
   );
-  return [ring.key, next, ...turn];
+  return { pairs: [ring.key, next, ...turn] };
 }
 
 // [LAW:single-enforcer] A click's adjacent state writes are one write: each
@@ -1259,9 +1337,9 @@ function landStateWrites(
   writes: readonly StateWriteEffect[],
   ctx: ClickContext,
 ): void {
-  setState(
-    writes.flatMap(({ verb, args }) =>
-      verb === VERB_RING_STATE ? ringStatePairs(args, ctx) : args,
+  writeState(
+    writes.map(({ verb, args }) =>
+      verb === VERB_RING_STATE ? ringStatePairs(args, ctx) : { pairs: args },
     ),
     ctx,
   );
@@ -1955,7 +2033,12 @@ function journaled<C extends DaemonContext>(
       ? journal.sessionState
       : routedWrites(journal.sessionState, () => null, aside);
   const guarded = new Map<string, string | null>();
-  const chosen = new Map<string, string>();
+  // [LAW:one-source-of-truth] A compound click can mix a deal with ordinary
+  // settings. The last write to each key owns its destination and clock.
+  const chosen = new Map<
+    string,
+    { value: string; options?: readonly string[] }
+  >();
   const requested: { finish?: EditFinish } = {};
   const failures: unknown[] = [];
   const sessionState = closingView(
@@ -1980,7 +2063,8 @@ function journaled<C extends DaemonContext>(
       sessionState,
       journal,
       readConfigFile: (edit?.files ?? files).read,
-      chooseSetting: (key, value) => chosen.set(key, value),
+      chooseSetting: (key, value, options) =>
+        chosen.set(key, { value, options }),
       guardSetting: (key) =>
         guarded.set(key, ctx.edits.committed.get(sid, key)),
       finishEdit: (finish) => {
@@ -2104,7 +2188,7 @@ function journaled<C extends DaemonContext>(
     received !== undefined &&
     (ctx.settingsChanged || observe) &&
     origin !== null &&
-    ((observe && chosen.size > 0) ||
+    (observe ||
       journal.writtenFile !== undefined ||
       saved !== null ||
       requested.finish !== undefined ||
@@ -2113,6 +2197,21 @@ function journaled<C extends DaemonContext>(
         (key) => key === EDIT_MODE_KEY || isSettingKey(key),
       ))
       ? visibleSettings(scoped.configFor(origin), pick)
+      : null;
+  const dealPicks = new Map(
+    [...chosen].flatMap(([key, choice]) =>
+      choice.options ? [[key, choice] as const] : [],
+    ),
+  );
+  // [LAW:one-source-of-truth] Resolve the deal's picks through the same fold
+  // as the bar. A mixed click can deal a theme (changing its default shade)
+  // and write an unrelated setting on the ordinary session clock.
+  const dealValues =
+    observe && animate && origin !== null && dealPicks.size
+      ? visibleSettings(
+          scoped.configFor(origin),
+          (key) => dealPicks.get(key)?.value ?? pick(key),
+        )
       : null;
   // [LAW:no-ambient-temporal-coupling] Save releases the draft only in the
   // host's successful acknowledgement turn. Conflict and failure keep the
@@ -2180,20 +2279,26 @@ function journaled<C extends DaemonContext>(
         const after = current.get(key) ?? null;
         return was === after ? [] : [{ key, before: was, after }];
       });
-      const reselected = [...chosen].flatMap(([key, value]) =>
+      const reselected = [...chosen].flatMap(([key, { value }]) =>
         current.get(key) === value && before.get(key) === value ? [key] : [],
       );
-      if (changes.length || reselected.length) {
-        try {
-          const change = { received, changes };
-          observe?.(change, current, reselected);
-          if (changes.length) ctx.settingsChanged?.(sid, change);
-        } catch (error) {
-          ctx.log(
-            "warn",
-            `settings presentation: ${rendererFailureOf(error).message}`,
+      try {
+        const change = { received, changes };
+        if (observe) {
+          const dealt = new Map<string, readonly string[] | undefined>(
+            [...dealPicks].map(([key, choice]) => [key, choice.options]),
           );
+          for (const { key, after } of changes)
+            if (!chosen.has(key) && dealValues?.get(key) === after)
+              dealt.set(key, undefined);
+          observe(change, current, reselected, dealt);
         }
+        if (changes.length) ctx.settingsChanged?.(sid, change);
+      } catch (error) {
+        ctx.log(
+          "warn",
+          `settings presentation: ${rendererFailureOf(error).message}`,
+        );
       }
     }
   };

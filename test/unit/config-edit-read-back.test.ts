@@ -4,10 +4,18 @@
 // same words. A click on a file the editor refuses is refused naming the
 // file, and nothing is written.
 
-import { applyChanges } from "../../src/config/config-changes";
+import JSON5 from "json5";
+import { SETTINGS_ANCHOR, FPS_SEG } from "../../src/config/door";
+import {
+  applyChanges,
+  diffChanges,
+  invertChanges,
+} from "../../src/config/config-changes";
 import type { Layer } from "../../src/config/config-snapshot";
 import { contentOfText } from "../../src/config/config-snapshot";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import { walkNodes } from "../../src/config/dsl-types";
+import { presetRoot } from "../../src/config/presets";
 import { loadSnapshot } from "../../src/config/dsl-loader";
 import {
   deleteValue,
@@ -24,6 +32,7 @@ import {
   readDeclared,
   writePreset,
   writeValues,
+  writeDrafts,
   type EditStore,
   type WriteLayer,
 } from "../../src/renderer/config-file-store";
@@ -261,4 +270,222 @@ describe("an insert into an object whose only content is a comment", () => {
     ]);
     expect(load(recorded[0]![1]).config.globals.padding).toBe(3);
   });
+});
+
+const presetLook = (settings: object) =>
+  JSON.stringify({
+    presets: { default: { fixedPlacements: { [SETTINGS_ANCHOR]: settings } } },
+  });
+
+test("an inherited fixed style must exist in the final catalogue", () => {
+  const user = presetLook({ paletteStyle: "projectStyle" });
+  const loaded = (project: string) =>
+    loadSnapshot(
+      click([
+        [USER, user],
+        [PROJECT, project],
+      ]).layer(USER).snapshot,
+      HOME,
+      DEFAULT_DSL_CONFIG,
+      { warned: () => {} },
+    );
+  expect(() => loaded("{}")).toThrow(/paletteStyle.*projectStyle/);
+  expect(() => loaded("{styles:{projectStyle:{}}}")).not.toThrow();
+});
+
+test("a user shade is visible under a project theme, and refused under a project shade", () => {
+  const user = "{presets:{default:{}}}";
+  const pin = {
+    preset: "default",
+    id: SETTINGS_ANCHOR,
+    setting: "shade",
+    value: "muted",
+  };
+  const saved = click([
+    [USER, user],
+    [PROJECT, presetLook({ theme: "nord" })],
+  ]);
+  const config = writeDrafts(saved.store, saved.layer(USER), [], [pin]);
+  expect(config.presets.default!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
+    theme: "nord",
+    shade: "muted",
+  });
+  expect(JSON5.parse(saved.recorded[0]![1])).toEqual(
+    JSON.parse(presetLook({ shade: "muted" })),
+  );
+  const shadow = click([
+    [USER, user],
+    [PROJECT, presetLook({ shade: "deepest" })],
+  ]);
+  expect(() =>
+    writeDrafts(shadow.store, shadow.layer(USER), [], [pin]),
+  ).toThrow(/sets .*shade/);
+  expect(shadow.recorded).toEqual([]);
+});
+
+test.each([
+  null,
+  "{}",
+  "{presets:{default:{}}}",
+  "{presets:{default:{fixedPlacements:{}}}}",
+])(
+  "the first fixed pin in %s undoes independently of later edits",
+  (before) => {
+    const at = [
+      "presets",
+      "default",
+      "fixedPlacements",
+      SETTINGS_ANCHOR,
+      "shade",
+    ];
+    const saved = setValue(
+      before ?? EMPTY_DOCUMENT,
+      at,
+      '"muted"',
+      JSON5_DIALECT,
+    );
+    const changes = diffChanges(before, saved);
+    expect(changes.map((c) => c.at)).toEqual([at]);
+    expect(applyChanges(before, changes)).toEqual({
+      kind: "applied",
+      text: saved,
+    });
+    expect(applyChanges(saved, invertChanges(changes))).toEqual({
+      kind: "applied",
+      text: before,
+    });
+    const edit = (text: string, id: string, key: string) =>
+      setValue(text, [...at.slice(0, 3), id, key], '"nord"', JSON5_DIALECT);
+    for (const id of [SETTINGS_ANCHOR, FPS_SEG]) {
+      const later = edit(saved, id, "theme");
+      const undo = applyChanges(later, invertChanges(changes));
+      if (undo.kind !== "applied" || undo.text === null)
+        throw Error(JSON.stringify(undo));
+      expect(JSON5.parse(undo.text)).toEqual(
+        JSON5.parse(edit(before ?? EMPTY_DOCUMENT, id, "theme")),
+      );
+      const redo = applyChanges(undo.text, changes);
+      if (redo.kind !== "applied" || redo.text === null)
+        throw Error(JSON.stringify(redo));
+      expect(JSON5.parse(redo.text)).toEqual(JSON5.parse(later));
+    }
+    expect(
+      applyChanges(
+        edit(saved, SETTINGS_ANCHOR, "shade"),
+        invertChanges(changes),
+      ).kind,
+    ).toBe("moved");
+  },
+);
+
+test("saving concert to the user layer copies the project's shown layout and fixed look", () => {
+  const user =
+    '{presets:{concert:{root:"model",fixedPlacements:{"candybar.menu":{theme:"nord"}}}}}';
+  const project =
+    '{presets:{concert:{root:{h:[{seg:"directory",id:"dir",settings:{shade:"deepest"}}]},fixedPlacements:{"candybar.menu":{shade:"muted"}}}}}';
+  const { store, recorded, layer } = click([
+    [USER, user],
+    [PROJECT, project],
+  ]);
+  const { name } = writePreset(store, layer(USER), "concert", {}, [], []);
+  const saved = load(recorded[0]![1]).config.presets[name]!;
+  expect(JSON5.parse(recorded[0]![1]).presets[name].root).toEqual(
+    JSON5.parse(project).presets.concert.root,
+  );
+  expect(saved.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
+    theme: "nord",
+    shade: "muted",
+  });
+});
+
+test("a save with global and fixed drafts keeps separate guards for both fixed cells", () => {
+  const before = "{}";
+  const target = click([[USER, before]]);
+  const pin = (id: string) => ({
+    preset: "default",
+    id,
+    setting: "shade",
+    value: "muted",
+  });
+  writeDrafts(
+    target.store,
+    target.layer(USER),
+    [["padding", "3"]],
+    [pin(SETTINGS_ANCHOR), pin(FPS_SEG)],
+  );
+  const saved = target.recorded[0]![1];
+  const changes = diffChanges(before, saved);
+  const fixed = ["presets", "default", "fixedPlacements"];
+  expect(changes.map((c) => c.at)).toEqual(
+    expect.arrayContaining([
+      [...fixed, SETTINGS_ANCHOR, "shade"],
+      [...fixed, FPS_SEG, "shade"],
+    ]),
+  );
+  const later = setValue(
+    saved,
+    [...fixed, FPS_SEG, "theme"],
+    '"nord"',
+    JSON5_DIALECT,
+  );
+  const undo = applyChanges(later, invertChanges(changes));
+  if (undo.kind !== "applied" || undo.text === null)
+    throw Error(JSON.stringify(undo));
+  expect(JSON5.parse(undo.text)).toEqual({
+    presets: { default: { fixedPlacements: { [FPS_SEG]: { theme: "nord" } } } },
+  });
+});
+
+test("a preset saved below an inherited project row carries its placement and its draft into a fresh load", () => {
+  const user = '{root:"model",presets:{concert:{}}}';
+  const project =
+    '{root:{h:[{seg:"directory",id:"dir",settings:{shade:"muted"}}]},presets:{concert:{fixedPlacements:{"candybar.menu":{shade:"deepest"}}}}}';
+  const { store, recorded, layer } = click([
+    [USER, user],
+    [PROJECT, project],
+  ]);
+  const { name } = writePreset(
+    store,
+    layer(USER),
+    "concert",
+    {},
+    [],
+    [{ id: "dir", setting: "theme", value: "nord" }],
+  );
+  const text = recorded[0]![1];
+  const config = load(text).config;
+  const settings = { shade: "muted", theme: "nord" };
+  expect(JSON5.parse(text).presets[name].root).toEqual({
+    v: [{ h: [{ seg: "directory", id: "dir", settings }] }],
+  });
+  const directory = (state: typeof config) =>
+    [...walkNodes(presetRoot(state, name).node)].find(
+      (node) => node.kind === "segment" && node.id === "dir",
+    );
+  expect(directory(config)).toMatchObject({ name: "directory", settings });
+  expect(config.presets[name]!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
+    shade: "deepest",
+  });
+
+  const fresh = click([[USER, text]]);
+  writeDrafts(
+    fresh.store,
+    fresh.layer(USER),
+    [],
+    [
+      { preset: name, id: "dir", setting: "shade", value: "deepest" },
+      { preset: name, id: SETTINGS_ANCHOR, setting: "theme", value: "dracula" },
+    ],
+  );
+  const updated = fresh.recorded[0]![1];
+  const reloaded = load(updated).config;
+  expect(directory(reloaded)).toMatchObject({
+    name: "directory",
+    settings: { shade: "deepest", theme: "nord" },
+  });
+  expect(reloaded.presets[name]!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
+    shade: "deepest",
+    theme: "dracula",
+  });
+  expect(JSON5.parse(updated).presets.concert).toEqual({});
 });

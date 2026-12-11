@@ -23,7 +23,7 @@ import {
   type Endcaps,
 } from "../../src/themes/policy";
 import { settingsOf } from "../../src/config/dsl-types";
-import { buildRig } from "../helpers/rig";
+import { buildRig, EMPTY_DEFAULT } from "../helpers/rig";
 import { configurePlacement } from "../helpers/configure";
 import {
   clickUrl,
@@ -102,7 +102,7 @@ function lookBar(src: string) {
 
 describe("the look settings every placement has", () => {
   test("`variation` and `shade` follow the bar by default, over the bar's own names", () => {
-    const declared = settingsOf({ template: "x" });
+    const declared = settingsOf({}, EMPTY_DEFAULT.styles);
     expect(declared.variation).toEqual({
       label: "variation",
       domain: [FOLLOW_BAR, ...VARIATION_NAMES],

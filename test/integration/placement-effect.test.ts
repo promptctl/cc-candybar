@@ -26,7 +26,7 @@ import { decidedEffect, type EffectName } from "../../src/themes";
 import { EFFECT_DOMAIN } from "../../src/themes/policy";
 import type { Instant } from "../../src/utils/instant";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import { heldClock } from "../helpers/held-clock";
 
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
@@ -80,7 +80,7 @@ function renderer(
   ) => Frame;
   readonly dispose: () => void;
 } {
-  const store = new VariableStore(systemTimekeeper);
+  const store = new VariableStore(heldClock(new Date(0)));
   const session = new SessionState();
   session.take(S, null, null);
   for (const [key, value] of Object.entries(state)) session.set(S, key, value);
@@ -124,7 +124,7 @@ function middleColumns(line: readonly Run[]): { from: number; to: number } {
 
 describe("a placement's effect setting", () => {
   test("a fresh placement follows the bar and accepts any catalogue loops in the order written", () => {
-    const setting = settingsOf({ template: "x" }).effect!;
+    const setting = settingsOf({}, DEFAULT_DSL_CONFIG.styles).effect!;
     expect(setting.default).toBe("bar");
     const parse = (value: string) => parseSettingSpelling(setting, value);
     const catalogue = Object.keys(EFFECT_CATALOGUE.loops);

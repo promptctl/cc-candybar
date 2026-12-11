@@ -82,11 +82,11 @@ function previewRows(
   return [
     [
       vocabularyOf(palette, decor, drawnAt).map((entry, i) => {
-        const colour = decorEntryColour(palette, entry);
+        const colour = decorEntryColour(palette, entry, drawnAt);
         return {
           text: BAR_WORDS[i % BAR_WORDS.length]!,
           colour,
-          ink: decor.shade.text(palette, entry.hue, colour, drawnAt),
+          ink: decor.shade.text(palette, entry, colour, drawnAt),
         };
       }),
     ],

@@ -76,6 +76,15 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
       "untracked": 1,
       "upstream": "origin/main",
     },
+    "harmonyCount": {
+      "effective": 3,
+    },
+    "harmonyRun": {
+      "effective": 3,
+    },
+    "harmonySpread": {
+      "effective": 40,
+    },
     "history": {
       "redo": 1,
       "sinceEdit": 1,
@@ -157,6 +166,9 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
+      "harmonyCount": true,
+      "harmonyRun": true,
+      "harmonySpread": true,
       "juicedSpeed": true,
       "menuTimeout": true,
       "nativeSpeed": true,
@@ -303,6 +315,15 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
       "untracked": 1,
       "upstream": "origin/main",
     },
+    "harmonyCount": {
+      "effective": 3,
+    },
+    "harmonyRun": {
+      "effective": 3,
+    },
+    "harmonySpread": {
+      "effective": 40,
+    },
     "history": {
       "redo": 1,
       "sinceEdit": 1,
@@ -384,6 +405,9 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
+      "harmonyCount": true,
+      "harmonyRun": true,
+      "harmonySpread": true,
       "juicedSpeed": true,
       "menuTimeout": true,
       "nativeSpeed": true,
@@ -530,6 +554,15 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
       "untracked": 1,
       "upstream": "origin/main",
     },
+    "harmonyCount": {
+      "effective": 3,
+    },
+    "harmonyRun": {
+      "effective": 3,
+    },
+    "harmonySpread": {
+      "effective": 40,
+    },
     "history": {
       "redo": 1,
       "sinceEdit": 1,
@@ -611,6 +644,9 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
+      "harmonyCount": true,
+      "harmonyRun": true,
+      "harmonySpread": true,
       "juicedSpeed": true,
       "menuTimeout": true,
       "nativeSpeed": true,
@@ -757,6 +793,15 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
       "untracked": 1,
       "upstream": "origin/main",
     },
+    "harmonyCount": {
+      "effective": 3,
+    },
+    "harmonyRun": {
+      "effective": 3,
+    },
+    "harmonySpread": {
+      "effective": 40,
+    },
     "history": {
       "redo": 1,
       "sinceEdit": 1,
@@ -838,6 +883,9 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
+      "harmonyCount": true,
+      "harmonyRun": true,
+      "harmonySpread": true,
       "juicedSpeed": true,
       "menuTimeout": true,
       "nativeSpeed": true,
@@ -984,6 +1032,15 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
       "untracked": 1,
       "upstream": "origin/main",
     },
+    "harmonyCount": {
+      "effective": 3,
+    },
+    "harmonyRun": {
+      "effective": 3,
+    },
+    "harmonySpread": {
+      "effective": 40,
+    },
     "history": {
       "redo": 1,
       "sinceEdit": 1,
@@ -1065,6 +1122,9 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
+      "harmonyCount": true,
+      "harmonyRun": true,
+      "harmonySpread": true,
       "juicedSpeed": true,
       "menuTimeout": true,
       "nativeSpeed": true,
@@ -1211,6 +1271,15 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
       "untracked": 1,
       "upstream": "origin/main",
     },
+    "harmonyCount": {
+      "effective": 3,
+    },
+    "harmonyRun": {
+      "effective": 3,
+    },
+    "harmonySpread": {
+      "effective": 40,
+    },
     "history": {
       "redo": 1,
       "sinceEdit": 1,
@@ -1292,6 +1361,9 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
+      "harmonyCount": true,
+      "harmonyRun": true,
+      "harmonySpread": true,
       "juicedSpeed": true,
       "menuTimeout": true,
       "nativeSpeed": true,
@@ -1438,6 +1510,15 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
       "untracked": 1,
       "upstream": "origin/main",
     },
+    "harmonyCount": {
+      "effective": 3,
+    },
+    "harmonyRun": {
+      "effective": 3,
+    },
+    "harmonySpread": {
+      "effective": 40,
+    },
     "history": {
       "redo": 1,
       "sinceEdit": 1,
@@ -1519,6 +1600,9 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
       "autoWrap": true,
       "effect": true,
       "endcaps": true,
+      "harmonyCount": true,
+      "harmonyRun": true,
+      "harmonySpread": true,
       "juicedSpeed": true,
       "menuTimeout": true,
       "nativeSpeed": true,
@@ -1666,6 +1750,15 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "unstaged": 2,
     "untracked": 1,
   },
+  "harmonyCount": {
+    "effective": 3,
+  },
+  "harmonyRun": {
+    "effective": 3,
+  },
+  "harmonySpread": {
+    "effective": 40,
+  },
   "history": {
     "redo": 0,
     "sinceEdit": 0,
@@ -1740,6 +1833,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
+    "harmonyCount": false,
+    "harmonyRun": false,
+    "harmonySpread": false,
     "juicedSpeed": false,
     "menuTimeout": false,
     "nativeSpeed": false,
@@ -1886,6 +1982,15 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "unstaged": 2,
     "untracked": 1,
   },
+  "harmonyCount": {
+    "effective": 3,
+  },
+  "harmonyRun": {
+    "effective": 3,
+  },
+  "harmonySpread": {
+    "effective": 40,
+  },
   "history": {
     "redo": 0,
     "sinceEdit": 0,
@@ -1960,6 +2065,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
+    "harmonyCount": false,
+    "harmonyRun": false,
+    "harmonySpread": false,
     "juicedSpeed": false,
     "menuTimeout": false,
     "nativeSpeed": false,
@@ -2106,6 +2214,15 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "unstaged": 2,
     "untracked": 1,
   },
+  "harmonyCount": {
+    "effective": 3,
+  },
+  "harmonyRun": {
+    "effective": 3,
+  },
+  "harmonySpread": {
+    "effective": 40,
+  },
   "history": {
     "redo": 0,
     "sinceEdit": 0,
@@ -2180,6 +2297,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
+    "harmonyCount": false,
+    "harmonyRun": false,
+    "harmonySpread": false,
     "juicedSpeed": false,
     "menuTimeout": false,
     "nativeSpeed": false,
@@ -2326,6 +2446,15 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "unstaged": 2,
     "untracked": 1,
   },
+  "harmonyCount": {
+    "effective": 3,
+  },
+  "harmonyRun": {
+    "effective": 3,
+  },
+  "harmonySpread": {
+    "effective": 40,
+  },
   "history": {
     "redo": 0,
     "sinceEdit": 0,
@@ -2400,6 +2529,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
+    "harmonyCount": false,
+    "harmonyRun": false,
+    "harmonySpread": false,
     "juicedSpeed": false,
     "menuTimeout": false,
     "nativeSpeed": false,
@@ -2546,6 +2678,15 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "unstaged": 2,
     "untracked": 1,
   },
+  "harmonyCount": {
+    "effective": 3,
+  },
+  "harmonyRun": {
+    "effective": 3,
+  },
+  "harmonySpread": {
+    "effective": 40,
+  },
   "history": {
     "redo": 0,
     "sinceEdit": 0,
@@ -2620,6 +2761,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
+    "harmonyCount": false,
+    "harmonyRun": false,
+    "harmonySpread": false,
     "juicedSpeed": false,
     "menuTimeout": false,
     "nativeSpeed": false,
@@ -2767,6 +2911,15 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "unstaged": 2,
     "untracked": 1,
   },
+  "harmonyCount": {
+    "effective": 3,
+  },
+  "harmonyRun": {
+    "effective": 3,
+  },
+  "harmonySpread": {
+    "effective": 40,
+  },
   "history": {
     "redo": 0,
     "sinceEdit": 0,
@@ -2841,6 +2994,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
+    "harmonyCount": false,
+    "harmonyRun": false,
+    "harmonySpread": false,
     "juicedSpeed": false,
     "menuTimeout": false,
     "nativeSpeed": false,
@@ -2989,6 +3145,15 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "unstaged": 2,
     "untracked": 1,
   },
+  "harmonyCount": {
+    "effective": 3,
+  },
+  "harmonyRun": {
+    "effective": 3,
+  },
+  "harmonySpread": {
+    "effective": 40,
+  },
   "history": {
     "redo": 0,
     "sinceEdit": 0,
@@ -3063,6 +3228,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
+    "harmonyCount": false,
+    "harmonyRun": false,
+    "harmonySpread": false,
     "juicedSpeed": false,
     "menuTimeout": false,
     "nativeSpeed": false,
@@ -3206,6 +3374,15 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "unstaged": 2,
     "untracked": 1,
   },
+  "harmonyCount": {
+    "effective": 3,
+  },
+  "harmonyRun": {
+    "effective": 3,
+  },
+  "harmonySpread": {
+    "effective": 40,
+  },
   "history": {
     "redo": 0,
     "sinceEdit": 0,
@@ -3280,6 +3457,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "autoWrap": false,
     "effect": false,
     "endcaps": false,
+    "harmonyCount": false,
+    "harmonyRun": false,
+    "harmonySpread": false,
     "juicedSpeed": false,
     "menuTimeout": false,
     "nativeSpeed": false,

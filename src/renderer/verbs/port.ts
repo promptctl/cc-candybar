@@ -61,6 +61,7 @@ export interface RendererVerbs {
 // The main renderer's parts: the draw's, which the host's own frames share,
 // and the verbs its click and menu-idle turns act through.
 export type MainRendererParts = RendererParts & {
+  readonly settingsSchema?: number;
   readonly turnLog: TurnLog;
   readonly configWrites: Pick<ConfigWrites, "close" | "offer">;
   readonly sessionStats: () => RendererStats["sessionState"];

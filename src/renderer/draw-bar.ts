@@ -1,3 +1,4 @@
+import { dealOrigin } from "../renderer-interface/settings-transition.js";
 import { originKey } from "../config-hint.js";
 import { settingsFrame, shownGlobals } from "./settings-presentation.js";
 import { speedSettingOf } from "../config/globals-fields.js";
@@ -141,6 +142,7 @@ import {
 
 // The renderer's own state, including the world state its views were handed.
 export interface RendererParts {
+  readonly hostClock?: string;
   readonly settingsAnimation?: boolean;
   readonly settingsTransactions?: boolean;
   // The turn's time, handed in by the host: no draw reads a clock.
@@ -557,10 +559,16 @@ export function drawRender(
   const declared = declaredLane(settled);
   const drawnBy = drawingRenderer(declared, following);
   const runs = runsEffects(drawing, drawnBy);
-  const transition = settled.transitions ? view.source.transition() : null;
+  const transition =
+    settled.transitions && parts.settingsAnimation !== false
+      ? view.source.transition()
+      : null;
+  const origin = originKey(entry.origin);
   const record =
-    transition && transition.origin === originKey(entry.origin)
-      ? transition
+    transition?.session?.origin === origin ? transition.session : null;
+  const deal =
+    transition?.deal?.origin === dealOrigin(origin, parts.hostClock)
+      ? transition.deal
       : null;
   const held = presentations.effects(sessionId, record?.clock);
   const clock = held.clockAt(
@@ -568,12 +576,12 @@ export function drawRender(
     ANIMATION_SPEEDS[settled[speedSettingOf(drawnBy)]],
   );
   const shown =
-    record &&
+    (record || deal) &&
     settingsFrame(
       state.config,
-      record,
+      { session: record, deal },
       clock.timeline,
-      at,
+      readings,
       view.source.settingValues,
     );
   const effective = shown
@@ -852,7 +860,10 @@ export function drawRender(
   const renderOpts = renderOptionsOf(effective, width);
   const layout = presentations.layout(sessionId, drawing.by, target);
   const viewParts = partsOf(state.compiled, view.store);
-  const prior = layout?.feedScene;
+  // A retained scene can be sampled with only a wall instant. A running
+  // deal also needs this draw's monotonic tick after a wall correction.
+  const retain = shown?.usesDealClock ? false : retainScene;
+  const prior = retain ? layout?.feedScene : undefined;
   const sampled =
     prior &&
     prior.inputs === retainScene &&
@@ -896,7 +907,7 @@ export function drawRender(
         layerIds: parts.settingsTransactions
           ? layerIdentities(entry.revision.snapshot.chain)
           : undefined,
-        retainScene: retainScene !== false,
+        retainScene: retain !== false,
         drawingRenderer: drawnBy,
         effects,
         record: layout?.record,
@@ -914,9 +925,9 @@ export function drawRender(
       ? projectedDraw()
       : viewParts.withTerminalWidth(width, projectedDraw));
   const feedScene =
-    typeof retainScene === "symbol"
+    typeof retain === "symbol"
       ? {
-          inputs: retainScene,
+          inputs: retain,
           viewInputs: view.inputs(),
           at,
           renderer: drawnBy,
@@ -1081,7 +1092,7 @@ export function drawRender(
   // Some values age outside the template clock. Reproject them at the same
   // boundaries as a full draw, even when no host input arrives.
   const projectedUntil =
-    retainScene === true && sample && !panel
+    retain === true && sample && !panel
       ? Math.min(
           clickHold.kind === "held"
             ? eventExpiresAt(clickHold.error, CLICK_ERROR_HOLD_S)
@@ -1133,7 +1144,9 @@ export function drawRender(
       session: sessionId,
       by: drawing.by,
       drawing,
-      transition: shown && record ? record : undefined,
+      // [LAW:no-ambient-temporal-coupling] Only active session reels need
+      // the accepted speed checkpoint. Deal receipts stay on the host tick clock.
+      transition: shown?.usesSessionClock && record ? record : undefined,
       target,
       frame: {
         config,

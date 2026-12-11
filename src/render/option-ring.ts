@@ -137,6 +137,10 @@ export function randomOther(
   let h = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b);
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
   h ^= h >>> 16;
+  // An inherited choice has no index on the concrete strip. Mix the
+  // whole keyed seed before drawing there too: the low bits of a key that
+  // contains the same placement and segment name can cancel each other.
+  if (centre < 0) return (h >>> 0) % count;
   return (centre + 1 + ((h >>> 0) % Math.max(count - 1, 1))) % count;
 }
 

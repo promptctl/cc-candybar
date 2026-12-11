@@ -5,6 +5,7 @@ import {
   CellSeparator,
   SEPARATOR_STYLES,
   FlexStrip,
+  Group,
   Segment,
   render,
   explicitOutputTarget,
@@ -15,6 +16,7 @@ import {
 import {
   type PlacementEndcaps,
   FOLLOW_BAR,
+  FACING_ENDS,
   type ColorCompatibility,
   type Endcaps,
   type Endcap,
@@ -215,34 +217,58 @@ function shapeOf(end: Endcap, options: StripShape): CellSeparator {
     options.separator,
   );
 }
-interface Placed {
-  readonly placement: PlacementEndcaps;
+export interface Placed<P extends PlacementEndcaps = PlacementEndcaps> {
+  readonly placement: P;
+  readonly breakBefore?: boolean;
   readonly owner: RichText;
 }
+// [LAW:one-source-of-truth] The outgoing placement holds one shape for
+// both faces of an interior boundary. Its default honours the authored ends.
+function interiorJoin(
+  left: PlacementEndcaps,
+  right: PlacementEndcaps,
+  options: StripShape,
+): CellSeparator {
+  const shape = left.seam ?? FACING_ENDS;
+  return shape === FACING_ENDS
+    ? facingEnds(
+        shapeOf(left.rightEndcap, options),
+        shapeOf(right.leftEndcap, options),
+      )
+    : pickJoiner(shape, options.separator);
+}
+
+function boundaryShape(
+  left: Placed | null,
+  right: Placed | null,
+  options: StripShape,
+): CellSeparator {
+  if (left === null) return shapeOf(right!.placement.leftEndcap, options);
+  if (right === null) return shapeOf(left.placement.rightEndcap, options);
+  return interiorJoin(left.placement, right.placement, options);
+}
+
 function rowJoiner(items: readonly Placed[], options: StripShape): Separator {
   const bar = pickJoiner(options.endcaps, options.separator);
   if (
     items.every(
       ({ placement: p }) =>
-        p.leftEndcap === FOLLOW_BAR && p.rightEndcap === FOLLOW_BAR,
+        p.leftEndcap === FOLLOW_BAR &&
+        p.rightEndcap === FOLLOW_BAR &&
+        (p.seam ?? FACING_ENDS) === FACING_ENDS,
     )
   )
     return bar;
   return {
     join(left, right, ctx) {
-      const a = shapeOf(
-        items[ctx.index - 1]?.placement.rightEndcap ?? FOLLOW_BAR,
+      // FlexStrip supplies original item indices across wraps. Only a
+      // physical edge uses an endcap; an interior join sees both neighbours.
+      const joiner = boundaryShape(
+        left === null ? null : items[ctx.index - 1]!,
+        right === null ? null : items[ctx.index]!,
         options,
       );
-      const b = shapeOf(
-        items[ctx.index]?.placement.leftEndcap ?? FOLLOW_BAR,
-        options,
-      );
-      return (left === null ? b : right === null ? a : facingEnds(a, b)).join(
-        left,
-        right,
-        ctx,
-      );
+      return joiner.join(left, right, ctx);
     },
   };
 }
@@ -270,16 +296,10 @@ function geometryOf(joiner: CellSeparator): Geometry {
     });
   const l = cell("#101010"),
     r = cell("#202020");
-  const width = (left: RichText | null, right: RichText | null) => {
-    const { lines } = draw(joiner.join(left, right, { index: 1 }), {
-      colorSystem: null,
-    });
-    return new RichText(plainOf(lines.flat())).cellLength;
-  };
   const geometry = {
-    lead: width(null, r),
-    tail: width(l, null),
-    seam: width(l, r),
+    lead: joinWidth(joiner, null, r),
+    tail: joinWidth(joiner, l, null),
+    seam: joinWidth(joiner, l, r),
   };
   geometryMemo.set(joiner, geometry);
   return geometry;
@@ -302,23 +322,60 @@ export function stripSeamCols(options: StripShape): number {
   return geometryOf(shapeOf(FOLLOW_BAR, options)).seam;
 }
 
-// [LAW:single-enforcer] A broken line pays its own two endcaps. A joined
-// line replaces the facing caps with the very separator used by rowJoiner.
-export function capBudget(ends: PlacementEndcaps, options: StripShape): number {
+function joinWidth(
+  joiner: CellSeparator,
+  left: RichText | null,
+  right: RichText | null,
+  colorSystem: ColorCompatibility | null = null,
+): number {
+  const { segments } = drawSegments(joiner.join(left, right, { index: 1 }), {
+    colorSystem,
+  });
+  return Segment.getLineLength(segments);
+}
+
+// A cheap upper bound for deciding whether an item could need folding. Only
+// fully painted edges pay both catalogue caps.
+export function maxCapBudget(
+  ends: PlacementEndcaps,
+  options: StripShape,
+): number {
   return (
     geometryOf(shapeOf(ends.leftEndcap, options)).lead +
     geometryOf(shapeOf(ends.rightEndcap, options)).tail
   );
 }
-export function joinAdjustment(
-  left: Endcap,
-  right: Endcap,
-  options: StripShape,
+
+// [LAW:one-source-of-truth] Measure the same physical boundary that will be
+// drawn. A single painted neighbour can turn a multi-column seam into one cap.
+function boundaryWidth(
+  left: Placed | null,
+  right: Placed | null,
+  options: BuildLineOptions,
 ): number {
-  const a = shapeOf(left, options),
-    b = shapeOf(right, options);
+  return joinWidth(
+    boundaryShape(left, right, options),
+    left?.owner ?? null,
+    right?.owner ?? null,
+    options.colorCompatibility,
+  );
+}
+
+export function capBudget(item: Placed, options: BuildLineOptions): number {
   return (
-    geometryOf(facingEnds(a, b)).seam - geometryOf(a).tail - geometryOf(b).lead
+    boundaryWidth(null, item, options) + boundaryWidth(item, null, options)
+  );
+}
+
+export function joinAdjustment(
+  left: Placed,
+  right: Placed,
+  options: BuildLineOptions,
+): number {
+  return (
+    boundaryWidth(left, right, options) -
+    boundaryWidth(left, null, options) -
+    boundaryWidth(null, right, options)
   );
 }
 
@@ -378,12 +435,7 @@ export function drawStripCells(
   options: BuildLineOptions,
   motion: RowMotion = STILL,
 ): DrawnRow {
-  return drawCells(
-    cells,
-    options,
-    motion,
-    pickJoiner(options.endcaps, options.separator),
-  );
+  return drawPreparedStrip(prepareStrip(cells, options), options, motion);
 }
 
 export function drawPlacedCells(
@@ -391,12 +443,7 @@ export function drawPlacedCells(
   options: BuildLineOptions,
   motion: RowMotion = STILL,
 ): DrawnRow {
-  return drawCells(
-    items.map((item) => item.owner),
-    options,
-    motion,
-    rowJoiner(items, options),
-  );
+  return drawPreparedStrip(preparePlacedStrip(items, options), options, motion);
 }
 
 // [LAW:one-source-of-truth] The cached strip and the draw-only strip share this
@@ -405,11 +452,29 @@ export function preparePlacedStrip(
   items: readonly Placed[],
   options: BuildLineOptions,
 ): Renderable | null {
-  return makeStrip(
-    items.map((item) => item.owner),
-    options,
-    rowJoiner(items, options),
-  );
+  const cells = items.map(({ owner }) => owner);
+  const joiner = rowJoiner(items, options);
+  if (
+    !Number.isFinite(lineWidth(options)) ||
+    !items.some((item) => item.breakBefore)
+  )
+    return makeStrip(cells, options, joiner);
+
+  // [LAW:one-source-of-truth] Preserve the line breaks rich-js chose inside a
+  // placement. Its final piece can still share a line with the next placement.
+  const strips: FlexStrip[] = [];
+  let start = 0;
+  for (let end = 1; end <= cells.length; end++) {
+    if (end < cells.length && !items[end]!.breakBefore) continue;
+    const offset = start;
+    const separator: Separator = {
+      join: (left, right, { index }) =>
+        joiner.join(left, right, { index: offset + index }),
+    };
+    strips.push(new FlexStrip(cells.slice(start, end), { separator }));
+    start = end;
+  }
+  return SpinnerStrip.place(new Group(...strips), cells);
 }
 
 export function prepareStrip(
@@ -469,15 +534,6 @@ function fitSpinner(strip: SpinnerStrip, options: StripRenderOptions) {
     },
   });
   return { spinner, layout };
-}
-
-function drawCells(
-  cells: readonly RichText[],
-  options: BuildLineOptions,
-  motion: RowMotion,
-  joiner: Separator,
-): DrawnRow {
-  return drawPreparedStrip(makeStrip(cells, options, joiner), options, motion);
 }
 
 export function drawPreparedStrip(

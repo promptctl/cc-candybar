@@ -447,7 +447,8 @@ export function presetSnapshot(
   sessionPick: (key: string) => string | null,
 ): PresetSnapshot {
   const session = sessionGlobals(config, sessionPick);
-  const globals = presetByName(config.presets, session.preset).globals ?? {};
+  const preset = presetByName(config.presets, session.preset);
+  const globals = preset.globals ?? {};
   // A preset cannot select another preset. Its schema excludes that row.
   const picks = differing(
     SETTING_ROWS.filter(([name]) => name !== "preset"),

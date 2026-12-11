@@ -6,6 +6,7 @@
 
 import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
+import { buildRig } from "../helpers/rig";
 import { reaction } from "mobx";
 import { partsOf } from "../../src/dsl/parts";
 import { bindSample, drawPayload, segmentErrorsOf } from "../../scripts/lib/draw-fixtures/draw-payload";
@@ -80,6 +81,24 @@ function viewOf(config: ValidatedConfig, sessionState = new SessionState()) {
   };
   return { compiled, registry, errors, warnings, draw };
 }
+
+test("changing fan knobs leaves the kept preview alone when no placement wears the fan", () => {
+  const rig = buildRig({
+    source: `{
+      globals: { variation: "duo" },
+      segments: { preview: { template: "{{ layoutPreview }}" }, x: { template: "x" } },
+      root: { h: ["x", "preview"] },
+    }`,
+  });
+  try {
+    const before = rig.draw();
+    const after = rig.draw({ selection: { ...before.selection, harmonyCount: 5 } });
+    expect(after.frame.rows).toEqual(before.frame.rows);
+    expect(after.evaluated).toEqual(0);
+  } finally {
+    rig.dispose();
+  }
+});
 
 test("a failed width override restores the template value and leaves the source key unchanged", () => {
   const config = parseAndValidate(

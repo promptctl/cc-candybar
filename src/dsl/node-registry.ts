@@ -23,7 +23,7 @@
 // backgrounds.
 
 import { RichText } from "@promptctl/rich-js";
-import type { ColorRgba, Palette, Style } from "@promptctl/rich-js";
+import type { ColorDepth, ColorRgba, Palette, Style } from "@promptctl/rich-js";
 import type { Template } from "@promptctl/go-template-js";
 import type {
   ContainerNode,
@@ -42,18 +42,19 @@ import {
   placementIdentityOf,
   walkNodes,
 } from "../config/dsl-types.js";
-import type { PlacementIdentity } from "../config/placement-identity.js";
-import { isEditNamespaced } from "../config/reserved-names.js";
-import { placementRow, type PlacementRow } from "../config/setting-table.js";
 import {
-  placementPalette,
-  placementWear,
-} from "../themes/palette-resolvers.js";
+  QUALIFIED_LOOK,
+  type PlacementIdentity,
+} from "../config/placement-identity.js";
+import { isEditNamespaced } from "../config/reserved-names.js";
+import { placementRows, type PlacementRow } from "../config/setting-table.js";
+import { placementWear } from "../themes/palette-resolvers.js";
 import { groundOf } from "../template-engine/colors.js";
 import {
   FOLLOW_BAR,
   type PlacementEffect,
   type PlacementEndcaps,
+  type PlacementSeam,
 } from "../themes/policy.js";
 
 import { disclosureGate } from "../config/disclosure.js";
@@ -61,6 +62,7 @@ import { splitCellsIntoLines } from "../render/split-lines.js";
 import type { Drop } from "../render/active-segment.js";
 import type { RowName } from "../render/effect.js";
 import {
+  effectLightFor,
   placedBy,
   wornRegion,
   type Address,
@@ -69,6 +71,7 @@ import {
   type Region,
   type ShadeName,
   type VariationName,
+  type Variation,
 } from "../themes/decor.js";
 import {
   fragmentsToCells,
@@ -257,8 +260,10 @@ export interface NodeCompileCtx {
 // `theme` a theme's name or `bar`, `effect` an effect's name or `bar`, and
 // `variation` and `shade` one of the bar's own names or `bar`.
 export type PlacementSettings = Readonly<Record<string, SettingValue>> &
-  PlacementEndcaps & {
+  Omit<PlacementEndcaps, "seam"> & {
+    readonly [QUALIFIED_LOOK.seam]: PlacementSeam;
     readonly theme: string;
+    readonly [QUALIFIED_LOOK.paletteStyle]: string;
     readonly effect: PlacementEffect;
     readonly variation: VariationName | typeof FOLLOW_BAR;
     readonly shade: ShadeName | typeof FOLLOW_BAR;
@@ -299,15 +304,15 @@ export interface NodeRenderCtx {
   // The render's scope. A placement's own templates evaluate in it with
   // `.settings` bound (`placementScope`); everything else reads it as is.
   readonly scope: object;
-  // [LAW:one-source-of-truth] The render's palette: the base theme (session
-  // choice over config default) under the render's style, transposed ONCE by
-  // the driver — every unpinned segment colours from this one object.
+  // The bar's styled palette, also the ground for its diagnostic cells.
   readonly palette: Palette;
+  paletteForPlacement(settings: PlacementSettings): Palette;
   readonly gate: NodeGate;
   // [LAW:one-source-of-truth] The render-wide intra-cell padding (resolved
   // globals.padding), threaded by the driver from BuildLineOptions into every
   // segment's layout — one value per render, never re-defaulted per node.
   readonly padding: number;
+  readonly drawnAt: ColorDepth;
   // [LAW:effects-at-boundaries] THIS node's region: the bar with the
   // (index, count) steps from the root, or the band a disclosure body hangs
   // on with the steps since that body — extended by one step per container
@@ -590,7 +595,11 @@ export interface NodeType<K extends NodeKind> {
   // The region the node draws in, given the one it was placed in: a
   // placement's own decor over its place's (`wornRegion`), a container's
   // place as it stands.
-  region(node: Extract<CompiledNode, { kind: K }>, placed: Region): Region;
+  region(
+    node: Extract<CompiledNode, { kind: K }>,
+    placed: Region,
+    fan: () => Variation,
+  ): Region;
 }
 
 // [LAW:one-source-of-truth] THE address step of a container's `index`th child,
@@ -779,10 +788,14 @@ const OPEN_LEAD: Record<
 const segmentType: NodeType<"segment"> = {
   // [LAW:dataflow-not-control-flow] Read per render, as `theme` is: a
   // configure pick lands on the next frame.
-  region: (node, placed) =>
+  region: (node, placed, fan) =>
     wornRegion(
       placed,
-      placementWear(node.shownSettings.variation, node.shownSettings.shade),
+      placementWear(
+        node.shownSettings.variation,
+        node.shownSettings.shade,
+        fan,
+      ),
     ),
   compile(node, cctx) {
     return {
@@ -791,7 +804,7 @@ const segmentType: NodeType<"segment"> = {
       name: node.name,
       placement: placementIdentityOf(cctx.preset, node),
       ...cctx.placementSettings(node),
-      slots: Object.values(node.drafts ?? {}).map(placementRow),
+      slots: node.drafts ? placementRows(node.drafts) : [],
       // [LAW:one-source-of-truth] The body's openness is the ref, spelled as a
       // predicate by the one `disclosureGate` every disclosure reads through.
       ...(node.opens !== undefined && {
@@ -875,18 +888,13 @@ function drawSegment(
       return brokenSegment(node, scope, ctx, bodyGate.message);
     }
 
-    // [LAW:dataflow-not-control-flow] The per-placement variability is
-    // WHICH palette, and it is a value: this placement's `theme` setting,
-    // the render's palette (the base theme under the style) when it follows
-    // the bar, else the named theme, which ignores the style as it ignores
-    // the session theme.
     // [LAW:one-source-of-truth] ONE palette for this segment: its `bg:`, its
     // `fg:`, and every `{{ color }}` in its body resolve from this same
     // object. That is the whole reason the segment is entered before its body
     // evaluates rather than after — a body coloured from a palette resolved
     // independently of the cell it sits in is two palettes in one segment,
     // and they diverge the moment a theme or style moves.
-    const palette = placementPalette(node.shownSettings.theme, ctx.palette);
+    const palette = ctx.paletteForPlacement(node.shownSettings);
     // Every cell this placement lays is its own — its inline rows, the menu
     // bands it drops, the lead of each row of the body it opens — and names
     // it: its `effect` setting moves every one (the per-segment sink's
@@ -895,11 +903,12 @@ function drawSegment(
     const placement = {
       id: node.placement.id,
       effect: node.shownSettings.effect,
+      seam: node.shownSettings[QUALIFIED_LOOK.seam],
       leftEndcap: node.shownSettings.leftEndcap,
       rightEndcap: node.shownSettings.rightEndcap,
       ground: groundOf(palette),
     };
-    const layoutOf = (baseStyle: Style) =>
+    const layoutOf = (baseStyle: Style, disclosure?: Disclosure) =>
       ({
         width: seg.width ?? "auto",
         justify: seg.justify ?? "left",
@@ -911,7 +920,16 @@ function drawSegment(
         // at its pagination seam so a padded band still fits the width
         // budget.
         padding: ctx.padding,
-        placement,
+        placement: {
+          ...placement,
+          light: effectLightFor(
+            palette,
+            disclosure
+              ? { kind: "band", band: disclosure, address: ctx.region.address }
+              : ctx.region,
+            ctx.drawnAt,
+          ),
+        },
       }) as const;
 
     // The disclosure body this segment opens (a group's, the settings menu's,
@@ -1057,7 +1075,7 @@ interface OwnRows {
 // menu it drops as one full-width line beneath them.
 function drawnRows(
   segment: EvaluatedSegment,
-  layoutOf: (baseStyle: Style) => Layout,
+  layoutOf: (baseStyle: Style, disclosure?: Disclosure) => Layout,
   id: string,
 ): OwnRows {
   // [LAW:dataflow-not-control-flow] `open` is the PRESENCE of something
@@ -1102,10 +1120,10 @@ function drawnRows(
     styles,
     inline,
     drops: drops.map((drop, i) => ({
-      cells: applySegmentLayout(fragmentsToCells([drop.body], styles.band), {
-        ...layout,
-        baseStyle: styles.band,
-      }),
+      cells: applySegmentLayout(
+        fragmentsToCells([drop.body], styles.band),
+        layoutOf(styles.band, styles.disclosure),
+      ),
       band: "deeper",
       place: "flow",
       row: dropRow(

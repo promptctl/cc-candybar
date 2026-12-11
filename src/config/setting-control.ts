@@ -56,10 +56,25 @@ export const controlApply = (name: string): string =>
 export type ThemeDomain = "themes" | typeof PLACEMENT_THEMES;
 export type ControlDomain =
   | "bool"
-  | SettingRange
+  | (SettingRange & { readonly multipleOf?: number })
   | { readonly from: OptionDomain }
   | { readonly themes: ThemeDomain }
   | { readonly multiple: MemberDomain };
+
+// [LAW:single-enforcer] A step is a displacement on the setting's grid.
+// The loader and signed click handler check the displacement before clamping.
+export function stepDeltaIssue(
+  domain: ControlDomain | "text" | undefined,
+  by: number,
+): string | null {
+  const step =
+    typeof domain === "object" && "min" in domain
+      ? domain.multipleOf
+      : undefined;
+  return step !== undefined && by % step !== 0
+    ? `step delta must be a multiple of ${step}, got ${by}`
+    : null;
+}
 
 // The option domain a control over named options ranges.
 const optionsOf = (
@@ -106,7 +121,14 @@ export function controlOptions(
   perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
 ): readonly string[] | undefined {
   if (domain === "bool") return BOOLEAN_MEMBERS;
-  if ("multiple" in domain || "min" in domain) return undefined;
+  if ("multiple" in domain) return undefined;
+  if ("min" in domain) {
+    const { min, max, multipleOf } = domain;
+    if (multipleOf === undefined) return undefined;
+    return Array.from({ length: (max - min) / multipleOf + 1 }, (_, i) =>
+      String(min + i * multipleOf),
+    );
+  }
   return resolveOptionDomain(optionsOf(domain), perConfigDomains).members;
 }
 

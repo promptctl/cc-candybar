@@ -36,6 +36,7 @@
 //     `✓ done` fires — so the ordering is load-bearing in that direction too,
 //     not merely tidy.
 
+import { qualifiedLook } from "./placement-identity.js";
 import { shownVarOf } from "./globals-fields.js";
 import { sharedMenuStateKey } from "./menu-keys.js";
 import { QUIET_TEXT } from "./quiet-text.js";
@@ -53,6 +54,7 @@ import {
 } from "./click-mode.js";
 import type { ActionDecl } from "./action.js";
 import {
+  PLACEMENT_LOOK_SETTINGS,
   walkNodes,
   type ContainerNode,
   type DisclosureRef,
@@ -96,6 +98,8 @@ import {
   SETTINGS_ANCHOR,
   SETTINGS_OPEN,
   SETTINGS_REF,
+  FIXED_PLACEMENTS,
+  FPS_SEG,
 } from "./door.js";
 import {
   SETTINGS,
@@ -449,7 +453,6 @@ const DIAGNOSTICS_INDICATOR =
   `{{ end }}`;
 
 const OUTSIDE_ARRANGE = `{{ not ${disclosureTerm(EDIT_MODE_REF)} }}`;
-const FPS_SEG = `${SETTINGS_NS}fps`;
 
 // [LAW:one-source-of-truth] The click mode's control (src/config/click-mode.ts):
 // a glyph per mode, cycled by a click, and shown only where the surface lacks
@@ -902,24 +905,34 @@ function placeBody(place: Place): ContainerNode {
 //
 // [LAW:single-enforcer] The anchor is the one position every bar is
 // guaranteed, so what every bar carries hangs on it: the door and, beside it,
-// how the bar is redrawn (FRAME_RATE). One node, so no preset or authored root
-// has to remember the rate; a plain horizontal one, so the two take two places
-// of the row and differ in shade as any two cells side by side do.
-function expandAnchor(node: AnchoredRoot | LayoutNode): LayoutNode {
+// how the bar is redrawn and which click mode is active. Each takes its own
+// place in the row, even when its display is conditional.
+function expandAnchor(
+  node: AnchoredRoot | LayoutNode,
+  fixed: PresetDecl["fixedPlacements"],
+): LayoutNode {
   if (node.kind === "segment") {
     return isSettingsAnchor(node.name)
       ? {
           kind: "container",
           direction: "horizontal",
-          children: [
-            disclosureNode(node.name, SETTINGS_REF, DOOR_BODY, "above"),
-            seg(FPS_SEG),
-            seg(CLICK_MODE_KEY),
-          ],
+          // [LAW:one-source-of-truth] Materialize each preset's permanent
+          // cells with their settings before the editor and render read them.
+          children: FIXED_PLACEMENTS.map((name) => {
+            const cell =
+              name === SETTINGS_ANCHOR
+                ? disclosureNode(name, SETTINGS_REF, DOOR_BODY, "above")
+                : seg(name);
+            const settings = fixed?.[name];
+            return settings ? { ...cell, settings } : cell;
+          }),
         }
       : node;
   }
-  return expandContainer(node);
+  return {
+    ...node,
+    children: node.children.map((child) => expandAnchor(child, fixed)),
+  };
 }
 
 // One line over the bar: `◁ back`, every tab with its body dropped below the
@@ -948,15 +961,6 @@ function doorBody(): ContainerNode {
 }
 
 const DOOR_BODY = doorBody();
-
-function expandContainer<
-  N extends { readonly children: readonly LayoutNode[] },
->(node: N): N {
-  return {
-    ...node,
-    children: node.children.map((child) => expandAnchor(child)),
-  };
-}
 
 // ─── The artifacts ──────────────────────────────────────────────────────────
 
@@ -1015,13 +1019,9 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         animate: "reel",
         deal: {
           globals: ["theme", "style", "variation", "shade", "endcaps"],
-          placements: [
-            "theme",
-            "variation",
-            "shade",
-            "leftEndcap",
-            "rightEndcap",
-          ],
+          placements: PLACEMENT_LOOK_SETTINGS.map(
+            (look) => qualifiedLook(look) ?? look,
+          ),
         },
       },
       [SAVE_SEG]: { save: true, layer: "ask" },
@@ -1277,8 +1277,9 @@ export function synthesizeSettingsMenu(config: DslConfig): DslConfig {
   const presets: Record<string, PresetDecl> = { ...config.presets };
   for (const name of presetNames(config.presets)) {
     const { node } = presetRoot(config, name);
-    const root = expandAnchor(withAnchor(node));
-    presets[name] = { ...presetByName(config.presets, name), root };
+    const preset = presetByName(config.presets, name);
+    const root = expandAnchor(withAnchor(node), preset.fixedPlacements);
+    presets[name] = { ...preset, root };
   }
   return {
     ...config,

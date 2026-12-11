@@ -70,14 +70,19 @@ import {
   type RenderLook,
 } from "../render/action.js";
 import { closeCell, stateCell } from "../render/band-style.js";
+import { QUALIFIED_LOOK } from "../config/placement-identity.js";
 import { arrangedSegment } from "../config/edit-chrome.js";
-import { placementPalette } from "../themes/index.js";
-import { placementWear } from "../themes/palette-resolvers.js";
+import {
+  placementPalette,
+  placementWear,
+  transposedPalette,
+} from "../themes/palette-resolvers.js";
 import {
   decideRuleResult,
   drawnDepth,
   isColorCompatibility,
   ruleFloorMessage,
+  selectedPlacementStyle,
   type ColorCompatibility,
   type Decided,
   type ExpressionSlot,
@@ -101,6 +106,7 @@ import {
   sameRegion,
   type Disclosure,
   type Region,
+  type Variation,
 } from "../themes/decor.js";
 import {
   layoutRows,
@@ -109,6 +115,7 @@ import {
   type CompiledSegments,
   type EvaluatedSegment,
   type PlacementParts,
+  type PlacementSettings,
   type SegmentStyles,
 } from "./node-registry.js";
 import { readPending, type PendingRead } from "../var-system/types.js";
@@ -265,6 +272,7 @@ export class ViewParts {
     deep: false,
     equals: (a, b) => a !== undefined && b !== undefined && sameLook(a, b),
   });
+  private readonly fan = observable.box<Variation>(undefined, { deep: false });
   private readonly layout: Derived<PreviewRows>;
   // [LAW:no-ambient-temporal-coupling] A globals rule is evaluated before the
   // draw resolves its look — the look is what the rules decide — so while one
@@ -378,7 +386,6 @@ export class ViewParts {
       // compiled one before it publishes it, and publishes its look before
       // the walk, the one place outside a rule the layout is read.
       const root = source.roots.get(drawn.preset)!;
-      const palette = look.get()!.palette;
       return layoutRows(root, (node) => this.shown(node)).map((row) =>
         row.flatMap(({ name: placedName, address, settings }) => {
           const name = arrangedSegment(placedName);
@@ -388,8 +395,12 @@ export class ViewParts {
                 {
                   name,
                   address,
-                  palette: placementPalette(settings.theme, palette),
-                  wear: placementWear(settings.variation, settings.shade),
+                  palette: this.paletteForPlacement(settings),
+                  wear: placementWear(
+                    settings.variation,
+                    settings.shade,
+                    () => this.fan.get()!,
+                  ),
                 },
               ];
         }),
@@ -643,15 +654,30 @@ export class ViewParts {
     return this.slots[slot].worn(state.rule).decided.name;
   }
 
+  // [LAW:one-source-of-truth] Both the bar and its layout preview read this
+  // palette. A pin traditionally wears its raw theme. An explicit style
+  // transposes the local base exactly once, including when it is the bar's base.
+  paletteForPlacement(settings: PlacementSettings): Palette {
+    const bar = this.look.get()!;
+    const style = selectedPlacementStyle(settings[QUALIFIED_LOOK.paletteStyle]);
+    if (style === null) return placementPalette(settings.theme, bar.palette);
+    return transposedPalette(
+      placementPalette(settings.theme, bar.basePalette),
+      this.source.domains.style.named(style)!.value,
+    );
+  }
+
   // The look the draw resolved, before its walk.
   publishLook(
     look: RenderLook,
+    fan: Variation,
     theme?: string,
     style?: string,
     effect?: string,
   ): void {
     runInAction(() => {
       this.look.set(look);
+      this.fan.set(fan);
       this.ruledNames.theme = theme;
       this.ruledNames.style = style;
       this.ruledNames.effect = effect;

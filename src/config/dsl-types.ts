@@ -14,7 +14,8 @@
 // references it here. The dependency is one-way (this file → action.ts), never
 // the reverse, so that shape can be lifted out without a cycle.
 import type { ActionDecl, ResolvedActionDecl } from "./action.js";
-import type { PlacementIdentity } from "./placement-identity.js";
+import type { FixedPlacement } from "./door.js";
+import { qualifiedLook, type PlacementIdentity } from "./placement-identity.js";
 // [LAW:one-source-of-truth] A style IS a rich-js ColorAdjustment (four numeric axes:
 // hueShift / chromaScale / lightnessScale / lightnessShift) — the config type
 // references the vocabulary owner's type verbatim, so a rich-js axis rename is
@@ -32,6 +33,7 @@ import type {
 import {
   FOLLOW_BAR,
   isPlacementThemeName,
+  placementStyleNames,
   oneOf,
   parseSessionBoolean,
   parseSessionInt,
@@ -39,6 +41,8 @@ import {
   SHADE_NAMES,
   VARIATION_NAMES,
   PLACEMENT_ENDCAPS,
+  PLACEMENT_SEAMS,
+  FACING_ENDS,
   type StyleSet,
 } from "../themes/policy.js";
 
@@ -398,7 +402,7 @@ export function childrenOf(node: LayoutNode): readonly LayoutNode[] {
 
 // [LAW:types-are-the-program] A PRESET is a named config FRAGMENT — one
 // alternative arrangement of a bar the user can switch to — and its field set
-// is capped at exactly `root` + `globals`. That cap is not taste; it is the
+// is capped at layout and display settings. That cap follows the
 // daemon's own lifetime boundary made into a type.
 //
 // One RenderCache entry is keyed by (projectDir, cwd) and serves MANY sessions.
@@ -417,6 +421,10 @@ export function childrenOf(node: LayoutNode): readonly LayoutNode[] {
 // each render, never what the daemon REGISTERS once per process. An unbounded
 // preset would just be a second config file with extra steps.
 export interface PresetDecl {
+  // The appearance of the permanent bar items, even when the layout is inherited.
+  readonly fixedPlacements?: Readonly<
+    Partial<Record<FixedPlacement, FixedPlacementSettings>>
+  >;
   // The preset's layout as a FRAGMENT over the config's own root (root.ts's
   // mergeRoot): a tree restages the whole bar, a rows map restages only the
   // rows it names, and absent — the empty rows map, the merge's identity —
@@ -529,8 +537,8 @@ export interface DslConfig {
   // user can override a single field while the others follow the active bar.
   //
   // [LAW:types-are-the-program] `Partial<Globals>`, deliberately NOT
-  // `PresetDecl`: a preset is root + globals, and edit mode needs only the
-  // globals half. Taking the wider type to use half of it would make "an edit
+  // `PresetDecl`: edit mode only stages display globals here. Taking the
+  // whole preset to use one of its fields would make "an edit
   // fragment that restages the layout" representable — a second authority over
   // a tree edit-chrome already owns. The loader additionally rejects `preset`
   // inside it, for the same reason a preset may not select a preset.
@@ -953,14 +961,39 @@ export const THEME_SETTING = "theme";
 export const EFFECT_SETTING = "effect";
 export const VARIATION_SETTING = "variation";
 export const SHADE_SETTING = "shade";
+// [LAW:domain-language] Segment authors can already declare "style" for
+// their own controls. This setting selects a palette's ColorAdjustment.
+export const PALETTE_STYLE_SETTING = "paletteStyle";
 export const IMPLIED_SETTINGS = [
   THEME_SETTING,
   EFFECT_SETTING,
   VARIATION_SETTING,
   SHADE_SETTING,
+  PALETTE_STYLE_SETTING,
   "leftEndcap",
   "rightEndcap",
+  "seam",
 ] as const;
+// [LAW:single-enforcer] An author's declaration owns its original name and
+// all picks filed there. Only the colliding built-in gets a qualified address.
+export function impliedSettingAddress(
+  segment: Partial<SegmentDecl>,
+  name: ImpliedSetting,
+) {
+  return segment.settings && Object.hasOwn(segment.settings, name)
+    ? (qualifiedLook(name) ?? name)
+    : name;
+}
+
+export const RESERVED_IMPLIED_SETTINGS = IMPLIED_SETTINGS.filter(
+  (name) => qualifiedLook(name) === undefined,
+);
+
+// [LAW:one-source-of-truth] A deal chooses the visual fields a wrench can
+// refine. Loops stay under the dedicated effect control.
+export const PLACEMENT_LOOK_SETTINGS = IMPLIED_SETTINGS.filter(
+  (name) => name !== EFFECT_SETTING,
+);
 
 // [LAW:one-type-per-behavior] Every look a placement wears beside the bar's
 // is the bar's own vocabulary plus `bar`, which follows it — the theme's and
@@ -971,6 +1004,9 @@ export const PLACEMENT_VARIATIONS: readonly string[] = [
 ];
 export const PLACEMENT_SHADES: readonly string[] = [FOLLOW_BAR, ...SHADE_NAMES];
 export type ImpliedSetting = (typeof IMPLIED_SETTINGS)[number];
+export type FixedPlacementSettings = Readonly<
+  Partial<Record<ImpliedSetting, string>>
+>;
 
 // [LAW:single-enforcer] THE settings a segment's placements have: what its
 // definition declares, plus the IMPLIED_SETTINGS every placement has — `theme`
@@ -980,8 +1016,7 @@ export type ImpliedSetting = (typeof IMPLIED_SETTINGS)[number];
 // resolution, and save all read one set. The definition's `palette:` is the
 // theme's default for every copy; every copy follows the bar's effect unless
 // it sets its own. A placement's own value overrides either for that copy
-// alone. A segment cannot declare an implied setting itself
-// (loader/settings.ts), so nothing here shadows another.
+// alone. The implied address preserves any earlier authored declaration.
 
 // [LAW:one-source-of-truth] The value a placement's setting holds with no
 // session pick: its own, else its declaration's default. The load check, the
@@ -995,7 +1030,8 @@ export function settingBeneath(
 }
 
 export function settingsOf(
-  seg: SegmentDecl,
+  seg: Partial<SegmentDecl>,
+  styles: StyleSet,
 ): Readonly<Record<string, SettingDecl>> {
   return {
     ...seg.settings,
@@ -1021,6 +1057,11 @@ export function settingsOf(
       domain: PLACEMENT_SHADES,
       default: FOLLOW_BAR,
     },
+    [impliedSettingAddress(seg, PALETTE_STYLE_SETTING)]: {
+      label: "palette style",
+      domain: placementStyleNames(styles),
+      default: FOLLOW_BAR,
+    },
     leftEndcap: {
       label: "left endcap",
       domain: PLACEMENT_ENDCAPS,
@@ -1030,6 +1071,11 @@ export function settingsOf(
       label: "right endcap",
       domain: PLACEMENT_ENDCAPS,
       default: FOLLOW_BAR,
+    },
+    [impliedSettingAddress(seg, "seam")]: {
+      label: "outgoing seam",
+      domain: PLACEMENT_SEAMS,
+      default: FACING_ENDS,
     },
   };
 }

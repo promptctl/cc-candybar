@@ -288,6 +288,34 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
     expect(effects.lastFrame()).toMatchObject({ made: 4, reused: 1 });
   });
 
+  test("nine placements sharing three fan lights measure three bar loops", () => {
+    const effects = new SessionEffects<RenderedLine>("fan");
+    const lights = ["#f59a80", "#67aaed", "#71cb63"].map((hex) =>
+      ColorSpec.parse(hex).getTruecolor(),
+    );
+    const items = Array.from({ length: 9 }, (_, i) => ({
+      owner: new RichText(String(i)),
+      placement: {
+        id: String(i),
+        effect: "bar" as const,
+        leftEndcap: "bar" as const,
+        rightEndcap: "bar" as const,
+        ground: lights[0]!,
+        light: lights[i % lights.length]!,
+      },
+    }));
+    for (const second of [0, 1]) {
+      const motion = effects.motion("shimmer", effects.clockAt(at(second), 1), STILL_FRAME);
+      const row = motion.row(segmentRow("lights", 0), "bar", items);
+      if (row.kind !== "moving") throw new Error("expected shimmer");
+      row.wrap(new RichText("row"));
+      effects.keep(motion.memory().motion);
+      expect(effects.lastFrame()).toMatchObject(
+        second === 0 ? { made: 3, reused: 0 } : { made: 0, reused: 3 },
+      );
+    }
+  });
+
   test("a row says when it next changes: now while its loop moves, never while every part holds still", () => {
     const effects = new SessionEffects<RenderedLine>("s");
     const motion = effects.motion("shimmer", effects.clockAt(at(7), 1), STILL_FRAME);
@@ -540,6 +568,36 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
       }
     } finally {
       bar.dispose();
+    }
+  });
+
+  test.each(["truecolor", "256"] as const)("at %s a dropped menu uses its disclosure hue while the trigger sits on another fan spoke", async (colorCompatibility) => {
+    const rig = buildRig({
+      source: `{
+        globals: { palette: "tokyo-night", variation: "fan", harmonyRun: 2, harmonyCount: 3 },
+        actions: { pick: { set: "theme", from: "themes" } },
+        segments: { mark: { template: "x" }, picker: { template: '{{ menu "pick" "▸" "▾" }}' } },
+        root: { h: ["mark", "picker"] },
+      }`,
+    });
+    try {
+      const url = linkUrls(rig.draw().frame).find(
+        (each) => menuTriggerOf(rig.config, effectsOf(each))?.member === "pick",
+      );
+      if (!url) throw new Error("expected a picker link");
+      await rig.click(url);
+      const fitted = [...rig.draw({ opts: { colorCompatibility } }).memory.record.fitted.values()];
+      const trigger = fitted.flatMap((row) => row.cells).filter((cell) => cell.placement.id === "picker");
+      expect(trigger).toHaveLength(2);
+      const [inline, drop] = trigger.map((cell) => cell.placement.light?.hex);
+      expect(inline).toBeDefined();
+      expect(drop).toBeDefined();
+      // The first rail cell and a depth-zero menu both take spoke zero.
+      const first = fitted[0]!.cells[0]!.placement.light?.hex;
+      expect(drop).toEqual(first);
+      expect(drop).not.toEqual(inline);
+    } finally {
+      rig.dispose();
     }
   });
 

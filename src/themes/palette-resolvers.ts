@@ -19,7 +19,8 @@ import type { ColorAdjustment, Palette } from "@promptctl/rich-js";
 import { memoPerPalette } from "./palette-memo.js";
 import {
   SHADES,
-  VARIATIONS,
+  variationFor,
+  type Variation,
   type ShadeName,
   type VariationName,
   type Wear,
@@ -63,12 +64,9 @@ export function paletteForThemeName(name: string): Palette {
   return palette;
 }
 
-// [LAW:one-source-of-truth] THE palette a placement renders in, from its
-// `theme` setting: the bar's own palette (the render's theme under its style)
-// when it follows the bar, else the named theme — a pin, which ignores the
-// bar's theme and style alike. The render's walk and the placement-theme
-// picker's option cells both read it, so an option paints what picking it
-// would draw.
+// [LAW:one-source-of-truth] A placement's theme either follows the supplied
+// bar palette or pins the installed theme. A named style supplies the raw bar
+// base here before transposition. An inherited look supplies the styled bar.
 export function placementPalette(theme: string, bar: Palette): Palette {
   return theme === FOLLOW_BAR ? bar : paletteForThemeName(theme);
 }
@@ -80,9 +78,12 @@ export function placementPalette(theme: string, bar: Palette): Palette {
 export function placementWear(
   variation: VariationName | typeof FOLLOW_BAR,
   shade: ShadeName | typeof FOLLOW_BAR,
+  fan: () => Variation,
 ): Wear {
   return {
-    ...(variation !== FOLLOW_BAR && { variation: VARIATIONS[variation] }),
+    ...(variation !== FOLLOW_BAR && {
+      variation: variationFor(variation, fan),
+    }),
     ...(shade !== FOLLOW_BAR && { shade: SHADES[shade] }),
   };
 }

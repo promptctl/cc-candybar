@@ -258,7 +258,7 @@ describe("load errors", () => {
         withSegment(BOOL, `{ h: [{ seg: 's', settings: { off: true } }] }`),
       ),
     ).toContain(
-      `placement "s" of segment "s" sets "off", which segment "s" does not declare (it has: on, theme, effect, variation, shade, leftEndcap, rightEndcap)`,
+      `placement "s" of segment "s" sets "off", which segment "s" does not declare (it has: on, theme, effect, variation, shade, paletteStyle, leftEndcap, rightEndcap, seam)`,
     );
   });
 
@@ -284,7 +284,7 @@ describe("load errors", () => {
     expect(
       refusal(withSegment(BOOL, `{ h: ['s'] }`, "{{ .settings.off }}")),
     ).toContain(
-      `Template reads ".settings.off", but segment "s" has no setting "off" (it has: on, theme, effect, variation, shade, leftEndcap, rightEndcap)`,
+      `Template reads ".settings.off", but segment "s" has no setting "off" (it has: on, theme, effect, variation, shade, paletteStyle, leftEndcap, rightEndcap, seam)`,
     );
   });
 

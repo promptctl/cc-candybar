@@ -276,6 +276,7 @@ describe("the daemon is a value", () => {
     const local = inProcessRenderer();
     const built = buildDaemon({
       host,
+      clock: heldClock(new Date(1_700_000_000_000), reportingClock),
       paths: daemonPaths(host),
       renderer: (prepared) =>
         local({
@@ -291,16 +292,19 @@ describe("the daemon is a value", () => {
     openLogs.push(built.daemonLog);
     expect(boots.map((boot) => Object.keys(boot).sort())).toEqual([
       [
+        "hostClock",
         "locations",
         "memoryLimitBytes",
         "region",
         "settingsReels",
+        "settingsSchema",
         "settingsTransactions",
       ],
     ]);
     expect(boots).toMatchObject([
       {
         settingsReels: true,
+        settingsSchema: 2,
         settingsTransactions: true,
         locations: {
           home: root,

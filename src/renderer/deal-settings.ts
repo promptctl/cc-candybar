@@ -1,13 +1,21 @@
 import type { DealScope, SettingWrite } from "../config/action";
 import type { DslConfig } from "../config/dsl-types";
 import { configOptionDomains } from "../config/edit-chrome";
-import { controlOptions } from "../config/setting-control";
-import { settingTable, type SettingRow } from "../config/setting-table";
+import {
+  dealOptions,
+  settingTable,
+  type SettingRow,
+} from "../config/setting-table";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
+import { qualifiedLook } from "../config/placement-identity";
 import { settingSeed } from "../config/setting-seed";
 import { parseUnavailable, randomOther } from "../render/option-ring";
 import type { Tick } from "../utils/instant";
 import { visibleSettings } from "./setting-drafts";
+
+export interface DealPick extends SettingWrite {
+  readonly options: readonly string[];
+}
 
 // [LAW:single-enforcer] A deal only proposes ordinary writes. The transaction
 // checks the complete batch against the live configuration before landing it.
@@ -17,7 +25,7 @@ export function dealSettings(
   pick: (key: string) => string | null,
   received: Tick,
   frame: readonly string[],
-): SettingWrite[] {
+): DealPick[] {
   const table = settingTable(config);
   const visible = visibleSettings(config, pick);
   const domains = configOptionDomains(config);
@@ -25,8 +33,8 @@ export function dealSettings(
     row: SettingRow,
     ruled = "",
     unavailable = "[]",
-  ): SettingWrite => {
-    const members = controlOptions(row.domain, domains);
+  ): DealPick => {
+    const members = dealOptions(row, domains);
     if (!members?.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
     const blocked = parseUnavailable(unavailable, members);
@@ -41,12 +49,8 @@ export function dealSettings(
     const seed = settingSeed(received, row.key);
     return {
       key: row.key,
-      value:
-        options[
-          index < 0
-            ? seed % options.length
-            : randomOther(seed, options.length, index)
-        ]!,
+      options,
+      value: options[randomOther(seed, options.length, index)]!,
     };
   };
   const globals = scope.globals ?? [];
@@ -64,13 +68,18 @@ export function dealSettings(
   const active = table.placements.filter(
     (row) => row.preset === visible.get("preset"),
   );
+  const selected = new Set<(typeof active)[number]>();
   for (const name of scope.placements ?? []) {
-    const matching = active.filter((row) => row.setting === name);
+    const matching = active.filter(
+      (row) =>
+        row.setting === name || (row.look && qualifiedLook(row.look) === name),
+    );
     if (!matching.length)
       throw new BadVerbArgs(
         `deal: no placement declares "${name}" in the active preset`,
       );
-    for (const row of matching) writes.push(propose(row));
+    for (const row of matching) selected.add(row);
   }
+  for (const row of selected) writes.push(propose(row));
   return writes;
 }

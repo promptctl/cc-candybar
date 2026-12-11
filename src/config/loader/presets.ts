@@ -1,12 +1,12 @@
 import { clickValue } from "../../click/wire-value.js";
 // [LAW:types-are-the-program] The `presets` schema: each preset is a named
 // config FRAGMENT — an alternative arrangement of the bar the user switches to
-// — capped at exactly the two sections a render RESOLVES (`root`, `globals`)
+// — capped at the layout and display settings a render resolves
 // and closed to the sections the daemon REGISTERS once per process
 // (`variables`, `segments`, `actions`, `helpers`). The reasoning for that cap
 // lives on PresetDecl in dsl-types.ts; enforcing it is this file's job, and the
 // record engine enforces it for free — `rejectUnknownKeys` reports any other
-// section as a "preset key" error naming the two that are legal.
+// section as a "preset key" error naming the legal sections.
 //
 // This file is the structural pass only. Whether a preset's root names a
 // segment that exists, and whether globals.preset names a declared preset, are
@@ -26,6 +26,8 @@ import {
 import { findKeyLine } from "./diagnostics.js";
 import { presetGlobalsJson, validatePresetGlobals } from "./globals.js";
 import { ROOT_FRAGMENT_REF, validateRootFragment } from "./layout.js";
+import { FIXED_PLACEMENTS } from "../door.js";
+import { fixedPlacementSettingsSpec } from "./settings.js";
 import type { PresetDecl } from "../dsl-types.js";
 
 // [LAW:one-source-of-truth] A preset's `root` runs through THE layout validator
@@ -58,9 +60,31 @@ const presetGlobalsSpec: FieldSpec<NonNullable<PresetDecl["globals"]>> = {
       : validatePresetGlobals(ctx, `${path}.${field}`, raw[field]),
 };
 
+// [LAW:one-type-per-behavior] These cells persist the same setting values as a
+// layout placement. The closed map gives only permanent cells a file address.
+type FixedPlacements = NonNullable<PresetDecl["fixedPlacements"]>;
+const fixedSchema: RecordSchema<FixedPlacements> = {
+  noun: "fixed placement",
+  fields: Object.fromEntries(
+    FIXED_PLACEMENTS.map((id) => [id, fixedPlacementSettingsSpec()]),
+  ) as RecordSchema<FixedPlacements>["fields"],
+};
+
 const PRESET_SCHEMA: RecordSchema<PresetDecl> = {
   noun: "preset key",
-  fields: { root: presetRootSpec, globals: presetGlobalsSpec },
+  fields: {
+    root: presetRootSpec,
+    globals: presetGlobalsSpec,
+    fixedPlacements: {
+      required: false,
+      json: recordJson(fixedSchema),
+      parse: (ctx, path, field, raw) =>
+        raw[field] === undefined
+          ? undefined
+          : (record(ctx, fixedSchema, `${path}.${field}`, raw[field]) ??
+            undefined),
+    },
+  },
 };
 
 // An absent presets block is handled by the caller (absence survives the parse);
@@ -113,7 +137,7 @@ export function validatePresets(
 }
 
 // [LAW:one-source-of-truth] The schema emitter derives from the SAME declaration
-// the validator interprets — a map of preset names to the closed two-section
+// the validator interprets — a map of preset names to the closed
 // fragment object.
 export function presetsJson(): JsonNode {
   return {
