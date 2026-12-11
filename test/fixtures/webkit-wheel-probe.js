@@ -39,7 +39,7 @@ const paintObservation = (() => {
   let firstCharacterDataChanges = 0;
   const events = [];
   const recordMutations = (records) => {
-    for (const record of records) {
+    for (const [index, record] of records.entries()) {
       if (record.type === "childList")
         remember({ type: "childList", added: record.addedNodes.length });
       else if (characterDataObserved && record.type === "characterData") {
@@ -53,7 +53,12 @@ const paintObservation = (() => {
           run: record.target.parentElement?.closest("[data-run]")?.getAttribute("data-run") ?? null,
         });
       }
-      else if (record.type === "attributes")
+      else if (record.type === "attributes") {
+        // MutationObserver delivers a batch. A synchronous restore and
+        // reinstall can change the same attribute twice before delivery.
+        const next = records.slice(index + 1).find((later) =>
+          later.type === "attributes" && later.target === record.target &&
+          later.attributeName === record.attributeName);
         remember({
           type: "attributes",
           name: record.attributeName,
@@ -61,8 +66,9 @@ const paintObservation = (() => {
           id: record.target.id,
           className: record.target.className,
           oldValue: record.oldValue,
-          value: record.target.getAttribute(record.attributeName),
+          value: next ? next.oldValue : record.target.getAttribute(record.attributeName),
         });
+      }
     }
   };
   const stopObservation = () => {
