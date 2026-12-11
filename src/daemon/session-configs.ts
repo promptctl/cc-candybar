@@ -19,7 +19,10 @@ import {
 import { isHarmonySetting } from "../renderer-interface/settings-schema.js";
 import { GLOBAL_FIELDS } from "../config/globals-fields.js";
 import { nodeAt, parseDocument } from "../config/json5-edit.js";
-import type { SessionPicks, StoreWrite } from "../renderer-interface/stored-state.js";
+import type {
+  SessionPicks,
+  StoreWrite,
+} from "../renderer-interface/stored-state.js";
 import {
   asError,
   filePermissions,

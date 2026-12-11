@@ -968,7 +968,9 @@ export function compileDslConfig({
     // address reads the ordinary getter wherever the short name was free.
     for (const [short, qualified] of Object.entries(QUALIFIED_LOOK)) {
       if (Object.hasOwn(settings, qualified)) continue;
-      Object.defineProperty(settings, qualified, { get: () => settings[short] });
+      Object.defineProperty(settings, qualified, {
+        get: () => settings[short],
+      });
       if (shown !== settings)
         Object.defineProperty(shown, qualified, { get: () => shown[short] });
     }

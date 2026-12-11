@@ -150,7 +150,7 @@ export class SessionState implements SessionStateReader, SessionStateRW {
     // [LAW:one-source-of-truth] Formerly author-owned keys may hold anything.
     // Keep the original bytes until the host hands back a matching, valid pick.
     const values = new Map<string, string>();
-    const settings: [string, string][] = [];
+    const settings: Array<[string, string]> = [];
     const lost: string[] = [];
     for (const [key, raw] of entries) {
       if (isHarmonySetting(key)) {

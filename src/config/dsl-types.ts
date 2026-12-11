@@ -981,7 +981,7 @@ export function impliedSettingAddress(
   name: ImpliedSetting,
 ) {
   return segment.settings && Object.hasOwn(segment.settings, name)
-    ? qualifiedLook(name) ?? name
+    ? (qualifiedLook(name) ?? name)
     : name;
 }
 

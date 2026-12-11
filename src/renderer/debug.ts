@@ -49,7 +49,10 @@ import {
   type ColorCompatibility,
 } from "../render/strip.js";
 import { HARMONY_SCHEMES } from "../themes/harmony.js";
-import { supportsHarmonySettings, isHarmonySetting } from "../renderer-interface/settings-schema.js";
+import {
+  supportsHarmonySettings,
+  isHarmonySetting,
+} from "../renderer-interface/settings-schema.js";
 import { floorOf } from "../config/globals-fields.js";
 import type { RichText } from "@promptctl/rich-js";
 

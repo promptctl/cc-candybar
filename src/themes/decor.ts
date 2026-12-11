@@ -383,8 +383,10 @@ export const VARIATIONS = {
 export type VariationName = keyof typeof VARIATIONS;
 // [LAW:single-enforcer] Every placement and preview resolves a tuned fan
 // against the same draw as the bar, including a placement pinned to the fan.
-export const variationFor = (name: VariationName, fan: () => Variation): Variation =>
-  name === "fan" ? fan() : VARIATIONS[name];
+export const variationFor = (
+  name: VariationName,
+  fan: () => Variation,
+): Variation => (name === "fan" ? fan() : VARIATIONS[name]);
 
 export const TRIAL_VARIATION_NAMES = Object.keys(
   TUNINGS,
