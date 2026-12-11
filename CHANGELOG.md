@@ -1,3 +1,9 @@
+## [1.279.0](https://github.com/promptctl/cc-candybar/compare/v1.278.1...v1.279.0) (2026-12-11)
+
+### Features
+
+* **renderer:** resume Claude from the juiced statusline picker ([#1092](https://github.com/promptctl/cc-candybar/issues/1092)) ([64b10f9](https://github.com/promptctl/cc-candybar/commit/64b10f9fa5358dd52a3efdae74dea605978de9f1))
+
 ## [1.278.1](https://github.com/promptctl/cc-candybar/compare/v1.278.0...v1.278.1) (2026-12-11)
 
 ### Bug Fixes
