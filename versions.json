@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1093",
+      "ref": "refs/pull/1093/merge",
+      "sha": "873ca03751cca0828cf8c6d0201bdeccbb9f0c9f",
+      "timestamp": "2026-12-11T19:47:18.075Z",
+      "commits": [
+        {
+          "sha": "873ca03751cca0828cf8c6d0201bdeccbb9f0c9f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-11T12:45:50-07:00",
+          "message": "Merge 5fa13811c34510cafdfe805ed5c519a38da26866 into e994cac1551840c5a34ef2512ac64ec1b0603e02\n"
+        },
+        {
+          "sha": "5fa13811c34510cafdfe805ed5c519a38da26866",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T12:45:23-07:00",
+          "message": "feat(renderer): deal editable placement looks and joins on independent real-time reels\n"
+        },
+        {
+          "sha": "79b862b5b8da3f648e3cc1703ff48502f4de92f4",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T12:44:43-07:00",
+          "message": "feat(themes): add independent harmony variations and editable fan controls\n"
+        },
+        {
+          "sha": "924ffe20747ba2b418952a96682cfa35b3789d08",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-11T12:28:21-07:00",
+          "message": "test: drive placement renders and scripted bar requests on the fixture clock\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "e994cac1551840c5a34ef2512ac64ec1b0603e02",
