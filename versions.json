@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1094",
+      "ref": "refs/pull/1094/merge",
+      "sha": "48ed214483fcc65d31696ea581c2f6a3caa8c7d3",
+      "timestamp": "2026-12-13T16:47:12.431Z",
+      "commits": [
+        {
+          "sha": "48ed214483fcc65d31696ea581c2f6a3caa8c7d3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-13T09:46:12-07:00",
+          "message": "Merge eccc60881336cb4e6bb52e576c523b9811c32a30 into d0f599d9d0f4e98e937940100d7e2f25e489cb22\n"
+        },
+        {
+          "sha": "eccc60881336cb4e6bb52e576c523b9811c32a30",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-13T09:45:48-07:00",
+          "message": "fix(settings): no mode ranks above the user's own click\n\nEdit mode put a config fragment, `editGlobals`, on a rung above the\nsession pick, so a click made inside edit mode on a field that fragment\nset changed nothing the bar drew. The session pick now tops every\nsetting's stack: bundled default < config file < active preset <\nsession pick. A click inside an open edit is a pick the edit holds, so\ncancel drops it and save writes it.\n\nThe rung leaves the fold, the resolution, the lane hand-off and the\nconfig language. A config that still sets `editGlobals` is refused as\nan unknown key. The settings schema moves to 3, and a renderer answering\nan older host's debug request still carries the empty fragment that\nhost's decoder requires. The session's value and the value a placement\ninherits are one function again, since the filter that told them apart\nonly hid edit mode's fragment.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "6fe8872cdf4514e1b6ef2186f9298eb054144894",
