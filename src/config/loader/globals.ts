@@ -31,15 +31,12 @@ const GLOBALS_FIELDS = Object.fromEntries(
 // [LAW:one-source-of-truth] A globals FRAGMENT — a delta layered over the
 // config's own globals at render time — may not carry `preset`: which preset is
 // active has exactly one authority (session pick over globals.preset over the
-// floor), and a fragment re-selecting a preset would be a second one. For a
-// preset's own fragment that second authority is also cyclic; for edit mode's
-// it would let a style-only fragment restage the whole layout, which edit chrome
-// already owns. An author who writes it deserves to be told WHY, not handed
-// a bare unknown-key message.
+// floor), and a fragment re-selecting a preset would be a second one, and a
+// cyclic one. An author who writes it deserves to be told WHY, not handed a
+// bare unknown-key message.
 //
-// [LAW:one-type-per-behavior] Both fragments reject the field identically and
-// differ only in the SUBJECT a diagnostic names, so this is one spec taking
-// that noun as data — never two specs that could drift in what they reject.
+// [LAW:one-type-per-behavior] Every field a preset's fragment refuses is
+// refused by this one spec, with its own description and message as data.
 function fragmentRejection(
   description: string,
   message: (at: string) => string,
@@ -62,32 +59,28 @@ function fragmentRejection(
   };
 }
 
-function nestedPresetSpec(subject: string): FieldSpec<string> {
-  return fragmentRejection(
-    `${subject} cannot select a preset`,
-    (at) =>
-      `${at}: ${subject} cannot select a preset. Which preset is active is ` +
-      `resolved once, as session pick over globals.preset over "default"; a fragment ` +
-      `naming another would be a second authority over that. ` +
-      `Set the default arrangement in the top-level globals.preset instead.`,
-  );
-}
+const PRESET_REJECTION: FieldSpec<string> = fragmentRejection(
+  "a preset cannot select a preset",
+  (at) =>
+    `${at}: a preset cannot select a preset. Which preset is active is ` +
+    `resolved once, as session pick over globals.preset over "default"; a fragment ` +
+    `naming another would be a second authority over that. ` +
+    `Set the default arrangement in the top-level globals.preset instead.`,
+);
 
-function nestedMenuGlyphSpec(subject: string): FieldSpec<string> {
-  return fragmentRejection(
-    `${subject} cannot change the settings menu glyph`,
-    (at) =>
-      `${at}: ${subject} cannot change the settings menu glyph — one menu is shared by ` +
-      `every preset. Set it in the top-level globals.menuGlyph instead.`,
-  );
-}
+const MENU_GLYPH_REJECTION: FieldSpec<string> = fragmentRejection(
+  "a preset cannot change the settings menu glyph",
+  (at) =>
+    `${at}: a preset cannot change the settings menu glyph — one menu is shared by ` +
+    `every preset. Set it in the top-level globals.menuGlyph instead.`,
+);
 
-// [LAW:types-are-the-program] The staged rung decides by NAME only: a rule can
+// [LAW:types-are-the-program] A rung that decides by NAME only: a rule can
 // occupy only the config-default rung (`resolveSelection`, themes/policy.ts), so
-// the staged rung reads what it is handed as a name, and a rule there would name
-// nothing and fall through in silence (brandon-themes-owl). The same field spec
-// with the rule shape refused, so the loader accepts no shape the render
-// declines to settle — `isExpression` is the one predicate on both sides.
+// a rule anywhere else would name nothing and fall through in silence
+// (brandon-themes-owl). The same field spec with the rule shape refused, so the
+// loader accepts no shape the render declines to settle — `isExpression` is the
+// one predicate on both sides.
 function nameOnlySpec(
   spec: FieldSpec<string>,
   subject: string,
@@ -123,8 +116,8 @@ export const GLOBALS_SCHEMA: RecordSchema<Globals> = {
 // field table with exactly one field swapped for its rejection — not a
 // hand-listed subset that a future globals field could be forgotten from.
 const PRESET_FRAGMENT_REJECTIONS = {
-  preset: nestedPresetSpec("a preset"),
-  menuGlyph: nestedMenuGlyphSpec("a preset"),
+  preset: PRESET_REJECTION,
+  menuGlyph: MENU_GLYPH_REJECTION,
 };
 
 export const PRESET_GLOBALS_SCHEMA: RecordSchema<Globals> = {
@@ -137,35 +130,6 @@ export const PRESET_GLOBALS_SCHEMA: RecordSchema<Globals> = {
 export function isPresetGlobalsField(key: string): key is keyof Globals {
   return isGlobalsField(key) && !(key in PRESET_FRAGMENT_REJECTIONS);
 }
-
-// [LAW:one-type-per-behavior] Edit mode's staged globals are the same shape one
-// rung later in the precedence chain, so they reuse the same table rather than
-// declaring which fields edit mode "supports" — a field added to Globals is
-// edit-settable the same day, with no edit here.
-const EDIT_GLOBALS_WHY = "is decided later than any rule could be settled";
-const EDIT_GLOBALS_SCHEMA: RecordSchema<Globals> = {
-  noun: "editGlobals key",
-  fields: {
-    ...GLOBALS_FIELDS,
-    preset: nestedPresetSpec("the editGlobals fragment"),
-    menuGlyph: nestedMenuGlyphSpec("the editGlobals fragment"),
-    palette: nameOnlySpec(
-      GLOBALS_FIELDS.palette,
-      "the editGlobals fragment",
-      EDIT_GLOBALS_WHY,
-    ),
-    style: nameOnlySpec(
-      GLOBALS_FIELDS.style,
-      "the editGlobals fragment",
-      EDIT_GLOBALS_WHY,
-    ),
-    effect: nameOnlySpec(
-      GLOBALS_FIELDS.effect,
-      "the editGlobals fragment",
-      EDIT_GLOBALS_WHY,
-    ),
-  },
-};
 
 // [LAW:one-source-of-truth] A theme's default look (candybar-theme-colours-
 // 6fq5.ix8) is the SAME field table cut to THEME_DEFAULT_FIELDS, so its shade
@@ -262,20 +226,6 @@ export function globalsJson(): JsonNode {
 
 export function presetGlobalsJson(): JsonNode {
   return recordJson(PRESET_GLOBALS_SCHEMA);
-}
-
-// Edit mode's twin of the two above: same interpreter, same field table, the
-// schema whose `preset` rejection names the editGlobals fragment.
-export function validateEditGlobals(
-  ctx: ValidateCtx,
-  path: string,
-  raw: unknown,
-): Globals {
-  return record(ctx, EDIT_GLOBALS_SCHEMA, path, raw) ?? {};
-}
-
-export function editGlobalsJson(): JsonNode {
-  return recordJson(EDIT_GLOBALS_SCHEMA);
 }
 
 // [LAW:one-source-of-truth] THE membership check for "is this a real Globals

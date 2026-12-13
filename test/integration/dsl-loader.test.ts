@@ -137,7 +137,6 @@ describe("loadDslConfig — JSON5 syntax", () => {
 // preset its spliced root; `root` itself stays as authored.
 function expectCanonicalEmpty(cfg: DslConfig): void {
   expect(cfg.globals).toEqual({});
-  expect(cfg.editGlobals).toEqual({});
   expect(cfg.root).toEqual({ rows: {} });
   expect(Object.keys(cfg.styles)).toEqual(["none"]);
   expect(cfg.helpers).toEqual({});
@@ -234,7 +233,6 @@ describe("loadDslConfig — globals", () => {
       "presets.p.globals",
       (body) => `{ presets: { p: { globals: { ${body} } } } }`,
     ],
-    ["editGlobals", (body) => `{ editGlobals: { ${body} } }`],
   ];
   test.each(
     WHERE.flatMap(([at, wrap]) =>

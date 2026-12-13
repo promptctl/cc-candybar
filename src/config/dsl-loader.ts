@@ -52,11 +52,7 @@ import {
   type ValidateCtx,
 } from "./loader/validate-core.js";
 import { mergeWithDefault } from "./loader/merge.js";
-import {
-  validateEditGlobals,
-  validateGlobals,
-  validateThemeDefaults,
-} from "./loader/globals.js";
+import { validateGlobals, validateThemeDefaults } from "./loader/globals.js";
 import { resolveVariableTypes, validateVariables } from "./loader/variables.js";
 import {
   inheritableSegmentNames,
@@ -1170,12 +1166,6 @@ function validateTopLevel(
   // was staged from.
   if (raw.presets !== undefined)
     out.presets = validatePresets(ctx, raw.presets);
-  // [LAW:one-type-per-behavior] Edit mode's staged display globals — the same
-  // fragment shape a preset carries, one rung later in the precedence chain, so
-  // it runs through the same field table (validateEditGlobals) rather than a
-  // parallel schema listing which globals edit mode may set.
-  if (raw.editGlobals !== undefined)
-    out.editGlobals = validateEditGlobals(ctx, "editGlobals", raw.editGlobals);
   if (raw.helpers !== undefined)
     out.helpers = validateHelpers(ctx, raw.helpers);
   if (raw.plugins !== undefined)
@@ -1227,7 +1217,6 @@ const TOP_LEVEL_KEYS = new Set([
   "styles",
   "themeDefaults",
   "presets",
-  "editGlobals",
   "helpers",
   "plugins",
 ]);

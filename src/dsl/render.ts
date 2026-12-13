@@ -1465,9 +1465,8 @@ export function drawDsl(
       : undefined;
   const waited = new Map<string, PendingWhy>();
   // [LAW:one-source-of-truth] What each slot wears is its view part's: a
-  // decided selection with its value — a value no declaration names (a staged
-  // look) included — a kept rule as it settled, or a per-draw rule settled
-  // here, at this draw's instant. Its warning and the variable it waits on
+  // decided selection with its value, a kept rule as it settled, or a
+  // per-draw rule settled here, at this draw's instant. Its warning and the variable it waits on
   // are reported for every draw that wears it.
   const rules = new Map<ExpressionSlot, "kept" | "per-draw">();
   const wear = <S extends ExpressionSlot>(slot: S): Decided<SlotValues[S]> => {

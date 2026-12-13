@@ -62,7 +62,6 @@ const DFLT: DslConfig = {
     compact: { root: hrow("a"), globals: { padding: 0 } },
   },
   helpers: {},
-  editGlobals: {},
   themeDefaults: {},
 };
 

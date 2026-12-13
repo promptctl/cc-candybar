@@ -25,10 +25,6 @@ import type { Globals, PresetDecl } from "../../src/config/dsl-types";
 import type { ColorAdjustment } from "@promptctl/rich-js";
 import { PADDING_RANGE } from "../../src/themes/policy";
 import { floorOf } from "../../src/config/globals-fields";
-import {
-  EDIT_MODE_ARRANGE,
-  EDIT_MODE_KEY,
-} from "../../src/config/loader/edit-mode";
 import type { EffectiveGlobals } from "../../src/config/effective-globals";
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 
@@ -67,22 +63,17 @@ const src = (padding: number): string => `{
 const CONFIG_PADDING = 2;
 
 // The globals a session renders a config with: `globals` the config file's,
-// `picks` the session's, `staged` edit mode's fragment (in force while the
-// session is arranging) — read through the one resolution the daemon uses.
+// `picks` the session's — read through the one resolution the daemon uses.
 function resolved(
   globals: Globals,
   picks: Readonly<Record<string, string>> = {},
-  staged?: Globals,
 ): EffectiveGlobals {
   const config = parseAndValidate(
     "<resolved>",
-    JSON.stringify({ globals, ...(staged && { editGlobals: staged }) }),
+    JSON.stringify({ globals }),
     ALLOWED,
   );
-  const session: Record<string, string> = staged
-    ? { ...picks, [EDIT_MODE_KEY]: EDIT_MODE_ARRANGE }
-    : { ...picks };
-  return globalsFor(config, (key) => session[key] ?? null);
+  return globalsFor(config, (key) => picks[key] ?? null);
 }
 
 function globalsBar(padding: number = CONFIG_PADDING) {
@@ -308,9 +299,6 @@ describe("a stale session pick falls to the config default, not the floor", () =
     expect(resolved({}, { variation: "accent-primary" }).variation).toBe(
       "accent",
     );
-    expect(
-      resolved({}, { variation: "duo" }, { variation: "mono" }).variation,
-    ).toBe("mono");
   });
 
   it("shade: the session pick over the configured one, a stale pick falling through", () => {
@@ -321,9 +309,6 @@ describe("a stale session pick falls to the config default, not the floor", () =
       "deepest",
     );
     expect(resolved({}, { shade: "darkest" }).shade).toBe("middle");
-    expect(resolved({}, { shade: "muted" }, { shade: "brighter" }).shade).toBe(
-      "brighter",
-    );
   });
 
   it("strip style: a removed vocabulary member yields the configured style", () => {
@@ -338,7 +323,6 @@ describe("a stale session pick falls to the config default, not the floor", () =
   it("style: an orphaned name yields the configured style", () => {
     expect(
       resolveSelection(
-        undefined,
         "deleted-look",
         "vivid",
         styleSlotDomain(STYLES),
@@ -346,7 +330,6 @@ describe("a stale session pick falls to the config default, not the floor", () =
     ).toMatchObject({ kind: "decided", name: "vivid" });
     expect(
       resolveSelection(
-        undefined,
         "deleted-look",
         undefined,
         styleSlotDomain(STYLES),
@@ -368,7 +351,6 @@ describe("a stale session pick falls to the config default, not the floor", () =
     // stale default, so both rungs have to be parsed, not just the session's.
     expect(
       resolveSelection(
-        undefined,
         "deleted-look",
         "also-deleted",
         styleSlotDomain(STYLES),

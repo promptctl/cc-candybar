@@ -1,8 +1,7 @@
 // [LAW:single-enforcer] THE stale warning: one ⚠ for each pick a session
 // holds outside its setting's domain that decided what the drawn frame wears.
-// A pick a staged value outranks decided nothing, and a placement the frame
-// does not draw decides nothing, so neither reaches here: the fold's answer
-// (`DecidedBy`) and the walk say which picks decided.
+// A placement the frame does not draw decides nothing, so it never reaches
+// here: the fold's answer (`DecidedBy`) and the walk say which picks decided.
 //
 // [LAW:no-silent-failure] The bar still draws — what lies beneath the pick —
 // and the ⚠ says so from data: the setting, the spelling it holds, what the

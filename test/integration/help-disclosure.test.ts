@@ -72,9 +72,9 @@ function helpBar(src: string = TWO_SEGMENT_ROOT) {
   const { config, ctx, click } = rig;
 
   // [LAW:one-source-of-truth] The daemon's own globals resolution, called the
-  // way the daemon calls it — so edit mode's staged look (plain joiner, " | "
-  // separator) reaches this render exactly as it reaches the bar. A hand-built
-  // opts literal would measure a width the user never sees.
+  // way the daemon calls it — so the config's look (joiner and separator)
+  // reaches this render exactly as it reaches the bar. A hand-built opts
+  // literal would measure a width the user never sees.
   const render = (width: number): Frame => {
     const effective = resolveEffectiveGlobals(
       config,
@@ -426,7 +426,7 @@ describe("edit mode's (?) survives any root shape", () => {
   });
 
   test.each(shapes)("%s: and rides a row (%p)", async (_name, src, rides) => {
-    const rt = helpBar(src.replace("{", "{ editGlobals: { endcaps: 'plain', default_separator: ' | ' },"));
+    const rt = helpBar(src.replace("{", "{ globals: { endcaps: 'plain', default_separator: ' | ' },"));
     await enterEditMode(rt);
     const [host] = triggerLines(rt);
 

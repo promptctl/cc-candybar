@@ -63,7 +63,6 @@ import type { WorldState } from "../facts/world-state.js";
 import type { PendingRead } from "../var-system/types.js";
 import { isPending } from "../utils/outcome.js";
 import {
-  editGlobalsOf,
   declaredLane,
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
@@ -245,7 +244,6 @@ export function renderFrame(
     const bar = drawn.body;
     const { frame: statusline } = statuslineOf(
       setup,
-      parts.sessionState,
       drawn,
       handedOffTo(declared, following),
       parts.settingsTransactions,
@@ -1375,13 +1373,7 @@ export function answerRequest(
     );
   const elsewhere = handedOffTo(declared, following);
   const { frame, waited } = toStatusline
-    ? statuslineOf(
-        setup,
-        parts.sessionState,
-        drawn,
-        elsewhere,
-        parts.settingsTransactions,
-      )
+    ? statuslineOf(setup, drawn, elsewhere, parts.settingsTransactions)
     : { frame: drawn.body, waited: drawn.waited };
   // [LAW:nothing-unseen] Which lane the statusline handed the bar to. How
   // long the turn took is the host's `drew=`, timed around the turn.
@@ -1440,7 +1432,6 @@ export function deliver(
 // of the bar's.
 function statuslineOf(
   { sessionId, state, view, entry }: RenderSetup,
-  picks: SessionStateRW,
   drawn: DrawnBar,
   elsewhere: Lane | null,
   guarded?: boolean,
@@ -1457,10 +1448,6 @@ function statuslineOf(
     throw new Error(
       `No renderer reset default for resolved preset '${effective.preset}'`,
     );
-  const editGlobals = editGlobalsOf(state.config, (key) =>
-    picks.get(sessionId, key),
-  );
-  const remaining = editGlobals.renderer ?? defaultAfterReset;
   return {
     frame: standIn(
       drawn.body,
@@ -1469,7 +1456,7 @@ function statuslineOf(
           sessionId,
           writableRoles(view.configAccess()),
           elsewhere,
-          remaining,
+          defaultAfterReset,
           guarded ? layerIdentities(entry.revision.snapshot.chain) : undefined,
         ),
         drawn.diagnostics,

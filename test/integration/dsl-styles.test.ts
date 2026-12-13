@@ -149,7 +149,6 @@ describe("old spellings are ordinary unknown keys and values", () => {
   test.each([
     ["globals", `{ globals: { look: "dim" } }`],
     ["presets.p.globals", `{ presets: { p: { globals: { look: "dim" } } } }`],
-    ["editGlobals", `{ editGlobals: { look: "dim" } }`],
   ])("%s.look is an unknown key", (at, src) => {
     expect(issues(src)).toContain(`${at}.look`);
     expect(issues(src)).toContain("Unknown");
@@ -189,7 +188,6 @@ describe("old spellings are ordinary unknown keys and values", () => {
       "presets.p.globals",
       `{ presets: { p: { globals: { style: "capsule" } } } }`,
     ],
-    ["editGlobals", `{ editGlobals: { style: "capsule" } }`],
   ])("%s.style holding a joiner name matches no declared style", (at, src) => {
     expect(issues(src)).toContain(
       `${at}.style "capsule" does not match any declared style`,
@@ -199,7 +197,7 @@ describe("old spellings are ordinary unknown keys and values", () => {
   test("a session pick of an endcaps shape under `style` names no style and falls through to the config", () => {
     const { styles } = DEFAULT_DSL_CONFIG;
     expect(
-      resolveSelection(undefined, "capsule", "dim", styleSlotDomain(styles)).value,
+      resolveSelection("capsule", "dim", styleSlotDomain(styles)).value,
     ).toMatchObject({
       kind: "decided",
       name: "dim",
@@ -437,18 +435,17 @@ describe("globals.style as an expression — a style chosen by data", () => {
     });
     const { config, sessionState } = rig;
     const warnings: RenderWarning[] = [];
-    const render = (pct: number, staged?: string): Frame => {
+    const render = (pct: number): Frame => {
       const drawn = rig.draw({
         payload: {
           session_id: SID,
           ctx: { pct },
           style: { effective: "none" },
         },
-        // `staged` stands in for edit mode's style.
         selection: selectionFor(
           config,
           {
-            style: resolveSelection(staged, sessionState.get(SID, "style"), config.globals.style, styleSlotDomain(config.styles)).value,
+            style: resolveSelection(sessionState.get(SID, "style"), config.globals.style, styleSlotDomain(config.styles)).value,
           },
           (key) => sessionState.get(SID, key),
         ),
@@ -513,15 +510,6 @@ describe("globals.style as an expression — a style chosen by data", () => {
       // DECISION, not the absence of one, so a hot payload must not recolour.
       sessionState.set(SID, "style", "none");
       expect(bgOf(render(90), "◆ here")).toBe(byName("none"));
-    } finally {
-      dispose();
-    }
-  });
-
-  test("a staged (edit-mode) style outranks the expression too", () => {
-    const { render, dispose } = styleExpressionBar();
-    try {
-      expect(bgOf(render(90, "washed"), "◆ here")).toBe(byName("washed"));
     } finally {
       dispose();
     }
@@ -683,7 +671,7 @@ describe("resolveSelection over the style slot", () => {
 
   test("a plain name decides, carrying both the name and its key", () => {
     expect(
-      resolveSelection(undefined, null, "vivid", styleSlotDomain(STYLES)).value,
+      resolveSelection(null, "vivid", styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "decided",
       name: "vivid",
@@ -692,45 +680,39 @@ describe("resolveSelection over the style slot", () => {
   });
 
   test("an expression is undecided only when no higher rung decided", () => {
-    expect(resolveSelection(undefined, null, EXPR, styleSlotDomain(STYLES)).value).toEqual({
+    expect(resolveSelection(null, EXPR, styleSlotDomain(STYLES)).value).toEqual({
       kind: "expression",
       source: EXPR,
     });
     // A session pick decides, so the expression is never reached — including a
     // pick of the floor name itself.
     expect(
-      resolveSelection(undefined, "vivid", EXPR, styleSlotDomain(STYLES)).value,
+      resolveSelection("vivid", EXPR, styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "decided",
       name: "vivid",
       value: STYLES.vivid,
     });
     expect(
-      resolveSelection(undefined, "none", EXPR, styleSlotDomain(STYLES)).value,
+      resolveSelection("none", EXPR, styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "decided",
       name: "none",
       value: STYLES.none,
-    });
-    // A staged fragment is the rightmost rung and decides over both.
-    expect(resolveSelection("vivid", null, EXPR, styleSlotDomain(STYLES)).value).toEqual({
-      kind: "decided",
-      name: "vivid",
-      value: STYLES.vivid,
     });
   });
 
   test("a stale name at any rung falls through to the next, never to an expression it outranks", () => {
     // A stale session pick is no pick, so the expression below it is reached.
     expect(
-      resolveSelection(undefined, "vapor", EXPR, styleSlotDomain(STYLES)).value,
+      resolveSelection("vapor", EXPR, styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "expression",
       source: EXPR,
     });
     // With no expression, a stale name collapses to the floor as it always did.
     expect(
-      resolveSelection(undefined, "vapor", undefined, styleSlotDomain(STYLES)).value,
+      resolveSelection("vapor", undefined, styleSlotDomain(STYLES)).value,
     ).toEqual({
       kind: "decided",
       name: "none",

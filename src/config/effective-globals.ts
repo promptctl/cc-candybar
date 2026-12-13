@@ -1,10 +1,9 @@
 // [LAW:one-source-of-truth] The ONE resolution of a session's globals: the
-// precedence chain (staged › session pick › active preset's globals › the
-// theme's default › floor) every renderer draws through.
+// precedence chain (session pick › active preset's globals › the theme's
+// default › floor) every renderer draws through.
 
 import { RENDERERS, type DeclaredLane } from "./lanes.js";
 import { effectivePresetName, presetGlobals } from "./presets.js";
-import { EDIT_MODE_ARRANGE, EDIT_MODE_KEY } from "./loader/edit-mode.js";
 import type { DslConfig, Globals } from "./dsl-types.js";
 import {
   settingNameOf,
@@ -42,7 +41,7 @@ import { themeDefaultsOf, underThemeDefault } from "./theme-defaults.js";
 export type EffectiveGlobals = ValuedGlobals & {
   // [LAW:types-are-the-program] The theme as far as it can be resolved HERE
   // (brandon-themes-dzl) — `style`'s twin one dimension over, and for the same
-  // reason: a session pick, a staged fragment and a plain `globals.palette` all
+  // reason: a session pick and a plain `globals.palette` both
   // resolve to a `decided` arm carrying the name AND the base palette it
   // denotes, while a `globals.palette` holding a TEMPLATE resolves to an
   // `expression` arm, because the store does not hold this render's values
@@ -52,8 +51,8 @@ export type EffectiveGlobals = ValuedGlobals & {
   // separate base palette.
   readonly theme: ThemeSelection;
   // [LAW:types-are-the-program] The style as far as it can be resolved HERE
-  // (brandon-looks-pe6). A session pick, a staged fragment and a plain
-  // `globals.style` all resolve to a `decided` arm; a `globals.style` holding a
+  // (brandon-looks-pe6). A session pick and a plain
+  // `globals.style` both resolve to a `decided` arm; a `globals.style` holding a
   // TEMPLATE resolves to an `expression` arm, which the view finishes — so it
   // is also the one place `style.effective` is published.
   readonly style: StyleSelection;
@@ -103,29 +102,18 @@ export function declaredLane(
       : { lane };
 }
 
-export function editGlobalsOf(
-  config: DslConfig,
-  sessionPick: (key: string) => string | null,
-): Partial<Globals> {
-  return sessionPick(EDIT_MODE_KEY) === EDIT_MODE_ARRANGE
-    ? config.editGlobals
-    : {};
-}
-
-// [LAW:one-type-per-behavior] THE fold for one valued field: the staged
-// fragment over the session's pick over the config default over the row's
-// floor — every valued field is this with its own row, so the precedence
+// [LAW:one-type-per-behavior] THE fold for one valued field: the session's
+// pick over the config default over the row's floor — every valued field is
+// this with its own row, so the precedence
 // cannot land on one field and miss another. A config-only field has no pick
 // rung, so the session is not asked for one.
 function resolveValued<K extends ValuedField>(
   field: K,
-  staged: Partial<Globals>,
   sessionPick: (key: string) => string | null,
   globals: Globals,
 ): Folded<ValuedGlobals[K]> {
   const row = valuedRow(field);
   return effectiveGlobal(
-    staged[field] as ValuedGlobals[K] | undefined,
     row.kind === "session"
       ? sessionPick(settingNameOf(field as SessionField))
       : null,
@@ -162,13 +150,6 @@ export function resolveEffectiveGlobals(
   // globals is exactly what the preset decides.
   const preset = presetOf(config, sessionPick);
   const declared = presetGlobals(config, preset.value);
-  // [LAW:dataflow-not-control-flow] The staged fragment is a VALUE, and "edit
-  // mode is off" is the EMPTY value — the identity fragment, exactly as
-  // PRESET_FLOOR's is. Every field below is resolved by the same expression
-  // whether or not edit mode is on; only the contents of `staged` differ. This
-  // is the whole of "no render-walk branch on edit mode": there is no branch
-  // here either, so there is none to leak downstream.
-  const staged = editGlobalsOf(config, sessionPick);
   // The theme resolves before the look, because the look's config-default
   // rung is the THEME's default folded under the declared globals
   // (src/config/theme-defaults.ts): which theme decides which fragment.
@@ -176,7 +157,6 @@ export function resolveEffectiveGlobals(
   // write it under.
   const domains = slotDomainsOf(config.styles);
   const theme = resolveSelection(
-    staged.palette,
     sessionPick(settingNameOf("palette")),
     declared.palette,
     domains.palette,
@@ -186,17 +166,14 @@ export function resolveEffectiveGlobals(
     themeDefaultsOf(theme.value, config.themeDefaults),
   );
   const valued = VALUED_FIELDS.map(
-    (field) =>
-      [field, resolveValued(field, staged, sessionPick, globals)] as const,
+    (field) => [field, resolveValued(field, sessionPick, globals)] as const,
   );
   const style = resolveSelection(
-    staged.style,
     sessionPick(settingNameOf("style")),
     globals.style,
     domains.style,
   );
   const effect = resolveSelection(
-    staged.effect,
     sessionPick(settingNameOf("effect")),
     globals.effect,
     domains.effect,
@@ -223,8 +200,7 @@ export function resolveEffectiveGlobals(
       [settingNameOf("style")]: style.decidedBy,
       [settingNameOf("effect")]: effect.decidedBy,
     },
-    // [LAW:one-source-of-truth] The separator has no SessionState half, so its chain is `staged ??
-    // config` — the same `??`, minus the rungs it does not have.
-    separator: staged.default_separator ?? globals.default_separator,
+    // The separator has no session half: the config's value is the whole chain.
+    separator: globals.default_separator,
   };
 }

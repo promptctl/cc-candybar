@@ -218,7 +218,7 @@ const controlReset = (name: string): string => `${SETTINGS_NS}reset.${name}`;
 // default. The cell shows exactly while saving would change something — a fact the daemon publishes every
 // render (RenderPayload.themeDefault, src/renderer/setting-drafts.ts), never one
 // a template computes — and so is the theme it names: the one the click
-// writes, not `theme.effective`, which edit mode's staged palette can move.
+// writes.
 const THEME_DEFAULT_SEG = `${SETTINGS_NS}themeDefault.save`;
 const THEME_DEFAULT_DIFFERS = `${SETTINGS_NS}themeDefault.differs`;
 const THEME_DEFAULT_THEME = `${SETTINGS_NS}themeDefault.theme`;

@@ -1240,11 +1240,11 @@ describe("RenderCache: the config file is the durable store", () => {
       sessionState.take(S1, null, null);
       sessionState.set(S1, "theme", "dracula");
       expect(
-        resolveSelection(undefined, sessionState.get(S1, "theme"), entry.state.config.globals.palette, themeSlotDomain()).value,
+        resolveSelection(sessionState.get(S1, "theme"), entry.state.config.globals.palette, themeSlotDomain()).value,
       ).toMatchObject({ kind: "decided", name: "dracula" });
       // A session that never picked reads the file's default.
       expect(
-        resolveSelection(undefined, sessionState.get(S2_NO_PICK, "theme"), entry.state.config.globals.palette, themeSlotDomain()).value,
+        resolveSelection(sessionState.get(S2_NO_PICK, "theme"), entry.state.config.globals.palette, themeSlotDomain()).value,
       ).toMatchObject({ kind: "decided", name: "nord" });
     } finally {
       for (const fn of cleanups) fn();
