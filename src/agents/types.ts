@@ -109,8 +109,8 @@ export type AgentActions =
       readonly kind: "pane";
       readonly driver: PromptDriver;
       // Whether the renderer picker may relaunch the session under the
-      // attach launcher: exit it by typing in its pane, and restart it from
-      // its process record.
+      // attach launcher, which is Claude Code's relaunch: true only for an
+      // agent that runs as Claude Code does.
       readonly attachRelaunch: boolean;
     };
 

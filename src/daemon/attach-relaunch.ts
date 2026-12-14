@@ -1,3 +1,9 @@
+// Claude Code's relaunch under the attach launcher: its session exits by
+// typing in its pane and resumes in a prepared pane, inside Claude Code's own
+// runtime with the launcher's preload. Every step is Claude Code's (its
+// process records, its executable and version, its arguments and session
+// variables), so an agent's definition allows it with a flag rather than
+// supplying steps: no other agent's relaunch would share them.
 import {
   constants,
   lstatSync,
