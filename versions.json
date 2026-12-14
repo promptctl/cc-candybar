@@ -4,15 +4,22 @@
     {
       "version": "pr-1095",
       "ref": "refs/pull/1095/merge",
-      "sha": "fa9b137be86c9c93e46cb0693ffcae0ee71ef589",
-      "timestamp": "2026-12-14T12:18:24.262Z",
+      "sha": "7b458b08a214044e12719c4550e65f0a094ce688",
+      "timestamp": "2026-12-14T12:27:22.289Z",
       "commits": [
         {
-          "sha": "fa9b137be86c9c93e46cb0693ffcae0ee71ef589",
+          "sha": "7b458b08a214044e12719c4550e65f0a094ce688",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:17:05Z",
-          "message": "Merge edf607fe110e2e846c5dfa2f90afc8f5d7b9a670 into 543e73c77a517163b424d542a11455632d6f7bda\n"
+          "timestamp": "2026-12-14T12:25:59Z",
+          "message": "Merge 33285cba7ee9444ac6059ff42a1c4a5d903d7b2a into 543e73c77a517163b424d542a11455632d6f7bda\n"
+        },
+        {
+          "sha": "33285cba7ee9444ac6059ff42a1c4a5d903d7b2a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T05:25:48-07:00",
+          "message": "fix(url-handler): try forwards that name their host first, and record a click's lane\n\nLaw review pass 2 (no major findings); the minor ones, fixed in place.\n\n- A forward that names its host is tried before an unnamed or malformed one,\n  because the forward that takes a click is the one its open acts reach the\n  files through. A live legacy `<key>.sock` no longer shadows a live\n  `<key>.<alias>.sock` and fails every open.\n- A click's record names the lane it waited in and how long, so a click held\n  behind an earlier one is told apart from a slow daemon.\n- The notice says no ssh forward took the click, not that one took no\n  connection, so a forwards directory that cannot be listed reads true.\n- The queue comment promises order per lane, which is what holds.\n- paths.ts states only where a forward's socket lands and how it is named,\n  and points at wire.swift for routing; the memory's first routing sentence\n  no longer contradicts the walk.\n"
         },
         {
           "sha": "edf607fe110e2e846c5dfa2f90afc8f5d7b9a670",
