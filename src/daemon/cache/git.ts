@@ -136,8 +136,8 @@ interface PrSource extends Readable<PullRequest> {
   readonly seen: Map<string, PrAnswer>;
   keyed: PrKey;
   remote: Outcome<string>;
-  // The key whose lookup is out, which a read of the same key shares.
-  inFlight: string | null;
+  // The keys whose lookups are out, which a read of the same key shares.
+  readonly inFlight: Set<string>;
 }
 
 interface PrAnswer {
@@ -262,6 +262,19 @@ function watchSpec(gitDir: string, commonDir: string): WatchSpec {
 // which may be one the repo has since left.
 function branchOf(outcome: Outcome<GitRead>): string | undefined {
   return outcome.kind === "ok" ? outcome.value.branch : undefined;
+}
+
+// What a pass met that went wrong: its read's failure, or the parts of a
+// value it read that failed.
+function failuresOf(outcome: Outcome<GitRead>): readonly string[] {
+  switch (outcome.kind) {
+    case "ok":
+      return gitInfoFailures(outcome.value);
+    case "failed":
+      return [outcome.reason];
+    case "absent":
+      return [];
+  }
 }
 
 // The PR's key is not known to be the branch's now: a current key is owed,
@@ -525,7 +538,7 @@ export class GitDataProvider {
       keyed: { kind: "unkeyed" },
       remote: ABSENT,
       reading: unread(),
-      inFlight: null,
+      inFlight: new Set(),
     };
     // [LAW:one-source-of-truth] A repo's refresh is one task, whether its
     // period ticked or a change triggered it, so its failures are one error.
@@ -677,13 +690,9 @@ export class GitDataProvider {
     ]);
     // Dropped or closed while the read was out: nothing of it is stored.
     if (this.repos.get(state.root) !== state) return;
-    const failures = new Set<string>();
+    const failures = new Set(failuresOf(outcome));
     state.value.missed = false;
     settle(state.value, outcome);
-    if (outcome.kind === "failed") failures.add(outcome.reason);
-    if (outcome.kind === "ok") {
-      for (const f of gitInfoFailures(outcome.value)) failures.add(f);
-    }
     // An `absent` repo — a removed worktree, a deleted `.git` — is stored as
     // absent like any outcome. A state has one lifetime rule: kept while in
     // use, and bounded by the LRU once nothing uses it.
@@ -757,7 +766,8 @@ export class GitDataProvider {
     // An unkeyed PR has nothing to look up. [LAW:one-source-of-truth] A
     // lookup in flight is its starter's to report: one that shares it hands
     // back nothing to report twice.
-    if (keyed.kind === "unkeyed" || pr.inFlight === keyed.key) return undefined;
+    if (keyed.kind === "unkeyed" || pr.inFlight.has(keyed.key))
+      return undefined;
     const { key } = keyed;
     const remote = pr.remote;
     // The lookup's own time: taken when it gets its slot, since the logged
@@ -773,7 +783,7 @@ export class GitDataProvider {
             .catch(threw("PR lookup"))
         : Promise.resolve(remote);
     const done = lookup.then((outcome) => {
-      if (pr.inFlight === key) pr.inFlight = null;
+      pr.inFlight.delete(key);
       if (this.repos.get(state.root) !== state) return;
       const took = elapsedMs(this.clock, startedAt);
       // Kept under its own key whether or not the PR has moved on since.
@@ -803,7 +813,7 @@ export class GitDataProvider {
         took,
       );
     });
-    pr.inFlight = key;
+    pr.inFlight.add(key);
     return done;
   }
 
