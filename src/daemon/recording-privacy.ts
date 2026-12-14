@@ -128,69 +128,71 @@ function configTextProblem(text: string): string | null {
   }
 }
 
-// [LAW:parse-dont-validate] An undo step holds a setting's text, not its
-// file's, so each text it carries is checked as the document it was part of:
-// set at its address.
-function configChangeProblem(change: ConfigChange): string | null {
-  for (const text of textsOf(change)) {
-    const problem = configTextProblem(placedAt(change.at, text));
+// [LAW:single-enforcer] The one place a walk stops: at the first item that
+// cannot be exported.
+function firstProblem<T>(
+  items: Iterable<T>,
+  problemOf: (item: T) => string | null,
+): string | null {
+  for (const item of items) {
+    const problem = problemOf(item);
     if (problem !== null) return problem;
   }
   return null;
 }
+
+// [LAW:parse-dont-validate] An undo step holds a setting's text, not its
+// file's, so each text it carries is checked as the document it was part of:
+// set at its address.
+const configChangeProblem = (change: ConfigChange): string | null =>
+  firstProblem(textsOf(change), (text) =>
+    configTextProblem(placedAt(change.at, text)),
+  );
 
 // `text` as the document holding it at `at`. Each value ends its line, so a
 // comment closing it cannot swallow the brace after it.
 const placedAt = (at: Address, text: string): string =>
   at.reduceRight((inner, key) => `{${JSON.stringify(key)}: ${inner}\n}`, text);
 
-function configProblem({ chain, plugins }: ConfigSnapshot): string | null {
-  for (const { content, listed } of chain) {
-    if (content.kind === "text") {
-      const problem = configTextProblem(content.text);
-      if (problem !== null) return problem;
-    }
-    for (const { definition } of Object.values(listed)) {
-      if (definition.kind !== "text") continue;
-      const problem = configTextProblem(definition.text);
-      if (problem !== null) return problem;
-    }
-  }
-  for (const { definition } of plugins) {
-    if (definition.kind !== "text") continue;
-    const problem = configTextProblem(definition.text);
-    if (problem !== null) return problem;
-  }
-  return null;
-}
+// [LAW:single-enforcer] Every text a config holds, its layers' and their
+// plugins' and its own plugins', is held to the one rule a config text has.
+const configProblem = ({ chain, plugins }: ConfigSnapshot): string | null =>
+  firstProblem(
+    [
+      ...chain.flatMap(({ content, listed }) => [
+        content,
+        ...Object.values(listed).map(({ definition }) => definition),
+      ]),
+      ...plugins.map(({ definition }) => definition),
+    ].flatMap((source) => (source.kind === "text" ? [source.text] : [])),
+    configTextProblem,
+  );
 
 // [LAW:single-enforcer] Every input kind has one export disposition. The
 // check reads the checked renderer input, never the host's environment book.
-export function recordingInputProblem({
+export const recordingInputProblem = ({
   event,
   handed,
-}: EventInput): string | null {
-  for (const { stored } of handed) {
-    const problem = storedProblem(stored);
-    if (problem !== null) return problem;
-  }
-  return eventProblem(event);
-}
+}: EventInput): string | null =>
+  firstProblem(handed, ({ stored }) => storedProblem(stored)) ??
+  eventProblem(event);
 
 function eventProblem(event: Event): string | null {
   switch (event.kind) {
     case "start":
-      for (const { context, worldState } of event.sessions) {
-        const problem = worldProblem(worldState) ?? contextProblem(context);
-        if (problem !== null) return problem;
-      }
-      for (const { config, retained } of event.configs) {
-        const problem =
-          configProblem(config) ??
-          (typeof retained === "object" ? configProblem(retained) : null);
-        if (problem !== null) return problem;
-      }
-      return null;
+      return (
+        firstProblem(
+          event.sessions,
+          ({ context, worldState }) =>
+            worldProblem(worldState) ?? contextProblem(context),
+        ) ??
+        firstProblem(
+          event.configs.flatMap(({ config, retained }) =>
+            typeof retained === "object" ? [config, retained] : [config],
+          ),
+          configProblem,
+        )
+      );
     case "context":
       return worldProblem(event.worldState) ?? contextProblem(event.context);
     case "world-state":
@@ -243,23 +245,24 @@ export function recordingOutputProblem(
 ): string | null {
   // [LAW:effects-at-boundaries] A recording carries edits produced during
   // a turn as well as edits handed in after a restart.
-  for (const write of output.stored) {
-    if (write.store !== "edit" || write.value === null) continue;
-    const problem = storedProblem({ edit: write.value });
-    if (problem !== null) return problem;
-  }
-  return output.effects.some(
-    (effect) =>
-      effect.kind === "present" && frameHasActionEnvironment(effect.frame),
-  ) ||
+  const edits = output.stored.flatMap((write) =>
+    write.store === "edit" && write.value !== null ? [write.value] : [],
+  );
+  return (
+    firstProblem(edits, editProblem) ??
+    (output.effects.some(
+      (effect) =>
+        effect.kind === "present" && frameHasActionEnvironment(effect.frame),
+    ) ||
     output.frames.some(
       ({ frame }) =>
         frame.kind === "drawn" &&
         (frameHasActionEnvironment(frame.bar) ||
           (frame.handoff !== null && frameHasActionEnvironment(frame.handoff))),
     )
-    ? ACTION_ENVIRONMENT
-    : null;
+      ? ACTION_ENVIRONMENT
+      : null)
+  );
 }
 
 // [LAW:one-source-of-truth] The bundled actions are a public vocabulary of
@@ -298,6 +301,74 @@ function knownPick(
   return result.ok && result.value === value;
 }
 
+interface Judge {
+  readonly gate: Gate;
+  readonly keys: ReadonlySet<string>;
+  readonly unrestricted: ReadonlySet<string>;
+}
+// [LAW:carrying-cost] The bundled menu is built once, and only when a session
+// first holds a value to judge by it.
+let bundledJudge: Judge | undefined;
+const judge = (): Judge => (bundledJudge ??= judgeOfBundled());
+function judgeOfBundled(): Judge {
+  const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
+  const gate = makeStateKeyspace().gateFor(bundled);
+  return {
+    gate,
+    keys: new Set([...gate.listKeys(), HOVER_KEY]),
+    unrestricted: new Set(
+      Object.values(bundled.actions).flatMap((action) =>
+        "set" in action && "int" in action ? [action.set] : [],
+      ),
+    ),
+  };
+}
+
+// A cleared write still publishes its key, which can be an author's name.
+const known = (key: string, value: string | null): boolean =>
+  value === null
+    ? judge().keys.has(key)
+    : knownPick(judge().gate, judge().unrestricted, key, value);
+const unknownUnless = (allKnown: boolean): string | null =>
+  allKnown ? null : UNKNOWN_SESSION_STATE;
+// A part a session holds no file of has nothing to export.
+const ifHeld = <T>(
+  part: T | null,
+  problemOf: (held: T) => string | null,
+): string | null => (part === null ? null : problemOf(part));
+
+const visitsProblem = ({ visits }: StoredNavigation): string | null =>
+  unknownUnless(
+    visits.every(({ from, to }) =>
+      [...from, ...to].every(({ key, value }) => known(key, value)),
+    ),
+  );
+
+const historyProblem = ({ past, future }: SessionHistory): string | null =>
+  firstProblem([...past, ...future].flat(), (change) => {
+    if (change.kind === "session")
+      return unknownUnless(
+        known(change.key, change.before) && known(change.key, change.after),
+      );
+    const problem = firstProblem(change.changes, configChangeProblem);
+    return problem === null ? null : `${problem} or record from a new session`;
+  });
+
+// [LAW:effects-at-boundaries] A recording carries edits produced during a
+// turn as well as edits handed in after a restart.
+// [LAW:single-enforcer] A guarded draft exports both sides of its write.
+const editProblem = (open: StoredEdit): string | null =>
+  unknownUnless(
+    open.writes.every(
+      ({ key, before, value }) =>
+        (before === undefined || known(key, before)) && known(key, value),
+    ),
+  ) ??
+  firstProblem(open.files, ({ text }) => ifHeld(text, configTextProblem)) ??
+  configProblem(open.base) ??
+  historyProblem(open.history) ??
+  ifHeld(open.navigation, visitsProblem);
+
 // [LAW:effects-at-boundaries] Refuse unproven historical values at export,
 // when all their original text is still private. Replay needs a handed
 // session whole: its picks, its config layer's text, both sides of its
@@ -305,90 +376,13 @@ function knownPick(
 // the config it pinned, the files and keys it wrote and its own steps.
 // [LAW:single-enforcer] Each value is held to the one rule its kind has,
 // wherever in the session it is held: a pick's, a config text's.
-function storedProblem({
-  picks = null,
-  config = null,
-  history = null,
-  navigation = null,
-  edit = null,
-}: Partial<StoredSession>): string | null {
-  // [LAW:carrying-cost] The bundled menu is built only for a session that
-  // holds a value to judge by it.
-  let judge: {
-    readonly gate: Gate;
-    readonly keys: ReadonlySet<string>;
-    readonly unrestricted: Set<string>;
-  } | null = null;
-  const known = (key: string, value: string | null): boolean => {
-    if (judge === null) {
-      const bundled = synthesizeSettingsMenu(DEFAULT_DSL_CONFIG);
-      const gate = makeStateKeyspace().gateFor(bundled);
-      judge = {
-        gate,
-        keys: new Set([...gate.listKeys(), HOVER_KEY]),
-        unrestricted: new Set(
-          Object.values(bundled.actions).flatMap((action) =>
-            "set" in action && "int" in action ? [action.set] : [],
-          ),
-        ),
-      };
-    }
-    // A cleared write still publishes its key, which can be an author's name.
-    return value === null
-      ? judge.keys.has(key)
-      : knownPick(judge.gate, judge.unrestricted, key, value);
-  };
-  const visitsProblem = (held: StoredNavigation | null): string | null =>
-    held !== null &&
-    !held.visits.every(({ from, to }) =>
-      [...from, ...to].every(({ key, value }) => known(key, value)),
-    )
-      ? UNKNOWN_SESSION_STATE
-      : null;
-  const historyProblem = ({ past, future }: SessionHistory): string | null => {
-    for (const steps of [past, future])
-      for (const step of steps)
-        for (const change of step) {
-          if (change.kind === "session") {
-            if (!known(change.key, change.before)) return UNKNOWN_SESSION_STATE;
-            if (!known(change.key, change.after)) return UNKNOWN_SESSION_STATE;
-          } else
-            for (const configChange of change.changes) {
-              const problem = configChangeProblem(configChange);
-              if (problem !== null)
-                return `${problem} or record from a new session`;
-            }
-        }
-    return null;
-  };
-  const editProblem = (open: StoredEdit): string | null => {
-    // [LAW:single-enforcer] A guarded draft exports both sides of its write.
-    if (
-      !open.writes.every(
-        ({ key, before, value }) =>
-          (before === undefined || known(key, before)) && known(key, value),
-      )
-    )
-      return UNKNOWN_SESSION_STATE;
-    for (const { text } of open.files) {
-      const problem = text === null ? null : configTextProblem(text);
-      if (problem !== null) return problem;
-    }
-    return (
-      configProblem(open.base) ??
-      historyProblem(open.history) ??
-      visitsProblem(open.navigation)
-    );
-  };
-  if (
-    picks !== null &&
-    !Object.entries(picks).every(([key, value]) => known(key, value))
-  )
-    return UNKNOWN_SESSION_STATE;
-  return (
-    (config === null ? null : configTextProblem(config)) ??
-    (history === null ? null : historyProblem(history)) ??
-    visitsProblem(navigation) ??
-    (edit === null ? null : editProblem(edit))
-  );
-}
+const storedProblem = (session: StoredSession): string | null =>
+  ifHeld(session.picks, (picks) =>
+    unknownUnless(
+      Object.entries(picks).every(([key, value]) => known(key, value)),
+    ),
+  ) ??
+  ifHeld(session.config, configTextProblem) ??
+  ifHeld(session.history, historyProblem) ??
+  ifHeld(session.navigation, visitsProblem) ??
+  ifHeld(session.edit, editProblem);

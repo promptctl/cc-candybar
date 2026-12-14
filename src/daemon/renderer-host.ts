@@ -173,7 +173,7 @@ export interface HostWorld {
   readonly stateDir: string;
   readonly configs: RendererConfigs;
   readonly writeConfigFile?: WriteConfigFile;
-  readonly recovery?: RewriteRecovery;
+  readonly recovery: RewriteRecovery;
   readonly closing: () => boolean;
   readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
   // What a store found of its file, said as every store's is.
@@ -1255,7 +1255,7 @@ export function rendererHost(
           if (captured.kind === "event") {
             const { event } = captured;
             if (event.kind === "click") {
-              const restored = world.recovery?.recover() ?? [];
+              const restored = world.recovery.recover();
               if (restored.length) {
                 for (const origin of world.configs.landed(restored)) {
                   const reload = await configInSlot(
