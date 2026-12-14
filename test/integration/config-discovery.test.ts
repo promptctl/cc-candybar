@@ -50,7 +50,7 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { clockOver, systemTimers } from "../../src/time";
 import { withRegularTextFile } from "../../src/utils/regular-text";
 import { ConfigText } from "../../src/daemon/config-discovery/config-text";
-import { performChanges } from "../../src/daemon/effect-interpreter";
+import { NO_ANSWERS, performChanges } from "../../src/daemon/effect-interpreter";
 import { writeConfigFile } from "../../src/daemon/file-rewrites";
 import { diffChanges } from "../../src/config/config-changes";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -1096,7 +1096,7 @@ test("an unrestored write reaches a directory alias but leaves a different hardl
 
   const outcome = performChanges(
     [paddingEdit(writerOrigin, initial), paddingEdit(later.origin, initial)],
-    null,
+    NO_ANSWERS,
     writer,
     (at, text) => {
       if (at === later.file) throw new Error("later publication refused");
@@ -1134,7 +1134,7 @@ test("a batch composes disjoint edits addressed through two names of one directo
         changes: diffChanges(initial, separator),
       },
     ],
-    null,
+    NO_ANSWERS,
     discovery,
     (target, text) => {
       published.push(target);
@@ -1185,7 +1185,7 @@ test.each([
 
     const current = edited ? initial.replace('" "', '" | "') : initial;
     if (edited) fs.writeFileSync(file, current);
-    const landed = performChanges([paddingEdit(origin, initial)], null, second);
+    const landed = performChanges([paddingEdit(origin, initial)], NO_ANSWERS, second);
     expect(landed).toEqual({ kind: "ok", files: [file], reports: [] });
     expect(opens).toEqual([file, file]);
     expect(reads).toHaveLength(1 + newReads);
@@ -1231,7 +1231,7 @@ test("a held layer replaced by a directory cannot be overwritten by an edit", ()
   fs.mkdirSync(file);
 
   expect(
-    performChanges([paddingEdit(origin, initial)], null, renderer),
+    performChanges([paddingEdit(origin, initial)], NO_ANSWERS, renderer),
   ).toEqual({
     kind: "failed",
     reason: `config read failed: ${file}: not a file`,

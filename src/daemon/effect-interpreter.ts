@@ -58,6 +58,13 @@ export interface TrustBook {
   readonly said: (line: string) => void;
 }
 
+// A turn that answered nothing: its book takes no write, so names no folder.
+export const NO_ANSWERS: TrustBook = {
+  stateDir: "",
+  answers: [],
+  said: () => {},
+};
+
 // [LAW:single-enforcer] Where a change naming an origin's layer lands, and
 // which repository an answer may be given for: config discovery's, so a
 // renderer names a role and never a path.
@@ -130,7 +137,7 @@ const originText = (origin: RenderOrigin): string =>
 // one outcome, naming the file, and the setting when one moved.
 export function performChanges(
   changes: ReadonlyArray<Pick<ConfigChange, "target" | "changes">>,
-  book: TrustBook | null,
+  book: TrustBook,
   files: ConfigWriteFiles & Partial<Pick<RendererConfigs, "snapshotOf">>,
   write?: WriteConfigFile,
   finish?: () => void,
@@ -147,7 +154,7 @@ export function performChanges(
   let answered: readonly string[] = [];
   // [LAW:no-silent-failure] An answer is for the repository its origin asks
   // about as discovery last found it, or none is recorded.
-  for (const { origin, dir } of book?.answers ?? []) {
+  for (const { origin, dir } of book.answers) {
     const asked = files.repoDir(origin);
     if (asked === undefined)
       return refused(
@@ -234,7 +241,7 @@ export function performChanges(
       if (excluded.kind === "ok")
         rewrites.set(entryOf(excluded.value.file), excluded.value);
     }
-    if (book !== null && book.answers.length > 0) {
+    if (book.answers.length > 0) {
       const planned = answeredBook(book.stateDir, book.answers, files.readText);
       bookWrite = planned.write;
       answered = planned.said;
@@ -282,7 +289,7 @@ export function performChanges(
       ].join("\n"),
     };
   }
-  for (const line of answered) book?.said(line);
+  for (const line of answered) book.said(line);
   // [LAW:no-silent-failure] Once the answer has landed the book reads again,
   // so its unread notice is gone: the report says where the old one went.
   const reports = [landed.setAside].flatMap((aside): StoreReport[] =>

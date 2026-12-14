@@ -154,7 +154,8 @@ export function processPort(
 // renderer spawns, so it is sent ahead of every input after it: each of those
 // follows it as a change, and none can repeat or contradict it.
 export interface LinkOwner {
-  readonly panel?: PanelPorts;
+  // Where a window engine's panels report; every link is handed it.
+  readonly panel: PanelPorts;
   readonly log: DaemonLogger;
   readonly clock: Timekeeper;
   readonly start: () => Promise<void>;
