@@ -237,10 +237,7 @@ creates is added to the repository's `info/exclude` so git never shows it. A
 value) is refused, naming the file, rather than writing a value the bar would
 not show. A `save` drawn with that layer above refuses the same way; drawn
 from a level view of the layer it writes, it writes whatever a layer above
-sets (see "Drafts and `save`"). Any write is refused if the file it writes
-would no longer load without the layers above it (a preset only the project
-declares, written into your own file), since every session outside the
-repository reads that file alone.
+sets (see "Drafts and `save`").
 The payload's `layers.user`, `layers.project` and `layers.local` say which
 layers this session can write. Use these flags to gate layer choices in
 authored menus. If a click needs the session's config before its first render,
@@ -368,9 +365,9 @@ the save promises that bar draws every pick once it lands. Drawn from a level
 view of the layer it writes, that always holds, so the save never moves the
 bar and leaves nothing unsaved, whatever a layer above sets. Drawn with a layer
 above the one it writes, a pick that layer sets over it is refused, naming it,
-since saving it would change nothing you see. A value the written layer cannot
-hold on its own (a preset only a layer above declares) is refused as any write
-of it is; at that layer's view it is no draft, and the save leaves it unsaved. In a session that can
+since saving it would change nothing you see. A value only a layer above declares
+(a preset the project adds) is no draft at a lower layer's view, and a save
+there leaves it unsaved. In a session that can
 write more than your own file, the settings menu's `💾 save N` opens a choice
 of layer: choosing one draws the bar as that layer would with your picks on
 top, `💾 save N` counts what that layer's save writes, and its `✓ save to

@@ -571,18 +571,18 @@ export function fileHeldSettings(raw: RawDslConfig): ReadonlySet<string> {
   );
 }
 
-// [LAW:one-source-of-truth] How many picks differ from the bar `config`,
-// settings and placements alike: against the bar a session draws, what the
-// save cell counts and a save at the level drawn writes; against the whole
-// bar, what an edit has to keep.
-export function unsavedCount(
+// [LAW:one-source-of-truth] The session key of every pick that differs from
+// the bar `config`, settings and placements alike: against the bar a session
+// draws, what the save cell counts, a save from it writes and its promise
+// leaves; against the whole bar, what an edit has to keep.
+export function draftKeys(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
-): number {
-  return (
-    settingDrafts(config, sessionPick).length +
-    placementDrafts(config, sessionPick).length
-  );
+): readonly string[] {
+  return [
+    ...settingDrafts(config, sessionPick).map((d) => d.sessionKey),
+    ...placementDrafts(config, sessionPick).map((p) => p.key),
+  ];
 }
 
 // [LAW:one-source-of-truth] What the menu's save cell counts and its controls
@@ -609,7 +609,7 @@ export function settingCounts(
   );
   const themeDefault = themeDefaultSave(config, sessionPick);
   return {
-    unsaved: unsavedCount(drawn, sessionPick),
+    unsaved: draftKeys(drawn, sessionPick).length,
     resettable,
     themeDefault:
       themeDefault.kind === "look" && themeDefault.differs

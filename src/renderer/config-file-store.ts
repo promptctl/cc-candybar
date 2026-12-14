@@ -535,7 +535,6 @@ function commit<Bar>(
   let held: { readonly chain: LoadedChain | null } | undefined;
   const was: Was = () => (held ??= { chain: loadedOrNull(into, before) }).chain;
   refuseNewDrops(into, was, will);
-  refuseOwnLevelBreak(into, before, after);
   const bar = promise(into, was, will, after);
   store.record(into.path, before, after);
   return bar;
@@ -544,40 +543,6 @@ function commit<Bar>(
 // The chain the file before a click loads to, loaded when first asked; null
 // when that file does not load.
 type Was = () => LoadedChain | null;
-
-// [LAW:no-silent-failure] The written file loads with only the levels beneath
-// it, since every session outside the repository (or in a checkout without
-// the local file) reads it that way: a write that would break that load is
-// refused, naming why, though the whole chain loads. A file that already did
-// not load there is the author's, and refusing every click over it would lock
-// the bar's own controls, so a click is blamed only for a break it makes.
-function refuseOwnLevelBreak(
-  into: Seen,
-  before: string | null,
-  after: string,
-): void {
-  // [LAW:dataflow-not-control-flow] exception: with no layer above, the
-  // written level's chain is the whole chain the gate just loaded.
-  if (into.above.length === 0) return;
-  // [LAW:one-source-of-truth] The written level's chain is the view's cut at
-  // that level.
-  const alone = (text: string | null) =>
-    loadLayers(into, chainAt(layersOver(into, text), into.role));
-  try {
-    alone(after);
-  } catch (e) {
-    if (!(e instanceof ConfigError)) throw e;
-    try {
-      alone(before);
-    } catch (prior) {
-      if (prior instanceof ConfigError) return;
-      throw prior;
-    }
-    throw new BadVerbArgs(
-      `refused: ${into.path} would not load without the levels above it — ${e.message}`,
-    );
-  }
-}
 
 // [LAW:one-type-per-behavior] What a click promises beside the file loading,
 // as a value its verb hands the one gate: it refuses a write that would break

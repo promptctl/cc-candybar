@@ -148,7 +148,7 @@ import {
   type PlacementDraft,
   resetLayers,
   settingDrafts,
-  unsavedCount,
+  draftKeys,
   themeDefaultSave,
   visibleSettings,
 } from "../setting-drafts";
@@ -1535,10 +1535,7 @@ const save: VerbHandler = (args, ctx) => {
     return [d.target, result.value];
   });
   gatePlacements("save", gate, placements);
-  const unsettled = (bar: DslConfig): readonly string[] => [
-    ...settingDrafts(bar, pick).map((d) => d.sessionKey),
-    ...placementDrafts(bar, pick).map((p) => p.key),
-  ];
+  const unsettled = (bar: DslConfig) => draftKeys(bar, pick);
   releaseSaved(
     ctx,
     writeDrafts(store, into, pairs, placements, at, unsettled),
@@ -1585,10 +1582,7 @@ function releaseSaved(
   const sid = ctx.session;
   const pick =
     settled.read ?? ((key: string) => ctx.sessionState.get(sid, key));
-  const drafted = new Set([
-    ...settingDrafts(written, pick).map((d) => d.sessionKey),
-    ...placementDrafts(written, pick).map((p) => p.key),
-  ]);
+  const drafted = new Set(draftKeys(written, pick));
   for (const key of settled.movedOn ?? []) drafted.delete(key);
   const domain = settingTable(settled.domain ?? written).rows;
   const holdable = (key: string, raw: string): boolean =>
@@ -2482,9 +2476,9 @@ export function closeIdleMenus(
       depth !== undefined &&
       depth.sinceEdit +
         depth.redo +
-        unsavedCount(c.wholeConfigFor(sessionOrigin(c), sid), (key) =>
+        draftKeys(c.wholeConfigFor(sessionOrigin(c), sid), (key) =>
           c.sessionState.get(sid, key),
-        ) >
+        ).length >
         0;
     const roots = nests.flatMap((nest) =>
       openRoots(nest, (key) => c.sessionState.get(sid, key))

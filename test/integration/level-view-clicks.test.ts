@@ -322,10 +322,8 @@ describe("a save compares the picks against the level it writes", () => {
     expect(textOf(await barOf(r, context, 3))).toContain(count);
   });
 
-  // A preset only the project declares is no value the user's file can hold
-  // on its own, and every session outside the project reads that file alone.
-  // From every level the save refuses to write it; at the user level it is
-  // no draft, and the save keeps it for a level that can hold it.
+  // A preset only the project declares is no value the user level can hold:
+  // at that level it is no draft, and the save keeps it for a level that can.
   async function pickedProjectPreset(before: readonly string[]) {
     const { r, context } = await opened("1");
     answered(
@@ -348,19 +346,6 @@ describe("a save compares the picks against the level it writes", () => {
       },
     };
   }
-
-  test("a preset only the project declares is refused from every level, never written to the user's file", async () => {
-    const { saved, changes } = await pickedProjectPreset([]);
-    expect(saved).toMatchObject({
-      kind: "threw",
-      failure: {
-        message: expect.stringMatching(
-          /config\.json5 would not load without the levels above it .*"proj"/s,
-        ),
-      },
-    });
-    expect(changes).toEqual([]);
-  });
 
   test("a preset only the project declares is kept by a save at the user level", async () => {
     const { log, changes, whole } = await pickedProjectPreset(["AT-USER"]);

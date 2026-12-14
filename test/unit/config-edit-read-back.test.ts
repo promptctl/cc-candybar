@@ -329,56 +329,10 @@ test.each([{ theme: "nord" }, { shade: "deepest" }])(
   },
 );
 
-// The user's file names a preset only the project declares: the whole chain
-// loads, and the user level, which that level's view draws, does not. A save
-// to it promises that level holds the picks, so it is refused before the
-// click records anything.
-test("a save to a level whose files do not load is refused before it is recorded", () => {
-  const saved = click([
-    [USER, '{globals:{preset:"proj"}}'],
-    [PROJECT, "{presets:{proj:{}}}"],
-  ]);
-  expect(() =>
-    writeDrafts(
-      saved.store,
-      saved.layer(USER),
-      [["padding", "3"]],
-      [],
-      "user",
-      settles,
-    ),
-  ).toThrow(/the files up to the user level do not load .*"proj"/s);
-  expect(saved.recorded).toEqual([]);
-});
-
 // The project sets padding 2 over the user's file. A save of padding 3 to
 // the user's file promises the bar it was drawn on draws 3 once it lands:
 // drawn at every level, the project's 2 would still show, so it is refused
 // before anything is recorded; drawn at the user level, it lands.
-// Every session outside the project reads the user's file without the
-// project's above it, so no write may leave that file loading only with it.
-describe("a write to a file with a level above it", () => {
-  test("is refused when the file would load only with that level", () => {
-    const saved = click([
-      [USER, "{}"],
-      [PROJECT, "{presets:{proj:{}}}"],
-    ]);
-    expect(() =>
-      writeValues(saved.store, saved.layer(USER), [["preset", "proj"]]),
-    ).toThrow(/config\.json5 would not load without the levels above it .*"proj"/s);
-    expect(saved.recorded).toEqual([]);
-  });
-
-  test("is not blamed for a file that already loaded only with that level", () => {
-    const saved = click([
-      [USER, '{globals:{preset:"proj"}}'],
-      [PROJECT, "{presets:{proj:{}}}"],
-    ]);
-    writeValues(saved.store, saved.layer(USER), [["padding", "3"]]);
-    expect(saved.recorded.map(([file]) => file)).toEqual([USER]);
-  });
-});
-
 describe("a save of a value a level above sets", () => {
   const saving = (at: "every" | "user") => {
     const saved = click([
