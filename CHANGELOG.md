@@ -1,3 +1,9 @@
+## [1.280.3](https://github.com/promptctl/cc-candybar/compare/v1.280.2...v1.280.3) (2026-12-14)
+
+### Bug Fixes
+
+* **render:** a statusline request draws once and never waits for a newer world state ([#1097](https://github.com/promptctl/cc-candybar/issues/1097)) ([a0826b7](https://github.com/promptctl/cc-candybar/commit/a0826b7489280e7f26f3328347af60fb9d895cf0))
+
 ## [1.280.2](https://github.com/promptctl/cc-candybar/compare/v1.280.1...v1.280.2) (2026-12-14)
 
 ### Bug Fixes
