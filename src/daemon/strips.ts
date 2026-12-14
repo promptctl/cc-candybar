@@ -1,4 +1,4 @@
-import { stripSizing, type PaneGeometry } from "../tmux-layout.js";
+import { stripSizing, type StripSizing } from "../tmux-layout.js";
 import {
   splitStatuslineRows,
   statuslineRows,
@@ -15,13 +15,31 @@ export interface Strip {
   readonly pane: string;
 }
 
+interface Tiled {
+  readonly claude: TiledPane;
+  readonly own: TiledPane;
+  readonly sizing: StripSizing;
+}
+
+// [LAW:single-enforcer] Claude's pane and the strip as the strip's server last
+// tiled them, and how the strip's height meets Claude's pane there; none until
+// the host has read both.
+function tiled(strip: Strip, read: ServerGeometry | null): Tiled | undefined {
+  const claude = read ? paneIn(read, strip.source) : undefined;
+  const own = read
+    ? paneIn(read, { server: strip.source.server, pane: strip.pane })
+    : undefined;
+  return claude && own
+    ? { claude, own, sizing: stripSizing(claude, own, claude.windowLayout) }
+    : undefined;
+}
+
 // [LAW:one-source-of-truth] What one strip leaves the bar, by how its height
 // meets Claude's pane: the tallest strip a trade leaves room for, or the rows
 // a held strip stands, no more than Claude Code shows of a statusline beside
 // it. A strip apart from Claude's pane leaves Claude's pane its rows, which
 // bound the bar as the client measures them.
-function rowsBeside(claude: TiledPane, own: PaneGeometry): number | undefined {
-  const sizing = stripSizing(claude, own, claude.windowLayout);
+function rowsBeside({ claude, own, sizing }: Tiled): number | undefined {
   switch (sizing.kind) {
     case "trades":
       return splitStatuslineRows(sizing.split);
@@ -39,14 +57,16 @@ export function stripBound(
   strips: readonly Strip[],
   geometry: (socket: string) => ServerGeometry | null,
 ): StripRows | undefined {
-  const bounds = strips.flatMap(({ source, pane }) => {
-    const read = geometry(source.socket);
-    const claude = read ? paneIn(read, source) : undefined;
-    const own = read
-      ? paneIn(read, { server: source.server, pane })
-      : undefined;
-    const rows = claude && own ? rowsBeside(claude, own) : undefined;
+  const bounds = strips.flatMap((strip) => {
+    const at = tiled(strip, geometry(strip.source.socket));
+    const rows = at && rowsBeside(at);
     return rows === undefined ? [] : [rows];
   });
   return bounds.length ? stripRowsOf(Math.min(...bounds)) : undefined;
 }
+
+// Whether the strip keeps the rows the person gives it, as its server last
+// tiled it. A strip the host has not read yet is not held: the bar pane's
+// resize reads tmux as it stands, and leaves a held strip as it is.
+export const heldStrip = (strip: Strip, read: ServerGeometry | null): boolean =>
+  tiled(strip, read)?.sizing.kind === "held";

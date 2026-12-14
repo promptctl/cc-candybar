@@ -18,7 +18,7 @@ import {
 } from "./window-followers.js";
 import type { Subscriber } from "./frame-feed.js";
 import type { BarPaneHost, BarPaneEdge, ManagedPane } from "./lane-setup.js";
-import type { Strip } from "./strips.js";
+import { heldStrip, type Strip } from "./strips.js";
 import type {
   PaneHello,
   PanePlacement,
@@ -27,6 +27,7 @@ import type {
 import {
   runsProcess,
   type PaneFacts,
+  type ServerGeometry,
   type TmuxServerView,
 } from "./pane-visibility.js";
 
@@ -51,6 +52,8 @@ interface Dependencies {
   announce(): void;
   interest(source: TmuxHint): () => void;
   inPane<T>(source: TmuxHint, action: () => Promise<T>): Promise<T>;
+  // Where a server last tiled its panes.
+  geometry(socket: string): ServerGeometry | null;
 }
 
 interface Client {
@@ -61,6 +64,11 @@ interface Client {
   leave: (() => void) | null;
   frame: string | null;
 }
+// The strip a client draws in: its drawing pane, split off the source.
+const stripOf = (s: Physical, c: Client): Strip => ({
+  source: s.source,
+  pane: c.hello.drawing,
+});
 // Unknown discovery blocks opening. A missing pane can be opened once; a
 // process that failed before hello stays failed until demand changes.
 // A split command may fail after tmux committed it. A later confirmed report
@@ -101,9 +109,7 @@ export class DeclaredSurfaces {
     this.assignments.reportObserved();
     return [...this.sources.values()].flatMap((s) =>
       [...s.clients].flatMap((c) =>
-        c.assignment?.session === session
-          ? [{ source: s.source, pane: c.hello.drawing }]
-          : [],
+        c.assignment?.session === session ? [stripOf(s, c)] : [],
       ),
     );
   }
@@ -257,6 +263,12 @@ export class DeclaredSurfaces {
     // make gone.
     this.reported();
   }
+  // Where the server tiles its panes may have changed, which decides whether
+  // a bar pane there is held.
+  moved(socket: string): void {
+    for (const state of [...this.sources.values()])
+      if (state.source.socket === socket) this.reconcile(state);
+  }
 
   enroll(hello: PaneHello, stream: PaneStream): () => void {
     if (this.closed) {
@@ -362,17 +374,20 @@ export class DeclaredSurfaces {
     const previous = c.assignment;
     const shown = fact?.shown ?? false,
       mouse = fact?.mouse ?? false,
-      zoomed = fact?.zoomed ?? false;
+      zoomed = fact?.zoomed ?? false,
+      held = heldStrip(stripOf(s, c), this.deps.geometry(s.source.socket));
     const samePointer =
       previous?.session === sid &&
       previous.shown === shown &&
       previous.mouse === mouse;
-    if (samePointer && previous.zoomed === zoomed) return;
+    if (samePointer && previous.zoomed === zoomed && previous.held === held)
+      return;
     const p: PanePlacement = {
       session: sid,
       shown,
       mouse,
       zoomed,
+      held,
       owner: samePointer ? previous.owner : randomUUID(),
     };
     s.failure = null;

@@ -5,7 +5,7 @@
 // or drags Claude's pane along fails here.
 
 import { resizeBarPane } from "../../src/bar-pane/resize";
-import { stripBound } from "../../src/daemon/strips";
+import { heldStrip, stripBound } from "../../src/daemon/strips";
 import {
   TmuxWindow,
   columns,
@@ -53,36 +53,29 @@ function fakeTmux(window: TmuxWindow) {
   };
 }
 
+const strip = {
+  source: { socket: own.socket, server: 9, pane: claude },
+  pane: own.pane,
+};
+
 // Resizes the bar pane to each height in turn, and reads after each whether
-// the layout holds its height, the bound the host would read, and every
+// the host would place it held, the bound the host would read, and every
 // pane's height.
 async function resizes(layout: Cell, heights: readonly number[]) {
   const window = new TmuxWindow(layout);
-  const panes = () =>
-    Object.fromEntries(
+  const read = () => ({
+    held: heldStrip(strip, serverOf(window)),
+    panes: Object.fromEntries(
       [...window.panes().values()].map((p) => [p.pane, p.height]),
-    );
-  const bound = () =>
-    stripBound(
-      [
-        {
-          source: { socket: own.socket, server: 9, pane: claude },
-          pane: own.pane,
-        },
-      ],
-      () => serverOf(window),
-    );
-  const before = { panes: panes(), bound: bound() };
+    ),
+    bound: stripBound([strip], () => serverOf(window)),
+  });
+  const before = read();
   const after = [];
   for (const height of heights) {
-    const { run, held } = await resizeBarPane(
-      fakeTmux(window),
-      own,
-      claude,
-      height,
-    );
+    const run = await resizeBarPane(fakeTmux(window), own, claude, height);
     expect(run).toMatchObject({ kind: "ok" });
-    after.push({ held, panes: panes(), bound: bound() });
+    after.push(read());
   }
   return { before, after };
 }
@@ -149,8 +142,8 @@ test.each([
   "a bar pane %s keeps the rows it stands, as does every pane",
   async (_, layout, bound) => {
     const { before, after } = await resizes(layout, HEIGHTS);
-    expect(before.bound).toBe(bound);
-    for (const read of after) expect(read).toEqual({ held: true, ...before });
+    expect([before.held, before.bound]).toEqual([true, bound]);
+    for (const read of after) expect(read).toEqual(before);
   },
 );
 
@@ -174,13 +167,13 @@ test("a bar pane in a column apart from Claude's resizes itself, and Claude's pa
   });
 });
 
-test("a zoomed window keeps its panes as they are, and is asked again", async () => {
+test("a zoomed window holds the bar pane, and keeps its panes as they are", async () => {
   const window = new TmuxWindow(rows(pane(claude, 30), pane(own.pane, 2)));
   window.zoomed = true;
-  const { held } = await resizeBarPane(fakeTmux(window), own, claude, 6);
-  expect([held, window.height(claude), window.height(own.pane)]).toEqual([
-    false,
-    30,
-    2,
-  ]);
+  await resizeBarPane(fakeTmux(window), own, claude, 6);
+  expect([
+    heldStrip(strip, serverOf(window)),
+    window.height(claude),
+    window.height(own.pane),
+  ]).toEqual([true, 30, 2]);
 });

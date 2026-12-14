@@ -32,7 +32,12 @@ export interface PanePlacement {
   readonly session: SessionId;
   readonly owner: string;
   readonly shown: boolean;
+  // Its window is zoomed, which a resize would unzoom.
   readonly zoomed: boolean;
+  // The layout holds its height, as the host last read it: a resize gives it
+  // no rows. The host places the pane again when the layout changes, since a
+  // layout can stop holding it while its height stays put.
+  readonly held: boolean;
   readonly mouse: boolean;
 }
 
@@ -65,6 +70,8 @@ export function parsePaneUpdate(raw: unknown): {
     typeof raw.shown !== "boolean" ||
     !("zoomed" in raw) ||
     typeof raw.zoomed !== "boolean" ||
+    !("held" in raw) ||
+    typeof raw.held !== "boolean" ||
     !("mouse" in raw) ||
     typeof raw.mouse !== "boolean" ||
     !("frame" in raw)
@@ -78,6 +85,7 @@ export function parsePaneUpdate(raw: unknown): {
       owner: raw.owner,
       shown: raw.shown,
       zoomed: raw.zoomed,
+      held: raw.held,
       mouse: raw.mouse,
     },
     frame: raw.frame === null ? null : parseResponse(raw.frame),

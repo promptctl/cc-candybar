@@ -209,14 +209,13 @@ export class PaneVisibility {
   private readonly losses = observable.map<string, string>();
   constructor(
     private readonly observer: TmuxServerObserver,
-    // [LAW:locality-or-seam] Visibility's readers take the view; a window
-    // follower lays out from facts the view leaves out, and reads them itself
-    // when they may have moved.
+    // [LAW:locality-or-seam] Visibility's readers take the view; what reads
+    // where panes are tiled is woken apart, when that may have moved.
     private readonly heard: {
       // The server's view differs from the last one published.
       readonly changed: (socket: string, view: TmuxServerView | null) => void;
-      // What a window follower lays out from may differ from its last read:
-      // a read found it changed, or the host can no longer read the server.
+      // Where the server tiles its panes may differ from the last read: a
+      // read found it changed, or the host can no longer read the server.
       readonly moved: (socket: string) => void;
     },
     private readonly log: DaemonLogger,
@@ -352,6 +351,15 @@ export class PaneVisibility {
           }
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
+          // [LAW:no-ambient-temporal-coupling] One change of the rows the
+          // geometry is read from publishes it before the view is heard, so a
+          // reader of both reads them from one read; it wakes what reads the
+          // geometry alone after.
+          const moved = held.layout !== read.layout;
+          if (moved) {
+            held.layout = read.layout;
+            runInAction(() => this.geometries.set(socket, read.geometry));
+          }
           const { view } = read;
           if (!sameView(held.view, view)) {
             held.view = view;
@@ -366,13 +374,7 @@ export class PaneVisibility {
             );
             this.heard.changed(socket, view);
           }
-          // The rows the geometry is read from: one change of them wakes the
-          // followers and publishes the geometry.
-          if (held.layout !== read.layout) {
-            held.layout = read.layout;
-            runInAction(() => this.geometries.set(socket, read.geometry));
-            this.heard.moved(socket);
-          }
+          if (moved) this.heard.moved(socket);
         },
       });
       if (current()) held.close = close;

@@ -238,6 +238,28 @@ test("a follower is woken when its layout rows differ, not on every read", () =>
   expect(moved).toHaveBeenCalledTimes(3);
 });
 
+test("a read that changes a pane's facts and its place is heard with the place it read", () => {
+  const { visibility, registrations, changed, moved } = harness();
+  visibility.reconcile(new Set(["/a"]));
+  const [a] = registrations;
+  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1|1|`;
+  const width = () => visibility.geometry("/a")?.panes.get("%1")?.width;
+  const heard: Array<[string, number | undefined]> = [];
+  changed.mockImplementation(() => heard.push(["changed", width()]));
+  moved.mockImplementation(() => heard.push(["moved", width()]));
+  a!.events.snapshot(snapshot(7, row, pane(80), WINDOW));
+  // Its mouse option turns off as its window widens.
+  a!.events.snapshot(
+    snapshot(7, row.replace(" 1 45 ", " 0 45 "), pane(90), WINDOW),
+  );
+  expect(heard).toEqual([
+    ["changed", 80],
+    ["moved", 80],
+    ["changed", 90],
+    ["moved", 90],
+  ]);
+});
+
 test("a hint naming another server than the socket's is a pane that is not shown, whatever the id", () => {
   const { visibility, registrations } = harness();
   visibility.reconcile(new Set(["/a"]));

@@ -4,7 +4,7 @@ import type {
 } from "../../src/daemon/pane-visibility";
 import { DeclaredSurfaces } from "../../src/daemon/declared-bar-panes";
 import { stripBound } from "../../src/daemon/strips";
-import { TmuxWindow, pane } from "../helpers/tmux-window";
+import { TmuxWindow, pane, rows, type Cell } from "../helpers/tmux-window";
 import type { BarPaneEdge, ManagedPane } from "../../src/daemon/lane-setup";
 import type { PaneHello, PaneStream } from "../../src/daemon/pane-subscription";
 import { FrameFeeds } from "../../src/daemon/frame-feed";
@@ -82,6 +82,7 @@ function rig(
     inPane: (_src, act) => act(),
     subscribe: (sid, sub, replaces) => feeds.subscribe(sid, sub, replaces),
     announce: () => feeds.announce(),
+    geometry: () => placed,
   });
   const observe = (
     withDrawing = true,
@@ -132,6 +133,11 @@ function rig(
     surfaces,
     bound: (sid: SessionId) => stripBound(surfaces.strips(sid), () => placed),
     observe,
+    // The server tiles its panes anew, and no pane's facts change.
+    tile: (layout: Cell) => {
+      placed = { serverPid: 10, panes: new TmuxWindow(layout).panes() };
+      surfaces.moved(source.socket);
+    },
     hello,
     stream,
     demand,
@@ -211,6 +217,25 @@ test("the drawing pane is its session's strip while assigned the session, and bo
   expect([r.bound(a), r.bound(b)]).toEqual([undefined, 4]);
   r.surfaces.declare({ [a]: enabled, [b]: off });
   expect(r.bound(b)).toBeUndefined();
+});
+
+test("a layout that stops holding the bar pane's height places it again, with its pointer kept", async () => {
+  const r = rig();
+  r.demand();
+  await turn();
+  r.observe();
+  // A pane between Claude's and the strip, whose rows a resize would take.
+  r.tile(rows(pane(source.pane, 20), pane("%7", 5), pane("%2", 3)));
+  r.surfaces.enroll(r.hello(), r.stream);
+  const held = jest.mocked(r.stream.update).mock.lastCall![0];
+  expect(held).toMatchObject({ session: a, shown: true, held: true });
+  // It closes, and Claude's pane takes its rows: the strip's height stays put,
+  // and now a resize trades rows with Claude's pane.
+  r.tile(rows(pane(source.pane, 26), pane("%2", 3)));
+  expect(r.stream.update).toHaveBeenLastCalledWith(
+    { ...held, held: false },
+    null,
+  );
 });
 
 test("the physical split is recoverable before the host gets its reply; a hanging-up hello cannot create another", async () => {

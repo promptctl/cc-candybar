@@ -190,7 +190,12 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
         what,
       );
     await waitFor(() => wire !== undefined, "packaged pane enrollment");
-    const frame = (output: string, shown = true, zoomed = false) =>
+    const frame = (
+      output: string,
+      shown = true,
+      zoomed = false,
+      held = false,
+    ) =>
       wire!.write(
         encodeFrame({
           kind: "pane-state",
@@ -198,6 +203,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
           session: "physical-test",
           shown,
           zoomed,
+          held,
           mouse: true,
           frame: {
             ok: true,
@@ -215,6 +221,11 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
           },
         }),
       );
+    // A layout that holds the pane's height is left as it is, until the host
+    // places the pane again with a layout that does not.
+    frame("held\nheld", true, false, true);
+    await waitFor(() => output.includes("held"), "the held frame was painted");
+    expect(rowCounts).toEqual([]);
     frame("a\nb");
     await waitFor(() => rowCounts.includes(2), "two-row resize");
     zoomed = true;

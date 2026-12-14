@@ -799,6 +799,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     host: { bundle: bundle.path, node: bundle.node, socket: paths.socket },
     edge: inputs.barPaneEdge(launcher),
     inPane: (source, act) => acts.inPaneTurn(source, act),
+    geometry: (socket) => paneVisibility.geometry(socket),
     interest: (source) => {
       physical.set(source, (physical.get(source) ?? 0) + 1);
       reconcileTmux(source.socket);
@@ -887,7 +888,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         declaredSurfaces.observed(socket, view);
         frameFeeds.announce();
       },
-      moved: (socket) => windowFollowers.tmuxMoved(socket),
+      moved: (socket) => {
+        windowFollowers.tmuxMoved(socket);
+        declaredSurfaces.moved(socket);
+      },
     },
     log,
     clock,
