@@ -276,11 +276,7 @@ describe("a frame's payload", () => {
   });
 
   test("a PR not answered yet draws only the PR's fields as not answered", async () => {
-    const pr = {
-      kind: "pending",
-      landed: new Promise<void>(() => {}),
-    };
-    const { inputs } = counted(pr);
+    const { inputs } = counted(PENDING);
     // The frame that first reads the repo queues its read; the next one draws
     // what it stored.
     payloadOf(inputs(), DRAW);

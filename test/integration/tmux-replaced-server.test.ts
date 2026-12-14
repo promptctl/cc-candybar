@@ -13,7 +13,7 @@ import {
 import { runTmuxAsync, type Commands } from "../../src/proc/tmux";
 import { SERVER_REPLACED, type TmuxHint } from "../../src/tmux-hint";
 import { References } from "../../src/utils/references";
-import { laneOutcome } from "../../src/utils/reading";
+import { laneOutcome } from "../helpers/answered";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { unscriptedLauncher } from "../helpers/scripted-launcher";
 import { tmuxCall } from "../helpers/tmux-guard";

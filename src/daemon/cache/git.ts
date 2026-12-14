@@ -6,7 +6,13 @@ import {
   type PullRequest,
 } from "../../segments/git";
 import { type GitService } from "./git-service";
-import { ABSENT, failed, ok, type Outcome } from "../../utils/outcome";
+import {
+  ABSENT,
+  failed,
+  ok,
+  type Outcome,
+  type Reading,
+} from "../../utils/outcome";
 import { quietLogger } from "../../utils/logger";
 import { valueOf as logfmtValue } from "../../utils/logfmt";
 import type {
@@ -32,7 +38,6 @@ import {
   settle,
   settledLane,
   unread,
-  type Current,
   type Lane,
   type Readable,
 } from "../../utils/reading";
@@ -276,7 +281,7 @@ function unkeyedPr(pr: PrSource, failures: ReadonlySet<string>): PrMove {
 // A lane's read: the value as it stands, with its PR. A pass stores a
 // branch's value and moves the PR's key in one turn, so the two answer for
 // the same pass.
-function composed({ value, pr }: RepoState): Current<GitInfo> {
+function composed({ value, pr }: RepoState): Reading<GitInfo> {
   const info = currentOf(value);
   if (info.kind !== "ok") return info;
   return ok({ ...info.value, pullRequest: currentOf(pr) });

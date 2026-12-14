@@ -15,7 +15,7 @@ import { NO_DISPLAY_ISSUES } from "./displays";
 import { SAMPLE_CALENDAR } from "./sample-region.js";
 import type { SessionEnvironment } from "../../../src/daemon/foundations/session-env";
 import { daemonFactsOf } from "./daemon-facts";
-import { observable, runInAction } from "mobx";
+import { observable, runInAction, when } from "mobx";
 import { References } from "../../../src/utils/references";
 import type { SessionUsageStore } from "../../../src/daemon/cache/session-usage-store";
 import { HOST } from "../host";
@@ -50,7 +50,7 @@ import {
   type Pending,
   type Reading,
 } from "../../../src/utils/outcome";
-import type { Current, Lane } from "../../../src/utils/reading";
+import type { Lane } from "../../../src/utils/reading";
 import {
   HostService,
   type HostReads,
@@ -110,19 +110,16 @@ const lane = <T>(answer: Loose): Answer<T> => answer as Answer<T>;
 function keyed<A extends unknown[], T>(
   read: (references: References, ...args: A) => Loose,
 ) {
-  const values = observable.map<string, Current<T>>({}, { deep: false });
-  return (references: References, ...args: A): Current<T> => {
+  const values = observable.map<string, Reading<T>>({}, { deep: false });
+  return (references: References, ...args: A): Reading<T> => {
     const key = JSON.stringify(args);
     const known = values.get(key);
     if (known !== undefined) return known;
-    const landed = Promise.resolve(lane<T>(read(references, ...args))).then(
-      (outcome) => {
-        runInAction(() => values.set(key, outcome));
-      },
-    );
-    const pending: Current<T> = { kind: "pending", landed };
-    runInAction(() => values.set(key, pending));
-    return pending;
+    void Promise.resolve(lane<T>(read(references, ...args))).then((outcome) => {
+      runInAction(() => values.set(key, outcome));
+    });
+    runInAction(() => values.set(key, PENDING));
+    return PENDING;
   };
 }
 
@@ -534,8 +531,8 @@ export async function readTranscriptLanes(
   clock: TranscriptClock = systemTimekeeper,
 ): Promise<void> {
   using home = openHome(owners, facts, clock);
-  const read = home.lanes().transcript.current();
-  if (read.kind === "pending") await read.landed;
+  const transcript = home.lanes().transcript;
+  await when(() => transcript.current().kind !== "pending");
 }
 
 // The lanes a view declared at `facts` over `owners`, for a test that draws

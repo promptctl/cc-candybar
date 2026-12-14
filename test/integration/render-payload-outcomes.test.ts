@@ -25,12 +25,12 @@ import {
   failed,
   ok,
   type Outcome,
+  type Reading,
 } from "../../src/utils/outcome";
 import { NO_CONFIG_FILE } from "../helpers/config-file-facts";
 import type { DaySums } from "../../src/daemon/cache/session-usage-store";
 import { instantOf } from "../../src/utils/instant";
 import { sumsOf } from "../helpers/today";
-import type { Current } from "../../src/utils/reading";
 import {
   absentOwners,
   fakeAutoCompact,

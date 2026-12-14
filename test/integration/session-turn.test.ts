@@ -261,10 +261,7 @@ describe("the all-pending document", () => {
     new Set(listResolvablePaletteNames()),
     DEFAULT_DSL_CONFIG,
   );
-  const waiting = {
-    kind: "pending",
-    landed: new Promise<void>(() => {}),
-  } as const;
+  const waiting = PENDING;
   // Every owner has not answered yet.
   const pendingReadings: Readings = {
     lanes: {

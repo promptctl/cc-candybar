@@ -25,7 +25,8 @@ import {
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { References } from "../../src/utils/references";
 import { ABSENT, ok } from "../../src/utils/outcome";
-import { laneOutcome, type Lane } from "../../src/utils/reading";
+import type { Lane } from "../../src/utils/reading";
+import { laneOutcome } from "../helpers/answered";
 import { whenObserved } from "../helpers/observed-value";
 import { eventually, testAnswer, testChanges } from "../helpers/test-end";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";

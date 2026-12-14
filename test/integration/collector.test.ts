@@ -47,8 +47,9 @@ import {
   ok,
   PENDING,
   type Outcome,
+  type Reading,
 } from "../../src/utils/outcome";
-import { settledLane, type Current, type Lane } from "../../src/utils/reading";
+import { settledLane, type Lane } from "../../src/utils/reading";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import {
   absentOwners,
@@ -83,13 +84,13 @@ function requestAt(cwd: string, session = SID): ViewFacts {
 // test lands (`land`), absent until it does. `referenced` tracks keys with a live reference.
 function handLanded() {
   const referenced = new Set<string>();
-  const values = observable.map<string, Current<unknown>>({}, { deep: false });
+  const values = observable.map<string, Reading<unknown>>({}, { deep: false });
   const entry = <T>(references: References, key: string): Lane<T> => {
     references.take(key, () => {
       referenced.add(key);
       return () => referenced.delete(key);
     });
-    return { current: () => (values.get(key) ?? ABSENT) as Current<T> };
+    return { current: () => (values.get(key) ?? ABSENT) as Reading<T> };
   };
   const base = absentOwners(TEST_ENVIRONMENT);
   const owners = {
@@ -113,7 +114,7 @@ function handLanded() {
     },
     log: () => {},
   } satisfies FixtureOwners;
-  const land = (key: string, value: Current<unknown>) =>
+  const land = (key: string, value: Reading<unknown>) =>
     runInAction(() => values.set(key, value));
   return { owners, referenced, land };
 }
@@ -135,17 +136,20 @@ function landedOf(event: HandedIn): Landed {
 
 // A collector over `owners`, on a clock the case moves, with a renderer that
 // records each hand-in and answers it at once. `watched` is which sessions an
-// open feed draws; `retired` is when each retire settles.
+// open feed draws; `retired` is when each retire settles. `held`, when given,
+// takes each world-state hand-in unmade, for the case to make when it says.
 function collectorOver(
   owners: FixtureOwners,
   {
     fileEvents = () => [],
     watched = new Set<SessionId>(),
     retired = async () => ANSWERED,
+    held,
   }: {
     readonly fileEvents?: () => DaemonFacts["fileEvents"];
     readonly watched?: ReadonlySet<SessionId>;
     readonly retired?: () => Promise<unknown>;
+    readonly held?: HandedIn[];
   } = {},
 ) {
   const clock: HeldClock = heldClock(new Date(1_700_000_000_000));
@@ -159,6 +163,10 @@ function collectorOver(
     clock,
     watched: (session) => watched.has(session),
     deliver: async (event) => {
+      if (held && event.kind === "world-state") {
+        held.push(event);
+        return ANSWERED;
+      }
       handedIn.push(landedOf(event));
       return event.kind === "retire" ? retired() : ANSWERED;
     },
@@ -211,7 +219,8 @@ describe("a request", () => {
     const { owners, referenced, land } = handLanded();
     land("host.name", ok("box"));
     const { collector, handedIn } = collectorOver(owners);
-    const document = collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    const document = collector.documentOf(SID);
     expect([...referenced].sort()).toEqual(
       ["git:/a", "host.name", "host.user", "today"].sort(),
     );
@@ -225,8 +234,10 @@ describe("a request", () => {
   test("naming another key takes it and releases the one it left; the same keys again change nothing", () => {
     const { owners, referenced } = handLanded();
     const { collector, handedIn } = collectorOver(owners);
-    const first = collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
-    expect(collector.requested(requestAt("/a"), TEST_ENVIRONMENT)).toBe(first);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    const first = collector.documentOf(SID);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    expect(collector.documentOf(SID)).toBe(first);
     collector.requested(requestAt("/b"), TEST_ENVIRONMENT);
     expect(referenced.has("git:/b")).toBe(true);
     expect(referenced.has("git:/a")).toBe(false);
@@ -267,7 +278,8 @@ describe("a session's transcript", () => {
   test("a first request draws the metrics pending, and the lanes' first read hands in the world state that answers it", async () => {
     const { owners } = followed();
     const { collector, clock, handedIn } = collectorOver(owners);
-    const first = collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    const first = collector.documentOf(SID);
     expect(first.builtins.metrics).toMatchObject(PENDING);
     await clock.settle(0);
     const landed = lastHandedIn(handedIn)!;
@@ -290,7 +302,8 @@ describe("a session's transcript", () => {
     collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
     await clock.settle(0);
     append();
-    const warm = collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    const warm = collector.documentOf(SID);
     expect(warm.builtins.metrics.kind).toBe("ok");
     // What the transcript said when the trigger last read it, not the append
     // this request arrived after: the trigger reads it, not the request.
@@ -318,6 +331,25 @@ describe("an owner landing", () => {
     expect(handedIn).toHaveLength(1);
   });
 
+  test("a world state made after a newer stamp landed carries the newer document, not the one its stamp took", () => {
+    const { owners, land } = handLanded();
+    const held: HandedIn[] = [];
+    const { collector } = collectorOver(owners, { held });
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    land("host.name", ok("box"));
+    land("host.user", ok("alice"));
+    expect(held).toHaveLength(2);
+    expect(landedOf(held[0]!)).toEqual({
+      kind: "world-state",
+      worldState: expect.objectContaining({
+        builtins: expect.objectContaining({
+          hostName: expect.objectContaining({ value: "box" }),
+          hostUser: expect.objectContaining({ value: "alice" }),
+        }),
+      }),
+    });
+  });
+
   test("after a request moved the keys, is read at the new keys only", () => {
     const { owners, land } = handLanded();
     const { collector, handedIn } = collectorOver(owners);
@@ -337,7 +369,7 @@ describe("a stamp that throws", () => {
       current: () => {
         tick.get();
         if (broken.get()) throw new Error("host read exploded");
-        return ABSENT as Current<string>;
+        return ABSENT as Reading<string>;
       },
     });
     const owners = {
@@ -345,7 +377,8 @@ describe("a stamp that throws", () => {
       hostService: { declareName: failing, declareUser: failing },
     } satisfies FixtureOwners;
     const { collector, handedIn, logged } = collectorOver(owners);
-    const first = collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    const first = collector.documentOf(SID);
     runInAction(() => broken.set(true));
     expect(handedIn).toHaveLength(1);
     const failedDoc = (handedIn[0] as { worldState: WorldState }).worldState;
@@ -371,7 +404,7 @@ describe("owners that keep failing to read", () => {
     const failing = (): Lane<string> => ({
       current: () => {
         if (broken.get()) throw new Error("host read exploded");
-        return ABSENT as Current<string>;
+        return ABSENT as Reading<string>;
       },
     });
     const owners = {
@@ -645,12 +678,42 @@ describe("the sweep", () => {
     expect(referenced.size).toBe(0);
     expect(logged.filter((line) => line.startsWith("error"))).toEqual([]);
 
-    const revived = collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+
+    const revived = collector.documentOf(SID);
     expect(revived.sources).toHaveProperty("/plugin");
     expect(referenced.has("source:/plugin")).toBe(true);
     answer(0);
     await drained();
     expect(collector.stats()).toEqual({ sessions: 1, retiring: 0 });
+  });
+
+  test("a world state made after its session has gone to retiring is the session's document, not a failure", async () => {
+    const { owners, land } = handLanded();
+    const held: HandedIn[] = [];
+    const { retired, answer } = heldRetires();
+    const { collector, clock, handedIn } = collectorOver(owners, {
+      held,
+      retired,
+    });
+    collector.requested(requestAt("/a"), TEST_ENVIRONMENT);
+    land("host.name", ok("box"));
+    expect(held).toHaveLength(1);
+    clock.advance(2 * SESSION_SWEEP_MS);
+    expect(collector.stats()).toEqual({ sessions: 1, retiring: 1 });
+    expect(handedIn).toEqual([{ kind: "retire", session: SID }]);
+
+    expect(landedOf(held[0]!)).toEqual({
+      kind: "world-state",
+      worldState: expect.objectContaining({
+        builtins: expect.objectContaining({
+          hostName: expect.objectContaining({ value: "box" }),
+        }),
+      }),
+    });
+    answer(0);
+    await drained();
+    expect(collector.stats()).toEqual({ sessions: 0, retiring: 0 });
   });
 
   test("a session retired again keeps its record until the later retire settles, however late the earlier one is answered", async () => {

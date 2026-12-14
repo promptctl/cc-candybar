@@ -7,6 +7,8 @@
 
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { Collector, type CollectorDeps } from "../../src/daemon/collector";
+import type { WorldState } from "../../src/facts/world-state";
+import type { SessionEnvironment } from "../../src/daemon/foundations/session-env";
 import type { RendererHost } from "../../src/daemon/renderer-host";
 import { instantAt } from "../../src/utils/instant";
 import { retireSession } from "../../src/renderer/draw-bar";
@@ -23,6 +25,18 @@ type Served = Pick<
   RenderCache<never, never>,
   "retireSession" | "subscriptions"
 >;
+
+// A request as the host takes it at its arrival: the collector is asked for
+// the request's keys, then reads the session's document, the one a context
+// taken at that instant carries.
+export function requestedDocument(
+  collector: Collector,
+  context: CheckedRenderRequest,
+  environment: SessionEnvironment,
+): WorldState {
+  collector.requested(context, environment);
+  return collector.documentOf(context.sighting.sessionId);
+}
 
 export interface Collected {
   readonly collector: Collector;
@@ -96,7 +110,7 @@ export function collected(
       routed = host;
     },
     config: (facts, hold) => {
-      worldStates.open(facts, collector.requested(facts, TEST_ENVIRONMENT));
+      worldStates.open(facts, requestedDocument(collector, facts, TEST_ENVIRONMENT));
       const held = hold();
       collector.subscribed(cache().subscriptions());
       return held;

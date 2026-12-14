@@ -7,10 +7,9 @@
 // references no lane and stamps nothing.
 //
 // [LAW:no-ambient-temporal-coupling] The renderer receives each session's
-// documents in the order their mailbox slots come up: a request's document is
-// the one `requested` returns, which goes with the session's `context` ahead of
-// the request, and every later stamp that moved is handed in alone, from here,
-// read at the instant its slot comes up, so the newest stamp is what lands.
+// documents in the order their mailbox slots come up: every document is read
+// from here by `documentOf` at the instant its slot comes up, so the newest
+// stamp is what lands, whichever input's slot carries it.
 //
 // [LAW:no-ambient-temporal-coupling] The collector owns the session's
 // lifetime: a session idle across a whole sweep, with no open feed and no
@@ -60,8 +59,6 @@ import type { SessionEnvironment } from "./foundations/session-env.js";
 import { valueOf } from "../utils/logfmt.js";
 import { noFormFor, UNKNOWN_TAG } from "../renderer-interface/unknown.js";
 import type { CollectorStats } from "./foundations/stats-snapshot";
-import { failureOf } from "./foundations/host-failure.js";
-import { BadVerbArgs } from "./foundations/verb-error.js";
 import type { Made } from "./renderer-host.js";
 
 // [LAW:no-ambient-temporal-coupling] The collector's one timer, armed by the
@@ -261,20 +258,20 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   });
 
   // [LAW:single-enforcer] A request names the session's keys: they are
-  // declared again and stamped in one action, and that stamp is returned to
-  // go with the session's `context`. The record's reaction runs when the action ends,
-  // finds the read this stamp took, and hands in nothing alone. A request for
-  // a retiring session makes it live again.
-  requested(context: Context, environment: SessionEnvironment): WorldState {
+  // declared again and stamped in one action. The record's reaction runs when
+  // the action ends, finds the read this stamp took, and hands in nothing
+  // alone. A request for a retiring session makes it live again. Nothing is
+  // returned: the document a renderer takes is read at its slot by
+  // `documentOf`, never carried from here.
+  requested(context: Context, environment: SessionEnvironment): void {
     const request = { context, environment };
     const sessionId = context.sighting.sessionId;
     this.named(sessionId);
-    const document = runInAction(() => {
+    runInAction(() => {
       const held = this.records.get(sessionId);
       if (held === undefined) {
-        const opened = this.open(sessionId, request);
-        this.records.set(sessionId, opened);
-        return opened.stamped.document;
+        this.records.set(sessionId, this.open(sessionId, request));
+        return;
       }
       const { phase } = held;
       if (phase.kind === "live")
@@ -284,10 +281,22 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
       const live = phase.kind === "live" ? phase : this.live(held, request);
       held.phase = live;
       this.stamp(held, live.inputs.get());
-      return held.stamped.document;
     });
     this.armSweep();
-    return document;
+  }
+
+  // [LAW:single-enforcer] The one reader of a session's document for every
+  // world state the renderer takes. A record exists for as long as anything can
+  // ask: a request references its session before its context is queued, and a
+  // retiring record is deleted only after its retire, queued behind any
+  // world-state delivery, settles.
+  documentOf(session: SessionId): WorldState {
+    const record = this.records.get(session);
+    if (record === undefined)
+      throw new Error(
+        `no record of session ${JSON.stringify(session)} to read its document`,
+      );
+    return record.stamped.document;
   }
 
   // A click is a person's input naming the session, as a request is, so the
@@ -549,23 +558,15 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     return { kind: "live", ...reader, stop };
   }
 
-  // [LAW:single-enforcer] The one maker of a world state's event: the session's
-  // document as it stands when the renderer's slot comes up. A session nothing
-  // reads when its slot comes up has no document to send, and its slot says so.
+  // The world state's maker: the session's document as it stands when the
+  // renderer's slot comes up. A session retired while its delivery waited is
+  // an ordinary race, and its document still goes. A missing record throws
+  // from `documentOf`, and the host makes that throw the turn's failure.
   private worldStateMade(session: SessionId): () => Made {
-    return () => {
-      const live = this.currentSession(session);
-      return live
-        ? {
-            kind: "event",
-            event: { kind: "world-state", worldState: live.worldState },
-          }
-        : failureOf(
-            new BadVerbArgs(
-              `session ${JSON.stringify(session)} has no live view when its world state comes up`,
-            ),
-          );
-    };
+    return () => ({
+      kind: "event",
+      event: { kind: "world-state", worldState: this.documentOf(session) },
+    });
   }
 
   // [LAW:single-enforcer] The one taker of a session's references: every keyed

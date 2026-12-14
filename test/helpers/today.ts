@@ -9,7 +9,7 @@ import type { ClaudeHookData } from "../../src/utils/claude";
 import type { References } from "../../src/utils/references";
 import type { Instant } from "../../src/utils/instant";
 import { PENDING } from "../../src/utils/outcome";
-import { laneOutcome } from "../../src/utils/reading";
+import { laneOutcome } from "./answered";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 // `today` once its set's first scan has landed: the set declared, the

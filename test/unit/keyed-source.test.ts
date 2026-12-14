@@ -9,7 +9,7 @@ import {
 } from "../../src/utils/keyed-source";
 import { References } from "../../src/utils/references";
 import { failed, ok, type Outcome } from "../../src/utils/outcome";
-import { laneOutcome } from "../../src/utils/reading";
+import { laneOutcome } from "../helpers/answered";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { heldClock } from "../helpers/held-clock";
 

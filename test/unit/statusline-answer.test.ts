@@ -194,6 +194,10 @@ interface Meets {
   readonly closing?: AbortSignal;
   // Whether the client has hung up.
   readonly gone?: () => boolean;
+  // The session's document as the collector holds it now; a case moves it.
+  readonly world?: { current: WorldState };
+  // Told the host before the request arrives, to queue inputs ahead of it.
+  readonly beforeRequest?: (host: ReturnType<typeof rendererHost>) => void;
   // Where the request's directory sits in its repository.
   readonly locate?: Locate;
   // What publishes the frame that answers it.
@@ -218,27 +222,30 @@ async function answer(
     references.sessions.push(session);
     return () => void references.count--;
   };
+  const world = meets.world ?? { current: WORLD };
+  const host = rendererHost(
+    DEFAULT_RENDERER_NAME,
+    CLOCK,
+    hostHeld(renderer, CLOCK.monotonic),
+    (_level, line) => logged.push(line),
+    {
+      subscribed: (subscriptions) => void subscribed.push(subscriptions),
+      frames: () => {},
+      stores: NO_STORES,
+      recorded: () => {},
+      referenceSession,
+    },
+    { ...NO_ACTS, unheard: meets.unheard ?? NO_ACTS.unheard },
+  );
+  meets.beforeRequest?.(host);
   const answered = await answerStatusline(
-    rendererHost(
-      DEFAULT_RENDERER_NAME,
-      CLOCK,
-      hostHeld(renderer, CLOCK.monotonic),
-      (_level, line) => logged.push(line),
-      {
-        subscribed: (subscriptions) => void subscribed.push(subscriptions),
-        frames: () => {},
-        stores: NO_STORES,
-        recorded: () => {},
-        referenceSession,
-      },
-      { ...NO_ACTS, unheard: meets.unheard ?? NO_ACTS.unheard },
-    ),
+    host,
     meets.publish ?? publishingFrames(TEST_SIGNER),
     {
       requested: (req) => {
         named.add(req.sighting.sessionId);
-        return WORLD;
       },
+      documentOf: () => world.current,
       referenceSession,
     },
     CLOCK,
@@ -579,6 +586,37 @@ test("the session's context reaches the renderer first, with the world state rea
   expect(subscribed).toEqual([opened, drawn]);
 });
 
+// [LAW:no-ambient-temporal-coupling] The gate holds the mailbox on an input
+// queued ahead of the request, so the request's context waits for its slot
+// while the collector's document moves.
+test("a context whose slot comes up after the document moved carries the newer document, not the one the request arrived with", async () => {
+  const NEWER = { session: SESSION, moved: true } as unknown as WorldState;
+  const world = { current: WORLD };
+  let open!: () => void;
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const { renderer, contexts } = scripted(output([present(1)]));
+  const gated = eventRenderer(async (input) => {
+    if (input.event.kind === "due") await gate;
+    return renderer.answer(input);
+  });
+  let earlier: Promise<unknown> | undefined;
+  const pending = answer(gated, [], [], undefined, {
+    world,
+    beforeRequest: (host) => {
+      earlier = host.answer(() => ({ kind: "event", event: { kind: "due" } }));
+    },
+  });
+  // The request has arrived and its context is queued behind the held input.
+  world.current = NEWER;
+  open();
+  await earlier;
+  const { answered } = await pending;
+  expect(answered.resp).toEqual({ ok: true, frame: FRAME });
+  expect(contexts).toEqual([
+    { kind: "context", context: CONTEXT, worldState: NEWER },
+  ]);
+});
+
 test("the request holds its session from its context to its answer, the host holds it through each turn, and every hold is let go once each answers or throws", async () => {
   const threw = () => threwWith([], "x");
   for (const [config, request] of [
@@ -620,7 +658,7 @@ describe("the request's one draw", () => {
     });
     expect(answered.outcome).toMatchObject({ kind: "abandoned" });
     expect(requests).toHaveLength(0);
-    expect(facts.has("ended")).toBe(false);
+    expect(facts.get("ended")).toBe("abandoned");
   });
 
   test("a draw that threw ends the request at once with its failure", async () => {

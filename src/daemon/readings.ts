@@ -18,7 +18,7 @@ import {
   type Reading,
 } from "../utils/outcome.js";
 import type { CacheExpiryProvider } from "../segments/cache.js";
-import { settledLane, type Current, type Lane } from "../utils/reading.js";
+import { settledLane, type Lane } from "../utils/reading.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type {
   DaySums,
@@ -147,31 +147,31 @@ export function cacheTallyFacts(deps: {
 }
 
 // Each lane's value as its owner holds it now. The keyed lanes' (git, tmux)
-// are `Current`: a value not answered yet carries its landing.
+// are `Reading`: a value not answered yet is pending.
 // `today` is no lane of the payload: the day it sums is the draw's
 // (`todayOf`).
 export interface Lanes {
-  readonly git: Current<GitInfo>;
+  readonly git: Reading<GitInfo>;
   readonly usage: Reading<TranscriptUsage>;
   readonly context: Reading<number>;
   readonly metrics: Reading<MetricsFold>;
   readonly activity: Reading<ActivityInfo>;
-  readonly tmuxSession: Current<string>;
-  readonly hostName: Current<string>;
-  readonly hostUser: Current<string>;
+  readonly tmuxSession: Reading<string>;
+  readonly hostName: Reading<string>;
+  readonly hostUser: Reading<string>;
   readonly cache: Reading<number>;
   readonly speed: Reading<SpeedObservation>;
   readonly autoCompact: Reading<AutoCompactWindow>;
-  readonly sources: ReadonlyMap<string, Current<JsonValue>>;
+  readonly sources: ReadonlyMap<string, Reading<JsonValue>>;
   // Each run the session's renderer subscribes to, by digest: its reading
   // and its watch's fault.
   readonly runs: ReadonlyMap<string, RunReading>;
   // Each variable the session's `env` sources name, from its environment.
-  readonly env: ReadonlyMap<string, Current<string>>;
+  readonly env: ReadonlyMap<string, Reading<string>>;
 }
 
 export interface RunReading {
-  readonly reading: Current<JsonValue>;
+  readonly reading: Reading<JsonValue>;
   readonly fault: string | null;
 }
 
@@ -183,7 +183,7 @@ export interface RunReading {
 // record.
 export interface Readings {
   readonly lanes: Lanes;
-  readonly today: Current<TodayFacts>;
+  readonly today: Reading<TodayFacts>;
   readonly unknown: readonly string[];
 }
 
@@ -457,7 +457,7 @@ export function todayReading(
   lane: Lane<DaySums>,
   usage: Pick<SessionUsageStore, "daysOutside">,
   sessionId: SessionId,
-): Current<TodayFacts> {
+): Reading<TodayFacts> {
   const set = lane.current();
   if (set.kind !== "ok") return set;
   const own = usage.daysOutside(sessionId, set.value.roots);

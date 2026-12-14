@@ -33,7 +33,7 @@ import { ABSENT, ok, type Outcome } from "../../src/utils/outcome";
 import { References } from "../../src/utils/references";
 import { eventually } from "../helpers/test-end";
 import { untilWritten } from "../helpers/reload-signal";
-import { laneOutcome } from "../../src/utils/reading";
+import { laneOutcome } from "../helpers/answered";
 import { readPolledEntry } from "../../src/daemon/foundations/polled-entry";
 
 function makeRepo(): string {

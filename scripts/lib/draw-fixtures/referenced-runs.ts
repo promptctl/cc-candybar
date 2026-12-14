@@ -89,9 +89,10 @@ export function collectedRuns(
     },
     log: () => {},
   });
-  runInAction(() =>
-    latest.set(collector.requested(viewFacts(cwd, session), environment)),
-  );
+  runInAction(() => {
+    collector.requested(viewFacts(cwd, session), environment);
+    latest.set(collector.documentOf(sid));
+  });
   // [LAW:one-source-of-truth] The registry's set, whole, every time it moves:
   // what a renderer's output hands back for the session.
   const stop = reaction(

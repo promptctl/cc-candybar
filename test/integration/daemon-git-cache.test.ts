@@ -30,7 +30,7 @@ import {
 import { GitService } from "../../src/daemon/cache/git-service";
 import { ABSENT, failed, ok, type Outcome } from "../../src/utils/outcome";
 import { References } from "../../src/utils/references";
-import { answered } from "../../src/utils/reading";
+import { answered } from "../helpers/answered";
 import { eventually } from "../helpers/test-end";
 import { watchClock } from "../helpers/watch-clock";
 

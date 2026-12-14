@@ -2,12 +2,10 @@ import { compareStructural } from "mobx";
 import type { Instant } from "../utils/instant";
 import {
   PENDING,
-  type FailedAt,
   type Outcome,
   type Pending,
   type Reading,
 } from "../utils/outcome";
-import { isJsonValue, type JsonValue } from "../var-system/types";
 
 // [LAW:types-are-the-program] One answer to one question, as a facts document
 // carries it: not answered yet, or what the read found and when this answer
@@ -62,56 +60,4 @@ export function restamp<T>(
     if (compareStructural(held, next)) return prior;
   }
   return { ...next, at };
-}
-
-// [LAW:parse-dont-validate] The one place a fact arrives from outside: a
-// document read off a wire or a recording. It returns a typed `Fact` or throws
-// naming where the document is wrong, so nothing downstream tests the shape
-// again and a pending that crossed as JSON is a pending, not a value.
-export class FactParseError extends Error {
-  constructor(where: string, problem: string) {
-    super(`${where}: ${problem}`);
-    this.name = "FactParseError";
-  }
-}
-
-const FAILED_ATS: ReadonlySet<unknown> = new Set<FailedAt>(["read", "parse"]);
-
-export function parseFact(json: unknown, where: string): Fact<JsonValue> {
-  if (typeof json !== "object" || json === null || Array.isArray(json)) {
-    throw new FactParseError(where, "is not an object");
-  }
-  const o = json as Record<string, unknown>;
-  const instant = (): Instant => {
-    if (typeof o.at !== "number" || !Number.isFinite(o.at)) {
-      throw new FactParseError(where, "has no finite `at`");
-    }
-    return o.at as Instant;
-  };
-  switch (o.kind) {
-    case "pending":
-      return PENDING;
-    case "ok":
-      if (!isJsonValue(o.value)) {
-        throw new FactParseError(where, "ok with a value that is not JSON");
-      }
-      return { kind: "ok", value: o.value, at: instant() };
-    case "absent":
-      return { kind: "absent", at: instant() };
-    case "failed":
-      if (typeof o.reason !== "string") {
-        throw new FactParseError(where, "failed with no reason");
-      }
-      if (!FAILED_ATS.has(o.failedAt)) {
-        throw new FactParseError(where, `failed at ${String(o.failedAt)}`);
-      }
-      return {
-        kind: "failed",
-        reason: o.reason,
-        failedAt: o.failedAt as FailedAt,
-        at: instant(),
-      };
-    default:
-      throw new FactParseError(where, `has kind ${String(o.kind)}`);
-  }
 }

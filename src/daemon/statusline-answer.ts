@@ -148,7 +148,7 @@ export async function answerStatusline(
   publish: PublishFrame,
   collector: Pick<
     Collector<CheckedRenderRequest>,
-    "requested" | "referenceSession"
+    "requested" | "referenceSession" | "documentOf"
   >,
   clock: Pick<Timekeeper, "monotonic">,
   // The daemon's close, which refuses the request's turns.
@@ -213,15 +213,16 @@ export async function answerStatusline(
   }
 
   async function answered(): Promise<StatuslineAnswer> {
-    // [LAW:single-enforcer] Each of the request's turns is made as its slot
-    // comes, and none once the daemon's close has begun: the teardown is
-    // closing the views it would open or draw into.
-    const unlessClosing = (event: Notification) => (): Made =>
+    // [LAW:single-enforcer] Each of the request's events is made as its slot
+    // comes, so its contents are read then, not when the request arrived, and
+    // none is made once the daemon's close has begun: the teardown is closing
+    // the views it would open or draw into.
+    const unlessClosing = (event: () => Notification) => (): Made =>
       closing.aborted
         ? failureOf(new DaemonClosing("render"))
-        : { kind: "event", event };
+        : { kind: "event", event: event() };
     const abandoned = (): boolean => !closing.aborted && recipient.gone();
-    const worldState = collector.requested(req, environment);
+    collector.requested(req, environment);
     // [LAW:no-ambient-temporal-coupling] The request references its session from its
     // context to its answer, draw included, so no sweep retires it between.
     const release = collector.referenceSession(session);
@@ -266,7 +267,7 @@ export async function answerStatusline(
     // reply has a recipient, and the frame it presents is the request's answer.
     // A draw that presents nothing, or threw, ends the request with its cause.
     const drawOnce = async (): Promise<Ending> => {
-      const draw = unlessClosing({ kind: "request", id, context: req });
+      const draw = unlessClosing(() => ({ kind: "request", id, context: req }));
       // [LAW:no-ambient-temporal-coupling] Admit the draw only while the reply
       // has a recipient. A closure or deadline can land while the mailbox is
       // serving something else.
@@ -287,20 +288,21 @@ export async function answerStatusline(
       if (drawn === null) return { kind: "unpresented", turn };
       return { kind: "answered", turn, answer: drawn };
     };
-    let ending: Ending | null = null;
+    let ending: Ending;
     try {
       // [LAW:no-ambient-temporal-coupling] The host owns the order: the
-      // session's context goes first, with the world state read at the
-      // request's keys, and its output's subscriptions reach the collector as
-      // the turn answers, so the draw covers every run the view names. The
-      // draw is the host's, after the context, and holds no place in the
-      // mailbox: another input's turn that lands meanwhile, one that evicts
-      // the session's view included, moves what the draw reads.
-      const context = unlessClosing({
+      // session's context goes first, and its output's subscriptions reach the
+      // collector as the turn answers, so the draw covers every run the view
+      // names. The draw is the host's, after the context, and holds no place in
+      // the mailbox: another input's turn that lands meanwhile, one that evicts
+      // the session's view included, moves what the draw reads. The world state
+      // is read when the context's slot comes up, not when the request arrives,
+      // so an input that lands between the two cannot leave an older document.
+      const context = unlessClosing(() => ({
         kind: "context",
         context: req,
-        worldState,
-      });
+        worldState: collector.documentOf(session),
+      }));
       configured = await host.answer(context);
       if (selectedAfterContext && !closing.aborted) {
         ({ host, configured } = await selectedAfterContext(
@@ -336,43 +338,40 @@ export async function answerStatusline(
       // [LAW:effects-at-boundaries] The context still serves the shared
       // session, including panes. Only the draw belongs to the connection that
       // asked for the reply.
-      if (!abandoned()) {
-        const leftUntilClient =
-          recipient.clientEndsAt === null
-            ? "-"
-            : `${Math.round(recipient.clientEndsAt - clock.monotonic())}ms`;
-        noteFacts(facts, {
-          deadline: `${req.deadline.kind}:${leftUntilClient}`,
-        });
-        ending = await drawOnce();
-        noteFacts(facts, { ended: ending.kind });
-      }
+      const leftUntilClient =
+        recipient.clientEndsAt === null
+          ? "-"
+          : `${Math.round(recipient.clientEndsAt - clock.monotonic())}ms`;
+      noteFacts(facts, {
+        deadline: `${req.deadline.kind}:${leftUntilClient}`,
+      });
+      ending = await drawOnce();
+      noteFacts(facts, { ended: ending.kind });
     } finally {
       release();
     }
-    const delivered = ending === null ? null : ending.turn;
+    const delivered = ending.turn;
     // [LAW:one-source-of-truth] The event's draw facts are the frame's whose
     // trouble it states: the last frame the draw made, else the turn that ended
     // the draw, such as a draw that threw, with what it reached.
     const framed = made?.turn ?? delivered;
-    if (framed !== null) recorded(facts, framed);
+    recorded(facts, framed);
     // [LAW:nothing-unseen] Both turns' times in the renderer, their waits in
     // the mailbox and their hops, beside `took`: what the renderer and reaching
     // it cost this request. `drew=` is the draw's own turn, with `encoded=` for
     // its bytes.
-    const drawHop = delivered === null ? 0 : delivered.hopMs;
     noteFacts(facts, {
       configured: msOf(configured.turnMs),
-      drew: msOf(delivered?.turnMs ?? null),
-      mailbox: `${configured.queuedMs + (delivered?.queuedMs ?? 0)}ms`,
+      drew: msOf(delivered.turnMs),
+      mailbox: `${configured.queuedMs + delivered.queuedMs}ms`,
       hop:
-        configured.hopMs === null || drawHop === null
+        configured.hopMs === null || delivered.hopMs === null
           ? "-"
-          : `${configured.hopMs + drawHop}ms`,
+          : `${configured.hopMs + delivered.hopMs}ms`,
       renderer: host.name,
     });
     const stated = statedSoFar();
-    if (ending === null || ending.kind === "abandoned")
+    if (ending.kind === "abandoned")
       return {
         outcome: DRAW_ABANDONED,
         clean: false,
@@ -381,25 +380,24 @@ export async function answerStatusline(
         seen: "failed",
         settled: NOTHING_TO_SETTLE,
       };
-    const ended: Ending = ending;
     noteFacts(facts, {
       effects:
-        ended.turn.effects
+        ending.turn.effects
           .map((e) => (e.kind === "present" ? `present:${e.surface}` : e.kind))
           .join(",") || "-",
     });
-    if (ended.kind === "closed")
+    if (ending.kind === "closed")
       return failed(host, failureOf(new DaemonClosing("render")), stated);
-    if (ended.kind === "threw") return failed(host, ended.failure, stated);
-    if (ended.kind === "unpresented")
+    if (ending.kind === "threw") return failed(host, ending.failure, stated);
+    if (ending.kind === "unpresented")
       return failed(
         host,
         failureOf(new Error(`presented no statusline frame for request ${id}`)),
         stated,
       );
     const done = (present: Present, reason: string | null): void =>
-      settle(ended.turn, present, reason);
-    const presented = ended.answer;
+      settle(ending.turn, present, reason);
+    const presented = ending.answer;
     const encodeFrom = clock.monotonic();
     let resp: Response;
     try {

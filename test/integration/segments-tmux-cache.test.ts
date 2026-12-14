@@ -9,7 +9,7 @@ import type { Launcher } from "../../src/proc/launcher";
 import type { LaunchCategory } from "../../src/proc/launcher";
 import type { LaunchStatsHandle } from "../../src/proc/stats-handle";
 import type { TmuxHint } from "../../src/tmux-hint";
-import { laneOutcome } from "../../src/utils/reading";
+import { laneOutcome } from "../helpers/answered";
 import { whenObserved } from "../helpers/observed-value";
 import { testChanges } from "../helpers/test-end";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";

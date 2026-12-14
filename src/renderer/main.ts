@@ -1,7 +1,7 @@
 // The main renderer, in process: today's request answer behind the renderer
 // interface (src/renderer-interface/interface.ts). A `context` turn records
 // the session's context and opens its view there, so its output names what
-// the view reads before the request after it waits. A `config` turn hands in
+// the view reads, and the request's one draw follows it. A `config` turn hands in
 // what discovery found at an origin the renderer names, and resumes waiting
 // work that still needs it. A request draws the bar at the session's current
 // context and returns it as a `present` in the request's own slot. That present's

@@ -233,10 +233,19 @@ async function askForFrame(
       () => answeredEvents(log, sessionId).slice(before).some(drewPending),
       `the render event of ${sessionId}'s answer, which drew ${frame.pending.join(",")} pending`,
     );
-    // Past the budget the last answer is returned as it stands: its `pending`
-    // names what it still drew, so a case reads the pending values off the
-    // frame rather than off a thrown error.
-    if (now() - startedAt >= PENDING_BUDGET_MS) return frame;
+    // [LAW:no-silent-failure] A value still pending at the budget's end fails
+    // the ask, naming what it drew and the event that drew it; no caller gets a
+    // pending frame as an answer.
+    if (now() - startedAt >= PENDING_BUDGET_MS) {
+      const drew = answeredEvents(log, sessionId)
+        .slice(before)
+        .filter(drewPending)
+        .at(-1);
+      throw new Error(
+        `${sessionId} still drew ${frame.pending.join(",")} pending after asking for ${now() - startedAt}ms; the render event that drew them: ${drew}`,
+      );
+    }
+    // [LAW:no-ambient-temporal-coupling] exception: no log line lands every source (an owner logs a refresh only for its unit-of-work triggers), so a fresh ask is the only observation that a pending value landed. The asks are spaced and bounded, and a value still pending at the bound fails loudly.
     await sleep(PENDING_ASK_INTERVAL_MS, undefined, { signal: end });
   }
 }

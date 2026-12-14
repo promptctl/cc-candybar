@@ -21,6 +21,7 @@ import { requestEvent } from "../../src/daemon/foundations/request-event";
 import { checkoutLocation } from "../../src/utils/git-root";
 import { TEST_ENV } from "../helpers/session-environment";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { requestedDocument } from "../helpers/collected";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -344,7 +345,7 @@ const contextTurn = (
     event: {
       kind: "context",
       context,
-      worldState: rig.served.collector.requested(context, TEST_ENVIRONMENT),
+      worldState: requestedDocument(rig.served.collector, context, TEST_ENVIRONMENT),
     },
   });
 
@@ -480,10 +481,7 @@ async function restartableRendererHost(context: CheckedRenderRequest) {
   const prior = renderer();
   let current = prior;
   const origin = context.requested;
-  const worldState = prior.rig.served.collector.requested(
-    context,
-    TEST_ENVIRONMENT,
-  );
+  const worldState = requestedDocument(prior.rig.served.collector, context, TEST_ENVIRONMENT);
   const { discovery } = prior.rig.cache.configs;
   const published: Subscriptions[] = [];
   const host = rendererHost(
@@ -741,10 +739,7 @@ describe("a statusline request", () => {
         sessions: [
           {
             context,
-            worldState: t.rig.served.collector.requested(
-              context,
-              TEST_ENVIRONMENT,
-            ),
+            worldState: requestedDocument(t.rig.served.collector, context, TEST_ENVIRONMENT),
           },
         ],
         configs: offerings,
@@ -775,10 +770,7 @@ describe("a statusline request", () => {
         sessions: [
           {
             context,
-            worldState: t.rig.served.collector.requested(
-              context,
-              TEST_ENVIRONMENT,
-            ),
+            worldState: requestedDocument(t.rig.served.collector, context, TEST_ENVIRONMENT),
           },
         ],
         configs: [{ origin, config: latest, retained: config }],
@@ -921,7 +913,7 @@ describe("a statusline request", () => {
         configs: [{ origin: mine.requested, config }],
         sessions: [mine, theirs].map((context) => ({
           context,
-          worldState: rig.served.collector.requested(context, TEST_ENVIRONMENT),
+          worldState: requestedDocument(rig.served.collector, context, TEST_ENVIRONMENT),
         })),
       },
     });
@@ -2074,10 +2066,7 @@ describe("the session's config, ahead of its request", () => {
     cleanups.push(() => host.closeWake());
     // Its origin's config was delivered, so the next context opens the view itself.
     const context = checked();
-    const worldState = t.rig.served.collector.requested(
-      context,
-      TEST_ENVIRONMENT,
-    );
+    const worldState = requestedDocument(t.rig.served.collector, context, TEST_ENVIRONMENT);
     expect(
       await host.answer(() => ({
         kind: "event",
