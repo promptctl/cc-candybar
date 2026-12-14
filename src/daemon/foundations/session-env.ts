@@ -1,12 +1,12 @@
 // [LAW:single-enforcer] The one environment a program the host runs for a
 // session starts from: the environment the session's client reported, which
-// is the one Claude Code gave it, with the session's facts laid over it. The
+// is the one the session's agent gave it, with the session's facts laid over
+// it under the agent's own variable names. The
 // host is detached, so its own environment is whichever shell spawned it, and
 // wrong for every other session (.claude/memory/architecture.md).
 
 import type { SessionId } from "./session-id";
 import { ABSENT, ok, type Asked, type Outcome } from "../../utils/outcome";
-import { CLAUDE_CONFIG_DIR_ENV } from "../../claude-settings";
 import { digestOf, ownValue } from "../../utils/plain";
 
 // A process environment as plain data: its set variables.
@@ -34,12 +34,12 @@ export const keyedEnvironment = (
 });
 
 // A full report that the host has verified for this session. The projection
-// can be reused while the session's project and Claude Code directories agree.
+// can be reused while the session's project and data directories agree.
 export interface RegisteredEnvironment {
   readonly key: string;
   readonly reported: Environment;
   readonly projectDir: string;
-  readonly claudeConfigDir: string | undefined;
+  readonly dataDir: string | undefined;
   readonly execution: Environment;
 }
 
@@ -79,28 +79,41 @@ export const NOT_HEARD: SessionEnvironment = {
 
 // What the host knows of a session that a program run for it reads from its
 // environment: its id, its project directory (from the hook JSON), and the
-// Claude Code directory its client reported — undefined when its Claude Code
-// runs under the default directory.
+// agent's data directory its client reported — undefined when the agent runs
+// under its default.
 export interface SessionFacts {
   readonly sessionId: SessionId;
   readonly projectDir: string;
-  readonly claudeConfigDir: string | undefined;
+  readonly dataDir: string | undefined;
 }
 
-// The session's facts over its reported environment. The host resolved the
-// Claude Code directory to an absolute path, which wins over the variable it
-// was read from; a default directory is the variable unset.
+// The variables an agent sets in the shells it spawns that name the session
+// and its directories, null for one it does not set.
+export interface SessionVariables {
+  readonly sessionId: string | null;
+  readonly projectDir: string | null;
+  readonly dataDir: string | null;
+}
+
+// The session's facts over its reported environment, under the names its
+// agent gives them, so a program run for the session sees what the agent's
+// own shells see. The host resolved the data directory to an absolute path,
+// which wins over the variable it was read from; a default directory is the
+// variable unset.
 export function sessionEnvironment(
   reported: Environment,
   facts: SessionFacts,
+  names: SessionVariables,
 ): Environment {
-  const { [CLAUDE_CONFIG_DIR_ENV]: _reportedDir, ...rest } = reported;
+  const set = (name: string | null, value: string | undefined): Environment =>
+    name === null || value === undefined ? {} : { [name]: value };
+  const rest = Object.fromEntries(
+    Object.entries(reported).filter(([name]) => name !== names.dataDir),
+  );
   return {
     ...rest,
-    CLAUDE_CODE_SESSION_ID: facts.sessionId,
-    CLAUDE_PROJECT_DIR: facts.projectDir,
-    ...(facts.claudeConfigDir !== undefined && {
-      [CLAUDE_CONFIG_DIR_ENV]: facts.claudeConfigDir,
-    }),
+    ...set(names.sessionId, facts.sessionId),
+    ...set(names.projectDir, facts.projectDir),
+    ...set(names.dataDir, facts.dataDir),
   };
 }

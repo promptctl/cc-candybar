@@ -49,6 +49,9 @@ import {
   type SessionFacts,
 } from "../../src/daemon/foundations/session-env";
 import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
+import { ANTIGRAVITY_AGENT_DEF } from "../../src/agents/antigravity";
+import type { AgentDefinition } from "../../src/agents/types";
 import { lastClickError } from "../../src/daemon/foundations/click-error";
 import { linkSigner, linkSignerOver } from "../../src/click/link-signer";
 import { linkKeyFromFile } from "../../src/daemon/link-key";
@@ -283,11 +286,11 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
     // reported: a shell's search path, under the session's own facts.
     environmentOf: () => ({
       kind: "ok",
-      value: sessionEnvironment(TEST_ENV, {
-        sessionId: SID,
-        projectDir: dir,
-        claudeConfigDir: "/u/.claude-x",
-      }),
+      value: sessionEnvironment(
+        TEST_ENV,
+        { sessionId: SID, projectDir: dir, dataDir: "/u/.claude-x" },
+        CLAUDE_CODE_AGENT.sessionVariables,
+      ),
     }),
     launch,
   });
@@ -1065,10 +1068,11 @@ describe("the session's process environment", () => {
     const launcher = fixtureLauncher({ inherited: daemon });
     const childSees = async (
       facts: SessionFacts,
+      agent: AgentDefinition = CLAUDE_CODE_AGENT,
     ): Promise<Record<string, string>> => {
       const ran = await launcher.launch({ cwd: INHERIT_FROM_OWNER,
         bin: "/usr/bin/env",
-        environment: sessionEnvironment(reported, facts),
+        environment: sessionEnvironment(reported, facts, agent.sessionVariables),
         category: "click.run",
       });
       if (!ran.ok) throw new Error(`env failed: ${JSON.stringify(ran)}`);
@@ -1085,7 +1089,7 @@ describe("the session's process environment", () => {
     const seen = await childSees({
       sessionId: S9,
       projectDir: "/p",
-      claudeConfigDir: "/u/.claude-z",
+      dataDir: "/u/.claude-z",
     });
     expect(seen).toMatchObject({
       PATH: "/usr/bin",
@@ -1103,9 +1107,24 @@ describe("the session's process environment", () => {
     const defaulted = await childSees({
       sessionId: S9,
       projectDir: "/p",
-      claudeConfigDir: undefined,
+      dataDir: undefined,
     });
     expect(defaulted).not.toHaveProperty("CLAUDE_CONFIG_DIR");
+    // Another agent's session is named by that agent's own variables: an
+    // Antigravity CLI session's programs see its conversation and app data
+    // directory, and the host writes none of Claude Code's. What its client
+    // reported of an outer Claude Code session is left as it was.
+    const agy = await childSees(
+      { sessionId: S9, projectDir: "/p", dataDir: "/u/.agy" },
+      ANTIGRAVITY_AGENT_DEF,
+    );
+    expect(agy).toMatchObject({
+      ANTIGRAVITY_CONVERSATION_ID: "s9",
+      ANTIGRAVITY_APP_DATA_DIR: "/u/.agy",
+      CLAUDE_CODE_SESSION_ID: "stale-sid",
+      CLAUDE_CONFIG_DIR: "/reported/.claude",
+    });
+    expect(agy).not.toHaveProperty("CLAUDE_PROJECT_DIR");
   });
 });
 

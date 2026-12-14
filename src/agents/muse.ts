@@ -24,7 +24,8 @@ export function externalFeederDefinition(
   return {
     id,
     displayName,
-    sessionEnvVar: null,
+    // A feeder's own shells carry no variable of cc-candybar's choosing.
+    sessionVariables: { sessionId: null, projectDir: null, dataDir: null },
     statuslineReserve: CLAUDE_STATUSLINE_RESERVE,
     client: { kind: "feeder" },
     hook: {

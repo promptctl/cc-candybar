@@ -1332,11 +1332,13 @@ Your own config may declare one too. It names a source by its full name:
   the refusal shows in the bar. So does a link drawn before you edited its
   action: it ran what the old declaration promised.
 - **The program gets the session's environment.** It is the environment
-  Claude Code gave the clicked session's statusline, with every variable
-  that states a session fact set from the session: `CLAUDE_CODE_SESSION_ID`
-  is its id, `CLAUDE_PROJECT_DIR` its project directory, and
-  `CLAUDE_CONFIG_DIR` its Claude Code directory (unset when that is the
-  default). The daemon was started by some other session's shell, so none of
+  the session's agent gave the clicked session's statusline, with every
+  variable that agent uses to state a session fact set from the session. For
+  Claude Code, `CLAUDE_CODE_SESSION_ID` is its id, `CLAUDE_PROJECT_DIR` its
+  project directory, and `CLAUDE_CONFIG_DIR` its Claude Code directory (unset
+  when that is the default). For Antigravity CLI, `ANTIGRAVITY_CONVERSATION_ID`
+  is its id and `ANTIGRAVITY_APP_DATA_DIR` its app data directory. The daemon
+  was started by some other session's shell, so none of
   its own environment reaches the program. `env` is laid over the result. A
   session the daemon has not heard from since it started has no environment
   it knows, so its click runs nothing and the bar says why; its next

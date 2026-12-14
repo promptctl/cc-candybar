@@ -373,7 +373,11 @@ export function antigravityTodayTarget(appDataDir: string): TodayTarget {
 export const ANTIGRAVITY_AGENT_DEF: AgentDefinition = {
   id: ANTIGRAVITY_AGENT,
   displayName: "Antigravity CLI",
-  sessionEnvVar: ANTIGRAVITY_SESSION_ENV,
+  sessionVariables: {
+    sessionId: ANTIGRAVITY_SESSION_ENV,
+    projectDir: null,
+    dataDir: ANTIGRAVITY_APP_DATA_DIR_ENV,
+  },
   // Antigravity CLI renders custom statuslines flush at column 0 across the
   // full terminal width.
   statuslineReserve: 0,
@@ -406,11 +410,11 @@ export const ANTIGRAVITY_AGENT_DEF: AgentDefinition = {
   },
   autoCompactSettings: () => null,
   processRecordDir: () => null,
-  // `agy --resume` finds the conversation only under the app data directory
-  // the session ran with, so a session that named one resumes with it.
   // Gemini and the third-party models Antigravity CLI runs have windows of
   // their own sizes, which only its hook states.
   contextWindow: null,
+  // `agy --resume` finds the conversation only under the app data directory
+  // the session ran with, so a session that named one resumes with it.
   resume: (workspace, conversation, appDataDir) =>
     claudeCommandLine({
       dir: workspace.project_dir,

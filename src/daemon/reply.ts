@@ -70,7 +70,6 @@ import {
 } from "./foundations/sightings";
 import { type HookSections } from "./foundations/hook-sections";
 import { sectionsOfSighting } from "./foundations/session-sighting";
-import { claudeConfigDir } from "../claude-settings";
 import { DEBUG_WHATS, isDebugWhat } from "./foundations/debug-types";
 import { recordingCommandOf } from "./foundations/recording-command.js";
 import {
@@ -670,10 +669,7 @@ export async function replyTo(
           client: req.hints.client ?? null,
           termCols: req.hints.termCols ?? null,
           rateLimits: rateLimitsSeen(sections),
-          claudeConfigDir: claudeConfigDir(
-            req.hints.claudeConfigDir,
-            parts.home,
-          ),
+          dataDir: req.sighting.dataDir ?? null,
           projectDir: req.requested.projectDir,
           transcript: transcriptSaid(
             req.sighting.transcript?.path ?? "",

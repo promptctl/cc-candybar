@@ -4,7 +4,10 @@
 // or keeps a per-agent table of its own.
 
 import type { PromptDriver } from "../claude-input/prompt-screen.js";
-import type { Environment } from "../daemon/foundations/session-env.js";
+import type {
+  Environment,
+  SessionVariables,
+} from "../daemon/foundations/session-env.js";
 import type { ClientHints } from "../daemon/foundations/protocol.js";
 import type { Outcome } from "../utils/outcome.js";
 import type { TranscriptFormat } from "../utils/transcript-types.js";
@@ -157,9 +160,9 @@ export interface TodayTarget {
 export interface AgentDefinition {
   readonly id: string;
   readonly displayName: string;
-  // Environment variable naming the active session in shells the agent
-  // spawns (`cc-candybar <renderer>`), when the agent sets one.
-  readonly sessionEnvVar: string | null;
+  // The variables the agent sets in shells it spawns that name the session
+  // (`cc-candybar <renderer>` reads the id) and its directories.
+  readonly sessionVariables: SessionVariables;
   // Columns the agent's own statusline gutter takes from the terminal.
   readonly statuslineReserve: number;
   readonly client: ClientRelation;

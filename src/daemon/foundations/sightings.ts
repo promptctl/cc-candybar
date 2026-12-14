@@ -70,19 +70,18 @@ export interface FrameSighting {
 }
 
 // What one render request said. `client` null: the render's client did not
-// report what it is. `claudeConfigDir`: the Claude Code directory the
-// session runs with, resolved (`claudeConfigDir`, src/claude-settings.ts) —
-// the rate-limit windows are that directory's account's, not the machine's.
-// `termCols`: the width the client measured, as the checkpoint admitted it —
-// null when it could not measure, or the daemon refused what it sent.
-// `projectDir`: the session's project (`workspace.project_dir`), where Claude
-// Code reads the project's settings files — with `claudeConfigDir`, which of
-// them redraw the bar (brandon-doctor-v62x.y5d).
+// report what it is. `dataDir`: the agent's data directory the session's
+// environment names, null for the agent's default — the rate-limit windows
+// are that directory's account's, not the machine's. `termCols`: the width
+// the client measured, as the checkpoint admitted it — null when it could not
+// measure, or the daemon refused what it sent. `projectDir`: the session's
+// project (`workspace.project_dir`), where the agent reads the project's
+// settings files.
 export interface RenderSaid {
   readonly client: ClientHint | null;
   readonly termCols: number | null;
   readonly rateLimits: RateLimitsSeen;
-  readonly claudeConfigDir: string;
+  readonly dataDir: string | null;
   readonly projectDir: string;
   readonly transcript: TranscriptSaid;
   readonly frame: FrameSeen;

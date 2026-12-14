@@ -1122,7 +1122,7 @@ const C206 = new Set(["kind", "verb", "dir", "answer"]);
 const C207 = w.literal("repo-config");
 const C208 = new Set(["kind", "verb", "action", "capture"]);
 const C209 = new Set(["session", "durable", "live"]);
-const C210 = new Set(["origin", "claudeConfigDir"]);
+const C210 = new Set(["origin"]);
 const C211 = new Set(["kind", "viewers"]);
 const C212 = w.literal("viewers");
 const C213 = new Set(["kind", "pendingClicks"]);
@@ -3714,7 +3714,6 @@ function read_DurableContext(v: unknown): DurableContext {
   const o = w.closedFields(v, C210);
   return {
     origin: w.field(o, "origin", read_RenderOrigin),
-    ...w.optional(o, "claudeConfigDir", w.string),
   };
 }
 function read_CheckedRenderRequest_null(v: unknown) {

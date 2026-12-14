@@ -197,7 +197,11 @@ export const CLAUDE_STATUSLINE_RESERVE = 2;
 export const CLAUDE_CODE_AGENT: AgentDefinition = {
   id: CLAUDE_CODE_AGENT_ID,
   displayName: "Claude Code",
-  sessionEnvVar: CLAUDE_CODE_SESSION_ENV,
+  sessionVariables: {
+    sessionId: CLAUDE_CODE_SESSION_ENV,
+    projectDir: "CLAUDE_PROJECT_DIR",
+    dataDir: CLAUDE_CONFIG_DIR_ENV,
+  },
   statuslineReserve: CLAUDE_STATUSLINE_RESERVE,
   client: { kind: "child" },
   hook: {

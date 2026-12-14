@@ -41,6 +41,7 @@ import {
   type Environment,
   type RegisteredEnvironment,
   type SessionFacts,
+  type SessionVariables,
 } from "./foundations/session-env.js";
 import type { ProcessRecordSource } from "./session-continuity.js";
 
@@ -418,11 +419,15 @@ export function checkRenderRequest(
   };
   const verified: VerifiedRenderFields = {
     ok: true,
-    registration: registrationFor(reported, {
-      sessionId: sessionId.id,
-      projectDir: sighting.workspace.projectDir,
-      claudeConfigDir: hints.claudeConfigDir,
-    }),
+    registration: registrationFor(
+      reported,
+      {
+        sessionId: sessionId.id,
+        projectDir: sighting.workspace.projectDir,
+        dataDir,
+      },
+      agent.sessionVariables,
+    ),
     processRecord,
     req: checked as CheckedRenderRequest,
   };
@@ -459,16 +464,17 @@ const validKey = (key: unknown): key is string =>
   typeof key === "string" && key.length === 64 && !/[^a-f0-9]/.test(key);
 
 // The session's environment as the host keeps it: the one it heard before
-// under the same digest while the session's project and Claude Code
-// directories agree, else this report's projection.
+// under the same digest while the session's project and data directories
+// agree, else this report's projection.
 function registrationFor(
   report: Reported,
   facts: SessionFacts,
+  names: SessionVariables,
 ): RegisteredEnvironment {
   if (
     report.kind === "heard" &&
     report.registration.projectDir === facts.projectDir &&
-    report.registration.claudeConfigDir === facts.claudeConfigDir
+    report.registration.dataDir === facts.dataDir
   )
     return report.registration;
   const { env, key } = sentOf(report);
@@ -476,8 +482,8 @@ function registrationFor(
     key,
     reported: env,
     projectDir: facts.projectDir,
-    claudeConfigDir: facts.claudeConfigDir,
-    execution: sessionEnvironment(env, facts),
+    dataDir: facts.dataDir,
+    execution: sessionEnvironment(env, facts, names),
   };
 }
 

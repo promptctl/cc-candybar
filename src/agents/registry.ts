@@ -22,7 +22,8 @@ const BY_ID: ReadonlyMap<string, AgentDefinition> = new Map(
 // [LAW:one-source-of-truth] Session id environment variables of every
 // registered agent (`cc-candybar <renderer>`).
 export const SESSION_ENV_VARS: readonly string[] = REGISTERED_AGENTS.flatMap(
-  (agent) => (agent.sessionEnvVar === null ? [] : [agent.sessionEnvVar]),
+  ({ sessionVariables: { sessionId } }) =>
+    sessionId === null ? [] : [sessionId],
 );
 
 function namedAgent(raw: Record<string, unknown>): string | undefined {

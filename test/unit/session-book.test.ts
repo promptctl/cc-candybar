@@ -119,7 +119,6 @@ describe("the book's file", () => {
         cwd: "/p",
         target: { source: "environment", path: "/x.json5" },
       },
-      claudeConfigDir: "/u/.claude-x",
     },
   ])("%j reads back as it was kept", (value) => {
     expect(roundTrip(value)).toEqual({
@@ -173,11 +172,6 @@ describe("the book's file", () => {
       },
       "holds a path that is not absolute",
     ],
-    [
-      "a relative Claude Code directory",
-      { projectDir: "/p", cwd: "/p", configFile: null, claudeConfigDir: "c" },
-      "holds a path that is not absolute",
-    ],
   ])("%s is refused", (_name, value, reason) => {
     expect(SESSION_BOOK_FILE.parse(value)).toEqual({ kind: "failed", reason });
   });
@@ -204,7 +198,6 @@ describe("the book's file", () => {
       cwd: "/p",
       configFile: null,
       source: "search",
-      claudeConfigDir: "/u/.claude-x",
     });
   });
 });
@@ -298,19 +291,6 @@ describe("the book", () => {
     expect([...saves.at(-1)!]).toEqual([
       [S2, durable("/q")],
       [S1, durable("/p")],
-    ]);
-  });
-
-  test("a request that moves only the Claude Code directory is saved again", () => {
-    const { storage: kept, saves } = storage();
-    const book = loaded(kept);
-    hear(book, "s1", "/p");
-    hear(book, "s1", "/p", {
-      env: { ...TEST_ENV, CLAUDE_CONFIG_DIR: "/u/.claude-x" },
-    });
-    expect(saves).toHaveLength(2);
-    expect([...saves.at(-1)!]).toEqual([
-      [S1, { ...durable("/p"), claudeConfigDir: "/u/.claude-x" }],
     ]);
   });
 

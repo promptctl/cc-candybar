@@ -99,7 +99,7 @@ const SIGHTING = object<RenderSighting>({
   client: nullable(CLIENT_HINT),
   termCols: nullable(number),
   rateLimits: oneOf(RATE_LIMITS_SEEN),
-  claudeConfigDir: text,
+  dataDir: nullable(text),
   projectDir: text,
   transcript: object({ path: text, answered: flag }),
   frame: oneOf(FRAMES_SEEN),
