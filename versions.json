@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "04fc4b11d0f7cf09db07af48fca0ec85e45e6c52",
+      "timestamp": "2026-12-14T22:15:10.084Z",
+      "commits": [
+        {
+          "sha": "04fc4b11d0f7cf09db07af48fca0ec85e45e6c52",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T15:13:49-07:00",
+          "message": "refactor(dsl): remove accidental conditionals in dsl, template-engine and var-system by fixing representations (#1104)\n\n* refactor(dsl): tabulate variable declaration, cache policy and token units; precompute scope namespaces\n\n* refactor(var-system): a registry always holds a home and a session state; tabulate duration units\n\n* refactor(var-system): a store always reads through to what is beneath it; clock reads land in one sink\n\n* refactor(var-system): view registries and stores as their own cases; one clock context; cast-free declaration dispatch\n\n* refactor(var-system): one derived-node type held by the store; drop comments that restate code or narrate history\n\n* refactor(dsl): named cache-arm failure, one directory handle per view, every layout token tabled, clock context tests\n\n* refactor(dsl): a kept rule's timed answer collects outside a draw; one reads record per draw"
+        }
+      ]
+    },
+    {
       "version": "pr-1111",
       "ref": "refs/pull/1111/merge",
       "sha": "1cc111079501baa32468309f18d0e7e963fb44ef",
@@ -90,92 +105,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T10:10:57-07:00",
           "message": "refactor(feed): a subscriber says each of drawing, presenting and shown, with one meaning each\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1104",
-      "ref": "refs/pull/1104/merge",
-      "sha": "cedbe8d8a993fbf707f6ad1aa4d87e30344949f3",
-      "timestamp": "2026-12-14T22:10:29.689Z",
-      "commits": [
-        {
-          "sha": "cedbe8d8a993fbf707f6ad1aa4d87e30344949f3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T15:09:08-07:00",
-          "message": "Merge d175eb38014533454ba9c7589f2e70431fef1c10 into 1104d90b22ac7f4df3f110a1cd91c77abd9db94b\n"
-        },
-        {
-          "sha": "d175eb38014533454ba9c7589f2e70431fef1c10",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T15:09:05-07:00",
-          "message": "Merge branch 'main' into conditionals/dsl"
-        },
-        {
-          "sha": "30a54fd382f646152b7d62611aef08a354843d14",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:42:42-07:00",
-          "message": "refactor(dsl): a kept rule's timed answer collects outside a draw; one reads record per draw\n"
-        },
-        {
-          "sha": "646257b4cb0e8003c9ce3ff639a530bc500fd48d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:39:48-07:00",
-          "message": "refactor(dsl): named cache-arm failure, one directory handle per view, every layout token tabled, clock context tests\n"
-        },
-        {
-          "sha": "97b1fbe90788f46ffca8a6faac6d8f487e2aa25c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:30:36-07:00",
-          "message": "refactor(var-system): one derived-node type held by the store; drop comments that restate code or narrate history\n"
-        },
-        {
-          "sha": "51a946acbc30118220f37076931a29b01d6c4492",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:24:33-07:00",
-          "message": "refactor(var-system): view registries and stores as their own cases; one clock context; cast-free declaration dispatch\n"
-        },
-        {
-          "sha": "870db481046e198d8a603e68ebc9202a75fd6b38",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:05:37-07:00",
-          "message": "refactor(var-system): a store always reads through to what is beneath it; clock reads land in one sink\n"
-        },
-        {
-          "sha": "26bf6841e8e73cc6453254461e0fce48fc1d21a6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:03:34-07:00",
-          "message": "refactor(var-system): a registry always holds a home and a session state; tabulate duration units\n"
-        },
-        {
-          "sha": "279f0722836ba23c7e099f8b8c62e5e91395ac2b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:59:53-07:00",
-          "message": "refactor(dsl): tabulate variable declaration, cache policy and token units; precompute scope namespaces\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "1104d90b22ac7f4df3f110a1cd91c77abd9db94b",
-      "timestamp": "2026-12-14T22:09:02.655Z",
-      "commits": [
-        {
-          "sha": "1104d90b22ac7f4df3f110a1cd91c77abd9db94b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T15:07:51-07:00",
-          "message": "refactor(daemon): tabulate replies and held events, unify pane choice (partial daemon slice) (#1103)\n\n* refactor(daemon): tabulate request replies and held-event answers by kind\n\n* refactor(daemon): read a pane's choice and an unseen pane as ordinary values\n\n* refactor(daemon): one row per reply kind holds its event and its reply\n\n* refactor(daemon): each held-event owner carries its kind, and one registry answers and lists them\n\n* refactor(daemon): one kind parser and one row per reply kind, closing included; a reply's exit is an after-flush action; a click's target says why none takes it\n\n* fix(daemon): a pane's lost observation keeps only its own session's facts; the close refuses any kind before the checkpoint reads it; one wire reading of the kind; a recording failure is the daemon's"
         }
       ]
     },
