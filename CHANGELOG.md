@@ -1,3 +1,10 @@
+## [1.281.0](https://github.com/promptctl/cc-candybar/compare/v1.280.3...v1.281.0) (2026-12-14)
+
+### Features
+
+* **agents:** draw the bar in Antigravity CLI through one agent definition per coding agent ([#1096](https://github.com/promptctl/cc-candybar/issues/1096)) ([00917d2](https://github.com/promptctl/cc-candybar/commit/00917d2991af2a02c361375df50865d848e184cb))
+* **settings:** revert drops every unsaved setting in one undoable click ([#1100](https://github.com/promptctl/cc-candybar/issues/1100)) ([b7a2551](https://github.com/promptctl/cc-candybar/commit/b7a255183f4cdac0145470a403b8313f9650889b))
+
 ## [1.280.3](https://github.com/promptctl/cc-candybar/compare/v1.280.2...v1.280.3) (2026-12-14)
 
 ### Bug Fixes
