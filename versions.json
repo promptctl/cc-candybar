@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "9e3e03186c1285f2a98b0a3bdaceb7fffdef0172",
-      "timestamp": "2026-12-14T20:20:19.449Z",
-      "commits": [
-        {
-          "sha": "9e3e03186c1285f2a98b0a3bdaceb7fffdef0172",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T13:19:10-07:00",
-          "message": "fix(window): the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline (#1102)\n\nThe diagnostics viewer is bounded by the rows Claude Code gives its statusline on every surface, so it shows whole. The WebKit window bar lies over Claude Code's statusline and uses no tmux pane.\n\nA tmux bar pane's bound is read from tmux's layout tree: the strip trades rows with Claude's pane, stands apart from it, or keeps the height the person gives it. The host's one observer of each tmux server reads that layout. The bar pane's placement carries whether its height is held, and the host places it again whenever the layout changes. A layout the host cannot read leaves the server's visibility intact, makes the geometry unknown, and is logged.\n\nReviewed in six law-review passes; verdicts are on the PR and ticket brandon-window-apps-tz22.d01."
-        }
-      ]
-    },
-    {
       "version": "pr-1117",
       "ref": "refs/pull/1117/merge",
-      "sha": "20708823f948624ad9ab1a02b3303790a86fbab9",
-      "timestamp": "2026-12-14T20:13:44.352Z",
+      "sha": "a36aae8e8a4f52f9d57d5d89820bd49a52c16aac",
+      "timestamp": "2026-12-14T20:31:34.567Z",
       "commits": [
         {
-          "sha": "20708823f948624ad9ab1a02b3303790a86fbab9",
+          "sha": "a36aae8e8a4f52f9d57d5d89820bd49a52c16aac",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T20:12:10Z",
-          "message": "Merge e59cff3265a34a833d73e7debd8525f9f0558c27 into fd69f3e90f5e911336d8c1f8d204facdc1691349\n"
+          "timestamp": "2026-12-14T20:30:17Z",
+          "message": "Merge 07b5ebca944c5328423cf543991eb0e66c79724a into 9e3e03186c1285f2a98b0a3bdaceb7fffdef0172\n"
+        },
+        {
+          "sha": "07b5ebca944c5328423cf543991eb0e66c79724a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T13:30:02-07:00",
+          "message": "fix(settings): one derivation of a bar's drafts; correct the memory a kept pick and the idle close contradict\n"
         },
         {
           "sha": "e59cff3265a34a833d73e7debd8525f9f0558c27",
@@ -49,6 +41,21 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T12:24:35-07:00",
           "message": "feat(settings): save to the level the bar shows, and confirm without the bar moving\n\nIn a session that can write more than the user's own file, `💾 save N`\nopens a save menu: one choice per level the session can write. Choosing a\nlevel draws the bar at that level with the unsaved changes on top and\nwrites nothing; `✓ save to <level>` beneath it writes every unsaved change\nto that level's file alone. The bar does not change at the confirm, and\nnothing is left unsaved. Closing the menu draws every level again, so a\nproject that sets its own value takes the bar back as the person's own\nact. A session that can write only the user's file keeps the one-click\nsave, since the bar at that level is the whole bar.\n\nA save now compares the picks against the bar at the level it writes,\nloaded by the save from the files up to that level, and validates them\nwith that bar's gate. It is never refused because a more specific level\nsets the same setting. A persisted click still is, since it promises the\nbar changes.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "9e3e03186c1285f2a98b0a3bdaceb7fffdef0172",
+      "timestamp": "2026-12-14T20:20:19.449Z",
+      "commits": [
+        {
+          "sha": "9e3e03186c1285f2a98b0a3bdaceb7fffdef0172",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T13:19:10-07:00",
+          "message": "fix(window): the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline (#1102)\n\nThe diagnostics viewer is bounded by the rows Claude Code gives its statusline on every surface, so it shows whole. The WebKit window bar lies over Claude Code's statusline and uses no tmux pane.\n\nA tmux bar pane's bound is read from tmux's layout tree: the strip trades rows with Claude's pane, stands apart from it, or keeps the height the person gives it. The host's one observer of each tmux server reads that layout. The bar pane's placement carries whether its height is held, and the host places it again whenever the layout changes. A layout the host cannot read leaves the server's visibility intact, makes the geometry unknown, and is logged.\n\nReviewed in six law-review passes; verdicts are on the PR and ticket brandon-window-apps-tz22.d01."
         }
       ]
     },
