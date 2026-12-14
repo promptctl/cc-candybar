@@ -28,7 +28,7 @@
 // host refused.
 
 import { observable, runInAction } from "mobx";
-import { recordingView } from "./session-state";
+import { pickedOver, recordingView } from "./session-state";
 import { type SessionStateRW } from "../renderer-interface/session-state";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import { type SessionId } from "../daemon/foundations/session-id";
@@ -583,6 +583,8 @@ function heldWrites(store: SessionStateRW): SessionStateRW & {
       for (const { key, value } of pairs) put(sessionId, key, value);
     },
     clear: (sessionId, key) => put(sessionId, key, null),
+    picked: (sessionId) =>
+      pickedOver(store.picked(sessionId), held.get(sessionId) ?? []),
     // One transaction, so no observer sees half a click.
     flush: () => {
       const landed = new Map(held);

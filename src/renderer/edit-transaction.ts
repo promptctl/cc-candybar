@@ -46,6 +46,7 @@ import {
   EDIT_MODE_KEY,
 } from "../config/loader/edit-mode.js";
 import type { SessionStateRW } from "../renderer-interface/session-state.js";
+import { pickedOver } from "./session-state.js";
 import { NavigationHistory, type Navigation } from "./navigation-history.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { StoredMoves } from "./stored-moves.js";
@@ -91,6 +92,8 @@ export interface EditTurn {
 export interface DraftWrites {
   read(key: string): string | null;
   put(key: string, value: string | null): void;
+  // Every write the edit holds, as it reads them.
+  written(): ReadonlyMap<string, string | null>;
 }
 
 // Where edit mode's keys go for a session with no edit open.
@@ -144,6 +147,12 @@ export function routedWrites(
     set: (sid, key, value) => write(sid, [{ key, value }]),
     setBatch: write,
     clear: (sid, key) => write(sid, [{ key, value: null }]),
+    picked: (sid) => {
+      const draft = draftOf(sid);
+      return draft === null
+        ? store.picked(sid)
+        : pickedOver(store.picked(sid), draft.written());
+    },
     write,
   };
 }
@@ -287,6 +296,10 @@ class EditDraft implements DraftWrites {
   // existence, so an edit with no write of its mode reads `arrange`; a write
   // of it (the click that leaves) is the request the click's consequence
   // consumes, and reads as written until then.
+  written(): ReadonlyMap<string, string | null> {
+    return this.writes;
+  }
+
   read(key: string): string | null {
     if (this.writes.has(key)) return this.writes.get(key)!;
     if (key === EDIT_MODE_KEY) return EDIT_MODE_ARRANGE;
@@ -476,6 +489,7 @@ export class EditTransactions {
       set: routed.set,
       setBatch: routed.setBatch,
       clear: routed.clear,
+      picked: routed.picked,
       revision: (sid) =>
         committed.revision(sid) + (this.entries.get(sid)?.revision ?? 0),
     };
@@ -493,6 +507,7 @@ export class EditTransactions {
       ? null
       : {
           read: (key) => draft.read(key),
+          written: () => draft.written(),
           put: (key, value) => {
             draft.put(key, value);
             this.changed(sid);

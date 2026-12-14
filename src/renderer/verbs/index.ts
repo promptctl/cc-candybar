@@ -161,6 +161,7 @@ import {
   VERB_REDO,
   VERB_BACK,
   VERB_REWIND,
+  VERB_REVERT,
   VERB_RESET_CONFIG,
   VERB_SAVE,
   VERB_SAVE_PRESET,
@@ -1794,6 +1795,25 @@ const rewind: VerbHandler = (_args, ctx) => {
   ctx.log("info", `rewind: discarded draft (session=${sid})`);
 };
 
+// Revert: the session level emptied, whatever it holds — a pick another
+// program wrote into the session's file included — so the bar draws what the
+// config files give. No config file is written and no other session moves.
+// [LAW:one-source-of-truth] Which settings it drops is read from the session
+// level itself, never from a list of kinds of setting, so a kind that comes
+// to wait there is dropped with no change here. Each clear passes the click's
+// journal, so one undo puts every one back.
+// [LAW:nothing-unseen] The log names what it dropped, or that it dropped
+// nothing: a click on a bar drawn before an earlier revert landed.
+const revert: VerbHandler = (_args, ctx) => {
+  const sid = ctx.session;
+  const dropped = [...ctx.sessionState.picked(sid)];
+  for (const key of dropped) ctx.sessionState.clear(sid, key);
+  ctx.log(
+    "info",
+    `revert: dropped ${dropped.join(" ") || "nothing"} (session=${sid})`,
+  );
+};
+
 // undo's mirror — steps the same history forward one click.
 const redo: VerbHandler = (_args, ctx) => {
   const sid = ctx.session;
@@ -1902,6 +1922,7 @@ const SESSION_HANDLERS: Record<
   [VERB_REDO]: redo,
   [VERB_BACK]: back,
   [VERB_REWIND]: rewind,
+  [VERB_REVERT]: revert,
   [VERB_SLASH]: slash,
   [VERB_COPY_DIAGNOSTIC]: copyDiagnostic,
   [VERB_SCROLL_DIAGNOSTIC]: scrollDiagnostic,

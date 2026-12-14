@@ -82,6 +82,7 @@ import {
   VERB_REDO,
   VERB_BACK,
   VERB_REWIND,
+  VERB_REVERT,
   VERB_RESET_CONFIG,
   VERB_RING_CONFIG,
   VERB_RING_STATE,
@@ -302,6 +303,8 @@ type CompiledActionShape =
   // A step of the session's navigation history — the same keyless shape.
   | { readonly kind: "back" }
   | { readonly kind: "rewind" }
+  // Drop every unsaved setting — the daemon reads which at click time.
+  | { readonly kind: "revert" }
   // Write every unsaved setting — the daemon derives which at click time — to
   // a layer, or to the one the click binds (`ask`).
   | { readonly kind: "save"; readonly layer: LayerChoice }
@@ -585,6 +588,7 @@ const VERB_NEEDS: Readonly<
   "preset-save": [],
   redo: [],
   reset: [],
+  revert: [],
   rewind: [],
   run: [],
   save: [],
@@ -795,6 +799,7 @@ function compileAction(
   if ("redo" in action) return { kind: "redo" };
   if ("back" in action) return { kind: "back" };
   if ("rewind" in action) return { kind: "rewind" };
+  if ("revert" in action) return { kind: "revert" };
   if ("save" in action) return { kind: "save", layer: action.layer };
   if ("preset" in action) {
     const { layer } = action;
@@ -1364,6 +1369,11 @@ function actionEffects(
     case "rewind":
       return {
         effects: [{ verb: VERB_REWIND, args: [sessionId] }],
+        active: false,
+      };
+    case "revert":
+      return {
+        effects: [{ verb: VERB_REVERT, args: [sessionId] }],
         active: false,
       };
     // [LAW:no-silent-failure] A save that asks writes the layer its click

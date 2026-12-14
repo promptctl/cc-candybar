@@ -247,6 +247,8 @@ export const DOOR_TOGGLE = `${SETTINGS_ANCHOR}.toggle`;
 // Undo and redo step the session's one settings history
 // (src/renderer/settings-history.ts).
 const UNDO_ACTION = `${SETTINGS_NS}undo`;
+// Revert drops every unsaved setting: the session level emptied.
+const REVERT_ACTION = `${SETTINGS_NS}revert`;
 // [LAW:one-source-of-truth] `◁` restores what the session's last navigating
 // click opened or closed (src/renderer/navigation-history.ts). It leads the
 // menu's line, right after the risen door, and is always drawn — quiet
@@ -598,9 +600,10 @@ const RESET_ALL = confirmStep(
 
 // ─── The save cell ──────────────────────────────────────────────────────────
 //
-// [LAW:one-source-of-truth] `💾 save 3 ↶ ↷ ⟲` — one cell beside arrange,
-// each part present exactly while it has something to do, read from what the
-// daemon publishes every render: save while there are drafts, undo and redo
+// [LAW:one-source-of-truth] `💾 save 3 ↩ revert ↶ ↷ ⟲` — one cell beside
+// arrange, each part present exactly while it has something to do, read from
+// what the daemon publishes every render: save and revert while there are
+// drafts, undo and redo
 // while their stack has a step, `⟲` while any control's reset would change
 // something (its `↺` shows) or while it is armed, so its confirm is never
 // hidden armed. So a click on any part always does something.
@@ -652,6 +655,8 @@ const SAVE_PARTS: readonly SavePart[] = [
     body: SAVE_BODY,
     shown: `(and (gt .${UNSAVED_VAR} 0) ${HAS_WRITABLE_LAYER})`,
   },
+  // Revert writes no layer, so it is offered whatever the chain can write.
+  counted("unsaved", `{{ action "${REVERT_ACTION}" "↩ revert" }}`),
   ...HISTORY_PARTS,
   {
     body: RESET_ALL.template,
@@ -1025,6 +1030,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         },
       },
       [SAVE_SEG]: { save: true, layer: "ask" },
+      [REVERT_ACTION]: { revert: true },
       [UNDO_ACTION]: { undo: true },
       // [LAW:composability] Going back can reopen a view a confirm sits in, so
       // it disarms every confirm as the door does: a confirm is only ever

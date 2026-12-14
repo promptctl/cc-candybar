@@ -66,7 +66,7 @@ and placement IDs must also be free of colons, the separator between fields
 in a layout operation. Spaces are allowed in these values.
 
 An action declares exactly one of `set` / `persist` / `copy` / `open` /
-`settings` / `deal` / `reset` / `undo` / `redo` / `back` / `rewind` / `save` / `preset` / `themeDefault` / `slash` / `run` / `do`. A `set` or a `persist`
+`settings` / `deal` / `reset` / `undo` / `redo` / `back` / `rewind` / `revert` / `save` / `preset` / `themeDefault` / `slash` / `run` / `do`. A `set` or a `persist`
 declares exactly one value source:
 
 | declaration | click effect |
@@ -83,6 +83,7 @@ declares exactly one value source:
 | `{ redo: true }` | re-apply the most recently undone entry |
 | `{ back: true }` | restore the previous available menu view for this session. Closed edit transactions, removed menus, and changed settings stay as they are |
 | `{ rewind: true }` | discard the current edit draft and leave edit mode. This is edit mode's `↩ cancel` |
+| `{ revert: true }` | drop every setting this session holds unsaved, whatever put it there, so the bar draws what your config files give. Writes no config file and moves no other session; one `undo` brings every dropped setting back. This is the settings menu's `↩ revert` |
 | `{ save: true, layer }` | write every setting this session renders differently from your config to the layer `layer` names, in one edit, and drop those picks from the session. `layer` defaults to `"user"`; `"ask"` has each link bind the layer as its value — see below |
 | `{ preset: "save" }` | keep the bar this session renders as a new preset `custom-N` in your config file, and switch the session to it — see below |
 | `{ preset: "delete", name: "template" }` | delete the preset the evaluated template names from your config file; refused for a bundled preset or one the file does not declare |

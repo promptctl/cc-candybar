@@ -29,6 +29,10 @@ export interface SessionStateRW extends SessionStateReader {
     pairs: ReadonlyArray<{ key: string; value: string }>,
   ): void;
   clear(sessionId: SessionId, key: string): void;
+  // [LAW:one-source-of-truth] Every setting the session picks — what its
+  // config layer, the session level, holds — as this view reads it, so a view
+  // holding writes of its own lays them over what it is laid on.
+  picked(sessionId: SessionId): ReadonlySet<string>;
 }
 
 // Flat, JSON-shaped mirror of the store: sessionId → key → value. This is the

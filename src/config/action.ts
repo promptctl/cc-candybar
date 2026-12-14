@@ -77,6 +77,7 @@ export type ActionKey =
   | "redo"
   | "back"
   | "rewind"
+  | "revert"
   | "save"
   | "preset"
   | "themeDefault"
@@ -152,6 +153,10 @@ export const LAYER_CHOICES: Partial<Record<ActionKey, readonly LayerChoice[]>> =
 //                         opened or closed -> no gate, no key: the values
 //                         restored are the daemon's own record, never wire
 //                         input
+//   revert              — drop every setting the session holds unsaved, back
+//                         to what the config files give -> no gate, no key:
+//                         which settings it drops is the session's own state,
+//                         never wire input
 //   save                — write every unsaved setting to the config file and
 //                         release it from the session -> no gate of its own:
 //                         each value re-crosses the session gate that admitted
@@ -309,6 +314,9 @@ type ActionArm =
   | { readonly redo: true }
   | { readonly back: true }
   | { readonly rewind: true }
+  // Revert: drop every unsaved setting, the session level emptied whatever it
+  // holds. It writes no config file, so it names no layer.
+  | { readonly revert: true }
   // Save writes the user layer by default, as every config write does;
   // `ask` has each link bind one of the session's writable layers.
   | { readonly save: true; readonly layer?: LayerChoice }
