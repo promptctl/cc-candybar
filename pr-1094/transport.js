@@ -61157,7 +61157,8 @@ function resolveEffectiveGlobals(config, sessionPick, presetCustomized) {
       [settingNameOf("style")]: style2.decidedBy,
       [settingNameOf("effect")]: effect.decidedBy
     },
-    // The separator has no session half: the config's value is the whole chain.
+    // [LAW:one-source-of-truth] The separator has no session half: the
+    // config's value is the whole chain.
     separator: globals.default_separator
   };
 }
@@ -91329,7 +91330,7 @@ function sessionSettingValue(config, sessionPick, name) {
 }
 function visibleSettings(config, pick2) {
   const { blocked } = placementOrder(config, pick2);
-  const globals = resolveEffectiveGlobals(config, pick2, NOT_CUSTOMIZED);
+  const globals = sessionGlobals(config, pick2);
   const values2 = /* @__PURE__ */ new Map();
   for (const [name, row] of SETTING_ROWS)
     values2.set(row.sessionKey, spelled(globals, name));

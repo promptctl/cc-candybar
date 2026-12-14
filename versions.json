@@ -4,15 +4,22 @@
     {
       "version": "pr-1094",
       "ref": "refs/pull/1094/merge",
-      "sha": "71715122ce4e2acdb38e4a121e93a8247b403211",
-      "timestamp": "2026-12-14T10:38:00.691Z",
+      "sha": "66c0a3c560008759ed934549bacc8ebf5bd4b693",
+      "timestamp": "2026-12-14T10:41:42.396Z",
       "commits": [
         {
-          "sha": "71715122ce4e2acdb38e4a121e93a8247b403211",
+          "sha": "66c0a3c560008759ed934549bacc8ebf5bd4b693",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:36:39Z",
-          "message": "Merge 7c887c5ef549e0d74fade90bb34883d2fa16d1c6 into d0f599d9d0f4e98e937940100d7e2f25e489cb22\n"
+          "timestamp": "2026-12-14T03:40:20-07:00",
+          "message": "Merge aa07b98b1687a9416639ee8986c7bd8ea98716e8 into d0f599d9d0f4e98e937940100d7e2f25e489cb22\n"
+        },
+        {
+          "sha": "aa07b98b1687a9416639ee8986c7bd8ea98716e8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T03:40:09-07:00",
+          "message": "chore(settings): drop edit mode from the precedence words, restore the separator's law marker\n"
         },
         {
           "sha": "7c887c5ef549e0d74fade90bb34883d2fa16d1c6",
