@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1112",
+      "ref": "refs/pull/1112/merge",
+      "sha": "2b395b144612f00e5287dc8da196890ba5edf23d",
+      "timestamp": "2026-12-14T17:35:41.271Z",
+      "commits": [
+        {
+          "sha": "2b395b144612f00e5287dc8da196890ba5edf23d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:31:45-07:00",
+          "message": "Merge b649472c7a8d14182a2c62e4c4caa24f44a4f835 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "b649472c7a8d14182a2c62e4c4caa24f44a4f835",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:31:16-07:00",
+          "message": "refactor(daemon): recording privacy walks every part through one first-problem rule\n\nA stored session is judged whole with no Partial defaults, an edit write is\njudged by the edit rule directly, every text a config holds goes through one\nwalk, and the bundled judge is built once. The host world always carries its\nrewrite recovery.\n"
+        },
+        {
+          "sha": "4b507cfcf3efcefe78334058c1e362567e339fc1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:24:48-07:00",
+          "message": "refactor(daemon): renderer host carries its declaration, deliveries and effect kinds in data\n\nA start resets the declared subscriptions to a fresh undeclared record\ninstead of three undefined fields, an origin nobody follows is the\nordinary unfollowed delivery, each effect kind has one exhaustive arm,\nwhether a turn's acts are performed is decided once per turn, a turn no\nrenderer received is its own variant, a click's pending hold is a\nrelease the admission carries, and a host's stores always prepare\nsettings.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1101",
       "ref": "refs/pull/1101/merge",
       "sha": "9e191aaa7cfee81e0c90fb0f13af8c7a444b3ff9",
