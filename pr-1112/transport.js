@@ -49868,8 +49868,8 @@ function shownAt(animation3, t2, motion) {
   const drawn = reduced ? animation3.reduced() : animation3;
   return { value: drawn.at(t2), drawn, reduced };
 }
-function validityOf(shown, t2, moves) {
-  return { validFrom: shown.drawn.validFrom(t2, moves), validUntil: shown.drawn.validUntil(t2, moves) };
+function validityOf(shown, t2, moves2) {
+  return { validFrom: shown.drawn.validFrom(t2, moves2), validUntil: shown.drawn.validUntil(t2, moves2) };
 }
 function stampValidity(validity) {
   return new Style({ validity });
@@ -49995,8 +49995,8 @@ var Animation = {
   map(animation3, f) {
     return Animation.of({
       at: (t2) => f(animation3.at(t2)),
-      validUntil: (t2, moves) => animation3.validUntil(t2, moves),
-      validFrom: (t2, moves) => animation3.validFrom(t2, moves),
+      validUntil: (t2, moves2) => animation3.validUntil(t2, moves2),
+      validFrom: (t2, moves2) => animation3.validFrom(t2, moves2),
       reduced: () => Animation.map(animation3.reduced(), f)
     });
   },
@@ -50015,8 +50015,8 @@ var Animation = {
   paintOnly(animation3) {
     return Animation.of({
       at: (t2) => animation3.at(t2),
-      validUntil: (t2, moves) => moves?.(t2, PAINT)?.validUntil ?? animation3.validUntil(t2, moves),
-      validFrom: (t2, moves) => moves?.(t2, PAINT)?.validFrom ?? animation3.validFrom(t2, moves),
+      validUntil: (t2, moves2) => moves2?.(t2, PAINT)?.validUntil ?? animation3.validUntil(t2, moves2),
+      validFrom: (t2, moves2) => moves2?.(t2, PAINT)?.validFrom ?? animation3.validFrom(t2, moves2),
       reduced: () => Animation.paintOnly(animation3.reduced())
     });
   },
@@ -50033,8 +50033,8 @@ var Animation = {
       at: (t2) => animations.map((animation3) => animation3.at(t2)),
       // A fold, not a spread: a stagger over a table's rows is a list as long
       // as the table, past what an engine takes as arguments.
-      validUntil: (t2, moves) => animations.reduce((soonest, animation3) => Math.min(soonest, animation3.validUntil(t2, moves)), Number.POSITIVE_INFINITY),
-      validFrom: (t2, moves) => animations.reduce((latest, animation3) => Math.max(latest, animation3.validFrom(t2, moves)), Number.NEGATIVE_INFINITY),
+      validUntil: (t2, moves2) => animations.reduce((soonest, animation3) => Math.min(soonest, animation3.validUntil(t2, moves2)), Number.POSITIVE_INFINITY),
+      validFrom: (t2, moves2) => animations.reduce((latest, animation3) => Math.max(latest, animation3.validFrom(t2, moves2)), Number.NEGATIVE_INFINITY),
       reduced: () => Animation.all(animations.map((animation3) => animation3.reduced()))
     });
   },
@@ -50053,8 +50053,8 @@ var Animation = {
   sampleAndHold(animation3, stepSequence2) {
     return Animation.of({
       at: (t2) => animation3.at(stepSequence2.validFrom(t2)),
-      validUntil(t2, moves) {
-        const moved2 = animation3.validUntil(stepSequence2.validFrom(t2), moves);
+      validUntil(t2, moves2) {
+        const moved2 = animation3.validUntil(stepSequence2.validFrom(t2), moves2);
         if (moved2 === Number.POSITIVE_INFINITY)
           return moved2;
         const end = stepSequence2.validUntil(t2);
@@ -50063,9 +50063,9 @@ var Animation = {
       // The value held now began at this step's start at the latest: an early
       // answer where the animation had not moved by it, which the contract
       // allows. One that always was never turned on any step.
-      validFrom(t2, moves) {
+      validFrom(t2, moves2) {
         const began = stepSequence2.validFrom(t2);
-        const moved2 = animation3.validFrom(began, moves);
+        const moved2 = animation3.validFrom(began, moves2);
         return moved2 === Number.NEGATIVE_INFINITY ? moved2 : began;
       },
       // Reduced, nothing moves between steps, so there is nothing to sample on them.
@@ -50086,19 +50086,19 @@ var Animation = {
     const carried = (local) => Number.isFinite(local) ? firstReaching(local + seconds, (x) => x - seconds >= local) : local;
     return Animation.of({
       at: (t2) => t2 - seconds >= 0 ? then.at(t2 - seconds) : first2.at(t2),
-      validUntil(t2, moves) {
+      validUntil(t2, moves2) {
         const into = t2 - seconds;
         if (into < 0)
-          return Math.min(first2.validUntil(t2, moves), seconds);
-        return Math.max(t2, carried(then.validUntil(into, moves)));
+          return Math.min(first2.validUntil(t2, moves2), seconds);
+        return Math.max(t2, carried(then.validUntil(into, moves2)));
       },
       // After the switch the value became what it is at the switch or when
       // `then`'s did since, whichever is later; before it, when `first`'s did.
-      validFrom(t2, moves) {
+      validFrom(t2, moves2) {
         const into = t2 - seconds;
         if (into < 0)
-          return first2.validFrom(t2, moves);
-        return Math.min(t2, Math.max(seconds, carried(then.validFrom(into, moves))));
+          return first2.validFrom(t2, moves2);
+        return Math.min(t2, Math.max(seconds, carried(then.validFrom(into, moves2))));
       },
       reduced: () => Animation.sequence(first2.reduced(), seconds, then.reduced())
     });
@@ -50127,14 +50127,14 @@ var Animation = {
         const { pass, into } = passAt("Animation.repeat", t2, period);
         return nth(pass).at(into);
       },
-      validUntil(t2, moves) {
+      validUntil(t2, moves2) {
         const { pass, into } = passAt("Animation.repeat", t2, period);
-        return Math.max(t2, Math.min(turns2.validUntil(t2), carried(pass, turns2.validFrom(t2), nth(pass).validUntil(into, moves))));
+        return Math.max(t2, Math.min(turns2.validUntil(t2), carried(pass, turns2.validFrom(t2), nth(pass).validUntil(into, moves2))));
       },
-      validFrom(t2, moves) {
+      validFrom(t2, moves2) {
         const { pass, into } = passAt("Animation.repeat", t2, period);
         const began = turns2.validFrom(t2);
-        return Math.min(t2, Math.max(began, carried(pass, began, nth(pass).validFrom(into, moves))));
+        return Math.min(t2, Math.max(began, carried(pass, began, nth(pass).validFrom(into, moves2))));
       },
       reduced: () => Animation.repeat(period, (n) => nth(n).reduced())
     });
@@ -50306,8 +50306,8 @@ function anchored(timeline, host, time, rate) {
 function played(animation3, { origin, time, rate }) {
   const mapped = (host) => time + rate * (host - origin);
   const forward2 = rate > 0;
-  const ahead = forward2 ? (t2, moves) => animation3.validUntil(t2, moves) : (t2, moves) => animation3.validFrom(t2, moves);
-  const behind2 = forward2 ? (t2, moves) => animation3.validFrom(t2, moves) : (t2, moves) => animation3.validUntil(t2, moves);
+  const ahead = forward2 ? (t2, moves2) => animation3.validUntil(t2, moves2) : (t2, moves2) => animation3.validFrom(t2, moves2);
+  const behind2 = forward2 ? (t2, moves2) => animation3.validFrom(t2, moves2) : (t2, moves2) => animation3.validUntil(t2, moves2);
   const past = forward2 ? (t2, edge) => t2 >= edge : (t2, edge) => t2 < edge;
   const hostOf = (edge) => {
     const sum = origin + (edge - time) / rate;
@@ -50315,16 +50315,16 @@ function played(animation3, { origin, time, rate }) {
   };
   return Animation.of({
     at: (host) => animation3.at(mapped(hostTime(host))),
-    validUntil(host, moves) {
+    validUntil(host, moves2) {
       const h = hostTime(host);
       const t2 = mapped(h);
-      const edge = ahead(t2, moves);
+      const edge = ahead(t2, moves2);
       return edge === t2 ? h : Math.max(h, hostOf(edge));
     },
-    validFrom(host, moves) {
+    validFrom(host, moves2) {
       const h = hostTime(host);
       const t2 = mapped(h);
-      const edge = behind2(t2, moves);
+      const edge = behind2(t2, moves2);
       return edge === t2 ? h : Math.min(h, hostOf(edge));
     },
     reduced: () => played(animation3.reduced(), { playing: true, origin, time, rate })
@@ -54513,12 +54513,12 @@ var JoinedCell = class _JoinedCell {
    * while an effect moves only the lettering beside it, and its lift is not
    * walked again for a frame that cannot change it.
    */
-  rederived(moves, style2, depth) {
-    const reaches = (side) => moves[side]?.color !== void 0 && this.parts[side].has("fg") || moves[side]?.bgcolor !== void 0 && this.parts[side].has("bg");
+  rederived(moves2, style2, depth) {
+    const reaches = (side) => moves2[side]?.color !== void 0 && this.parts[side].has("fg") || moves2[side]?.bgcolor !== void 0 && this.parts[side].has("bg");
     if (!reaches("left") && !reaches("right"))
       return void 0;
     const moved2 = (edge, move) => move === void 0 ? edge : new Style({ color: move.color ?? edge?.color, bgcolor: move.bgcolor ?? edge?.bgcolor });
-    const edges2 = { left: moved2(this.edges.left, moves.left), right: moved2(this.edges.right, moves.right) };
+    const edges2 = { left: moved2(this.edges.left, moves2.left), right: moved2(this.edges.right, moves2.right) };
     const next3 = new _JoinedCell(this.cell, this.parts, this.neighbours, edges2, { ...this.options, colorSystem: depth });
     const restamp2 = (level) => ({ ...level, owner: level.owner === this ? next3 : level.owner, inner: level.inner && restamp2(level.inner) });
     return { colors: next3.style, style: style2.withAnchor(style2.anchor && restamp2(style2.anchor)) };
@@ -55804,11 +55804,11 @@ var Effected = class _Effected {
   at(t2) {
     return new Recolored(this.renderable, this.effect, { t: t2, key: this.key });
   }
-  validUntil(t2, moves) {
-    return moves?.(t2, this.key)?.validUntil ?? t2;
+  validUntil(t2, moves2) {
+    return moves2?.(t2, this.key)?.validUntil ?? t2;
   }
-  validFrom(t2, moves) {
-    return moves?.(t2, this.key)?.validFrom ?? t2;
+  validFrom(t2, moves2) {
+    return moves2?.(t2, this.key)?.validFrom ?? t2;
   }
   /** The element under the effect with its motion taken out. */
   reduced() {
@@ -56821,11 +56821,11 @@ function transition(seconds, effect) {
     const moving = effect(drawn);
     return Animation.of({
       at: (t2) => moving.at(t2),
-      validUntil: (t2, moves) => ran.done(t2) ? Number.POSITIVE_INFINITY : moving.validUntil(t2, moves),
+      validUntil: (t2, moves2) => ran.done(t2) ? Number.POSITIVE_INFINITY : moving.validUntil(t2, moves2),
       // Done, the frame settled when the transition did, a switch of the transition's own and no part's, so
       // `moves` has no part to read; until then it is the effect's. A transition whose settling is a paint
       // change says so around it (`Animation.paintOnly`, `./change.ts`).
-      validFrom: (t2, moves) => ran.done(t2) ? schedule.validFrom(t2) : moving.validFrom(t2, moves),
+      validFrom: (t2, moves2) => ran.done(t2) ? schedule.validFrom(t2) : moving.validFrom(t2, moves2),
       // A one-shot, reduced, cuts from its start to its end, whatever the effect it runs would hold as a loop.
       reduced: () => Animation.cut(moving.at(0), moving.at(seconds))
     });
@@ -57490,12 +57490,12 @@ var FrameSequence = class _FrameSequence {
     return this._shown[this._turns.at(t2)];
   }
   /** When the frame in progress at `t` gives way to the next: the step sequence's answer, its steps being the frames'. */
-  validUntil(t2, moves) {
-    return this._turns.validUntil(t2, moves);
+  validUntil(t2, moves2) {
+    return this._turns.validUntil(t2, moves2);
   }
   /** When the frame in progress at `t` began: the step sequence's answer. */
-  validFrom(t2, moves) {
-    return this._turns.validFrom(t2, moves);
+  validFrom(t2, moves2) {
+    return this._turns.validFrom(t2, moves2);
   }
   /** The frames with their motion taken out: the step sequence's first frame, held, a copy as `at`'s is. */
   reduced() {
@@ -58258,7 +58258,7 @@ function turnsHeld(palette, decor, dealt, drawnAt) {
     const tone = window2.find((t2) => !taken2.includes(drawnIn2(palette, hue, drawnAt)(t2))) ?? widen(palette, hue, window2, taken2, drawnAt);
     return tone === void 0 ? void 0 : { hue, shade: tone };
   };
-  const moves = (at) => [
+  const moves2 = (at) => [
     ...[[pressed], []].flatMap(
       (off) => [at, at - 1].map((place) => ({
         place,
@@ -58271,7 +58271,7 @@ function turnsHeld(palette, decor, dealt, drawnAt) {
   for (let at = 1; at < line.length; at++) {
     const held = line[at - 1].hue !== line[at].hue || line[at - 1].shade !== dealt[at - 1].shade;
     if (!held || drawn(at - 1) !== drawn(at)) continue;
-    for (const { place, beside: beside2, off } of moves(at)) {
+    for (const { place, beside: beside2, off } of moves2(at)) {
       const entry = apart(place, beside2, off);
       if (entry === void 0) continue;
       line[place] = entry;
@@ -73096,7 +73096,7 @@ function read_readonly_currentDir_string_readonly_proj(v) {
   return {
     currentDir: field(o, "currentDir", string),
     projectDir: field(o, "projectDir", string),
-    ...optional(o, "addedDirs", read_readonly_string)
+    addedDirs: field(o, "addedDirs", read_readonly_string)
   };
 }
 function read_readonly_id_string_readonly_displayName_(v) {
@@ -95097,12 +95097,12 @@ function renderCarousel(applyName, apply5, openName, label3, runtime) {
   const {
     centre: shown,
     unavailable: unavailable2,
-    moves
+    moves: moves2
   } = ringOffer(declared, apply5, store);
   if (shown === void 0) return assemble3([]);
   const arrow2 = (glyph, by) => linkFragment(
     glyph,
-    moves ? actionTarget(
+    moves2 ? actionTarget(
       realizeRing(
         declared,
         apply5,
@@ -95249,14 +95249,14 @@ function swatchesFuncs(runtime, activeSegment) {
         const binding = renderBinding(runtime, "swatches");
         const sessionId2 = clickSession(runtime, "swatches");
         const declared = runtime.compiled.get(applyName);
-        const { unavailable: unavailable2, moves } = ringOffer(
+        const { unavailable: unavailable2, moves: moves2 } = ringOffer(
           declared,
           apply5,
           binding.store
         );
         const ring = (glyph, step4) => ({
           glyph,
-          effects: moves ? (turn) => realizeRing(
+          effects: moves2 ? (turn) => realizeRing(
             declared,
             apply5,
             applyName,
@@ -99560,26 +99560,6 @@ init_globals();
 init_globals();
 var import_path_browserify12 = __toESM(require_path_browserify(), 1);
 
-// src/claude-command-line.ts
-init_globals();
-
-// src/shell-word.ts
-init_globals();
-var SHELL_SAFE = /^[A-Za-z0-9_./,:@%+-][A-Za-z0-9_./,:@%+=-]*$/;
-function singleQuoted(s) {
-  return `'${s.replaceAll("'", `'\\''`)}'`;
-}
-function shellWord(s) {
-  return SHELL_SAFE.test(s) ? s : singleQuoted(s);
-}
-
-// src/claude-command-line.ts
-function claudeCommandLine(command2) {
-  const cd = command2.dir === void 0 ? "" : `cd ${shellWord(command2.dir)} && `;
-  const env2 = command2.env.map(([name, value]) => `${name}=${shellWord(value)} `).join("");
-  return `${cd}${env2}${[command2.program, ...command2.args].map(shellWord).join(" ")}`;
-}
-
 // src/claude-input/prompt-screen.ts
 init_globals();
 var ESC = String.fromCharCode(27);
@@ -100090,17 +100070,16 @@ var ANTIGRAVITY_AGENT_DEF = {
   // Gemini and the third-party models Antigravity CLI runs have windows of
   // their own sizes, which only its hook states.
   contextWindow: null,
-  // `agy --resume` finds the conversation only under the app data directory
-  // the session ran with, so a session that named one resumes with it.
-  resume: (workspace, conversation, appDataDir) => claudeCommandLine({
-    dir: workspace.project_dir,
-    env: appDataDir === void 0 ? [] : [[ANTIGRAVITY_APP_DATA_DIR_ENV, appDataDir]],
+  // `agy --resume` finds the conversation only under the app data
+  // directory the session ran with, which the launch sets by
+  // sessionVariables.dataDir.
+  launch: {
     program: "agy",
-    args: [
-      ...conversation === null ? [] : ["--resume", conversation],
-      ...workspace.added_dirs.flatMap((dir) => ["--add-dir", dir])
-    ]
-  })
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/claude-code.ts
@@ -100177,18 +100156,6 @@ function extractClaudeHookFacts(raw) {
     ...effortLevel !== void 0 && { effortLevel },
     ...sessionName !== void 0 && { sessionName }
   };
-}
-function claudeResumeCommand(workspace, conversation, configDir) {
-  const added = workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]);
-  return claudeCommandLine({
-    dir: workspace.project_dir,
-    env: configDir === void 0 ? [] : [[CLAUDE_CONFIG_DIR_ENV, configDir]],
-    program: "claude",
-    args: [
-      ...conversation === null ? [] : ["--resume", conversation],
-      ...added
-    ]
-  });
 }
 function claudeIdentityOf(raw) {
   return ok({
@@ -100268,7 +100235,16 @@ var CLAUDE_CODE_AGENT = {
   // 200k otherwise); this is the floor for clients old enough to omit
   // `context_window` entirely, never a per-model table.
   contextWindow: 2e5,
-  resume: claudeResumeCommand
+  // `--resume` looks the session up among the transcripts of the directory
+  // it was launched in, under the configuration directory it runs with, and
+  // does not restore the session's `--add-dir` directories.
+  launch: {
+    program: "claude",
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/muse.ts
@@ -100315,7 +100291,7 @@ function externalFeederDefinition(id2, displayName = id2) {
     autoCompactSettings: () => null,
     processRecordDir: () => null,
     contextWindow: null,
-    resume: null
+    launch: null
   };
 }
 var MUSE_AGENT_DEF = externalFeederDefinition(MUSE_AGENT_ID, "Muse");
@@ -100357,6 +100333,107 @@ function agentOf(id2) {
 function relaunchDriverOf(id2) {
   const { actions } = agentOf(id2);
   return actions.kind === "pane" && actions.attachRelaunch ? actions.driver : null;
+}
+
+// src/agents/launch.ts
+init_globals();
+
+// src/agent-command.ts
+init_globals();
+
+// src/shell-word.ts
+init_globals();
+var SHELL_SAFE = /^[A-Za-z0-9_./,:@%+-][A-Za-z0-9_./,:@%+=-]*$/;
+function singleQuoted(s) {
+  return `'${s.replaceAll("'", `'\\''`)}'`;
+}
+function shellWord(s) {
+  return SHELL_SAFE.test(s) ? s : singleQuoted(s);
+}
+
+// src/agent-command.ts
+function shellCommandLine(command2) {
+  const set2 = command2.env.flatMap(
+    ([name, value]) => value === null ? [] : [`${name}=${shellWord(value)}`]
+  );
+  const words3 = [...set2, ...[command2.program, ...command2.args].map(shellWord)];
+  return `cd ${shellWord(command2.dir)} && ${words3.join(" ")}`;
+}
+
+// src/daemon/foundations/session-env.ts
+init_globals();
+function environmentKey(env2) {
+  const entries2 = Object.entries(env2).map((pair) => ({
+    name: import_buffer.Buffer.from(pair[0]),
+    pair
+  }));
+  entries2.sort((a, b) => a.name.compare(b.name));
+  return digestOf(entries2.map(({ pair }) => pair));
+}
+var keyedEnvironment = (env2) => ({
+  env: env2,
+  envKey: environmentKey(env2)
+});
+function plainEnvironment(env2) {
+  return Object.fromEntries(
+    Object.entries(env2).flatMap(
+      ([name, value]) => value === void 0 ? [] : [[name, value]]
+    )
+  );
+}
+function variableOf(env2, name) {
+  const value = ownValue(env2, name);
+  return value === void 0 ? ABSENT : ok(value);
+}
+var NOT_HEARD = {
+  kind: "failed",
+  reason: "the daemon holds no request from this session, so its environment is not known: none has arrived since the daemon started, or the session was among the oldest of more sessions than the daemon keeps"
+};
+var conversationOf = (session) => session.conversation === "started" ? session.sessionId : void 0;
+function sessionEnvironment(reported2, facts, names) {
+  const set2 = (name, value) => name === null || value === void 0 ? {} : { [name]: value };
+  const owned = /* @__PURE__ */ new Set([names.sessionId, names.dataDir]);
+  const rest3 = Object.fromEntries(
+    Object.entries(reported2).filter(([name]) => !owned.has(name))
+  );
+  return {
+    ...rest3,
+    ...set2(names.sessionId, conversationOf(facts)),
+    ...set2(names.projectDir, facts.projectDir),
+    ...set2(names.dataDir, facts.dataDir)
+  };
+}
+
+// src/agents/launch.ts
+var launchableOf = (agent) => agent.launch === null ? null : { sessionVariables: agent.sessionVariables, launch: agent.launch };
+function commandOf({ sessionVariables, launch }, place, dataDir, args) {
+  const variable = sessionVariables.dataDir;
+  const flag2 = launch.addDirFlag;
+  return {
+    dir: place.projectDir,
+    env: [
+      ...launch.env,
+      ...variable === null ? [] : [[variable, dataDir ?? null]]
+    ],
+    program: launch.program,
+    args: [
+      ...args,
+      ...flag2 === null ? [] : place.addedDirs.flatMap((dir) => [flag2, dir])
+    ]
+  };
+}
+var startCommandOf = (agent, place, dataDir) => commandOf(agent, place, dataDir, agent.launch.startArgs);
+function resumeCommandOf(agent, place, dataDir, conversation) {
+  const { resumeArgs } = agent.launch;
+  return resumeArgs === null ? null : commandOf(agent, place, dataDir, [...resumeArgs, conversation]);
+}
+function resumeLineOf(definition, session) {
+  const agent = launchableOf(definition);
+  if (agent === null) return null;
+  const { workspace, dataDir } = session;
+  const conversation = conversationOf(session);
+  const command2 = conversation === void 0 ? startCommandOf(agent, workspace, dataDir) : resumeCommandOf(agent, workspace, dataDir, conversation);
+  return command2 === null ? null : shellCommandLine(command2);
 }
 
 // src/segments/git.ts
@@ -100827,7 +100904,7 @@ function hookFieldsOf(sighting2) {
       ...rawWorkspace,
       current_dir: sighting2.workspace.currentDir,
       project_dir: sighting2.workspace.projectDir,
-      added_dirs: sighting2.workspace.addedDirs ?? []
+      added_dirs: sighting2.workspace.addedDirs
     }
   };
 }
@@ -101007,12 +101084,7 @@ function composePayload(facts, inputs, draw3) {
     expiresAt
   }));
   const { home, location } = inputs;
-  const workspace = {
-    current_dir: sighting2.workspace.currentDir,
-    project_dir: sighting2.workspace.projectDir,
-    added_dirs: sighting2.workspace.addedDirs ?? []
-  };
-  const { resume } = agentOf(sighting2.agent);
+  const resumeCommand = resumeLineOf(agentOf(sighting2.agent), sighting2);
   const payload = {
     ...hookFieldsOf(sighting2),
     ...home !== void 0 && { home },
@@ -101050,13 +101122,7 @@ function composePayload(facts, inputs, draw3) {
     term: { cols: renderWidth(hints, sighting2) },
     ...settingCounts2,
     ...configPath !== null && { configPath },
-    ...resume !== null && {
-      resumeCommand: resume(
-        workspace,
-        sighting2.conversation === "started" ? sighting2.sessionId : null,
-        sighting2.dataDir
-      )
-    },
+    ...resumeCommand !== null && { resumeCommand },
     ...sessionPayload !== void 0 && { session: sessionPayload },
     ...burn !== void 0 && { burn },
     ...speedPayload !== void 0 && { speed: speedPayload },
@@ -107326,9 +107392,9 @@ function sightingOfHook(hook, agent, session, {
     workspace: {
       currentDir: hook.workspace.current_dir ?? currentDir ?? hook.cwd,
       projectDir: hook.workspace.project_dir,
-      ...hook.workspace.added_dirs !== void 0 && {
-        addedDirs: hook.workspace.added_dirs
-      }
+      // [LAW:parse-dont-validate] A hook that names no added directory has
+      // none: absence becomes the empty list once, here.
+      addedDirs: hook.workspace.added_dirs ?? []
     },
     // [LAW:parse-dont-validate] The checkpoint's validator admits a null model
     // as none chosen yet, and checks both strings otherwise.
@@ -108595,52 +108661,6 @@ function localLink(name, build2, restore, retire) {
     },
     // Its memory is the host process's, and charged as the host's.
     process: () => ({ kind: "in-host" })
-  };
-}
-
-// src/daemon/foundations/session-env.ts
-init_globals();
-function environmentKey(env2) {
-  const entries2 = Object.entries(env2).map((pair) => ({
-    name: import_buffer.Buffer.from(pair[0]),
-    pair
-  }));
-  entries2.sort((a, b) => a.name.compare(b.name));
-  return digestOf(entries2.map(({ pair }) => pair));
-}
-var keyedEnvironment = (env2) => ({
-  env: env2,
-  envKey: environmentKey(env2)
-});
-function plainEnvironment(env2) {
-  return Object.fromEntries(
-    Object.entries(env2).flatMap(
-      ([name, value]) => value === void 0 ? [] : [[name, value]]
-    )
-  );
-}
-function variableOf(env2, name) {
-  const value = ownValue(env2, name);
-  return value === void 0 ? ABSENT : ok(value);
-}
-var NOT_HEARD = {
-  kind: "failed",
-  reason: "the daemon holds no request from this session, so its environment is not known: none has arrived since the daemon started, or the session was among the oldest of more sessions than the daemon keeps"
-};
-function sessionEnvironment(reported2, facts, names) {
-  const set2 = (name, value) => name === null || value === void 0 ? {} : { [name]: value };
-  const owned = /* @__PURE__ */ new Set([names.sessionId, names.dataDir]);
-  const rest3 = Object.fromEntries(
-    Object.entries(reported2).filter(([name]) => !owned.has(name))
-  );
-  return {
-    ...rest3,
-    ...set2(
-      names.sessionId,
-      facts.conversation === "started" ? facts.sessionId : void 0
-    ),
-    ...set2(names.projectDir, facts.projectDir),
-    ...set2(names.dataDir, facts.dataDir)
   };
 }
 
@@ -110862,7 +110882,7 @@ async function attachRelaunch(task) {
     refuse3(
       "Automatic relaunch needs the matching Candybar native client. Reinstall the platform package or build the checkout\u2019s native client."
     );
-  const extra = req.sighting.workspace.addedDirs ?? [];
+  const extra = req.sighting.workspace.addedDirs;
   if (extra.some((dir) => !import_node_path6.default.isAbsolute(dir)))
     refuse3(
       "Claude reported an additional working directory that is not absolute"
@@ -111057,10 +111077,18 @@ async function attachRelaunch(task) {
         refuse3(
           "The prepared pane could not start the replacement Claude session"
         );
-      if (!(await replies.next()).done)
-        refuse3(
-          `Claude could not start. Resume the saved session with claude --resume ${sid}.`
+      if (!(await replies.next()).done) {
+        const agent = launchableOf(agentOf(req.sighting.agent));
+        const resume = agent === null ? null : resumeCommandOf(
+          agent,
+          req.sighting.workspace,
+          req.sighting.dataDir,
+          sid
         );
+        refuse3(
+          resume === null ? "Claude could not start." : `Claude could not start. Resume the saved session with ${shellCommandLine(resume)}.`
+        );
+      }
       const swap = await runTmuxAsync(launcher, hint, "lane.tmux", [
         ["swap-pane", "-d", "-s", replacement, "-t", hint.pane]
       ]);
@@ -123616,6 +123644,8 @@ var deliveredOf = (turn) => ({
   kind: turn.kind === "answered" ? "answered" : turn.failure.kind === "down" ? "down" : "unanswered"
 });
 var UNFOLLOWED2 = { kind: "unfollowed" };
+var UNDECLARED = { kind: "undeclared" };
+var moves = (held, next3) => held.kind === "undeclared" || held.value !== next3;
 var CONFIG_WHY = {
   "config-subscribed": "subscribed",
   "config-landed": "config"
@@ -123639,10 +123669,11 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     };
   };
   let configs = /* @__PURE__ */ new Map();
-  let followedOrigins = [];
-  let declared = undeclared(followedOrigins);
   const deliveryOf = (key) => configs.get(key) ?? UNFOLLOWED2;
-  let selected2 = declared.configSelections;
+  let followedOrigins = [];
+  let origins = UNDECLARED;
+  let selected2 = UNDECLARED;
+  let demand = UNDECLARED;
   let followFailure = null;
   let startFailure = null;
   const endedStart = (result) => {
@@ -123651,8 +123682,9 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     configs.clear();
     for (const { origin, config } of result.event.configs)
       configs.set(originKey(origin), { kind: "received", config });
-    declared = undeclared(followedOrigins);
-    selected2 = declared.configSelections;
+    origins = UNDECLARED;
+    selected2 = UNDECLARED;
+    demand = UNDECLARED;
     followFailure = null;
   };
   const follow = (wanted) => {
@@ -123661,7 +123693,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   };
   const prepareStart = (event, borrow) => {
     const wanted = new Map(followedOrigins.map((o) => [originKey(o), o]));
-    for (const origin of declared.configs)
+    for (const origin of origins.kind === "declared" ? origins.value : [])
       wanted.set(originKey(origin), origin);
     for (const { context } of event.sessions)
       wanted.set(originKey(context.requested), context.requested);
@@ -123782,7 +123814,12 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       settlePresentation: receipt,
       queuedMs,
       turnMs,
-      hopMs: turnMs === null ? null : elapsedMs(clock, sentAt) - turnMs
+      // [LAW:no-silent-failure] A clock that cannot be read leaves the hop
+      // untimed and the turn, which the renderer answered, goes on.
+      hopMs: turnMs === null ? null : recordTaken(
+        "renderer round-trip timing",
+        () => elapsedMs(clock, sentAt) - turnMs
+      )
     };
     stages.add("turn", turn.turnMs);
     stages.add("hop", turn.hopMs);
@@ -123819,6 +123856,26 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       )
     };
   };
+  const landingFor = (landed, actsOn) => {
+    const skipped = (reason) => async () => ({
+      kind: "skipped",
+      reason: `not performed: ${reason}`
+    });
+    switch (landed.kind) {
+      case "ok":
+        return {
+          files: landed.files,
+          perform: (act) => world.perform(act, actsOn)
+        };
+      case "incomplete":
+        return { files: landed.files, perform: skipped(landed.reason) };
+      case "refused":
+      case "failed":
+        return { files: [], perform: skipped(landed.reason) };
+      case "closing":
+        return { files: [], perform: async () => landed };
+    }
+  };
   const landInSlot = async (event, output, captures, receipt, actsOn, stages) => {
     const changes = output.effects.filter(
       (effect) => effect.kind === "change"
@@ -123830,11 +123887,19 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     let sessionConfig2;
     const landed = stages.time("land", () => {
       const [commit3, ...others] = commits;
-      if (commit3 === void 0) return landConfig(changes, answers);
-      if (others.length > 0 || event.kind !== "click" || event.click.session !== commit3.session)
+      if (commit3 === void 0) return landConfig(changes, answers, () => {
+      });
+      if (others.length > 0)
+        return { kind: "refused", reason: "a turn makes one settings commit" };
+      if (event.kind !== "click")
         return {
           kind: "refused",
-          reason: "a settings commit must belong to its click"
+          reason: `a settings commit belongs to a click, not a ${event.kind} turn`
+        };
+      if (event.click.session !== commit3.session)
+        return {
+          kind: "refused",
+          reason: "a settings commit belongs to its click's session"
         };
       try {
         const prepared = collector.stores.prepareSettings(
@@ -123869,13 +123934,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         waited.push(config.settled);
       }
     }
-    const moved3 = "files" in landed && landed.files.length > 0 ? stages.time(
+    const afterLanding = landingFor(landed, actsOn);
+    const moved3 = afterLanding.files.length === 0 ? [] : stages.time(
       "discovery",
       () => recordTaken(
         "landed config discovery",
-        () => world.configs.landed(landed.files)
+        () => world.configs.landed(afterLanding.files)
       )
-    ) ?? [] : [];
+    ) ?? [];
     const reloaded = [];
     for (const origin of moved3) {
       const reload = await configInSlot(origin, "config-landed", stages);
@@ -123886,6 +123952,8 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     const owe2 = async (effect, outcome) => void owed.push((await settleInSlot(effect, outcome, stages)).settled);
     for (const effect of output.effects)
       switch (effect.kind) {
+        // [LAW:single-enforcer] On a request turn the present effect is the
+        // reply, so it owes no outcome; any other turn answers no request.
         case "present":
           if (event.kind !== "request")
             await owe2(effect, {
@@ -123927,20 +123995,18 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           acts.push(effect);
           break;
         default:
-          throw new Error(`unhandled effect ${effect}`);
+          throw new Error(
+            `unhandled effect ${JSON.stringify(effect)}`
+          );
       }
-    const perform = configOutcome.kind === "ok" ? (act) => world.perform(act, actsOn).catch(
-      (error) => ({
-        kind: "failed",
-        reason: failureOf(error).detail
-      })
-    ) : configOutcome.kind === "closing" ? async () => configOutcome : async () => ({
-      kind: "skipped",
-      reason: `not performed: ${configOutcome.reason}`
-    });
     let before = Promise.resolve();
     for (const act of acts) {
-      const acted = before.then(() => perform(act));
+      const acted = before.then(() => afterLanding.perform(act)).catch(
+        (error) => ({
+          kind: "failed",
+          reason: failureOf(error).detail
+        })
+      );
       const settled2 = acted.then((outcome) => settleAct(act, outcome));
       if (outlives(act)) unawaited("act", () => settled2);
       else {
@@ -123960,8 +124026,6 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     try {
       if (world.closing())
         return { kind: "closing", reason: "the daemon is closing" };
-      if (changes.length + answers.length === 0 && !finish)
-        return { kind: "ok", files: [], reports: [] };
       return performChanges(
         changes,
         {
@@ -124033,7 +124097,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
     if (!adoptDemand) return { kind: "following", named: [] };
     const named3 = [];
-    const moved3 = declared.configs !== subscriptions.configs;
+    const moved3 = moves(origins, subscriptions.configs);
     if (moved3) {
       const next3 = /* @__PURE__ */ new Map();
       for (const origin of subscriptions.configs) {
@@ -124045,7 +124109,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
         } else next3.set(key, before);
       }
       configs = next3;
-      declared = { ...declared, configs: subscriptions.configs };
+      origins = { kind: "declared", value: subscriptions.configs };
     }
     if (requested !== null) {
       const key = originKey(requested);
@@ -124063,18 +124127,18 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       if (followFailure !== null)
         return { kind: "failed", failure: followFailure };
       const entries2 = subscriptions.configSelections;
-      if (selected2 !== entries2) {
+      if (moves(selected2, entries2)) {
         world.configs.selected(entries2, (origin) => {
           const delivered = deliveryOf(originKey(origin));
           return delivered.kind === "received" ? delivered.config : void 0;
         });
-        selected2 = entries2;
+        selected2 = { kind: "declared", value: entries2 };
       }
-      if ((declared.sources !== subscriptions.sources || declared.managedFolders !== subscriptions.managedFolders || declared.lanes !== subscriptions.lanes) && recordTaken(
+      if ((demand.kind === "undeclared" || demand.value.sources !== subscriptions.sources || demand.value.managedFolders !== subscriptions.managedFolders || demand.value.lanes !== subscriptions.lanes) && recordTaken(
         "subscriptions",
         () => collector.subscribed(subscriptions)
       ) !== null)
-        declared = subscriptions;
+        demand = { kind: "declared", value: subscriptions };
       return { kind: "following", named: named3 };
     } catch (thrown2) {
       for (const origin of named3) markUnreceived(origin);
@@ -124183,10 +124247,10 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       ["renderer", name],
       ...event === null ? [["input", "-"]] : [
         ["input", event.kind],
-        ...fieldOf("sid", sessionOfEvent(event))
+        ...factOf("sid", sessionOfEvent(event))
       ],
       ...about,
-      ...fieldOf("took", tookOf(delivered.turnMs))
+      ...factOf("took", tookOf(delivered.turnMs))
     ];
     switch (delivered.kind) {
       case "answered":
@@ -124215,10 +124279,13 @@ function rendererHost(name, clock, renderer, log, collector, world) {
   const throughSlot = (make, { actsOn, at, pending, stages }) => {
     const release3 = pending();
     return inMailbox(async (queuedMs, holds3) => {
-      let restore;
+      let borrowed = KEPT;
+      const borrow = (wanted) => {
+        borrowed = { kind: "borrowed", restore: followedOrigins };
+        follow(wanted);
+      };
       try {
         let made;
-        let starting = at === "first";
         try {
           const captured2 = make();
           if (captured2.kind === "event") {
@@ -124237,20 +124304,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
               }
             }
             if (event.kind === "start") {
-              starting = true;
-              const ready = prepareStart(event, (wanted) => {
-                restore = followedOrigins;
-                follow(wanted);
-              });
+              const ready = prepareStart(event, borrow);
               made = { ...captured2, event: ready };
             } else if (event.kind === "click" && event.context !== null && deliveryOf(originKey(event.context.durable.origin)).kind !== "received") {
               const origin = event.context.durable.origin;
               if (!followedOrigins.some(
                 (held) => originKey(held) === originKey(origin)
-              )) {
-                restore = followedOrigins;
-                follow([...followedOrigins, origin]);
-              }
+              ))
+                borrow([...followedOrigins, origin]);
               const config = configMade(origin)();
               if (config.kind !== "event") made = config;
               else
@@ -124264,10 +124325,10 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           made = failureOf(thrown2);
         }
         if (made.kind !== "event") {
-          if (starting) endedStart({ kind: "threw", failure: made });
+          if (at === "first") endedStart({ kind: "threw", failure: made });
           return { event: null, slotted: unanswered(made, queuedMs) };
         }
-        if (!starting && startFailure !== null && made.event.kind !== "effect-done")
+        if (startFailure !== null && made.event.kind !== "start" && made.event.kind !== "effect-done")
           return { event: null, slotted: unanswered(startFailure, queuedMs) };
         holds3(made.event.kind);
         const slotted2 = await inSlot(
@@ -124277,14 +124338,15 @@ function rendererHost(name, clock, renderer, log, collector, world) {
           stages,
           made.event.kind === "click" ? made.runEvidence : void 0
         );
-        if (starting && slotted2.turn.kind === "answered") restore = void 0;
-        if (made.event.kind === "click" && restore !== void 0)
-          restore = declared.configs;
+        if (made.event.kind === "start" && slotted2.turn.kind === "answered")
+          borrowed = KEPT;
+        if (made.event.kind === "click" && borrowed.kind === "borrowed" && origins.kind === "declared")
+          borrowed = { kind: "borrowed", restore: origins.value };
         return { event: made.event, slotted: slotted2 };
       } finally {
-        if (restore !== void 0) {
-          const previous2 = restore;
-          recordTaken("restore config demand", () => follow(previous2));
+        if (borrowed.kind === "borrowed") {
+          const { restore } = borrowed;
+          recordTaken("restore config demand", () => follow(restore));
         }
         release3();
       }
@@ -124303,7 +124365,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     const { turn } = await taken2(make, {
       actsOn,
       at: "last",
-      pending: session === null ? NOT_PENDING : pendingClick(session),
+      pending: session === null ? NO_WATCH : pendingClick(session),
       stages: stager
     });
     return { ...turn, stages: stages() };
@@ -124334,7 +124396,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     if (turn.kind === "threw") {
       const label3 = commandLabel(event);
       const fields4 = [
-        ...fieldOf("took", tookOf(turn.turnMs)),
+        ...factOf("took", tookOf(turn.turnMs)),
         ...finalizationFields(turn),
         ["error", turn.failure.detail]
       ];
@@ -124346,8 +124408,8 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     }
     return turn.reply;
   };
-  const moved2 = (origins) => {
-    for (const origin of origins)
+  const moved2 = (origins2) => {
+    for (const origin of origins2)
       unawaited(
         "config",
         () => deliver2(configMade(origin), [["why", "config-moved"]])
@@ -124406,24 +124468,16 @@ function rendererHost(name, clock, renderer, log, collector, world) {
     wrote: recordDiagnostics
   };
 }
-var fieldOf = (name, value) => value === null ? [] : [[name, value]];
+var factOf = (name, value) => value === null ? [] : [[name, value]];
 var tookOf = (turnMs) => turnMs === null ? null : `${turnMs}ms`;
 var listOf = (name, values2) => values2.length === 0 ? [] : [[name, values2.join(",")]];
-var NOT_PENDING = () => () => {
-};
 var daemonInput = (at) => ({
   actsOn: ACTS_ON_DAEMON,
   at,
-  pending: NOT_PENDING,
+  pending: NO_WATCH,
   stages: UNTIMED
 });
-var undeclared = (configs) => ({
-  sources: {},
-  managedFolders: [],
-  lanes: {},
-  configs: [...configs],
-  configSelections: []
-});
+var KEPT = { kind: "kept" };
 var movedFacts = ({ released, handed: handed2 }) => [
   ...listOf("released", released),
   ...listOf(
