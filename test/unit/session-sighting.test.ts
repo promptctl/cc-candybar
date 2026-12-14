@@ -27,7 +27,9 @@ function sight(
   currentDir?: string,
   reportedPid?: number,
 ): ReturnType<typeof sightingOfHook> {
-  const { agent } = agentForHook(h as unknown as Record<string, unknown>);
+  const choice = agentForHook(h as unknown as Record<string, unknown>);
+  if (choice.kind !== "chosen") throw new Error(choice.reason);
+  const { agent } = choice;
   return sightingOfHook(
     h,
     agent,
@@ -137,12 +139,12 @@ describe("sightingOfHook", () => {
     expect(sighting.fields).not.toHaveProperty("transcript_path");
   });
 
-  it("ignores malformed agent, pid, effort, and session_name fields from untrusted hooks", () => {
+  it("ignores malformed feeder, pid, effort, and session_name fields from untrusted hooks", () => {
     const bad = hook({
-      agent: { name: 42, pid: 0 } as never,
-      effort: { level: 99 } as never,
-      session_name: 123 as never,
-    });
+      feeder: { name: 42, pid: 0 },
+      effort: { level: 99 },
+      session_name: 123,
+    } as never);
     const sighting = sight(bad, "/work", 777);
     expect(sighting.agent).toBe("claude-code");
     expect(sighting.pid).toBe(777);
@@ -150,10 +152,22 @@ describe("sightingOfHook", () => {
     expect(sighting.facts?.sessionName).toBeUndefined();
   });
 
-  it("does not fall back to reportedPid for non-Claude feeders that omit agent.pid", () => {
-    const museHook = hook({ agent: { name: "muse" } as never });
+  it("does not fall back to reportedPid for non-Claude feeders that omit feeder.pid", () => {
+    const museHook = hook({ feeder: { name: "muse" } } as never);
     const sighting = sight(museHook, "/work", 777);
     expect(sighting.agent).toBe("muse");
     expect(sighting.pid).toBeUndefined();
+    expect(sighting.fields).not.toHaveProperty("feeder");
+  });
+
+  // Claude Code names the persona a session runs as (`--agent`) in its own
+  // `agent` field: the session stays Claude Code's, with its own process,
+  // and templates still read the persona.
+  it("keeps a Claude Code session started with --agent as Claude Code's", () => {
+    const persona = hook({ agent: { name: "security-reviewer" } } as never);
+    const sighting = sight(persona, "/work", 777);
+    expect(sighting.agent).toBe("claude-code");
+    expect(sighting.pid).toBe(777);
+    expect(sighting.fields).toMatchObject({ agent: { name: "security-reviewer" } });
   });
 });

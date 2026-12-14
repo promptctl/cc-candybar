@@ -142,6 +142,7 @@ export function parseClaudeHook(
 ): ParsedHook {
   return {
     identity: claudeIdentityOf(raw),
+    pid: undefined,
     sections: parseClaudeHookSections(raw, label),
     facts: extractClaudeHookFacts(raw),
   };
@@ -194,7 +195,7 @@ export function claudeTodayTarget(dirs: readonly string[]): TodayTarget {
 // Code's gutter changes.
 export const CLAUDE_STATUSLINE_RESERVE = 2;
 
-export const CLAUDE_CODE_AGENT: AgentDefinition = {
+export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> = {
   id: CLAUDE_CODE_AGENT_ID,
   displayName: "Claude Code",
   sessionVariables: {

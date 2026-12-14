@@ -174,7 +174,7 @@ describe("a reported environment", () => {
         cwd: "/p",
         model: { id: "muse-1", display_name: "Muse" },
         workspace: { current_dir: "/p", project_dir: "/p", added_dirs: [] },
-        agent: { name: "muse" },
+        feeder: { name: "muse" },
       },
     });
     if (!checked.ok) throw new Error(checked.problems.join("; "));

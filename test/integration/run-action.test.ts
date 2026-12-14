@@ -288,7 +288,7 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
       kind: "ok",
       value: sessionEnvironment(
         TEST_ENV,
-        { sessionId: SID, projectDir: dir, dataDir: "/u/.claude-x" },
+        { sessionId: SID, conversation: "started", projectDir: dir, dataDir: "/u/.claude-x" },
         CLAUDE_CODE_AGENT.sessionVariables,
       ),
     }),
@@ -1088,6 +1088,7 @@ describe("the session's process environment", () => {
     };
     const seen = await childSees({
       sessionId: S9,
+      conversation: "started",
       projectDir: "/p",
       dataDir: "/u/.claude-z",
     });
@@ -1106,6 +1107,7 @@ describe("the session's process environment", () => {
     // whatever the client's own environment said.
     const defaulted = await childSees({
       sessionId: S9,
+      conversation: "started",
       projectDir: "/p",
       dataDir: undefined,
     });
@@ -1115,7 +1117,7 @@ describe("the session's process environment", () => {
     // directory, and the host writes none of Claude Code's. What its client
     // reported of an outer Claude Code session is left as it was.
     const agy = await childSees(
-      { sessionId: S9, projectDir: "/p", dataDir: "/u/.agy" },
+      { sessionId: S9, conversation: "started", projectDir: "/p", dataDir: "/u/.agy" },
       ANTIGRAVITY_AGENT_DEF,
     );
     expect(agy).toMatchObject({
@@ -1125,6 +1127,14 @@ describe("the session's process environment", () => {
       CLAUDE_CONFIG_DIR: "/reported/.claude",
     });
     expect(agy).not.toHaveProperty("CLAUDE_PROJECT_DIR");
+    // Before its first prompt the session has no conversation Antigravity
+    // CLI issued, so its programs are given no id to resume or key on.
+    const pending = await childSees(
+      { sessionId: S9, conversation: "pending", projectDir: "/p", dataDir: "/u/.agy" },
+      ANTIGRAVITY_AGENT_DEF,
+    );
+    expect(pending).not.toHaveProperty("ANTIGRAVITY_CONVERSATION_ID");
+    expect(pending).toMatchObject({ ANTIGRAVITY_APP_DATA_DIR: "/u/.agy" });
   });
 });
 

@@ -370,62 +370,64 @@ export function antigravityTodayTarget(appDataDir: string): TodayTarget {
   };
 }
 
-export const ANTIGRAVITY_AGENT_DEF: AgentDefinition = {
-  id: ANTIGRAVITY_AGENT,
-  displayName: "Antigravity CLI",
-  sessionVariables: {
-    sessionId: ANTIGRAVITY_SESSION_ENV,
-    projectDir: null,
-    dataDir: ANTIGRAVITY_APP_DATA_DIR_ENV,
-  },
-  // Antigravity CLI renders custom statuslines flush at column 0 across the
-  // full terminal width.
-  statuslineReserve: 0,
-  client: { kind: "child" },
-  hook: {
-    match: isAntigravityHook,
-    knownTopLevelFields: KNOWN_ANTIGRAVITY_TOP_LEVEL,
-    privateFields: ANTIGRAVITY_PRIVATE_FIELDS,
-    parse: (raw, parentPid) => ({
-      identity: antigravityIdentityOf(raw, parentPid),
-      sections: parseAntigravitySections(raw),
-      facts: extractAntigravityFacts(raw),
-    }),
-  },
-  actions: {
-    kind: "pane",
-    driver: ANTIGRAVITY_PROMPT_DRIVER,
-    attachRelaunch: false,
-  },
-  dataDirOf: (env, _hints, cwd) => detectAntigravityAppDataDir(env, cwd),
-  transcripts: {
-    format: ANTIGRAVITY_TRANSCRIPT_FORMAT,
-    resolvePath: (reported, dataDir, home) =>
-      resolveAntigravityTranscriptPath(
-        reported,
-        dataDir ?? antigravityAppDataDir(undefined, home()),
-      ),
-    today: (dataDir, home) =>
-      ok(antigravityTodayTarget(antigravityAppDataDir(dataDir, home))),
-  },
-  autoCompactSettings: () => null,
-  processRecordDir: () => null,
-  // Gemini and the third-party models Antigravity CLI runs have windows of
-  // their own sizes, which only its hook states.
-  contextWindow: null,
-  // `agy --resume` finds the conversation only under the app data directory
-  // the session ran with, so a session that named one resumes with it.
-  resume: (workspace, conversation, appDataDir) =>
-    claudeCommandLine({
-      dir: workspace.project_dir,
-      env:
-        appDataDir === undefined
-          ? []
-          : [[ANTIGRAVITY_APP_DATA_DIR_ENV, appDataDir]],
-      program: "agy",
-      args: [
-        ...(conversation === null ? [] : ["--resume", conversation]),
-        ...workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]),
-      ],
-    }),
-};
+export const ANTIGRAVITY_AGENT_DEF: AgentDefinition<typeof ANTIGRAVITY_AGENT> =
+  {
+    id: ANTIGRAVITY_AGENT,
+    displayName: "Antigravity CLI",
+    sessionVariables: {
+      sessionId: ANTIGRAVITY_SESSION_ENV,
+      projectDir: null,
+      dataDir: ANTIGRAVITY_APP_DATA_DIR_ENV,
+    },
+    // Antigravity CLI renders custom statuslines flush at column 0 across the
+    // full terminal width.
+    statuslineReserve: 0,
+    client: { kind: "child" },
+    hook: {
+      match: isAntigravityHook,
+      knownTopLevelFields: KNOWN_ANTIGRAVITY_TOP_LEVEL,
+      privateFields: ANTIGRAVITY_PRIVATE_FIELDS,
+      parse: (raw, parentPid) => ({
+        identity: antigravityIdentityOf(raw, parentPid),
+        pid: undefined,
+        sections: parseAntigravitySections(raw),
+        facts: extractAntigravityFacts(raw),
+      }),
+    },
+    actions: {
+      kind: "pane",
+      driver: ANTIGRAVITY_PROMPT_DRIVER,
+      attachRelaunch: false,
+    },
+    dataDirOf: (env, _hints, cwd) => detectAntigravityAppDataDir(env, cwd),
+    transcripts: {
+      format: ANTIGRAVITY_TRANSCRIPT_FORMAT,
+      resolvePath: (reported, dataDir, home) =>
+        resolveAntigravityTranscriptPath(
+          reported,
+          dataDir ?? antigravityAppDataDir(undefined, home()),
+        ),
+      today: (dataDir, home) =>
+        ok(antigravityTodayTarget(antigravityAppDataDir(dataDir, home))),
+    },
+    autoCompactSettings: () => null,
+    processRecordDir: () => null,
+    // Gemini and the third-party models Antigravity CLI runs have windows of
+    // their own sizes, which only its hook states.
+    contextWindow: null,
+    // `agy --resume` finds the conversation only under the app data directory
+    // the session ran with, so a session that named one resumes with it.
+    resume: (workspace, conversation, appDataDir) =>
+      claudeCommandLine({
+        dir: workspace.project_dir,
+        env:
+          appDataDir === undefined
+            ? []
+            : [[ANTIGRAVITY_APP_DATA_DIR_ENV, appDataDir]],
+        program: "agy",
+        args: [
+          ...(conversation === null ? [] : ["--resume", conversation]),
+          ...workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]),
+        ],
+      }),
+  };

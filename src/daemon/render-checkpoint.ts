@@ -212,7 +212,10 @@ export function checkRenderRequest(
     !Array.isArray(req.hookData)
       ? (req.hookData as unknown as Record<string, unknown>)
       : {};
-  const { agent, by: agentChosenBy } = agentForHook(raw);
+  const choice = agentForHook(raw);
+  if (choice.kind === "refused")
+    return { ok: false, problems: [choice.reason], deadline: null };
+  const { agent, by: agentChosenBy } = choice;
   // [LAW:single-enforcer] One trust-boundary check for incoming hookData,
   // against the sending agent's schema. The validator reports
   // missing/wrong-typed required fields and unknown top-level keys.
@@ -423,6 +426,7 @@ export function checkRenderRequest(
       reported,
       {
         sessionId: sessionId.id,
+        conversation,
         projectDir: sighting.workspace.projectDir,
         dataDir,
       },

@@ -78,11 +78,13 @@ export const NOT_HEARD: SessionEnvironment = {
 };
 
 // What the host knows of a session that a program run for it reads from its
-// environment: its id, its project directory (from the hook JSON), and the
-// agent's data directory its client reported — undefined when the agent runs
-// under its default.
+// environment: its id, whether the agent has started a conversation under
+// it, its project directory (from the hook JSON), and the agent's data
+// directory its client reported — undefined when the agent runs under its
+// default.
 export interface SessionFacts {
   readonly sessionId: SessionId;
+  readonly conversation: "started" | "pending";
   readonly projectDir: string;
   readonly dataDir: string | undefined;
 }
@@ -97,9 +99,10 @@ export interface SessionVariables {
 
 // The session's facts over its reported environment, under the names its
 // agent gives them, so a program run for the session sees what the agent's
-// own shells see. The host resolved the data directory to an absolute path,
-// which wins over the variable it was read from; a default directory is the
-// variable unset.
+// own shells see. A session with no conversation yet has no id the agent
+// issued, so its id variable is unset. The host resolved the data directory
+// to an absolute path, which wins over the variable it was read from; a
+// default directory is the variable unset.
 export function sessionEnvironment(
   reported: Environment,
   facts: SessionFacts,
@@ -112,7 +115,10 @@ export function sessionEnvironment(
   );
   return {
     ...rest,
-    ...set(names.sessionId, facts.sessionId),
+    ...set(
+      names.sessionId,
+      facts.conversation === "started" ? facts.sessionId : undefined,
+    ),
     ...set(names.projectDir, facts.projectDir),
     ...set(names.dataDir, facts.dataDir),
   };

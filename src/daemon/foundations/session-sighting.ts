@@ -74,7 +74,11 @@ export function sightingOfHook(
     readonly conversation: SessionSighting["conversation"];
     readonly dataDir: string | undefined;
   },
-  { sections, facts: agentFacts }: Pick<ParsedHook, "sections" | "facts">,
+  {
+    sections,
+    facts: agentFacts,
+    pid: namedPid,
+  }: Pick<ParsedHook, "sections" | "facts" | "pid">,
   pane?: SessionSighting["pane"],
   // The request's cwd: the workspace's current directory when the hook
   // leaves its own out.
@@ -149,11 +153,11 @@ export function sightingOfHook(
     factsFailed.fiveHour = sections.fiveHour.reason;
   if (sections.sevenDay.kind === "failed")
     factsFailed.sevenDay = sections.sevenDay.reason;
-  const rawAgent = hook.agent as { name?: unknown; pid?: unknown } | undefined;
   // [LAW:one-source-of-truth] The client's parent names the agent only when
-  // the agent spawned the client; a feeder's own pid names no session.
+  // the agent spawned the client; a feeder's own pid names no session, so a
+  // feeder's session has the process its payload names.
   const pid =
-    sanitizePid(rawAgent?.pid) ??
+    namedPid ??
     (agent.client.kind === "child" ? sanitizePid(reportedPid) : undefined);
   // [LAW:one-source-of-truth] Carry only extra template fields that are not
   // already modeled on the sighting itself, so identity, transcript, model id/
@@ -207,6 +211,8 @@ function passthroughFieldsOf(
     model: rawModel,
     workspace: rawWorkspace,
     effort: rawEffort,
+    // A feeder's marker is the sighting's agent and pid.
+    feeder: _feeder,
     ...rest
   } = hook as unknown as Record<string, JsonValue>;
   const extraModel = omitKeys(rawModel, ["id", "display_name"]);

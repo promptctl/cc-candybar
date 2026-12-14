@@ -70,6 +70,10 @@ export interface SessionIdentity {
 // its own outcome, and its facts under the names every bundled segment reads.
 export interface ParsedHook {
   readonly identity: Outcome<SessionIdentity>;
+  // The agent's process as the payload names it: a feeder's, which relays
+  // many sessions from its own process; undefined where the payload names
+  // none.
+  readonly pid: number | undefined;
   readonly sections: HookSections;
   readonly facts: AgentScalarFacts;
 }
@@ -157,8 +161,8 @@ export interface TodayTarget {
   transcripts(fs: TranscriptListing): Promise<readonly DiscoveredTranscript[]>;
 }
 
-export interface AgentDefinition {
-  readonly id: string;
+export interface AgentDefinition<Id extends string = string> {
+  readonly id: Id;
   readonly displayName: string;
   // The variables the agent sets in shells it spawns that name the session
   // (`cc-candybar <renderer>` reads the id) and its directories.

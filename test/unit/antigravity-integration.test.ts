@@ -289,7 +289,7 @@ describe("Antigravity CLI session sighting & privacy", () => {
       agent: { name: "my-custom-profile" },
     } as unknown as RenderHookData;
     // A payload naming a custom agent profile is still Antigravity CLI's.
-    expect(agentForHook(withCustomProfile as never)).toEqual({ agent: AGY, by: "profile" });
+    expect(agentForHook(withCustomProfile as never)).toEqual({ kind: "chosen", agent: AGY, by: "profile" });
     const sighting = agySighting(withCustomProfile, CONV_ID, "started", 7777);
     expect(sighting.agent).toBe("antigravity");
     expect(sighting.pid).toBe(7777);
@@ -629,15 +629,23 @@ describe("Antigravity CLI resume and prompt detection", () => {
 
 describe("The agent of a payload", () => {
   test("is the one whose profile it matches, else the one it names, else Claude Code, and says which", () => {
-    expect(agentForHook({ session_id: "c1" })).toEqual({ agent: CLAUDE_CODE_AGENT, by: "default" });
-    expect(agentForHook({ product: "antigravity" })).toEqual({ agent: AGY, by: "profile" });
-    expect(agentForHook({ agent: { name: "muse", pid: 10 } })).toEqual({
+    expect(agentForHook({ session_id: "c1" })).toEqual({ kind: "chosen", agent: CLAUDE_CODE_AGENT, by: "default" });
+    expect(agentForHook({ product: "antigravity" })).toEqual({ kind: "chosen", agent: AGY, by: "profile" });
+    expect(agentForHook({ feeder: { name: "muse", pid: 10 } })).toEqual({
+      kind: "chosen",
       agent: MUSE_AGENT_DEF,
       by: "profile",
     });
+    // Claude Code's own `agent` field names a persona, never a feeder.
+    expect(agentForHook({ agent: { name: "muse" } })).toEqual({
+      kind: "chosen",
+      agent: CLAUDE_CODE_AGENT,
+      by: "default",
+    });
     // A feeder no definition is registered for is its own agent: it takes
     // menu actions only and names its own process.
-    expect(agentForHook({ agent: { name: "codex", pid: 20 } })).toMatchObject({
+    expect(agentForHook({ feeder: { name: "codex", pid: 20 } })).toMatchObject({
+      kind: "chosen",
       agent: {
         id: "codex",
         client: { kind: "feeder" },
@@ -645,6 +653,15 @@ describe("The agent of a payload", () => {
         resume: null,
       },
       by: "named",
+    });
+  });
+
+  // A feeder's id is read downstream as its definition, so one naming a
+  // registered agent whose profile did not claim the payload is refused.
+  test("is refused when a feeder names a registered agent that is not its own", () => {
+    expect(agentForHook({ feeder: { name: "claude-code" } })).toEqual({
+      kind: "refused",
+      reason: expect.stringContaining("names Claude Code"),
     });
   });
 

@@ -31,6 +31,7 @@ import { shellWord, singleQuoted } from "../shell-word.js";
 import { ANTIGRAVITY_AGENT_DEF } from "../agents/antigravity.js";
 import { CLAUDE_CODE_AGENT } from "../agents/claude-code.js";
 import { MUSE_AGENT_DEF } from "../agents/muse.js";
+import type { RegisteredAgentId } from "../agents/registry.js";
 import type { AgentDefinition } from "../agents/types.js";
 import type { RecordWorld } from "./world.js";
 
@@ -216,26 +217,27 @@ export function antigravityInstallTarget(settingsFile: string): InstallTarget {
   };
 }
 
-// [LAW:one-source-of-truth] What install does for each registered agent, in
-// the order their statuslines are asked (the first that names a bundle
-// records it): the target it configures, or null for a feeder, which starts
-// its own client. Every registered agent has its row, which a unit test holds
-// to the registry.
-export const AGENT_INSTALLS: ReadonlyArray<
-  readonly [AgentDefinition, ((world: RecordWorld) => InstallTarget) | null]
-> = [
-  [CLAUDE_CODE_AGENT, (world) => claudeInstallTarget(world.claudeSettings)],
-  [
-    ANTIGRAVITY_AGENT_DEF,
-    (world) => antigravityInstallTarget(world.antigravitySettings),
-  ],
-  [MUSE_AGENT_DEF, null],
-];
+// [LAW:types-are-the-program] What install does for each registered agent:
+// the target it configures, or null for a feeder, which starts its own
+// client. Keyed by the registered ids, so the compiler asks for every
+// agent's row and refuses one for an agent that is not registered. Written
+// in the order their statuslines are asked: the first that names a bundle
+// records it.
+const AGENT_INSTALLS: {
+  readonly [Id in RegisteredAgentId]:
+    | ((world: RecordWorld) => InstallTarget)
+    | null;
+} = {
+  [CLAUDE_CODE_AGENT.id]: (world) => claudeInstallTarget(world.claudeSettings),
+  [ANTIGRAVITY_AGENT_DEF.id]: (world) =>
+    antigravityInstallTarget(world.antigravitySettings),
+  [MUSE_AGENT_DEF.id]: null,
+};
 
 export function installTargetsFor(
   world: RecordWorld,
 ): readonly InstallTarget[] {
-  return AGENT_INSTALLS.flatMap(([, target]) =>
+  return Object.values(AGENT_INSTALLS).flatMap((target) =>
     target === null ? [] : [target(world)],
   );
 }

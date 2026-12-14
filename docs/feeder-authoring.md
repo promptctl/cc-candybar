@@ -22,7 +22,12 @@ A feeder does three things, in a loop:
    delivery is lost, the next one heals it.
 3. **Deliver it.** Run the candybar client with the agent-shaped payload on
    stdin and the session's tmux pane in the environment (`TMUX`,
-   `TMUX_PANE`), exactly as a statusline invocation does. The daemon checks
+   `TMUX_PANE`), exactly as a statusline invocation does. The payload names
+   your feeder in a top-level `feeder: { name, pid }`: `name` is your
+   agent's, `pid` its own process when you can name it. Don't use `agent`,
+   which is Claude Code's own field for the persona a session runs as. A
+   `name` that is already a built-in agent's (`claude-code`, `antigravity`) is
+   refused. The daemon checks
    the payload at its one checkpoint, translates it into a sighting, and
    everything after that — rendering, menus, the bar pane, clicks — is the
    same machinery every agent gets.
