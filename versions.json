@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1111",
+      "ref": "refs/pull/1111/merge",
+      "sha": "070e556a59208736a50a58dc7c051b3a8f54ffd1",
+      "timestamp": "2026-12-14T17:28:35.880Z",
+      "commits": [
+        {
+          "sha": "070e556a59208736a50a58dc7c051b3a8f54ffd1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:26:48-07:00",
+          "message": "Merge 338cdc50e3c454b72bc93ac2b871119a18640970 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "338cdc50e3c454b72bc93ac2b871119a18640970",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:25:38-07:00",
+          "message": "refactor(effects): a file no change named yet is a rewrite as read\n"
+        },
+        {
+          "sha": "b5adf7f97a9c893f174e01461051fd469e09311f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:22:40-07:00",
+          "message": "style(feed): spell the lane pairs as the lint asks\n"
+        },
+        {
+          "sha": "5c85f1584e5baec15459087b89f0d58527958c94",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:19:28-07:00",
+          "message": "refactor(effects): a turn that answers nothing hands an empty trust book, and every renderer link is handed the panel ports\n"
+        },
+        {
+          "sha": "49154b34b336d853034e82239e5df64591346522",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:15:07-07:00",
+          "message": "refactor(checkpoint): a reported environment carries what the host heard of it, so nothing re-derives the sent one\n"
+        },
+        {
+          "sha": "b24f901c57d6ff9bec65114496e7db1f0cc5e189",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:13:52-07:00",
+          "message": "refactor(renderer): the in-process link has no windows to place, and the daemon calls every link alike\n"
+        },
+        {
+          "sha": "471247033783c97943e5b0cdd3aeb1c29bd4a67a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:13:09-07:00",
+          "message": "refactor(renderer): a link's window methods are required, and an input is made readable once per renderer build\n"
+        },
+        {
+          "sha": "ae61ee977a03027550b7bac6ad76d441b9b2f174",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:10:57-07:00",
+          "message": "refactor(feed): a subscriber says each of drawing, presenting and shown, with one meaning each\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1110",
       "ref": "refs/pull/1110/merge",
       "sha": "2e640912558711029a904a5185a90c8a77330b54",
