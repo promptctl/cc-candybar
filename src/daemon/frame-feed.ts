@@ -62,8 +62,7 @@ export interface Subscriber {
   // The writer reports completion or replacement for each offered chunk.
   readonly frame: (json: string, done: Delivered) => void;
   readonly refused: (resp: Refusal) => void;
-  // Whether it draws the bar now: an enrolled pane keeps its handoff while
-  // hidden.
+  // An enrolled pane keeps its handoff while hidden.
   readonly drawing: () => boolean;
   readonly display: Display;
 }
@@ -167,8 +166,7 @@ function ownerOf(watched: Watched): HeldPointer | null {
   return found;
 }
 
-const ownerIdOf = (watched: Watched): string | null =>
-  ownerOf(watched)?.id ?? null;
+type Handed = { readonly kind: "unknown" } | { kind: "handed"; json: string };
 
 interface EncodedAnswer {
   readonly json: string;
@@ -261,12 +259,7 @@ export class FrameFeeds<Req> {
   private delivery: Delivery = "current";
   // The viewers as the renderer was last handed them, serialized, unless
   // what it holds is unknown (a delivery failed).
-  private handedViewers:
-    | { readonly kind: "unknown" }
-    | { readonly kind: "handed"; readonly json: string } = {
-    kind: "handed",
-    json: JSON.stringify({}),
-  };
+  private handedViewers: Handed = { kind: "handed", json: "{}" };
   private frameDemands = 0;
   private ownersSaid = 0;
   private pushed = 0;
@@ -355,7 +348,7 @@ export class FrameFeeds<Req> {
       writes: new Set(),
       owner: sub.owner === null ? null : this.held(sub.owner),
     };
-    const owned = ownerIdOf(watched);
+    const owned = ownerOf(watched)?.id ?? null;
     watched.followers.set(sub, follower);
     this.ownerMoved(sessionId, owned, watched);
     this.handover(sessionId, watched, sub, follower);
@@ -419,7 +412,7 @@ export class FrameFeeds<Req> {
         reason: `no owner ${JSON.stringify(owner.id)} follows session ${JSON.stringify(sessionId)}`,
       };
     // A stream that reconnects over its old one holds the owner's facts twice.
-    const owned = ownerIdOf(watched);
+    const owned = ownerOf(watched)?.id ?? null;
     const admitted = this.held(owner);
     for (const follower of reporting) follower.owner = admitted;
     this.ownerMoved(sessionId, owned, watched);
@@ -434,7 +427,7 @@ export class FrameFeeds<Req> {
     before: string | null,
     watched: Watched,
   ): void {
-    const after = ownerIdOf(watched);
+    const after = ownerOf(watched)?.id ?? null;
     if (after !== before)
       this.deps.log(
         "info",
@@ -672,7 +665,7 @@ export class FrameFeeds<Req> {
     const watched = this.watched.get(sessionId);
     const follower = watched?.followers.get(sub);
     if (watched === undefined || follower === undefined) return;
-    const owned = ownerIdOf(watched);
+    const owned = ownerOf(watched)?.id ?? null;
     watched.followers.delete(sub);
     this.ownerMoved(sessionId, owned, watched);
     if (watched.followers.size === 0) {

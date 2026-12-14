@@ -57,9 +57,8 @@ import { DaemonClosing, RendererDown } from "./foundations/verb-error.js";
 import { failureOf } from "./foundations/host-failure.js";
 import type { RendererName } from "./foundations/renderer-name.js";
 
-// What the host holds of its renderer, whichever link it runs over, and
-// whether it places windows.
-// [LAW:types-are-the-program] Only a window engine's link takes window acts.
+// [LAW:types-are-the-program] What the host holds of its renderer, whichever
+// link it runs over: only a window engine's takes window acts.
 export type RendererLink =
   | (LinkCore & { readonly kind: "windowless" })
   | (LinkCore & { readonly kind: "window" } & Windows);
@@ -72,9 +71,7 @@ export interface LinkCore {
   serve(): void;
   // Starts the renderer's process: nothing in process.
   arm(): void;
-  // Its last session left: an engine with a service of its own stops it, and
-  // one without has nothing to stop. A stopped window engine keeps its
-  // windows: the panels it is handed are placed as it starts again.
+  // Its last session left: an engine with a service of its own stops it.
   suspend(): void;
   // The owner invokes this between turns. The fresh worker sends its usual
   // start before it takes another session input.
@@ -147,8 +144,7 @@ export function processPort(
 // renderer spawns, so it is sent ahead of every input after it: each of those
 // follows it as a change, and none can repeat or contradict it.
 export type LinkOwner = LinkBase & EngineOwner;
-// [LAW:types-are-the-program] Only a window engine is handed where its
-// panels report.
+// Only a window engine is handed where its panels report.
 export type EngineOwner =
   | { readonly engine: "node" }
   | { readonly engine: "webkit"; readonly panel: PanelPorts };
@@ -335,87 +331,58 @@ type Phase =
 // steps, and any other is closed.
 type Begun = Extract<Phase, { kind: "closing" | "closed" }>;
 
-// How an engine opens a generation's channel, and what it hears as the
-// renderer is suspended.
-interface Launch {
-  readonly channel: (generation: {
-    readonly of: number;
-    readonly signal: AbortSignal;
-    readonly heard: ChannelOpts["heard"];
-  }) => Channel;
-  readonly suspended: () => void;
-}
+// How an engine opens a generation's channel.
+type Open = (of: number, signal: AbortSignal, heard: Heard) => Channel;
+type Heard = ChannelOpts["heard"];
 
 export function processRenderer(own: ProcessOwner): RendererLink {
-  if (own.engine === "node")
-    return {
-      kind: "windowless",
-      ...processLink(own, {
-        channel: ({ signal, heard }) =>
-          own.launcher.launchChannel({
-            environment: INHERIT_FROM_OWNER,
-            bin: own.node[0] as string,
-            args: [
-              ...rendererNodeArgs(own.node.slice(1), own.heapCapMb),
-              own.entry,
-              "renderer",
-            ],
-            cwd: own.cwd,
-            category: "renderer",
-            signal,
-            heard,
-          }),
-        suspended: () => {},
-      }),
-    };
-  // [LAW:one-type-per-behavior] The panels a window engine places, and the
-  // channel of its generation while one runs: a stopped engine places them
-  // as it starts again.
-  let placed: readonly string[] = [];
-  let running:
-    | { readonly kind: "stopped" }
-    | { readonly kind: "running"; readonly channel: WindowChannel } = {
-    kind: "stopped",
-  };
-  const { panel, log, name } = own;
-  const core = processLink(own, {
-    channel: ({ of, signal, heard }) => {
-      const channel = webkitChannel({
-        clock: own.clock,
-        launcher: own.launcher,
-        entry: own.entry,
-        cwd: own.cwd,
+  const { launcher, entry, cwd, log, name } = own;
+  if (own.engine === "node") {
+    const flags = rendererNodeArgs(own.node.slice(1), own.heapCapMb);
+    const open: Open = (_, signal, heard) =>
+      launcher.launchChannel({
+        environment: INHERIT_FROM_OWNER,
+        bin: own.node[0] as string,
+        args: [...flags, entry, "renderer"],
+        cwd,
+        category: "renderer",
         signal,
         heard,
-        panel,
-        observed: (message) =>
-          log("info", `renderer ${name}[${of}] ${message}`),
       });
-      channel.panels(placed);
-      running = { kind: "running", channel };
-      return channel;
-    },
-    suspended: () => {
-      running = { kind: "stopped" };
-    },
+    return { kind: "windowless", ...processLink(own, open) };
+  }
+  // [LAW:one-type-per-behavior] A window engine places its panels through
+  // the generation running now; a stopped one places them as it starts again.
+  let placed: readonly string[] = [];
+  let running: WindowChannel | "stopped" = "stopped";
+  const { clock, panel } = own;
+  const core = processLink(own, (of, signal, heard) => {
+    const observed = (message: string) =>
+      log("info", `renderer ${name}[${of}] ${message}`);
+    const opened = { clock, launcher, entry, cwd, signal, heard, panel };
+    running = webkitChannel({ ...opened, observed });
+    running.panels(placed);
+    return running;
   });
   return {
     kind: "window",
     ...core,
-    // [LAW:dataflow-not-control-flow] A configure is of the windows running
-    // now; a stopped engine's are drawn from its config as it starts again.
+    suspend: () => {
+      core.suspend();
+      running = "stopped";
+    },
+    // A stopped engine's windows are drawn from its config as it starts.
     configure: (session, command) => {
-      if (running.kind === "running")
-        running.channel.configure(session, command);
+      if (running !== "stopped") running.configure(session, command);
     },
     panels: (sessions) => {
       placed = sessions;
-      if (running.kind === "running") running.channel.panels(sessions);
+      if (running !== "stopped") running.panels(sessions);
     },
   };
 }
 
-function processLink(own: ProcessOwner, launch: Launch): LinkCore {
+function processLink(own: ProcessOwner, open: Open): LinkCore {
   const { clock, log, name } = own;
   let phase: Phase = { kind: "idle" };
   let generation = 0;
@@ -488,11 +455,8 @@ function processLink(own: ProcessOwner, launch: Launch): LinkCore {
     const stderr = lineSplitter((text) =>
       log("warn", `renderer ${name}[${generationOf}]: ${text}`),
     );
-    const channel = launch.channel({
-      of: generationOf,
-      signal: kill.signal,
-      heard: { stdout: stdout.push, stderr: stderr.push },
-    });
+    const output = { stdout: stdout.push, stderr: stderr.push };
+    const channel = open(generationOf, kill.signal, output);
     const recording = own.recording?.();
     // [LAW:single-enforcer] The one report of this generation's exit, which a
     // restart that finds it ending waits for.
@@ -1004,7 +968,6 @@ function processLink(own: ProcessOwner, launch: Launch): LinkCore {
       }
       phase = { kind: "idle" };
       failed = 0;
-      launch.suspended();
     },
     beginClose: () => beginClose().kind,
     close: async () => {

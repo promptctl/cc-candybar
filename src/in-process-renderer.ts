@@ -113,7 +113,6 @@ function localLink(
       built ??= build();
     },
     arm: () => {},
-    // A renderer in the host has no service of its own to stop.
     suspend: () => {},
     restart: async () => {
       const previous = built;
