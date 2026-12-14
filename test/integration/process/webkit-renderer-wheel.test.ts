@@ -780,12 +780,21 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     const stackHost = await engines();
     const all = await observePaint(350);
     expect(await engines()).toEqual(stackHost);
+    // [LAW:one-source-of-truth] Same classification as the first observation:
+    // a palette reinstall toggles `painted` twice; anything else is a defect.
+    if (all.unexpectedAttributes !== 0) {
+      throw new Error(
+        `Unclassified all-loops paint attribute mutations: ${JSON.stringify(all.attributeMutations)}`,
+      );
+    }
     expect(all).toMatchObject({
       added: 0,
-      attributes: 0,
       characterDataObserved: true,
+      unexpectedAttributes: 0,
       retained: true,
     });
+    expect(all.paletteInstalls).toBeLessThanOrEqual(1);
+    expect(all.paletteStateChanges).toBe(2 * all.paletteInstalls);
     expect(all.characterDataChangesByRow).toEqual(
       all.expectedCharacterDataChangesByRow,
     );
