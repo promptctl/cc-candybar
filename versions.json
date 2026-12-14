@@ -4,15 +4,22 @@
     {
       "version": "pr-1094",
       "ref": "refs/pull/1094/merge",
-      "sha": "48ed214483fcc65d31696ea581c2f6a3caa8c7d3",
-      "timestamp": "2026-12-13T16:47:12.431Z",
+      "sha": "71d01aca17381bb7c1dd7b885d08ba6d3ecfe545",
+      "timestamp": "2026-12-14T09:55:59.716Z",
       "commits": [
         {
-          "sha": "48ed214483fcc65d31696ea581c2f6a3caa8c7d3",
+          "sha": "71d01aca17381bb7c1dd7b885d08ba6d3ecfe545",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-13T09:46:12-07:00",
-          "message": "Merge eccc60881336cb4e6bb52e576c523b9811c32a30 into d0f599d9d0f4e98e937940100d7e2f25e489cb22\n"
+          "timestamp": "2026-12-14T09:54:43Z",
+          "message": "Merge ba3110aff82d0cb8b6b0128f0574e330e9f80e53 into d0f599d9d0f4e98e937940100d7e2f25e489cb22\n"
+        },
+        {
+          "sha": "ba3110aff82d0cb8b6b0128f0574e330e9f80e53",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T02:54:28-07:00",
+          "message": "fix(settings): ignore editGlobals where it still arrives\n\nA config that still sets `editGlobals` loads and nothing reads the\nfragment, and a debug reply from a renderer of an older build that still\ncarries it is read. Neither is refused: files in use carry the key because\nthe bundled default did, and a refusal stops a whole bar, or ends a\nrenderer, over a field that asks for nothing.\n\nRetirement is data at both boundaries. The loader and the published schema\nread one list of retired top-level keys, and the schema marks each\ndeprecated. A wire record names the fields it has retired with `Retires`,\nwhich the generated parse takes and drops; the record declares no such\nfield, so no code of this build sends or reads one.\n\nThe settings schema stays at 2, and the shim that re-added an empty\n`editGlobals` for hosts below 3 is gone. A host already shipped requires\nthe field in a debug config, so `debug config` against one fails, naming\nthe field, until that host upgrades.\n"
         },
         {
           "sha": "eccc60881336cb4e6bb52e576c523b9811c32a30",

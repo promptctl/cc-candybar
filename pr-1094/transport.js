@@ -72404,7 +72404,8 @@ var C299 = /* @__PURE__ */ new Set([
   "styles",
   "presets",
   "themeDefaults",
-  "helpers"
+  "helpers",
+  "editGlobals"
 ]);
 var C300 = /* @__PURE__ */ new Set([
   "nativeEngine",
@@ -76504,7 +76505,7 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v) {
     )
   };
 }
-function read_DslConfig(v) {
+function read_DebugConfig(v) {
   const o = closedFields(v, C299);
   return {
     globals: field(
@@ -76530,15 +76531,15 @@ function read_DslConfig(v) {
     helpers: field(o, "helpers", read_Readonly_Record_string_string)
   };
 }
-function read_DslConfig_null(v) {
+function read_DebugConfig_null(v) {
   if (v === null) return null;
-  return read_DslConfig(v);
+  return read_DebugConfig(v);
 }
-function read_readonly_what_config_readonly_config_Dsl(v) {
+function read_readonly_what_config_readonly_config_Deb(v) {
   const o = closedFields(v, C298);
   return {
     what: field(o, "what", C165),
-    config: field(o, "config", read_DslConfig_null)
+    config: field(o, "config", read_DebugConfig_null)
   };
 }
 function read_DebugSnapshot(v) {
@@ -76548,7 +76549,7 @@ function read_DebugSnapshot(v) {
     case "segments":
       return read_readonly_what_segments_readonly_segments(v);
     case "config":
-      return read_readonly_what_config_readonly_config_Dsl(v);
+      return read_readonly_what_config_readonly_config_Deb(v);
     default:
       return unknownTag(v, "what");
   }
@@ -85144,6 +85145,12 @@ function refuseMintedKeys(ctx, out, accordions) {
   }
 }
 
+// src/config/loader/retired-keys.ts
+init_globals();
+var RETIRED_TOP_LEVEL_KEYS = /* @__PURE__ */ new Set([
+  "editGlobals"
+]);
+
 // src/config/loader/actions.ts
 init_globals();
 var import_path_browserify7 = __toESM(require_path_browserify(), 1);
@@ -89822,7 +89829,7 @@ function parseDslFile(filePath2, source2, allowedPalettes, under2) {
 var NO_INHERITED_SEGMENTS = /* @__PURE__ */ new Set();
 function validateTopLevel(ctx, raw, inheritedSegments, home, file) {
   for (const key of Object.keys(raw)) {
-    if (!TOP_LEVEL_KEYS.has(key)) {
+    if (!TOP_LEVEL_KEYS.has(key) && !RETIRED_TOP_LEVEL_KEYS.has(key)) {
       ctx.issues.push({
         path: key,
         message: `Unknown top-level key "${key}". Expected one of: ${[...TOP_LEVEL_KEYS].join(", ")}`,
@@ -103086,10 +103093,8 @@ init_globals();
 // src/renderer-interface/settings-schema.ts
 init_globals();
 var HARMONY_SETTINGS_SCHEMA = 2;
-var NO_EDIT_GLOBALS_SCHEMA = 3;
-var CURRENT_SETTINGS_SCHEMA = NO_EDIT_GLOBALS_SCHEMA;
+var CURRENT_SETTINGS_SCHEMA = HARMONY_SETTINGS_SCHEMA;
 var supportsHarmonySettings = (version = CURRENT_SETTINGS_SCHEMA) => version >= HARMONY_SETTINGS_SCHEMA;
-var expectsEditGlobals = (version = CURRENT_SETTINGS_SCHEMA) => version < NO_EDIT_GLOBALS_SCHEMA;
 var isHarmonySetting = (key) => Object.hasOwn(FAN_SETTINGS, key);
 
 // src/config/session-config.ts
@@ -107018,13 +107023,10 @@ function legacyGlobals(globals) {
     )
   );
 }
-function withEditGlobals(config) {
-  return { ...config, editGlobals: {} };
-}
 function introspectConfig(state, settingsAnimation = true, settingsSchema) {
   if (!state) return null;
   const config = state.config;
-  const harmonyShaped = supportsHarmonySettings(settingsSchema) ? config : {
+  const projected = supportsHarmonySettings(settingsSchema) ? config : {
     ...config,
     globals: legacyGlobals(config.globals),
     presets: Object.fromEntries(
@@ -107043,7 +107045,6 @@ function introspectConfig(state, settingsAnimation = true, settingsSchema) {
       ])
     )
   };
-  const projected = expectsEditGlobals(settingsSchema) ? withEditGlobals(harmonyShaped) : harmonyShaped;
   if (settingsAnimation) return projected;
   const actions = /* @__PURE__ */ Object.create(null);
   for (const [name, action2] of Object.entries(state.config.actions)) {
