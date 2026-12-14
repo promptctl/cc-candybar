@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "9e3e03186c1285f2a98b0a3bdaceb7fffdef0172",
+      "timestamp": "2026-12-14T20:20:19.449Z",
+      "commits": [
+        {
+          "sha": "9e3e03186c1285f2a98b0a3bdaceb7fffdef0172",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T13:19:10-07:00",
+          "message": "fix(window): the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline (#1102)\n\nThe diagnostics viewer is bounded by the rows Claude Code gives its statusline on every surface, so it shows whole. The WebKit window bar lies over Claude Code's statusline and uses no tmux pane.\n\nA tmux bar pane's bound is read from tmux's layout tree: the strip trades rows with Claude's pane, stands apart from it, or keeps the height the person gives it. The host's one observer of each tmux server reads that layout. The bar pane's placement carries whether its height is held, and the host places it again whenever the layout changes. A layout the host cannot read leaves the server's visibility intact, makes the geometry unknown, and is logged.\n\nReviewed in six law-review passes; verdicts are on the PR and ticket brandon-window-apps-tz22.d01."
+        }
+      ]
+    },
+    {
       "version": "pr-1117",
       "ref": "refs/pull/1117/merge",
       "sha": "20708823f948624ad9ab1a02b3303790a86fbab9",
@@ -34,91 +49,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T12:24:35-07:00",
           "message": "feat(settings): save to the level the bar shows, and confirm without the bar moving\n\nIn a session that can write more than the user's own file, `💾 save N`\nopens a save menu: one choice per level the session can write. Choosing a\nlevel draws the bar at that level with the unsaved changes on top and\nwrites nothing; `✓ save to <level>` beneath it writes every unsaved change\nto that level's file alone. The bar does not change at the confirm, and\nnothing is left unsaved. Closing the menu draws every level again, so a\nproject that sets its own value takes the bar back as the person's own\nact. A session that can write only the user's file keeps the one-click\nsave, since the bar at that level is the whole bar.\n\nA save now compares the picks against the bar at the level it writes,\nloaded by the save from the files up to that level, and validates them\nwith that bar's gate. It is never refused because a more specific level\nsets the same setting. A persisted click still is, since it promises the\nbar changes.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1102",
-      "ref": "refs/pull/1102/merge",
-      "sha": "a18079ea1591b6f2321a1f84481a99299c460f32",
-      "timestamp": "2026-12-14T20:09:00.698Z",
-      "commits": [
-        {
-          "sha": "a18079ea1591b6f2321a1f84481a99299c460f32",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T20:07:32Z",
-          "message": "Merge b553123adeec6859e0bbaa3e7979897193e9c687 into fd69f3e90f5e911336d8c1f8d204facdc1691349\n"
-        },
-        {
-          "sha": "b553123adeec6859e0bbaa3e7979897193e9c687",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T13:07:19-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into fix/viewer-whole-on-every-surface\n"
-        },
-        {
-          "sha": "c381cca13a7b1d75293c65be436c7fed8707d255",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:48:41-07:00",
-          "message": "docs(window): review pass 6 — a strip the host has not read is neither resized nor bounds the bar, said once\n\nThe placement's held said the layout holds the pane's height; since a strip\nthe host could not read is held too, it now says the host asks no resize of\nit. The account of a strip's tiling states what an unread strip means to\nboth its readers.\n"
-        },
-        {
-          "sha": "ba8303a84dae748d65ffd5d725299aaff3ee9921",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:39:18-07:00",
-          "message": "fix(window): review pass 5 — a layout the host cannot read leaves tmux visibility read, and holds the bar panes there\n\nThe host's read of a tmux server now also parses every window's layout, and\na layout it could not parse (a form a newer tmux prints) threw the whole\nread: the server read as lost, every bar pane on it went blank and the\nWebKit window said the host could not observe the server. The geometry is\nnow read apart and its failure is a value: the view is published all the\nsame, the geometry is unknown until a layout the host can read, and the\nreason is logged once.\n\nUnknown geometry places every bar pane there held, so none resizes against\na layout nobody could read; keeping the view alone would have sent the bar\npane into its own read of the same layout, which ends it.\n\nThe window-layout reader no longer claims to be the only one: the window\nfollower reads the visible layout's tiles apart.\n"
-        },
-        {
-          "sha": "5da5eeb15e9cceeda9f6edc9fd5acf01b1ef56ec",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:28:53-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into fix/viewer-whole-on-every-surface\n\n# Conflicts:\n#\ttest/integration/renderer-answer.test.ts\n"
-        },
-        {
-          "sha": "eff308747da0266639bcac7a089e624f9c7b376a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:24:34-07:00",
-          "message": "fix(window): review pass 4 — the host says whether a bar pane's layout holds its height, and says again when the layout changes\n\nA bar pane held a memo of the height it last asked of a layout that holds it,\nand asked again only once its frame or its own height changed. A layout can\nstop holding it while neither does: Claude's pane, a shell and the bar\nstacked, the shell exits, and the bar now trades rows with Claude's pane but\nnever asks. The host hears every layout change and already reads how each\nstrip meets Claude's pane, so the placement it sends carries held, and a\nlayout change places the pane again. The memo is gone. held is a new wire\nfield; zoomed stays, so a follower of an older build is unaffected.\n\nThe geometry of a read is published before its view is heard, so the host\nnever places a pane from a new view and an old layout.\n"
-        },
-        {
-          "sha": "dab23c9c0d54cded6455ed2d1b16343c1066565b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:59:34-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into fix/viewer-whole-on-every-surface\n\n# Conflicts:\n#\tsrc/daemon/pane-visibility.ts\n"
-        },
-        {
-          "sha": "07c25b4b3a009582ca19e7f1b2f0b48f0dcdbc36",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:53:34-07:00",
-          "message": "fix(window): review pass 3 — a strip trades rows with Claude's pane only where tmux's layout tree says it does\n\nPass 2 bound every tiled strip in Claude's window by the rows the two hold\ntogether. That holds only where a resize moves the border between them. tmux\nresizes a pane at the border below its row in its nearest top-bottom cell, so\nwhether a strip trades rows with Claude's pane is a fact of the layout tree,\nnot of pane geometry. Probed on tmux 3.8a: killing a pane leaves nested\ntop-bottom cells, a resize in a shared row drags Claude's pane along, and\nfloating panes are listed among the tiles but never move them.\n\n- One reader of a window's layout, in the JSON tree and in the compact form\n  older servers and control clients get. The host reads a W row per window\n  and joins each pane to its window's layout.\n- One account of how a strip changes height (trades, apart, held), read by\n  the bar pane's resize and by the bound. Trades resize the upper of the two\n  rows. Apart strips resize themselves. Held strips keep the height the person\n  gives them, and the bound fits them.\n- The host sends the renderer the rows the strips leave the bar, as a brand\n  of its own, in place of the split.\n- The bar pane asks a layout that holds its height again only once the frame\n  or the pane changes height, not on every draw.\n- The tmux fake keeps the layout as cells and resizes as tmux does.\n- The bench README, memory and the native helper's bounds error no longer\n  describe a reserved pane.\n"
-        },
-        {
-          "sha": "06d2994add5c03f7f16040cbec36fadb92f1d1f6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:59:16-07:00",
-          "message": "fix(window): review pass 2 — a strip is read off the assignments, and the split is what Claude's pane and its strip hold\n\n- The strips a session stands in are read off the bar panes' assignments,\n  whose one writer reports each move through an atom; the separate strip\n  record, its stand/fall bookkeeping and its key go. The split that bounds\n  the bar is the least over the session's strips, so it fits beside each.\n- The split is the rows Claude's pane and its strip hold together while the\n  strip stands tiled in Claude's window, wherever the two meet. It holds\n  still while the strip moves rows to and from Claude's pane, so a bar\n  above Claude's pane, or below a horizontal split of it, no longer bounds\n  the viewer off Claude's moving rows.\n- The bar pane resizes Claude's pane only while it stands right below it\n  and as wide, so the resize moves the border the two share.\n- The tallest strip a split leaves room for is a closed form.\n- A pane row's format and its reader follow one field map; `PANE_ID` lives\n  with the tmux hint, so the shared parser no longer imports the daemon.\n- The host publishes a server's geometry when the layout rows it is read\n  from change, the same change that wakes the window followers.\n- The draw notes the split beside the viewer's rows.\n- The column fake loses methods nothing calls.\n"
-        },
-        {
-          "sha": "dc4f7704b4de8308065aa3e83ce16b3ce8aaba1f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:33:14-07:00",
-          "message": "fix(window): review pass 1 — one writer for a strip, the panel yields over a zoomed pane, no invented statusline row\n\n- A bar pane's strip is written only where its assignment is: one method\n  sets a client's assignment and the strip its session stands in, and a\n  session holds one strip, the one it was assigned last, so a session that\n  moves is bounded by its new pane, never by map order.\n- The window follower reads the layout tmux shows. While zoomed that is the\n  zoomed pane and the floating panes kept above it (`new-pane -A`), so the\n  panel yields to them; before, a zoomed window skipped the covered check.\n- Claude Code shows no statusline in a pane under 12 rows. The account says\n  so instead of inventing a row, so the window lays no panel over the prompt\n  box; the viewer's text panel keeps its own one-row floor.\n- The pane geometry parser moves out of the window surface to a tmux-level\n  module, parses a floating pane's border into its width, and is the one\n  reader of a tmux count; the follower drops its own copy and computes the\n  panel's place once.\n- Two reads of a server compare panes by id, so a swap that only reorders\n  `list-panes` publishes nothing.\n- The draw notes the viewer's row bound beside its width.\n- The window's placement carries its escape-local-minima exception: it is\n  the fullscreen footer's rows, which a classic session reaches only once\n  its transcript fills the pane.\n- Comments and design docs that still described the deleted reservation\n  are corrected; the memory line that contrasted with it goes.\n"
-        },
-        {
-          "sha": "4e38e3c1e76b299692b9288b051681efd1250135",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:44:41-07:00",
-          "message": "fix(window): the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline\n\nOne account of Claude Code's statusline geometry bounds every surface:\nboth two-column margins, `floor(rows/2) − 1` footer rows shared with the\nprompt box and the hint line, and the statusline's place right above the\nhint line on the pane's last row (measured on Claude Code 2.1.332,\nfullscreen). The viewer stands as tall as the statusline Claude Code\nshows, up to its 20-row cap, so its scrollbar column and toolbar row are\non screen on every surface.\n\nThe WebKit window no longer reserves a tmux strip. Its panel lies over the\nrows Claude Code draws the statusline in, so Claude's pane, and the rows\nit gives the statusline, never move for the window. The reservation goes\nwhole: the split, the resize, the kill, the holder socket and the\nreservation tests.\n\nThe tmux bar pane is the one strip left. It changes height by a resize of\nClaude's pane, never of itself, because tmux moves a resized pane's rows\nto or from the next pane in its column; while it stands right below\nClaude's pane, the bar is bounded by the rows the two divide, which hold\nstill as it grows and shrinks.\n"
         }
       ]
     },
@@ -183,21 +113,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T11:19:37-07:00",
           "message": "feat(agents): an agent's launch says how its session is named at birth\n\nA bar that sights a session when candybar starts its agent has to name the\nsession the agent's own reports will name, or one agent shows as two. That\nis a fact of each agent, so it lives on its launch: Claude Code takes the id\ncandybar chooses after --session-id, and Antigravity CLI names a session\nwith no conversation yet by its own process id. freshLaunchOf is the one\nprojection that turns it into a start command and the session the started\nprocess is; the agy hook reads the same prefix, so the two cannot drift.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "fd69f3e90f5e911336d8c1f8d204facdc1691349",
-      "timestamp": "2026-12-14T19:47:52.742Z",
-      "commits": [
-        {
-          "sha": "fd69f3e90f5e911336d8c1f8d204facdc1691349",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-14T19:46:26Z",
-          "message": "chore(release): set `package.json` to 1.283.1\n\n## [1.283.1](https://github.com/promptctl/cc-candybar/compare/v1.283.0...v1.283.1) (2026-12-14)\n\n### Bug Fixes\n\n* **test:** run a process-tier worker per two cores ([#1115](https://github.com/promptctl/cc-candybar/issues/1115)) ([d7d4e07](https://github.com/promptctl/cc-candybar/commit/d7d4e07bb289b741ebf9ae6f69926501e3b79da2))\n"
         }
       ]
     },
