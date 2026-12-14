@@ -1,3 +1,4 @@
+import type { DaemonLogger } from "../utils/logger.js";
 import { type Animation, Timeline } from "@promptctl/rich-js";
 import { SESSION_KEY_TO_SETTING } from "../config/setting-projections.js";
 import {
@@ -5,7 +6,8 @@ import {
   type EffectiveGlobals,
 } from "../config/effective-globals.js";
 import type { DslConfig } from "../config/dsl-types.js";
-import { dealOptions, settingTable } from "../config/setting-table.js";
+import { settingTable } from "../config/setting-table.js";
+import type { SettingRow as Row } from "../config/setting-table.js";
 import { configOptionDomains } from "../config/edit-chrome.js";
 import { controlOptions } from "../config/setting-control.js";
 import {
@@ -17,9 +19,12 @@ import type { SessionStateRW } from "../renderer-interface/session-state.js";
 import {
   readTransition,
   readDealTransition,
+  heldRecord,
   dealOrigin,
   type DealTransition,
   type TransitionTrack,
+  type SettingTrack,
+  type DealTrack,
   type SettingsTransitions,
   type SettingsTransition,
 } from "../renderer-interface/settings-transition.js";
@@ -51,43 +56,61 @@ function catalogueFor(config: DslConfig) {
   return catalogue;
 }
 
+// [LAW:no-ambient-temporal-coupling] A session spin runs on the session's
+// timeline, a deal on host ticks from its receipt: all that differs is a row.
+interface TrackClock {
+  seconds(): number;
+  readonly start: number;
+  strip(row: Row, domains: ReelCatalogue["domains"]): Animation<string> | null;
+  place(reel: Animation<string>, session: Timeline): Animation<string>;
+  now(at: number, tick: number): number;
+}
+const parses = (row: Row, value: string) => row.parse(value) !== null;
+
+const sessionClock = (track: SettingTrack): TrackClock => ({
+  seconds: () => reelSeconds(track),
+  start: track.start,
+  strip: (row, domains) => {
+    const options = controlOptions(row.domain, domains);
+    return options.length && parses(row, track.to)
+      ? settingReel(track, options)
+      : null;
+  },
+  place: (reel, session) => Timeline.run(session, reel),
+  now: (at) => at,
+});
+
+const wallClock = (track: DealTrack): TrackClock => ({
+  seconds: () => dealReelSeconds(track),
+  start: track.received,
+  strip: (row) =>
+    [track.to, ...track.options].every((v) => parses(row, v))
+      ? dealReel(track, track.options)
+      : null,
+  place: (reel) => reel,
+  now: (_at, tick) => tick,
+});
+
+const clockOf = (track: TransitionTrack): TrackClock =>
+  track.clock === "wall" ? wallClock(track) : sessionClock(track);
+
 function reelFor(config: DslConfig, track: TransitionTrack) {
   const catalogue = catalogueFor(config);
   const known = catalogue.reels.get(track);
   if (known !== undefined) return known;
   const row = settingTable(config).rows.get(track.key);
-  const options =
-    track.clock === "wall"
-      ? track.options
-      : row && controlOptions(row.domain, catalogue.domains);
-  const strip =
-    row &&
-    options?.length &&
-    row.parse(track.to) !== null &&
-    (track.clock !== "wall" ||
-      options.every((option) => row.parse(option) !== null))
-      ? track.clock === "wall"
-        ? dealReel(track, options)
-        : settingReel(track, options)
-      : null;
+  const clock = clockOf(track);
+  const strip = row === undefined ? null : clock.strip(row, catalogue.domains);
   // [LAW:one-source-of-truth] Anchor the immutable strip once. Wall-clock
   // deals can be sampled directly by every renderer surface at any cadence.
-  const reel = strip && Timeline.run(Timeline.play(startOf(track)), strip);
+  const reel = strip && Timeline.run(Timeline.play(clock.start), strip);
   catalogue.reels.set(track, reel);
   return reel;
 }
 
-// [LAW:no-ambient-temporal-coupling] The receipt and every subsequent frame
-// (including one on a fresh renderer) interpret a start in its own domain.
-const secondsOf = (track: TransitionTrack) =>
-  track.clock === "wall" ? dealReelSeconds(track) : reelSeconds(track);
-
-const startOf = (track: TransitionTrack) =>
-  track.clock === "wall" ? track.received : track.start;
-
 function reelAt(config: DslConfig, track: TransitionTrack, session: Timeline) {
   const reel = reelFor(config, track);
-  return reel && track.clock !== "wall" ? Timeline.run(session, reel) : reel;
+  return reel && clockOf(track).place(reel, session);
 }
 
 // Once a deal has landed, subsequent frames can skip all placement lookups.
@@ -95,20 +118,17 @@ interface RecordEnd {
   readonly at: number;
   readonly roundedDown: boolean;
 }
-const recordEnds = new WeakMap<
-  SettingsTransition | DealTransition,
-  RecordEnd
->();
-function stillSpinning(
-  record: SettingsTransition | DealTransition,
-  time: number,
-) {
+interface Spin {
+  readonly tracks: readonly TransitionTrack[];
+}
+const recordEnds = new WeakMap<Spin, RecordEnd>();
+function stillSpinning(record: Spin, time: number) {
   let end = recordEnds.get(record);
   if (!end) {
     end = { at: -Infinity, roundedDown: false };
     for (const track of record.tracks) {
-      const duration = secondsOf(track);
-      const start = startOf(track);
+      const { seconds, start } = clockOf(track);
+      const duration = seconds();
       const at = start + duration;
       // At epoch precision the rounded sum can still be inside the final
       // hold. Resolve that boundary once, even for tied track deadlines.
@@ -151,55 +171,40 @@ export function settingsFrame(
   values: () => ReadonlyMap<string, string | null>,
 ) {
   const { session, deal } = records;
-  const active = [
-    ...(session && stillSpinning(session, Timeline.at(clock, at))
-      ? [session]
-      : []),
-    ...(deal && stillSpinning(deal, tick) ? [deal] : []),
-  ];
-  if (!active.length) return null;
+  const spinning = (record: Spin | null, now: number) =>
+    record !== null && stillSpinning(record, now) ? record.tracks : [];
+  const sessionTracks = spinning(session, Timeline.at(clock, at));
+  const dealTracks = spinning(deal, tick);
+  if (!sessionTracks.length && !dealTracks.length) return null;
   const visible = values();
-  const shown = new Map<string, string>();
-  let usesSessionClock = false;
-  let validUntil = Infinity;
-  let nextDealTick = Infinity;
-  let nextDeal: Animation<string> | undefined;
-  for (const record of active)
-    for (const track of record.tracks) {
-      if (visible.get(track.key) !== track.to) continue;
-      const reel = reelAt(config, track, clock);
-      if (!reel) continue;
-      const now = track.clock === "wall" ? tick : at;
-      const next = reel.validUntil(now);
-      if (!Number.isFinite(next)) continue;
-      shown.set(track.key, reel.at(now));
-      if (track.clock !== "wall") {
-        usesSessionClock = true;
-        validUntil = Math.min(validUntil, next);
-      } else if (next < nextDealTick) {
-        nextDealTick = next;
-        nextDeal = reel;
-      }
-    }
+  const tickClock = { playing: true, origin: at, time: tick, rate: 1 } as const;
+  const sample = (tracks: readonly TransitionTrack[], now: number) =>
+    tracks.flatMap((track) => {
+      const reel =
+        visible.get(track.key) === track.to && reelAt(config, track, clock);
+      const next = reel ? reel.validUntil(now) : Infinity;
+      return reel && Number.isFinite(next)
+        ? [{ key: track.key, value: reel.at(now), next, reel }]
+        : [];
+    });
+  const sessions = sample(sessionTracks, at);
+  const deals = sample(dealTracks, tick);
+  const shown = new Map([...sessions, ...deals].map((s) => [s.key, s.value]));
   // [LAW:single-enforcer] The frame API takes wall deadlines. Project just
   // the earliest monotonic edge back to its first representable wall instant.
-  if (nextDeal) {
-    const tickClock = {
-      playing: true,
-      origin: at,
-      time: tick,
-      rate: 1,
-    } as const;
-    validUntil = Math.min(
-      validUntil,
-      Timeline.run(tickClock, nextDeal).validUntil(at),
-    );
-  }
+  const earliest = deals.reduce<(typeof deals)[number] | null>(
+    (best, d) => (best !== null && best.next <= d.next ? best : d),
+    null,
+  );
+  const validUntil = Math.min(
+    ...sessions.map((s) => s.next),
+    earliest ? Timeline.run(tickClock, earliest.reel).validUntil(at) : Infinity,
+  );
   return shown.size
     ? {
         shown,
-        usesSessionClock,
-        usesDealClock: !!nextDeal,
+        usesSessionClock: sessions.length > 0,
+        usesDealClock: deals.length > 0,
         validFrom: at,
         validUntil,
       }
@@ -216,6 +221,7 @@ export function observeTransition(
   readings: Readings,
   hostClock: string | undefined,
   animate: boolean,
+  log: DaemonLogger,
   ruleSeeds?: ReadonlyMap<string, string>,
 ) {
   const raw = store.get(session, SETTINGS_TRANSITION_KEY);
@@ -223,8 +229,8 @@ export function observeTransition(
   if (!animate && raw === null && rawDeal === null) return undefined;
   const id = originKey(origin);
   const scope = dealOrigin(id, hostClock);
-  const oldDeal = readDealTransition(rawDeal);
-  const prior = readTransition(raw);
+  const oldDeal = heldRecord(readDealTransition(rawDeal), log);
+  const prior = heldRecord(readTransition(raw), log);
   const previous = prior?.origin === id ? prior : null;
   const wall = (readings.at - (readings.tick - received)) as Instant;
   const held = frames.effects(session, previous?.clock);
@@ -242,11 +248,10 @@ export function observeTransition(
   const alive = [
     ...(previous?.tracks ?? []),
     ...(oldDeal?.origin === scope ? oldDeal.tracks : []),
-  ].filter(
-    (track) =>
-      (track.clock === "wall" ? received : start) - startOf(track) <
-      secondsOf(track),
-  );
+  ].filter((track) => {
+    const own = clockOf(track);
+    return own.now(start, received) - own.start < own.seconds();
+  });
   // The accepted frame's renderer determines the cadence. A polled native bar
   // needs a visible hold at 1 Hz. Both surfaces subsequently sample that strip.
   const config = configFor();
@@ -257,11 +262,10 @@ export function observeTransition(
     change: SettingsPresentation,
     values: ReadonlyMap<string, string | null>,
     reselected: readonly string[],
-    dealt: ReadonlyMap<string, readonly string[] | undefined>,
+    dealt: ReadonlyMap<string, readonly string[]>,
   ) => {
-    const tracks = new Map(alive.map((track) => [track.key, track]));
     const transitions = values.get("transitions") === "true";
-    if (!transitions) tracks.clear();
+    const tracks = new Map(transitions ? alive.map((t) => [t.key, t]) : []);
     const choices = [...change.changes];
     for (const key of reselected) {
       const value = values.get(key) ?? null;
@@ -272,27 +276,20 @@ export function observeTransition(
       const outgoing = tracks.get(key);
       tracks.delete(key);
       if (!transitions || !animate || after === null) continue;
-      const reel =
-        outgoing && outgoing.to === before && reelAt(config, outgoing, clock);
-      const from =
-        (reel
-          ? reel.at(outgoing?.clock === "wall" ? received : wall)
-          : before) ?? ruleSeeds?.get(key);
+      const spun =
+        outgoing?.to === before
+          ? reelAt(config, outgoing, clock)?.at(
+              clockOf(outgoing).now(wall, received),
+            )
+          : undefined;
+      const from = spun ?? before ?? ruleSeeds?.get(key);
       const endpoints = { key, to: after, received };
       let track: TransitionTrack;
-      if (dealt.has(key)) {
+      const options = dealt.get(key);
+      if (options !== undefined) {
         // Ticks from a different host process cannot date a saved receipt.
         // Hosts predating clock identity keep their committed deal destinations.
-        if (scope === null) continue;
-        const signed = dealt.get(key);
-        if (signed && !signed.includes(after)) continue;
-        const row = settingTable(config).rows.get(key);
-        const offered =
-          signed ?? (row && dealOptions(row, catalogueFor(config).domains));
-        if (!offered?.length) continue;
-        // Implied changes can land on a legal custom value. Keep that extra
-        // member on the recorded strip so a new config cannot reorder a spin.
-        const options = offered.includes(after) ? offered : [after, ...offered];
+        if (scope === null || !options.includes(after)) continue;
         track = { ...endpoints, from, clock: "wall", start: wall, options };
       } else {
         if (from === undefined || from === after || !clock.playing) continue;

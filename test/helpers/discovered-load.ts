@@ -34,6 +34,7 @@ export function loadFile(
   if (layer.content.kind !== "text") throw new Error(layer.content.kind);
   return loadConfigSource(
     file,
+    layer.role,
     layer.content.text,
     dflt,
     { ...ctx, listed: layer.listed },

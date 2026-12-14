@@ -3,6 +3,9 @@
 // the local file beside it that holds one person's settings for the project.
 export const LAYER_ROLES = ["user", "project", "local"] as const;
 export type LayerRole = (typeof LAYER_ROLES)[number];
+// [LAW:one-source-of-truth] A role's precedence: a higher rank overrides a
+// lower one.
+export const layerRank = (role: LayerRole): number => LAYER_ROLES.indexOf(role);
 export const DEFAULT_WRITE_LAYER = "user" satisfies LayerRole;
 
 // Where a config-writing action writes: one role, or `ask`, which offers the

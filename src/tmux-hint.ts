@@ -49,6 +49,9 @@ export const paneKey = ({
 export const isServerPid = (pid: unknown): pid is number =>
   Number.isSafeInteger(pid) && (pid as number) > 0;
 
+// [LAW:one-source-of-truth] The one rule for a tmux pane's id.
+export const PANE_ID = /^%[0-9]+$/;
+
 // What the host's view of a socket says about the server a hint names.
 export type ServerSighting<V> =
   | { readonly kind: "unobserved" }

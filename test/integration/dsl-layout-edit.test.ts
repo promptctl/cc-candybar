@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { withoutCheckout } from "../helpers/working-directory";
 import { watchClock } from "../helpers/watch-clock";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -1025,7 +1026,7 @@ function makeCache(reloads?: ReloadSignal): {
     },
     {
       budgetBytes: renderCacheBudget(memoryLimitBytes({})),
-      ...(reloads === undefined ? {} : { observers: reloads.observers }),
+      observers: reloads === undefined ? QUIET_OBSERVERS : reloads.observers,
     },
   );
   cleanups.unshift(() => cache.close());
@@ -1228,6 +1229,7 @@ describe("RenderCache: layout edits land in the file and reload from it", () => 
       {
         budgetBytes: renderCacheBudget(memoryLimitBytes({})),
         observers: {
+          ...QUIET_OBSERVERS,
           onReload: (_entry, _sessions, cause, settled) =>
             loads.push(`${cause.kind}:${settled}`),
         },

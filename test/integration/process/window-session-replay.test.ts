@@ -16,11 +16,18 @@ const chrome =
 const recordPath =
   process.env.CANDYBAR_REPLAY_INPUT ?? "test/fixtures/window-session.json.gz";
 
-async function play(recording: string, css = "", scale = 1) {
-  const root = testDir("ccb-chrome-");
-  const file = stageWindowReplay(path.join(root, "page"), recording);
-  if (css) fs.appendFileSync(path.join(root, "page/panel.css"), css);
-  const { stdout } = await untilTestEnds(
+// Each replay is a whole headless Chrome process, and the first one on a
+// machine also pays Chrome's cold start, whose cost grows with whatever else
+// the machine runs.
+const replayTestTimeout = 90_000;
+jest.setTimeout(replayTestTimeout);
+
+// [LAW:single-enforcer] The one Chrome command line every replay runs, stopped
+// only by its test's end. The logged time splits a cold start from a replay.
+async function runChrome(root: string, page: string, scale: number) {
+  const run = expect.getState().currentConcurrentTestName?.();
+  const started = Date.now();
+  const result = await untilTestEnds(
     (signal) =>
       promisify(execFile)(
         chrome,
@@ -31,12 +38,21 @@ async function play(recording: string, css = "", scale = 1) {
           "--user-data-dir=" + path.join(root, "profile"),
           "--virtual-time-budget=20000",
           "--dump-dom",
-          pathToFileURL(file).href,
+          page,
         ],
         { signal, maxBuffer: 4 * 1024 * 1024 },
       ),
     "the Chrome replay",
   );
+  console.info(`headless Chrome run took ${Date.now() - started} ms (${run})`);
+  return result;
+}
+
+async function play(recording: string, css = "", scale = 1) {
+  const root = testDir("ccb-chrome-");
+  const file = stageWindowReplay(path.join(root, "page"), recording);
+  if (css) fs.appendFileSync(path.join(root, "page/panel.css"), css);
+  const { stdout } = await runChrome(root, pathToFileURL(file).href, scale);
   const output = /<output[^>]*>(.*?)<\/output>/s.exec(stdout)?.[1];
   if (!output)
     throw Error("Chrome returned no replay result: " + stdout.slice(-800));

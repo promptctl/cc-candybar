@@ -30,6 +30,8 @@ import {
   turnRunning,
 } from "../claude-input/prompt-screen.js";
 import { agentOf, relaunchDriverOf } from "../agents/registry.js";
+import { launchableOf, resumeCommandOf } from "../agents/launch.js";
+import { shellCommandLine } from "../agent-command.js";
 import { slashLine } from "../claude-input/slash-line.js";
 import type { ClaudeInputEdge } from "../claude-input/typing.js";
 import { executableOn, regularFileWith } from "../path-search.js";
@@ -48,6 +50,52 @@ import type { SourceEdges } from "./tmux-source-authority.js";
 import { claudeSessionMatches } from "./tmux-source-edge.js";
 
 const NATIVE_HANDOFF = "candybar-attach-session-v2";
+
+// [LAW:parse-dont-validate] tmux's remain-on-exit, as `show-options` says it.
+const REMAIN_ON_EXIT = ["on", "off", "failed"] as const;
+type RemainOnExit = (typeof REMAIN_ON_EXIT)[number];
+function remainOnExitOf(said: string): RemainOnExit {
+  return (
+    REMAIN_ON_EXIT.find((value) => value === said) ??
+    refuse(`tmux reported remain-on-exit ${JSON.stringify(said)}`)
+  );
+}
+
+// [LAW:single-enforcer] The attach runtime, decided once from the session's
+// environment: the bun it configured, which the version probe carries and the
+// supervisor runs with bun's flags, or else node on the session's PATH.
+type AttachRuntime =
+  | { readonly kind: "bun"; readonly bin: string }
+  | { readonly kind: "node"; readonly bin: string };
+
+function attachRuntimeOf(environment: Environment): AttachRuntime {
+  const bun = environment[ATTACH_BUN];
+  if (bun === undefined) {
+    const node = executableOn("node", environment.PATH, (f) =>
+      regularFileWith(f, constants.X_OK),
+    );
+    if (!node) refuse("Could not locate the configured attach runtime");
+    return { kind: "node", bin: node };
+  }
+  if (bun === "") refuse("Could not locate the configured attach runtime");
+  return { kind: "bun", bin: bun };
+}
+
+// [LAW:one-type-per-behavior] What each runtime kind adds to the version
+// probe's environment and to the supervisor's command line.
+const RUNTIME_KIND: Record<
+  AttachRuntime["kind"],
+  {
+    readonly flags: readonly string[];
+    readonly environment: (bin: string) => Record<string, string>;
+  }
+> = {
+  bun: {
+    flags: SUPERVISOR_BUN_FLAGS,
+    environment: (bin) => ({ [ATTACH_BUN]: bin }),
+  },
+  node: { flags: [], environment: () => ({}) },
+};
 
 interface Relaunch {
   sid: SessionId;
@@ -74,6 +122,15 @@ function transcriptExists(file: string): boolean {
   return info.size > 0;
 }
 
+// Whether a request came from the pane `hint` names.
+function fromPane(
+  req: Pick<CheckedRenderRequest, "hints">,
+  hint: TmuxHint,
+): boolean {
+  const pane = paneHint(req.hints.tmux);
+  return pane !== null && paneKey(pane) === paneKey(hint);
+}
+
 // An exec acknowledgement says the helper started a program. This report
 // comes from the resumed Claude's own statusline command in its new pane.
 export function reportsAttachedClaude(
@@ -82,11 +139,9 @@ export function reportsAttachedClaude(
   originalPid: number,
   replacement: TmuxHint,
 ): boolean {
-  const pane = req && paneHint(req.hints.tmux);
-  return !!(
-    req &&
-    pane &&
-    paneKey(pane) === paneKey(replacement) &&
+  return (
+    req !== null &&
+    fromPane(req, replacement) &&
     relaunchDriverOf(req.sighting.agent) !== null &&
     req.sighting.sessionId === sid &&
     req.sighting.pid !== originalPid &&
@@ -106,14 +161,11 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   }
   async function source() {
     const req = task.latest();
-    const pane = req && paneHint(req.hints.tmux);
     if (
       !task.active() ||
-      !req ||
-      !pane ||
-      paneKey(pane) !== paneKey(hint) ||
+      req === null ||
+      !fromPane(req, hint) ||
       req.sighting.sessionId !== sid ||
-      relaunchDriverOf(req.sighting.agent) === null ||
       req.sighting.pid !== pid ||
       req.hints.parentPid !== pid ||
       launcherFollows(req.hints)
@@ -121,6 +173,8 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       refuse(
         "This renderer link has expired. Open the renderer picker in the current session.",
       );
+    const driver = relaunchDriverOf(req.sighting.agent);
+    if (driver === null) refuse("This session's agent cannot be relaunched");
     // The session's own process records, from the data directory its
     // environment named at the checkpoint.
     const dir = agentOf(req.sighting.agent).processRecordDir(
@@ -144,9 +198,6 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     );
     if (proof.kind !== "confirmed" || proof.sid !== sid)
       refuse("Claude is no longer in the foreground of the selected pane");
-    const driver =
-      relaunchDriverOf(req.sighting.agent) ??
-      refuse("This session's agent cannot be relaunched");
     const read = await task.input.read(hint);
     if (read.kind !== "screen") refuse(read.reason);
     const state = promptState(read.snapshot, driver);
@@ -217,12 +268,13 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     refuse(
       "Automatic relaunch needs the matching Candybar native client. Reinstall the platform package or build the checkout’s native client.",
     );
-  const extra = req.sighting.workspace.addedDirs ?? [];
+  const extra = req.sighting.workspace.addedDirs;
   if (extra.some((dir) => !path.isAbsolute(dir)))
     refuse(
       "Claude reported an additional working directory that is not absolute",
     );
   const option = preloadOption(preload);
+  const runtime = attachRuntimeOf(environment);
   const directory = mkdtempSync("/tmp/candybar-resume-");
   const address = path.join(directory, "launch");
   const client = new AbortController();
@@ -250,14 +302,9 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     ]);
     if (!/^%\d+$/.test(replacement))
       refuse("tmux could not prepare a replacement pane");
-    await tmux([
-      "set-option",
-      "-p",
-      "-t",
-      replacement,
-      "remain-on-exit",
-      "off",
-    ]);
+    const remainOnExit = (value: RemainOnExit) =>
+      tmux(["set-option", "-p", "-t", replacement, "remain-on-exit", value]);
+    await remainOnExit("off");
     while (!lstatSync(address, { throwIfNoEntry: false })?.isSocket())
       await sleep(clock, "prepare replacement pane", 40, client.signal);
     const socket = createConnection({ path: address, signal: client.signal });
@@ -295,9 +342,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
           HOME: task.home,
           PATH: environment.PATH ?? "",
           BUN_OPTIONS: option,
-          ...(environment[ATTACH_BUN] !== undefined && {
-            [ATTACH_BUN]: environment[ATTACH_BUN],
-          }),
+          ...RUNTIME_KIND[runtime.kind].environment(runtime.bin),
         },
         bin: executable,
         args: ["--print", "--version"],
@@ -308,19 +353,12 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         refuse(
           "Claude could not start with the installed attach launcher. Check your configured runtime.",
         );
-      const bun = environment[ATTACH_BUN];
-      const runtime =
-        bun ??
-        executableOn("node", environment.PATH, (f) =>
-          regularFileWith(f, constants.X_OK),
-        );
-      if (!runtime) refuse("Could not locate the configured attach runtime");
       const check = await launcher.launch({
         cwd: "/",
         environment: {},
-        bin: runtime,
+        bin: runtime.bin,
         args: [
-          ...(bun ? SUPERVISOR_BUN_FLAGS : []),
+          ...RUNTIME_KIND[runtime.kind].flags,
           bunSupervisorOf(bundle),
           "--check",
           executable,
@@ -370,6 +408,19 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       )
         refuse("The Claude workspace changed. Reopen the renderer picker.");
       if (!task.active()) refuse("The click expired before relaunch");
+      // Read before arming, so a value tmux reports that this cannot parse
+      // refuses while nothing is armed.
+      const kept = remainOnExitOf(
+        await tmux([
+          "show-options",
+          "-A",
+          "-p",
+          "-v",
+          "-t",
+          hint.pane,
+          "remain-on-exit",
+        ]),
+      );
       // The helper must own recovery before the first key can reach Claude.
       // Once armed, losing the controller cannot strand an exiting session.
       timeout();
@@ -384,57 +435,43 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         refuse("The click expired before relaunch");
       }
       // Startup diagnostics belong to the user's terminal once Claude may exit.
-      const remain = await tmux([
-        "show-options",
-        "-A",
-        "-p",
-        "-v",
-        "-t",
-        hint.pane,
-        "remain-on-exit",
-      ]);
-      await tmux([
-        "set-option",
-        "-p",
-        "-t",
-        replacement,
-        "remain-on-exit",
-        remain,
-      ]);
-      if (!task.active()) {
-        await tmux([
-          "set-option",
-          "-p",
-          "-t",
-          replacement,
-          "remain-on-exit",
-          "off",
-        ]);
+      await remainOnExit(kept);
+      // Called off once the replacement keeps its pane on exit. The pane stops
+      // keeping it before the helper is told, because a cancelled helper exits,
+      // and a pane kept on exit would stay behind as a dead window.
+      const abandon = async (reason: string): Promise<never> => {
+        await remainOnExit("off");
         socket.write("cancel\n");
-        refuse("The click expired before relaunch");
-      }
+        return refuse(reason);
+      };
+      if (!task.active()) await abandon("The click expired before relaunch");
       const typed = await task.input.type(hint, slashLine("/exit"), driver);
-      if (typed.kind === "refused") {
-        await tmux([
-          "set-option",
-          "-p",
-          "-t",
-          replacement,
-          "remain-on-exit",
-          "off",
-        ]);
-        socket.write("cancel\n");
-        refuse(typed.reason);
-      }
+      if (typed.kind === "refused") await abandon(typed.reason);
       if ((await replies.next()).value !== "starting")
         refuse(
           "The prepared pane could not start the replacement Claude session",
         );
       // The socket is close-on-exec. A failed exec reports a final line.
-      if (!(await replies.next()).done)
+      // [LAW:one-source-of-truth] The agent's own resume command for the
+      // saved session, so it carries the session's directory, data directory
+      // and added ones.
+      if (!(await replies.next()).done) {
+        const agent = launchableOf(agentOf(req.sighting.agent));
+        const resume =
+          agent === null
+            ? null
+            : resumeCommandOf(
+                agent,
+                req.sighting.workspace,
+                req.sighting.dataDir,
+                sid,
+              );
         refuse(
-          `Claude could not start. Resume the saved session with claude --resume ${sid}.`,
+          resume === null
+            ? "Claude could not start."
+            : `Claude could not start. Resume the saved session with ${shellCommandLine(resume)}.`,
         );
+      }
       // A direct-exec source may have closed its window as it exited.
       const swap = await runTmuxAsync(launcher, hint, "lane.tmux", [
         ["swap-pane", "-d", "-s", replacement, "-t", hint.pane],

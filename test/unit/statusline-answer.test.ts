@@ -1,3 +1,4 @@
+import { keepsHost } from "../helpers/keeps-host";
 // A render request answered through its renderer (src/daemon/statusline-
 // answer.ts): the host answers the client with the one frame presented for the
 // request, a turn that presents none or throws is a failure naming the
@@ -210,7 +211,10 @@ async function answer(
   renderer: Renderer,
   logged: string[] = [],
   subscribed: Subscriptions[] = [],
-  references: { count: number; sessions: string[] } = { count: 0, sessions: [] },
+  references: { count: number; sessions: string[] } = {
+    count: 0,
+    sessions: [],
+  },
   meets: Meets = {},
 ) {
   const facts: RequestFacts = [];
@@ -259,6 +263,7 @@ async function answer(
       gone: meets.gone ?? (() => false),
     },
     facts,
+    keepsHost,
   );
   return { answered, facts: new Map(facts) };
 }
@@ -441,9 +446,7 @@ test("a renderer that rejects is the turn's failure, said on its line and on eve
       /^turn renderer=main input=effect-done sid=a-session effect=1 error=.*the renderer went away/,
     ),
   ]);
-  expect(onBars).toEqual([
-    "renderer main effect-done: the renderer went away",
-  ]);
+  expect(onBars).toEqual(["renderer main effect-done: the renderer went away"]);
   expect(subscribed).toEqual([NO_SUBSCRIPTIONS]);
 });
 
@@ -636,7 +639,9 @@ test("the request holds its session from its context to its answer, the host hol
       config.kind === "threw" ? ["context:2"] : ["context:2", "request:2"],
     );
     // Each turn's hold names the session the request's document was read for.
-    expect(new Set(references.sessions)).toEqual(new Set([REQ.sighting.sessionId]));
+    expect(new Set(references.sessions)).toEqual(
+      new Set([REQ.sighting.sessionId]),
+    );
     expect(references.count).toBe(0);
   }
 });
@@ -716,7 +721,9 @@ describe("what an answer says its event is judged by", () => {
   };
 
   test("a draw that drew nothing pending is clean, and states what its frame met", async () => {
-    const { renderer } = scripted(output([{ ...present(1), trouble: TROUBLE }]));
+    const { renderer } = scripted(
+      output([{ ...present(1), trouble: TROUBLE }]),
+    );
     const { answered } = await answer(renderer);
     expect({ clean: answered.clean, stated: answered.stated }).toEqual({
       clean: true,
@@ -768,7 +775,9 @@ describe("what an answer says its event is judged by", () => {
   });
 
   test("a frame that could not be encoded states what it met", async () => {
-    const { renderer } = scripted(output([{ ...present(1), trouble: TROUBLE }]));
+    const { renderer } = scripted(
+      output([{ ...present(1), trouble: TROUBLE }]),
+    );
     const { answered } = await answer(renderer, [], [], undefined, {
       publish: () => {
         throw new Error("the frame would not publish");

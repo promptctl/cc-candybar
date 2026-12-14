@@ -1,3 +1,4 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 // A session's view draws from one turn (candybar-gather-renderer-76bb.6pj.83l):
 // the world state, the payload composed from it and the globals the draw's
@@ -139,7 +140,10 @@ describe("a world state that cannot be stamped", () => {
         if (broken.get()) throw new Error("host read exploded");
       }),
       log: (level, message) => logged.push(`${level} ${message}`),
-      observers: { onViewChanged: (sid) => changed.push(sid) },
+      observers: {
+        ...QUIET_OBSERVERS,
+        onViewChanged: (sid) => changed.push(sid),
+      },
     });
     const view = await openSettled(rig, dir, cleanups, null);
     const before = view.source.payload();
@@ -174,7 +178,10 @@ describe("a fault that persists", () => {
         if (broken.get()) throw new Error("host read exploded");
       }),
       log: (level, message) => logged.push(`${level} ${message}`),
-      observers: { onViewChanged: (sid) => changed.push(sid) },
+      observers: {
+        ...QUIET_OBSERVERS,
+        onViewChanged: (sid) => changed.push(sid),
+      },
     });
     const view = await openSettled(rig, dir, cleanups, null);
 
@@ -203,7 +210,10 @@ describe("what wakes a view", () => {
       source: {
         history: () => ({ undo: depth.get(), redo: 0, sinceEdit: 0 }),
       },
-      observers: { onViewChanged: (sid) => changed.push(sid) },
+      observers: {
+        ...QUIET_OBSERVERS,
+        onViewChanged: (sid) => changed.push(sid),
+      },
     });
     const view = await openSettled(rig, dir, cleanups, null);
     return { rig, view, changed, depth, warnings };

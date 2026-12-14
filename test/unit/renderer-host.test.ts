@@ -1514,3 +1514,54 @@ test("an input refused in its slot moves nothing", async () => {
   );
   expect(moves).toEqual(["restart "]);
 });
+
+test("a clock that fails as the renderer's answer is timed leaves the hop untimed: the turn answers, says so on every bar, and lets its session go", async () => {
+  const session = sessionIdOf("timed-session");
+  const unheard: string[] = [];
+  const released: SessionId[] = [];
+  let failNextRead = false;
+  const host = rendererHost(
+    DEFAULT_RENDERER_NAME,
+    handClock({
+      now: () => 0,
+      monotonic: () => {
+        if (!failNextRead) return 0 as Monotonic;
+        failNextRead = false;
+        throw new Error("the clock broke");
+      },
+    }),
+    held({
+      answer: async () => {
+        failNextRead = true;
+        return answered();
+      },
+    }),
+    () => {},
+    {
+      subscribed: () => {},
+      frames: () => {},
+      stores: NO_STORES,
+      recorded: () => {},
+      referenceSession: (held) => () => void released.push(held),
+    },
+    { ...NO_ACTS, unheard: (line) => void unheard.push(line) },
+  );
+  const turn = await host.answer(() => ({
+    kind: "event",
+    event: {
+      kind: "effect-done",
+      session,
+      of: 1 as EffectId,
+      outcome: { kind: "ok" },
+    },
+  }));
+  expect(turn).toMatchObject({ kind: "answered", hopMs: null });
+  expect(unheard).toEqual([
+    expect.stringContaining("renderer round-trip timing could not be taken"),
+  ]);
+  expect(released).toEqual([session]);
+  // The generation goes on: the next input is answered.
+  expect(
+    await host.answer(() => ({ kind: "event", event: { kind: "due" } })),
+  ).toMatchObject({ kind: "answered" });
+});

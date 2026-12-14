@@ -159,7 +159,7 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     await eventually(
       async () =>
         ((await probe(marker, "", "geometry")) as { visible: boolean }).visible,
-      () => "the live wheel panel to order above its reserved terminal cells",
+      () => "the live wheel panel to order above Claude's statusline",
     );
     const windowInfo = (await probe(marker, "", "geometry")) as {
       number: number;

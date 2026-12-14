@@ -225,7 +225,8 @@ export interface LimitsDeps {
   // [LAW:one-source-of-truth] The budget as the daemon read it
   // (memoryLimitBytes), which every construction hands in.
   limitBytes: number;
-  snapshotsKeep?: number;
+  // How many breaches of the host, and of the renderers together, rotation keeps.
+  snapshotsKeep: number;
 }
 
 export interface LimitsHandle {
@@ -281,7 +282,6 @@ interface Latest {
 
 export function makeLimits(deps: LimitsDeps & RendererMemory): LimitsHandle {
   const limit = deps.limitBytes;
-  const keep = deps.snapshotsKeep ?? HEAP_SNAPSHOT_KEEP;
   let triggered = false;
   // [LAW:one-source-of-truth] The latest reading of each process, by its
   // key: the verdicts and the stats read it, never one of their own. A
@@ -295,7 +295,7 @@ export function makeLimits(deps: LimitsDeps & RendererMemory): LimitsHandle {
   // [LAW:no-ambient-temporal-coupling] A reading landing after the disarm
   // judges nothing: no report, no snapshot, no end of a daemon closed.
   let disarmed = false;
-  let clearTimer: (() => void) | undefined;
+  let clearTimer = (): void => {};
 
   function check(): Promise<boolean> {
     inFlight ??= measure().finally(() => {
@@ -441,7 +441,7 @@ export function makeLimits(deps: LimitsDeps & RendererMemory): LimitsHandle {
       // and every other evicts anyway.
       for (const { artifacts } of evicted(
         postMortemsOf(deps.listArtifacts()),
-        keep,
+        deps.snapshotsKeep,
       )) {
         for (const file of Object.values(artifacts)) {
           await attempt(deps.log, `evicting ${file}`, () =>
@@ -492,7 +492,7 @@ export function makeLimits(deps: LimitsDeps & RendererMemory): LimitsHandle {
 
   function disarm(): void {
     disarmed = true;
-    clearTimer?.();
+    clearTimer();
   }
 
   return {
@@ -567,19 +567,22 @@ function identityOf(process: BreachedProcess, at: number, pid: number): string {
 
 const STAMP = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-/;
 
-// [LAW:parse-dont-validate] The process an identity names, or none for a
-// name no breach wrote. An earlier build named the host's breach by no words.
-function breachedOf(identity: string): BreachedProcess | null {
+// [LAW:parse-dont-validate] The process an identity names, or `unnamed` for
+// a name no breach of this build wrote. An earlier build named the host's
+// breach by no words.
+const UNNAMED = { kind: "unnamed" } as const;
+function breachedOf(identity: string): PostMortem["process"] {
   const stamp = STAMP.exec(identity);
-  if (stamp === null) return null;
-  const words = identity.slice(stamp[0].length).split("-");
-  const pid = words.pop();
-  if (pid === undefined || !/^\d+$/.test(pid)) return null;
-  if (words.length === 0 || words.join("-") === "host") return { kind: "host" };
-  const [kind, ...name] = words;
-  const renderer =
-    kind === "renderer" ? parsedRendererInstance(name.join("-")) : null;
-  return renderer === null ? null : { kind: "renderer", name: renderer };
+  if (stamp === null) return UNNAMED;
+  // [LAW:parse-dont-validate] The words, then the pid.
+  const named = /^(?:(.*)-)?\d+$/.exec(identity.slice(stamp[0].length));
+  if (named === null) return UNNAMED;
+  const [, words = "host"] = named;
+  if (words === "host") return { kind: "host" };
+  const [kind, ...name] = words.split("-");
+  if (kind !== "renderer") return UNNAMED;
+  const renderer = parsedRendererInstance(name.join("-"));
+  return renderer === null ? UNNAMED : { kind: "renderer", name: renderer };
 }
 
 // [LAW:one-source-of-truth] What rotation evicts: the host's breaches past
@@ -655,18 +658,15 @@ export function postMortemsOf(files: readonly string[]): PostMortem[] {
   return (
     [...byIdentity]
       // An identity with no stamp has no when, so it is the oldest.
-      .sort(([a], [b]) =>
-        STAMP.test(a) !== STAMP.test(b)
-          ? STAMP.test(a)
-            ? -1
-            : 1
-          : laterIdentity(a, b)
-            ? -1
-            : 1,
+      // Stamped before unstamped, then newest first.
+      .sort(
+        ([a], [b]) =>
+          Number(STAMP.test(b)) - Number(STAMP.test(a)) ||
+          (laterIdentity(a, b) ? -1 : 1),
       )
       .map(([identity, found]) => ({
         identity,
-        process: breachedOf(identity) ?? { kind: "unnamed" },
+        process: breachedOf(identity),
         artifacts: Object.fromEntries(
           kinds.flatMap((k) => (found[k] === undefined ? [] : [[k, found[k]]])),
         ),
@@ -717,6 +717,7 @@ export function realLimitsDeps(
     removeFile: (file) => fs.unlinkSync(file),
     shutdown,
     startedAtMs,
+    snapshotsKeep: HEAP_SNAPSHOT_KEEP,
     ...overrides,
   };
 }
