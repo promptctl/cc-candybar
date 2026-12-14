@@ -113,12 +113,12 @@ function todoItems(input: unknown): readonly TodoItem[] | undefined {
 // under two different rules.
 export function turnText(content: unknown): string {
   if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
-  const block: unknown = content.find(
-    (b) =>
-      fieldOf(b, "type") === "text" && typeof fieldOf(b, "text") === "string",
-  );
-  return String(fieldOf(block, "text") ?? "");
+  for (const block of Array.isArray(content) ? content : []) {
+    const text = fieldOf(block, "text");
+    if (fieldOf(block, "type") === "text" && typeof text === "string")
+      return text;
+  }
+  return "";
 }
 
 /**
@@ -167,18 +167,19 @@ export function entryActivity(
   const command =
     kind === "prompt" ? COMMAND_NAME.exec(turnText(content))?.[1] : undefined;
 
-  // [LAW:polishing-by-subtraction] A field is absent when it has nothing to
-  // say, and the activity is undefined when no field has, so the whole-tree
-  // cost scan retains not one extra byte for the entries it folds (assistant
-  // text and usage lines carry no activity at all). Asked once, over every
-  // field alike.
-  const said = Object.entries({
-    started: started.length > 0 ? started : undefined,
-    finished: finished.length > 0 ? finished : undefined,
-    todos,
-    command,
-  }).filter(([, value]) => value !== undefined);
-  return said.length > 0
-    ? (Object.fromEntries(said) as EntryActivity)
+  // [LAW:polishing-by-subtraction] Undefined when there is nothing to say,
+  // so the whole-tree cost scan retains not one extra byte for the entries it
+  // folds (assistant text and usage lines carry no activity at all).
+  const said =
+    started.length + finished.length > 0 ||
+    todos !== undefined ||
+    command !== undefined;
+  return said
+    ? {
+        started: started.length > 0 ? started : undefined,
+        finished: finished.length > 0 ? finished : undefined,
+        todos,
+        command,
+      }
     : undefined;
 }

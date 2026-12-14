@@ -4,6 +4,7 @@
 // them.
 
 import { rfc3339Ms } from "./rfc3339.js";
+import { diagnosticMessage } from "./describe-value";
 import {
   entryActivity,
   fieldOf,
@@ -11,7 +12,9 @@ import {
   type MessageKind,
 } from "./transcript-activity";
 import {
+  MALFORMED_USAGE,
   NO_ENTRY,
+  tokenCountsOf,
   dropped,
   type LineRead,
   type ParsedEntry,
@@ -101,38 +104,14 @@ function firstBlockType(msg: Record<string, unknown>): unknown {
 // the conversation; or a line the folds drop, and why (`reason` says what the
 // line is: "is not JSON (…)").
 
-// The token counts the folds read off a message's usage.
-const USAGE_COUNTS = [
-  "input_tokens",
-  "output_tokens",
-  "cache_creation_input_tokens",
-  "cache_read_input_tokens",
-] as const;
-
-// [LAW:parse-dont-validate] A message's usage as the folds read it: its
-// counts, none when it writes no count (no usage, a null one, or one with
-// none of the counts), since a fold counts a response only for the tokens it
-// gives; or malformed, when a count it gives is not a number.
-type Usage =
-  | { readonly kind: "read"; readonly counts: UsageCounts | undefined }
-  | { readonly kind: "malformed" };
-
-const NO_USAGE: Usage = { kind: "read", counts: undefined };
-
-function usageOf(usage: unknown): Usage {
-  if (usage === undefined || usage === null) return NO_USAGE;
-  if (typeof usage !== "object" || Array.isArray(usage))
-    return { kind: "malformed" };
-  const given = usage as Record<string, unknown>;
-  const counts: { -readonly [K in keyof UsageCounts]: UsageCounts[K] } = {};
-  for (const key of USAGE_COUNTS) {
-    const count = given[key];
-    if (count === undefined || count === null) continue;
-    if (typeof count !== "number" || !Number.isFinite(count))
-      return { kind: "malformed" };
-    counts[key] = count;
-  }
-  return Object.keys(counts).length === 0 ? NO_USAGE : { kind: "read", counts };
+// [LAW:parse-dont-validate] A message's usage: none when absent or null,
+// malformed when it is no object, and otherwise its counts.
+function usageOf(
+  usage: unknown,
+): UsageCounts | undefined | typeof MALFORMED_USAGE {
+  if (usage === undefined || usage === null) return undefined;
+  if (typeof usage !== "object" || Array.isArray(usage)) return MALFORMED_USAGE;
+  return tokenCountsOf((key) => fieldOf(usage, key));
 }
 
 // [LAW:locality-or-seam] Claude Code's transcript format plugin (also used by
@@ -146,14 +125,15 @@ function parseClaudeTranscriptRecord(
   if (typeof message !== "object" || message === null || Array.isArray(message))
     return dropped("has no message");
   const msg = message as Record<string, unknown>;
-  const read = usageOf(msg.usage);
-  if (read.kind === "malformed")
+  const usage = usageOf(msg.usage);
+  if (usage === MALFORMED_USAGE)
     return dropped("has usage whose counts are not numbers");
   // A JSON writer spells an absent field as null as readily as by leaving it
   // out, so either is no timestamp.
   if (parsed.timestamp === undefined || parsed.timestamp === null)
     return dropped("is a message with no timestamp");
-  const timestampMs = rfc3339Ms(String(parsed.timestamp));
+  const timestampMs =
+    typeof parsed.timestamp === "string" ? rfc3339Ms(parsed.timestamp) : null;
   if (timestampMs === null)
     return dropped("has a timestamp that is not a date");
   const kind = messageKindOf(type, parsed, msg);
@@ -165,7 +145,7 @@ function parseClaudeTranscriptRecord(
       message: {
         id: textOf(msg.id),
         model: textOf(msg.model),
-        usage: read.counts,
+        usage,
         stopReason: textOf(msg.stop_reason),
       },
       costUSD: typeof parsed.costUSD === "number" ? parsed.costUSD : undefined,
@@ -222,7 +202,7 @@ export function jsonLine(line: string): JsonLine {
   } catch (parseError) {
     return {
       kind: "unparsed",
-      reason: `is not JSON (${(parseError as SyntaxError).message})`,
+      reason: `is not JSON (${diagnosticMessage(parseError)})`,
     };
   }
 }

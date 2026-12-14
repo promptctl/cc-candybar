@@ -12,6 +12,7 @@ import { SingleFlight } from "./single-flight";
 
 import { ABSENT, failed, ok, type Outcome } from "./outcome";
 import { debug } from "./logger";
+import { diagnosticMessage } from "./describe-value";
 import { evictedPast, putNewest } from "./recency";
 import type { TranscriptParser } from "./transcript-parser";
 import type { ParsedLines } from "./transcript-window";
@@ -22,29 +23,41 @@ import type { ParsedLines } from "./transcript-window";
 // `readAppended`/`readTail` bulk reads are what the limiter bounds).
 //
 // A stamp is only ever a reason to SKIP a read: a consumer that holds a fold at
-// this stamp has the file as it stands. "" is no stamp — no path, or a stat
-// that failed for ANY reason — so a consumer never takes "" as a hit. With a
-// path, it reads; with none, what it serves is its own call (the usage store
+// this stamp has the file as it stands. No stamp (`undefined`) is no path, or
+// a stat that failed for ANY reason, and matches no stamp. With a path, the
+// consumer reads; with none, what it serves is its own call (the usage store
 // keeps its last record, since nothing has replaced it). Whether a file that
 // IS named is absent (ENOENT) or unreadable (EACCES, EIO) is the read's call,
 // not the stat's: `readAppended`/`readTail` answer `absent` or `failed` with
 // the reason. A stat that classified the same error would be a second
 // enforcer of its read's rule.
-export function statStamp(filePath: string | undefined): string {
-  if (!filePath) return "";
+export function statVersion(filePath: string | undefined): Stamp | undefined {
+  if (!filePath) return undefined;
   try {
     const stat = statSync(filePath, { bigint: true });
-    return stat.isFile() ? transcriptVersion(stat) : "";
+    return stat.isFile() ? transcriptVersion(stat) : undefined;
   } catch {
-    return "";
+    return undefined;
   }
 }
+
+// `statVersion` spelled for the readers outside src/utils that still take ""
+// as no stamp.
+export function statStamp(filePath: string | undefined): string {
+  return statVersion(filePath) ?? "";
+}
+
+declare const stampBrand: unique symbol;
+// [LAW:types-are-the-program] A file version a stat or a read saw: only
+// `transcriptVersion` makes one, so no stamp is ever "" or made up.
+export type Stamp = string & { readonly [stampBrand]: true };
 
 // [LAW:one-source-of-truth] Aliases of the same regular file and version
 // share windows. A replacement, append or in-place change has another
 // identity even when the path or the size stays the same.
-export function transcriptVersion(stat: BigIntStats): string {
-  return `${stat.dev}:${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}`;
+export function transcriptVersion(stat: BigIntStats): Stamp {
+  // The brand's one constructor.
+  return `${stat.dev}:${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}` as Stamp;
 }
 
 export function stampOf(st: { mtimeMs: number; size: number }): string {
@@ -130,7 +143,7 @@ export interface WholeLines {
   readonly start: number;
   readonly atEnd: boolean;
   readonly size: number;
-  readonly stamp: string;
+  readonly stamp: Stamp;
   readonly ino: number;
   readonly reset: boolean;
   readonly longLine: number;
@@ -215,7 +228,7 @@ interface TailText {
 }
 interface Observed<T> {
   readonly value: T;
-  readonly stamp: string;
+  readonly stamp: Stamp;
   readonly bytes: number;
 }
 
@@ -234,13 +247,12 @@ class Observations<T> {
 
   async read(
     path: string,
-    stamp: string,
+    stamp: Stamp | undefined,
     range: string,
     read: () => Promise<Outcome<Observed<T>>>,
   ): Promise<Outcome<T>> {
-    // [LAW:dataflow-not-control-flow] No stamp ("") is an ordinary key: a
-    // read is kept only at the stamp it saw, which is never "", so a file no
-    // stat could see is read every time and only joins a read in flight.
+    // A file no stat could see shares no read: nothing names its version.
+    if (stamp === undefined) return observedValue(await read());
     const key = `${stamp}|${range}`;
     const recent = this.recent.get(key);
     if (recent !== undefined) {
@@ -337,12 +349,12 @@ export class TranscriptWindows {
   read(
     transcript: TranscriptRef,
     from: { offset: number; ino: number } | undefined,
-    end: { readonly size: number; readonly stamp: string } | undefined,
+    end: { readonly size: number; readonly stamp: Stamp } | undefined,
   ): Promise<Outcome<ParsedWindow>> {
     this.counts.reads++;
     return this.observed.read(
       transcript.path,
-      end?.stamp ?? statStamp(transcript.path),
+      end?.stamp ?? statVersion(transcript.path),
       JSON.stringify(from),
       async () => {
         const read = await this.parsed(transcript, from, end?.size);
@@ -402,7 +414,7 @@ export function readTailText(
   path: string,
   maxBytes: number,
 ): Promise<Outcome<TailText>> {
-  return tails.read(path, statStamp(path), String(maxBytes), async () => {
+  return tails.read(path, statVersion(path), String(maxBytes), async () => {
     const read = await readTail(path, maxBytes);
     if (read.kind !== "ok") return read;
     const { stamp, fromStart, buf } = read.value;
@@ -413,10 +425,6 @@ export function readTailText(
     });
   });
 }
-
-// An fs error's own message. A rejection from another realm (a test's vm
-// context) is no `Error` instance there, and its text is its message too.
-const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // [LAW:single-enforcer] The one boundary of a transcript file read: it opens
 // the file, refuses anything but a regular file, and closes it before it
@@ -432,7 +440,7 @@ async function readRegularFile<T>(
   const failure = (e: unknown) =>
     (e as NodeJS.ErrnoException).code === "ENOENT"
       ? ABSENT
-      : failed(`${op} ${path}: ${reasonOf(e)}`, "read");
+      : failed(`${op} ${path}: ${diagnosticMessage(e)}`, "read");
   let fh: FileHandle;
   try {
     fh = await fsOpen(path, constants.O_RDONLY | constants.O_NONBLOCK);
@@ -452,7 +460,7 @@ async function readRegularFile<T>(
     // invalidate the read, but it can signal a real fs problem, so it is
     // logged at debug.
     await fh.close().catch((e: unknown) => {
-      debug(`transcript-fs: close failed: ${reasonOf(e)}`);
+      debug(`transcript-fs: close failed: ${diagnosticMessage(e)}`);
     });
   }
 }
@@ -561,7 +569,7 @@ async function readInto(
 export function readTail(
   path: string,
   maxBytes: number,
-): Promise<Outcome<{ buf: Buffer; fromStart: boolean; stamp: string }>> {
+): Promise<Outcome<{ buf: Buffer; fromStart: boolean; stamp: Stamp }>> {
   return gate.run(() =>
     readRegularFile("readTail", path, async (fh, stat) => {
       const size = Number(stat.size);

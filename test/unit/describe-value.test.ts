@@ -1,6 +1,7 @@
 // What a diagnostic says about a value it was handed: the text a config error
 // or a log line splices in (src/utils/describe-value.ts).
 
+import { runInNewContext } from "node:vm";
 import {
   describeValue,
   diagnosticMessage,
@@ -91,6 +92,24 @@ test.each<[string, unknown, string]>([
   ],
 ])("describes %s", (_, value, text) => {
   expect(describeValue(value)).toBe(text);
+});
+
+test("an error from another realm is still an error", () => {
+  const foreign: unknown = runInNewContext('new RangeError("far")');
+  expect(foreign instanceof Error).toBe(false);
+  expect(describeValue(foreign)).toBe("RangeError: far");
+  expect(diagnosticMessage(foreign)).toBe("far");
+});
+
+test("a DOMException whose message is a data property reads that property", () => {
+  const error = new DOMException("slot", "AbortError");
+  Object.defineProperty(error, "message", { value: "own" });
+  expect(diagnosticMessage(error)).toBe("own");
+});
+
+test("a regexp's own properties never stand in for its flags", () => {
+  const shadowed = Object.defineProperty(/x/g, "global", { value: false });
+  expect(describeValue(shadowed)).toBe("/x/g");
 });
 
 test("a cycle is named, not followed", () => {

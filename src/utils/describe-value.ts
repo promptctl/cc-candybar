@@ -9,16 +9,24 @@ function errorText(error: Error, key: "name" | "message"): string {
     const descriptor = Object.getOwnPropertyDescriptor(source, key);
     if (!descriptor) continue;
     // A DOMException keeps its name and message in internal slots that only
-    // its prototype's getters read.
-    if (source === DOMException.prototype)
-      return descriptor.get!.call(error) as string;
-    return typeof descriptor.value === "string" ? descriptor.value : "";
+    // its prototype's getters read; any other text is a data property.
+    const text: unknown =
+      source === DOMException.prototype && descriptor.get !== undefined
+        ? descriptor.get.call(error)
+        : descriptor.value;
+    return typeof text === "string" ? text : "";
   }
   return "";
 }
 
+// [LAW:one-source-of-truth] An error is known by its brand, never by
+// `instanceof`: a rejection from another realm (a Jest test's vm context,
+// where fs errors come from) is no `instanceof Error` here.
 export function isReportedError(value: unknown): value is Error {
-  return value instanceof Error || value instanceof DOMException;
+  return (
+    Object.prototype.toString.call(value) === "[object Error]" ||
+    value instanceof DOMException
+  );
 }
 export function errorMessage(error: Error): string {
   return errorText(error, "message");
@@ -26,6 +34,8 @@ export function errorMessage(error: Error): string {
 
 export const UNINSPECTABLE = "[Uninspectable value]";
 
+// The one reader of what a caught value says: an error's message, or the
+// value described.
 export function diagnosticMessage(value: unknown): string {
   try {
     return isReportedError(value) ? errorMessage(value) : describeValue(value);
@@ -55,13 +65,12 @@ const indexOf = (key: string | symbol, length: number) => {
 };
 // [LAW:one-type-per-behavior] An array and an object list their fields the
 // same way; an object is a list with no index positions.
-const ARRAY = { open: "[", close: "]", length: (a: unknown[]) => a.length };
-const OBJECT = { open: "{", close: "}", length: () => 0 };
+const ARRAY = { open: "[", close: "]" };
+const OBJECT = { open: "{", close: "}" };
 
-// One description per primitive kind; `kindOf` answers from a closed set, so
-// the compiler checks the table whole.
+// One description per kind; `kindOf` answers from a closed set, so the
+// compiler checks the table whole.
 const kindOf = (item: unknown) => (item === null ? "null" : typeof item);
-type Primitive = Exclude<ReturnType<typeof kindOf>, "object">;
 
 export function describeValue(
   value: unknown,
@@ -69,31 +78,37 @@ export function describeValue(
 ): string {
   const path = new Set<object>();
   let remaining = MAX_ITEMS;
-  const primitive: Record<Primitive, (item: never) => string> = {
-    string: (item: string) =>
-      "'" + JSON.stringify(limit(item)).slice(1, -1).replace(/'/g, "\\'") + "'",
-    bigint: (item: bigint) => item.toString() + "n",
+  const kinds: Record<ReturnType<typeof kindOf>, (item: unknown) => string> = {
+    string: (item) =>
+      "'" +
+      JSON.stringify(limit(String(item)))
+        .slice(1, -1)
+        .replace(/'/g, "\\'") +
+      "'",
+    bigint: (item) => String(item) + "n",
     function: () => "[Function]",
     number: String,
     boolean: String,
     symbol: String,
     undefined: String,
     null: String,
+    // `Object` hands an object back as itself, typed as one.
+    object: (item) => objectText(Object(item)),
   };
+  function objectText(object: object): string {
+    if (path.has(object)) return "[Circular]";
+    path.add(object);
+    try {
+      return limit(objectDetail(object));
+    } finally {
+      path.delete(object);
+    }
+  }
 
   function describe(item: unknown): string {
     if (--remaining < 0 || path.size >= MAX_DEPTH) return "…";
     try {
-      const kind = kindOf(item);
-      if (kind !== "object") return primitive[kind](item as never);
-      const object = item as object;
-      if (path.has(object)) return "[Circular]";
-      path.add(object);
-      try {
-        return limit(objectDetail(object));
-      } finally {
-        path.delete(object);
-      }
+      return kinds[kindOf(item)](item);
     } catch {
       // Revoked proxies and proxies of native collections can refuse even
       // their own descriptors or internal slots. Preserve the other causes.
@@ -103,15 +118,23 @@ export function describeValue(
   const descriptorText = (field: PropertyDescriptor) =>
     "value" in field ? describe(field.value) : "[Accessor]";
 
-  /** Each item's text while the budget lasts, then "…" for any left over. */
+  // [LAW:single-enforcer] The one budget of listed items: each costs one
+  // unit, and once the budget is spent "…" stands for the rest. An empty
+  // text is an item that shows nothing.
   function take<T>(items: Iterable<T>, text: (item: T) => string): string[] {
     const lines: string[] = [];
     for (const item of items) {
-      if (remaining <= 0) return [...lines, "…"];
+      if (remaining-- <= 0) return [...lines, "…"];
       lines.push(text(item));
     }
-    return lines;
+    return lines.filter((line) => line !== "");
   }
+  // An owner's own fields, labelled; a key a proxy no longer reports is none.
+  const ownFields = (owner: object, keys: (string | symbol)[]) =>
+    keys.flatMap((key) => {
+      const field = Object.getOwnPropertyDescriptor(owner, key);
+      return field === undefined ? [] : [{ key, field }];
+    });
 
   function errorDetail(item: Error): string {
     const original = crossed(item);
@@ -122,59 +145,71 @@ export function describeValue(
     const cause = Object.getOwnPropertyDescriptor(item, "cause");
     // An AggregateError's errors are an own, non-enumerable array; its holes
     // have no keys.
-    const errors = (
-      item instanceof AggregateError
-        ? Object.getOwnPropertyDescriptor(item, "errors")!.value
-        : []
-    ) as unknown[];
+    const errors: unknown = Object.getOwnPropertyDescriptor(
+      item,
+      "errors",
+    )?.value;
+    const listed = Array.isArray(errors) ? errors : [];
     const fields = [
-      ...Object.keys(errors).map((i) => [`errors[${i}]`, errors, i] as const),
-      ...Object.keys(item)
-        .filter((key) => !ERROR_HEADER_KEYS.has(key))
-        .map((key) => [key, item, key] as const),
+      ...ownFields(listed, Object.keys(listed)).map(({ key, field }) => ({
+        key: `errors[${String(key)}]`,
+        field,
+      })),
+      ...ownFields(
+        item,
+        Object.keys(item).filter((key) => !ERROR_HEADER_KEYS.has(key)),
+      ),
     ];
-    const lines = take(fields, ([label, owner, key]) => {
-      remaining--;
-      return `${label}: ${descriptorText(Object.getOwnPropertyDescriptor(owner, key)!)}`;
-    });
+    const lines = take(
+      fields,
+      ({ key, field }) => `${String(key)}: ${descriptorText(field)}`,
+    );
     const causeLines = cause ? ["cause: " + descriptorText(cause)] : [];
     return [header, ...causeLines, ...lines].join("\n");
   }
 
   function regexpDetail(item: RegExp): string {
+    // The prototype's own getters, read with the regexp as receiver, so an
+    // own property shadowing one is never run.
     const read = (key: string): unknown =>
-      Object.getOwnPropertyDescriptor(RegExp.prototype, key)!.get!.call(item);
+      Reflect.get(RegExp.prototype, key, item);
     const getters = REGEXP_FLAGS.split(" ");
-    const flags = [..."dgimsuvy"].filter((_, i) => read(getters[i]!)).join("");
+    const flags = [..."dgimsuvy"]
+      .filter((_, i) => read(getters[i] ?? ""))
+      .join("");
     return "/" + String(read("source")) + "/" + flags;
   }
 
   function fieldsDetail(item: object): string {
-    const shape = Array.isArray(item) ? ARRAY : OBJECT;
-    const length = shape.length(item as unknown[]);
-    const fields: string[] = [];
+    const [shape, length] = Array.isArray(item)
+      ? [ARRAY, item.length]
+      : [OBJECT, 0];
     let next = 0;
+    // The positions an array skipped before `end`, shown as one run.
     const holes = (end: number) => {
-      if (end > next) fields.push(`<${end - next} empty>`);
+      const skipped = end - next;
+      next = end + 1;
+      return skipped > 0 ? [`<${skipped} empty>`] : [];
     };
-    for (const key of Reflect.ownKeys(item)) {
-      if (remaining-- <= 0) {
-        fields.push("…");
-        break;
-      }
-      const field = Object.getOwnPropertyDescriptor(item, key)!;
-      if (!field.enumerable) continue;
+    const fields = ownFields(item, Reflect.ownKeys(item)).filter(
+      ({ field }) => field.enumerable,
+    );
+    const parts = take(
+      [
+        ...fields.map((entry) => () => fieldText(entry)),
+        () => holes(length).join(""),
+      ],
+      (part) => part(),
+    );
+    function fieldText({ key, field }: (typeof fields)[number]): string {
       const index = indexOf(key, length);
-      if (index >= 0) {
-        holes(index);
-        next = index + 1;
-        fields.push(descriptorText(field));
-      } else fields.push(String(key) + ": " + descriptorText(field));
+      return index >= 0
+        ? [...holes(index), descriptorText(field)].join(", ")
+        : String(key) + ": " + descriptorText(field);
     }
-    if (remaining > 0) holes(length);
-    return fields.length
-      ? `${shape.open} ${fields.join(", ")} ${shape.close}`
-      : shape.open + shape.close;
+    return parts.length === 0
+      ? shape.open + shape.close
+      : `${shape.open} ${parts.join(", ")} ${shape.close}`;
   }
 
   function objectDetail(item: object): string {

@@ -11,22 +11,31 @@ interface ModelVersion {
   readonly minor: string | undefined;
 }
 
-// The id spellings put family and version in either order; the pattern's
-// two alternatives name them apart, and exactly one alternative matched.
+// A pattern alternative's groups, as a version only when it named both a
+// family and a major: the type, not the pattern, proves the fields.
+function versionOf(
+  family: string | undefined,
+  major: string | undefined,
+  minor: string | undefined,
+): ModelVersion | undefined {
+  return family === undefined || major === undefined
+    ? undefined
+    : { family, major, minor };
+}
+
+// The id spellings put family and version in either order, and the
+// pattern's two alternatives name them apart.
 function idVersion(name: string): ModelVersion | undefined {
-  const g = CLAUDE_MODEL_PATTERN.exec(name)?.groups;
+  const g = CLAUDE_MODEL_PATTERN.exec(name)?.groups ?? {};
   return (
-    g && {
-      family: (g.family ?? g.oldFamily)!,
-      major: (g.newMajor ?? g.oldMajor)!,
-      minor: g.newMinor ?? g.oldMinor,
-    }
+    versionOf(g.family, g.newMajor, g.newMinor) ??
+    versionOf(g.oldFamily, g.oldMajor, g.oldMinor)
   );
 }
 
 function friendlyVersion(name: string): ModelVersion | undefined {
-  const g = FRIENDLY_MODEL_PATTERN.exec(name)?.groups;
-  return g && { family: g.family!, major: g.major!, minor: g.minor };
+  const g = FRIENDLY_MODEL_PATTERN.exec(name)?.groups ?? {};
+  return versionOf(g.family, g.major, g.minor);
 }
 
 const versionText = ({ major, minor }: ModelVersion) =>

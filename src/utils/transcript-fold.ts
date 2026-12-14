@@ -23,7 +23,7 @@
 import type { TranscriptRef } from "./transcript-types";
 import { foldAppended, longLineLog, type Folded } from "./claude";
 import type { ParsedEntry } from "./transcript-line";
-import { statStamp, type TranscriptWindows } from "./transcript-fs";
+import { statVersion, type TranscriptWindows } from "./transcript-fs";
 import { quietLogger, type DaemonLogger } from "./logger";
 import { PENDING, type FailedAt, type Pending } from "./outcome";
 import { ObservableLru } from "./observable-lru";
@@ -86,20 +86,20 @@ export class TranscriptFold<S> {
   ): Promise<FoldOutcome<S>> {
     const held = this.sessions.get(sessionId);
     const prior = held?.folded;
-    const stamp = statStamp(transcript.path);
+    const stamp = statVersion(transcript.path);
     // [LAW:no-ambient-temporal-coupling] Fast hit: the transcript has not moved
     // since we last folded it, so the prior state stands. The hit counts as a
     // use, so an active session whose transcript is momentarily unchanged is
     // not evicted ahead of idle ones; an answer already standing is not
-    // stored again, so no view reading it wakes. No stamp ("") matches no
-    // cursor, whose stamp is always a read's.
-    if (prior?.cursor.stamp === stamp) {
-      const { answer } = held!; // `prior` is the held session's fold
-      if (answer.kind === "ok" && answer.value === prior.value) {
+    // stored again, so no view reading it wakes. No stamp matches nothing.
+    if (held?.folded !== undefined && held.folded.cursor.stamp === stamp) {
+      const { answer } = held;
+      const { folded } = held;
+      if (answer.kind === "ok" && answer.value === folded.value) {
         this.sessions.touch(sessionId);
         return answer;
       }
-      return this.store(sessionId, prior, { kind: "ok", value: prior.value });
+      return this.store(sessionId, folded, { kind: "ok", value: folded.value });
     }
 
     const startedAt = this.clock.monotonic();
