@@ -459,7 +459,7 @@ export class FrameFeeds<Req> {
     const subs = [...watched.followers.keys()];
     // Follower insertion order can change on a replacement within a lane.
     // Emit the lane facts in the same order so that it remains the same view.
-    const lanes = LANE_NAMES.flatMap((lane): [Lane, LaneViewers][] => {
+    const lanes = LANE_NAMES.flatMap((lane): Array<[Lane, LaneViewers]> => {
       const of = subs.filter((sub) => sub.lane === lane);
       const drawing = of.some((sub) => sub.drawing());
       return of.length === 0
