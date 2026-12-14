@@ -1,7 +1,7 @@
 import { shellCommandLine, type AgentCommand } from "../agent-command.js";
 import { conversationOf } from "../daemon/foundations/session-env.js";
 import type { SessionSighting } from "../daemon/foundations/session-sighting.js";
-import type { AgentDefinition, AgentLaunch } from "./types.js";
+import type { AgentDefinition, LaunchableAgent } from "./types.js";
 
 // Where an agent starts: its project directory, and the directories added to
 // it.
@@ -17,7 +17,14 @@ export type LaunchedSession = Pick<
   "conversation" | "sessionId" | "dataDir"
 > & { readonly workspace: LaunchPlace };
 
-type Launchable = Pick<AgentDefinition, "sessionVariables" | "launch">;
+// [LAW:parse-dont-validate] The one narrowing of a definition to an agent
+// cc-candybar can start, or null for one it cannot (`launch` null).
+export const launchableOf = (
+  agent: Pick<AgentDefinition, "sessionVariables" | "launch">,
+): LaunchableAgent | null =>
+  agent.launch === null
+    ? null
+    : { sessionVariables: agent.sessionVariables, launch: agent.launch };
 
 // [LAW:one-source-of-truth] The one place an agent's launch facts become a
 // command: in its project directory, with its own variables, and its data
@@ -26,13 +33,12 @@ type Launchable = Pick<AgentDefinition, "sessionVariables" | "launch">;
 // directory from whatever runs it. Each added directory is passed again after
 // `args`, since no agent restores them by itself.
 function commandOf(
-  agent: Pick<AgentDefinition, "sessionVariables">,
-  launch: AgentLaunch,
+  { sessionVariables, launch }: LaunchableAgent,
   place: LaunchPlace,
   dataDir: string | undefined,
   args: readonly string[],
 ): AgentCommand {
-  const variable = agent.sessionVariables.dataDir;
+  const variable = sessionVariables.dataDir;
   const flag = launch.addDirFlag;
   return {
     dir: place.projectDir,
@@ -51,50 +57,41 @@ function commandOf(
 // The command that starts the agent afresh at a place, under a data
 // directory (undefined: the agent's default).
 export const startCommandOf = (
-  agent: Pick<AgentDefinition, "sessionVariables">,
-  launch: AgentLaunch,
+  agent: LaunchableAgent,
   place: LaunchPlace,
   dataDir: string | undefined,
-): AgentCommand => commandOf(agent, launch, place, dataDir, launch.startArgs);
+): AgentCommand => commandOf(agent, place, dataDir, agent.launch.startArgs);
 
-// The command that continues one of the agent's conversations, or null when
-// the agent cannot: cc-candybar cannot start it, or it cannot continue a
-// conversation.
-export function continueCommandOf(
-  agent: Launchable,
+// The command that resumes one of the agent's conversations by its id, or
+// null for an agent that cannot resume one.
+export function resumeCommandOf(
+  agent: LaunchableAgent,
   place: LaunchPlace,
   dataDir: string | undefined,
   conversation: string,
 ): AgentCommand | null {
-  const { launch } = agent;
-  return launch === null || launch.resumeArgs === null
+  const { resumeArgs } = agent.launch;
+  return resumeArgs === null
     ? null
-    : commandOf(agent, launch, place, dataDir, [
-        ...launch.resumeArgs,
-        conversation,
-      ]);
+    : commandOf(agent, place, dataDir, [...resumeArgs, conversation]);
 }
 
 // [LAW:types-are-the-program] The shell line the bar's `⎘ resume` copies:
-// the session's conversation continued, or its agent started afresh where it
-// ran before it has started one. Null when the bar offers none — never a
-// fresh start passed off as a conversation the agent cannot continue.
+// the session's conversation resumed, or its agent started afresh where it
+// ran before it has started one. Null when the bar offers none — for an agent
+// cc-candybar cannot start, and for a conversation its agent cannot resume,
+// never a fresh start passed off as that conversation.
 export function resumeLineOf(
-  agent: Launchable,
+  definition: Pick<AgentDefinition, "sessionVariables" | "launch">,
   session: LaunchedSession,
 ): string | null {
-  const { launch } = agent;
+  const agent = launchableOf(definition);
+  if (agent === null) return null;
+  const { workspace, dataDir } = session;
   const conversation = conversationOf(session);
   const command =
-    conversation !== undefined
-      ? continueCommandOf(
-          agent,
-          session.workspace,
-          session.dataDir,
-          conversation,
-        )
-      : launch === null
-        ? null
-        : startCommandOf(agent, launch, session.workspace, session.dataDir);
+    conversation === undefined
+      ? startCommandOf(agent, workspace, dataDir)
+      : resumeCommandOf(agent, workspace, dataDir, conversation);
   return command === null ? null : shellCommandLine(command);
 }

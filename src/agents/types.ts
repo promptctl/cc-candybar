@@ -218,3 +218,9 @@ export interface AgentDefinition<Id extends string = string> {
   // What starts the agent, or null for an agent cc-candybar cannot start.
   readonly launch: AgentLaunch | null;
 }
+
+// [LAW:types-are-the-program] An agent cc-candybar can start: its launch
+// facts, and the variables they set, from its one definition.
+export type LaunchableAgent = Pick<AgentDefinition, "sessionVariables"> & {
+  readonly launch: AgentLaunch;
+};

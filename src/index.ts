@@ -29,7 +29,7 @@ import {
   antigravitySettingsPath,
   detectAntigravityAppDataDir,
 } from "./agents/antigravity";
-import { CLAUDE_CODE_AGENT, CLAUDE_LAUNCH } from "./agents/claude-code";
+import { CLAUDE_CODE_AGENT } from "./agents/claude-code";
 import { startCommandOf } from "./agents/launch";
 import { runDaemon } from "./daemon/server";
 import { runRenderer } from "./renderer-process.js";
@@ -117,7 +117,6 @@ function showHelpText(host: Host): void {
   const cwd = process.cwd();
   const start = startCommandOf(
     CLAUDE_CODE_AGENT,
-    CLAUDE_LAUNCH,
     { projectDir: cwd, addedDirs: [] },
     detectClaudeConfigDir(host.env, cwd),
   );

@@ -22,7 +22,7 @@ import {
 } from "./hook-readers.js";
 import type {
   AgentDefinition,
-  AgentLaunch,
+  LaunchableAgent,
   AgentScalarFacts,
   DiscoveredTranscript,
   ParsedHook,
@@ -100,17 +100,6 @@ function extractClaudeHookFacts(
   };
 }
 
-// Claude Code's `--resume` looks the session up among the transcripts of the
-// directory it was launched in, under the configuration directory it runs
-// with, and does not restore the session's `--add-dir` directories.
-export const CLAUDE_LAUNCH: AgentLaunch = {
-  program: "claude",
-  env: [],
-  startArgs: [],
-  resumeArgs: ["--resume"],
-  addDirFlag: "--add-dir",
-};
-
 // Claude Code's session id is the hook's own; it has no pre-conversation tick.
 function claudeIdentityOf(raw: Record<string, unknown>) {
   return ok<SessionIdentity>({
@@ -180,7 +169,8 @@ export function claudeTodayTarget(dirs: readonly string[]): TodayTarget {
 // Code's gutter changes.
 export const CLAUDE_STATUSLINE_RESERVE = 2;
 
-export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> = {
+export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> &
+  LaunchableAgent = {
   id: CLAUDE_CODE_AGENT_ID,
   displayName: "Claude Code",
   sessionVariables: {
@@ -217,5 +207,14 @@ export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> = {
   // 200k otherwise); this is the floor for clients old enough to omit
   // `context_window` entirely, never a per-model table.
   contextWindow: 200_000,
-  launch: CLAUDE_LAUNCH,
+  // `--resume` looks the session up among the transcripts of the directory
+  // it was launched in, under the configuration directory it runs with, and
+  // does not restore the session's `--add-dir` directories.
+  launch: {
+    program: "claude",
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir",
+  },
 };

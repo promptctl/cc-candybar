@@ -55,7 +55,7 @@ import { textOf } from "../../src/render/frame";
 import JSON5 from "json5";
 import { shellCommandLine } from "../../src/agent-command";
 import { startCommandOf } from "../../src/agents/launch";
-import type { AgentDefinition, AgentLaunch } from "../../src/agents/types";
+import type { LaunchableAgent } from "../../src/agents/types";
 
 const ROOT = path.join(__dirname, "../..");
 
@@ -277,10 +277,7 @@ const startSnippets = [...fencesByDoc.values()].flatMap((docFences) =>
 
 // A launch fence's facts, each checked against the shape AgentDefinition
 // gives it, so a doc cannot teach a launch the real type would reject.
-type LaunchDefinition = Pick<AgentDefinition, "sessionVariables"> & {
-  readonly launch: AgentLaunch;
-};
-function launchDefinitionOf(f: Fence): LaunchDefinition {
+function launchDefinitionOf(f: Fence): LaunchableAgent {
   const def = JSON5.parse<Record<string, Record<string, unknown> | undefined>>(
     f.body,
   );
@@ -308,7 +305,7 @@ function launchDefinitionOf(f: Fence): LaunchDefinition {
     throw new Error(
       `${f.doc} line ${f.line}: not the shape a definition gives: ${wrong.join(", ")}`,
     );
-  return def as unknown as LaunchDefinition;
+  return def as unknown as LaunchableAgent;
 }
 
 // [LAW:one-source-of-truth] The doc shows the bar and the test reads the bar
@@ -401,7 +398,6 @@ describe("doc snippet contract", () => {
         shellCommandLine(
           startCommandOf(
             agent,
-            agent.launch,
             { projectDir: "/p", addedDirs: ["/lib"] },
             "/h",
           ),

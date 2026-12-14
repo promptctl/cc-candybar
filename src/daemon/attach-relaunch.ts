@@ -30,7 +30,7 @@ import {
   turnRunning,
 } from "../claude-input/prompt-screen.js";
 import { agentOf, relaunchDriverOf } from "../agents/registry.js";
-import { continueCommandOf } from "../agents/launch.js";
+import { launchableOf, resumeCommandOf } from "../agents/launch.js";
 import { shellCommandLine } from "../agent-command.js";
 import { slashLine } from "../claude-input/slash-line.js";
 import type { ClaudeInputEdge } from "../claude-input/typing.js";
@@ -433,16 +433,20 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
           "The prepared pane could not start the replacement Claude session",
         );
       // The socket is close-on-exec. A failed exec reports a final line.
-      // [LAW:one-source-of-truth] The agent's own continue command for the
+      // [LAW:one-source-of-truth] The agent's own resume command for the
       // saved session, so it carries the session's directory, data directory
       // and added ones.
       if (!(await replies.next()).done) {
-        const resume = continueCommandOf(
-          agentOf(req.sighting.agent),
-          req.sighting.workspace,
-          req.sighting.dataDir,
-          sid,
-        );
+        const agent = launchableOf(agentOf(req.sighting.agent));
+        const resume =
+          agent === null
+            ? null
+            : resumeCommandOf(
+                agent,
+                req.sighting.workspace,
+                req.sighting.dataDir,
+                sid,
+              );
         refuse(
           resume === null
             ? "Claude could not start."
