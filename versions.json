@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1106",
+      "ref": "refs/pull/1106/merge",
+      "sha": "52d7cb173abbb3250d8da20e0a4338bb716e0860",
+      "timestamp": "2026-12-14T18:07:29.365Z",
+      "commits": [
+        {
+          "sha": "52d7cb173abbb3250d8da20e0a4338bb716e0860",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T17:59:50Z",
+          "message": "Merge 838ef6db190ca70052405a7c7cdcba02956acef8 into 0ed7db73943aa4444ff974ed6ef1c36db491d976\n"
+        },
+        {
+          "sha": "838ef6db190ca70052405a7c7cdcba02956acef8",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:59:36-07:00",
+          "message": "fix(settings): a save while a level is viewed compares against the whole bar\n\nA view changes what is drawn and nothing else. A click is still gated and\ndispatched by the bar it was drawn on, but a save, a preset save, a theme\ndefault save, an edit save and the idle close's count of an edit's work now\ncompare the picks against the whole bar, since they write files the view\nleaves out. The idle close ends menus that either bar nests, and a plain\ngroup cannot hold the level key.\n"
+        },
+        {
+          "sha": "6a3fc76b07acf6bf7b0181e1c1bf43c2654bc039",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:40:17-07:00",
+          "message": "fix(settings): judge a level view's clicks by the level it draws\n\nA click while a session views its bar at one saved level now gates, nests\nand saves against that level's config, as the bar it sees. A level a session\ncan view is \"every\" when no view is held, so a view at local is held too and\nthe menus' idle close ends it. The settle that moves views tries each move\nonce, so a load that throws is not retried at frame rate; the session's next\nrequest retries it and shows the failure. A level group in a file its own\nlevel leaves out is a load error, and a level whose own files do not load\nshows its error on the bar.\n"
+        },
+        {
+          "sha": "b3bcd505ec2e3af60df8e4914d05a94110d446c7",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:07:49-07:00",
+          "message": "feat(settings): draw a session's bar at one saved level\n\nA layout group may declare `level: \"user\" | \"project\" | \"local\"`. While it\nis open, that session's bar is drawn from the saved files up to that level\nwith its unsaved picks on top, so it shows what the level would draw were\nthe picks saved there. Closing it, closing whatever encloses it, Back, or\nthe menus' idle close lets the view go and the bar draws every level again.\n\nThe level is session state. A view writes no file, moves no other\nsession's bar, and keeps what the session may write and the lanes it is\ndrawn on, which are read from the whole bar's entry at every level. A level\nview is one more render-cache entry, shared per directory and level,\ncharged as an entry, sharing its compile and, where the files beneath the\ncut are the same, its load, and evicted with the directory's entry. Every\nsession's view follows what it is drawn from through one settle as each\nturn ends and before a due turn draws, which replaces the edit-only\nrefresh.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1112",
       "ref": "refs/pull/1112/merge",
       "sha": "ec1da9abb17e660a48b91c26112bd1f96ed4e127",
@@ -677,35 +713,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T10:45:13-07:00",
           "message": "feat(agents): every agent definition says how to start the agent (#1101)\n\n* feat(agents): every agent definition says how to start the agent\n\nAn agent's definition now carries its launch: the command that starts it\nafresh in a workspace, and the command that continues one of its\nconversations, or none for an agent that cannot. Each command is data\n(directory, variables, program, arguments), so the launcher can run it\ndirectly and the bar's resume action spells it as a shell line.\n\nLaunching and resuming were one string-returning function, which left an\nagent that can start but not resume no way to say so: its resume button\nwould have copied a fresh start. The resume command now comes from one\nprojection over the launch, and is absent for such a conversation.\n\nThe command type was named for Claude Code while Antigravity CLI used it\ntoo; it is now the agent command, spelled by shellCommandLine.\n\ndocs/feeder-authoring.md states the contract, with an imaginary agent's\nlaunch beside Claude Code's.\n\n* refactor(agents): an agent's launch states its facts as values\n\nA definition's launch is now its program, start arguments, the arguments\nbefore a conversation id (null when it cannot resume) and its added-directory\nflag. One projection in src/agents/launch.ts builds every command from them:\nthe session's project directory, the data directory under the agent's\nsessionVariables.dataDir, and each added directory passed again. No agent\nwrites command-building code, and the launch and the session environment\nname the data directory from one place.\n\nThe projection takes the session itself and reads its conversation through\nthe one conversationOf rule the session environment also uses. The bar's\nresume line, the relaunch failure message and the tests all go through\nresumeLineOf. A sighting's added directories are parsed once into a list,\nand the doc's launch example is read by its own test.\n\n* refactor(agents): start an agent at a place, and resume on top of it\n\nThe base projection is now startCommandOf: an agent's launch facts at a\nplace, under a data directory, with no session needed. continueCommandOf\nadds the conversation, and the bar's resume line is a thin caller that\nchooses between them. `--help` and the relaunch failure message call the\nsame projections, so neither builds a Claude command by hand.\n\nA launch states the variables it always starts with, and an add-dir flag\nonly when the agent has one. A command for the agent's default data\ndirectory unsets the variable (`env -u`), so a copied line or a daemon\nspawn never inherits another directory. AgentCommand always has a\ndirectory. The doc's launch example is a family of the doc-snippet\ncontract, and the shell test runs the unset line in every shell.\n\n* refactor(agents): one type for an agent cc-candybar can start\n\nLaunchableAgent is an agent's sessionVariables with a launch that is not\nnull, and launchableOf is the one place a definition narrows into it.\nstartCommandOf and resumeCommandOf take it whole, so a launch can't be\npaired with another agent's data-directory variable, and\nresumeCommandOf's null now means only that the agent cannot resume.\nClaude Code's definition is typed launchable, so `--help` passes it as it\nis, and the separate launch export is gone. The projection takes the\ndomain's word, resume, for continuing a conversation by its id.\n\n* fix(agents): a copied resume line reaches the person's own claude\n\n`env -u CLAUDE_CONFIG_DIR claude` looks claude up on PATH and skips a\nclaude that is a shell alias or function, so the default-config resume\nline, the one most people copy, failed for them. The shell line now\nleaves an unset variable to the person's shell. AgentCommand keeps\nnull-means-unset for a spawn that runs without a shell. The shell test\nruns the line through a claude shell function in sh, zsh, bash and fish.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
-        }
-      ]
-    },
-    {
-      "version": "pr-1106",
-      "ref": "refs/pull/1106/merge",
-      "sha": "a74fa74875d37e64bcbdd65294372049b1735653",
-      "timestamp": "2026-12-14T17:46:43.459Z",
-      "commits": [
-        {
-          "sha": "a74fa74875d37e64bcbdd65294372049b1735653",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T17:40:32Z",
-          "message": "Merge 6a3fc76b07acf6bf7b0181e1c1bf43c2654bc039 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
-        },
-        {
-          "sha": "6a3fc76b07acf6bf7b0181e1c1bf43c2654bc039",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:40:17-07:00",
-          "message": "fix(settings): judge a level view's clicks by the level it draws\n\nA click while a session views its bar at one saved level now gates, nests\nand saves against that level's config, as the bar it sees. A level a session\ncan view is \"every\" when no view is held, so a view at local is held too and\nthe menus' idle close ends it. The settle that moves views tries each move\nonce, so a load that throws is not retried at frame rate; the session's next\nrequest retries it and shows the failure. A level group in a file its own\nlevel leaves out is a load error, and a level whose own files do not load\nshows its error on the bar.\n"
-        },
-        {
-          "sha": "b3bcd505ec2e3af60df8e4914d05a94110d446c7",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:07:49-07:00",
-          "message": "feat(settings): draw a session's bar at one saved level\n\nA layout group may declare `level: \"user\" | \"project\" | \"local\"`. While it\nis open, that session's bar is drawn from the saved files up to that level\nwith its unsaved picks on top, so it shows what the level would draw were\nthe picks saved there. Closing it, closing whatever encloses it, Back, or\nthe menus' idle close lets the view go and the bar draws every level again.\n\nThe level is session state. A view writes no file, moves no other\nsession's bar, and keeps what the session may write and the lanes it is\ndrawn on, which are read from the whole bar's entry at every level. A level\nview is one more render-cache entry, shared per directory and level,\ncharged as an entry, sharing its compile and, where the files beneath the\ncut are the same, its load, and evicted with the directory's entry. Every\nsession's view follows what it is drawn from through one settle as each\nturn ends and before a due turn draws, which replaces the edit-only\nrefresh.\n"
         }
       ]
     },
