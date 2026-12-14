@@ -16,7 +16,7 @@ export interface Followed {
 }
 
 export async function reportPointer(
-  followed: Followed | null,
+  followed: Followed,
   send: (
     sessionId: string,
     facts: OwnerFacts,
@@ -24,7 +24,7 @@ export async function reportPointer(
   facts: () => OwnerFacts,
   fail: (message: string) => void,
 ): Promise<void> {
-  if (followed === null || !followed.wire.attached) return;
+  if (!followed.wire.attached) return;
   const sent = await send(followed.sessionId, facts());
   if (sent.kind !== "ok")
     fail(`pointer report failed: ${describeFailure(sent)}`);

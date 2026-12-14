@@ -44,9 +44,22 @@ describe("bar-pane paint", () => {
     const close = "\x1b]8;;\x1b\\";
     const style = "\x1b[38;2;12;34;56m";
     const row = (cell: string) =>
-      "preserved\nabc" + link + style + cell + "\x1b[0m" + close + " following cells";
+      "preserved\nabc" +
+      link +
+      style +
+      cell +
+      "\x1b[0m" +
+      close +
+      " following cells";
     const update = paintChanges(row("a"), row("b"), 2, 80);
-    expect(update).toBe("\x1b[?2026h\x1b[2;4H" + link + style + "b\x1b[0m" + close + "\x1b[?2026l");
+    expect(update).toBe(
+      "\x1b[?2026h\x1b[2;4H" +
+        link +
+        style +
+        "b\x1b[0m" +
+        close +
+        "\x1b[?2026l",
+    );
     expect(paintChanges(row("b"), row("b"), 2, 80)).toBe("");
   });
 
@@ -60,9 +73,13 @@ describe("bar-pane paint", () => {
   });
 
   it("keeps the last printable column and erases a shortened tail", () => {
-    expect(paint("prefix7X", 1).bytes.endsWith("prefix7X\x1b[?2026l")).toBe(true);
+    expect(paint("prefix7X", 1).bytes.endsWith("prefix7X\x1b[?2026l")).toBe(
+      true,
+    );
     expect(paintChanges("prefix7", "prefix7X", 1, 8)).toContain("\x1b[1;8HX");
-    expect(paintChanges("prefix7X", "prefix7", 1, 8)).toContain("\x1b[1;8H\x1b[0m\x1b[K");
+    expect(paintChanges("prefix7X", "prefix7", 1, 8)).toContain(
+      "\x1b[1;8H\x1b[0m\x1b[K",
+    );
   });
 
   it("replays full geometry for clipping, a row-count change or an unfamiliar control", () => {
@@ -71,7 +88,9 @@ describe("bar-pane paint", () => {
       ["top\nbottom", "short", 2, 80],
       ["left\x1b[2Cright", "left\x1b[2Cnext", 1, 80],
     ] as const)
-      expect(paintChanges(before, after, rows, cols)).toBe(paint(after, rows).bytes);
+      expect(paintChanges(before, after, rows, cols)).toBe(
+        paint(after, rows).bytes,
+      );
   });
 });
 
@@ -199,15 +218,9 @@ describe("bar-pane pointer report", () => {
     };
   };
 
-  it("sends nothing while no stream is held, whether the pane follows no session or its lane is off", async () => {
+  it("sends nothing while no stream is held", async () => {
     const { sent, send } = sends();
     const failures: string[] = [];
-    await reportPointer(
-      null,
-      send,
-      () => facts,
-      (m) => failures.push(m),
-    );
     await reportPointer(
       { sessionId: "s", wire: { attached: false } },
       send,
@@ -261,10 +274,7 @@ describe("bar-pane arguments", () => {
     [["%3", "0", instance]],
     [["%3", "12x", instance]],
     [["%3", "-1", instance]],
-  ])(
-    "refuse %j with the usage line",
-    (argv) => {
-      expect(() => parseArgs(argv)).toThrow(/usage: cc-candybar bar-pane/);
-    },
-  );
+  ])("refuse %j with the usage line", (argv) => {
+    expect(() => parseArgs(argv)).toThrow(/usage: cc-candybar bar-pane/);
+  });
 });
