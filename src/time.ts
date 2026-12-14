@@ -109,8 +109,21 @@ export function clockOver(
     if (!Number.isFinite(ms))
       throw new RangeError(`${task}: timer delay must be finite, got ${ms}`);
   };
-  // Runs once at its deadline. A native timer can fire early or wait at most
-  // MAX_TIMER_MS, so it is armed again for what remains.
+  // Runs once at its deadline.
+  // [LAW:single-enforcer] The one deadline check: a native timer can fire
+  // early or wait at most MAX_TIMER_MS, so before its deadline it is armed
+  // again for what remains, and at it the timer has arrived.
+  const atDeadline =
+    (
+      deadline: () => number,
+      rearm: (remaining: number) => void,
+      arrived: () => void,
+    ) =>
+    (): void => {
+      const remaining = deadline() - source.monotonic();
+      if (remaining > 0) rearm(remaining);
+      else arrived();
+    };
   function once(task: string, ms: number, fire: Task, options?: TimerOptions) {
     finite(task, ms);
     const callback = run(task, fire);
@@ -119,11 +132,7 @@ export function clockOver(
     const wait = (span: number) => {
       cancel = source.timer(Math.min(span, MAX_TIMER_MS), due, options);
     };
-    function due() {
-      const remaining = deadline - source.monotonic();
-      if (remaining > 0) wait(remaining);
-      else callback();
-    }
+    const due = atDeadline(() => deadline, wait, callback);
     wait(Math.max(0, ms));
     return () => cancel();
   }
@@ -147,17 +156,15 @@ export function clockOver(
       cancel = next;
       armedFor = span;
     }
-    function due() {
-      const now = source.monotonic();
-      const remaining = deadline - now;
-      if (remaining > 0) {
-        schedule(remaining);
-        return;
-      }
-      deadline = now + period;
-      schedule(period);
-      callback();
-    }
+    const due = atDeadline(
+      () => deadline,
+      schedule,
+      () => {
+        deadline = source.monotonic() + period;
+        schedule(period);
+        callback();
+      },
+    );
     Object.defineProperty(due, "name", { value: task });
     schedule(period);
     return () => cancel();
