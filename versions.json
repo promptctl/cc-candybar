@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1097",
+      "ref": "refs/pull/1097/merge",
+      "sha": "a79e1c54ab48fe4f62bdda396055aae8a73977ac",
+      "timestamp": "2026-12-14T13:22:36.700Z",
+      "commits": [
+        {
+          "sha": "a79e1c54ab48fe4f62bdda396055aae8a73977ac",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:21:10-07:00",
+          "message": "Merge 8b8a383d8774ab1870f2b13c4116bdcefe76138f into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
+        },
+        {
+          "sha": "8b8a383d8774ab1870f2b13c4116bdcefe76138f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:20:36-07:00",
+          "message": "fix(render): a statusline request draws once and never waits for a newer world state\n\nA request draws once from the world state the daemon holds and answers.\nThe wait that held a request for a newer world state is deleted, with the\nworld-state sequence number, the draw's report of what it still owes, the\nwait's endings and deadline budget, and the pending reasons that only\ndecided whether to wait. Pending is one state.\n\nWorld-state delivery reads the session's document when the renderer's\nmailbox slot comes up, so an older document can no longer reach the\nrenderer after a newer one (the race behind \"world state seq N ... does\nnot follow the held seq M\").\n\nThe client still sends its deadline; the daemon reads it for lateness\ndiagnostics and to abandon a draw whose client has hung up.\n\nRefs: brandon-render-1mo2.k8q\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "65bcd147a827f4273652042f0bf8c5641e014c77",
