@@ -64,8 +64,9 @@ import {
   parsePersistTarget,
   persistedValueIssue,
   persistPath,
-  type PersistTarget,
+  type PersistTargetArms,
 } from "./persist-target.js";
+import { byTag, ownValue, type TagTable } from "../../utils/plain.js";
 import { presetNames, presetRoot } from "../presets.js";
 import {
   fragmentNode,
@@ -173,7 +174,7 @@ function missingSegmentHint(
   name: string,
   segments: Readonly<Record<string, unknown>>,
 ): string {
-  return otherScopeHint(name, (other) => Object.hasOwn(segments, other));
+  return otherScopeHint(name, (other) => ownValue(segments, other) !== undefined);
 }
 
 export function validateCrossReferences(
@@ -457,7 +458,7 @@ export function validateCrossReferences(
           line,
         });
       }
-      if (Object.hasOwn(cfg.segments, node.name))
+      if (ownValue(cfg.segments, node.name) !== undefined)
         checkPlacementSettings(
           ctx,
           settingsOf(cfg.segments[node.name]!, cfg.styles),
@@ -562,7 +563,7 @@ function checkTreeOp(
   // so a load-time check would refuse the very config its own click wrote.
   // The one enforcer is the click: the file store refuses an id the tree no
   // longer holds, loudly, and leaves the file untouched.
-  if ("insertSegment" in a && !Object.hasOwn(cfg.segments, a.insertSegment)) {
+  if ("insertSegment" in a && ownValue(cfg.segments, a.insertSegment) === undefined) {
     ctx.issues.push({
       path: at,
       message: `actions.${name}: insertSegment "${a.insertSegment}" is not a declared segment (have: ${Object.keys(cfg.segments).join(", ")})`,
@@ -649,11 +650,11 @@ function floorProblems(
   settings: Readonly<Record<string, SettingDecl>>,
 ): readonly SettingOrderProblem[] {
   const floorOf = (name: string): string | undefined =>
-    rangeOf(own(settings, name))?.atLeast;
+    rangeOf(ownValue(settings, name))?.atLeast;
   return Object.keys(settings).flatMap((name): SettingOrderProblem[] => {
     const floor = floorOf(name);
     if (floor === undefined) return [];
-    if (floor === name || rangeOf(own(settings, floor)) === undefined) {
+    if (floor === name || rangeOf(ownValue(settings, floor)) === undefined) {
       return [
         {
           setting: name,
@@ -684,15 +685,6 @@ function floorProblems(
   });
 }
 
-// [LAW:single-enforcer] The one lookup of an authored name in a record: an
-// own key or nothing, never an inherited `Object.prototype` member.
-function own<T>(
-  record: Readonly<Record<string, T>>,
-  name: string,
-): T | undefined {
-  return Object.hasOwn(record, name) ? record[name] : undefined;
-}
-
 function rangeSettingNames(
   settings: Readonly<Record<string, SettingDecl>>,
   except: string,
@@ -715,7 +707,7 @@ function checkPlacementSettings(
 ): void {
   const where = `${layoutKey}: placement "${placementId(node)}" of segment "${node.name}"`;
   for (const [setting, value] of Object.entries(node.settings ?? {})) {
-    const decl = own(declared, setting);
+    const decl = ownValue(declared, setting);
     const problem =
       decl === undefined
         ? `sets "${setting}", which segment "${node.name}" does not declare (it has: ${Object.keys(declared).join(", ")})`
@@ -932,8 +924,7 @@ type TemplateSite =
   | {
       readonly kind: "segment";
       readonly segment: string;
-      readonly settings: Readonly<Record<string, SettingDecl>>;
-      readonly partials: Readonly<Record<string, string>>;
+      readonly partials: ReadonlySet<string>;
     };
 
 const GLOBAL_SITE: TemplateSite = { kind: "global" };
@@ -974,7 +965,7 @@ function checkActionRefs(
     template,
     scope.helpers,
   )) {
-    if (Object.hasOwn(cfg.actions, aref)) continue;
+    if (ownValue(cfg.actions, aref) !== undefined) continue;
     const inOptions =
       at === "options"
         ? " (in a picker, menu, carousel, swatch, swatches or themePreview)"
@@ -1017,7 +1008,7 @@ function checkTemplateRefs(
       // could make its read valid.
       const message =
         site.kind === "segment"
-          ? `Template reads ".${ref}"${through}, but segment "${site.segment}" has no setting "${setting}" (it has: ${Object.keys(site.settings).join(", ")}) — declare it under segments.${site.segment}.settings`
+          ? `Template reads ".${ref}"${through}, but segment "${site.segment}" has no setting "${setting}" (it has: ${settingNames(scope, namespace).join(", ")}) — declare it under segments.${site.segment}.settings`
           : `Template reads ".${ref}"${through}, but only a segment's own templates have settings — call it from a segment that declares "${setting}"`;
       ctx.issues.push({ path: declPath, message, line });
       continue;
@@ -1039,11 +1030,19 @@ function checkTemplateRefs(
   }
 }
 
+// The settings a placement scope holds under `namespace`, in declared order.
+function settingNames(scope: TemplateScope, namespace: string): string[] {
+  const prefix = `${namespace}.`;
+  return [...scope.names].flatMap((n) =>
+    n.startsWith(prefix) ? [n.slice(prefix.length)] : [],
+  );
+}
+
 // [LAW:one-source-of-truth] THE one answer to "where did this helper name
 // live" — a segment's own partial, or a global helper — so a variable read
 // and an action ref through one helper are reported at one key.
 function helperKeyPath(name: string, site: TemplateSite): readonly string[] {
-  return site.kind === "segment" && Object.hasOwn(site.partials, name)
+  return site.kind === "segment" && site.partials.has(name)
     ? ["segments", site.segment, "partials", name]
     : ["helpers", name];
 }
@@ -1271,6 +1270,83 @@ function subjects<T>(
   return Object.entries(record).filter(([name]) => subject(name));
 }
 
+// [LAW:no-silent-failure] Every `persist`/`reset` target names somewhere
+// real, checked at load rather than at the click.
+function checkWrittenTargets(
+  ctx: ValidateCtx,
+  cfg: DslConfig,
+  subject: Subject,
+): void {
+  // [LAW:no-silent-failure] A `persist`/`reset` target must name somewhere
+  // real: a Globals field, a declared segment's `palette`, a declared preset's
+  // globals or root, an installed theme's default (parsed by the one shared
+  // authority in persist-target.ts). The loader's structural pass
+  // (loader/actions.ts) only proves the key's shape, so a typo
+  // (`persist: "pallete"`) or a dangling name is caught here, at load, naming
+  // the targets that exist, rather than at the click.
+  const declaredPresets = presetNames(cfg.presets);
+  const presetProblem = (preset: string): string | null =>
+    declaredPresets.includes(preset)
+      ? null
+      : `names preset "${preset}" which is not declared (have: ${declaredPresets.join(", ")})`;
+  // [LAW:dataflow-not-control-flow] What each target scope must name, one row
+  // per scope; the compiler holds the table to the scopes the parser makes.
+  const targetProblem: TagTable<"scope", PersistTargetArms, string | null> = {
+    globals: () => null,
+    "preset-globals": (t) => presetProblem(t.preset),
+    "preset-root": (t) => presetProblem(t.preset),
+    "theme-default": (t) =>
+      ctx.allowedPalettes.has(t.theme)
+        ? null
+        : `names theme "${t.theme}" which is not installed (have ${oneOf([...ctx.allowedPalettes].sort())})`,
+    "segment-palette": (t) =>
+      ownValue(cfg.segments, t.segment) !== undefined
+        ? null
+        : `names segment "${t.segment}" which is not declared (have segments: ${Object.keys(cfg.segments).join(", ")})`,
+  };
+  for (const [name, a] of subjects(cfg.actions, subject)) {
+    const written = writtenTarget(a);
+    if (written === null) continue;
+    const { write: discriminator, key } = written;
+    const push = (message: string): void => {
+      ctx.issues.push({
+        path: `actions.${name}.${discriminator}`,
+        message: `actions.${name}: "${key}" ${message}`,
+        line: findKeyLine(ctx.source, ["actions", name, discriminator]),
+      });
+    };
+    const target = parsePersistTarget(key);
+    if (target === null) {
+      push(
+        `is not a config globals field (have: ${listGlobalsFieldNames().join(", ")}), a "segments.<name>.palette" target, a "presets.<name>.globals.<field>" target, a "themeDefaults.<theme>.<shade|variation|style>" target, or a "presets.<name>.root" target`,
+      );
+      continue;
+    }
+    // [LAW:single-enforcer] The arm-pairing check in both directions: a
+    // tree op names a preset-root target (checkPresetRootTarget rejects the
+    // absence), and only a preset-root target takes a tree op — otherwise
+    // the click's own "not a presets.<name>.root target" is the first sign.
+    const treeOps = TREE_OP_ARMS.filter((arm) => arm in a);
+    if (target.scope !== "preset-root" && treeOps.length > 0) {
+      push(
+        `is not a "presets.<name>.root" target — ${treeOps.map((arm) => `"${arm}"`).join("/")} is a tree op and applies only to one`,
+      );
+      continue;
+    }
+    const problem = byTag("scope", targetProblem, target);
+    if (problem !== null) {
+      push(problem);
+      continue;
+    }
+    // [LAW:one-source-of-truth] `reset` has no value-source arm to check —
+    // its shape is a bare `{ reset: key }` — so a tree target's arm pairing
+    // is judged for a `persist` alone: a reset deletes the whole authored
+    // root regardless of what wrote it.
+    if (target.scope === "preset-root" && written.write === "persist")
+      checkTreeOp(ctx, cfg, name, key, written.action);
+  }
+}
+
 /**
  * Every reference a declaration makes — an action's domain, members and
  * target, a variable's or segment's template reads, actions and depends_on —
@@ -1327,7 +1403,9 @@ export function validateDeclarations(
     }
     // An unknown `from` was refused above, so every domain a persist draws
     // from here resolves.
-    if ("persist" in a) checkPersistedValues(ctx, name, a, optionDomains);
+    const written = writtenTarget(a);
+    if (written?.write === "persist")
+      checkPersistedValues(ctx, name, written.action, optionDomains);
     if (!("set" in a)) continue;
     if (CONFIG_ONLY_KEYS.has(a.set)) {
       ctx.issues.push({
@@ -1362,7 +1440,7 @@ export function validateDeclarations(
   for (const [name, a] of subjects(cfg.actions, subject)) {
     if (!("do" in a)) continue;
     a.do.forEach((member, i) => {
-      const target = own(cfg.actions, member);
+      const target = ownValue(cfg.actions, member);
       const problem =
         target === undefined
           ? `references unknown action "${member}"`
@@ -1388,7 +1466,7 @@ export function validateDeclarations(
   // own and binds no display of its own, so it would write the region's.
   for (const [name, a] of subjects(cfg.actions, subject)) {
     for (const [gesture, member] of Object.entries(a.on ?? {})) {
-      const target = own(cfg.actions, member);
+      const target = ownValue(cfg.actions, member);
       const problem =
         target === undefined
           ? `references unknown action "${member}"`
@@ -1410,7 +1488,7 @@ export function validateDeclarations(
   for (const [name, a] of subjects(cfg.actions, subject)) {
     if (
       a.unavailable === undefined ||
-      Object.hasOwn(cfg.variables, a.unavailable)
+      ownValue(cfg.variables, a.unavailable) !== undefined
     )
       continue;
     ctx.issues.push({
@@ -1425,7 +1503,7 @@ export function validateDeclarations(
   for (const [name, a] of subjects(cfg.actions, subject)) {
     if (!("run" in a)) continue;
     for (const ref of a.refreshes) {
-      const decl = own(cfg.variables, ref);
+      const decl = ownValue(cfg.variables, ref);
       if (decl?.kind === "source") continue;
       ctx.issues.push({
         path: `actions.${name}.refreshes`,
@@ -1434,80 +1512,7 @@ export function validateDeclarations(
       });
     }
   }
-  // [LAW:no-silent-failure] A `persist`/`reset` target must name somewhere
-  // real: a Globals field, a declared segment's `palette`, a declared preset's
-  // globals or root, an installed theme's default (parsed by the one shared
-  // authority in persist-target.ts). The loader's structural pass
-  // (loader/actions.ts) only proves the key's shape, so a typo
-  // (`persist: "pallete"`) or a dangling name is caught here, at load, naming
-  // the targets that exist, rather than at the click.
-  const declaredPresets = presetNames(cfg.presets);
-  const presetProblem = (preset: string): string | null =>
-    declaredPresets.includes(preset)
-      ? null
-      : `names preset "${preset}" which is not declared (have: ${declaredPresets.join(", ")})`;
-  // [LAW:dataflow-not-control-flow] What each target scope must name, one row
-  // per scope; the compiler holds the table to the scopes the parser makes.
-  const targetProblem: {
-    readonly [S in PersistTarget["scope"]]: (
-      target: Extract<PersistTarget, { readonly scope: S }>,
-    ) => string | null;
-  } = {
-    globals: () => null,
-    "preset-globals": (t) => presetProblem(t.preset),
-    "preset-root": (t) => presetProblem(t.preset),
-    "theme-default": (t) =>
-      ctx.allowedPalettes.has(t.theme)
-        ? null
-        : `names theme "${t.theme}" which is not installed (have ${oneOf([...ctx.allowedPalettes].sort())})`,
-    "segment-palette": (t) =>
-      Object.hasOwn(cfg.segments, t.segment)
-        ? null
-        : `names segment "${t.segment}" which is not declared (have segments: ${Object.keys(cfg.segments).join(", ")})`,
-  };
-  for (const [name, a] of subjects(cfg.actions, subject)) {
-    const written = writtenTarget(a);
-    if (written === null) continue;
-    const { discriminator, key } = written;
-    const push = (message: string): void => {
-      ctx.issues.push({
-        path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" ${message}`,
-        line: findKeyLine(ctx.source, ["actions", name, discriminator]),
-      });
-    };
-    const target = parsePersistTarget(key);
-    if (target === null) {
-      push(
-        `is not a config globals field (have: ${listGlobalsFieldNames().join(", ")}), a "segments.<name>.palette" target, a "presets.<name>.globals.<field>" target, a "themeDefaults.<theme>.<shade|variation|style>" target, or a "presets.<name>.root" target`,
-      );
-      continue;
-    }
-    // [LAW:single-enforcer] The arm-pairing check in both directions: a
-    // tree op names a preset-root target (checkPresetRootTarget rejects the
-    // absence), and only a preset-root target takes a tree op — otherwise
-    // the click's own "not a presets.<name>.root target" is the first sign.
-    const treeOps = TREE_OP_ARMS.filter((arm) => arm in a);
-    if (target.scope !== "preset-root" && treeOps.length > 0) {
-      push(
-        `is not a "presets.<name>.root" target — ${treeOps.map((arm) => `"${arm}"`).join("/")} is a tree op and applies only to one`,
-      );
-      continue;
-    }
-    const problem = (
-      targetProblem[target.scope] as (t: PersistTarget) => string | null
-    )(target);
-    if (problem !== null) {
-      push(problem);
-      continue;
-    }
-    // [LAW:one-source-of-truth] `reset` has no value-source arm to check —
-    // its shape is a bare `{ reset: key }` — so a tree target's arm pairing
-    // is judged for a `persist` alone: a reset deletes the whole authored
-    // root regardless of what wrote it.
-    if (target.scope === "preset-root" && "persist" in a)
-      checkTreeOp(ctx, cfg, name, key, a);
-  }
+  checkWrittenTargets(ctx, cfg, subject);
   // For each variable's template/cache.key, every dotted ref must exist
   // (full path OR a prefix that matches an existing variable's namespace).
   for (const [name, v] of subjects(cfg.variables, subject)) {
@@ -1540,8 +1545,7 @@ export function validateDeclarations(
     // segment declares, and nothing else under that name.
     const settings = settingsOf(seg, cfg.styles);
     checkSettingOrder(ctx, segName, settings);
-    // A segment without partials has none: the empty set, read like any other.
-    const partials = seg.partials;
+    const { partials } = seg;
     // [LAW:one-source-of-truth] A segment's own `partials` are visible to its
     // own `{{ template "name" ctx }}`/action-ref checks, same as a helper —
     // the compile scopes them the same way (chained onto the shared helpers
@@ -1554,9 +1558,14 @@ export function validateDeclarations(
     // chain's redefinition check throws uncaught for a reused name; this
     // check is what keeps that throw from ever reaching a config this pass
     // already called clean.
-    for (const name of Object.keys(partials)) {
-      if (!Object.hasOwn(templateScope.helpers, name)) continue;
-      const keyPath = ["segments", segName, "partials", name];
+    const site: TemplateSite = {
+      kind: "segment",
+      segment: segName,
+      partials: new Set(Object.keys(partials)),
+    };
+    for (const name of site.partials) {
+      if (ownValue(templateScope.helpers, name) === undefined) continue;
+      const keyPath = helperKeyPath(name, site);
       ctx.issues.push({
         path: keyPath.join("."),
         message: `${keyPath.join(".")} reuses the name of a global helper (helpers.${name}) — partials and helpers share one define chain, so pick a name no helper already uses`,
@@ -1567,12 +1576,6 @@ export function validateDeclarations(
       { ...templateScope, helpers: { ...templateScope.helpers, ...partials } },
       settings,
     );
-    const site: TemplateSite = {
-      kind: "segment",
-      segment: segName,
-      settings,
-      partials,
-    };
     for (const field of SEGMENT_TEMPLATE_FIELDS) {
       const tpl = seg[field];
       if (typeof tpl !== "string") continue;
@@ -1602,12 +1605,13 @@ export function validateDeclarations(
   }
 }
 
-// The target an action writes or resets, with the field that names it; none
-// for an action that writes no file.
-function writtenTarget(a: ActionDecl): {
-  readonly discriminator: "persist" | "reset";
-  readonly key: string;
-} | null {
-  if ("persist" in a) return { discriminator: "persist", key: a.persist };
-  return "reset" in a ? { discriminator: "reset", key: a.reset } : null;
+// [LAW:single-enforcer] The target an action writes or resets, with the
+// field that names it; none for an action that writes no file. The one place
+// cross-ref asks whether an action persists or resets.
+type WrittenTarget =
+  | { readonly write: "persist"; readonly key: string; readonly action: PersistAction }
+  | { readonly write: "reset"; readonly key: string };
+function writtenTarget(a: ActionDecl): WrittenTarget | null {
+  if ("persist" in a) return { write: "persist", key: a.persist, action: a };
+  return "reset" in a ? { write: "reset", key: a.reset } : null;
 }

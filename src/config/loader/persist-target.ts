@@ -18,6 +18,7 @@
 // authors it.
 
 import type { Globals } from "../dsl-types.js";
+import type { Tagged } from "../../utils/plain.js";
 import { SESSION_KEY_TO_SETTING, SETTINGS } from "../setting-projections.js";
 import {
   globalsControlDomain,
@@ -41,31 +42,31 @@ import {
   type ValidateCtx,
 } from "./validate-core.js";
 
-export type PersistTarget =
-  | { readonly scope: "globals"; readonly field: keyof Globals }
-  | { readonly scope: "segment-palette"; readonly segment: string }
+export interface PersistTargetArms {
+  readonly globals: { readonly field: keyof Globals };
+  readonly "segment-palette": { readonly segment: string };
   // One preset's own globals fragment — the layer that wins over `globals`
   // for every field it names while that preset is active (presetGlobals,
   // src/config/presets.ts), so a value meant to hold under the preset lands
   // here or is shadowed.
-  | {
-      readonly scope: "preset-globals";
-      readonly preset: string;
-      readonly field: keyof Globals;
-    }
+  readonly "preset-globals": {
+    readonly preset: string;
+    readonly field: keyof Globals;
+  };
   // One theme's default look (src/config/theme-defaults.ts) — the rung under
   // the config's globals, so a reset that returns a look field to the bundled
   // default clears it too.
-  | {
-      readonly scope: "theme-default";
-      readonly theme: string;
-      readonly field: ThemeDefaultField;
-    }
+  readonly "theme-default": {
+    readonly theme: string;
+    readonly field: ThemeDefaultField;
+  };
   // The layout one preset renders. A structural edit (remove/insert a
   // segment) lands in the ROW of the cascade that holds the segment —
   // `presets.<name>.root` or the config's own `root`, the file's or the
   // bundled default's — resolved by the config-file store per click.
-  | { readonly scope: "preset-root"; readonly preset: string };
+  readonly "preset-root": { readonly preset: string };
+}
+export type PersistTarget = Tagged<"scope", PersistTargetArms>;
 
 // [LAW:locality-or-seam] `segments.<name>.palette` reuses the SAME dotted
 // namespacing SegmentDecl.vars already uses for segment-local variables
