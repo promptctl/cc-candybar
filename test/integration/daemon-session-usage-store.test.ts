@@ -311,6 +311,57 @@ describe("SessionUsageStore — session projection", () => {
     }
   });
 
+  // [LAW:no-silent-failure] A model the price table does not name is priced
+  // at nothing, never at another model's rates, and the store says what the
+  // cost leaves out.
+  test("a response of a model no table prices adds no cost and is logged; a session of only those has no cost", async () => {
+    const response = (tag: string, model: string) =>
+      mainChain.assistant({
+        at: new Date(),
+        id: `msg-${tag}`,
+        requestId: `req-${tag}`,
+        model,
+        usage: { input_tokens: 1_000_000, output_tokens: 0 },
+        stopReason: "end_turn",
+        content: [],
+      });
+    const only = join(dir, "U.jsonl");
+    writeFileSync(only, response("g1", "gemini-4-neon") + response("g2", "gemini-4-neon"));
+    const mixed = join(dir, "M.jsonl");
+    writeFileSync(mixed, response("c", "claude-sonnet-4-5") + response("g", "gemini-4-neon"));
+    const lines: string[] = [];
+    const logger: DaemonLogger = (_level, msg) => lines.push(msg);
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
+      ledger: new RefreshLedger(logger),
+      timeZone: SAMPLE_REGION.timeZone,
+      prices: settledPrices,
+      clock: systemTimekeeper,
+      host: HOST,
+      sweepIntervalMs: 0,
+      logger,
+    });
+    try {
+      const unpriced = await usageFold(store, sessionIdOf("U"), only);
+      if (unpriced.kind !== "ok") throw new Error("expected ok");
+      expect(unpriced.value.calculatedCost).toBeNull();
+      expect(unpriced.value.tokens).toBe(2_000_000);
+      const partly = await usageFold(store, sessionIdOf("M"), mixed);
+      if (partly.kind !== "ok") throw new Error("expected ok");
+      // Sonnet 4.5 input at $3 per million; the Gemini response adds nothing.
+      expect(partly.value.calculatedCost).toBeCloseTo(3, 5);
+      expect(lines.filter((l) => l.includes("no price"))).toEqual([
+        `${only}: 2 responses of gemini-4-neon have no price, so the session's cost leaves them out`,
+        `${mixed}: 1 response of gemini-4-neon has no price, so the session's cost leaves it out`,
+      ]);
+      // A refresh that finds nothing new logs nothing again.
+      appendFileSync(only, "\n");
+      await usageFold(store, sessionIdOf("U"), only);
+      expect(lines.filter((l) => l.includes("no price"))).toHaveLength(2);
+    } finally {
+      store.close();
+    }
+  });
+
   test("sweepStale drops entries older than staleAgeMs", async () => {
     const t = join(dir, "A.jsonl");
     const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);

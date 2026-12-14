@@ -69,6 +69,7 @@ import type {
 } from "../../facts/world-state";
 import {
   droppedLinesText,
+  unpricedResponsesText,
   unownedSidechainText,
   type UnownedSidechain,
 } from "../../utils/transcript-loss";
@@ -243,7 +244,10 @@ function emptyBreakdown(): TokenBreakdown {
 // rewritten by /compact re-folds in isolation without disturbing the others.
 interface FileFold {
   entries: number; // responses whose usage is folded (0 ⇒ empty session, all-null)
-  cost: number;
+  cost: number; // of the responses a price was found for
+  // The responses no price was found for, by the model they name ("" for
+  // none): their cost is left out of `cost` and the day sums.
+  unpriced: ReadonlyMap<string, number>;
   breakdown: TokenBreakdown;
   days: DayLedgers; // keys >= seed cutoff only (pruned on fold)
   // An agent sidechain's entries move no turn (turnOpenAfter), so only the
@@ -256,6 +260,7 @@ interface FileFold {
 const EMPTY_FILE_FOLD: FileFold = {
   entries: 0,
   cost: 0,
+  unpriced: new Map(),
   breakdown: emptyBreakdown(),
   days: new Map(),
   turnOpen: false,
@@ -293,6 +298,7 @@ async function foldFile(
   let table: PriceTable | undefined;
   let count = state.entries;
   let cost = state.cost;
+  const unpriced = new Map(state.unpriced);
   let turnOpen = state.turnOpen;
   let last = state.response;
   const breakdown = { ...state.breakdown };
@@ -305,8 +311,13 @@ async function foldFile(
     if (response !== undefined && response === last) continue;
     last = response;
     count++;
-    const priced =
+    const price =
       entry.costUSD ?? costOf((table ??= await prices()), entry.message);
+    // [LAW:no-silent-failure] A response no price is found for adds nothing to
+    // the sums and is counted, so the store reports what they leave out.
+    const model = entry.message.model ?? "";
+    if (price === null) unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
+    const priced = price ?? 0;
     cost += priced;
     breakdown.input += u.input_tokens || 0;
     breakdown.output += u.output_tokens || 0;
@@ -329,6 +340,7 @@ async function foldFile(
   return {
     entries: count,
     cost,
+    unpriced,
     breakdown,
     days: days.done(),
     turnOpen,
@@ -372,6 +384,14 @@ function lossLines(
         ? [droppedLinesText(path, dropped)]
         : [];
     }),
+    ...[...record.files].flatMap(([path, { value }]) => {
+      const before = prior?.files.get(path)?.value.unpriced;
+      return [...value.unpriced]
+        .filter(([model, responses]) => before?.get(model) !== responses)
+        .map(([model, responses]) =>
+          unpricedResponsesText(path, model, responses),
+        );
+    }),
     ...record.unowned
       .filter((sidechain) => !logged.has(sidechain.path))
       .map(unownedSidechainText),
@@ -387,11 +407,13 @@ function mergeFolds(files: ReadonlyMap<string, Folded<FileFold>>): {
   days: DayLedgers;
 } {
   let count = 0;
+  let unpriced = 0;
   let cost = 0;
   const bd = emptyBreakdown();
   const draft = new DayLedgersDraft();
   for (const { value: f } of files.values()) {
     count += f.entries;
+    for (const n of f.unpriced.values()) unpriced += n;
     cost += f.cost;
     bd.input += f.breakdown.input;
     bd.output += f.breakdown.output;
@@ -404,7 +426,9 @@ function mergeFolds(files: ReadonlyMap<string, Folded<FileFold>>): {
   const tokens = bd.input + bd.output + bd.cacheCreation + bd.cacheRead;
   return {
     usage: {
-      calculatedCost: cost,
+      // A session none of whose responses could be priced has no cost to
+      // state, which is not a cost of nothing.
+      calculatedCost: count > unpriced ? cost : null,
       tokens,
       tokenBreakdown: bd,
     },

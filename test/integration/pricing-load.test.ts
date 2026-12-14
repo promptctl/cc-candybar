@@ -23,8 +23,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-// A model only a fetched table names: the bundled rates price it as the
-// default model, at $3 per million input tokens.
+// A model only a fetched table names: the bundled rates have no price for it.
 const FETCHED_ONLY = "claude-fetched-9";
 const rates = (input: number) => ({
   input,
@@ -41,7 +40,7 @@ const perMillion = (
   table: PriceTable,
   model: string,
   kind: "input_tokens" | "cache_creation_input_tokens" = "input_tokens",
-): number =>
+): number | null =>
   costOf(table, { model, usage: { [kind]: 1_000_000 } });
 
 interface Asked {
@@ -165,9 +164,11 @@ describe("the price table's first load", () => {
       const r = rig();
       const { table, line } = await firstLoad(r, body);
 
+      // A bundled model's cache write, at Sonnet 4.5's $3.75 per million.
       expect(
-        perMillion(table, FETCHED_ONLY, "cache_creation_input_tokens"),
+        perMillion(table, "claude-sonnet-4-5-20250929", "cache_creation_input_tokens"),
       ).toBe(3.75);
+      expect(perMillion(table, FETCHED_ONLY)).toBeNull();
       expect(line).toContain("prices=bundled");
       expect(line).toContain("outcome=failed");
       expect(r.record()).toMatchObject({ failures: 1 });
@@ -301,7 +302,7 @@ describe("a failed load is tried again", () => {
     const landed = r.nextLoad();
     const meanwhile = await r.pricing.table();
     expect(r.net.asked).toHaveLength(2);
-    expect(perMillion(meanwhile, FETCHED_ONLY)).toBe(3);
+    expect(perMillion(meanwhile, FETCHED_ONLY)).toBeNull();
 
     (await fetched).answer(ok(REMOTE_7));
     expect(await landed).toContain("outcome=ok");
@@ -386,11 +387,11 @@ describe("closing", () => {
     expect(call.signal.aborted).toBe(true);
     await closing;
 
-    expect(perMillion(await ask, FETCHED_ONLY)).toBe(3);
+    expect(perMillion(await ask, FETCHED_ONLY)).toBeNull();
     expect(r.record()).toMatchObject({ abandoned: 1, failures: 0 });
     // A closed owner starts no load: an ask is answered by the bundled rates,
     // with no read and no fetch.
-    expect(perMillion(await r.pricing.table(), FETCHED_ONLY)).toBe(3);
+    expect(perMillion(await r.pricing.table(), FETCHED_ONLY)).toBeNull();
     expect(r.reads()).toBe(1);
     expect(r.net.asked).toHaveLength(1);
     expect(r.clock.pending()).toBe(0);
@@ -402,7 +403,7 @@ describe("closing", () => {
     const ask = r.pricing.table();
     await r.pricing.close();
 
-    expect(perMillion(await ask, FETCHED_ONLY)).toBe(3);
+    expect(perMillion(await ask, FETCHED_ONLY)).toBeNull();
     expect(r.reads()).toBe(1);
     expect(r.net.asked).toHaveLength(0);
   });
@@ -416,10 +417,10 @@ describe("closing", () => {
     const closing = r.pricing.close();
     call.answer(ok(REMOTE_7));
     await closing;
-    expect(perMillion(await ask, FETCHED_ONLY)).toBe(3);
+    expect(perMillion(await ask, FETCHED_ONLY)).toBeNull();
 
     expect(fs.existsSync(r.cache)).toBe(false);
-    expect(perMillion(await r.pricing.table(), FETCHED_ONLY)).toBe(3);
+    expect(perMillion(await r.pricing.table(), FETCHED_ONLY)).toBeNull();
   });
 
   test("a close after the cache bytes are staged leaves the previous file untouched", async () => {

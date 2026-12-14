@@ -1002,15 +1002,15 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     const cfgRoot = mkdtempSync(join(tmpdir(), "cc-candybar-inc-cfg-"));
     try {
       const t = join(dir, "P.jsonl");
-      // No costUSD → priced by the unknown-model fallback (input $3/M, output
-      // $15/M): 1M input + 1M output ⇒ $3 + $15 = $18.
+      // No costUSD → priced by the table's Sonnet 4.5 rates (input $3/M,
+      // output $15/M): 1M input + 1M output ⇒ $3 + $15 = $18.
       writeFileSync(
         t,
         mainChain.assistant({
           at: new Date(),
           id: "msg-p",
           requestId: "req-p",
-          model: "claude-test-model",
+          model: "claude-sonnet-4-5-20250929",
           usage: { input_tokens: 1_000_000, output_tokens: 1_000_000 },
           stopReason: "end_turn",
           content: [],
