@@ -105727,16 +105727,43 @@ function commit2(store, into, before, after, promise) {
   let held;
   const was = () => (held ??= { chain: loadedOrNull(into, before) }).chain;
   refuseNewDrops(into, was, will);
+  refuseOwnLevelBreak(into, before, after);
   const bar = promise(into, was, will, after);
   store.record(into.path, before, after);
   return bar;
+}
+function refuseOwnLevelBreak(into, before, after) {
+  if (into.above.length === 0) return;
+  const alone2 = (text7) => loadLayers(into, chainAt(layersOver(into, text7), into.role));
+  try {
+    alone2(after);
+  } catch (e) {
+    if (!(e instanceof ConfigError)) throw e;
+    try {
+      alone2(before);
+    } catch (prior) {
+      if (prior instanceof ConfigError) return;
+      throw prior;
+    }
+    throw new BadVerbArgs(
+      `refused: ${into.path} would not load without the levels above it \u2014 ${e.message}`
+    );
+  }
 }
 var barChanges = (into, was, will) => {
   refuseHidden(into, was, will);
   return wholeBar(will.config);
 };
 var layerLetsGo = (_into, _was, will) => wholeBar(will.config);
-var levelHolds = (into, _was, _will, after) => levelBarOver(into, after);
+var drawnHolds = (at, unsettled) => (into, _was, _will, after) => {
+  const bar = barOver(into, after, at);
+  const left = unsettled(bar);
+  if (left.length > 0)
+    throw new BadVerbArgs(
+      `refused: after saving to the ${into.role} level, the bar drawn at ${levelName(at)} would still differ from your picks on ${left.join(", ")} \u2014 choose the ${into.role} level to see what that save draws, or save to the level that sets them`
+    );
+  return bar;
+};
 function refuseHidden(into, was, will) {
   if (into.above.length === 0) return;
   const hidden = hiddenBy(into, was(), will);
@@ -105872,23 +105899,30 @@ function readDeclared(file, before, key) {
 function writeValues(store, layer, pairs3) {
   writeSettings(store, layer, pairs3, [], barChanges);
 }
-function writeDrafts(store, layer, pairs3, placements) {
-  return writeSettings(store, layer, pairs3, placements, levelHolds);
+function writeDrafts(store, layer, pairs3, placements, at, unsettled) {
+  return writeSettings(
+    store,
+    layer,
+    pairs3,
+    placements,
+    drawnHolds(at, unsettled)
+  );
 }
-function levelBarOf(store, layer) {
+function barAt(store, layer, at) {
   const into = seenBy(layer, (file) => store.read(file));
-  return levelBarOver(into, requireLayerText(into.path, store.read(into.path)));
+  return barOver(into, requireLayerText(into.path, store.read(into.path)), at);
 }
-function levelBarOver(into, text7) {
+function barOver(into, text7, at) {
   try {
-    return loadLayers(into, chainAt(layersOver(into, text7), into.role)).config;
+    return loadLayers(into, chainAt(layersOver(into, text7), at)).config;
   } catch (e) {
     if (!(e instanceof ConfigError)) throw e;
     throw new BadVerbArgs(
-      `refused: the files up to the ${into.role} level do not load \u2014 ${e.message}`
+      `refused: the files up to ${levelName(at)} do not load \u2014 ${e.message}`
     );
   }
 }
+var levelName = (at) => at === "every" ? "every level" : `the ${at} level`;
 function writeSettings(store, layer, pairs3, placements, promise) {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
@@ -106878,34 +106912,47 @@ var save = (args, ctx) => {
   const origin = sessionOrigin(ctx);
   const store = editStore(ctx, sid);
   const into = heldLayer2(ctx, origin, role);
-  const level = levelBarOf(store, into);
+  const whole2 = ctx.wholeConfigFor(origin, sid);
+  const at = viewLevelOf(ctx.sessionState.get(sid, LEVEL_KEY), whole2);
+  const drawn = barAt(store, into, at);
   const pick2 = (key) => ctx.sessionState.get(sid, key);
-  const drafts = settingDrafts(level, pick2);
-  const placements = placementDrafts(level, pick2);
+  const drafts = settingDrafts(drawn, pick2);
+  const placements = placementDrafts(drawn, pick2);
+  const settled = { domain: whole2 };
   if (drafts.length + placements.length === 0) {
     ctx.log(
       "info",
-      `save: nothing unsaved at the ${role} level (session=${sid})`
+      `save: nothing unsaved at the ${role} level, drawn at ${at} (session=${sid})`
     );
-    releaseSaved(ctx, level);
+    releaseSaved(ctx, drawn, settled);
     ctx.finishEdit("save");
     return;
   }
-  const gate2 = ctx.gates.state.gateFor(level);
+  const gate2 = ctx.gates.state.gateFor(drawn);
   const pairs3 = drafts.map((d) => {
     const result = gate2.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save: ${result.reason}`);
     return [d.target, result.value];
   });
   gatePlacements("save", gate2, placements);
-  releaseSaved(ctx, writeDrafts(store, into, pairs3, placements));
+  const unsettled = (bar) => [
+    ...settingDrafts(bar, pick2).map((d) => d.sessionKey),
+    ...placementDrafts(bar, pick2).map((p2) => p2.key)
+  ];
+  releaseSaved(
+    ctx,
+    writeDrafts(store, into, pairs3, placements, at, unsettled),
+    settled
+  );
   ctx.finishEdit("save");
   ctx.log(
     "info",
     `save: ${[
       ...pairs3.map(([k, v]) => `${k}=${v}`),
       ...placements.map(placementLog)
-    ].join(" ")} \u2192 ${role} level, ${into.path} (session=${sid})`
+    ].join(
+      " "
+    )} \u2192 ${role} level, ${into.path}, drawn at ${at} (session=${sid})`
   );
 };
 function releaseSaved(ctx, written2, settled = {}) {
@@ -106916,15 +106963,26 @@ function releaseSaved(ctx, written2, settled = {}) {
     ...placementDrafts(written2, pick2).map((p2) => p2.key)
   ]);
   for (const key of settled.movedOn ?? []) drafted.delete(key);
-  const released = [...settingTable(written2).rows].flatMap(([key, row]) => {
+  const domain2 = settingTable(settled.domain ?? written2).rows;
+  const holdable = (key, raw) => domain2.get(key)?.parse(raw) != null;
+  const settles = [...settingTable(written2).rows].flatMap(([key, row]) => {
     const raw = pick2(key);
-    return drafted.has(key) || raw === null ? [] : [{ key, stale: row.parse(raw) === null }];
+    if (drafted.has(key) || raw === null) return [];
+    const held = row.parse(raw) !== null;
+    return [{ key, stale: !held, kept: !held && holdable(key, raw) }];
   });
+  const released = settles.filter((s) => !s.kept);
+  const kept2 = settles.filter((s) => s.kept);
   for (const { key } of released) ctx.sessionState.clear(sid, key);
   if (released.length > 0)
     ctx.log(
       "info",
       `released: ${released.map((r) => `${r.key}${r.stale ? " (stale)" : ""}`).join(" ")} (session=${sid})`
+    );
+  if (kept2.length > 0)
+    ctx.log(
+      "info",
+      `kept: ${kept2.map((k) => k.key).join(" ")} (a level above declares the value, session=${sid})`
     );
 }
 var placementLog = (p2) => `${p2.preset}/${p2.id}.settings.${p2.setting}=${settingSpelling(p2.value)}`;
@@ -119387,7 +119445,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.283.0";
+var PACKAGE_VERSION = "1.283.1";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;

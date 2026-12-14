@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1117",
+      "ref": "refs/pull/1117/merge",
+      "sha": "20708823f948624ad9ab1a02b3303790a86fbab9",
+      "timestamp": "2026-12-14T20:13:44.352Z",
+      "commits": [
+        {
+          "sha": "20708823f948624ad9ab1a02b3303790a86fbab9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T20:12:10Z",
+          "message": "Merge e59cff3265a34a833d73e7debd8525f9f0558c27 into fd69f3e90f5e911336d8c1f8d204facdc1691349\n"
+        },
+        {
+          "sha": "e59cff3265a34a833d73e7debd8525f9f0558c27",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T13:11:53-07:00",
+          "message": "fix(settings): judge a save by the bar it was drawn on, keep a pick only a higher level can hold, and refuse a write that breaks its file's own level\n"
+        },
+        {
+          "sha": "29085d44ffe7446108dffd5f7f9b88f7b9952c17",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:44:51-07:00",
+          "message": "fix(settings): judge a save and its count by the view's one cut, and prove the level inside the write's gate\n"
+        },
+        {
+          "sha": "54cd97aa77f4b3156815751401db8d6fb67f3119",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:24:35-07:00",
+          "message": "feat(settings): save to the level the bar shows, and confirm without the bar moving\n\nIn a session that can write more than the user's own file, `💾 save N`\nopens a save menu: one choice per level the session can write. Choosing a\nlevel draws the bar at that level with the unsaved changes on top and\nwrites nothing; `✓ save to <level>` beneath it writes every unsaved change\nto that level's file alone. The bar does not change at the confirm, and\nnothing is left unsaved. Closing the menu draws every level again, so a\nproject that sets its own value takes the bar back as the person's own\nact. A session that can write only the user's file keeps the one-click\nsave, since the bar at that level is the whole bar.\n\nA save now compares the picks against the bar at the level it writes,\nloaded by the save from the files up to that level, and validates them\nwith that bar's gate. It is never refused because a more specific level\nsets the same setting. A persisted click still is, since it promises the\nbar changes.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1102",
       "ref": "refs/pull/1102/merge",
       "sha": "a18079ea1591b6f2321a1f84481a99299c460f32",
@@ -162,35 +198,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-14T19:46:26Z",
           "message": "chore(release): set `package.json` to 1.283.1\n\n## [1.283.1](https://github.com/promptctl/cc-candybar/compare/v1.283.0...v1.283.1) (2026-12-14)\n\n### Bug Fixes\n\n* **test:** run a process-tier worker per two cores ([#1115](https://github.com/promptctl/cc-candybar/issues/1115)) ([d7d4e07](https://github.com/promptctl/cc-candybar/commit/d7d4e07bb289b741ebf9ae6f69926501e3b79da2))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1117",
-      "ref": "refs/pull/1117/merge",
-      "sha": "9ff058d4f16b51a1ebba3e38b05eae692a08f0b8",
-      "timestamp": "2026-12-14T19:46:34.520Z",
-      "commits": [
-        {
-          "sha": "9ff058d4f16b51a1ebba3e38b05eae692a08f0b8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:45:06Z",
-          "message": "Merge 29085d44ffe7446108dffd5f7f9b88f7b9952c17 into 9bb6c5cd5929b676cbfa59f7b194ca917e4c10b4\n"
-        },
-        {
-          "sha": "29085d44ffe7446108dffd5f7f9b88f7b9952c17",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:44:51-07:00",
-          "message": "fix(settings): judge a save and its count by the view's one cut, and prove the level inside the write's gate\n"
-        },
-        {
-          "sha": "54cd97aa77f4b3156815751401db8d6fb67f3119",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:24:35-07:00",
-          "message": "feat(settings): save to the level the bar shows, and confirm without the bar moving\n\nIn a session that can write more than the user's own file, `💾 save N`\nopens a save menu: one choice per level the session can write. Choosing a\nlevel draws the bar at that level with the unsaved changes on top and\nwrites nothing; `✓ save to <level>` beneath it writes every unsaved change\nto that level's file alone. The bar does not change at the confirm, and\nnothing is left unsaved. Closing the menu draws every level again, so a\nproject that sets its own value takes the bar back as the person's own\nact. A session that can write only the user's file keeps the one-click\nsave, since the bar at that level is the whole bar.\n\nA save now compares the picks against the bar at the level it writes,\nloaded by the save from the files up to that level, and validates them\nwith that bar's gate. It is never refused because a more specific level\nsets the same setting. A persisted click still is, since it promises the\nbar changes.\n"
         }
       ]
     },
