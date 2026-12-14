@@ -236,7 +236,7 @@ test("rotating an in-process renderer disposes its previous view before serving 
     entry: "/nowhere/renderer",
     node: [],
   }).start({
-    panel: { reset: () => {}, geometry: () => {}, input: () => {} },
+    engine: "node",
     clock: heldClock(new Date(AT * 1000)),
     log: () => {},
     wrote: (diagnostics) => void written.push(...diagnostics),

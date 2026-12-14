@@ -310,7 +310,7 @@ describe("the viewers the renderer is handed", () => {
     r.feeds.announce();
     expect(r.owed).toHaveLength(0);
     // A renderer's start was handed these viewers: the one owed now is not.
-    r.feeds.handedIn({});
+    r.feeds.handed({});
     r.feeds.announce();
     expect(r.owed).toHaveLength(1);
   });

@@ -261,7 +261,7 @@ export class FrameFeeds<Req> {
   private delivery: Delivery = "current";
   // The viewers as the renderer was last handed them, serialized, unless
   // what it holds is unknown (a delivery failed).
-  private handed:
+  private handedViewers:
     | { readonly kind: "unknown" }
     | { readonly kind: "handed"; readonly json: string } = {
     kind: "handed",
@@ -494,7 +494,7 @@ export class FrameFeeds<Req> {
   // good by the next announcement.
   announce(): void {
     if (this.moving || this.delivery !== "current") return;
-    const handed = this.handed;
+    const handed = this.handedViewers;
     if (
       handed.kind === "handed" &&
       JSON.stringify(this.viewers()) === handed.json
@@ -505,12 +505,12 @@ export class FrameFeeds<Req> {
       .deliver(() => {
         if (this.delivery === "owed") this.delivery = "current";
         const viewers = this.viewers();
-        this.handed = { kind: "handed", json: JSON.stringify(viewers) };
+        this.handedViewers = { kind: "handed", json: JSON.stringify(viewers) };
         return viewers;
       })
       .then(
         ({ kind }) => {
-          if (kind !== "answered") this.handed = { kind: "unknown" };
+          if (kind !== "answered") this.handedViewers = { kind: "unknown" };
         },
         // [LAW:no-silent-failure] A delivery that rejected is said, and what
         // it owed is owed to the next announcement.
@@ -519,19 +519,21 @@ export class FrameFeeds<Req> {
             "error",
             `feed viewers delivery rejected: ${inspect(thrown)}`,
           );
-          this.handed = { kind: "unknown" };
+          this.handedViewers = { kind: "unknown" };
           if (this.delivery === "owed") this.delivery = "current";
         },
       );
   }
 
-  // The renderer was handed the viewers some other way, a start's: null once
-  // that turn failed, so what it holds is unknown, as after a failed delivery.
-  handedIn(viewers: Viewers | null): void {
-    this.handed =
-      viewers === null
-        ? { kind: "unknown" }
-        : { kind: "handed", json: JSON.stringify(viewers) };
+  // The renderer was handed the viewers some other way, a start's.
+  handed(viewers: Viewers): void {
+    this.handedViewers = { kind: "handed", json: JSON.stringify(viewers) };
+  }
+
+  // What the renderer holds is unknown, as after a failed delivery: a start
+  // failed, or a session moved between renderers.
+  unknown(): void {
+    this.handedViewers = { kind: "unknown" };
   }
 
   // A session with no view yet has no renderer to say otherwise.

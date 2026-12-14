@@ -15,13 +15,10 @@ import { diffChanges, type Change } from "../../src/config/config-changes.js";
 import {
   performChanges,
   type ApproveRepo,
-  type TrustBook,
   type ConfigWriteFiles,
 } from "../../src/daemon/effect-interpreter.js";
 import type { RenderOrigin } from "../../src/config-hint.js";
-
-// A turn that answered nothing: its book takes no write.
-const NO_ANSWERS: TrustBook = { stateDir: "", answers: [], said() {} };
+import { NO_ANSWERS } from "../helpers/trust-book.js";
 import type { LayerRole } from "../../src/config/layer-role.js";
 import {
   repoConfigs,

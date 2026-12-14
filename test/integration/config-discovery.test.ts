@@ -50,13 +50,8 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { clockOver, systemTimers } from "../../src/time";
 import { withRegularTextFile } from "../../src/utils/regular-text";
 import { ConfigText } from "../../src/daemon/config-discovery/config-text";
-import {
-  performChanges,
-  type TrustBook,
-} from "../../src/daemon/effect-interpreter";
-
-// A turn that answered nothing: its book takes no write.
-const NO_ANSWERS: TrustBook = { stateDir: "", answers: [], said() {} };
+import { performChanges } from "../../src/daemon/effect-interpreter";
+import { NO_ANSWERS } from "../helpers/trust-book";
 import { writeConfigFile } from "../../src/daemon/file-rewrites";
 import { diffChanges } from "../../src/config/config-changes";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";

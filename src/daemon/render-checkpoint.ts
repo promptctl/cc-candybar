@@ -319,12 +319,15 @@ export function checkRenderRequest(
     presented.kind === "refused"
   )
     return { ok: false, problems: wireProblems, deadline };
-  const reported =
-    presented.kind === "reference"
-      ? heardOf(lookup.reportedFor(sessionId.id, presented.key))
-      : { ...presented, heard: null };
-  if (reported === null) return { need: ENVIRONMENT_NEEDED, deadline };
-  const { env } = reported;
+  let reported: Reported;
+  if (presented.kind === "reference") {
+    const registration = lookup.reportedFor(sessionId.id, presented.key);
+    if (!registration) return { need: ENVIRONMENT_NEEDED, deadline };
+    reported = { kind: "heard", registration };
+  } else {
+    reported = presented;
+  }
+  const { env } = sentOf(reported);
   // HOME may be relative to the live client. If it is unset, expand a tilde
   // using the account's home, independent of the shell that started the host.
   const { HOME } = env;
@@ -440,22 +443,25 @@ interface SentEnvironment {
   readonly env: Environment;
   readonly key: string;
 }
-// [LAW:parse-dont-validate] The environment a render runs in and its digest,
-// with the registration the host heard for the session under that digest
-// when the request named one rather than sending it whole.
-interface Reported {
-  readonly env: Environment;
-  readonly key: string;
-  readonly heard: RegisteredEnvironment | null;
-}
+// [LAW:parse-dont-validate] The environment a render runs in: sent whole, or
+// the registration the host heard for the session under the digest the
+// request names.
+type Reported =
+  | SentEnvironment
+  | { readonly kind: "heard"; readonly registration: RegisteredEnvironment };
 type PresentedEnvironment =
   | SentEnvironment
   | { readonly kind: "refused"; readonly problem: string };
 
-// A registration the host heard, as the report a render runs in; none when
-// the host heard none under the digest.
-const heardOf = (heard: RegisteredEnvironment | null): Reported | null =>
-  heard === null ? null : { env: heard.reported, key: heard.key, heard };
+// The variables a report holds and their digest, however it came.
+const sentOf = (report: Reported): SentEnvironment =>
+  report.kind === "sent"
+    ? report
+    : {
+        kind: "sent",
+        env: report.registration.reported,
+        key: report.registration.key,
+      };
 
 const validKey = (key: unknown): key is string =>
   typeof key === "string" && key.length === 64 && !/[^a-f0-9]/.test(key);
@@ -468,9 +474,13 @@ function registrationFor(
   facts: SessionFacts,
   names: SessionVariables,
 ): RegisteredEnvironment {
-  const { env, key, heard } = report;
-  if (heard?.projectDir === facts.projectDir && heard.dataDir === facts.dataDir)
-    return heard;
+  if (
+    report.kind === "heard" &&
+    report.registration.projectDir === facts.projectDir &&
+    report.registration.dataDir === facts.dataDir
+  )
+    return report.registration;
+  const { env, key } = sentOf(report);
   return {
     key,
     reported: env,

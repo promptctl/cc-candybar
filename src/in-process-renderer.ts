@@ -1,11 +1,6 @@
 // The site and worker tests use this adapter to run the renderer on the same
 // event loop as its host. The installed daemon selects the subprocess adapter.
-import {
-  noWindows,
-  type RendererLink,
-  type RendererPort,
-  type Windows,
-} from "./daemon/renderer-process.js";
+import type { RendererLink, RendererPort } from "./daemon/renderer-process.js";
 import {
   CrossedFailure,
   RendererDown,
@@ -29,7 +24,6 @@ export function inProcessRenderer(
     start: ({ clock, log, start, wrote }) =>
       localLink(
         name,
-        noWindows(name, log),
         () => {
           const input = boot();
           const capture = recording?.();
@@ -86,7 +80,6 @@ export function inProcessRenderer(
 
 function localLink(
   name: RendererName,
-  windows: Windows,
   build: () => TimedRenderer,
   restore: () => void,
   retire: (previous: TimedRenderer) => Promise<void>,
@@ -112,6 +105,7 @@ function localLink(
     },
   };
   return {
+    kind: "windowless",
     renderer,
     // [LAW:single-enforcer] Each turn timed around its answer, on the host's
     // clock, which the renderer's process is.
@@ -121,7 +115,6 @@ function localLink(
     arm: () => {},
     // A renderer in the host has no service of its own to stop.
     suspend: () => {},
-    ...windows,
     restart: async () => {
       const previous = built;
       built = null;
