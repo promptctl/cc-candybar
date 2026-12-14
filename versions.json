@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "30eb9aab81dec049b876b57b2befe7f2fba0e2b5",
-      "timestamp": "2026-12-14T20:55:36.139Z",
+      "sha": "b50c6330df028883479dd5e777cb530f25a2ea57",
+      "timestamp": "2026-12-14T21:01:14.043Z",
       "commits": [
         {
-          "sha": "30eb9aab81dec049b876b57b2befe7f2fba0e2b5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T13:54:31-07:00",
-          "message": "feat(settings): save to the level the bar shows, and confirm without the bar moving (#1117)\n\n* feat(settings): save to the level the bar shows, and confirm without the bar moving\n\nIn a session that can write more than the user's own file, `💾 save N`\nopens a save menu: one choice per level the session can write. Choosing a\nlevel draws the bar at that level with the unsaved changes on top and\nwrites nothing; `✓ save to <level>` beneath it writes every unsaved change\nto that level's file alone. The bar does not change at the confirm, and\nnothing is left unsaved. Closing the menu draws every level again, so a\nproject that sets its own value takes the bar back as the person's own\nact. A session that can write only the user's file keeps the one-click\nsave, since the bar at that level is the whole bar.\n\nA save now compares the picks against the bar at the level it writes,\nloaded by the save from the files up to that level, and validates them\nwith that bar's gate. It is never refused because a more specific level\nsets the same setting. A persisted click still is, since it promises the\nbar changes.\n\n* fix(settings): judge a save and its count by the view's one cut, and prove the level inside the write's gate\n\n* fix(settings): judge a save by the bar it was drawn on, keep a pick only a higher level can hold, and refuse a write that breaks its file's own level\n\n* fix(settings): one derivation of a bar's drafts; correct the memory a kept pick and the idle close contradict\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+          "sha": "b50c6330df028883479dd5e777cb530f25a2ea57",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-14T20:59:55Z",
+          "message": "chore(release): set `package.json` to 1.284.0\n\n## [1.284.0](https://github.com/promptctl/cc-candybar/compare/v1.283.1...v1.284.0) (2026-12-14)\n\n### Features\n\n* **settings:** save to the level the bar shows, and confirm without the bar moving ([#1117](https://github.com/promptctl/cc-candybar/issues/1117)) ([30eb9aa](https://github.com/promptctl/cc-candybar/commit/30eb9aab81dec049b876b57b2befe7f2fba0e2b5))\n\n### Bug Fixes\n\n* **window:** the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline ([#1102](https://github.com/promptctl/cc-candybar/issues/1102)) ([9e3e031](https://github.com/promptctl/cc-candybar/commit/9e3e03186c1285f2a98b0a3bdaceb7fffdef0172))\n"
         }
       ]
     },
