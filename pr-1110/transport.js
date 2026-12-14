@@ -110755,6 +110755,10 @@ function createTmuxSourceEdges(launcher) {
 
 // src/daemon/attach-relaunch.ts
 var NATIVE_HANDOFF = "candybar-attach-session-v2";
+var REMAIN_ON_EXIT = ["on", "off", "failed"];
+function remainOnExitOf(said3) {
+  return REMAIN_ON_EXIT.find((value) => value === said3) ?? refuse3(`tmux reported remain-on-exit ${JSON.stringify(said3)}`);
+}
 function refuse3(reason) {
   throw new BadVerbArgs(reason);
 }
@@ -110871,16 +110875,17 @@ async function attachRelaunch(task) {
     );
   const option = preloadOption(preload);
   const bun = environment2[ATTACH_BUN];
+  const noRuntime = () => refuse3("Could not locate the configured attach runtime");
   const runtime = bun === void 0 ? {
     bin: executableOn(
       "node",
       environment2.PATH,
       (f) => regularFileWith(f, constants.X_OK)
-    ),
+    ) ?? noRuntime(),
     flags: [],
     environment: {}
   } : {
-    bin: bun,
+    bin: bun || noRuntime(),
     flags: SUPERVISOR_BUN_FLAGS,
     environment: { [ATTACH_BUN]: bun }
   };
@@ -110952,8 +110957,6 @@ async function attachRelaunch(task) {
         refuse3(
           "Claude could not start with the installed attach launcher. Check your configured runtime."
         );
-      if (!runtime.bin)
-        refuse3("Could not locate the configured attach runtime");
       const check = await launcher.launch({
         cwd: "/",
         environment: {},
@@ -111023,7 +111026,7 @@ async function attachRelaunch(task) {
         hint.pane,
         "remain-on-exit"
       ]);
-      await remainOnExit(remain);
+      await remainOnExit(remainOnExitOf(remain));
       const abandon = async (reason) => {
         await remainOnExit("off");
         socket.write("cancel\n");
@@ -119343,7 +119346,10 @@ ${outcome.text}`;
     }
     refusals.push(`# ${probe2.name}: unavailable \u2014 ${outcome.reason}`);
   }
-  return ["# memory report: no probe answered", ...refusals].join("\n");
+  return [
+    "# memory report: no probe answered",
+    ...refusals.length > 0 ? refusals : ["# no probe is known for this platform"]
+  ].join("\n");
 }
 var FOOTPRINT = "/usr/bin/footprint";
 var VMMAP = "/usr/bin/vmmap";
@@ -119368,8 +119374,7 @@ function platformProbes(launcher, platform3, pid2) {
       fileProbe(`/proc/${pid2}/status`)
     ];
   }
-  const none2 = unavailable2("no probe is known for this platform");
-  return [{ name: `platform ${platform3}`, read: async () => none2 }];
+  return [];
 }
 function chargeProbe(launcher, platform3) {
   return platform3 === "darwin" ? webkitFootprint(
@@ -119479,17 +119484,16 @@ function footprintCharge(run2) {
       "-f",
       "bytes"
     ]);
-    const { byPid, unread: unread3 } = result.ok ? printedFootprints(physFootprintsOf(result.stdout)) : { byPid: /* @__PURE__ */ new Map(), unread: () => `footprint ${failureText(result)}` };
+    const printed = result.ok ? physFootprintsOf(result.stdout) : { byPid: /* @__PURE__ */ new Map(), unnamed: [] };
+    const unnamed = printed.unnamed.map(
+      (header) => `; its section ${JSON.stringify(header)} names no pid`
+    );
     return ({ pid: pid2, usage }) => {
-      const bytes = byPid.get(pid2);
-      return bytes !== void 0 ? { kind: "charged", measure: "phys_footprint", bytes } : usage.kind === "read" ? { kind: "stand-in", rss: usage.sizes.rss, unread: unread3(pid2) } : { kind: "unread", unread: `${unread3(pid2)}, and ${usage.why}` };
+      const bytes = printed.byPid.get(pid2);
+      const unread3 = result.ok ? `footprint printed no phys_footprint for pid ${pid2}${unnamed.join("")}` : `footprint ${failureText(result)}`;
+      return bytes !== void 0 ? { kind: "charged", measure: "phys_footprint", bytes } : usage.kind === "read" ? { kind: "stand-in", rss: usage.sizes.rss, unread: unread3 } : { kind: "unread", unread: `${unread3}, and ${usage.why}` };
     };
   };
-}
-function printedFootprints({ byPid, unnamed }) {
-  const sections = unnamed.map((header) => `; its section ${JSON.stringify(header)} names no pid`).join("");
-  const unread3 = (pid2) => `footprint printed no phys_footprint for pid ${pid2}${sections}`;
-  return { byPid, unread: unread3 };
 }
 function physFootprintsOf(text7) {
   const byPid = /* @__PURE__ */ new Map();
@@ -119795,12 +119799,14 @@ var UNNAMED = { kind: "unnamed" };
 function breachedOf(identity3) {
   const stamp = STAMP.exec(identity3);
   if (stamp === null) return UNNAMED;
-  const words3 = identity3.slice(stamp[0].length).split("-");
-  if (!/^\d+$/.test(words3.pop())) return UNNAMED;
-  if (words3.length === 0 || words3.join("-") === "host") return { kind: "host" };
-  const [kind, ...name] = words3;
+  const named3 = /^(?:(.*)-)?\d+$/.exec(identity3.slice(stamp[0].length));
+  if (named3 === null) return UNNAMED;
+  const [, words3 = "host"] = named3;
+  if (words3 === "host") return { kind: "host" };
+  const [kind, ...name] = words3.split("-");
+  if (kind !== "renderer") return UNNAMED;
   const renderer = parsedRendererInstance(name.join("-"));
-  return kind !== "renderer" || renderer === null ? UNNAMED : { kind: "renderer", name: renderer };
+  return renderer === null ? UNNAMED : { kind: "renderer", name: renderer };
 }
 function evicted(postMortems, keep3) {
   const seen = { host: 0, other: 0 };
@@ -121181,8 +121187,7 @@ function readServer(raw) {
   const panes = new Map(
     [...memberships].map(([id2, all2]) => {
       const [first2] = all2;
-      const identity3 = ({ process, zoomed }) => JSON.stringify({ process, zoomed });
-      if (all2.some((m) => identity3(m) !== identity3(first2)))
+      if (!all2.every((m) => samePane(m, first2)))
         throw new Error("inconsistent tmux pane identity or zoom");
       const shown = all2.some((m) => m.shown);
       const mouse = all2.filter((m) => m.shown === shown).every((m) => m.mouse);
@@ -121191,10 +121196,17 @@ function readServer(raw) {
   );
   return { view: { serverPid, panes }, layout: layout.join("\n") };
 }
-var viewKey = ({ serverPid, panes }) => JSON.stringify([
-  serverPid,
-  [...panes].sort(([a], [b]) => a.localeCompare(b))
-]);
+var samePane = (a, b) => a.zoomed === b.zoomed && a.process?.pid === b.process?.pid && a.process?.tty === b.process?.tty;
+function sameView(a, b) {
+  if (a === null || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
+    return false;
+  for (const [id2, next3] of b.panes) {
+    const pane = a.panes.get(id2);
+    if (!pane || !samePane(pane, next3) || pane.shown !== next3.shown || pane.mouse !== next3.mouse)
+      return false;
+  }
+  return true;
+}
 var RETRY = { okMs: 0, failedMs: 5e3 };
 var RETRY_MAX_MS = 6e4;
 var PaneVisibility = class {
@@ -121268,7 +121280,6 @@ var PaneVisibility = class {
     const prior = this.servers.get(socket);
     const held = {
       view: null,
-      key: "",
       // A new observation's first read always wakes the followers: before it
       // came the loss's wake, after which each read whatever the server then
       // held, which the host never saw.
@@ -121320,9 +121331,7 @@ var PaneVisibility = class {
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
           const { view } = read3;
-          const key = viewKey(view);
-          if (held.key !== key) {
-            held.key = key;
+          if (!sameView(held.view, view)) {
             held.view = view;
             this.log(
               "info",

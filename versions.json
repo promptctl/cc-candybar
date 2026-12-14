@@ -2,6 +2,98 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1110",
+      "ref": "refs/pull/1110/merge",
+      "sha": "5673744c77fa5a44bae90955d2efd9d47e00f279",
+      "timestamp": "2026-12-14T17:33:52.632Z",
+      "commits": [
+        {
+          "sha": "5673744c77fa5a44bae90955d2efd9d47e00f279",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T17:31:31Z",
+          "message": "Merge bbe8a12a0350de3fe2969dee25ed6fc06622c691 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "bbe8a12a0350de3fe2969dee25ed6fc06622c691",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:31:15-07:00",
+          "message": "refactor(daemon): address law-review pass 1 on the daemon slice\n"
+        },
+        {
+          "sha": "64bb91385e6b192d3f3ebedd03fe7742bc2dd4fb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:23:35-07:00",
+          "message": "refactor(daemon): pane visibility takes a parsed pane hint or none\n"
+        },
+        {
+          "sha": "03fbda9d0bb197ac76996b9c0ba10f3dad897c91",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:20:09-07:00",
+          "message": "refactor(daemon): every open after the log's first is a break by count, and an exit-less reply settles with a no-op\n"
+        },
+        {
+          "sha": "070cbd0fbfb690807914deb948d7151b39d380ba",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:18:00-07:00",
+          "message": "refactor(daemon): the replacement pane's remain-on-exit is set one way\n"
+        },
+        {
+          "sha": "d175d7a216f8ee3d1be87fd249c701f6a40225c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:16:55-07:00",
+          "message": "refactor(daemon): the attach runtime is decided once, and an armed handoff is abandoned one way\n"
+        },
+        {
+          "sha": "9cb3ecc45285f555dfa44687cdcfef4e7a3a69b1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:14:49-07:00",
+          "message": "refactor(daemon): an empty probe answer is one rule, said once\n"
+        },
+        {
+          "sha": "3a09cd3d3333bdaa7c8633601045c371f0209f8f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:14:07-07:00",
+          "message": "refactor(daemon): a memory report always has a probe, and footprint's failure is asked once\n"
+        },
+        {
+          "sha": "ffcb287a3b5e8bac0d990ab1a8fe2d56c877b8b0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:12:36-07:00",
+          "message": "refactor(daemon): a breach's identity parses to its process, unnamed included, and rotation's keep is always given\n"
+        },
+        {
+          "sha": "6548df94913e6f5006edb4638af7fe37e76aede5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:10:34-07:00",
+          "message": "refactor(daemon): assemble a document from its parts in one return\n"
+        },
+        {
+          "sha": "167b33b9e9a410f84b8c482f575129f23631c819",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:09:40-07:00",
+          "message": "refactor(daemon): the first document restamps against one that holds no fact\n"
+        },
+        {
+          "sha": "aa8106c91dfe813c7d991151d29e3058ac59ec20",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:08:26-07:00",
+          "message": "refactor(daemon): a tmux pane is the set of its memberships, and a view compares by one key\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1104",
       "ref": "refs/pull/1104/merge",
       "sha": "c1362a4b5d0c5ac87ccef01de4af94120fed9432",
@@ -261,91 +353,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T10:10:57-07:00",
           "message": "refactor(feed): a subscriber says each of drawing, presenting and shown, with one meaning each\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1110",
-      "ref": "refs/pull/1110/merge",
-      "sha": "2e640912558711029a904a5185a90c8a77330b54",
-      "timestamp": "2026-12-14T17:26:22.983Z",
-      "commits": [
-        {
-          "sha": "2e640912558711029a904a5185a90c8a77330b54",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:24:28-07:00",
-          "message": "Merge 64bb91385e6b192d3f3ebedd03fe7742bc2dd4fb into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
-        },
-        {
-          "sha": "64bb91385e6b192d3f3ebedd03fe7742bc2dd4fb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:23:35-07:00",
-          "message": "refactor(daemon): pane visibility takes a parsed pane hint or none\n"
-        },
-        {
-          "sha": "03fbda9d0bb197ac76996b9c0ba10f3dad897c91",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:20:09-07:00",
-          "message": "refactor(daemon): every open after the log's first is a break by count, and an exit-less reply settles with a no-op\n"
-        },
-        {
-          "sha": "070cbd0fbfb690807914deb948d7151b39d380ba",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:18:00-07:00",
-          "message": "refactor(daemon): the replacement pane's remain-on-exit is set one way\n"
-        },
-        {
-          "sha": "d175d7a216f8ee3d1be87fd249c701f6a40225c1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:16:55-07:00",
-          "message": "refactor(daemon): the attach runtime is decided once, and an armed handoff is abandoned one way\n"
-        },
-        {
-          "sha": "9cb3ecc45285f555dfa44687cdcfef4e7a3a69b1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:14:49-07:00",
-          "message": "refactor(daemon): an empty probe answer is one rule, said once\n"
-        },
-        {
-          "sha": "3a09cd3d3333bdaa7c8633601045c371f0209f8f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:14:07-07:00",
-          "message": "refactor(daemon): a memory report always has a probe, and footprint's failure is asked once\n"
-        },
-        {
-          "sha": "ffcb287a3b5e8bac0d990ab1a8fe2d56c877b8b0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:12:36-07:00",
-          "message": "refactor(daemon): a breach's identity parses to its process, unnamed included, and rotation's keep is always given\n"
-        },
-        {
-          "sha": "6548df94913e6f5006edb4638af7fe37e76aede5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:10:34-07:00",
-          "message": "refactor(daemon): assemble a document from its parts in one return\n"
-        },
-        {
-          "sha": "167b33b9e9a410f84b8c482f575129f23631c819",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:09:40-07:00",
-          "message": "refactor(daemon): the first document restamps against one that holds no fact\n"
-        },
-        {
-          "sha": "aa8106c91dfe813c7d991151d29e3058ac59ec20",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:08:26-07:00",
-          "message": "refactor(daemon): a tmux pane is the set of its memberships, and a view compares by one key\n"
         }
       ]
     },
