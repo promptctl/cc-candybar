@@ -1180,6 +1180,8 @@ describe("loadDslConfig — segments", () => {
       bg: "warning",
       fg: "auto 60%",
       when: "{{ gt .context_percent 0 }}",
+      vars: {},
+      partials: {},
     });
   });
 });

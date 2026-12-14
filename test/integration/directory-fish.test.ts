@@ -15,7 +15,10 @@ import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { textOf } from "../../src/render/frame";
 import type { Frame } from "../../src/render/frame";
-import { RAW_DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import {
+  DEFAULT_DSL_CONFIG,
+  RAW_DEFAULT_DSL_CONFIG,
+} from "../../src/config/default-dsl-config";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { registerDslConfig } from "../../src/dsl/render";
 import { VariableStore } from "../../src/var-system/store";
@@ -224,7 +227,7 @@ describe("configurability seam: user template override restores full path", () =
       "<user>",
       `{ segments: { directory: { template: "{{ .current_dir }}" } } }`,
       undefined,
-      RAW_DEFAULT_DSL_CONFIG,
+      DEFAULT_DSL_CONFIG,
     );
     const overridden = {
       ...parsed,

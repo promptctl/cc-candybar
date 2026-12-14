@@ -218,14 +218,14 @@ describe("candybar-templates-zh8b.53s — segment-scoped partials", () => {
     expect(() => build(source)).toThrow(/segments\.s\.partials\.broken/);
   });
 
-  test("absent partials ≡ no-op: merges to undefined, renders unaffected", () => {
+  test("absent partials ≡ no-op: merges to none, renders unaffected", () => {
     const source = `{
       variables: { x: { kind: "input", path: "x", type: "number" } },
       segments: { plain: { template: "x={{ .x }}" } },
       root: "plain",
     }`;
     const { config } = build(source);
-    expect(config.segments.plain?.partials).toBeUndefined();
+    expect(config.segments.plain?.partials).toEqual({});
     expect(textOf(render(source, { x: 42 }))).toContain("x=42");
   });
 

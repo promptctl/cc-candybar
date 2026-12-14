@@ -117,13 +117,12 @@ describe("each controlled field's control is generated from its declared domain"
       // The control offers exactly what the loader accepts for the field.
       const schema = accepted[row.configKey]!;
       if (schema.enum !== undefined) {
-        expect("from" in (domain as object)).toBe(true);
-        const { from } = domain as { from: string | readonly string[] };
-        expect(resolveOptionDomain(from, perConfig).members).toEqual(
+        if (domain.kind !== "from") throw new Error(`${name} is not a list`);
+        expect(resolveOptionDomain(domain.from, perConfig).members).toEqual(
           schema.enum,
         );
       } else if (schema.type === "boolean") {
-        expect(domain).toBe("bool");
+        expect(domain).toEqual({ kind: "bool" });
       } else if (schema.type === "integer") {
         expect(domain).toMatchObject({
           min: schema.minimum,
