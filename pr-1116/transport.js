@@ -2356,8 +2356,8 @@ var init_timers = __esm({
       clearInterval: page.clearInterval.bind(globalThis)
     };
     Timeout = class {
-      constructor(id2, restart) {
-        this.id = id2;
+      constructor(id3, restart) {
+        this.id = id3;
         this.restart = restart;
       }
       id;
@@ -2521,10 +2521,10 @@ var require_dist = __commonJS({
       var _has = function(it, key2) {
         return hasOwnProperty2.call(it, key2);
       };
-      var id2 = 0;
+      var id3 = 0;
       var px = Math.random();
       var _uid = function(key2) {
-        return "Symbol(".concat(key2 === void 0 ? "" : key2, ")_", (++id2 + px).toString(36));
+        return "Symbol(".concat(key2 === void 0 ? "" : key2, ")_", (++id3 + px).toString(36));
       };
       var _library = false;
       var _shared = createCommonjsModule(function(module2) {
@@ -3376,8 +3376,8 @@ var require_dist = __commonJS({
       }
       function unicodeEscape() {
         var buffer2 = "";
-        var count = 4;
-        while (count-- > 0) {
+        var count2 = 4;
+        while (count2-- > 0) {
           var c2 = peek();
           if (!util.isHexDigit(c2)) {
             throw invalidChar(read3());
@@ -4638,13 +4638,13 @@ var require_JsHistogram = __commonJS({
         this.updateMinAndMax(value);
         this.incrementTotalCount();
       }
-      handleRecordException(count, value) {
+      handleRecordException(count2, value) {
         if (!this.autoResize) {
           throw new Error("Value " + value + " is outside of histogram covered range");
         }
         this.resize(value);
         var countsIndex = this.countsArrayIndex(value);
-        this.addToCountAtIndex(countsIndex, count);
+        this.addToCountAtIndex(countsIndex, count2);
         this.highestTrackableValue = this.highestEquivalentValue(this.valueFromIndex(this.countsArrayLength - 1));
       }
       countsArrayIndex(value) {
@@ -4864,15 +4864,15 @@ var require_JsHistogram = __commonJS({
           this.recordSingleValue(missingValue);
         }
       }
-      recordCountAtValue(count, value) {
+      recordCountAtValue(count2, value) {
         const countsIndex = this.countsArrayIndex(value);
         if (countsIndex >= this.countsArrayLength) {
-          this.handleRecordException(count, value);
+          this.handleRecordException(count2, value);
         } else {
-          this.addToCountAtIndex(countsIndex, count);
+          this.addToCountAtIndex(countsIndex, count2);
         }
         this.updateMinAndMax(value);
-        this.addToTotalCount(count);
+        this.addToTotalCount(count2);
       }
       /**
        * Record a value in the histogram (adding to the value's current count)
@@ -4881,8 +4881,8 @@ var require_JsHistogram = __commonJS({
        * @param count The number of occurrences of this value to record
        * @throws ArrayIndexOutOfBoundsException (may throw) if value is exceeds highestTrackableValue
        */
-      recordValueWithCount(value, count) {
-        this.recordCountAtValue(count, value);
+      recordValueWithCount(value, count2) {
+        this.recordCountAtValue(count2, value);
       }
       /**
        * Record a value in the histogram.
@@ -4908,13 +4908,13 @@ var require_JsHistogram = __commonJS({
       recordValueWithExpectedInterval(value, expectedIntervalBetweenValueSamples) {
         this.recordSingleValueWithExpectedInterval(value, expectedIntervalBetweenValueSamples);
       }
-      recordValueWithCountAndExpectedInterval(value, count, expectedIntervalBetweenValueSamples) {
-        this.recordCountAtValue(count, value);
+      recordValueWithCountAndExpectedInterval(value, count2, expectedIntervalBetweenValueSamples) {
+        this.recordCountAtValue(count2, value);
         if (expectedIntervalBetweenValueSamples <= 0) {
           return;
         }
         for (let missingValue = value - expectedIntervalBetweenValueSamples; missingValue >= expectedIntervalBetweenValueSamples; missingValue -= expectedIntervalBetweenValueSamples) {
-          this.recordCountAtValue(count, missingValue);
+          this.recordCountAtValue(count2, missingValue);
         }
       }
       /**
@@ -6410,7 +6410,7 @@ var require_trees = __commonJS({
       var prevlen = -1;
       var curlen;
       var nextlen = tree[0 * 2 + 1];
-      var count = 0;
+      var count2 = 0;
       var max_count = 7;
       var min_count = 4;
       if (nextlen === 0) {
@@ -6421,21 +6421,21 @@ var require_trees = __commonJS({
       for (n = 0; n <= max_code; n++) {
         curlen = nextlen;
         nextlen = tree[(n + 1) * 2 + 1];
-        if (++count < max_count && curlen === nextlen) {
+        if (++count2 < max_count && curlen === nextlen) {
           continue;
-        } else if (count < min_count) {
-          s.bl_tree[curlen * 2] += count;
+        } else if (count2 < min_count) {
+          s.bl_tree[curlen * 2] += count2;
         } else if (curlen !== 0) {
           if (curlen !== prevlen) {
             s.bl_tree[curlen * 2]++;
           }
           s.bl_tree[REP_3_6 * 2]++;
-        } else if (count <= 10) {
+        } else if (count2 <= 10) {
           s.bl_tree[REPZ_3_10 * 2]++;
         } else {
           s.bl_tree[REPZ_11_138 * 2]++;
         }
-        count = 0;
+        count2 = 0;
         prevlen = curlen;
         if (nextlen === 0) {
           max_count = 138;
@@ -6454,7 +6454,7 @@ var require_trees = __commonJS({
       var prevlen = -1;
       var curlen;
       var nextlen = tree[0 * 2 + 1];
-      var count = 0;
+      var count2 = 0;
       var max_count = 7;
       var min_count = 4;
       if (nextlen === 0) {
@@ -6464,27 +6464,27 @@ var require_trees = __commonJS({
       for (n = 0; n <= max_code; n++) {
         curlen = nextlen;
         nextlen = tree[(n + 1) * 2 + 1];
-        if (++count < max_count && curlen === nextlen) {
+        if (++count2 < max_count && curlen === nextlen) {
           continue;
-        } else if (count < min_count) {
+        } else if (count2 < min_count) {
           do {
             send_code(s, curlen, s.bl_tree);
-          } while (--count !== 0);
+          } while (--count2 !== 0);
         } else if (curlen !== 0) {
           if (curlen !== prevlen) {
             send_code(s, curlen, s.bl_tree);
-            count--;
+            count2--;
           }
           send_code(s, REP_3_6, s.bl_tree);
-          send_bits(s, count - 3, 2);
-        } else if (count <= 10) {
+          send_bits(s, count2 - 3, 2);
+        } else if (count2 <= 10) {
           send_code(s, REPZ_3_10, s.bl_tree);
-          send_bits(s, count - 3, 3);
+          send_bits(s, count2 - 3, 3);
         } else {
           send_code(s, REPZ_11_138, s.bl_tree);
-          send_bits(s, count - 11, 7);
+          send_bits(s, count2 - 11, 7);
         }
-        count = 0;
+        count2 = 0;
         prevlen = curlen;
         if (nextlen === 0) {
           max_count = 138;
@@ -8475,20 +8475,20 @@ var require_inftrees = __commonJS({
       var base = null;
       var base_index = 0;
       var end;
-      var count = new utils.Buf16(MAXBITS + 1);
+      var count2 = new utils.Buf16(MAXBITS + 1);
       var offs = new utils.Buf16(MAXBITS + 1);
       var extra = null;
       var extra_index = 0;
       var here_bits, here_op, here_val;
       for (len2 = 0; len2 <= MAXBITS; len2++) {
-        count[len2] = 0;
+        count2[len2] = 0;
       }
       for (sym = 0; sym < codes; sym++) {
-        count[lens[lens_index + sym]]++;
+        count2[lens[lens_index + sym]]++;
       }
       root = bits;
       for (max2 = MAXBITS; max2 >= 1; max2--) {
-        if (count[max2] !== 0) {
+        if (count2[max2] !== 0) {
           break;
         }
       }
@@ -8502,7 +8502,7 @@ var require_inftrees = __commonJS({
         return 0;
       }
       for (min2 = 1; min2 < max2; min2++) {
-        if (count[min2] !== 0) {
+        if (count2[min2] !== 0) {
           break;
         }
       }
@@ -8512,7 +8512,7 @@ var require_inftrees = __commonJS({
       left = 1;
       for (len2 = 1; len2 <= MAXBITS; len2++) {
         left <<= 1;
-        left -= count[len2];
+        left -= count2[len2];
         if (left < 0) {
           return -1;
         }
@@ -8522,7 +8522,7 @@ var require_inftrees = __commonJS({
       }
       offs[1] = 0;
       for (len2 = 1; len2 < MAXBITS; len2++) {
-        offs[len2 + 1] = offs[len2] + count[len2];
+        offs[len2 + 1] = offs[len2] + count2[len2];
       }
       for (sym = 0; sym < codes; sym++) {
         if (lens[lens_index + sym] !== 0) {
@@ -8585,7 +8585,7 @@ var require_inftrees = __commonJS({
           huff = 0;
         }
         sym++;
-        if (--count[len2] === 0) {
+        if (--count2[len2] === 0) {
           if (len2 === max2) {
             break;
           }
@@ -8599,7 +8599,7 @@ var require_inftrees = __commonJS({
           curr = len2 - drop2;
           left = 1 << curr;
           while (curr + drop2 < max2) {
-            left -= count[curr + drop2];
+            left -= count2[curr + drop2];
             if (left <= 0) {
               break;
             }
@@ -10344,12 +10344,12 @@ var require_JsHistogram_encoding = __commonJS({
       const countsLimit = self2.countsArrayIndex(self2.maxValue) + 1;
       let srcIndex = 0;
       while (srcIndex < countsLimit) {
-        const count = self2.getCountAtIndex(srcIndex++);
-        if (count < 0) {
-          throw new Error("Cannot encode histogram containing negative counts (" + count + ") at index " + srcIndex + ", corresponding the value range [" + self2.lowestEquivalentValue(self2.valueFromIndex(srcIndex)) + "," + self2.nextNonEquivalentValue(self2.valueFromIndex(srcIndex)) + ")");
+        const count2 = self2.getCountAtIndex(srcIndex++);
+        if (count2 < 0) {
+          throw new Error("Cannot encode histogram containing negative counts (" + count2 + ") at index " + srcIndex + ", corresponding the value range [" + self2.lowestEquivalentValue(self2.valueFromIndex(srcIndex)) + "," + self2.nextNonEquivalentValue(self2.valueFromIndex(srcIndex)) + ")");
         }
         let zerosCount = 0;
-        if (count == 0) {
+        if (count2 == 0) {
           zerosCount = 1;
           while (srcIndex < countsLimit && self2.getCountAtIndex(srcIndex) == 0) {
             zerosCount++;
@@ -10359,7 +10359,7 @@ var require_JsHistogram_encoding = __commonJS({
         if (zerosCount > 1) {
           ZigZagEncoding_1.default.encode(buffer, -zerosCount);
         } else {
-          ZigZagEncoding_1.default.encode(buffer, count);
+          ZigZagEncoding_1.default.encode(buffer, count2);
         }
       }
     }
@@ -10388,12 +10388,12 @@ var require_JsHistogram_encoding = __commonJS({
       const endPosition = sourceBuffer.position + lengthInBytes;
       while (sourceBuffer.position < endPosition) {
         let zerosCount = 0;
-        let count = ZigZagEncoding_1.default.decode(sourceBuffer);
-        if (count < 0) {
-          zerosCount = -count;
+        let count2 = ZigZagEncoding_1.default.decode(sourceBuffer);
+        if (count2 < 0) {
+          zerosCount = -count2;
           dstIndex += zerosCount;
         } else {
-          self2.setCountAtIndex(dstIndex++, count);
+          self2.setCountAtIndex(dstIndex++, count2);
         }
       }
       return dstIndex;
@@ -14574,13 +14574,13 @@ var require_Superblock = __commonJS({
             throw (0, errors_1.createError)("ENOENT", "open", filename);
           return file.fd;
         };
-        this.writeFile = (id2, buf, flagsNum, modeNum) => {
-          const isUserFd = typeof id2 === "number";
+        this.writeFile = (id3, buf, flagsNum, modeNum) => {
+          const isUserFd = typeof id3 === "number";
           let fd;
           if (isUserFd)
-            fd = id2;
+            fd = id3;
           else
-            fd = this.open((0, util_1.pathToFilename)(id2), flagsNum, modeNum);
+            fd = this.open((0, util_1.pathToFilename)(id3), flagsNum, modeNum);
           let offset = 0;
           let length = buf.length;
           try {
@@ -20235,17 +20235,17 @@ var require_writable = __commonJS({
         }
       }
     }
-    function afterWriteTick({ stream, state, count, cb }) {
+    function afterWriteTick({ stream, state, count: count2, cb }) {
       state.afterWriteTickInfo = null;
-      return afterWrite(stream, state, count, cb);
+      return afterWrite(stream, state, count2, cb);
     }
-    function afterWrite(stream, state, count, cb) {
+    function afterWrite(stream, state, count2, cb) {
       const needDrain = !state.ending && !stream.destroyed && state.length === 0 && state.needDrain;
       if (needDrain) {
         state.needDrain = false;
         stream.emit("drain");
       }
-      while (count-- > 0) {
+      while (count2-- > 0) {
         state.pendingcb--;
         cb();
       }
@@ -23350,8 +23350,8 @@ var require_FsPromises = __commonJS({
         this.truncate = (0, util_1.promisify)(this.fs, "truncate");
         this.unlink = (0, util_1.promisify)(this.fs, "unlink");
         this.utimes = (0, util_1.promisify)(this.fs, "utimes");
-        this.readFile = (id2, options) => {
-          return (0, util_1.promisify)(this.fs, "readFile")(id2 instanceof this.FileHandle ? id2.fd : id2, options);
+        this.readFile = (id3, options) => {
+          return (0, util_1.promisify)(this.fs, "readFile")(id3 instanceof this.FileHandle ? id3.fd : id3, options);
         };
         this.appendFile = (path42, data, options) => {
           return (0, util_1.promisify)(this.fs, "appendFile")(path42 instanceof this.FileHandle ? path42.fd : path42, data, options);
@@ -23359,9 +23359,9 @@ var require_FsPromises = __commonJS({
         this.open = (path42, flags = "r", mode) => {
           return (0, util_1.promisify)(this.fs, "open", (fd) => new this.FileHandle(this.fs, fd))(path42, flags, mode);
         };
-        this.writeFile = (id2, data, options) => {
+        this.writeFile = (id3, data, options) => {
           const dataPromise = (0, util_1.isReadableStream)(data) ? (0, util_1.streamToBuffer)(data) : Promise.resolve(data);
-          return dataPromise.then((data2) => (0, util_1.promisify)(this.fs, "writeFile")(id2 instanceof this.FileHandle ? id2.fd : id2, data2, options));
+          return dataPromise.then((data2) => (0, util_1.promisify)(this.fs, "writeFile")(id3 instanceof this.FileHandle ? id3.fd : id3, data2, options));
         };
         this.watch = (filename, options) => {
           const watchOptions = typeof options === "string" ? { encoding: options } : options || {};
@@ -27292,15 +27292,15 @@ var require_volume = __commonJS({
             throw (0, util_2.createError)("EINVAL", "read");
           return this._core.readv(fd, buffers, seek);
         };
-        this._readfile = (id2, flagsNum, encoding) => {
+        this._readfile = (id3, flagsNum, encoding) => {
           let result;
-          const isUserFd = typeof id2 === "number";
-          const userOwnsFd = isUserFd && (0, fs_core_1.isFd)(id2);
+          const isUserFd = typeof id3 === "number";
+          const userOwnsFd = isUserFd && (0, fs_core_1.isFd)(id3);
           let fd;
           if (userOwnsFd)
-            fd = id2;
+            fd = id3;
           else
-            fd = this.openSync(id2, flagsNum);
+            fd = this.openSync(id3, flagsNum);
           try {
             const file = this._core.getFileByFdOrThrow(fd, "fstat");
             if (file.node.isDirectory())
@@ -27321,10 +27321,10 @@ var require_volume = __commonJS({
           const flagsNum = (0, util_2.flagsToNumber)(opts.flag);
           return this._readfile(file, flagsNum, opts.encoding);
         };
-        this.readFile = (id2, a, b) => {
+        this.readFile = (id3, a, b) => {
           const [opts, callback] = (0, options_1.optsAndCbGenerator)(options_1.getReadFileOptions)(a, b);
           const flagsNum = (0, util_2.flagsToNumber)(opts.flag);
-          this.wrapAsync(this._readfile, [id2, flagsNum, opts.encoding], callback);
+          this.wrapAsync(this._readfile, [id3, flagsNum, opts.encoding], callback);
         };
         this.writeSync = (fd, a, b, c, d) => {
           const [, buf, offset, length, position] = (0, util_2.getWriteSyncArgs)(fd, a, b, c, d);
@@ -27362,14 +27362,14 @@ var require_volume = __commonJS({
           (0, fs_core_1.validateFd)(fd);
           return this.writevBase(fd, buffers, seek);
         };
-        this.writeFileSync = (id2, data, options) => {
+        this.writeFileSync = (id3, data, options) => {
           const opts = (0, options_1.getWriteFileOptions)(options);
           const flagsNum = (0, util_2.flagsToNumber)(opts.flag);
           const modeNum = (0, util_2.modeToNumber)(opts.mode);
           const buf = (0, fs_core_1.dataToBuffer)(data, opts.encoding);
-          this._core.writeFile(id2, buf, flagsNum, modeNum);
+          this._core.writeFile(id3, buf, flagsNum, modeNum);
         };
-        this.writeFile = (id2, data, a, b) => {
+        this.writeFile = (id3, data, a, b) => {
           let options = a;
           let callback = b;
           if (typeof a === "function")
@@ -27379,7 +27379,7 @@ var require_volume = __commonJS({
           const flagsNum = (0, util_2.flagsToNumber)(opts.flag);
           const modeNum = (0, util_2.modeToNumber)(opts.mode);
           const buf = (0, fs_core_1.dataToBuffer)(data, opts.encoding);
-          this.wrapAsync(this._core.writeFile, [id2, buf, flagsNum, modeNum], cb);
+          this.wrapAsync(this._core.writeFile, [id3, buf, flagsNum, modeNum], cb);
         };
         this.copyFileSync = (src, dest, flags) => {
           const srcFilename = (0, util_2.pathToFilename)(src);
@@ -27496,17 +27496,17 @@ var require_volume = __commonJS({
           const filename = (0, util_2.pathToFilename)(path42);
           this.wrapAsync(this._access, [filename, mode], callback);
         };
-        this.appendFileSync = (id2, data, options) => {
+        this.appendFileSync = (id3, data, options) => {
           const opts = (0, options_1.getAppendFileOpts)(options);
-          if (!opts.flag || (0, fs_core_1.isFd)(id2))
+          if (!opts.flag || (0, fs_core_1.isFd)(id3))
             opts.flag = "a";
-          this.writeFileSync(id2, data, opts);
+          this.writeFileSync(id3, data, opts);
         };
-        this.appendFile = (id2, data, a, b) => {
+        this.appendFile = (id3, data, a, b) => {
           const [opts, callback] = (0, options_1.getAppendFileOptsAndCb)(a, b);
-          if (!opts.flag || (0, fs_core_1.isFd)(id2))
+          if (!opts.flag || (0, fs_core_1.isFd)(id3))
             opts.flag = "a";
-          this.writeFile(id2, data, opts, callback);
+          this.writeFile(id3, data, opts, callback);
         };
         this._readdir = (filename, options) => {
           const steps2 = (0, fs_core_1.filenameToSteps)(filename);
@@ -27616,17 +27616,17 @@ var require_volume = __commonJS({
             this.closeSync(fd);
           }
         };
-        this.truncateSync = (id2, len2) => {
-          if ((0, fs_core_1.isFd)(id2))
-            return this.ftruncateSync(id2, len2);
-          this._truncate(id2, len2);
+        this.truncateSync = (id3, len2) => {
+          if ((0, fs_core_1.isFd)(id3))
+            return this.ftruncateSync(id3, len2);
+          this._truncate(id3, len2);
         };
-        this.truncate = (id2, a, b) => {
+        this.truncate = (id3, a, b) => {
           const len2 = typeof a === "number" ? a : 0;
           const callback = (0, util_2.validateCallback)(typeof a === "number" ? b : a);
-          if ((0, fs_core_1.isFd)(id2))
-            return this.ftruncate(id2, len2, callback);
-          this.wrapAsync(this._truncate, [id2, len2], callback);
+          if ((0, fs_core_1.isFd)(id3))
+            return this.ftruncate(id3, len2, callback);
+          this.wrapAsync(this._truncate, [id3, len2], callback);
         };
         this._futimes = (fd, atime, mtime) => {
           this._core.futimes(fd, atime, mtime);
@@ -33097,7 +33097,7 @@ function offsetToGmtString(gmtFormat, hourFormat, offsetInMs, style2, { nf, nf2 
 }
 function lastTwoCodePoints(value) {
   let start = value.length;
-  for (let count = 0; count < 2 && start > 0; count++) {
+  for (let count2 = 0; count2 < 2 && start > 0; count2++) {
     start--;
     if (value[start] >= "\uDC00" && value[start] <= "\uDFFF" && start > 0 && value[start - 1] >= "\uD800" && value[start - 1] <= "\uDBFF") start--;
   }
@@ -34029,8 +34029,8 @@ function BasicFormatMatcher(options, formats, supplementalFormat) {
   let bestFormat = formats[0];
   invariant2(formatListIsArray$1(formats), "formats should be a list of things");
   const hour12 = availableFormatHourCycle(options, formats);
-  const count = formats.length + (supplementalFormat ? 1 : 0);
-  for (let formatIndex = 0; formatIndex < count; formatIndex++) {
+  const count2 = formats.length + (supplementalFormat ? 1 : 0);
+  for (let formatIndex = 0; formatIndex < count2; formatIndex++) {
     const format = formatIndex < formats.length ? formats[formatIndex] : supplementalFormat;
     const fields4 = getDateTimePatternFields(format);
     if (hour12 !== void 0 && fields4.hour !== void 0 && fields4.hour12 === true !== hour12) continue;
@@ -34140,8 +34140,8 @@ function BestFitFormatMatcher(options, formats, supplementalFormat) {
   let bestFormat = formats[0];
   invariant2(formatListIsArray(formats), "formats should be a list of things");
   const hour12 = availableFormatHourCycle(options, formats);
-  const count = formats.length + (supplementalFormat ? 1 : 0);
-  for (let formatIndex = 0; formatIndex < count; formatIndex++) {
+  const count2 = formats.length + (supplementalFormat ? 1 : 0);
+  for (let formatIndex = 0; formatIndex < count2; formatIndex++) {
     const format = formatIndex < formats.length ? formats[formatIndex] : supplementalFormat;
     if (hour12 !== void 0) {
       const fields4 = getDateTimePatternFields(format);
@@ -35605,9 +35605,9 @@ DateTimeFormat.__addCalendarLocaleData = function(...data) {
 function addFixedTimeZones(zones) {
   for (let hour = -12; hour <= 14; hour++) {
     if (hour === 0) continue;
-    const id2 = hour < 0 ? `Etc/GMT+${-hour}` : `Etc/GMT-${hour}`;
+    const id3 = hour < 0 ? `Etc/GMT+${-hour}` : `Etc/GMT-${hour}`;
     const abbreviation = hour < 0 ? `GMT${hour}` : `GMT+${hour}`;
-    if (!HasOwnProperty(zones, id2)) setDataProperty2(zones, id2, [[
+    if (!HasOwnProperty(zones, id3)) setDataProperty2(zones, id3, [[
       -Infinity,
       abbreviation,
       hour * 3600,
@@ -39822,13 +39822,13 @@ function entryActivity(msg, kind) {
   const finished = [];
   let todos2;
   for (const block of Array.isArray(content) ? content : []) {
-    const [type3, id2, name] = [
+    const [type3, id3, name] = [
       fieldOf(block, "type"),
       fieldOf(block, "id"),
       fieldOf(block, "name")
     ];
-    if (type3 === "tool_use" && typeof id2 === "string" && typeof name === "string") {
-      started2.push({ id: id2, name });
+    if (type3 === "tool_use" && typeof id3 === "string" && typeof name === "string") {
+      started2.push({ id: id3, name });
       if (name === "TodoWrite")
         todos2 = todoItems(fieldOf(block, "input")) ?? todos2;
     }
@@ -39855,11 +39855,11 @@ var USAGE_KEYS = [
   "cache_creation_input_tokens",
   "cache_read_input_tokens"
 ];
-function tokenCountsOf(count) {
+function tokenCountsOf(count2) {
   const counts = { ...NO_TOKENS };
   let written2 = false;
   for (const key of USAGE_KEYS) {
-    const value = count(key);
+    const value = count2(key);
     if (value === void 0 || value === null) continue;
     if (typeof value !== "number" || !Number.isFinite(value))
       return MALFORMED_USAGE;
@@ -40234,10 +40234,10 @@ function placementKeyScope(identity3) {
   return `p${escapedIdent(identity3.preset)}.d${escapedIdent(identity3.id)}.s${escapedIdent(identity3.segment)}`;
 }
 function placementOfKeyScope(scope) {
-  const [preset, id2, segment, ...more] = scope.split(".");
-  if (preset === void 0 || id2 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id2.startsWith("d") || !segment.startsWith("s"))
+  const [preset, id3, segment, ...more] = scope.split(".");
+  if (preset === void 0 || id3 === void 0 || segment === void 0 || more.length > 0 || !preset.startsWith("p") || !id3.startsWith("d") || !segment.startsWith("s"))
     return void 0;
-  const parts = [preset, id2, segment].map(
+  const parts = [preset, id3, segment].map(
     (part) => unescapedIdent(part.slice(1))
   );
   return parts.includes(void 0) ? void 0 : {
@@ -41515,8 +41515,8 @@ function replaceZeroWidth(text7, replacement) {
       gone.add(at2);
   };
   for (const match of text7.matchAll(new RegExp(`(${SUBDIVISION_FLAG})|${WITHHELD.source}`, "gu"))) {
-    const [found3, flag2] = match;
-    if (flag2 !== void 0 || SELECTOR.test(found3) && selectsAGlyph(text7, match.index))
+    const [found3, flag3] = match;
+    if (flag3 !== void 0 || SELECTOR.test(found3) && selectsAGlyph(text7, match.index))
       continue;
     gone.add(match.index);
     takeJoiners(match.index - 1);
@@ -43548,13 +43548,13 @@ function familyRule(hue, role) {
   const rules = FAMILIES[hue];
   return Object.hasOwn(rules, role) ? rules[role] : void 0;
 }
-var turnOf = ({ spread, count, n }) => 180 + (n - 1 - (count - 1) / 2) * (spread / Math.max(count - 1, 1));
+var turnOf = ({ spread, count: count2, n }) => 180 + (n - 1 - (count2 - 1) / 2) * (spread / Math.max(count2 - 1, 1));
 var FAN_SHAPE = "a fan is fan-<spread>-<count>-<n>";
 var FAN_RULES = [
   [(fan) => [fan.spread, fan.count, fan.n].every(Number.isSafeInteger), `${FAN_SHAPE}, three integers no larger than ${Number.MAX_SAFE_INTEGER}`],
-  [({ count, n }) => n >= 1 && n <= count, `${FAN_SHAPE} and n runs from 1 to count`],
+  [({ count: count2, n }) => n >= 1 && n <= count2, `${FAN_SHAPE} and n runs from 1 to count`],
   [({ spread }) => spread <= 360, `${FAN_SHAPE} and spread is at most 360`],
-  [({ spread, count }) => count === 1 || spread > 0 && spread < 360, `a fan of more than one hue spreads over more than 0\xB0 and less than 360\xB0, so no two of its hues meet`]
+  [({ spread, count: count2 }) => count2 === 1 || spread > 0 && spread < 360, `a fan of more than one hue spreads over more than 0\xB0 and less than 360\xB0, so no two of its hues meet`]
 ];
 var PLAIN_INT = pattern(/^(0|[1-9]\d*)$/);
 function fanOf(word) {
@@ -53248,8 +53248,8 @@ var Span = class _Span {
       return this;
     return new _Span(this.start, Math.min(this.end, offset), this.style);
   }
-  extend(count) {
-    return new _Span(this.start, this.end + count, this.style);
+  extend(count2) {
+    return new _Span(this.start, this.end + count2, this.style);
   }
 };
 var LEVEL_OF = { ltr: 0, rtl: 1 };
@@ -53469,7 +53469,7 @@ var TextContent = class {
   }
   _highlightRegex(pattern2, style2) {
     const text7 = this._text.get();
-    let count = 0;
+    let count2 = 0;
     const flags = pattern2.flags.includes("g") ? pattern2.flags : pattern2.flags + "g";
     const re = new RegExp(pattern2.source, flags);
     let match;
@@ -53490,17 +53490,17 @@ var TextContent = class {
             }
           }
         }
-        count++;
+        count2++;
         continue;
       }
       this._addSpan(match.index, match.index + match[0].length, style2 ?? "");
-      count++;
+      count2++;
     }
-    return count;
+    return count2;
   }
   _highlightWords(words3, style2, options) {
     const caseSensitive = options?.caseSensitive !== false;
-    let count = 0;
+    let count2 = 0;
     for (const word of words3) {
       if (word.length === 0)
         continue;
@@ -53510,10 +53510,10 @@ var TextContent = class {
       let match;
       while ((match = re.exec(this._text.get())) !== null) {
         this._addSpan(match.index, match.index + match[0].length, style2);
-        count++;
+        count2++;
       }
     }
-    return count;
+    return count2;
   }
   // --- Copy Operations ---
   /** A new owner of these spans. The spans themselves are immutable. */
@@ -53569,8 +53569,8 @@ var TextContent = class {
     }
     return this;
   }
-  _pad(count, char) {
-    const padding = sanitized(char ?? " ").repeat(count);
+  _pad(count2, char) {
+    const padding = sanitized(char ?? " ").repeat(count2);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
     this._replaceText(padding + this._text.get() + padding);
     return this;
@@ -53586,14 +53586,14 @@ var TextContent = class {
     this._replaceText(expanded.text);
     return this;
   }
-  _padLeft(count, char) {
-    const padding = sanitized(char ?? " ").repeat(count);
+  _padLeft(count2, char) {
+    const padding = sanitized(char ?? " ").repeat(count2);
     this._spans.set(this._spans.get().map((s) => s.move(padding.length)));
     this._replaceText(padding + this._text.get());
     return this;
   }
-  _padRight(count, char) {
-    this._replaceText(this._text.get() + sanitized(char ?? " ").repeat(count));
+  _padRight(count2, char) {
+    this._replaceText(this._text.get() + sanitized(char ?? " ").repeat(count2));
     return this;
   }
   _setLength(length) {
@@ -53604,10 +53604,10 @@ var TextContent = class {
     }
     return this;
   }
-  _extendStyle(count) {
+  _extendStyle(count2) {
     const oldLen = this._text.get().length;
-    this._replaceText(this._text.get() + " ".repeat(count));
-    this._spans.set(this._spans.get().map((s) => s.end === oldLen ? s.extend(count) : s));
+    this._replaceText(this._text.get() + " ".repeat(count2));
+    this._spans.set(this._spans.get().map((s) => s.end === oldLen ? s.extend(count2) : s));
     return this;
   }
   // --- Truncation ---
@@ -53929,29 +53929,29 @@ var RichText = class _RichText extends TextContent {
   rstrip() {
     return this.copy()._rstrip();
   }
-  pad(count, char) {
-    return this.copy()._pad(count, char);
+  pad(count2, char) {
+    return this.copy()._pad(count2, char);
   }
   expandTabs() {
     if (!this.plain.includes("	"))
       return this;
     return this.copy()._expandTabs();
   }
-  padLeft(count, char) {
-    if (count === 0)
+  padLeft(count2, char) {
+    if (count2 === 0)
       return this;
-    return this.copy()._padLeft(count, char);
+    return this.copy()._padLeft(count2, char);
   }
-  padRight(count, char) {
-    if (count === 0)
+  padRight(count2, char) {
+    if (count2 === 0)
       return this;
-    return this.copy()._padRight(count, char);
+    return this.copy()._padRight(count2, char);
   }
   setLength(length) {
     return this.copy()._setLength(length);
   }
-  extendStyle(count) {
-    return this.copy()._extendStyle(count);
+  extendStyle(count2) {
+    return this.copy()._extendStyle(count2);
   }
   truncate(width, options) {
     if (this.cellLength <= width)
@@ -54938,9 +54938,9 @@ var CSI_FIELDS = pattern(new RegExp(`^(?<params>${String.raw`[\x30-\x3f]`}*)(?<i
 var ESC_LINE_BREAKS = new Set(CONTROL_CODES.filter((row) => row.disposition === "line-break").flatMap((row) => Array.from({ length: row.last - row.first + 1 }, (_, at) => row.first + at).filter(isC1)).map((code) => String.fromCharCode(code - 64)));
 var TAB_STOP = 8;
 var tabStop = (index) => index * TAB_STOP + 1;
-var back = (column, count) => column - count;
-var forward = (column, count) => column + count;
-var to = (_column, count) => count;
+var back = (column, count2) => column - count2;
+var forward = (column, count2) => column + count2;
+var to = (_column, count2) => count2;
 var MOTIONS = {
   D: back,
   j: back,
@@ -54948,10 +54948,10 @@ var MOTIONS = {
   a: forward,
   G: to,
   "`": to,
-  I: (column, count) => tabStop(Math.floor((column - 1) / TAB_STOP) + count),
-  Z: (column, count) => tabStop(Math.ceil((column - 1) / TAB_STOP) - count)
+  I: (column, count2) => tabStop(Math.floor((column - 1) / TAB_STOP) + count2),
+  Z: (column, count2) => tabStop(Math.ceil((column - 1) / TAB_STOP) - count2)
 };
-var moved = (column, motion, count, margin) => Math.min(Math.max(margin, column), Math.max(1, MOTIONS[motion](column, count)));
+var moved = (column, motion, count2, margin) => Math.min(Math.max(margin, column), Math.max(1, MOTIONS[motion](column, count2)));
 var EDITS = { X: eraseCells, P: deleteCells, "@": insertCells };
 var REPEAT_FINAL = "b";
 var repeatable = (cluster) => cluster !== "	" && !/\p{Cc}/u.test(cluster) && cellLen(cluster) > 0;
@@ -54990,14 +54990,14 @@ function csiToken({ escape, params, intermediates, final }) {
     return SGR_PARAMS.test(params) ? { kind: "sgr", params } : undrawn;
   if (final === "K")
     return ERASE_PARAMS.test(params) ? { kind: "erase", mode: params || "0" } : undrawn;
-  const count = countOf(params);
-  if (count === void 0)
+  const count2 = countOf(params);
+  if (count2 === void 0)
     return undrawn;
   if (Object.hasOwn(MOTIONS, final))
-    return { kind: "move", motion: final, count };
+    return { kind: "move", motion: final, count: count2 };
   if (Object.hasOwn(EDITS, final))
-    return { kind: "edit", edit: final, count };
-  return final === REPEAT_FINAL ? { kind: "repeat", count, escape } : undrawn;
+    return { kind: "edit", edit: final, count: count2 };
+  return final === REPEAT_FINAL ? { kind: "repeat", count: count2, escape } : undrawn;
 }
 var GROUND3 = { kind: "ground" };
 var sequenceAt = (start, lexeme, introducer, csi) => ({ kind: "sequence", start, lexeme, introducer, csi, collected: "" });
@@ -55018,9 +55018,9 @@ function completed(introducer, csi, collected, final) {
   if (fields4 === void 0)
     return { kind: "undrawn", escape };
   const { params = "", intermediates = "" } = fields4;
-  const count = final === "E" && intermediates === "" ? countOf(params) : void 0;
-  if (count !== void 0)
-    return { kind: "break", end: escape, relocates: count > 1 };
+  const count2 = final === "E" && intermediates === "" ? countOf(params) : void 0;
+  if (count2 !== void 0)
+    return { kind: "break", end: escape, relocates: count2 > 1 };
   return { kind: "csi", escape, params, intermediates, final };
 }
 function lex(bytes) {
@@ -55323,25 +55323,25 @@ function erase(cells, column, mode) {
   if (mode !== "1")
     cells.length = Math.min(column, cells.length);
 }
-function eraseCells(cells, column, count) {
+function eraseCells(cells, column, count2) {
   splitWide(cells, column);
-  splitWide(cells, column + count);
-  if (column + count >= cells.length)
+  splitWide(cells, column + count2);
+  if (column + count2 >= cells.length)
     cells.length = Math.min(column, cells.length);
   else
-    cells.fill(BLANK, column, column + count);
+    cells.fill(BLANK, column, column + count2);
 }
-function deleteCells(cells, column, count) {
+function deleteCells(cells, column, count2) {
   splitWide(cells, column);
-  splitWide(cells, column + count);
-  cells.splice(column, count);
+  splitWide(cells, column + count2);
+  cells.splice(column, count2);
 }
-function insertCells(cells, column, count, margin) {
+function insertCells(cells, column, count2, margin) {
   if (column >= cells.length)
     return;
   const end = Math.max(margin + 1, cells.length);
   splitWide(cells, column);
-  cells.splice(column, 0, ...Array.from({ length: Math.min(count, end - column) }, () => BLANK));
+  cells.splice(column, 0, ...Array.from({ length: Math.min(count2, end - column) }, () => BLANK));
   splitWide(cells, end);
   cells.length = Math.min(cells.length, end);
 }
@@ -56695,10 +56695,10 @@ function sparkle(curve, glow, z) {
     const REACH = 0.7 * PER + HOP + GLIDE + 1.5 + HALO;
     const REACH_ROWS = 0.6 + HALO / 2;
     const firefly = (i, k, t2, left, top) => {
-      const id2 = i * 4.9 + k * 31.7 + 0.3 + z;
+      const id3 = i * 4.9 + k * 31.7 + 0.3 + z;
       const u = t2 + hash(i + k * 1013, 0.7 + z) * TURN;
       const n = Math.floor(u / TURN);
-      const draw3 = draws(n, id2);
+      const draw3 = draws(n, id3);
       if (draw3(0) < 0.15)
         return void 0;
       const strength = 0.5 + 0.5 * draw3(1);
@@ -56709,8 +56709,8 @@ function sparkle(curve, glow, z) {
         return void 0;
       const home = i + 0.5 + 0.7 * noise(i * 1.7 + 0.2, 0.3 + k * 2.9, 0.5 + z);
       return {
-        x: left + home * PER + HOP * (2 * draw3(3) - 1) + GLIDE * strength * (2 * draw3(4) - 1) * glide(s / strength) + 1.5 * noise(id2, 0.1, t2 * 0.035),
-        y: top + k * ROWS2 + 0.6 * noise(id2, 2.2, t2 * 0.035),
+        x: left + home * PER + HOP * (2 * draw3(3) - 1) + GLIDE * strength * (2 * draw3(4) - 1) * glide(s / strength) + 1.5 * noise(id3, 0.1, t2 * 0.035),
+        y: top + k * ROWS2 + 0.6 * noise(id3, 2.2, t2 * 0.035),
         glow: glow2
       };
     };
@@ -57263,8 +57263,8 @@ function shows(frame2, cell3) {
 }
 var seamCounts = new WeakMemo();
 function standsApart(placed3, shown, counts) {
-  const count = (text7) => counts.get(text7, (value) => graphemes(value).length);
-  const fuse = (left, right) => count(left + right) < count(left) + count(right);
+  const count2 = (text7) => counts.get(text7, (value) => graphemes(value).length);
+  const fuse = (left, right) => count2(left + right) < count2(left) + count2(right);
   const seams = (texts, i) => {
     const beside2 = (j) => placed3[j]?.cell === void 0 ? "" : texts(j);
     const [before, text7, after] = [beside2(i - 1), texts(i), beside2(i + 1)];
@@ -57803,11 +57803,11 @@ function closest(at, turn) {
   return best;
 }
 var fanSamples = memoPerPalette();
-var spoke = (i, count, spread) => (i - (count - 1) / 2) * spread;
-function fitFan(p2, spread, count, depth, suffix) {
-  return fanSamples(p2, `${spread}/${count}/${depth}/${suffix}`, () => {
+var spoke = (i, count2, spread) => (i - (count2 - 1) / 2) * spread;
+function fitFan(p2, spread, count2, depth, suffix) {
+  return fanSamples(p2, `${spread}/${count2}/${depth}/${suffix}`, () => {
     const at = wheel2(p2, "primary", depth, suffix);
-    const turns2 = depth === ColorDepth.TRUECOLOR && suffix === "" ? Array.from({ length: count }, (_, i) => wrap(spoke(i, count, spread))) : fitFan(p2, spread, count, ColorDepth.TRUECOLOR, "").map((s) => s.turn);
+    const turns2 = depth === ColorDepth.TRUECOLOR && suffix === "" ? Array.from({ length: count2 }, (_, i) => wrap(spoke(i, count2, spread))) : fitFan(p2, spread, count2, ColorDepth.TRUECOLOR, "").map((s) => s.turn);
     const unique = [...new Set(turns2)].sort((a, b) => a - b);
     const gaps = unique.map(
       (t2, i) => wrap(unique[(i + 1) % unique.length] - t2)
@@ -57862,8 +57862,8 @@ function decorRole(p2, hue, depth = ColorDepth.TRUECOLOR, suffix = "") {
   return roles(p2, `${hue}|${depth}|${suffix}`, () => {
     if (hue.startsWith("fan-")) {
       if (polar(p2.get("primary")).hue === void 0) return "primary";
-      const [, spread, count, index] = hue.split("-");
-      return fitFan(p2, Number(spread), Number(count), depth, suffix)[Number(index)].role;
+      const [, spread, count2, index] = hue.split("-");
+      return fitFan(p2, Number(spread), Number(count2), depth, suffix)[Number(index)].role;
     }
     const arc = ARC[hue];
     let root = "primary";
@@ -57879,9 +57879,9 @@ function decorRole(p2, hue, depth = ColorDepth.TRUECOLOR, suffix = "") {
   });
 }
 var scheme = (hues, run2 = FAN_SETTINGS.harmonyRun.floor) => ({ hues, open: hues, run: run2, keystones: [] });
-function fanHues(spread, count) {
-  const at = (i) => `fan-${spread}-${count}-${i}`;
-  return [at(0), ...Array.from({ length: count - 1 }, (_, i) => at(i + 1))];
+function fanHues(spread, count2) {
+  const at = (i) => `fan-${spread}-${count2}-${i}`;
+  return [at(0), ...Array.from({ length: count2 - 1 }, (_, i) => at(i + 1))];
 }
 var fans = /* @__PURE__ */ new Map();
 function fanVariation({
@@ -58103,7 +58103,7 @@ var inWalkOrder = (window2) => {
   );
   return [low, above.at(-1), ...above.slice(0, -1)];
 };
-var windowSize = (count, colours) => Math.max(2, Math.min(count, colours - 1));
+var windowSize = (count2, colours) => Math.max(2, Math.min(count2, colours - 1));
 var WINDOWS = memoPerPalette();
 var drawnIn2 = (palette, hue, drawnAt) => (tone) => compositedColor(
   decorEntryColour(palette, { hue, shade: tone }, drawnAt),
@@ -58150,14 +58150,14 @@ var DISTRIBUTIONS = {
   "van-der-corput": { place: vanDerCorput, quantize: inHalves },
   "golden-angle": { place: (index) => index * PHI % 1, quantize: inBin },
   "ends-interleaved": {
-    place: (index, count) => {
-      const slot = index % 2 === 0 ? index / 2 : count - 1 - (index - 1) / 2;
-      return (slot + 0.5) / count;
+    place: (index, count2) => {
+      const slot = index % 2 === 0 ? index / 2 : count2 - 1 - (index - 1) / 2;
+      return (slot + 0.5) / count2;
     },
     quantize: inBin
   },
   monotonic: {
-    place: (index, count) => (index + 0.5) / count,
+    place: (index, count2) => (index + 0.5) / count2,
     quantize: inBin
   },
   uniform: { place: () => 0.5, quantize: inHalves }
@@ -58240,7 +58240,7 @@ var LINES = memoPerPalette();
 function stepKey({
   axis,
   index,
-  count,
+  count: count2,
   distribution,
   lineStart,
   lineEnd,
@@ -58248,7 +58248,7 @@ function stepKey({
 }, at = index) {
   const none2 = unkeyed;
   void none2;
-  return `${axis},${at},${count},${distributionName(distribution)},${lineStart},${lineEnd}`;
+  return `${axis},${at},${count2},${distributionName(distribution)},${lineStart},${lineEnd}`;
 }
 function distributionName(distribution) {
   const name = DISTRIBUTION_NAME.get(distribution);
@@ -59381,8 +59381,8 @@ function placementIdOf(node) {
   const name = entryOf3(node, "name")?.value;
   const segName = seg2?.kind === "string" ? seg2.value : kind?.kind === "string" && kind.value === "segment" && name?.kind === "string" ? name.value : void 0;
   if (segName === void 0) return void 0;
-  const id2 = entryOf3(node, "id")?.value;
-  return id2?.kind === "string" ? id2.value : segName;
+  const id3 = entryOf3(node, "id")?.value;
+  return id3?.kind === "string" ? id3.value : segName;
 }
 function childArraysOf(node) {
   if (node.kind !== "object") return [];
@@ -59416,25 +59416,25 @@ function placementNodes(text7) {
   const result = /* @__PURE__ */ new Map();
   for (const element of root.kind === "array" ? root.elements : [root]) {
     for (const { node } of nodesIn(element, null)) {
-      const id2 = placementIdOf(node);
-      if (id2 === void 0) continue;
-      if (result.has(id2)) return null;
-      result.set(id2, node);
+      const id3 = placementIdOf(node);
+      if (id3 === void 0) continue;
+      if (result.has(id3)) return null;
+      result.set(id3, node);
     }
   }
   return result;
 }
-function hasSegmentRef(root, id2) {
+function hasSegmentRef(root, id3) {
   for (const { node } of nodesIn(root, null)) {
-    if (placementIdOf(node) === id2) return true;
+    if (placementIdOf(node) === id3) return true;
   }
   return false;
 }
-function refAt(text7, rootPath, id2) {
+function refAt(text7, rootPath, id3) {
   const root = nodeAt(parseDocument(text7), rootPath);
   if (root === void 0) return null;
   for (const { node, bareAt } of nodesIn(root, rootPath)) {
-    if (placementIdOf(node) !== id2) continue;
+    if (placementIdOf(node) !== id3) continue;
     if (bareAt === null) return { text: text7, ref: node };
     const wrapped2 = setValue(
       text7,
@@ -59442,7 +59442,7 @@ function refAt(text7, rootPath, id2) {
       `{ h: [${textOf2(text7, node)}] }`,
       JSON5_DIALECT
     );
-    return refAt(wrapped2, rootPath, id2);
+    return refAt(wrapped2, rootPath, id3);
   }
   return null;
 }
@@ -59469,8 +59469,8 @@ function insertSegmentRef(text7, rootPath, placement, anchor, relation) {
   const pair = relation === "before" ? `${newText}, ${refText}` : `${refText}, ${newText}`;
   return splice(src, ref2.span.start, ref2.span.end, pair);
 }
-function setPlacementSetting(text7, rootPath, id2, setting, valueText) {
-  const hit = refAt(text7, rootPath, id2);
+function setPlacementSetting(text7, rootPath, id3, setting, valueText) {
+  const hit = refAt(text7, rootPath, id3);
   if (hit === null) return null;
   const { text: src, ref: ref2 } = hit;
   const settings = `{ ${keyText(setting)}: ${valueText} }`;
@@ -60089,10 +60089,10 @@ var CONFIG_FLAGS = {
   "config-only": { type: "string" }
 };
 var isConfigFlag = (name) => Object.hasOwn(CONFIG_FLAGS, name);
-function requestedConfigTarget(argument, environment2, flag2 = "config") {
+function requestedConfigTarget(argument, environment2, flag3 = "config") {
   if (argument !== void 0)
     return {
-      source: flag2 === "config-only" ? "argument-only" : "argument",
+      source: flag3 === "config-only" ? "argument-only" : "argument",
       path: argument
     };
   if (environment2 !== void 0) {
@@ -60127,10 +60127,10 @@ var DISCLOSURE_GLYPH_CLOSE = "\u2715";
 var DISCLOSURE_CLOSE_ROLE = "warning";
 var DOOR_GLYPH = "\u{1F36B}";
 var DOOR_CLOSE_GLYPH = "\u2716";
-function cycleDisplayIssue(subject, count, members) {
-  if (count === 0) return `${subject} needs a display (the clickable text)`;
-  if (count !== 1 && count !== members) {
-    return `${subject} cycles ${members} members; bind one display per member (${members}) or one static display, got ${count}`;
+function cycleDisplayIssue(subject, count2, members) {
+  if (count2 === 0) return `${subject} needs a display (the clickable text)`;
+  if (count2 !== 1 && count2 !== members) {
+    return `${subject} cycles ${members} members; bind one display per member (${members}) or one static display, got ${count2}`;
   }
   return void 0;
 }
@@ -60216,8 +60216,8 @@ var LANES = {
     encoding: "hit-mapped",
     called: "the pane"
   },
-  // The window occupies reserved tmux rows. Claude Code keeps its own
-  // interactive statusline in the source pane.
+  // The window lies over the interactive statusline Claude Code keeps
+  // drawing in the source pane.
   window: {
     handsOff: false,
     encoding: "frame",
@@ -60259,7 +60259,7 @@ var RENDERERS = {
   web: {
     lane: "window",
     label: "WebKit window",
-    about: "animates the bar in reserved rows below this session and follows its terminal window",
+    about: "animates the bar over this session's statusline and follows its terminal window",
     needs: IN_A_TMUX_PANE,
     // The window helper's own reason, once it has tried and cannot.
     unavailable: {
@@ -60307,7 +60307,7 @@ function feedsFact(feeds) {
 
 // src/config/menu-timeout.ts
 init_globals();
-var flashes = (count, seconds) => Array.from({ length: count * 2 }, (_, i) => ({ lit: i % 2 === 0, seconds }));
+var flashes = (count2, seconds) => Array.from({ length: count2 * 2 }, (_, i) => ({ lit: i % 2 === 0, seconds }));
 var CLOSING_FLASH = [
   ...flashes(3, 1),
   ...flashes(3, 0.25)
@@ -60856,7 +60856,7 @@ function mergeRoot(fragment, base) {
 function insertCells2(root, cells) {
   return cells.reduce(
     (acc, cell3) => {
-      const id2 = cell3.id ?? cell3.seg;
+      const id3 = cell3.id ?? cell3.seg;
       const placed3 = [...walkNodes(rootNode(acc.root))].flatMap(
         (node2) => node2.kind === "segment" ? [node2] : []
       );
@@ -60864,7 +60864,7 @@ function insertCells2(root, cells) {
         (node2) => node2.name === cell3.seg && (cell3.id === void 0 || placementId(node2) === cell3.id)
       ))
         return acc;
-      const held = placed3.find((node2) => placementId(node2) === id2);
+      const held = placed3.find((node2) => placementId(node2) === id3);
       if (held !== void 0)
         return refuse(acc, cell3, { kind: "id-held", held: held.name });
       const node = {
@@ -61025,11 +61025,11 @@ function placeInserts(config, cells, authored) {
 }
 function insertNotice(cell3, misses) {
   const place = `${cell3.relation} "${cell3.anchor}"`;
-  const id2 = cell3.id ?? cell3.seg;
+  const id3 = cell3.id ?? cell3.seg;
   const wordsOf = (cause) => {
     switch (cause.kind) {
       case "id-held":
-        return `as "${id2}", but placement "${id2}" is already segment "${cause.held}" \u2014 give the cell its own id`;
+        return `as "${id3}", but placement "${id3}" is already segment "${cause.held}" \u2014 give the cell its own id`;
       case "no-anchor":
         return `${place}, but there is no placement "${cell3.anchor}"`;
       case "refused":
@@ -61713,7 +61713,7 @@ var FIXED_PLACEMENTS = [
   FPS_SEG,
   CLICK_MODE_KEY
 ];
-var isFixedPlacement = (id2) => FIXED_PLACEMENTS.some((name) => name === id2);
+var isFixedPlacement = (id3) => FIXED_PLACEMENTS.some((name) => name === id3);
 var SETTINGS_OPEN = DISCLOSURE_OPEN;
 var SETTINGS_REF = {
   variable: SETTINGS_ANCHOR,
@@ -64542,9 +64542,9 @@ function getField(value, name) {
 }
 function walkFieldChain(value, idents) {
   let cur = value;
-  for (const id2 of idents) {
+  for (const id3 of idents) {
     if (cur === MISSING) return MISSING;
-    cur = getField(cur, id2);
+    cur = getField(cur, id3);
   }
   return cur;
 }
@@ -64969,13 +64969,13 @@ function badVerb(verb, arg, toString3, isT) {
   return `%!${verb}(${goPrintfType(arg)}=${formatLeafV(arg, toString3, isT)})`;
 }
 function applyWidth(spec, body) {
-  const flag2 = spec.match(/^([+\-# 0]*)/)?.[1] ?? "";
-  const widthMatch = spec.slice(flag2.length).match(/^(\d+)/);
+  const flag3 = spec.match(/^([+\-# 0]*)/)?.[1] ?? "";
+  const widthMatch = spec.slice(flag3.length).match(/^(\d+)/);
   if (!widthMatch) return body;
   const width = Number(widthMatch[1]);
   if (body.length >= width) return body;
   const pad = " ".repeat(width - body.length);
-  return flag2.includes("-") ? body + pad : pad + body;
+  return flag3.includes("-") ? body + pad : pad + body;
 }
 function formatV(value, toString3, isT) {
   try {
@@ -67462,8 +67462,8 @@ function sub(a, b) {
 function subf(a, ...rest3) {
   return rest3.reduce((acc, v) => acc - v, a);
 }
-function until(count) {
-  return untilStep(0, count, count < 0 ? -1 : 1);
+function until(count2) {
+  return untilStep(0, count2, count2 < 0 ? -1 : 1);
 }
 function sprigMath() {
   return {
@@ -68855,6 +68855,7 @@ var paneKey = ({
   pane
 }) => JSON.stringify([socket, server, pane]);
 var isServerPid = (pid2) => Number.isSafeInteger(pid2) && pid2 > 0;
+var PANE_ID = /^%[0-9]+$/;
 var SERVER_REPLACED = "tmux server was replaced";
 var sighting = (view, { server }) => !view ? { kind: "unobserved" } : view.serverPid === server ? { kind: "current", view } : { kind: "replaced" };
 var paneIn = (view, hint) => {
@@ -69487,6 +69488,14 @@ function environmentOf(command2, base) {
   return overlaid(base, command2.env);
 }
 
+// src/agents/launch-hint.ts
+init_globals();
+var LAUNCH_ID_VARIABLE = "CC_CANDYBAR_LAUNCH_ID";
+var detectLaunchId = (env2) => {
+  const id3 = env2[LAUNCH_ID_VARIABLE];
+  return id3 === void 0 || id3 === "" ? void 0 : id3;
+};
+
 // src/daemon/foundations/session-env.ts
 init_globals();
 
@@ -69561,7 +69570,7 @@ function sessionEnvironment(reported2, facts, names) {
 var launchableOf = (agent) => agent.launch === null ? null : { sessionVariables: agent.sessionVariables, launch: agent.launch };
 function commandOf({ sessionVariables, launch }, place, dataDir, args) {
   const variable = sessionVariables.dataDir;
-  const flag2 = launch.addDirFlag;
+  const flag3 = launch.addDirFlag;
   return {
     dir: place.projectDir,
     env: [
@@ -69571,30 +69580,34 @@ function commandOf({ sessionVariables, launch }, place, dataDir, args) {
     program: launch.program,
     args: [
       ...args,
-      ...flag2 === null ? [] : place.addedDirs.flatMap((dir) => [flag2, dir])
+      ...flag3 === null ? [] : place.addedDirs.flatMap((dir) => [flag3, dir])
     ]
   };
 }
 var startCommandOf = (agent, place, dataDir) => commandOf(agent, place, dataDir, agent.launch.startArgs);
 var sessionOfProcess = (prefix2, pid2) => `${prefix2}${pid2}`;
-function bornSessionOf(birth, offered, pid2) {
-  return birth.by === "candybar" ? startsUnder(birth, offered) ? offered : null : sessionOfProcess(birth.prefix, pid2);
+function birthOf(birth, offered) {
+  return birth.by === "candybar" ? startsUnder(birth, offered) ? { args: [...birth.idArgs, offered], sessionOf: () => offered } : null : { args: [], sessionOf: (pid2) => sessionOfProcess(birth.prefix, pid2) };
 }
-var startsUnder = (birth, id2) => new RegExp(birth.idPattern).test(id2);
-function freshLaunchOf(agent, place, dataDir, minted2) {
-  const { startArgs, birth } = agent.launch;
-  return birth.by === "candybar" ? {
+var startsUnder = (birth, id3) => new RegExp(birth.idPattern).test(id3);
+function bornCommand(agent, place, dataDir, offered) {
+  const birth = birthOf(agent.launch.birth, offered);
+  if (birth === null)
+    throw new Error(
+      `${agent.launch.program} does not start under the session id ${JSON.stringify(offered)}`
+    );
+  return {
     command: commandOf(agent, place, dataDir, [
-      ...startArgs,
-      ...birth.idArgs,
-      minted2
+      ...agent.launch.startArgs,
+      ...birth.args
     ]),
-    sessionOf: () => minted2
-  } : {
-    command: commandOf(agent, place, dataDir, startArgs),
-    sessionOf: (pid2) => sessionOfProcess(birth.prefix, pid2)
+    sessionOf: birth.sessionOf
   };
 }
+var underLaunch = (command2, launchId) => ({
+  ...command2,
+  env: [...command2.env, [LAUNCH_ID_VARIABLE, launchId]]
+});
 function resumeCommandOf(agent, place, dataDir, conversation) {
   const { resumeArgs } = agent.launch;
   return resumeArgs === null ? null : resuming(agent, resumeArgs, place, dataDir, conversation);
@@ -69615,16 +69628,13 @@ function relaunchOf(agent) {
     }
   };
 }
-function relaunchCommandsOf(agent, place, dataDir, session, carried) {
-  const carrying = (command2) => ({
-    ...command2,
-    args: [...carried, ...command2.args]
-  });
+function relaunchCommandsOf(agent, place, dataDir, session, carried, launchId) {
+  const carrying = (command2) => underLaunch({ ...command2, args: [...carried, ...command2.args] }, launchId);
   return {
     resume: carrying(
       resuming(agent, agent.launch.resumeArgs, place, dataDir, session)
     ),
-    start: carrying(freshLaunchOf(agent, place, dataDir, session).command)
+    start: carrying(bornCommand(agent, place, dataDir, session).command)
   };
 }
 var isFlag = (token) => token.startsWith("-") && token !== "-";
@@ -69890,8 +69900,8 @@ function antigravityQuotaFamily(hook) {
   const { model } = hook;
   if (typeof model !== "object" || model === null || Array.isArray(model))
     return null;
-  const { id: id2, display_name } = model;
-  const label3 = `${typeof id2 === "string" ? id2 : ""} ${typeof display_name === "string" ? display_name : ""}`;
+  const { id: id3, display_name } = model;
+  const label3 = `${typeof id3 === "string" ? id3 : ""} ${typeof display_name === "string" ? display_name : ""}`;
   return THIRD_PARTY_MODEL_RE.test(label3) ? "3p" : "gemini";
 }
 function readAntigravityQuotaWindow(family, windowSuffix) {
@@ -70318,7 +70328,7 @@ function claudeTodayTarget(dirs) {
     }
   };
 }
-var CLAUDE_STATUSLINE_RESERVE = 2;
+var CLAUDE_STATUSLINE_RESERVE = 4;
 var CLAUDE_CODE_AGENT = {
   id: CLAUDE_CODE_AGENT_ID,
   displayName: "Claude Code",
@@ -70385,16 +70395,16 @@ function feederOf(raw) {
   const marker2 = raw[FEEDER_MARKER];
   return { name: marker2?.name, pid: marker2?.pid };
 }
-function externalFeederDefinition(id2, displayName = id2) {
+function externalFeederDefinition(id3, displayName = id3) {
   return {
-    id: id2,
+    id: id3,
     displayName,
     // A feeder's own shells carry no variable of cc-candybar's choosing.
     sessionVariables: { sessionId: null, projectDir: null, dataDir: null },
     statuslineReserve: CLAUDE_STATUSLINE_RESERVE,
     client: { kind: "feeder" },
     hook: {
-      match: (raw) => feederOf(raw).name === id2,
+      match: (raw) => feederOf(raw).name === id3,
       knownTopLevelFields: KNOWN_FEEDER_TOP_LEVEL,
       privateFields: NO_PRIVATE_FIELDS2,
       parse: (raw) => ({
@@ -70455,8 +70465,8 @@ function agentForHook(raw) {
     reason: `field 'feeder.name' names ${registered3.displayName}, whose own payload this is not`
   };
 }
-function agentOf(id2) {
-  return BY_ID.get(id2) ?? externalFeederDefinition(id2);
+function agentOf(id3) {
+  return BY_ID.get(id3) ?? externalFeederDefinition(id3);
 }
 
 // src/config/menu-places.ts
@@ -71020,11 +71030,11 @@ var SAVE_COUNTS = [
   "history.undo",
   "history.redo"
 ];
-var saveCountVar = (count) => `${SETTINGS_NS}${count}`;
+var saveCountVar = (count2) => `${SETTINGS_NS}${count2}`;
 var UNSAVED_VAR = saveCountVar("unsaved");
-var counted = (count, body) => ({
+var counted = (count2, body) => ({
   body,
-  shown: `(gt .${saveCountVar(count)} 0)`
+  shown: `(gt .${saveCountVar(count2)} 0)`
 });
 var SAVE_LABEL = `(printf "\u{1F4BE} save %d" .${UNSAVED_VAR})`;
 var writableLayers = (roles2) => `(or ${roles2.map((role) => `.${layerVar(role)}`).join(" ")})`;
@@ -71369,10 +71379,10 @@ function settingsArtifacts(doorGlyph) {
       default: false
     };
   }
-  for (const count of SAVE_COUNTS) {
-    artifacts.variables[saveCountVar(count)] = {
+  for (const count2 of SAVE_COUNTS) {
+    artifacts.variables[saveCountVar(count2)] = {
       kind: "input",
-      path: count,
+      path: count2,
       type: "number",
       default: 0
     };
@@ -71515,9 +71525,9 @@ function addableSegmentDomains(config) {
       {
         members: Object.keys(config.segments).filter((n) => !isChromeExempt(n)),
         library: {
-          groups: LIBRARY_GROUPS.map((id2) => ({
-            id: id2,
-            label: GROUP_LABELS[id2]
+          groups: LIBRARY_GROUPS.map((id3) => ({
+            id: id3,
+            label: GROUP_LABELS[id3]
           })),
           entry: (option) => {
             const decl = config.segments[option];
@@ -71537,11 +71547,11 @@ function chromeCell(name, template, artifacts) {
   artifacts.segments[name] = { template, when: EDIT_MODE_GATE, bg: NO_FILL };
   return { kind: "segment", name };
 }
-function removeTerm(ctx, id2) {
-  const actionName = `${EDIT_NS}${ctx.presetIdent}.remove.${escapedIdent(id2)}`;
+function removeTerm(ctx, id3) {
+  const actionName = `${EDIT_NS}${ctx.presetIdent}.remove.${escapedIdent(id3)}`;
   ctx.artifacts.actions[actionName] = {
     persist: ctx.rootKey,
-    removeSegment: id2
+    removeSegment: id3
   };
   const remove = `readableOn (color "error") (bgOf) ${TEXT_MIN_CONTRAST}`;
   return `{{ fg (${remove}) (action "${actionName}" "${REMOVE_GLYPH}") }}`;
@@ -71563,9 +71573,9 @@ function configureRefsIn(nodes) {
   );
 }
 function configureParts(ctx, node, decls) {
-  const id2 = placementId(node);
+  const id3 = placementId(node);
   const identity3 = placementIdentityOf(ctx.preset, node);
-  const placement = escapedIdent(id2);
+  const placement = escapedIdent(id3);
   const prefix2 = `${EDIT_NS}${ctx.presetIdent}`;
   const member = configureMember(identity3);
   ctx.configured.push(member);
@@ -71586,7 +71596,7 @@ function configureParts(ctx, node, decls) {
     const variable = key;
     const slot = {
       preset: ctx.preset,
-      id: id2,
+      id: id3,
       setting: name,
       decl,
       key,
@@ -71639,8 +71649,8 @@ function arrangedSegment(name) {
   return name.startsWith(EDIT_NS) ? void 0 : name;
 }
 function labelChrome(child, decl, ctx, configure) {
-  const id2 = placementId(child);
-  const name = labelSegment(ctx, id2, child, decl, id2);
+  const id3 = placementId(child);
+  const name = labelSegment(ctx, id3, child, decl, id3);
   const settings = Object.fromEntries(
     IMPLIED_SETTINGS.flatMap((setting) => {
       const value = child.settings?.[impliedSettingAddress(decl, setting)];
@@ -71673,7 +71683,7 @@ function labelSegment(ctx, key, child, decl, text7) {
   return name;
 }
 function editableUnit(child, spliced2, first2, ctx) {
-  const id2 = placementId(child);
+  const id3 = placementId(child);
   const decl = ctx.segments[child.name];
   const configure = configureParts(ctx, child, settingsOf(decl, ctx.styles));
   const trail = inArrangeMode(configure.term);
@@ -71684,9 +71694,9 @@ function editableUnit(child, spliced2, first2, ctx) {
       { ...spliced2, drafts: configure.drafts }
     ];
   }
-  const leading = first2 ? [insertTerm(ctx, id2, "before")] : [];
-  const trailing = insertTerm(ctx, id2, "after");
-  const lead = inArrangeMode(removeTerm(ctx, id2));
+  const leading = first2 ? [insertTerm(ctx, id3, "before")] : [];
+  const trailing = insertTerm(ctx, id3, "after");
+  const lead = inArrangeMode(removeTerm(ctx, id3));
   return [
     ...leading.map(
       (lead2) => chromeCell(lead2.host, lead2.template, ctx.artifacts)
@@ -71709,7 +71719,7 @@ function fileLabel(file) {
 }
 function insertedUnit(child, insertedBy, spliced2, ctx) {
   const decl = ctx.segments[child.name];
-  const id2 = placementId(child);
+  const id3 = placementId(child);
   const label3 = {
     kind: "segment",
     // Keyed by the preset too: another preset may hold the same id as an
@@ -71717,10 +71727,10 @@ function insertedUnit(child, insertedBy, spliced2, ctx) {
     // `/`, so the two names never meet.
     name: labelSegment(
       ctx,
-      `${id2}/${ctx.presetIdent}`,
+      `${id3}/${ctx.presetIdent}`,
       child,
       decl,
-      `${id2} \xB7 ${fileLabel(insertedBy.file)} ${insertedBy.entry}`
+      `${id3} \xB7 ${fileLabel(insertedBy.file)} ${insertedBy.entry}`
     ),
     when: `{{ ${namesView(ctx.presetIdent)} }}`
   };
@@ -72025,16 +72035,16 @@ var availableRing = (options, unavailable3, centre) => options.filter(
 );
 var centreOf = (options, current) => Math.max(options.indexOf(current), 0);
 function ringAround(options, current) {
-  const count = options.length;
+  const count2 = options.length;
   const centre = centreOf(options, current);
-  return (offset) => ((centre + offset % count) % count + count) % count;
+  return (offset) => ((centre + offset % count2) % count2 + count2) % count2;
 }
-function randomOther(seed, count, centre) {
+function randomOther(seed, count2, centre) {
   let h = Math.imul(seed ^ seed >>> 16, 73244475);
   h = Math.imul(h ^ h >>> 16, 73244475);
   h ^= h >>> 16;
-  if (centre < 0) return (h >>> 0) % count;
-  return (centre + 1 + (h >>> 0) % Math.max(count - 1, 1)) % count;
+  if (centre < 0) return (h >>> 0) % count2;
+  return (centre + 1 + (h >>> 0) % Math.max(count2 - 1, 1)) % count2;
 }
 function landing(options, current, step4, instant) {
   const at = ringAround(options, current);
@@ -72084,7 +72094,7 @@ function dealReel(track2, options) {
   const resolution = 2 ** (Math.floor(Math.log2(stop2)) - 52);
   const gapLimit = Math.min(1.4, 0.8 * stop2 * (1 - 1 / BRAKE));
   const finalGap = Math.floor(gapLimit / resolution) * resolution;
-  const tailSpan = (count) => finalGap * (1 - BRAKE ** -count) / (1 - 1 / BRAKE);
+  const tailSpan = (count2) => finalGap * (1 - BRAKE ** -count2) / (1 - 1 / BRAKE);
   let tail = Math.max(
     1,
     1 + Math.floor(Math.log(finalGap * CRUISE_HZ) / Math.log(BRAKE))
@@ -72236,11 +72246,11 @@ function observeTransition(store, frames, session, origin, configFor, received, 
   const raw = store.get(session, SETTINGS_TRANSITION_KEY);
   const rawDeal = store.get(session, DEAL_TRANSITION_KEY);
   if (!animate && raw === null && rawDeal === null) return void 0;
-  const id2 = originKey(origin);
-  const scope = dealOrigin(id2, hostClock);
+  const id3 = originKey(origin);
+  const scope = dealOrigin(id3, hostClock);
   const oldDeal = readDealTransition(rawDeal);
   const prior = readTransition(raw);
-  const previous2 = prior?.origin === id2 ? prior : null;
+  const previous2 = prior?.origin === id3 ? prior : null;
   const wall = readings.at - (readings.tick - received);
   const held = frames.effects(session, previous2?.clock);
   const clock = held.timelineAtReceipt(wall, () => {
@@ -72305,7 +72315,7 @@ function observeTransition(store, frames, session, origin, configFor, received, 
     keep3(
       SETTINGS_TRANSITION_KEY,
       raw,
-      sessions.length && clock.playing ? { origin: id2, clock, tracks: sessions } : null
+      sessions.length && clock.playing ? { origin: id3, clock, tracks: sessions } : null
     );
     keep3(
       DEAL_TRANSITION_KEY,
@@ -72494,6 +72504,35 @@ function judgedBytes(charge) {
   return charge.kind === "charged" ? charge.bytes : charge.rss - charge.gap;
 }
 
+// src/render/statusline-geometry.ts
+init_globals();
+var PROMPT_BOX_ROWS = 3;
+var HINT_ROWS = 1;
+var UNSHOWN_ROWS = 1 + PROMPT_BOX_ROWS + HINT_ROWS;
+function statuslineRows(termRows) {
+  return Math.max(0, Math.floor(termRows / 2) - UNSHOWN_ROWS);
+}
+function paneSplitOf(rows) {
+  if (!Number.isSafeInteger(rows) || rows < 2)
+    throw new RangeError(
+      `a pane split is a whole number of rows, two at least, not ${rows}`
+    );
+  return rows;
+}
+function splitStatuslineRows(split4) {
+  return Math.max(1, Math.floor((split4 - 2 * UNSHOWN_ROWS) / 3));
+}
+function stripRowsOf(rows) {
+  if (!Number.isSafeInteger(rows) || rows < 0)
+    throw new RangeError(
+      `a strip's rows are a whole number, zero or more, not ${rows}`
+    );
+  return rows;
+}
+function statuslineBound(termRows, strips) {
+  return strips ?? (termRows === void 0 ? Infinity : statuslineRows(termRows));
+}
+
 // src/config/layout-ops.ts
 init_globals();
 function encodeLayoutOp(op) {
@@ -72531,8 +72570,8 @@ function mintPlacement(segment, anchor, trees, suffix) {
 var MINT_TRIES = 16;
 function mintPlacementId(segment, taken2, suffix) {
   for (let tries = 0; tries < MINT_TRIES; tries++) {
-    const id2 = `${segment}-${suffix()}`;
-    if (!taken2.has(id2)) return id2;
+    const id3 = `${segment}-${suffix()}`;
+    if (!taken2.has(id3)) return id3;
   }
   throw new Error(
     `no free id for a placement of "${segment}" after ${MINT_TRIES} suffixes`
@@ -72843,6 +72882,7 @@ var BRANDS = {
   },
   RegionalSettings: (value) => minted(value, regionOf),
   ByteCount: (value) => minted(number(value), byteCountOf),
+  StripRows: (value) => minted(number(value), stripRowsOf),
   PlacementSeed: (value) => minted(string(value), placementSeedOf),
   CheckoutPath: (value) => checkoutPathOf(string(value)) ?? unread(`a checkout path ${JSON.stringify(value)} ${CHECKOUT_PATH_RULE}`),
   SessionPicks: (value) => {
@@ -73073,6 +73113,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "lastError",
   "lastRender",
   "lastResponseTime",
+  "launchId",
   "launcher",
   "layer",
   "layers",
@@ -73263,6 +73304,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "store",
   "stored",
   "strays",
+  "stripRows",
   "style",
   "styles",
   "subject",
@@ -73512,6 +73554,7 @@ var C63 = /* @__PURE__ */ new Set([
   "claudeConfigDir",
   "terminalEnv",
   "attachPid",
+  "launchId",
   "parentPid",
   "termCols",
   "termRows",
@@ -73630,7 +73673,7 @@ var C123 = literal("task-threw");
 var C124 = literal("store-load");
 var C125 = literal("unclassified");
 var C126 = literal("saturated");
-var C127 = /* @__PURE__ */ new Set(["windowIssue", "windowShown"]);
+var C127 = /* @__PURE__ */ new Set(["windowIssue", "windowShown", "stripRows"]);
 var C128 = /* @__PURE__ */ new Set(["origin", "config", "retained"]);
 var C129 = /* @__PURE__ */ new Set(["projectDir", "cwd", "target"]);
 var C130 = literal("unknown");
@@ -74833,6 +74876,7 @@ function read_ClientHints(v) {
       read_Readonly_Partial_Record_TERM_PROGRAM_TER
     ),
     ...optional(o, "attachPid", number),
+    ...optional(o, "launchId", string),
     ...optional(o, "parentPid", number),
     ...optional(o, "termCols", number),
     ...optional(o, "termRows", number),
@@ -75630,11 +75674,15 @@ function read_DaemonFacts(v) {
     held: field(o, "held", read_readonly_DaemonEvent)
   };
 }
+function read_StripRows(v) {
+  return BRANDS.StripRows(v);
+}
 function read_DisplayFacts(v) {
   const o = closedFields(v, C127);
   return {
     windowIssue: field(o, "windowIssue", string),
-    ...optional(o, "windowShown", boolean)
+    ...optional(o, "windowShown", boolean),
+    ...optional(o, "stripRows", read_StripRows)
   };
 }
 function read_WorldState(v) {
@@ -79262,7 +79310,7 @@ function textPanel(content, o) {
     line: p2.line,
     offset: Math.min(p2.offset, lines2[p2.line].plain.length)
   };
-  const rowOf3 = (pos) => {
+  const rowOf4 = (pos) => {
     let low = 0, high = starts.length;
     while (low + 1 < high) {
       const mid = Math.floor((low + high) / 2);
@@ -79274,7 +79322,7 @@ function textPanel(content, o) {
   const { since, speed: speed2 } = o.scroll;
   const elapsed = since === null ? 0 : Math.max(0, o.tick - since);
   function backFrom(pos) {
-    let back4 = starts[Math.max(0, rowOf3(pos) - height)];
+    let back4 = starts[Math.max(0, rowOf4(pos) - height)];
     for (; ; ) {
       const prior = measure3(back4);
       if (ordered2(prior.next, pos) >= 0 || ordered2(prior.nextLine, back4) <= 0 || ordered2(prior.nextLine, pos) >= 0)
@@ -79330,7 +79378,7 @@ function textPanel(content, o) {
       else {
         const track2 = rows.length - 2;
         const fraction = track2 === 1 ? 0.5 : (i - 1) / (track2 - 1);
-        const to2 = fraction === 1 ? end : starts[Math.round(fraction * rowOf3(end))];
+        const to2 = fraction === 1 ? end : starts[Math.round(fraction * rowOf4(end))];
         rows[i] = row.append(gutter("\u2502", atTop(end) ? null : atText(to2)));
       }
     });
@@ -79816,11 +79864,11 @@ var SessionEffects = class {
     const { last: last2 } = given;
     const inFlight = last2?.passages ?? null;
     const basis = !given.transitions ? "off" : inFlight !== null && last2 !== null ? "compared" : "fresh";
-    const before = basis === "compared" ? (id2) => {
-      const record3 = last2.placements.get(id2);
+    const before = basis === "compared" ? (id3) => {
+      const record3 = last2.placements.get(id3);
       return record3?.kind === "drew" ? {
         drawing: record3.drawing,
-        passage: inFlight.get(id2) ?? null
+        passage: inFlight.get(id3) ?? null
       } : void 0;
     } : null;
     const reachedIds = /* @__PURE__ */ new Set();
@@ -79838,9 +79886,9 @@ var SessionEffects = class {
       fades: fading,
       leaves: leaving
     };
-    const begin = (transition2, id2, { ground }) => {
+    const begin = (transition2, id3, { ground }) => {
       const begun = EFFECT_CATALOGUE.transitions[transition2]({
-        z: noiseOffset(`${this.key}@${id2}`) * NOISE_DEPTH
+        z: noiseOffset(`${this.key}@${id3}`) * NOISE_DEPTH
       });
       return {
         name: transition2,
@@ -79850,30 +79898,30 @@ var SessionEffects = class {
       };
     };
     const over2 = ({ since, done }) => done(at - since);
-    const shown = (id2, drawing2, last3) => ({
+    const shown = (id3, drawing2, last3) => ({
       drawing: drawing2,
-      passage: before === null ? null : last3 === void 0 || last3.passage?.name === "dissolve" ? begin("fade", id2, drawing2) : last3.passage !== null && !over2(last3.passage) ? last3.passage : null
+      passage: before === null ? null : last3 === void 0 || last3.passage?.name === "dissolve" ? begin("fade", id3, drawing2) : last3.passage !== null && !over2(last3.passage) ? last3.passage : null
     });
-    const gone = (id2, last3) => {
+    const gone = (id3, last3) => {
       if (last3 === void 0 || last3.drawing.opened || last3.drawing.own.length === 0)
         return void 0;
       if (last3.passage?.name === "dissolve")
         return over2(last3.passage) ? void 0 : last3;
       const held = { ...last3.drawing, own: last3.drawing.own.map(given.hold) };
-      return { drawing: held, passage: begin("dissolve", id2, held) };
+      return { drawing: held, passage: begin("dissolve", id3, held) };
     };
-    const reached = (id2, lines2) => {
-      if (reachedIds.has(id2))
-        throw new Error(`placement "${id2}" was reached twice in one frame`);
-      reachedIds.add(id2);
-      const last3 = before?.(id2);
-      const { drawing: drawing2, deeper } = given.returned(id2, lines2);
-      const now3 = drawing2 === null ? gone(id2, last3) : shown(id2, drawing2, last3);
+    const reached = (id3, lines2) => {
+      if (reachedIds.has(id3))
+        throw new Error(`placement "${id3}" was reached twice in one frame`);
+      reachedIds.add(id3);
+      const last3 = before?.(id3);
+      const { drawing: drawing2, deeper } = given.returned(id3, lines2);
+      const now3 = drawing2 === null ? gone(id3, last3) : shown(id3, drawing2, last3);
       if (now3 === void 0) return lines2;
       if (now3.passage !== null) {
-        passages.set(id2, now3.passage);
+        passages.set(id3, now3.passage);
         (now3.passage.name === "fade" ? fading : leaving).push({
-          placement: id2,
+          placement: id3,
           t: at - now3.passage.since
         });
       }
@@ -79952,8 +80000,8 @@ var SessionEffects = class {
         if (mine === void 0) byPlacement.set(placement.id, [owner2]);
         else mine.push(owner2);
       }
-      return [...byPlacement].flatMap(([id2, owners]) => {
-        const passage = passages.get(id2) ?? null;
+      return [...byPlacement].flatMap(([id3, owners]) => {
+        const passage = passages.get(id3) ?? null;
         return passage === null ? [] : [
           {
             timeline: onSession(at - passage.since),
@@ -84616,10 +84664,10 @@ function collectDiagnostics(sessionId2, by, plainTexts, shaped3) {
   const seen = /* @__PURE__ */ new Map();
   const minted2 = list4.map(
     (message, i) => {
-      const id2 = identityOf(message);
-      const occurrence = seen.get(id2) ?? 0;
-      seen.set(id2, occurrence + 1);
-      const stop2 = id2 * OCCURRENCES + Math.min(occurrence, OCCURRENCES - 1);
+      const id3 = identityOf(message);
+      const occurrence = seen.get(id3) ?? 0;
+      seen.set(id3, occurrence + 1);
+      const stop2 = id3 * OCCURRENCES + Math.min(occurrence, OCCURRENCES - 1);
       if (!plain.has(message)) return { ...message, stop: stop2 };
       return {
         ...message,
@@ -84723,8 +84771,8 @@ function viewedIndex(raw, list4) {
   return index < 0 ? null : { index: index + 1, scroll: state.scroll };
 }
 var MAX_VIEWER_ROWS = 20;
-function viewerRowCap(termRows) {
-  return Math.min(MAX_VIEWER_ROWS, termRows ?? MAX_VIEWER_ROWS);
+function viewerRowCap(bound) {
+  return Math.min(MAX_VIEWER_ROWS, bound);
 }
 function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
   const { index, scroll } = at;
@@ -85531,7 +85579,7 @@ var MENU_FUNC = "menu";
 var MIGRATION = `a menu binds its trigger text the way a cycle action binds a display \u2014 write {{ menu "applyTheme" "\u25B8" "\u25BE" }} (one per state) or {{ menu "insertHere" "+" }} (one static display for both), with the rare knobs in ONE trailing dict: {{ menu "applyTheme" "\u25B8" "\u25BE" (dict "closeOnPick" true "paged" false "key" "pickers") }} (defaults: closeOnPick false, paged true, no key)`;
 var isDictCall = (e) => e.kind === "call" && e.name === "dict";
 var isNonObjectLiteral = (e) => e.kind === "literal" && typeof e.value !== "object";
-var legalDisplayCount = (count) => cycleDisplayIssue("", count, 2) === void 0;
+var legalDisplayCount = (count2) => cycleDisplayIssue("", count2, 2) === void 0;
 function analyzeMenuCall(call) {
   const issue2 = (message) => ({ kind: "issue", message });
   const [applyArg, ...tail] = call.argExprs;
@@ -86867,7 +86915,7 @@ var presetGlobalsSpec = {
 var fixedSchema = {
   noun: "fixed placement",
   fields: Object.fromEntries(
-    FIXED_PLACEMENTS.map((id2) => [id2, fixedPlacementSettingsSpec()])
+    FIXED_PLACEMENTS.map((id3) => [id3, fixedPlacementSettingsSpec()])
   )
 };
 var PRESET_SCHEMA = {
@@ -86957,8 +87005,8 @@ function reportable(presence2) {
 }
 function absentPlacement(config, cells, presence2) {
   const placed3 = /* @__PURE__ */ new Map();
-  const add3 = (id2, at) => {
-    placed3.set(id2, [...placed3.get(id2) ?? [], at]);
+  const add3 = (id3, at) => {
+    placed3.set(id3, [...placed3.get(id3) ?? [], at]);
   };
   const trees = (f) => isRowsFragment(f) ? Object.values(f.rows) : [f];
   const fragments = [
@@ -86976,13 +87024,13 @@ function absentPlacement(config, cells, presence2) {
   const standsOnAbsent = (at) => presence2(at.seg).kind === "absent" || at.anchor !== void 0 && absent2.has(at.anchor);
   for (let grew = true; grew; ) {
     grew = false;
-    for (const [id2, at] of placed3)
-      if (!absent2.has(id2) && at.every(standsOnAbsent)) {
-        absent2.add(id2);
+    for (const [id3, at] of placed3)
+      if (!absent2.has(id3) && at.every(standsOnAbsent)) {
+        absent2.add(id3);
         grew = true;
       }
   }
-  return (id2) => absent2.has(id2);
+  return (id3) => absent2.has(id3);
 }
 function withoutUnplaced(config) {
   let removed2 = 0;
@@ -88985,8 +89033,8 @@ function settingFor(label3, values2) {
     default: first2
   };
 }
-function fragmentOf(file, { dir, storage }, id2, { source: source2, json: json2 }, { home }) {
-  const ns = pluginNs(id2);
+function fragmentOf(file, { dir, storage }, id3, { source: source2, json: json2 }, { home }) {
+  const ns = pluginNs(id3);
   const issues = [];
   const fail2 = () => {
     throw new ConfigError(file, issues);
@@ -89072,7 +89120,7 @@ function fragmentOf(file, { dir, storage }, id2, { source: source2, json: json2 
       setKeysUnder(ns, validateActions(ctx, json2.actions, { dir }))
     )
   };
-  issues.push(...wrongScopeRefs(authored, id2));
+  issues.push(...wrongScopeRefs(authored, id3));
   const fragment = boundToSelf(ns, authored);
   refuseMintedKeys(ctx, fragment, checkMenuDecls(ctx, fragment));
   for (const [where, template] of fragmentTemplates(fragment)) {
@@ -89163,10 +89211,10 @@ var SEGMENT_TEMPLATE_FIELDS = [
   "fg",
   "when"
 ];
-function wrongScopeRefs(fragment, id2) {
+function wrongScopeRefs(fragment, id3) {
   const helpers = fragment.helpers ?? {};
-  const elsewhere = PLUGIN_SCOPES.filter((s) => s !== id2.scope).map(
-    (scope) => ({ scope, ns: pluginNs({ scope, name: id2.name }) })
+  const elsewhere = PLUGIN_SCOPES.filter((s) => s !== id3.scope).map(
+    (scope) => ({ scope, ns: pluginNs({ scope, name: id3.name }) })
   );
   const issues = /* @__PURE__ */ new Map();
   const check = (where, ref2, read3) => {
@@ -89175,7 +89223,7 @@ function wrongScopeRefs(fragment, id2) {
     const dot = read3 ? "." : "";
     issues.set(`${where}\0${ref2}`, {
       path: where,
-      message: `${where} names ${dot}${ref2}, this plugin under "${other.scope}", but it loads as ${pluginNs(id2)}: a plugin names itself without its scope \u2014 write ${dot}${SELF}${ref2.slice(other.ns.length)}`
+      message: `${where} names ${dot}${ref2}, this plugin under "${other.scope}", but it loads as ${pluginNs(id3)}: a plugin names itself without its scope \u2014 write ${dot}${SELF}${ref2.slice(other.ns.length)}`
     });
   };
   const templates = [
@@ -89475,14 +89523,14 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
     for (const node of walkNodes(tree)) {
       if (node.kind !== "segment" || presence2(node.name).kind !== "declared")
         continue;
-      const id2 = placementId(node);
-      byId.set(id2, [...byId.get(id2) ?? [], node]);
+      const id3 = placementId(node);
+      byId.set(id3, [...byId.get(id3) ?? [], node]);
     }
-    for (const [id2, nodes] of byId) {
+    for (const [id3, nodes] of byId) {
       if (nodes.length < 2) continue;
       ctx.issues.push({
         path: layoutKey,
-        message: `${layoutKey} has ${nodes.length} placements with the id "${id2}" \u2014 an id names one placement (its settings, its menus' open state, and edit mode all address it), so give each placement a distinct id. A placement without an "id" takes its segment's name.`,
+        message: `${layoutKey} has ${nodes.length} placements with the id "${id3}" \u2014 an id names one placement (its settings, its menus' open state, and edit mode all address it), so give each placement a distinct id. A placement without an "id" takes its segment's name.`,
         line: layoutLine
       });
     }
@@ -89563,12 +89611,12 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
       checkLayoutTree(preset.root, `presets.${name}.root`);
   }
   for (const [name, preset] of Object.entries(cfg.presets)) {
-    for (const [id2, settings] of Object.entries(preset.fixedPlacements ?? {})) {
-      const path42 = ["presets", name, "fixedPlacements", id2];
+    for (const [id3, settings] of Object.entries(preset.fixedPlacements ?? {})) {
+      const path42 = ["presets", name, "fixedPlacements", id3];
       checkPlacementSettings(
         ctx,
         settingsOf({}, cfg.styles),
-        { kind: "segment", name: id2, settings },
+        { kind: "segment", name: id3, settings },
         path42.join("."),
         findKeyLine(ctx.source, path42)
       );
@@ -92507,10 +92555,10 @@ function orderedGroups(config) {
   const ranges = /* @__PURE__ */ new Map();
   for (const row of settingTable(config).placements) {
     if (!rangeOf(row.decl)) continue;
-    const id2 = row.key.slice(0, row.key.lastIndexOf("."));
-    const group = ranges.get(id2) ?? [];
+    const id3 = row.key.slice(0, row.key.lastIndexOf("."));
+    const group = ranges.get(id3) ?? [];
     group.push(row);
-    ranges.set(id2, group);
+    ranges.set(id3, group);
   }
   const groups = [...ranges.values()].filter(
     (group) => group.some((r) => rangeOf(r.decl)?.atLeast)
@@ -92849,8 +92897,8 @@ function combinedWarnings(records) {
     const earlier = new Map(seen);
     for (const warning of record3.warnings) {
       const { key } = warning;
-      const count = earlier.get(key) ?? 0;
-      if (count > 0) earlier.set(key, count - 1);
+      const count2 = earlier.get(key) ?? 0;
+      if (count2 > 0) earlier.set(key, count2 - 1);
       else {
         seen.set(key, (seen.get(key) ?? 0) + 1);
         listed.push(warning);
@@ -92933,28 +92981,28 @@ var PresentedFrames = class {
     this.configs.set(config, token);
     return token;
   }
-  accept(id2, { session, by, target, frame: frame2, drawing: drawing2, transition: transition2 }, checkpoint) {
+  accept(id3, { session, by, target, frame: frame2, drawing: drawing2, transition: transition2 }, checkpoint) {
     const prior = this.sessions.get(session) ?? { surfaces: {} };
     const previous2 = prior.surfaces[by];
-    if (previous2 !== void 0 && id2 <= previous2.id) return null;
+    if (previous2 !== void 0 && id3 <= previous2.id) return null;
     const latest = latestOf(prior.surfaces);
     const { motion: left, menu, ...surface } = frame2;
     const handed2 = handedMotion(left);
     const held = prior.motion;
     let motion = held;
-    if (handed2 && (held === void 0 || id2 > held.id)) {
+    if (handed2 && (held === void 0 || id3 > held.id)) {
       let anchor = handed2.anchor;
       if (checkpoint && transition2 && anchor.playing && (!sameClock(transition2.clock, anchor) || !sameClock(held?.motion.anchor, anchor))) {
         anchor = checkpoint(transition2, anchor);
       }
       motion = {
-        id: id2,
+        id: id3,
         drawing: drawing2,
         motion: anchor === handed2.anchor ? handed2 : { ...handed2, anchor }
       };
     }
-    const next3 = { ...surface, id: id2, target };
-    const newer = latest === void 0 || id2 > latest.id;
+    const next3 = { ...surface, id: id3, target };
+    const newer = latest === void 0 || id3 > latest.id;
     const faults = faultsNote(
       surface.diagnostics.faults,
       previous2?.diagnostics.faults
@@ -94690,10 +94738,10 @@ function recordFrom(last2, source2) {
 function beginRecord(source2, returned2) {
   const placements = /* @__PURE__ */ new Map();
   return {
-    placed: (id2, lines2) => {
-      const { drawing: drawing2 } = returned2(id2, lines2);
+    placed: (id3, lines2) => {
+      const { drawing: drawing2 } = returned2(id3, lines2);
       placements.set(
-        id2,
+        id3,
         drawing2 === null ? HIDDEN_RECORD : { kind: "drew", drawing: drawing2 }
       );
       return lines2;
@@ -96467,7 +96515,7 @@ function swatchesFuncs(runtime, activeSegment) {
         }
         const drawnAt = activeSegment.drawnAt();
         const { options } = apply5;
-        const count = options.length;
+        const count2 = options.length;
         const binding = renderBinding(runtime, "swatches");
         const sessionId2 = clickSession(runtime, "swatches");
         const declared = runtime.compiled.get(applyName);
@@ -96510,7 +96558,7 @@ function swatchesFuncs(runtime, activeSegment) {
             active2.bg
           ),
           closeOn(active2.palette, active2.bg, drawnAt),
-          count === 0 ? [] : steps2
+          count2 === 0 ? [] : steps2
         );
         return line;
       },
@@ -96966,9 +97014,9 @@ function splitCellsIntoLines(cells) {
 }
 
 // src/dsl/node-registry.ts
-var segmentRow = (id2, nth) => JSON.stringify(["seg", id2, nth]);
-var dropRow = (id2, key, nth) => JSON.stringify(["drop", id2, key, nth]);
-var composedRow = (id2) => JSON.stringify(["row", id2]);
+var segmentRow = (id3, nth) => JSON.stringify(["seg", id3, nth]);
+var dropRow = (id3, key, nth) => JSON.stringify(["drop", id3, key, nth]);
+var composedRow = (id3) => JSON.stringify(["row", id3]);
 function composedRowOf(container) {
   const placed3 = [...walkNodes(container)].filter(
     (node) => node.kind === "segment"
@@ -96980,13 +97028,13 @@ var visibilityOf = (gate2) => gate2.kind === "failed" ? HIDDEN : gate2;
 function within4(parent, own2) {
   return own2.kind === "shown" || own2.kind === "failed" && parent.kind === "pending" ? parent : own2;
 }
-function returnedBy(id2, lines2) {
+function returnedBy(id3, lines2) {
   const own2 = [];
   const deeper = [];
   let ground;
   for (const line of lines2) {
     (line.band === "own" ? own2 : deeper).push(line);
-    ground ??= line.cells.find((cell3) => cell3.placement.id === id2)?.placement.ground;
+    ground ??= line.cells.find((cell3) => cell3.placement.id === id3)?.placement.ground;
   }
   return {
     drawing: ground === void 0 ? null : { own: own2, opened: deeper.length > 0, ground },
@@ -97084,10 +97132,10 @@ function placeChildren(node, at) {
   }
   const axis = AXIS_OF[node.direction];
   const distribution = placedBy(node.distribution);
-  const [places, count, lineEnd] = axis === "row" ? [laid.map((_, index) => index), laid.length, laid.length - 1] : [laid.map(({ start }) => start), reachOf2(laid), widthOf2(laid) - 1];
+  const [places, count2, lineEnd] = axis === "row" ? [laid.map((_, index) => index), laid.length, laid.length - 1] : [laid.map(({ start }) => start), reachOf2(laid), widthOf2(laid) - 1];
   return places.map((index) => ({
     index,
-    count,
+    count: count2,
     distribution,
     axis,
     lineStart: 0,
@@ -97291,7 +97339,7 @@ function ownAnswer(evaluate) {
     return waitingOn(pending);
   }
 }
-function drawnRows2(segment, layoutOf, id2) {
+function drawnRows2(segment, layoutOf, id3) {
   const { styles, fragments, lead, trail, drops, open: open2 } = segment;
   const baseStyle = open2 ? styles.trigger : styles.closed;
   const layout = layoutOf(baseStyle);
@@ -97305,7 +97353,7 @@ function drawnRows2(segment, layoutOf, id2) {
     }),
     band: "own",
     place: "flow",
-    row: segmentRow(id2, i)
+    row: segmentRow(id3, i)
   }));
   return {
     styles,
@@ -97318,7 +97366,7 @@ function drawnRows2(segment, layoutOf, id2) {
       band: "deeper",
       place: "flow",
       row: dropRow(
-        id2,
+        id3,
         drop2.key,
         drops.slice(0, i).filter((each) => each.key === drop2.key).length
       )
@@ -98824,13 +98872,13 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
         closeDisclosure: (key) => disclosureCloseFragment(registry2.session(), key),
         placed: (node2, lines3) => {
           if (lines3.length > 0) drawnSlots.push(...node2.slots);
-          const { id: id2 } = node2.placement;
-          return record3.placed(id2, motion.placed(id2, lines3));
+          const { id: id3 } = node2.placement;
+          return record3.placed(id3, motion.placed(id3, lines3));
         },
-        lastDrawn: (id2) => {
-          if (last2) return last2.placements.get(id2);
+        lastDrawn: (id3) => {
+          if (last2) return last2.placements.get(id3);
           if (!priorLayout) return void 0;
-          const prior = priorLayout.placements.get(id2);
+          const prior = priorLayout.placements.get(id3);
           return prior?.kind === "drew" && prior.drawing.own.some(
             (line) => line.cells.some((cell3) => priorLayout.wrapped.has(cell3))
           ) ? prior : void 0;
@@ -98994,8 +99042,8 @@ function drawDsl(config, compiled2, store, registry2, projected, at, opts, selec
       memory,
       warnings,
       segments: new Map(
-        Array.from(segmentCells, ([id2, cells]) => [
-          id2,
+        Array.from(segmentCells, ([id3, cells]) => [
+          id3,
           cells.flatMap(
             (cell3) => cellParts({ ...cell3, text: sizes.get(cell3) ?? cell3.text })
           )
@@ -100848,13 +100896,13 @@ var RenderCache = class {
   }
   // [LAW:single-enforcer] Receipt targets live as long as their view and
   // surface do. The owner accepts only an observation from the current one.
-  acceptFrame(id2, candidate) {
+  acceptFrame(id3, candidate) {
     const { session, by, target } = candidate;
     if (this.views.get(session)?.presentationTargets[by] !== target)
       return null;
-    if (!candidate.transition) return this.presentations.accept(id2, candidate);
+    if (!candidate.transition) return this.presentations.accept(id3, candidate);
     return runInAction(
-      () => this.presentations.accept(id2, candidate, (drawn, clock) => {
+      () => this.presentations.accept(id3, candidate, (drawn, clock) => {
         const store = this.deps.sessionState;
         const current = readTransition(
           store.get(session, SETTINGS_TRANSITION_KEY)
@@ -100957,9 +101005,12 @@ function launchFailure(label3, result) {
 function firstLine(s) {
   return s.trim().split("\n", 1)[0] ?? "";
 }
-function isMissingCommand(result) {
-  return !result.ok && result.reason === "spawn-error" && result.failure.kind === "not-found";
-}
+var NOTHING_TO_ASK = {
+  "not-found": true,
+  "no-directory": true,
+  "not-runnable": false,
+  failed: false
+};
 var DOS_DRIVE_PATH = /^[A-Za-z]:[\\/]/;
 function parseRemoteRef(raw) {
   const trimmed2 = raw.trim();
@@ -101054,7 +101105,8 @@ function repoWebUrl(remotes) {
 }
 function classifyForgePr(label3, result, noPrPattern, parse3) {
   if (result.ok) return parse3(result.stdout);
-  if (isMissingCommand(result)) return ABSENT;
+  if (result.reason === "spawn-error" && NOTHING_TO_ASK[result.failure.kind])
+    return ABSENT;
   if (result.reason === "non-zero" && noPrPattern.test(result.stderr))
     return ABSENT;
   return failed(launchFailure(label3, result), "read");
@@ -102212,9 +102264,16 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const { terminal } = setup;
   const width = terminal === void 0 ? payload.term.cols : renderWidth(terminal, view.source.sighting());
   const rows = viewerRowCap(
-    terminal === void 0 ? view.source.hints().termRows : terminal.termRows
+    statuslineBound(
+      terminal === void 0 ? view.source.hints().termRows : terminal.termRows,
+      document.displays.stripRows
+    )
   );
-  noteFacts(facts, { width: String(width) });
+  noteFacts(facts, {
+    width: String(width),
+    rows: String(rows),
+    strips: String(document.displays.stripRows ?? "-")
+  });
   const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing2.by);
   const clickShown = clickHold.kind === "held" || clickHold.kind === "owed" ? clickHold.error : null;
   const questions = repoQuestions(entry.revision.snapshot.repo, sessionId2);
@@ -103537,14 +103596,14 @@ function layoutParts(text7) {
   if (!nodes) return null;
   let structure = text7;
   const placements = /* @__PURE__ */ new Map();
-  for (const [id2, node] of [...nodes].sort(
+  for (const [id3, node] of [...nodes].sort(
     (a, b) => b[1].span.start - a[1].span.start
   )) {
     const value = import_json54.default.parse(textOf2(text7, node));
     const { settings = {}, ...shape } = typeof value === "string" ? { seg: value } : value;
     if (settings === null || typeof settings !== "object" || Array.isArray(settings))
       return null;
-    placements.set(id2, { segment: shape.seg ?? shape.name, settings, node });
+    placements.set(id3, { segment: shape.seg ?? shape.name, settings, node });
     structure = structure.slice(0, node.span.start) + JSON.stringify(shape) + structure.slice(node.span.end);
   }
   return { structure: import_json54.default.parse(structure), placements };
@@ -103554,10 +103613,10 @@ function mergePlacementSettings(before, after, current, proveRanges = false) {
   if (!was || !will || !found3 || !sameValue(was.structure, will.structure))
     return null;
   const edits = [];
-  for (const [id2, old] of was.placements) {
-    const next3 = will.placements.get(id2);
+  for (const [id3, old] of was.placements) {
+    const next3 = will.placements.get(id3);
     if (sameValue(old.settings, next3.settings)) continue;
-    const live = found3.placements.get(id2);
+    const live = found3.placements.get(id3);
     if (!live || live.segment !== old.segment) return null;
     let text7 = textOf2(current, live.node);
     if (next3.node.kind === "string" && text7 === textOf2(before, old.node)) {
@@ -104017,9 +104076,9 @@ var ConfigWrites = class {
   // A change's `effect-done`: the landing once its last change is settled,
   // `owed` while others are still on their way, or undefined for an id no
   // change of this renderer's holds.
-  settled(id2, outcome) {
+  settled(id3, outcome) {
     const landing2 = this.inFlight;
-    if (landing2 === null || !landing2.owed.delete(id2)) return void 0;
+    if (landing2 === null || !landing2.owed.delete(id3)) return void 0;
     if (outcome.kind === "ok")
       for (const { digest: digest2, changes } of outcome.rebased ?? [])
         landing2.prepared.get(digest2)?.landed(changes);
@@ -105624,9 +105683,9 @@ function buildDisclosureNest(config) {
     if (memo !== void 0) return memo;
     const found3 = /* @__PURE__ */ new Map();
     const visit = (d) => {
-      for (const [id2, child] of inside.get(idOf2(d)) ?? []) {
-        if (found3.has(id2)) continue;
-        found3.set(id2, child);
+      for (const [id3, child] of inside.get(idOf2(d)) ?? []) {
+        if (found3.has(id3)) continue;
+        found3.set(id3, child);
         visit(child);
       }
     };
@@ -105743,8 +105802,8 @@ function has2(doc, p2) {
 }
 function authoredLayout(node) {
   if (node.kind === "segment") {
-    const { name, id: id2, settings, when } = node;
-    return id2 === void 0 && settings === void 0 && when === void 0 ? name : { seg: name, id: id2, settings, when };
+    const { name, id: id3, settings, when } = node;
+    return id3 === void 0 && settings === void 0 && when === void 0 ? name : { seg: name, id: id3, settings, when };
   }
   if (node.kind === "container") {
     const { kind, direction, children: children2, ...own2 } = node;
@@ -105858,12 +105917,12 @@ function cascadeOf(doc, under2, preset) {
   ].filter((layer) => layer !== null);
   return layers.reduce(applyLayer, /* @__PURE__ */ new Map());
 }
-function layoutPlacementOf(doc, under2, preset, id2) {
+function layoutPlacementOf(doc, under2, preset, id3) {
   for (const { node, ...placement } of cascadeOf(doc, under2, preset).values()) {
-    if (hasSegmentRef(node, id2)) return placement;
+    if (hasSegmentRef(node, id3)) return placement;
   }
   throw new BadVerbArgs(
-    `${stagedPathOf(doc, under2, preset).join(".")} holds no placement "${id2}" \u2014 the bar you clicked is stale (it reloads on the next render), or the action names a placement the layout never held`
+    `${stagedPathOf(doc, under2, preset).join(".")} holds no placement "${id3}" \u2014 the bar you clicked is stale (it reloads on the next render), or the action names a placement the layout never held`
   );
 }
 function stagedPathOf(doc, under2, preset) {
@@ -106093,45 +106152,45 @@ function writeDrafts(store, layer, pairs3, placements) {
 }
 function withPlacements(text7, under2, file, placements, own2) {
   const landed = /* @__PURE__ */ new Map();
-  return placements.reduce((prior, { preset, id: id2, setting, value }) => {
-    if (isFixedPlacement(id2))
+  return placements.reduce((prior, { preset, id: id3, setting, value }) => {
+    if (isFixedPlacement(id3))
       return setValue(
         prior,
-        ["presets", preset, "fixedPlacements", id2, setting],
+        ["presets", preset, "fixedPlacements", id3, setting],
         json5Text(value),
         JSON5_DIALECT
       );
-    const acc = own2(prior, under2, preset, id2);
-    const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id2);
+    const acc = own2(prior, under2, preset, id3);
+    const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id3);
     const spelled3 = json5Text(value);
-    const slot = `${placement.path.join(".")}\0${id2}\0${setting}`;
+    const slot = `${placement.path.join(".")}\0${id3}\0${setting}`;
     const rival = landed.get(slot);
     if (rival !== void 0 && rival.value !== spelled3) {
       throw new BadVerbArgs(
-        `presets "${rival.preset}" and "${preset}" both render ${placement.path.join(".")} in ${file} and hold different values for ${id2}.${setting}: reset one of the drafts`
+        `presets "${rival.preset}" and "${preset}" both render ${placement.path.join(".")} in ${file} and hold different values for ${id3}.${setting}: reset one of the drafts`
       );
     }
     landed.set(slot, { preset, value: spelled3 });
     const set2 = setPlacementSetting(
       ensureAuthored(acc, placement),
       placement.path,
-      id2,
+      id3,
       setting,
       spelled3
     );
     if (set2 === null) {
       throw new BadVerbArgs(
-        `${placement.path.join(".")} in ${file} has no placement "${id2}" \u2014 the bar you clicked is stale (it reloads on the next render)`
+        `${placement.path.join(".")} in ${file} has no placement "${id3}" \u2014 the bar you clicked is stale (it reloads on the next render)`
       );
     }
     return set2;
   }, text7);
 }
-function ownRow(text7, under2, preset, id2) {
+function ownRow(text7, under2, preset, id3) {
   const doc = parseDocument(text7);
   const own2 = ["presets", preset, "root"];
   for (const [row, { path: path42, unit, node }] of cascadeOf(doc, under2, preset)) {
-    if (!hasSegmentRef(node, id2)) continue;
+    if (!hasSegmentRef(node, id3)) continue;
     if (own2.every((key, i) => path42[i] === key)) return text7;
     const rowText = unit === null ? movableTextOf(text7, node) : json5Text(unit.value);
     if (row !== TREE_BLOCK) {
@@ -106670,8 +106729,8 @@ function sessionOrigin(ctx) {
   }
   return ctx.context.durable.origin;
 }
-function changeDone(ctx, id2, outcome, effects) {
-  const landed = ctx.configWrites.settled(id2, outcome);
+function changeDone(ctx, id3, outcome, effects) {
+  const landed = ctx.configWrites.settled(id3, outcome);
   if (landed === void 0) return false;
   if (landed !== "owed") runInAction(() => changeLanded(ctx, landed, effects));
   return true;
@@ -107735,7 +107794,7 @@ function verbsOver(ctx) {
   return {
     click: (click2, facts) => runClick(click2, { ...ctx, ...facts }),
     closeIdle: (sessionId2, context, idle, effects) => closeIdleMenus(sessionId2, context, idle, ctx, effects),
-    changeDone: (id2, outcome, effects) => changeDone(ctx, id2, outcome, effects),
+    changeDone: (id3, outcome, effects) => changeDone(ctx, id3, outcome, effects),
     landing: () => ctx.configWrites.landing()
   };
 }
@@ -107752,13 +107811,13 @@ var ActsOnTheirWay = class {
   owed = /* @__PURE__ */ new Set();
   // `act` asked of the host, in the turn whose effects are `effects`.
   ask(effects, act) {
-    const id2 = this.mint();
-    this.owed.add(id2);
-    effects.push({ ...act, id: id2 });
+    const id3 = this.mint();
+    this.owed.add(id3);
+    effects.push({ ...act, id: id3 });
   }
   // An act's `effect-done`: false for an id no act of this renderer's holds.
-  done(id2, session, outcome) {
-    if (!this.owed.delete(id2)) return false;
+  done(id3, session, outcome) {
+    if (!this.owed.delete(id3)) return false;
     if (session !== null && (outcome.kind === "failed" || outcome.kind === "refused"))
       this.failed(session, outcome.reason);
     return true;
@@ -108237,9 +108296,9 @@ function introspectSegments(state) {
       ),
       // The render sink is keyed by placement id, so each placement reads
       // its own.
-      placements: (placed3.get(name) ?? []).map((id2) => ({
-        id: id2,
-        lastRender: lastRenderBySegment.get(id2) ?? null
+      placements: (placed3.get(name) ?? []).map((id3) => ({
+        id: id3,
+        lastRender: lastRenderBySegment.get(id3) ?? null
       }))
     });
   }
@@ -108251,8 +108310,8 @@ function placementsBySegment(config) {
     for (const node of walkNodes(presetRoot(config, preset).node)) {
       if (node.kind !== "segment") continue;
       const ids = out.get(node.name) ?? [];
-      const id2 = placementId(node);
-      if (!ids.includes(id2)) out.set(node.name, [...ids, id2]);
+      const id3 = placementId(node);
+      if (!ids.includes(id3)) out.set(node.name, [...ids, id3]);
     }
   }
   return out;
@@ -108351,9 +108410,9 @@ function mainRenderer(parts, stores) {
   const { time, turnLog, feeds, menuIdle } = parts;
   const deliveries = /* @__PURE__ */ new Map();
   const prepare2 = (delivery) => {
-    const id2 = parts.mint();
-    deliveries.set(id2, delivery);
-    return id2;
+    const id3 = parts.mint();
+    deliveries.set(id3, delivery);
+    return id3;
   };
   let subscriptions = {
     sources: {},
@@ -109547,13 +109606,27 @@ var NOT_RUNNABLE = /* @__PURE__ */ new Set([
   "ENOTDIR",
   "EPERM"
 ]);
+var CWD_ERRNOS = /* @__PURE__ */ new Set(["ENOENT", "ENOTDIR", "EACCES", "EPERM"]);
+function directoryProblem(cwd2) {
+  try {
+    const found3 = statSync(cwd2, { throwIfNoEntry: false });
+    if (found3 === void 0) return "does not exist";
+    if (!found3.isDirectory()) return "is not a directory";
+    accessSync(cwd2, constants.X_OK);
+    return null;
+  } catch (err) {
+    return `cannot be entered (${err.code ?? String(err)})`;
+  }
+}
 function spawnFailureOf(err, program2, chosen) {
   const cwd2 = childDirectory(chosen);
   if (!types.isNativeError(err))
     return { kind: "failed", message: String(err) };
   const code = err.code ?? "";
-  if ((code === "ENOENT" || code === "ENOTDIR") && cwd2 !== void 0 && statSync(cwd2, { throwIfNoEntry: false })?.isDirectory() !== true)
-    return { kind: "no-directory", dir: cwd2 };
+  if (cwd2 !== void 0 && CWD_ERRNOS.has(code)) {
+    const problem = directoryProblem(cwd2);
+    if (problem !== null) return { kind: "no-directory", dir: cwd2, problem };
+  }
   if (code === "ENOENT") return { kind: "not-found", program: program2 };
   if (NOT_RUNNABLE.has(code)) return { kind: "not-runnable", program: program2, code };
   return { kind: "failed", message: err.message };
@@ -109565,7 +109638,7 @@ function spawnFailureText(failure2) {
     case "not-runnable":
       return `${failure2.program} cannot be run (${failure2.code})`;
     case "no-directory":
-      return `working directory does not exist: ${failure2.dir}`;
+      return `working directory ${failure2.problem}: ${failure2.dir}`;
     case "failed":
       return failure2.message;
   }
@@ -110130,8 +110203,6 @@ function launchForeground(state, opts) {
         resolve2(failed3(spawnFailureOf(err, opts.bin, opts.cwd)));
       })
     );
-  child.on("error", () => {
-  });
   const end = () => state.spawner.signalProcess(pid2, "SIGTERM");
   signal.addEventListener("abort", end, { once: true });
   const ended = track(
@@ -110687,8 +110758,8 @@ function linkMac(key, link) {
     createHmac("sha256", key).update(link).digest().subarray(0, LINK_MAC_BYTES)
   );
 }
-function signLinkWith(key, id2, link, source2) {
-  const signer = `${transitForm(link)}${LINK_MAC_MARK}${id2}`;
+function signLinkWith(key, id3, link, source2) {
+  const signer = `${transitForm(link)}${LINK_MAC_MARK}${id3}`;
   const issued = source2 === void 0 ? signer : [
     signer,
     SOURCE_VERSION,
@@ -110761,9 +110832,9 @@ function linkSigner(key) {
     throw new Error(`a link key is ${LINK_KEY_BYTES} bytes, got ${key.length}`);
   }
   const signed = /* @__PURE__ */ new Map();
-  const id2 = linkKeyId(key);
+  const id3 = linkKeyId(key);
   return {
-    keyId: () => ({ kind: "ok", value: id2 }),
+    keyId: () => ({ kind: "ok", value: id3 }),
     sign: (fields4) => digest(key, fields4).toString("hex"),
     verify: (fields4, mac) => {
       if (!MAC_SPELLING.test(mac)) return false;
@@ -110774,12 +110845,12 @@ function linkSigner(key) {
       let done = signed.get(cacheKey);
       if (done === void 0) {
         if (signed.size >= SIGNED_LINKS_HELD) signed.clear();
-        done = signLinkWith(key, id2, link, source2);
+        done = signLinkWith(key, id3, link, source2);
         signed.set(cacheKey, done);
       }
       return done;
     },
-    openLink: (link) => openLinkWith(key, id2, link)
+    openLink: (link) => openLinkWith(key, id3, link)
   };
 }
 var SIGNED_LINKS_HELD = 1024;
@@ -111050,9 +111121,9 @@ function foregroundMembers(pane, listing) {
   for (const line of lines2) {
     const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+)\s+(\S+)\s+(.+?)\s*$/.exec(line);
     if (!match) throw new Error("invalid source tty process metadata");
-    const [, id2, parent, group, foreground, tty, start] = match;
-    members.set(Number(id2), {
-      pid: Number(id2),
+    const [, id3, parent, group, foreground, tty, start] = match;
+    members.set(Number(id3), {
+      pid: Number(id3),
       parent: Number(parent),
       group: Number(group),
       foreground: Number(foreground),
@@ -111181,6 +111252,11 @@ var RUNTIME_KIND = {
     environment: (bin) => ({ [ATTACH_BUN]: bin })
   },
   node: { flags: [], environment: () => ({}) }
+};
+var HELPER_SAYS = {
+  ready: "ready",
+  starting: "starting",
+  spawned: "spawned"
 };
 function refuse4(reason) {
   throw new BadVerbArgs(reason);
@@ -111358,7 +111434,8 @@ async function attachRelaunch(task) {
         req.sighting.workspace,
         req.sighting.dataDir,
         sid,
-        carried.args
+        carried.args,
+        task.launchId
       );
       const probe2 = await launcher.launch({
         cwd: "/",
@@ -111417,10 +111494,11 @@ async function attachRelaunch(task) {
           transcript: transcript2,
           had_transcript: hadTranscript,
           resume: commands.resume.args,
-          start: commands.start.args
+          start: commands.start.args,
+          launch_id: task.launchId
         }) + "\n"
       );
-      if ((await replies.next()).value !== "ready")
+      if ((await replies.next()).value !== HELPER_SAYS.ready)
         refuse4("The replacement pane could not prepare to resume");
       const current = (await source2()).req.sighting;
       if (current.workspace.projectDir !== cwd2 || current.workspace.currentDir !== req.sighting.workspace.currentDir || current.transcript?.path !== transcript2 || JSON.stringify(current.workspace.addedDirs) !== JSON.stringify(req.sighting.workspace.addedDirs))
@@ -111461,11 +111539,11 @@ async function attachRelaunch(task) {
       try {
         const typed = await task.input.type(hint, relaunch.exitLine, driver);
         if (typed.kind === "refused") await abandon(typed.reason);
-        if ((await replies.next()).value !== "starting")
+        if ((await replies.next()).value !== HELPER_SAYS.starting)
           refuse4(
             `The prepared pane could not start the replacement ${name} session`
           );
-        if ((await replies.next()).value !== "spawned")
+        if ((await replies.next()).value !== HELPER_SAYS.spawned)
           refuse4(
             `${name} could not start. Resume the saved session with ${shellCommandLine(commands.resume)}.`
           );
@@ -112249,7 +112327,6 @@ init_globals();
 // src/daemon/pane-subscription.ts
 init_globals();
 var INSTANCE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-var PANE_ID = /^%[0-9]+$/;
 function parsePaneHello(raw) {
   const { socket, source: source2, drawing: drawing2, serverPid, followerPid, instance } = raw;
   return typeof socket === "string" && socket.startsWith("/") && !socket.includes("\0") && typeof source2 === "string" && PANE_ID.test(source2) && typeof drawing2 === "string" && PANE_ID.test(drawing2) && drawing2 !== source2 && isServerPid(serverPid) && typeof followerPid === "number" && Number.isSafeInteger(followerPid) && followerPid > 0 && typeof instance === "string" && INSTANCE.test(instance) ? { socket, source: source2, drawing: drawing2, serverPid, followerPid, instance } : null;
@@ -113740,6 +113817,10 @@ var msOf2 = (ms) => ms === null ? "-" : `${ms}ms`;
 function recorded2(facts, delivered) {
   facts.push(...delivered.record);
 }
+function requestedTurn(collector, req, environment2) {
+  collector.requested(req, environment2);
+  return collector.referenceSession(req.sighting.sessionId);
+}
 async function contextTurn(host, collector, closing2, req, selectedAfterContext) {
   const configured = await host.answer(
     () => closing2.aborted ? failureOf(new DaemonClosing("render")) : {
@@ -113753,7 +113834,7 @@ async function contextTurn(host, collector, closing2, req, selectedAfterContext)
   );
   return selectedAfterContext && !closing2.aborted ? selectedAfterContext(req.sighting.sessionId, host, configured) : { host, configured };
 }
-async function answerStatusline(host, publish, collector, clock, closing2, locate, arrived2, environment2, id2, recipient, facts, selectedAfterContext) {
+async function answerStatusline(host, publish, collector, clock, closing2, locate, arrived2, environment2, id3, recipient, facts, selectedAfterContext) {
   const { req, error: checkoutError } = located(arrived2, locate);
   const session = req.sighting.sessionId;
   const settledPresents = /* @__PURE__ */ new WeakSet();
@@ -113778,8 +113859,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
   async function answered() {
     const unlessClosing = (event) => () => closing2.aborted ? failureOf(new DaemonClosing("render")) : { kind: "event", event: event() };
     const abandoned = () => !closing2.aborted && recipient.gone();
-    collector.requested(req, environment2);
-    const release3 = collector.referenceSession(session);
+    const release3 = requestedTurn(collector, req, environment2);
     let configured;
     const drawnBy2 = (turn) => {
       const done2 = (effect, reason) => settle3(turn, effect, reason);
@@ -113787,10 +113867,10 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
       for (const effect of turn.effects) {
         switch (effect.kind) {
           case "present":
-            if (effect.request !== id2)
+            if (effect.request !== id3)
               done2(
                 effect,
-                `presents request ${effect.request}, not this turn's ${id2}`
+                `presents request ${effect.request}, not this turn's ${id3}`
               );
             else if (effect.session !== session)
               done2(
@@ -113798,7 +113878,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
                 `presents session ${JSON.stringify(effect.session)}, not this request's ${JSON.stringify(session)}`
               );
             else if (drawn !== null)
-              done2(effect, `a second statusline frame for request ${id2}`);
+              done2(effect, `a second statusline frame for request ${id3}`);
             else {
               drawn = effect;
               if (turn.kind === "threw") done2(effect, "its turn threw");
@@ -113811,7 +113891,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
       return drawn;
     };
     const drawOnce = async () => {
-      const draw3 = unlessClosing(() => ({ kind: "request", id: id2, context: req }));
+      const draw3 = unlessClosing(() => ({ kind: "request", id: id3, context: req }));
       const turn = await host.answer(
         () => abandoned() ? DRAW_ABANDONED : draw3()
       );
@@ -113877,7 +113957,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
         outcome: DRAW_ABANDONED,
         clean: false,
         stated,
-        resp: timeoutResponse(id2, DRAW_ABANDONED.message),
+        resp: timeoutResponse(id3, DRAW_ABANDONED.message),
         seen: "failed",
         settled: NOTHING_TO_SETTLE
       };
@@ -113890,7 +113970,7 @@ async function answerStatusline(host, publish, collector, clock, closing2, locat
     if (ending.kind === "unpresented")
       return failed2(
         host,
-        failureOf(new Error(`presented no statusline frame for request ${id2}`)),
+        failureOf(new Error(`presented no statusline frame for request ${id3}`)),
         stated
       );
     const done = (present, reason) => settle3(ending.turn, present, reason);
@@ -114004,7 +114084,9 @@ function environmentHints(host, cwd2) {
     // out. They name the terminal that draws the bar (src/terminal-hint.ts).
     terminalEnv: detectTerminalEnv(env2),
     // Conditional: absent is a Claude Code no attach launcher started.
-    attachPid: detectAttachPid(env2)
+    attachPid: detectAttachPid(env2),
+    // Conditional: absent is an agent no launch started.
+    launchId: detectLaunchId(env2)
   };
 }
 
@@ -114311,6 +114393,11 @@ function checkLaunchRequest(req, lookup) {
     return launchRefused(
       `launch 'pid' is not a process id: ${JSON.stringify(req.pid)}`
     );
+  const launchId = req.launchId;
+  if (typeof launchId !== "string" || launchId === "")
+    return launchRefused(
+      `launch 'launchId' is not an id: ${JSON.stringify(launchId)}`
+    );
   const launched2 = req.launched;
   const kind = isRecord2(launched2) ? launched2.kind : void 0;
   if (!isRecord2(launched2) || kind !== "hold" && kind !== "birth")
@@ -114320,29 +114407,30 @@ function checkLaunchRequest(req, lookup) {
   if (kind === "hold") {
     const { sessions } = launched2;
     const parsed2 = Array.isArray(sessions) ? sessions.map(
-      (id2) => typeof id2 === "string" ? parseSessionId(id2) : null
+      (id3) => typeof id3 === "string" ? parseSessionId(id3) : null
     ) : [];
-    const ids = parsed2.flatMap((id2) => id2?.ok ? [id2.id] : []);
+    const ids = parsed2.flatMap((id3) => id3?.ok ? [id3.id] : []);
     return ids.length === 0 || ids.length !== parsed2.length ? launchRefused(
       `launch 'sessions' is a non-empty list of session ids: ${JSON.stringify(sessions)}`
     ) : {
       ok: true,
-      launch: { agent: agent.id, pid: pid2, sessions: ids },
+      launch: { agent: agent.id, pid: pid2, launchId, sessions: ids },
       birth: null
     };
   }
-  const birth = checkBirth(launched2, agent, launchable, pid2, lookup);
+  const birth = checkBirth(launched2, agent, launchable, pid2, launchId, lookup);
   return "problem" in birth ? launchRefused(birth.problem) : {
     ok: true,
     launch: {
       agent: agent.id,
       pid: pid2,
+      launchId,
       sessions: [birth.req.sighting.sessionId]
     },
     birth
   };
 }
-function checkBirth(birth, agent, launchable, pid2, lookup) {
+function checkBirth(birth, agent, launchable, pid2, launchId, lookup) {
   const { cwd: cwd2, addedDirs, sessionId: offered } = birth;
   if (typeof cwd2 !== "string" || !(0, import_node_path11.isAbsolute)(cwd2))
     return {
@@ -114358,7 +114446,7 @@ function checkBirth(birth, agent, launchable, pid2, lookup) {
     return {
       problem: `launch 'sessionId' is not a string: ${JSON.stringify(offered)}`
     };
-  const born = bornSessionOf(launchable.launch.birth, offered, pid2);
+  const born = birthOf(launchable.launch.birth, offered)?.sessionOf(pid2) ?? null;
   if (born !== offered)
     return {
       problem: born === null ? `launch names session ${JSON.stringify(offered)}, which ${agent.displayName} cannot start under` : `launch names session ${JSON.stringify(offered)}, but ${agent.displayName} started as process ${pid2} names ${JSON.stringify(born)}`
@@ -114377,6 +114465,10 @@ function checkBirth(birth, agent, launchable, pid2, lookup) {
     { parentPid: pid2 },
     lookup
   );
+  if (hints.launchId !== launchId)
+    return {
+      problem: `launch ${launchId} started its agent in an environment that names ${hints.launchId === void 0 ? "no launch" : `launch ${hints.launchId}`}`
+    };
   const place = { projectDir: cwd2, addedDirs };
   const args = parseRenderArgs([], cwd2, clientHome, hints.configEnv);
   if ("problem" in args) return args;
@@ -114477,16 +114569,15 @@ async function launched(parts, req, order3) {
   if (!checked.ok)
     return { kind: "refused", problem: checked.problems.join("; ") };
   const release3 = await parts.launches.hold(checked.launch);
-  try {
-    await sight(parts, checked.birth, order3);
-  } catch (error) {
-    release3();
-    throw error;
-  }
+  const { birth } = checked;
+  if (birth !== null)
+    parts.clock.detach(
+      `launch birth ${birth.req.sighting.sessionId}`,
+      () => sight(parts, birth, checked.launch.launchId, order3)
+    );
   return { kind: "launch", release: release3 };
 }
-async function sight(parts, birth, order3) {
-  if (birth === null) return;
+async function sight(parts, birth, launchId, order3) {
   const { req } = birth;
   const session = req.sighting.sessionId;
   const facts = [
@@ -114494,19 +114585,22 @@ async function sight(parts, birth, order3) {
     ["agent", req.sighting.agent],
     ["pid", String(req.sighting.pid)]
   ];
-  if (parts.frameFeeds.latest(session) !== null) {
+  if (parts.frameFeeds.latest(session)?.hints.launchId === launchId) {
     parts.log(
       "info",
       eventLine("session launched", [...facts, ["birth", "behind report"]])
     );
     return;
   }
+  const renderer = parts.rendererFor?.(req, birth.registration.execution, order3) ?? parts.renderer;
   takeUp(parts, birth, order3);
   parts.log("info", eventLine("session launched", facts));
-  parts.collector.requested(req, parts.sessionBook.environmentOf(session));
-  const releaseSession = parts.collector.referenceSession(session);
+  const releaseSession = requestedTurn(
+    parts.collector,
+    req,
+    parts.sessionBook.environmentOf(session)
+  );
   try {
-    const renderer = parts.rendererFor?.(req, birth.registration.execution, order3) ?? parts.renderer;
     const { configured } = await contextTurn(
       renderer,
       parts.collector,
@@ -114997,8 +115091,8 @@ init_globals();
 var MAX_PROCESSES = 256;
 var continuityFacts = (continuity) => continuity.kind === "continues" ? { continuity: "continues", continues: continuity.session } : { continuity: continuity.why };
 var SessionContinuity = class {
-  constructor(startOf2) {
-    this.startOf = startOf2;
+  constructor(startOf3) {
+    this.startOf = startOf3;
   }
   startOf;
   shown = /* @__PURE__ */ new Map();
@@ -115151,8 +115245,8 @@ function parseOwner(raw) {
   });
   if (typeof raw !== "object" || raw === null)
     return bad("owner is an object of id, gestures and hover");
-  const { id: id2, gestures: gestures2, hover } = raw;
-  if (typeof id2 !== "string" || id2 === "")
+  const { id: id3, gestures: gestures2, hover } = raw;
+  if (typeof id3 !== "string" || id3 === "")
     return bad("owner.id is a non-empty string");
   if (!Array.isArray(gestures2))
     return bad("owner.gestures is a list of the gestures delivered");
@@ -115163,7 +115257,7 @@ function parseOwner(raw) {
     return bad(`owner.gestures: ${delivered.reason}`);
   return {
     kind: "ok",
-    value: { id: id2, pointer: { gestures: delivered.value, hover } }
+    value: { id: id3, pointer: { gestures: delivered.value, hover } }
   };
 }
 function subscription(req) {
@@ -115410,9 +115504,12 @@ async function replyTo(parts, req, timedOut, accepted, clientLeft) {
       let answered;
       try {
         if (!checked.ok) return renderRecord(refusedRender(checked.problems));
-        const admission = parts.launches.admit(checked.req.sighting);
+        const admission = parts.launches.admit(
+          checked.req.sighting,
+          checked.req.hints.launchId
+        );
         if (admission.kind === "refused")
-          return renderRecord(refusedRender([admission.reason]));
+          return renderRecord(exitedAgentRender(admission.reason));
         const renderer2 = parts.rendererFor?.(
           checked.req,
           checked.registration.execution,
@@ -115802,6 +115899,17 @@ function clickReply(outcome) {
       return failedWith(outcome.message);
   }
 }
+var exitedAgentRender = (reason) => ({
+  outcome: {
+    kind: "abandoned",
+    message: reason,
+    detail: reason
+  },
+  clean: false,
+  stated: null,
+  resp: failedWith(reason),
+  settled: NOTHING_TO_SETTLE
+});
 var refusedRender = (problems) => ({
   outcome: badRequest(...problems),
   clean: false,
@@ -116524,9 +116632,9 @@ var FAMILIES2 = [
     model: "claude-haiku-4-5-20251001"
   }
 ];
-function namesVersion(id2, name) {
-  for (let at = id2.indexOf(name); at !== -1; at = id2.indexOf(name, at + 1)) {
-    if (!/^[-.]?\d{1,2}(?!\d)/.test(id2.slice(at + name.length))) return true;
+function namesVersion(id3, name) {
+  for (let at = id3.indexOf(name); at !== -1; at = id3.indexOf(name, at + 1)) {
+    if (!/^[-.]?\d{1,2}(?!\d)/.test(id3.slice(at + name.length))) return true;
   }
   return false;
 }
@@ -117011,12 +117119,12 @@ var EMPTY_FILE_FOLD = {
   response: void 0
 };
 function responseOf(entry) {
-  const id2 = entry.message.id;
-  return id2 === void 0 ? void 0 : `${id2}:${entry.requestId ?? ""}`;
+  const id3 = entry.message.id;
+  return id3 === void 0 ? void 0 : `${id3}:${entry.requestId ?? ""}`;
 }
 async function foldFile(state, entries2, prices, keep3, calendar) {
   let table;
-  let count = state.entries;
+  let count2 = state.entries;
   let cost = state.cost;
   const unpriced = new Map(state.unpriced);
   let turnOpen = state.turnOpen;
@@ -117030,7 +117138,7 @@ async function foldFile(state, entries2, prices, keep3, calendar) {
     const response = responseOf(entry);
     if (response !== void 0 && response === last2) continue;
     last2 = response;
-    count++;
+    count2++;
     const price = entry.costUSD ?? costOf(table ??= await prices(), entry.message);
     const model = entry.message.model ?? "";
     if (price === null) unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
@@ -117052,7 +117160,7 @@ async function foldFile(state, entries2, prices, keep3, calendar) {
     });
   }
   return {
-    entries: count,
+    entries: count2,
     cost,
     unpriced,
     breakdown,
@@ -117078,13 +117186,13 @@ function lossLines(prior, record3) {
   ];
 }
 function mergeFolds(files) {
-  let count = 0;
+  let count2 = 0;
   let unpriced = 0;
   let cost = 0;
   const bd = emptyBreakdown();
   const draft = new DayLedgersDraft();
   for (const { value: f } of files.values()) {
-    count += f.entries;
+    count2 += f.entries;
     for (const n of f.unpriced.values()) unpriced += n;
     cost += f.cost;
     bd.input += f.breakdown.input;
@@ -117094,13 +117202,13 @@ function mergeFolds(files) {
     draft.union(f.days);
   }
   const days = draft.done();
-  if (count === 0) return { usage: EMPTY_USAGE, days };
+  if (count2 === 0) return { usage: EMPTY_USAGE, days };
   const tokens = bd.input + bd.output + bd.cacheCreation + bd.cacheRead;
   return {
     usage: {
       // A session none of whose responses could be priced has no cost to
       // state, which is not a cost of nothing.
-      calculatedCost: count > unpriced ? cost : null,
+      calculatedCost: count2 > unpriced ? cost : null,
       unpriced,
       tokens,
       tokenBreakdown: bd
@@ -117564,16 +117672,16 @@ var SessionUsageStore = class {
       for (const item2 of listed) {
         const st = await unlessGone(stat2(item2.path, { bigint: true }));
         if (st === void 0 || Number(st.mtimeMs) < cutoff) continue;
-        const id2 = parseSessionId(item2.rawSessionId);
-        if (!id2.ok) {
+        const id3 = parseSessionId(item2.rawSessionId);
+        if (!id3.ok) {
           this.log(
             "warn",
-            `usageStore scan: transcript ${JSON.stringify(item2.rawSessionId)} names no session: session id ${id2.problem}`
+            `usageStore scan: transcript ${JSON.stringify(item2.rawSessionId)} names no session: session id ${id3.problem}`
           );
           continue;
         }
         candidates.push({
-          sessionId: id2.id,
+          sessionId: id3.id,
           path: item2.path,
           stamp: transcriptVersion(st)
         });
@@ -118654,8 +118762,8 @@ function step3(state, entry) {
   if (activity.started !== void 0) {
     pending = [...pending, ...activity.started];
   }
-  for (const id2 of activity.finished ?? []) {
-    const at = pending.findIndex((call) => call.id === id2);
+  for (const id3 of activity.finished ?? []) {
+    const at = pending.findIndex((call) => call.id === id3);
     if (at < 0) continue;
     done = bump2(done, pending[at].name);
     pending = [...pending.slice(0, at), ...pending.slice(at + 1)];
@@ -120657,10 +120765,10 @@ var References = class {
   // Releases every reference and refuses new ones: the home is gone.
   close() {
     this.closed = true;
-    const count = this.references.size;
+    const count2 = this.references.size;
     for (const release3 of this.references.values()) release3();
     this.references.clear();
-    return count;
+    return count2;
   }
   get size() {
     return this.references.size;
@@ -121793,6 +121901,146 @@ var FrameFeeds = class {
 
 // src/daemon/pane-visibility.ts
 init_globals();
+
+// src/tmux-layout.ts
+init_globals();
+var PANE_FIELDS = {
+  pane: "#{pane_id}",
+  session: "#{session_id}",
+  window: "#{window_id}",
+  left: "#{pane_left}",
+  top: "#{pane_top}",
+  width: "#{pane_width}",
+  height: "#{pane_height}",
+  zoomed: "#{window_zoomed_flag}",
+  active: "#{pane_active}",
+  // A pane runs a process as the host's observer reads it: one kept after
+  // its process exited has no pid.
+  running: "#{?pane_pid,1,0}",
+  floating: "#{?pane_floating_flag,#{pane-border-lines},}"
+};
+var PANE_KEYS = Object.keys(PANE_FIELDS);
+var PANE_LAYOUT = PANE_KEYS.map((key) => PANE_FIELDS[key]).join("|");
+var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
+var PANE_LAYOUT_FIELDS = PANE_KEYS.length;
+var count = (word) => {
+  if (word === void 0 || !/^\d+$/.test(word))
+    throw new Error("tmux returned an invalid count");
+  return Number(word);
+};
+var flag2 = (word) => {
+  if (word !== "0" && word !== "1")
+    throw new Error("tmux returned an invalid pane flag");
+  return word === "1";
+};
+var id = (pattern2, word) => {
+  if (!pattern2.test(word))
+    throw new Error("tmux returned an invalid pane layout identity");
+  return word;
+};
+function readPaneLayout(fields4) {
+  if (fields4.length !== PANE_LAYOUT_FIELDS)
+    throw new Error("tmux returned an incomplete pane layout row");
+  const row = Object.fromEntries(
+    PANE_KEYS.map((key, at) => [key, fields4[at]])
+  );
+  return {
+    pane: id(PANE_ID, row.pane),
+    session: id(/^\$\d+$/, row.session),
+    window: id(/^@\d+$/, row.window),
+    left: count(row.left),
+    top: count(row.top),
+    width: count(row.width),
+    height: count(row.height),
+    zoomed: flag2(row.zoomed),
+    active: flag2(row.active),
+    running: flag2(row.running),
+    floating: row.floating === "" ? null : row.floating === "none" ? 0 : 1
+  };
+}
+var WINDOW_LAYOUT = "#{window_id}|#{window_layout}";
+var invalidLayout = () => new Error("tmux returned an invalid window layout");
+function jsonCell(node) {
+  if (typeof node !== "object" || node === null) throw invalidLayout();
+  const { t: t2, I, c } = node;
+  if (t2 === "p" && typeof I === "string" && PANE_ID.test(I))
+    return { kind: "pane", pane: I };
+  if ((t2 === "h" || t2 === "v") && Array.isArray(c))
+    return {
+      kind: t2 === "h" ? "left-right" : "top-bottom",
+      cells: c.filter(
+        (child) => !(typeof child === "object" && child !== null && "z" in child)
+      ).map(jsonCell)
+    };
+  throw invalidLayout();
+}
+function jsonLayout(text7) {
+  const tree = JSON.parse(text7);
+  if (tree.V !== 2)
+    throw new Error("tmux returned an unknown window layout version");
+  return jsonCell(tree.L);
+}
+var COMPACT_CELL = /\d+x\d+,\d+,\d+(?:,(\d+))?/y;
+function compactCell(text7, at) {
+  COMPACT_CELL.lastIndex = at.index;
+  const head2 = COMPACT_CELL.exec(text7);
+  if (!head2) throw invalidLayout();
+  at.index = COMPACT_CELL.lastIndex;
+  if (head2[1] !== void 0) return { kind: "pane", pane: "%" + head2[1] };
+  const open2 = text7[at.index];
+  if (open2 !== "{" && open2 !== "[") throw invalidLayout();
+  const cells = [];
+  do {
+    at.index += 1;
+    cells.push(compactCell(text7, at));
+  } while (text7[at.index] === ",");
+  if (text7[at.index] !== (open2 === "{" ? "}" : "]")) throw invalidLayout();
+  at.index += 1;
+  return { kind: open2 === "{" ? "left-right" : "top-bottom", cells };
+}
+function compactLayout(text7) {
+  if (!/^[0-9a-f]{4},/.test(text7)) throw invalidLayout();
+  const at = { index: 5 };
+  const root = compactCell(text7, at);
+  if (at.index !== text7.length) throw invalidLayout();
+  return root;
+}
+function readWindowLayout(fields4) {
+  const [window2 = "", layout = ""] = fields4;
+  if (fields4.length !== 2 || !/^@\d+$/.test(window2))
+    throw new Error("tmux returned an incomplete window layout row");
+  return {
+    window: window2,
+    root: layout.startsWith("{") ? jsonLayout(layout) : compactLayout(layout)
+  };
+}
+function pathTo(cell3, pane) {
+  if (cell3.kind === "pane") return cell3.pane === pane ? [] : null;
+  for (const [index, child] of cell3.cells.entries()) {
+    const below2 = pathTo(child, pane);
+    if (below2) return [{ cell: cell3, index }, ...below2];
+  }
+  return null;
+}
+var rowOf3 = (path42) => path42.findLast((step4) => step4.cell.kind === "top-bottom");
+function stripSizing(claude, strip2, root) {
+  const toClaude = pathTo(root, claude.pane);
+  const toStrip = pathTo(root, strip2.pane);
+  if (!toClaude || !toStrip) return { kind: "apart" };
+  if (claude.zoomed) return { kind: "held" };
+  const stripRow = rowOf3(toStrip);
+  if (!stripRow) return { kind: "held" };
+  const claudeRow = rowOf3(toClaude);
+  if (!claudeRow || !toClaude.some((step4) => step4.cell === stripRow.cell))
+    return { kind: "apart" };
+  return claudeRow.cell === stripRow.cell && Math.abs(claudeRow.index - stripRow.index) === 1 ? {
+    kind: "trades",
+    split: paneSplitOf(claude.height + strip2.height),
+    strip: stripRow.index > claudeRow.index ? "below" : "above"
+  } : { kind: "held" };
+}
+
+// src/daemon/pane-visibility.ts
 function runsProcess(view, hint) {
   return Boolean(paneIn(view, hint)?.process);
 }
@@ -121806,7 +122054,7 @@ function readServer(raw) {
   const rowsOfPanes = [];
   const layout = [];
   for (const row of rows) {
-    if (/^[LK] /.test(row)) {
+    if (/^[LKW] /.test(row)) {
       layout.push(row);
       continue;
     }
@@ -121824,39 +122072,63 @@ function readServer(raw) {
   }
   const memberships = /* @__PURE__ */ new Map();
   for (const row of rowsOfPanes) {
-    const [, id2, session, attached, current, zoomed, active2, mouse, pid2, tty] = row;
+    const [, id3, session, attached, current, zoomed, active2, mouse, pid2, tty] = row;
     const membership = {
       shown: Number(attached) > 0 && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1"),
       zoomed: zoomed === "1",
       mouse: mouse === "1",
       process: pid2 === "-" ? null : { pid: Number(pid2), tty }
     };
-    const group = memberships.get(id2);
+    const group = memberships.get(id3);
     if (group) group.push(membership);
-    else memberships.set(id2, [membership]);
+    else memberships.set(id3, [membership]);
   }
   const panes = new Map(
-    [...memberships].map(([id2, all2]) => {
+    [...memberships].map(([id3, all2]) => {
       const [first2] = all2;
       if (!all2.every((m) => samePane(m, first2)))
         throw new Error("inconsistent tmux pane identity or zoom");
       const shown = all2.some((m) => m.shown);
       const mouse = all2.filter((m) => m.shown === shown).every((m) => m.mouse);
-      return [id2, { ...first2, shown, mouse }];
+      return [id3, { ...first2, shown, mouse }];
     })
   );
-  return { view: { serverPid, panes }, layout: layout.join("\n") };
+  let geometry;
+  try {
+    geometry = { kind: "ok", value: readGeometry(serverPid, layout) };
+  } catch (err) {
+    geometry = {
+      kind: "failed",
+      reason: err instanceof Error ? err.message : String(err)
+    };
+  }
+  return { view: { serverPid, panes }, geometry, layout: layout.join("\n") };
+}
+function readGeometry(serverPid, rows) {
+  const places = /* @__PURE__ */ new Map();
+  const windows = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    if (row.startsWith("L ")) {
+      const { session, ...place } = readPaneLayout(row.slice(2).split("|"));
+      places.set(place.pane, place);
+    }
+    if (row.startsWith("W ")) {
+      const { window: window2, root } = readWindowLayout(row.slice(2).split("|"));
+      windows.set(window2, root);
+    }
+  }
+  const panes = /* @__PURE__ */ new Map();
+  for (const [pane, place] of places) {
+    const windowLayout = windows.get(place.window);
+    if (!windowLayout)
+      throw new Error("tmux listed a pane in a window it gave no layout for");
+    panes.set(pane, { ...place, windowLayout });
+  }
+  return { serverPid, panes };
 }
 var samePane = (a, b) => a.zoomed === b.zoomed && a.process?.pid === b.process?.pid && a.process?.tty === b.process?.tty;
 function sameView(a, b) {
-  if (a === null || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
-    return false;
-  for (const [id2, next3] of b.panes) {
-    const pane = a.panes.get(id2);
-    if (!pane || !samePane(pane, next3) || pane.shown !== next3.shown || pane.mouse !== next3.mouse)
-      return false;
-  }
-  return true;
+  return a !== null && a.serverPid === b.serverPid && a.panes.size === b.panes.size && [...b.panes].every(([id3, pane]) => compareStructural(a.panes.get(id3), pane));
 }
 var RETRY = { okMs: 0, failedMs: 5e3 };
 var RETRY_MAX_MS = 6e4;
@@ -121872,6 +122144,14 @@ var PaneVisibility = class {
   log;
   clock;
   servers = /* @__PURE__ */ new Map();
+  // [LAW:one-source-of-truth] Where each observed server last read its panes
+  // tiled. A loss leaves it standing, since the server's layout is then
+  // unknown, not gone; it goes with its observation, or when a read finds a
+  // layout the host cannot read. Observable, so a strip's split follows it.
+  geometries = observable.map(
+    {},
+    { deep: false }
+  );
   // [LAW:one-source-of-truth] Why the host cannot hear each server it
   // observes, held from the observation's end until a read of the server
   // succeeds, so restarting an observation does not hide its loss.
@@ -121883,6 +122163,10 @@ var PaneVisibility = class {
   // The panes of the server's last read, while it is heard.
   view(socket) {
     return this.servers.get(socket)?.view ?? null;
+  }
+  // Where the server's last read tiled its panes, heard or not.
+  geometry(socket) {
+    return this.geometries.get(socket) ?? null;
   }
   shown(hint) {
     if (!hint) return true;
@@ -121897,7 +122181,10 @@ var PaneVisibility = class {
     for (const [socket, observation] of this.servers) {
       if (wanted.has(socket)) continue;
       this.servers.delete(socket);
-      runInAction(() => this.losses.delete(socket));
+      runInAction(() => {
+        this.losses.delete(socket);
+        this.geometries.delete(socket);
+      });
       observation.retry?.cancel();
       observation.close?.();
       if (observation.view) this.heard.changed(socket, null);
@@ -121935,6 +122222,7 @@ var PaneVisibility = class {
       // came the loss's wake, after which each read whatever the server then
       // held, which the host never saw.
       layout: null,
+      unreadable: null,
       lostInRow: prior?.ended ? prior.lostInRow : 0,
       ended: false,
       close: null,
@@ -121981,19 +122269,31 @@ var PaneVisibility = class {
           }
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
+          const moved2 = held.layout !== read3.layout;
+          if (moved2) {
+            held.layout = read3.layout;
+            const { geometry } = read3;
+            const unreadable3 = geometry.kind === "failed" ? geometry.reason : null;
+            if (unreadable3 !== null && unreadable3 !== held.unreadable)
+              this.log(
+                "warn",
+                `geometry socket=${JSON.stringify(socket)} unknown: ${unreadable3}`
+              );
+            held.unreadable = unreadable3;
+            runInAction(
+              () => geometry.kind === "ok" ? this.geometries.set(socket, geometry.value) : this.geometries.delete(socket)
+            );
+          }
           const { view } = read3;
           if (!sameView(held.view, view)) {
             held.view = view;
             this.log(
               "info",
-              `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${[...view.panes].filter(([, p2]) => p2.shown).map(([id2]) => id2).join(",") || "-"}`
+              `visibility socket=${JSON.stringify(socket)} server=${view.serverPid} shown=${[...view.panes].filter(([, p2]) => p2.shown).map(([id3]) => id3).join(",") || "-"}`
             );
             this.heard.changed(socket, view);
           }
-          if (held.layout !== read3.layout) {
-            held.layout = read3.layout;
-            this.heard.moved(socket);
-          }
+          if (moved2) this.heard.moved(socket);
         }
       });
       if (current()) held.close = close;
@@ -122063,16 +122363,16 @@ var TmuxSourceAuthority = class {
       this.held.set(key, held);
       this.locate(held, this.views.get(source2.socket) ?? null);
     }
-    const id2 = claimKey(claim);
-    if (held.claims.get(id2)?.sid === claim.sid) {
+    const id3 = claimKey(claim);
+    if (held.claims.get(id3)?.sid === claim.sid) {
       if (held.running) return held.running;
       return held.reason !== null ? this.changed(held) : Promise.resolve();
     }
-    if (!held.claims.has(id2) && held.claims.size >= MAX_PENDING_CLAIMS) {
+    if (!held.claims.has(id3) && held.claims.size >= MAX_PENDING_CLAIMS) {
       const oldest = held.claims.keys().next();
       if (!oldest.done) held.claims.delete(oldest.value);
     }
-    held.claims.set(id2, claim);
+    held.claims.set(id3, claim);
     return this.changed(held);
   }
   observed(socket, view) {
@@ -122192,60 +122492,70 @@ init_globals();
 var ADMITTED = { kind: "admitted" };
 var NOTHING_RELEASED = () => {
 };
-var without4 = (xs, x) => xs.filter((y) => y !== x);
+var without4 = (xs, x) => new Set([...xs].filter((y) => y !== x));
 var LaunchedSessions = class {
   constructor(deps) {
     this.deps = deps;
   }
   deps;
   standing = /* @__PURE__ */ new Set();
-  endedSessions = /* @__PURE__ */ new Map();
+  // Ended launches by id, until one sweep has passed: past that, no process
+  // of an exited agent is left to report.
+  endedLaunches = /* @__PURE__ */ new Map();
   // Holds a launch for as long as its lifeline stands, and returns what its
   // lifeline's close does: the launch ends if its agent is gone, and is let go
   // if the agent runs on without its launcher, its sessions then ending by
   // silence like any other.
-  // [LAW:no-ambient-temporal-coupling] The launch is held before this
-  // returns, so a report that arrives after it joins it, whichever of the two
-  // its agent sent first.
+  // [LAW:no-ambient-temporal-coupling] The launch stands before the first
+  // await, so a report that arrives meanwhile joins it.
   async hold(facts) {
-    const read3 = await this.deps.probe.startTime(facts.pid);
+    const earlier = this.launch(facts.launchId);
     const launch = {
       agent: facts.agent,
       pid: facts.pid,
-      start: read3.kind === "start" ? read3.token : null,
-      sessions: [],
-      pids: /* @__PURE__ */ new Set(),
+      id: facts.launchId,
+      start: this.deps.probe.startTime(facts.pid),
+      sessions: earlier?.sessions ?? [],
+      released: earlier?.released ?? /* @__PURE__ */ new Set(),
       phase: { kind: "standing" }
     };
+    if (earlier !== void 0) {
+      this.standing.delete(earlier);
+      earlier.phase = { kind: "taken up" };
+    }
     this.standing.add(launch);
-    for (const session of facts.sessions) this.join(launch, session, facts.pid);
+    for (const session of facts.sessions) this.join(launch, session);
+    const read3 = await launch.start;
     this.deps.log(
       "info",
       eventLine("launch held", [
         ["agent", facts.agent],
         ["pid", String(facts.pid)],
+        ["launch", facts.launchId],
         ["sids", launch.sessions.join(",")],
         ...read3.kind === "start" ? [] : [["start", `unread: ${read3.detail}`]]
       ])
     );
     return () => this.deps.clock.detach(
-      `launch end ${facts.pid}`,
+      `launch end ${facts.launchId}`,
       () => this.closed(launch)
     );
   }
-  // [LAW:single-enforcer] The one judge of a report against the launches: one
-  // of a session a launch holds, or from a process it holds, joins it, and
-  // one from an ended launch's process for its session is refused.
-  admit(sighting2) {
-    const { sessionId: sessionId2, pid: pid2 } = sighting2;
-    const ended = this.endedSessions.get(sessionId2);
-    if (ended !== void 0 && pid2 !== void 0 && ended.pids.has(pid2) && this.deps.clock.monotonic() < ended.until)
+  // [LAW:single-enforcer] The one judge of a report against the launches, by
+  // the launch its environment names: one from an ended launch's agent is
+  // refused, and one of a standing launch joins it, unless a restart took
+  // its session from that launch.
+  admit(sighting2, launchId) {
+    if (launchId === void 0) return ADMITTED;
+    const endedUntil = this.endedLaunches.get(launchId);
+    if (endedUntil !== void 0 && this.deps.clock.monotonic() < endedUntil)
       return {
         kind: "refused",
-        reason: `session ${JSON.stringify(sessionId2)} ended when its agent (process ${pid2}) exited`
+        reason: `session ${JSON.stringify(sighting2.sessionId)} came from launch ${launchId}, whose agent has exited`
       };
-    const launch = this.holding(sessionId2) ?? (pid2 === void 0 ? void 0 : this.running(pid2));
-    if (launch !== void 0) this.join(launch, sessionId2, pid2);
+    const launch = this.launch(launchId);
+    if (launch !== void 0 && !launch.released.has(sighting2.sessionId))
+      this.join(launch, sighting2.sessionId);
     return ADMITTED;
   }
   // [LAW:one-source-of-truth] The claim a session's report makes on its pane:
@@ -122263,68 +122573,78 @@ var LaunchedSessions = class {
   holds(session) {
     return this.holding(session)?.sessions.at(-1) === session;
   }
-  // Takes a session and the process running it from whichever launch holds
-  // them, leaving them to none, and returns what calls that off. A restart
-  // does this before it ends the process, so the old launch's end, which
-  // comes as the process exits, cannot end the session the restart starts
-  // again and holds next. A restart called off before its new agent started
-  // gives the session back: to its launch if it stands, to its end if its
-  // agent has ended meanwhile.
-  release(session, pid2) {
-    const launch = this.holding(session) ?? this.running(pid2);
+  // Takes a session from whichever launch holds it, leaving it to none, and
+  // returns what calls that off. A restart does this before it ends the
+  // session's agent, so the old launch's end, which comes as that agent
+  // exits, cannot end the session the restart starts again and holds next,
+  // and the old agent's last reports cannot bring it back into the old
+  // launch. A restart called off before its new agent started gives the
+  // session back: to its launch if it stands, to its end if its agent has
+  // ended meanwhile.
+  release(session) {
+    const launch = this.holding(session);
     if (launch === void 0) return NOTHING_RELEASED;
-    launch.sessions = without4(launch.sessions, session);
-    launch.pids = new Set([...launch.pids].filter((p2) => p2 !== pid2));
+    this.leave(launch, session);
+    launch.released = /* @__PURE__ */ new Set([...launch.released, session]);
     return () => {
+      launch.released = without4(launch.released, session);
       if (this.holding(session) !== void 0) return;
       const { phase } = launch;
-      if (phase.kind === "standing") this.join(launch, session, pid2);
-      else if (phase.agentEnded) this.end(/* @__PURE__ */ new Set([session]), /* @__PURE__ */ new Set([pid2]));
+      if (phase.kind === "standing") this.join(launch, session);
+      else if (phase.kind === "closed" && phase.agentEnded)
+        this.deps.ended(/* @__PURE__ */ new Set([session]));
     };
   }
   // How many launches stand.
   get size() {
     return this.standing.size;
   }
+  launch(id3) {
+    return this.find((launch) => launch.id === id3);
+  }
   holding(session) {
-    for (const launch of this.standing)
-      if (launch.sessions.includes(session)) return launch;
+    return this.find((launch) => launch.sessions.includes(session));
+  }
+  find(is2) {
+    for (const launch of this.standing) if (is2(launch)) return launch;
     return void 0;
   }
-  running(pid2) {
-    for (const launch of this.standing) if (launch.pids.has(pid2)) return launch;
-    return void 0;
+  leave(launch, session) {
+    launch.sessions = launch.sessions.filter((s) => s !== session);
   }
-  // Takes a session, and the process that reported it, into a launch, from
-  // whichever launch held either.
-  // [LAW:nothing-unseen] Taking either from another launch is said: that
-  // launch's end no longer ends it.
-  join(launch, session, pid2) {
-    for (const other of this.standing) {
-      if (other === launch) continue;
-      const tookSession = other.sessions.includes(session);
-      const tookPid = pid2 !== void 0 && other.pids.has(pid2);
-      if (!tookSession && !tookPid) continue;
-      other.sessions = without4(other.sessions, session);
-      other.pids = new Set([...other.pids].filter((p2) => p2 !== pid2));
+  // Takes a session into a launch, unless another launch holds it: a session
+  // belongs to the launch it came to first until that launch lets it go, so
+  // a hold from an agent that has already exited cannot take a session a
+  // live agent's launch holds, and end it.
+  // [LAW:nothing-unseen] A session left with the launch that holds it is
+  // said: the launch that named it will not end it.
+  join(launch, session) {
+    const holder = this.holding(session);
+    if (holder === launch) return;
+    if (holder !== void 0) {
       this.deps.log(
         "info",
-        eventLine("launch taken over", [
+        eventLine("launch already held", [
           ["sid", session],
-          ["pid", String(pid2 ?? "-")],
-          ["from", String(other.pid)],
-          ["to", String(launch.pid)]
+          ["by", holder.id],
+          ["not", launch.id]
         ])
       );
+      return;
     }
-    if (!launch.sessions.includes(session))
-      launch.sessions = [...launch.sessions, session];
-    if (pid2 !== void 0) launch.pids = /* @__PURE__ */ new Set([...launch.pids, pid2]);
+    launch.sessions = [...launch.sessions, session];
   }
   // [LAW:no-silent-failure] A launch's lifeline closed: its agent is gone and
   // its sessions end, or it runs on and the launch is let go. Either is said.
+  // A launch a later hold took up judges nothing: that hold's lifeline is
+  // its own now.
   async closed(launch) {
-    const verdict = await liveness(launch.pid, launch.start, this.deps.probe);
+    const verdict = await liveness(
+      launch.pid,
+      startOf2(await launch.start),
+      this.deps.probe
+    );
+    if (launch.phase.kind === "taken up") return;
     this.standing.delete(launch);
     launch.phase = { kind: "closed", agentEnded: !verdict.live };
     this.deps.log(
@@ -122332,23 +122652,20 @@ var LaunchedSessions = class {
       eventLine(verdict.live ? "launch let go" : "launch ended", [
         ["agent", launch.agent],
         ["pid", String(launch.pid)],
+        ["launch", launch.id],
         ["sids", launch.sessions.join(",")],
         ["why", `its agent ${verdict.why}`]
       ])
     );
-    if (!verdict.live) this.end(new Set(launch.sessions), launch.pids);
-  }
-  // Ends sessions whose agent has exited, refusing a late report of them
-  // from the processes that ran them for one sweep.
-  end(sessions, pids) {
+    if (verdict.live) return;
     const now3 = this.deps.clock.monotonic();
-    for (const [session, ended2] of this.endedSessions)
-      if (ended2.until <= now3) this.endedSessions.delete(session);
-    const ended = { pids, until: now3 + SESSION_SWEEP_MS };
-    for (const session of sessions) this.endedSessions.set(session, ended);
-    this.deps.ended(sessions);
+    for (const [id3, until2] of this.endedLaunches)
+      if (until2 <= now3) this.endedLaunches.delete(id3);
+    this.endedLaunches.set(launch.id, now3 + SESSION_SWEEP_MS);
+    this.deps.ended(new Set(launch.sessions));
   }
 };
+var startOf2 = (read3) => read3.kind === "start" ? read3.token : null;
 
 // src/daemon/foundations/click-launch.ts
 init_globals();
@@ -123128,8 +123445,39 @@ function deliveredWithMouse(mouse) {
   return mouse ? [...ALL_GESTURES.filter((g) => !TAKEN_BY_TMUX.includes(g)), HOVER] : [PLAIN_CLICK];
 }
 
+// src/daemon/strips.ts
+init_globals();
+function tiled(strip2, read3) {
+  const claude = read3 ? paneIn(read3, strip2.source) : void 0;
+  const own2 = read3 ? paneIn(read3, { server: strip2.source.server, pane: strip2.pane }) : void 0;
+  return claude && own2 ? { claude, own: own2, sizing: stripSizing(claude, own2, claude.windowLayout) } : void 0;
+}
+function rowsBeside({ claude, own: own2, sizing }) {
+  switch (sizing.kind) {
+    case "trades":
+      return splitStatuslineRows(sizing.split);
+    case "held":
+      return Math.min(statuslineRows(claude.height), own2.height);
+    case "apart":
+      return void 0;
+  }
+}
+function stripBound(strips, geometry) {
+  const bounds2 = strips.flatMap((strip2) => {
+    const at = tiled(strip2, geometry(strip2.source.socket));
+    const rows = at && rowsBeside(at);
+    return rows === void 0 ? [] : [rows];
+  });
+  return bounds2.length ? stripRowsOf(Math.min(...bounds2)) : void 0;
+}
+var heldStrip = (strip2, read3) => (tiled(strip2, read3)?.sizing.kind ?? "held") === "held";
+
 // src/daemon/declared-bar-panes.ts
 var paneChoice = (declared) => declared === void 0 ? "no-view" : declared.lane === "pane" ? "pane" : "other";
+var stripOf = (s, c) => ({
+  source: s.source,
+  pane: c.hello.drawing
+});
 var SPLIT_RETRY_MS = 1e3;
 var DeclaredSurfaces = class {
   constructor(deps) {
@@ -123140,6 +123488,18 @@ var DeclaredSurfaces = class {
   views = /* @__PURE__ */ new Map();
   lanes = {};
   closed = false;
+  // [LAW:one-source-of-truth] Says when a client's assignment moves to
+  // another session, so what is read off the assignments follows them.
+  assignments = createAtom("bar pane assignments");
+  // The strips a session stands in: the drawing panes assigned the session.
+  strips(session) {
+    this.assignments.reportObserved();
+    return [...this.sources.values()].flatMap(
+      (s) => [...s.clients].flatMap(
+        (c) => c.assignment?.session === session ? [stripOf(s, c)] : []
+      )
+    );
+  }
   // The host's view of a source's socket, when it is a view of the source's
   // own server.
   current(source2) {
@@ -123245,6 +123605,12 @@ var DeclaredSurfaces = class {
     }
     this.reported();
   }
+  // Where the server tiles its panes may have changed, which decides whether
+  // a bar pane there is held.
+  moved(socket) {
+    for (const state of [...this.sources.values()])
+      if (state.source.socket === socket) this.reconcile(state);
+  }
   enroll(hello, stream) {
     if (this.closed) {
       stream.disconnect();
@@ -123299,9 +123665,15 @@ var DeclaredSurfaces = class {
       this.reconcile(s);
     };
   }
+  // [LAW:single-enforcer] The one writer of a client's assignment.
+  assign(c, p2) {
+    const moved2 = c.assignment?.session !== p2?.session;
+    c.assignment = p2;
+    if (moved2) this.assignments.reportChanged();
+  }
   remove(s, c) {
     s.clients.delete(c);
-    c.assignment = null;
+    this.assign(c, null);
     c.leave?.();
     c.leave = null;
     c.release();
@@ -123328,18 +123700,20 @@ var DeclaredSurfaces = class {
   }
   attach(s, c, sid, fact) {
     const previous2 = c.assignment;
-    const shown = fact?.shown ?? false, mouse = fact?.mouse ?? false, zoomed = fact?.zoomed ?? false;
+    const shown = fact?.shown ?? false, mouse = fact?.mouse ?? false, zoomed = fact?.zoomed ?? false, held = heldStrip(stripOf(s, c), this.deps.geometry(s.source.socket));
     const samePointer = previous2?.session === sid && previous2.shown === shown && previous2.mouse === mouse;
-    if (samePointer && previous2.zoomed === zoomed) return;
+    if (samePointer && previous2.zoomed === zoomed && previous2.held === held)
+      return;
     const p2 = {
       session: sid,
       shown,
       mouse,
       zoomed,
+      held,
       owner: samePointer ? previous2.owner : randomUUID()
     };
     s.failure = null;
-    c.assignment = p2;
+    this.assign(c, p2);
     if (previous2?.session !== sid) c.frame = null;
     c.stream.update(p2, c.frame);
     if (samePointer) {
@@ -125350,15 +125724,15 @@ var SessionDirs = class {
     const dropped2 = [];
     for (const entry of entries2.sort((a, b) => a.name < b.name ? -1 : 1)) {
       if (!entry.isDirectory()) continue;
-      const id2 = parseSessionId(entry.name);
-      if (id2.ok) {
-        sessions.push(id2.id);
-        this.found(id2.id);
+      const id3 = parseSessionId(entry.name);
+      if (id3.ok) {
+        sessions.push(id3.id);
+        this.found(id3.id);
       } else
         dropped2.push({
           session: entry.name,
           part: null,
-          why: `session id ${id2.problem}`
+          why: `session id ${id3.problem}`
         });
     }
     return { sessions, dropped: dropped2 };
@@ -125477,10 +125851,10 @@ var DirFile = class {
     const dropped2 = [...listed.dropped];
     const sessions = /* @__PURE__ */ new Map();
     this.unread.clear();
-    for (const id2 of listed.sessions) {
-      const { value, dropped: gave } = this.read(id2);
+    for (const id3 of listed.sessions) {
+      const { value, dropped: gave } = this.read(id3);
       dropped2.push(...gave);
-      if (value !== null) sessions.set(id2, value);
+      if (value !== null) sessions.set(id3, value);
     }
     const empty3 = listed.sessions.length + listed.dropped.length === 0;
     return {
@@ -128013,14 +128387,15 @@ function createDaemon(inputs) {
     host: { bundle: bundle.path, node: bundle.node, socket: paths2.socket },
     edge: inputs.barPaneEdge(launcher),
     inPane: (source2, act) => acts.inPaneTurn(source2, act),
+    geometry: (socket) => paneVisibility.geometry(socket),
     interest: (source2) => {
       physical.set(source2, (physical.get(source2) ?? 0) + 1);
       reconcileTmux(source2.socket);
       return () => {
-        const count = physical.get(source2);
-        if (count === void 0) return;
-        if (count === 1) physical.delete(source2);
-        else physical.set(source2, count - 1);
+        const count2 = physical.get(source2);
+        if (count2 === void 0) return;
+        if (count2 === 1) physical.delete(source2);
+        else physical.set(source2, count2 - 1);
         reconcileTmux();
       };
     },
@@ -128031,7 +128406,7 @@ function createDaemon(inputs) {
       for (const [name, runtime] of renderers)
         if (runtime.engine === "webkit")
           runtime.link.panels?.(
-            [...desired.keys()].filter((id2) => nameOf4(id2) === name)
+            [...desired.keys()].filter((id3) => nameOf4(id3) === name)
           );
     },
     clock,
@@ -128101,7 +128476,10 @@ function createDaemon(inputs) {
         declaredSurfaces.observed(socket, view);
         frameFeeds.announce();
       },
-      moved: (socket) => windowFollowers.tmuxMoved(socket)
+      moved: (socket) => {
+        windowFollowers.tmuxMoved(socket);
+        declaredSurfaces.moved(socket);
+      }
     },
     log,
     clock
@@ -128185,10 +128563,17 @@ function createDaemon(inputs) {
   });
   const collector = new Collector({
     owners: payloadProviders,
-    displays: (session) => ({
-      windowIssue: windowFollowers.issue(session),
-      ...windowFollowers.visible.has(session) && { windowShown: true }
-    }),
+    displays: (session) => {
+      const stripRows = stripBound(
+        declaredSurfaces.strips(session),
+        (socket) => paneVisibility.geometry(socket)
+      );
+      return {
+        windowIssue: windowFollowers.issue(session),
+        ...windowFollowers.visible.has(session) && { windowShown: true },
+        ...stripRows !== void 0 && { stripRows }
+      };
+    },
     daemon: () => daemonFaults.get(),
     destination: nameOf4,
     clock,
@@ -128246,14 +128631,14 @@ function createDaemon(inputs) {
     const folders = /* @__PURE__ */ new Set();
     for (const [name, subscription2] of declared) {
       for (const folder of subscription2.managedFolders) folders.add(folder);
-      for (const [id2, values2] of Object.entries(subscription2.sources)) {
-        if (nameOf4(id2) !== name) continue;
-        sources[id2] = values2.filter(
+      for (const [id3, values2] of Object.entries(subscription2.sources)) {
+        if (nameOf4(id3) !== name) continue;
+        sources[id3] = values2.filter(
           (source2) => source2.kind !== "plugin" || subscription2.managedFolders.has(source2.folder)
         );
       }
-      for (const [id2, values2] of Object.entries(subscription2.lanes))
-        if (nameOf4(id2) === name) lanes[id2] = values2;
+      for (const [id3, values2] of Object.entries(subscription2.lanes))
+        if (nameOf4(id3) === name) lanes[id3] = values2;
     }
     managedStorage.follow(folders);
     collector.subscribed({ sources });
@@ -128314,8 +128699,8 @@ function createDaemon(inputs) {
     const clicks = /* @__PURE__ */ new Map();
     const link = prepared.start({
       panel: {
-        reset(id2) {
-          const session = sessionIdOf(id2);
+        reset(id3) {
+          const session = sessionIdOf(id3);
           if (nameOf4(session) === name) windowFollowers.reset(session);
         },
         geometry(event) {
@@ -128430,8 +128815,8 @@ function createDaemon(inputs) {
             managedFolders,
             lanes: subscriptions.lanes
           });
-          for (const [id2, lane] of Object.entries(subscriptions.lanes)) {
-            const session = id2;
+          for (const [id3, lane] of Object.entries(subscriptions.lanes)) {
+            const session = id3;
             const route = routes.get(session);
             if (!route) continue;
             const selected2 = lane.engine ?? "node";
@@ -128653,7 +129038,8 @@ function createDaemon(inputs) {
           home: host.home,
           environment: context.environment,
           launcher,
-          release: () => launches.release(sid, pid2),
+          release: () => launches.release(sid),
+          launchId: randomUUID(),
           input: desktopPrograms.claudeInput,
           sources: tmuxSourceEdges,
           clock
@@ -129528,17 +129914,17 @@ var WatcherRegistry = class {
         t2
       ])
     );
-    for (const [id2, listener] of slot.listeners)
-      if (!named3.has(id2) && (heardIn === null || isBelow(listener.dir.path, heardIn))) {
-        slot.listeners.delete(id2);
+    for (const [id3, listener] of slot.listeners)
+      if (!named3.has(id3) && (heardIn === null || isBelow(listener.dir.path, heardIn))) {
+        slot.listeners.delete(id3);
         this.left(listener, cause);
       }
-    for (const [id2, target] of named3)
-      if (!slot.listeners.has(id2)) {
+    for (const [id3, target] of named3)
+      if (!slot.listeners.has(id3)) {
         const dir = this.dirFor(target, cause);
         const listener = { slot, dir };
         dir.listeners.add(listener);
-        slot.listeners.set(id2, listener);
+        slot.listeners.set(id3, listener);
         if (slot.references.size > 0 && dir.state.kind === "deaf")
           this.fire(slot, failedOf(dir.state.deafness));
       }
@@ -129560,20 +129946,20 @@ var WatcherRegistry = class {
   // The directory watch a slot's target joins: the one already open there,
   // judged, or a new one.
   dirFor(target, cause) {
-    const id2 = dirId(target);
-    const existing = this.dirs.get(id2);
+    const id3 = dirId(target);
+    const existing = this.dirs.get(id3);
     if (existing !== void 0) {
       this.judged(existing, cause);
       return existing;
     }
     const where = { path: target.path, recursive: target.recursive === true };
     const dir = {
-      id: id2,
+      id: id3,
       ...where,
       listeners: /* @__PURE__ */ new Set(),
       state: this.open(where, () => dir, cause, null)
     };
-    this.dirs.set(id2, dir);
+    this.dirs.set(id3, dir);
     return dir;
   }
   // [LAW:single-enforcer] The one rule that a directory watch names the
@@ -129988,13 +130374,6 @@ var import_node_path35 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/tmux-observer-hooks.ts
 init_globals();
-
-// src/bar-window/layout-facts.ts
-init_globals();
-var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}|#{?pane_floating_flag,#{pane-border-lines},}";
-var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
-
-// src/daemon/tmux-observer-hooks.ts
 var events = /* @__PURE__ */ new Set([
   "client-attached",
   "client-detached",
@@ -130122,8 +130501,8 @@ var ObserverServer = class {
         command("show-hooks", ...scopeArgs(scope2))
       ].join(" ; ");
       if (scope2.startsWith("g")) return table;
-      const id2 = scope2[0] === "$" ? "session_id" : scope2[0] === "@" ? "window_id" : "pane_id";
-      return `if-shell -F -t '${scope2}' '#{==:#{${id2}},${scope2}}' { ${table} }`;
+      const id3 = scope2[0] === "$" ? "session_id" : scope2[0] === "@" ? "window_id" : "pane_id";
+      return `if-shell -F -t '${scope2}' '#{==:#{${id3}},${scope2}}' { ${table} }`;
     });
     const result = await this.program(lines2);
     const slots = /* @__PURE__ */ new Map();
@@ -130169,7 +130548,7 @@ var ObserverServer = class {
     const wake = `if-shell -F '#{${this.waiting}}' { set-option -su ${this.waiting} ; wait-for -S ${this.prefix} }`;
     const changed = `set-option -s ${this.scopesDirty} 1 ; set-option -s ${this.dirty} 1 ; ${wake}`;
     const external = `#{!:#{&&:${edit},${observerEdit}}}`;
-    const viewport = ["c", "C", "U", "D", "L", "R"].map((flag2) => `#{hook_flag_${flag2}}`).join("");
+    const viewport = ["c", "C", "U", "D", "L", "R"].map((flag3) => `#{hook_flag_${flag3}}`).join("");
     const moved2 = `#{||:#{!=:#{hook},after-refresh-client},${viewport}}`;
     const action2 = `if-shell -F '#{&&:${this.current},#{&&:${external},${moved2}}}' { ${changed} }`;
     await this.program([
@@ -130210,8 +130589,8 @@ var ObserverServer = class {
       );
       let authorized = this.current;
       if (!scope.startsWith("g")) {
-        const id2 = scope[0] === "$" ? "session_id" : scope[0] === "@" ? "window_id" : "pane_id";
-        authorized = `#{&&:${authorized},#{==:#{${id2}},${scope}}}`;
+        const id3 = scope[0] === "$" ? "session_id" : scope[0] === "@" ? "window_id" : "pane_id";
+        authorized = `#{&&:${authorized},#{==:#{${id3}},${scope}}}`;
         for (const parent of parents) {
           const inherited = references.get(parent + " " + name);
           if (inherited)
@@ -130231,6 +130610,7 @@ var ObserverServer = class {
         command("list-panes", "-a", "-F", paneFacts),
         command("list-clients", "-F", "C #{session_id} #{client_control_mode}"),
         command("list-panes", "-a", "-F", `L ${PANE_LAYOUT}`),
+        command("list-windows", "-a", "-F", `W ${WINDOW_LAYOUT}`),
         command("list-clients", "-F", `K ${CLIENT_LAYOUT}`),
         command("display-message", "-p", "E #{pid}")
       ],
@@ -130311,8 +130691,8 @@ var ObserverServer = class {
       this.waiting
     ])
       lines2.push(command("set-option", "-su", option));
-    for (const flag2 of ["-L", "-S", "-S", "-U"])
-      lines2.push(command("wait-for", flag2, this.prefix));
+    for (const flag3 of ["-L", "-S", "-S", "-U"])
+      lines2.push(command("wait-for", flag3, this.prefix));
     lines2.push(command("set-option", "-su", this.live));
     await this.program(lines2);
   }
@@ -131028,7 +131408,7 @@ var serial = 0;
 var endedAt = null;
 var nowSec = () => Date.now() / 1e3;
 var clockAt = (at) => nowSec() - (t - at);
-var id = (prefix2) => `${prefix2}_${(serial++).toString(36)}`;
+var id2 = (prefix2) => `${prefix2}_${(serial++).toString(36)}`;
 var onClock = ({
   headAt,
   ...rest3
@@ -131077,7 +131457,7 @@ function lines(entry, at) {
     sessionId,
     cwd: REPO,
     isSidechain: false,
-    uuid: id("u")
+    uuid: id2("u")
   };
   const usage = (output) => ({
     input_tokens: 4,
@@ -131088,9 +131468,9 @@ function lines(entry, at) {
   const assistant = (content, output) => ({
     ...base,
     type: "assistant",
-    requestId: id("req"),
+    requestId: id2("req"),
     message: {
-      id: id("msg"),
+      id: id2("msg"),
       model: "claude-opus-4-8",
       role: "assistant",
       type: "message",

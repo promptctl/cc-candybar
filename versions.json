@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1116",
+      "ref": "refs/pull/1116/merge",
+      "sha": "ff5fd48cf85d7964488ebf74a4e1147417cdc260",
+      "timestamp": "2026-12-14T20:36:08.367Z",
+      "commits": [
+        {
+          "sha": "ff5fd48cf85d7964488ebf74a4e1147417cdc260",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T20:34:27Z",
+          "message": "Merge 3c14858351d3d4418f7ffb535cd9483301253b97 into 9e3e03186c1285f2a98b0a3bdaceb7fffdef0172\n"
+        },
+        {
+          "sha": "3c14858351d3d4418f7ffb535cd9483301253b97",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T13:34:12-07:00",
+          "message": "fix(launch): a launch is known by its id, and is held on its own\n\nReview pass 2 of the launch.\n\n- A launch has an id its launcher sets in the agent's environment\n  (CC_CANDYBAR_LAUNCH_ID), so every report the agent sends names it: a\n  report joins the launch its environment names, whatever process sent it,\n  whichever session it moved to, and across a daemon restart. Pids are no\n  longer how a report finds its launch.\n- A hold never takes a session another launch holds, so an exited agent's\n  last hold cannot end a session a restart handed to a live agent. A hold of\n  the same launch takes it up whole. A session a restart released never\n  rejoins the launch it left.\n- A launch stands before its start time is read, and is acked on the hold\n  alone; its birth is drawn in after as detached work whose failure is\n  logged, choosing its renderer before it becomes the session's data.\n- The launcher's birth reports exactly the environment the agent runs in.\n- One birth projection (birthOf) for the command and the host's check; a\n  minted id the agent cannot start under throws before anything runs.\n- An exited agent's late report is answered as abandoned, not malformed.\n- One reopening unit for every follower of a daemon stream, the lifeline's\n  included; the Rust lifeline uses the follower's backoff rule.\n- The helper's handoff words and the plan's launch id are mirrored rows.\n- Spawn-failure classification is total; signals are handled from before\n  the agent's spawn and handed back once it is reaped.\n"
+        },
+        {
+          "sha": "727dc1676b38333c8fc7a2bce0ffdc5129bbdefa",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:55:21-07:00",
+          "message": "fix(launch): a birth is taken only once held, and a launch's facts live in one place\n\nReview pass 1 of the launch.\n\n- A launch's connection is told `{ok:true, launch:\"held\"}` once the daemon\n  holds it. Both launchers (the CLI and the relaunch helper) count the birth\n  as taken only then, resend it on a close before, reset their backoff only\n  after a held connection, and on an agent that exits between daemons send\n  one last hold so the daemon still ends the session at once.\n- A birth becomes the session's data through the render path's own step\n  (takeUp): continuity, \"session new\", the newest-request rule. Its hold is\n  released if the birth throws, and a birth behind the agent's own report is\n  said in the log.\n- LaunchedSessions keeps one set of standing launches and derives every\n  lookup from it; a restart's release is provisional until the new agent\n  has spawned, and a takeover between launches is logged.\n- Relaunch facts sit on the candybar birth (idArgs, idPattern, relaunch), so\n  a process-born agent cannot declare a restart; the restart's resume is the\n  copied resume line's command.\n- The launch checkpoint parses its frame strictly: no coerced agent or id,\n  one birth or none, and the born id checked through bornSessionOf.\n- The launched agent starts with exactly the environment its birth reports.\n- A spawn failure is a value (SpawnFailure) on LaunchResult as well as text;\n  \"not on PATH\" replaces Node's errno text, and the forge check reads the\n  kind instead of matching ENOENT.\n- Exit status is a total projection of {exit|signal} in TS and Rust; the\n  helper blocks the terminal's signals across its spawn.\n"
+        },
+        {
+          "sha": "eed28812745ef0ee1908b54050410f2177e88721",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:15:38-07:00",
+          "message": "feat(relaunch): a relaunch starts the agent from its definition and ends when it exits\n\nRestarting a session under the attach launcher now builds both of its\ncommands, the resume and a fresh start under the session's id, from the\nagent's own launch, with the running session's runtime options carried in\nfront. A change to how Claude Code resumes or passes added directories is\nmade once, for the copied resume line, a launch and a restart alike, and\nadded directories are no longer passed twice.\n\nAn agent restarts in place because of facts its definition states (a\nrelaunch block: preload variable, carried flags, version probe, stripped\nvariables, exit line, managed-directory marker), not a capability flag.\nAntigravity CLI states none: it takes no id to start a session under.\n\nThe native helper in the prepared pane spawns the agent and waits for it\ninstead of exec'ing, holds the session on the daemon socket with the same\nhold frame the CLI launcher sends (reconnecting across a daemon restart),\npasses a termination on, and exits with the agent's status. So a restarted\nsession ends the moment its agent exits. The restart releases the session\nfrom any launch holding it before typing the exit, so the old launch's end\ncannot end the session being started again.\n"
+        },
+        {
+          "sha": "d07eb6c06346ed05dd5304bbfef99459ab438e5a",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:01:27-07:00",
+          "message": "feat(cli): `cc-candybar launch <agent> [dir]` starts an agent under the bar\n\nThe agent starts on the person's terminal, in its own directory and under\nthe session id candybar chose, as if they had started it themselves: what\nthey type and the terminal's signals reach it, and the command exits with\nits status. Meanwhile the command holds the daemon connection that a\nlaunched session is known by, so the bar pane opens before the agent reports\nanything and closes the moment it exits.\n\nThe command writes nothing while the agent has the terminal. A refusal, or a\ndaemon it never reached, is said after the agent exits. A program that is\nnot there is said at once, with a shell's status (127, or 126 for one it\ncannot run).\n"
+        },
+        {
+          "sha": "c0b8e08a7143f8543285cd855b58b1c391f9406c",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:49:06-07:00",
+          "message": "feat(daemon): a launched session is known from its spawn until its exit\n\nA launcher's `launch` frame stands on its connection for the agent's whole\nlife. A birth sights the session the agent starts as, through the same\ncheckpoint and context turn a render takes but no draw, so the bar and the\npane know it before the agent reports. When the connection closes, the\ndaemon asks whether the agent's process still runs: if it is gone, every\nsession the launch came to hold retires at once and its pane is given up; if\nit still runs, the launch is let go and its sessions end by silence.\n\nA launch holds every session and process that reported through it, so a\ncleared session and a wrapper's child are ended with it, and its pane claim\nis always the launched process's. An ended launch refuses its own processes'\nlate reports for one sweep. A held launch keeps its current session past\nthe silence sweep, and daemon-stats counts launches.\n"
+        },
+        {
+          "sha": "e9114cc41fd6eb81de68e54887f1bd84969f33cc",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:27:06-07:00",
+          "message": "feat(daemon): a session whose agent ended goes at once\n\nA session retires only by silence today: 2.5 to 5 minutes after its last\nrequest, and never while a pane's bar watches it, so an agent that exited\nunder a shell leaves its bar standing. The collector gains a second trigger\ninto its one retire, for a session whose agent ended: it goes now, after\nany turn still drawing it. The pane authority drops an ended session's\nclaims and gives up a pane it owns, so the pane's bar retires with it, and\na read under way cannot hand the pane back. Nothing calls them yet; the\nlaunch that knows when its agent ended does next.\n"
+        },
+        {
+          "sha": "ebf25f1bdd1aed6d3111c5a7bb65a1391c24e344",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:24:54-07:00",
+          "message": "feat(proc): a launch that hands the child the terminal\n\ncandybar is about to start coding agents a person works in, and such an\nagent needs the terminal as if started alone: typing, output, resize and the\nterminal's interrupt and suspend. Every launch so far leads its own group\nwith piped streams and dies with a lifeline. The foreground launch is the\nfourth lifetime: the child shares its starter's group (the terminal's\nforeground), inherits its streams, and ends by its own exit, a signal to its\npid or its owner's close, never by a lifeline, since the terminal owns the\nperson's job. The fake spawner now keeps a group only for a child that leads\none, as the OS does, and both spawners prove it in the contract.\n"
+        },
+        {
+          "sha": "a9ca1fe88e4c3991c1d073bebb58d23dc099ba8b",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:19:37-07:00",
+          "message": "feat(agents): an agent's launch says how its session is named at birth\n\nA bar that sights a session when candybar starts its agent has to name the\nsession the agent's own reports will name, or one agent shows as two. That\nis a fact of each agent, so it lives on its launch: Claude Code takes the id\ncandybar chooses after --session-id, and Antigravity CLI names a session\nwith no conversation yet by its own process id. freshLaunchOf is the one\nprojection that turns it into a start command and the session the started\nprocess is; the agy hook reads the same prefix, so the two cannot drift.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1114",
       "ref": "refs/pull/1114/merge",
       "sha": "9bdfe6dd050d16611f31704924ecae9ad3bdf42f",
@@ -113,70 +184,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T13:19:10-07:00",
           "message": "fix(window): the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline (#1102)\n\nThe diagnostics viewer is bounded by the rows Claude Code gives its statusline on every surface, so it shows whole. The WebKit window bar lies over Claude Code's statusline and uses no tmux pane.\n\nA tmux bar pane's bound is read from tmux's layout tree: the strip trades rows with Claude's pane, stands apart from it, or keeps the height the person gives it. The host's one observer of each tmux server reads that layout. The bar pane's placement carries whether its height is held, and the host places it again whenever the layout changes. A layout the host cannot read leaves the server's visibility intact, makes the geometry unknown, and is logged.\n\nReviewed in six law-review passes; verdicts are on the PR and ticket brandon-window-apps-tz22.d01."
-        }
-      ]
-    },
-    {
-      "version": "pr-1116",
-      "ref": "refs/pull/1116/merge",
-      "sha": "fb0b2f4e34a16c88993a86ceb7d34a152f1c7222",
-      "timestamp": "2026-12-14T19:59:32.758Z",
-      "commits": [
-        {
-          "sha": "fb0b2f4e34a16c88993a86ceb7d34a152f1c7222",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:58:07Z",
-          "message": "Merge 727dc1676b38333c8fc7a2bce0ffdc5129bbdefa into fd69f3e90f5e911336d8c1f8d204facdc1691349\n"
-        },
-        {
-          "sha": "727dc1676b38333c8fc7a2bce0ffdc5129bbdefa",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:55:21-07:00",
-          "message": "fix(launch): a birth is taken only once held, and a launch's facts live in one place\n\nReview pass 1 of the launch.\n\n- A launch's connection is told `{ok:true, launch:\"held\"}` once the daemon\n  holds it. Both launchers (the CLI and the relaunch helper) count the birth\n  as taken only then, resend it on a close before, reset their backoff only\n  after a held connection, and on an agent that exits between daemons send\n  one last hold so the daemon still ends the session at once.\n- A birth becomes the session's data through the render path's own step\n  (takeUp): continuity, \"session new\", the newest-request rule. Its hold is\n  released if the birth throws, and a birth behind the agent's own report is\n  said in the log.\n- LaunchedSessions keeps one set of standing launches and derives every\n  lookup from it; a restart's release is provisional until the new agent\n  has spawned, and a takeover between launches is logged.\n- Relaunch facts sit on the candybar birth (idArgs, idPattern, relaunch), so\n  a process-born agent cannot declare a restart; the restart's resume is the\n  copied resume line's command.\n- The launch checkpoint parses its frame strictly: no coerced agent or id,\n  one birth or none, and the born id checked through bornSessionOf.\n- The launched agent starts with exactly the environment its birth reports.\n- A spawn failure is a value (SpawnFailure) on LaunchResult as well as text;\n  \"not on PATH\" replaces Node's errno text, and the forge check reads the\n  kind instead of matching ENOENT.\n- Exit status is a total projection of {exit|signal} in TS and Rust; the\n  helper blocks the terminal's signals across its spawn.\n"
-        },
-        {
-          "sha": "eed28812745ef0ee1908b54050410f2177e88721",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:15:38-07:00",
-          "message": "feat(relaunch): a relaunch starts the agent from its definition and ends when it exits\n\nRestarting a session under the attach launcher now builds both of its\ncommands, the resume and a fresh start under the session's id, from the\nagent's own launch, with the running session's runtime options carried in\nfront. A change to how Claude Code resumes or passes added directories is\nmade once, for the copied resume line, a launch and a restart alike, and\nadded directories are no longer passed twice.\n\nAn agent restarts in place because of facts its definition states (a\nrelaunch block: preload variable, carried flags, version probe, stripped\nvariables, exit line, managed-directory marker), not a capability flag.\nAntigravity CLI states none: it takes no id to start a session under.\n\nThe native helper in the prepared pane spawns the agent and waits for it\ninstead of exec'ing, holds the session on the daemon socket with the same\nhold frame the CLI launcher sends (reconnecting across a daemon restart),\npasses a termination on, and exits with the agent's status. So a restarted\nsession ends the moment its agent exits. The restart releases the session\nfrom any launch holding it before typing the exit, so the old launch's end\ncannot end the session being started again.\n"
-        },
-        {
-          "sha": "d07eb6c06346ed05dd5304bbfef99459ab438e5a",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:01:27-07:00",
-          "message": "feat(cli): `cc-candybar launch <agent> [dir]` starts an agent under the bar\n\nThe agent starts on the person's terminal, in its own directory and under\nthe session id candybar chose, as if they had started it themselves: what\nthey type and the terminal's signals reach it, and the command exits with\nits status. Meanwhile the command holds the daemon connection that a\nlaunched session is known by, so the bar pane opens before the agent reports\nanything and closes the moment it exits.\n\nThe command writes nothing while the agent has the terminal. A refusal, or a\ndaemon it never reached, is said after the agent exits. A program that is\nnot there is said at once, with a shell's status (127, or 126 for one it\ncannot run).\n"
-        },
-        {
-          "sha": "c0b8e08a7143f8543285cd855b58b1c391f9406c",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:49:06-07:00",
-          "message": "feat(daemon): a launched session is known from its spawn until its exit\n\nA launcher's `launch` frame stands on its connection for the agent's whole\nlife. A birth sights the session the agent starts as, through the same\ncheckpoint and context turn a render takes but no draw, so the bar and the\npane know it before the agent reports. When the connection closes, the\ndaemon asks whether the agent's process still runs: if it is gone, every\nsession the launch came to hold retires at once and its pane is given up; if\nit still runs, the launch is let go and its sessions end by silence.\n\nA launch holds every session and process that reported through it, so a\ncleared session and a wrapper's child are ended with it, and its pane claim\nis always the launched process's. An ended launch refuses its own processes'\nlate reports for one sweep. A held launch keeps its current session past\nthe silence sweep, and daemon-stats counts launches.\n"
-        },
-        {
-          "sha": "e9114cc41fd6eb81de68e54887f1bd84969f33cc",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:27:06-07:00",
-          "message": "feat(daemon): a session whose agent ended goes at once\n\nA session retires only by silence today: 2.5 to 5 minutes after its last\nrequest, and never while a pane's bar watches it, so an agent that exited\nunder a shell leaves its bar standing. The collector gains a second trigger\ninto its one retire, for a session whose agent ended: it goes now, after\nany turn still drawing it. The pane authority drops an ended session's\nclaims and gives up a pane it owns, so the pane's bar retires with it, and\na read under way cannot hand the pane back. Nothing calls them yet; the\nlaunch that knows when its agent ended does next.\n"
-        },
-        {
-          "sha": "ebf25f1bdd1aed6d3111c5a7bb65a1391c24e344",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:24:54-07:00",
-          "message": "feat(proc): a launch that hands the child the terminal\n\ncandybar is about to start coding agents a person works in, and such an\nagent needs the terminal as if started alone: typing, output, resize and the\nterminal's interrupt and suspend. Every launch so far leads its own group\nwith piped streams and dies with a lifeline. The foreground launch is the\nfourth lifetime: the child shares its starter's group (the terminal's\nforeground), inherits its streams, and ends by its own exit, a signal to its\npid or its owner's close, never by a lifeline, since the terminal owns the\nperson's job. The fake spawner now keeps a group only for a child that leads\none, as the OS does, and both spawners prove it in the contract.\n"
-        },
-        {
-          "sha": "a9ca1fe88e4c3991c1d073bebb58d23dc099ba8b",
-          "author_name": "elton-prawn",
-          "author_email": "264370887+elton-prawn@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:19:37-07:00",
-          "message": "feat(agents): an agent's launch says how its session is named at birth\n\nA bar that sights a session when candybar starts its agent has to name the\nsession the agent's own reports will name, or one agent shows as two. That\nis a fact of each agent, so it lives on its launch: Claude Code takes the id\ncandybar chooses after --session-id, and Antigravity CLI names a session\nwith no conversation yet by its own process id. freshLaunchOf is the one\nprojection that turns it into a start command and the session the started\nprocess is; the agy hook reads the same prefix, so the two cannot drift.\n"
         }
       ]
     },
