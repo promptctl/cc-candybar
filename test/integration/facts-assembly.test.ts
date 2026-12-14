@@ -5,14 +5,14 @@
 
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { SAMPLE_CALENDAR } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import {
-  daemonFactsOf,
-  FILE_EVENTS_STALLED,
-} from "../../scripts/lib/draw-fixtures/daemon-facts";
+import { daemonFactsOf, FILE_EVENTS_STALLED } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { restamp, type Fact } from "../../src/facts/fact";
 import type { BuiltinFacts, WorldState } from "../../src/facts/world-state";
 import type { GitRead } from "../../src/segments/git";
-import { assembleFacts, failedStamp } from "../../src/daemon/facts-assembly";
+import {
+  assembleFacts,
+  failedStamp,
+} from "../../src/daemon/facts-assembly";
 import { readingsOf } from "../../src/daemon/readings";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { oneDay } from "../../src/daemon/foundations/today-facts";
@@ -90,7 +90,9 @@ const PR = {
 };
 
 // Every lane over the value it is given; the git lane answers `git`.
-function owners(git: Outcome<unknown> = ok({ ...GIT, pullRequest: ok(PR) })) {
+function owners(
+  git: Outcome<unknown> = ok({ ...GIT, pullRequest: ok(PR) }),
+) {
   return {
     ...absentOwners(TEST_ENVIRONMENT),
     gitProvider: fakeGit(() => git),
@@ -174,11 +176,7 @@ describe("a session's facts document", () => {
     const expected: Record<keyof BuiltinFacts, Fact<unknown>> = {
       session: restamp(undefined, r.held.usageStore.usageOf(SID), T0),
       // The fixture's one day, and the session with no days of its own.
-      today: restamp(
-        undefined,
-        ok({ sums: oneDay(SAMPLE_CALENDAR, T0, 5, 50), own: {} }),
-        T0,
-      ),
+      today: restamp(undefined, ok({ sums: oneDay(SAMPLE_CALENDAR, T0, 5, 50), own: {} }), T0),
       speed: restamp(undefined, r.held.usageStore.speedOf(SID), T0),
       context: restamp(undefined, r.held.contextProvider.tokensOf(SID), T0),
       metrics: restamp(undefined, r.held.metricsProvider.foldOf(SID), T0),
@@ -278,45 +276,20 @@ describe("a session's facts document", () => {
 
   test("a source and a run named like an inherited member are new on the turn they appear", async () => {
     const r = await sampled(rig());
+    const value = ok({ home: "/h" });
     const turn = (named: boolean, when: Instant, prior?: WorldState) => {
-      const value = ok({ home: "/h" });
+      const run = { digest: "constructor", current: () => value, fault: () => null };
       const lanes = {
         ...r.inputs.lanes(),
         sources: new Map(named ? [["constructor", settledLane(value)]] : []),
-        runs: new Map(
-          named
-            ? [
-                [
-                  "constructor",
-                  {
-                    digest: "constructor",
-                    current: () => value,
-                    fault: () => null,
-                  },
-                ],
-              ]
-            : [],
-        ),
+        runs: new Map(named ? [["constructor", run]] : []),
       };
-      return assembleFacts(
-        prior,
-        SID,
-        readingsOf(r.inputs, lanes),
-        daemonFactsOf(),
-        when,
-        NO_DISPLAY_ISSUES,
-      );
+      return assembleFacts(prior, SID, readingsOf(r.inputs, lanes), daemonFactsOf(), when, NO_DISPLAY_ISSUES);
     };
     const second = turn(true, at(5), turn(false, T0));
-    expect(second.sources["constructor"]).toEqual({
-      kind: "ok",
-      value: { home: "/h" },
-      at: at(5),
-    });
-    expect(second.runs["constructor"]).toEqual({
-      reading: { kind: "ok", value: { home: "/h" }, at: at(5) },
-      fault: null,
-    });
+    const fact = { kind: "ok", value: { home: "/h" }, at: at(5) };
+    expect(second.sources["constructor"]).toEqual(fact);
+    expect(second.runs["constructor"]).toEqual({ reading: fact, fault: null });
   });
 
   describe("restamped against the document it replaces", () => {
@@ -401,14 +374,7 @@ describe("a session's facts document", () => {
       );
       expect(first.daemon.fileEvents).toEqual([]);
       expect(
-        assembleFacts(
-          first,
-          SID,
-          readings,
-          daemonFactsOf(),
-          at(5),
-          NO_DISPLAY_ISSUES,
-        ),
+        assembleFacts(first, SID, readings, daemonFactsOf(), at(5), NO_DISPLAY_ISSUES),
       ).toBe(first);
       const second = assembleFacts(
         first,
@@ -436,25 +402,14 @@ describe("a session's facts document", () => {
         T0,
         NO_DISPLAY_ISSUES,
       );
-      const failedOnce = failedStamp(
-        first,
-        "the read broke",
-        daemonFactsOf(),
-        NO_DISPLAY_ISSUES,
-      );
+      const failedOnce = failedStamp(first, "the read broke", daemonFactsOf(), NO_DISPLAY_ISSUES);
       expect(failedOnce.builtins).toBe(first.builtins);
       expect(failedOnce.stampFailure).toBe("the read broke");
+      expect(failedStamp(failedOnce, "the read broke", daemonFactsOf(), NO_DISPLAY_ISSUES)).toBe(
+        failedOnce,
+      );
       expect(
-        failedStamp(
-          failedOnce,
-          "the read broke",
-          daemonFactsOf(),
-          NO_DISPLAY_ISSUES,
-        ),
-      ).toBe(failedOnce);
-      expect(
-        failedStamp(failedOnce, "another", daemonFactsOf(), NO_DISPLAY_ISSUES)
-          .stampFailure,
+        failedStamp(failedOnce, "another", daemonFactsOf(), NO_DISPLAY_ISSUES).stampFailure,
       ).toBe("another");
       // The daemon's facts are read apart from the owners that threw, so a
       // failure that persists still carries them as they stand.
