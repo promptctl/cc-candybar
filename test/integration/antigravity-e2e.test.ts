@@ -17,7 +17,7 @@ import {
 import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
 import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 import { SessionUsageStore } from "../../src/daemon/cache/session-usage-store";
-import { antigravityTodayTarget } from "../../src/daemon/agent-host";
+import { ANTIGRAVITY_AGENT_DEF, antigravityTodayTarget } from "../../src/agents/antigravity";
 import { ANTIGRAVITY_PROMPT_DRIVER } from "../../src/agents/antigravity";
 import { CacheExpiryProvider } from "../../src/segments/cache";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
@@ -25,8 +25,7 @@ import { References } from "../../src/utils/references";
 import { settledPrices } from "../helpers/prices";
 import { transcriptWindows } from "../helpers/transcript-windows";
 import { eventually } from "../helpers/test-end";
-import { composePayload } from "../../src/renderer/render-payload";
-import { applyStatuslineReserve } from "../../src/utils/terminal-width";
+import { composePayload, renderWidth } from "../../src/renderer/render-payload";
 import {
   absentOwners,
   withTranscriptLanes,
@@ -70,7 +69,6 @@ import type { TmuxHint } from "../../src/tmux-hint";
 import { worldOf } from "../helpers/host";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
-import { hookSectionsOf } from "../../src/daemon/foundations/hook-sections";
 import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
 
 const stubStats = () => ({ firstSightOfUnknownHookField: () => true });
@@ -152,7 +150,11 @@ describe("Antigravity CLI checkpoint, transcript resolution, and today scan", ()
     expect("ok" in startupResult && startupResult.ok).toBe(true);
     if (!("ok" in startupResult) || !startupResult.ok)
       throw new Error("expected ok");
-    expect(startupResult.req.sighting.sessionId).toBe("agy-pid-54321");
+    // Before any conversation the session is the process that sent the tick.
+    expect(startupResult.req.sighting.sessionId).toBe(
+      "antigravity-pending-54321",
+    );
+    expect(startupResult.req.sighting.conversation).toBe("pending");
     expect(startupResult.req.sighting.agent).toBe("antigravity");
     expect(startupResult.req.sighting.transcript).toBeUndefined();
     expect(startupResult.req.sighting.pid).toBe(54321);
@@ -208,11 +210,9 @@ describe("Antigravity CLI checkpoint, transcript resolution, and today scan", ()
     expect(activeResult.req.sighting.facts?.sessionName).toBe(
       "Ship Antigravity",
     );
-    // terminal_width is preserved on sighting.fields with 0 reserve for Antigravity
-    expect(activeResult.req.sighting.fields?.terminal_width).toBe(160);
-    expect(applyStatuslineReserve(160, activeResult.req.sighting.agent)).toBe(
-      160,
-    );
+    // With no width measured by the client, the bar is drawn to the width
+    // Antigravity CLI reported, which reserves no gutter.
+    expect(renderWidth({}, activeResult.req.sighting)).toBe(160);
   });
 
   test("SessionUsageStore scans Antigravity brain transcripts for today totals and CacheExpiryProvider reads cache_read_tokens", async () => {
@@ -350,7 +350,7 @@ describe("Antigravity CLI checkpoint, transcript resolution, and today scan", ()
       ...owners,
       log: silentLog,
     } satisfies FixtureOwners);
-    const sections = hookSectionsOf(hookData);
+    const sections = ANTIGRAVITY_AGENT_DEF.hook.parseSections(hookData);
     const inputs: PayloadInputs = {
       sighting: req.sighting,
       deps,

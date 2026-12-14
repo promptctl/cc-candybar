@@ -84,7 +84,7 @@ describe("tmux pane effects", () => {
         claudeInput: {
           read: async () => ({
             kind: "screen",
-            snapshot: { inMode: false, screen: READY_SCREEN },
+            snapshot: { inMode: false, screen: READY_SCREEN, styledScreen: READY_SCREEN },
           }),
           type: async () => ({ kind: "typed" }),
           ...input,
@@ -110,6 +110,7 @@ describe("tmux pane effects", () => {
     });
     const slash = (line: string): HostAct => ({
       kind: "type-slash",
+      agent: "claude-code",
       id: ++ids as EffectId,
       session: SID,
       pane: TMUX,
@@ -131,7 +132,7 @@ describe("tmux pane effects", () => {
     let closing = false;
     const reads = jest.fn(async () => ({
       kind: "screen" as const,
-      snapshot: { inMode: false, screen: READY_SCREEN },
+      snapshot: { inMode: false, screen: READY_SCREEN, styledScreen: READY_SCREEN },
     }));
     const typed = jest.fn(async () => ({ kind: "typed" }) as const);
     const removed = jest.fn(async () => {});
@@ -145,6 +146,7 @@ describe("tmux pane effects", () => {
     await splitStarted;
     const slash = acts.perform({
       kind: "type-slash",
+      agent: "claude-code",
       id: ++ids as EffectId,
       session: SID,
       pane: TMUX,
@@ -171,6 +173,7 @@ describe("tmux pane effects", () => {
     await new Promise((r) => setImmediate(r));
     const slash = acts.perform({
       kind: "type-slash",
+      agent: "claude-code",
       id: ++ids as EffectId,
       session: SID,
       pane: TMUX,

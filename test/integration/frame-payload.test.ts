@@ -300,7 +300,7 @@ describe("a frame's payload", () => {
     const payload = payloadOf(inputs(), DRAW);
     expect(payload).not.toHaveProperty("today");
     expect(payload).not.toHaveProperty("feeds");
-    expect(payload.term).toEqual({ cols: renderWidth(HINTS) });
+    expect(payload.term).toEqual({ cols: renderWidth(HINTS, inputs().sighting) });
   });
 
   test("a lane whose refresh threw is its failure on every frame, until a refresh runs clean", async () => {

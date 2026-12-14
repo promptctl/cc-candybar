@@ -11,7 +11,7 @@ import type { Instant } from "../../src/utils/instant";
 import { PENDING } from "../../src/utils/outcome";
 import { laneOutcome } from "./answered";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { claudeTodayTarget } from "../../src/daemon/agent-host";
+import { claudeTodayTarget } from "../../src/agents/claude-code";
 
 // `today` once its set's first scan has landed: the set declared, the
 // session's own refresh and the scan awaited here, then the day of the fact

@@ -101,7 +101,7 @@ test("run outside Claude Code or Antigravity CLI, a renderer's name exits non-ze
   });
   expect(r.status).toBe(1);
   expect(r.stderr).toMatch(
-    /sets the renderer of the Claude Code session it runs in/,
+    /sets the renderer of the agent session it runs in/,
   );
 });
 

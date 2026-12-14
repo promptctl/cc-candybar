@@ -97,6 +97,7 @@ function runtime(read: Outcome<AutoCompactWindow>, contextWindow = 1_000_000) {
       snapshot: {
         inMode: false,
         screen: ["─".repeat(30), "❯ ", "─".repeat(30)],
+        styledScreen: ["─".repeat(30), "❯ ", "─".repeat(30)],
       },
     }),
     type: async (_hint, line) => {

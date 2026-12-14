@@ -46,7 +46,7 @@ import { todayInfo, todayNow } from "../helpers/today";
 import { usageFold } from "../helpers/usage-fold";
 
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { claudeTodayTarget } from "../../src/daemon/agent-host";
+import { claudeTodayTarget } from "../../src/agents/claude-code";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 

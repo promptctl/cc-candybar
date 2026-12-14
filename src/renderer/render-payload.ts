@@ -22,7 +22,6 @@ import type { HistoryDepth } from "./settings-history";
 import type { CheckoutLocation } from "../utils/git-root.js";
 import {
   launcherFollows,
-  sanitizeTermExtent,
   type ClientHints,
 } from "../daemon/foundations/protocol.js";
 import {
@@ -30,7 +29,7 @@ import {
   type BuildLineOptions,
 } from "../render/strip.js";
 import { applyStatuslineReserve } from "../utils/terminal-width.js";
-import { agentById } from "../agents/registry.js";
+import { agentOf, relaunchDriverOf } from "../agents/registry.js";
 import type { SettingName } from "../config/setting-projections.js";
 import type { EffectiveGlobals } from "../config/effective-globals.js";
 import type { LaneFeeds } from "../config/lanes.js";
@@ -76,7 +75,6 @@ import {
   type AutoCompactControls,
   type AutoCompactWindow,
 } from "../segments/autocompact.js";
-import { resumeCommand } from "../claude-resume.js";
 import {
   VALUED_FIELDS,
   type ValuedField,
@@ -276,9 +274,10 @@ export interface RenderPayloadOf<P>
   // Per role, whether this session's chain can write that layer, so the
   // save cell offers exactly the layers a click there would write.
   readonly layers: Readonly<Record<LayerRole, boolean>>;
-  // The shell command that resumes this session (src/claude-resume.ts) —
-  // what the menu's `⎘ resume` copies.
-  readonly resumeCommand: string;
+  // The shell command that resumes this session (AgentDefinition.resume) —
+  // what the menu's `⎘ resume` copies; absent for an agent cc-candybar
+  // cannot start.
+  readonly resumeCommand?: string;
   // The width the bar is drawn to (`renderWidth`): the client's measure less
   // Claude Code's reserve.
   readonly term: { readonly cols: number };
@@ -316,12 +315,7 @@ export interface RenderPayloadOf<P>
 }
 
 // The hook's fields the payload's type names: those the checkpoint checked.
-type HookPayloadKey =
-  | "session_id"
-  | "transcript_path"
-  | "cwd"
-  | "model"
-  | "workspace";
+type HookPayloadKey = "session_id" | "transcript_path" | "cwd" | "workspace";
 
 // [LAW:one-source-of-truth] The payload names the daemon answers, checked
 // against the payload's type. The daemon's answer at one of them is the only
@@ -374,11 +368,8 @@ interface CheckedHookData {
   readonly session_id: SessionId;
   readonly transcript_path: string;
   readonly cwd: string;
-  readonly model: {
-    readonly id: string;
-    readonly display_name: string;
-    readonly [field: string]: JsonValue;
-  };
+  // The model, `{ id, display_name, ... }`, is carried in the index:
+  // absent while the agent has no model chosen.
   readonly workspace: {
     readonly current_dir: string;
     readonly project_dir: string;
@@ -401,34 +392,27 @@ function isJsonRecord(
 function hookFieldsOf(sighting: SessionSighting): CheckedHookData {
   const fields = sighting.fields ?? {};
   const rawModel = isJsonRecord(fields.model) ? fields.model : undefined;
-  const model = {
-    ...rawModel,
-    id: sighting.model.id,
-    display_name: sighting.model.displayName,
-  };
   const rawWorkspace = isJsonRecord(fields.workspace)
     ? fields.workspace
     : undefined;
   const rawEffort = isJsonRecord(fields.effort) ? fields.effort : undefined;
-  // [LAW:one-source-of-truth] Project normalized sighting facts (effortLevel,
-  // sessionName) onto their canonical template paths when the raw hook spelled
-  // them differently (e.g. Antigravity's `model.effort` / `conversation_title`),
-  // so bundled segments read one path for every agent.
-  const effort =
-    sighting.facts?.effortLevel !== undefined &&
-    typeof rawEffort?.level !== "string"
-      ? { ...rawEffort, level: sighting.facts.effortLevel }
-      : rawEffort;
-  const sessionName =
-    typeof fields.session_name === "string"
-      ? fields.session_name
-      : sighting.facts?.sessionName;
+  // [LAW:one-source-of-truth] The effort level and session name are the
+  // sighting's facts, each agent's profile having read them under its own
+  // spelling; templates read them at Claude Code's paths, the payload's
+  // vocabulary.
+  const effortLevel = sighting.facts?.effortLevel;
+  const sessionName = sighting.facts?.sessionName;
   const passthrough: Record<string, JsonValue> = Object.fromEntries(
     Object.entries(fields).filter(([key]) => !DAEMON_KEYS.has(key)),
   );
   return {
     ...passthrough,
-    ...(effort !== undefined && { effort }),
+    ...((rawEffort !== undefined || effortLevel !== undefined) && {
+      effort: {
+        ...rawEffort,
+        ...(effortLevel !== undefined && { level: effortLevel }),
+      },
+    }),
     ...(sessionName !== undefined && { session_name: sessionName }),
     session_id: sighting.sessionId,
     transcript_path: sighting.transcript?.path ?? "",
@@ -436,7 +420,13 @@ function hookFieldsOf(sighting: SessionSighting): CheckedHookData {
       typeof fields.cwd === "string"
         ? fields.cwd
         : sighting.workspace.currentDir,
-    model,
+    ...(sighting.model !== undefined && {
+      model: {
+        ...rawModel,
+        id: sighting.model.id,
+        display_name: sighting.model.displayName,
+      },
+    }),
     workspace: {
       ...rawWorkspace,
       current_dir: sighting.workspace.currentDir,
@@ -856,17 +846,16 @@ export interface DrawInputs {
   readonly back: number;
 }
 
-// [LAW:one-source-of-truth] Usable columns from the client's measurement, the
-// hook's own live `terminal_width` (when an agent reports it, e.g. Antigravity
-// CLI), or the default, less the active agent's statusline gutter reserve.
+// [LAW:one-source-of-truth] Usable columns from the client's measurement,
+// else the width the agent reported in its payload, else the default, less
+// the agent's own statusline gutter.
 export function renderWidth(
   hints: Pick<ClientHints, "termCols">,
-  sighting?: Pick<SessionSighting, "agent" | "fields">,
+  sighting: Pick<SessionSighting, "agent" | "facts">,
 ): number {
-  const hookCols = sanitizeTermExtent(sighting?.fields?.terminal_width);
   return applyStatuslineReserve(
-    hints.termCols ?? hookCols ?? DEFAULT_TERMINAL_WIDTH,
-    sighting?.agent,
+    hints.termCols ?? sighting.facts?.terminalWidth ?? DEFAULT_TERMINAL_WIDTH,
+    agentOf(sighting.agent),
   );
 }
 
@@ -917,7 +906,6 @@ export function composePayload(
   draw: DrawInputs,
 ): ViewPayload {
   const { sighting, sections, hints } = inputs;
-  const sessionId = sighting.sessionId;
   const { effective, configFacts } = draw;
   const { configPath, ...settingCounts } = configFacts;
   const built = facts.builtins;
@@ -979,8 +967,8 @@ export function composePayload(
   const hostUser =
     lanes.hostUser.kind === "pending" ? PENDING : valueOf(lanes.hostUser);
   // The controls are capped to the model's context window, so they are not
-  // answered while the window is not — unless autoCompact itself is already
-  // definitively absent (e.g. non-Claude agents with no autocompact setting).
+  // answered while the window is not — unless the agent has no auto-compact
+  // setting, when there is nothing to cap.
   const autoCompactValue =
     lanes.autoCompact.kind === "absent"
       ? undefined
@@ -1035,6 +1023,7 @@ export function composePayload(
     project_dir: sighting.workspace.projectDir,
     added_dirs: sighting.workspace.addedDirs ?? [],
   };
+  const { resume } = agentOf(sighting.agent);
 
   const payload: ViewPayload = {
     ...hookFieldsOf(sighting),
@@ -1046,8 +1035,7 @@ export function composePayload(
       attached: launcherFollows(hints),
       ...(tmuxPane &&
         !launcherFollows(hints) &&
-        agentById(sighting.agent)?.supportsAttachRelaunch === true &&
-        sighting.capabilities.actions === "pane" &&
+        relaunchDriverOf(sighting.agent) !== null &&
         hints.parentPid === sighting.pid &&
         sighting.pid && { relaunchPid: sighting.pid }),
     },
@@ -1078,12 +1066,13 @@ export function composePayload(
     term: { cols: renderWidth(hints, sighting) },
     ...settingCounts,
     ...(configPath !== null && { configPath }),
-    resumeCommand: resumeCommand(
-      workspace,
-      sessionId,
-      hints.claudeConfigDir,
-      sighting.agent,
-    ),
+    ...(resume !== null && {
+      resumeCommand: resume(
+        workspace,
+        sighting.conversation === "started" ? sighting.sessionId : null,
+        sighting.dataDir,
+      ),
+    }),
     ...(sessionPayload !== undefined && { session: sessionPayload }),
     ...(burn !== undefined && { burn }),
     ...(speedPayload !== undefined && { speed: speedPayload }),

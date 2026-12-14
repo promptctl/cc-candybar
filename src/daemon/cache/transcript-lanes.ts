@@ -43,9 +43,9 @@ export const TRANSCRIPT_PERIOD: Every = { okMs: 10_000, failedMs: 10_000 };
 // period rather than starting over; each keeps its watch until dropped.
 const MAX_UNHELD = 16;
 
-// What a session's lanes are read at: its transcript, and (for Claude Code
-// sessions) the settings file of its Claude Code directory, which holds the
-// auto-compact window. Null for agents that have no auto-compact settings file.
+// What a session's lanes are read at: its transcript, and the agent's
+// settings file holding the auto-compact window, null for an agent with no
+// such setting.
 export interface Followed {
   readonly session: SessionId;
   readonly transcript: string;

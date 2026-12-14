@@ -13,9 +13,14 @@ import {
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import {
   rendererPlan,
-  SESSION_ENV,
   type SessionConfigFile,
 } from "../../src/renderer-cli";
+import { CLAUDE_CODE_SESSION_ENV as SESSION_ENV } from "../../src/agents/claude-code";
+import { ANTIGRAVITY_SESSION_ENV } from "../../src/agents/antigravity";
+
+// The shell a session's `!` command runs in names that session.
+const shellOf = (session: string | undefined) =>
+  session === undefined ? {} : { [SESSION_ENV]: session };
 
 const SESSION = "0b6a3c55-4f43-4a8e-9a43-6a1f0c3d2e11";
 const FILE = `/state/sessions/${SESSION}/config.json5`;
@@ -48,7 +53,7 @@ const run = (
   file: ReturnType<typeof layerFile>,
   args: readonly string[] = [],
   session: string | undefined = SESSION,
-) => rendererPlan(renderer, args, session, file.port);
+) => rendererPlan(renderer, args, shellOf(session), file.port);
 
 const rendererIn = (text: string | null): string | undefined =>
   picksOf(readSessionConfig(text)).get("renderer");
@@ -90,15 +95,42 @@ test("a renderer that needs something says so, and one that needs nothing does n
   expect(run("native", layerFile(null)).stdout).not.toContain("needs");
 });
 
-test(`outside Claude Code, with ${SESSION_ENV} unset, it writes nothing and says what it is for`, () => {
+test(`outside any agent session, with ${SESSION_ENV} unset, it writes nothing and says what it is for`, () => {
   const file = layerFile(null);
-  const plan = rendererPlan("tmux", [], undefined, file.port);
+  const plan = rendererPlan("tmux", [], {}, file.port);
   expect(plan.code).toBe(1);
   expect(plan.stdout).toBe("");
   expect(plan.stderr).toContain(SESSION_ENV);
+  expect(plan.stderr).toContain(ANTIGRAVITY_SESSION_ENV);
   expect(plan.stderr).toContain(
-    "sets the renderer of the Claude Code session it runs in",
+    "sets the renderer of the agent session it runs in",
   );
+  expect(file.writes).toEqual([]);
+});
+
+test("an Antigravity CLI shell's session is the one written", () => {
+  const file = layerFile(null);
+  const plan = rendererPlan(
+    "tmux",
+    [],
+    { [ANTIGRAVITY_SESSION_ENV]: SESSION },
+    file.port,
+  );
+  expect(plan.code).toBe(0);
+  expect(rendererIn(file.text())).toBe("tmux");
+});
+
+test("a shell naming two agents' sessions writes neither and names both", () => {
+  const file = layerFile(null);
+  const plan = rendererPlan(
+    "tmux",
+    [],
+    { [SESSION_ENV]: SESSION, [ANTIGRAVITY_SESSION_ENV]: "agy-conversation" },
+    file.port,
+  );
+  expect(plan.code).toBe(1);
+  expect(plan.stderr).toContain(`${SESSION_ENV}=${SESSION}`);
+  expect(plan.stderr).toContain(`${ANTIGRAVITY_SESSION_ENV}=agy-conversation`);
   expect(file.writes).toEqual([]);
 });
 
@@ -148,7 +180,7 @@ test("a layer that cannot be read or written is said by its file, through the co
       throw new Error("EACCES: permission denied");
     },
   };
-  const plan = rendererPlan("web", [], SESSION, port);
+  const plan = rendererPlan("web", [], shellOf(SESSION), port);
   expect(plan.code).toBe(1);
   expect(plan.stderr).toBe(
     `cc-candybar web: ${FILE}: EACCES: permission denied, so the renderer was not written\n`,

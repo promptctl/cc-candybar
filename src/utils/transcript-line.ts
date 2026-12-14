@@ -3,6 +3,7 @@
 // this graph: a worker that loaded the host's modules would pay for all of
 // them.
 
+import { rfc3339Ms } from "./rfc3339.js";
 import {
   entryActivity,
   turnText,
@@ -157,8 +158,8 @@ function parseClaudeTranscriptRecord(
   if (parsed.timestamp === undefined || parsed.timestamp === null)
     return dropped("is a message with no timestamp");
   const timestampMs =
-    typeof parsed.timestamp === "string" ? Date.parse(parsed.timestamp) : NaN;
-  if (Number.isNaN(timestampMs))
+    typeof parsed.timestamp === "string" ? rfc3339Ms(parsed.timestamp) : null;
+  if (timestampMs === null)
     return dropped("has a timestamp that is not a date");
   const kind = messageKindOf(type, parsed, msg);
   const id = typeof msg.id === "string" ? msg.id : undefined;
@@ -184,7 +185,7 @@ function parseClaudeTranscriptRecord(
   };
 }
 
-const CLAUDE_TRANSCRIPT_FORMAT: TranscriptFormat = {
+export const CLAUDE_TRANSCRIPT_FORMAT: TranscriptFormat = {
   id: "claude-code",
   matches: () => true,
   parse: parseClaudeTranscriptRecord,

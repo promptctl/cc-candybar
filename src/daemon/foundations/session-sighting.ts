@@ -14,22 +14,13 @@ import type {
 } from "../../utils/claude.js";
 import type { JsonValue } from "../../var-system/types.js";
 import { sanitizePid } from "./protocol.js";
-import { PRIVATE_HOOK_FIELDS, agentForHook } from "../../agents/registry.js";
-import {
-  SIGHTING_FACT_KINDS,
-  type SightingActions,
-  type SightingFactKind,
-  type SightingFacts,
-  type SightingFactsFailed,
+import type {
+  AgentDefinition,
+  SightingFacts,
+  SightingFactsFailed,
 } from "../../agents/types.js";
 
-export {
-  SIGHTING_FACT_KINDS,
-  type SightingActions,
-  type SightingFactKind,
-  type SightingFacts,
-  type SightingFactsFailed,
-};
+export type { SightingFacts, SightingFactsFailed };
 
 export interface SessionSighting {
   readonly v: 1;
@@ -40,7 +31,15 @@ export interface SessionSighting {
     readonly projectDir: string;
     readonly addedDirs?: readonly string[];
   };
-  readonly model: { readonly id: string; readonly displayName: string };
+  // Absent while the agent has no model chosen (a tick before any
+  // conversation).
+  readonly model?: { readonly id: string; readonly displayName: string };
+  // Whether the agent has started a conversation, or the session is still
+  // the agent's process awaiting one.
+  readonly conversation: "started" | "pending";
+  // The agent's data directory as the session's environment names it
+  // (AgentDefinition.dataDirOf), absent for the agent's default.
+  readonly dataDir?: string;
   // [LAW:one-source-of-truth] A pane identity is the triple of server
   // socket, server pid and pane id (paneKey, src/tmux-hint.ts): tmux numbers
   // panes afresh in every server, so two fields would name another pane.
@@ -60,26 +59,27 @@ export interface SessionSighting {
   // The agent's own fields, carried unread: templates read them as payload
   // data; the daemon never reasons from them.
   readonly fields?: Readonly<Record<string, JsonValue>>;
-  readonly capabilities: {
-    readonly facts: readonly SightingFactKind[];
-    readonly actions: SightingActions;
-  };
 }
 
 // [LAW:effects-at-boundaries] Pure: the Claude feeder's translation of one
 // checked hook payload into a sighting. The sections arrive already parsed
-// by the one checkpoint (hookSectionsOf); a section that failed to parse is
+// by the one checkpoint (the agent's parseSections); a section that failed to parse is
 // omitted here and reported by that checkpoint, never read as absent.
 export function sightingOfHook(
   hook: RenderHookData,
-  sessionId: SessionId,
+  agent: AgentDefinition,
+  session: {
+    readonly id: SessionId;
+    readonly conversation: SessionSighting["conversation"];
+    readonly dataDir: string | undefined;
+  },
   sections: HookSections,
   pane?: SessionSighting["pane"],
   // The request's cwd: the workspace's current directory when the hook
   // leaves its own out.
   currentDir?: string,
-  // The agent process a client reports beside the hook (the statusline
-  // client's parent, for Claude Code): the feeder's own stated pid wins.
+  // The statusline client's parent process: the agent's own process when
+  // the agent spawns the client. A feeder's stated pid wins.
   reportedPid?: number,
 ): SessionSighting {
   const facts: { -readonly [K in keyof SightingFacts]: SightingFacts[K] } = {};
@@ -134,12 +134,10 @@ export function sightingOfHook(
       ...(fiveHour !== undefined && { fiveHour }),
       ...(sevenDay !== undefined && { sevenDay }),
     };
-  // [LAW:dataflow-not-control-flow] Resolve the agent's pluggable definition
-  // once at this boundary; identity, extracted scalar facts, parent-PID
-  // ownership, and capabilities all come from that one AgentDefinition.
-  const rawRecord = hook as unknown as Record<string, unknown>;
-  const adapter = agentForHook(rawRecord);
-  Object.assign(facts, adapter.hook.extractFacts(rawRecord));
+  Object.assign(
+    facts,
+    agent.hook.extractFacts(hook as unknown as Record<string, unknown>),
+  );
   const factsFailed: {
     -readonly [K in keyof SightingFactsFailed]: SightingFactsFailed[K];
   } = {};
@@ -154,24 +152,21 @@ export function sightingOfHook(
   if (sections.sevenDay.kind === "failed")
     factsFailed.sevenDay = sections.sevenDay.reason;
   const rawAgent = hook.agent as { name?: unknown; pid?: unknown } | undefined;
+  // [LAW:one-source-of-truth] The client's parent names the agent only when
+  // the agent spawned the client; a feeder's own pid names no session.
   const pid =
     sanitizePid(rawAgent?.pid) ??
-    (adapter.usesParentPid ? sanitizePid(reportedPid) : undefined);
+    (agent.client.kind === "child" ? sanitizePid(reportedPid) : undefined);
   // [LAW:one-source-of-truth] Carry only extra template fields that are not
   // already modeled on the sighting itself, so identity, transcript, model id/
   // displayName, and workspace directories never exist in two places.
-  const fields = passthroughFieldsOf(hook);
-  const rawModel = hook.model as
-    | { id?: unknown; display_name?: unknown }
-    | null
-    | undefined;
-  const modelId = typeof rawModel?.id === "string" ? rawModel.id : "";
-  const modelDisplayName =
-    typeof rawModel?.display_name === "string" ? rawModel.display_name : "";
+  const fields = passthroughFieldsOf(hook, agent.hook.privateFields);
   return {
     v: 1,
-    sessionId,
-    agent: adapter.id,
+    sessionId: session.id,
+    agent: agent.id,
+    conversation: session.conversation,
+    ...(session.dataDir !== undefined && { dataDir: session.dataDir }),
     workspace: {
       currentDir: hook.workspace.current_dir ?? currentDir ?? hook.cwd,
       projectDir: hook.workspace.project_dir,
@@ -179,7 +174,12 @@ export function sightingOfHook(
         addedDirs: hook.workspace.added_dirs,
       }),
     },
-    model: { id: modelId, displayName: modelDisplayName },
+    // [LAW:parse-dont-validate] The checkpoint's validator admits a null model
+    // only for an agent whose profile allows one, and checks both strings
+    // otherwise.
+    ...(hook.model !== null && {
+      model: { id: hook.model.id, displayName: hook.model.display_name },
+    }),
     ...(pane !== undefined && { pane }),
     ...(pid !== undefined && { pid }),
     ...(hook.transcript_path !== "" && {
@@ -188,7 +188,6 @@ export function sightingOfHook(
     ...(Object.keys(facts).length > 0 && { facts }),
     ...(Object.keys(factsFailed).length > 0 && { factsFailed }),
     ...(fields !== undefined && { fields }),
-    capabilities: adapter.hook.capabilities,
   };
 }
 
@@ -198,12 +197,19 @@ export function sightingOfHook(
 // any unknown top-level keys for user templates.
 function passthroughFieldsOf(
   hook: RenderHookData,
+  privateFields: ReadonlySet<string>,
 ): Readonly<Record<string, JsonValue>> | undefined {
+  // [LAW:one-source-of-truth] The scalar facts (effort level, session name,
+  // terminal width) are the sighting's, read by each agent's own profile, so
+  // their raw spellings are not carried beside them.
   const {
     session_id: _sid,
     transcript_path: _tp,
+    session_name: _name,
+    terminal_width: _width,
     model: rawModel,
     workspace: rawWorkspace,
+    effort: rawEffort,
     ...rest
   } = hook as unknown as Record<string, JsonValue>;
   const extraModel = omitKeys(rawModel, ["id", "display_name"]);
@@ -212,12 +218,14 @@ function passthroughFieldsOf(
     "project_dir",
     "added_dirs",
   ]);
+  const extraEffort = omitKeys(rawEffort, ["level"]);
   const out: Record<string, JsonValue> = {
     ...Object.fromEntries(
-      Object.entries(rest).filter(([k]) => !PRIVATE_HOOK_FIELDS.has(k)),
+      Object.entries(rest).filter(([key]) => !privateFields.has(key)),
     ),
     ...(extraModel !== undefined && { model: extraModel }),
     ...(extraWorkspace !== undefined && { workspace: extraWorkspace }),
+    ...(extraEffort !== undefined && { effort: extraEffort }),
   };
   return Object.keys(out).length > 0 ? out : undefined;
 }

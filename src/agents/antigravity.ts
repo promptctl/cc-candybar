@@ -3,6 +3,7 @@
 // Antigravity-specific on the shared side lives in this module (plus
 // antigravity-transcript.ts for the lightweight parse-worker graph).
 
+import { sanitizeTermExtent } from "../daemon/foundations/protocol.js";
 import path from "path-browserify";
 import { resolveFrom } from "../utils/user-path.js";
 import { claudeCommandLine } from "../claude-command-line.js";
@@ -18,13 +19,22 @@ import {
   openFields,
   optional,
   string,
+  unread,
   type Read,
 } from "../renderer-interface/wire-read.js";
-import { ABSENT } from "../utils/outcome.js";
+import { rfc3339Ms } from "../utils/rfc3339.js";
+import { ABSENT, failed, ok, type Outcome } from "../utils/outcome.js";
 import type { HookRateWindow } from "../utils/claude.js";
 import { KNOWN_CLAUDE_TOP_LEVEL } from "./claude-code.js";
 import { readContextWindow, readingOf, within } from "./hook-readers.js";
-import type { AgentDefinition, SightingFacts } from "./types.js";
+import { ANTIGRAVITY_TRANSCRIPT_FORMAT } from "./antigravity-transcript.js";
+import type {
+  AgentDefinition,
+  AgentScalarFacts,
+  SessionIdentity,
+  TodayTarget,
+  TranscriptListing,
+} from "./types.js";
 
 export const ANTIGRAVITY_AGENT = "antigravity";
 export const ANTIGRAVITY_PRODUCT = "antigravity";
@@ -65,28 +75,6 @@ export function isAntigravityHook(raw: unknown): boolean {
     raw !== null &&
     !Array.isArray(raw) &&
     (raw as { product?: unknown }).product === ANTIGRAVITY_PRODUCT
-  );
-}
-
-// [LAW:one-source-of-truth] Antigravity CLI fires statusLine ticks before the
-// user starts their first conversation, sending `session_id: ""`. Map that
-// pre-conversation state to a deterministic synthetic SessionId keyed by the
-// live `agy` process so startup renders cleanly and hands off once the real
-// conversation UUID arrives on the same process.
-const SYNTHETIC_PREFIX = "agy-pid-";
-const SYNTHETIC_FALLBACK = "agy-pending";
-
-export function antigravitySyntheticSessionId(
-  parentPid: number | undefined,
-): string {
-  return parentPid !== undefined
-    ? `${SYNTHETIC_PREFIX}${parentPid}`
-    : SYNTHETIC_FALLBACK;
-}
-
-export function isSyntheticAntigravitySessionId(sessionId: string): boolean {
-  return (
-    sessionId === SYNTHETIC_FALLBACK || sessionId.startsWith(SYNTHETIC_PREFIX)
   );
 }
 
@@ -162,70 +150,34 @@ function antigravityQuotaFamily(hook: unknown): "3p" | "gemini" {
   return THIRD_PARTY_MODEL_RE.test(label) ? "3p" : "gemini";
 }
 
-// [LAW:parse-dont-validate] Pure, locale-independent RFC 3339 timestamp parser
-// using Date.UTC so the shared agent registry remains 100% portable for the
-// deterministic renderer bundle (no ambient Date.parse).
-const RFC3339_RE =
-  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/;
-
-function parseRfc3339Seconds(text: string): number | null {
-  const m = RFC3339_RE.exec(text);
-  if (m === null) return null;
-  const year = Number(m[1]);
-  const month = Number(m[2]) - 1;
-  const day = Number(m[3]);
-  const hour = Number(m[4]);
-  const minute = Number(m[5]);
-  const second = Number(m[6]);
-  let offsetSec = 0;
-  if (m[7] !== "Z") {
-    const sign = m[8] === "-" ? -1 : 1;
-    offsetSec = sign * (Number(m[9]) * 3600 + Number(m[10]) * 60);
-  }
-  const ms = Date.UTC(year, month, day, hour, minute, second);
-  if (Number.isNaN(ms)) return null;
-  return Math.floor(ms / 1000) - offsetSec;
-}
-
+// [LAW:one-source-of-truth] A session's limits are its model family's
+// buckets: another family's bucket is a different allowance, so a family
+// with no bucket has no limit to show, never a stand-in's. An untouched
+// bucket (no reset_time) has no window counting down. A bucket that is there
+// but unreadable is the hook's failure, said on the bar.
 function readAntigravityQuotaWindow(
   family: "3p" | "gemini",
   windowSuffix: "5h" | "weekly",
 ): Read<HookRateWindow | null> {
   return (value) => {
+    const key = `${family}-${windowSuffix}`;
     const quota = openFields(value);
-    const preferredKey = `${family}-${windowSuffix}`;
-    const key =
-      quota[preferredKey] !== undefined && quota[preferredKey] !== null
-        ? preferredKey
-        : Object.keys(quota).find(
-            (k) =>
-              (k.endsWith(`-${windowSuffix}`) || k === windowSuffix) &&
-              quota[k] !== undefined &&
-              quota[k] !== null,
-          );
-    if (key === undefined) return null;
+    if (quota[key] === undefined || quota[key] === null) return null;
     const bucket = field(quota, key, openFields);
     const { disabled } = optional(bucket, "disabled", boolean);
-    if (disabled === true) return null;
-    const { remaining_fraction } = optional(
-      bucket,
-      "remaining_fraction",
-      number,
-    );
     const { reset_time } = optional(bucket, "reset_time", string);
-    // An untouched bucket (remaining_fraction: 1, no reset_time) has no active
-    // window countdown — return null (ABSENT) so block/weekly stay hidden until
-    // a window is actually active.
-    if (remaining_fraction === undefined || reset_time === undefined)
-      return null;
-    const resetsAt = parseRfc3339Seconds(reset_time);
-    if (resetsAt === null) return null;
+    if (disabled === true || reset_time === undefined) return null;
+    const remaining = field(bucket, "remaining_fraction", number);
+    if (remaining < 0 || remaining > 1)
+      return unread(`${key}.remaining_fraction ${remaining} is not a fraction`);
+    const resetsAtMs = rfc3339Ms(reset_time);
+    if (resetsAtMs === null)
+      return unread(
+        `${key}.reset_time ${JSON.stringify(reset_time)} is not an RFC 3339 timestamp`,
+      );
     return {
-      used_percentage: Math.max(
-        0,
-        Math.min(100, (1 - remaining_fraction) * 100),
-      ),
-      resets_at: resetsAt,
+      used_percentage: (1 - remaining) * 100,
+      resets_at: Math.floor(resetsAtMs / 1000),
     };
   };
 }
@@ -262,7 +214,7 @@ function parseAntigravitySections(hook: unknown) {
 
 function extractAntigravityFacts(
   raw: Record<string, unknown>,
-): Pick<SightingFacts, "effortLevel" | "sessionName" | "activity"> {
+): AgentScalarFacts {
   const rawModel = raw.model as { effort?: unknown } | null | undefined;
   const rawEffort = raw.effort as { level?: unknown } | undefined;
   const effortLevel =
@@ -287,10 +239,14 @@ function extractAntigravityFacts(
       : agentState === "idle"
         ? ("idle" as const)
         : undefined;
+  // The live width Antigravity CLI draws the statusline in, bounded as the
+  // client's own measure is.
+  const terminalWidth = sanitizeTermExtent(raw.terminal_width);
   return {
     ...(effortLevel !== undefined && { effortLevel }),
     ...(sessionName !== undefined && { sessionName }),
     ...(activity !== undefined && { activity }),
+    ...(terminalWidth !== undefined && { terminalWidth }),
   };
 }
 
@@ -304,20 +260,12 @@ const LEADING_ANTIGRAVITY_PROMPT_RE = new RegExp(
 
 // Antigravity CLI draws empty-prompt placeholder text wrapped in a color SGR
 // sequence immediately after `> `, whereas user-typed text appears without a
-// leading SGR color escape. When no ANSI capture is supplied, any
-// non-whitespace text after `>` is treated as a draft.
-function antigravityHasDraft(
-  plainPrompt: string,
-  styledPrompt: string | undefined,
-): boolean {
-  if (styledPrompt !== undefined) {
-    const afterPrompt = styledPrompt
-      .trimEnd()
-      .replace(LEADING_ANTIGRAVITY_PROMPT_RE, "");
-    if (afterPrompt === "") return false;
-    return !afterPrompt.startsWith(`${ESC}[`);
-  }
-  return /^>\s*\S/u.test(plainPrompt);
+// leading SGR color escape.
+function antigravityHasDraft(styledPrompt: string): boolean {
+  const afterPrompt = styledPrompt
+    .trimEnd()
+    .replace(LEADING_ANTIGRAVITY_PROMPT_RE, "");
+  return afterPrompt !== "" && !afterPrompt.startsWith(`${ESC}[`);
 }
 
 const ANTIGRAVITY_REFUSALS: Readonly<Record<PromptRefusalKind, string>> = {
@@ -332,13 +280,12 @@ const ANTIGRAVITY_REFUSALS: Readonly<Record<PromptRefusalKind, string>> = {
 };
 
 export const ANTIGRAVITY_PROMPT_DRIVER: PromptDriver = {
-  captureFlags: ["-p", "-e"],
   stashKey: null,
   detectPrompt: (snapshot) => {
     if (snapshot.inMode) return { kind: "in-mode" };
     const box = inputBoxWith(snapshot, ANTIGRAVITY_PROMPT);
     if (box === null) return { kind: "no-prompt" };
-    return antigravityHasDraft(box.prompt, box.styledPrompt)
+    return antigravityHasDraft(box.styledPrompt)
       ? { kind: "draft" }
       : { kind: "ready" };
   },
@@ -360,6 +307,50 @@ export const ANTIGRAVITY_PROMPT_DRIVER: PromptDriver = {
   },
 };
 
+// [LAW:types-are-the-program] Antigravity CLI ticks before the user starts a
+// conversation, sending `session_id: ""`. That session is the agent process
+// until a conversation id arrives on the same process; it spawns the
+// statusline client, so the client's parent is that process. A pending tick
+// that names no process names no session.
+function antigravityIdentityOf(
+  raw: Record<string, unknown>,
+  parentPid: number | undefined,
+): Outcome<SessionIdentity> {
+  if (raw.session_id !== "")
+    return ok({ kind: "conversation", rawId: raw.session_id });
+  return parentPid === undefined
+    ? failed(
+        "Antigravity CLI sent a tick before any conversation without the process that sent it",
+        "parse",
+      )
+    : ok({ kind: "pending", pid: parentPid });
+}
+
+// The transcripts under Antigravity CLI's app data directory:
+// `brain/<conversationId>/.system_generated/logs/transcript.jsonl`.
+export function antigravityTodayTarget(appDataDir: string): TodayTarget {
+  const brainDir = path.join(appDataDir, "brain");
+  return {
+    key: `antigravity\0${appDataDir}`,
+    label: appDataDir,
+    roots: [brainDir + path.sep],
+    format: ANTIGRAVITY_TRANSCRIPT_FORMAT,
+    transcripts: async (fs: TranscriptListing) =>
+      ((await fs.readdir(brainDir)) ?? [])
+        .filter((entry) => entry.isDirectory)
+        .map((entry) => ({
+          rawSessionId: entry.name,
+          path: path.join(
+            brainDir,
+            entry.name,
+            ".system_generated",
+            "logs",
+            "transcript.jsonl",
+          ),
+        })),
+  };
+}
+
 export const ANTIGRAVITY_AGENT_DEF: AgentDefinition = {
   id: ANTIGRAVITY_AGENT,
   displayName: "Antigravity CLI",
@@ -367,47 +358,48 @@ export const ANTIGRAVITY_AGENT_DEF: AgentDefinition = {
   // Antigravity CLI renders custom statuslines flush at column 0 across the
   // full terminal width.
   statuslineReserve: 0,
-  usesParentPid: true,
-  usesClaudeProcessRecord: false,
-  supportsAttachRelaunch: false,
+  client: { kind: "child" },
   hook: {
     match: isAntigravityHook,
     knownTopLevelFields: KNOWN_ANTIGRAVITY_TOP_LEVEL,
     privateFields: ANTIGRAVITY_PRIVATE_FIELDS,
-    allowNullModel: true,
-    sessionIdOf: (raw, parentPid) => {
-      const preConversation = raw.session_id === "";
-      return {
-        rawSessionId: preConversation
-          ? antigravitySyntheticSessionId(parentPid)
-          : raw.session_id,
-        preConversation,
-      };
-    },
+    modelMayBeNull: true,
+    identityOf: antigravityIdentityOf,
     parseSections: parseAntigravitySections,
     extractFacts: extractAntigravityFacts,
-    capabilities: {
-      facts: [
-        "cost",
-        "context",
-        "rateLimits",
-        "activity",
-        "effort",
-        "sessionName",
-      ],
-      actions: "pane",
-    },
   },
-  resumeCommand: (workspace, sessionId) => {
-    const added = workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]);
-    return claudeCommandLine({
+  actions: {
+    kind: "pane",
+    driver: ANTIGRAVITY_PROMPT_DRIVER,
+    attachRelaunch: false,
+  },
+  dataDirOf: (env, _hints, cwd) => detectAntigravityAppDataDir(env, cwd),
+  transcripts: {
+    format: ANTIGRAVITY_TRANSCRIPT_FORMAT,
+    resolvePath: (reported, dataDir, home, exists) =>
+      resolveAntigravityTranscriptPath(
+        reported,
+        dataDir ?? antigravityAppDataDir(undefined, home()),
+        exists,
+      ),
+    today: (dataDir, home) =>
+      ok(antigravityTodayTarget(antigravityAppDataDir(dataDir, home))),
+  },
+  autoCompactSettings: () => null,
+  processRecordDir: () => null,
+  // `agy --resume` finds the conversation only under the app data directory
+  // the session ran with, so a session that named one resumes with it.
+  resume: (workspace, conversation, appDataDir) =>
+    claudeCommandLine({
       dir: workspace.project_dir,
-      env: [],
+      env:
+        appDataDir === undefined
+          ? []
+          : [[ANTIGRAVITY_APP_DATA_DIR_ENV, appDataDir]],
       program: "agy",
-      args: isSyntheticAntigravitySessionId(sessionId)
-        ? added
-        : ["--resume", sessionId, ...added],
-    });
-  },
-  prompt: ANTIGRAVITY_PROMPT_DRIVER,
+      args: [
+        ...(conversation === null ? [] : ["--resume", conversation]),
+        ...workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]),
+      ],
+    }),
 };

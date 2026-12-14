@@ -503,6 +503,7 @@ describe("the daemon is a value", () => {
             snapshot: {
               inMode: false,
               screen: ["─".repeat(30), "❯ ", "─".repeat(30)],
+              styledScreen: ["─".repeat(30), "❯ ", "─".repeat(30)],
             },
           };
         },

@@ -2,6 +2,7 @@
 // its own dependency-minimal module so the transcript parse worker loads only
 // pure line parsers without pulling in hook, prompt, or installer code.
 
+import { rfc3339Ms } from "../utils/rfc3339.js";
 import type {
   EntryActivity,
   TodoItem,
@@ -103,8 +104,8 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
   if (parsed.created_at === undefined || parsed.created_at === null)
     return dropped("is a message with no timestamp");
   const timestampMs =
-    typeof parsed.created_at === "string" ? Date.parse(parsed.created_at) : NaN;
-  if (Number.isNaN(timestampMs))
+    typeof parsed.created_at === "string" ? rfc3339Ms(parsed.created_at) : null;
+  if (timestampMs === null)
     return dropped("has a timestamp that is not a date");
 
   switch (type) {

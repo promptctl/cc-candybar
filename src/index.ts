@@ -62,11 +62,7 @@ import { runTmuxObserver } from "./daemon/tmux-server-observer";
 import { exitWith } from "./cli-plan";
 import { recordPlan, replayPlan } from "./recording-cli.js";
 import { replayRecording } from "./renderer/replay.js";
-import {
-  rendererPlan,
-  sessionConfigFileOn,
-  sessionIdFromEnv,
-} from "./renderer-cli.js";
+import { rendererPlan, sessionConfigFileOn } from "./renderer-cli.js";
 
 // [LAW:one-source-of-truth] The bundle this process runs: the file this entry
 // was loaded from, which Node's loader resolved through every link (an npm
@@ -267,12 +263,7 @@ const SUBCOMMANDS = commandTable(
       async (args) => {
         const { host } = commandWorld();
         await exitWith(
-          rendererPlan(
-            renderer,
-            args,
-            sessionIdFromEnv(host.env),
-            sessionConfigFileOn(host),
-          ),
+          rendererPlan(renderer, args, host.env, sessionConfigFileOn(host)),
         );
       },
     ]),

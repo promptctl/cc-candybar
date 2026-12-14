@@ -19,7 +19,7 @@ import { observable, runInAction, when } from "mobx";
 import { References } from "../../../src/utils/references";
 import type { SessionUsageStore } from "../../../src/daemon/cache/session-usage-store";
 import { HOST } from "../host";
-import type { TodayTarget } from "../../../src/daemon/agent-host";
+import type { TodayTarget } from "../../../src/agents/types";
 import type { ManagedStorage } from "../../../src/daemon/cache/managed-storage";
 
 // [LAW:no-silent-failure] The storage owner of a rig whose configs declare no
@@ -446,7 +446,7 @@ export async function requestPayload(
 ): Promise<DrawnPayload> {
   // [LAW:one-source-of-truth] The hook is parsed by the checkpoint once
   // here; the inputs read it as the checkpoint passed it on.
-  const checked = checkedHook(rawHookData);
+  const checked = checkedHook(rawHookData, hints);
   using home = openHome(deps, {
     ...checked,
     cwd,

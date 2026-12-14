@@ -5,7 +5,7 @@ import { usageOver } from "../../src/segments/session";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import { PENDING, failed, ok } from "../../src/utils/outcome";
 import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
-import { hookSectionsOf } from "../../src/daemon/foundations/hook-sections";
+import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
 
 const FOLD = { calculatedCost: 0.03, tokens: 30, tokenBreakdown: null };
 
@@ -45,7 +45,7 @@ describe("usageOver", () => {
   // failure, never the priced total in its place, and the failure names the
   // field.
   it("fails on a cost the checkpoint could not read, naming the field", () => {
-    const sent = hookSectionsOf({ cost: { total_cost_usd: "0.99" } });
+    const sent = CLAUDE_CODE_AGENT.hook.parseSections({ cost: { total_cost_usd: "0.99" } });
     expect(usageOver(ok(FOLD), sent.totalCostUsd)).toEqual(
       failed(
         'Claude Code\'s hook data: cost.total_cost_usd: expected a finite number, found string "0.99"',

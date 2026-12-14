@@ -2,13 +2,16 @@
 // validateHookData. One trust boundary, one check.
 //
 // [LAW:dataflow-not-control-flow] Every check runs unconditionally against the
-// matched agent's hook profile (`src/agents/registry.ts`). Results accumulate
-// into a ValidationReport — callers decide what to do with them.
+// sending agent's hook schema. Results accumulate into a ValidationReport —
+// callers decide what to do with them.
 
 import type { RenderHookData } from "./claude";
-import { PRIVATE_HOOK_FIELDS, agentForHook } from "../agents/registry.js";
 
-export { PRIVATE_HOOK_FIELDS };
+// What the validator reads of an agent's hook profile.
+export interface HookSchema {
+  readonly knownTopLevelFields: ReadonlySet<string>;
+  readonly modelMayBeNull: boolean;
+}
 
 export interface ValidationReport {
   // Required fields that were absent or had wrong types.
@@ -54,7 +57,10 @@ const OPTIONAL_FIELDS: Array<[string, "string" | "string-list"]> = [
  * Returns the data typed as RenderHookData alongside a ValidationReport.
  * Never throws — divergences are reported, not thrown.
  */
-export function validateHookData(raw: unknown): {
+export function validateHookData(
+  raw: unknown,
+  schema: HookSchema,
+): {
   data: RenderHookData;
   report: ValidationReport;
 } {
@@ -69,9 +75,8 @@ export function validateHookData(raw: unknown): {
       ? (raw as Record<string, unknown>)
       : {};
 
-  const { hook } = agentForHook(obj);
   const requiredFields =
-    hook.allowNullModel && obj.model === null
+    schema.modelMayBeNull && obj.model === null
       ? REQUIRED_COMMON_FIELDS
       : [...REQUIRED_COMMON_FIELDS, ...REQUIRED_MODEL_FIELDS];
 
@@ -96,7 +101,7 @@ export function validateHookData(raw: unknown): {
   }
 
   for (const key of Object.keys(obj)) {
-    if (!hook.knownTopLevelFields.has(key)) {
+    if (!schema.knownTopLevelFields.has(key)) {
       report.unknownTopLevelFields.push(key);
     }
   }

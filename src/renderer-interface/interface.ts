@@ -521,6 +521,8 @@ export type Act = { readonly id: EffectId } & (
       // and refused unless it shows the bare input box, then the line goes in.
       readonly kind: "type-slash";
       readonly session: SessionId;
+      // The session's agent, whose prompt protocol the line is typed in.
+      readonly agent: string;
       readonly pane: TmuxHint;
       readonly line: SlashLine;
     }

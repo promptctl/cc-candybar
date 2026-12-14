@@ -30,23 +30,7 @@ import {
 import type { Host } from "./host.js";
 import { asError } from "./utils/atomic-write.js";
 import { readTextIfPresent } from "./utils/regular-text.js";
-import { CLAUDE_CODE_SESSION_ENV } from "./agents/claude-code.js";
 import { SESSION_ENV_VARS } from "./agents/registry.js";
-
-// Retained for callers/tests naming Claude Code's session variable directly.
-export const SESSION_ENV = CLAUDE_CODE_SESSION_ENV;
-
-// [LAW:one-source-of-truth][LAW:dataflow-not-control-flow] Resolve the active
-// session ID from the shell's environment across all registered agent env vars.
-export function sessionIdFromEnv(
-  env: Readonly<Record<string, string | undefined>>,
-): string | undefined {
-  for (const name of SESSION_ENV_VARS) {
-    const value = env[name];
-    if (value !== undefined && value !== "") return value;
-  }
-  return undefined;
-}
 
 // [LAW:locality-or-seam] A session's config layer, as this command reaches
 // it.
@@ -69,7 +53,7 @@ const failed = (stderr: string): CliPlan => ({ stdout: "", stderr, code: 1 });
 export function rendererPlan(
   renderer: Renderer,
   args: readonly string[],
-  session: string | undefined,
+  env: Readonly<Record<string, string | undefined>>,
   files: SessionConfigFile,
 ): CliPlan {
   const name = `cc-candybar ${renderer}`;
@@ -79,13 +63,23 @@ export function rendererPlan(
     return failed(
       `${name}: takes no arguments, got ${args.map((a) => JSON.stringify(a)).join(" ")}\n`,
     );
-  if (session === undefined)
+  // Each coding agent names its session in every shell it starts, a `!`
+  // command's included. A shell that inherited two agents' names cannot say
+  // which session it runs in, and the command writes neither.
+  const named = SESSION_ENV_VARS.filter(
+    (variable) => (env[variable] ?? "") !== "",
+  );
+  if (named.length === 0)
     return failed(
-      `${name}: sets the renderer of the Claude Code session it runs in (or another supported agent session), and none of ${SESSION_ENV_VARS.join(", ")} is set here: run it from that session, as \`! ${name}\` at its prompt\n`,
+      `${name}: sets the renderer of the agent session it runs in, and none of ${SESSION_ENV_VARS.join(", ")} is set here: run it from that session, as \`! ${name}\` at its prompt\n`,
     );
-  const id = parseSessionId(session);
-  if (!id.ok)
-    return failed(`${name}: ${SESSION_ENV_VARS.join(" / ")} ${id.problem}\n`);
+  if (named.length > 1)
+    return failed(
+      `${name}: this shell names more than one agent session (${named.map((v) => `${v}=${env[v]}`).join(", ")}), so which one it runs in is unknown: run it from a shell only that session started\n`,
+    );
+  const [variable] = named as [string];
+  const id = parseSessionId(env[variable]);
+  if (!id.ok) return failed(`${name}: ${variable} ${id.problem}\n`);
   const file = files.fileOf(id.id);
   // [LAW:no-silent-failure] A layer that cannot be read or written is said
   // by its file, and the renderer is not written.

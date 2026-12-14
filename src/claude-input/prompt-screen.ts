@@ -13,9 +13,9 @@ export interface PaneSnapshot {
   // tmux's `#{pane_in_mode}`: copy mode, view mode, or any other mode.
   readonly inMode: boolean;
   readonly screen: readonly string[];
-  // Optional ANSI-preserved capture (`capture-pane -p -e`), requested by
-  // drivers whose captureFlags include `-e`.
-  readonly styledScreen?: readonly string[];
+  // The same lines with their SGR kept (`capture-pane -e`), for an agent
+  // whose prompt tells its placeholder from typed text only by colour.
+  readonly styledScreen: readonly string[];
 }
 
 export type PromptState =
@@ -30,10 +30,6 @@ export type PromptRefusalKind = Exclude<PromptState["kind"], "ready">;
 // [LAW:dataflow-not-control-flow] Everything the pane input pipeline needs to
 // know about one agent's prompt UI, carried as data + pure predicates.
 export interface PromptDriver {
-  // Flags passed to `tmux capture-pane` before `-t <pane>` (e.g. `["-p"]` or
-  // `["-p", "-e"]`). When `"-e"` is present, `edge.ts` preserves raw lines in
-  // `styledScreen` and strips SGR into `screen`.
-  readonly captureFlags: readonly string[];
   // Optional key sent to stash a draft before pasting (e.g. `"C-s"` for Claude
   // Code), or `null` when the agent has no stash shortcut.
   readonly stashKey: string | null;
@@ -65,7 +61,7 @@ const RULE = /^─{20,}/;
 export interface InputBox {
   readonly hint: string;
   readonly prompt: string;
-  readonly styledPrompt: string | undefined;
+  readonly styledPrompt: string;
 }
 
 // [LAW:one-source-of-truth] Shared rule-framed input box locator reused by
@@ -83,10 +79,7 @@ export function inputBoxWith(
   return {
     hint: lines[top - 1] ?? "",
     prompt: lines.slice(top + 1, bottom).join("\n"),
-    styledPrompt:
-      snapshot.styledScreen === undefined
-        ? undefined
-        : snapshot.styledScreen.slice(top + 1, bottom).join("\n"),
+    styledPrompt: snapshot.styledScreen.slice(top + 1, bottom).join("\n"),
   };
 }
 
@@ -116,7 +109,6 @@ export const REFUSALS: Record<PromptRefusalKind, string> = {
 };
 
 export const CLAUDE_PROMPT_DRIVER: PromptDriver = {
-  captureFlags: ["-p"],
   stashKey: "C-s",
   detectPrompt: (snapshot) => {
     if (snapshot.inMode) return { kind: "in-mode" };
@@ -130,14 +122,14 @@ export const CLAUDE_PROMPT_DRIVER: PromptDriver = {
 
 export function promptState(
   snapshot: PaneSnapshot,
-  driver: PromptDriver = CLAUDE_PROMPT_DRIVER,
+  driver: PromptDriver,
 ): PromptState {
   return driver.detectPrompt(snapshot);
 }
 
 export function refusalFor(
   kind: PromptRefusalKind,
-  driver: PromptDriver = CLAUDE_PROMPT_DRIVER,
+  driver: PromptDriver,
 ): string {
   return driver.refusals[kind];
 }

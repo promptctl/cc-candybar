@@ -18,10 +18,7 @@ import {
   type ClaudeInputEdge,
   type TypeResult,
 } from "../claude-input/typing.js";
-import {
-  CLAUDE_PROMPT_DRIVER,
-  type PromptDriver,
-} from "../claude-input/prompt-screen.js";
+import { agentOf } from "../agents/registry.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { valueOf } from "../utils/logfmt.js";
@@ -80,9 +77,6 @@ export interface ActDeps {
   // [LAW:effects-at-boundaries] The host selects the launch environment for
   // the session that drew this click. Both tmux operations share the selection.
   readonly programsFor: (session: SessionId | null) => ActPrograms;
-  // Which prompt protocol a session's pane speaks when typing a slash command.
-  // Resolves the session's pluggable PromptDriver for pane typing.
-  readonly promptDriverOf?: (session: SessionId) => PromptDriver | undefined;
   readonly run: (run: RunAct) => Promise<RunEnd>;
   // Whether the daemon's close has begun: no act starts after it.
   readonly closing: () => boolean;
@@ -189,14 +183,19 @@ export class Acts {
     });
   }
 
+  // The line is typed in the prompt protocol of the agent the act names; the
+  // renderer asks only for an agent that takes pane input.
   private typed(act: Of<"type-slash">): Promise<TypeResult> {
-    const driver =
-      this.deps.promptDriverOf?.(act.session) ?? CLAUDE_PROMPT_DRIVER;
+    const { actions, displayName } = agentOf(act.agent);
+    if (actions.kind !== "pane")
+      throw new Error(
+        `${act.line} was not typed: ${displayName} takes no pane input`,
+      );
     return this.inPaneTurn(act.pane, () =>
       typeInPane(this.deps.programsFor(act.session).claudeInput)(
         act.pane,
         act.line,
-        driver,
+        actions.driver,
       ),
     );
   }

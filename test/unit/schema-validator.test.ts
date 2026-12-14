@@ -2,7 +2,12 @@
 // never on internal sets or arrays. A missing field produces a report entry;
 // an unknown field produces a report entry. That's the observable contract.
 
-import { validateHookData } from "../../src/utils/schema-validator";
+import { validateHookData as validate } from "../../src/utils/schema-validator";
+import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
+
+// Claude Code's payload, checked against Claude Code's schema.
+const validateHookData = (hook: unknown) =>
+  validate(hook, CLAUDE_CODE_AGENT.hook);
 
 const VALID_HOOK = {
   hook_event_name: "UserPromptSubmit",

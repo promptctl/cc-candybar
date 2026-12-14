@@ -6,10 +6,15 @@
 // it — live behind `ClaudeInputEdge`; whether to type is `typeSlash`'s fold
 // over pure facts (the session's recorded tmux hint and the agent's
 // `PromptDriver`).
+//
+// [LAW:single-enforcer] tmux is the only route: the client reports the
+// session's tmux socket, server and pane (src/tmux-hint.ts), so the keys reach
+// THAT pane and nothing else: a server replaced at the socket refuses them.
+// Outside tmux there is no pane to address, and typing into whatever window
+// has focus is exactly what this must never do.
 
 import type { SessionPane, TmuxHint } from "../tmux-hint.js";
 import {
-  CLAUDE_PROMPT_DRIVER,
   promptState,
   refusalFor,
   type PaneSnapshot,
@@ -27,11 +32,11 @@ export interface ClaudeInputEdge {
   // Both throw naming tmux's own failure, and answer with a refusal for a pane
   // whose server is gone. A `type` the launcher swallows as a repeat of a click
   // moments ago is typed: the line is in the pane once.
-  readonly read: (hint: TmuxHint, driver?: PromptDriver) => Promise<PaneRead>;
+  readonly read: (hint: TmuxHint) => Promise<PaneRead>;
   readonly type: (
     hint: TmuxHint,
     line: SlashLine,
-    driver?: PromptDriver,
+    driver: PromptDriver,
   ) => Promise<Typed>;
 }
 
@@ -47,7 +52,7 @@ export type TypeResult =
 export type SlashTyper = (
   pane: TmuxHint,
   line: SlashLine,
-  driver?: PromptDriver,
+  driver: PromptDriver,
 ) => Promise<TypeResult>;
 
 // A slash line typed into the session's pane: refused for a session whose
@@ -56,7 +61,7 @@ export async function typeSlash(
   type: SlashTyper,
   pane: SessionPane,
   line: SlashLine,
-  driver: PromptDriver = CLAUDE_PROMPT_DRIVER,
+  driver: PromptDriver,
 ): Promise<TypeResult> {
   return pane.kind === "refused" ? pane : type(pane.hint, line, driver);
 }
@@ -67,9 +72,9 @@ export const typeInPane =
   async (
     tmux: TmuxHint,
     line: SlashLine,
-    driver: PromptDriver = CLAUDE_PROMPT_DRIVER,
+    driver: PromptDriver,
   ): Promise<TypeResult> => {
-    const read = await edge.read(tmux, driver);
+    const read = await edge.read(tmux);
     if (read.kind === "refused") return read;
     const state = promptState(read.snapshot, driver);
     if (state.kind !== "ready") {

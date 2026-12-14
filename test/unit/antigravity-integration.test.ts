@@ -1,35 +1,52 @@
-import { validateHookData } from "../../src/utils/schema-validator";
-import {
-  hookSectionsError,
-  hookSectionsOf,
-} from "../../src/daemon/foundations/hook-sections";
+import { validateHookData as validate } from "../../src/utils/schema-validator";
+import { hookSectionsError } from "../../src/daemon/foundations/hook-sections";
 import { sightingOfHook } from "../../src/daemon/foundations/session-sighting";
-import { parseSessionId } from "../../src/daemon/foundations/session-id";
-import { recordingInputProblem } from "../../src/daemon/recording-privacy";
+import {
+  parseSessionId,
+  type SessionId,
+} from "../../src/daemon/foundations/session-id";
 import { lineOf } from "../../src/utils/transcript-line";
-import { resumeCommand } from "../../src/claude-resume";
 import {
-  applyStatuslineReserve,
-  statuslineReserve,
-} from "../../src/utils/terminal-width";
-import { SESSION_ENV, sessionIdFromEnv } from "../../src/renderer-cli";
-import {
+  ANTIGRAVITY_AGENT_DEF,
   ANTIGRAVITY_PROMPT_DRIVER,
-  ANTIGRAVITY_SESSION_ENV,
 } from "../../src/agents/antigravity";
-import {
-  REGISTERED_AGENTS,
-  agentById,
-  agentForHook,
-  promptDriverFor,
-} from "../../src/agents/registry";
+import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
+import { MUSE_AGENT_DEF } from "../../src/agents/muse";
+import { agentForHook, agentOf } from "../../src/agents/registry";
 import {
   promptState,
   refusalFor,
   stripSgr,
+  type PaneSnapshot,
 } from "../../src/claude-input/prompt-screen";
-import { ABSENT, ok } from "../../src/utils/outcome";
+import { ABSENT, failed, ok } from "../../src/utils/outcome";
 import type { RenderHookData } from "../../src/utils/claude";
+
+const AGY = ANTIGRAVITY_AGENT_DEF;
+const validateHookData = (hook: unknown) => validate(hook, AGY.hook);
+const hookSectionsOf = (hook: unknown) => AGY.hook.parseSections(hook);
+// An Antigravity CLI sighting as the checkpoint makes it.
+const agySighting = (
+  hook: RenderHookData,
+  id: SessionId,
+  conversation: "started" | "pending",
+  parentPid?: number,
+) =>
+  sightingOfHook(
+    hook,
+    AGY,
+    { id, conversation, dataDir: undefined },
+    hookSectionsOf(hook),
+    undefined,
+    undefined,
+    parentPid,
+  );
+// A pane's screen with no colour in it.
+const plain = (inMode: boolean, screen: string[]): PaneSnapshot => ({
+  inMode,
+  screen,
+  styledScreen: screen,
+});
 
 const CONV_ID = (() => {
   const parsed = parseSessionId("3a0378a0-5abd-4b14-aefd-1bfdd0b08cd9");
@@ -159,12 +176,15 @@ describe("Antigravity CLI hook schema validation", () => {
   });
 
   test("Claude Code payloads still reject model: null", () => {
-    const { report } = validateHookData({
+    const { report } = validate(
+      {
       session_id: "claude-1",
       cwd: "/work",
-      model: null,
-      workspace: { current_dir: "/work", project_dir: "/work" },
-    });
+        model: null,
+        workspace: { current_dir: "/work", project_dir: "/work" },
+      },
+      CLAUDE_CODE_AGENT.hook,
+    );
     expect(report.missingRequired).toEqual(
       expect.arrayContaining(["model.id", "model.display_name"]),
     );
@@ -214,6 +234,29 @@ describe("Antigravity CLI hook sections", () => {
     );
   });
 
+  test("a model family with no bucket of its own has no limit, never another family's", () => {
+    const { "gemini-5h": _5h, "gemini-weekly": _weekly, ...thirdParty } =
+      ACTIVE_AGY_HOOK.quota;
+    const sections = hookSectionsOf({ ...ACTIVE_AGY_HOOK, quota: thirdParty });
+    expect(sections.fiveHour).toEqual(ABSENT);
+    expect(sections.sevenDay).toEqual(ABSENT);
+  });
+
+  test.each([
+    ["a reset_time that is no timestamp", { reset_time: "2026-13-01T00:00:00Z" }],
+    ["a remaining_fraction past 1", { remaining_fraction: 1.5 }],
+  ])("a bucket with %s is the hook's failure, not an absent limit", (_, bad) => {
+    const sections = hookSectionsOf({
+      ...ACTIVE_AGY_HOOK,
+      quota: {
+        ...ACTIVE_AGY_HOOK.quota,
+        "gemini-5h": { ...ACTIVE_AGY_HOOK.quota["gemini-5h"], ...bad },
+      },
+    });
+    expect(sections.fiveHour.kind).toBe("failed");
+    expect(hookSectionsError(sections)).not.toBeNull();
+  });
+
   test("maps zero-sized startup context_window and disabled/untouched quota buckets to ABSENT", () => {
     const sections = hookSectionsOf({
       ...STARTUP_AGY_HOOK,
@@ -230,19 +273,14 @@ describe("Antigravity CLI hook sections", () => {
 });
 
 describe("Antigravity CLI session sighting & privacy", () => {
-  test("extracts agent, effort, sessionName, activity, pid, and capabilities while stripping private email", () => {
+  test("extracts agent, effort, sessionName, activity, width and pid while stripping private email", () => {
     const withCustomProfile = {
       ...ACTIVE_AGY_HOOK,
       agent: { name: "my-custom-profile" },
     } as unknown as RenderHookData;
-    const sighting = sightingOfHook(
-      withCustomProfile,
-      CONV_ID,
-      hookSectionsOf(withCustomProfile),
-      undefined,
-      undefined,
-      7777,
-    );
+    // A payload naming a custom agent profile is still Antigravity CLI's.
+    expect(agentForHook(withCustomProfile as never)).toBe(AGY);
+    const sighting = agySighting(withCustomProfile, CONV_ID, "started", 7777);
     expect(sighting.agent).toBe("antigravity");
     expect(sighting.pid).toBe(7777);
     expect(sighting.model).toEqual({
@@ -252,57 +290,35 @@ describe("Antigravity CLI session sighting & privacy", () => {
     expect(sighting.facts?.effortLevel).toBe("high");
     expect(sighting.facts?.sessionName).toBe("Integrate Antigravity CLI");
     expect(sighting.facts?.activity).toBe("busy");
-    expect(sighting.capabilities.actions).toBe("pane");
-    expect(sighting.capabilities.facts).toEqual(
-      expect.arrayContaining([
-        "cost",
-        "context",
-        "rateLimits",
-        "activity",
-        "effort",
-        "sessionName",
-      ]),
-    );
+    expect(sighting.facts?.terminalWidth).toBe(180);
+    // The facts are the one source: the raw spellings are not passed through.
+    expect(sighting.fields?.terminal_width).toBeUndefined();
     // Private PII fields (email) are stripped at the sighting boundary.
     expect(sighting.fields?.email).toBeUndefined();
   });
 
-  test("handles model: null on startup without throwing", () => {
+  test("a tick before any conversation is its process's session, with no model", () => {
     const startup = STARTUP_AGY_HOOK as unknown as RenderHookData;
-    const sighting = sightingOfHook(
-      startup,
-      CONV_ID,
-      hookSectionsOf(startup),
-      undefined,
-      undefined,
-      8888,
+    expect(AGY.hook.identityOf(STARTUP_AGY_HOOK, 8888)).toEqual(
+      ok({ kind: "pending", pid: 8888 }),
     );
+    const sighting = agySighting(startup, CONV_ID, "pending", 8888);
     expect(sighting.agent).toBe("antigravity");
-    expect(sighting.model).toEqual({ id: "", displayName: "" });
+    expect(sighting.conversation).toBe("pending");
+    expect(sighting.model).toBeUndefined();
     expect(sighting.pid).toBe(8888);
   });
 
-  test("recordingInputProblem refuses any sighting carrying private field 'email'", () => {
-    const startup = STARTUP_AGY_HOOK as unknown as RenderHookData;
-    const sighting = sightingOfHook(startup, CONV_ID, hookSectionsOf(startup));
-    const poisoned = {
-      ...sighting,
-      fields: { ...(sighting.fields ?? {}), email: "alice@example.com" },
-    };
-    const problem = recordingInputProblem({
-      handed: [],
-      runEvidence: [],
-      event: {
-        kind: "request",
-        requestId: "r1",
-        context: {
-          sighting: poisoned,
-          origin: { cwd: "/work", args: [] },
-          hints: {},
-        },
-      },
-    } as never);
-    expect(problem).toContain("email");
+  test("a tick before any conversation with no process to name it is refused", () => {
+    expect(AGY.hook.identityOf(STARTUP_AGY_HOOK, undefined)).toEqual(
+      failed(expect.stringContaining("before any conversation"), "parse"),
+    );
+  });
+
+  test("a conversation's tick is that conversation", () => {
+    expect(AGY.hook.identityOf(ACTIVE_AGY_HOOK, 8888)).toEqual(
+      ok({ kind: "conversation", rawId: CONV_ID }),
+    );
   });
 });
 
@@ -419,59 +435,24 @@ describe("Antigravity CLI transcript parsing", () => {
   });
 });
 
-describe("Antigravity CLI resume, width, env, and prompt detection", () => {
-  test("resumeCommand emits agy --resume for real UUIDs and bare agy for synthetic startup IDs", () => {
-    expect(
-      resumeCommand(
-        {
-          project_dir: "/work/cc-candybar",
-          added_dirs: ["/work/other"],
-        },
-        CONV_ID,
-        undefined,
-        "antigravity",
-      ),
-    ).toBe(
+describe("Antigravity CLI resume and prompt detection", () => {
+  const workspace = {
+    project_dir: "/work/cc-candybar",
+    added_dirs: ["/work/other"],
+  };
+  test("resumes a conversation with agy --resume, and starts agy afresh before one", () => {
+    expect(AGY.resume?.(workspace, CONV_ID, undefined)).toBe(
       `cd /work/cc-candybar && agy --resume ${CONV_ID} --add-dir /work/other`,
     );
-
-    expect(
-      resumeCommand(
-        {
-          project_dir: "/work/cc-candybar",
-          added_dirs: [],
-        },
-        "agy-pid-1234",
-        undefined,
-        "antigravity",
-      ),
-    ).toBe("cd /work/cc-candybar && agy");
-  });
-
-  test("statuslineReserve reserves 0 columns for antigravity and 2 for claude-code", () => {
-    expect(statuslineReserve("antigravity")).toBe(0);
-    expect(statuslineReserve("claude-code")).toBe(2);
-    expect(applyStatuslineReserve(120, "antigravity")).toBe(120);
-    expect(applyStatuslineReserve(120, "claude-code")).toBe(118);
-  });
-
-  test("sessionIdFromEnv checks CLAUDE_CODE_SESSION_ID then ANTIGRAVITY_CONVERSATION_ID", () => {
-    expect(sessionIdFromEnv({})).toBeUndefined();
-    expect(sessionIdFromEnv({ [ANTIGRAVITY_SESSION_ENV]: CONV_ID })).toBe(
-      CONV_ID,
+    expect(AGY.resume?.(workspace, null, undefined)).toBe(
+      "cd /work/cc-candybar && agy --add-dir /work/other",
     );
-    expect(
-      sessionIdFromEnv({
-        [SESSION_ENV]: "",
-        [ANTIGRAVITY_SESSION_ENV]: CONV_ID,
-      }),
-    ).toBe(CONV_ID);
-    expect(
-      sessionIdFromEnv({
-        [SESSION_ENV]: "claude-session",
-        [ANTIGRAVITY_SESSION_ENV]: CONV_ID,
-      }),
-    ).toBe("claude-session");
+  });
+
+  test("carries the session's app data directory", () => {
+    expect(AGY.resume?.(workspace, CONV_ID, "/opt/agy")).toBe(
+      `cd /work/cc-candybar && ANTIGRAVITY_APP_DATA_DIR=/opt/agy agy --resume ${CONV_ID} --add-dir /work/other`,
+    );
   });
 
   test("promptState detects Antigravity empty, placeholder, draft, picker, and in-mode screens", () => {
@@ -481,7 +462,7 @@ describe("Antigravity CLI resume, width, env, and prompt detection", () => {
     // Empty bare prompt
     expect(
       promptState(
-        { inMode: false, screen: ["output", rule, "> ", rule, "status"] },
+        plain(false, ["output", rule, "> ", rule, "status"]),
         ANTIGRAVITY_PROMPT_DRIVER,
       ),
     ).toEqual({ kind: "ready" });
@@ -518,42 +499,51 @@ describe("Antigravity CLI resume, width, env, and prompt detection", () => {
     // Modal picker with no rules framing `>` -> no-prompt
     expect(
       promptState(
-        {
-          inMode: false,
-          screen: ["Select model:", "> Gemini 4 Neon", "  Claude Sonnet 4.6"],
-        },
+        plain(false, [
+          "Select model:",
+          "> Gemini 4 Neon",
+          "  Claude Sonnet 4.6",
+        ]),
         ANTIGRAVITY_PROMPT_DRIVER,
       ),
     ).toEqual({ kind: "no-prompt" });
 
     // Copy mode
     expect(
-      promptState(
-        { inMode: true, screen: [rule, "> ", rule] },
-        ANTIGRAVITY_PROMPT_DRIVER,
-      ),
+      promptState(plain(true, [rule, "> ", rule]), ANTIGRAVITY_PROMPT_DRIVER),
     ).toEqual({ kind: "in-mode" });
   });
 });
 
-describe("Unified pluggable AgentDefinition registry", () => {
-  test("Claude Code, Muse, and Antigravity are all registered equal consumers of AgentDefinition", () => {
-    expect(REGISTERED_AGENTS.map((a) => a.id)).toEqual(
-      expect.arrayContaining(["claude-code", "muse", "antigravity"]),
+describe("The agent of a payload", () => {
+  test("is the one whose profile it matches, else the one it names, else Claude Code", () => {
+    expect(agentForHook({ session_id: "c1" })).toBe(CLAUDE_CODE_AGENT);
+    expect(agentForHook({ product: "antigravity" })).toBe(AGY);
+    expect(agentForHook({ agent: { name: "muse", pid: 10 } })).toBe(
+      MUSE_AGENT_DEF,
     );
-    expect(agentById("claude-code")?.prompt).toBeDefined();
-    expect(agentById("antigravity")?.prompt).toBe(ANTIGRAVITY_PROMPT_DRIVER);
-    expect(agentById("muse")?.prompt).toBeUndefined();
-    expect(promptDriverFor("muse")).toBeUndefined();
-
-    // Hook dispatch resolves each agent cleanly through one table
-    expect(agentForHook({ session_id: "c1" }).id).toBe("claude-code");
-    expect(agentForHook({ agent: { name: "muse", pid: 10 } }).id).toBe("muse");
-    expect(agentForHook({ product: "antigravity" }).id).toBe("antigravity");
+    // A feeder no definition is registered for is its own agent: it takes
+    // menu actions only and names its own process.
     expect(agentForHook({ agent: { name: "codex", pid: 20 } })).toMatchObject({
       id: "codex",
-      usesParentPid: false,
-      hook: { capabilities: { actions: "menu" } },
+      client: { kind: "feeder" },
+      actions: { kind: "menu" },
+      resume: null,
     });
+  });
+
+  test("is the same definition when looked up again by its id", () => {
+    expect(agentOf("antigravity")).toBe(AGY);
+    expect(agentOf("claude-code")).toBe(CLAUDE_CODE_AGENT);
+    expect(agentOf("codex").id).toBe("codex");
+  });
+
+  test("types into a pane with its own prompt driver", () => {
+    expect(AGY.actions).toMatchObject({
+      kind: "pane",
+      driver: ANTIGRAVITY_PROMPT_DRIVER,
+      attachRelaunch: false,
+    });
+    expect(MUSE_AGENT_DEF.actions).toEqual({ kind: "menu" });
   });
 });

@@ -1,11 +1,15 @@
-import { resumeCommand } from "../../src/claude-resume";
+import { claudeResumeCommand as resumeCommand } from "../../src/agents/claude-code";
 
 const at = (project_dir: string, added_dirs: string[] = []) => ({
   project_dir,
   added_dirs,
 });
 
-describe("resumeCommand", () => {
+describe("Claude Code's resume command", () => {
+  test("starts a session with no conversation yet afresh", () => {
+    expect(resumeCommand(at("/p"), null, undefined)).toBe("cd /p && claude");
+  });
+
   test("cds to the launch directory and resumes the session", () => {
     expect(resumeCommand(at("/Users/a/code/x"), "0b1c-2d", undefined)).toBe(
       "cd /Users/a/code/x && claude --resume 0b1c-2d",

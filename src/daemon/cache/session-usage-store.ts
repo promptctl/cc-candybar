@@ -12,13 +12,21 @@ import {
   findAgentTranscripts,
   foldAppended,
   longLineLog,
+  unlessGone,
   type Folded,
 } from "../../utils/claude";
 import { turnOpenAfter, type ParsedEntry } from "../../utils/transcript-line";
 // [LAW:single-enforcer] The once-per-day seed's directory walk shares the same
 // in-flight-I/O budget (gn4.2) as every other transcript scan.
-import { statStamp, type TranscriptWindows } from "../../utils/transcript-fs";
-import type { TodayTarget } from "../agent-host.js";
+import {
+  readdir as gatedReaddir,
+  stat as gatedStat,
+  statStamp,
+  transcriptVersion,
+  type TranscriptWindows,
+} from "../../utils/transcript-fs";
+import type { TodayTarget, TranscriptListing } from "../../agents/types.js";
+
 import { SingleFlight } from "../../utils/single-flight";
 import { parseSessionId, type SessionId } from "../foundations/session-id";
 import {
@@ -63,6 +71,16 @@ import {
   unownedSidechainText,
   type UnownedSidechain,
 } from "../../utils/transcript-loss";
+
+// [LAW:effects-at-boundaries] The filesystem an agent's transcript listing
+// walks: the gated directory read every transcript scan shares, a directory
+// gone since its parent's listing being none.
+const TRANSCRIPT_LISTING: TranscriptListing = {
+  readdir: async (dir) =>
+    (await unlessGone(gatedReaddir(dir, { withFileTypes: true })))?.map(
+      (entry) => ({ name: entry.name, isDirectory: entry.isDirectory() }),
+    ),
+};
 
 // [LAW:one-source-of-truth] The daemon's single owner of per-session usage.
 // Per-session records are canonical; the `session` projection (whole-session
@@ -422,8 +440,6 @@ interface DaySet {
   readonly roots: readonly string[];
   readonly sums: Kept<Readonly<Record<string, DayUsage>>>;
 }
-
-export type { TodayTarget };
 
 // What `today`'s lane answers: the set's roots and its day sums as they
 // stand. Read through the lane, so whatever tracks the lane moves when a
@@ -1033,10 +1049,15 @@ export class SessionUsageStore {
         stamp: string;
       }> = [];
 
-      // [LAW:dataflow-not-control-flow] Discovery delegates to the pluggable
-      // TodayTarget; SessionUsageStore is completely agent-blind.
-      const discovered = await target.discover(cutoff);
-      for (const item of discovered) {
+      // [LAW:dataflow-not-control-flow] The agent lists where its
+      // transcripts are; the stat, the day's cutoff and the session-id
+      // checkpoint are this one walk's, for every agent.
+      const listed = await target.transcripts(TRANSCRIPT_LISTING);
+      for (const item of listed) {
+        const st = await unlessGone(gatedStat(item.path, { bigint: true }));
+        if (st === undefined || Number(st.mtimeMs) < cutoff) continue;
+        // [LAW:parse-dont-validate] A transcript's name is the session id it
+        // holds; a name the checkpoint refuses is reported and not read.
         const id = parseSessionId(item.rawSessionId);
         if (!id.ok) {
           this.log(
@@ -1048,7 +1069,7 @@ export class SessionUsageStore {
         candidates.push({
           sessionId: id.id,
           path: item.path,
-          stamp: item.stamp,
+          stamp: transcriptVersion(st),
         });
       }
 

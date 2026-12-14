@@ -20,9 +20,10 @@ import {
 import {
   draftShown,
   promptState,
-  REFUSALS,
+  refusalFor,
   turnRunning,
 } from "../claude-input/prompt-screen.js";
+import { agentOf, relaunchDriverOf } from "../agents/registry.js";
 import { slashLine } from "../claude-input/slash-line.js";
 import type { ClaudeInputEdge } from "../claude-input/typing.js";
 import { executableOn, regularFileWith } from "../path-search.js";
@@ -80,7 +81,7 @@ export function reportsAttachedClaude(
     req &&
     pane &&
     paneKey(pane) === paneKey(replacement) &&
-    req.sighting.agent === "claude-code" &&
+    relaunchDriverOf(req.sighting.agent) !== null &&
     req.sighting.sessionId === sid &&
     req.sighting.pid !== originalPid &&
     req.sighting.pid === req.hints.parentPid &&
@@ -106,8 +107,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       !pane ||
       paneKey(pane) !== paneKey(hint) ||
       req.sighting.sessionId !== sid ||
-      req.sighting.agent !== "claude-code" ||
-      req.sighting.capabilities.actions !== "pane" ||
+      relaunchDriverOf(req.sighting.agent) === null ||
       req.sighting.pid !== pid ||
       req.hints.parentPid !== pid ||
       launcherFollows(req.hints)
@@ -115,8 +115,13 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       refuse(
         "This renderer link has expired. Open the renderer picker in the current session.",
       );
-    const dir = req.hints.claudeConfigDir ?? path.join(task.home, ".claude");
-    if (!claudeSessionMatches(dir, pid, sid))
+    // The session's own process records, from the data directory its
+    // environment named at the checkpoint.
+    const dir = agentOf(req.sighting.agent).processRecordDir(
+      req.sighting.dataDir,
+      task.home,
+    );
+    if (dir === null || !claudeSessionMatches(dir, pid, sid))
       refuse("Claude's live session record no longer matches this click");
     const row = await tmux([
       "display-message",
@@ -133,10 +138,13 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     );
     if (proof.kind !== "confirmed" || proof.sid !== sid)
       refuse("Claude is no longer in the foreground of the selected pane");
+    const driver =
+      relaunchDriverOf(req.sighting.agent) ??
+      refuse("This session's agent cannot be relaunched");
     const read = await task.input.read(hint);
     if (read.kind !== "screen") refuse(read.reason);
-    const state = promptState(read.snapshot);
-    if (state.kind !== "ready") refuse(REFUSALS[state.kind]);
+    const state = promptState(read.snapshot, driver);
+    if (state.kind !== "ready") refuse(refusalFor(state.kind, driver));
     if (
       req.sighting.facts?.activity === "busy" ||
       turnRunning(read.snapshot) ||
@@ -145,9 +153,9 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       refuse(
         "Finish the current turn or save your draft before changing renderer",
       );
-    return { req, tmuxSession: m[3]! };
+    return { req, driver, tmuxSession: m[3]! };
   }
-  const { req, tmuxSession } = await source();
+  const { req, driver, tmuxSession } = await source();
   const cwd = req.sighting.workspace.projectDir;
   if (
     [cwd, req.sighting.workspace.currentDir].some((dir) =>
@@ -399,7 +407,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         socket.write("cancel\n");
         refuse("The click expired before relaunch");
       }
-      const typed = await task.input.type(hint, slashLine("/exit"));
+      const typed = await task.input.type(hint, slashLine("/exit"), driver);
       if (typed.kind === "refused") {
         await tmux([
           "set-option",

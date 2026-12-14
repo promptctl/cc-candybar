@@ -1,33 +1,14 @@
-// [LAW:locality-or-seam][LAW:types-are-the-program] Shared pluggable contract
-// for every coding agent that integrates with cc-candybar. Core shared and
-// renderer modules consume `AgentDefinition` through `src/agents/registry.ts`
-// instead of branching on agent names.
+// [LAW:locality-or-seam][LAW:types-are-the-program] The one value that says
+// everything cc-candybar knows about one coding agent. Core modules resolve
+// the agent once and read its facts here; none branches on an agent's name
+// or keeps a per-agent table of its own.
 
 import type { PromptDriver } from "../claude-input/prompt-screen.js";
+import type { Environment } from "../daemon/foundations/session-env.js";
+import type { ClientHints } from "../daemon/foundations/protocol.js";
+import type { Outcome } from "../utils/outcome.js";
+import type { TranscriptFormat } from "../utils/transcript-types.js";
 import type { HookSections } from "./hook-readers.js";
-
-// [LAW:types-are-the-program] The fact kinds a feeder can ever supply. A
-// kind missing here plus its field's absence means "this agent cannot say",
-// never "measured zero" (docs/design/contracts.md, "Absence").
-export const SIGHTING_FACT_KINDS = [
-  "cost",
-  "context",
-  "rateLimits",
-  "activity",
-  "effort",
-  "sessionName",
-] as const;
-
-export type SightingFactKind = (typeof SIGHTING_FACT_KINDS)[number];
-
-// What clicks may ask of the agent: typed into its pane, bar-owned menu
-// state only, or nothing — a display-only feed.
-export type SightingActions = "none" | "menu" | "pane";
-
-export interface SightingCapabilities {
-  readonly facts: readonly SightingFactKind[];
-  readonly actions: SightingActions;
-}
 
 export interface SightingFactsFailed {
   readonly cost?: string;
@@ -66,62 +47,150 @@ export interface SightingFacts {
   readonly activity?: "busy" | "idle";
   readonly effortLevel?: string;
   readonly sessionName?: string;
+  // The terminal's width, when the agent reports it in its payload.
+  readonly terminalWidth?: number;
 }
 
+// [LAW:types-are-the-program] Who the session is: a conversation the agent
+// named, or an agent process that has not started one yet. A pending session
+// is known only by its process, so a pending tick with no process names no
+// session.
+export type SessionIdentity =
+  | { readonly kind: "conversation"; readonly rawId: unknown }
+  | { readonly kind: "pending"; readonly pid: number };
+
 export interface AgentHookProfile {
-  // Matches a raw statusLine/hook JSON object emitted by this agent.
+  // Matches a raw statusLine payload this agent sends. A payload no profile
+  // matches and that names no agent is Claude Code's.
   match(raw: Record<string, unknown>): boolean;
   // Documented top-level keys accepted without "unknown field" warnings.
   readonly knownTopLevelFields: ReadonlySet<string>;
-  // Top-level keys carrying PII that must never enter sightings or recordings.
+  // Top-level keys carrying the user's account details, which never enter a
+  // sighting or a recording.
   readonly privateFields: ReadonlySet<string>;
-  // Whether `model: null` is legal before a model/conversation is active.
-  readonly allowNullModel: boolean;
-  // Extract (or synthesize, for pre-conversation ticks) the raw session id.
-  sessionIdOf(
+  // Whether `model: null` is legal: an agent may tick before any model is
+  // chosen.
+  readonly modelMayBeNull: boolean;
+  // The session the payload names; `parentPid` is the statusline client's
+  // parent process, which is the agent's own when the agent spawns the client.
+  identityOf(
     raw: Record<string, unknown>,
     parentPid: number | undefined,
-  ): { readonly rawSessionId: unknown; readonly preConversation: boolean };
-  // Parse cost, context window, and rate-limit sections into Outcomes.
+  ): Outcome<SessionIdentity>;
+  // Cost, context window and rate-limit sections, each its own outcome.
   parseSections(raw: unknown): HookSections;
-  // Extract agent-specific scalar facts (effort, sessionName, activity).
-  extractFacts(
-    raw: Record<string, unknown>,
-  ): Pick<SightingFacts, "effortLevel" | "sessionName" | "activity">;
-  readonly capabilities: SightingCapabilities;
+  // Scalar facts under the names every bundled segment reads.
+  extractFacts(raw: Record<string, unknown>): AgentScalarFacts;
 }
+
+export type AgentScalarFacts = Pick<
+  SightingFacts,
+  "effortLevel" | "sessionName" | "activity" | "terminalWidth"
+>;
+
+// What clicks may ask of the agent: typed into its pane through the agent's
+// own prompt protocol, bar-owned menu state only, or nothing.
+export type AgentActions =
+  | { readonly kind: "none" }
+  | { readonly kind: "menu" }
+  | {
+      readonly kind: "pane";
+      readonly driver: PromptDriver;
+      // Whether the renderer picker may relaunch the session under the
+      // attach launcher: exit it by typing in its pane, and restart it from
+      // its process record.
+      readonly attachRelaunch: boolean;
+    };
+
+// How the statusline client relates to the agent: spawned by the agent
+// itself, so the client's parent process is the agent's; or relayed by a
+// feeder process serving many sessions, which names each session's process
+// in the payload or not at all.
+export type ClientRelation =
+  | { readonly kind: "child" }
+  | { readonly kind: "feeder" };
 
 export interface AgentWorkspace {
   readonly project_dir: string;
   readonly added_dirs: readonly string[];
 }
 
-// [LAW:one-source-of-truth] One self-contained shared definition per coding
-// agent. Adding a new agent registers one `AgentDefinition` in `registry.ts`.
+// One transcript the today scan found.
+export interface DiscoveredTranscript {
+  readonly rawSessionId: string;
+  readonly path: string;
+}
+
+// The directory listing a transcript walk needs, passed in by the daemon so
+// agent modules hold no filesystem imports. `undefined` is a directory that
+// is gone; any other failure rejects.
+export interface DirectoryEntry {
+  readonly name: string;
+  readonly isDirectory: boolean;
+}
+
+export interface TranscriptListing {
+  readonly readdir: (
+    dir: string,
+  ) => Promise<readonly DirectoryEntry[] | undefined>;
+}
+
+// [LAW:types-are-the-program] Everything the usage store needs to find one
+// agent's transcripts for `today`, independent of the agent's layout.
+export interface TodayTarget {
+  readonly key: string;
+  readonly label: string;
+  readonly roots: readonly string[];
+  readonly format: TranscriptFormat;
+  transcripts(fs: TranscriptListing): Promise<readonly DiscoveredTranscript[]>;
+}
+
 export interface AgentDefinition {
   readonly id: string;
   readonly displayName: string;
-  // Environment variable naming the active session in shells spawned by this
-  // agent (used by `cc-candybar <renderer>`).
-  readonly sessionEnvVar?: string;
-  // Columns reserved by the agent's native statusline gutter.
+  // Environment variable naming the active session in shells the agent
+  // spawns (`cc-candybar <renderer>`), when the agent sets one.
+  readonly sessionEnvVar: string | null;
+  // Columns the agent's own statusline gutter takes from the terminal.
   readonly statuslineReserve: number;
-  // Whether this agent spawns the statusline client directly as its child
-  // process, so the client's `ppid` names the agent process for tmux pane
-  // confirmation. External multi-session feeders (e.g. muse-feed) set false.
-  readonly usesParentPid: boolean;
-  // Whether this agent writes Claude Code process records under
-  // `~/.claude/sessions/<pid>.json`.
-  readonly usesClaudeProcessRecord: boolean;
-  // Whether this agent can be relaunched under the Bun attach launcher from
-  // the renderer picker (juiced statusline).
-  readonly supportsAttachRelaunch: boolean;
+  readonly client: ClientRelation;
   readonly hook: AgentHookProfile;
-  resumeCommand(
-    workspace: AgentWorkspace,
-    sessionId: string,
-    configDir: string | undefined,
-  ): string;
-  // Supplied when `hook.capabilities.actions === "pane"`.
-  readonly prompt?: PromptDriver;
+  readonly actions: AgentActions;
+  // The data directory the session's environment names for this agent
+  // (Claude Code's config directory, Antigravity CLI's app data directory),
+  // or undefined for the agent's default. Read once at the render checkpoint.
+  dataDirOf(
+    env: Environment,
+    hints: ClientHints,
+    cwd: string,
+  ): string | undefined;
+  readonly transcripts: {
+    readonly format: TranscriptFormat;
+    // The file a reported transcript path names on disk. The home is asked
+    // for only when the path needs it.
+    resolvePath(
+      reported: string,
+      dataDir: string | undefined,
+      home: () => string,
+      exists: (path: string) => boolean,
+    ): string;
+    // The tree `today` sums over, or absent for an agent with none.
+    today(dataDir: string | undefined, home: string): Outcome<TodayTarget>;
+  };
+  // The settings file holding the agent's auto-compact setting, or null for
+  // an agent with no such setting.
+  autoCompactSettings(dataDir: string | undefined, home: string): string | null;
+  // The directory of the agent's per-process session records, or null for an
+  // agent that writes none.
+  processRecordDir(dataDir: string | undefined, home: string): string | null;
+  // The shell command that resumes the session's conversation, or that starts
+  // the agent again in the session's workspace when no conversation has
+  // started (`conversation` null); null for an agent cc-candybar cannot start.
+  readonly resume:
+    | ((
+        workspace: AgentWorkspace,
+        conversation: string | null,
+        dataDir: string | undefined,
+      ) => string)
+    | null;
 }

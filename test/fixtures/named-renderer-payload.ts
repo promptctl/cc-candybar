@@ -11,7 +11,7 @@ export function composePayload(
     ...inputs,
     sighting: {
       ...inputs.sighting,
-      model: { ...inputs.sighting.model, displayName: WORKTREE_MODEL },
+      model: { id: inputs.sighting.model?.id ?? "", displayName: WORKTREE_MODEL },
     },
   }, draw);
 }

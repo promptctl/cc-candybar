@@ -1,15 +1,13 @@
-// [LAW:single-enforcer][LAW:dataflow-not-control-flow] The one parse of a
-// hook payload's cost, context window, and rate-limit sections, dispatched
-// through the matched agent's pluggable hook profile (`src/agents/registry.ts`).
+// [LAW:parse-dont-validate] The checkpoint reads a hook's cost, context and
+// rate-limit sections once, through the sending agent's own profile, into
+// outcomes: what the agent sent, `absent` where it sent none, or the `parse`
+// failure that names the field. sightingOfHook projects them into
+// sighting.facts and sighting.factsFailed; nothing inland parses raw hook
+// sections again.
 
 import type { HookSections } from "../../agents/hook-readers.js";
-import { agentForHook } from "../../agents/registry.js";
 
 export type { HookSections };
-
-export function hookSectionsOf(hook: unknown): HookSections {
-  return agentForHook(hook).hook.parseSections(hook);
-}
 
 // [LAW:no-silent-failure] What the bar says of the sections the checkpoint
 // could not read, one line each, or null when it read all it was sent. A

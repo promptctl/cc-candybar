@@ -2,10 +2,8 @@ import {
   ANTIGRAVITY_APP_DATA_DIR_ENV,
   antigravityAppDataDir,
   antigravitySettingsPath,
-  antigravitySyntheticSessionId,
   detectAntigravityAppDataDir,
   isAntigravityHook,
-  isSyntheticAntigravitySessionId,
   resolveAntigravityTranscriptPath,
 } from "../../src/agents/antigravity";
 
@@ -16,20 +14,6 @@ describe("antigravity-settings", () => {
     expect(isAntigravityHook({})).toBe(false);
     expect(isAntigravityHook(null)).toBe(false);
     expect(isAntigravityHook(["antigravity"])).toBe(false);
-  });
-
-  test("synthetic session IDs are deterministic and recognizable", () => {
-    const withPid = antigravitySyntheticSessionId(4242);
-    expect(withPid).toBe("agy-pid-4242");
-    expect(isSyntheticAntigravitySessionId(withPid)).toBe(true);
-
-    const fallback = antigravitySyntheticSessionId(undefined);
-    expect(fallback).toBe("agy-pending");
-    expect(isSyntheticAntigravitySessionId(fallback)).toBe(true);
-
-    expect(
-      isSyntheticAntigravitySessionId("3a0378a0-5abd-4b14-aefd-1bfdd0b08cd9"),
-    ).toBe(false);
   });
 
   test("app data directory detection honors ANTIGRAVITY_APP_DATA_DIR and defaults to ~/.gemini/antigravity-cli", () => {

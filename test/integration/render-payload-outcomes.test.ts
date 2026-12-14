@@ -45,7 +45,7 @@ import {
 } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { mainChain } from "../helpers/transcript-records";
-import type { TodayTarget } from "../../src/daemon/agent-host";
+import type { TodayTarget } from "../../src/agents/types";
 import { HOST } from "../../scripts/lib/host";
 
 type LogEntry = { level: string; msg: string };

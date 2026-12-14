@@ -2,12 +2,13 @@
 // checkpoint parses them once: what each reader is handed, and what the bar
 // and the stats say of them.
 
-import {
-  hookSectionsError,
-  hookSectionsOf,
-} from "../../src/daemon/foundations/hook-sections";
+import { hookSectionsError } from "../../src/daemon/foundations/hook-sections";
+import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
 import { rateLimitsSeen } from "../../src/daemon/foundations/sightings";
 import { ABSENT, failed, ok } from "../../src/utils/outcome";
+
+const hookSectionsOf = (hook: Record<string, unknown>) =>
+  CLAUDE_CODE_AGENT.hook.parseSections(hook);
 
 const WINDOW = { used_percentage: 63, resets_at: 1_800_000_000 };
 const COST = {
