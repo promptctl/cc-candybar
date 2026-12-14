@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "b50c6330df028883479dd5e777cb530f25a2ea57",
-      "timestamp": "2026-12-14T21:01:14.043Z",
-      "commits": [
-        {
-          "sha": "b50c6330df028883479dd5e777cb530f25a2ea57",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-14T20:59:55Z",
-          "message": "chore(release): set `package.json` to 1.284.0\n\n## [1.284.0](https://github.com/promptctl/cc-candybar/compare/v1.283.1...v1.284.0) (2026-12-14)\n\n### Features\n\n* **settings:** save to the level the bar shows, and confirm without the bar moving ([#1117](https://github.com/promptctl/cc-candybar/issues/1117)) ([30eb9aa](https://github.com/promptctl/cc-candybar/commit/30eb9aab81dec049b876b57b2befe7f2fba0e2b5))\n\n### Bug Fixes\n\n* **window:** the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline ([#1102](https://github.com/promptctl/cc-candybar/issues/1102)) ([9e3e031](https://github.com/promptctl/cc-candybar/commit/9e3e03186c1285f2a98b0a3bdaceb7fffdef0172))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1116",
       "ref": "refs/pull/1116/merge",
-      "sha": "ff5fd48cf85d7964488ebf74a4e1147417cdc260",
-      "timestamp": "2026-12-14T20:36:08.367Z",
+      "sha": "5180d672bebb4f3d34335e9ceb182b379ba90892",
+      "timestamp": "2026-12-14T21:02:39.785Z",
       "commits": [
         {
-          "sha": "ff5fd48cf85d7964488ebf74a4e1147417cdc260",
+          "sha": "5180d672bebb4f3d34335e9ceb182b379ba90892",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T20:34:27Z",
-          "message": "Merge 3c14858351d3d4418f7ffb535cd9483301253b97 into 9e3e03186c1285f2a98b0a3bdaceb7fffdef0172\n"
+          "timestamp": "2026-12-14T21:01:03Z",
+          "message": "Merge ddcd9474b7d56e00d09ff0b3cd2d2d8c020d4662 into b50c6330df028883479dd5e777cb530f25a2ea57\n"
+        },
+        {
+          "sha": "ddcd9474b7d56e00d09ff0b3cd2d2d8c020d4662",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T14:00:47-07:00",
+          "message": "fix(launch): a launch counts only its own agent, and is one record per id\n\nEvery process a launched agent starts inherits the launch's id, a tmux server\nand every pane it later opens included, so the id alone let a session in such\na pane join the launch, take its pane claim and be ended with it. A report now\njoins the launch its environment names only when its process is the launched\nprocess or runs under it. The process table answers that once per process,\nread off the report path, so a report is never kept waiting on `ps`; its\nsession joins once the read settles. An ended launch refuses only its own\nagent's late reports.\n\nA launcher that reconnects now holds the same launch record on its new\nconnection, so a restart's release and its undo act on the record that\nstands; the close of a replaced connection judges nothing.\n\nThe relaunch helper hands every terminal signal back to its default once it\nreaps the agent, before the lifeline's close, so no SIGTERM is forwarded to a\npid the kernel may have reused.\n\nThe process probe gains the parent of a pid, promised by its contract for\nboth the fake and the system probe.\n"
         },
         {
           "sha": "3c14858351d3d4418f7ffb535cd9483301253b97",
@@ -84,6 +76,21 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T11:19:37-07:00",
           "message": "feat(agents): an agent's launch says how its session is named at birth\n\nA bar that sights a session when candybar starts its agent has to name the\nsession the agent's own reports will name, or one agent shows as two. That\nis a fact of each agent, so it lives on its launch: Claude Code takes the id\ncandybar chooses after --session-id, and Antigravity CLI names a session\nwith no conversation yet by its own process id. freshLaunchOf is the one\nprojection that turns it into a start command and the session the started\nprocess is; the agy hook reads the same prefix, so the two cannot drift.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b50c6330df028883479dd5e777cb530f25a2ea57",
+      "timestamp": "2026-12-14T21:01:14.043Z",
+      "commits": [
+        {
+          "sha": "b50c6330df028883479dd5e777cb530f25a2ea57",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-14T20:59:55Z",
+          "message": "chore(release): set `package.json` to 1.284.0\n\n## [1.284.0](https://github.com/promptctl/cc-candybar/compare/v1.283.1...v1.284.0) (2026-12-14)\n\n### Features\n\n* **settings:** save to the level the bar shows, and confirm without the bar moving ([#1117](https://github.com/promptctl/cc-candybar/issues/1117)) ([30eb9aa](https://github.com/promptctl/cc-candybar/commit/30eb9aab81dec049b876b57b2befe7f2fba0e2b5))\n\n### Bug Fixes\n\n* **window:** the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline ([#1102](https://github.com/promptctl/cc-candybar/issues/1102)) ([9e3e031](https://github.com/promptctl/cc-candybar/commit/9e3e03186c1285f2a98b0a3bdaceb7fffdef0172))\n"
         }
       ]
     },
