@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1099",
+      "ref": "refs/pull/1099/merge",
+      "sha": "0fee21049a10968f412386f3ebea5d2d5d6f8d61",
+      "timestamp": "2026-12-14T14:19:39.764Z",
+      "commits": [
+        {
+          "sha": "0fee21049a10968f412386f3ebea5d2d5d6f8d61",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T14:18:11Z",
+          "message": "Merge fa5756d2c845c5f0d202a9bab005f5444cf982c8 into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
+        },
+        {
+          "sha": "fa5756d2c845c5f0d202a9bab005f5444cf982c8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:17:57-07:00",
+          "message": "fix(statusline): every surface bounds the viewer by one account, and the tmux pane holds still at it\n\nThe viewer's bound is read off Claude Code's statusline account for every\nsurface: the terminal's rows as the client measured them and, while a strip\nstands below Claude's pane, the rows the two divide. The tmux pane is such a\nstrip too, so the host's tmux read now carries each pane's height and the bar\npane surfaces derive its split; its viewer no longer flips between two\nheights. The window's strip stands no taller than the statusline beside it,\nthe follower's report is the one record of its strip, and an unreadable\nfollower line goes to the daemon log.\n"
+        },
+        {
+          "sha": "89c268068485b2a33f4d76af2c88f400a9971c90",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:40:55-07:00",
+          "message": "fix(statusline): the viewer fits the rows and columns Claude Code shows, and the window's strip matches it\n\nClaude Code 2.1.332 insets its statusline by two columns on each side and\ncuts every row at `columns − 4` with \"…\". The bar reserved only the left\ntwo, so every full-width row lost its last two cells: the viewer's\nscrollbar column went first. The reserve now takes both margins.\n\nIn fullscreen Claude Code gives its footer (prompt box, statusline, hint\nline) half the terminal less one row and clips the rest from the bottom,\nmeasured at 16, 24, 31 and 40 rows. The viewer was bounded by the whole\nterminal, so its toolbar row fell off the screen. It is now bounded by the\nrows Claude Code shows of the statusline, keeping the hint line in view.\n\nThe WebKit window's strip is split off below Claude's pane, so it takes\nthe statusline's rows from that pane. A bound read off the pane alone\nchases the strip's height, and at some heights it never settles. The\nwindow follower reports the rows the pane and its strip divide between\nthem, which the strip cannot move. The statusline and the window both\nstand at the most rows the strip can take while the statusline beside it\nstill shows as many. The tmux pane's height follows its frame in the same\nway, and nothing beside it has to match it, so it keeps the terminal's\nrows as its bound.\n\nClaude Code's statusline geometry now lives in one module, which every\nsurface reads.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1098",
       "ref": "refs/pull/1098/merge",
       "sha": "c4054df56f62c2a13ddcd2421e3704aaebafe6df",
@@ -134,28 +163,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T04:54:25-07:00",
           "message": "feat(agents): draw the bar in Antigravity CLI through one agent definition per coding agent\n\nClaude Code, Antigravity CLI and muse are each an AgentDefinition chosen from the hook payload: hook parsing, the facts the agent can supply, pane actions, resume, and settings location. Install writes Antigravity CLI's statusline alongside Claude Code's. Refs brandon-agent-launcher-sr1q.d3i.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1099",
-      "ref": "refs/pull/1099/merge",
-      "sha": "18d43283910a31aaebcde787cb51047540950286",
-      "timestamp": "2026-12-14T13:42:31.969Z",
-      "commits": [
-        {
-          "sha": "18d43283910a31aaebcde787cb51047540950286",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T06:41:14-07:00",
-          "message": "Merge 89c268068485b2a33f4d76af2c88f400a9971c90 into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
-        },
-        {
-          "sha": "89c268068485b2a33f4d76af2c88f400a9971c90",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T06:40:55-07:00",
-          "message": "fix(statusline): the viewer fits the rows and columns Claude Code shows, and the window's strip matches it\n\nClaude Code 2.1.332 insets its statusline by two columns on each side and\ncuts every row at `columns − 4` with \"…\". The bar reserved only the left\ntwo, so every full-width row lost its last two cells: the viewer's\nscrollbar column went first. The reserve now takes both margins.\n\nIn fullscreen Claude Code gives its footer (prompt box, statusline, hint\nline) half the terminal less one row and clips the rest from the bottom,\nmeasured at 16, 24, 31 and 40 rows. The viewer was bounded by the whole\nterminal, so its toolbar row fell off the screen. It is now bounded by the\nrows Claude Code shows of the statusline, keeping the hint line in view.\n\nThe WebKit window's strip is split off below Claude's pane, so it takes\nthe statusline's rows from that pane. A bound read off the pane alone\nchases the strip's height, and at some heights it never settles. The\nwindow follower reports the rows the pane and its strip divide between\nthem, which the strip cannot move. The statusline and the window both\nstand at the most rows the strip can take while the statusline beside it\nstill shows as many. The tmux pane's height follows its frame in the same\nway, and nothing beside it has to match it, so it keeps the terminal's\nrows as its bound.\n\nClaude Code's statusline geometry now lives in one module, which every\nsurface reads.\n"
         }
       ]
     },
