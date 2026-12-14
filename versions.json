@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b7a255183f4cdac0145470a403b8313f9650889b",
+      "timestamp": "2026-12-14T16:04:51.348Z",
+      "commits": [
+        {
+          "sha": "b7a255183f4cdac0145470a403b8313f9650889b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:03:33-07:00",
+          "message": "feat(settings): revert drops every unsaved setting in one undoable click (#1100)\n\n* feat(settings): revert drops every unsaved setting in one undoable click\n\n`↩ revert` sits in the settings menu's save cell beside `💾 save N` while\nanything is unsaved. It empties the session level: every setting the\nsession's own config layer holds is dropped, a value another program wrote\nthere included, so the bar draws what the saved levels give. It writes no\nsaved level's file, moves no other session, and is one step of the settings\nhistory, so one undo brings every dropped setting back.\n\nWhich settings it drops is read from the session level itself through a new\n`picked` read on the session store's port, never from a list of kinds of\nsetting. Each view that holds writes of its own (a click's journal, an open\nedit) lays them over what it is laid on, so a later effect of the same click\nreads what the earlier ones did.\n\n`{ revert: true }` is an ordinary action a user config can declare.\n\n* fix(settings): revert is offered on exactly the picks it drops\n\nThe `↩ revert` link read the drafts count, which leaves out a pick equal to\nwhat the files give, while revert drops every pick the session level holds.\nSo a setting toggled away and back stayed pinned in the session with no\ncontrol to drop it. The session level's `picked` now sits on the reader\nport and is published as the payload input `picked`, which the offer reads.\n\nEach view's `picked` is its own `get` over the keys it is laid on or has\nwritten, so what a click or an edit reads and what it reports picked share\none overlay rule. The edit draft hands out a copy of its written keys. The\nregistry of `state` variables takes only keyed reads. Comments and the\nauthoring doc now say \"every pick\": a field the session file holds that is\nno pick stays a problem the bar shows.\n\n* fix(settings): re-bless the payload golden for `picked` and say what revert drops\n\nThe payload composition golden gains the one `picked` line per snapshot.\nThe authoring doc's picture of the open menu and its save-cell bullet now\nshow `↩ revert`. Revert's spoken description and comments say it drops the\nsession's picks, since \"unsaved\" names the drafts count.\n\n---------\n\nCo-authored-by: elton-prawn <264370887+elton-prawn@users.noreply.github.com>"
+        }
+      ]
+    },
+    {
       "version": "pr-1096",
       "ref": "refs/pull/1096/merge",
       "sha": "29e987b810e59fcf867939d91cfd8a0544ed87cf",
@@ -146,21 +161,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T04:54:25-07:00",
           "message": "feat(agents): draw the bar in Antigravity CLI through one agent definition per coding agent\n\nClaude Code, Antigravity CLI and muse are each an AgentDefinition chosen from the hook payload: hook parsing, the facts the agent can supply, pane actions, resume, and settings location. Install writes Antigravity CLI's statusline alongside Claude Code's. Refs brandon-agent-launcher-sr1q.d3i.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "4f38bab2c286fbf2cf6e4d131f1bbb59c76f9392",
-      "timestamp": "2026-12-14T15:19:58.241Z",
-      "commits": [
-        {
-          "sha": "4f38bab2c286fbf2cf6e4d131f1bbb59c76f9392",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-14T15:17:41Z",
-          "message": "chore(release): set `package.json` to 1.280.3\n\n## [1.280.3](https://github.com/promptctl/cc-candybar/compare/v1.280.2...v1.280.3) (2026-12-14)\n\n### Bug Fixes\n\n* **render:** a statusline request draws once and never waits for a newer world state ([#1097](https://github.com/promptctl/cc-candybar/issues/1097)) ([a0826b7](https://github.com/promptctl/cc-candybar/commit/a0826b7489280e7f26f3328347af60fb9d895cf0))\n"
         }
       ]
     },
