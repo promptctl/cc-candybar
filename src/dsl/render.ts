@@ -307,25 +307,46 @@ function sourcePathAt(source: SourcePath, at: WorkingDirectory): string {
 
 // ─── CacheDecl → CachePolicy ─────────────────────────────────────────────────
 
-// [LAW:dataflow-not-control-flow] One arm per CacheDecl variant; the in-check
-// is the discriminator, not control flow. Adding a new variant requires one
-// new arm here and a matching CacheDecl arm in dsl-types.
+// Every key any CacheDecl arm is spelled by.
+type CacheArm = CacheDecl extends infer D
+  ? D extends unknown
+    ? keyof D
+    : never
+  : never;
+
+// [LAW:dataflow-not-control-flow] One row per CacheDecl arm, keyed by the one
+// property that spells it; the mapped type makes the compiler demand a row for
+// every arm. [LAW:parse-dont-validate] The loader admits exactly one arm key,
+// so the key a declaration carries is its discriminator.
+const CACHE_POLICY: {
+  readonly [K in CacheArm]: (
+    cache: Extract<CacheDecl, Record<K, unknown>>,
+    helpers: HelperScope,
+    at: WorkingDirectory,
+  ) => CachePolicy;
+} = {
+  ttl: (cache) => ({ kind: "ttl", durationMs: parseDuration(cache.ttl) }),
+  watch_file: (cache, _helpers, at) => ({
+    kind: "watch_file",
+    path: sourcePathAt(cache.watch_file, at),
+  }),
+  depends_on: (cache) => ({ kind: "depends_on", varNames: cache.depends_on }),
+  key: (cache, helpers) => ({ kind: "key", template: cache.key, helpers }),
+  never: () => ({ kind: "never" }),
+};
+
 function toCachePolicy(
   cache: CacheDecl,
   helpers: HelperScope,
   at: WorkingDirectory,
 ): CachePolicy {
-  if ("ttl" in cache)
-    return { kind: "ttl", durationMs: parseDuration(cache.ttl) };
-  if ("watch_file" in cache)
-    return { kind: "watch_file", path: sourcePathAt(cache.watch_file, at) };
-  if ("depends_on" in cache)
-    return { kind: "depends_on", varNames: cache.depends_on };
-  if ("key" in cache) return { kind: "key", template: cache.key, helpers };
-  if ("never" in cache) return { kind: "never" };
-  throw new Error(
-    `Unknown CacheDecl discriminator — loader invariant violated: ${JSON.stringify(cache)}`,
-  );
+  const arm = Object.keys(cache)[0] as CacheArm;
+  const lower = CACHE_POLICY[arm] as (
+    cache: CacheDecl,
+    helpers: HelperScope,
+    at: WorkingDirectory,
+  ) => CachePolicy;
+  return lower(cache, helpers, at);
 }
 
 // [LAW:one-source-of-truth] The authored parse step lowered onto the runtime
@@ -355,97 +376,89 @@ function toSourceParse(
 
 // ─── Single variable declaration ──────────────────────────────────────────────
 
-// [LAW:single-enforcer] One function dispatches every VariableDecl kind to its
-// SourceRegistry method. No other code path declares variables.
-function declareOne(
-  registry: SourceRegistry,
-  name: string,
-  decl: ResolvedVariableDecl,
-  at: WorkingDirectory,
-  derivation: Derivation,
-  helpers: HelperScope,
-): void {
-  switch (decl.kind) {
-    case "literal":
-      registry.declareLiteral(name, decl.value as string | number | boolean);
-      break;
+// What declaring one variable needs beside its declaration.
+interface Declaring {
+  readonly registry: SourceRegistry;
+  readonly name: string;
+  readonly at: WorkingDirectory;
+  readonly derivation: Derivation;
+  readonly helpers: HelperScope;
+}
 
-    case "dropped":
-      registry.declareFailedDocument(name, decl.reason);
-      break;
+type DeclKind = ResolvedVariableDecl["kind"];
 
-    // [LAW:single-enforcer] A plugin source's reading is read by the managed
-    // storage owner and carried by the view's payload at the source's name
-    // (src/renderer/render-payload.ts); the view derives the document from it.
-    case "source":
-      registry.declareSourceDocument(name);
-      break;
+// [LAW:single-enforcer] One table dispatches every VariableDecl kind to its
+// SourceRegistry method; the mapped type makes the compiler demand a row per
+// kind. No other code path declares variables.
+const DECLARE: {
+  readonly [K in DeclKind]: (
+    decl: Extract<ResolvedVariableDecl, { kind: K }>,
+    d: Declaring,
+  ) => void;
+} = {
+  literal: (decl, d) =>
+    d.registry.declareLiteral(d.name, decl.value as string | number | boolean),
+  dropped: (decl, d) => d.registry.declareFailedDocument(d.name, decl.reason),
+  // [LAW:single-enforcer] A plugin source's reading is read by the managed
+  // storage owner and carried by the view's payload at the source's name
+  // (src/renderer/render-payload.ts); the view derives the document from it.
+  source: (_decl, d) => d.registry.declareSourceDocument(d.name),
+  input: (decl, d) =>
+    d.registry.declareInput(
+      d.name,
+      decl.path,
+      decl.type,
+      decl.default,
+      d.derivation,
+    ),
+  env: (decl, d) => d.registry.declareEnv(d.name, decl.name, decl.default),
+  file: (decl, d) =>
+    d.registry.declareFile(d.name, sourcePathAt(decl.path, d.at), {
+      readMode: decl.readMode,
+      cache: toCachePolicy(decl.cache, d.helpers, d.at),
+      parse: toSourceParse(decl.parse, decl.default),
+    }),
+  shell: (decl, d) =>
+    d.registry.declareShell(d.name, decl.command, {
+      cwd: d.at.cwd,
+      env: shellEnvOf(decl.env),
+      cache: toCachePolicy(decl.cache, d.helpers, d.at),
+      parse: toSourceParse(decl.parse, decl.default),
+    }),
+  template: (decl, d) =>
+    d.registry.declareTemplate(d.name, decl.template, {
+      helpers: d.helpers,
+      type: decl.type,
+      varDefault: decl.default,
+      derivation: d.derivation,
+    }),
+  time: (decl, d) =>
+    d.registry.declareTime(d.name, {
+      format: decl.layout,
+      varDefault: decl.default,
+    }),
+  // An unset state key reads as the declaration's default.
+  state: (decl, d) =>
+    d.registry.declareState(d.name, {
+      key: decl.key,
+      read: (raw) => raw ?? decl.default ?? null,
+    }),
+  // [LAW:one-source-of-truth] A placement's setting reads its fold, the one
+  // every reader of its key shares (src/config/setting-table.ts).
+  setting: (decl, d) => {
+    const row = placementRow(decl.slot);
+    d.registry.declareState(d.name, {
+      key: decl.slot.key,
+      read: (raw) => settingSpelling(placementFold(row, raw).value),
+    });
+  },
+};
 
-    case "input":
-      registry.declareInput(
-        name,
-        decl.path,
-        decl.type,
-        decl.default,
-        derivation,
-      );
-      break;
-
-    case "env":
-      registry.declareEnv(name, decl.name, decl.default);
-      break;
-
-    case "file":
-      registry.declareFile(name, sourcePathAt(decl.path, at), {
-        readMode: decl.readMode,
-        cache: toCachePolicy(decl.cache, helpers, at),
-        parse: toSourceParse(decl.parse, decl.default),
-      });
-      break;
-
-    case "shell":
-      registry.declareShell(name, decl.command, {
-        cwd: at.cwd,
-        env: shellEnvOf(decl.env),
-        cache: toCachePolicy(decl.cache, helpers, at),
-        parse: toSourceParse(decl.parse, decl.default),
-      });
-      break;
-
-    case "template":
-      registry.declareTemplate(name, decl.template, {
-        helpers,
-        type: decl.type,
-        varDefault: decl.default,
-        derivation,
-      });
-      break;
-
-    case "time":
-      registry.declareTime(name, {
-        format: decl.layout,
-        varDefault: decl.default,
-      });
-      break;
-
-    case "state":
-      registry.declareState(name, {
-        key: decl.key,
-        read: (raw) => raw ?? decl.default ?? null,
-      });
-      break;
-
-    // [LAW:one-source-of-truth] A placement's setting reads its fold, the one
-    // every reader of its key shares (src/config/setting-table.ts).
-    case "setting": {
-      const row = placementRow(decl.slot);
-      registry.declareState(name, {
-        key: decl.slot.key,
-        read: (raw) => settingSpelling(placementFold(row, raw).value),
-      });
-      break;
-    }
-  }
+function declareOne(decl: ResolvedVariableDecl, d: Declaring): void {
+  (DECLARE[decl.kind] as (decl: ResolvedVariableDecl, d: Declaring) => void)(
+    decl,
+    d,
+  );
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -622,21 +635,23 @@ export function compileInputOf(
   // centres on the theme the bar wears even when the session never picked one
   // — the same read-back the settings menu's controls get, so a bar control
   // and the menu cannot disagree (brandon-theme-picker-bgw.exj).
-  const stateKeyToVar = new Map<string, string>();
-  for (const [key, name] of SESSION_KEY_TO_EFFECTIVE_VAR) {
-    if (name in variables) stateKeyToVar.set(key, name);
-  }
-  // A placement's setting reads back through its fold, for the same reason.
-  for (const [name, decl] of Object.entries(variables)) {
-    if (decl.kind === "setting") stateKeyToVar.set(decl.slot.key, name);
-  }
-  // Segment-local state vars read the same SessionState keys under their
-  // namespaced `segName.varName` (the form the store + scope use); a global
-  // wins on key collision (yielded first) — the value is the same key
-  // regardless, so either reads correctly.
-  for (const [name, decl] of stateVarDecls(config)) {
-    if (!stateKeyToVar.has(decl.key)) stateKeyToVar.set(decl.key, name);
-  }
+  //
+  // Entries run lowest precedence first, so a later entry for a key replaces
+  // an earlier one: segment-local state vars (namespaced `segName.varName`,
+  // the form the store and scope use; the first yielded, a global, wins), then
+  // the `.effective` read-backs, then a placement's setting, which reads back
+  // through its fold.
+  const stateKeyToVar = new Map<string, string>([
+    ...[...stateVarDecls(config)]
+      .reverse()
+      .map(([name, decl]) => [decl.key, name] as const),
+    ...[...SESSION_KEY_TO_EFFECTIVE_VAR].filter(
+      ([, name]) => name in variables,
+    ),
+    ...Object.entries(variables).flatMap(([name, decl]) =>
+      decl.kind === "setting" ? [[decl.slot.key, name] as const] : [],
+    ),
+  ]);
   return {
     region,
     config: {
@@ -685,14 +700,13 @@ export function declareDslVariables(
   for (const [name, decl] of declaredVariables(config)) {
     if (!scopes.has(scopeOf.get(name)!)) continue;
     try {
-      declareOne(
+      declareOne(decl, {
         registry,
         name,
-        decl,
         at,
-        projections.has(name) ? "projection" : "computed",
+        derivation: projections.has(name) ? "projection" : "computed",
         helpers,
-      );
+      });
     } catch (err) {
       loadWarnings.push(
         advisory(

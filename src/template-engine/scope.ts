@@ -17,7 +17,25 @@ import type { Present } from "../utils/outcome.js";
 // at evaluation time — do not cache across renders.
 export function buildScope(store: VariableStore): object {
   const names = new Set(store.names());
-  return makeProxy(store, names, "");
+  return makeProxy(store, { names, namespaces: namespacesOf(names) }, "");
+}
+
+// The store's flat names, and every interior prefix they nest under ("git"
+// for "git.branch"), each known once per scope rather than searched per read.
+interface Shape {
+  readonly names: ReadonlySet<string>;
+  readonly namespaces: ReadonlySet<string>;
+}
+
+function namespacesOf(names: ReadonlySet<string>): ReadonlySet<string> {
+  return new Set(
+    [...names].flatMap((name) =>
+      name
+        .split(".")
+        .slice(0, -1)
+        .map((_, i, parts) => parts.slice(0, i + 1).join(".")),
+    ),
+  );
 }
 
 // [LAW:types-are-the-program] Only the bar's root carries this identity.
@@ -36,53 +54,39 @@ export function pluginContext(data: unknown, namespace: string): unknown {
     : {};
 }
 
-function makeProxy(
-  store: VariableStore,
-  names: Set<string>,
-  prefix: string,
-): object {
+// `path` is the dotted prefix a key joins onto: "" at the root, "git." under
+// the git namespace.
+function makeProxy(store: VariableStore, shape: Shape, path: string): object {
   return new Proxy(Object.create(null) as object, {
     has(_, key: string | symbol): boolean {
-      if (key === BAR_ROOT) return prefix === "";
+      if (key === BAR_ROOT) return path === "";
       if (typeof key !== "string") return false;
-      const fullKey = prefix ? `${prefix}.${key}` : key;
+      const fullKey = path + key;
       // Leaf: exact variable — but an absent document is a missing field,
       // so `hasKey` reads false until its source has something to say, and
       // an unguarded read is the engine's MissingFieldError. The read is
       // tracked, so a gate re-runs when the document arrives.
-      if (names.has(fullKey)) return !absentDocument(store, fullKey);
-      // Interior: a namespace prefix for at least one stored variable.
-      const nsPrefix = `${fullKey}.`;
-      for (const n of names) {
-        if (n.startsWith(nsPrefix)) return true;
-      }
-      return false;
+      if (shape.names.has(fullKey)) return !absentDocument(store, fullKey);
+      return shape.namespaces.has(fullKey);
     },
 
     get(_, key: string | symbol): unknown {
       if (typeof key !== "string") return undefined;
-      const fullKey = prefix ? `${prefix}.${key}` : key;
-
+      const fullKey = path + key;
       // Leaf: exact variable in the store. A document leaf hands the engine
       // the document itself — its fields are the rest of the chain.
-      if (names.has(fullKey)) {
+      if (shape.names.has(fullKey)) {
         if (store.getKind(fullKey) !== "document") return store.read(fullKey);
         const doc = store.readDocument(fullKey);
         // Absent reads as no such key, as `has` answers.
         return doc.kind === "absent" ? undefined : unwrapDocument(fullKey, doc);
       }
-
-      // Interior: a namespace prefix for at least one stored variable.
-      // Return a nested proxy; MobX tracking fires only at the leaf read.
-      const nsPrefix = `${fullKey}.`;
-      for (const n of names) {
-        if (n.startsWith(nsPrefix)) {
-          return makeProxy(store, names, fullKey);
-        }
-      }
-
-      // Unknown: `has` returned false so the engine will throw MissingFieldError.
-      return undefined;
+      // Interior: a nested proxy, so MobX tracking fires only at the leaf
+      // read. Unknown: `has` answered false, so the engine throws
+      // MissingFieldError.
+      return shape.namespaces.has(fullKey)
+        ? makeProxy(store, shape, `${fullKey}.`)
+        : undefined;
     },
   });
 }
@@ -98,16 +102,12 @@ export function placementScope(
   settings: object,
   shownSettings = settings,
 ): object {
-  return new Proxy(scope, {
-    has: (target, key) =>
-      key === "settings" || key === "shownSettings" || Reflect.has(target, key),
-    get: (target, key) =>
-      key === "settings"
-        ? settings
-        : key === "shownSettings"
-          ? shownSettings
-          : Reflect.get(target, key),
-  });
+  // `settings` and `shownSettings` are own fields; every other name falls
+  // through the prototype to the render's scope, for `in` and reads alike.
+  return Object.create(scope, {
+    settings: { value: settings },
+    shownSettings: { value: shownSettings },
+  }) as object;
 }
 
 // [LAW:one-source-of-truth] Absent is a missing field, for every document:
