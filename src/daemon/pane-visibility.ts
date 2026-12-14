@@ -1,5 +1,4 @@
-import { isDeepStrictEqual } from "node:util";
-import { observable, runInAction } from "mobx";
+import { compareStructural, observable, runInAction } from "mobx";
 import type { Timekeeper } from "../time.js";
 import { backedOffMs, type Every } from "../utils/period.js";
 import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
@@ -170,7 +169,7 @@ interface Observation {
 // The comparison is the view's own shape, so a fact added to the view is
 // compared with no second list of fields to keep in step.
 const sameServerView = (a: TmuxServerView | null, b: TmuxServerView) =>
-  isDeepStrictEqual(a, b);
+  compareStructural(a, b);
 
 // [LAW:no-ambient-temporal-coupling] An entry represents one observer
 // generation. Closing removes its authority before any external cleanup.
