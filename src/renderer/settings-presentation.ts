@@ -6,6 +6,7 @@ import {
 } from "../config/effective-globals.js";
 import type { DslConfig } from "../config/dsl-types.js";
 import { dealOptions, settingTable } from "../config/setting-table.js";
+import type { SettingRow as Row } from "../config/setting-table.js";
 import { configOptionDomains } from "../config/edit-chrome.js";
 import { controlOptions } from "../config/setting-control.js";
 import {
@@ -53,33 +54,23 @@ function catalogueFor(config: DslConfig) {
   return catalogue;
 }
 
-type Row = NonNullable<
-  ReturnType<ReturnType<typeof settingTable>["rows"]["get"]>
->;
-
-// [LAW:no-ambient-temporal-coupling] Every track measures time in its own
-// domain: a session spin in the session's timeline, a deal in host ticks from
-// its receipt. Everything that differs between the two is one row here, and
-// a track's clock is asked only where its row is chosen.
+// [LAW:no-ambient-temporal-coupling] A session spin runs on the session's
+// timeline, a deal on host ticks from its receipt: all that differs is a row.
 interface TrackClock {
   readonly seconds: number;
   readonly start: number;
-  // The unanchored strip, or none when the row cannot show this track.
   strip(row: Row, domains: ReelCatalogue["domains"]): Animation<string> | null;
-  // An anchored reel placed where this clock's frames sample it.
   place(reel: Animation<string>, session: Timeline): Animation<string>;
-  // This clock's present, given the wall instant and the host tick.
   now(at: number, tick: number): number;
 }
-
 const parses = (row: Row, value: string) => row.parse(value) !== null;
 
 const sessionClock = (track: SettingTrack): TrackClock => ({
   seconds: reelSeconds(track),
   start: track.start,
   strip: (row, domains) => {
-    const options = controlOptions(row.domain, domains) ?? [];
-    return options.length && parses(row, track.to)
+    const options = controlOptions(row.domain, domains);
+    return options?.length && parses(row, track.to)
       ? settingReel(track, options)
       : null;
   },
@@ -180,12 +171,7 @@ export function settingsFrame(
   values: () => ReadonlyMap<string, string | null>,
 ) {
   const { session, deal } = records;
-  // A record holds tracks of one clock, so each record's tracks are sampled
-  // at that clock's present.
-  const spinning = <T extends TransitionTrack>(
-    record: { readonly tracks: readonly T[] } | null,
-    now: number,
-  ): readonly T[] =>
+  const spinning = (record: Spin | null, now: number) =>
     record !== null && stillSpinning(record, now) ? record.tracks : [];
   const sessionTracks = spinning(session, Timeline.at(clock, at));
   const dealTracks = spinning(deal, tick);
@@ -202,9 +188,7 @@ export function settingsFrame(
     });
   const sessions = sample(sessionTracks, at);
   const deals = sample(dealTracks, tick);
-  const shown = new Map(
-    [...sessions, ...deals].map(({ key, value }) => [key, value]),
-  );
+  const shown = new Map([...sessions, ...deals].map((s) => [s.key, s.value]));
   // [LAW:single-enforcer] The frame API takes wall deadlines. Project just
   // the earliest monotonic edge back to its first representable wall instant.
   const tickClock = { playing: true, origin: at, time: tick, rate: 1 } as const;
@@ -276,9 +260,8 @@ export function observeTransition(
     reselected: readonly string[],
     dealt: ReadonlyMap<string, readonly string[] | undefined>,
   ) => {
-    const tracks = new Map(alive.map((track) => [track.key, track]));
     const transitions = values.get("transitions") === "true";
-    if (!transitions) tracks.clear();
+    const tracks = new Map(transitions ? alive.map((t) => [t.key, t]) : []);
     const choices = [...change.changes];
     for (const key of reselected) {
       const value = values.get(key) ?? null;

@@ -51,7 +51,6 @@ export interface TextPanelOptions {
   ) => RichText;
   readonly extraControls: (compact: boolean) => readonly RichText[];
   readonly background: RichText;
-  // Drawn ahead of the first row's text.
   readonly leading: RichText;
 }
 
@@ -194,15 +193,14 @@ export function textPanel(
   const prefix = o.leading
     .copy()
     .truncate(Math.max(0, inner - (height === 1 ? 1 : 0)), { marker: "" });
-  const leadWidth = prefix.cellLength;
   const toolAt = (top: TextPosition) => {
     // Even a one-row panel needs room to make progress through its text.
     const rest = lines[top.line]?.plain.slice(top.offset) ?? "";
     const glyphWidth = rest && !cellFit(rest, asCellCol(1)).length ? 2 : 1;
     const reserve =
       height === 1
-        ? leadWidth + glyphWidth
-        : height === 2 && inner - leadWidth < 2
+        ? prefix.cellLength + glyphWidth
+        : height === 2 && inner - prefix.cellLength < 2
           ? Math.min(inner, 2)
           : 0;
     return toolbar(o, top, Math.max(0, inner - reserve));
@@ -216,7 +214,7 @@ export function textPanel(
     let nextLine = start;
     for (let i = 0; i < height; ++i) {
       const from = next;
-      const lead = i === 0 ? leadWidth : 0;
+      const lead = i === 0 ? prefix.cellLength : 0;
       const line = lines[from.line];
       const footerRoom = inner - lead - footer.cellLength;
       const rest = line?.plain.slice(from.offset) ?? "";
@@ -229,7 +227,7 @@ export function textPanel(
       const room = last ? Math.max(0, footerRoom) : inner - lead;
       const nextRoom =
         last && ordered(from, start) > 0
-          ? inner - leadWidth
+          ? inner - prefix.cellLength
           : i === 0 && height > 2
             ? inner
             : room;

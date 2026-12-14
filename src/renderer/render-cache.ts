@@ -262,11 +262,6 @@ export interface RenderCacheObservers {
   readonly onViewChanged?: (sessionId: SessionId) => void;
 }
 
-const NO_OBSERVERS: Required<RenderCacheObservers> = {
-  onReload: () => {},
-  onViewChanged: () => {},
-};
-
 // [LAW:types-are-the-program] The observer's view of an entry: an ALLOW-LIST
 // of the load's outcome. Nothing that owns a resource — the SourceRegistry, the validator disposers, the render-cell sink — crosses
 // this seam, so a handle added to either type later is closed by
@@ -1444,9 +1439,7 @@ export class RenderCache<
     this.loads = new LoadTable(deps, this.log);
     this.budgetBytes = opts.budgetBytes;
     this.maxEntries = opts.maxEntries ?? MAX_ENTRIES;
-    // [LAW:dataflow-not-control-flow] An observer nobody passed is one that
-    // does nothing, resolved here once.
-    this.observers = { ...NO_OBSERVERS, ...opts.observers };
+    this.observers = { onReload() {}, onViewChanged() {}, ...opts.observers };
   }
 
   // A `config` turn: what discovery found at `origin` now. The offer is
