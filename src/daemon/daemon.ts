@@ -138,6 +138,7 @@ import type {
   Viewers,
 } from "../renderer-interface/interface.js";
 import type { RendererLink, RendererPort } from "./renderer-process.js";
+import type { PanelPorts } from "./webkit-channel.js";
 import type { TranscriptParserPort } from "../utils/transcript-parser.js";
 import { variableOf, type Environment } from "./foundations/session-env.js";
 import {
@@ -803,11 +804,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       windowFollowers.declare(desired);
       // A confirmed successor in the same physical pane owns the attached
       // view. Its predecessor can still answer.
-      for (const [name, runtime] of renderers)
-        if (runtime.engine === "webkit")
-          runtime.link.panels?.(
-            [...desired.keys()].filter((id) => nameOf(id) === name),
-          );
+      for (const [name, { link }] of renderers)
+        if (link.kind === "window")
+          link.panels([...desired.keys()].filter((id) => nameOf(id) === name));
     },
     clock,
     log,
@@ -888,8 +887,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     log,
     inputs.nativeWindowSupported,
     paneVisibility,
-    (session, command) =>
-      renderers.get(nameOf(session))?.link.configure?.(session, command),
+    (session, command) => {
+      const link = renderers.get(nameOf(session))?.link;
+      if (link?.kind === "window") link.configure(session, command);
+    },
   );
   // [LAW:single-enforcer] A window follower hears its tmux server only
   // through this host's one observer of it, so the servers followers lay out
@@ -1154,7 +1155,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       name,
       entry,
       boot,
-      engine,
       recording: () => recordings?.generation(name),
       node: bundle.node,
     });
@@ -1171,62 +1171,62 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     prepared,
   }: ReturnType<typeof prepareRenderer>): RendererRuntime => {
     const clicks = new Map<string, Promise<void>>();
-    const link = prepared.start({
-      panel: {
-        reset(id) {
-          const session = sessionIdOf(id);
-          if (nameOf(session) === name) windowFollowers.reset(session);
-        },
-        geometry(event) {
-          const session = sessionIdOf(event.session);
-          if (nameOf(session) === name)
-            windowFollowers.geometry(session, event);
-        },
-        input(event, current) {
-          if (event.kind !== "panelActivate") return;
-          const session = sessionIdOf(event.session);
-          const previous = clicks.get(event.attachment) ?? Promise.resolve();
-          const done = previous
-            .then(async () => {
-              if (!current() || nameOf(session) !== name) return;
-              const target = lineOf(readDrawnLink)(event.target);
-              const href = publishLink(target, linkSigner, {
-                session,
-                renderer: name,
-              });
-              if (isBarLink(href)) {
-                const result = await tryClickViaDaemon({ host, clock }, href);
-                if (result.kind !== "ok")
-                  throw new Error(describeFailure(result));
-              } else {
-                const url = new URL(href);
-                const result = await launcher.launch({
-                  ...OWNER_CONTEXT,
-                  bin: "/usr/bin/open",
-                  args: ["-u", url.href],
-                  category: "click.open",
-                  timeoutMs: 2000,
-                });
-                if (!result.ok && result.reason !== "rate-limited")
-                  throw new Error(whyFailed(result));
-              }
-              if (current()) windowFollowers.clickIssue(session, "");
-            })
-            .catch((error) => {
-              if (current()) windowFollowers.clickIssue(session, String(error));
-              log(
-                "warn",
-                `window sid=${JSON.stringify(session)} click failed: ${String(error)}`,
-              );
-            });
-          clicks.set(event.attachment, done);
-          clock.detach("window click " + session, async () => {
-            await done;
-            if (clicks.get(event.attachment) === done)
-              clicks.delete(event.attachment);
-          });
-        },
+    const panel: PanelPorts = {
+      reset(id) {
+        const session = sessionIdOf(id);
+        if (nameOf(session) === name) windowFollowers.reset(session);
       },
+      geometry(event) {
+        const session = sessionIdOf(event.session);
+        if (nameOf(session) === name) windowFollowers.geometry(session, event);
+      },
+      input(event, current) {
+        if (event.kind !== "panelActivate") return;
+        const session = sessionIdOf(event.session);
+        const previous = clicks.get(event.attachment) ?? Promise.resolve();
+        const done = previous
+          .then(async () => {
+            if (!current() || nameOf(session) !== name) return;
+            const target = lineOf(readDrawnLink)(event.target);
+            const href = publishLink(target, linkSigner, {
+              session,
+              renderer: name,
+            });
+            if (isBarLink(href)) {
+              const result = await tryClickViaDaemon({ host, clock }, href);
+              if (result.kind !== "ok")
+                throw new Error(describeFailure(result));
+            } else {
+              const url = new URL(href);
+              const result = await launcher.launch({
+                ...OWNER_CONTEXT,
+                bin: "/usr/bin/open",
+                args: ["-u", url.href],
+                category: "click.open",
+                timeoutMs: 2000,
+              });
+              if (!result.ok && result.reason !== "rate-limited")
+                throw new Error(whyFailed(result));
+            }
+            if (current()) windowFollowers.clickIssue(session, "");
+          })
+          .catch((error) => {
+            if (current()) windowFollowers.clickIssue(session, String(error));
+            log(
+              "warn",
+              `window sid=${JSON.stringify(session)} click failed: ${String(error)}`,
+            );
+          });
+        clicks.set(event.attachment, done);
+        clock.detach("window click " + session, async () => {
+          await done;
+          if (clicks.get(event.attachment) === done)
+            clicks.delete(event.attachment);
+        });
+      },
+    };
+    const link = prepared.start({
+      ...(engine === "webkit" ? { engine, panel } : { engine }),
       log,
       clock,
       // [LAW:no-ambient-temporal-coupling] Start heads this renderer's
@@ -1235,7 +1235,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         if (!serving()) return;
         const started = await renderer.start(() => {
           const viewers = frameFeeds.viewers();
-          if (renderers.size === 1) frameFeeds.handedIn(viewers);
+          if (renderers.size === 1) frameFeeds.handed(viewers);
           return {
             kind: "event",
             event: {
@@ -1250,7 +1250,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           };
         }, [["why", "renderer-start"]]);
         if (started.kind === "threw") {
-          frameFeeds.handedIn(null);
+          frameFeeds.unknown();
           throw new CrossedFailure(started.failure);
         }
         // A start reaches only one renderer. A missed delivery to another
@@ -1420,7 +1420,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   }
   function suspendIfUnused(runtime: RendererRuntime) {
     if (serving() && !runtimeNeeded(runtime)) {
-      runtime.link.suspend?.();
+      runtime.link.suspend();
     }
   }
   function retireUnlessRouted(runtime: RendererRuntime, session: SessionId) {
@@ -1446,7 +1446,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const observer = probe && renderers.get(probe.node);
     if (observer && observer !== previous)
       retireUnlessRouted(observer, session);
-    frameFeeds.handedIn(null);
+    frameFeeds.unknown();
     frameFeeds.announce();
   }
 

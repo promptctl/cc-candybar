@@ -58,6 +58,12 @@ export interface TrustBook {
   readonly said: (line: string) => void;
 }
 
+// [LAW:dataflow-not-control-flow] A file no change named yet: a rewrite as read.
+const unchanged = (file: string, read: (file: string) => string | null) => {
+  const text = read(file);
+  return { file, was: text, will: text };
+};
+
 // [LAW:single-enforcer] Where a change naming an origin's layer lands, and
 // which repository an answer may be given for: config discovery's, so a
 // renderer names a role and never a path.
@@ -130,7 +136,7 @@ const originText = (origin: RenderOrigin): string =>
 // one outcome, naming the file, and the setting when one moved.
 export function performChanges(
   changes: ReadonlyArray<Pick<ConfigChange, "target" | "changes">>,
-  book: TrustBook | null,
+  book: TrustBook,
   files: ConfigWriteFiles & Partial<Pick<RendererConfigs, "snapshotOf">>,
   write?: WriteConfigFile,
   finish?: () => void,
@@ -147,7 +153,7 @@ export function performChanges(
   let answered: readonly string[] = [];
   // [LAW:no-silent-failure] An answer is for the repository its origin asks
   // about as discovery last found it, or none is recorded.
-  for (const { origin, dir } of book?.answers ?? []) {
+  for (const { origin, dir } of book.answers) {
     const asked = files.repoDir(origin);
     if (asked === undefined)
       return refused(
@@ -169,10 +175,10 @@ export function performChanges(
       if (target.role === "local") local.add(entry);
       // A file an earlier change of the turn named, as that change left it,
       // an absent one included.
-      const prior = rewrites.get(entry);
-      const was = prior === undefined ? files.readText(file) : prior.was;
+      const prior = rewrites.get(entry) ?? unchanged(file, files.readText);
+      const { was } = prior;
       const applied = applyChanges(
-        prior === undefined ? was : prior.will,
+        prior.will,
         list,
         JSON5_DIALECT,
         home !== undefined && files.snapshotOf !== undefined,
@@ -195,7 +201,7 @@ export function performChanges(
         toProve.set(originKey(target.origin), target.origin);
       }
       rewrites.set(entry, {
-        file: prior?.file ?? file,
+        file: prior.file,
         was,
         will: applied.text,
       });
@@ -234,7 +240,7 @@ export function performChanges(
       if (excluded.kind === "ok")
         rewrites.set(entryOf(excluded.value.file), excluded.value);
     }
-    if (book !== null && book.answers.length > 0) {
+    if (book.answers.length > 0) {
       const planned = answeredBook(book.stateDir, book.answers, files.readText);
       bookWrite = planned.write;
       answered = planned.said;
@@ -282,10 +288,11 @@ export function performChanges(
       ].join("\n"),
     };
   }
-  for (const line of answered) book?.said(line);
+  for (const line of answered) book.said(line);
   // [LAW:no-silent-failure] Once the answer has landed the book reads again,
   // so its unread notice is gone: the report says where the old one went.
-  const reports = [landed.setAside].flatMap((aside): StoreReport[] =>
+  const aside = landed.setAside;
+  const reports: StoreReport[] =
     aside === null
       ? []
       : [
@@ -294,8 +301,7 @@ export function performChanges(
             file: aside.file,
             found: { kind: "set-aside", reason: aside.reason, to: aside.to },
           },
-        ],
-  );
+        ];
   return {
     kind: "ok",
     files: landed.files,
@@ -318,9 +324,8 @@ function excludeRewrite(
   const at = sharedExcludeOf(root);
   if (at.kind !== "ok") return at;
   const exclude = resolvedTarget(at.value);
-  const prior = rewrites.get(entryOf(exclude));
-  const was = prior === undefined ? readText(exclude) : prior.was;
-  const text = prior === undefined ? (was ?? "") : (prior.will ?? "");
+  const prior = rewrites.get(entryOf(exclude)) ?? unchanged(exclude, readText);
+  const text = prior.will ?? "";
   // The path as a gitignore pattern names it: glob characters in a directory
   // name are escaped, so the entry matches this file and only it.
   const entry = `/${path
@@ -333,8 +338,8 @@ function excludeRewrite(
   if (text.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT;
   const lead = text === "" || text.endsWith("\n") ? "" : "\n";
   return ok({
-    file: prior?.file ?? exclude,
-    was,
+    file: prior.file,
+    was: prior.was,
     will: `${text}${lead}${entry}\n`,
   });
 }

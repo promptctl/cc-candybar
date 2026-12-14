@@ -65,7 +65,7 @@ function parseRenderArgs(
   });
   // A value-taking option in loose parseArgs can consume another option.
   // Refuse that ambiguity for the config flags, before discovering anything.
-  for (const token of tokens ?? []) {
+  for (const token of tokens) {
     if (
       token.kind === "option" &&
       isConfigFlag(token.name) &&
@@ -79,7 +79,7 @@ function parseRenderArgs(
   }
   // [LAW:one-source-of-truth] The last config option decides both the path and
   // whether it is refused, so the two cannot disagree.
-  const config = (tokens ?? [])
+  const config = tokens
     .filter(
       (t): t is Extract<typeof t, { kind: "option" }> =>
         t.kind === "option" && isConfigFlag(t.name),
@@ -88,7 +88,7 @@ function parseRenderArgs(
   const path = explicitConfigPath(cwd, config?.value, home);
   if (config?.name === "config-only" && path === undefined)
     return { problem: "--config-only needs a path" };
-  const refused = (tokens ?? []).flatMap((t): RefusedArg[] => {
+  const refused = tokens.flatMap((t): RefusedArg[] => {
     switch (t.kind) {
       case "option":
         return !isConfigFlag(t.name)
@@ -395,14 +395,13 @@ export function checkRenderRequest(
   );
   // A process record exists for an agent that writes them, read for the
   // process that spawned this client.
+  const pid = hints.parentPid;
   const recordDir =
-    hints.parentPid === undefined
-      ? null
-      : agent.processRecordDir(dataDir, clientHome());
+    pid === undefined ? null : agent.processRecordDir(dataDir, clientHome());
   const processRecord: ProcessRecordSource =
-    recordDir === null || hints.parentPid === undefined
+    pid === undefined || recordDir === null
       ? { kind: "none" }
-      : { kind: "process", pid: hints.parentPid, recordDir };
+      : { kind: "process", pid, recordDir };
   // [LAW:types-are-the-program] Every field the record holds, made by its
   // type here.
   const checked: CheckedRequestFields = {

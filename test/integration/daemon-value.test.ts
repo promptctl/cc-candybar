@@ -655,6 +655,7 @@ describe("the daemon is a value", () => {
       frame: () => {},
       refused,
       drawing: () => true,
+      display: { kind: "over-session" },
     });
     unsubscribe();
     expect(refused).toHaveBeenCalledTimes(1);
@@ -868,6 +869,7 @@ describe("the daemon is a value", () => {
       frame,
       refused,
       drawing: () => true,
+      display: { kind: "over-session" },
     });
     const render = handedOn(
       daemon.handle(

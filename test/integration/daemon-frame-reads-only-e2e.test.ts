@@ -100,6 +100,7 @@ test("a moving pane reads the same source until its host period refreshes it", a
       lane: "pane",
       owner: null,
       drawing: () => true,
+      display: { kind: "over-session" },
       frame: (json, done) => {
         const response = parseResponse(JSON.parse(json));
         if (response.ok && "output" in response) {

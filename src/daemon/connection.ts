@@ -631,6 +631,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
       },
       refused: (resp) => on({ kind: "refused", answer: replyOf(resp) }),
       drawing: () => true,
+      display: { kind: "over-session" },
     });
     on({ kind: "attached", unsubscribe });
   }

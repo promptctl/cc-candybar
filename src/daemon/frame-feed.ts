@@ -62,11 +62,23 @@ export interface Subscriber {
   // The writer reports completion or replacement for each offered chunk.
   readonly frame: (json: string, done: Delivered) => void;
   readonly refused: (resp: Refusal) => void;
+  // An enrolled pane keeps its handoff while hidden.
   readonly drawing: () => boolean;
-  // An enrolled pane keeps its handoff while hidden. Only a shown, current
-  // assignment can confirm that its physical display took an offered frame.
-  readonly presenting?: () => boolean;
+  readonly display: Display;
 }
+
+// [LAW:one-type-per-behavior] Where a subscriber's frames are seen. A pane the
+// host places knows whether it is on a screen: that alone confirms a frame it
+// takes and sets its rate. A follower over Claude Code's terminal presents
+// what it draws, and its rate follows the session's pane.
+export type Display =
+  | { readonly kind: "placed"; readonly shown: () => boolean }
+  | { readonly kind: "over-session" };
+
+// Whether a frame the subscriber takes is seen now: what confirms a draw,
+// acknowledges the events it shows and keeps its pointer live.
+const presents = ({ display, drawing }: Subscriber): boolean =>
+  display.kind === "placed" ? display.shown() : drawing();
 
 export interface FeedDeps<Req> {
   readonly publishFrame: PublishFrame;
@@ -100,13 +112,17 @@ interface Noted<Req> {
   readonly order: number;
 }
 
+const ignored: Delivered = () => {};
+
 interface PendingWrite {
   readonly answer: EncodedAnswer;
-  done: Delivered | undefined;
+  done: Delivered;
 }
 
 interface Follower {
-  confirmed: EncodedAnswer | null;
+  confirmed:
+    | { readonly kind: "none" }
+    | { readonly kind: "took"; readonly answer: EncodedAnswer };
   // [LAW:single-enforcer] The transport bounds its outstanding writes. Each
   // carries at most one candidate, replaced when the latest draw is identical.
   readonly writes: Set<PendingWrite>;
@@ -142,17 +158,19 @@ function ownerOf(watched: Watched): HeldPointer | null {
   let found: HeldPointer | null = null;
   for (const [sub, { owner }] of watched.followers)
     if (
-      sub.presenting?.() !== false &&
       owner !== null &&
-      (found === null || owner.said > found.said)
+      (found === null || owner.said > found.said) &&
+      presents(sub)
     )
       found = owner;
   return found;
 }
 
+type Handed = { readonly kind: "unknown" } | { kind: "handed"; json: string };
+
 interface EncodedAnswer {
   readonly json: string;
-  readonly displayedEvents?: readonly DaemonEvent[];
+  readonly displayedEvents: readonly DaemonEvent[];
 }
 
 // A frame as its subscribers are sent it: each lane's answer, and the failure
@@ -163,29 +181,23 @@ interface EncodedFeed {
 }
 
 const failedFeed = (refusal: Refusal): EncodedFeed => {
-  const encoded = { json: JSON.stringify(refusal) };
+  const encoded = { json: JSON.stringify(refusal), displayedEvents: [] };
   return { answer: () => encoded, failure: encoded.json };
 };
 
-function covers(prior: EncodedAnswer, offered: EncodedAnswer): boolean {
-  if (prior.json !== offered.json) return false;
-  // [LAW:one-source-of-truth] Equal indicator bytes may stand for different
-  // events. A previous write covers the offer if it can confirm all of its
-  // still-unanswered occurrences as well as its bytes.
-  return (
-    offered.displayedEvents === undefined ||
-    offered.displayedEvents.every(
-      (event) =>
-        prior.displayedEvents?.some((seen) => sameDaemonEvent(seen, event)) ??
-        false,
-    )
+// [LAW:one-source-of-truth] Equal indicator bytes may stand for different
+// events. A previous write covers the offer if it can confirm all of its
+// still-unanswered occurrences as well as its bytes.
+const covers = (prior: EncodedAnswer, offered: EncodedAnswer): boolean =>
+  prior.json === offered.json &&
+  offered.displayedEvents.every((event) =>
+    prior.displayedEvents.some((seen) => sameDaemonEvent(seen, event)),
   );
-}
 
 function settleWrite(write: PendingWrite, delivered: boolean): void {
   const done = write.done;
-  write.done = undefined;
-  done?.(delivered);
+  write.done = ignored;
+  done(delivered);
 }
 
 // [LAW:single-enforcer] Encode the host's structured frame once for all of
@@ -218,7 +230,7 @@ function encodeFeed(
           json: JSON.stringify(
             encode[LANES[lane].encoding](answerOf(shown, lane)),
           ),
-          displayedEvents: frame.displayedEvents,
+          displayedEvents: frame.displayedEvents ?? [],
         };
         answers.set(lane, answer);
       }
@@ -245,9 +257,9 @@ export class FrameFeeds<Req> {
   // said: a subscriber is gated by its lane.
   private lanes: Readonly<Record<SessionId, DeclaredLane>> = {};
   private delivery: Delivery = "current";
-  // The viewers as the renderer was last handed them, serialized; null when
+  // The viewers as the renderer was last handed them, serialized, unless
   // what it holds is unknown (a delivery failed).
-  private handed: string | null = JSON.stringify({});
+  private handedViewers: Handed = { kind: "handed", json: "{}" };
   private frameDemands = 0;
   private ownersSaid = 0;
   private pushed = 0;
@@ -332,7 +344,7 @@ export class FrameFeeds<Req> {
     if (watched.followers.has(sub))
       return () => this.unsubscribe(sessionId, sub);
     const follower: Follower = {
-      confirmed: null,
+      confirmed: { kind: "none" },
       writes: new Set(),
       owner: sub.owner === null ? null : this.held(sub.owner),
     };
@@ -365,7 +377,7 @@ export class FrameFeeds<Req> {
       if (
         !delivered &&
         watched.followers.get(sub) === follower &&
-        follower.confirmed === null &&
+        follower.confirmed.kind === "none" &&
         follower.writes.size === 0
       ) {
         watched.frameDemand = ++this.frameDemands;
@@ -392,9 +404,7 @@ export class FrameFeeds<Req> {
     const watched = this.watched.get(sessionId);
     const reporting = [...(watched?.followers ?? [])].flatMap(
       ([sub, follower]) =>
-        follower.owner?.id === owner.id && sub.presenting?.() !== false
-          ? [follower]
-          : [],
+        follower.owner?.id === owner.id && presents(sub) ? [follower] : [],
     );
     if (watched === undefined || reporting.length === 0)
       return {
@@ -415,9 +425,9 @@ export class FrameFeeds<Req> {
   private ownerMoved(
     sessionId: SessionId,
     before: string | null,
-    watched: Watched | undefined,
+    watched: Watched,
   ): void {
-    const after = watched === undefined ? null : (ownerOf(watched)?.id ?? null);
+    const after = ownerOf(watched)?.id ?? null;
     if (after !== before)
       this.deps.log(
         "info",
@@ -450,27 +460,21 @@ export class FrameFeeds<Req> {
   }
 
   private seen(sessionId: SessionId, watched: Watched): SessionViewers {
-    const lanes: Partial<Record<Lane, LaneViewers>> = {};
-    for (const sub of watched.followers.keys()) {
-      const seen = lanes[sub.lane];
-      lanes[sub.lane] = {
-        ...seen,
-        subscribers: (seen?.subscribers ?? 0) + 1,
-        drawing: (seen?.drawing ?? false) || sub.drawing(),
-      };
-    }
+    const subs = [...watched.followers.keys()];
     // Follower insertion order can change on a replacement within a lane.
     // Emit the lane facts in the same order so that it remains the same view.
+    const lanes = LANE_NAMES.flatMap((lane): Array<[Lane, LaneViewers]> => {
+      const of = subs.filter((sub) => sub.lane === lane);
+      const drawing = of.some((sub) => sub.drawing());
+      return of.length === 0
+        ? []
+        : [[lane, { subscribers: of.length, drawing }]];
+    });
     return {
-      lanes: Object.fromEntries(
-        LANE_NAMES.flatMap((lane) => {
-          const viewed = lanes[lane];
-          return viewed === undefined ? [] : [[lane, viewed]];
-        }),
-      ),
+      lanes: Object.fromEntries(lanes),
       pointer: ownerOf(watched)?.pointer ?? null,
-      shown: [...watched.followers.keys()].some(
-        (sub) => sub.presenting?.() ?? this.shown(sessionId),
+      shown: subs.some(({ display }) =>
+        display.kind === "placed" ? display.shown() : this.shown(sessionId),
       ),
       joined: watched.frameDemand,
     };
@@ -483,18 +487,23 @@ export class FrameFeeds<Req> {
   // good by the next announcement.
   announce(): void {
     if (this.moving || this.delivery !== "current") return;
-    if (JSON.stringify(this.viewers()) === this.handed) return;
+    const handed = this.handedViewers;
+    if (
+      handed.kind === "handed" &&
+      JSON.stringify(this.viewers()) === handed.json
+    )
+      return;
     this.delivery = "owed";
     void this.deps
       .deliver(() => {
         if (this.delivery === "owed") this.delivery = "current";
         const viewers = this.viewers();
-        this.handed = JSON.stringify(viewers);
+        this.handedViewers = { kind: "handed", json: JSON.stringify(viewers) };
         return viewers;
       })
       .then(
         ({ kind }) => {
-          if (kind !== "answered") this.handed = null;
+          if (kind !== "answered") this.handedViewers = { kind: "unknown" };
         },
         // [LAW:no-silent-failure] A delivery that rejected is said, and what
         // it owed is owed to the next announcement.
@@ -503,16 +512,21 @@ export class FrameFeeds<Req> {
             "error",
             `feed viewers delivery rejected: ${inspect(thrown)}`,
           );
-          this.handed = null;
+          this.handedViewers = { kind: "unknown" };
           if (this.delivery === "owed") this.delivery = "current";
         },
       );
   }
 
-  // The renderer was handed the viewers some other way, a start's: null once
-  // that turn failed, so what it holds is unknown, as after a failed delivery.
-  handedIn(viewers: Viewers | null): void {
-    this.handed = viewers === null ? null : JSON.stringify(viewers);
+  // The renderer was handed the viewers some other way, a start's.
+  handed(viewers: Viewers): void {
+    this.handedViewers = { kind: "handed", json: JSON.stringify(viewers) };
+  }
+
+  // What the renderer holds is unknown, as after a failed delivery: a start
+  // failed, or a session moved between renderers.
+  unknown(): void {
+    this.handedViewers = { kind: "unknown" };
   }
 
   // A session with no view yet has no renderer to say otherwise.
@@ -542,7 +556,7 @@ export class FrameFeeds<Req> {
       if (!affected(session)) continue;
       watched.last = failure;
       watched.frameDemand = ++this.frameDemands;
-      this.publish(session, watched, failure);
+      this.publish(session, watched, failure, ignored);
     }
   }
 
@@ -586,12 +600,10 @@ export class FrameFeeds<Req> {
         drawn = false;
       }
       watched.last = encoded;
-      if (drawn) {
-        this.publish(session, watched, encoded, (ok) => settled(pushed, ok));
-      } else {
-        this.publish(session, watched, encoded);
-        settled(pushed, false);
-      }
+      // A failure is sent to every lane alike and presents no draw.
+      const done: Delivered = (ok) => settled(pushed, ok);
+      this.publish(session, watched, encoded, drawn ? done : ignored);
+      if (!drawn) done(false);
     }
   }
 
@@ -599,23 +611,21 @@ export class FrameFeeds<Req> {
     session: SessionId,
     watched: Watched,
     encoded: EncodedFeed,
-    settled?: Delivered,
+    settled: Delivered,
   ): void {
     const subscribers = [...watched.followers.keys()];
     let remaining = subscribers.length;
     let complete = false;
     // [LAW:single-enforcer] Any confirmed lane presents the draw. Failures
     // finish it only when every subscriber in this publication has declined.
-    const done: Delivered | undefined =
-      settled &&
-      ((delivered) => {
-        if (complete) return;
-        if (delivered || --remaining === 0) {
-          complete = true;
-          settled(delivered);
-        }
-      });
-    if (remaining === 0) settled?.(false);
+    const done: Delivered = (delivered) => {
+      if (complete) return;
+      if (delivered || --remaining === 0) {
+        complete = true;
+        settled(delivered);
+      }
+    };
+    if (remaining === 0) settled(false);
     for (const sub of subscribers)
       this.send(session, watched, sub, encoded, done);
   }
@@ -684,11 +694,11 @@ export class FrameFeeds<Req> {
     watched: Watched,
     sub: Subscriber,
     encoded: EncodedFeed,
-    done?: Delivered,
+    done: Delivered,
   ): void {
     const follower = watched.followers.get(sub);
     if (follower === undefined) {
-      done?.(false);
+      done(false);
       return;
     }
     const answer = encoded.answer(sub.lane);
@@ -697,15 +707,16 @@ export class FrameFeeds<Req> {
     if (latest !== undefined && covers(latest.answer, answer)) {
       const superseded = latest.done;
       latest.done = done;
-      superseded?.(false);
+      superseded(false);
       return;
     }
+    const { confirmed } = follower;
     if (
       latest === undefined &&
-      follower.confirmed !== null &&
-      covers(follower.confirmed, answer)
+      confirmed.kind === "took" &&
+      covers(confirmed.answer, answer)
     ) {
-      done?.(sub.presenting?.() ?? sub.drawing());
+      done(presents(sub));
       return;
     }
     const write: PendingWrite = { answer, done };
@@ -716,11 +727,10 @@ export class FrameFeeds<Req> {
       // [LAW:effects-at-boundaries] A refusal can detach the subscription
       // while the socket flushes its previous frame. That confirmed write
       // still carried the daemon's event, even after the view receipt ended.
-      const displayed = delivered && (sub.presenting?.() ?? sub.drawing());
-      if (displayed && answer.displayedEvents !== undefined)
-        this.deps.acknowledgeDisplayed(answer.displayedEvents);
+      const displayed = delivered && presents(sub);
+      if (displayed) this.deps.acknowledgeDisplayed(answer.displayedEvents);
       if (!follower.writes.delete(write)) return;
-      if (delivered) follower.confirmed = answer;
+      if (delivered) follower.confirmed = { kind: "took", answer };
       settleWrite(write, displayed);
     };
     try {

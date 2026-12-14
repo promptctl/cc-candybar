@@ -311,6 +311,7 @@ test("the supervisor names the unanswered input when its built worker is killed"
       },
     },
     clock: systemTimekeeper,
+    engine: "node",
     name: DEFAULT_RENDERER_NAME,
     entry: path.join(process.cwd(), "dist", "index.mjs"),
     cwd: process.cwd(),
