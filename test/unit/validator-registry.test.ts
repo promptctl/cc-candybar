@@ -7,7 +7,9 @@
 
 import {
   createKeyspace,
-  type Noun,
+  CONFIG_KEYS,
+  STATE_KEYS,
+  type KeySpace,
   type KeySpecContribution,
 } from "../../src/daemon/foundations/validator-registry";
 
@@ -21,8 +23,8 @@ const declares = (...contributions: KeySpecContribution[]): Declares => ({
 
 const keyspace = (
   baseline: Parameters<typeof createKeyspace>[0] = {},
-  noun: Noun = "config",
-) => createKeyspace<Declares>(baseline, noun, (c) => c.contributions);
+  space: KeySpace = CONFIG_KEYS,
+) => createKeyspace<Declares>(baseline, space, (c) => c.contributions);
 
 describe("two configs declaring one key", () => {
   test("different ranges: each config's sessions are gated and bounded by their own", () => {
@@ -171,7 +173,7 @@ describe("one config's own contributions", () => {
   test("a built-in key re-claimed, an empty key and a slash-bearing key are refused", () => {
     const ks = keyspace(
       { theme: (raw) => ({ ok: true, value: raw }) },
-      "state",
+      STATE_KEYS,
     );
     expect(() =>
       ks.gateFor(declares({ key: "theme", spec: { kind: "int" } })),
@@ -186,7 +188,7 @@ describe("one config's own contributions", () => {
 
   test("a config's gate is derived once, and again for the object a reload makes", () => {
     let derived = 0;
-    const ks = createKeyspace<Declares>({}, "config", (c) => {
+    const ks = createKeyspace<Declares>({}, CONFIG_KEYS, (c) => {
       derived++;
       return c.contributions;
     });
@@ -250,7 +252,7 @@ describe("a daemon-wide key", () => {
   test("a registration that cannot gate throws and leaves the keyspace as it was", () => {
     const ks = keyspace(
       { theme: (raw) => ({ ok: true, value: raw }) },
-      "state",
+      STATE_KEYS,
     );
     const bare = declares();
     const dispose = ks.register("mode", ["red"]);
@@ -266,7 +268,7 @@ describe("a daemon-wide key", () => {
   // update notice's dismissal gains its identity when a newer build appears),
   // so the refusal cannot wait for a member that contradicts the config.
   test("a config giving it another shape is refused while it holds no member", () => {
-    const ks = keyspace({}, "state");
+    const ks = keyspace({}, STATE_KEYS);
     ks.register("update.dismissed", []);
     for (const spec of [
       { kind: "int" },
