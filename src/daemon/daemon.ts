@@ -192,7 +192,7 @@ export interface DaemonAdapters {
   // When an interactive Claude Code process started, by its own record, or
   // null for one that keeps none (src/daemon/session-continuity.ts).
   readonly claudeProcessStart: (
-    configDir: string,
+    recordDir: string,
     pid: number,
   ) => string | null;
   // Where the host keeps its book of each session's durable context: the

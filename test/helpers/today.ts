@@ -11,7 +11,9 @@ import type { Instant } from "../../src/utils/instant";
 import { PENDING } from "../../src/utils/outcome";
 import { laneOutcome } from "./answered";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { claudeTodayTarget } from "../../src/agents/claude-code";
 
+import { claudeTranscript } from "./transcript-windows";
 // `today` once its set's first scan has landed: the set declared, the
 // session's own refresh and the scan awaited here, then the day of the fact
 // at `at`.
@@ -19,12 +21,15 @@ export async function todayInfo(
   store: SessionUsageStore,
   references: References,
   hookData: ClaudeHookData,
-  claudeConfigDir: string | undefined,
+  claudeConfigDir: string,
   at: Instant,
 ) {
-  const lane = store.declareToday(references, claudeConfigDir);
+  const lane = store.declareToday(
+    references,
+    claudeTodayTarget([claudeConfigDir]),
+  );
   await store
-    .refresh(sessionIdOf(hookData.session_id), hookData.transcript_path, "change")
+    .refresh(sessionIdOf(hookData.session_id), claudeTranscript(hookData.transcript_path), "change")
     .usage();
   await laneOutcome(lane, "today's set after its first scan");
   return projected(store, lane, hookData, at);
@@ -36,10 +41,13 @@ export function todayNow(
   store: SessionUsageStore,
   references: References,
   hookData: ClaudeHookData,
-  claudeConfigDir: string | undefined,
+  claudeConfigDir: string,
   at: Instant,
 ) {
-  const lane = store.declareToday(references, claudeConfigDir);
+  const lane = store.declareToday(
+    references,
+    claudeTodayTarget([claudeConfigDir]),
+  );
   if (lane.current().kind === "pending") return PENDING;
   return projected(store, lane, hookData, at);
 }

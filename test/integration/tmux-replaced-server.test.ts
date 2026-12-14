@@ -4,6 +4,7 @@ import { TmuxService } from "../../src/daemon/cache/tmux";
 import { productionClaudeInputEdge } from "../../src/claude-input/edge";
 import { parseSlashLine } from "../../src/claude-input/slash-line";
 import { typeInPane } from "../../src/claude-input/typing";
+import { CLAUDE_PROMPT_DRIVER } from "../../src/claude-input/prompt-screen";
 import {
   launcherIn,
   OWNER_CONTEXT,
@@ -155,11 +156,11 @@ describe("a hint's pane on a server that replaced its own", () => {
       kind: "refused",
       reason: expect.stringContaining(SERVER_REPLACED),
     });
-    expect(await edge.type(first, line("/compact"))).toEqual({
+    expect(await edge.type(first, line("/compact"), CLAUDE_PROMPT_DRIVER)).toEqual({
       kind: "refused",
       reason: expect.stringContaining(SERVER_REPLACED),
     });
-    expect(await typeInPane(edge)(first, line("/compact"))).toEqual({
+    expect(await typeInPane(edge)(first, line("/compact"), CLAUDE_PROMPT_DRIVER)).toEqual({
       kind: "refused",
       reason: expect.stringContaining(SERVER_REPLACED),
     });

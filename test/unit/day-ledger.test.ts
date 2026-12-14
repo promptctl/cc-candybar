@@ -13,7 +13,7 @@ const DAY = "2026-11-23";
 const YESTERDAY = "2026-11-22";
 
 function usage(cost: number, input: number): DayUsage {
-  return { cost, input, output: 0, cacheCreation: 0, cacheRead: 0 };
+  return { cost, unpriced: 0, input, output: 0, cacheCreation: 0, cacheRead: 0 };
 }
 
 function ledgers(

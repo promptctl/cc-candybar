@@ -29,6 +29,7 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { mainChain } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
 let dir: string;
 let tick = 0;
 
@@ -74,7 +75,7 @@ const valueOf = async (
   id: string,
   path: string,
 ) => {
-  const out = await fold.read(sessionIdOf(id), path, "change");
+  const out = await fold.read(sessionIdOf(id), claudeTranscript(path), "change");
   if (out.kind !== "ok") throw new Error(`expected ok, got ${out.reason}`);
   return out.value;
 };
@@ -157,7 +158,7 @@ test(
     symlinkSync(path, path);
     try {
       for (const fold of [warm, counting()]) {
-        const out = await fold.read(sessionIdOf("s"), path, "change");
+        const out = await fold.read(sessionIdOf("s"), claudeTranscript(path), "change");
         expect(out.kind).toBe("failed");
         // The open is what classifies, so the reason names it.
         if (out.kind === "failed")

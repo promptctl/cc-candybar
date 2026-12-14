@@ -34,6 +34,7 @@ import type { StoredNavigation } from "../renderer-interface/navigation-storage.
 import type { StoredEdit } from "../renderer-interface/edit-storage.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { validateHookData } from "../utils/schema-validator.js";
+import { agentOf } from "../agents/registry.js";
 import { isEnvironmentOutput } from "./environment-output.js";
 
 const SESSION_ENVIRONMENT =
@@ -81,11 +82,13 @@ function contextProblem(request: CheckedRenderRequest): string | null {
   // [LAW:no-silent-failure] Fail closed on export: inspect the raw agent
   // passthrough bag that crosses into the recording and refuse unrecognized
   // top-level keys or nested env/environment entries rather than exporting
-  // unvetted client fields.
+  // unvetted client fields. Private fields never reach the bag
+  // (passthroughFieldsOf).
   const fields = request.sighting.fields;
   if (
     fields !== undefined &&
-    (validateHookData(fields).report.unknownTopLevelFields.length > 0 ||
+    (validateHookData(fields, agentOf(request.sighting.agent).hook).report
+      .unknownTopLevelFields.length > 0 ||
       hookCarriesEnvironment(fields))
   )
     return "the client hook contains unrecognized data; record with a supported hook payload";

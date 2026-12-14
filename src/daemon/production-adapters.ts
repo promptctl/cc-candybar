@@ -53,8 +53,8 @@ export function productionAdapters(
     daemonLog,
     launcher: (own) => systemLauncher(own, machine),
     sessionStorage: (log) => fileStorage(log, machine, dirs(log)),
-    claudeProcessStart: (configDir, pid) =>
-      claudeProcessStart(configDir, pid, daemonLog.log),
+    claudeProcessStart: (recordDir, pid) =>
+      claudeProcessStart(recordDir, pid, daemonLog.log),
     sessionBook: (log) =>
       new SessionFile(
         SESSION_BOOK_FILE.name,

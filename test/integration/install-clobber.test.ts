@@ -3,7 +3,12 @@ import path from "node:path";
 import os from "node:os";
 import { __test__ } from "../../src/install";
 import { PLATFORM_PACKAGES } from "../../src/install/platforms";
+import type { Recording } from "../../src/install/record";
 import { shellWord } from "../../src/shell-word";
+import {
+  antigravityInstallTarget,
+  claudeInstallTarget,
+} from "../../src/install/targets";
 
 const { planSettings, resolveRenderEntry, installMessage } = __test__;
 
@@ -27,14 +32,16 @@ const BIN = "/Users/x/Library/Application Support/CCCandybar/bin/cc-candybar";
 // The plan is pure over the text it is handed: the file is only named.
 const FILE = "/Users/u/.claude/settings.json";
 
+const CLAUDE = claudeInstallTarget({ userFile: FILE, managedDir: "/no/managed" });
+
 // What the install would write over `text`, or what it keeps.
-function plan(text: string | null, force = false, bin = BIN) {
-  return planSettings(FILE, text, bin, force).change;
+function plan(text: string | null, force = false, bin = BIN, target = CLAUDE) {
+  return planSettings(target, text, bin, force).change;
 }
 
-function written(text: string | null, force = false, bin = BIN): string {
-  const change = plan(text, force, bin);
-  if (change.kind !== "set") throw new Error(`kept ${change.command}`);
+function written(text: string | null, force = false, bin = BIN, target = CLAUDE): string {
+  const change = plan(text, force, bin, target);
+  if (change.kind !== "set") throw new Error(`kept ${change.setting}`);
   return change.text;
 }
 
@@ -111,7 +118,10 @@ describe("the statusLine command install writes", () => {
     ["the entry with words after it", `${shellWord(BIN)} --style=minimal`],
     ["a path that only begins with the entry's", `${BIN}-backup --mine`],
   ])("%s is kept, and replaced only with --force", (_, command) => {
-    expect(plan(settingsWith(command))).toEqual({ kind: "kept", command });
+    expect(plan(settingsWith(command))).toEqual({
+      kind: "kept",
+      setting: "the custom statusline command",
+    });
     expect(JSON.parse(written(settingsWith(command), true)).statusLine).toEqual(
       { type: "command", command: shellWord(BIN) },
     );
@@ -131,6 +141,35 @@ describe("the statusLine command install writes", () => {
 `;
     expect(written(before)).toBe(
       before.replace(JSON.stringify(legacy), JSON.stringify(shellWord(BIN))),
+    );
+  });
+});
+
+// Antigravity CLI reads a boolean statusLine as its own statusline switched on
+// or off.
+describe("the statusLine install writes for Antigravity CLI", () => {
+  const AGY_FILE = "/Users/u/.gemini/antigravity-cli/settings.json";
+  const AGY = antigravityInstallTarget(AGY_FILE);
+
+  test("a statusline switched on with true gets the command", () => {
+    expect(JSON.parse(written(`{ "statusLine": true }`, false, BIN, AGY))).toEqual({
+      statusLine: { type: "command", command: shellWord(BIN) },
+    });
+  });
+
+  test("a statusline switched off with false is the person's: kept, and replaced only with --force", () => {
+    expect(plan(`{ "statusLine": false }`, false, BIN, AGY)).toEqual({
+      kind: "kept",
+      setting: "the statusline switched off (statusLine: false)",
+    });
+    expect(JSON.parse(written(`{ "statusLine": false }`, true, BIN, AGY))).toEqual({
+      statusLine: { type: "command", command: shellWord(BIN) },
+    });
+  });
+
+  test("Claude Code reads no boolean statusLine, so it is refused there", () => {
+    expect(() => plan(`{ "statusLine": false }`)).toThrow(
+      "statusLine is false, not an object",
     );
   });
 });
@@ -179,6 +218,7 @@ describe("a settings file that is not the shape install reads", () => {
 });
 
 describe("installMessage", () => {
+  const claude = (recording: Recording) => [{ target: CLAUDE, recording }];
   const statusLine = {
     kind: "command",
     command: shellWord(BIN),
@@ -188,30 +228,30 @@ describe("installMessage", () => {
   const recorded = { kind: "recorded", bundle: "/b", statusLine } as const;
 
   test("names the selected runtime and the settings file", () => {
-    expect(installMessage(FILE, recorded)).toContain(recorded.bundle + "\n");
-    expect(installMessage(FILE, recorded)).toContain(FILE);
-    expect(installMessage(FILE, recorded)).toMatch(
+    expect(installMessage(claude(recorded))).toContain(recorded.bundle + "\n");
+    expect(installMessage(claude(recorded))).toContain(FILE);
+    expect(installMessage(claude(recorded))).toMatch(
       /Installation complete\.\n$/,
     );
   });
 
   test("identifies an existing installation selected by the configured command", () => {
-    const message = installMessage(FILE, {
+    const message = installMessage(claude({
       kind: "runs-another",
       statusLine,
       runs: "/other",
-    });
+    }));
     expect(message).toContain(statusLine.command);
     expect(message).toContain(FILE);
     expect(message).toContain("/other");
   });
 
   test("reports an inconclusive probe with the reason and a recovery step", () => {
-    const message = installMessage(FILE, {
+    const message = installMessage(claude({
       kind: "unanswered",
       statusLine,
       why: "timed out",
-    });
+    }));
     expect(message).toContain("timed out");
     expect(message).toContain("run install again");
     expect(message).not.toContain("Installation complete.");

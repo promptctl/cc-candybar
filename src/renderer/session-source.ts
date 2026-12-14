@@ -68,6 +68,7 @@ export interface SessionSource extends ViewSource {
   // client beside the payload, so it never pairs a payload with a request it
   // was not composed from.
   readonly hints: () => ComposeInputs["hints"];
+  readonly sighting: () => ComposeInputs["sighting"];
   // Why the host's last stamp of the session failed, or null when it held:
   // while it is set the bar is drawn from the last document that stamped,
   // and says so.
@@ -175,6 +176,7 @@ export function sessionSource(
       // handed in for this session yet.
       env: (name) => ownValue(document().env, name) ?? UNREAD_ENV,
       hints: () => compose.read().hints,
+      sighting: () => compose.read().sighting,
       failure: () => document().stampFailure,
       selections: () => draw.read().effective,
     };

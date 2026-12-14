@@ -46,9 +46,11 @@ import { todayInfo, todayNow } from "../helpers/today";
 import { usageFold } from "../helpers/usage-fold";
 
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { claudeTodayTarget } from "../../src/agents/claude-code";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
 const SID_W = sessionIdOf("W");
 const OTHER_LATE = sessionIdOf("other-late");
 
@@ -185,7 +187,7 @@ describe("SessionUsageStore — session projection", () => {
       const hd = hook("A", t);
       await Promise.all([
         usageFold(store, SID_A, hd.transcript_path),
-        store.refresh(SID_A, t, "change").speed(Date.now()),
+        store.refresh(SID_A, claudeTranscript(t), "change").speed(Date.now()),
       ]);
       expect(usage()).toMatchObject({ refreshes: { change: 1 }, failures: 0 });
 
@@ -195,7 +197,7 @@ describe("SessionUsageStore — session projection", () => {
       const hb = hook("B", broken);
       await Promise.all([
         usageFold(store, SID_B, hb.transcript_path),
-        store.refresh(SID_B, broken, "change").speed(Date.now()),
+        store.refresh(SID_B, claudeTranscript(broken), "change").speed(Date.now()),
       ]);
       expect(usage()).toMatchObject({ refreshes: { change: 2 }, failures: 1 });
       expect(lines.filter((l) => l.startsWith("warn usage refresh"))).toEqual([
@@ -205,7 +207,7 @@ describe("SessionUsageStore — session projection", () => {
       // Both lanes of one refresh read its one ingest.
       const late = join(dir, "C.jsonl");
       mkdirSync(late);
-      const request = store.refresh(SID_C, late, "change");
+      const request = store.refresh(SID_C, claudeTranscript(late), "change");
       await Promise.all([request.usage(), request.speed(Date.now())]);
       expect(usage()).toMatchObject({ refreshes: { change: 3 }, failures: 2 });
       expect(
@@ -304,6 +306,59 @@ describe("SessionUsageStore — session projection", () => {
         expect.stringContaining("W.jsonl"),
         expect.stringContaining("agent-1.jsonl"),
       ]);
+    } finally {
+      store.close();
+    }
+  });
+
+  // [LAW:no-silent-failure] A model the price table does not name is priced
+  // at nothing, never at another model's rates, and the store says what the
+  // cost leaves out.
+  test("a response of a model no table prices adds no cost and is logged; a session of only those has no cost", async () => {
+    const response = (tag: string, model: string) =>
+      mainChain.assistant({
+        at: new Date(),
+        id: `msg-${tag}`,
+        requestId: `req-${tag}`,
+        model,
+        usage: { input_tokens: 1_000_000, output_tokens: 0 },
+        stopReason: "end_turn",
+        content: [],
+      });
+    const only = join(dir, "U.jsonl");
+    writeFileSync(only, response("g1", "gemini-4-neon") + response("g2", "gemini-4-neon"));
+    const mixed = join(dir, "M.jsonl");
+    writeFileSync(mixed, response("c", "claude-sonnet-4-5") + response("g", "gemini-4-neon"));
+    const lines: string[] = [];
+    const logger: DaemonLogger = (_level, msg) => lines.push(msg);
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
+      ledger: new RefreshLedger(logger),
+      timeZone: SAMPLE_REGION.timeZone,
+      prices: settledPrices,
+      clock: systemTimekeeper,
+      host: HOST,
+      sweepIntervalMs: 0,
+      logger,
+    });
+    try {
+      const unpriced = await usageFold(store, sessionIdOf("U"), only);
+      if (unpriced.kind !== "ok") throw new Error("expected ok");
+      expect(unpriced.value.calculatedCost).toBeNull();
+      expect(unpriced.value.unpriced).toBe(2);
+      expect(unpriced.value.tokens).toBe(2_000_000);
+      const partly = await usageFold(store, sessionIdOf("M"), mixed);
+      if (partly.kind !== "ok") throw new Error("expected ok");
+      // Sonnet 4.5 input at $3 per million; the Gemini response adds nothing.
+      expect(partly.value.calculatedCost).toBeCloseTo(3, 5);
+      expect(partly.value.unpriced).toBe(1);
+      expect(lines.filter((l) => l.includes("no price"))).toEqual([
+        `${only}: 2 responses of gemini-4-neon have no price, so the session's cost leaves them out`,
+        `${mixed}: 1 response of gemini-4-neon has no price, so the session's cost leaves it out`,
+      ]);
+      // A refresh that finds nothing new logs nothing again.
+      appendFileSync(only, "\n");
+      await usageFold(store, sessionIdOf("U"), only);
+      expect(lines.filter((l) => l.includes("no price"))).toHaveLength(2);
     } finally {
       store.close();
     }
@@ -409,14 +464,14 @@ describe("SessionUsageStore — session projection", () => {
       logger,
     });
     try {
-      await store.refresh(SID_R, undefined, "change").speed(1_000);
+      await store.refresh(SID_R, claudeTranscript(""), "change").speed(1_000);
       expect(store.getStats()).toMatchObject({ size: 1 });
       now += 2;
       expect(store.sweepStale()).toBe(1);
       expect(store.getStats()).toMatchObject({ size: 0 });
       expect(lines).toContain("usageStore sweep dropped=1 noRecord=1 held=0");
       // The ring went with it: the next observation starts a new one.
-      const next = await store.refresh(SID_R, undefined, "change").speed(2_000);
+      const next = await store.refresh(SID_R, claudeTranscript(""), "change").speed(2_000);
       if (next.kind !== "ok") throw new Error("no observation");
       expect(next.value.samples.map((s) => s.atMs)).toEqual([2_000]);
     } finally {
@@ -449,9 +504,9 @@ describe("SessionUsageStore — session projection", () => {
       await usageFold(store, SID_A, a);
       await usageFold(store, SID_B, b);
       now += 400;
-      await usageFold(store, SID_B, undefined);
+      await usageFold(store, SID_B, "");
       expect(store.sweepStale()).toBe(1);
-      const info = await usageFold(store, SID_B, undefined);
+      const info = await usageFold(store, SID_B, "");
       expect(info.kind).toBe("ok");
       if (info.kind !== "ok") return;
       expect(info.value.calculatedCost).toBeCloseTo(0.01, 5);
@@ -474,9 +529,8 @@ describe("SessionUsageStore — session projection", () => {
       sweepIntervalMs: 0,
     });
     try {
-      const bare = { session_id: "H" } as ClaudeHookData;
       expect(store.usageOf(SID_H)).toEqual(PENDING);
-      const answered = await usageFold(store, SID_H, bare.transcript_path);
+      const answered = await usageFold(store, SID_H, "");
       expect(answered.kind).toBe("ok");
       expect(store.usageOf(SID_H)).toEqual(answered);
       expect(store.getStats()).toMatchObject({ size: 1 });
@@ -932,7 +986,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       // The lane answers the sums, so what tracks it (a view's one reaction)
       // moves when the rescan's records land.
       let moved = 0;
-      const lane = store.declareToday(references, tree);
+      const lane = store.declareToday(references, claudeTodayTarget([tree]));
       const stop = reaction(
         () => lane.current(),
         () => moved++,
@@ -1302,7 +1356,7 @@ describe("SessionUsageStore — today projection (off the hot path)", () => {
       sweepIntervalMs: 0,
     });
     store.close();
-    expect(store.declareToday(new References(), undefined).current()).toEqual(
+    expect(store.declareToday(new References(), claudeTodayTarget([])).current()).toEqual(
       failed("usage store closed", "read"),
     );
   });

@@ -1,4 +1,5 @@
 import type { SessionId } from "../foundations/session-id.js";
+import type { TranscriptRef } from "../../utils/transcript-types.js";
 import type { Timekeeper } from "../../time.js";
 import type { ParsedEntry } from "../../utils/transcript-line.js";
 import type { TranscriptWindows } from "../../utils/transcript-fs.js";
@@ -69,10 +70,10 @@ export class ContextProvider {
   // boundary logs it); a transcript with no usable usage entry is `absent`.
   async refresh(
     sessionId: SessionId,
-    transcriptPath: string,
+    transcript: TranscriptRef,
     by: RefreshTrigger,
   ): Promise<Outcome<number>> {
-    return tokensFrom(await this.fold.read(sessionId, transcriptPath, by));
+    return tokensFrom(await this.fold.read(sessionId, transcript, by));
   }
 
   // The session's context tokens as its last refresh left them, for a draw.

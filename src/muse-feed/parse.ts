@@ -6,6 +6,8 @@
 // ~/.local/share/muse/sessions/): every line is an envelope whose
 // `payload_type` names the record and whose `payload` carries it.
 
+import { FEEDER_MARKER, MUSE_AGENT_ID } from "../agents/muse.js";
+
 export interface MusePaneFacts {
   readonly socketPath: string;
   // Muse's own spelling: "$<session>:@<window>.%<pane>".
@@ -202,8 +204,8 @@ export const tmuxEnvValue = (
 };
 
 // The delivery payload for a session, in the shape the statusline client
-// speaks (src/utils/claude.ts) with the agent named, so the daemon's
-// translation sights it as Muse's (sightingOfHook). Null while the log has
+// speaks (src/utils/claude.ts) with the feeder's marker naming Muse, so the
+// checkpoint chooses Muse's definition (src/agents/registry.ts). Null while the log has
 // not yet said where the session works or what runs it: a sighting without
 // a workspace or a model would draw a bar that lies.
 export function hookOf(
@@ -225,8 +227,8 @@ export function hookOf(
       project_dir: state.workspaceRoot ?? cwd,
     },
     ...(state.name !== undefined && { session_name: state.name }),
-    agent: {
-      name: "muse",
+    [FEEDER_MARKER]: {
+      name: MUSE_AGENT_ID,
       ...(state.pid !== undefined && { pid: state.pid }),
     },
   };

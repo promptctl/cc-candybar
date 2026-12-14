@@ -3,11 +3,12 @@
 
 import type { SessionUsageStore } from "../../src/daemon/cache/session-usage-store";
 import type { SessionId } from "../../src/daemon/foundations/session-id";
+import { claudeTranscript } from "./transcript-windows";
 
 export function usageFold(
   store: SessionUsageStore,
   sessionId: SessionId,
-  transcriptPath: string | undefined,
+  transcriptPath: string,
 ) {
-  return store.refresh(sessionId, transcriptPath, "change").usage();
+  return store.refresh(sessionId, claudeTranscript(transcriptPath), "change").usage();
 }

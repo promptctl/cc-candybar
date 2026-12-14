@@ -45,6 +45,7 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
 const INC_2 = sessionIdOf("INC");
 const FULL_2 = sessionIdOf("FULL");
 const R_2 = sessionIdOf("R");
@@ -118,7 +119,7 @@ async function foldOf(
   prior?: Folded<readonly ParsedEntry[]>,
   step = collect,
 ) {
-  const r = await foldAppended(windows, path, prior, NONE, step);
+  const r = await foldAppended(windows, claudeTranscript(path), prior, NONE, step);
   if (r.kind !== "ok") throw new Error(`expected ok, got ${r.kind}`);
   return r.value;
 }
@@ -390,7 +391,7 @@ describe("foldAppended — the windowed fold", () => {
 
   test("absent file (fresh session) is the absent outcome, not an error", async () => {
     const res = await foldAppended(transcriptWindows(), 
-      join(dir, "missing.jsonl"),
+      claudeTranscript(join(dir, "missing.jsonl")),
       undefined,
       NONE,
       collect,
@@ -399,7 +400,7 @@ describe("foldAppended — the windowed fold", () => {
   });
 
   test("an unreadable path is failed, with its reason", async () => {
-    const res = await foldAppended(transcriptWindows(), dir, undefined, NONE, collect);
+    const res = await foldAppended(transcriptWindows(), claudeTranscript(dir), undefined, NONE, collect);
     expect(res.kind).toBe("failed");
   });
 
@@ -1001,15 +1002,15 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     const cfgRoot = mkdtempSync(join(tmpdir(), "cc-candybar-inc-cfg-"));
     try {
       const t = join(dir, "P.jsonl");
-      // No costUSD → priced by the unknown-model fallback (input $3/M, output
-      // $15/M): 1M input + 1M output ⇒ $3 + $15 = $18.
+      // No costUSD → priced by the table's Sonnet 4.5 rates (input $3/M,
+      // output $15/M): 1M input + 1M output ⇒ $3 + $15 = $18.
       writeFileSync(
         t,
         mainChain.assistant({
           at: new Date(),
           id: "msg-p",
           requestId: "req-p",
-          model: "claude-test-model",
+          model: "claude-sonnet-4-5-20250929",
           usage: { input_tokens: 1_000_000, output_tokens: 1_000_000 },
           stopReason: "end_turn",
           content: [],

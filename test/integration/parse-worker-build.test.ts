@@ -12,6 +12,7 @@ import { parseLines } from "../../src/utils/transcript-window";
 import { mainChain } from "../helpers/transcript-records";
 import { atTestEnd } from "../helpers/test-end";
 
+import { CLAUDE_TRANSCRIPT_FORMAT } from "../../src/utils/transcript-line";
 const builder = pathToFileURL(
   path.resolve("scripts/lib/parse-worker-bundle.ts"),
 ).href;
@@ -72,8 +73,8 @@ test("the worker's bundled code parses a window as parseLines does", async () =>
       content: [{ type: "text", text: "done ✓" }],
     });
   const bytes = () => new TextEncoder().encode(text).buffer;
-  expect(await parser.parse(bytes())).toEqual({
+  expect(await parser.parse(bytes(), CLAUDE_TRANSCRIPT_FORMAT)).toEqual({
     kind: "ok",
-    value: parseLines(new Uint8Array(bytes())),
+    value: parseLines(new Uint8Array(bytes()), CLAUDE_TRANSCRIPT_FORMAT),
   });
 });

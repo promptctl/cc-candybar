@@ -9,6 +9,7 @@ import {
   type ParseReply,
   type ParseRequest,
 } from "./utils/transcript-window";
+import { transcriptFormatOf } from "./agents/transcript-formats";
 
 const port = parentPort;
 // [LAW:no-silent-failure] Loaded anywhere but in a worker, it has no one to
@@ -18,7 +19,10 @@ if (port === null)
 
 // [LAW:no-silent-failure] A parse that throws ends the worker, as any defect
 // in it does: the host fails the parse it died on, with the error.
-port.on("message", ({ id, bytes }: ParseRequest) => {
-  const reply: ParseReply = { id, parsed: parseLines(new Uint8Array(bytes)) };
+port.on("message", ({ id, bytes, format }: ParseRequest) => {
+  const reply: ParseReply = {
+    id,
+    parsed: parseLines(new Uint8Array(bytes), transcriptFormatOf(format)),
+  };
   port.postMessage(reply);
 });

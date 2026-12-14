@@ -1,4 +1,5 @@
 import type { SessionId } from "../foundations/session-id.js";
+import type { TranscriptRef } from "../../utils/transcript-types.js";
 import type { MetricsFold } from "../../segments/metrics.js";
 import type { Timekeeper } from "../../time.js";
 import type { MessageKind } from "../../utils/transcript-activity.js";
@@ -43,7 +44,7 @@ const EMPTY: MetricsState = {
 const NON_PROMPTS: ReadonlySet<MessageKind> = new Set<MessageKind>([
   "turn",
   "interrupt",
-  "claude-code",
+  "harness",
 ]);
 
 function step(state: MetricsState, entry: ParsedEntry): MetricsState {
@@ -104,14 +105,11 @@ export class MetricsProvider {
   // the payload boundary.
   async refresh(
     sessionId: SessionId,
-    transcriptPath: string,
+    transcript: TranscriptRef,
     by: RefreshTrigger,
   ): Promise<Outcome<MetricsFold>> {
     debug(`Getting metrics from the transcript for session: ${sessionId}`);
-    return foldFrom(
-      sessionId,
-      await this.fold.read(sessionId, transcriptPath, by),
-    );
+    return foldFrom(sessionId, await this.fold.read(sessionId, transcript, by));
   }
 
   // The session's metrics fold as its last refresh left it, for a draw.

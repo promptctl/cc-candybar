@@ -24,6 +24,11 @@ import {
 import { recordIfInstall, recordingFails } from "./install/record";
 import type { RecordWorld } from "./install/world";
 import { claudeSettingsFiles } from "./claude-settings";
+import {
+  antigravityAppDataDir,
+  antigravitySettingsPath,
+  detectAntigravityAppDataDir,
+} from "./agents/antigravity";
 import { runDaemon } from "./daemon/server";
 import { runRenderer } from "./renderer-process.js";
 import { tryRenderViaDaemon } from "./daemon/client";
@@ -57,11 +62,11 @@ import { runTmuxObserver } from "./daemon/tmux-server-observer";
 import { exitWith } from "./cli-plan";
 import { recordPlan, replayPlan } from "./recording-cli.js";
 import { replayRecording } from "./renderer/replay.js";
-import {
-  rendererPlan,
-  SESSION_ENV,
-  sessionConfigFileOn,
-} from "./renderer-cli.js";
+import { rendererPlan, sessionConfigFileOn } from "./renderer-cli.js";
+// [LAW:one-source-of-truth] Imported statically: install stages dist/index.mjs
+// as the one bundle, so no subcommand may live in a chunk beside it.
+import { runMuseFeed, museFeedOptions } from "./muse-feed/index.js";
+import { tmuxEnvValue } from "./muse-feed/parse.js";
 
 // [LAW:one-source-of-truth] The bundle this process runs: the file this entry
 // was loaded from, which Node's loader resolved through every link (an npm
@@ -78,15 +83,18 @@ function debugged<C extends Timekeeper>(world: World<C>): World<C> {
 const commandWorld = (): World => debugged(processWorld());
 
 // The world of a command that records the host's bundle: it also reads the
-// settings files Claude Code takes the statusline from.
+// settings files Claude Code and Antigravity CLI take the statusline from.
 function recordingWorld(): World & RecordWorld {
   const world = commandWorld();
+  const cwd = process.cwd();
   return {
     ...world,
-    claudeSettings: claudeSettingsFiles(
-      world.host,
-      process.platform,
-      process.cwd(),
+    claudeSettings: claudeSettingsFiles(world.host, process.platform, cwd),
+    antigravitySettings: antigravitySettingsPath(
+      antigravityAppDataDir(
+        detectAntigravityAppDataDir(world.host.env, cwd),
+        world.host.home,
+      ),
     ),
   };
 }
@@ -222,9 +230,6 @@ const SUBCOMMANDS = commandTable(
     },
     // Feeds Muse sessions to the daemon from their logs. Runs until killed.
     "muse-feed": async (args) => {
-      const { runMuseFeed, museFeedOptions } =
-        await import("./muse-feed/index.js");
-      const { tmuxEnvValue } = await import("./muse-feed/parse.js");
       const world = commandWorld();
       await runMuseFeed(
         world,
@@ -259,12 +264,7 @@ const SUBCOMMANDS = commandTable(
       async (args) => {
         const { host } = commandWorld();
         await exitWith(
-          rendererPlan(
-            renderer,
-            args,
-            host.env[SESSION_ENV],
-            sessionConfigFileOn(host),
-          ),
+          rendererPlan(renderer, args, host.env, sessionConfigFileOn(host)),
         );
       },
     ]),
@@ -319,12 +319,12 @@ async function main(): Promise<void> {
     }
 
     if (process.stdin.isTTY === true) {
-      console.error(`Error: This tool requires input from Claude Code
+      console.error(`Error: This tool requires input from Claude Code or Antigravity CLI
 
-cc-candybar is designed to be used as a Claude Code statusLine command.
+cc-candybar is designed to be used as a Claude Code or Antigravity CLI statusLine command.
 It reads hook data from stdin and outputs formatted statusline.
 
-Add to ~/.claude/settings.json:
+Add to ~/.claude/settings.json (or ~/.gemini/antigravity-cli/settings.json):
 {
   "statusLine": {
     "type": "command",

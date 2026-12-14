@@ -13,7 +13,9 @@ export interface InstallWorld {
 }
 
 // An install that records the host's bundle also reads the settings files
-// Claude Code takes the statusline from.
+// each agent takes its statusline from, located from the installer's own
+// environment, which is the person's shell.
 export interface RecordWorld extends InstallWorld {
   readonly claudeSettings: ClaudeSettingsFiles;
+  readonly antigravitySettings: string;
 }

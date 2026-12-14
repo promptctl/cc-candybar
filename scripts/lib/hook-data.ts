@@ -4,8 +4,9 @@
 
 import type { ClaudeHookData } from "../../src/utils/claude.js";
 import type { ViewFacts } from "../../src/renderer-interface/request-context.js";
+import type { ClientHints } from "../../src/daemon/foundations/protocol.js";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id.js";
-import { hookSectionsOf } from "../../src/daemon/foundations/hook-sections.js";
+import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code.js";
 import {
   sectionsOfSighting,
   sightingOfHook,
@@ -14,15 +15,24 @@ import {
 export const BAR_SESSION_ID = "bar0a1b2-c3d4-4e5f-8a7b-8c9d0e1f2a3b";
 
 // A hook as a renderer holds it: the sighting the checkpoint translates it
-// into, and the sections that sighting carries, as the renderer rebuilds
-// them (sectionsOfSighting).
+// into, with the data directory the client's hints name, and the sections
+// that sighting carries, as the renderer rebuilds them (sectionsOfSighting).
 export const checkedHook = (
   hook: ClaudeHookData,
+  hints?: ClientHints,
 ): Pick<ViewFacts, "sighting" | "sections"> => {
   const sighting = sightingOfHook(
     hook,
-    sessionIdOf(hook.session_id),
-    hookSectionsOf(hook),
+    CLAUDE_CODE_AGENT,
+    {
+      id: sessionIdOf(hook.session_id),
+      conversation: "started",
+      dataDir: hints && CLAUDE_CODE_AGENT.dataDirOf({}, hints, hook.cwd),
+    },
+    CLAUDE_CODE_AGENT.hook.parse(
+      hook as unknown as Record<string, unknown>,
+      undefined,
+    ),
     undefined,
     hook.cwd,
   );

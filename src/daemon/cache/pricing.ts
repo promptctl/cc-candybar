@@ -95,12 +95,10 @@ const BUNDLED: Readonly<Record<string, ModelRates>> = {
   "claude-sonnet-4-6": SONNET_4,
 };
 
-// The model an entry naming none is priced as, and the one a model no table
-// names falls back to.
-const DEFAULT_MODEL = "claude-sonnet-4-5-20250929";
-
 // A model id no entry of a table matches is priced as the model of the first
-// family whose names it contains.
+// family that names its version under another spelling: a provider's prefix,
+// a date, a dotted version. A family names one version only, so a model
+// released after the table is no family's.
 interface Family {
   readonly names: readonly string[];
   readonly model: string;
@@ -120,20 +118,31 @@ const FAMILIES: readonly Family[] = [
     names: ["haiku-4.5", "4-5-haiku", "haiku-4-5"],
     model: "claude-haiku-4-5-20251001",
   },
-  { names: ["haiku"], model: "claude-haiku-4-5-20251001" },
-  { names: ["opus"], model: "claude-opus-4-20250514" },
-  { names: ["sonnet"], model: "claude-sonnet-4-5-20250929" },
 ];
+
+// [LAW:no-silent-failure] Whether `id` spells the version `name` names: the
+// name followed by a further version number (`opus-4` in `claude-opus-4-7`)
+// is a later model, which another model's rates would misprice. A date or a
+// provider's suffix after it (`-20250514`, `-v1:0`) is the same version.
+function namesVersion(id: string, name: string): boolean {
+  for (let at = id.indexOf(name); at !== -1; at = id.indexOf(name, at + 1)) {
+    if (!/^[-.]?\d{1,2}(?!\d)/.test(id.slice(at + name.length))) return true;
+  }
+  return false;
+}
 
 // [LAW:one-source-of-truth] A table answers each model's rates, and what it
 // resolved for a model is kept inside it: a table that replaces it brings its
 // own, so a model already priced is priced by the table that stands now.
 export class PriceTable {
-  private readonly resolved = new Map<string, ModelRates>();
+  private readonly resolved = new Map<string, ModelRates | null>();
 
   constructor(readonly models: ReadonlyMap<string, ModelRates>) {}
 
-  ratesOf(model: string): ModelRates {
+  // [LAW:no-silent-failure] A model the table cannot price (another vendor's,
+  // one released after the table) has no rates, never another model's: a
+  // Gemini response priced at Claude's rates is a cost nobody paid.
+  ratesOf(model: string): ModelRates | null {
     const known = this.resolved.get(model);
     if (known !== undefined) return known;
     const rates = this.resolve(model);
@@ -141,7 +150,7 @@ export class PriceTable {
     return rates;
   }
 
-  private resolve(model: string): ModelRates {
+  private resolve(model: string): ModelRates | null {
     const exact = this.models.get(model);
     if (exact !== undefined) return exact;
     const lower = model.toLowerCase();
@@ -150,11 +159,11 @@ export class PriceTable {
     }
     for (const { names, model: family } of FAMILIES) {
       const rates = this.models.get(family);
-      if (rates !== undefined && names.some((n) => lower.includes(n))) {
+      if (rates !== undefined && names.some((n) => namesVersion(lower, n))) {
         return rates;
       }
     }
-    return this.models.get(DEFAULT_MODEL) ?? SONNET_4;
+    return null;
   }
 }
 
@@ -162,14 +171,24 @@ export function bundledTable(): PriceTable {
   return new PriceTable(new Map(Object.entries(BUNDLED)));
 }
 
-// What a message is priced at by a table.
+// What a message is priced at by a table: null when it used tokens the table
+// cannot price, its model being one the table does not name or none at all.
+// A message that used no tokens costs nothing whatever its model, as Claude
+// Code's synthetic messages do.
 export function costOf(
   table: PriceTable,
   message: ParsedEntry["message"],
-): number {
+): number | null {
   const usage = message.usage;
-  if (usage === undefined) return 0;
-  const rates = table.ratesOf(message.model ?? DEFAULT_MODEL);
+  const tokens =
+    (usage?.input_tokens ?? 0) +
+    (usage?.output_tokens ?? 0) +
+    (usage?.cache_creation_input_tokens ?? 0) +
+    (usage?.cache_read_input_tokens ?? 0);
+  if (usage === undefined || tokens === 0) return 0;
+  const rates =
+    message.model === undefined ? null : table.ratesOf(message.model);
+  if (rates === null) return null;
   return (
     ((usage.input_tokens ?? 0) * rates.input +
       (usage.output_tokens ?? 0) * rates.output +

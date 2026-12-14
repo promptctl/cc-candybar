@@ -14,14 +14,14 @@ const B = sessionIdOf("b");
 const processAt = (pid: number): ProcessRecordSource => ({
   kind: "process",
   pid,
-  configDir: "/claude",
+  recordDir: "/claude/sessions",
 });
 
 // Each process's start as Claude Code's record gives it, and every read.
 const processes = (starts: Record<number, string | null>) => {
   const reads: number[] = [];
   const continuity = new SessionContinuity((dir, pid) => {
-    expect(dir).toBe("/claude");
+    expect(dir).toBe("/claude/sessions");
     reads.push(pid);
     return starts[pid] ?? null;
   });

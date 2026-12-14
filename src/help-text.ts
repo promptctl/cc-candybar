@@ -67,7 +67,7 @@ export const RENDERER_HELP: readonly string[] = [
 ];
 
 export const HELP_TEXT = `
-cc-candybar - Beautiful powerline statusline for Claude Code
+cc-candybar - Beautiful powerline statusline for Claude Code and Antigravity CLI
 
 Usage: cc-candybar [options]
 
@@ -122,23 +122,31 @@ ${RENDERER_NAMES.filter((name) => RENDERERS[name].needs !== "")
   .join("\n")}
 
 Subcommands:
-  ${RENDERER_NAMES.join("|").padEnd(25)}Set the renderer of the Claude Code session this
-                           runs in (\`! cndy web\` at its prompt), by writing
-                           globals.${RENDERER_SETTING} into that session's own
+  ${RENDERER_NAMES.join("|").padEnd(25)}Set the renderer of the Claude Code or Antigravity CLI
+                           session this runs in (\`! cndy web\` at its prompt), by
+                           writing globals.${RENDERER_SETTING} into that session's own
                            config file, which its bar reads. Works over SSH,
                            where the bar cannot be clicked, and with no
                            daemon running.
-  install [--force]        One-shot setup: stages the runtime (native render
+  install [--force] [--antigravity]
+                           One-shot setup: stages the runtime (native render
                            binary + dist bundle) at a stable path, creates the
                            URL handler app + cc-candybar:// scheme (macOS), and
-                           writes the staged entry as the statusLine command in
-                           ~/.claude/settings.json. Keeps customized commands unless
-                           --force is set. Configure the bar in its config file.
+                           writes the staged entry as the statusLine command of
+                           each agent on this machine: ~/.claude/settings.json,
+                           and Antigravity CLI's settings.json in its app data
+                           directory ($ANTIGRAVITY_APP_DATA_DIR, else
+                           ~/.gemini/antigravity-cli) when it is installed.
+                           --antigravity configures Antigravity CLI alone. Keeps
+                           a customized command, or a statusline switched off,
+                           unless --force is set. Configure the bar in its
+                           config file.
   install-url-handler      Just stage the runtime and create + register the URL
                            handler app (macOS only).
   record-host-bundle       Record this bundle as the one a cold host starts
-                           from, when the statusLine command Claude Code runs
-                           (managed settings over ~/.claude/settings.json),
+                           from, when the statusLine command an agent runs
+                           (Claude Code's managed settings over
+                           ~/.claude/settings.json, then Antigravity CLI's),
                            asked which bundle its client runs, names this one.
                            \`install\` does this; a checkout that is its own
                            install runs it after a build (\`just deploy\`).

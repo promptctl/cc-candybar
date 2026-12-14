@@ -527,6 +527,7 @@ describe("the performer's acts for the desktop", () => {
   test("an act that is not a copy or open ends the same whatever the destination", async () => {
     const slash: HostAct = {
       kind: "type-slash",
+      agent: "claude-code",
       id: ++ids as EffectId,
       session: S,
       pane: { paneId: "%1" } as never,

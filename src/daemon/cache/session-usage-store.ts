@@ -1,4 +1,4 @@
-import { dirname, join, sep } from "node:path";
+import { dirname } from "node:path";
 
 import { observable, runInAction, type IObservableValue } from "mobx";
 
@@ -9,8 +9,6 @@ import {
 import type { Host } from "../../host";
 import { costOf, type PriceTable, type Prices } from "./pricing";
 import {
-  getClaudePaths,
-  findProjectPaths,
   findAgentTranscripts,
   foldAppended,
   longLineLog,
@@ -27,6 +25,9 @@ import {
   transcriptVersion,
   type TranscriptWindows,
 } from "../../utils/transcript-fs";
+import type { TodayTarget, TranscriptListing } from "../../agents/types.js";
+import type { TranscriptRef } from "../../utils/transcript-types";
+
 import { SingleFlight } from "../../utils/single-flight";
 import { parseSessionId, type SessionId } from "../foundations/session-id";
 import {
@@ -68,9 +69,20 @@ import type {
 } from "../../facts/world-state";
 import {
   droppedLinesText,
+  unpricedResponsesText,
   unownedSidechainText,
   type UnownedSidechain,
 } from "../../utils/transcript-loss";
+
+// [LAW:effects-at-boundaries] The filesystem an agent's transcript listing
+// walks: the gated directory read every transcript scan shares, a directory
+// gone since its parent's listing being none.
+export const TRANSCRIPT_LISTING: TranscriptListing = {
+  readdir: async (dir) =>
+    (await unlessGone(gatedReaddir(dir, { withFileTypes: true })))?.map(
+      (entry) => ({ name: entry.name, isDirectory: entry.isDirectory() }),
+    ),
+};
 
 // [LAW:one-source-of-truth] The daemon's single owner of per-session usage.
 // Per-session records are canonical; the `session` projection (whole-session
@@ -215,6 +227,7 @@ const SEED_CONCURRENCY = 8;
 
 const EMPTY_USAGE: TranscriptUsage = {
   calculatedCost: null,
+  unpriced: 0,
   tokens: null,
   tokenBreakdown: null,
 };
@@ -232,7 +245,10 @@ function emptyBreakdown(): TokenBreakdown {
 // rewritten by /compact re-folds in isolation without disturbing the others.
 interface FileFold {
   entries: number; // responses whose usage is folded (0 ⇒ empty session, all-null)
-  cost: number;
+  cost: number; // of the responses a price was found for
+  // The responses no price was found for, by the model they name ("" for
+  // none): their cost is left out of `cost` and the day sums.
+  unpriced: ReadonlyMap<string, number>;
   breakdown: TokenBreakdown;
   days: DayLedgers; // keys >= seed cutoff only (pruned on fold)
   // An agent sidechain's entries move no turn (turnOpenAfter), so only the
@@ -245,6 +261,7 @@ interface FileFold {
 const EMPTY_FILE_FOLD: FileFold = {
   entries: 0,
   cost: 0,
+  unpriced: new Map(),
   breakdown: emptyBreakdown(),
   days: new Map(),
   turnOpen: false,
@@ -282,6 +299,7 @@ async function foldFile(
   let table: PriceTable | undefined;
   let count = state.entries;
   let cost = state.cost;
+  const unpriced = new Map(state.unpriced);
   let turnOpen = state.turnOpen;
   let last = state.response;
   const breakdown = { ...state.breakdown };
@@ -294,8 +312,13 @@ async function foldFile(
     if (response !== undefined && response === last) continue;
     last = response;
     count++;
-    const priced =
+    const price =
       entry.costUSD ?? costOf((table ??= await prices()), entry.message);
+    // [LAW:no-silent-failure] A response no price is found for adds nothing to
+    // the sums and is counted, so the store reports what they leave out.
+    const model = entry.message.model ?? "";
+    if (price === null) unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
+    const priced = price ?? 0;
     cost += priced;
     breakdown.input += u.input_tokens || 0;
     breakdown.output += u.output_tokens || 0;
@@ -309,6 +332,7 @@ async function foldFile(
     // `today`, not 0. Using `priced` here preserves that (session and day agree).
     days.record(key, response, {
       cost: priced,
+      unpriced: price === null ? 1 : 0,
       input: u.input_tokens || 0,
       output: u.output_tokens || 0,
       cacheCreation: u.cache_creation_input_tokens || 0,
@@ -318,6 +342,7 @@ async function foldFile(
   return {
     entries: count,
     cost,
+    unpriced,
     breakdown,
     days: days.done(),
     turnOpen,
@@ -361,6 +386,14 @@ function lossLines(
         ? [droppedLinesText(path, dropped)]
         : [];
     }),
+    ...[...record.files].flatMap(([path, { value }]) => {
+      const before = prior?.files.get(path)?.value.unpriced;
+      return [...value.unpriced]
+        .filter(([model, responses]) => before?.get(model) !== responses)
+        .map(([model, responses]) =>
+          unpricedResponsesText(path, model, responses),
+        );
+    }),
     ...record.unowned
       .filter((sidechain) => !logged.has(sidechain.path))
       .map(unownedSidechainText),
@@ -376,11 +409,13 @@ function mergeFolds(files: ReadonlyMap<string, Folded<FileFold>>): {
   days: DayLedgers;
 } {
   let count = 0;
+  let unpriced = 0;
   let cost = 0;
   const bd = emptyBreakdown();
   const draft = new DayLedgersDraft();
   for (const { value: f } of files.values()) {
     count += f.entries;
+    for (const n of f.unpriced.values()) unpriced += n;
     cost += f.cost;
     bd.input += f.breakdown.input;
     bd.output += f.breakdown.output;
@@ -393,7 +428,10 @@ function mergeFolds(files: ReadonlyMap<string, Folded<FileFold>>): {
   const tokens = bd.input + bd.output + bd.cacheCreation + bd.cacheRead;
   return {
     usage: {
-      calculatedCost: cost,
+      // A session none of whose responses could be priced has no cost to
+      // state, which is not a cost of nothing.
+      calculatedCost: count > unpriced ? cost : null,
+      unpriced,
       tokens,
       tokenBreakdown: bd,
     },
@@ -484,7 +522,7 @@ export class SessionUsageStore {
   // holds the set, is the rescan. Keyed by the directories themselves, so a
   // default that resolves to one directory shares a scan with that directory
   // named outright. Its answer is `today`'s, a failed scan included.
-  private readonly scans: KeyedSource<readonly string[], Scanned>;
+  private readonly scans: KeyedSource<TodayTarget, Scanned>;
   // Each directory set's day sums, derived from the records, kept for the
   // store's life: there are as few as the Claude Code directories rendered
   // from, and each reads only this store's own map.
@@ -553,9 +591,9 @@ export class SessionUsageStore {
     this.scans = new KeyedSource({
       name: "today",
       scope: "configDir",
-      keyOf: (paths) => paths.join("\0"),
-      fields: (paths) => `dirs=${valueOf(paths.join(","))}`,
-      read: (paths) => this.scan(paths),
+      keyOf: (target) => target.key,
+      fields: (target) => `dirs=${valueOf(target.label)}`,
+      read: (target) => this.scan(target),
       every: () => opts.rescan ?? DEFAULT_RESCAN,
       watch: NO_WATCH,
       maxEntries: MAX_UNREFERENCED_SCANS,
@@ -602,16 +640,16 @@ export class SessionUsageStore {
   // `by` is what asked for it (src/daemon/cache/transcript-lanes.ts).
   refresh(
     sessionId: SessionId,
-    transcriptPath: string | undefined,
+    transcript: TranscriptRef,
     by: RefreshTrigger,
   ): SessionLanes {
     let refresh: SessionRefresh | null = null;
     const once = (): SessionRefresh => {
       if (refresh !== null) return refresh;
-      const stamp = statStamp(transcriptPath);
+      const stamp = statStamp(transcript.path);
       refresh = {
         stamp,
-        record: this.refreshed(sessionId, transcriptPath, stamp, by),
+        record: this.refreshed(sessionId, transcript, stamp, by),
       };
       return refresh;
     };
@@ -645,7 +683,7 @@ export class SessionUsageStore {
   // for the draws until the next one.
   private refreshed(
     sessionId: SessionId,
-    transcriptPath: string | undefined,
+    transcript: TranscriptRef,
     stamp: string,
     by: RefreshTrigger,
   ): Promise<Outcome<SessionRecord>> {
@@ -655,7 +693,7 @@ export class SessionUsageStore {
       // landing in the same await.
       const tally: IngestTally = { hits: 0, misses: 0 };
       const startedAt = this.clock.monotonic();
-      const record = await this.ingest(sessionId, transcriptPath, tally, stamp);
+      const record = await this.ingest(sessionId, transcript, tally, stamp);
       this.refreshTally.hits += tally.hits;
       this.refreshTally.misses += tally.misses;
       if (tally.misses > 0) {
@@ -682,9 +720,10 @@ export class SessionUsageStore {
   // makes the whole projection `failed` — a total silently missing today's
   // main work would be a confident wrong number, worse than a loud gap.
   //
-  // `claudeConfigDir` is the rendering session's `claudeConfigDir` hint, and
-  // the sum is that session plus every session whose transcript lives in THAT
-  // directory — the daemon's own env names none.
+  // The target is the rendering session's agent's transcript tree, under the
+  // data directory its environment named, and the sum is that session plus
+  // every session whose transcript lives in THAT tree — the daemon's own env
+  // names none.
   // [LAW:no-ambient-temporal-coupling] Whose `today` a record is in is read
   // off where its transcript lives: a sum over every directory seen so far, or
   // over the sessions that had asked, would move with which other sessions
@@ -695,16 +734,12 @@ export class SessionUsageStore {
   // no scan has answered starts its first one now — before the request or the
   // frame that reads it. The lane answers the set's day sums once a scan has
   // answered; which day of them is the draw's (`projectToday`).
-  declareToday(
-    references: References,
-    claudeConfigDir: string | undefined,
-  ): Lane<DaySums> {
+  declareToday(references: References, target: TodayTarget): Lane<DaySums> {
     // [LAW:single-enforcer] A closed store builds no day set: a set built
     // after close is one close never releases.
     if (this.closed) return settledLane(failed("usage store closed", "read"));
-    const claudePaths = getClaudePaths(claudeConfigDir, this.host.home);
-    const scans = this.scans.declare(references, claudePaths);
-    const set = this.daySet(claudePaths);
+    const scans = this.scans.declare(references, target);
+    const set = this.daySet(target);
     return {
       current: () => {
         const scan = scans.current();
@@ -809,7 +844,7 @@ export class SessionUsageStore {
   // cache). This is the single write-path of a slot's record.
   private async ingest(
     sessionId: SessionId,
-    transcriptPath: string | undefined,
+    transcript: TranscriptRef,
     tally: IngestTally,
     // The transcript's stamp as the caller observed it.
     stamp: string,
@@ -821,7 +856,7 @@ export class SessionUsageStore {
     }
     // No path to read fresh content — preserve the last-known record rather
     // than blank it. (The session will refresh when its transcript reappears.)
-    if (!transcriptPath) return existing ? ok(existing) : ABSENT;
+    if (transcript.path === "") return existing ? ok(existing) : ABSENT;
 
     tally.misses++;
     // [LAW:no-ambient-temporal-coupling] The flight thunk snapshots the prior
@@ -850,7 +885,7 @@ export class SessionUsageStore {
         const prior = this.sessions.get(sessionId)?.record;
         return {
           prior,
-          outcome: await this.refold(sessionId, transcriptPath, prior),
+          outcome: await this.refold(sessionId, transcript, prior),
         };
       });
     } catch (error) {
@@ -865,7 +900,7 @@ export class SessionUsageStore {
     const record: SessionRecord = {
       ...folded,
       transcriptStamp: mainStamp,
-      transcriptPath,
+      transcriptPath: transcript.path,
     };
     // Store only over the record this fold started from. A sweep of that
     // record mid-flight is a change too, so its slot is not brought back.
@@ -880,7 +915,7 @@ export class SessionUsageStore {
     // the newer fold is never the one dropped: an incremental read of what
     // lies past it, or a hit when it already covers this stamp. Each retry
     // starts from what landed, so the stored record only advances.
-    return this.ingest(sessionId, transcriptPath, tally, stamp);
+    return this.ingest(sessionId, transcript, tally, stamp);
   }
 
   // [LAW:single-enforcer] The one write of a slot's record: the slot is
@@ -920,14 +955,14 @@ export class SessionUsageStore {
   }
 
   // A directory set's day sums, derived on first ask and kept with the store.
-  private daySet(claudePaths: readonly string[]): DaySet {
-    const key = claudePaths.join("\0");
+  private daySet(target: TodayTarget): DaySet {
+    const key = target.key;
     const known = this.daySets.get(key);
     if (known !== undefined) return known;
-    const roots = claudePaths.map((dir) => join(dir, "projects") + sep);
+    const roots = target.roots;
     const set: DaySet = {
       roots,
-      sums: new Kept(`today over ${claudePaths.join(",")}`, () =>
+      sums: new Kept(`today over ${target.label}`, () =>
         daySumsOver(this.sessions.values(), roots),
       ),
     };
@@ -945,7 +980,7 @@ export class SessionUsageStore {
   // render retries.
   private async refold(
     sessionId: SessionId,
-    transcriptPath: string,
+    { path: transcriptPath, format }: TranscriptRef,
     prior: SessionRecord | undefined,
   ): Promise<Outcome<Refolded>> {
     // [LAW:effects-at-boundaries] A refold shares one table across its files
@@ -958,7 +993,7 @@ export class SessionUsageStore {
     const foldOf = (filePath: string) =>
       foldAppended(
         this.windows,
-        filePath,
+        { path: filePath, format },
         prior?.files.get(filePath),
         EMPTY_FILE_FOLD,
         (state, entries) =>
@@ -979,6 +1014,7 @@ export class SessionUsageStore {
         this.windows,
         sessionId,
         dirname(transcriptPath),
+        format,
         prior === undefined ? undefined : new Set(prior.files.keys()),
       ),
     ]);
@@ -1034,41 +1070,37 @@ export class SessionUsageStore {
   // scan lands — never a sum silently missing the sessions it did not reach.
   // Only a file or directory gone between the listing and its read (ENOENT) is
   // absence.
-  private async scan(
-    claudePaths: readonly string[],
-  ): Promise<Outcome<Scanned>> {
+  private async scan(target: TodayTarget): Promise<Outcome<Scanned>> {
     try {
       const cutoff = this.calendar.previousMidnight(this.clock.now());
-      const projectPaths = await findProjectPaths(claudePaths);
       const candidates: Array<{
         sessionId: SessionId;
         path: string;
         stamp: string;
       }> = [];
 
-      for (const dir of projectPaths) {
-        const files = await unlessGone(gatedReaddir(dir));
-        for (const file of files ?? []) {
-          if (!file.endsWith(".jsonl")) continue;
-          const filePath = join(dir, file);
-          const st = await unlessGone(gatedStat(filePath, { bigint: true }));
-          if (st === undefined || Number(st.mtimeMs) < cutoff) continue;
-          // [LAW:parse-dont-validate] A transcript's name is the session id it
-          // holds; a name the checkpoint refuses is reported and not read.
-          const id = parseSessionId(file.slice(0, -".jsonl".length));
-          if (!id.ok) {
-            this.log(
-              "warn",
-              `usageStore scan: transcript ${JSON.stringify(file)} names no session: session id ${id.problem}`,
-            );
-            continue;
-          }
-          candidates.push({
-            sessionId: id.id,
-            path: filePath,
-            stamp: transcriptVersion(st),
-          });
+      // [LAW:dataflow-not-control-flow] The agent lists where its
+      // transcripts are; the stat, the day's cutoff and the session-id
+      // checkpoint are this one walk's, for every agent.
+      const listed = await target.transcripts(TRANSCRIPT_LISTING);
+      for (const item of listed) {
+        const st = await unlessGone(gatedStat(item.path, { bigint: true }));
+        if (st === undefined || Number(st.mtimeMs) < cutoff) continue;
+        // [LAW:parse-dont-validate] A transcript's name is the session id it
+        // holds; a name the checkpoint refuses is reported and not read.
+        const id = parseSessionId(item.rawSessionId);
+        if (!id.ok) {
+          this.log(
+            "warn",
+            `usageStore scan: transcript ${JSON.stringify(item.rawSessionId)} names no session: session id ${id.problem}`,
+          );
+          continue;
         }
+        candidates.push({
+          sessionId: id.id,
+          path: item.path,
+          stamp: transcriptVersion(st),
+        });
       }
 
       // [LAW:no-silent-failure] The scan is its own effect edge (its period's,
@@ -1077,7 +1109,12 @@ export class SessionUsageStore {
       const failures: string[] = [];
       const tally: IngestTally = { hits: 0, misses: 0 };
       await mapPool(candidates, SEED_CONCURRENCY, async (c) => {
-        const outcome = await this.ingest(c.sessionId, c.path, tally, c.stamp);
+        const outcome = await this.ingest(
+          c.sessionId,
+          { path: c.path, format: target.format },
+          tally,
+          c.stamp,
+        );
         if (outcome.kind === "failed") {
           failures.push(outcome.reason);
           this.log("warn", `usageStore scan: ${outcome.reason}`);
@@ -1088,7 +1125,7 @@ export class SessionUsageStore {
       // trigger and duration are the source's refresh event.
       this.log(
         "info",
-        `usageStore scan dirs=${valueOf(claudePaths.join(","))} sessions=${candidates.length} read=${tally.misses} failed=${failures.length}`,
+        `usageStore scan dirs=${valueOf(target.label)} sessions=${candidates.length} read=${tally.misses} failed=${failures.length}`,
       );
       if (failures.length > 0) {
         return failed(

@@ -3,6 +3,7 @@ import {
   readdir as fsReaddir,
   stat as fsStat,
 } from "node:fs/promises";
+import type { TranscriptRef } from "./transcript-types";
 import type { FileHandle } from "node:fs/promises";
 import { constants, statSync } from "node:fs";
 import type { BigIntStats } from "node:fs";
@@ -332,17 +333,17 @@ export class TranscriptWindows {
   // up to `end.size` (the end of the file when `end` is undefined), as
   // readAppended reads them, parsed.
   read(
-    path: string,
+    transcript: TranscriptRef,
     from: { offset: number; ino: number } | undefined,
     end: { readonly size: number; readonly stamp: string } | undefined,
   ): Promise<Outcome<ParsedWindow>> {
     this.counts.reads++;
     return this.observed.read(
-      path,
-      end?.stamp ?? statStamp(path),
+      transcript.path,
+      end?.stamp ?? statStamp(transcript.path),
       JSON.stringify(from),
       async () => {
-        const read = await this.parsed(path, from, end?.size);
+        const read = await this.parsed(transcript, from, end?.size);
         if (read.kind !== "ok") return read;
         const window = read.value;
         // A read up to `end` is of the version `end` names, unless the file
@@ -355,7 +356,7 @@ export class TranscriptWindows {
   }
 
   private parsed(
-    path: string,
+    { path, format }: TranscriptRef,
     from: { offset: number; ino: number } | undefined,
     until: number | undefined,
   ): Promise<Outcome<ParsedWindow>> {
@@ -373,7 +374,7 @@ export class TranscriptWindows {
         const { info, bytes } = copied(read.value);
         const size = bytes.byteLength;
         this.counts.parsed++;
-        const parsed = await this.parser.parse(bytes);
+        const parsed = await this.parser.parse(bytes, format);
         if (parsed.kind !== "ok") {
           this.counts.parseFailed++;
           return parsed;

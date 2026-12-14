@@ -112,9 +112,9 @@ export type { ColorCompatibility, Endcaps };
 
 // [LAW:one-source-of-truth] Raw terminal cols we assume when the wire
 // didn't give us one (no COLUMNS and no TTY on the client's stderr). RAW — not
-// post-reserve — so the Claude-Code-UI reserve applies uniformly across
-// wire and fallback paths (callers thread this through
-// applyClaudeCodeReserve from src/utils/terminal-width).
+// post-reserve — so the agent's gutter applies uniformly across wire and
+// fallback paths (callers thread this through applyStatuslineReserve from
+// src/utils/terminal-width).
 export const DEFAULT_TERMINAL_WIDTH = 120;
 
 export interface BuildLineOptions {

@@ -16,6 +16,7 @@ import type { HookSections } from "../daemon/foundations/hook-sections";
 import type { CheckoutLocation } from "../utils/git-root";
 import type { Judged } from "../daemon/foundations/judge-run.js";
 import type { SessionSighting } from "../daemon/foundations/session-sighting.js";
+import type { AgentChosenBy } from "../agents/registry.js";
 
 // A render request that crossed the checkpoint, holding only what the
 // checkpoint made of it: its agent-blind sighting, its absolute cwd, the
@@ -37,6 +38,8 @@ declare const CHECKED: unique symbol;
 export interface CheckedRenderRequest {
   readonly cwd: string;
   readonly sighting: SessionSighting;
+  // How the checkpoint chose the sighting's agent.
+  readonly agentChosenBy: AgentChosenBy;
   readonly location?: CheckoutLocation;
   readonly deadline: ClientDeadline;
   readonly encoding: RenderEncoding;
@@ -52,11 +55,10 @@ export type CheckedRequestFields = Omit<CheckedRenderRequest, typeof CHECKED>;
 
 // [LAW:types-are-the-program] What a session is, as its newest request named
 // it, apart from what its client reports now: the config inputs it renders
-// from, and Claude Code's directory. Nothing in it moves with a terminal or a
-// pane, so the host keeps it across a restart.
+// from. Nothing in it moves with a terminal or a pane, so the host keeps it
+// across a restart.
 export interface DurableContext {
   readonly origin: RenderOrigin;
-  readonly claudeConfigDir?: string;
 }
 
 // [LAW:types-are-the-program] A session as the host's book holds it: what it
@@ -73,11 +75,7 @@ export interface SessionContext {
 // [LAW:one-source-of-truth] The one derivation of what a request says a
 // session is, which both sides make of the requests they hear.
 export function durableOf(req: CheckedRenderRequest): DurableContext {
-  const { claudeConfigDir } = req.hints;
-  return {
-    origin: req.requested,
-    ...(claudeConfigDir !== undefined && { claudeConfigDir }),
-  };
+  return { origin: req.requested };
 }
 
 // A session as a request heard now names it, live.

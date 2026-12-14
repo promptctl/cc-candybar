@@ -180,7 +180,7 @@ describe("a frame's payload", () => {
     );
     for (let frame = 0; frame < 5; frame++) {
       expect(payloadOf(inputs(), DRAW)).toEqual(drawn);
-      expect(today()).toEqual({ cost: 5, tokens: 50 });
+      expect(today()).toEqual({ cost: 5, unpriced: 0, tokens: 50 });
     }
     // The day a draw picks of the sums its fact holds is a projection, so
     // every frame picks its own (a frame may be drawn after midnight) with
@@ -300,7 +300,7 @@ describe("a frame's payload", () => {
     const payload = payloadOf(inputs(), DRAW);
     expect(payload).not.toHaveProperty("today");
     expect(payload).not.toHaveProperty("feeds");
-    expect(payload.term).toEqual({ cols: renderWidth(HINTS) });
+    expect(payload.term).toEqual({ cols: renderWidth(HINTS, inputs().sighting) });
   });
 
   test("a lane whose refresh threw is its failure on every frame, until a refresh runs clean", async () => {

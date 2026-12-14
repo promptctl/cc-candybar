@@ -3,7 +3,7 @@
 import { parseArgs } from "node:util";
 import { isAbsolute, resolve } from "node:path";
 import { explicitConfigPath, type UserHome } from "../utils/user-path";
-import { claudeConfigDir } from "../claude-settings";
+import { agentForHook } from "../agents/registry.js";
 import { environmentHints } from "../client-hints";
 import { paneHint } from "../tmux-hint";
 import {
@@ -30,7 +30,6 @@ import type {
   CheckedRenderRequest,
   CheckedRequestFields,
 } from "../renderer-interface/request-context.js";
-import { hookSectionsOf } from "./foundations/hook-sections.js";
 import { sightingOfHook } from "./foundations/session-sighting.js";
 import {
   parseClientDeadline,
@@ -42,6 +41,7 @@ import {
   type Environment,
   type RegisteredEnvironment,
   type SessionFacts,
+  type SessionVariables,
 } from "./foundations/session-env.js";
 import type { ProcessRecordSource } from "./session-continuity.js";
 
@@ -204,13 +204,26 @@ export function checkRenderRequest(
   log: DaemonLogger,
   lookup: EnvironmentLookup,
 ): CheckedRender | EnvironmentChallenge {
-  // [LAW:single-enforcer] One trust-boundary check for incoming hookData.
-  // The validator reports missing/wrong-typed required fields and unknown
-  // top-level keys. Required-field problems are *protocol* failures
-  // (Claude Code's schema guarantees these — their absence means the
-  // sender is broken or malicious); unknown fields are advisory (Anthropic
-  // may have added something).
-  const { report } = validateHookData(req.hookData as unknown);
+  // [LAW:single-enforcer] The one place a payload's agent is chosen: every
+  // step below reads this definition, and the sighting carries its id.
+  const raw: Record<string, unknown> =
+    req.hookData !== null &&
+    typeof req.hookData === "object" &&
+    !Array.isArray(req.hookData)
+      ? (req.hookData as unknown as Record<string, unknown>)
+      : {};
+  const choice = agentForHook(raw);
+  if (choice.kind === "refused")
+    return { ok: false, problems: [choice.reason], deadline: null };
+  const { agent, by: agentChosenBy } = choice;
+  // [LAW:single-enforcer] One trust-boundary check for incoming hookData:
+  // the common shape every agent's payload shares (session, transcript, cwd,
+  // workspace, model), and the top-level keys the sending agent's profile
+  // knows. Required-field problems are *protocol* failures (every agent
+  // sends these — their absence means the sender is broken or malicious);
+  // unknown fields are advisory (the agent may have added something). What
+  // only one agent sends is its profile's parse.
+  const { report } = validateHookData(raw, agent.hook);
   // [LAW:no-silent-failure][LAW:types-are-the-program] Gate hard on
   // schema violations. Continuing with `workspace?.project_dir` would
   // collapse "absent" into an empty-string cache key — silently sharing
@@ -225,12 +238,28 @@ export function checkRenderRequest(
   for (const { path, expected, got } of report.typeMismatches) {
     wireProblems.push(`field '${path}' expected ${expected}, got ${got}`);
   }
+  // The physical terminal and the program that sent the request are live
+  // observations, parsed off the request once.
+  const observed = parseObservedHints(req);
   // [LAW:single-enforcer] The session id crosses the one session-id
-  // checkpoint, as a subscribe's and a click's do.
-  const sessionId = parseSessionId(req.hookData?.session_id);
+  // checkpoint, as a subscribe's and a click's do. A session with no
+  // conversation yet is its agent's process until one starts.
+  // [LAW:parse-dont-validate] The agent's own reading of the payload, once:
+  // the session it names, its sections and its facts.
+  const parsed = agent.hook.parse(raw, observed.parentPid);
+  const { identity } = parsed;
+  const sessionId =
+    identity.kind !== "ok"
+      ? ({
+          ok: false,
+          problem: identity.kind === "failed" ? identity.reason : "is absent",
+        } as const)
+      : parseSessionId(identity.value.rawId);
   if (!sessionId.ok) {
     wireProblems.push(`field 'session_id' ${sessionId.problem}`);
   }
+  const conversation =
+    identity.kind === "ok" ? identity.value.conversation : "started";
   // [LAW:parse-dont-validate] Absolute, not merely non-empty: the
   // request's cwd anchors a relative `--config` (parseRenderArgs), and a
   // relative anchor would resolve against the daemon's own cwd
@@ -305,12 +334,14 @@ export function checkRenderRequest(
   const clientHome = (): string =>
     HOME ? resolve(req.cwd, HOME) : lookup.accountHome();
   // [LAW:parse-dont-validate] The reported environment is the source of the
-  // session's hints. The physical terminal and the program that sent the
-  // request are live observations, parsed off the request.
+  // session's hints, beside the live observations.
   const hints: ClientHints = {
     ...environmentHints({ env, home: clientHome }, req.cwd),
-    ...parseObservedHints(req),
+    ...observed,
   };
+  // The agent's data directory as this session's environment names it, read
+  // once here and carried on the sighting for every later reader.
+  const dataDir = agent.dataDirOf(env, hints, req.cwd);
   // [LAW:dataflow-not-control-flow] The *request's* cwd, not the daemon's
   // process.cwd(), so config resolution depends only on request data — the
   // daemon's own working directory must not influence output.
@@ -331,18 +362,27 @@ export function checkRenderRequest(
     if (stats.firstSightOfUnknownHookField(field)) {
       log(
         "info",
-        `schema: unknown field ${JSON.stringify(field)} — Anthropic may have added it`,
+        `schema: unknown field ${JSON.stringify(field)} — ${agent.displayName} may have added it`,
       );
     }
   }
-  // [LAW:one-source-of-truth][LAW:locality-or-seam] Translate the Claude hook
-  // once into the agent-blind sighting at the checkpoint. CheckedRenderRequest
-  // carries only the sighting; templates project raw fields from sighting.fields.
+  // [LAW:one-source-of-truth][LAW:locality-or-seam] Translate the hook once
+  // into the agent-blind sighting at the checkpoint, with the transcript path
+  // the agent's reported one names on disk.
+  const hookDataForSighting = {
+    ...req.hookData,
+    transcript_path: agent.transcripts.resolvePath(
+      req.hookData.transcript_path,
+      dataDir,
+      clientHome,
+    ),
+  };
   const tmuxPane = paneHint(hints.tmux);
   const sighting = sightingOfHook(
-    req.hookData,
-    sessionId.id,
-    hookSectionsOf(req.hookData),
+    hookDataForSighting,
+    agent,
+    { id: sessionId.id, conversation, dataDir },
+    parsed,
     tmuxPane
       ? {
           socket: tmuxPane.socket,
@@ -353,24 +393,22 @@ export function checkRenderRequest(
     req.cwd,
     hints.parentPid,
   );
-  // [LAW:parse-dont-validate][LAW:effects-at-boundaries][LAW:types-are-the-program]
-  // Resolve the Claude Code process record source once at the checkpoint from
-  // the client's parent pid and home/config hints. Only Claude Code writes
-  // startup records under claudeConfigDir; third-party feeders (e.g. muse-feed)
-  // share one feeder process across sessions and never have Claude records.
+  // A process record exists for an agent that writes them, read for the
+  // process that spawned this client.
+  const recordDir =
+    hints.parentPid === undefined
+      ? null
+      : agent.processRecordDir(dataDir, clientHome());
   const processRecord: ProcessRecordSource =
-    sighting.agent === "claude-code" && hints.parentPid !== undefined
-      ? {
-          kind: "process",
-          pid: hints.parentPid,
-          configDir: claudeConfigDir(hints.claudeConfigDir, clientHome()),
-        }
-      : { kind: "none" };
+    recordDir === null || hints.parentPid === undefined
+      ? { kind: "none" }
+      : { kind: "process", pid: hints.parentPid, recordDir };
   // [LAW:types-are-the-program] Every field the record holds, made by its
   // type here.
   const checked: CheckedRequestFields = {
     cwd: req.cwd,
     sighting,
+    agentChosenBy,
     deadline,
     encoding: encoding.encoding,
     hints,
@@ -384,11 +422,16 @@ export function checkRenderRequest(
   };
   const verified: VerifiedRenderFields = {
     ok: true,
-    registration: registrationFor(reported, {
-      sessionId: sessionId.id,
-      projectDir: sighting.workspace.projectDir,
-      claudeConfigDir: hints.claudeConfigDir,
-    }),
+    registration: registrationFor(
+      reported,
+      {
+        sessionId: sessionId.id,
+        conversation,
+        projectDir: sighting.workspace.projectDir,
+        dataDir,
+      },
+      agent.sessionVariables,
+    ),
     processRecord,
     req: checked as CheckedRenderRequest,
   };
@@ -425,16 +468,17 @@ const validKey = (key: unknown): key is string =>
   typeof key === "string" && key.length === 64 && !/[^a-f0-9]/.test(key);
 
 // The session's environment as the host keeps it: the one it heard before
-// under the same digest while the session's project and Claude Code
-// directories agree, else this report's projection.
+// under the same digest while the session's project and data directories
+// agree, else this report's projection.
 function registrationFor(
   report: Reported,
   facts: SessionFacts,
+  names: SessionVariables,
 ): RegisteredEnvironment {
   if (
     report.kind === "heard" &&
     report.registration.projectDir === facts.projectDir &&
-    report.registration.claudeConfigDir === facts.claudeConfigDir
+    report.registration.dataDir === facts.dataDir
   )
     return report.registration;
   const { env, key } = sentOf(report);
@@ -442,8 +486,8 @@ function registrationFor(
     key,
     reported: env,
     projectDir: facts.projectDir,
-    claudeConfigDir: facts.claudeConfigDir,
-    execution: sessionEnvironment(env, facts),
+    dataDir: facts.dataDir,
+    execution: sessionEnvironment(env, facts, names),
   };
 }
 

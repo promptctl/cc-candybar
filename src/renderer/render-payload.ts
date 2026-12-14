@@ -28,7 +28,8 @@ import {
   DEFAULT_TERMINAL_WIDTH,
   type BuildLineOptions,
 } from "../render/strip.js";
-import { applyClaudeCodeReserve } from "../utils/terminal-width.js";
+import { applyStatuslineReserve } from "../utils/terminal-width.js";
+import { agentOf, relaunchDriverOf } from "../agents/registry.js";
 import type { SettingName } from "../config/setting-projections.js";
 import type { EffectiveGlobals } from "../config/effective-globals.js";
 import type { LaneFeeds } from "../config/lanes.js";
@@ -74,7 +75,6 @@ import {
   type AutoCompactControls,
   type AutoCompactWindow,
 } from "../segments/autocompact.js";
-import { resumeCommand } from "../claude-resume.js";
 import {
   VALUED_FIELDS,
   type ValuedField,
@@ -274,9 +274,10 @@ export interface RenderPayloadOf<P>
   // Per role, whether this session's chain can write that layer, so the
   // save cell offers exactly the layers a click there would write.
   readonly layers: Readonly<Record<LayerRole, boolean>>;
-  // The shell command that resumes this session (src/claude-resume.ts) —
-  // what the menu's `⎘ resume` copies.
-  readonly resumeCommand: string;
+  // The shell command that resumes this session (AgentDefinition.resume) —
+  // what the menu's `⎘ resume` copies; absent for an agent cc-candybar
+  // cannot start.
+  readonly resumeCommand?: string;
   // The width the bar is drawn to (`renderWidth`): the client's measure less
   // Claude Code's reserve.
   readonly term: { readonly cols: number };
@@ -314,12 +315,7 @@ export interface RenderPayloadOf<P>
 }
 
 // The hook's fields the payload's type names: those the checkpoint checked.
-type HookPayloadKey =
-  | "session_id"
-  | "transcript_path"
-  | "cwd"
-  | "model"
-  | "workspace";
+type HookPayloadKey = "session_id" | "transcript_path" | "cwd" | "workspace";
 
 // [LAW:one-source-of-truth] The payload names the daemon answers, checked
 // against the payload's type. The daemon's answer at one of them is the only
@@ -372,11 +368,8 @@ interface CheckedHookData {
   readonly session_id: SessionId;
   readonly transcript_path: string;
   readonly cwd: string;
-  readonly model: {
-    readonly id: string;
-    readonly display_name: string;
-    readonly [field: string]: JsonValue;
-  };
+  // The model, `{ id, display_name, ... }`, is carried in the index:
+  // absent while the agent has no model chosen.
   readonly workspace: {
     readonly current_dir: string;
     readonly project_dir: string;
@@ -399,26 +392,41 @@ function isJsonRecord(
 function hookFieldsOf(sighting: SessionSighting): CheckedHookData {
   const fields = sighting.fields ?? {};
   const rawModel = isJsonRecord(fields.model) ? fields.model : undefined;
-  const model = {
-    ...rawModel,
-    id: sighting.model.id,
-    display_name: sighting.model.displayName,
-  };
   const rawWorkspace = isJsonRecord(fields.workspace)
     ? fields.workspace
     : undefined;
+  const rawEffort = isJsonRecord(fields.effort) ? fields.effort : undefined;
+  // [LAW:one-source-of-truth] The effort level and session name are the
+  // sighting's facts, each agent's profile having read them under its own
+  // spelling; templates read them at Claude Code's paths, the payload's
+  // vocabulary.
+  const effortLevel = sighting.facts?.effortLevel;
+  const sessionName = sighting.facts?.sessionName;
   const passthrough: Record<string, JsonValue> = Object.fromEntries(
     Object.entries(fields).filter(([key]) => !DAEMON_KEYS.has(key)),
   );
   return {
     ...passthrough,
+    ...((rawEffort !== undefined || effortLevel !== undefined) && {
+      effort: {
+        ...rawEffort,
+        ...(effortLevel !== undefined && { level: effortLevel }),
+      },
+    }),
+    ...(sessionName !== undefined && { session_name: sessionName }),
     session_id: sighting.sessionId,
     transcript_path: sighting.transcript?.path ?? "",
     cwd:
       typeof fields.cwd === "string"
         ? fields.cwd
         : sighting.workspace.currentDir,
-    model,
+    ...(sighting.model !== undefined && {
+      model: {
+        ...rawModel,
+        id: sighting.model.id,
+        display_name: sighting.model.displayName,
+      },
+    }),
     workspace: {
       ...rawWorkspace,
       current_dir: sighting.workspace.currentDir,
@@ -558,13 +566,17 @@ export interface HostPayloadOf<P> {
   readonly ssh: boolean;
 }
 
+// `unpriced` counts the responses `cost` leaves out, having no price: a cost
+// with any is a lower bound.
 export interface SessionPayload {
   readonly cost?: number;
+  readonly unpriced?: number;
   readonly tokens?: number;
 }
 
 export interface TodayPayload {
   readonly cost?: number;
+  readonly unpriced?: number;
   readonly tokens?: number;
 }
 
@@ -620,9 +632,11 @@ export interface CachePayload {
   readonly expiresAt: number;
 }
 
+// The share of a window is absent for a session whose agent states none.
 export interface ContextPayload {
   readonly totalTokens: number;
-  readonly contextLeft: number;
+  readonly contextLeft?: number;
+  readonly maxTokens?: number;
 }
 
 // [LAW:types-are-the-program] Each metrics field can independently be absent
@@ -838,11 +852,17 @@ export interface DrawInputs {
   readonly back: number;
 }
 
-// [LAW:one-source-of-truth] Usable columns from the client's measurement or
-// the default, less Claude Code's reserve. Both the canonical payload and a
-// request's presentation derive columns here.
-export function renderWidth(hints: Pick<ClientHints, "termCols">): number {
-  return applyClaudeCodeReserve(hints.termCols ?? DEFAULT_TERMINAL_WIDTH);
+// [LAW:one-source-of-truth] Usable columns from the client's measurement,
+// else the width the agent reported in its payload, else the default, less
+// the agent's own statusline gutter.
+export function renderWidth(
+  hints: Pick<ClientHints, "termCols">,
+  sighting: Pick<SessionSighting, "agent" | "facts">,
+): number {
+  return applyStatuslineReserve(
+    hints.termCols ?? sighting.facts?.terminalWidth ?? DEFAULT_TERMINAL_WIDTH,
+    agentOf(sighting.agent),
+  );
 }
 
 // [LAW:dataflow-not-control-flow] A value derived from several lanes is not
@@ -892,7 +912,6 @@ export function composePayload(
   draw: DrawInputs,
 ): ViewPayload {
   const { sighting, sections, hints } = inputs;
-  const sessionId = sighting.sessionId;
   const { effective, configFacts } = draw;
   const { configPath, ...settingCounts } = configFacts;
   const built = facts.builtins;
@@ -901,7 +920,11 @@ export function composePayload(
   // gathered from the session's locator and carries none of them.
   const lanes = {
     usage: usageOver(unstamped(built.session), sections.totalCostUsd),
-    context: contextOver(unstamped(built.context), sections.contextWindow),
+    context: contextOver(
+      unstamped(built.context),
+      sections.contextWindow,
+      agentOf(sighting.agent).contextWindow,
+    ),
     metrics: metricsOver(unstamped(built.metrics), sections.costMetrics),
     activity: unstamped(built.activity),
     cache: unstamped(built.cache),
@@ -954,10 +977,16 @@ export function composePayload(
   const hostUser =
     lanes.hostUser.kind === "pending" ? PENDING : valueOf(lanes.hostUser);
   // The controls are capped to the model's context window, so they are not
-  // answered while the window is not.
+  // answered while the window is not — unless the agent has no auto-compact
+  // setting, when there is nothing to cap.
   const autoCompactValue =
-    firstPending(lanes.context) ??
-    projectAutoCompact(lanes.autoCompact, valueOf(lanes.context)?.maxTokens);
+    lanes.autoCompact.kind === "absent"
+      ? undefined
+      : (firstPending(lanes.context) ??
+        projectAutoCompact(
+          lanes.autoCompact,
+          valueOf(lanes.context)?.window?.maxTokens,
+        ));
   // [LAW:dataflow-not-control-flow] block.* and weekly.* read straight from
   // the hook's rate-limit windows; what they say relative to now is the
   // draw's (BlockPayload). A window that failed is said on the bar.
@@ -975,7 +1004,11 @@ export function composePayload(
   // null sub-fields become absent keys here; an input's fallback chain
   // fills in the declared DSL default and records a last_error per field.
   const sessionPayload = over(lanes.usage, (usage) =>
-    pickNonNull({ cost: usage.cost, tokens: usage.tokens }),
+    pickNonNull({
+      cost: usage.cost,
+      unpriced: usage.unpriced,
+      tokens: usage.tokens,
+    }),
   );
   const metricsPayload = over(lanes.metrics, (metrics) =>
     pickNonNull({
@@ -991,7 +1024,10 @@ export function composePayload(
   const activityPayload = over(lanes.activity, projectActivity);
   const contextPayload = over(lanes.context, (context) => ({
     totalTokens: context.totalTokens,
-    contextLeft: context.contextLeftPercentage,
+    ...(context.window !== null && {
+      contextLeft: context.window.contextLeftPercentage,
+      maxTokens: context.window.maxTokens,
+    }),
   }));
   const cachePayload = over(lanes.cache, (expiresAt) => ({
     expiresAt,
@@ -1004,6 +1040,7 @@ export function composePayload(
     project_dir: sighting.workspace.projectDir,
     added_dirs: sighting.workspace.addedDirs ?? [],
   };
+  const { resume } = agentOf(sighting.agent);
 
   const payload: ViewPayload = {
     ...hookFieldsOf(sighting),
@@ -1015,8 +1052,7 @@ export function composePayload(
       attached: launcherFollows(hints),
       ...(tmuxPane &&
         !launcherFollows(hints) &&
-        sighting.agent === "claude-code" &&
-        sighting.capabilities.actions === "pane" &&
+        relaunchDriverOf(sighting.agent) !== null &&
         hints.parentPid === sighting.pid &&
         sighting.pid && { relaunchPid: sighting.pid }),
     },
@@ -1044,10 +1080,16 @@ export function composePayload(
     navigation: { back: draw.back },
     // The live width for feeds and source keys. A request can
     // project its own columns into its draw without replacing this payload.
-    term: { cols: renderWidth(hints) },
+    term: { cols: renderWidth(hints, sighting) },
     ...settingCounts,
     ...(configPath !== null && { configPath }),
-    resumeCommand: resumeCommand(workspace, sessionId, hints.claudeConfigDir),
+    ...(resume !== null && {
+      resumeCommand: resume(
+        workspace,
+        sighting.conversation === "started" ? sighting.sessionId : null,
+        sighting.dataDir,
+      ),
+    }),
     ...(sessionPayload !== undefined && { session: sessionPayload }),
     ...(burn !== undefined && { burn }),
     ...(speedPayload !== undefined && { speed: speedPayload }),
@@ -1224,7 +1266,11 @@ export function todayOf(
   if (fact.kind !== "ok") return undefined;
   const today = projectToday(fact.value, at, calendar);
   return today.kind === "ok"
-    ? { cost: today.value.cost, tokens: today.value.tokens }
+    ? {
+        cost: today.value.cost,
+        unpriced: today.value.unpriced,
+        tokens: today.value.tokens,
+      }
     : undefined;
 }
 

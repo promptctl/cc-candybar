@@ -18,6 +18,7 @@ import {
   type ClaudeInputEdge,
   type TypeResult,
 } from "../claude-input/typing.js";
+import { agentOf } from "../agents/registry.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { valueOf } from "../utils/logfmt.js";
@@ -182,11 +183,23 @@ export class Acts {
     });
   }
 
+  // The line is typed in the prompt protocol of the agent the act names. The
+  // act's agent and pane are the live request's the click was drawn from, so
+  // the line goes to the pane the click saw, read as the agent it saw.
+  // [LAW:parse-dont-validate] The agent crosses the renderer's wire as an id:
+  // the renderer refuses, with its reason, every click on an agent that
+  // takes no pane input, so one arriving here is a defect, thrown.
   private typed(act: Of<"type-slash">): Promise<TypeResult> {
+    const { actions, displayName } = agentOf(act.agent);
+    if (actions.kind !== "pane")
+      throw new Error(
+        `${act.line} was not typed: ${displayName} takes no pane input`,
+      );
     return this.inPaneTurn(act.pane, () =>
       typeInPane(this.deps.programsFor(act.session).claudeInput)(
         act.pane,
         act.line,
+        actions.driver,
       ),
     );
   }

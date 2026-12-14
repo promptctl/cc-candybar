@@ -3,54 +3,26 @@
 // this graph: a worker that loaded the host's modules would pay for all of
 // them.
 
+import { rfc3339Ms } from "./rfc3339.js";
 import {
   entryActivity,
   turnText,
-  type EntryActivity,
   type MessageKind,
 } from "./transcript-activity";
+import {
+  NO_ENTRY,
+  dropped,
+  type LineRead,
+  type ParsedEntry,
+  type TranscriptFormat,
+  type UsageCounts,
+} from "./transcript-types";
 
-interface UsageCounts {
-  readonly input_tokens?: number;
-  readonly output_tokens?: number;
-  readonly cache_creation_input_tokens?: number;
-  readonly cache_read_input_tokens?: number;
-}
+export type { LineRead, ParsedEntry, TranscriptFormat };
 
 // [LAW:types-are-the-program] The records that are the conversation's
 // messages, the only records a fold reads.
 type MessageType = "user" | "assistant";
-
-// [LAW:types-are-the-program] Readonly throughout: one window's parse is
-// shared by every fold that reads it, so an entry is never a fold's to change.
-export interface ParsedEntry {
-  // Epoch milliseconds: a number, which no fold sharing the entry can change
-  // as it could a Date.
-  readonly timestampMs: number;
-  // [LAW:one-source-of-truth] The pruned projection carries every scalar any
-  // consumer reads, and nothing else: holding a line's parsed JSON (its
-  // content arrays hold whole responses) costs hundreds of MB of heap churn
-  // per re-parse. `kind` is the one classification the folds read.
-  readonly kind: MessageKind;
-  readonly message: {
-    readonly id?: string;
-    readonly usage?: UsageCounts;
-    readonly model?: string;
-    // Why an assistant message stopped: `tool_use` while its turn goes on.
-    readonly stopReason?: string;
-  };
-  readonly costUSD?: number;
-  readonly isSidechain?: boolean;
-  // [LAW:one-source-of-truth] What this entry says Claude is DOING, projected
-  // here rather than by a second scanner (src/utils/transcript-activity.ts).
-  // Same discipline as `kind`: bounded scalars out of `message.content[]`,
-  // never the array. Undefined for every entry that contributes no activity,
-  // which is most of them.
-  readonly activity?: EntryActivity;
-  // The API request a response answered; with the message's id, it names the
-  // response whose blocks Claude Code writes as a run of entries.
-  readonly requestId?: string;
-}
 
 // [LAW:one-source-of-truth] Classified once, at the parse site, from the
 // record's type and the marks Claude Code writes — the message count, the
@@ -75,7 +47,7 @@ function messageKindOf(
   return parsed.isMeta === true ||
     parsed.isCompactSummary === true ||
     CLAUDE_CODE_TEXT.test(text)
-    ? "claude-code"
+    ? "harness"
     : "prompt";
 }
 
@@ -102,7 +74,7 @@ export function turnOpenAfter(open: boolean, entry: ParsedEntry): boolean {
     case "interrupt":
       return false;
     case "tool-result":
-    case "claude-code":
+    case "harness":
       return open;
     case "response":
       return TURN_GOES_ON.has(entry.message.stopReason);
@@ -127,13 +99,6 @@ function firstBlockType(msg: Record<string, unknown>): unknown {
 // request, whose message repeats the conversation's), since a fold reads only
 // the conversation; or a line the folds drop, and why (`reason` says what the
 // line is: "is not JSON (…)").
-export type LineRead =
-  | { readonly kind: "entry"; readonly entry: ParsedEntry }
-  | { readonly kind: "none" }
-  | { readonly kind: "dropped"; readonly reason: string };
-
-const NO_ENTRY: LineRead = { kind: "none" };
-const dropped = (reason: string): LineRead => ({ kind: "dropped", reason });
 
 // The token counts the folds read off a message's usage.
 const USAGE_COUNTS = [
@@ -172,18 +137,12 @@ function usageOf(usage: unknown): Usage {
     : { kind: "counts", counts };
 }
 
-// [LAW:parse-dont-validate] The one parse of a line's object into the entry
-// the folds read, keeping only the fields they use: the full object (whose
-// message.content arrays hold complete LLM response text) is dropped straight
-// away, so the GC reclaims it instead of pinning it via raw. A line whose
-// usage or timestamp the folds cannot read is dropped, never an entry the
-// folds count wrongly or silently skip.
-// [LAW:one-source-of-truth] All callers go through here; no second parse path.
-function entryOf(parsed: Record<string, unknown>): LineRead {
-  // Claude Code writes a `type` on every record, so a record without one is
-  // not one the folds can place.
+// [LAW:locality-or-seam] Claude Code's transcript format plugin (also used by
+// external feeders like Muse that emit translated assistant records).
+function parseClaudeTranscriptRecord(
+  parsed: Record<string, unknown>,
+): LineRead {
   const type = parsed.type;
-  if (typeof type !== "string") return dropped("names no record type");
   if (type !== "user" && type !== "assistant") return NO_ENTRY;
   const message = parsed.message;
   if (typeof message !== "object" || message === null || Array.isArray(message))
@@ -198,8 +157,8 @@ function entryOf(parsed: Record<string, unknown>): LineRead {
   if (parsed.timestamp === undefined || parsed.timestamp === null)
     return dropped("is a message with no timestamp");
   const timestampMs =
-    typeof parsed.timestamp === "string" ? Date.parse(parsed.timestamp) : NaN;
-  if (Number.isNaN(timestampMs))
+    typeof parsed.timestamp === "string" ? rfc3339Ms(parsed.timestamp) : null;
+  if (timestampMs === null)
     return dropped("has a timestamp that is not a date");
   const kind = messageKindOf(type, parsed, msg);
   const id = typeof msg.id === "string" ? msg.id : undefined;
@@ -223,6 +182,31 @@ function entryOf(parsed: Record<string, unknown>): LineRead {
         typeof parsed.requestId === "string" ? parsed.requestId : undefined,
     },
   };
+}
+
+export const CLAUDE_TRANSCRIPT_FORMAT: TranscriptFormat = {
+  id: "claude-code",
+  parse: parseClaudeTranscriptRecord,
+  // Anthropic's prompt cache, as Claude Code requests it: one hour.
+  cache: {
+    hit: /"(?:cache_read_input_tokens|cache_creation_input_tokens)"\s*:\s*[1-9]/,
+    ttlMs: 60 * 60 * 1000,
+  },
+};
+
+// [LAW:parse-dont-validate] The one parse of a line's object into the entry
+// the folds read, in the transcript's own dialect, keeping only the fields
+// they use: the full object (whose content arrays hold complete LLM response
+// text) is dropped straight away, so the GC reclaims it instead of pinning it.
+// A line whose usage or timestamp the folds cannot read is dropped, never an
+// entry the folds count wrongly or silently skip.
+// [LAW:one-source-of-truth] All callers go through here; no second parse path.
+function entryOf(
+  parsed: Record<string, unknown>,
+  format: TranscriptFormat,
+): LineRead {
+  if (typeof parsed.type !== "string") return dropped("names no record type");
+  return format.parse(parsed);
 }
 
 // [LAW:one-source-of-truth] The one JSON reading of a transcript line: blank
@@ -256,19 +240,19 @@ export function jsonLine(line: string): JsonLine {
 // through the same two steps (src/utils/transcript-window.ts). A projection
 // that throws is a defect of the daemon's own, not of the line, so it goes
 // up as the reader's fault rather than counting as a line dropped.
-export function lineOf(line: string): LineRead {
-  return lineReadOf(jsonLine(line));
+export function lineOf(line: string, format: TranscriptFormat): LineRead {
+  return lineReadOf(jsonLine(line), format);
 }
 
 // What a line's JSON reading gives a fold, for a reader that keeps the JSON
 // reading for something else as well.
-export function lineReadOf(read: JsonLine): LineRead {
+export function lineReadOf(read: JsonLine, format: TranscriptFormat): LineRead {
   switch (read.kind) {
     case "blank":
       return NO_ENTRY;
     case "unparsed":
       return dropped(read.reason);
     case "object":
-      return entryOf(read.value);
+      return entryOf(read.value, format);
   }
 }

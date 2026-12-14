@@ -7,6 +7,7 @@
 // Prints the RSS, heap and external growth peak and after, sampled every
 // millisecond. The fold's step only counts entries, so what is measured is the
 // read itself.
+import { CLAUDE_TRANSCRIPT_FORMAT } from "../src/utils/transcript-line.js";
 import { foldAppended } from "../src/utils/claude.js";
 import {
   TranscriptWindows,
@@ -41,7 +42,7 @@ const folds = await Promise.all(
   Array.from({ length: concurrency }, () =>
     foldAppended(
       windows,
-      file,
+      { path: file, format: CLAUDE_TRANSCRIPT_FORMAT },
       undefined,
       0,
       (count, entries) => count + entries.length,

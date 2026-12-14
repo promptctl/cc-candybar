@@ -106,7 +106,7 @@ describe("a reported environment", () => {
       if (!checked.ok) throw new Error(checked.problems.join("; "));
       expect(checked.processRecord).toEqual(
         parentPid === 42
-          ? { kind: "process", pid: 42, configDir: "/p/home/.claude" }
+          ? { kind: "process", pid: 42, recordDir: "/p/home/.claude/sessions" }
           : { kind: "none" },
       );
       expect(checked.req).not.toHaveProperty("sourceConfigDir");
@@ -159,7 +159,7 @@ describe("a reported environment", () => {
     expect(checked.processRecord).toEqual({
       kind: "process",
       pid: 42,
-      configDir: "/p/home/.claude",
+      recordDir: "/p/home/.claude/sessions",
     });
   });
 
@@ -174,7 +174,7 @@ describe("a reported environment", () => {
         cwd: "/p",
         model: { id: "muse-1", display_name: "Muse" },
         workspace: { current_dir: "/p", project_dir: "/p", added_dirs: [] },
-        agent: { name: "muse" },
+        feeder: { name: "muse" },
       },
     });
     if (!checked.ok) throw new Error(checked.problems.join("; "));

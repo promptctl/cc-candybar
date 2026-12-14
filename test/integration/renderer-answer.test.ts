@@ -139,6 +139,7 @@ import { transcriptWindows } from "../helpers/transcript-windows";
 import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 import { nothingHeard } from "../helpers/session-environment";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
 const LIVE_REQUEST: Drawing = { by: "request", client: "statusline" };
 
 let dir: string;
@@ -874,9 +875,9 @@ describe("a statusline request", () => {
         mainChain.user({ at, content: "go", origin: { kind: "task-notification" } }),
       ].join(""));
       const provider = new MetricsProvider({ windows: transcriptWindows(), ledger: t.rig.providers.ledger, clock: systemTimekeeper });
-      const fold = await provider.refresh(SESSION, transcript, "change");
+      const fold = await provider.refresh(SESSION, claudeTranscript(transcript), "change");
       t.rig.providers.metricsProvider = fakeMetrics(() => fold);
-      await t.rig.providers.metricsProvider.refresh(SESSION, transcript);
+      await t.rig.providers.metricsProvider.refresh(SESSION, claudeTranscript(transcript));
       await configure(t, context);
 
       const turn = await handIn(t.r, { kind: "request", id: REQUEST, context });
@@ -2584,7 +2585,7 @@ test("overlapping requests each draw at their own client's width, then a feed an
   // with its pane unread, so its geometry segment is not drawn; the width shows
   // in the wide frame and in how the narrow one wraps.
   const label = (request: CheckedRenderRequest) =>
-    `width=${renderWidth(request.hints)}`;
+    `width=${renderWidth(request.hints, request.sighting)}`;
   expect(textOf(wideFrame)).toContain(label(wide));
   expect(narrowFrame.rows.length).toBeGreaterThan(wideFrame.rows.length);
   for (const answer of [newer, older]) answer.settled(TAKEN);
@@ -2598,7 +2599,7 @@ test("overlapping requests each draw at their own client's width, then a feed an
     kind: "ok",
     value: { session: "on %2" },
   });
-  expect(view.source.payload().term.cols).toBe(renderWidth(wide.hints));
+  expect(view.source.payload().term.cols).toBe(renderWidth(wide.hints, wide.sighting));
   answered(await followFeed(t.r));
   const feed = await dueFrame(t.r);
   expect(textOf(parseFrame(feed.bar))).toContain(label(wide));

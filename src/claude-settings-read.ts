@@ -81,9 +81,12 @@ export function readClaudeSettingsOutcome(
 }
 
 // [LAW:types-are-the-program] The statusLine setting as cc-candybar reads it:
-// the command it sets, as written, null when it sets none.
+// the command it sets, as written, null when it sets none, and whether the
+// person switched the statusline off (Antigravity CLI's `statusLine: false`),
+// which is theirs as a command of theirs is.
 export interface StatusLine {
   readonly command: string | null;
+  readonly off: boolean;
 }
 
 // [LAW:one-source-of-truth] Whether a command names something to run. A blank
@@ -105,10 +108,10 @@ export function parseStatusLine(
   if (!isJsonObject(statusLine))
     throw malformed(settingsPath, "statusLine", "an object", statusLine);
   const { command } = statusLine;
-  if (command === undefined) return { command: null };
+  if (command === undefined) return { command: null, off: false };
   if (typeof command !== "string")
     throw malformed(settingsPath, "statusLine.command", "a string", command);
-  return { command };
+  return { command, off: false };
 }
 
 // [LAW:types-are-the-program] The statusLine a user's settings files give
@@ -127,7 +130,8 @@ export type SessionStatusLine =
     }
   // The statusLine that wins, in `from`, names no command.
   | { readonly kind: "no-command"; readonly from: string }
-  | { readonly kind: "unset"; readonly files: ClaudeSettingsFiles };
+  // No file the agent reads sets a statusLine; `searched` names where.
+  | { readonly kind: "unset"; readonly searched: readonly string[] };
 
 // What one settings file says of the statusline: the setting, and the `env`
 // its command runs with.
@@ -146,12 +150,6 @@ export function settingsLevel(
     statusLine: parseStatusLine(file, document),
     env: parseEnv(file, document),
   };
-}
-
-export function readSessionStatusLine(
-  files: ClaudeSettingsFiles,
-): SessionStatusLine {
-  return sessionStatusLine(files, levelsAt("user", [files.userFile]));
 }
 
 // [LAW:one-source-of-truth] Claude Code's precedence over the files every
@@ -178,7 +176,8 @@ export function sessionStatusLine(
     );
   const taken = setters(managed).length > 0 ? setters(managed) : setters(user);
   const winner = taken.at(-1);
-  if (winner === undefined) return { kind: "unset", files };
+  if (winner === undefined)
+    return { kind: "unset", searched: [files.userFile, files.managedDir] };
   const set = taken.findLast((s) => s.command !== null) ?? winner;
   return namesCommand(set.command)
     ? {

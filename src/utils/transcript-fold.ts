@@ -20,6 +20,7 @@
 // missed copy would cause; an immutable state deletes the hazard rather than
 // guarding it.
 
+import type { TranscriptRef } from "./transcript-types";
 import { foldAppended, longLineLog, type Folded } from "./claude";
 import type { ParsedEntry } from "./transcript-line";
 import { statStamp, type TranscriptWindows } from "./transcript-fs";
@@ -80,12 +81,12 @@ export class TranscriptFold<S> {
   // appended since its last read, and stores what it answered.
   async read(
     sessionId: SessionId,
-    transcriptPath: string,
+    transcript: TranscriptRef,
     by: RefreshTrigger,
   ): Promise<FoldOutcome<S>> {
     const held = this.sessions.get(sessionId);
     const prior = held?.folded;
-    const stamp = statStamp(transcriptPath);
+    const stamp = statStamp(transcript.path);
     // [LAW:no-ambient-temporal-coupling] Fast hit: the transcript has not moved
     // since we last folded it, so the prior state stands. The hit counts as a
     // use, so an active session whose transcript is momentarily unchanged is
@@ -103,7 +104,7 @@ export class TranscriptFold<S> {
     const startedAt = this.clock.monotonic();
     const read = await foldAppended(
       this.windows,
-      transcriptPath,
+      transcript,
       prior,
       this.empty,
       (state, entries) => entries.reduce(this.step, state),

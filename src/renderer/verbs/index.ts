@@ -1,4 +1,5 @@
 import { runInAction } from "mobx";
+import { agentOf } from "../../agents/registry.js";
 import { scrollKey, scrollOf } from "../../render/diagnostics.js";
 import { DIAGNOSTICS_VIEWING } from "../../config/door.js";
 import {
@@ -1848,19 +1849,27 @@ const slash: VerbHandler = (args, ctx) => {
     throw new BadVerbArgs(
       `${line} was not typed: the daemon holds no request of session ${sid}, so its pane is not known until its next request`,
     );
-  // [LAW:single-enforcer] The feeder's declared actions, enforced where the
-  // typing is asked for: a session whose agent did not declare pane actions
-  // is never typed into, and the click says why.
-  if (live.sighting.capabilities.actions !== "pane")
+  // [LAW:single-enforcer] The agent's actions, enforced where the typing is
+  // asked for: a session whose agent takes no pane input is never typed
+  // into, and the click says why.
+  const agent = agentOf(live.sighting.agent);
+  if (agent.actions.kind !== "pane")
     throw new BadVerbArgs(
-      `${line} was not typed: ${live.sighting.agent} sessions do not take typed input through candybar (their feeder declared ${JSON.stringify(live.sighting.capabilities.actions)} actions)`,
+      `${line} was not typed: ${agent.displayName} sessions do not take typed input through candybar (it takes ${agent.actions.kind === "menu" ? "menu actions only" : "no actions"})`,
     );
+  // [LAW:dataflow-not-control-flow] What keeps the agent's prompt from a
+  // typed line (a pending tool confirmation, a Vim mode) is a fact the
+  // agent's profile read off the payload, never an agent-name conditional.
+  const blocked = live.sighting.facts?.inputBlockedBy;
+  if (blocked !== undefined)
+    throw new BadVerbArgs(`${line} was not typed: ${blocked}`);
   const pane = tmuxPaneOf(live.hints.tmux);
   if (pane.kind === "refused")
     throw new BadVerbArgs(`${line} was not typed: ${pane.reason}`);
   ask(ctx, {
     kind: "type-slash",
     session: sid,
+    agent: agent.id,
     pane: pane.hint,
     line: action.slash,
   });
