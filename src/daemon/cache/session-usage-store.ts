@@ -7,12 +7,7 @@ import {
   type TokenBreakdown,
 } from "../../segments/session";
 import type { Host } from "../../host";
-import {
-  costOf,
-  tokenCounts,
-  type PriceTable,
-  type Prices,
-} from "./pricing";
+import { costOf, tokenCounts, type PriceTable, type Prices } from "./pricing";
 import {
   findAgentTranscripts,
   foldAppended,
