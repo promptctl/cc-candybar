@@ -6,12 +6,14 @@
 import {
   isHeldByEdit,
   isNavigationKey,
-  isPlacementDraftKey,
   isSettingKey,
   isUndoStepKey,
   sessionKeyKind,
 } from "../../src/config/session-key";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import {
+  isPlacementSettingKey,
+  placementSettingKey,
+} from "../../src/config/placement-identity";
 import { CONFIRM_KEY_SUFFIX } from "../../src/config/confirm-step";
 import { DIAGNOSTICS_VIEWING } from "../../src/config/door";
 import {
@@ -24,7 +26,7 @@ import { menuPageKey, menuStateKey } from "../../src/config/menu-keys";
 import { LEVEL_KEY } from "../../src/config/view-level";
 
 const PLACEMENT = { preset: "default", id: "clock", segment: "clock" };
-const DRAFT = placementDraftKey(PLACEMENT, "n");
+const DRAFT = placementSettingKey(PLACEMENT, "n");
 const SETTING = SETTING_PROJECTIONS[0]!.sessionKey;
 const MENU = menuStateKey(PLACEMENT, "applyTheme", undefined);
 
@@ -84,8 +86,8 @@ describe("what each reader asks of a key", () => {
   test("a saved history keeps settings alone", () => {
     expect(isSettingKey(SETTING)).toBe(true);
     expect(isSettingKey(DRAFT)).toBe(true);
-    expect(isPlacementDraftKey(DRAFT)).toBe(true);
-    expect(isPlacementDraftKey(SETTING)).toBe(false);
+    expect(isPlacementSettingKey(DRAFT)).toBe(true);
+    expect(isPlacementSettingKey(SETTING)).toBe(false);
   });
 
   test("Back restores menus, an author's state and an edit's view, never a decision", () => {

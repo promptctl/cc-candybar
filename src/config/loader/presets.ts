@@ -26,8 +26,6 @@ import {
 import { findKeyLine } from "./diagnostics.js";
 import { presetGlobalsJson, validatePresetGlobals } from "./globals.js";
 import { ROOT_FRAGMENT_REF, validateRootFragment } from "./layout.js";
-import { FIXED_PLACEMENTS } from "../door.js";
-import { fixedPlacementSettingsSpec } from "./settings.js";
 import type { PresetDecl } from "../dsl-types.js";
 
 // [LAW:one-source-of-truth] A preset's `root` runs through THE layout validator
@@ -60,30 +58,11 @@ const presetGlobalsSpec: FieldSpec<NonNullable<PresetDecl["globals"]>> = {
       : validatePresetGlobals(ctx, `${path}.${field}`, raw[field]),
 };
 
-// [LAW:one-type-per-behavior] These cells persist the same setting values as a
-// layout placement. The closed map gives only permanent cells a file address.
-type FixedPlacements = NonNullable<PresetDecl["fixedPlacements"]>;
-const fixedSchema: RecordSchema<FixedPlacements> = {
-  noun: "fixed placement",
-  fields: Object.fromEntries(
-    FIXED_PLACEMENTS.map((id) => [id, fixedPlacementSettingsSpec()]),
-  ) as RecordSchema<FixedPlacements>["fields"],
-};
-
 const PRESET_SCHEMA: RecordSchema<PresetDecl> = {
   noun: "preset key",
   fields: {
     root: presetRootSpec,
     globals: presetGlobalsSpec,
-    fixedPlacements: {
-      required: false,
-      json: recordJson(fixedSchema),
-      parse: (ctx, path, field, raw) =>
-        raw[field] === undefined
-          ? undefined
-          : (record(ctx, fixedSchema, `${path}.${field}`, raw[field]) ??
-            undefined),
-    },
   },
 };
 

@@ -11,7 +11,7 @@ import path from "node:path";
 import { linksOf, startBar } from "../../scripts/lib/drive-bar";
 import { textOf } from "../../src/render/frame";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import type { SettingsPresentation } from "../../src/renderer/verbs";
 import { reportingClock } from "../../src/daemon/task-throws";
@@ -22,7 +22,6 @@ import { WORKER_SHELL } from "../helpers/session-environment";
 jest.setTimeout(60_000);
 
 const end = (setting: string, value: string) => ({
-  preset: "default",
   placement: "a",
   segment: "a",
   setting,
@@ -110,12 +109,12 @@ test("a signed look commits once, hands off, and remains editable through Arrang
         changes: expect.arrayContaining([
           { key: "shade", before: "middle", after: "muted" },
           {
-            key: placementDraftKey(id, "leftEndcap"),
+            key: placementSettingKey(id, "leftEndcap"),
             before: "bar",
             after: "prism",
           },
           {
-            key: placementDraftKey(id, "rightEndcap"),
+            key: placementSettingKey(id, "rightEndcap"),
             before: "bar",
             after: "flame",
           },

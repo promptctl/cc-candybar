@@ -1,10 +1,10 @@
 // [LAW:one-source-of-truth] What a placement is, for the session state filed
 // under it: the preset whose tree holds it, its id, and the segment it
-// places. Each part alone falls short. An id is unique only within one
-// preset's tree, and an id kept by a hand edit can come to name another
-// segment, whose menus and settings share names with the old one's. So state
-// keyed by less than all three is read by a placement it was never written
-// for.
+// places. An id is unique only within one preset's tree, so a menu left open
+// or a placement being configured is filed under all three. An id kept by a
+// hand edit can come to name another segment, whose menus and settings share
+// names with the old one's, so even a setting, which reaches its place on
+// every arrangement, is filed under the id and the segment together.
 //
 // [LAW:types-are-the-program] Every part is spelled `escapedIdent`, which emits
 // no `.` and no `_`, behind a letter that names its part. A state key is read
@@ -13,7 +13,10 @@
 // dot-separated parts that parse back to the identity, and no two identities
 // meet in one spelling.
 
-import { PLACEMENT_DRAFT_NS } from "./reserved-names.js";
+import {
+  PLACEMENT_SETTING_NS,
+  PLACEMENT_VARIABLE_NS,
+} from "./reserved-names.js";
 import { IDENTIFIER, escapedIdent, unescapedIdent } from "./ident.js";
 
 // [LAW:one-source-of-truth] Authored declarations are identifiers. A qualified
@@ -68,29 +71,86 @@ export function placementOfKeyScope(
       };
 }
 
-// The setting key is shared by the wrench, authored actions and persisted picks.
-export function placementDraftKey(
+// [LAW:types-are-the-program] A per-segment setting's address: its segment's
+// place on the bar in force, the placement's id and the segment it places.
+// It names no preset: one address reaches the same place on whichever
+// arrangement is drawn, so a level that holds one never has to know which
+// arrangements the levels around it supply. State that belongs to one
+// arrangement (an open menu, configure mode) stays filed under the full
+// identity.
+export type PlacementAddress = Omit<PlacementIdentity, "preset">;
+
+export function addressScope(address: PlacementAddress): string {
+  return `d${escapedIdent(address.id)}.s${escapedIdent(address.segment)}`;
+}
+
+function addressOfScope(scope: string): PlacementAddress | undefined {
+  const [id, segment, ...more] = scope.split(".");
+  if (
+    id === undefined ||
+    segment === undefined ||
+    more.length > 0 ||
+    !id.startsWith("d") ||
+    !segment.startsWith("s")
+  )
+    return undefined;
+  const parts = [id, segment].map((part) => unescapedIdent(part.slice(1)));
+  return parts.includes(undefined)
+    ? undefined
+    : { id: parts[0]!, segment: parts[1]! };
+}
+
+// [LAW:one-source-of-truth] The session key a per-segment setting's pick is
+// held under, by its address. The wrench, authored actions, deals and the
+// session's own file all spell it here.
+export function placementSettingKey(
+  address: PlacementAddress,
+  setting: string,
+): string {
+  // A separate branch keeps the key apart from a segment's own setting
+  // literally named "look".
+  const scope = addressScope(address);
+  const name = setting.slice("look:".length);
+  return setting === qualifiedLook(name)
+    ? `${PLACEMENT_SETTING_NS}look.${scope}.${name}`
+    : `${PLACEMENT_SETTING_NS}${scope}.${setting}`;
+}
+
+// [LAW:parse-dont-validate] The address and setting a key spells, or
+// undefined for a key `placementSettingKey` never makes.
+export function settingOfKey(
+  key: string,
+):
+  | { readonly address: PlacementAddress; readonly setting: string }
+  | undefined {
+  if (!key.startsWith(PLACEMENT_SETTING_NS)) return undefined;
+  const end = key.lastIndexOf(".");
+  const scope = key.slice(PLACEMENT_SETTING_NS.length, end);
+  const name = key.slice(end + 1);
+  const look = scope.startsWith("look.");
+  const address = addressOfScope(look ? scope.slice("look.".length) : scope);
+  const setting = look ? qualifiedLook(name) : name;
+  return address === undefined ||
+    setting === undefined ||
+    !IDENTIFIER.test(name)
+    ? undefined
+    : { address, setting };
+}
+
+export const isPlacementSettingKey = (key: string): boolean =>
+  settingOfKey(key) !== undefined;
+
+// The variable one arrangement's placement reads its setting through. Two
+// arrangements can place one address over different saved values, and every
+// arrangement's variables share one map, so the variable is filed under the
+// full identity while the key it reads is the address's.
+export function placementSettingVariable(
   placement: PlacementIdentity,
   setting: string,
 ): string {
-  // A separate branch keeps the variable a template field path, even when
-  // the segment also declares a setting literally named "look".
   const scope = placementKeyScope(placement);
   const name = setting.slice("look:".length);
   return setting === qualifiedLook(name)
-    ? `${PLACEMENT_DRAFT_NS}look.${scope}.${name}`
-    : `${PLACEMENT_DRAFT_NS}${scope}.${setting}`;
-}
-
-export function isPlacementSetting(key: string): boolean {
-  if (!key.startsWith(PLACEMENT_DRAFT_NS)) return false;
-  const end = key.lastIndexOf(".");
-  const scope = key.slice(PLACEMENT_DRAFT_NS.length, end);
-  const name = key.slice(end + 1);
-  if (scope.startsWith("look."))
-    return (
-      qualifiedLook(name) !== undefined &&
-      placementOfKeyScope(scope.slice("look.".length)) !== undefined
-    );
-  return IDENTIFIER.test(name) && placementOfKeyScope(scope) !== undefined;
+    ? `${PLACEMENT_VARIABLE_NS}look.${scope}.${name}`
+    : `${PLACEMENT_VARIABLE_NS}${scope}.${setting}`;
 }

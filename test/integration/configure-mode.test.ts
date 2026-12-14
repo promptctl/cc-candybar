@@ -14,6 +14,7 @@
 //   - A control writes a draft: only that placement renders it, `💾 save`
 //     counts it, and saving writes it INTO the placement in the config file.
 
+import JSON5 from "json5";
 import { wholeBar } from "../../src/config/view-level";
 import { textOf } from "../../src/render/frame";
 import type { Frame } from "../../src/render/frame";
@@ -43,7 +44,7 @@ import {
   EDIT_MODE_KEY,
   EDIT_CONFIGURE_KEY,
 } from "../../src/config/loader/edit-mode";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import {
   ADD_GLYPH,
   CONFIGURE_GLYPH,
@@ -70,6 +71,7 @@ import { CLICK_MODE_KEY } from "../../src/config/click-mode";
 import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { picked, selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import { EDIT_NS, MENU_PAGE_NS } from "../../src/config/reserved-names";
+import { SETTINGS } from "../../src/config/setting-projections";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { onLanded } from "../helpers/click";
 
@@ -206,7 +208,7 @@ const segmentOf = (id: string): string => (id === "vcs2" ? "vcs" : id);
 const memberOf = (id: string): string =>
   configureMember({ preset: "default", id, segment: segmentOf(id) });
 const draftKey = (id: string, setting: string): string =>
-  placementDraftKey({ preset: "default", id, segment: segmentOf(id) }, setting);
+  placementSettingKey({ id, segment: segmentOf(id) }, setting);
 
 // The configure links: each writes the configure key to a placement.
 const configureUrls = (out: Frame): string[] =>
@@ -230,13 +232,13 @@ test.each([
   [
     "candybar.save",
     { shade: "middle" },
-    'Unknown fixed placement "candybar.save"',
+    '"candybar.save" is not a placement id',
   ],
-  ["edit.done", { shade: "middle" }, 'Unknown fixed placement "edit.done"'],
+  ["edit.done", { shade: "middle" }, '"edit.done" is not a placement id'],
   [CLICK_MODE_KEY, { shade: "missing" }, 'sets "shade" to "missing"'],
 ] as const)("rejects an invalid saved look for %s", (id, settings, problem) => {
   const source = JSON.stringify({
-    presets: { default: { fixedPlacements: { [id]: settings } } },
+    placements: { [id]: { settings } },
   });
   expect(() => parseAndValidate("<test>", source, ALLOWED)).toThrow(problem);
 });
@@ -559,20 +561,22 @@ describe("configure mode's drafts are saved into the placement", () => {
     configurePlacement(rt.ctx, SID, "default", "vcs");
     await rt.click(rt.urlWriting(rt.render(), draftKey("vcs", "depth"), "1"));
     expect(drafts()).toEqual([
-      {
+      expect.objectContaining({
         preset: "default",
         id: "vcs",
+        segment: "vcs",
         setting: "depth",
         key: draftKey("vcs", "depth"),
         value: 3,
-      },
-      {
+      }),
+      expect.objectContaining({
         preset: "default",
         id: "vcs2",
+        segment: "vcs",
         setting: "detail",
         key: draftKey("vcs2", "detail"),
         value: true,
-      },
+      }),
     ]);
 
     const logged: string[] = [];
@@ -583,8 +587,8 @@ describe("configure mode's drafts are saved into the placement", () => {
     // The save's one event names every placement value it wrote.
     const saves = logged.filter((l) => l.startsWith("save:"));
     expect(saves).toHaveLength(1);
-    expect(saves[0]).toContain("default/vcs.settings.depth=3");
-    expect(saves[0]).toContain("default/vcs2.settings.detail=true");
+    expect(saves[0]).toContain("vcs:vcs.settings.depth=3");
+    expect(saves[0]).toContain("vcs2:vcs.settings.detail=true");
 
     // Released: the session holds no pick, and follows the file again.
     expect(rt.ctx.edits.view.get(SID, draftKey("vcs", "depth"))).toBeNull();
@@ -693,8 +697,7 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
     );
     durable.write(src);
     const rt = configureBar(src, "p");
-    const key = placementDraftKey(
-      { preset: "p", id: "vcs2", segment: "vcs" },
+    const key = placementSettingKey({ id: "vcs2", segment: "vcs" },
       "detail",
     );
     configurePlacement(rt.ctx, SID, "p", "vcs2", "vcs");
@@ -823,47 +826,63 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
     expect(text).not.toContain("⚠");
   });
 
-  test("a draft in a preset the session switched away from is still a draft a save writes", () => {
-    const src = SRC.replace("globals: {},", "globals: {}, presets: { b: {} },");
-    durable.write(src);
-    const rt = configureBar(src, "b");
-    const pick = (k: string) => rt.ctx.edits.view.get(SID, k);
-    arrange(rt.ctx, SID);
-    rt.ctx.sessionState.set(SID, draftKey("vcs2", "depth"), "3");
-    rt.ctx.sessionState.set(
-      SID,
-      placementDraftKey({ preset: "b", id: "vcs2", segment: "vcs" }, "depth"),
-      "1",
+  // A pick is held by its address, one value on whichever preset places it:
+  // the bar in force decides whether it is a draft.
+  describe("a pick held by its address", () => {
+    const src = SRC.replace(
+      "globals: {},",
+      "globals: {}, presets: { b: {}, c: { root: { h: ['plain'] } } },",
     );
-    expect(placementDrafts(wholeBar(rt.config), pick).map((d) => d.preset)).toEqual([
-      "default",
-      "b",
-    ]);
-    expect(
-      presetSnapshot(wholeBar(rt.config), pick).placements.map((d) => d.preset),
-    ).toEqual(["default"]);
-  });
+    const rig = () => {
+      durable.write(src);
+      const rt = configureBar(src, "b");
+      arrange(rt.ctx, SID);
+      rt.ctx.sessionState.set(SID, draftKey("vcs2", "depth"), "1");
+      const under = (preset: string) => (k: string) =>
+        k === SETTINGS.preset.sessionKey
+          ? preset
+          : rt.ctx.edits.view.get(SID, k);
+      return { rt, under };
+    };
 
-  test("two presets that render one row, holding different drafts for it, refuse the save and keep both", async () => {
-    const src = SRC.replace("globals: {},", "globals: {}, presets: { b: {} },");
-    durable.write(src);
-    const rt = configureBar(src);
-    arrange(rt.ctx, SID);
-    const keyB = placementDraftKey(
-      { preset: "b", id: "vcs2", segment: "vcs" },
-      "depth",
-    );
-    rt.ctx.sessionState.set(SID, draftKey("vcs2", "depth"), "3");
-    rt.ctx.sessionState.set(SID, keyB, "1");
-    const save = linkUrls(rt.render()).find((u) =>
-      effectsOf(u).some((e) => e.verb === VERB_SAVE),
-    );
-    await expect(rt.click(save!)).rejects.toThrow(
-      /presets "default" and "b" both render root .* different values for vcs2\.depth/,
-    );
-    expect(durable.text()).toBe(src);
-    expect(rt.ctx.edits.view.get(SID, keyB)).toBe("1");
-    expect(rt.ctx.edits.view.get(SID, draftKey("vcs2", "depth"))).toBe("3");
+    test("is one draft in every preset placing it, and none in one that does not", () => {
+      const { rt, under } = rig();
+      const drafted = (preset: string) =>
+        placementDrafts(wholeBar(rt.config), under(preset)).map((d) => [
+          d.preset,
+          d.key,
+        ]);
+      expect(drafted("default")).toEqual([
+        ["default", draftKey("vcs2", "depth")],
+      ]);
+      expect(drafted("b")).toEqual([["b", draftKey("vcs2", "depth")]]);
+      expect(drafted("c")).toEqual([]);
+      expect(
+        presetSnapshot(wholeBar(rt.config), under("c")).placements,
+      ).toEqual([]);
+    });
+
+    test("is kept by a save from a preset that does not place it, and written nowhere", async () => {
+      const { rt } = rig();
+      rt.ctx.sessionState.set(SID, SETTINGS.preset.sessionKey, "c");
+      const logged: string[] = [];
+      await CLICK_VERBS.get(VERB_SAVE)!(`${SID}/user`, {
+        ...rt.ctx,
+        log: (_level, message) => logged.push(message),
+      });
+      expect(rt.ctx.edits.view.get(SID, draftKey("vcs2", "depth"))).toBe("1");
+      expect(logged).toContainEqual(
+        expect.stringMatching(
+          /^kept: \S+vcs2\S+depth \(not on the bar in force\)/,
+        ),
+      );
+      // The save lands the preset the session switched to, and nothing of
+      // the pick its bar does not place.
+      const saved = JSON5.parse(durable.text()!);
+      expect(saved.globals).toEqual({ preset: "c" });
+      expect(saved.placements).toBeUndefined();
+      expect(saved.root).toEqual(JSON5.parse(src).root);
+    });
   });
 
   // A placement's pick is an edit's own, so a stale one exists only inside an
@@ -877,12 +896,6 @@ describe("placement drafts are settings, to undo and to save as a preset", () =>
     const depth = draftKey("vcs2", "depth");
     rt.ctx.sessionState.set(SID, depth, "9");
     rt.ctx.sessionState.set(SID, draftKey("vcs2", "form"), "wide");
-    // A placement of another preset decides nothing for this frame.
-    rt.ctx.sessionState.set(
-      SID,
-      placementDraftKey({ preset: "b", id: "vcs2", segment: "vcs" }, "depth"),
-      "9",
-    );
     const bar = textOf(rt.render());
     expect(bar).toContain("d-long-2");
     expect(rt.staleSettings()).toHaveLength(2);

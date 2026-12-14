@@ -12,7 +12,6 @@ const ends = { leftEndcap: "prism", rightEndcap: "flame" };
 const settings = [
   { key: "style", value: "inverted" },
   ...Object.entries(ends).map(([setting, value]) => ({
-    preset: "default",
     placement: "edge",
     segment: "edge",
     setting,

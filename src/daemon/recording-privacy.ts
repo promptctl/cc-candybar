@@ -16,6 +16,7 @@ import {
 } from "../config/config-changes.js";
 import { isPlainObject } from "../config/loader/validate-core.js";
 import { synthesizeSettingsMenu } from "../config/settings-menu.js";
+import { isPlacementSettingKey } from "../config/placement-identity.js";
 import { sessionKeyKind } from "../config/session-key.js";
 import { stateGateOf, type Gate } from "../config/gates/state-validators.js";
 import type { WorldState } from "../facts/world-state.js";
@@ -274,14 +275,10 @@ function knownPick(
   const keyKind = sessionKeyKind(key);
   const { kind } = keyKind;
   // Edit mode's own state (its mode, its view) is bundled vocabulary, held by
-  // every open edit's writes, and judged as any menu's is. A placement's
-  // draft holds a value from the session's own config, so its origin is
-  // unknown.
-  if (
-    kind === "plain" ||
-    kind === "record" ||
-    (keyKind.kind === "edit" && keyKind.part === "draft")
-  )
+  // every open edit's writes, and judged as any menu's is. A per-segment
+  // setting's pick can come from the session's own file, written by hand, so
+  // its origin is unknown.
+  if (kind === "plain" || kind === "record" || isPlacementSettingKey(key))
     return false;
   if (key === HOVER_KEY) return value === NO_HOVER;
   // An integer action accepts arbitrary strings of digits. Admit only the

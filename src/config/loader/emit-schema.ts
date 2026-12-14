@@ -12,6 +12,7 @@
 // cycles. Those stay SEMANTIC checks the loader carries — schema = shape, lint =
 // meaning, the same complementary boundary `config-schema.test.ts` pins.
 
+import { placementsJson } from "./placements.js";
 import { globalsJson, themeDefaultsJson } from "./globals.js";
 import { variablesMapJson } from "./variables.js";
 import { segmentDefinitions, segmentsJson } from "./segments.js";
@@ -58,6 +59,7 @@ export function emitConfigSchema(
       segments: segmentsJson(inheritedSegments),
       root: { $ref: ROOT_FRAGMENT_REF },
       insert: insertJson(),
+      placements: placementsJson(),
       actions: actionsJson(),
       styles: stylesJson(),
       themeDefaults: themeDefaultsJson(),

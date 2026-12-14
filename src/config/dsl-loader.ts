@@ -27,6 +27,12 @@
 // re-exports below keep the import surface stable for every consumer.
 
 import nodePath from "path-browserify";
+import {
+  arrangedBy,
+  refuseDoubleHolds,
+  resolvePlacementSettings,
+  validatePlacements,
+} from "./loader/placements.js";
 import type {
   Layer,
   LoadSource,
@@ -35,11 +41,17 @@ import type {
 } from "./config-snapshot.js";
 import type { LayerRole } from "./layer-role.js";
 import {
+  placementId,
+  settingsOf,
+  walkNodes,
   type DslConfig,
   type InsertCell,
+  type LevelPlacements,
   type RawDslConfig,
   type ValidatedConfig,
 } from "./dsl-types.js";
+import { isFixedPlacement } from "./door.js";
+import { presetNames, presetRoot } from "./presets.js";
 import { listResolvablePaletteNames } from "../themes/policy.js";
 import { SYNTAX_ENGINE } from "./loader/syntax-engine.js";
 import { deriveActionGates } from "./gates/action-gates.js";
@@ -102,6 +114,8 @@ import { insertNotice, placeInserts, type AuthoredTrees } from "./presets.js";
 import { validateHelpers } from "./loader/helpers.js";
 import {
   authoredPlacement,
+  settingRelationProblems,
+  settingValueProblems,
   unplacedMessage,
   validateCrossReferences,
   validateDeclarations,
@@ -774,6 +788,11 @@ export function validateRenderable(
     beneath,
     presence,
   );
+  const addresses = layerAddresses(
+    { ...authoredConfig, path: filePath },
+    beneath,
+    presence,
+  );
   // [LAW:single-enforcer] Every layer's `insert` cells are placed here, once,
   // before any check or synthesis walks a tree — so each walk sees the trees
   // that render and none places a cell again.
@@ -793,6 +812,7 @@ export function validateRenderable(
       beneath,
       inserted.config,
       presence,
+      addresses,
       written.dropped,
       [...inserted.notices, ...refused],
     );
@@ -852,6 +872,7 @@ function judgeRenderable(
   beneath: readonly AuthoredLayer[],
   merged: DslConfig,
   presence: (name: string) => SegmentPresence,
+  addresses: LayerAddresses,
   filed: readonly FiledIssue[],
   notices: readonly Advisory[],
 ): Renderable {
@@ -878,6 +899,9 @@ function judgeRenderable(
   };
   validateCrossReferences(ctx, merged, raw, presence);
   validateNoCycles(ctx, merged);
+  // A layer's address with a wrong value refuses the chain, as the same
+  // value on a layout node would; the chain's blame names the layer.
+  issues.push(...addresses.refused.map(({ issue }) => issue));
   refuseIfIssues();
   const dropped = droppedByFile(
     filePath,
@@ -885,7 +909,7 @@ function judgeRenderable(
     ctx,
     presence,
     beneath,
-    filed,
+    [...filed, ...addresses.dropped],
   );
   // [LAW:dataflow-not-control-flow] Every undeclared placement leaves the
   // tree, reported or not: a cell whose plugin is absent here is no error, so
@@ -913,7 +937,17 @@ function judgeRenderable(
   // re-enter cross-ref, and a load does not re-prove its reads; a unit test
   // over authored configs names any that nothing declares (test/unit/synthesis-reads.test.ts),
   // and a chain test does the same for what only a loaded chain holds (test/integration/synthesis-reads-chain.test.ts).
-  const withChrome = synthesizeEditChrome(synthesizeSettingsMenu(withMenus));
+  // [LAW:single-enforcer] Every level's per-segment settings resolve here,
+  // once: after the settings menu places the bar's own cells, so they resolve
+  // as every placement does, and before edit chrome reads each placement's
+  // settings as what lies beneath a session's pick (loader/placements.ts).
+  const settled = resolvePlacementSettings(
+    synthesizeSettingsMenu(withMenus),
+    addresses.levels,
+  );
+  issues.push(...addressedRelationIssues(settled, addresses.levels));
+  refuseIfIssues();
+  const withChrome = synthesizeEditChrome(settled);
   // [LAW:single-enforcer] Over the names the store is declared from, every
   // synthesized one included (nesting.ts).
   const authored = new Set(
@@ -1040,6 +1074,128 @@ function layerInserts(
       }));
     }),
   };
+}
+
+// Every layer's addresses, lowest layer first, as the resolver ranks them,
+// less each it cannot apply. An address of a segment no config declares
+// draws nothing, like a placement of one: it is left out and reported
+// against the file that wrote it, unless its plugin is absent here, which is
+// no error. One whose values its segment does not take refuses the chain, as
+// the same values on a layout node do.
+interface LayerAddresses {
+  readonly levels: readonly LevelPlacements[];
+  readonly dropped: readonly FiledIssue[];
+  readonly refused: readonly FiledIssue[];
+}
+
+function layerAddresses(
+  top: AuthoredLayer,
+  // The files it merges over, nearest first.
+  beneath: readonly AuthoredLayer[],
+  presence: (name: string) => SegmentPresence,
+): LayerAddresses {
+  const { segments, styles } = top.config;
+  const layers = [...beneath]
+    .reverse()
+    .concat(top)
+    .flatMap((layer) =>
+      layer.raw.placements === undefined
+        ? []
+        : [{ layer, placements: layer.raw.placements }],
+    );
+  const judged = layers.map(({ layer, placements }) => {
+    const lineOf = keyLocator(layer.source);
+    const filed = (id: string, message: string): FiledIssue => ({
+      file: layer.path,
+      issue: {
+        path: `placements.${id}`,
+        message,
+        line: lineOf(["placements", id]),
+      },
+    });
+    const entries = Object.entries(placements.byId).map(([id, at]) => {
+      // The bar's own cells are declared by the bar, and take the settings
+      // every placement has.
+      const here: SegmentPresence = isFixedPlacement(id)
+        ? { kind: "declared" }
+        : presence(at.seg);
+      const declared =
+        here.kind !== "declared"
+          ? undefined
+          : settingsOf(isFixedPlacement(id) ? {} : segments[at.seg]!, styles);
+      return {
+        id,
+        at,
+        declared,
+        dropped: reportable(here)
+          ? [
+              filed(
+                id,
+                unplacedMessage(`placements.${id}`, at.seg, segments, here),
+              ),
+            ]
+          : [],
+        refused: (declared === undefined
+          ? []
+          : settingValueProblems(declared, at.seg, at.settings)
+        ).map((problem) =>
+          filed(
+            id,
+            `placements.${id}: placement "${id}" of segment "${at.seg}" ${problem}`,
+          ),
+        ),
+      };
+    });
+    return {
+      level: {
+        level: placements.level,
+        byId: Object.fromEntries(
+          entries.flatMap(({ id, at, declared }) =>
+            declared === undefined ? [] : [[id, at] as const],
+          ),
+        ),
+      },
+      dropped: entries.flatMap(({ dropped }) => dropped),
+      refused: entries.flatMap(({ refused }) => refused),
+    };
+  });
+  return {
+    levels: judged.map(({ level }) => level),
+    dropped: judged.flatMap(({ dropped }) => dropped),
+    refused: judged.flatMap(({ refused }) => refused),
+  };
+}
+
+// [LAW:no-silent-failure] The relations a placement's settings break once
+// every level's addresses are laid over its layout: each level's values may
+// be legal alone and break a relation together, which only the resolved
+// placement shows. Reported against the addresses that reach it.
+function addressedRelationIssues(
+  config: DslConfig,
+  levels: readonly LevelPlacements[],
+): readonly ConfigIssue[] {
+  const addressed = (id: string, seg: string): boolean =>
+    levels.some(({ byId }) => byId[id]?.seg === seg);
+  const messages = new Set(
+    presetNames(config.presets).flatMap((preset) =>
+      [...walkNodes(presetRoot(config, preset).node)].flatMap((node) => {
+        if (node.kind !== "segment") return [];
+        const id = placementId(node);
+        if (!addressed(id, node.name)) return [];
+        const declared = isFixedPlacement(id)
+          ? settingsOf({}, config.styles)
+          : settingsOf(config.segments[node.name]!, config.styles);
+        return settingRelationProblems(declared, node).map(
+          (problem) =>
+            `placements.${id}: placement "${id}" of segment "${node.name}", with every level's settings laid over it: ${problem}`,
+        );
+      }),
+    ),
+  );
+  return [...messages].map((message) => ({
+    path: "placements",
+    message,
+  }));
 }
 
 // [LAW:no-silent-failure] Each dropped placement reported against the file
@@ -1248,6 +1404,11 @@ function validateTopLevel(
     out.root = validateRootFragment(ctx, "root", raw.root);
   if (raw.insert !== undefined)
     out.insert = validateInsert(ctx, raw.insert, file);
+  if (raw.placements !== undefined)
+    out.placements = {
+      level,
+      byId: validatePlacements(ctx, raw.placements),
+    };
   if (raw.actions !== undefined)
     out.actions = validateActions(ctx, raw.actions, home);
   if (raw.styles !== undefined) out.styles = validateStyles(ctx, raw.styles);
@@ -1298,6 +1459,8 @@ function validateTopLevel(
     "the global settings menu",
   );
   pluginScopeCollisions(ctx, out, inheritedSegments);
+  refuseDoubleHolds(ctx, out);
+  arrangedBy(out, level);
   return out;
 }
 
@@ -1307,6 +1470,7 @@ const TOP_LEVEL_KEYS = new Set([
   "segments",
   "root",
   "insert",
+  "placements",
   "actions",
   "styles",
   "themeDefaults",

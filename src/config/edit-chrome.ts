@@ -52,7 +52,10 @@ import { controlDeclOf, settingControl } from "./setting-control.js";
 import { SESSION_KEY_TO_EFFECTIVE_VAR } from "./setting-projections.js";
 import { presetRootKey } from "./loader/persist-target.js";
 import { escapedIdent } from "./ident.js";
-import { placementDraftKey } from "./placement-identity.js";
+import {
+  placementSettingKey,
+  placementSettingVariable,
+} from "./placement-identity.js";
 import { GROUP_LABELS, LIBRARY_GROUPS, OTHER_GROUP } from "./segment-groups.js";
 import {
   configureMember,
@@ -336,8 +339,6 @@ function configureRefsIn(nodes: readonly LayoutNode[]): DisclosureRef[] {
   );
 }
 
-export { placementDraftKey } from "./placement-identity.js";
-
 // What configure mode adds to one placement: the `🔧` that
 // enters it, the controls it hangs below the placement while it is on, and the
 // draft variables those controls write and the placement reads `.settings`
@@ -383,18 +384,19 @@ function configureParts(
   };
   const drafts: Record<string, DraftSlot> = {};
   const controls: LayoutNode[] = Object.entries(decls).map(([name, decl]) => {
-    const key = placementDraftKey(identity, name);
-    // [LAW:one-source-of-truth] The variable is named by its key, as every
-    // state variable is: a template field path, which the identity's lettered
-    // parts keep legal (placement-identity.ts).
-    const variable = key;
+    // [LAW:one-source-of-truth] The pick is held by the placement's address,
+    // so it reaches this place on every arrangement. The variable is this
+    // arrangement's own, since what lies beneath the pick is
+    // (placement-identity.ts).
+    const key = placementSettingKey(identity, name);
+    const variable = placementSettingVariable(identity, name);
     const slot: PlacementSlot = {
-      preset: ctx.preset,
-      id,
+      ...identity,
       setting: name,
       decl,
       key,
       beneath: settingBeneath(node, name, decl),
+      arrangedAt: node.arrangedAt ?? null,
     };
     // [LAW:one-source-of-truth] The variable holds the setting's fold, so the
     // placement, its control's mark and its step all read one value.

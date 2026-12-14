@@ -12,7 +12,7 @@ import JSON5 from "json5";
 import { FIXED_PLACEMENTS, FPS_SEG, SETTINGS_ANCHOR } from "../../src/config/door";
 import { CLICK_MODE_KEY } from "../../src/config/click-mode";
 import { POLLED } from "../../src/config/settings-menu";
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import { runUnder } from "../helpers/frame";
 
 import { textOf, type Frame } from "../../src/render/frame";
@@ -450,14 +450,14 @@ test("the three synthesized cells spin independently of the authored cell, undo 
   expect(barPaint(await b.session("fresh-look").render())).toEqual(landed);
 
   const file = JSON5.parse(fs.readFileSync(b.configPath, "utf8"));
-  expect(Object.keys(file.presets.default.fixedPlacements).sort()).toEqual(
+  expect(Object.keys(file.placements).sort()).toEqual(
     [...FIXED_PLACEMENTS].sort(),
   );
   expect(file.root.h).toHaveLength(1);
   expect(file.root.h[0].seg).toBe("tile");
 });
 
-test("fixed-cell wrenches refine a named preset and its saved copy keeps all three looks", async () => {
+test("fixed-cell wrenches save by address, and a preset copied from the bar keeps all three looks", async () => {
   const from = "concert";
   const b = await barOf(
     JSON.stringify({
@@ -477,14 +477,11 @@ test("fixed-cell wrenches refine a named preset and its saved copy keeps all thr
       },
       // An explicit anchor positions the group after the tile.
       root: { h: ["tile", SETTINGS_ANCHOR] },
-      presets: {
-        [from]: {
-          fixedPlacements: {
-            [SETTINGS_ANCHOR]: { theme: "nord" },
-            [FPS_SEG]: { theme: "dracula" },
-            [CLICK_MODE_KEY]: { theme: "gruvbox" },
-          },
-        },
+      presets: { [from]: {} },
+      placements: {
+        [SETTINGS_ANCHOR]: { settings: { theme: "nord" } },
+        [FPS_SEG]: { settings: { theme: "dracula" } },
+        [CLICK_MODE_KEY]: { settings: { theme: "gruvbox" } },
       },
     }),
   );
@@ -513,7 +510,7 @@ test("fixed-cell wrenches refine a named preset and its saved copy keeps all thr
     );
     if (!label) throw new Error("No shade control for " + id);
     const choices = await b.follow(label.url);
-    const key = placementDraftKey(placement, "shade");
+    const key = placementSettingKey(placement, "shade");
     const choice = linksOf(choices.rendered).find((l) =>
       effectsOf(l.url).some((e) => e.args[1] === key && e.args[2] === value),
     );
@@ -534,11 +531,13 @@ test("fixed-cell wrenches refine a named preset and its saved copy keeps all thr
   expect(barPaint(copied.rendered)).toEqual(saved);
   const file = JSON5.parse(fs.readFileSync(b.configPath, "utf8"));
   expect(file.root.h).toEqual(["tile", SETTINGS_ANCHOR]);
-  const looks = {
-    [SETTINGS_ANCHOR]: { theme: "nord", shade: "deepest" },
-    [FPS_SEG]: { theme: "dracula", shade: "brightest" },
-    [CLICK_MODE_KEY]: { theme: "gruvbox", shade: "deepest" },
-  };
-  expect(file.presets.concert.fixedPlacements).toEqual(looks);
-  expect(file.presets["custom-1"].fixedPlacements).toEqual(looks);
+  // The bar's own cells are no preset's: one address holds each look for
+  // every arrangement, the copy included.
+  expect(file.placements).toEqual({
+    [SETTINGS_ANCHOR]: { settings: { theme: "nord", shade: "deepest" } },
+    [FPS_SEG]: { settings: { theme: "dracula", shade: "brightest" } },
+    [CLICK_MODE_KEY]: { settings: { theme: "gruvbox", shade: "deepest" } },
+  });
+  expect(file.presets.concert).toEqual({});
+  expect(file.presets["custom-1"]).toBeDefined();
 });

@@ -134,8 +134,9 @@ import {
   sessionKeyKind,
   isSettingKey,
   isEditModeKey,
-  isPlacementDraftKey,
 } from "../../config/session-key";
+import { isPlacementSettingKey } from "../../config/placement-identity";
+import { presetOf } from "../../config/effective-globals";
 import {
   durableLanding,
   renderedGlobals,
@@ -520,14 +521,14 @@ function writeState(batches: readonly StatePairs[], ctx: ClickContext): void {
       }
       if (
         !explicit &&
-        isPlacementDraftKey(key) &&
+        isPlacementSettingKey(key) &&
         ctx.edits.draft(sid) === null
       )
         throw staleEdit([key]);
       if (
         explicit &&
         ctx.settingsTransactions === false &&
-        isPlacementDraftKey(key)
+        isPlacementSettingKey(key)
       )
         throw new BadVerbArgs(
           "the host must support settings transactions to commit a placement setting",
@@ -629,7 +630,7 @@ function stepWithin(
 const stepState: VerbHandler = (args, ctx) => {
   const [key = "", byRaw = ""] = args;
   const sid = ctx.session;
-  if (isPlacementDraftKey(key) && ctx.edits.draft(sid) === null)
+  if (isPlacementSettingKey(key) && ctx.edits.draft(sid) === null)
     throw staleEdit([key]);
   if (!key) {
     throw new BadVerbArgs(
@@ -772,7 +773,7 @@ function proveSettingPicks(
         `${verb}: unknown setting or invalid value ${key}=${value} in the resulting configuration`,
       );
   }
-  const picks = writes.filter((w) => isPlacementDraftKey(w.key));
+  const picks = writes.filter((w) => isPlacementSettingKey(w.key));
   if (!picks.length) return;
   const problems = placementPickProblems(
     config,
@@ -1584,17 +1585,29 @@ function releaseSaved(
   const domain = settingTable(settled.domain ?? written).rows;
   const holdable = (key: string, raw: string): boolean =>
     domain.get(key)?.parse(raw) != null;
+  const table = settingTable(written);
+  const onBar = table.placementsIn(presetOf(written, pick).value);
   // [LAW:nothing-unseen] A release that lets go of a stale pick, and a pick
-  // kept because only a level above can hold it, are decisions the save made
-  // for the user: the log names them.
-  const settles = [...settingTable(written).rows].flatMap(([key, row]) => {
+  // kept because only a level above can hold it or because no placement the
+  // bar draws wears it, are decisions the save made for the user: the log
+  // names them.
+  const settles = [...table.rows].flatMap(([key, row]) => {
     const raw = pick(key);
     if (drafted.has(key) || raw === null) return [];
     const held = row.parse(raw) !== null;
-    return [{ key, stale: !held, kept: !held && holdable(key, raw) }];
+    // A placement pick is held by address across every preset placing it,
+    // so one whose address the bar in force does not place is the session's
+    // for the preset that does: it is no draft here, and no save lets it go.
+    const kept =
+      held && isPlacementSettingKey(key) && !onBar.has(key)
+        ? "not on the bar in force"
+        : !held && holdable(key, raw)
+          ? "a level above declares the value"
+          : null;
+    return [{ key, stale: !held, kept }];
   });
-  const released = settles.filter((s) => !s.kept);
-  const kept = settles.filter((s) => s.kept);
+  const released = settles.filter((s) => s.kept === null);
+  const kept = settles.filter((s) => s.kept !== null);
   for (const { key } of released) ctx.sessionState.clear(sid, key);
   if (released.length > 0)
     ctx.log(
@@ -1604,14 +1617,14 @@ function releaseSaved(
   if (kept.length > 0)
     ctx.log(
       "info",
-      `kept: ${kept.map((k) => k.key).join(" ")} (a level above declares the value, session=${sid})`,
+      `kept: ${kept.map((k) => `${k.key} (${k.kept})`).join(" ")} (session=${sid})`,
     );
 }
 
 // [LAW:single-enforcer] A placement's value re-crosses the gate its control's
 // click passed, as a display setting's does.
 const placementLog = (p: PlacementDraft): string =>
-  `${p.preset}/${p.id}.settings.${p.setting}=${settingSpelling(p.value)}`;
+  `${p.id}:${p.segment}.settings.${p.setting}=${settingSpelling(p.value)}`;
 
 function gatePlacements(
   verb: string,
@@ -2249,11 +2262,11 @@ function journaled<C extends DaemonContext>(
         return [{ key, before, after }];
       },
     );
-    if (origin !== null && picks.some((p) => isPlacementDraftKey(p.key))) {
+    if (origin !== null && picks.some((p) => isPlacementSettingKey(p.key))) {
       const touched = new Set(picks.map((p) => p.key));
       const guards = new Set<string>();
       for (const row of settingTable(scoped.wholeConfigFor(origin, sid))
-        .placements) {
+        .placementSettings) {
         const floor = rangeOf(row.decl)?.atLeast;
         if (floor === undefined) continue;
         const floorKey = row.key.slice(0, -row.setting.length) + floor;

@@ -4,7 +4,7 @@ import { RichText, Style } from "@promptctl/rich-js";
 import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 import { effectsOf, linksOf } from "../../src/click/read";
 import {
-  placementDraftKey,
+  placementSettingKey,
   placementKeyScope,
 } from "../../src/config/placement-identity";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
@@ -252,7 +252,9 @@ test("a deal spins duplicate placements, their settings and both interior joins 
   );
   for (const joins of joinTracks)
     expect(new Set(joins).size).toBeGreaterThan(2);
-  expect(stopped(joinTracks[0]!)).not.toBe(stopped(joinTracks[1]!));
+  // Independent reels can land within one sample of each other; lockstep
+  // would draw one sequence at both joins.
+  expect(joinTracks[0]).not.toEqual(joinTracks[1]);
 });
 
 test("20 Hz and 1 Hz native polls draw the same deal through 1x, 20x and a mid-spin speed change", async () => {
@@ -321,7 +323,7 @@ test("one undo restores the pre-deal row; a refinement of the second duplicate s
   );
   if (!seam) throw new Error("No seam picker in " + textOf(frame));
   frame = await follow(sid, seam.url);
-  const key = placementDraftKey(placement, "seam");
+  const key = placementSettingKey(placement, "seam");
   const powerline = linksOf(frame).find((link) =>
     effectsOf(link.url).some(
       (e) => e.args[1] === key && e.args[2] === "powerline",

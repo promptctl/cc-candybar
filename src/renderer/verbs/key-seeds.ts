@@ -2,6 +2,7 @@
 // picks and the setting projections, so they sit with the verbs that step keys,
 // above the gates (foundations/), which a seed would otherwise pull upward.
 
+import { presetOf } from "../../config/effective-globals";
 import {
   settingSpelling,
   stateVarDecls,
@@ -33,8 +34,11 @@ export function stateKeyShown(
   if (setting !== undefined) {
     return sessionSettingValue(config, sessionPick, setting);
   }
-  const placement = settingTable(config).rows.get(key);
-  if (placement && "setting" in placement) {
+  // A placement's value is read where the bar in force places it.
+  const placement = settingTable(config)
+    .placementsIn(presetOf(config, sessionPick).value)
+    .get(key);
+  if (placement !== undefined) {
     return settingSpelling(placementFold(placement, sessionPick(key)).value);
   }
   for (const [, decl] of stateVarDecls(config)) {

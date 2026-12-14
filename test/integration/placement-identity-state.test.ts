@@ -6,7 +6,7 @@
 import { textOf } from "../../src/render/frame";
 import { SessionState } from "../../src/renderer/session-state";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import { effectsOf, landsAt } from "../helpers/click";
 import { linkUrls } from "../helpers/frame";
 import { menuKeyOf } from "../helpers/menu-key";
@@ -90,8 +90,8 @@ describe("a placement whose segment changes under a kept id", () => {
       id: "x",
       segment,
     });
-    state.set(S1, placementDraftKey(identity("before"), "n"), "7");
-    const key = (segment: string) => placementDraftKey(identity(segment), "n");
+    state.set(S1, placementSettingKey(identity("before"), "n"), "7");
+    const key = (segment: string) => placementSettingKey(identity(segment), "n");
     expect(key("after")).not.toBe(key("before"));
     // The draft under the segment it was written for is the one a placement
     // of that segment reads, and a placement of the other reads its default.

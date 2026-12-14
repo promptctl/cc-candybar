@@ -32,11 +32,15 @@ export const SETTINGS_TRANSITION_KEY = `${SETTINGS_NS}settingsTransition`;
 // session reel. Their session store carries new presentation keys verbatim.
 export const DEAL_TRANSITION_KEY = `${SETTINGS_NS}dealTransition`;
 
-// Whether edit mode is open, and the namespace every placement's unsaved
-// setting value lives under (edit-mode.ts). No scalar is declared at
-// `edit.draft`, so nothing under it can be shadowed by one.
+// Whether edit mode is open (edit-mode.ts).
 export const EDIT_MODE_KEY = `${EDIT_NS}mode`;
-export const PLACEMENT_DRAFT_NS = `${EDIT_NS}draft.`;
+// The variables each arrangement's placements read their settings through
+// (placement-identity.ts). No scalar is declared at `edit.draft`, so nothing
+// under it can be shadowed by one.
+export const PLACEMENT_VARIABLE_NS = `${EDIT_NS}draft.`;
+// The session keys a per-segment setting's pick is held under, by address. A
+// setting, not edit mode's: it outlives any edit, as every setting does.
+export const PLACEMENT_SETTING_NS = `${SETTINGS_NS}placement.`;
 
 export const RESERVED_NAMESPACES = [
   GROUP_NS,

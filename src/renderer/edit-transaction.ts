@@ -37,10 +37,10 @@ import type { SessionId } from "../daemon/foundations/session-id.js";
 import { BadVerbArgs } from "../daemon/foundations/verb-error.js";
 import {
   isSettingKey,
-  isPlacementDraftKey,
   isEditModeKey,
   isHeldByEdit,
 } from "../config/session-key.js";
+import { isPlacementSettingKey } from "../config/placement-identity.js";
 import {
   EDIT_MODE_ARRANGE,
   EDIT_MODE_KEY,
@@ -420,7 +420,7 @@ class EditDraft implements DraftWrites {
           new Map(
             [...this.writes, ...journal.writes(this.session)].filter(
               ([key]) =>
-                !isPlacementDraftKey(key) ||
+                !isPlacementSettingKey(key) ||
                 settings === undefined ||
                 settings.has(key),
             ),

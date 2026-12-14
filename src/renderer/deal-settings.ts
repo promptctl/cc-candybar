@@ -1,3 +1,4 @@
+import { presetOf } from "../config/effective-globals.js";
 import type { DealScope, SettingWrite } from "../config/action";
 import type { DslConfig } from "../config/dsl-types";
 import { configOptionDomains } from "../config/edit-chrome";
@@ -65,9 +66,7 @@ export function dealSettings(
     if (!row) throw new BadVerbArgs(`deal: unknown global setting "${key}"`);
     return propose(row, frame[2 * index]!, frame[2 * index + 1]!);
   });
-  const active = table.placements.filter(
-    (row) => row.preset === visible.get("preset"),
-  );
+  const active = [...table.placementsIn(presetOf(config, pick).value).values()];
   const selected = new Set<(typeof active)[number]>();
   for (const name of scope.placements ?? []) {
     const matching = active.filter(

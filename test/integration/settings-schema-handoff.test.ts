@@ -27,7 +27,6 @@ const source = JSON.stringify({
   presets: {
     concert: {
       globals: { padding: 2, harmonyRun: 5, variation: "fan" },
-      fixedPlacements: { "candybar.menu": { shade: "muted" } },
     },
   },
   actions: {
@@ -106,9 +105,6 @@ test.each([false, true])(
     const config = reply.snapshot.config;
     expect(config.globals.harmonyCount).toBe(current ? 3 : undefined);
     expect(config.globals.variation).toBe(current ? "fan" : undefined);
-    expect(config.presets.concert?.fixedPlacements).toEqual(
-      current ? { "candybar.menu": { shade: "muted" } } : undefined,
-    );
     expect(config.presets.concert?.globals).toEqual(
       current
         ? { padding: 2, harmonyRun: 5, variation: "fan" }

@@ -1,6 +1,6 @@
 // [LAW:one-source-of-truth] An authored action is a closed record. Its fields
 // determine parsing, the editor schema and the keys offered in diagnostics.
-import { placementDraftKey } from "../placement-identity.js";
+import { placementSettingKey } from "../placement-identity.js";
 import nodePath from "path-browserify";
 import {
   LAYER_CHOICES,
@@ -368,9 +368,8 @@ const settingsWrites = required<readonly SettingWrite[]>(
       oneOf: [
         objectJson({ key: text, value: text }),
         objectJson({
-          preset: text,
           placement: text,
-          segment: text,
+          segment: { json: text.json, required: false },
           setting: text,
           value: text,
         }),
@@ -383,30 +382,28 @@ const settingsWrites = required<readonly SettingWrite[]>(
     const writes: SettingWrite[] = [];
     for (const [index, item] of raw.entries()) {
       const invalid = {
-        error: `settings[${index}] needs a key or preset, placement, segment and setting, and a string value`,
+        error: `settings[${index}] needs a key, or a placement, a setting and optionally the placement's segment, and a string value`,
       };
       if (!isPlainObject(item) || typeof item.value !== "string")
         return invalid;
-      const { key, preset, placement, segment, setting, value } = item;
-      if (
-        Object.keys(item).length === 2 &&
-        typeof key === "string" &&
-        key.length > 0
-      ) {
+      const { key, placement, segment, setting, value, ...rest } = item;
+      const named = (v: unknown): v is string =>
+        typeof v === "string" && v.length > 0;
+      if (Object.keys(item).length === 2 && named(key)) {
         writes.push({ key, value });
       } else if (
-        Object.keys(item).length === 5 &&
-        typeof preset === "string" &&
-        preset &&
-        typeof placement === "string" &&
-        placement &&
-        typeof segment === "string" &&
-        segment &&
-        typeof setting === "string" &&
-        setting
+        Object.keys(rest).length === 0 &&
+        key === undefined &&
+        named(placement) &&
+        named(setting) &&
+        (segment === undefined || named(segment))
       ) {
+        // A bare placement's segment is its id, as in a layout.
         writes.push({
-          key: placementDraftKey({ preset, id: placement, segment }, setting),
+          key: placementSettingKey(
+            { id: placement, segment: segment ?? placement },
+            setting,
+          ),
           value,
         });
       } else return invalid;

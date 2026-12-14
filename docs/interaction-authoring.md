@@ -742,9 +742,10 @@ one as your default with `globals: { preset: "compact" }`.
 }
 ```
 
-A preset may supply a layout in `root`, display defaults in `globals`, and
-looks for the settings door, rate indicator, and click-mode toggle in
-`fixedPlacements`. The bar resolves all three fields for the active preset.
+A preset may supply a layout in `root` and display defaults in `globals`. The
+bar resolves both for the active preset. A placement's settings held by
+address, under the top-level `placements`, reach that placement in every
+preset that places it.
 `variables` and `actions` are registered once — the timers, watchers and click gate they build are shared
 by every session on that project — so a per-session pick cannot reach them, and
 naming one in a preset is a load error. A preset's `globals` also may not carry
@@ -959,7 +960,7 @@ truncates rather than staying reachable past a new edit).
 
 ### Apply a look with one undo step
 
-A `settings` action takes a nonempty list of absolute writes. Use a global setting's session key, or identify a placement by its preset, placement ID, segment name and setting. A bare placement uses its segment name as its ID. Values use the same string spellings as the controls.
+A `settings` action takes a nonempty list of absolute writes. Use a global setting's session key, or identify a placement by its placement ID, segment name and setting. A bare placement uses its segment name as its ID. Values use the same string spellings as the controls.
 
 ```json5 check:pass
 {
@@ -967,8 +968,8 @@ A `settings` action takes a nonempty list of absolute writes. Use a global setti
   actions: {
     concert: { animate: 'reel', settings: [
       { key: 'shade', value: 'muted' },
-      { preset: 'default', placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' },
-      { preset: 'default', placement: 'clock', segment: 'clock', setting: 'rightEndcap', value: 'flame' },
+      { placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' },
+      { placement: 'clock', segment: 'clock', setting: 'rightEndcap', value: 'flame' },
     ] },
   },
   segments: {
@@ -1669,20 +1670,17 @@ stays on the bar while the menu is open. Beside it sits the click-mode toggle
 The door (`candybar.menu`), rate indicator (`candybar.fps`), and click-mode
 toggle (`candybar.clickMode`) each have their own wrench in **Arrange**.
 **🎰 deal** spins their looks alongside the authored placements. Save keeps
-their settings under the active preset, even when the bar uses the default
+their settings by address under `placements`, keyed by the cell's name, so
+they follow the cell into every preset, even when the bar uses the default
 door position. This example gives the door and toggle different themes and
 the polled cell a muted shade.
 
 ```json5 check:pass
 {
-  presets: {
-    default: {
-      fixedPlacements: {
-        "candybar.menu": { theme: "nord" },
-        "candybar.fps": { shade: "muted" },
-        "candybar.clickMode": { theme: "gruvbox" },
-      },
-    },
+  placements: {
+    "candybar.menu": { settings: { theme: "nord" } },
+    "candybar.fps": { settings: { shade: "muted" } },
+    "candybar.clickMode": { settings: { theme: "gruvbox" } },
   },
 }
 ```

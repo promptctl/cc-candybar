@@ -107,7 +107,8 @@ test.each(["seam", "paletteStyle"])(
   },
 );
 
-function fixture(config: object = authored, previous?: Record<string, string>) {
+// `previous` is the session's own file's placements, by address.
+function fixture(config: object = authored, previous?: object) {
   const { root, env } = prepareIsolatedDaemonEnv("ccb-placement-style");
   const file = path.join(root, "config.json5");
   fs.writeFileSync(file, JSON.stringify(config));
@@ -241,9 +242,10 @@ test("the wrench saves a literal style named bar on the active preset alongside 
   });
 });
 
-// [LAW:behavior-not-structure] Start the host with the literal keys a previous
-// release wrote. Drive its signed links, then reopen the saved file in a fresh
-// session so a successful preview cannot stand in for a durable edit.
+// [LAW:behavior-not-structure] Start the host holding picks of a segment's own
+// settings named like the built-in looks. Drive its signed links, then reopen
+// the saved file in a fresh session so a successful preview cannot stand in
+// for a durable edit.
 test("legacy seam and paletteStyle picks coexist with the dealt and saved looks in their preset", async () => {
   const root = { h: [{ seg: "meter", id: "one" }, "tail"] };
   const config = {
@@ -276,8 +278,7 @@ test("legacy seam and paletteStyle picks coexist with the dealt and saved looks 
     },
   };
   const { draw, click, follow, file } = fixture(config, {
-    "edit.draft.pconcert.done.smeter.seam": "ends",
-    "edit.draft.pconcert.done.smeter.paletteStyle": "true",
+    one: { seg: "meter", settings: { seam: "ends", paletteStyle: true } },
   });
   const before = await draw();
   expect(textOf(before)).toContain("M[ends/true|ends/bar|");

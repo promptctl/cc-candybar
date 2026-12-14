@@ -1,8 +1,8 @@
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import {
   EDIT_MODE_KEY,
-  PLACEMENT_DRAFT_NS,
 } from "../../src/config/reserved-names";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import { EDIT_MODE_ARRANGE } from "../../src/config/loader/edit-mode";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -777,7 +777,10 @@ test("a hand-off's menu visits and open edit are refused as their values are", (
         ...edit,
         writes: [
           ...edit.writes,
-          { key: `${PLACEMENT_DRAFT_NS}default.clock.clock.label`, value: SECRET },
+          {
+            key: placementSettingKey({ id: "clock", segment: "clock" }, "label"),
+            value: SECRET,
+          },
         ],
       },
       /saved state contains values of unknown origin/,

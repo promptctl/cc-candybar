@@ -4,7 +4,7 @@
 // what the bar wears and what the setting can hold, and asking for a pick.
 
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import { settingTable, placementFold } from "../../src/config/setting-table";
 import { staleWarnings } from "../../src/dsl/stale-warnings";
 import {
@@ -36,13 +36,12 @@ const CONFIG = parseAndValidate(
   DEFAULT_DSL_CONFIG,
 );
 const TABLE = settingTable(CONFIG);
-const SIZE = placementDraftKey(
-  { preset: "default", id: "probe", segment: "probe" },
+const SIZE = placementSettingKey({ id: "probe", segment: "probe" },
   "size",
 );
 
 const sizeRow = () => {
-  const row = TABLE.placements.find((p) => p.key === SIZE);
+  const row = TABLE.placementsIn("default").get(SIZE);
   if (row === undefined) throw new Error(`no row for ${SIZE}`);
   return row;
 };
@@ -201,9 +200,9 @@ describe("one owner per session key", () => {
     );
   });
 
-  test("one over a placement setting's key is refused as edit mode's own", () => {
+  test("one over a placement setting's key is refused as the bar's own", () => {
     expect(load(`{ mine: { kind: "state", key: "${SIZE}" } }`)).toThrow(
-      /is in the "edit\." namespace, where the bar mints its own keys/,
+      /is in the "candybar\." namespace, where the bar mints its own keys/,
     );
   });
 

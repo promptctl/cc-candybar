@@ -41,6 +41,8 @@ import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { handedIn } from "../helpers/stored-state";
 import { brokenOf } from "../helpers/discovered-load";
+import { walkNodes } from "../../src/config/dsl-types";
+import { rootNode } from "../../src/config/root";
 
 const S1 = sessionIdOf("s1");
 const S2 = sessionIdOf("s2");
@@ -149,6 +151,44 @@ describe("a session's bar at one saved level", () => {
       }
       letGo(S1);
       expect(padding(cache.getOrCreate(origin(), S1))).toBe(3);
+    } finally {
+      cache.close();
+    }
+  });
+
+  test("each level draws a placement's settings from the files up to it, held by address or on the node", () => {
+    const { cache, hold, letGo } = levelCache();
+    const gauge = `{ seg: "gauge", settings: { tone: "a" } }`;
+    const segments = `segments: { gauge: { template: "{{ .settings.tone }}", settings: { tone: { label: "tone", domain: ["a", "b", "c"], default: "a" } } } }`;
+    const addressed = (tone: string) =>
+      `{ placements: { gauge: { settings: { tone: "${tone}" } } } }`;
+    const toneOf = (entry: CacheEntry) =>
+      [...walkNodes(rootNode(entry.state.config.root))].flatMap((node) =>
+        node.kind === "segment" && node.name === "gauge" ? [node.settings] : [],
+      )[0];
+    try {
+      cache.configure(
+        origin(),
+        snapshot([
+          layer("user", {
+            kind: "text",
+            text: `{ ${segments}, root: { h: [${ASKER_NODES}, ${gauge}] } }`,
+          }),
+          layer("project", { kind: "text", text: addressed("b") }),
+          layer("local", { kind: "text", text: addressed("c") }),
+        ]),
+      );
+      expect(toneOf(cache.getOrCreate(origin(), S1))).toEqual({ tone: "c" });
+      for (const [level, tone] of [
+        ["user", "a"],
+        ["project", "b"],
+        ["local", "c"],
+      ] as const) {
+        hold(S1, level);
+        expect(toneOf(cache.getOrCreate(origin(), S1))).toEqual({ tone });
+      }
+      letGo(S1);
+      expect(toneOf(cache.getOrCreate(origin(), S1))).toEqual({ tone: "c" });
     } finally {
       cache.close();
     }

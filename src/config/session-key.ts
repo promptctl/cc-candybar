@@ -7,12 +7,11 @@ import {
   DEAL_TRANSITION_KEY,
   SETTINGS_TRANSITION_KEY,
   EDIT_MODE_KEY,
-  PLACEMENT_DRAFT_NS,
   isEditNamespaced,
   isMenuStateKey,
   reservedNamespaceOf,
 } from "./reserved-names.js";
-import { isPlacementSetting } from "./placement-identity.js";
+import { isPlacementSettingKey } from "./placement-identity.js";
 import { SESSION_KEY_TO_SETTING } from "./setting-projections.js";
 import { CONFIRM_KEY_SUFFIX } from "./confirm-step.js";
 import { DIAGNOSTICS_VIEWING } from "./door.js";
@@ -20,9 +19,10 @@ import { CLICK_MODE_KEY, HOVER_KEY } from "./click-mode.js";
 
 // [LAW:types-are-the-program]
 // - edit: edit mode's own, living only in an open edit and ending with it —
-//   whether it is open (`mode`), a placement's unsaved value (`draft`), or
-//   the panels, lists and pages it shows (`view`);
-// - setting: what a settings control picks, which undo steps;
+//   whether it is open (`mode`) or the panels, lists and pages it shows
+//   (`view`);
+// - setting: what a settings control picks, bar-wide or a per-segment
+//   setting by its address, which undo steps;
 // - confirm: an armed two-click control, one click from firing, so nothing
 //   but its own click arms it;
 // - viewer: which message the diagnostics viewer shows, which is the viewer's
@@ -35,7 +35,7 @@ import { CLICK_MODE_KEY, HOVER_KEY } from "./click-mode.js";
 // - menu: a menu, disclosure or page cursor the bar mints;
 // - plain: a key a config authors.
 export type SessionKeyKind =
-  | { readonly kind: "edit"; readonly part: "mode" | "draft" | "view" }
+  | { readonly kind: "edit"; readonly part: "mode" | "view" }
   | { readonly kind: "setting" }
   | { readonly kind: "confirm" }
   | { readonly kind: "viewer" }
@@ -45,18 +45,10 @@ export type SessionKeyKind =
   | { readonly kind: "plain" };
 
 export function sessionKeyKind(key: string): SessionKeyKind {
-  if (SESSION_KEY_TO_SETTING.has(key) || isPlacementSetting(key))
+  if (SESSION_KEY_TO_SETTING.has(key) || isPlacementSettingKey(key))
     return { kind: "setting" };
   if (isEditNamespaced(key))
-    return {
-      kind: "edit",
-      part:
-        key === EDIT_MODE_KEY
-          ? "mode"
-          : key.startsWith(PLACEMENT_DRAFT_NS)
-            ? "draft"
-            : "view",
-    };
+    return { kind: "edit", part: key === EDIT_MODE_KEY ? "mode" : "view" };
 
   // A menu's key ends in its apply action's name, which may be `armed`, so the
   // menu namespaces are told before the confirm suffix is.
@@ -84,9 +76,6 @@ export const isEditModeKey = (key: string): boolean =>
 export const isSettingKey = (key: string): boolean =>
   sessionKeyKind(key).kind === "setting";
 
-// The existing wrench key also addresses a committed placement setting.
-export const isPlacementDraftKey = isPlacementSetting;
-
 // Whether an open edit holds a write to the key: every key but the bar's own
 // record of a failed click, which says what happened to a click and belongs to
 // no edit. Cancel would erase it before it was read, and no answer could mark
@@ -96,8 +85,7 @@ export const isHeldByEdit = (key: string): boolean => {
   return kind !== "record" && kind !== "pointer";
 };
 
-// What an undo step holds: the settings, and a placement's unsaved values,
-// which are the edit's own settings. Every other key is navigation or the
+// What an undo step holds: the settings. Every other key is navigation or the
 // bar's own.
 export function isUndoStepKey(key: string): boolean {
   return isSettingKey(key);

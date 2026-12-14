@@ -10,7 +10,6 @@
 // comments included.
 
 import JSON5 from "json5";
-import { isFixedPlacement } from "./door.js";
 import {
   deleteValue,
   EMPTY_DOCUMENT,
@@ -264,7 +263,7 @@ export function diffChanges(
     const text = before ?? after!;
     const additions =
       parse(text).kind === "document"
-        ? fixedLeafInsertions(EMPTY_DOCUMENT, text, [])
+        ? addressLeafInsertions(EMPTY_DOCUMENT, text, [])
         : undefined;
     const create: readonly Change[] = additions
       ? additions.map((op, i) =>
@@ -289,42 +288,48 @@ export function diffChanges(
   let current = before;
   return changes.flatMap((change) => {
     const next = applied(current, change, JSON5_DIALECT)!;
-    const additions = fixedLeafInsertions(current, next, change.at);
+    const additions = addressLeafInsertions(current, next, change.at);
     const removals =
       additions === undefined
-        ? fixedLeafInsertions(next, current, change.at)
+        ? addressLeafInsertions(next, current, change.at)
         : undefined;
     current = next;
     return additions ?? (removals ? invertChanges(removals) : [change]);
   });
 }
 
-// A config write may create several levels above a pin. Replay its fixed
-// branch down to each setting, leaving sibling writes at their ordinary
-// addresses. Keep this representation only if it preserves both byte images.
-function onFixedPath(path: Address): boolean {
+// A config write may create several levels above a per-segment setting held
+// by address (`placements.<id>.settings.<setting>`). Replay that branch down
+// to each setting, leaving sibling writes (the entry's `seg`) at their
+// ordinary addresses. Keep this representation only if it preserves both
+// byte images.
+const SETTING_DEPTH = 4;
+function onAddressPath(path: Address): boolean {
   return (
-    (path.length < 1 || path[0] === "presets") &&
-    (path.length < 3 || path[2] === "fixedPlacements") &&
-    (path.length < 4 || isFixedPlacement(path[3]!))
+    (path.length < 1 || path[0] === "placements") &&
+    (path.length < 3 || path[2] === "settings")
   );
 }
 
-function fixedLeafInsertions(
+function addressLeafInsertions(
   before: string,
   after: string,
   at: Address,
 ): Change[] | undefined {
-  if (at.length >= 5 || !onFixedPath(at)) return undefined;
+  if (at.length >= SETTING_DEPTH || !onAddressPath(at)) return undefined;
   const root = parseDocument(after);
   const branch = nodeAt(root, at);
   if (branch?.kind !== "object") return undefined;
   const changes: Change[] = [];
   let current = before;
-  let fixed = false;
+  let setting = false;
 
   function visit(node: Node, path: Address): void {
-    if (onFixedPath(path) && path.length < 5 && node.kind === "object") {
+    if (
+      onAddressPath(path) &&
+      path.length < SETTING_DEPTH &&
+      node.kind === "object"
+    ) {
       for (const { key, value } of node.entries) visit(value, [...path, key]);
       return;
     }
@@ -351,10 +356,10 @@ function fixedLeafInsertions(
     };
     changes.push(change);
     current = applied(current, change, JSON5_DIALECT)!;
-    if (path.length === 5 && onFixedPath(path)) fixed = true;
+    if (path.length === SETTING_DEPTH && onAddressPath(path)) setting = true;
   }
   visit(branch, at);
-  return fixed && current === after && reversibly(before, changes) === after
+  return setting && current === after && reversibly(before, changes) === after
     ? changes
     : undefined;
 }

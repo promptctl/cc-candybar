@@ -14,7 +14,6 @@
 // references it here. The dependency is one-way (this file → action.ts), never
 // the reverse, so that shape can be lifted out without a cycle.
 import type { ActionDecl, ResolvedActionDecl } from "./action.js";
-import type { FixedPlacement } from "./door.js";
 import { qualifiedLook, type PlacementIdentity } from "./placement-identity.js";
 // [LAW:one-source-of-truth] A style IS a rich-js ColorAdjustment (four numeric axes:
 // hueShift / chromaScale / lightnessScale / lightnessShift) — the config type
@@ -40,6 +39,8 @@ import {
   parseSessionBoolean,
   parseSessionInt,
   BOOLEAN_MEMBERS,
+  BOOLEAN_FALSE,
+  BOOLEAN_TRUE,
   EFFECT_DOMAIN,
   SHADE_NAMES,
   VARIATION_NAMES,
@@ -148,19 +149,42 @@ export interface SegmentNode {
   // against the segment they act on. Synthesis-only, like `opens`.
   readonly lead?: string;
   readonly trail?: string;
-  // Where this placement's unsaved setting values live (brandon-segment-
-  // settings-i4n.g64): setting name → the session key configure mode's
-  // controls write and the `setting` variable holding its fold. The
-  // placement's templates read `.settings` through these, so a pick shows the
-  // moment it is made and `💾 save` writes it into the placement.
+  // Where this placement's session picks live: setting name → the session
+  // key its address holds a pick at and the `setting` variable holding the
+  // pick's fold over `settings`. The placement's templates read `.settings`
+  // through these, so a pick shows the moment it is made.
   // Synthesis-only, like `opens`: edit chrome mints one per declared setting.
   readonly drafts?: Readonly<Record<string, DraftSlot>>;
+  // The level whose layout placed this node, where the settings written on
+  // it rank against the levels that address it (loader/placements.ts).
+  // Absent for a node no config file's layout wrote: the bundled default's,
+  // and an inserted cell, which carries no settings. Stamped at parse, so no
+  // config can write it.
+  readonly arrangedAt?: LayerRole;
   // The layer that placed this cell through its `insert` list rather than
   // authoring it in a root: the file and the entry. Synthesis-only, like
   // `opens`: the loader's one insert pass stamps it and no config can write
   // it. Edit mode reads it to offer no edit on a cell that is an insert entry,
   // which no click rewrites.
   readonly insertedBy?: InsertedBy;
+}
+
+// [LAW:types-are-the-program] One address's settings, as a level holds them:
+// the segment the placement places (its id when the file names none, as for
+// a bare placement) and the values.
+export interface AddressedSettings {
+  readonly seg: string;
+  readonly settings: Readonly<Record<string, SettingValue>>;
+}
+
+// By placement id.
+export type PlacementsDecl = Readonly<Record<string, AddressedSettings>>;
+
+// A file's addresses and the level they rank at, stamped at parse as an
+// insert cell's file is: null for a file of no level (one judged alone).
+export interface LevelPlacements {
+  readonly level: LayerRole | null;
+  readonly byId: PlacementsDecl;
 }
 
 export interface InsertedBy {
@@ -182,19 +206,19 @@ export interface InsertCell {
 }
 
 // [LAW:types-are-the-program] One placement's setting as a session may pick
-// it: the preset and placement it belongs to, the setting and its
-// declaration, the session key a pick is held at, and the value the file
-// gives the placement — what lies beneath a pick. Minted together by edit
-// chrome, so a reader of the key never looks the declaration up.
-export interface PlacementSlot {
-  readonly preset: string;
+// it, in one arrangement: the preset whose tree holds it, its address, the
+// setting and its declaration, the session key the address holds a pick at,
+// the value the levels give the placement there — what lies beneath a pick —
+// and the level whose layout placed it. Minted together by edit chrome, so a
+// reader of the key never looks the declaration up.
+export interface PlacementSlot extends PlacementIdentity {
   // The placement whose value it is. A name label carries its placement's
   // `theme` slot too, so the node holding a slot is not always its owner.
-  readonly id: string;
   readonly setting: string;
   readonly decl: SettingDecl;
   readonly key: string;
   readonly beneath: SettingValue;
+  readonly arrangedAt: LayerRole | null;
 }
 
 // The slot, and the `setting` variable a template reads it through.
@@ -425,10 +449,6 @@ export function childrenOf(node: LayoutNode): readonly LayoutNode[] {
 // each render, never what the daemon REGISTERS once per process. An unbounded
 // preset would just be a second config file with extra steps.
 export interface PresetDecl {
-  // The appearance of the permanent bar items, even when the layout is inherited.
-  readonly fixedPlacements?: Readonly<
-    Partial<Record<FixedPlacement, FixedPlacementSettings>>
-  >;
   // The preset's layout as a FRAGMENT over the config's own root (root.ts's
   // mergeRoot): a tree restages the whole bar, a rows map restages only the
   // rows it names, and absent — the empty rows map, the merge's identity —
@@ -463,6 +483,11 @@ export interface RawDslConfig {
   // loader places every layer's cells once, into each root that renders
   // (presets.ts's placeInserts); the merged config holds only the result.
   readonly insert?: readonly InsertCell[];
+  // Per-segment settings this layer holds by address, on whichever
+  // arrangement is drawn (loader/placements.ts). Like `insert`, the loader
+  // resolves every layer's once, over the trees that render; the merged
+  // config holds only the result.
+  readonly placements?: LevelPlacements;
   readonly actions?: Readonly<Record<string, ActionDecl>>;
   // Named config fragments ("presets"): each an alternative `root`/`globals`
   // arrangement selected per session, the exact twin of `styles` one level up
@@ -984,9 +1009,6 @@ export const PLACEMENT_VARIATIONS: readonly string[] = [
 ];
 export const PLACEMENT_SHADES: readonly string[] = [FOLLOW_BAR, ...SHADE_NAMES];
 export type ImpliedSetting = (typeof IMPLIED_SETTINGS)[number];
-export type FixedPlacementSettings = Readonly<
-  Partial<Record<ImpliedSetting, string>>
->;
 
 // [LAW:single-enforcer] THE settings a segment's placements have: what its
 // definition declares, plus the IMPLIED_SETTINGS every placement has — `theme`
@@ -1202,6 +1224,18 @@ export function inSettingDomain(
 // apart (unset, held, stale — `heldBy` in src/themes/policy.ts).
 export function settingSpelling(value: SettingValue): string {
   return String(value);
+}
+
+// [LAW:one-source-of-truth] The value a file holds for a pick, read with no
+// declaration: the inverse of `settingSpelling` for every spelling, so a
+// pick written to a file and read back is the pick it was. A word that reads
+// as a flag or an integer is held as one, and spelled back the same.
+export function settingOfSpelling(spelling: string): SettingValue {
+  if (spelling === BOOLEAN_TRUE || spelling === BOOLEAN_FALSE)
+    return spelling === BOOLEAN_TRUE;
+  return /^-?(?:0|[1-9][0-9]{0,14})$/.test(spelling)
+    ? Number(spelling)
+    : spelling;
 }
 
 export function parseSettingSpelling(

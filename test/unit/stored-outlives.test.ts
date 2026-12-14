@@ -3,7 +3,7 @@
 // holds what only one renderer reads, and a load that drops a key is reading
 // what an older build wrote.
 
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import { SESSION_STATE_FILE } from "../../src/daemon/session-state-file";
 import { SessionState } from "../../src/renderer/session-state";
 import { SettingsHistory } from "../../src/renderer/settings-history";
@@ -11,7 +11,6 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import {
   CLICK_ERROR_KEY,
   EDIT_MODE_KEY,
-  PLACEMENT_DRAFT_NS,
 } from "../../src/config/reserved-names";
 import {
   EDIT_CONFIGURE_KEY,
@@ -105,20 +104,15 @@ test("a session's picks reach the host without edit mode's own, and one holding 
   ]);
 });
 
-test("history retains an identified placement setting and ignores obsolete draft keys", () => {
+test("history retains a placement setting held by its address", () => {
   const store = new SessionState();
   store.take(S1, null, null);
-  store.take(S2, null, null);
   const history = new SettingsHistory(store);
-  const draft = `${PLACEMENT_DRAFT_NS}default.clock.format`;
   const both = history.begin(NO_LAYERS);
   both.sessionState.set(S1, "theme", "nord");
-  const key = placementDraftKey({ preset: "default", id: "clock", segment: "clock" }, "format");
+  const key = placementSettingKey({ id: "clock", segment: "clock" }, "format");
   both.sessionState.set(S1, key, "24h");
   both.commit();
-  const only = history.begin(NO_LAYERS);
-  only.sessionState.set(S2, draft, "12h");
-  only.commit();
   expect(history.drain()).toEqual([
     {
       kind: "put",

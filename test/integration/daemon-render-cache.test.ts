@@ -62,6 +62,7 @@ import {
   type LiteralVarDecl,
 } from "../../src/config/dsl-types";
 import { rootNode, rootOf } from "../../src/config/root";
+import type { LayerRole } from "../../src/config/layer-role";
 import { SETTINGS_NS } from "../../src/config/reserved-names";
 import { PRESET_FLOOR, presetRoot } from "../../src/config/presets";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
@@ -92,11 +93,16 @@ let world: World = WORLD;
 const layoutSegments = (root: LayoutNode): string[] =>
   [...walkNodes(root)].flatMap((n) => (n.kind === "segment" ? [n.name] : []));
 
-// One horizontal container of segment refs — what { h: [...names] } lowers to.
-const oneRow = (...segments: string[]): LayoutNode => ({
+// One horizontal container of segment refs — what { h: [...names] } lowers to
+// in a file of `level`, which arranges each node it places.
+const oneRow = (level: LayerRole, ...segments: string[]): LayoutNode => ({
   kind: "container",
   direction: "horizontal",
-  children: segments.map((name) => ({ kind: "segment" as const, name })),
+  children: segments.map((name) => ({
+    kind: "segment" as const,
+    name,
+    arrangedAt: level,
+  })),
 });
 
 // `observers` defaults to the ReloadSignal's — the tests that hand in their
@@ -534,7 +540,7 @@ describe("RenderCache", () => {
         ),
       );
       expect(entry.configLayers).toEqual([cfg]);
-      expect(entry.state.config.root).toEqual(rootOf(oneRow("only")));
+      expect(entry.state.config.root).toEqual(rootOf(oneRow("project", "only")));
       // Sanity: was actually different from the default.
       expect(layoutSegments(rootNode(entry.state.config.root)).length).not.toBe(
         defaultLayoutSegCount,
@@ -831,7 +837,7 @@ describe("RenderCache", () => {
         ...bundledRows,
         "extra",
       ]);
-      expect(entry.state.config.root.rows.extra).toEqual(oneRow("only"));
+      expect(entry.state.config.root.rows.extra).toEqual(oneRow("user", "only"));
       expect(entry.state.authoredRoots.has(PRESET_FLOOR)).toBe(true);
     } finally {
       for (const fn of cleanups) fn();
@@ -864,7 +870,7 @@ describe("RenderCache", () => {
       const entry = cache.getOrCreate(originAt(dir, dir, undefined));
       expect(entry.lastError).toBeNull();
       expect(entry.configLayers).toEqual([cfg]);
-      expect(entry.state.config.root).toEqual(rootOf(oneRow("only")));
+      expect(entry.state.config.root).toEqual(rootOf(oneRow("project", "only")));
     } finally {
       for (const fn of cleanups) fn();
       cleanup();

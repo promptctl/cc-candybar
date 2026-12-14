@@ -35,6 +35,7 @@ import {
 } from "../config/config-snapshot.js";
 import { requireLayerText } from "./config-writes.js";
 import { layerRank, type LayerRole } from "../config/layer-role.js";
+import type { PlacementAddress } from "../config/placement-identity.js";
 import {
   wholeBar,
   type ViewLevel,
@@ -52,7 +53,6 @@ import type {
   SettingValue,
 } from "../config/dsl-types.js";
 import type { ThemeDefaultField } from "../config/globals-fields.js";
-import { isFixedPlacement } from "../config/door.js";
 import {
   isRowsFragment,
   restages,
@@ -724,7 +724,9 @@ export function proveLoads(
   const into = seenBy(layer, read);
   const will = chainOver(into, contentOfText(text));
   refuseBreaking(into, into.before, will);
-  return topConfig(will);
+  // [LAW:one-source-of-truth] The bar the chain draws once `text` lands, its
+  // edit chrome included: what a pick the click leaves is proved against.
+  return will.config;
 }
 
 // Whether the load left `file` out.
@@ -808,13 +810,14 @@ export function writeValues(
   writeSettings(store, layer, pairs, [], barChanges);
 }
 
-// One placement's setting as a save writes it: the value, and the placement
-// `id` in the layout `preset` renders that holds it.
-export interface PlacementValue {
-  readonly preset: string;
-  readonly id: string;
+// One placement's setting as a save writes it: the value, the address it is
+// held at, and where the bar it was judged on places it — the layout `preset`
+// renders, from the node the level `arrangedAt` arranged.
+export interface PlacementValue extends PlacementAddress {
   readonly setting: string;
   readonly value: SettingValue;
+  readonly preset: string;
+  readonly arrangedAt: LayerRole | null;
 }
 
 /**
@@ -892,66 +895,87 @@ function writeSettings<Bar>(
       ),
     text,
   );
-  const after = writtenOnly(into, () =>
-    withPlacements(valued, under, into.path, placements, (text) => text),
+  const after = placements.reduce(
+    (text, placement) =>
+      // [LAW:one-source-of-truth] A setting lands where the level it is
+      // written to holds it: on the node, when that level's own layout
+      // placed the node the bar wears, else by its address, never in a row
+      // copied down from another level.
+      placement.arrangedAt === into.role
+        ? onNode(text, under, into.path, placement.preset, placement)
+        : byAddress(text, into.path, placement),
+    valued,
   );
   return commit(store, into, before, after, promise);
 }
 
-// Every placement value laid into `text`, each inside its placement in the row
-// of its preset's layout that holds it — the row materialized first when the
-// file inherits it, as a structural edit's is. `own` runs first, and decides
-// which layer that row is in: a save leaves it where the preset renders it
-// from; save-as-preset moves it into the new preset (ownRow).
-// [LAW:no-silent-failure] A placement no row holds is the stale click's loud
-// error, never a value written somewhere plausible.
-function withPlacements(
+// A placement setting written by address, which ranks at the file's level
+// over every layout placing that address.
+// [LAW:no-silent-failure] An entry the file holds at that id for another
+// segment is refused, never overwritten: its settings are the author's for
+// that segment.
+function byAddress(
+  text: string,
+  file: string,
+  { id, segment, setting, value }: PlacementValue,
+): string {
+  const doc = parseDocument(text);
+  const entry = nodeAt(doc, ["placements", id]);
+  const seg = nodeAt(doc, ["placements", id, "seg"]);
+  const held =
+    entry === undefined ? segment : seg?.kind === "string" ? seg.value : id;
+  if (held !== segment)
+    throw new BadVerbArgs(
+      `placements.${id} in ${file} holds settings for segment "${held}", not "${segment}": remove that entry to save these`,
+    );
+  const addressed =
+    segment === id
+      ? text
+      : setValue(
+          text,
+          ["placements", id, "seg"],
+          json5Text(segment),
+          JSON5_DIALECT,
+        );
+  return setValue(
+    addressed,
+    ["placements", id, "settings", setting],
+    json5Text(value),
+    JSON5_DIALECT,
+  );
+}
+
+// A placement setting written on its node in the row of `preset`'s layout
+// that holds it. `own` runs first and decides which layer that row is in: a
+// save leaves it where the file authored it; save-as-preset moves it into
+// the new preset (ownRow).
+// [LAW:no-silent-failure] A placement no row of the file's own holds is the
+// stale click's loud error, never a value written somewhere plausible.
+function onNode(
   text: string,
   under: DslConfig,
   file: string,
-  placements: readonly PlacementValue[],
-  own: (text: string, under: DslConfig, preset: string, id: string) => string,
+  preset: string,
+  { id, setting, value }: Pick<PlacementValue, "id" | "setting" | "value">,
+  own: (
+    text: string,
+    under: DslConfig,
+    preset: string,
+    id: string,
+  ) => string = (text) => text,
 ): string {
-  // [LAW:no-silent-failure] Presets that restage nothing render one shared
-  // row, so drafts filed under two presets can address the same setting of the
-  // same placement in the file, which holds one value. Two that differ are
-  // refused naming both presets, never resolved by whichever is written last.
-  const landed = new Map<string, { preset: string; value: string }>();
-  return placements.reduce((prior, { preset, id, setting, value }) => {
-    // [LAW:locality-or-seam] The permanent items have no authored row to
-    // materialize. Only the destination of their ordinary placement write differs.
-    if (isFixedPlacement(id))
-      return setValue(
-        prior,
-        ["presets", preset, "fixedPlacements", id, setting],
-        json5Text(value),
-        JSON5_DIALECT,
-      );
-    const acc = own(prior, under, preset, id);
-    const placement = layoutPlacementOf(parseDocument(acc), under, preset, id);
-    const spelled = json5Text(value);
-    const slot = `${placement.path.join(".")}\u0000${id}\u0000${setting}`;
-    const rival = landed.get(slot);
-    if (rival !== undefined && rival.value !== spelled) {
-      throw new BadVerbArgs(
-        `presets "${rival.preset}" and "${preset}" both render ${placement.path.join(".")} in ${file} and hold different values for ${id}.${setting}: reset one of the drafts`,
-      );
-    }
-    landed.set(slot, { preset, value: spelled });
-    const set = setPlacementSetting(
-      ensureAuthored(acc, placement),
-      placement.path,
-      id,
-      setting,
-      spelled,
+  const acc = own(text, under, preset, id);
+  const placement = layoutPlacementOf(parseDocument(acc), under, preset, id);
+  const set =
+    placement.unit === null
+      ? setPlacementSetting(acc, placement.path, id, setting, json5Text(value))
+      : null;
+  if (set === null) {
+    throw new BadVerbArgs(
+      `${placement.path.join(".")} in ${file} has no placement "${id}" of its own — the bar you clicked is stale (it reloads on the next render)`,
     );
-    if (set === null) {
-      throw new BadVerbArgs(
-        `${placement.path.join(".")} in ${file} has no placement "${id}" — the bar you clicked is stale (it reloads on the next render)`,
-      );
-    }
-    return set;
-  }, text);
+  }
+  return set;
 }
 
 // The row holding `id` in `preset`'s layout, copied into the preset's OWN root
@@ -1099,8 +1123,10 @@ function copiedRoot(
       { root: writtenConfig(into, chain).root, presets: visible.presets },
       name,
     ).node;
-    if (JSON.stringify(shown) !== JSON.stringify(copied))
-      return json5Text(authoredLayout(shown));
+    // Compared as authored: which level arranged a node is no part of the
+    // tree it renders.
+    const spelled = json5Text(authoredLayout(shown));
+    if (spelled !== json5Text(authoredLayout(copied))) return spelled;
   }
   if (root === undefined || !restages(root)) return undefined;
   const layer = chain.layers.findLast(
@@ -1124,7 +1150,7 @@ export function writePreset(
   from: string,
   globals: Globals,
   picks: ReadonlyArray<readonly [field: keyof Globals, raw: string]>,
-  placements: ReadonlyArray<Omit<PlacementValue, "preset">>,
+  placements: ReadonlyArray<Pick<PlacementValue, "id" | "setting" | "value">>,
 ): { readonly name: string; readonly config: WholeBar } {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
@@ -1138,13 +1164,9 @@ export function writePreset(
   const visible = topConfig(source);
   const preset = visible.presets[from];
   requireDeclared(doc, ["presets", from], preset, `presets.${from}.root`);
-  const fixedPlacements = preset?.fixedPlacements;
   const rootText = copiedRoot(source, into, from);
   const copied: ReadonlyArray<readonly [ConfigPath, string]> = [
     ...(rootText === undefined ? [] : [[[...own, "root"], rootText] as const]),
-    ...(fixedPlacements
-      ? [[[...own, "fixedPlacements"], json5Text(fixedPlacements)] as const]
-      : []),
     ...(Object.keys(globals).length === 0
       ? []
       : [[[...own, "globals"], json5Text(globals)] as const]),
@@ -1163,12 +1185,10 @@ export function writePreset(
   // The placements the session configured, each in a row the new preset
   // owns — never in a layer the preset it was copied from renders too.
   const placed = writtenOnly(into, () =>
-    withPlacements(
+    placements.reduce(
+      (text, placement) =>
+        onNode(text, under, into.path, name, placement, ownRow),
       after,
-      under,
-      into.path,
-      placements.map((p) => ({ ...p, preset: name })),
-      ownRow,
     ),
   );
   return { name, config: commit(store, into, before, placed, barChanges) };

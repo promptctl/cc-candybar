@@ -964,31 +964,26 @@ function placeBody(place: Place): ContainerNode {
 // guaranteed, so what every bar carries hangs on it: the door and, beside it,
 // how the bar is redrawn and which click mode is active. Each takes its own
 // place in the row, even when its display is conditional.
-function expandAnchor(
-  node: AnchoredRoot | LayoutNode,
-  fixed: PresetDecl["fixedPlacements"],
-): LayoutNode {
+function expandAnchor(node: AnchoredRoot | LayoutNode): LayoutNode {
   if (node.kind === "segment") {
     return isSettingsAnchor(node.name)
       ? {
           kind: "container",
           direction: "horizontal",
-          // [LAW:one-source-of-truth] Materialize each preset's permanent
-          // cells with their settings before the editor and render read them.
-          children: FIXED_PLACEMENTS.map((name) => {
-            const cell =
-              name === SETTINGS_ANCHOR
-                ? disclosureNode(name, SETTINGS_REF, DOOR_BODY, "above")
-                : seg(name);
-            const settings = fixed?.[name];
-            return settings ? { ...cell, settings } : cell;
-          }),
+          // [LAW:one-source-of-truth] Each preset's permanent cells, placed
+          // before the levels' addresses resolve their settings, so they take
+          // theirs as every other placement does (loader/placements.ts).
+          children: FIXED_PLACEMENTS.map((name) =>
+            name === SETTINGS_ANCHOR
+              ? disclosureNode(name, SETTINGS_REF, DOOR_BODY, "above")
+              : seg(name),
+          ),
         }
       : node;
   }
   return {
     ...node,
-    children: node.children.map((child) => expandAnchor(child, fixed)),
+    children: node.children.map(expandAnchor),
   };
 }
 
@@ -1376,7 +1371,7 @@ export function synthesizeSettingsMenu(config: DslConfig): DslConfig {
   for (const name of presetNames(config.presets)) {
     const { node } = presetRoot(config, name);
     const preset = presetByName(config.presets, name);
-    const root = expandAnchor(withAnchor(node), preset.fixedPlacements);
+    const root = expandAnchor(withAnchor(node));
     presets[name] = { ...preset, root };
   }
   return {

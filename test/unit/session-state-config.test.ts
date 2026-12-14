@@ -5,7 +5,7 @@
 import { SessionState } from "../../src/renderer/session-state";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { picksOf } from "../helpers/stored-state";
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { placementSettingKey } from "../../src/config/placement-identity";
 
 const S1 = sessionIdOf("s1");
 const S2 = sessionIdOf("s2");
@@ -58,8 +58,7 @@ test("a setting picked is written to the session's config layer, and what else i
 });
 
 test("the settings a session picks are what its layer holds, whoever wrote them", () => {
-  const placed = placementDraftKey(
-    { preset: "default", id: "clock", segment: "clock" },
+  const placed = placementSettingKey({ id: "clock", segment: "clock" },
     "n",
   );
   const state = new SessionState();
@@ -73,7 +72,7 @@ test("the settings a session picks are what its layer holds, whoever wrote them"
   // session can pick, which decides nothing and so is no pick.
   state.configured(
     S1,
-    `{ globals: { palette: "nord", padding: 4, nope: 1 }, placements: { ${JSON.stringify(placed)}: "7" } }`,
+    `{ globals: { palette: "nord", padding: 4, nope: 1 }, placements: { clock: { settings: { n: 7 } } } }`,
   );
   expect([...state.picked(S1)].sort()).toEqual(
     ["padding", "theme", placed].sort(),

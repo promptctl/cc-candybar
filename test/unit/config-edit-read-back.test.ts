@@ -14,7 +14,7 @@ import {
 import type { Layer } from "../../src/config/config-snapshot";
 import { contentOfText } from "../../src/config/config-snapshot";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { walkNodes } from "../../src/config/dsl-types";
+import { placementId, walkNodes } from "../../src/config/dsl-types";
 import { presetRoot } from "../../src/config/presets";
 import { loadSnapshot } from "../../src/config/dsl-loader";
 import {
@@ -285,13 +285,21 @@ describe("an insert into an object whose only content is a comment", () => {
   });
 });
 
-const presetLook = (settings: object) =>
-  JSON.stringify({
-    presets: { default: { fixedPlacements: { [SETTINGS_ANCHOR]: settings } } },
-  });
+const addressed = (id: string, settings: object) =>
+  JSON.stringify({ placements: { [id]: { settings } } });
 
-test("an inherited fixed style must exist in the final catalogue", () => {
-  const user = presetLook({ paletteStyle: "projectStyle" });
+// The settings a loaded bar resolves for the placement `id` in `preset`.
+const settingsAt = (
+  config: Parameters<typeof presetRoot>[0],
+  id: string,
+  preset = "default",
+) =>
+  [...walkNodes(presetRoot(config, preset).node)].flatMap((node) =>
+    node.kind === "segment" && placementId(node) === id ? [node.settings] : [],
+  )[0];
+
+test("an inherited addressed style must exist in the final catalogue", () => {
+  const user = addressed(SETTINGS_ANCHOR, { paletteStyle: "projectStyle" });
   const loaded = (project: string) =>
     loadSnapshot(
       click([
@@ -311,36 +319,39 @@ test("an inherited fixed style must exist in the final catalogue", () => {
 // A save drawn at the user level: nothing a bar draws there is left unsettled.
 const settles = () => [];
 
+// The bar's own cell, given a setting by address: no layout places it.
+const cellPin = (id: string, setting: string, value: string) => ({
+  preset: "default",
+  id,
+  segment: id,
+  setting,
+  value,
+  arrangedAt: null,
+});
+
 // A save drawn at the level it writes returns the bar at that level: what a
 // more specific level sets over it is the whole bar's to draw, never a refusal.
 test.each([{ theme: "nord" }, { shade: "deepest" }])(
-  "a save lands a user shade in the user's file under a project preset holding %j",
+  "a save lands a user shade in the user's file under a project address holding %j",
   (project) => {
-    const pin = {
-      preset: "default",
-      id: SETTINGS_ANCHOR,
-      setting: "shade",
-      value: "muted",
-    };
     const saved = click([
       [USER, "{presets:{default:{}}}"],
-      [PROJECT, presetLook(project)],
+      [PROJECT, addressed(SETTINGS_ANCHOR, project)],
     ]);
     const level = writeDrafts(
       saved.store,
       saved.layer(USER),
       [],
-      [pin],
+      [cellPin(SETTINGS_ANCHOR, "shade", "muted")],
       "user",
       settles,
     );
-    expect(level.presets.default!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
-      shade: "muted",
-    });
+    expect(settingsAt(level, SETTINGS_ANCHOR)).toEqual({ shade: "muted" });
     expect(saved.recorded.map(([file]) => file)).toEqual([USER]);
-    expect(JSON5.parse(saved.recorded[0]![1])).toEqual(
-      JSON.parse(presetLook({ shade: "muted" })),
-    );
+    expect(JSON5.parse(saved.recorded[0]![1])).toEqual({
+      presets: { default: {} },
+      ...JSON.parse(addressed(SETTINGS_ANCHOR, { shade: "muted" })),
+    });
   },
 );
 
@@ -384,18 +395,12 @@ describe("a save of a value a level above sets", () => {
 test.each([
   null,
   "{}",
-  "{presets:{default:{}}}",
-  "{presets:{default:{fixedPlacements:{}}}}",
+  "{placements:{}}",
+  `{placements:{"${SETTINGS_ANCHOR}":{settings:{}}}}`,
 ])(
-  "the first fixed pin in %s undoes independently of later edits",
+  "the first addressed pin in %s undoes independently of later edits",
   (before) => {
-    const at: Path = [
-      "presets",
-      "default",
-      "fixedPlacements",
-      SETTINGS_ANCHOR,
-      "shade",
-    ];
+    const at: Path = ["placements", SETTINGS_ANCHOR, "settings", "shade"];
     const saved = setValue(
       before ?? EMPTY_DOCUMENT,
       at,
@@ -413,12 +418,7 @@ test.each([
       text: before,
     });
     const edit = (text: string, id: string, key: string) =>
-      setValue(
-        text,
-        ["presets", "default", "fixedPlacements", id, key],
-        '"nord"',
-        JSON5_DIALECT,
-      );
+      setValue(text, ["placements", id, "settings", key], '"nord"', JSON5_DIALECT);
     for (const id of [SETTINGS_ANCHOR, FPS_SEG]) {
       const later = edit(saved, id, "theme");
       const undo = applyChanges(later, invertChanges(changes));
@@ -441,55 +441,45 @@ test.each([
   },
 );
 
-test("saving concert to the user layer copies the project's shown layout and fixed look", () => {
-  const user =
-    '{presets:{concert:{root:"model",fixedPlacements:{"candybar.menu":{theme:"nord"}}}}}';
+test("saving concert to the user layer copies the project's shown layout", () => {
+  const user = '{presets:{concert:{root:"model"}}}';
   const project =
-    '{presets:{concert:{root:{h:[{seg:"directory",id:"dir",settings:{shade:"deepest"}}]},fixedPlacements:{"candybar.menu":{shade:"muted"}}}}}';
+    '{presets:{concert:{root:{h:[{seg:"directory",id:"dir",settings:{shade:"deepest"}}]}}}}';
   const { store, recorded, layer } = click([
     [USER, user],
     [PROJECT, project],
   ]);
   const { name } = writePreset(store, layer(USER), "concert", {}, [], []);
-  const saved = load(recorded[0]![1]).config.presets[name]!;
   expect(JSON5.parse(recorded[0]![1]).presets[name].root).toEqual(
     JSON5.parse(project).presets.concert.root,
   );
-  expect(saved.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
-    theme: "nord",
-    shade: "muted",
-  });
 });
 
-test("a save with global and fixed drafts keeps separate guards for both fixed cells", () => {
+test("a save with global and addressed drafts keeps separate guards for both cells", () => {
   const before = "{}";
   const target = click([[USER, before]]);
-  const pin = (id: string) => ({
-    preset: "default",
-    id,
-    setting: "shade",
-    value: "muted",
-  });
   writeDrafts(
     target.store,
     target.layer(USER),
     [["padding", "3"]],
-    [pin(SETTINGS_ANCHOR), pin(FPS_SEG)],
+    [
+      cellPin(SETTINGS_ANCHOR, "shade", "muted"),
+      cellPin(FPS_SEG, "shade", "muted"),
+    ],
     "user",
     settles,
   );
   const saved = target.recorded[0]![1];
   const changes = diffChanges(before, saved);
-  const fixed: Path = ["presets", "default", "fixedPlacements"];
   expect(changes.map((c) => c.at)).toEqual(
     expect.arrayContaining([
-      [...fixed, SETTINGS_ANCHOR, "shade"],
-      [...fixed, FPS_SEG, "shade"],
+      ["placements", SETTINGS_ANCHOR, "settings", "shade"],
+      ["placements", FPS_SEG, "settings", "shade"],
     ]),
   );
   const later = setValue(
     saved,
-    [...fixed, FPS_SEG, "theme"],
+    ["placements", FPS_SEG, "settings", "theme"],
     '"nord"',
     JSON5_DIALECT,
   );
@@ -497,14 +487,14 @@ test("a save with global and fixed drafts keeps separate guards for both fixed c
   if (undo.kind !== "applied" || undo.text === null)
     throw Error(JSON.stringify(undo));
   expect(JSON5.parse(undo.text)).toEqual({
-    presets: { default: { fixedPlacements: { [FPS_SEG]: { theme: "nord" } } } },
+    placements: { [FPS_SEG]: { settings: { theme: "nord" } } },
   });
 });
 
 test("a preset saved below an inherited project row carries its placement and its draft into a fresh load", () => {
   const user = '{root:"model",presets:{concert:{}}}';
   const project =
-    '{root:{h:[{seg:"directory",id:"dir",settings:{shade:"muted"}}]},presets:{concert:{fixedPlacements:{"candybar.menu":{shade:"deepest"}}}}}';
+    '{root:{h:[{seg:"directory",id:"dir",settings:{shade:"muted"}}]}}';
   const { store, recorded, layer } = click([
     [USER, user],
     [PROJECT, project],
@@ -523,36 +513,70 @@ test("a preset saved below an inherited project row carries its placement and it
   expect(JSON5.parse(text).presets[name].root).toEqual({
     v: [{ h: [{ seg: "directory", id: "dir", settings }] }],
   });
-  const directory = (state: typeof config) =>
-    [...walkNodes(presetRoot(state, name).node)].find(
-      (node) => node.kind === "segment" && node.id === "dir",
-    );
-  expect(directory(config)).toMatchObject({ name: "directory", settings });
-  expect(config.presets[name]!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
-    shade: "deepest",
-  });
+  expect(settingsAt(config, "dir", name)).toEqual(settings);
 
+  // The copy is the user's own row now, so a save to the user's file writes
+  // its node in place; the bar's own cell, which no row places, by address.
   const fresh = click([[USER, text]]);
   writeDrafts(
     fresh.store,
     fresh.layer(USER),
     [],
     [
-      { preset: name, id: "dir", setting: "shade", value: "deepest" },
-      { preset: name, id: SETTINGS_ANCHOR, setting: "theme", value: "dracula" },
+      {
+        preset: name,
+        id: "dir",
+        segment: "directory",
+        setting: "shade",
+        value: "deepest",
+        arrangedAt: "user",
+      },
+      cellPin(SETTINGS_ANCHOR, "theme", "dracula"),
     ],
     "user",
     settles,
   );
   const updated = fresh.recorded[0]![1];
   const reloaded = load(updated).config;
-  expect(directory(reloaded)).toMatchObject({
-    name: "directory",
-    settings: { shade: "deepest", theme: "nord" },
-  });
-  expect(reloaded.presets[name]!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
+  expect(settingsAt(reloaded, "dir", name)).toEqual({
     shade: "deepest",
+    theme: "nord",
+  });
+  expect(settingsAt(reloaded, SETTINGS_ANCHOR, name)).toEqual({
     theme: "dracula",
   });
   expect(JSON5.parse(updated).presets.concert).toEqual({});
+});
+
+// A save to a level whose own layout does not place the node the bar wears
+// writes by address, never copying a row down: the user's file gains no
+// layout, and the project's row keeps drawing with the user's value on it.
+test("a save under a project's row writes by address, not a copied row", () => {
+  const project =
+    '{root:{h:[{seg:"directory",id:"dir",settings:{shade:"muted"}}]}}';
+  const saved = click([
+    [USER, "{}"],
+    [PROJECT, project],
+  ]);
+  const bar = writeDrafts(
+    saved.store,
+    saved.layer(USER),
+    [],
+    [
+      {
+        preset: "default",
+        id: "dir",
+        segment: "directory",
+        setting: "theme",
+        value: "nord",
+        arrangedAt: "project",
+      },
+    ],
+    "every",
+    settles,
+  );
+  expect(JSON5.parse(saved.recorded[0]![1])).toEqual({
+    placements: { dir: { seg: "directory", settings: { theme: "nord" } } },
+  });
+  expect(settingsAt(bar, "dir")).toEqual({ shade: "muted", theme: "nord" });
 });

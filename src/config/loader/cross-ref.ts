@@ -439,14 +439,15 @@ export function validateCrossReferences(
       if (node.kind !== "segment") continue;
       // [LAW:one-source-of-truth] The anchor is a position, not a declared
       // segment: synthesizeSettingsMenu lowers it in every config, right after
-      // these checks pass. Its position stays bare. Its look is filed under
-      // the preset's fixedPlacements whether this anchor was authored or synthesized.
+      // these checks pass. Its position stays bare. Its look is held by its
+      // address (`placements`), whether this anchor was authored or
+      // synthesized.
       // [LAW:no-silent-failure]
       if (isSettingsAnchor(node.name)) {
         if (node.id !== undefined || node.settings !== undefined) {
           ctx.issues.push({
             path,
-            message: `${layoutKey} gives the global settings menu anchor "${SETTINGS_ANCHOR}" an id or settings — the anchor only marks where the menu goes, so place it as the bare name "${SETTINGS_ANCHOR}" and put its settings under the preset's fixedPlacements`,
+            message: `${layoutKey} gives the global settings menu anchor "${SETTINGS_ANCHOR}" an id or settings — the anchor only marks where the menu goes, so place it as the bare name "${SETTINGS_ANCHOR}" and give it settings by address, under \`placements\``,
             line,
           });
         }
@@ -475,20 +476,6 @@ export function validateCrossReferences(
   for (const [name, preset] of Object.entries(authored.presets ?? {})) {
     if (preset.root !== undefined)
       checkLayoutTree(preset.root, `presets.${name}.root`);
-  }
-  // [LAW:single-enforcer] Style names and their fixed placements may be
-  // declared in different files. Judge both against the final catalogue.
-  for (const [name, preset] of Object.entries(cfg.presets)) {
-    for (const [id, settings] of Object.entries(preset.fixedPlacements ?? {})) {
-      const path = ["presets", name, "fixedPlacements", id];
-      checkPlacementSettings(
-        ctx,
-        settingsOf({}, cfg.styles),
-        { kind: "segment", name: id, settings },
-        path.join("."),
-        findKeyLine(ctx.source, path),
-      );
-    }
   }
   // [LAW:one-source-of-truth] Placement counts run over the tree each preset
   // RENDERS, keyed by the path presetRoot reports it authored at — so a
@@ -726,34 +713,54 @@ function checkPlacementSettings(
   line: number | undefined,
 ): void {
   const where = `${layoutKey}: placement "${placementId(node)}" of segment "${node.name}"`;
-  for (const [setting, value] of Object.entries(node.settings ?? {})) {
+  for (const problem of settingValueProblems(
+    declared,
+    node.name,
+    node.settings ?? {},
+  ))
+    ctx.issues.push({ path: layoutKey, message: `${where} ${problem}`, line });
+  for (const problem of settingRelationProblems(declared, node))
+    ctx.issues.push({ path: layoutKey, message: `${where}: ${problem}`, line });
+}
+
+// [LAW:single-enforcer] What is wrong with the values a placement is given,
+// wherever a file writes them (on a layout node, by address): a setting its
+// segment does not declare, or a value outside the setting's domain.
+export function settingValueProblems(
+  declared: Readonly<Record<string, SettingDecl>>,
+  segment: string,
+  settings: Readonly<Record<string, SettingValue>>,
+): readonly string[] {
+  return Object.entries(settings).flatMap(([setting, value]) => {
     const decl = ownValue(declared, setting);
-    const problem =
-      decl === undefined
-        ? `sets "${setting}", which segment "${node.name}" does not declare (it has: ${Object.keys(declared).join(", ")})`
-        : inSettingDomain(decl, value)
-          ? undefined
-          : `sets "${setting}" to ${JSON.stringify(value)}, but it must be ${describeSettingDomain(decl)}`;
-    if (problem !== undefined) {
-      ctx.issues.push({
-        path: layoutKey,
-        message: `${where} ${problem}`,
-        line,
-      });
-    }
-  }
-  // Values out of their domains were reported above; the relations are asked
-  // of the placement's resolved values only once every one is a member.
+    return decl === undefined
+      ? [
+          `sets "${setting}", which segment "${segment}" does not declare (it has: ${Object.keys(declared).join(", ")})`,
+        ]
+      : inSettingDomain(decl, value)
+        ? []
+        : [
+            `sets "${setting}" to ${JSON.stringify(value)}, but it must be ${describeSettingDomain(decl)}`,
+          ];
+  });
+}
+
+// The relations a placement's values break, asked of the values it resolves
+// to only once every one is a member: a value out of its domain is reported
+// by `settingValueProblems`.
+export function settingRelationProblems(
+  declared: Readonly<Record<string, SettingDecl>>,
+  node: SegmentNode,
+): readonly string[] {
   const resolved = Object.fromEntries(
     Object.entries(declared).map(([n, d]) => [n, settingBeneath(node, n, d)]),
   );
   const members = Object.entries(resolved).every(([n, v]) =>
     inSettingDomain(declared[n]!, v),
   );
-  if (!members || relationsReported(declared)) return;
-  for (const { message } of settingOrderProblems(declared, resolved)) {
-    ctx.issues.push({ path: layoutKey, message: `${where}: ${message}`, line });
-  }
+  return !members || relationsReported(declared)
+    ? []
+    : settingOrderProblems(declared, resolved).map(({ message }) => message);
 }
 
 function checkVarRefs(

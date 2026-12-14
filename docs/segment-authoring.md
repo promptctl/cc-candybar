@@ -937,10 +937,34 @@ configures that one placement: the `+`/`-` chrome goes away and one control
 per setting hangs below the cell, one row each (a toggle for `"bool"`, a `◀ label ▶` control over a list for a word
 list, a `◀ ▶` stepper for `{ min, max }`, a list of loop toggles for `effect`, and for `theme` the theme picker,
 whose swatches show the available themes),
-bounded by the declaration. A change shows at once and is unsaved until `💾 save`, which
-writes it into that placement in the config file — a bare `"modelTag"`
-becomes `{ seg: "modelTag", settings: { … } }`. One placement is configured at
-a time.
+bounded by the declaration. A change shows at once and is unsaved until `💾 save`.
+When the file you save into is the one whose layout places that placement, the
+save writes the value on the placement itself — a bare `"modelTag"` becomes
+`{ seg: "modelTag", settings: { … } }`. Into any other file it writes the value
+by address, as below, and leaves the layout where it is. One placement is
+configured at a time.
+
+A file can set a placement's settings without placing it. List them under
+`placements`, keyed by the placement's id: `{ seg, settings: { … } }`, where
+`seg` names the placement's segment and may be left out when it is the id, as
+for a bare placement. A project file retunes a placement your own layout
+places this way, without copying the layout, and so do a local file and the
+session's own picks. Whichever level holds a setting most specifically wins:
+an address in a file above the one whose layout places the placement beats
+the value written on the placement, and one below it gives way to it. An
+address reaches only the segment it names at that id. One file may not hold
+one setting of a placement both ways, and an address of a segment nothing
+declares is dropped with a warning naming its file. The values every level
+lays over a placement must still keep its declared relations, such as
+`atLeast`.
+
+```json5 check:pass
+{
+  placements: {
+    block: { settings: { warnAt: 70, errorAt: 95 } },
+  },
+}
+```
 
 Thresholds a `ramp` reads are settings too, and a ramp's stops must ascend.
 Say so in the declaration: `atLeast` names another range setting this one may

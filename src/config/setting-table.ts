@@ -22,6 +22,7 @@ import {
   walkNodes,
   type DslConfig,
   type PlacementSlot,
+  type SettingDecl,
   type SettingValue,
 } from "./dsl-types.js";
 import {
@@ -38,7 +39,7 @@ import {
   type ControlDomain,
 } from "./setting-control.js";
 import type { MemberDomain } from "./member-domain.js";
-import { qualifiedLook } from "./placement-identity.js";
+import { qualifiedLook, type PlacementAddress } from "./placement-identity.js";
 import { presetMember, presetNames, presetRoot } from "./presets.js";
 import {
   FACING_ENDS,
@@ -85,20 +86,29 @@ export function memberDomainOf(
   return domain?.kind === "multiple" ? domain.multiple : undefined;
 }
 
-// A placement's setting: its row, beside the slot it was minted from — the
-// preset and placement it belongs to and the value its file gives it, which
-// is what lies beneath a pick.
-export interface PlacementRow extends SettingRow, PlacementSlot {
+// A placement's setting as every arrangement placing its address shares
+// it: the row its key is held at, the address, and the declaration.
+export interface PlacementSetting extends SettingRow, PlacementAddress {
+  readonly setting: string;
+  readonly decl: SettingDecl;
   readonly parse: (raw: string) => SettingValue | null;
 }
 
+// The same setting in one arrangement: beside the slot it was minted from,
+// the preset whose tree holds it and the value the levels give it there,
+// which is what lies beneath a pick.
+export interface PlacementRow extends PlacementSetting, PlacementSlot {}
+
 export interface SettingTable {
-  // Every setting's row by its session key.
-  readonly rows: ReadonlyMap<string, SettingRow | PlacementRow>;
+  // Every setting's row by its session key. A placement's names no
+  // arrangement, so no value beneath a pick can be read off it.
+  readonly rows: ReadonlyMap<string, SettingRow | PlacementSetting>;
   // The globals settings, each by its name — which is its session key.
   readonly globals: Readonly<Record<SettingName, SettingRow>>;
-  // The placement settings of every preset's layout, each once.
-  readonly placements: readonly PlacementRow[];
+  // Every placement setting any arrangement holds, each once.
+  readonly placementSettings: readonly PlacementSetting[];
+  // The placement settings of one preset's arrangement, by key.
+  readonly placementsIn: (preset: string) => ReadonlyMap<string, PlacementRow>;
 }
 
 type SettingConfig = Pick<DslConfig, "styles"> &
@@ -186,23 +196,39 @@ export function settingTable(config: SettingConfig): SettingTable {
     }),
   ) as Record<SettingName, SettingRow>;
   // A name label reads its placement's slots, so one slot can sit on two
-  // nodes; the key names one value, so it is one row.
-  const placementsByKey = new Map(
-    presetNames(config.presets).flatMap((preset) =>
-      [...walkNodes(presetRoot(config, preset).node)].flatMap((node) =>
-        node.kind === "segment" && node.drafts
-          ? placementRows(node.drafts).map((row) => [row.key, row] as const)
-          : [],
+  // nodes; the key names one value, so it is one row in an arrangement.
+  const byPreset = new Map(
+    presetNames(config.presets).map((preset) => [
+      preset,
+      new Map(
+        [...walkNodes(presetRoot(config, preset).node)].flatMap((node) =>
+          node.kind === "segment" && node.drafts
+            ? placementRows(node.drafts).map((row) => [row.key, row] as const)
+            : [],
+        ),
       ),
-    ),
+    ]),
+  );
+  // Two arrangements placing one address share its key, parse and domain;
+  // the first preset placing it stands for them all.
+  const placementSettings = new Map<string, PlacementSetting>(
+    [...byPreset.values()].flatMap((rows) => [...rows]).reverse(),
   );
   const table: SettingTable = {
-    rows: new Map<string, SettingRow | PlacementRow>([
+    rows: new Map<string, SettingRow | PlacementSetting>([
       ...Object.values(globals).map((row) => [row.key, row] as const),
-      ...placementsByKey,
+      ...placementSettings,
     ]),
     globals,
-    placements: [...placementsByKey.values()],
+    placementSettings: [...placementSettings.values()],
+    placementsIn: (preset) => {
+      const rows = byPreset.get(preset);
+      // [LAW:no-silent-failure] Only a preset the config renders has an
+      // arrangement; asking for another is a caller's bug.
+      if (rows === undefined)
+        throw new Error(`no arrangement for preset ${JSON.stringify(preset)}`);
+      return rows;
+    },
   };
   TABLES.set(config, table);
   return table;

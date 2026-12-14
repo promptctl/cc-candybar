@@ -118,6 +118,43 @@ export function* fragmentNodePaths(
   }
 }
 
+// [LAW:one-type-per-behavior] A tree with every segment node, disclosure
+// bodies included, passed through `f`, and every container kept as it is.
+function mapSegments<N extends LayoutNode>(
+  node: N,
+  f: (node: SegmentNode) => SegmentNode,
+): N;
+function mapSegments(
+  node: LayoutNode,
+  f: (node: SegmentNode) => SegmentNode,
+): LayoutNode {
+  return node.kind === "container"
+    ? { ...node, children: node.children.map((child) => mapSegments(child, f)) }
+    : f(mapOpens(node, (body) => mapSegments(body, f)));
+}
+
+// The same over a fragment, which keeps the shape its author wrote.
+export function mapFragmentSegments<F extends RootFragment>(
+  fragment: F,
+  f: (node: SegmentNode) => SegmentNode,
+): F;
+export function mapFragmentSegments(
+  fragment: RootFragment,
+  f: (node: SegmentNode) => SegmentNode,
+): RootFragment {
+  return isRowsFragment(fragment)
+    ? {
+        ...fragment,
+        rows: Object.fromEntries(
+          Object.entries(fragment.rows).map(([name, row]) => [
+            name,
+            mapSegments(row, f),
+          ]),
+        ),
+      }
+    : mapSegments(fragment, f);
+}
+
 // [LAW:one-type-per-behavior] THE cascade for a root, the same shape as every
 // other by-name section: a rows fragment merges per name over the base
 // (inherit in place, replace by name, append new; `when` per field like a

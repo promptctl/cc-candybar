@@ -7,7 +7,7 @@ import { heldAside, routedWrites } from "../../src/renderer/edit-transaction";
 import type { DraftWrites } from "../../src/renderer/edit-transaction";
 import { SessionState } from "../../src/renderer/session-state";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import {
   CLICK_ERROR_KEY,
   EDIT_MODE_KEY,
@@ -17,8 +17,7 @@ import { SETTING_PROJECTIONS } from "../../src/config/setting-projections";
 
 const S1 = sessionIdOf("s1");
 const SETTING = SETTING_PROJECTIONS[0]!.sessionKey;
-const DRAFT = placementDraftKey(
-  { preset: "default", id: "clock", segment: "clock" },
+const DRAFT = placementSettingKey({ id: "clock", segment: "clock" },
   "n",
 );
 

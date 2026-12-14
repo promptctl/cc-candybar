@@ -41,11 +41,7 @@ import {
   disclosureStateVar,
 } from "../disclosure.js";
 import { reservedNamespaceCollisions } from "./reserved-namespace.js";
-import {
-  EDIT_MODE_KEY,
-  EDIT_NS,
-  PLACEMENT_DRAFT_NS,
-} from "../reserved-names.js";
+import { EDIT_MODE_KEY, EDIT_NS } from "../reserved-names.js";
 import { SETTINGS_REF } from "../door.js";
 
 // [LAW:single-enforcer] The SessionState key edit mode's state lives at, and
@@ -59,7 +55,7 @@ import { SETTINGS_REF } from "../door.js";
 // one placement whose settings hang open — configuring two at once is a second
 // value that key would have to hold, unrepresentable, and closing the settings
 // leaves arranging exactly as it was.
-export { EDIT_MODE_KEY, PLACEMENT_DRAFT_NS };
+export { EDIT_MODE_KEY };
 export const EDIT_CONFIGURE_KEY = "edit.configure";
 export const EDIT_TOGGLE_ACTION = "edit.toggle";
 // Closes whichever placement's settings hang open.

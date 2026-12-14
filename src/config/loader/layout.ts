@@ -199,7 +199,10 @@ function childrenSpec(
 // a config spelling one is a load error, and `disclosureNode` (src/config/disclosure.ts) stays the only
 // producer of a body. The Omit is the statement, checked by the field map.
 const SEGMENT_NODE_SCHEMA: RecordSchema<
-  Omit<SegmentNode, "opens" | "lead" | "trail" | "drafts" | "insertedBy">
+  Omit<
+    SegmentNode,
+    "opens" | "lead" | "trail" | "drafts" | "insertedBy" | "arrangedAt"
+  >
 > = {
   noun: "layout-node key",
   fields: {

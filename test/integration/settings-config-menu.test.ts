@@ -81,7 +81,7 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { lastClickError } from "../../src/daemon/foundations/click-error";
 import { onLanded } from "../helpers/click";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { placementSettingKey } from "../../src/config/placement-identity";
 
 const ALLOWED = new Set(listResolvablePaletteNames());
 const SID = sessionIdOf("settings-ui-aok-3");
@@ -777,13 +777,12 @@ describe("the config menu, reached from a user config whose root is one row", ()
     r.sessionState.set(other, "padding", "5");
     await r.click(await wrapUrl());
     // Another program's write to this session's own file, beside the click's.
-    const placed = placementDraftKey(
-      { preset: "default", id: "clock", segment: "clock" },
+    const placed = placementSettingKey({ id: "clock", segment: "clock" },
       "n",
     );
     r.sessionState.configured(
       SID,
-      `{ globals: { autoWrap: false, padding: 4 }, placements: { ${JSON.stringify(placed)}: "7" } }`,
+      `{ globals: { autoWrap: false, padding: 4 }, placements: { clock: { settings: { n: 7 } } } }`,
     );
     await showTab(r, "config");
     expect(textOf(r.render())).toContain("padding 4");

@@ -139,12 +139,6 @@ function presetDeltas(
         ...(delta.globals && {
           globals: { ...base[name]?.globals, ...delta.globals },
         }),
-        ...(delta.fixedPlacements && {
-          fixedPlacements: overlayByName(
-            base[name]?.fixedPlacements ?? {},
-            delta.fixedPlacements,
-          ),
-        }),
       },
     ]),
   );

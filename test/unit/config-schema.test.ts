@@ -55,8 +55,12 @@ beforeAll(() => {
 const GOOD: ReadonlyArray<readonly [string, string]> = [
   ["empty config", `{}`],
   [
-    "fixed look",
-    `{presets:{default:{fixedPlacements:{"candybar.menu":{shade:"muted",paletteStyle:"bar"}}}}}`,
+    "a look by address on the bar's own cell",
+    `{placements:{"candybar.menu":{settings:{shade:"muted",paletteStyle:"bar"}}}}`,
+  ],
+  [
+    "a setting by address on a placement of another segment",
+    `{placements:{dir:{seg:"directory",settings:{shade:"muted"}}}}`,
   ],
   [
     "WebKit terminals and window",
@@ -196,13 +200,10 @@ const GOOD: ReadonlyArray<readonly [string, string]> = [
 // Structurally broken — schema rejects, loader rejects.
 const BAD_STRUCTURAL: ReadonlyArray<readonly [string, string]> = [
   [
-    "misspelled fixed setting",
-    `{presets:{default:{fixedPlacements:{"candybar.menu":{shdae:"muted"}}}}}`,
+    "an address holding a setting outside settings",
+    `{placements:{"candybar.menu":{shade:"muted"}}}`,
   ],
-  [
-    "numeric fixed shade",
-    `{presets:{default:{fixedPlacements:{"candybar.fps":{shade:7}}}}}`,
-  ],
+  ["an address naming no segment", `{placements:{dir:{seg:7,settings:{}}}}`],
   ["unknown terminal engine", `{globals:{nativeEngine:"chrome"}}`],
   ["window with no WebKit renderer", `{globals:{webEngine:"node"}}`],
   ["unknown top-level key", `{ segmnets: {} }`],
@@ -344,6 +345,17 @@ describe("config JSON Schema", () => {
   // two layers are complementary, not redundant.
   it("schema accepts but loader rejects a dangling reference", () => {
     const source = `{ segments: { a: { template: 'a' } }, root: { h: ['a', 'does-not-exist'] } }`;
+    expect(schemaAccepts(source)).toBe(true);
+    expect(loaderAccepts(source)).toBe(false);
+  });
+
+  // Whether an address's setting is one its segment declares, with a value
+  // in its domain, is a question about the merged config, as it is for the
+  // same setting on a layout node.
+  it.each([
+    ["misspelled", `{placements:{"candybar.menu":{settings:{shdae:"muted"}}}}`],
+    ["out of its domain", `{placements:{"candybar.fps":{settings:{shade:7}}}}`],
+  ])("schema accepts but loader rejects an addressed setting %s", (_, source) => {
     expect(schemaAccepts(source)).toBe(true);
     expect(loaderAccepts(source)).toBe(false);
   });

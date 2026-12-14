@@ -13,7 +13,7 @@ import { VariableStore } from "../../src/var-system/store";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { SessionState } from "../../src/renderer/session-state";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import { instantOf } from "../../src/utils/instant";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -141,8 +141,7 @@ describe("gitaculous settings", () => {
   // or the fact would stay after the user unticks it on the bar.
   test("a configure-mode draft turns a fact off in its copy only", () => {
     const { full, lean } = renderPair({}, "expanded", {
-      [placementDraftKey(
-        { preset: "default", id: "lean", segment: "gitaculous" },
+      [placementSettingKey({ id: "lean", segment: "gitaculous" },
         "sha",
       )]: "false",
     });

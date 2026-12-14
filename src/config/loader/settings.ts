@@ -11,7 +11,6 @@ import { IDENTIFIER } from "../ident.js";
 
 import {
   inSettingDomain,
-  IMPLIED_SETTINGS,
   RESERVED_IMPLIED_SETTINGS,
   THEME_SETTING,
   EFFECT_SETTING,
@@ -19,10 +18,7 @@ import {
   SHADE_SETTING,
   PALETTE_STYLE_SETTING,
   describeSettingDomain,
-  type FixedPlacementSettings,
   type ImpliedSetting,
-  PLACEMENT_VARIATIONS,
-  PLACEMENT_SHADES,
   type SettingDecl,
   type SettingValue,
 } from "../dsl-types.js";
@@ -30,8 +26,6 @@ import {
   EFFECT_DOMAIN,
   FOLLOW_BAR,
   placementEffect,
-  PLACEMENT_SEAMS,
-  PLACEMENT_ENDCAPS,
 } from "../../themes/policy.js";
 import { isReservedName, RESERVED_NAMESPACES } from "../reserved-names.js";
 import {
@@ -40,10 +34,6 @@ import {
   describeValue,
   isPlainObject,
   type FieldSpec,
-  type FieldSpecMap,
-  optionalStringSpec,
-  record,
-  recordJson,
   type ValidateCtx,
 } from "./validate-core.js";
 
@@ -337,18 +327,6 @@ const impliedProperties = {
   },
 };
 
-// [LAW:one-source-of-truth] The fixed cells have only the implied settings.
-// Config-dependent names are checked against the merged catalogue in cross-ref.
-const fixedFields = {
-  ...impliedProperties,
-  variation: { type: "string", enum: PLACEMENT_VARIATIONS },
-  shade: { type: "string", enum: PLACEMENT_SHADES },
-  leftEndcap: { type: "string", enum: PLACEMENT_ENDCAPS },
-  rightEndcap: { type: "string", enum: PLACEMENT_ENDCAPS },
-  seam: { type: "string", enum: PLACEMENT_SEAMS },
-  theme: { type: "string" },
-} satisfies Record<ImpliedSetting, object>;
-
 const effectValue = (ctx: ValidateCtx, path: string, value: unknown) =>
   (typeof value === "string" ? placementEffect(value) : null) ??
   issue(
@@ -356,45 +334,6 @@ const effectValue = (ctx: ValidateCtx, path: string, value: unknown) =>
     path,
     `a placement's effect must be ${EFFECT_DOMAIN.placement.description}, got ${describeValue(value)}`,
   );
-
-export function fixedPlacementSettingsSpec(): FieldSpec<FixedPlacementSettings> {
-  const schema = {
-    noun: "fixed placement setting",
-    fields: Object.fromEntries<FieldSpec<string>>(
-      IMPLIED_SETTINGS.map((name) => [
-        name,
-        {
-          ...optionalStringSpec(),
-          json: fixedFields[name],
-          ...(name === EFFECT_SETTING && {
-            parse: (
-              ctx: ValidateCtx,
-              path: string,
-              field: string,
-              raw: Record<string, unknown>,
-            ) =>
-              raw[field] === undefined
-                ? undefined
-                : effectValue(ctx, `${path}.${field}`, raw[field]),
-          }),
-        },
-      ]),
-    ) as FieldSpecMap<FixedPlacementSettings>,
-  };
-  return {
-    required: false,
-    json: recordJson(schema),
-    parse: (ctx, path, field, raw) =>
-      raw[field] === undefined
-        ? undefined
-        : (record<FixedPlacementSettings>(
-            ctx,
-            schema,
-            `${path}.${field}`,
-            raw[field],
-          ) ?? undefined),
-  };
-}
 
 // The implied effect setting has the same domain on every placement, so
 // its spelling can be resolved while reading the file. The merged segment

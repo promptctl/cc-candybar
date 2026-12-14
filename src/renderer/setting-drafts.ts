@@ -14,7 +14,13 @@
 
 import type { SessionStateReader } from "../renderer-interface/session-state.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
-import { isPlacementSetting } from "../config/placement-identity.js";
+import {
+  addressScope,
+  isPlacementSettingKey,
+  type PlacementAddress,
+} from "../config/placement-identity.js";
+import type { LayerRole } from "../config/layer-role.js";
+import { isFixedPlacement } from "../config/door.js";
 import type { WholeBar } from "../config/view-level.js";
 import {
   rangeOf,
@@ -43,7 +49,7 @@ import {
   themeDefaultKey,
   type ConfigPath,
 } from "../config/loader/persist-target.js";
-import { presetByName, presetGlobals, presetNames } from "../config/presets.js";
+import { presetByName, presetGlobals } from "../config/presets.js";
 import { BUNDLED_PRESETS } from "./bundled-presets.js";
 import {
   SETTINGS,
@@ -191,12 +197,12 @@ export function visibleSettings(
   config: DslConfig,
   pick: (key: string) => string | null,
 ) {
-  const { blocked } = placementOrder(config, pick);
   const globals = sessionGlobals(config, pick);
+  const { blocked } = placementOrder(config, globals.preset, pick);
   const values = new Map<string, string | null>();
   for (const [name, row] of SETTING_ROWS)
     values.set(row.sessionKey, spelled(globals, name));
-  for (const row of settingTable(config).placements)
+  for (const row of slotsOf(config, globals.preset))
     values.set(
       row.key,
       settingSpelling(
@@ -266,21 +272,23 @@ export function renderedGlobals(
 
 // ─── A placement's settings (brandon-segment-settings-i4n.g64) ─────────────
 
-// One placement setting the session renders differently from the file: the
-// value configure mode's control wrote, and where a save puts it — the
-// placement `id` in the layout `preset` renders.
-export interface PlacementDraft {
+// One placement setting the session renders differently from the levels: the
+// value configure mode's control wrote, the address a save files it under,
+// and where the bar it was judged on places it — the layout `preset`
+// renders, from the node the level `arrangedAt` arranged, which a save to
+// that level writes in place.
+export interface PlacementDraft extends PlacementAddress {
   readonly preset: string;
-  readonly id: string;
   readonly setting: string;
   // The session key the value is held at — what a save releases.
   readonly key: string;
   readonly value: SettingValue;
+  readonly arrangedAt: LayerRole | null;
 }
 
 // Every placement setting the session renders differently from the value the
-// file gives that placement, in one preset's layout. A stale pick is no draft:
-// the fold draws the file's value for it.
+// levels give that placement, in one preset's layout. A stale pick is no
+// draft: the fold draws the levels' value for it.
 export function placementDraftsIn(
   config: DslConfig,
   preset: string,
@@ -290,20 +298,34 @@ export function placementDraftsIn(
     const { value } = placementFold(row, sessionPick(row.key));
     return settingSpelling(value) === settingSpelling(row.beneath)
       ? []
-      : [{ preset, id: row.id, setting: row.setting, key: row.key, value }];
+      : [
+          {
+            preset,
+            id: row.id,
+            segment: row.segment,
+            setting: row.setting,
+            key: row.key,
+            value,
+            arrangedAt: row.arrangedAt,
+          },
+        ];
   });
 }
 
-// [LAW:no-silent-failure] A save writes every placement draft the edit holds,
-// whichever preset's layout it is filed under: a draft's key names its preset,
-// so a preset switched away from mid-edit still has its drafts, and an ended
-// edit drops what a save did not write.
+// [LAW:one-source-of-truth] A pick is held by address, so it is one value
+// across every preset placing that address: its draft is judged in the
+// layout the session renders, the bar the pick is seen on. A pick for an
+// address that layout does not place is no draft and is kept (see the
+// save's release): it is the session's, and shows again with the preset
+// that places it.
 export function placementDrafts(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
 ): readonly PlacementDraft[] {
-  return presetNames(config.presets).flatMap((preset) =>
-    placementDraftsIn(config, preset, sessionPick),
+  return placementDraftsIn(
+    config,
+    presetOf(config, sessionPick).value,
+    sessionPick,
   );
 }
 
@@ -321,40 +343,48 @@ export function placementPickProblems(
   }>,
 ): readonly string[] {
   const written = new Map(writes.map((w) => [w.key, w.value]));
-  return placementOrder(
-    config,
-    (k) => (written.has(k) ? written.get(k)! : sessionPick(k)),
-    written,
-  ).problems;
+  const read = (k: string): string | null =>
+    written.has(k) ? written.get(k)! : sessionPick(k);
+  return placementOrder(config, presetOf(config, read).value, read, written)
+    .problems;
 }
 
-const orders = new WeakMap<DslConfig, readonly PlacementRow[][]>();
-function orderedGroups(config: DslConfig): readonly PlacementRow[][] {
-  const known = orders.get(config);
+// The ranged settings of each placement one preset's layout holds, grouped
+// by address, where one of them must stay at least another.
+const orders = new WeakMap<
+  DslConfig,
+  Map<string, ReadonlyArray<readonly PlacementRow[]>>
+>();
+function orderedGroups(
+  config: DslConfig,
+  preset: string,
+): ReadonlyArray<readonly PlacementRow[]> {
+  const byPreset = orders.get(config) ?? new Map();
+  orders.set(config, byPreset);
+  const known = byPreset.get(preset);
   if (known) return known;
   const ranges = new Map<string, PlacementRow[]>();
-  for (const row of settingTable(config).placements) {
-    if (!rangeOf(row.decl)) continue;
-    const id = row.key.slice(0, row.key.lastIndexOf("."));
-    const group = ranges.get(id) ?? [];
-    group.push(row);
-    ranges.set(id, group);
-  }
+  for (const row of slotsOf(config, preset).filter((r) => rangeOf(r.decl)))
+    ranges.set(addressScope(row), [
+      ...(ranges.get(addressScope(row)) ?? []),
+      row,
+    ]);
   const groups = [...ranges.values()].filter((group) =>
     group.some((r) => rangeOf(r.decl)?.atLeast),
   );
-  orders.set(config, groups);
+  byPreset.set(preset, groups);
   return groups;
 }
 
 function placementOrder(
   config: DslConfig,
+  preset: string,
   pick: (key: string) => string | null,
   touched?: ReadonlyMap<string, unknown>,
 ) {
   const problems: string[] = [];
   const blocked = new Set<string>();
-  for (const group of orderedGroups(config)) {
+  for (const group of orderedGroups(config, preset)) {
     if (touched && !group.some((r) => touched.has(r.key))) continue;
     const values = Object.fromEntries(
       group.map((r) => [r.setting, placementFold(r, pick(r.key)).value]),
@@ -373,6 +403,10 @@ function placementOrder(
   return { problems, blocked };
 }
 
+// The order problems of the picks in the layout the session renders.
+const orderOf = (config: DslConfig, pick: (key: string) => string | null) =>
+  placementOrder(config, presetOf(config, pick).value, pick);
+
 // A hand edit or a config reload can invalidate picks previously admitted
 // together. Keep the raw values editable and expose legal values to the draw.
 export function placementReader(config: DslConfig, raw: SessionStateReader) {
@@ -389,14 +423,14 @@ export function placementReader(config: DslConfig, raw: SessionStateReader) {
       held = {
         sid,
         revision,
-        order: placementOrder(config, (key) => raw.get(sid, key)),
+        order: orderOf(config, (key) => raw.get(sid, key)),
       };
     return held.order;
   };
   return {
     revision: (sid: SessionId) => raw.revision(sid),
     get: (sid: SessionId, key: string) =>
-      isPlacementSetting(key) && order(sid).blocked.has(key)
+      isPlacementSettingKey(key) && order(sid).blocked.has(key)
         ? null
         : raw.get(sid, key),
     problems: (sid: SessionId) => order(sid).problems,
@@ -405,7 +439,7 @@ export function placementReader(config: DslConfig, raw: SessionStateReader) {
 
 // The placement settings of one preset's layout (src/config/setting-table.ts).
 function slotsOf(config: DslConfig, preset: string): readonly PlacementRow[] {
-  return settingTable(config).placements.filter((p) => p.preset === preset);
+  return [...settingTable(config).placementsIn(preset).values()];
 }
 
 // Save as preset (brandon-save-undo-bwi.o6u): the bar the session renders, as
@@ -447,9 +481,12 @@ export function presetSnapshot(
       ? globals
       : { ...globals, palette },
     picks,
-    // The copy is of the preset the session is in, so a draft filed under
-    // another preset is not part of it.
-    placements: placementDraftsIn(config, session.preset, sessionPick),
+    // The copy is of the preset the session is in. The bar's own cells are
+    // in no row a copy could own: their drafts stay the session's, by
+    // address, for a save to write.
+    placements: placementDraftsIn(config, session.preset, sessionPick).filter(
+      (draft) => !isFixedPlacement(draft.id),
+    ),
   };
 }
 

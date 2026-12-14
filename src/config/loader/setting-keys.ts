@@ -3,8 +3,9 @@
 // `state` variable reads whatever is stored — so a `state` variable over a
 // setting's key would show a pick the setting reads as stale, and the bar
 // and that variable would disagree. Refused at load. A placement setting's
-// key sits in edit mode's namespace, which the authored-keys check refuses
-// for every authored key before this one runs, so this check is the globals'.
+// key sits in the bar's own `candybar.` namespace, which the authored-keys
+// check refuses for every authored key before this one runs, so this check is
+// the globals'.
 
 import type { DslConfig } from "../dsl-types.js";
 import { settingTable } from "../setting-table.js";
