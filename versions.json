@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1100",
+      "ref": "refs/pull/1100/merge",
+      "sha": "3a90c143ed4ce40ba1acac9584689addad362111",
+      "timestamp": "2026-12-14T15:26:57.963Z",
+      "commits": [
+        {
+          "sha": "3a90c143ed4ce40ba1acac9584689addad362111",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T08:25:23-07:00",
+          "message": "Merge e7f752459f1dc4464bc4e44ae8cde65e0350f85f into 4f38bab2c286fbf2cf6e4d131f1bbb59c76f9392\n"
+        },
+        {
+          "sha": "e7f752459f1dc4464bc4e44ae8cde65e0350f85f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T08:23:56-07:00",
+          "message": "feat(settings): revert drops every unsaved setting in one undoable click\n\n`↩ revert` sits in the settings menu's save cell beside `💾 save N` while\nanything is unsaved. It empties the session level: every setting the\nsession's own config layer holds is dropped, a value another program wrote\nthere included, so the bar draws what the saved levels give. It writes no\nsaved level's file, moves no other session, and is one step of the settings\nhistory, so one undo brings every dropped setting back.\n\nWhich settings it drops is read from the session level itself through a new\n`picked` read on the session store's port, never from a list of kinds of\nsetting. Each view that holds writes of its own (a click's journal, an open\nedit) lays them over what it is laid on, so a later effect of the same click\nreads what the earlier ones did.\n\n`{ revert: true }` is an ordinary action a user config can declare.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "4f38bab2c286fbf2cf6e4d131f1bbb59c76f9392",
