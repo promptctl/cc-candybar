@@ -13,7 +13,13 @@
 
 import { SETTINGS_NS } from "./reserved-names.js";
 
-import { IMPLIED_MEMBER_DOMAINS } from "./dsl-types.js";
+import {
+  DESCRIBE_BOOL,
+  describeRange,
+  IMPLIED_MEMBER_DOMAINS,
+  bySettingArm,
+  type SettingDomainArms,
+} from "./dsl-types.js";
 import type { MemberDomain } from "./member-domain.js";
 import type { ActionDecl } from "./action.js";
 import {
@@ -41,6 +47,7 @@ import {
   type ResolvedDomain,
 } from "./option-domain.js";
 import { BOOLEAN_MEMBERS, oneOf } from "../themes/policy.js";
+import { byTag, type TagTable, type Tagged } from "../utils/plain.js";
 
 export const controlApply = (name: string): string =>
   `${SETTINGS_NS}apply.${name}`;
@@ -54,12 +61,21 @@ export const controlApply = (name: string): string =>
 // control is the theme picker, swatches and a demo, never a list of names. The
 // two domains whose members are themes are the arm's whole range.
 export type ThemeDomain = "themes" | typeof PLACEMENT_THEMES;
-export type ControlDomain =
-  | "bool"
-  | (SettingRange & { readonly multipleOf?: number })
-  | { readonly from: OptionDomain }
-  | { readonly themes: ThemeDomain }
-  | { readonly multiple: MemberDomain };
+interface ControlArms {
+  readonly bool: Readonly<Record<never, never>>;
+  readonly range: SettingRange & { readonly multipleOf?: number };
+  readonly from: { readonly from: OptionDomain };
+  readonly themes: { readonly themes: ThemeDomain };
+  readonly multiple: { readonly multiple: MemberDomain };
+}
+export type ControlDomain = Tagged<"kind", ControlArms>;
+export const BOOL_CONTROL: ControlDomain = { kind: "bool" };
+
+// [LAW:dataflow-not-control-flow] A per-arm table read at a domain's arm.
+const byArm = <R>(
+  table: TagTable<"kind", ControlArms, R>,
+  domain: ControlDomain,
+): R => byTag("kind", table, domain);
 
 // [LAW:single-enforcer] A step is a displacement on the setting's grid.
 // The loader and signed click handler check the displacement before clamping.
@@ -68,36 +84,13 @@ export function stepDeltaIssue(
   by: number,
 ): string | null {
   const step =
-    typeof domain === "object" && "min" in domain
+    typeof domain === "object" && domain.kind === "range"
       ? domain.multipleOf
       : undefined;
   return step !== undefined && by % step !== 0
     ? `step delta must be a multiple of ${step}, got ${by}`
     : null;
 }
-
-// Each arm of a control domain by name, for per-arm tables.
-interface ControlArms {
-  readonly bool: "bool";
-  readonly range: Extract<ControlDomain, SettingRange>;
-  readonly from: { readonly from: OptionDomain };
-  readonly themes: { readonly themes: ThemeDomain };
-  readonly multiple: { readonly multiple: MemberDomain };
-}
-type ControlArm = keyof ControlArms;
-type ByArm<R> = { readonly [K in ControlArm]: (domain: ControlArms[K]) => R };
-
-// [LAW:single-enforcer] The one place a domain's arm is asked.
-function armOf(domain: ControlDomain): ControlArm {
-  if (domain === "bool") return "bool";
-  if ("min" in domain) return "range";
-  if ("from" in domain) return "from";
-  return "themes" in domain ? "themes" : "multiple";
-}
-
-// [LAW:dataflow-not-control-flow] A per-arm table read at a domain's arm.
-const byArm = <R>(table: ByArm<R>, domain: ControlDomain): R =>
-  (table[armOf(domain)] as (d: ControlDomain) => R)(domain);
 
 export interface ControlDecl {
   readonly label: string;
@@ -168,9 +161,9 @@ export function describeControlDomain(
     listing(resolveOptionDomain(options, perConfigDomains).members);
   return byArm<string>(
     {
-      bool: () => BOOLEAN_MEMBERS.join(" or "),
+      bool: () => DESCRIBE_BOOL,
       multiple: (d) => d.multiple.description,
-      range: (d) => `an integer from ${d.min} to ${d.max}`,
+      range: describeRange,
       from: (d) => listed(d.from),
       themes: (d) => listed(d.themes),
     },
@@ -188,12 +181,16 @@ export function controlDeclOf(decl: SettingDecl): ControlDecl {
 // narrowing alone, so a new arm is a compile error here, not a stepper minted
 // over an undefined range.
 function controlDomainOf(domain: SettingDecl["domain"]): ControlDomain {
-  if (domain === "theme") return { themes: PLACEMENT_THEMES };
-  if (domain === "bool") return domain;
-  if (typeof domain === "string")
-    return { multiple: IMPLIED_MEMBER_DOMAINS[domain] };
-  return "min" in domain ? domain : { from: domain };
+  return bySettingArm(SETTING_CONTROL, domain);
 }
+
+const SETTING_CONTROL: TagTable<"kind", SettingDomainArms, ControlDomain> = {
+  bool: () => BOOL_CONTROL,
+  theme: () => ({ kind: "themes", themes: PLACEMENT_THEMES }),
+  implied: (d) => ({ kind: "multiple", multiple: IMPLIED_MEMBER_DOMAINS[d.name] }),
+  range: (d) => ({ ...d.range, kind: "range" }),
+  words: (d) => ({ kind: "from", from: d.words }),
+};
 
 // The control, and the actions it writes `key` through — named `name` (and
 // `name.down`/`name.up` for a stepper). `readVar` is the variable holding the

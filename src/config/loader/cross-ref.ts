@@ -1174,7 +1174,7 @@ function checkSettingWrites(
   const takes = `${key} takes ${describeControlDomain(domain, optionDomains)}`;
   // A stepper writes every integer between its ends, which only a range
   // domain holds by construction; its ends stand for it there and nowhere else.
-  if ("min" in a && (domain === "bool" || !("min" in domain))) {
+  if ("min" in a && domain.kind !== "range") {
     ctx.issues.push({
       path: `actions.${name}.min`,
       message: `actions.${name}: a stepper writes the integers from ${a.min} to ${a.max}, and ${key} is not an integer range; ${takes}`,

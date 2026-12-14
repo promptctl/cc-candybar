@@ -198,7 +198,7 @@ export function actionValueSpelling(
         ? target.field
         : undefined;
   const domain = field === undefined ? undefined : globalsControlDomain(field);
-  return typeof domain === "object" && "multiple" in domain
+  return typeof domain === "object" && domain.kind === "multiple"
     ? (raw) => domain.multiple.parse(raw) ?? raw
     : undefined;
 }

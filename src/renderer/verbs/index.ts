@@ -587,12 +587,7 @@ function stepWithin(
   max: number,
   domain: ControlDomain | undefined,
 ): number {
-  if (
-    domain &&
-    domain !== "bool" &&
-    "min" in domain &&
-    domain.multipleOf !== undefined
-  ) {
+  if (domain?.kind === "range" && domain.multipleOf !== undefined) {
     const issue = stepDeltaIssue(domain, by);
     if (issue) throw new BadVerbArgs(issue);
     return Math.max(min, Math.min(max, current + by));

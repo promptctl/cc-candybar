@@ -103,10 +103,10 @@ export interface Control {
 // bounded integer, or a closed list of words. A per-config or theme domain is a
 // `selection`'s, so it is not representable here.
 type ValueDomain<T> = [T] extends [boolean]
-  ? "bool"
+  ? { readonly kind: "bool" }
   : [T] extends [number]
-    ? SettingRange
-    : { readonly from: readonly T[] };
+    ? SettingRange & { readonly kind: "range" }
+    : { readonly kind: "from"; readonly from: readonly T[] };
 
 export interface NamedDomain {
   readonly name: string;
@@ -224,7 +224,7 @@ const enumValues = <T extends string>(
   };
   return {
     spec: optionalEnumSpec(members),
-    domain: { from: members } as ValueDomain<T>,
+    domain: { kind: "from", from: members } as ValueDomain<T>,
     parse,
     ...(optionDomain !== undefined && {
       optionDomain: {
@@ -252,13 +252,13 @@ const markTrials =
 
 const boolValues = {
   spec: optionalBooleanSpec(),
-  domain: "bool" as const,
+  domain: { kind: "bool" } as const,
   parse: parseSessionBoolean,
 };
 
 const intValues = (range: SettingRange) => ({
   spec: optionalIntSpec(range),
-  domain: range,
+  domain: { ...range, kind: "range" } as const,
   parse: (raw: string): number | null => parseSessionInt(raw, range),
 });
 
@@ -500,7 +500,7 @@ export const GLOBAL_FIELDS = {
   palette: selection(
     "theme",
     verbatimSelection(paletteOrRuleSpec),
-    { themes: "themes" },
+    { kind: "themes", themes: "themes" },
     control("🎨 theme", "look"),
   ),
   // The config default for the PRESET — a named fragment from `presets:`
@@ -512,7 +512,7 @@ export const GLOBAL_FIELDS = {
   preset: selection(
     "preset",
     verbatimSelection(optionalStringSpec()),
-    { from: "presets" },
+    { kind: "from", from: "presets" },
     control("▦ preset", "presets", { previews: ["layout", "presetDelete"] }),
   ),
   // The config default for the STYLE (a named theme adaptation from
@@ -521,7 +521,7 @@ export const GLOBAL_FIELDS = {
   style: selection(
     "style",
     verbatimSelection(optionalStringSpec()),
-    { from: "styles" },
+    { kind: "from", from: "styles" },
     control("◐ style", "gear", { previews: ["palette"] }),
     { themeDefault: true },
   ),
@@ -539,7 +539,7 @@ export const GLOBAL_FIELDS = {
   effect: selection(
     "effect",
     effectOrRuleSpec,
-    { multiple: EFFECT_DOMAIN.global },
+    { kind: "multiple", multiple: EFFECT_DOMAIN.global },
     control("✨ effect", "look"),
   ),
   // Which theme role each ROW of the closed bar wears, in order — a named
@@ -763,15 +763,17 @@ export const floorOf = <K extends ValuedField>(field: K): ValuedGlobals[K] =>
 // The primitive a field's value is written as — the one fact a persist
 // write's JSON5 text, a payload input's declared type and its default read.
 export type WireKind = "string" | "number" | "boolean";
+const WIRE_KINDS: Readonly<Record<ControlDomain["kind"], WireKind>> = {
+  bool: "boolean",
+  range: "number",
+  from: "string",
+  themes: "string",
+  multiple: "string",
+};
 export function wireKindOf(field: GlobalField): WireKind {
   const row: FieldRow = GLOBAL_FIELDS[field];
   if (row.kind === "text") return "string";
-  const { domain } = row;
-  return domain === "bool"
-    ? "boolean"
-    : typeof domain === "object" && "min" in domain
-      ? "number"
-      : "string";
+  return WIRE_KINDS[row.domain.kind];
 }
 
 // The named option domain a field's row draws its values from (`styles`,
@@ -781,9 +783,7 @@ export function optionDomainOf(key: string): string | null {
   const row: FieldRow = GLOBAL_FIELDS[key as GlobalField];
   if (row.kind === "text") return null;
   const { domain } = row;
-  return typeof domain === "object" &&
-    "from" in domain &&
-    typeof domain.from === "string"
+  return domain.kind === "from" && typeof domain.from === "string"
     ? domain.from
     : null;
 }
@@ -849,6 +849,6 @@ function rangedDomain(
   row: Exclude<FieldRow, { readonly kind: "text" }>,
 ): ControlDomain {
   return "optionDomain" in row && row.optionDomain !== undefined
-    ? { from: row.optionDomain.name }
+    ? { kind: "from", from: row.optionDomain.name }
     : row.domain;
 }

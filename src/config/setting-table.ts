@@ -82,9 +82,7 @@ export function memberDomainOf(
   row: SettingRow | undefined,
 ): MemberDomain | undefined {
   const domain = row?.domain;
-  return domain && domain !== "bool" && "multiple" in domain
-    ? domain.multiple
-    : undefined;
+  return domain?.kind === "multiple" ? domain.multiple : undefined;
 }
 
 // A placement's setting: its row, beside the slot it was minted from — the

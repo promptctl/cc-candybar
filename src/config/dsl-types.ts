@@ -25,6 +25,7 @@ import type { ColorAdjustment } from "@promptctl/rich-js";
 import type { Axis, DistributionName } from "../themes/decor.js";
 import type { JsonValue } from "../var-system/types.js";
 import type { SegmentGroup } from "./segment-groups.js";
+import { byTag, type TagTable, type Tagged } from "../utils/plain.js";
 import type {
   GlobalFieldRows,
   GlobalsOf,
@@ -37,6 +38,7 @@ import {
   oneOf,
   parseSessionBoolean,
   parseSessionInt,
+  BOOLEAN_MEMBERS,
   EFFECT_DOMAIN,
   SHADE_NAMES,
   VARIATION_NAMES,
@@ -1119,9 +1121,49 @@ export interface SettingOrderProblem {
 export function rangeOf(
   decl: SettingDecl | undefined,
 ): SettingRange | undefined {
-  const domain = decl?.domain;
-  return typeof domain === "object" && "min" in domain ? domain : undefined;
+  if (decl === undefined) return undefined;
+  const arm = settingDomainArm(decl.domain);
+  return arm.kind === "range" ? arm.range : undefined;
 }
+
+// Each arm of a setting's domain by name. The authored JSON spells the arm
+// by its value's shape, so it is named here once.
+export interface SettingDomainArms {
+  readonly bool: Readonly<Record<never, never>>;
+  readonly theme: Readonly<Record<never, never>>;
+  readonly implied: { readonly name: keyof typeof IMPLIED_MEMBER_DOMAINS };
+  readonly range: { readonly range: SettingRange };
+  readonly words: { readonly words: readonly string[] };
+}
+export type SettingDomainArm = Tagged<"kind", SettingDomainArms>;
+
+// [LAW:single-enforcer] The one place a setting domain's arm is asked.
+export function settingDomainArm(
+  domain: SettingDecl["domain"],
+): SettingDomainArm {
+  if (domain === "bool" || domain === "theme") return { kind: domain };
+  if (typeof domain === "string") return { kind: "implied", name: domain };
+  return "min" in domain
+    ? { kind: "range", range: domain }
+    : { kind: "words", words: domain };
+}
+
+// [LAW:dataflow-not-control-flow] A per-arm table read at a setting
+// domain's arm.
+export const bySettingArm = <R>(
+  table: TagTable<"kind", SettingDomainArms, R>,
+  domain: SettingDecl["domain"],
+): R =>
+  byTag<"kind", SettingDomainArms, keyof SettingDomainArms, R>(
+    "kind",
+    table,
+    settingDomainArm(domain),
+  );
+
+// How a flag and a range read in a message, wherever a domain is described.
+export const DESCRIBE_BOOL = BOOLEAN_MEMBERS.join(" or ");
+export const describeRange = (range: SettingRange): string =>
+  `an integer from ${range.min} to ${range.max}`;
 
 // `decls` is a LOADED declaration: every `atLeast` names another range
 // setting of it and none closes a cycle (the loader refuses both), so each
@@ -1153,25 +1195,22 @@ export function inSettingDomain(
   decl: SettingDecl,
   value: SettingValue,
 ): boolean {
-  const { domain } = decl;
-  if (domain === "bool") return typeof value === "boolean";
-  if (domain === "theme") {
-    return typeof value === "string" && isPlacementThemeName(value);
-  }
-  if (typeof domain === "string")
-    return (
-      typeof value === "string" &&
-      IMPLIED_MEMBER_DOMAINS[domain].parse(value) !== null
-    );
-  if ("min" in domain) {
-    return (
-      typeof value === "number" &&
-      Number.isInteger(value) &&
-      value >= domain.min &&
-      value <= domain.max
-    );
-  }
-  return typeof value === "string" && domain.includes(value);
+  return bySettingArm(
+    {
+      bool: () => typeof value === "boolean",
+      theme: () => typeof value === "string" && isPlacementThemeName(value),
+      implied: ({ name }) =>
+        typeof value === "string" &&
+        IMPLIED_MEMBER_DOMAINS[name].parse(value) !== null,
+      range: ({ range }) =>
+        typeof value === "number" &&
+        Number.isInteger(value) &&
+        value >= range.min &&
+        value <= range.max,
+      words: ({ words }) => typeof value === "string" && words.includes(value),
+    },
+    decl.domain,
+  );
 }
 
 // [LAW:one-source-of-truth] A setting value as a SessionState string, and
@@ -1188,30 +1227,37 @@ export function parseSettingSpelling(
   decl: SettingDecl,
   raw: string,
 ): SettingValue | undefined {
-  const { domain } = decl;
-  if (typeof domain === "object" && "min" in domain) {
-    return parseSessionInt(raw, domain) ?? undefined;
-  }
-  // [LAW:one-source-of-truth] A boolean is spelled in the session store as
-  // BOOLEAN_MEMBERS says, and parsed where every boolean key is.
-  if (domain === "bool") return parseSessionBoolean(raw) ?? undefined;
-  if (typeof domain === "string" && domain !== "theme")
-    return IMPLIED_MEMBER_DOMAINS[domain].parse(raw) ?? undefined;
-  return inSettingDomain(decl, raw) ? raw : undefined;
+  const held = (): string | undefined =>
+    inSettingDomain(decl, raw) ? raw : undefined;
+  return bySettingArm<SettingValue | undefined>(
+    {
+      range: ({ range }) => parseSessionInt(raw, range) ?? undefined,
+      // [LAW:one-source-of-truth] A boolean is spelled in the session store as
+      // BOOLEAN_MEMBERS says, and parsed where every boolean key is.
+      bool: () => parseSessionBoolean(raw) ?? undefined,
+      implied: ({ name }) =>
+        IMPLIED_MEMBER_DOMAINS[name].parse(raw) ?? undefined,
+      theme: held,
+      words: held,
+    },
+    decl.domain,
+  );
 }
 
 // How a domain reads in a message: `true or false`, `one of "a", "b"`, or
 // `an integer from 0 to 9`.
 export function describeSettingDomain(decl: SettingDecl): string {
-  const { domain } = decl;
-  if (domain === "bool") return "true or false";
-  if (domain === "theme") {
-    return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
-  }
-  if (typeof domain === "string")
-    return IMPLIED_MEMBER_DOMAINS[domain].description;
-  if ("min" in domain) return `an integer from ${domain.min} to ${domain.max}`;
-  return oneOf(domain);
+  return bySettingArm(
+    {
+      bool: () => DESCRIBE_BOOL,
+      theme: () =>
+        `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`,
+      implied: ({ name }) => IMPLIED_MEMBER_DOMAINS[name].description,
+      range: ({ range }) => describeRange(range),
+      words: ({ words }) => oneOf(words),
+    },
+    decl.domain,
+  );
 }
 
 // [LAW:types-are-the-program] What a FILE may say about a segment: a complete
