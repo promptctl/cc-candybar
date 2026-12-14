@@ -771,7 +771,7 @@ function checkDependsOn(
   scope: TemplateScope,
   site: TemplateSite,
 ): void {
-  if (!hasCacheField(v) || !("depends_on" in v.cache)) return;
+  if (!hasCacheField(v) || v.cache.kind !== "depends_on") return;
   v.cache.depends_on.forEach((target, i) => {
     // [LAW:one-source-of-truth] Exact membership, not refResolves: the
     // depends_on reaction calls store.changeKey(name) with each listed name
@@ -810,7 +810,7 @@ function checkPolicyInstant(
   if (!hasCacheField(v)) return;
   const line = (field: string): number | undefined =>
     findKeyLine(ctx.source, [...declPath.split("."), "cache", field]);
-  if ("key" in v.cache) {
+  if (v.cache.kind === "key") {
     const why = instantReadOf(v.cache.key, cfg);
     if (why !== null) {
       ctx.issues.push({
@@ -820,7 +820,7 @@ function checkPolicyInstant(
       });
     }
   }
-  if ("depends_on" in v.cache) {
+  if (v.cache.kind === "depends_on") {
     const projections = projectionsOf(cfg);
     v.cache.depends_on.forEach((target, i) => {
       const why = projections.get(target);

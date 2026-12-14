@@ -859,10 +859,13 @@ function selfDepends(
   v: VariableDecl,
   named: (name: string) => string,
 ): VariableDecl {
-  return hasCacheField(v) && "depends_on" in v.cache
+  return hasCacheField(v) && v.cache.kind === "depends_on"
     ? ({
         ...v,
-        cache: { depends_on: v.cache.depends_on.map(named) },
+        cache: {
+          kind: "depends_on",
+          depends_on: v.cache.depends_on.map(named),
+        },
       } as VariableDecl)
     : v;
 }
@@ -964,7 +967,7 @@ function wrongScopeRefs(
     ),
   ];
   for (const [where, v] of variables) {
-    if (hasCacheField(v) && "depends_on" in v.cache)
+    if (hasCacheField(v) && v.cache.kind === "depends_on")
       for (const d of v.cache.depends_on)
         check(`${where}.cache.depends_on`, d, false);
   }

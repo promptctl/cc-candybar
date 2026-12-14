@@ -761,21 +761,21 @@ export interface StateVarDecl {
   readonly within?: readonly DisclosureRef[];
 }
 
-// [LAW:dataflow-not-control-flow] The discriminator is "which key is present"
-// in the user's JSON — not a `kind` field. Encoded as a 5-arm union so the
-// type system enforces "exactly one of these." The loader validates the
-// runtime invariant (one and only one); the type then carries it forward.
+// [LAW:parse-dont-validate] The user's JSON names a policy by which key is
+// present; the loader reads that once and stamps the arm as `kind`, so every
+// reader dispatches on `kind` and none asks which key is there again.
 export type CacheDecl =
   | TtlCacheDecl
-  | { readonly watch_file: SourcePath }
-  | { readonly depends_on: readonly string[] }
-  | { readonly key: string }
-  | { readonly never: true };
+  | { readonly kind: "watch_file"; readonly watch_file: SourcePath }
+  | { readonly kind: "depends_on"; readonly depends_on: readonly string[] }
+  | { readonly kind: "key"; readonly key: string }
+  | { readonly kind: "never"; readonly never: true };
 
 // [LAW:one-source-of-truth] The ttl arm named once, so the kinds that honor
 // only a refresh interval (time) reference the same member the full vocabulary
 // is composed from — narrowing is a subset, never a parallel shape.
 export interface TtlCacheDecl {
+  readonly kind: "ttl";
   readonly ttl: string;
 }
 
@@ -822,7 +822,7 @@ export function mapVariableTemplates(
 ): VariableDecl {
   const body: VariableDecl =
     v.kind === "template" ? { ...v, template: f(v.template, "template") } : v;
-  return hasCacheField(body) && "key" in body.cache
+  return hasCacheField(body) && body.cache.kind === "key"
     ? ({
         ...body,
         cache: { ...body.cache, key: f(body.cache.key, "cache.key") },

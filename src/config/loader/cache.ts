@@ -74,7 +74,7 @@ const CACHE_SCHEMA: OneOfPresentSchema<CacheDecl> = {
       json: { type: "string" },
       parse: (ctx, path, value) =>
         typeof value === "string" && isValidDuration(value)
-          ? { ttl: value }
+          ? { kind: "ttl", ttl: value }
           : reject(
               ctx,
               path,
@@ -85,14 +85,16 @@ const CACHE_SCHEMA: OneOfPresentSchema<CacheDecl> = {
       json: SOURCE_PATH_JSON,
       parse: (ctx, path, value) => {
         const watched = parseSourcePath(ctx, path, "cache.watch_file", value);
-        return watched === null ? null : { watch_file: watched };
+        return watched === null
+          ? null
+          : { kind: "watch_file", watch_file: watched };
       },
     },
     depends_on: {
       json: { type: "array", items: { type: "string" } },
       parse: (ctx, path, value) =>
         Array.isArray(value) && value.every((v) => typeof v === "string")
-          ? { depends_on: value as string[] }
+          ? { kind: "depends_on", depends_on: value as string[] }
           : reject(
               ctx,
               path,
@@ -103,7 +105,7 @@ const CACHE_SCHEMA: OneOfPresentSchema<CacheDecl> = {
       json: { type: "string" },
       parse: (ctx, path, value) =>
         typeof value === "string" && value !== ""
-          ? { key: value }
+          ? { kind: "key", key: value }
           : reject(
               ctx,
               path,
@@ -114,7 +116,7 @@ const CACHE_SCHEMA: OneOfPresentSchema<CacheDecl> = {
       json: { const: true },
       parse: (ctx, path, value) =>
         value === true
-          ? { never: true }
+          ? { kind: "never", never: true }
           : reject(
               ctx,
               path,

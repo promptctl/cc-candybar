@@ -399,7 +399,7 @@ describe("loadDslConfig — variable source kinds", () => {
     expect(ok.variables.x).toEqual({
       kind: "shell",
       command: "uptime",
-      cache: { ttl: "5s" },
+      cache: { kind: "ttl", ttl: "5s" },
     });
   });
 
@@ -444,7 +444,7 @@ describe("loadDslConfig — variable source kinds", () => {
       kind: "file",
       path: "/etc/hostname",
       readMode: "first-line",
-      cache: { watch_file: "/etc/hostname" },
+      cache: { kind: "watch_file", watch_file: "/etc/hostname" },
     });
   });
 
@@ -804,7 +804,7 @@ describe("loadDslConfig — the parse step of shell/file sources", () => {
     ).toEqual({
       kind: "shell",
       command: "echo",
-      cache: { never: true },
+      cache: { kind: "never", never: true },
       parse: { text: true },
     });
     expect(
@@ -1007,7 +1007,7 @@ describe("loadDslConfig — cache policies", () => {
     expect(ok.variables.x).toEqual({
       kind: "shell",
       command: "echo",
-      cache: { ttl: "100ms" },
+      cache: { kind: "ttl", ttl: "100ms" },
     });
   });
 
@@ -1056,7 +1056,7 @@ describe("loadDslConfig — cache policies", () => {
     expect(ok.variables.x).toEqual({
       kind: "shell",
       command: "x",
-      cache: { never: true },
+      cache: { kind: "never", never: true },
     });
   });
 

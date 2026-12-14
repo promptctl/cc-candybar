@@ -353,7 +353,8 @@ export interface PresentArm<M> {
   parse(ctx: ValidateCtx, path: string, value: unknown): M | null;
 }
 
-type PresentKeyOf<T> = T extends infer M ? keyof M : never;
+// A member may carry the `kind` its parse stamps; that is no authored key.
+type PresentKeyOf<T> = T extends infer M ? Exclude<keyof M, "kind"> : never;
 
 export type PresentArmMap<T> = {
   [K in PresentKeyOf<T> & string]-?: PresentArm<
