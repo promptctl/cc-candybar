@@ -4,15 +4,22 @@
     {
       "version": "pr-1115",
       "ref": "refs/pull/1115/merge",
-      "sha": "9726894c8958a9ebcffba9db46b2d686b749036b",
-      "timestamp": "2026-12-14T19:22:05.211Z",
+      "sha": "b3cce9626cfc97051156a38e0eb592dafc6bdfe6",
+      "timestamp": "2026-12-14T19:26:32.549Z",
       "commits": [
         {
-          "sha": "9726894c8958a9ebcffba9db46b2d686b749036b",
+          "sha": "b3cce9626cfc97051156a38e0eb592dafc6bdfe6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:20:51-07:00",
-          "message": "Merge b57af0d676c1f9165d2c13d47e856e020abcf50f into 88547fe4c40d6a5840fd8c158a4d52e3c38b449f\n"
+          "timestamp": "2026-12-14T19:24:15Z",
+          "message": "Merge c7ee6522feed0105c5509a3301d7fbec51924efe into 88547fe4c40d6a5840fd8c158a4d52e3c38b449f\n"
+        },
+        {
+          "sha": "c7ee6522feed0105c5509a3301d7fbec51924efe",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:24:01-07:00",
+          "message": "fix(test): derive the process tier's worker count and job limit from the CI evidence\n"
         },
         {
           "sha": "b57af0d676c1f9165d2c13d47e856e020abcf50f",
