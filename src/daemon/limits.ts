@@ -574,14 +574,15 @@ const UNNAMED = { kind: "unnamed" } as const;
 function breachedOf(identity: string): PostMortem["process"] {
   const stamp = STAMP.exec(identity);
   if (stamp === null) return UNNAMED;
-  const words = identity.slice(stamp[0].length).split("-");
-  if (!/^\d+$/.test(words.pop()!)) return UNNAMED;
-  if (words.length === 0 || words.join("-") === "host") return { kind: "host" };
-  const [kind, ...name] = words;
+  // [LAW:parse-dont-validate] The words, then the pid.
+  const named = /^(?:(.*)-)?\d+$/.exec(identity.slice(stamp[0].length));
+  if (named === null) return UNNAMED;
+  const [, words = "host"] = named;
+  if (words === "host") return { kind: "host" };
+  const [kind, ...name] = words.split("-");
+  if (kind !== "renderer") return UNNAMED;
   const renderer = parsedRendererInstance(name.join("-"));
-  return kind !== "renderer" || renderer === null
-    ? UNNAMED
-    : { kind: "renderer", name: renderer };
+  return renderer === null ? UNNAMED : { kind: "renderer", name: renderer };
 }
 
 // [LAW:one-source-of-truth] What rotation evicts: the host's breaches past

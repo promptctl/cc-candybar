@@ -98,9 +98,7 @@ export function readServer(raw: string): ServerRead {
   const panes = new Map(
     [...memberships].map(([id, all]): [string, PaneFacts] => {
       const [first] = all as [PaneFacts];
-      const identity = ({ process, zoomed }: PaneFacts) =>
-        JSON.stringify({ process, zoomed });
-      if (all.some((m) => identity(m) !== identity(first)))
+      if (!all.every((m) => samePane(m, first)))
         throw new Error("inconsistent tmux pane identity or zoom");
       // The pane is shown when any membership is. Visible memberships decide
       // which gestures reach it, so a hidden one cannot mask a visible one.
@@ -112,13 +110,34 @@ export function readServer(raw: string): ServerRead {
   return { view: { serverPid, panes }, layout: layout.join("\n") };
 }
 
-// [LAW:one-source-of-truth] Two reads of a server agree when this agrees: every
-// fact of every pane, whatever order tmux listed them in.
-const viewKey = ({ serverPid, panes }: TmuxServerView): string =>
-  JSON.stringify([
-    serverPid,
-    [...panes].sort(([a], [b]) => a.localeCompare(b)),
-  ]);
+// One physical pane: the same process, or none, under the same zoom.
+const samePane = (a: PaneFacts, b: PaneFacts): boolean =>
+  a.zoomed === b.zoomed &&
+  a.process?.pid === b.process?.pid &&
+  a.process?.tty === b.process?.tty;
+
+// [LAW:one-source-of-truth] Two reads of a server agree when every fact of
+// every pane does, whatever order tmux listed them in. A view not yet held
+// agrees with none.
+function sameView(a: TmuxServerView | null, b: TmuxServerView): boolean {
+  if (
+    a === null ||
+    a.serverPid !== b.serverPid ||
+    a.panes.size !== b.panes.size
+  )
+    return false;
+  for (const [id, next] of b.panes) {
+    const pane = a.panes.get(id);
+    if (
+      !pane ||
+      !samePane(pane, next) ||
+      pane.shown !== next.shown ||
+      pane.mouse !== next.mouse
+    )
+      return false;
+  }
+  return true;
+}
 
 // A lost server is observed again after a delay that doubles with each loss
 // in a row, so one that stays gone costs a guardian launch a minute at most.
@@ -127,9 +146,6 @@ const RETRY_MAX_MS = 60_000;
 
 interface Observation {
   view: TmuxServerView | null;
-  // The key of the last view this observation published: none yet is "",
-  // which no read's key is.
-  key: string;
   // What window followers were last woken for on this server.
   layout: string | null;
   // Observations of this server lost in a row, this one's included once lost.
@@ -233,7 +249,6 @@ export class PaneVisibility {
     const prior = this.servers.get(socket);
     const held: Observation = {
       view: null,
-      key: "",
       // A new observation's first read always wakes the followers: before it
       // came the loss's wake, after which each read whatever the server then
       // held, which the host never saw.
@@ -288,9 +303,7 @@ export class PaneVisibility {
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
           const { view } = read;
-          const key = viewKey(view);
-          if (held.key !== key) {
-            held.key = key;
+          if (!sameView(held.view, view)) {
             held.view = view;
             this.log(
               "info",

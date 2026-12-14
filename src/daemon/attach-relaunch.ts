@@ -49,6 +49,16 @@ import { claudeSessionMatches } from "./tmux-source-edge.js";
 
 const NATIVE_HANDOFF = "candybar-attach-session-v2";
 
+// [LAW:parse-dont-validate] tmux's remain-on-exit, as `show-options` says it.
+const REMAIN_ON_EXIT = ["on", "off", "failed"] as const;
+type RemainOnExit = (typeof REMAIN_ON_EXIT)[number];
+function remainOnExitOf(said: string): RemainOnExit {
+  return (
+    REMAIN_ON_EXIT.find((value) => value === said) ??
+    refuse(`tmux reported remain-on-exit ${JSON.stringify(said)}`)
+  );
+}
+
 interface Relaunch {
   sid: SessionId;
   pid: number;
@@ -230,21 +240,24 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   // session configured, which its probe carries and its supervisor runs with
   // bun's flags, or else node on the session's PATH.
   const bun = environment[ATTACH_BUN];
+  const noRuntime = () =>
+    refuse("Could not locate the configured attach runtime");
   const runtime: {
-    bin: string | null;
+    bin: string;
     flags: readonly string[];
     environment: Record<string, string>;
   } =
     bun === undefined
       ? {
-          bin: executableOn("node", environment.PATH, (f) =>
-            regularFileWith(f, constants.X_OK),
-          ),
+          bin:
+            executableOn("node", environment.PATH, (f) =>
+              regularFileWith(f, constants.X_OK),
+            ) ?? noRuntime(),
           flags: [],
           environment: {},
         }
       : {
-          bin: bun,
+          bin: bun || noRuntime(),
           flags: SUPERVISOR_BUN_FLAGS,
           environment: { [ATTACH_BUN]: bun },
         };
@@ -275,7 +288,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     ]);
     if (!/^%\d+$/.test(replacement))
       refuse("tmux could not prepare a replacement pane");
-    const remainOnExit = (value: string) =>
+    const remainOnExit = (value: RemainOnExit) =>
       tmux(["set-option", "-p", "-t", replacement, "remain-on-exit", value]);
     await remainOnExit("off");
     while (!lstatSync(address, { throwIfNoEntry: false })?.isSocket())
@@ -326,8 +339,6 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         refuse(
           "Claude could not start with the installed attach launcher. Check your configured runtime.",
         );
-      if (!runtime.bin)
-        refuse("Could not locate the configured attach runtime");
       const check = await launcher.launch({
         cwd: "/",
         environment: {},
@@ -406,9 +417,10 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         hint.pane,
         "remain-on-exit",
       ]);
-      await remainOnExit(remain);
-      // Called off once the replacement keeps its pane on exit: the pane
-      // stops keeping it before the helper is told.
+      await remainOnExit(remainOnExitOf(remain));
+      // Called off once the replacement keeps its pane on exit. The pane stops
+      // keeping it before the helper is told, because a cancelled helper exits,
+      // and a pane kept on exit would stay behind as a dead window.
       const abandon = async (reason: string): Promise<never> => {
         await remainOnExit("off");
         socket.write("cancel\n");
