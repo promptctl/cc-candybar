@@ -28,7 +28,7 @@ export interface Stated {
 
 // [LAW:types-are-the-program] A render as its event is judged. One that
 // answered ok presented a frame, so it states that frame's trouble, and says
-// whether its draws ended settled with nothing drawn pending. A failure is
+// whether that one frame drew nothing pending. A failure is
 // never clean, and states what it reached, `null` when it ended before its
 // checkout was looked up.
 export type Rendered =

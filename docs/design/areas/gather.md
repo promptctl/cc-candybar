@@ -27,16 +27,16 @@ Measured on one session and a 2 MB transcript (`probes/p5.mts`):
 
 The closure gating is deleted: `wantsOf`, `buildNeededPrefixes`, `sourcesRead`, `neededInputPaths`, the `closure` parameters, `prFactOf`'s `readsPr`, and `openView`'s preset reaction. Git's option set goes with `gitOptionsFromClosure`, because every caller would pass every option: every read runs. `doctor/data-needs.ts` keeps its own config walk.
 
-Two changes must land first, or every built-in source joins the first bar's wait:
+Two changes must land first, or every built-in source slows the first bar:
 
-- **`today` stops blocking.** It leaves `waitsOf` and the `refreshPayload` list, then draws pending and lands through its reaction.
-- **PR leaves `waitsOf`.** Otherwise every first bar and branch move spends the budget on a network call. It also needs a `forge` concurrency cap and backoff on repeated identical failures, or an unauthenticated `gh` becomes 80 failed spawns an hour per repo.
+- **`today` stops blocking.** It draws `…` until its scan lands through its reaction.
+- **PR is off the first draw.** Otherwise every first bar and branch move pays for a network call. It also needs a `forge` concurrency cap and backoff on repeated identical failures, or an unauthenticated `gh` becomes 80 failed spawns an hour per repo.
 
 Deleting the gating adds work that was skipped: a tmux name spawn per view, `committedAt` and remotes spawns, three transcript folds per first request, and `today`'s 60 s rescan held by every view.
 
 ### A render
 
-A client's request reaches a renderer. The renderer forwards the hook data, and Gather's refresh lands as facts. In steady state the renderer can draw from what it holds; a request that must wait for its own refresh takes a round trip. The wait lives in the renderer, inside the existing budget, roughly 110 ms from the client's clock.
+A client's request reaches a renderer. The renderer forwards the hook data, and Gather's refresh lands as facts. The renderer draws once from the facts it holds and answers; a refresh that lands after the draw shows on a later one.
 
 ### Sources
 
@@ -57,7 +57,7 @@ Carrying values in place of running them drew byte-identically with nothing run 
 
 - Entering a key triggers one re-read, not another holder's answer. `key` is an edge detector with no period, so a held answer can be any age.
 - During a key move the old value stands until the new run lands. `newKeyOut` carries that, and a new id must not read as empty.
-- A chain (B keyed on A) relies on B being marked before A's run ends. Across a wire, A's landing clears Gather's wait before the new key arrives, which is why the request's wait lives in the renderer.
+- A chain (B keyed on A) relies on B being marked before A's run ends. Across a wire, A's landing reaches Gather before the new key arrives.
 - Scalars have no pending state, so the renderer maps pending to the fallback. Otherwise scalar sources gain loading cells they've never had.
 - `validateNoCycles` sees one config. Two renderers can form a loop neither loader sees, so Gather needs a per-id run floor.
 - `shellReader` has no timeout today. One slow command holds its identity for every renderer sharing it.

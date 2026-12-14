@@ -22,7 +22,7 @@ import {
   type InWorkerDaemon,
 } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
-import { testAnswer, testChanges } from "../helpers/test-end";
+import { eventually, testAnswer, testChanges } from "../helpers/test-end";
 
 const TTL_MS = 5_000;
 const COMMAND = "printf sample";
@@ -125,6 +125,24 @@ test("a moving pane reads the same source until its host period refreshes it", a
       "the pane's first frame",
     );
 
+    // Every request declares the today scan for its Claude config dir, which no
+    // frame here draws. Its first read is a deferred run on the held clock, so
+    // the wait settles the clock with no time moved until that scan has read
+    // once. Any other source whose first read lands inside the window fails the
+    // comparison below, which names it.
+    const served = daemon.daemon;
+    await eventually(async () => {
+      await clock.settle(0);
+      const records = (await statsOf(served)).sources.records;
+      const today = records.find(
+        ({ scope, name }) => scope === "configDir" && name === "today",
+      );
+      if (today === undefined)
+        throw new Error(
+          `no configDir/today record among ${records.map(({ scope, name }) => `${scope}/${name}`).join(", ")}`,
+        );
+      return (today.refreshes.first ?? 0) >= 1;
+    }, "the configDir/today scan's first read (its refreshes: first, period, change)");
     const before = (await statsOf(daemon.daemon)).sources.records;
     spawner.program(matches, exits(0, `${SECOND}\n`));
     await clock.settle(TTL_MS - 1);
@@ -147,6 +165,8 @@ test("a moving pane reads the same source until its host period refreshes it", a
     );
 
     const after = (await statsOf(daemon.daemon)).sources.records;
+    // `period` is excluded because the clock advances past the TTL inside this
+    // window, and a source's period refresh fires on it by design.
     for (const { name, scope, refreshes } of after) {
       const previous = before.find(
         (record) => record.name === name && record.scope === scope,

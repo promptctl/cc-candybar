@@ -55,8 +55,7 @@ import { heardContextOf } from "../../src/renderer-interface/request-context";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
 import { instantOf, type Tick } from "../../src/utils/instant";
-import { ABSENT, failed, ok } from "../../src/utils/outcome";
-import { pending, type Current } from "../../src/utils/reading";
+import { ABSENT, PENDING, failed, ok, type Reading } from "../../src/utils/outcome";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
@@ -122,7 +121,7 @@ function checked({
 }
 
 function facts(
-  env: ReadonlyMap<string, Current<string>> = new Map(),
+  env: ReadonlyMap<string, Reading<string>> = new Map(),
   runs: ReadonlyMap<string, RunReading> = new Map(),
   prior?: WorldState,
 ): WorldState {
@@ -254,7 +253,7 @@ test("an environment declaration without a value is recordable, including absent
   const context = checked().req;
   for (const reading of [
     ABSENT,
-    pending("unread"),
+    PENDING,
     failed("not reported", "read"),
   ]) {
     const worldState = facts(new Map([[SELECTED, reading]]));

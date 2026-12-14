@@ -64,7 +64,7 @@ import { SessionState } from "../../src/renderer/session-state";
 import { systemLauncher } from "../../src/proc/system-launcher";
 import { MAX_CAPTURED_BYTES } from "../../src/proc/launch";
 import { readPending } from "../../src/var-system/types";
-import { ABSENT, ok, pendingOf, type Reading } from "../../src/utils/outcome";
+import { ABSENT, ok, PENDING, type Reading } from "../../src/utils/outcome";
 import { drawingAt } from "../helpers/test-engine";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
@@ -148,16 +148,14 @@ function reference(
     session: () => {
       throw new PendingValueError(
         "session_id",
-        "unread",
         "no view source is bound",
       );
     },
-    read: () => pendingOf("unread"),
+    read: () => PENDING,
     ...reference.readings,
     drawnAt: () => {
       throw new PendingValueError(
         "colorCompatibility.effective",
-        "unread",
         "no view source is bound",
       );
     },
@@ -385,7 +383,7 @@ describe("SourceRegistry — env", () => {
       expect(textOf(draw(reading))).toContain(`env=${text}`);
       if (reading.kind === "absent")
         expect(registry.getLastError("sample")?.message).toContain("not set");
-      const pending = draw(pendingOf("superseded"));
+      const pending = draw(PENDING);
       expect(registry.getLastError("sample")).toBeUndefined();
       expect(pending.pending).toContain("sample");
       expect(textOf(pending)).not.toContain(`env=${text}`);
@@ -410,7 +408,7 @@ describe("SourceRegistry — input: before its first payload", () => {
     // An input is derived: its error is recorded when it is read.
     expect(() => store.read("count")).toThrow(/variable "count": Cannot cast/);
     expect(registry.getLastError("count")).toBeDefined();
-    feedInputs(registry, { count: pendingOf("unread") });
+    feedInputs(registry, { count: PENDING });
     expect(() => store.read("count")).toThrow(/no value yet/);
     expect(registry.getLastError("count")).toBeUndefined();
     feedInputs(registry, { count: 0 });
@@ -432,7 +430,7 @@ describe("SourceRegistry — input: before its first payload", () => {
       }
       expect(readPending(thrown)?.variable).toBe(name);
     }
-    expect(store.changeKey("cwd")).toEqual(pendingOf("unread"));
+    expect(store.changeKey("cwd")).toEqual(PENDING);
     expect(registry.getLastError("cwd")).toBeUndefined();
     feedInputs(registry, {});
     expect(store.read("cwd")).toBe("/default");
@@ -3436,7 +3434,7 @@ describe("SourceRegistry — parse seam", () => {
       parse: json(),
       cache: { kind: "never" },
     });
-    expect(store.readDocument("doc")).toEqual(pendingOf("unread"));
+    expect(store.readDocument("doc")).toEqual(PENDING);
     expect(() => doc(store, "doc")).toThrow(
       'variable "doc" has no value yet: its source has not completed a scan',
     );
@@ -3455,7 +3453,7 @@ describe("SourceRegistry — parse seam", () => {
       parse: text("fallback"),
       cache: { kind: "never" },
     });
-    expect(store.stored("word")).toEqual(pendingOf("unread"));
+    expect(store.stored("word")).toEqual(PENDING);
     expect(await settledOf(registry, 3000)).toEqual([]);
     expect(store.read("word")).toBe("read");
   });
@@ -3468,7 +3466,7 @@ describe("SourceRegistry — parse seam", () => {
       parse: text("fallback"),
       cache: { kind: "never" },
     });
-    expect(store.stored("failing")).toEqual(pendingOf("unread"));
+    expect(store.stored("failing")).toEqual(PENDING);
     expect(await settledOf(registry, 3000)).toEqual([]);
     expect(store.read("failing")).toBe("fallback");
   });
@@ -3481,7 +3479,7 @@ describe("SourceRegistry — parse seam", () => {
       parse: { kind: "json", default: { label: "?" } },
       cache: { kind: "never" },
     });
-    expect(store.readDocument("doc")).toEqual(pendingOf("unread"));
+    expect(store.readDocument("doc")).toEqual(PENDING);
     expect(await settledOf(registry, 3000)).toEqual([]);
     expect(doc(store, "doc").label).toBe("?");
   });
@@ -3748,7 +3746,7 @@ describe("SourceRegistry — in-flight runs", () => {
     referenceOf(registry).reference.close();
     referenceOf(registry).runs.sourceRuns.close();
     await child.ended();
-    expect(store.stored("s")).toEqual(pendingOf("unread"));
+    expect(store.stored("s")).toEqual(PENDING);
     expect(registry.getLastError("s")).toBeUndefined();
   });
 });

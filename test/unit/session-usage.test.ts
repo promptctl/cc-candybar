@@ -3,7 +3,7 @@
 
 import { usageOver } from "../../src/segments/session";
 import type { ClaudeHookData } from "../../src/utils/claude";
-import { failed, ok, pendingOf } from "../../src/utils/outcome";
+import { PENDING, failed, ok } from "../../src/utils/outcome";
 import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
 import { hookSectionsOf } from "../../src/daemon/foundations/hook-sections";
 
@@ -57,7 +57,7 @@ describe("usageOver", () => {
   // The hook carries the cost alone, so a composed answer over a fold not
   // read would claim the session has no tokens.
   it("carries a fold not answered or failed as it stands", () => {
-    expect(usageOver(pendingOf("unread"), hook())).toEqual(pendingOf("unread"));
+    expect(usageOver(PENDING, hook())).toEqual(PENDING);
     const failure = failed("unreadable", "read");
     expect(usageOver(failure, hook())).toBe(failure);
   });

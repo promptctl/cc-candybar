@@ -7,7 +7,7 @@ import {
   toBool,
   typeOf,
 } from "../../src/var-system";
-import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
+import { ABSENT, failed, ok, PENDING } from "../../src/utils/outcome";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 
 describe("VariableStore — boxes", () => {
@@ -287,7 +287,7 @@ describe("VariableStore — the age records a change, not a write", () => {
   it("a box nothing has written has no age until its first write", () => {
     jest.setSystemTime(1000);
     const store = new VariableStore(systemTimekeeper);
-    store.defineBox("n", "number", pendingOf("unread"));
+    store.defineBox("n", "number", PENDING);
     expect(store.getNode("n").lastUpdatedMs()).toBeNull();
 
     jest.setSystemTime(5000);
@@ -304,16 +304,12 @@ describe("VariableStore — the age records a change, not a write", () => {
     store.defineBox("n", "number", 7);
 
     jest.setSystemTime(2000);
-    store.setBox("n", { kind: "pending", why: "unread" });
+    store.setBox("n", { kind: "pending" });
     expect(store.getNode("n").lastUpdatedMs()).toBe(2000);
 
     jest.setSystemTime(3000);
-    store.setBox("n", { kind: "pending", why: "unread" });
+    store.setBox("n", { kind: "pending" });
     expect(store.getNode("n").lastUpdatedMs()).toBe(2000);
-
-    jest.setSystemTime(4000);
-    store.setBox("n", { kind: "pending", why: "superseded" });
-    expect(store.getNode("n").lastUpdatedMs()).toBe(4000);
   });
 
   it("a scalar write that moves nothing leaves the age alone", () => {

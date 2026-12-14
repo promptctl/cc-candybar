@@ -78,7 +78,7 @@ import { publishingFrames } from "../../src/daemon/foundations/frame-publication
 import { stateDir } from "../../src/daemon/paths";
 import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
-import { pendingOf } from "../../src/utils/outcome";
+import { PENDING } from "../../src/utils/outcome";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import {
   DiscoveringCache,
@@ -799,12 +799,7 @@ describe("a click on a run link", () => {
 
     await clickActing(link.url, clickContext(r, view), running(r));
     expect(r.runs.stats()).toMatchObject({ started: 1, running: 1 });
-    // `superseded` is the state no request waits on
-    // (test/integration/render-payload-outcomes.test.ts).
-    expect(view.source.facts().sources[STATUS]).toMatchObject({
-      kind: "pending",
-      why: "superseded",
-    });
+    expect(view.source.facts().sources[STATUS]).toEqual(PENDING);
     const during = draw(view).text;
     expect(during).toContain(LOADING_GLYPH);
     expect(during).not.toContain("home=/h/old");

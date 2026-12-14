@@ -111,7 +111,7 @@ export function gateOf(
   } catch (e) {
     const pending = readPending(e);
     return pending !== undefined
-      ? { kind: "pending", variable: pending.variable, why: pending.why }
+      ? { kind: "pending", variable: pending.variable }
       : {
           kind: "failed",
           message: e instanceof Error ? e.message : String(e),

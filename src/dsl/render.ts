@@ -60,8 +60,7 @@ import {
   type CachePolicy,
 } from "../var-system/sources.js";
 import type { SourceParse } from "../var-system/parse.js";
-import type { JsonValue, PendingRead } from "../var-system/types.js";
-import type { PendingWhy } from "../utils/outcome.js";
+import type { JsonValue } from "../var-system/types.js";
 import {
   type BuildLineOptions,
   drawPreparedStrip,
@@ -1233,10 +1232,6 @@ export type SceneSample = (at: Instant) => PaintSample | undefined;
 export interface DrawnFrame {
   readonly sample?: SceneSample;
   readonly frame: Frame;
-  // What each variable the frame drew as not answered yet is pending for
-  // (`frame.pending` names them): what the renderer says the frame still owes
-  // is judged from it, so the draw is the one definition of a wait.
-  readonly waited: readonly PendingRead[];
   // [LAW:effects-at-boundaries] What the frame leaves, which the draw writes
   // nowhere: the surface's record of it (handed to its next draw as
   // `DrawSelection.record`) and what it leaves the session's motion, which the
@@ -1463,11 +1458,11 @@ export function drawDsl(
     previous.strip.separator === drawOpts.separator
       ? previous
       : undefined;
-  const waited = new Map<string, PendingWhy>();
+  const pendingReads = new Set<string>();
   // [LAW:one-source-of-truth] What each slot wears is its view part's: a
   // decided selection with its value, a kept rule as it settled, or a
-  // per-draw rule settled here, at this draw's instant. Its warning and the variable it waits on
-  // are reported for every draw that wears it.
+  // per-draw rule settled here, at this draw's instant. Its warning and the
+  // variable it reads as pending are reported for every draw that wears it.
   const rules = new Map<ExpressionSlot, "kept" | "per-draw">();
   const wear = <S extends ExpressionSlot>(slot: S): Decided<SlotValues[S]> => {
     const state = parts.slot(slot);
@@ -1478,8 +1473,7 @@ export function drawDsl(
         : state.settled;
     if (settled.warning !== null)
       warn({ kind: "rule", slot, message: settled.warning });
-    if (settled.waited !== null)
-      waited.set(settled.waited.variable, settled.waited.why);
+    if (settled.pending !== null) pendingReads.add(settled.pending.variable);
     return settled.decided;
   };
   const theme = wear("palette");
@@ -1634,7 +1628,9 @@ export function drawDsl(
       },
       wrappedWidths: (cell) => priorLayout?.wrapped.get(cell),
       fittedText: (cell) => priorLayout?.sizes.get(cell) ?? cell.text,
-      waited: ({ variable, why }) => waited.set(variable, why),
+      pendingRead: ({ variable }) => {
+        pendingReads.add(variable);
+      },
       decorations: (node, palette) =>
         decoratedStyles(
           compiled.activeSegment,
@@ -1845,10 +1841,8 @@ export function drawDsl(
       message: `variable "${variable}" cannot refresh: ${fault.message}`,
     });
   // [LAW:one-source-of-truth] The one list of what the frame drew as not
-  // answered yet: the frame names them, and the wait reads why.
-  const pendingReads = [...waited]
-    .map(([variable, why]) => ({ variable, why }))
-    .sort((a, b) => (a.variable < b.variable ? -1 : 1));
+  // answered yet: the frame names them.
+  const pendingNames = [...pendingReads].sort();
   return {
     sample,
     frame: {
@@ -1856,9 +1850,8 @@ export function drawDsl(
       rows: rendered.flatMap((row) => row.rows),
       nextChange,
       motion: frameMotion,
-      pending: pendingReads.map(({ variable }) => variable),
+      pending: pendingNames,
     },
-    waited: pendingReads,
     memory,
     warnings,
     segments: new Map(

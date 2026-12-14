@@ -1,7 +1,12 @@
 import type { LaunchResult } from "../proc/launcher";
 import type { ForgeName } from "../repository-cli";
-import { ABSENT, failed, ok, type Outcome } from "../utils/outcome";
-import type { Current } from "../utils/reading";
+import {
+  ABSENT,
+  failed,
+  ok,
+  type Outcome,
+  type Reading,
+} from "../utils/outcome";
 
 export interface WorkingTree {
   staged: number;
@@ -149,7 +154,7 @@ export interface GitInfo extends GitRead {
   // outage look like the PR vanished. `pending` = the branch's key is not
   // answered yet (a branch just checked out): never another key's answer, and
   // never drawn as one.
-  pullRequest: Current<PullRequest>;
+  pullRequest: Reading<PullRequest>;
 }
 
 // The fields of one git read that carry an outcome. The PR is its own source,

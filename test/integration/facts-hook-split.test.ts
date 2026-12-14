@@ -30,7 +30,7 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import type { ViewFacts } from "../../src/renderer-interface/request-context";
 import { checkedHook } from "../../scripts/lib/hook-data";
 import { instantOf } from "../../src/utils/instant";
-import { ABSENT, pendingOf } from "../../src/utils/outcome";
+import { ABSENT } from "../../src/utils/outcome";
 import { NO_CONFIG_FILE } from "../helpers/config-file-facts";
 import { hostOf } from "../../scripts/lib/host";
 import {

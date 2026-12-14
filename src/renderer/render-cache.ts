@@ -95,7 +95,7 @@ import { valueOf } from "../utils/logfmt.js";
 import type { Locations } from "../config/loader/chain-places.js";
 import { digestOf, type Projection } from "../utils/plain.js";
 import { runEach } from "../utils/run-each.js";
-import { pendingOf } from "../utils/outcome.js";
+import { PENDING } from "../utils/outcome.js";
 import {
   pluginDataVar,
   type PluginDefinition,
@@ -1195,7 +1195,7 @@ export type SourceOf<S extends ViewSource> = (view: SourcedView) => S;
 // its own.
 export const SOURCES_NOTHING: SourceOf<ViewSource> = ({ sessionId, state }) =>
   fixedSource(
-    pendingOf("unread"),
+    PENDING,
     resolveEffectiveGlobals(
       state.config,
       () => null,

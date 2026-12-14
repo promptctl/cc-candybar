@@ -107,7 +107,7 @@ interface Entry<I, T> extends Readable<T> {
 
 // [LAW:single-enforcer] The one owner of a keyed source's reads
 // (brandon-unfiled-3248.8ro6, step 1). A read never refreshes: it takes the
-// stored value, and only a value not read yet is awaited. The stored value is
+// stored value as it stands. The stored value is
 // refreshed by the entry's period, which runs only while a home references the
 // entry, or by a change; the LRU bounds the entries nobody references.
 //
@@ -139,7 +139,7 @@ export class KeyedSource<I, T> {
   // [LAW:single-enforcer] The one way into an entry: `references` takes it — the
   // home references it until a declaration of the home's takes it no more, or the
   // home is disposed, which keeps the entry for its next reference — and the lane
-  // reads it as it stands, never awaited and taking nothing. A key never read
+  // reads it as it stands, taking nothing. A key never read
   // is created pending and read once, its first refresh.
   //
   // [LAW:no-silent-failure] A read that fails is the reading its lane carries,
@@ -160,7 +160,7 @@ export class KeyedSource<I, T> {
 
   // [LAW:one-source-of-truth] The one supersede rule (SOURCES-AND-FRAMES.md):
   // the daemon itself is changing what this key reads (a click's move). The
-  // value is pending (`superseded`) and the read in flight is abandoned, so no
+  // value is pending and the read in flight is abandoned, so no
   // draw after the click shows the value from before it. Every trigger of the
   // key is held back until every supersede of it has resumed, so no read
   // during the move stores the world from before it; the last resume starts
@@ -171,7 +171,7 @@ export class KeyedSource<I, T> {
     const key = this.spec.keyOf(input);
     const entry = this.touched(key) ?? this.created(key, input);
     entry.superseding++;
-    renew(entry, "superseded");
+    renew(entry);
     this.abandon(entry);
     entry.changed = false;
     this.evict();

@@ -9,7 +9,7 @@ import type { Launcher } from "../../src/proc/launcher";
 import type { LaunchCategory } from "../../src/proc/launcher";
 import type { LaunchStatsHandle } from "../../src/proc/stats-handle";
 import type { TmuxHint } from "../../src/tmux-hint";
-import { laneOutcome } from "../../src/utils/reading";
+import { laneOutcome } from "../helpers/answered";
 import { whenObserved } from "../helpers/observed-value";
 import { testChanges } from "../helpers/test-end";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -97,7 +97,7 @@ afterEach(() => {
 describe("TmuxService", () => {
   it("asks the server and pane the client reported, not the daemon's env", async () => {
     const h = hint("/client/a.sock", "%7");
-    expect(await laneOutcome(svc.declare(references, h))).toEqual({
+    expect(await laneOutcome(svc.declare(references, h), "the tmux segment answer")).toEqual({
       kind: "ok",
       value: asked(h),
     });
@@ -105,9 +105,9 @@ describe("TmuxService", () => {
 
   it("a read takes the stored name: tmux is asked once between periods", async () => {
     const h = hint("/client/a.sock", "%7");
-    await laneOutcome(svc.declare(references, h));
-    await laneOutcome(svc.declare(references, h));
-    await laneOutcome(svc.declare(references, { ...h, truecolor: "1" }));
+    await laneOutcome(svc.declare(references, h), "the tmux segment answer");
+    await laneOutcome(svc.declare(references, h), "the tmux segment answer");
+    await laneOutcome(svc.declare(references, { ...h, truecolor: "1" }), "the tmux segment answer");
     expect(ledger.snapshot()).toMatchObject([
       { name: "tmux", refreshes: { first: 1 } },
     ]);
@@ -117,8 +117,8 @@ describe("TmuxService", () => {
   it("concurrent calls for one pane share one invocation", async () => {
     const h = hint("/client/a.sock", "%7");
     const [a, b] = await Promise.all([
-      laneOutcome(svc.declare(references, h)),
-      laneOutcome(svc.declare(references, h)),
+      laneOutcome(svc.declare(references, h), "the tmux segment answer"),
+      laneOutcome(svc.declare(references, h), "the tmux segment answer"),
     ]);
     expect(a).toBe(b);
     expect(starts).toEqual(["tmux"]);
@@ -127,11 +127,11 @@ describe("TmuxService", () => {
   it("learns a renamed session on its period while referenced, drawing the old name meanwhile", async () => {
     fakeClock();
     const h = hint("/client/a.sock", "%7");
-    const old = await laneOutcome(svc.declare(references, h));
+    const old = await laneOutcome(svc.declare(references, h), "the tmux segment answer");
     fs.writeFileSync(path.join(bin, "tmux.renamed"), "renamed\n");
 
     await jest.advanceTimersByTimeAsync(NAME_PERIOD_MS - 1);
-    expect(await laneOutcome(svc.declare(references, h))).toBe(old);
+    expect(await laneOutcome(svc.declare(references, h), "the tmux segment answer")).toBe(old);
     expect(starts).toEqual(["tmux"]);
 
     await jest.advanceTimersByTimeAsync(1);
@@ -144,7 +144,7 @@ describe("TmuxService", () => {
       },
       "the rename's arrival",
     );
-    expect(await laneOutcome(svc.declare(references, h))).toEqual({
+    expect(await laneOutcome(svc.declare(references, h), "the tmux segment answer")).toEqual({
       kind: "ok",
       value: "renamed",
     });
@@ -159,7 +159,7 @@ describe("TmuxService", () => {
   it("a pane nobody references costs no spawn on its period", async () => {
     fakeClock();
     const h = hint("/client/a.sock", "%7");
-    await laneOutcome(svc.declare(references, h));
+    await laneOutcome(svc.declare(references, h), "the tmux segment answer");
     references.declare(() => {});
     await jest.advanceTimersByTimeAsync(NAME_PERIOD_MS * 3);
     expect(starts).toEqual(["tmux"]);
@@ -169,11 +169,11 @@ describe("TmuxService", () => {
   it("two panes of one server each get their own answer", async () => {
     const a = hint("/client/a.sock", "%1");
     const b = hint("/client/a.sock", "%2");
-    expect(await laneOutcome(svc.declare(references, a))).toEqual({
+    expect(await laneOutcome(svc.declare(references, a), "the tmux segment answer")).toEqual({
       kind: "ok",
       value: asked(a),
     });
-    expect(await laneOutcome(svc.declare(references, b))).toEqual({
+    expect(await laneOutcome(svc.declare(references, b), "the tmux segment answer")).toEqual({
       kind: "ok",
       value: asked(b),
     });
@@ -183,11 +183,11 @@ describe("TmuxService", () => {
   it("one pane id on two servers is two panes", async () => {
     const a = hint("/client/a.sock", "%1");
     const b = hint("/client/b.sock", "%1");
-    expect(await laneOutcome(svc.declare(references, a))).toEqual({
+    expect(await laneOutcome(svc.declare(references, a), "the tmux segment answer")).toEqual({
       kind: "ok",
       value: asked(a),
     });
-    expect(await laneOutcome(svc.declare(references, b))).toEqual({
+    expect(await laneOutcome(svc.declare(references, b), "the tmux segment answer")).toEqual({
       kind: "ok",
       value: asked(b),
     });
@@ -203,14 +203,14 @@ describe("TmuxService", () => {
       ledger: new RefreshLedger((level, msg) => lines.push(`${level} ${msg}`)),
     });
     const h = hint("/client/refuse.sock", "%1");
-    const first = await laneOutcome(svc.declare(references, h));
+    const first = await laneOutcome(svc.declare(references, h), "the tmux segment answer");
     expect(first.kind).toBe("failed");
     expect(first).toMatchObject({
       reason: expect.stringContaining(
         "no server running on /client/refuse.sock",
       ),
     });
-    expect(await laneOutcome(svc.declare(references, h))).toBe(first);
+    expect(await laneOutcome(svc.declare(references, h), "the tmux segment answer")).toBe(first);
     expect(starts).toEqual(["tmux"]);
     expect(lines).toEqual([
       expect.stringMatching(

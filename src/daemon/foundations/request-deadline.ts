@@ -1,17 +1,17 @@
-// When a statusline request's wait ends (brandon-unfiled-3248.8ro6, §4c).
+// When a statusline client hangs up.
 //
 // Only the client knows when it will hang up: the native client counts its
 // budget from before it connects, the Node client from after, and the daemon
 // reads a request late by an unknown amount under load. So the client states
-// it, as `deadline` on the request, and the wait ends early enough for the
-// draw to fit before it. A value still not answered then draws as pending.
+// it, as `deadline` on the request, and the daemon reads the instant it
+// names. A request is answered from one draw. The deadline is read for lateness
+// diagnostics (the `deadline=` log field), and a draw is abandoned once its
+// client has hung up.
 
 import type { RequestId } from "../../renderer-interface/interface.js";
 import {
-  CONNECT_TIMEOUT_MS,
   PROTOCOL_VERSION,
   SESSION_RENDER_KIND,
-  TOTAL_BUDGET_MS,
   type Refusal,
   type Request,
 } from "./protocol";
@@ -63,15 +63,6 @@ export const timeoutResponse = (
   request,
 });
 
-// What a request's wait leaves for its draw: the synchronous turn that reads
-// the view and turns it into the answer's bytes, which the render event logs
-// as `drew=` and `encoded=`. It is wall time, so it covers the draw
-// descheduled as well as its own work. It and the sources' wait split the
-// statusline client's budget (protocol.ts), and the split is a judgement that
-// favours the draw: a reserve too small answers after its client has hung up,
-// and the bar goes blank, where one too large only draws more pending.
-export const DRAW_RESERVE_MS = 60;
-
 // [LAW:parse-dont-validate] When the client hangs up, as the checkpoint
 // parsed it: the epoch milliseconds it stated, or nothing, from a client whose
 // clock cannot state one (the native client's, set before 1970).
@@ -101,26 +92,17 @@ export interface Arrival {
   readonly monoMs: number;
 }
 
-// [LAW:one-source-of-truth] Translate a client's explicit deadline to the
-// host clock. The source wait leaves the draw's reserve. For a client that
-// states none, the budget estimate limits the wait and gives no evidence the
-// client left. The connection owns its backstop.
-export function renderDeadlines(
+// [LAW:one-source-of-truth] When the client hangs up, on the clock the
+// connection's timer runs on: the instant it stated, translated from the wall
+// clock at arrival, or nothing for a client that states none. The reply reads the
+// recipient's loss against this beside the connection's own backstop and hang-up.
+export function clientEndsOf(
   deadline: ClientDeadline,
-  acceptedMonoMs: number,
   arrival: Arrival,
-): { readonly waitEndsAt: number; readonly clientEndsAt: number | null } {
-  const clientEndsAt =
-    deadline.kind === "stated"
-      ? arrival.monoMs + (deadline.at - arrival.epochMs)
-      : null;
-  const sourceEnd = Math.min(
-    acceptedMonoMs + REQUEST_TIMEOUT_MS,
-    clientEndsAt ?? acceptedMonoMs + TOTAL_BUDGET_MS - CONNECT_TIMEOUT_MS,
-  );
-  const waitEndsAt =
-    arrival.monoMs + Math.round(sourceEnd - DRAW_RESERVE_MS - arrival.monoMs);
-  return { waitEndsAt, clientEndsAt };
+): number | null {
+  return deadline.kind === "stated"
+    ? arrival.monoMs + (deadline.at - arrival.epochMs)
+    : null;
 }
 
 // [LAW:types-are-the-program] Whether a statusline request was read after
@@ -130,7 +112,7 @@ export function renderDeadlines(
 export type Lateness = "late" | "in-time" | "unknown";
 
 // The client states its deadline in wall time, so lateness is read on the wall
-// clock at arrival, the instant `renderDeadlines` translates it from. A wall
+// clock at arrival, the instant `clientEndsOf` translates it from. A wall
 // clock stepped between the client's stamp and the daemon's read moves both.
 export const latenessOf = (
   deadline: ClientDeadline | null,

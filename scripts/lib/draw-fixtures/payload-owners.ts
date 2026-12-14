@@ -4,8 +4,8 @@
 //
 // A fake keeps what its reader answered as a real owner keeps its source's
 // value: a keyed lane (git, tmux) is declared into a lane that is
-// pending from its first read until its reader lands, so a request waits on it
-// as on the real one; a request lane (session, today, speed, context, metrics,
+// pending from its first read until its reader lands, as the real owner's is;
+// a request lane (session, today, speed, context, metrics,
 // activity, cache, autocompact) stores what its refresh's reader answered, and
 // a draw reads that back. So a test says what a lane answers, and the payload
 // reads it the way it reads the daemon's. `requestPayload` below declares
@@ -15,7 +15,7 @@ import { NO_DISPLAY_ISSUES } from "./displays";
 import { SAMPLE_CALENDAR } from "./sample-region.js";
 import type { SessionEnvironment } from "../../../src/daemon/foundations/session-env";
 import { daemonFactsOf } from "./daemon-facts";
-import { observable, runInAction } from "mobx";
+import { observable, runInAction, when } from "mobx";
 import { References } from "../../../src/utils/references";
 import type { SessionUsageStore } from "../../../src/daemon/cache/session-usage-store";
 import { HOST } from "../host";
@@ -44,13 +44,13 @@ import type { Instant } from "../../../src/utils/instant";
 import {
   ABSENT,
   isPending,
-  pendingOf,
+  PENDING,
   type Outcome,
   type PayloadNode,
   type Pending,
   type Reading,
 } from "../../../src/utils/outcome";
-import type { Current, Lane } from "../../../src/utils/reading";
+import type { Lane } from "../../../src/utils/reading";
 import {
   HostService,
   type HostReads,
@@ -58,7 +58,6 @@ import {
 import { assembleFacts } from "../../../src/daemon/facts-assembly";
 import { instantOf } from "../../../src/utils/instant";
 import { settledWorld } from "./settled";
-import { spelled } from "../../../src/facts/awaited";
 import {
   composePayload,
   todayOf,
@@ -111,19 +110,16 @@ const lane = <T>(answer: Loose): Answer<T> => answer as Answer<T>;
 function keyed<A extends unknown[], T>(
   read: (references: References, ...args: A) => Loose,
 ) {
-  const values = observable.map<string, Current<T>>({}, { deep: false });
-  return (references: References, ...args: A): Current<T> => {
+  const values = observable.map<string, Reading<T>>({}, { deep: false });
+  return (references: References, ...args: A): Reading<T> => {
     const key = JSON.stringify(args);
     const known = values.get(key);
     if (known !== undefined) return known;
-    const landed = Promise.resolve(lane<T>(read(references, ...args))).then(
-      (outcome) => {
-        runInAction(() => values.set(key, outcome));
-      },
-    );
-    const pending: Current<T> = { kind: "pending", why: "unread", landed };
-    runInAction(() => values.set(key, pending));
-    return pending;
+    void Promise.resolve(lane<T>(read(references, ...args))).then((outcome) => {
+      runInAction(() => values.set(key, outcome));
+    });
+    runInAction(() => values.set(key, PENDING));
+    return PENDING;
   };
 }
 
@@ -137,8 +133,7 @@ function refreshed<T>() {
       runInAction(() => stored.set(sessionId, outcome));
       return outcome;
     },
-    read: (sessionId: string): Reading<T> =>
-      stored.get(sessionId) ?? pendingOf("unread"),
+    read: (sessionId: string): Reading<T> => stored.get(sessionId) ?? PENDING,
   };
 }
 
@@ -188,9 +183,8 @@ export function todayReadingOf(inputs: LanedInputs) {
   return readingsOf(inputs, inputs.lanes()).today;
 }
 
-// A request's wait over the inputs' lanes, as the daemon settles one over its
-// world state (`settledWorld`): the document is stamped again on every owner
-// landing the wait hears.
+// A test's wait over the inputs' lanes, as `settledWorld` waits over a world
+// state: the document is stamped again on every owner landing the wait hears.
 export async function settleLanes(inputs: LanedInputs): Promise<void> {
   await settledWorld(
     () => documentOf(inputs),
@@ -342,7 +336,7 @@ export function fakeAutoCompact(
       return outcome;
     },
     stored: (settingsPath: string): Reading<AutoCompactWindow> =>
-      stored.get(settingsPath) ?? pendingOf("unread"),
+      stored.get(settingsPath) ?? PENDING,
   };
 }
 
@@ -475,7 +469,7 @@ export async function requestPayload(
   return {
     ...payload,
     feeds: UNFOLLOWED_FEEDS,
-    today: todayOf(spelled(todayReadingOf(inputs)), at, SAMPLE_CALENDAR),
+    today: todayOf(todayReadingOf(inputs), at, SAMPLE_CALENDAR),
   };
 }
 
@@ -537,8 +531,8 @@ export async function readTranscriptLanes(
   clock: TranscriptClock = systemTimekeeper,
 ): Promise<void> {
   using home = openHome(owners, facts, clock);
-  const read = home.lanes().transcript.current();
-  if (read.kind === "pending") await read.landed;
+  const transcript = home.lanes().transcript;
+  await when(() => transcript.current().kind !== "pending");
 }
 
 // The lanes a view declared at `facts` over `owners`, for a test that draws

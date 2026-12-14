@@ -1,7 +1,7 @@
 // The main renderer, in process: today's request answer behind the renderer
 // interface (src/renderer-interface/interface.ts). A `context` turn records
 // the session's context and opens its view there, so its output names what
-// the view reads before the request after it waits. A `config` turn hands in
+// the view reads, and the request's one draw follows it. A `config` turn hands in
 // what discovery found at an origin the renderer names, and resumes waiting
 // work that still needs it. A request draws the bar at the session's current
 // context and returns it as a `present` in the request's own slot. That present's
@@ -339,8 +339,12 @@ export function mainRenderer(
           throw new Error(
             `config is pending for session ${JSON.stringify(current.sighting.sessionId)}`,
           );
-        const { frame, delivery, displayedEvents, awaiting, trouble } =
-          answerRequest(parts, current, event.context.hints, record);
+        const { frame, delivery, displayedEvents, trouble } = answerRequest(
+          parts,
+          current,
+          event.context.hints,
+          record,
+        );
         // Its answer opened the session's view, so it waits for none.
         opening.delete(current.sighting.sessionId);
         effects.push({
@@ -351,7 +355,6 @@ export function mainRenderer(
           request: event.id,
           frame,
           displayedEvents,
-          awaiting,
           trouble,
         });
         return;

@@ -58,9 +58,6 @@ import {
 import { type SessionSource } from "./session-source.js";
 import { runInAction } from "mobx";
 import type { WorldStates } from "./world-states.js";
-import { awaitingOf, type Awaiting } from "../facts/awaited.js";
-import type { WorldState } from "../facts/world-state.js";
-import type { PendingRead } from "../var-system/types.js";
 import { isPending } from "../utils/outcome.js";
 import {
   declaredLane,
@@ -242,7 +239,7 @@ export function renderFrame(
         inputs,
       );
     const bar = drawn.body;
-    const { frame: statusline } = statuslineOf(
+    const statusline = statuslineOf(
       setup,
       drawn,
       handedOffTo(declared, following),
@@ -467,7 +464,7 @@ function setUpDraw(
   try {
     const { entry, state, view } = reference;
     // The instant the bar is drawn for, which a `context` turn, made before
-    // the request waited, cannot say.
+    // the request's draw, cannot say.
     noteFacts(facts, { at: readings.at.toFixed(3) });
     // [LAW:dataflow-not-control-flow] One composition every render: the
     // entry always holds a renderable state (the bundled default until a
@@ -537,7 +534,7 @@ export function drawRender(
   const idleSince = idle?.wall ?? null;
   // [LAW:no-ambient-temporal-coupling] The picks this draw settles in its own
   // turn, the one its slots and payload are read in: a pick that moved during
-  // a request's wait is drawn as one snapshot of the new one.
+  // a request is drawn as one snapshot of the new one.
   // [LAW:one-source-of-truth] Every globals field as the session's view
   // resolved it (src/renderer/session-source.ts) — the same struct its
   // payload's `*.effective` fields (what a trigger label says) are read
@@ -913,7 +910,7 @@ export function drawRender(
       },
     );
   // [LAW:one-source-of-truth] Template term.cols and the physical strip use
-  // the same width, including a client whose request waited through a resize.
+  // the same width, including a client whose request spans a resize.
   const projectedDraw = shown
     ? () => viewParts.withShown(shown.shown, effective, draw)
     : draw;
@@ -939,7 +936,6 @@ export function drawRender(
   const {
     frame: drawnFrame,
     sample,
-    waited,
     memory,
     warnings: drawnWarnings,
     segments,
@@ -1121,10 +1117,6 @@ export function drawRender(
         : undefined,
     drawn: {
       body,
-      // What the body drew as not answered yet, and the document it drew
-      // from; a viewer standing in for the body drew none.
-      waited: viewing === null ? waited : [],
-      document,
       viewerOpen: viewing !== null,
       diagnostics,
       geometry,
@@ -1321,8 +1313,6 @@ const alone = (warning: StandingWarning): Standing => ({
 // viewer, the draw's one diagnostic list, and the geometry.
 interface DrawnBar {
   readonly body: Frame;
-  readonly waited: readonly PendingRead[];
-  readonly document: WorldState;
   readonly viewerOpen: boolean;
   readonly diagnostics: DiagnosticList;
   readonly geometry: DiagnosticGeometry;
@@ -1334,9 +1324,6 @@ export interface RequestAnswer {
   // Code's statusline, the bar to a client drawing it itself.
   readonly frame: Frame;
   readonly displayedEvents?: readonly DaemonEvent[];
-  // [LAW:single-enforcer] What the frame still owes, said by the draw that
-  // made it: the one thing the host's wait reads (src/facts/awaited.ts).
-  readonly awaiting: Awaiting;
   // What the frame met that went wrong, which the request's event states.
   readonly trouble: Trouble;
   // What to record once that frame reached its client (`deliver`).
@@ -1372,23 +1359,17 @@ export function answerRequest(
       null,
     );
   const elsewhere = handedOffTo(declared, following);
-  const { frame, waited } = toStatusline
+  const frame = toStatusline
     ? statuslineOf(setup, drawn, elsewhere, parts.settingsTransactions)
-    : { frame: drawn.body, waited: drawn.waited };
+    : drawn.body;
   // [LAW:nothing-unseen] Which lane the statusline handed the bar to. How
   // long the turn took is the host's `drew=`, timed around the turn.
   noteFacts(facts, {
     handoff: (toStatusline ? elsewhere : null) ?? "-",
   });
-  const awaiting = awaitingOf(waited, drawn.document);
-  // [LAW:nothing-unseen] What the frame owes, by name; `-` for nothing.
-  noteFacts(facts, {
-    owed: awaiting.kind === "settled" ? "-" : awaiting.names.join(","),
-  });
   return {
     frame,
     displayedEvents: eventsShown,
-    awaiting,
     trouble,
     delivery: {
       order: parts.renderCache.presentations.nextOrder(),
@@ -1426,18 +1407,14 @@ export function deliver(
 // draws it `elsewhere` — the handoff line, which says where, with the bar's
 // indicator after it. [LAW:one-source-of-truth] The indicator reads the draw's
 // one list, and its click opens the one viewer: while it is open the statusline
-// shows it, the same body the lanes draw. [LAW:single-enforcer] It says what
-// the frame it returns drew as not answered yet, so the frame and what it owes
-// are decided together: the handoff line stands in for the bar and draws none
-// of the bar's.
+// shows it, the same body the lanes draw.
 function statuslineOf(
   { sessionId, state, view, entry }: RenderSetup,
   drawn: DrawnBar,
   elsewhere: Lane | null,
   guarded?: boolean,
-): { readonly frame: Frame; readonly waited: readonly PendingRead[] } {
-  if (elsewhere === null || drawn.viewerOpen)
-    return { frame: drawn.body, waited: drawn.waited };
+): Frame {
+  if (elsewhere === null || drawn.viewerOpen) return drawn.body;
 
   const effective = view.source.effective();
   const defaultAfterReset = state.rendererAfterReset.get(effective.preset);
@@ -1448,22 +1425,19 @@ function statuslineOf(
     throw new Error(
       `No renderer reset default for resolved preset '${effective.preset}'`,
     );
-  return {
-    frame: standIn(
-      drawn.body,
-      handoffRows(
-        laneHandoff(
-          sessionId,
-          writableRoles(view.configAccess()),
-          elsewhere,
-          defaultAfterReset,
-          guarded ? layerIdentities(entry.revision.snapshot.chain) : undefined,
-        ),
-        drawn.diagnostics,
+  return standIn(
+    drawn.body,
+    handoffRows(
+      laneHandoff(
         sessionId,
-        drawn.geometry,
+        writableRoles(view.configAccess()),
+        elsewhere,
+        defaultAfterReset,
+        guarded ? layerIdentities(entry.revision.snapshot.chain) : undefined,
       ),
+      drawn.diagnostics,
+      sessionId,
+      drawn.geometry,
     ),
-    waited: [],
-  };
+  );
 }

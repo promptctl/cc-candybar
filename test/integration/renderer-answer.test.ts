@@ -21,6 +21,7 @@ import { requestEvent } from "../../src/daemon/foundations/request-event";
 import { checkoutLocation } from "../../src/utils/git-root";
 import { TEST_ENV } from "../helpers/session-environment";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { requestedDocument } from "../helpers/collected";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -344,7 +345,7 @@ const contextTurn = (
     event: {
       kind: "context",
       context,
-      worldState: rig.served.collector.requested(context, TEST_ENVIRONMENT),
+      worldState: requestedDocument(rig.served.collector, context, TEST_ENVIRONMENT),
     },
   });
 
@@ -480,10 +481,7 @@ async function restartableRendererHost(context: CheckedRenderRequest) {
   const prior = renderer();
   let current = prior;
   const origin = context.requested;
-  const worldState = prior.rig.served.collector.requested(
-    context,
-    TEST_ENVIRONMENT,
-  );
+  const worldState = requestedDocument(prior.rig.served.collector, context, TEST_ENVIRONMENT);
   const { discovery } = prior.rig.cache.configs;
   const published: Subscriptions[] = [];
   const host = rendererHost(
@@ -741,10 +739,7 @@ describe("a statusline request", () => {
         sessions: [
           {
             context,
-            worldState: t.rig.served.collector.requested(
-              context,
-              TEST_ENVIRONMENT,
-            ),
+            worldState: requestedDocument(t.rig.served.collector, context, TEST_ENVIRONMENT),
           },
         ],
         configs: offerings,
@@ -775,10 +770,7 @@ describe("a statusline request", () => {
         sessions: [
           {
             context,
-            worldState: t.rig.served.collector.requested(
-              context,
-              TEST_ENVIRONMENT,
-            ),
+            worldState: requestedDocument(t.rig.served.collector, context, TEST_ENVIRONMENT),
           },
         ],
         configs: [{ origin, config: latest, retained: config }],
@@ -921,7 +913,7 @@ describe("a statusline request", () => {
         configs: [{ origin: mine.requested, config }],
         sessions: [mine, theirs].map((context) => ({
           context,
-          worldState: rig.served.collector.requested(context, TEST_ENVIRONMENT),
+          worldState: requestedDocument(rig.served.collector, context, TEST_ENVIRONMENT),
         })),
       },
     });
@@ -1891,13 +1883,12 @@ describe("a feed's frame", () => {
 });
 
 describe("the world state the host hands in", () => {
-  test("is what the session's view draws from, and an older seq is refused", async () => {
+  test("is what the session's view draws from, and a document equal to the held one keeps the held object", async () => {
     const t = renderer();
     await request(t);
     const held = t.rig.served.worldStates.of(SESSION);
     const next = {
       ...held,
-      seq: held.seq + 1,
       builtins: { ...held.builtins, hostName: { ...ok("elsewhere"), at: AT } },
     };
     const { effects } = answered(
@@ -1908,10 +1899,10 @@ describe("the world state the host hands in", () => {
     );
     expect(effects).toEqual([]);
     expect(viewOf(t.rig)?.source.facts()).toBe(next);
-    expect(
-      threw(await handIn(t.r, { kind: "world-state", worldState: held }))
-        .failure.message,
-    ).toMatch(/does not follow the held seq/);
+    answered(
+      await handIn(t.r, { kind: "world-state", worldState: { ...next } }),
+    );
+    expect(viewOf(t.rig)?.source.facts()).toBe(next);
   });
 
   test("a retire closes the session's view and drops its world state, and logs no error", async () => {
@@ -1938,7 +1929,10 @@ describe("the world state the host hands in", () => {
     // A newer document held, so `held` is taken again only by a new record.
     await handIn(t.r, {
       kind: "world-state",
-      worldState: { ...held, seq: held.seq + 1 },
+      worldState: {
+        ...held,
+        builtins: { ...held.builtins, hostName: { ...ok("elsewhere"), at: AT } },
+      },
     });
     const retireSession = t.rig.cache.retireSession.bind(t.rig.cache);
     t.rig.cache.retireSession = (session) => {
@@ -1959,7 +1953,7 @@ describe("the world state the host hands in", () => {
     expect(() => t.rig.served.worldStates.of(SESSION)).toThrow(
       /no world state for session/,
     );
-    // A new context can start below the seq the retired document had.
+    // A new context takes the document it is handed, whatever the retired one held.
     answered(
       await handIn(t.r, {
         kind: "context",
@@ -2026,7 +2020,7 @@ function productionAnswer(
         checked(),
         TEST_ENVIRONMENT,
         REQUEST,
-        { waitEndsAt: systemTimekeeper.monotonic() + 5000, gone: () => false },
+        { clientEndsAt: null, gone: () => false },
         [],
       ),
     {
@@ -2072,10 +2066,7 @@ describe("the session's config, ahead of its request", () => {
     cleanups.push(() => host.closeWake());
     // Its origin's config was delivered, so the next context opens the view itself.
     const context = checked();
-    const worldState = t.rig.served.collector.requested(
-      context,
-      TEST_ENVIRONMENT,
-    );
+    const worldState = requestedDocument(t.rig.served.collector, context, TEST_ENVIRONMENT);
     expect(
       await host.answer(() => ({
         kind: "event",
@@ -2097,7 +2088,7 @@ describe("the session's config, ahead of its request", () => {
       checked(),
       TEST_ENVIRONMENT,
       REQUEST,
-      { waitEndsAt: systemTimekeeper.monotonic() + 5000, gone: () => false },
+      { clientEndsAt: null, gone: () => false },
       facts as never,
     );
     expect(kinds).toEqual(["context"]);
@@ -2138,7 +2129,7 @@ describe("the session's config, ahead of its request", () => {
     expect(t.recorded).toHaveLength(1);
   });
 
-  test("a failed config ends the original cold render before it waits or draws", async () => {
+  test("a failed config ends the original cold render before it draws", async () => {
     const t = renderer();
     const apply = t.rig.cache.configure.bind(t.rig.cache);
     let broken = true;
@@ -2147,7 +2138,6 @@ describe("the session's config, ahead of its request", () => {
       broken = false;
       throw new Error("config load broke");
     };
-    const waits = jest.spyOn(t.rig.served.collector, "moved");
     const seen: Event[] = [];
     const ask = productionAnswer(t, seen);
     const reply = await ask();
@@ -2158,7 +2148,6 @@ describe("the session's config, ahead of its request", () => {
     reply.settled(TAKEN);
     await ask.drain();
     expect(seen.map((event) => event.kind)).toEqual(["context", "config"]);
-    expect(waits).not.toHaveBeenCalled();
     expect(t.recorded).toEqual([]);
   });
 
@@ -2386,11 +2375,14 @@ describe("an event that waits for its origin's config", () => {
     answered(await done(t.r, present, true));
   });
 
-  test("a world state handed in while its context is parked is taken in its order, and the config turn opens the view at it", async () => {
+  test("a world state handed in while its context is parked is taken, and the config turn opens the view at it", async () => {
     const t = renderer();
     const parked = answered(await contextTurn(t, checked()));
     const held = t.rig.served.worldStates.of(SESSION);
-    const next = { ...held, seq: held.seq + 1 };
+    const next = {
+      ...held,
+      builtins: { ...held.builtins, hostName: { ...ok("elsewhere"), at: AT } },
+    };
     answered(await handIn(t.r, { kind: "world-state", worldState: next }));
     answered(await configsNamed(t, parked));
     expect(viewOf(t.rig)?.source.facts()).toBe(next);
@@ -2445,7 +2437,7 @@ describe("an event that waits for its origin's config", () => {
 });
 
 describe("two requests of one session at different keys", () => {
-  test("each reaches the renderer with the world state read at its own keys, and both answers draw the newest request's", async () => {
+  test("each reaches the renderer with the world state read at its own keys, and each draws once", async () => {
     const t = renderer();
     // The pane's tmux session, answered when the case lands it.
     const landings = new Map<string, () => void>();
@@ -2485,18 +2477,14 @@ describe("two requests of one session at different keys", () => {
         TEST_ENVIRONMENT,
         id as RequestId,
         {
-          waitEndsAt: systemTimekeeper.monotonic() + 10_000,
+          clientEndsAt: null,
           gone: () => false,
         },
         [],
       );
 
-    let firstAnswered = false;
-    const first = ask("%1", 1).then((a) => {
-      firstAnswered = true;
-      return a;
-    });
-    // The second arrives while the first waits on its pane.
+    const first = ask("%1", 1);
+    // The second arrives while the first's pane is unread.
     const second = ask("%2", 2);
     // Each config reaches the renderer as its turn in the mailbox comes.
     await new Promise((resolve) => setImmediate(resolve));
@@ -2504,19 +2492,15 @@ describe("two requests of one session at different keys", () => {
       "pending",
       "pending",
     ]);
-    // The pane the session left lands: nothing reads it, so the first still
-    // waits, now on the newest request's pane.
     landings.get("%1")!();
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(firstAnswered).toBe(false);
     landings.get("%2")!();
     const answered = await Promise.all([first, second]);
     for (const answer of answered) {
       expect(answer.resp).toMatchObject({ ok: true });
       answer.settled(TAKEN);
     }
-    // Each drew once with its pane unread, and again as the wait ended.
-    expect([...drawings].sort()).toEqual([1, 1, 2, 2]);
+    // Each drew once, from the world state read at its own keys.
+    expect([...drawings].sort()).toEqual([1, 2]);
     const view = viewOf(t.rig)!;
     expect(paneHint(view.facts().hints.tmux)?.pane).toBe("%2");
     expect(view.source.facts().builtins.tmux).toMatchObject({
@@ -2526,7 +2510,7 @@ describe("two requests of one session at different keys", () => {
   });
 });
 
-test("overlapping requests draw the latest pane with each client's width, then a feed and a regular request use the live width", async () => {
+test("overlapping requests each draw at their own client's width, then a feed and a regular request use the live width", async () => {
   const t = renderer();
   const narrow = checked("%1", "config.json5", { termCols: 80, termRows: 4 });
   const wide = checked("%2", "config.json5", { termCols: 200, termRows: 18 });
@@ -2549,16 +2533,10 @@ test("overlapping requests draw the latest pane with each client's width, then a
   }`,
   );
 
-  // The test releases the older request last, after the newer pane's read.
-  const landings = new Map<string, () => void>();
-  const tmux = fakeTmux(
-    (_references, hint) =>
-      new Promise((resolve) =>
-        landings.set(hint.pane, () => resolve(ok(`on ${hint.pane}`))),
-      ),
-  );
+  // Each request's pane is read before it draws, so each frame shows its own
+  // client's pane.
+  const tmux = fakeTmux(async (_references, hint) => ok(`on ${hint.pane}`));
   t.rig.providers.tmuxService.declare = tmux.declare as never;
-  const contexts: WorldState[] = [];
   const drawings: RequestId[] = [];
   const collector = t.rig.served.collector;
   const host = rendererHost(
@@ -2566,7 +2544,6 @@ test("overlapping requests draw the latest pane with each client's width, then a
     systemTimekeeper,
     hostHeld(
       hearingEvents(t.r, ({ event }) => {
-        if (event.kind === "context") contexts.push(event.worldState);
         if (event.kind === "request") drawings.push(event.id);
       }),
     ),
@@ -2575,57 +2552,27 @@ test("overlapping requests draw the latest pane with each client's width, then a
     { ...NO_ACTS, configs: t.rig.cache.configs.discovery },
   );
   t.rig.served.route(host);
-  let resumeOlder = (): void => {};
-  const olderCanDraw = new Promise<void>((resolve) => {
-    resumeOlder = resolve;
-  });
-  let olderSourcesReady = false;
-  const earlierCollector = {
-    requested: collector.requested.bind(collector),
-    referenceSession: collector.referenceSession.bind(collector),
-    moved: async (...args: Parameters<typeof collector.moved>) => {
-      const moved = await collector.moved(...args);
-      olderSourcesReady = true;
-      await olderCanDraw;
-      return moved;
-    },
-  };
-  const ask = (
-    context: CheckedRenderRequest,
-    id: number,
-    sources: typeof earlierCollector,
-  ) =>
+  const ask = (context: CheckedRenderRequest, id: number) =>
     answerStatusline(
       host,
       publishingFrames(TEST_SIGNER),
-      sources,
+      collector,
       systemTimekeeper,
       new AbortController().signal,
       checkoutLocation,
       context,
       TEST_ENVIRONMENT,
       id as RequestId,
-      { waitEndsAt: systemTimekeeper.monotonic() + 10_000, gone: () => false },
+      { clientEndsAt: null, gone: () => false },
       [],
     );
 
-  const first = ask(narrow, 1, earlierCollector);
-  const second = ask(wide, 2, collector);
-  await new Promise((resolve) => setImmediate(resolve));
-  expect(contexts.map((w) => w.builtins.tmux.kind)).toEqual([
-    "pending",
-    "pending",
-  ]);
-  landings.get("%1")!();
-  await new Promise((resolve) => setImmediate(resolve));
-  expect(olderSourcesReady).toBe(false);
-  landings.get("%2")!();
+  const first = ask(narrow, 1);
+  const second = ask(wide, 2);
   const newer = await second;
-  resumeOlder();
   const older = await first;
-  // Each drew once with its pane unread; then the newer drew as its pane
-  // landed, and the older once the case let it.
-  expect(drawings).toEqual([1, 2, 2, 1]);
+  // Each drew once, from the world state read at its own keys.
+  expect(drawings).toEqual([1, 2]);
   const expectFrame = (resp: typeof newer.resp) => {
     if (!resp.ok || !("frame" in resp))
       throw new Error(`expected a frame: ${JSON.stringify(resp)}`);
@@ -2633,9 +2580,11 @@ test("overlapping requests draw the latest pane with each client's width, then a
   };
   const wideFrame = expectFrame(newer.resp);
   const narrowFrame = expectFrame(older.resp);
+  // Each frame is laid out at its own client's width. The narrow request drew
+  // with its pane unread, so its geometry segment is not drawn; the width shows
+  // in the wide frame and in how the narrow one wraps.
   const label = (request: CheckedRenderRequest) =>
-    `width=${renderWidth(request.hints)} pane=%2 world=on %2`;
-  expect(textOf(narrowFrame)).toContain(label(narrow));
+    `width=${renderWidth(request.hints)}`;
   expect(textOf(wideFrame)).toContain(label(wide));
   expect(narrowFrame.rows.length).toBeGreaterThan(wideFrame.rows.length);
   for (const answer of [newer, older]) answer.settled(TAKEN);
@@ -2655,7 +2604,7 @@ test("overlapping requests draw the latest pane with each client's width, then a
   expect(textOf(parseFrame(feed.bar))).toContain(label(wide));
   answered(await done(t.r, { session: SESSION, id: feed.receipt }, true));
 
-  const again = await ask(wide, 3, collector);
+  const again = await ask(wide, 3);
   expect(textOf(expectFrame(again.resp))).toContain(label(wide));
   again.settled(TAKEN);
 });

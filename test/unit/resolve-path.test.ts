@@ -1,4 +1,4 @@
-import { pendingOf } from "../../src/utils/outcome";
+import { PENDING } from "../../src/utils/outcome";
 import { found, resolvePath } from "../../src/var-system/sources";
 
 // [LAW:parse-dont-validate] A path through a view's payload finds a value or a
@@ -15,22 +15,20 @@ describe("resolvePath", () => {
   });
 
   it("a source that has not answered is every path through it, and itself", () => {
-    const payload = { git: pendingOf("superseded") };
-    expect(resolvePath(payload, "git")).toEqual(pendingOf("superseded"));
-    expect(resolvePath(payload, "git.branch")).toEqual(pendingOf("superseded"));
-    expect(resolvePath(payload, "git.pr.number")).toEqual(
-      pendingOf("superseded"),
-    );
+    const payload = { git: PENDING };
+    expect(resolvePath(payload, "git")).toEqual(PENDING);
+    expect(resolvePath(payload, "git.branch")).toEqual(PENDING);
+    expect(resolvePath(payload, "git.pr.number")).toEqual(PENDING);
   });
 
   it("a document that spells pending is a value, at its root and below it", () => {
-    const spelled = { kind: "pending", why: "unread" };
+    const spelled = { kind: "pending", note: "unread" };
     const payload = { feed: { kind: "ok", value: spelled } };
     expect(resolvePath(payload, "feed.value")).toEqual(found(spelled));
     expect(resolvePath(payload, "feed.value.kind")).toEqual(found("pending"));
-    expect(resolvePath(payload, "feed.value.why")).toEqual(found("unread"));
+    expect(resolvePath(payload, "feed.value.note")).toEqual(found("unread"));
     // Nothing is below a string: not answered is not the same as not there.
-    expect(resolvePath(payload, "feed.value.why.length")).toEqual(
+    expect(resolvePath(payload, "feed.value.note.length")).toEqual(
       found(undefined),
     );
   });
@@ -39,10 +37,10 @@ describe("resolvePath", () => {
     const payload = {
       feed: {
         kind: "ok",
-        value: { inner: { kind: "pending", why: "unread" } },
+        value: { inner: { kind: "pending", note: "unread" } },
       },
     };
-    expect(resolvePath(payload, "feed.value.inner.why")).toEqual(
+    expect(resolvePath(payload, "feed.value.inner.note")).toEqual(
       found("unread"),
     );
   });

@@ -36,7 +36,7 @@ import { LOADING_GLYPH } from "../../src/dsl/node-registry";
 import type { ValidatedConfig } from "../../src/config/dsl-types";
 import { paletteForThemeName } from "../../src/themes/palette-resolvers";
 import { THEME_FLOOR } from "../../src/themes/policy";
-import { ok, pendingOf } from "../../src/utils/outcome";
+import { ok, PENDING } from "../../src/utils/outcome";
 import type { JsonValue } from "../../src/var-system/types";
 import type { EffectId } from "../../src/renderer-interface/interface";
 import { PresentedFrames, type FrameCandidate } from "../../src/renderer/presented-frames";
@@ -114,7 +114,7 @@ function renderer(cfg: ValidatedConfig) {
     // The base palette the latest frame wore.
     palette: () => drawn().look!.basePalette,
     answer: (value: JsonValue) => store.setDocument("doc", ok(value)),
-    unanswer: () => store.setDocument("doc", pendingOf("unread")),
+    unanswer: () => store.setDocument("doc", PENDING),
     draw: (
       width = 160,
       record?: DrawnFrame["memory"]["record"],

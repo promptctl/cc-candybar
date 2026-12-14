@@ -5,71 +5,40 @@ import {
   type IObservableValue,
 } from "mobx";
 import type { Timekeeper } from "../time";
-import type { FactPendingWhy, Outcome, Pending } from "./outcome";
-
-// What a waiter awaits: the read that will answer a pending value.
-export interface Landing {
-  readonly landed: Promise<void>;
-  readonly land: () => void;
-}
-
-// [LAW:types-are-the-program] What a source holds for one key: nothing yet,
-// or the latest outcome (brandon-unfiled-3248.8ro6, step 1). It is a `Reading`
-// of src/utils/outcome.ts whose pending arm also carries the promise its read
-// resolves, so a reader that must wait for a value waits on the read itself,
-// never on a poll. Every owner of a shared source (the repos, panes and
-// session files) holds its values in this one shape; dropping the landing
-// leaves the plain `Pending` a facts document carries.
-export type Held<T> = (Pending<FactPendingWhy> & Landing) | Outcome<T>;
+import { PENDING, type Outcome, type Reading } from "./outcome";
 
 // [LAW:no-ambient-temporal-coupling] A source's stored value, observable, so a
 // derivation over it — a view's payload (brandon-unfiled-3248.8ro6, step 4) —
-// is recomputed in the turn the value lands, never read stale. Only `settle`
-// and `renew` write it.
+// is recomputed in the turn the value lands, never read stale. Only `settle`,
+// `renew` and `answerPending` write it. A test waits for an answer by observing
+// this value, never by polling it.
 export interface Readable<T> {
-  readonly reading: IObservableValue<Held<T>>;
+  readonly reading: IObservableValue<Reading<T>>;
 }
 
 // A source's stored value before its first read.
-export function unread<T>(): IObservableValue<Held<T>> {
-  return observable.box<Held<T>>(pending("unread"), { deep: false });
-}
-
-export function pending(
-  why: FactPendingWhy,
-): Pending<FactPendingWhy> & Landing {
-  let land!: () => void;
-  const landed = new Promise<void>((resolve) => {
-    land = resolve;
-  });
-  return { kind: "pending", why, landed, land };
+export function unread<T>(): IObservableValue<Reading<T>> {
+  return observable.box<Reading<T>>(PENDING, { deep: false });
 }
 
 // [LAW:single-enforcer] A read that found what is stored stores nothing, by
 // structure: nothing derived from the value recomputes, and no feed showing it
-// wakes (brandon-unfiled-3248.8ro6, step 4e). A pending value always lands.
+// wakes (brandon-unfiled-3248.8ro6, step 4e).
 export function settle<T>(source: Readable<T>, outcome: Outcome<T>): void {
   const prior = source.reading.get();
   if (prior.kind !== "pending" && compareStructural(prior, outcome)) return;
   runInAction(() => source.reading.set(outcome));
-  if (prior.kind === "pending") prior.land();
 }
 
 // The stored value no longer answers what its source reads (a new key, a
-// superseding move): it is pending until a fresh read lands, for `why`. A
-// value already pending keeps the landing its readers wait on, and a key never
-// answered stays `unread` whatever made it pending again.
-export function renew<T>(source: Readable<T>, why: FactPendingWhy): void {
-  const prior = source.reading.get();
-  if (prior.kind !== "pending") {
-    runInAction(() => source.reading.set(pending(why)));
-  } else if (prior.why !== why && why === "unread") {
-    runInAction(() => source.reading.set({ ...prior, why }));
-  }
+// superseding move): it is pending until a fresh read lands.
+export function renew<T>(source: Readable<T>): void {
+  if (source.reading.get().kind !== "pending")
+    runInAction(() => source.reading.set(PENDING));
 }
 
-// A source its owner is dropping: a reader waiting on its pending value is
-// answered, never left waiting on a read that will store nothing.
+// A source its owner is dropping: if its value is still pending, it stores the
+// outcome given, so the value is never left pending by a source nothing reads.
 export function answerPending<T>(
   source: Readable<T>,
   outcome: Outcome<never>,
@@ -77,38 +46,8 @@ export function answerPending<T>(
   if (source.reading.get().kind === "pending") settle(source, outcome);
 }
 
-// [LAW:types-are-the-program] A read as it stands now: its outcome, or not
-// answered yet with the landing to wait for. A draw takes it as it stands (a
-// `Reading` of src/utils/outcome.ts: the landing is the waiter's, never the
-// draw's); a reader that must have an answer waits it out (`answered`).
-export type Current<T> = Outcome<T> | Waiting;
-
-// Not answered yet, why, and the landing to wait for.
-export interface Waiting extends Pending<FactPendingWhy> {
-  readonly landed: Promise<void>;
-}
-
-function isWaiting<A>(current: A | Waiting): current is Waiting {
-  return (
-    typeof current === "object" &&
-    current !== null &&
-    (current as { readonly kind?: unknown }).kind === "pending"
-  );
-}
-
-export function currentOf<T>(source: Readable<T>): Current<T> {
+export function currentOf<T>(source: Readable<T>): Reading<T> {
   return source.reading.get();
-}
-
-// [LAW:one-source-of-truth] The one wait for an answer: the read itself, asked
-// again once what it waited on lands, so a value made pending again while a
-// reader waits (a new key, a superseding move) is waited out too.
-export async function answered<A>(read: () => A | Waiting): Promise<A> {
-  for (;;) {
-    const current = read();
-    if (!isWaiting(current)) return current;
-    await current.landed;
-  }
 }
 
 // [LAW:types-are-the-program] How a bounded wait ended: what it waited on
@@ -178,16 +117,11 @@ export function waitWithin<T>(
 // and reading takes nothing, so a read can neither re-derive the key nor take
 // back a reference a later declaration released (brandon-unfiled-3248.8ro6, step 4).
 export interface Lane<T> {
-  current(): Current<T>;
+  current(): Reading<T>;
 }
 
 // A lane answering one outcome for good: a lane with no key to read (`ABSENT`,
 // a session outside tmux), or one whose declaration threw.
 export function settledLane<T>(outcome: Outcome<T>): Lane<T> {
   return { current: () => outcome };
-}
-
-// A lane's answer, waited for while it is not answered yet.
-export function laneOutcome<T>(lane: Lane<T>): Promise<Outcome<T>> {
-  return answered(() => lane.current());
 }

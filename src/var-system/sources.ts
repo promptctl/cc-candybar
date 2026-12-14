@@ -54,13 +54,12 @@ import {
   failed,
   orElse,
   isPending,
-  pendingOf,
+  PENDING,
   type Failed,
   type Outcome,
   type Present,
   type PayloadNode,
   type Pending,
-  type PendingWhy,
   type Reading,
 } from "../utils/outcome.js";
 import type { SourceParse } from "./parse.js";
@@ -77,15 +76,12 @@ import {
 } from "../facts/source-identity.js";
 import { UNREAD_ENV, UNREAD_RUN, type RunFact } from "../facts/world-state.js";
 import type { Fact } from "../facts/fact.js";
-import { awaits } from "../facts/awaited.js";
 
 export type { ReadMode } from "../facts/source-identity.js";
 
-// The run a `shell` or `file` source names, or why it names none: pending
-// while what its policy reads has not answered (for what that value is
-// pending for, so a source behind a value no request waits for is pending for
-// that too), failed while a key failed before answering.
-export type SourceRun = Present<Run, PendingWhy>;
+// The run a `shell` or `file` source names, or none: pending while what its
+// policy reads has not answered, failed while a key failed before answering.
+export type SourceRun = Present<Run>;
 
 type SourceKey = string | readonly VariableKey[];
 
@@ -188,7 +184,7 @@ export interface StateOptions {
 // ─── Private infrastructure ───────────────────────────────────────────────────
 
 // What the run a source names says to the source's node: the host's reading of
-// it, an answer; or why it has none yet, the run's naming (`SourceRun`) or the
+// it, an answer; or nothing yet, the run's naming (`SourceRun`) or the
 // host's pending reading of a run it names.
 type Told =
   | {
@@ -198,8 +194,8 @@ type Told =
   | { readonly kind: "unanswered"; readonly reading: Pending | Failed };
 
 // The write half of a source, closed over its store node. `unanswered` is told
-// only before the first answer (`declareSource`): pending for what the run
-// waits on, or the failure of a key that never named a run. `answered` takes
+// only before the first answer (`declareSource`): pending, or the failure of
+// a key that never named a run. `answered` takes
 // what the run yielded, parsed, and writes the node — value or fallback.
 interface Publisher {
   unanswered(reading: Pending | Failed): void;
@@ -250,23 +246,21 @@ export interface InputSource {
 
 // A registry no view source is bound to: a directory's, which reads no
 // payload, or a view's before its source is bound — every input not answered,
-// and its depth neither, so a key measuring a floor waits for the view's
+// and its depth neither, so a key measuring a floor is pending for the view's
 // rather than running once at a depth no draw is at.
 const UNBOUND: InputSource = {
   session: () => {
     throw new PendingValueError(
       "session_id",
-      "unread",
       "the view's session has no value yet: no view source is bound",
     );
   },
-  read: () => pendingOf("unread"),
+  read: () => PENDING,
   run: () => UNREAD_RUN,
   env: () => UNREAD_ENV,
   drawnAt: () => {
     throw new PendingValueError(
       "colorCompatibility.effective",
-      "unread",
       "the drawn depth has no value yet: no view source is bound",
     );
   },
@@ -412,7 +406,7 @@ export class SourceRegistry {
       ),
   );
   // Every `shell` and `file` source by variable name, with the run it names
-  // or why it names none: what the render event counts, so a source whose key
+  // or none: what the render event counts, so a source whose key
   // never answers, or failed, is still told.
   runSources(): ReadonlyMap<string, SourceRun> {
     return this.runSourcesNow.get();
@@ -602,7 +596,6 @@ export class SourceRegistry {
       this.lastErrors.delete(name);
       throw new PendingValueError(
         name,
-        resolved.why,
         `variable "${name}" has no value yet: its source has not answered`,
       );
     }
@@ -626,7 +619,7 @@ export class SourceRegistry {
   // the variable. Always a string: env vars are text by nature.
   declareEnv(name: string, envVar: string, varDefault?: string): void {
     const fallback = varDefault ?? this.defaultEmptyValue;
-    this.store.defineBox(name, "string", pendingOf("unread"));
+    this.store.defineBox(name, "string", PENDING);
     runInAction(() => this.envNames.push(envVar));
     this.cleanups.push(
       reaction(
@@ -676,8 +669,7 @@ export class SourceRegistry {
   // [LAW:dataflow-not-control-flow].
   //
   // [LAW:types-are-the-program] The node is pending until the first run
-  // answers (for what the run waits on, so a source behind a value no request
-  // waits for is pending for that), and its fallback stands in only for a run
+  // answers, and its fallback stands in only for a run
   // that read nothing, or a key that failed before it ever answered. After the
   // first answer only answers are published: on a key's move the node holds
   // the old run's answer until the new run's lands, so a key change draws no
@@ -710,11 +702,9 @@ export class SourceRegistry {
         equals: (a, b) =>
           a.kind === "ok" && b.kind === "ok"
             ? a.value.digest === b.value.digest
-            : a.kind === "pending" && b.kind === "pending"
-              ? a.why === b.why
-              : a.kind === "failed" && b.kind === "failed"
-                ? a.reason === b.reason
-                : a.kind === b.kind,
+            : a.kind === "failed" && b.kind === "failed"
+              ? a.reason === b.reason
+              : a.kind === b.kind,
       },
     );
     runInAction(() => {
@@ -761,7 +751,7 @@ export class SourceRegistry {
   }
 
   // What the run `name` names says to its node: the host's reading of the run
-  // when it names one, else why it names none (a key over a value not answered
+  // when it names one, else none (a key over a value not answered
   // yet, a key that failed before it ever answered).
   private toldOf(named: IComputedValue<SourceRun>): Told {
     const run = named.get();
@@ -804,7 +794,7 @@ export class SourceRegistry {
     varDefault: string | undefined,
   ): Publisher {
     const fallback = varDefault ?? this.defaultEmptyValue;
-    this.store.defineBox(name, "string", pendingOf("unread"));
+    this.store.defineBox(name, "string", PENDING);
     return {
       unanswered: (reading) => {
         // Not answered yet is no failure, and a key's own failure is the
@@ -851,7 +841,7 @@ export class SourceRegistry {
     // failed before it ever answered.
     const standIn = (outcome: Outcome<JsonValue>): Outcome<JsonValue> =>
       varDefault === undefined ? outcome : ok(varDefault);
-    this.store.defineDocument(name, pendingOf("unread"));
+    this.store.defineDocument(name, PENDING);
     let clearSettling: (() => void) | undefined;
     // Whether the document showing was READ (not the default standing in).
     let showingRead = false;
@@ -951,7 +941,7 @@ export class SourceRegistry {
         // [LAW:single-enforcer] A derivation over a value not answered yet is
         // not answered yet either — not a failure, so nothing is recorded and
         // no default answers it: a default answers a failure alone. The read
-        // it rode in on is passed on whole, naming the source it waits on.
+        // it rode in on is passed on whole.
         // Its standing failure is over, as an answer ends it.
         const pending = readPending(e);
         if (pending !== undefined) {
@@ -1107,7 +1097,7 @@ export class SourceRegistry {
   private registerCachePolicy(
     name: string,
     policy: CachePolicy,
-  ): () => Present<RunRefresh, PendingWhy> {
+  ): () => Present<RunRefresh> {
     switch (policy.kind) {
       case "never":
         return () => ok({ kind: "never" });
@@ -1144,7 +1134,7 @@ export class SourceRegistry {
           } catch (e) {
             const pending = readPending(e);
             return pending !== undefined
-              ? pendingOf(pending.why)
+              ? PENDING
               : failed(
                   `cache key: ${e instanceof Error ? e.message : String(e)}`,
                   "read",
@@ -1159,18 +1149,13 @@ export class SourceRegistry {
         // whether the update executes.
         return this.answeredUnder(name, () => {
           const keys = policy.varNames.map((n) => this.store.changeKey(n));
-          // [LAW:types-are-the-program] The source waits for what any of its
-          // dependencies waits for: a request waits for a first answer, so one
-          // dependency unread makes the source's own first answer owed. With
-          // none pending every dependency answered, and its keys name the run.
-          const waiting = keys.flatMap((key) =>
-            key.kind === "pending" ? [key] : [],
-          );
-          return (
-            waiting.find((key) => awaits(key.why)) ??
-            waiting[0] ??
-            ok(keys.flatMap((key) => (key.kind === "ok" ? [key.value] : [])))
-          );
+          // [LAW:types-are-the-program] The source is pending while any of its
+          // dependencies is: one not answered yet leaves the source's own value
+          // not answered. With none pending every dependency answered, and its
+          // keys name the run.
+          return keys.some((key) => key.kind === "pending")
+            ? PENDING
+            : ok(keys.flatMap((key) => (key.kind === "ok" ? [key.value] : [])));
         });
       }
     }
@@ -1185,11 +1170,11 @@ export class SourceRegistry {
   // answered, keeps the last answer, so a key failing for a moment and coming
   // back unchanged names nothing new; what it failed with is the variable's
   // standing fault (noteFault). One that has never answered names its
-  // failure, so the render event says failed rather than unread.
+  // failure, so the render event says failed rather than pending.
   private answeredUnder(
     name: string,
-    reads: () => Present<SourceKey, PendingWhy>,
-  ): () => Present<RunRefresh, PendingWhy> {
+    reads: () => Present<SourceKey>,
+  ): () => Present<RunRefresh> {
     // Equal by value, so an input that moved without moving what the policy
     // read hashes nothing and names the run it named.
     const answer = computed(reads, { equals: compareStructural });
@@ -1256,7 +1241,7 @@ export class SourceRegistry {
   private noteFault(
     faults: ObservableMap<string, LastError>,
     name: string,
-    outcome: Reading<unknown, PendingWhy>,
+    outcome: Reading<unknown>,
   ): void {
     runInAction(() => {
       if (outcome.kind !== "failed") faults.delete(name);

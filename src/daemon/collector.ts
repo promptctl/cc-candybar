@@ -6,10 +6,13 @@
 // what they hold, and hands it to the renderer. A renderer declares nothing,
 // references no lane and stamps nothing.
 //
-// [LAW:no-ambient-temporal-coupling] The renderer receives each session's
-// documents in the order the collector made them: a request's document is the
-// one `requested` returns, which goes with the session's `context` ahead of the
-// request, and every later stamp that moved is handed in alone, from here.
+// [LAW:single-enforcer] One reader of every session's document, `documentOf`,
+// called at the instant the renderer's mailbox slot comes up, never when the
+// stamp lands. At most one world-state delivery waits per session per renderer.
+// A stamp whose destination has a delivery waiting queues nothing, because that
+// delivery reads the newest document at its slot. A stamp whose destination has
+// none queues a fresh delivery, and each delivery's reader clears only its own
+// mark.
 //
 // [LAW:no-ambient-temporal-coupling] The collector owns the session's
 // lifetime: a session idle across a whole sweep, with no open feed and no
@@ -23,7 +26,6 @@ import {
   observableRef,
   reaction,
   runInAction,
-  when,
   type IComputedValue,
   type IObservableValue,
 } from "mobx";
@@ -34,7 +36,6 @@ import {
   shortDigest,
 } from "../facts/world-state.js";
 import {
-  type Event,
   type Subscription,
   type Subscriptions,
 } from "../renderer-interface/interface.js";
@@ -56,6 +57,7 @@ import {
 } from "./readings.js";
 import { type Subscribed } from "../renderer-interface/request-context.js";
 import type { SessionId } from "./foundations/session-id.js";
+import type { RendererName } from "./foundations/renderer-name.js";
 import { judgeRun } from "./foundations/judge-run.js";
 import type { SessionEnvironment } from "./foundations/session-env.js";
 import { valueOf } from "../utils/logfmt.js";
@@ -69,8 +71,19 @@ import type { CollectorStats } from "./foundations/stats-snapshot";
 // or session file 2.5 to 5 minutes after the session's last request.
 export const SESSION_SWEEP_MS = 150_000;
 
-// What the collector hands a renderer of its own accord.
-export type HandedIn = Extract<Event, { kind: "world-state" | "retire" }>;
+// What the collector hands a renderer of its own accord. A world state's
+// `document` is read when its mailbox slot comes up, never earlier, and that
+// read settles the delivery that asked for it (see `watch`).
+export type HandedIn =
+  | {
+      readonly kind: "world-state";
+      readonly session: SessionId;
+      // [LAW:single-enforcer] The renderer this delivery is for, decided once by
+      // `destination` when the stamp lands.
+      readonly to: RendererName;
+      readonly document: () => WorldState;
+    }
+  | { readonly kind: "retire"; readonly session: SessionId };
 
 export interface CollectorDeps {
   // The owners every lane is read from, and the log for those whose owner
@@ -82,6 +95,10 @@ export interface CollectorDeps {
   // The daemon diagnostics every session's document carries. An observable
   // change restamps every session.
   readonly daemon: () => DaemonFacts;
+  // [LAW:single-enforcer] The one decision of which renderer a session's world
+  // state goes to. The host's routing answers it; the collector stamps it on each
+  // delivery it queues.
+  readonly destination: (session: SessionId) => RendererName;
   readonly clock: Pick<Timekeeper, "now" | "every" | "detach">;
   // [LAW:one-source-of-truth] Whether an open feed draws the session: the
   // frame feeds are the one record of who is watching.
@@ -112,19 +129,20 @@ interface DeclaredFor<Context extends LaneKeys> {
   readonly subscriptions: Subscribed;
 }
 
-// [LAW:types-are-the-program] How a request's wait for the next world state
-// ended: one later than the draw's was stamped, the session is no longer
-// read, or the wait's own signal ended it first.
-export type Moved =
-  | { readonly kind: "moved" }
-  | { readonly kind: "gone" }
-  | { readonly kind: "aborted" };
-
-// The session's latest document and the read it was stamped from.
+// The session's latest document, the read it was stamped from, and the marks of
+// the world-state deliveries waiting, one per renderer at most, each keyed by
+// the renderer it is for. A mark is the delivery's own ticket, so a delivery
+// that reads late clears only its own mark. The marks live with the record's
+// stamps, so a record that is deleted or re-opened starts with none.
 interface Stamped {
   document: WorldState;
   from: StampInputs;
+  owed: Map<RendererName, DeliveryTicket>;
 }
+
+// One queued world-state delivery, compared by identity: a fresh object per
+// delivery, so no field is needed to tell two deliveries for one renderer apart.
+type DeliveryTicket = object;
 
 // What a session reads: the references its declaration took, and what the owners
 // hold at them.
@@ -236,9 +254,8 @@ function release({
 }
 
 export class Collector<Context extends LaneKeys = LaneKeys> {
-  // [LAW:one-source-of-truth] Observable as far as a request's wait reads
-  // them (`moved`): which sessions are read, each one's phase and its latest
-  // stamp.
+  // [LAW:one-source-of-truth] Which sessions are read, each one's phase and
+  // its latest stamp.
   private readonly records = observable.map<SessionId, SessionRecord<Context>>(
     undefined,
     { deep: false },
@@ -261,20 +278,20 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   });
 
   // [LAW:single-enforcer] A request names the session's keys: they are
-  // declared again and stamped in one action, and that stamp is returned to
-  // go with the session's `context`. The record's reaction runs when the action ends,
-  // finds the read this stamp took, and hands in nothing alone. A request for
-  // a retiring session makes it live again.
-  requested(context: Context, environment: SessionEnvironment): WorldState {
+  // declared again and stamped in one action. The record's reaction runs when
+  // the action ends, finds the read this stamp took, and hands in nothing
+  // alone. A request for a retiring session makes it live again. Nothing is
+  // returned: the document a renderer takes is read at its slot by
+  // `documentOf`, never carried from here.
+  requested(context: Context, environment: SessionEnvironment): void {
     const request = { context, environment };
     const sessionId = context.sighting.sessionId;
     this.named(sessionId);
-    const document = runInAction(() => {
+    runInAction(() => {
       const held = this.records.get(sessionId);
       if (held === undefined) {
-        const opened = this.open(sessionId, request);
-        this.records.set(sessionId, opened);
-        return opened.stamped.document;
+        this.records.set(sessionId, this.open(sessionId, request));
+        return;
       }
       const { phase } = held;
       if (phase.kind === "live")
@@ -284,36 +301,23 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
       const live = phase.kind === "live" ? phase : this.live(held, request);
       held.phase = live;
       this.stamp(held, live.inputs.get());
-      return held.stamped.document;
     });
     this.armSweep();
-    return document;
   }
 
-  // [LAW:single-enforcer] A request's wait for its draw's owed answers: until
-  // the session is stamped later than `after` (the world state the draw read),
-  // or is no longer read, or `signal` ends it. The wait triggers no read: the
-  // owners' reads follow the world, and each stamp they move goes to the
-  // renderer ahead of the request, so the request's next draw reads the world
-  // state the wait ended on. A renderer that did not take it says so by what
-  // the draw reports: it throws, or reads the world state it already drew.
-  async moved(
-    session: SessionId,
-    after: number,
-    signal: AbortSignal,
-  ): Promise<Moved> {
-    const read = (): Moved | null => {
-      const record = this.records.get(session);
-      if (record?.phase.kind !== "live") return { kind: "gone" };
-      return record.stamped.document.seq > after ? { kind: "moved" } : null;
-    };
-    try {
-      await when(() => read() !== null, { signal });
-    } catch (e) {
-      // The signal's abort is the one rejection the wait expects.
-      if (!signal.aborted) throw e;
-    }
-    return read() ?? { kind: "aborted" };
+  // [LAW:single-enforcer] `documentOf` is the one reader of a session's document
+  // for anything handed to a renderer. The stamp alone reads and writes the
+  // document it holds. A request references its session before its context is
+  // queued. A renderer that holds the session keeps its record until its own
+  // retire, which queues behind any delivery to that renderer. A delivery whose
+  // record is gone fails its turn loudly.
+  documentOf(session: SessionId): WorldState {
+    const record = this.records.get(session);
+    if (record === undefined)
+      throw new Error(
+        `no record of session ${JSON.stringify(session)} to read its document`,
+      );
+    return record.stamped.document;
   }
 
   // A click is a person's input naming the session, as a request is, so the
@@ -411,7 +415,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     if (record?.phase.kind !== "live") return undefined;
     return {
       context: record.phase.declared.get().context,
-      worldState: record.stamped.document,
+      worldState: this.documentOf(session),
     };
   }
 
@@ -485,8 +489,8 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
       throw e;
     }
     const stamped: Stamped = observable(
-      { document, from: first },
-      { document: observableRef, from: false },
+      { document, from: first, owed: new Map<RendererName, DeliveryTicket>() },
+      { document: observableRef, from: false, owed: false },
     );
     return observable(
       {
@@ -551,16 +555,34 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
         runInAction(() => {
           // The read a request's stamp already took.
           if (moved === stamped.from) return;
-          // [LAW:no-ambient-temporal-coupling] A stamp and its delivery are
-          // one action, so a request's wait (`moved`) sees only a stamp
-          // whose world state is already in the mailbox, ahead of its turn.
-          if (this.stamp({ session, stamped }, moved))
-            this.deps.clock.detach(`world state delivery ${session}`, () =>
-              this.deps.deliver({
-                kind: "world-state",
-                worldState: stamped.document,
-              }),
-            );
+          const changed = this.stamp({ session, stamped }, moved);
+          if (!changed) return;
+          // [LAW:single-enforcer] The destination is decided once, here, and the
+          // delivery carries it. A waiting delivery for the same renderer reads the
+          // document at its slot, so it covers this stamp; one waiting for another
+          // renderer does not, so a fresh one queues beside it. Every renderer's
+          // waiting delivery is kept, so a destination that flips back to a renderer
+          // whose delivery still waits queues nothing.
+          const to = this.deps.destination(session);
+          if (stamped.owed.has(to)) return;
+          const ticket: DeliveryTicket = {};
+          stamped.owed.set(to, ticket);
+          // [LAW:no-ambient-temporal-coupling] The mark clears inside the read,
+          // before the document is taken: a stamp that lands after the read
+          // finds no delivery owed and queues a fresh one, so none is lost.
+          // Only this delivery's own mark clears: a stale delivery for the same
+          // renderer may read late while a fresh one waits.
+          this.deps.clock.detach(`world state delivery ${session}`, () =>
+            this.deps.deliver({
+              kind: "world-state",
+              session,
+              to,
+              document: () => {
+                if (stamped.owed.get(to) === ticket) stamped.owed.delete(to);
+                return this.documentOf(session);
+              },
+            }),
+          );
         }),
       {
         // The expression cannot throw; the effect's catch is `stamp`.

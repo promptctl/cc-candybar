@@ -41,13 +41,19 @@ import {
 } from "./cache/file-events.js";
 import type { References } from "../utils/references.js";
 import { KeyedSource, NO_WATCH } from "../utils/keyed-source.js";
-import { failed, ok, type Asked, type Outcome } from "../utils/outcome.js";
+import {
+  failed,
+  ok,
+  type Asked,
+  type Outcome,
+  type Reading,
+} from "../utils/outcome.js";
 import { digestOf, ownValue } from "../utils/plain.js";
 import type {
   Environment,
   SessionEnvironment,
 } from "./foundations/session-env.js";
-import { settledLane, type Current } from "../utils/reading.js";
+import { settledLane } from "../utils/reading.js";
 import {
   type RefreshLedger,
   REFRESH_TRIGGERS,
@@ -331,7 +337,7 @@ const derived = (filePath: string): PathsWatch =>
 // its watch's fault, read the same way; and the digest, for the record.
 export interface SourceLane {
   readonly digest: string;
-  current(): Current<JsonValue>;
+  current(): Reading<JsonValue>;
   // Why the run cannot be trusted to answer: the judge refused it, or its
   // watch may be missing changes to its path. `null` when the run was
   // accepted and hears every place its path can change, or watches nothing.
