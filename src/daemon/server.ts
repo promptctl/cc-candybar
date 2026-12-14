@@ -26,7 +26,7 @@ import {
 } from "../proc/process-fingerprint";
 import { admitDaemon, realBreakerDeps, removeEntry } from "./fork-bomb-breaker";
 import { bakedDigest } from "./build-currency";
-import type { DaemonLog } from "./log";
+import { DaemonLog } from "./log";
 import type { LogLevel } from "../utils/logger";
 import { runTeardown } from "../utils/teardown.js";
 import { endProcess } from "./exit-backstop.js";
@@ -118,6 +118,10 @@ function processEntry(): string {
   if (entry === undefined) throw new Error("the daemon was run with no entry");
   return entry;
 }
+
+// The log a daemon's paths name, on its clock.
+export const logOfDaemon = (host: Host, clock: ReportingClock): DaemonLog =>
+  new DaemonLog(daemonPaths(host).log, clock);
 
 export function runDaemon(world: DaemonWorld): void {
   thisProcess = { world, paths: daemonPaths(world.host), log: world.log };

@@ -110,7 +110,9 @@ seedWorld(onClock(INITIAL_REPO) as RepoState);
 // simulated one, under the node shims) once.
 // [LAW:single-enforcer] Its world is the daemon's: its clock reports into the
 // inbox the page's bar shows task throws from.
-const WORLD = daemonWorld();
+const WORLD = daemonWorld(
+  (host, clock) => new DaemonLog(daemonPaths(host).log, clock),
+);
 const HOST = WORLD.host;
 // The environment the page's session reports: the world's, its Claude Code
 // directory the world's own.

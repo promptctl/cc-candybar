@@ -2,8 +2,7 @@ import os from "node:os";
 import type { Launcher } from "./proc/launcher.js";
 import { systemLauncher } from "./proc/system-launcher.js";
 import { warnOnStderr, warningOf } from "./proc/launch.js";
-import { DaemonLog } from "./daemon/log.js";
-import { daemonPaths } from "./daemon/paths.js";
+import type { DaemonLog } from "./daemon/log.js";
 import type { WarningChange } from "./proc/launcher.js";
 import { UNMETERED } from "./proc/stats-handle.js";
 import { systemProbe, type ProcessProbe } from "./proc/process-fingerprint.js";
@@ -58,10 +57,12 @@ export const daemonClock = (): ReportingClock => reportingClock(systemTimers);
 export interface DaemonWorld extends World<ReportingClock> {
   readonly log: DaemonLog;
 }
-export function daemonWorld(): DaemonWorld {
+export function daemonWorld(
+  logOf: (host: Host, clock: ReportingClock) => DaemonLog,
+): DaemonWorld {
   const clock = daemonClock();
   const host = machineHost();
-  const log = new DaemonLog(daemonPaths(host).log, clock);
+  const log = logOf(host, clock);
   const intoLog = (change: WarningChange): void => {
     const { level, error } = warningOf(change);
     log.log(level, error.message);
