@@ -69029,6 +69029,29 @@ var QUIET_PCT = 60;
 var QUIET_MIN_CONTRAST = 3;
 var QUIET_TEXT = `readableOn (mix (color "foreground") (bgOf) ${QUIET_PCT}) (bgOf) ${QUIET_MIN_CONTRAST}`;
 
+// src/config/view-level.ts
+init_globals();
+var LEVEL_KEY = `${SETTINGS_NS}level`;
+var VIEW_LEVELS = [...LAYER_ROLES, "every"];
+function draws2(level, role) {
+  return VIEW_LEVELS.indexOf(role) <= VIEW_LEVELS.indexOf(level);
+}
+function viewHeld(level) {
+  return level !== "every";
+}
+function levelMember(level, asker) {
+  return `${level}.${asker}`;
+}
+function viewLevelOf(held, config) {
+  const level = layerRoleOf(held?.split(".")[0]);
+  const declared = level !== null && Object.values(config.actions).some((action2) => {
+    const asks = disclosureOfAction(action2);
+    return asks?.key === LEVEL_KEY && asks.member === held;
+  });
+  return declared ? level : "every";
+}
+var wholeBar = (config) => config;
+
 // src/config/quick-actions.ts
 init_globals();
 var QUICK_ACTIONS = {
@@ -69412,10 +69435,39 @@ var HAS_WRITABLE_LAYER = writableLayers(LAYER_ROLES);
 var HAS_OTHER_LAYER = writableLayers(
   LAYER_ROLES.filter((role) => role !== DEFAULT_WRITE_LAYER)
 );
-var SAVE_TARGETS = LAYER_ROLES.map(
-  (role) => `{{ if .${layerVar(role)} }} {{ action "${SAVE_SEG}" "${role}" "${role}" }}{{ end }}`
-).join("");
-var SAVE_BODY = `{{ if ${HAS_OTHER_LAYER} }}{{ ${SAVE_LABEL} }}:${SAVE_TARGETS}{{ else if ${USER_LAYER_WRITABLE} }}{{ action "${SAVE_SEG}" ${SAVE_LABEL} "${DEFAULT_WRITE_LAYER}" }}{{ end }}`;
+var SAVE_MENU_KEY = `${SETTINGS_NS}saveMenu`;
+var SAVE_MENU_TOGGLE = `${SAVE_MENU_KEY}.toggle`;
+var SAVE_MENU_REF = {
+  variable: SAVE_MENU_KEY,
+  key: SAVE_MENU_KEY,
+  member: DISCLOSURE_OPEN
+};
+var saveLevelSeg = (role) => `${SAVE_SEG}.at.${role}`;
+var saveLevelToggle = (role) => `${saveLevelSeg(role)}.toggle`;
+var saveConfirmSeg = (role) => `${saveLevelSeg(role)}.confirm`;
+var saveLevelRef = (role) => ({
+  variable: LEVEL_KEY,
+  key: LEVEL_KEY,
+  member: levelMember(role, SAVE_SEG)
+});
+var SAVE_MENU_BODY = {
+  kind: "container",
+  direction: "horizontal",
+  children: LAYER_ROLES.map(
+    (role) => disclosureNode(
+      saveLevelSeg(role),
+      saveLevelRef(role),
+      {
+        kind: "container",
+        direction: "horizontal",
+        children: [seg(saveConfirmSeg(role))]
+      },
+      "drop",
+      `{{ .${layerVar(role)} }}`
+    )
+  )
+};
+var SAVE_BODY = `{{ if ${HAS_OTHER_LAYER} }}{{ ${disclosureTriggerCall(SAVE_MENU_TOGGLE, SAVE_LABEL, `(print "${DISCLOSURE_GLYPH_OPEN} " ${SAVE_LABEL})`)} }}{{ else if ${USER_LAYER_WRITABLE} }}{{ action "${SAVE_SEG}" ${SAVE_LABEL} "${DEFAULT_WRITE_LAYER}" }}{{ end }}`;
 var HISTORY_PARTS = [
   counted("history.undo", `{{ action "${UNDO_ACTION}" "\u21B6" }}`),
   counted("history.redo", `{{ action "${REDO_ACTION}" "\u21B7" }}`)
@@ -69424,9 +69476,12 @@ var ARRANGE_BACK_SEG = `${EDIT_NS}back`;
 var ARRANGE_ISSUES_SEG = `${EDIT_NS}issues`;
 var HISTORY_SEG = `${EDIT_NS}history`;
 var SAVE_PARTS = [
+  // The save menu's trigger stays while the menu is open, so a level whose
+  // bar already holds the picks, or a confirm that leaves nothing unsaved,
+  // leaves the menu's toggle in place.
   {
     body: SAVE_BODY,
-    shown: `(and (gt .${UNSAVED_VAR} 0) ${HAS_WRITABLE_LAYER})`
+    shown: `(and ${HAS_WRITABLE_LAYER} (or (gt .${UNSAVED_VAR} 0) ${disclosureTerm(SAVE_MENU_REF)}))`
   },
   // Revert writes no layer, so it is offered whatever the chain can write.
   counted("picked", `{{ action "${REVERT_ACTION}" "\u21A9 revert" }}`),
@@ -69598,7 +69653,7 @@ function doorBody() {
         )
       ),
       seg(EDIT_SEG),
-      seg(SAVE_SEG)
+      disclosureNode(SAVE_SEG, SAVE_MENU_REF, SAVE_MENU_BODY, "drop")
     ]
   };
 }
@@ -69774,6 +69829,36 @@ function settingsArtifacts(doorGlyph) {
         display(label3),
         display(`${DISCLOSURE_GLYPH_OPEN} ${label3}`)
       )} }}`
+    };
+  }
+  artifacts.variables[SAVE_MENU_KEY] = disclosureStateVar(
+    SAVE_MENU_KEY,
+    DISCLOSURE_CLOSED
+  );
+  artifacts.actions[SAVE_MENU_TOGGLE] = disclosureCycleAction(
+    SAVE_MENU_KEY,
+    DISCLOSURE_OPEN
+  );
+  artifacts.variables[LEVEL_KEY] = disclosureStateVar(
+    LEVEL_KEY,
+    DISCLOSURE_CLOSED
+  );
+  for (const role of LAYER_ROLES) {
+    artifacts.actions[saveLevelToggle(role)] = disclosureCycleAction(
+      LEVEL_KEY,
+      saveLevelRef(role).member
+    );
+    artifacts.segments[saveLevelSeg(role)] = {
+      ...MENU_CONTROL_STYLE,
+      template: disclosureTrigger(
+        saveLevelToggle(role),
+        role,
+        `${DISCLOSURE_GLYPH_OPEN} ${role}`
+      )
+    };
+    artifacts.segments[saveConfirmSeg(role)] = {
+      ...MENU_CONTROL_STYLE,
+      template: `{{ action "${SAVE_SEG}" "\u2713 save to ${role}" "${role}" }}`
     };
   }
   Object.assign(artifacts.variables, COMMANDS2.variables, RESET_ALL.variables);
@@ -70698,29 +70783,6 @@ function observeTransition(store, frames, session, origin, configFor, received, 
 // src/config/config-snapshot.ts
 init_globals();
 
-// src/config/view-level.ts
-init_globals();
-var LEVEL_KEY = `${SETTINGS_NS}level`;
-var VIEW_LEVELS = [...LAYER_ROLES, "every"];
-function draws2(level, role) {
-  return VIEW_LEVELS.indexOf(role) <= VIEW_LEVELS.indexOf(level);
-}
-function viewHeld(level) {
-  return level !== "every";
-}
-function levelMember(level, group) {
-  return `${level}.${group}`;
-}
-function viewLevelOf(held, config) {
-  const level = layerRoleOf(held?.split(".")[0]);
-  const declared = level !== null && Object.values(config.actions).some((action2) => {
-    const asks = disclosureOfAction(action2);
-    return asks?.key === LEVEL_KEY && asks.member === held;
-  });
-  return declared ? level : "every";
-}
-var wholeBar = (config) => config;
-
 // src/utils/plain.ts
 init_globals();
 
@@ -70773,21 +70835,20 @@ function revisionOf(snapshot) {
   };
 }
 var cuts = /* @__PURE__ */ new WeakMap();
+function chainAt(chain, level) {
+  return chain.map(
+    (layer) => draws2(level, layer.role) ? layer : { ...layer, content: { kind: "absent" }, listed: {} }
+  );
+}
 function cutAt(revision, level) {
   const held = cuts.get(revision) ?? /* @__PURE__ */ new Map();
   cuts.set(revision, held);
   const known = held.get(level);
   if (known !== void 0) return known;
   const { snapshot } = revision;
-  const left = (layer) => !draws2(level, layer.role);
   const cut = snapshot.chain.some(
-    (layer) => left(layer) && layer.content.kind !== "absent"
-  ) ? revisionOf({
-    ...snapshot,
-    chain: snapshot.chain.map(
-      (layer) => left(layer) ? { ...layer, content: { kind: "absent" }, listed: {} } : layer
-    )
-  }) : null;
+    (layer) => !draws2(level, layer.role) && layer.content.kind !== "absent"
+  ) ? revisionOf({ ...snapshot, chain: chainAt(snapshot.chain, level) }) : null;
   held.set(level, cut);
   return cut;
 }
@@ -91527,10 +91588,13 @@ function fileHeldSettings(raw) {
     )
   );
 }
-function unsavedCount(config, sessionPick) {
-  return settingDrafts(config, sessionPick).length + placementDrafts(config, sessionPick).length;
+function draftKeys(config, sessionPick) {
+  return [
+    ...settingDrafts(config, sessionPick).map((d) => d.sessionKey),
+    ...placementDrafts(config, sessionPick).map((p2) => p2.key)
+  ];
 }
-function settingCounts(config, fileHeld, sessionPick) {
+function settingCounts(config, drawn, fileHeld, sessionPick) {
   const drafts = settingDrafts(config, sessionPick);
   const drafted = new Set(drafts.map((d) => d.configKey));
   const resettable = perSetting(
@@ -91538,7 +91602,7 @@ function settingCounts(config, fileHeld, sessionPick) {
   );
   const themeDefault = themeDefaultSave(config, sessionPick);
   return {
-    unsaved: unsavedCount(config, sessionPick),
+    unsaved: draftKeys(drawn, sessionPick).length,
     resettable,
     themeDefault: themeDefault.kind === "look" && themeDefault.differs ? { differs: true, theme: themeDefault.theme } : { differs: false }
   };
@@ -105704,15 +105768,29 @@ function heldLayer(layer, text7) {
 function heldSnapshot(into, layers) {
   return { ...into.snapshot, chain: layers };
 }
-function commit2(store, into, before, after, refuse5) {
+function commit2(store, into, before, after, promise) {
   const will = loadOrRefuse(into, after);
   let held;
   const was = () => (held ??= { chain: loadedOrNull(into, before) }).chain;
   refuseNewDrops(into, was, will);
-  refuse5(into, was, will);
+  const bar = promise(into, was, will, after);
   store.record(into.path, before, after);
-  return wholeBar(will.config);
+  return bar;
 }
+var barChanges = (into, was, will) => {
+  refuseHidden(into, was, will);
+  return wholeBar(will.config);
+};
+var layerLetsGo = (_into, _was, will) => wholeBar(will.config);
+var drawnHolds = (at, unsettled) => (into, _was, _will, after) => {
+  const bar = barOver(into, after, at);
+  const left = unsettled(bar);
+  if (left.length > 0)
+    throw new BadVerbArgs(
+      `refused: after saving to the ${into.role} level, the bar drawn at ${levelName(at)} would still differ from your picks on ${left.join(", ")} \u2014 choose the ${into.role} level to see what that save draws, or save to the level that sets them`
+    );
+  return bar;
+};
 function refuseHidden(into, was, will) {
   if (into.above.length === 0) return;
   const hidden = hiddenBy(into, was(), will);
@@ -105722,8 +105800,6 @@ function refuseHidden(into, was, will) {
     );
   }
 }
-var releases = () => {
-};
 function writtenOnly(into, read3) {
   try {
     return read3();
@@ -105765,11 +105841,16 @@ function inheritedOf(into) {
   }
 }
 function chainOver(into, text7) {
-  const layers = [
+  return loadLayers(into, layersOver(into, text7));
+}
+function layersOver(into, text7) {
+  return [
     ...into.below,
     ...text7 !== null ? [heldLayer(into, text7)] : [],
     ...into.above
   ];
+}
+function loadLayers(into, layers) {
   return loadSnapshot(
     heldSnapshot(into, layers),
     into.home,
@@ -105842,10 +105923,34 @@ function readDeclared(file, before, key) {
     return { kind: "integer", value: node.value };
   return node.kind === "string" ? { kind: "text", value: node.value, source: source2 } : { kind: "other", source: source2 };
 }
-function writeValues(store, into, pairs3) {
-  writeDrafts(store, into, pairs3, []);
+function writeValues(store, layer, pairs3) {
+  writeSettings(store, layer, pairs3, [], barChanges);
 }
-function writeDrafts(store, layer, pairs3, placements) {
+function writeDrafts(store, layer, pairs3, placements, at, unsettled) {
+  return writeSettings(
+    store,
+    layer,
+    pairs3,
+    placements,
+    drawnHolds(at, unsettled)
+  );
+}
+function barAt(store, layer, at) {
+  const into = seenBy(layer, (file) => store.read(file));
+  return barOver(into, requireLayerText(into.path, store.read(into.path)), at);
+}
+function barOver(into, text7, at) {
+  try {
+    return loadLayers(into, chainAt(layersOver(into, text7), at)).config;
+  } catch (e) {
+    if (!(e instanceof ConfigError)) throw e;
+    throw new BadVerbArgs(
+      `refused: the files up to ${levelName(at)} do not load \u2014 ${e.message}`
+    );
+  }
+}
+var levelName = (at) => at === "every" ? "every level" : `the ${at} level`;
+function writeSettings(store, layer, pairs3, placements, promise) {
   const into = seenBy(layer, (file) => store.read(file));
   const before = requireLayerText(into.path, store.read(into.path));
   const { text: text7 } = editedText(into.path, before);
@@ -105859,16 +105964,11 @@ function writeDrafts(store, layer, pairs3, placements) {
     ),
     text7
   );
-  return commit2(
-    store,
+  const after = writtenOnly(
     into,
-    before,
-    writtenOnly(
-      into,
-      () => withPlacements(valued, under2, into.path, placements, (text8) => text8)
-    ),
-    refuseHidden
+    () => withPlacements(valued, under2, into.path, placements, (text8) => text8)
   );
+  return commit2(store, into, before, after, promise);
 }
 function withPlacements(text7, under2, file, placements, own2) {
   const landed = /* @__PURE__ */ new Map();
@@ -105944,7 +106044,7 @@ function deleteValues(store, layer, keys3) {
     text7
   );
   if (after === text7) return;
-  commit2(store, into, before, after, releases);
+  commit2(store, into, before, after, layerLetsGo);
 }
 var SAVED_PRESET_PREFIX = "custom-";
 function presetKeys(doc) {
@@ -106040,7 +106140,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
       ownRow
     )
   );
-  return { name, config: commit2(store, into, before, placed3, refuseHidden) };
+  return { name, config: commit2(store, into, before, placed3, barChanges) };
 }
 function writeThemeDefault(store, layer, theme24, look) {
   const into = seenBy(layer, (file) => store.read(file));
@@ -106051,7 +106151,7 @@ function writeThemeDefault(store, layer, theme24, look) {
     json5Text(look),
     JSON5_DIALECT
   );
-  return commit2(store, into, before, after, refuseHidden);
+  return commit2(store, into, before, after, barChanges);
 }
 function deletePreset(store, layer, name) {
   const into = seenBy(layer, (file) => store.read(file));
@@ -106079,7 +106179,7 @@ function deletePreset(store, layer, name) {
     into,
     before,
     paths2.reduce((text8, at) => deleteAtPath(text8, under2, at), text7),
-    releases
+    layerLetsGo
   );
 }
 function applyLayoutOp(store, layer, key, op, suffix) {
@@ -106114,7 +106214,7 @@ function applyLayoutOp(store, layer, key, op, suffix) {
       `${placement.path.join(".")} in ${into.path} has no placement "${subject}" \u2014 the bar you clicked is stale (it reloads on the next render), or the action names a placement the layout never held`
     );
   }
-  commit2(store, into, before, after, refuseHidden);
+  commit2(store, into, before, after, barChanges);
   return placed3;
 }
 function spliceOp(text7, path42, op, suffix, rendered) {
@@ -106837,51 +106937,73 @@ var save = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.wholeConfigFor(origin, ctx.session);
+  const store = editStore(ctx, sid);
+  const into = heldLayer2(ctx, origin, role);
+  const whole2 = ctx.wholeConfigFor(origin, sid);
+  const at = viewLevelOf(ctx.sessionState.get(sid, LEVEL_KEY), whole2);
+  const drawn = barAt(store, into, at);
   const pick2 = (key) => ctx.sessionState.get(sid, key);
-  const drafts = settingDrafts(config, pick2);
-  const placements = placementDrafts(config, pick2);
+  const drafts = settingDrafts(drawn, pick2);
+  const placements = placementDrafts(drawn, pick2);
+  const settled = { domain: whole2 };
   if (drafts.length + placements.length === 0) {
-    ctx.log("info", `save: nothing unsaved (session=${sid})`);
-    releaseSaved(ctx, config);
+    ctx.log(
+      "info",
+      `save: nothing unsaved at the ${role} level, drawn at ${at} (session=${sid})`
+    );
+    releaseSaved(ctx, drawn, settled);
     ctx.finishEdit("save");
     return;
   }
-  const gate2 = ctx.gates.state.gateFor(config);
+  const gate2 = ctx.gates.state.gateFor(drawn);
   const pairs3 = drafts.map((d) => {
     const result = gate2.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save: ${result.reason}`);
     return [d.target, result.value];
   });
   gatePlacements("save", gate2, placements);
-  const into = heldLayer2(ctx, origin, role);
-  releaseSaved(ctx, writeDrafts(editStore(ctx, sid), into, pairs3, placements));
+  const unsettled = (bar) => draftKeys(bar, pick2);
+  releaseSaved(
+    ctx,
+    writeDrafts(store, into, pairs3, placements, at, unsettled),
+    settled
+  );
   ctx.finishEdit("save");
   ctx.log(
     "info",
     `save: ${[
       ...pairs3.map(([k, v]) => `${k}=${v}`),
       ...placements.map(placementLog)
-    ].join(" ")} \u2192 ${into.path} (session=${sid})`
+    ].join(
+      " "
+    )} \u2192 ${role} level, ${into.path}, drawn at ${at} (session=${sid})`
   );
 };
 function releaseSaved(ctx, written2, settled = {}) {
   const sid = ctx.session;
   const pick2 = settled.read ?? ((key) => ctx.sessionState.get(sid, key));
-  const drafted = /* @__PURE__ */ new Set([
-    ...settingDrafts(written2, pick2).map((d) => d.sessionKey),
-    ...placementDrafts(written2, pick2).map((p2) => p2.key)
-  ]);
+  const drafted = new Set(draftKeys(written2, pick2));
   for (const key of settled.movedOn ?? []) drafted.delete(key);
-  const released = [...settingTable(written2).rows].flatMap(([key, row]) => {
+  const domain2 = settingTable(settled.domain ?? written2).rows;
+  const holdable = (key, raw) => domain2.get(key)?.parse(raw) != null;
+  const settles = [...settingTable(written2).rows].flatMap(([key, row]) => {
     const raw = pick2(key);
-    return drafted.has(key) || raw === null ? [] : [{ key, stale: row.parse(raw) === null }];
+    if (drafted.has(key) || raw === null) return [];
+    const held = row.parse(raw) !== null;
+    return [{ key, stale: !held, kept: !held && holdable(key, raw) }];
   });
+  const released = settles.filter((s) => !s.kept);
+  const kept2 = settles.filter((s) => s.kept);
   for (const { key } of released) ctx.sessionState.clear(sid, key);
   if (released.length > 0)
     ctx.log(
       "info",
       `released: ${released.map((r) => `${r.key}${r.stale ? " (stale)" : ""}`).join(" ")} (session=${sid})`
+    );
+  if (kept2.length > 0)
+    ctx.log(
+      "info",
+      `kept: ${kept2.map((k) => k.key).join(" ")} (a level above declares the value, session=${sid})`
     );
 }
 var placementLog = (p2) => `${p2.preset}/${p2.id}.settings.${p2.setting}=${settingSpelling(p2.value)}`;
@@ -107481,10 +107603,10 @@ function closeIdleMenus(sid, context, idle, ctx, effects) {
       nestOf(origin, (of) => c.wholeConfigFor(of, sid))
     ];
     const depth = c.edits.draft(sid)?.depth();
-    const hasWork = depth !== void 0 && depth.sinceEdit + depth.redo + unsavedCount(
+    const hasWork = depth !== void 0 && depth.sinceEdit + depth.redo + draftKeys(
       c.wholeConfigFor(sessionOrigin(c), sid),
       (key) => c.sessionState.get(sid, key)
-    ) > 0;
+    ).length > 0;
     const roots = nests.flatMap(
       (nest) => openRoots(nest, (key) => c.sessionState.get(sid, key)).filter(
         (root) => !hasWork || !nest.inside(root).some(({ key }) => key === EDIT_MODE_KEY)
@@ -107856,9 +107978,12 @@ function sessionSource(deps) {
         sources: [...state.sources.keys()],
         effective: effective.read(),
         configFacts: {
-          // What a save writes is counted against the whole bar, whatever
-          // level the view draws.
-          ...settingCounts(whole2().config, state.fileHeldSettings, pick2),
+          ...settingCounts(
+            whole2().config,
+            state.config,
+            state.fileHeldSettings,
+            pick2
+          ),
           picked: deps.sessionState.picked(sessionId2).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess()))
@@ -119340,7 +119465,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.283.1";
+var PACKAGE_VERSION = "1.284.0";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
