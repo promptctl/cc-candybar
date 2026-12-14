@@ -4,39 +4,39 @@
     {
       "version": "pr-1117",
       "ref": "refs/pull/1117/merge",
-      "sha": "a36aae8e8a4f52f9d57d5d89820bd49a52c16aac",
-      "timestamp": "2026-12-14T20:31:34.567Z",
+      "sha": "7885b835c587d7e52326a3963422b357787791c1",
+      "timestamp": "2026-12-14T20:33:35.757Z",
       "commits": [
         {
-          "sha": "a36aae8e8a4f52f9d57d5d89820bd49a52c16aac",
+          "sha": "7885b835c587d7e52326a3963422b357787791c1",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T20:30:17Z",
-          "message": "Merge 07b5ebca944c5328423cf543991eb0e66c79724a into 9e3e03186c1285f2a98b0a3bdaceb7fffdef0172\n"
+          "timestamp": "2026-12-14T20:31:28Z",
+          "message": "Merge 09289e3e7a1c6af90c304b4128365872a0fb6df2 into 9e3e03186c1285f2a98b0a3bdaceb7fffdef0172\n"
         },
         {
-          "sha": "07b5ebca944c5328423cf543991eb0e66c79724a",
+          "sha": "09289e3e7a1c6af90c304b4128365872a0fb6df2",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T13:30:02-07:00",
           "message": "fix(settings): one derivation of a bar's drafts; correct the memory a kept pick and the idle close contradict\n"
         },
         {
-          "sha": "e59cff3265a34a833d73e7debd8525f9f0558c27",
+          "sha": "9de8104d84efe6563afd5348e3076159ae5fed61",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T13:11:53-07:00",
           "message": "fix(settings): judge a save by the bar it was drawn on, keep a pick only a higher level can hold, and refuse a write that breaks its file's own level\n"
         },
         {
-          "sha": "29085d44ffe7446108dffd5f7f9b88f7b9952c17",
+          "sha": "51bee0c5ad947c4796bfc125a899d877e3af103b",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T12:44:51-07:00",
           "message": "fix(settings): judge a save and its count by the view's one cut, and prove the level inside the write's gate\n"
         },
         {
-          "sha": "54cd97aa77f4b3156815751401db8d6fb67f3119",
+          "sha": "34eb9dae37a25b096c2b050bd89ad73a4aef79bf",
           "author_name": "elton-prawn",
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T12:24:35-07:00",
