@@ -11,11 +11,12 @@ export default {
   testMatch: TEST_MATCH,
   reporters: reportersFor("process"),
   roots: [`<rootDir>/${PROCESS_TIER_DIR}`],
-  // [LAW:no-ambient-temporal-coupling] This config sets the tier's
-  // concurrency. Measured on CI: with one worker per core, every file ran 3-7x
-  // slower than locally and fixed test budgets ran out. Inferred: each worker
-  // keeps about two cores busy (itself plus the daemon, renderer or browser it
-  // drives), so it gets one worker per two cores, under the shared cap.
+  // [LAW:one-source-of-truth] This config alone sets the tier's worker count,
+  // under the shared cap. Each worker keeps about two cores busy (itself plus
+  // the daemon, renderers, CLI cold starts or browser it drives), so the tier
+  // runs one worker per two cores. This is the limit that binds: the daemon
+  // pool counts daemons only, and its slots outnumber these workers, so it
+  // never limits the CPU work around them.
   maxWorkers: Math.max(
     1,
     Math.min(base.maxWorkers, Math.floor(os.availableParallelism() / 2)),

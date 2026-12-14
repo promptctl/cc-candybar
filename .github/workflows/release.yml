@@ -148,8 +148,8 @@ jobs:
   test-process:
     name: Test the process tier
     runs-on: ubuntu-latest
-    # The job's own limit, not a per-test budget: the test step took 173 s at 4
-    # workers; at 2 it may take up to twice that (~350 s), plus install and build.
+    # The job's own limit, not a per-test budget, with headroom over the Test
+    # step; read that step's current time in the job log.
     timeout-minutes: 8
     steps:
       - name: Checkout
