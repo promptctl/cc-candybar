@@ -17,8 +17,10 @@ import type { ByteCount } from "./foundations/memory-limit.js";
 import type { DaemonParts } from "./daemon-parts.js";
 import {
   BadVerbArgs,
+  badRequest,
   CrossedFailure,
   DaemonClosing,
+  RendererDown,
 } from "./foundations/verb-error.js";
 import { failureOf } from "./foundations/host-failure.js";
 import {
@@ -142,8 +144,9 @@ import {
   joinedEvent,
   recurrence,
   type DaemonEvent,
+  type DaemonEventKind,
 } from "../utils/event-hold.js";
-import { HeldSlot, RecurringEvents } from "./held-slot.js";
+import { HeldSlot, RecurringEvents, type Shown } from "./held-slot.js";
 import { compareStructural, observable, reaction, runInAction } from "mobx";
 import type { DaemonFacts } from "../facts/world-state.js";
 import { fileEventsWarnings } from "./foundations/file-events-warnings.js";
@@ -400,7 +403,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   };
   // [LAW:one-source-of-truth] A pipe event is stamped on the clock every
   // render holds events against: the family stamps each event it shows.
-  const launchPipes = new RecurringEvents<string>(
+  const launchPipes = new RecurringEvents<string, "launch-pipes">(
     clock,
     "launch-pipes",
     (text) => text,
@@ -410,7 +413,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // [LAW:nothing-unseen] What a store found of its file that it does not
   // hold: a file kept aside, what this build dropped. An event, since once the
   // store saves, those bytes are no longer what the file holds.
-  const storeLoads = new RecurringEvents<{ file: string; text: string }>(
+  const storeLoads = new RecurringEvents<
+    { file: string; text: string },
+    "store-load"
+  >(
     clock,
     "store-load",
     ({ file }) => file,
@@ -421,7 +427,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // the severity of, one event per subject. A renderer's line can carry what
   // a launched command printed, and nothing here can tell which do, so each
   // refuses a recording while it shows.
-  const unclassified = new RecurringEvents<{ about: string; text: string }>(
+  const unclassified = new RecurringEvents<
+    { about: string; text: string },
+    "unclassified"
+  >(
     clock,
     "unclassified",
     ({ about }) => about,
@@ -436,7 +445,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // be answered in time, warned on every bar, which the renders that land in
   // time carry. It is said in the log each time it is shown: one line for a
   // stretch of requests, however many came late.
-  const saturated = new RecurringEvents<Saturated>(
+  const saturated = new RecurringEvents<Saturated, "saturated">(
     clock,
     "saturated",
     () => "saturated",
@@ -489,11 +498,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     }
     restateOnceBuilt();
   };
-  const rendererEnded = new HeldSlot(clock, "renderer end hold", restateFaults);
-  const actFailed = new HeldSlot(clock, "act failure hold", restateFaults);
+  const rendererEnded = HeldSlot.single(clock, "renderer-ended", restateFaults);
+  const actFailed = HeldSlot.single(clock, "act-failed", restateFaults);
   // [LAW:one-source-of-truth] Each task's error is the one event its subject
   // holds. It is logged in full whenever it is shown on every bar.
-  const taskThrows = new RecurringEvents<ReportedThrow>(
+  const taskThrows = new RecurringEvents<ReportedThrow, "task-threw">(
     clock,
     "task-threw",
     (reported) => reported.task,
@@ -506,29 +515,34 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     },
     restateFaults,
   );
-  // A kind that holds one event at a time is about itself.
-  const heldBy = (
-    kind: "renderer-ended" | "act-failed",
-    slot: HeldSlot,
-  ): DaemonEvent[] => {
-    const event = slot.event();
-    return event === null ? [] : [{ kind, about: kind, event }];
+  // [LAW:one-source-of-truth] Each kind's one owner: what every bar holds
+  // and what a shown event is answered by. A kind with no owner does not
+  // compile.
+  const owners: {
+    readonly [K in DaemonEventKind]: {
+      held(): Array<Shown<K>>;
+      answer(shown: Shown<K>): boolean;
+    };
+  } = {
+    "launch-pipes": launchPipes,
+    "renderer-ended": rendererEnded,
+    "act-failed": actFailed,
+    "task-threw": taskThrows,
+    "store-load": storeLoads,
+    unclassified,
+    saturated,
   };
+  const answer = <K extends DaemonEventKind>(shown: Shown<K>): boolean =>
+    owners[shown.kind].answer(shown);
   function restateFaults(): void {
     runInAction(() =>
       daemonFaults.set({
         fileEvents: fileEventsWarnings(fileEvents.delivery()),
         launcher: launcher.standing(),
         unsaved: [...unsaved.values(), ...behind.values()],
-        held: [
-          ...launchPipes.held(),
-          ...heldBy("renderer-ended", rendererEnded),
-          ...heldBy("act-failed", actFailed),
-          ...taskThrows.held(),
-          ...storeLoads.held(),
-          ...unclassified.held(),
-          ...saturated.held(),
-        ],
+        held: Object.values(owners).flatMap((owner): DaemonEvent[] =>
+          owner.held(),
+        ),
       }),
     );
   }
@@ -553,56 +567,27 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         launchPipes.occur(change.text);
         return;
       }
-      log(
-        change.fault === null ? "info" : "warn",
+      const said: Parameters<DaemonLogger> =
         change.fault === null
-          ? "launch lifeline running again"
-          : `launch lifeline ${change.fault}; the next launch starts another`,
-      );
+          ? ["info", "launch lifeline running again"]
+          : [
+              "warn",
+              `launch lifeline ${change.fault}; the next launch starts another`,
+            ];
+      log(...said);
       restateOnceBuilt();
     },
   });
   // [LAW:single-enforcer] Both client writers acknowledge events at the
   // owner of the daemon's latest occurrences, independent of their renderer.
   const acknowledgeDisplayed = (shown: readonly DaemonEvent[]): void => {
-    let changed = false;
-    for (const shownEvent of shown) {
-      switch (shownEvent.kind) {
-        case "launch-pipes":
-          if (launchPipes.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "renderer-ended":
-          if (rendererEnded.answer(shownEvent.event)) changed = true;
-          break;
-        case "act-failed":
-          if (actFailed.answer(shownEvent.event)) changed = true;
-          break;
-        case "task-threw":
-          if (taskThrows.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "store-load":
-          if (storeLoads.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "unclassified":
-          if (unclassified.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "saturated":
-          if (saturated.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        default:
-          shownEvent satisfies never;
-      }
-    }
+    // Every shown event is answered, none skipped once one has moved.
+    const moved = shown.map(answer);
     // [LAW:dataflow-not-control-flow] exception: the faults are compared whole,
     // so an unconditional restatement would move nothing. This runs for every
     // frame a client delivers, so it restates only when a confirmation moved
     // an owner.
-    if (changed) restateFaults();
+    if (moved.includes(true)) restateFaults();
   };
   // [LAW:no-silent-failure] What the clock's tasks threw, taken as it comes,
   // those thrown before this daemon was built included. A task's first throw
@@ -1642,14 +1627,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
     rendererForClick: (name, session) => {
       const publisher = renderers.get(name);
+      if (publisher === undefined)
+        return failureOf(
+          new RendererDown(
+            `renderer ${name} has no statusline client's bundle`,
+          ),
+        );
       const route = routes.get(session);
-      if (
-        route &&
-        publisher?.bundleName === route.bundle &&
-        name !== route.name
-      )
-        return `session ${session} switched from renderer ${name} to ${route.name}; use the currently displayed bar`;
-      return publisher?.renderer;
+      if (route?.bundle === publisher.bundleName && name !== route.name)
+        return badRequest(
+          `session ${session} switched from renderer ${name} to ${route.name}; use the currently displayed bar`,
+        );
+      return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
     selectedAfterContext: async (session, first, turn) => {
@@ -1754,19 +1743,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       admit(
         () => handleRequest(parts, req, timedOut, accepted, clientLeft),
         () =>
-          refuseClosingInbound(parts, req, accepted, {
-            timedOut,
-            clientLeft,
-          }),
+          refuseClosingInbound({ parts, accepted, timedOut, clientLeft }, req),
       ),
     reply: (req, timedOut, accepted, clientLeft) =>
       admit(
-        () => replyTo(parts, req, timedOut, accepted, clientLeft),
+        () => replyTo({ parts, timedOut, accepted, clientLeft }, req),
         () =>
-          refuseClosingReply(parts, req.kind, accepted, {
-            timedOut,
-            clientLeft,
-          }),
+          refuseClosingReply({ parts, accepted, timedOut, clientLeft }, req),
       ),
     subscribe: (sessionId, subscriber) =>
       admit(

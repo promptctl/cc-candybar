@@ -32,14 +32,15 @@ import {
 } from "./pane-visibility.js";
 
 // [LAW:types-are-the-program] Whether a session's renderer is the tmux pane,
-// another one, or unknown while the session has no view to say.
+// another one, or unknown while the source reports no session or the session
+// has no view to say.
 type PaneChoice = "pane" | "other" | "no-view";
-const paneChoice = (declared: DeclaredLane | undefined): PaneChoice =>
-  declared === undefined
-    ? "no-view"
-    : declared.lane === "pane"
-      ? "pane"
-      : "other";
+type Lanes = Readonly<Record<SessionId, DeclaredLane>>;
+const paneChoice = (lanes: Lanes, session: SessionId | null): PaneChoice => {
+  const declared = session === null ? undefined : lanes[session];
+  if (declared === undefined) return "no-view";
+  return declared.lane === "pane" ? "pane" : "other";
+};
 
 interface Dependencies {
   paneOf(sid: SessionId): SessionPane;
@@ -76,6 +77,18 @@ const stripOf = (s: Physical, c: Client): Strip => ({
 type OpenPermission = boolean | { retryAfter: number };
 const SPLIT_RETRY_MS = 1000;
 
+// What an assignment carries of its drawing pane: what the host's view last
+// said of it, while it drew that assignment's session.
+type Seen = Pick<PaneFacts, "shown" | "mouse" | "zoomed">;
+const NOT_SEEN: Seen = { shown: false, mouse: false, zoomed: false };
+
+// [LAW:one-source-of-truth] What is known of a pane drawing `session` when the
+// host's view says nothing of it (an observation lost): the facts last seen
+// while it drew that session, so its pointer claim stands. Facts seen for
+// another session say nothing of this one.
+const lastSeen = (placement: PanePlacement | null, session: SessionId): Seen =>
+  placement?.session === session ? placement : NOT_SEEN;
+
 type Slot =
   | { kind: "discover"; allowOpen: OpenPermission }
   | { kind: "missing"; allowOpen: OpenPermission }
@@ -97,7 +110,7 @@ interface Physical {
 export class DeclaredSurfaces {
   private readonly sources = new Map<string, Physical>();
   private readonly views = new Map<string, TmuxServerView>();
-  private lanes: Readonly<Record<SessionId, DeclaredLane>> = {};
+  private lanes: Lanes = {};
   private closed = false;
   // [LAW:one-source-of-truth] Says when a client's assignment moves to
   // another session, so what is read off the assignments follows them.
@@ -159,7 +172,7 @@ export class DeclaredSurfaces {
       !state ||
       !this.current(source) ||
       state.session !== session ||
-      paneChoice(this.lanes[session]) !== "pane" ||
+      paneChoice(this.lanes, session) !== "pane" ||
       state.busy ||
       !("allowOpen" in state.slot)
     )
@@ -181,7 +194,7 @@ export class DeclaredSurfaces {
             !this.closed &&
             this.sources.get(paneKey(source)) === state &&
             state.session === session &&
-            paneChoice(this.lanes[session]) === "pane" &&
+            paneChoice(this.lanes, session) === "pane" &&
             "allowOpen" in state.slot &&
             state.slot.allowOpen === retry
           ) {
@@ -199,13 +212,12 @@ export class DeclaredSurfaces {
     );
   }
 
-  declare(lanes: Readonly<Record<SessionId, DeclaredLane>>): void {
+  declare(lanes: Lanes): void {
     const prior = this.lanes;
     this.lanes = lanes;
     for (const s of this.sources.values()) {
       if (
-        s.session &&
-        paneChoice(prior[s.session]) !== paneChoice(lanes[s.session]) &&
+        paneChoice(prior, s.session) !== paneChoice(lanes, s.session) &&
         "allowOpen" in s.slot
       )
         s.slot.allowOpen = true;
@@ -369,13 +381,10 @@ export class DeclaredSurfaces {
     s: Physical,
     c: Client,
     sid: SessionId,
-    fact: PaneFacts | undefined,
+    { shown, mouse, zoomed }: Seen,
   ): void {
     const previous = c.assignment;
-    const shown = fact?.shown ?? false,
-      mouse = fact?.mouse ?? false,
-      zoomed = fact?.zoomed ?? false,
-      held = heldStrip(stripOf(s, c), this.deps.geometry(s.source.socket));
+    const held = heldStrip(stripOf(s, c), this.deps.geometry(s.source.socket));
     const samePointer =
       previous?.session === sid &&
       previous.shown === shown &&
@@ -454,7 +463,7 @@ export class DeclaredSurfaces {
   private reconcile(s: Physical): void {
     if (this.closed || this.sources.get(paneKey(s.source)) !== s) return;
     const view = this.current(s.source);
-    const choice = s.session ? paneChoice(this.lanes[s.session]) : "no-view";
+    const choice = paneChoice(this.lanes, s.session);
     const off = s.lost || choice === "other";
     const slot = s.slot;
     if (off) {
@@ -486,12 +495,14 @@ export class DeclaredSurfaces {
           c.stream.refused("tmux drawing pane does not run this follower");
           continue;
         }
-        if (
-          (choice === "pane" || slot.phase === "subscribed") &&
-          (fact || c.assignment)
-        ) {
+        if (choice === "pane" || slot.phase === "subscribed") {
           slot.phase = "subscribed";
-          this.attach(s, c, s.session, fact);
+          this.attach(
+            s,
+            c,
+            s.session,
+            fact ?? lastSeen(c.assignment, s.session),
+          );
         }
       }
     }
@@ -537,18 +548,13 @@ export class DeclaredSurfaces {
                 }
               : { kind: "missing", allowOpen: slot.allowOpen };
           } else if (retire) {
-            if (
-              !s.lost &&
-              s.session &&
-              paneChoice(this.lanes[s.session]) !== "other"
-            )
+            if (!s.lost && paneChoice(this.lanes, s.session) !== "other")
               return;
             await this.deps.edge.retire(s.source, this.deps.host, slot.pane);
             s.slot = { kind: "missing", allowOpen: true };
           } else if (
             open &&
-            s.session &&
-            paneChoice(this.lanes[s.session]) === "pane" &&
+            paneChoice(this.lanes, s.session) === "pane" &&
             !s.lost
           ) {
             slot.allowOpen = false;

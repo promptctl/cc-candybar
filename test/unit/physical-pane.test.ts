@@ -48,8 +48,7 @@ function rig(
   const edge: BarPaneEdge = {
     find: jest.fn(async () => physical),
     open: jest.fn(
-      async (_src, _host, instance) =>
-        (physical = { drawing: "%2", instance }),
+      async (_src, _host, instance) => (physical = { drawing: "%2", instance }),
     ),
     retire: jest.fn(async () => {
       journal.push("retire");
@@ -204,6 +203,43 @@ test("hidden and unknown placement retain the acknowledged handoff, move once on
   expect(r.edge.open).toHaveBeenCalledTimes(1);
 });
 
+test("a lost observation of the server leaves a shown pane's placement and pointer claim as they were", async () => {
+  const r = rig();
+  r.demand();
+  await turn();
+  r.observe();
+  r.surfaces.enroll(r.hello(), r.stream);
+  r.observe(true, true, false, true);
+  const placed = jest.mocked(r.stream.update).mock.lastCall![0];
+  const pointer = { id: placed.owner, pointer: { gestures: [], hover: null } };
+  expect(r.feeds.pointerOf(a, pointer).kind).toBe("ok");
+  const updates = jest.mocked(r.stream.update).mock.calls.length;
+  r.surfaces.observed(source.socket, null);
+  expect(jest.mocked(r.stream.update).mock.calls.length).toBe(updates);
+  expect(r.feeds.pointerOf(a, pointer).kind).toBe("ok");
+});
+
+test("a pane that switches session while its observation is lost does not carry the facts seen for the other", async () => {
+  const r = rig();
+  r.demand();
+  await turn();
+  r.observe();
+  r.surfaces.enroll(r.hello(), r.stream);
+  r.observe(true, true, false, true);
+  expect(jest.mocked(r.stream.update).mock.lastCall![0]).toMatchObject({
+    session: a,
+    shown: true,
+    mouse: true,
+  });
+  r.surfaces.observed(source.socket, null);
+  r.surfaces.confirmed(source, b);
+  expect(jest.mocked(r.stream.update).mock.lastCall![0]).toMatchObject({
+    session: b,
+    shown: false,
+    mouse: false,
+  });
+});
+
 test("the drawing pane is its session's strip while assigned the session, and bounds that session's bar alone", async () => {
   const r = rig();
   r.demand();
@@ -241,15 +277,13 @@ test("a layout that stops holding the bar pane's height places it again, with it
 test("the physical split is recoverable before the host gets its reply; a hanging-up hello cannot create another", async () => {
   const r = rig();
   let reply!: (v: ManagedPane) => void;
-  jest
-    .mocked(r.edge.open)
-    .mockImplementationOnce(async (_s, _h, instance) => {
-      const committed = { drawing: "%2", instance };
-      r.setPhysical(committed);
-      return new Promise<ManagedPane>((resolve) => {
-        reply = resolve;
-      });
+  jest.mocked(r.edge.open).mockImplementationOnce(async (_s, _h, instance) => {
+    const committed = { drawing: "%2", instance };
+    r.setPhysical(committed);
+    return new Promise<ManagedPane>((resolve) => {
+      reply = resolve;
     });
+  });
   r.demand();
   await turn();
   const hello = r.hello();
@@ -302,12 +336,10 @@ test("socket loss reopens the stream on a surviving pane; physical death creates
 
 test("a split that dies before enrollment reports once and never respawns on unrelated snapshots", async () => {
   const r = rig();
-  jest
-    .mocked(r.edge.open)
-    .mockImplementationOnce(async (_s, _h, instance) => ({
-      drawing: "%2",
-      instance,
-    }));
+  jest.mocked(r.edge.open).mockImplementationOnce(async (_s, _h, instance) => ({
+    drawing: "%2",
+    instance,
+  }));
   r.demand();
   await turn();
   r.observe(false);
@@ -446,5 +478,8 @@ test("a window follows its session's pane only while the host sees that server a
   // The server the session's client ran on is gone, and `%1` is another's now:
   // the window says so, rather than asking for a tmux client the session has.
   r.surfaces.observed(source.socket, { serverPid: 11, panes: new Map() });
-  expect(demanded()).toEqual({ kind: "refused", reason: WINDOW_SERVER_REPLACED });
+  expect(demanded()).toEqual({
+    kind: "refused",
+    reason: WINDOW_SERVER_REPLACED,
+  });
 });

@@ -1,3 +1,4 @@
+import { keepsHost } from "../helpers/keeps-host";
 // [LAW:behavior-not-structure] A plugin's `sources`, through what a session
 // sees and what the daemon reports: the bar a session's view draws, the holds
 // and watches the storage owner counts, the load events — never which internal
@@ -94,7 +95,10 @@ import type { WorldStates } from "../../src/renderer/world-states";
 import { NOTHING_READ } from "../../src/dsl/view-source";
 import { mainRenderer } from "../../src/renderer/main";
 import { rendererParts } from "../helpers/renderer-parts";
-import { rendererHost, type RendererHost } from "../../src/daemon/renderer-host";
+import {
+  rendererHost,
+  type RendererHost,
+} from "../../src/daemon/renderer-host";
 import { answerStatusline } from "../../src/daemon/statusline-answer";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
@@ -235,7 +239,8 @@ function rig(): Rig {
   const providers = withTranscriptLanes({
     ledger,
     environment: TEST_ENVIRONMENT,
-    ...createPayloadProviders({ parser: inProcessParser(),
+    ...createPayloadProviders({
+      parser: inProcessParser(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -287,7 +292,10 @@ function rig(): Rig {
         navigation: () => 0,
       }),
     },
-    { budgetBytes: byteCountOf(1024 * 1024 * 1024), observers: reloads.observers },
+    {
+      budgetBytes: byteCountOf(1024 * 1024 * 1024),
+      observers: reloads.observers,
+    },
   );
   served.serve(cache);
   const stopFollowing = followManagedStorage(cache, providers.managedStorage);
@@ -356,7 +364,11 @@ function draw(view: SessionView<SessionSource>): {
     view.state.compiled,
     view.store,
     view.registry,
-    { drawing: { by: "request", client: "statusline" } satisfies Drawing, feeds: UNFOLLOWED_FEEDS, today: undefined },
+    {
+      drawing: { by: "request", client: "statusline" } satisfies Drawing,
+      feeds: UNFOLLOWED_FEEDS,
+      today: undefined,
+    },
     instantOf(new Date()),
     renderOptionsOf(effective, 200),
     drawnSelection(effective),
@@ -393,8 +405,12 @@ async function answered(
 // The program writes once. Deliver its directory event at that point and
 // observe the consumer's asynchronous read completing.
 function writeAndShow(
-  rig: Rig, folder: string, sid: string, document: unknown,
-  shown: () => boolean, what: string,
+  rig: Rig,
+  folder: string,
+  sid: string,
+  document: unknown,
+  shown: () => boolean,
+  what: string,
 ): Promise<void> {
   programWrites(folder, sid, document);
   rig.directories.change(fs.realpathSync(folder), `${sid}.json`);
@@ -727,7 +743,10 @@ describe("a session reads its source", () => {
     expect(before.text).toContain("mine");
     expect(before.text).not.toContain("home=");
     await writeAndShow(
-      r, storageOf(), "s1", { home: "/h/one" },
+      r,
+      storageOf(),
+      "s1",
+      { home: "/h/one" },
       () => draw(view).text.includes("home=/h/one"),
       "the program's write",
     );
@@ -751,7 +770,10 @@ describe("a session reads its source", () => {
     await answered(a);
     await answered(b);
     await writeAndShow(
-      r, storageOf(), "s-a", { home: "/a" },
+      r,
+      storageOf(),
+      "s-a",
+      { home: "/a" },
       () => draw(a).text.includes("home=/a"),
       "session a's write",
     );
@@ -777,13 +799,19 @@ describe("a session reads its source", () => {
     // Before the write the key has nothing to read, so the shell has not run.
     expect(runs()).toBe(0);
     await writeAndShow(
-      r, storageOf(), "s1", { home: "/one" },
+      r,
+      storageOf(),
+      "s1",
+      { home: "/one" },
       () => runs() > 0,
       "the shell's run under the first value",
     );
     const first = runs();
     await writeAndShow(
-      r, storageOf(), "s1", { home: "/two" },
+      r,
+      storageOf(),
+      "s1",
+      { home: "/two" },
       () => runs() > first,
       "the shell's run under the second value",
     );
@@ -909,6 +937,7 @@ function statusline(r: Rig, configFile: string) {
       ++id as RequestId,
       { clientEndsAt: null, gone: () => false },
       facts,
+      keepsHost,
     );
     answered.settled(TAKEN);
     expect(answered.outcome).toEqual({ kind: "ok" });
@@ -1013,8 +1042,7 @@ describe("the session subscribes to every source the config declares", () => {
     ).toEqual({
       // plugins.e.s is declared and not yet in the world state: not read yet.
       sources: "5",
-      sourcesPending:
-        "plugins.b.s,plugins.d.s,plugins.e.s",
+      sourcesPending: "plugins.b.s,plugins.d.s,plugins.e.s",
       sourcesFailed: "-",
     });
     // A shell source whose key has not answered names no run, and is counted
@@ -1102,7 +1130,10 @@ describe("a session's world state", () => {
       "the source's first answer in the document",
     );
     await writeAndShow(
-      r, storageOf(), "s1", { home: "/h/one" },
+      r,
+      storageOf(),
+      "s1",
+      { home: "/h/one" },
       () => view.source.facts().sources[STATUS]?.kind === "ok",
       "the program's write in the document",
     );
@@ -1236,7 +1267,10 @@ describe("a storage folder's watch", () => {
     fs.appendFileSync(file, "\n// a comment keeps the state\n");
     r.configs.again();
     await writeAndShow(
-      r, storage, "s1", { home: "/recovered" },
+      r,
+      storage,
+      "s1",
+      { home: "/recovered" },
       () => draw(view).text.includes("home=/recovered"),
       "the write after the reload",
     );
@@ -1270,7 +1304,9 @@ describe("a storage folder's watch", () => {
       "\n// physical edit\n",
     );
     r.configs.again();
-    expect(r.directories.opened.slice(beforeRetry).map((watch) => watch.path)).toEqual([folders[0]]);
+    expect(
+      r.directories.opened.slice(beforeRetry).map((watch) => watch.path),
+    ).toEqual([folders[0]]);
   });
 
   test("a reload keeps it open", async () => {
@@ -1310,7 +1346,10 @@ describe("a storage folder's watch", () => {
     fs.rmSync(storage, { recursive: true });
     r.directories.change(storage, path.basename(storage));
     r.reloads.clock.sweep();
-    await eventually(() => r.providers.managedStorage.stats().lost > lost, "the loss of the removed folder");
+    await eventually(
+      () => r.providers.managedStorage.stats().lost > lost,
+      "the loss of the removed folder",
+    );
     expect(fs.existsSync(storage)).toBe(false);
     r.fileEvents.notify({ kind: "period" });
     expect(fs.statSync(storage).isDirectory()).toBe(true);
@@ -1318,7 +1357,10 @@ describe("a storage folder's watch", () => {
     const view = viewOf(r, file);
     await answered(view);
     await writeAndShow(
-      r, storage, "s1", { home: "/after" },
+      r,
+      storage,
+      "s1",
+      { home: "/after" },
       () => draw(view).text.includes("home=/after"),
       "the write after the removal",
     );
@@ -1333,7 +1375,10 @@ describe("a storage folder's watch", () => {
     await answered(view);
     const storage = storageOf();
     await writeAndShow(
-      r, storage, "s1", { home: "/first" },
+      r,
+      storage,
+      "s1",
+      { home: "/first" },
       () => draw(view).text.includes("home=/first"),
       "the first write",
     );
@@ -1346,7 +1391,10 @@ describe("a storage folder's watch", () => {
     // Whatever the folder's watch and its plugin folder's made of them has
     // run once the next write lands.
     await writeAndShow(
-      r, storage, "s1", { home: "/second" },
+      r,
+      storage,
+      "s1",
+      { home: "/second" },
       () => draw(view).text.includes("home=/second"),
       "the write after the touches",
     );
@@ -1411,7 +1459,10 @@ describe("an installed plugin's storage", () => {
     const view0 = viewOf(r, file);
     await answered(view0);
     await writeAndShow(
-      r, path.join(dev, "session"), "s1", { home: "/linked" },
+      r,
+      path.join(dev, "session"),
+      "s1",
+      { home: "/linked" },
       () => draw(view0).text.includes("home=/linked"),
       "the linked folder's write",
     );
@@ -1433,7 +1484,10 @@ describe("an installed plugin's storage", () => {
     const view = viewOf(r, file);
     await answered(view);
     await writeAndShow(
-      r, installed, "s1", { home: "/installed" },
+      r,
+      installed,
+      "s1",
+      { home: "/installed" },
       () => draw(view).text.includes("home=/installed"),
       "the installed folder's write",
     );
