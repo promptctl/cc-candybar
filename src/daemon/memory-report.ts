@@ -48,9 +48,7 @@ const PROBE_TIMEOUT_MS = 5000;
 // returns an empty string, because an empty post-mortem file is
 // indistinguishable from a probe that silently did nothing, which is the exact
 // blind spot this artifact exists to remove.
-export async function memoryReport(
-  probes: readonly MemoryProbe[],
-): Promise<string> {
+export async function memoryReport(probes: Probes): Promise<string> {
   const refusals: string[] = [];
   for (const probe of probes) {
     const outcome = await probe.read();
@@ -59,13 +57,12 @@ export async function memoryReport(
     }
     refusals.push(`# ${probe.name}: unavailable — ${outcome.reason}`);
   }
-  return [
-    "# memory report: no probe answered",
-    ...(refusals.length > 0
-      ? refusals
-      : ["# no probe is known for this platform"]),
-  ].join("\n");
+  return ["# memory report: no probe answered", ...refusals].join("\n");
 }
+
+// [LAW:types-are-the-program] Never empty: a platform with no probe of its
+// own has the one that says so, so every report names what it tried.
+export type Probes = readonly [MemoryProbe, ...MemoryProbe[]];
 
 // [LAW:dataflow-not-control-flow] The platform difference is a LIST in
 // preference order, not a branch inside the reader: `memoryReport` folds whatever
@@ -80,7 +77,7 @@ export function platformProbes(
   launcher: Launcher,
   platform: NodeJS.Platform,
   pid: number,
-): readonly MemoryProbe[] {
+): Probes {
   if (platform === "darwin") {
     return [
       // The whole-process category table: V8's mappings, the MALLOC_* regions
@@ -101,7 +98,15 @@ export function platformProbes(
       fileProbe(`/proc/${pid}/status`),
     ];
   }
-  return [];
+  return [
+    {
+      name: `platform ${platform}`,
+      read: async () => ({
+        kind: "unavailable",
+        reason: "no probe is known for this platform",
+      }),
+    },
+  ];
 }
 
 // A process as a reading finds it: its pid, and what it last said of its own
@@ -265,27 +270,31 @@ export function footprintCharge(
       "-f",
       "bytes",
     ]);
-    const printed: Footprints = result.ok
-      ? physFootprintsOf(result.stdout)
-      : { byPid: new Map<number, number>(), unnamed: [] };
-    const unnamed = printed.unnamed.map(
-      (header) => `; its section ${JSON.stringify(header)} names no pid`,
-    );
     // [LAW:no-silent-failure] A process the call printed no footprint for
     // (one that ended between the read and the call), or every process when
     // the call failed, stands in on its own RSS, saying why.
+    const { byPid, unread } = result.ok
+      ? printedFootprints(physFootprintsOf(result.stdout))
+      : { byPid: new Map(), unread: () => `footprint ${failureText(result)}` };
     return ({ pid, usage }) => {
-      const bytes = printed.byPid.get(pid);
-      const unread = result.ok
-        ? `footprint printed no phys_footprint for pid ${pid}${unnamed.join("")}`
-        : `footprint ${failureText(result)}`;
+      const bytes = byPid.get(pid);
       return bytes !== undefined
         ? { kind: "charged", measure: "phys_footprint", bytes }
         : usage.kind === "read"
-          ? { kind: "stand-in", rss: usage.sizes.rss, unread }
-          : { kind: "unread", unread: `${unread}, and ${usage.why}` };
+          ? { kind: "stand-in", rss: usage.sizes.rss, unread: unread(pid) }
+          : { kind: "unread", unread: `${unread(pid)}, and ${usage.why}` };
     };
   };
+}
+
+// What a call that answered says of a pid it printed no footprint for.
+function printedFootprints({ byPid, unnamed }: Footprints) {
+  const sections = unnamed
+    .map((header) => `; its section ${JSON.stringify(header)} names no pid`)
+    .join("");
+  const unread = (pid: number) =>
+    `footprint printed no phys_footprint for pid ${pid}${sections}`;
+  return { byPid, unread };
 }
 
 // What footprint printed: each process's footprint by the pid its section's

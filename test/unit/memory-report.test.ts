@@ -75,9 +75,12 @@ describe("memoryReport", () => {
   });
 
   test("a platform with no probes still produces a readable report, not an empty one", async () => {
-    const report = await memoryReport([]);
-    expect(report.trim().length).toBeGreaterThan(0);
-    expect(report).toContain("no probe is known for this platform");
+    const report = await memoryReport(
+      platformProbes(processLauncher, "win32", 4242),
+    );
+    expect(report).toContain(
+      "# platform win32: unavailable — no probe is known for this platform",
+    );
   });
 });
 
@@ -96,8 +99,10 @@ describe("platformProbes", () => {
     ).toEqual(["/proc/4242/smaps_rollup", "/proc/4242/status"]);
   });
 
-  test("an unknown platform contributes no probes rather than a wrong one", async () => {
-    expect(platformProbes(processLauncher, "win32", 4242)).toEqual([]);
+  test("an unknown platform contributes only the probe saying none is known", async () => {
+    expect(
+      platformProbes(processLauncher, "win32", 4242).map((p) => p.name),
+    ).toEqual(["platform win32"]);
   });
 });
 
