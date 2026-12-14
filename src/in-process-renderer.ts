@@ -112,6 +112,10 @@ function localLink(
       built ??= build();
     },
     arm: () => {},
+    // A renderer in the host has no service of its own and no windows.
+    suspend: () => {},
+    configure: () => {},
+    panels: () => {},
     restart: async () => {
       const previous = built;
       built = null;

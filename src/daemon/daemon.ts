@@ -818,7 +818,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       // reservation and the attached view. Its predecessor can still answer.
       for (const [name, runtime] of renderers)
         if (runtime.engine === "webkit")
-          runtime.link.panels?.(
+          runtime.link.panels(
             [...desired.keys()].filter((id) => nameOf(id) === name),
           );
     },
@@ -899,7 +899,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     inputs.nativeWindowSupported,
     paneVisibility,
     (session, command) =>
-      renderers.get(nameOf(session))?.link.configure?.(session, command),
+      renderers.get(nameOf(session))?.link.configure(session, command),
   );
   // [LAW:single-enforcer] A window follower hears its tmux server only
   // through this host's one observer of it, so the servers followers lay out
@@ -1422,7 +1422,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   }
   function suspendIfUnused(runtime: RendererRuntime) {
     if (serving() && !runtimeNeeded(runtime)) {
-      runtime.link.suspend?.();
+      runtime.link.suspend();
     }
   }
   function retireUnlessRouted(runtime: RendererRuntime, session: SessionId) {
