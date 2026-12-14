@@ -771,15 +771,13 @@ export class SessionUsageStore {
   daysOutside(
     sessionId: SessionId,
     roots: readonly string[],
-  ): Outcome<Readonly<Record<string, DayUsage>>> {
-    const slot = this.sessions.get(sessionId);
-    if (slot === undefined) return ABSENT;
-    const failure = slot.failure.get();
+  ): Ok<Readonly<Record<string, DayUsage>>> | Failed {
+    const failure = this.sessions.get(sessionId)?.failure.get() ?? null;
     if (failure !== null) return failed(failure, "read");
-    const { record } = slot;
-    return under(record.transcriptPath, roots)
-      ? ABSENT
-      : ok(dayTotals([record.days]));
+    const record = this.recordOf(sessionId);
+    return ok(
+      under(record.transcriptPath, roots) ? {} : dayTotals([record.days]),
+    );
   }
 
   // A refresh's speed sample, over its one ingest of the session: its current

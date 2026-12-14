@@ -479,5 +479,5 @@ export function todayReading(
   if (set.kind !== "ok") return set;
   const own = usage.daysOutside(sessionId, set.value.roots);
   if (own.kind === "failed") return own;
-  return ok({ sums: set.value.sums, own: own.kind === "ok" ? own.value : {} });
+  return ok({ sums: set.value.sums, own: own.value });
 }
