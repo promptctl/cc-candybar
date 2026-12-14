@@ -2,6 +2,161 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1113",
+      "ref": "refs/pull/1113/merge",
+      "sha": "8abb55183153c14a211f9d2bf8d8fd4115be8c81",
+      "timestamp": "2026-12-14T18:20:53.523Z",
+      "commits": [
+        {
+          "sha": "8abb55183153c14a211f9d2bf8d8fd4115be8c81",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T18:17:44Z",
+          "message": "Merge b8f0bcba78b67eb01e867442b8bad6c1804f60d5 into a7f0514ae3ccc7eb141f97517275db991e1eb338\n"
+        },
+        {
+          "sha": "b8f0bcba78b67eb01e867442b8bad6c1804f60d5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:17:21-07:00",
+          "message": "test(config): expect a merged segment's empty vars and partials and a tagged control domain\n"
+        },
+        {
+          "sha": "52f105b425ef9d20c958e475cc8f79c1b79b2517",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:12:43-07:00",
+          "message": "refactor(config): dispatch on a stamped arm by its tag, and drop the cache key list the schema already holds\n"
+        },
+        {
+          "sha": "469fa988bf1c3aebe1ea9b41ba354741a6af615b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:08:44-07:00",
+          "message": "style(config): format\n"
+        },
+        {
+          "sha": "ee26b3ccd3e64ca3363aff6770ae8d5102c8ad67",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:07:35-07:00",
+          "message": "fix(debug): the config snapshot crosses builds in the shape a file writes, so a renderer and host of different builds still read it\n"
+        },
+        {
+          "sha": "9db3d54a62d76ee3e726bdb7737a5c3e11810e98",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:04:26-07:00",
+          "message": "refactor(config): a config path is non-empty by type, a member's comma decides its removal, and a refused set names the step it met\n"
+        },
+        {
+          "sha": "a2d28d71d8072333779f3c12bf8397d4b70a9b2d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:59:00-07:00",
+          "message": "refactor(config): persist targets and control domains dispatch through one tag table, cross-ref asks persist-or-reset once, and a template site carries its partial names\n"
+        },
+        {
+          "sha": "399f784d568164048be4705e65c6863013e52525",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:55:49-07:00",
+          "message": "refactor(config): a control domain carries its arm, a setting domain's arm is asked once, and both describe a flag and a range in one wording\n"
+        },
+        {
+          "sha": "885ffc429a04a2f1745ab59198428eebec6c1377",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:51:09-07:00",
+          "message": "test(config): pin a merged segment's resolved fields as literals and load the directory override through the loader\n"
+        },
+        {
+          "sha": "0953da8ecfc0a23da14cfe1516672bb6230a3f55",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:49:49-07:00",
+          "message": "refactor(config): a merged segment resolves its layout, vars and partials in one place, and every source joins through it\n"
+        },
+        {
+          "sha": "a31f76ecaf2c48739752e1735c77c0daa073df32",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:45:44-07:00",
+          "message": "fix(config): a present-key union names its arms by own key, and cache's authored arms are separate from its stamped ones\n"
+        },
+        {
+          "sha": "4e24171aba63b2def08ce9bda24357365b88a067",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:34:54-07:00",
+          "message": "refactor(config): tighten the comma-style and control-arm notes\n"
+        },
+        {
+          "sha": "f02d3920635aa574b93e6f101c8028069f3506cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:30:51-07:00",
+          "message": "refactor(config): a merged segment carries its width, justify and truncate, resolved once at load\n"
+        },
+        {
+          "sha": "598c8b3a44f9da13bf77030e244c01bef33f3522",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:11:23-07:00",
+          "message": "refactor(config): the loader stamps each cache policy with its kind\n"
+        },
+        {
+          "sha": "fa5b5915dbd3883025b02f5d9a049514944132c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:08:27-07:00",
+          "message": "refactor(config): trim tables back to exhaustive switches; leave the session layer as it was\n"
+        },
+        {
+          "sha": "0cdf7b25b3b57fef6177259f960cd1e328eed871",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:07:33-07:00",
+          "message": "style(config): drop an unused import and format cross-ref\n"
+        },
+        {
+          "sha": "5379c65221724ac46e838a8de076b51dc11007f3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:05:39-07:00",
+          "message": "refactor(config): a control domain's arm is asked once and its variation is a table per arm\n"
+        },
+        {
+          "sha": "2dab15e8b5e20e3efb89bacbfe3abaac9ba37ab9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:04:16-07:00",
+          "message": "refactor(config): a session key's slot in the layer is asked in one place\n"
+        },
+        {
+          "sha": "39031123c5e65a842ce84024c3c99a4c109714a1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:03:14-07:00",
+          "message": "refactor(config): a parsed file carries its text, so a read at an address asks one value\n"
+        },
+        {
+          "sha": "ff39547df1b396e872ff679fcbf1a90ba2a18cc8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:02:09-07:00",
+          "message": "refactor(config): the JSON5 editor carries a member's comma as style data and a set path as non-empty\n"
+        },
+        {
+          "sha": "75cb820be64ba3739cb17cbfc87a19b0be6b2d96",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:57:55-07:00",
+          "message": "refactor(config): cross-ref names a template's site and tabulates persist targets by scope\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1114",
       "ref": "refs/pull/1114/merge",
       "sha": "e48f8b5a22d399e37eab0584e07ce8e280e9c04d",
@@ -1033,91 +1188,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T09:59:53-07:00",
           "message": "refactor(dsl): tabulate variable declaration, cache policy and token units; precompute scope namespaces\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1113",
-      "ref": "refs/pull/1113/merge",
-      "sha": "780e5cd7a0bc6c85372c8670948d11ec238dadb6",
-      "timestamp": "2026-12-14T17:38:53.483Z",
-      "commits": [
-        {
-          "sha": "780e5cd7a0bc6c85372c8670948d11ec238dadb6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:36:17-07:00",
-          "message": "Merge 4e24171aba63b2def08ce9bda24357365b88a067 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
-        },
-        {
-          "sha": "4e24171aba63b2def08ce9bda24357365b88a067",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:34:54-07:00",
-          "message": "refactor(config): tighten the comma-style and control-arm notes\n"
-        },
-        {
-          "sha": "f02d3920635aa574b93e6f101c8028069f3506cd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:30:51-07:00",
-          "message": "refactor(config): a merged segment carries its width, justify and truncate, resolved once at load\n"
-        },
-        {
-          "sha": "598c8b3a44f9da13bf77030e244c01bef33f3522",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:11:23-07:00",
-          "message": "refactor(config): the loader stamps each cache policy with its kind\n"
-        },
-        {
-          "sha": "fa5b5915dbd3883025b02f5d9a049514944132c1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:08:27-07:00",
-          "message": "refactor(config): trim tables back to exhaustive switches; leave the session layer as it was\n"
-        },
-        {
-          "sha": "0cdf7b25b3b57fef6177259f960cd1e328eed871",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:07:33-07:00",
-          "message": "style(config): drop an unused import and format cross-ref\n"
-        },
-        {
-          "sha": "5379c65221724ac46e838a8de076b51dc11007f3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:05:39-07:00",
-          "message": "refactor(config): a control domain's arm is asked once and its variation is a table per arm\n"
-        },
-        {
-          "sha": "2dab15e8b5e20e3efb89bacbfe3abaac9ba37ab9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:04:16-07:00",
-          "message": "refactor(config): a session key's slot in the layer is asked in one place\n"
-        },
-        {
-          "sha": "39031123c5e65a842ce84024c3c99a4c109714a1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:03:14-07:00",
-          "message": "refactor(config): a parsed file carries its text, so a read at an address asks one value\n"
-        },
-        {
-          "sha": "ff39547df1b396e872ff679fcbf1a90ba2a18cc8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:02:09-07:00",
-          "message": "refactor(config): the JSON5 editor carries a member's comma as style data and a set path as non-empty\n"
-        },
-        {
-          "sha": "75cb820be64ba3739cb17cbfc87a19b0be6b2d96",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T09:57:55-07:00",
-          "message": "refactor(config): cross-ref names a template's site and tabulates persist targets by scope\n"
         }
       ]
     },

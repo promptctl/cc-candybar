@@ -2610,14 +2610,14 @@ var require_dist = __commonJS({
         var target = IS_GLOBAL ? _global : IS_STATIC ? _global[name] || (_global[name] = {}) : (_global[name] || {})[PROTOTYPE];
         var exports2 = IS_GLOBAL ? _core : _core[name] || (_core[name] = {});
         var expProto = exports2[PROTOTYPE] || (exports2[PROTOTYPE] = {});
-        var key2, own2, out, exp;
+        var key2, own, out, exp;
         if (IS_GLOBAL) {
           source3 = name;
         }
         for (key2 in source3) {
-          own2 = !IS_FORCED && target && target[key2] !== void 0;
-          out = (own2 ? target : source3)[key2];
-          exp = IS_BIND && own2 ? _ctx(out, _global) : IS_PROTO && typeof out == "function" ? _ctx(Function.call, out) : out;
+          own = !IS_FORCED && target && target[key2] !== void 0;
+          out = (own ? target : source3)[key2];
+          exp = IS_BIND && own ? _ctx(out, _global) : IS_PROTO && typeof out == "function" ? _ctx(Function.call, out) : out;
           if (target) {
             _redefine(target, key2, out, type3 & $export.U);
           }
@@ -43329,30 +43329,30 @@ function ladder(palette, root, ground) {
   const [near, far] = contrastFor(ground).red === 255 ? ["lighten", "darken"] : ["darken", "lighten"];
   return [palette.get(root), ...RUNGS.flatMap((n) => [palette.get(`${root}-${near}-${n}`), palette.get(`${root}-${far}-${n}`)])];
 }
-var neutralShades = (palette, ground, own2) => [
-  ...own2.map((role) => palette.get(role)),
+var neutralShades = (palette, ground, own) => [
+  ...own.map((role) => palette.get(role)),
   ...ladder(palette, "foreground", ground),
   ...ladder(palette, "background", ground)
 ];
-var disabled = (own2) => ({
+var disabled = (own) => ({
   floor: RELATIVE["text-disabled"].floor,
   on: (palette, ground) => ({
     candidate: disabledInk(palette.get("foreground")),
-    miss: () => ({ tint: palette.get("foreground"), shades: neutralShades(palette, ground, own2) })
+    miss: () => ({ tint: palette.get("foreground"), shades: neutralShades(palette, ground, own) })
   })
 });
-var fixed = (role, floor3, own2) => ({
+var fixed = (role, floor3, own) => ({
   floor: floor3,
   on: (palette, ground) => ({
     candidate: palette.get(role),
-    miss: () => ({ tint: palette.get(role), shades: neutralShades(palette, ground, own2) })
+    miss: () => ({ tint: palette.get(role), shades: neutralShades(palette, ground, own) })
   })
 });
-var relative = (intent, own2) => ({
+var relative = (intent, own) => ({
   floor: RELATIVE[intent].floor,
   on: (palette, ground) => ({
     candidate: withAlpha(contrastFor(ground), RELATIVE[intent].alpha),
-    miss: () => ({ tint: contrastFor(ground), shades: neutralShades(palette, ground, own2) })
+    miss: () => ({ tint: contrastFor(ground), shades: neutralShades(palette, ground, own) })
   })
 });
 var accent = (role) => ({
@@ -43685,8 +43685,8 @@ var heldOnGround = (role, color, at) => {
   const ground = groundOf(role, at);
   const floor3 = componentFloor(COMPONENT_TEXT[role]);
   const drawn = color.compositeOver(ground);
-  const own2 = relativeLuminance(drawn) >= relativeLuminance(ground) ? WHITE : BLACK;
-  return ensureContrastToward(drawn, ground, floor3, contrastRatio(own2, ground) >= floor3 ? own2 : contrastFor(ground));
+  const own = relativeLuminance(drawn) >= relativeLuminance(ground) ? WHITE : BLACK;
+  return ensureContrastToward(drawn, ground, floor3, contrastRatio(own, ground) >= floor3 ? own : contrastFor(ground));
 };
 var componentRule = (role) => (at) => {
   const text7 = COMPONENT_TEXT[role];
@@ -48181,9 +48181,9 @@ function stepSequence(lengths) {
     starts.push(elapsed);
     elapsed += seconds;
   }
-  const own2 = [...lengths];
+  const own = [...lengths];
   const index = (into) => {
-    let i = own2.length - 1;
+    let i = own.length - 1;
     while (starts[i] > into)
       i--;
     return i;
@@ -48191,9 +48191,9 @@ function stepSequence(lengths) {
   const boundary = (what, p2, i, t2) => walkUp(p2 * period + starts[i], (began) => {
     const { pass, into } = passAt(what, began, period);
     return index(into) === i && pass === p2;
-  }, () => `${what}: step ${i} (${own2[i]} s) is finer than time resolves near t = ${t2}`);
+  }, () => `${what}: step ${i} (${own[i]} s) is finer than time resolves near t = ${t2}`);
   return {
-    steps: own2,
+    steps: own,
     period,
     at(t2) {
       return index(wrapSeconds("StepSequence.at", t2, period));
@@ -48206,7 +48206,7 @@ function stepSequence(lengths) {
     validUntil(t2) {
       const { pass, into } = passAt("StepSequence.validUntil", t2, period);
       const i = index(into);
-      const last2 = i === own2.length - 1;
+      const last2 = i === own.length - 1;
       return boundary("StepSequence.validUntil", pass + (last2 ? 1 : 0), last2 ? 0 : i + 1, t2);
     },
     reduced: () => STILL
@@ -52777,12 +52777,12 @@ function shaped(clusters) {
     return joinings[next3] ?? UNJOINED;
   };
   return clusters.map((text7, at) => {
-    const own2 = joinings[at];
-    if (!own2.letter)
+    const own = joinings[at];
+    if (!own.letter)
       return text7;
     const before = neighbour(at, -1);
-    const joinsBefore = own2.toPrevious && (before.toNext || before.separator);
-    const joinsAfter = own2.toNext && (own2.separator || neighbour(at, 1).toPrevious);
+    const joinsBefore = own.toPrevious && (before.toNext || before.separator);
+    const joinsAfter = own.toNext && (own.separator || neighbour(at, 1).toPrevious);
     const forms = FORMS_OF.get(text7.codePointAt(0));
     const wanted = joinsBefore ? joinsAfter ? MEDIAL : FINAL : joinsAfter ? INITIAL : ISOLATED;
     const form = forms[wanted] || text7.codePointAt(0);
@@ -52929,8 +52929,8 @@ function reorder(line, order3, direction) {
     oriented: true,
     orient: (shown, start, source2) => {
       const row = rowOf2(shown, start + source2.length === kept2.length);
-      const own2 = keptLevels.slice(start, start + source2.length);
-      return withStamp(displayed(row, alignedLevels(Segment.plainOf(row), source2, own2, level), level), VISUAL_STAMP);
+      const own = keptLevels.slice(start, start + source2.length);
+      return withStamp(displayed(row, alignedLevels(Segment.plainOf(row), source2, own, level), level), VISUAL_STAMP);
     }
   };
 }
@@ -53379,10 +53379,10 @@ var TextContent = class {
       if (style2 !== void 0) {
         throw new Error("Style argument must not be provided when appending RichText");
       }
-      const own2 = this._text.get() + closing(this._unclosed());
-      const offset = own2.length;
+      const own = this._text.get() + closing(this._unclosed());
+      const offset = own.length;
       const moved2 = content._spans.get().map((span) => span.move(offset));
-      this._replaceText(own2 + closed(content._text.get()), "");
+      this._replaceText(own + closed(content._text.get()), "");
       this._addSpan(offset, this._text.get().length, content._format.get().style);
       for (const span of moved2)
         this._spans.push(span);
@@ -54863,11 +54863,11 @@ function* contained(segments, order3) {
   for (const raw of segments) {
     const drawn = wireText(raw.text);
     const segment = drawn === raw.text ? raw : new Segment(drawn, raw.style, raw.control);
-    const own2 = order3 === "logical" && !segment.isControl ? segment.style?.bidi : void 0;
-    if (own2?.order === "logical") {
-      if (own2 !== stamp)
+    const own = order3 === "logical" && !segment.isControl ? segment.style?.bidi : void 0;
+    if (own?.order === "logical") {
+      if (own !== stamp)
         yield* flush();
-      stamp = own2;
+      stamp = own;
       run2.push(segment);
       continue;
     }
@@ -55739,9 +55739,9 @@ var Recolored = class {
     const edgeOf2 = (spec, foreground) => {
       if (!spec?.isDefault)
         return spec;
-      const own2 = ColorSpec.fromRgba(spec.getTruecolor(terminal, foreground));
-      terminals.add(own2);
-      return own2;
+      const own = ColorSpec.fromRgba(spec.getTruecolor(terminal, foreground));
+      terminals.add(own);
+      return own;
     };
     const moved2 = (from, to2) => {
       const specs = movedSpecs(from, to2, depth, terminal);
@@ -55860,8 +55860,8 @@ function looks(segments, depth, terminal) {
     const wire = style2.drawnColors(depth);
     const slots = { fg: (wire.color ?? DEFAULT).getTruecolor(terminal, true), bg: (wire.bgcolor ?? DEFAULT).getTruecolor(terminal, false) };
     const reverse3 = style2.reverse === true;
-    const own2 = onScreen({ fg: wire.color?.isDefault ?? true, bg: wire.bgcolor?.isDefault ?? true }, reverse3);
-    return { segment, look: { style: style2, wire, slots, pair: { ...onScreen(slots, reverse3), terminal: own2, reverse: reverse3 }, attributes: cellAttributes(style2), seam: drawnBy(style2.anchor, JOIN) } };
+    const own = onScreen({ fg: wire.color?.isDefault ?? true, bg: wire.bgcolor?.isDefault ?? true }, reverse3);
+    return { segment, look: { style: style2, wire, slots, pair: { ...onScreen(slots, reverse3), terminal: own, reverse: reverse3 }, attributes: cellAttributes(style2), seam: drawnBy(style2.anchor, JOIN) } };
   });
 }
 function walkGlyphs(segments) {
@@ -55955,10 +55955,10 @@ function measured2(looked, frame2, depth, terminal, key) {
       if (look === void 0)
         return [];
       const blankShows = look.pair.bg.hex !== ground || drawsLines(look.style);
-      const own3 = glyphs2.flatMap(({ glyph, cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: listedCell(cell3, width, look.pair, look.seam), shows: inked(glyph) || blankShows }]);
+      const own2 = glyphs2.flatMap(({ glyph, cell: cell3, width }) => cell3 === void 0 ? [] : [{ cell: listedCell(cell3, width, look.pair, look.seam), shows: inked(glyph) || blankShows }]);
       const sides = neighbours.get(segment);
       const unseen = sides === void 0 ? [] : [sides.left, sides.right].flatMap((side) => side !== null && "unseen" in side ? [{ cell: side.unseen.cell, shows: false }] : []);
-      return [...own3, ...unseen];
+      return [...own2, ...unseen];
     });
   };
   const listed = () => everything ??= list4();
@@ -55966,13 +55966,13 @@ function measured2(looked, frame2, depth, terminal, key) {
   let shown;
   const words3 = looked.flatMap(({ segment, look }) => look !== void 0 && inked(segment.text) && !look.seam ? [look.pair] : []);
   const pairs3 = [...new Map(words3.map((pair) => [`${pair.fg.hex}/${pair.bg.hex}/${pair.terminal.fg}/${pair.terminal.bg}/${pair.reverse}`, pair])).values()];
-  const own2 = (slot) => pairs3.flatMap((pair) => pair.terminal[slot] ? [] : [pair[slot].hex]);
+  const own = (slot) => pairs3.flatMap((pair) => pair.terminal[slot] ? [] : [pair[slot].hex]);
   return {
     all: () => all2 ??= listed().map(({ cell: cell3 }) => cell3),
     cells: () => shown ??= listed().flatMap(({ cell: cell3, shows: shows2 }) => shows2 ? [cell3] : []),
     pairs: pairs3,
-    colors: /* @__PURE__ */ new Set([...own2("fg"), ...own2("bg")]),
-    fills: new Set(own2("bg")),
+    colors: /* @__PURE__ */ new Set([...own("fg"), ...own("bg")]),
+    fills: new Set(own("bg")),
     depth,
     terminal,
     seed: (name) => seedOf(key, [name])
@@ -56386,19 +56386,19 @@ function floorOf(pair, depth) {
 }
 var SIDES = ["fg", "bg"];
 function shares({ pairs: pairs3, depth, terminal }, colors, touch) {
-  const own2 = (pair, side) => pair.terminal[side] ? void 0 : pair[side].hex;
+  const own = (pair, side) => pair.terminal[side] ? void 0 : pair[side].hex;
   const rgba = new Map(pairs3.flatMap((pair) => SIDES.flatMap((side) => {
-    const hex3 = own2(pair, side);
+    const hex3 = own(pair, side);
     return hex3 === void 0 ? [] : [[hex3, pair[side]]];
   })));
   const settled = new Map([...colors].filter((hex3) => !rgba.has(hex3)).map((hex3) => [hex3, 1]));
   const lightness2 = (hex3) => Oklch.fromRgba(rgba.get(hex3)).l;
   for (const hex3 of [...colors].filter((hex4) => rgba.has(hex4)).sort((a, b) => lightness2(b) - lightness2(a))) {
     const facing2 = pairs3.flatMap((pair) => {
-      const mine = SIDES.find((side) => own2(pair, side) === hex3);
+      const mine = SIDES.find((side) => own(pair, side) === hex3);
       if (mine === void 0)
         return [];
-      const partner = own2(pair, mine === "fg" ? "bg" : "fg");
+      const partner = own(pair, mine === "fg" ? "bg" : "fg");
       return [[pair, mine, partner === void 0 ? 0 : settled.get(partner) ?? 0]];
     });
     const holds3 = (share) => facing2.every(([pair, mine, theirs]) => {
@@ -56962,11 +56962,11 @@ function wheel(curve, z) {
   const palette = new Memo();
   return staticWhereUnchanged(SIDES, ({ colors }) => colors, (drawn) => {
     const { colors, fills, depth, terminal } = drawn;
-    const own2 = (pair, side) => ownColor(colors, pair, side) !== void 0;
+    const own = (pair, side) => ownColor(colors, pair, side) !== void 0;
     const boundWith = (color, other, theirs) => fills.has(color.hex) || !theirs ? color.hex : other.hex;
     const boundsKey = (pair, side) => {
       const other = side === "fg" ? "bg" : "fg";
-      return own2(pair, side) ? `${pair[side].hex} ${boundWith(pair[side], pair[other], own2(pair, other))}` : void 0;
+      return own(pair, side) ? `${pair[side].hex} ${boundWith(pair[side], pair[other], own(pair, other))}` : void 0;
     };
     const bounds2 = settled.get(terminal, () => new Memo(1)).get(drawnKey(drawn), () => turnedBounds(drawn.pairs, depth, boundsKey));
     const keys3 = new WeakMemo();
@@ -58702,13 +58702,10 @@ function parseArm(parse3) {
   if (parse3 === void 0 || "text" in parse3) return "text";
   return "regex" in parse3 ? "regex" : "json";
 }
-var CACHE_KEYS = [
-  "ttl",
-  "watch_file",
-  "depends_on",
-  "key",
-  "never"
-];
+var authoredCache = ({
+  kind: _kind,
+  ...authored
+}) => authored;
 function hasCacheField(v) {
   return v.kind === "file" || v.kind === "shell";
 }
@@ -58821,9 +58818,17 @@ function settingsOf(seg2, styles) {
   };
 }
 function rangeOf(decl) {
-  const domain2 = decl?.domain;
-  return typeof domain2 === "object" && "min" in domain2 ? domain2 : void 0;
+  if (decl === void 0) return void 0;
+  const arm3 = settingDomainArm(decl.domain);
+  return arm3.kind === "range" ? arm3.range : void 0;
 }
+function settingDomainArm(domain2) {
+  if (domain2 === "bool" || domain2 === "theme") return { kind: domain2 };
+  if (typeof domain2 === "string") return { kind: "implied", name: domain2 };
+  return "min" in domain2 ? { kind: "range", range: domain2 } : { kind: "words", words: domain2 };
+}
+var DESCRIBE_BOOL = BOOLEAN_MEMBERS.join(" or ");
+var describeRange = (range) => `an integer from ${range.min} to ${range.max}`;
 function settingOrderProblems(decls, values2) {
   return Object.entries(decls).flatMap(([name, decl]) => {
     const floor3 = rangeOf(decl)?.atLeast;
@@ -58839,47 +58844,54 @@ function settingOrderProblems(decls, values2) {
   });
 }
 function inSettingDomain(decl, value) {
-  const { domain: domain2 } = decl;
-  if (domain2 === "bool") return typeof value === "boolean";
-  if (domain2 === "theme") {
-    return typeof value === "string" && isPlacementThemeName(value);
+  const arm3 = settingDomainArm(decl.domain);
+  switch (arm3.kind) {
+    case "bool":
+      return typeof value === "boolean";
+    case "theme":
+      return typeof value === "string" && isPlacementThemeName(value);
+    case "implied":
+      return typeof value === "string" && IMPLIED_MEMBER_DOMAINS[arm3.name].parse(value) !== null;
+    case "range":
+      return typeof value === "number" && Number.isInteger(value) && value >= arm3.range.min && value <= arm3.range.max;
+    case "words":
+      return typeof value === "string" && arm3.words.includes(value);
   }
-  if (typeof domain2 === "string")
-    return typeof value === "string" && IMPLIED_MEMBER_DOMAINS[domain2].parse(value) !== null;
-  if ("min" in domain2) {
-    return typeof value === "number" && Number.isInteger(value) && value >= domain2.min && value <= domain2.max;
-  }
-  return typeof value === "string" && domain2.includes(value);
 }
 function settingSpelling(value) {
   return String(value);
 }
 function parseSettingSpelling(decl, raw) {
-  const { domain: domain2 } = decl;
-  if (typeof domain2 === "object" && "min" in domain2) {
-    return parseSessionInt(raw, domain2) ?? void 0;
+  const arm3 = settingDomainArm(decl.domain);
+  switch (arm3.kind) {
+    case "range":
+      return parseSessionInt(raw, arm3.range) ?? void 0;
+    // [LAW:one-source-of-truth] A boolean is spelled in the session store as
+    // BOOLEAN_MEMBERS says, and parsed where every boolean key is.
+    case "bool":
+      return parseSessionBoolean(raw) ?? void 0;
+    case "implied":
+      return IMPLIED_MEMBER_DOMAINS[arm3.name].parse(raw) ?? void 0;
+    case "theme":
+    case "words":
+      return inSettingDomain(decl, raw) ? raw : void 0;
   }
-  if (domain2 === "bool") return parseSessionBoolean(raw) ?? void 0;
-  if (typeof domain2 === "string" && domain2 !== "theme")
-    return IMPLIED_MEMBER_DOMAINS[domain2].parse(raw) ?? void 0;
-  return inSettingDomain(decl, raw) ? raw : void 0;
 }
 function describeSettingDomain(decl) {
-  const { domain: domain2 } = decl;
-  if (domain2 === "bool") return "true or false";
-  if (domain2 === "theme") {
-    return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
+  const arm3 = settingDomainArm(decl.domain);
+  switch (arm3.kind) {
+    case "bool":
+      return DESCRIBE_BOOL;
+    case "theme":
+      return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
+    case "implied":
+      return IMPLIED_MEMBER_DOMAINS[arm3.name].description;
+    case "range":
+      return describeRange(arm3.range);
+    case "words":
+      return oneOf(arm3.words);
   }
-  if (typeof domain2 === "string")
-    return IMPLIED_MEMBER_DOMAINS[domain2].description;
-  if ("min" in domain2) return `an integer from ${domain2.min} to ${domain2.max}`;
-  return oneOf(domain2);
 }
-var SEGMENT_LAYOUT_DEFAULTS = {
-  width: "auto",
-  justify: "left",
-  truncate: "right"
-};
 var JUSTIFY_MODES = [
   "left",
   "center",
@@ -58890,11 +58902,16 @@ var TRUNCATE_MODES = [
   "left",
   "middle"
 ];
+var resolveSegment = (seg2) => ({
+  ...seg2,
+  width: seg2.width ?? "auto",
+  justify: seg2.justify ?? "left",
+  truncate: seg2.truncate ?? "right",
+  vars: seg2.vars ?? {},
+  partials: seg2.partials ?? {}
+});
 var resolveSegments = (segments) => Object.fromEntries(
-  Object.entries(segments).map(([name, seg2]) => [
-    name,
-    { ...SEGMENT_LAYOUT_DEFAULTS, ...seg2 }
-  ])
+  Object.entries(segments).map(([name, seg2]) => [name, resolveSegment(seg2)])
 );
 
 // src/config/loader/diagnostics.ts
@@ -59136,8 +59153,8 @@ function movableTextOf(text7, node) {
   return textOf(text7, node).split("\n").map((line, i) => {
     const at = lineStart;
     lineStart += line.length + 1;
-    const own2 = i > 0 && !inLiteral(at - 1) && line.startsWith(indent2);
-    return (own2 ? line.slice(indent2.length) : line).replace(/\r$/, "");
+    const own = i > 0 && !inLiteral(at - 1) && line.startsWith(indent2);
+    return (own ? line.slice(indent2.length) : line).replace(/\r$/, "");
   }).join("\n");
 }
 function literalSpans(node) {
@@ -59223,15 +59240,36 @@ function startsLine(text7, offset) {
 }
 var LINE_TRAILER = /(?:\/\/[^\r\n\u2028\u2029]*)?(\r\n|[\r\n\u2028\u2029]|$)/y;
 var COMMA_STYLE = {
-  ",": { added: "", sep: " ", tail: "," },
-  "": { added: ",", sep: ", ", tail: "" }
+  ",": {
+    added: "",
+    sep: " ",
+    tail: ",",
+    afterComma: (_end, pastComma) => pastComma,
+    remove: (text7, span, afterComma) => {
+      let end = afterComma;
+      while (end < text7.length && text7[end] === " ") end++;
+      return splice(text7, span.start, end, "");
+    }
+  },
+  "": {
+    added: ",",
+    sep: ", ",
+    tail: "",
+    afterComma: (end) => end,
+    remove: (text7, span) => {
+      let start = span.start;
+      while (start > 0 && (text7[start - 1] === " " || text7[start - 1] === "	"))
+        start--;
+      return text7[start - 1] === "," ? splice(text7, start - 1, span.end, "") : splice(text7, span.start, span.end, "");
+    }
+  }
 };
 function trailerAfter(text7, end) {
   let i = end;
   while (i < text7.length && (text7[i] === " " || text7[i] === "	")) i++;
   const comma = text7[i] === "," ? "," : "";
   i += comma.length;
-  const afterComma = comma === "" ? end : i;
+  const afterComma = COMMA_STYLE[comma].afterComma(end, i);
   while (i < text7.length && (text7[i] === " " || text7[i] === "	")) i++;
   LINE_TRAILER.lastIndex = i;
   const m = LINE_TRAILER.exec(text7);
@@ -59244,17 +59282,7 @@ function removeMember(text7, span) {
   if (startsLine(text7, span.start) && line !== null) {
     return splice(text7, lineStartOf(text7, span.start), line.next, "");
   }
-  if (comma === ",") {
-    let end = afterComma;
-    while (end < text7.length && text7[end] === " ") end++;
-    return splice(text7, span.start, end, "");
-  }
-  let start = span.start;
-  while (start > 0 && (text7[start - 1] === " " || text7[start - 1] === "	")) {
-    start--;
-  }
-  if (text7[start - 1] === ",") return splice(text7, start - 1, span.end, "");
-  return splice(text7, span.start, span.end, "");
+  return COMMA_STYLE[comma].remove(text7, span, afterComma);
 }
 function insertLineAfter(text7, span, trailer, memberText, indent2) {
   const { added } = COMMA_STYLE[trailer.comma];
@@ -59301,28 +59329,23 @@ function appendMember(text7, container, memberText, dialect) {
   return splice(text7, afterComma, afterComma, `${sep}${memberText}${tail}`);
 }
 function setValue(text7, path42, valueText, dialect) {
-  const [head2, ...rest3] = path42;
-  if (head2 === void 0) {
-    throw new Json5EditError("setValue needs a non-empty path", 0);
-  }
-  return setBelow(
-    text7,
-    parseDocument(text7),
-    [head2, ...rest3],
-    [],
-    valueText,
-    dialect
-  );
+  const doc = parseDocument(text7);
+  if (doc.kind !== "object")
+    throw new Json5EditError(
+      `cannot set ${path42.join(".")}: the document is not an object`,
+      doc.span.start
+    );
+  return setBelow(text7, doc, path42, valueText, dialect);
 }
 function insertValue(text7, path42, valueText, dialect, precedes) {
   const doc = parseDocument(text7);
-  const parentPath = path42.slice(0, -1);
-  const leaf2 = path42[path42.length - 1];
-  const parent = objectAt(doc, parentPath);
-  if (leaf2 === void 0 || parent === void 0)
+  const { parentPath, leaf: leaf2 } = splitLeaf(path42);
+  const reached = nodeAt(doc, parentPath);
+  const parent = reached?.kind === "object" ? reached : void 0;
+  if (parent === void 0)
     throw new Json5EditError(
       `cannot insert ${path42.join(".")}: its parent is not an object`,
-      (nodeAt(doc, parentPath) ?? doc).span.start
+      (reached ?? doc).span.start
     );
   if (entryOf3(parent, leaf2) !== void 0)
     throw new Json5EditError(
@@ -59344,13 +59367,7 @@ function insertValue(text7, path42, valueText, dialect, precedes) {
     `${indent2}${reindent(member, indent2, eol)},${eol}`
   );
 }
-function setBelow(text7, node, path42, above, valueText, dialect) {
-  if (node.kind !== "object") {
-    throw new Json5EditError(
-      `cannot set ${[...above, ...path42].join(".")}: ${above.join(".") || "the document"} is not an object`,
-      node.span.start
-    );
-  }
+function setBelow(text7, node, path42, valueText, dialect) {
   const [head2, next3, ...rest3] = path42;
   const entry = entryOf3(node, head2);
   if (entry === void 0) {
@@ -59370,26 +59387,27 @@ function setBelow(text7, node, path42, above, valueText, dialect) {
       reindent(valueText, indent2, eolOf(text7))
     );
   }
-  return setBelow(
-    text7,
-    entry.value,
-    [next3, ...rest3],
-    [...above, head2],
-    valueText,
-    dialect
-  );
+  if (entry.value.kind !== "object")
+    throw new Json5EditError(
+      `cannot set ${path42.join(".")}: ${head2} is not an object`,
+      entry.value.span.start
+    );
+  return setBelow(text7, entry.value, [next3, ...rest3], valueText, dialect);
 }
 function deleteValue(text7, path42, keep3 = 0) {
-  if (path42.length === 0) {
-    throw new Json5EditError("deleteValue needs a non-empty path", 0);
-  }
-  const parentPath = path42.slice(0, -1);
+  const { parentPath, leaf: leaf2 } = splitLeaf(path42);
   const parent = objectAt(parseDocument(text7), parentPath);
-  if (parent === void 0) return text7;
-  const entry = entryOf3(parent, path42[path42.length - 1]);
-  if (entry === void 0) return text7;
+  const entry = parent && entryOf3(parent, leaf2);
+  if (parent === void 0 || entry === void 0) return text7;
   const pruned = removeMember(text7, entry.span);
-  return parentPath.length > keep3 && parent.entries.length === 1 ? deleteValue(pruned, parentPath, keep3) : pruned;
+  const [above, ...aboveRest] = parentPath;
+  return above !== void 0 && parentPath.length > keep3 && parent.entries.length === 1 ? deleteValue(pruned, [above, ...aboveRest], keep3) : pruned;
+}
+function splitLeaf([head2, ...rest3]) {
+  const [next3, ...more] = rest3;
+  if (next3 === void 0) return { parentPath: [], leaf: head2 };
+  const inner = splitLeaf([next3, ...more]);
+  return { parentPath: [head2, ...inner.parentPath], leaf: inner.leaf };
 }
 var CHILD_KEYS = ["h", "v", "children"];
 function placementIdOf(node) {
@@ -59453,6 +59471,7 @@ function refAt(text7, rootPath, id2) {
   const root = nodeAt(parseDocument(text7), rootPath);
   if (root === void 0) return null;
   for (const { node, bareAt } of nodesIn(root, rootPath)) {
+    if (node.kind !== "string" && node.kind !== "object") continue;
     if (placementIdOf(node) !== id2) continue;
     if (bareAt === null) return { text: text7, ref: node };
     const wrapped2 = setValue(
@@ -59501,7 +59520,7 @@ function setPlacementSetting(text7, rootPath, id2, setting, valueText) {
       `{ seg: ${JSON.stringify(ref2.value)}, settings: ${settings} }`
     );
   }
-  return entryOf3(ref2, "settings") === void 0 ? setBelow(src, ref2, ["settings"], [], settings, JSON5_DIALECT) : setBelow(src, ref2, ["settings", setting], [], valueText, JSON5_DIALECT);
+  return entryOf3(ref2, "settings") === void 0 ? setBelow(src, ref2, ["settings"], settings, JSON5_DIALECT) : setBelow(src, ref2, ["settings", setting], valueText, JSON5_DIALECT);
 }
 
 // src/config/loader/diagnostics.ts
@@ -59649,6 +59668,387 @@ function formatIssues(file, issues) {
   return lines2.join("\n");
 }
 
+// src/utils/plain.ts
+init_globals();
+
+// src/utils/sha256.ts
+init_globals();
+
+// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/sha2.js
+init_globals();
+
+// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/_md.js
+init_globals();
+
+// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/utils.js
+init_globals();
+function isBytes(a) {
+  return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array" && "BYTES_PER_ELEMENT" in a && a.BYTES_PER_ELEMENT === 1;
+}
+function abytes(value, length, title2 = "") {
+  const bytes = isBytes(value);
+  const len2 = value?.length;
+  const needsLen = length !== void 0;
+  if (!bytes || needsLen && len2 !== length) {
+    const prefix2 = title2 && `"${title2}" `;
+    const ofLen = needsLen ? ` of length ${length}` : "";
+    const got = bytes ? `length=${len2}` : `type=${typeof value}`;
+    const message = prefix2 + "expected Uint8Array" + ofLen + ", got " + got;
+    if (!bytes)
+      throw new TypeError(message);
+    throw new RangeError(message);
+  }
+  return value;
+}
+function aexists(instance, checkFinished = true) {
+  if (instance.destroyed)
+    throw new Error("Hash instance has been destroyed");
+  if (checkFinished && instance.finished)
+    throw new Error("Hash#digest() has already been called");
+}
+function aoutput(out, instance) {
+  abytes(out, void 0, "digestInto() output");
+  const min2 = instance.outputLen;
+  if (out.length < min2) {
+    throw new RangeError('"digestInto() output" expected to be of length >=' + min2);
+  }
+}
+function clean(...arrays) {
+  for (let i = 0; i < arrays.length; i++) {
+    arrays[i].fill(0);
+  }
+}
+function createView(arr) {
+  return new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
+}
+function rotr(word, shift) {
+  return word << 32 - shift | word >>> shift;
+}
+var hasHexBuiltin = /* @__PURE__ */ (() => (
+  // @ts-ignore
+  typeof Uint8Array.from([]).toHex === "function" && typeof Uint8Array.fromHex === "function"
+))();
+var hexes = /* @__PURE__ */ Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
+function bytesToHex(bytes) {
+  abytes(bytes);
+  if (hasHexBuiltin)
+    return bytes.toHex();
+  let hex3 = "";
+  for (let i = 0; i < bytes.length; i++) {
+    hex3 += hexes[bytes[i]];
+  }
+  return hex3;
+}
+function utf8ToBytes(str) {
+  if (typeof str !== "string")
+    throw new TypeError("string expected");
+  return new Uint8Array(new TextEncoder().encode(str));
+}
+function createHasher(hashCons, info = {}) {
+  const hashC = (msg, opts) => hashCons(opts).update(msg).digest();
+  const tmp = hashCons(void 0);
+  hashC.outputLen = tmp.outputLen;
+  hashC.blockLen = tmp.blockLen;
+  hashC.canXOF = tmp.canXOF;
+  hashC.create = (opts) => hashCons(opts);
+  Object.assign(hashC, info);
+  return Object.freeze(hashC);
+}
+var oidNist = (suffix) => ({
+  // Current NIST hashAlgs suffixes used here fit in one DER subidentifier octet.
+  // Larger suffix values would need base-128 OID encoding and a different length byte.
+  oid: Uint8Array.from([6, 9, 96, 134, 72, 1, 101, 3, 4, 2, suffix])
+});
+
+// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/_md.js
+function Chi(a, b, c) {
+  return a & b ^ ~a & c;
+}
+function Maj(a, b, c) {
+  return a & b ^ a & c ^ b & c;
+}
+var HashMD = class {
+  blockLen;
+  outputLen;
+  canXOF = false;
+  padOffset;
+  isLE;
+  // For partial updates less than block size
+  buffer;
+  view;
+  finished = false;
+  length = 0;
+  pos = 0;
+  destroyed = false;
+  constructor(blockLen, outputLen, padOffset, isLE) {
+    this.blockLen = blockLen;
+    this.outputLen = outputLen;
+    this.padOffset = padOffset;
+    this.isLE = isLE;
+    this.buffer = new Uint8Array(blockLen);
+    this.view = createView(this.buffer);
+  }
+  update(data) {
+    aexists(this);
+    abytes(data);
+    const { view, buffer, blockLen } = this;
+    const len2 = data.length;
+    for (let pos = 0; pos < len2; ) {
+      const take = Math.min(blockLen - this.pos, len2 - pos);
+      if (take === blockLen) {
+        const dataView = createView(data);
+        for (; blockLen <= len2 - pos; pos += blockLen)
+          this.process(dataView, pos);
+        continue;
+      }
+      buffer.set(data.subarray(pos, pos + take), this.pos);
+      this.pos += take;
+      pos += take;
+      if (this.pos === blockLen) {
+        this.process(view, 0);
+        this.pos = 0;
+      }
+    }
+    this.length += data.length;
+    this.roundClean();
+    return this;
+  }
+  digestInto(out) {
+    aexists(this);
+    aoutput(out, this);
+    this.finished = true;
+    const { buffer, view, blockLen, isLE } = this;
+    let { pos } = this;
+    buffer[pos++] = 128;
+    clean(this.buffer.subarray(pos));
+    if (this.padOffset > blockLen - pos) {
+      this.process(view, 0);
+      pos = 0;
+    }
+    for (let i = pos; i < blockLen; i++)
+      buffer[i] = 0;
+    view.setBigUint64(blockLen - 8, BigInt(this.length * 8), isLE);
+    this.process(view, 0);
+    const oview = createView(out);
+    const len2 = this.outputLen;
+    if (len2 % 4)
+      throw new Error("_sha2: outputLen must be aligned to 32bit");
+    const outLen = len2 / 4;
+    const state = this.get();
+    if (outLen > state.length)
+      throw new Error("_sha2: outputLen bigger than state");
+    for (let i = 0; i < outLen; i++)
+      oview.setUint32(4 * i, state[i], isLE);
+  }
+  digest() {
+    const { buffer, outputLen } = this;
+    this.digestInto(buffer);
+    const res = buffer.slice(0, outputLen);
+    this.destroy();
+    return res;
+  }
+  _cloneInto(to2) {
+    to2 ||= new this.constructor();
+    to2.set(...this.get());
+    const { blockLen, buffer, length, finished, destroyed, pos } = this;
+    to2.destroyed = destroyed;
+    to2.finished = finished;
+    to2.length = length;
+    to2.pos = pos;
+    if (length % blockLen)
+      to2.buffer.set(buffer);
+    return to2;
+  }
+  clone() {
+    return this._cloneInto();
+  }
+};
+var SHA256_IV = /* @__PURE__ */ Uint32Array.from([
+  1779033703,
+  3144134277,
+  1013904242,
+  2773480762,
+  1359893119,
+  2600822924,
+  528734635,
+  1541459225
+]);
+
+// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/sha2.js
+var SHA256_K = /* @__PURE__ */ Uint32Array.from([
+  1116352408,
+  1899447441,
+  3049323471,
+  3921009573,
+  961987163,
+  1508970993,
+  2453635748,
+  2870763221,
+  3624381080,
+  310598401,
+  607225278,
+  1426881987,
+  1925078388,
+  2162078206,
+  2614888103,
+  3248222580,
+  3835390401,
+  4022224774,
+  264347078,
+  604807628,
+  770255983,
+  1249150122,
+  1555081692,
+  1996064986,
+  2554220882,
+  2821834349,
+  2952996808,
+  3210313671,
+  3336571891,
+  3584528711,
+  113926993,
+  338241895,
+  666307205,
+  773529912,
+  1294757372,
+  1396182291,
+  1695183700,
+  1986661051,
+  2177026350,
+  2456956037,
+  2730485921,
+  2820302411,
+  3259730800,
+  3345764771,
+  3516065817,
+  3600352804,
+  4094571909,
+  275423344,
+  430227734,
+  506948616,
+  659060556,
+  883997877,
+  958139571,
+  1322822218,
+  1537002063,
+  1747873779,
+  1955562222,
+  2024104815,
+  2227730452,
+  2361852424,
+  2428436474,
+  2756734187,
+  3204031479,
+  3329325298
+]);
+var SHA256_W = /* @__PURE__ */ new Uint32Array(64);
+var SHA2_32B = class extends HashMD {
+  constructor(outputLen) {
+    super(64, outputLen, 8, false);
+  }
+  get() {
+    const { A, B, C, D, E, F, G, H } = this;
+    return [A, B, C, D, E, F, G, H];
+  }
+  // prettier-ignore
+  set(A, B, C, D, E, F, G, H) {
+    this.A = A | 0;
+    this.B = B | 0;
+    this.C = C | 0;
+    this.D = D | 0;
+    this.E = E | 0;
+    this.F = F | 0;
+    this.G = G | 0;
+    this.H = H | 0;
+  }
+  process(view, offset) {
+    for (let i = 0; i < 16; i++, offset += 4)
+      SHA256_W[i] = view.getUint32(offset, false);
+    for (let i = 16; i < 64; i++) {
+      const W15 = SHA256_W[i - 15];
+      const W2 = SHA256_W[i - 2];
+      const s0 = rotr(W15, 7) ^ rotr(W15, 18) ^ W15 >>> 3;
+      const s1 = rotr(W2, 17) ^ rotr(W2, 19) ^ W2 >>> 10;
+      SHA256_W[i] = s1 + SHA256_W[i - 7] + s0 + SHA256_W[i - 16] | 0;
+    }
+    let { A, B, C, D, E, F, G, H } = this;
+    for (let i = 0; i < 64; i++) {
+      const sigma1 = rotr(E, 6) ^ rotr(E, 11) ^ rotr(E, 25);
+      const T12 = H + sigma1 + Chi(E, F, G) + SHA256_K[i] + SHA256_W[i] | 0;
+      const sigma0 = rotr(A, 2) ^ rotr(A, 13) ^ rotr(A, 22);
+      const T22 = sigma0 + Maj(A, B, C) | 0;
+      H = G;
+      G = F;
+      F = E;
+      E = D + T12 | 0;
+      D = C;
+      C = B;
+      B = A;
+      A = T12 + T22 | 0;
+    }
+    A = A + this.A | 0;
+    B = B + this.B | 0;
+    C = C + this.C | 0;
+    D = D + this.D | 0;
+    E = E + this.E | 0;
+    F = F + this.F | 0;
+    G = G + this.G | 0;
+    H = H + this.H | 0;
+    this.set(A, B, C, D, E, F, G, H);
+  }
+  roundClean() {
+    clean(SHA256_W);
+  }
+  destroy() {
+    this.destroyed = true;
+    this.set(0, 0, 0, 0, 0, 0, 0, 0);
+    clean(this.buffer);
+  }
+};
+var _SHA256 = class extends SHA2_32B {
+  // We cannot use array here since array allows indexing by variable
+  // which means optimizer/compiler cannot use registers.
+  A = SHA256_IV[0] | 0;
+  B = SHA256_IV[1] | 0;
+  C = SHA256_IV[2] | 0;
+  D = SHA256_IV[3] | 0;
+  E = SHA256_IV[4] | 0;
+  F = SHA256_IV[5] | 0;
+  G = SHA256_IV[6] | 0;
+  H = SHA256_IV[7] | 0;
+  constructor() {
+    super(32);
+  }
+};
+var sha256 = /* @__PURE__ */ createHasher(
+  () => new _SHA256(),
+  /* @__PURE__ */ oidNist(1)
+);
+
+// src/utils/sha256.ts
+var sha256Text = (value) => bytesToHex(sha256(utf8ToBytes(value)));
+
+// src/utils/plain.ts
+function ownValue(record3, key) {
+  return Object.hasOwn(record3, key) ? record3[key] : void 0;
+}
+function byTag(tag2, table, value) {
+  const arm3 = value[tag2];
+  return table[arm3](value);
+}
+function digestOf(value) {
+  return sha256Text(JSON.stringify(canonical(value)));
+}
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => [k, canonical(v)])
+    );
+  }
+  return value;
+}
+
 // src/config/loader/validate-core.ts
 function requireString(ctx, path42, raw, field2) {
   const v = raw[field2];
@@ -59792,8 +60192,12 @@ function oneOfPresent(ctx, schema, path42, raw) {
   }
   const arms = schema.arms;
   const keys3 = Object.keys(arms);
-  const present = Object.keys(raw).filter((k) => k in arms);
-  const unknown2 = Object.keys(raw).filter((k) => !(k in arms));
+  const present = Object.keys(raw).filter(
+    (k) => ownValue(arms, k) !== void 0
+  );
+  const unknown2 = Object.keys(raw).filter(
+    (k) => ownValue(arms, k) === void 0
+  );
   for (const k of unknown2) {
     ctx.issues.push({
       path: `${path42}.${k}`,
@@ -60375,7 +60779,7 @@ var enumValues = (members, optionDomain, { labelOf, library } = {}) => {
   };
   return {
     spec: optionalEnumSpec(members),
-    domain: { from: members },
+    domain: { kind: "from", from: members },
     parse: parse3,
     ...optionDomain !== void 0 && {
       optionDomain: {
@@ -60397,12 +60801,12 @@ var enumValues = (members, optionDomain, { labelOf, library } = {}) => {
 var markTrials = (trials) => (option) => trials.includes(option) ? `\u{1F9EA} ${option}` : option;
 var boolValues = {
   spec: optionalBooleanSpec(),
-  domain: "bool",
+  domain: { kind: "bool" },
   parse: parseSessionBoolean
 };
 var intValues = (range) => ({
   spec: optionalIntSpec(range),
-  domain: range,
+  domain: { ...range, kind: "range" },
   parse: (raw) => parseSessionInt(raw, range)
 });
 function enumSetting(members, floor3, shown, extra = {}) {
@@ -60551,7 +60955,7 @@ var GLOBAL_FIELDS = {
   palette: selection(
     "theme",
     verbatimSelection(paletteOrRuleSpec),
-    { themes: "themes" },
+    { kind: "themes", themes: "themes" },
     control("\u{1F3A8} theme", "look")
   ),
   // The config default for the PRESET — a named fragment from `presets:`
@@ -60563,7 +60967,7 @@ var GLOBAL_FIELDS = {
   preset: selection(
     "preset",
     verbatimSelection(optionalStringSpec()),
-    { from: "presets" },
+    { kind: "from", from: "presets" },
     control("\u25A6 preset", "presets", { previews: ["layout", "presetDelete"] })
   ),
   // The config default for the STYLE (a named theme adaptation from
@@ -60572,7 +60976,7 @@ var GLOBAL_FIELDS = {
   style: selection(
     "style",
     verbatimSelection(optionalStringSpec()),
-    { from: "styles" },
+    { kind: "from", from: "styles" },
     control("\u25D0 style", "gear", { previews: ["palette"] }),
     { themeDefault: true }
   ),
@@ -60590,7 +60994,7 @@ var GLOBAL_FIELDS = {
   effect: selection(
     "effect",
     effectOrRuleSpec,
-    { multiple: EFFECT_DOMAIN.global },
+    { kind: "multiple", multiple: EFFECT_DOMAIN.global },
     control("\u2728 effect", "look")
   ),
   // Which theme role each ROW of the closed bar wears, in order — a named
@@ -60718,18 +61122,24 @@ function valuedRow(field2) {
   return GLOBAL_FIELDS[field2];
 }
 var floorOf2 = (field2) => valuedRow(field2).floor;
+var WIRE_KINDS = {
+  bool: "boolean",
+  range: "number",
+  from: "string",
+  themes: "string",
+  multiple: "string"
+};
 function wireKindOf(field2) {
   const row = GLOBAL_FIELDS[field2];
   if (row.kind === "text") return "string";
-  const { domain: domain2 } = row;
-  return domain2 === "bool" ? "boolean" : typeof domain2 === "object" && "min" in domain2 ? "number" : "string";
+  return WIRE_KINDS[row.domain.kind];
 }
 function optionDomainOf(key) {
   if (!Object.hasOwn(GLOBAL_FIELDS, key)) return null;
   const row = GLOBAL_FIELDS[key];
   if (row.kind === "text") return null;
   const { domain: domain2 } = row;
-  return typeof domain2 === "object" && "from" in domain2 && typeof domain2.from === "string" ? domain2.from : null;
+  return domain2.kind === "from" && typeof domain2.from === "string" ? domain2.from : null;
 }
 var BOOLEAN_TRUTHY = /* @__PURE__ */ new Set(["1", "true"]);
 var BOOLEAN_FALSY = /* @__PURE__ */ new Set(["0", "false", ""]);
@@ -60756,7 +61166,7 @@ function settingControlDomain(field2) {
   return rangedDomain(GLOBAL_FIELDS[field2]);
 }
 function rangedDomain(row) {
-  return "optionDomain" in row && row.optionDomain !== void 0 ? { from: row.optionDomain.name } : row.domain;
+  return "optionDomain" in row && row.optionDomain !== void 0 ? { kind: "from", from: row.optionDomain.name } : row.domain;
 }
 
 // src/config/setting-projections.ts
@@ -60838,8 +61248,8 @@ function positionalRows(rows) {
 }
 function rootOf2(node) {
   if (node.kind === "container" && node.direction === "vertical") {
-    const { kind, direction, children: children2, ...own2 } = node;
-    return { ...own2, rows: positionalRows(children2) };
+    const { kind, direction, children: children2, ...own } = node;
+    return { ...own, rows: positionalRows(children2) };
   }
   const { when, ...rest3 } = node;
   return {
@@ -60848,12 +61258,12 @@ function rootOf2(node) {
   };
 }
 function rootNode(root) {
-  const { rows, ...own2 } = root;
+  const { rows, ...own } = root;
   return {
     kind: "container",
     direction: "vertical",
     children: Object.values(rows),
-    ...own2
+    ...own
   };
 }
 function fragmentNode(fragment) {
@@ -60965,8 +61375,8 @@ function besideInBody(node, anchor, cell3, relation) {
 }
 function restages(fragment) {
   if (!isRowsFragment(fragment)) return true;
-  const { rows, ...own2 } = fragment;
-  return Object.values(own2).some((v) => v !== void 0) || Object.keys(rows).length > 0;
+  const { rows, ...own } = fragment;
+  return Object.values(own).some((v) => v !== void 0) || Object.keys(rows).length > 0;
 }
 
 // src/config/presets.ts
@@ -61002,7 +61412,7 @@ function presetRoot(config, name) {
 }
 function placeInserts(config, cells, authored) {
   if (cells.length === 0) return { config, notices: [] };
-  const own2 = insertCells2(config.root, cells);
+  const own = insertCells2(config.root, cells);
   const restaged = Object.entries(config.presets).filter(([, preset]) => restages(preset.root ?? EMPTY_ROWS)).map(([name, preset]) => ({
     name,
     preset,
@@ -61018,7 +61428,7 @@ function placeInserts(config, cells, authored) {
     );
     missed.set(cell3, kinds);
   };
-  (authored.root ? own2.unplaced : []).forEach(miss("the root"));
+  (authored.root ? own.unplaced : []).forEach(miss("the root"));
   for (const { name, unplaced: unplaced2 } of restaged.filter(
     ({ name: name2 }) => authored.presets.has(name2)
   ))
@@ -61026,7 +61436,7 @@ function placeInserts(config, cells, authored) {
   return {
     config: {
       ...config,
-      root: own2.root,
+      root: own.root,
       presets: {
         ...config.presets,
         ...Object.fromEntries(
@@ -61400,147 +61810,135 @@ function unknownOptionDomain(from, perConfigDomains) {
 // src/config/setting-control.ts
 var controlApply = (name) => `${SETTINGS_NS}apply.${name}`;
 function stepDeltaIssue(domain2, by) {
-  const step4 = typeof domain2 === "object" && "min" in domain2 ? domain2.multipleOf : void 0;
+  const step4 = typeof domain2 === "object" && domain2.kind === "range" ? domain2.multipleOf : void 0;
   return step4 !== void 0 && by % step4 !== 0 ? `step delta must be a multiple of ${step4}, got ${by}` : null;
 }
-function armOf(domain2) {
-  if (domain2 === "bool") return "bool";
-  if ("min" in domain2) return "range";
-  if ("from" in domain2) return "from";
-  return "themes" in domain2 ? "themes" : "multiple";
-}
-var byArm = (table, domain2) => table[armOf(domain2)](domain2);
+var optionsOf = (domain2) => domain2.kind === "from" ? domain2.from : domain2.themes;
 function controlOptions(domain2, perConfigDomains) {
-  const members = (options) => resolveOptionDomain(options, perConfigDomains).members;
-  return byArm(
-    {
-      bool: () => BOOLEAN_MEMBERS,
-      multiple: () => void 0,
-      // A range lists its options only on a declared grid.
-      range: ({ min: min2, max: max2, multipleOf }) => multipleOf === void 0 ? void 0 : Array.from(
-        { length: (max2 - min2) / multipleOf + 1 },
-        (_, i) => String(min2 + i * multipleOf)
-      ),
-      from: (d) => members(d.from),
-      themes: (d) => members(d.themes)
-    },
-    domain2
-  );
+  if (domain2.kind === "bool") return BOOLEAN_MEMBERS;
+  if (domain2.kind === "multiple") return void 0;
+  if (domain2.kind === "range") {
+    const { min: min2, max: max2, multipleOf } = domain2;
+    if (multipleOf === void 0) return void 0;
+    return Array.from(
+      { length: (max2 - min2) / multipleOf + 1 },
+      (_, i) => String(min2 + i * multipleOf)
+    );
+  }
+  return resolveOptionDomain(optionsOf(domain2), perConfigDomains).members;
 }
 function describeControlDomain(domain2, perConfigDomains, listing = oneOf) {
-  const listed = (options) => listing(resolveOptionDomain(options, perConfigDomains).members);
-  return byArm(
-    {
-      bool: () => BOOLEAN_MEMBERS.join(" or "),
-      multiple: (d) => d.multiple.description,
-      range: (d) => `an integer from ${d.min} to ${d.max}`,
-      from: (d) => listed(d.from),
-      themes: (d) => listed(d.themes)
-    },
-    domain2
-  );
+  if (domain2.kind === "bool") return DESCRIBE_BOOL;
+  if (domain2.kind === "multiple") return domain2.multiple.description;
+  if (domain2.kind !== "range") {
+    const { members } = resolveOptionDomain(
+      optionsOf(domain2),
+      perConfigDomains
+    );
+    return listing(members);
+  }
+  return describeRange(domain2);
 }
 function controlDeclOf(decl) {
   return { label: decl.label, domain: controlDomainOf(decl.domain) };
 }
 function controlDomainOf(domain2) {
-  if (domain2 === "theme") return { themes: PLACEMENT_THEMES };
-  if (domain2 === "bool") return domain2;
-  if (typeof domain2 === "string")
-    return { multiple: IMPLIED_MEMBER_DOMAINS[domain2] };
-  return "min" in domain2 ? domain2 : { from: domain2 };
+  const arm3 = settingDomainArm(domain2);
+  switch (arm3.kind) {
+    case "bool":
+      return arm3;
+    case "theme":
+      return { kind: "themes", themes: PLACEMENT_THEMES };
+    case "implied":
+      return { kind: "multiple", multiple: IMPLIED_MEMBER_DOMAINS[arm3.name] };
+    case "range":
+      return { ...arm3.range, kind: "range" };
+    case "words":
+      return { kind: "from", from: arm3.words };
+  }
 }
 function settingControl(decl, key, readVar2, name, listKey, projections) {
   const label3 = escapeTemplateLiteral(decl.label);
+  const { domain: domain2 } = decl;
   const writes2 = (action2) => decl.unavailable === void 0 ? action2 : { ...action2, unavailable: decl.unavailable };
-  return byArm(
-    {
-      // The displays match BOOLEAN_MEMBERS position by position: ☑ is true.
-      bool: () => ({
-        kind: "inline",
-        template: `{{ action "${name}" "\u2611 ${label3}" "\u2610 ${label3}" }}`,
-        actions: { [name]: writes2({ set: key, cycle: [...BOOLEAN_MEMBERS] }) },
-        variables: {}
-      }),
-      multiple: (d) => {
-        const { empty: empty3, inherit } = d.multiple;
-        const ref2 = {
-          variable: listKey,
-          key: listKey,
-          member: name
-        };
-        const open2 = menuActionName(listKey, name);
-        const actions = {
-          [open2]: disclosureCycleAction(listKey, name),
-          [name]: writes2({ set: key, toggleMember: true })
-        };
-        const box = (value, label4) => {
-          const pick2 = `${name}.${value}`;
-          actions[pick2] = writes2({ set: key, to: value });
-          return `{{ action "${pick2}" $checks.${label4} }}`;
-        };
-        const fixed2 = [
-          ...inherit ? [box(inherit.value, "follow")] : [],
-          box(empty3, "empty")
-        ];
-        const parentRead = inherit ? projections?.get(inherit.key) ?? inherit.key : readVar2;
-        return {
-          kind: "picker",
-          template: `{{ action "${open2}" "${label3}" }}`,
-          actions,
-          variables: {
-            [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED)
-          },
-          list: {
-            ref: ref2,
-            rows: [
-              `{{ $checks := memberChecks "${name}" .${readVar2} .${parentRead} }}` + fixed2.join(" ") + `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`
-            ]
-          }
-        };
-      },
-      from: (d) => optionPicker(
-        writes2({ set: key, from: d.from }),
-        name,
-        listKey,
-        (n) => ({
-          template: `{{ carousel "${n.apply}" "${n.open}" "${label3}" }}`,
-          rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`]
-        })
-      ),
-      // The theme picker (design-docs/PROPOSAL-ui-pickers.md, "Theme
-      // picker"): closed, the setting's label and the swatch of the theme in
-      // force; open, that theme's name and swatch, over the row of swatches
-      // and the two-row demo of the theme selected. The name loses its
-      // styling and the swatch carries the colour. The name and the swatch
-      // are one button (`[Theme [=]]`): each is a link to the same open.
-      themes: (d) => optionPicker(
-        writes2({ set: key, from: d.themes }),
-        name,
-        listKey,
-        (n) => ({
-          template: `{{ action "${n.open}" "${label3}" .${readVar2} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
-          rows: [
-            `{{ swatches "${n.apply}" "${n.page}" }}`,
-            `{{ themePreview "${n.apply}" }}`
-          ]
-        })
-      ),
-      range: (d) => {
-        const step4 = (by) => writes2({ set: key, min: d.min, max: d.max, by });
-        return {
-          kind: "inline",
-          template: `{{ action "${name}.down" "\u25C0" }} {{ "${label3}" }} {{ .${readVar2} }} {{ action "${name}.up" "\u25B6" }}`,
-          actions: {
-            [`${name}.down`]: step4(-d.step),
-            [`${name}.up`]: step4(d.step)
-          },
-          variables: {}
-        };
+  if (domain2.kind === "bool") {
+    return {
+      kind: "inline",
+      template: `{{ action "${name}" "\u2611 ${label3}" "\u2610 ${label3}" }}`,
+      actions: { [name]: writes2({ set: key, cycle: [...BOOLEAN_MEMBERS] }) },
+      variables: {}
+    };
+  }
+  if (domain2.kind === "multiple") {
+    const { empty: empty3, inherit } = domain2.multiple;
+    const ref2 = {
+      variable: listKey,
+      key: listKey,
+      member: name
+    };
+    const open2 = menuActionName(listKey, name);
+    const actions = {
+      [open2]: disclosureCycleAction(listKey, name),
+      [name]: writes2({ set: key, toggleMember: true })
+    };
+    const box = (value, label4) => {
+      const pick2 = `${name}.${value}`;
+      actions[pick2] = writes2({ set: key, to: value });
+      return `{{ action "${pick2}" $checks.${label4} }}`;
+    };
+    const fixed2 = [
+      ...inherit ? [box(inherit.value, "follow")] : [],
+      box(empty3, "empty")
+    ];
+    const parentRead = inherit ? projections?.get(inherit.key) ?? inherit.key : readVar2;
+    return {
+      kind: "picker",
+      template: `{{ action "${open2}" "${label3}" }}`,
+      actions,
+      variables: { [listKey]: disclosureStateVar(listKey, DISCLOSURE_CLOSED) },
+      list: {
+        ref: ref2,
+        rows: [
+          `{{ $checks := memberChecks "${name}" .${readVar2} .${parentRead} }}` + fixed2.join(" ") + `{{ range $checks.members }} {{ action "${name}" .label .name }}{{ end }}`
+        ]
       }
+    };
+  }
+  if (domain2.kind === "from") {
+    return optionPicker(
+      writes2({ set: key, from: domain2.from }),
+      name,
+      listKey,
+      (n) => ({
+        template: `{{ carousel "${n.apply}" "${n.open}" "${label3}" }}`,
+        rows: [`{{ picker "${n.apply}" "${n.page}" false true true }}`]
+      })
+    );
+  }
+  if (domain2.kind === "themes") {
+    return optionPicker(
+      writes2({ set: key, from: domain2.themes }),
+      name,
+      listKey,
+      (n) => ({
+        template: `{{ action "${n.open}" "${label3}" .${readVar2} }} {{ action "${n.open}" (swatch "${n.apply}") }}`,
+        rows: [
+          `{{ swatches "${n.apply}" "${n.page}" }}`,
+          `{{ themePreview "${n.apply}" }}`
+        ]
+      })
+    );
+  }
+  const step4 = (by) => writes2({ set: key, min: domain2.min, max: domain2.max, by });
+  return {
+    kind: "inline",
+    template: `{{ action "${name}.down" "\u25C0" }} {{ "${label3}" }} {{ .${readVar2} }} {{ action "${name}.up" "\u25B6" }}`,
+    actions: {
+      [`${name}.down`]: step4(-domain2.step),
+      [`${name}.up`]: step4(domain2.step)
     },
-    decl.domain
-  );
+    variables: {}
+  };
 }
 function optionPicker(apply5, name, listKey, face) {
   const ref2 = { variable: listKey, key: listKey, member: name };
@@ -61576,7 +61974,7 @@ function dealOptions(row, domains) {
 }
 function memberDomainOf(row) {
   const domain2 = row?.domain;
-  return domain2 && domain2 !== "bool" && "multiple" in domain2 ? domain2.multiple : void 0;
+  return domain2?.kind === "multiple" ? domain2.multiple : void 0;
 }
 function globalParse(config, field2) {
   const row = GLOBAL_FIELDS[field2];
@@ -62064,7 +62462,7 @@ function requireCache(ctx, path42, raw, kind) {
   if (raw.cache === void 0) {
     ctx.issues.push({
       path: `${path42}.cache`,
-      message: `${kind} variables must declare a cache policy (one of: ${CACHE_KEYS.join(", ")})`,
+      message: `${kind} variables must declare a cache policy (one of: ${Object.keys(CACHE_SCHEMA.arms).join(", ")})`,
       line: findKeyLine(ctx.source, path42.split("."))
     });
     return null;
@@ -62208,7 +62606,7 @@ function usesResolvedLocals(segment, locals) {
   return segment.vars === locals;
 }
 function resolveSegmentTypes(segment) {
-  const locals = segment.vars === void 0 ? void 0 : resolveTypes(segment.vars);
+  const locals = resolveTypes(segment.vars);
   return usesResolvedLocals(segment, locals) ? segment : { ...segment, vars: locals };
 }
 function resolveVariableTypes(config) {
@@ -62924,7 +63322,7 @@ function actionValueSpelling(write, key) {
   const target = write === "persist" ? parsePersistTarget(key) : void 0;
   const field2 = session !== void 0 ? SETTINGS[session].configKey : target && "field" in target ? target.field : void 0;
   const domain2 = field2 === void 0 ? void 0 : globalsControlDomain(field2);
-  return typeof domain2 === "object" && "multiple" in domain2 ? (raw) => domain2.multiple.parse(raw) ?? raw : void 0;
+  return typeof domain2 === "object" && domain2.kind === "multiple" ? (raw) => domain2.multiple.parse(raw) ?? raw : void 0;
 }
 function holdsInteger(target) {
   return target.scope !== "segment-palette" && wireKindOf(target.field) === "number";
@@ -62955,357 +63353,6 @@ init_globals();
 
 // node_modules/.pnpm/@promptctl+go-template-js@0.14.0_patch_hash=f05c3c653a6c7ca1cc3ed24e4c7b3522ba68120f3c60a22cdefed7f3c477d938/node_modules/@promptctl/go-template-js/dist/index.js
 init_globals();
-
-// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/_md.js
-init_globals();
-
-// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/utils.js
-init_globals();
-function isBytes(a) {
-  return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array" && "BYTES_PER_ELEMENT" in a && a.BYTES_PER_ELEMENT === 1;
-}
-function abytes(value, length, title2 = "") {
-  const bytes = isBytes(value);
-  const len2 = value?.length;
-  const needsLen = length !== void 0;
-  if (!bytes || needsLen && len2 !== length) {
-    const prefix2 = title2 && `"${title2}" `;
-    const ofLen = needsLen ? ` of length ${length}` : "";
-    const got = bytes ? `length=${len2}` : `type=${typeof value}`;
-    const message = prefix2 + "expected Uint8Array" + ofLen + ", got " + got;
-    if (!bytes)
-      throw new TypeError(message);
-    throw new RangeError(message);
-  }
-  return value;
-}
-function aexists(instance, checkFinished = true) {
-  if (instance.destroyed)
-    throw new Error("Hash instance has been destroyed");
-  if (checkFinished && instance.finished)
-    throw new Error("Hash#digest() has already been called");
-}
-function aoutput(out, instance) {
-  abytes(out, void 0, "digestInto() output");
-  const min2 = instance.outputLen;
-  if (out.length < min2) {
-    throw new RangeError('"digestInto() output" expected to be of length >=' + min2);
-  }
-}
-function clean(...arrays) {
-  for (let i = 0; i < arrays.length; i++) {
-    arrays[i].fill(0);
-  }
-}
-function createView(arr) {
-  return new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
-}
-function rotr(word, shift) {
-  return word << 32 - shift | word >>> shift;
-}
-var hasHexBuiltin = /* @__PURE__ */ (() => (
-  // @ts-ignore
-  typeof Uint8Array.from([]).toHex === "function" && typeof Uint8Array.fromHex === "function"
-))();
-var hexes = /* @__PURE__ */ Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
-function bytesToHex(bytes) {
-  abytes(bytes);
-  if (hasHexBuiltin)
-    return bytes.toHex();
-  let hex3 = "";
-  for (let i = 0; i < bytes.length; i++) {
-    hex3 += hexes[bytes[i]];
-  }
-  return hex3;
-}
-function utf8ToBytes(str) {
-  if (typeof str !== "string")
-    throw new TypeError("string expected");
-  return new Uint8Array(new TextEncoder().encode(str));
-}
-function createHasher(hashCons, info = {}) {
-  const hashC = (msg, opts) => hashCons(opts).update(msg).digest();
-  const tmp = hashCons(void 0);
-  hashC.outputLen = tmp.outputLen;
-  hashC.blockLen = tmp.blockLen;
-  hashC.canXOF = tmp.canXOF;
-  hashC.create = (opts) => hashCons(opts);
-  Object.assign(hashC, info);
-  return Object.freeze(hashC);
-}
-var oidNist = (suffix) => ({
-  // Current NIST hashAlgs suffixes used here fit in one DER subidentifier octet.
-  // Larger suffix values would need base-128 OID encoding and a different length byte.
-  oid: Uint8Array.from([6, 9, 96, 134, 72, 1, 101, 3, 4, 2, suffix])
-});
-
-// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/_md.js
-function Chi(a, b, c) {
-  return a & b ^ ~a & c;
-}
-function Maj(a, b, c) {
-  return a & b ^ a & c ^ b & c;
-}
-var HashMD = class {
-  blockLen;
-  outputLen;
-  canXOF = false;
-  padOffset;
-  isLE;
-  // For partial updates less than block size
-  buffer;
-  view;
-  finished = false;
-  length = 0;
-  pos = 0;
-  destroyed = false;
-  constructor(blockLen, outputLen, padOffset, isLE) {
-    this.blockLen = blockLen;
-    this.outputLen = outputLen;
-    this.padOffset = padOffset;
-    this.isLE = isLE;
-    this.buffer = new Uint8Array(blockLen);
-    this.view = createView(this.buffer);
-  }
-  update(data) {
-    aexists(this);
-    abytes(data);
-    const { view, buffer, blockLen } = this;
-    const len2 = data.length;
-    for (let pos = 0; pos < len2; ) {
-      const take = Math.min(blockLen - this.pos, len2 - pos);
-      if (take === blockLen) {
-        const dataView = createView(data);
-        for (; blockLen <= len2 - pos; pos += blockLen)
-          this.process(dataView, pos);
-        continue;
-      }
-      buffer.set(data.subarray(pos, pos + take), this.pos);
-      this.pos += take;
-      pos += take;
-      if (this.pos === blockLen) {
-        this.process(view, 0);
-        this.pos = 0;
-      }
-    }
-    this.length += data.length;
-    this.roundClean();
-    return this;
-  }
-  digestInto(out) {
-    aexists(this);
-    aoutput(out, this);
-    this.finished = true;
-    const { buffer, view, blockLen, isLE } = this;
-    let { pos } = this;
-    buffer[pos++] = 128;
-    clean(this.buffer.subarray(pos));
-    if (this.padOffset > blockLen - pos) {
-      this.process(view, 0);
-      pos = 0;
-    }
-    for (let i = pos; i < blockLen; i++)
-      buffer[i] = 0;
-    view.setBigUint64(blockLen - 8, BigInt(this.length * 8), isLE);
-    this.process(view, 0);
-    const oview = createView(out);
-    const len2 = this.outputLen;
-    if (len2 % 4)
-      throw new Error("_sha2: outputLen must be aligned to 32bit");
-    const outLen = len2 / 4;
-    const state = this.get();
-    if (outLen > state.length)
-      throw new Error("_sha2: outputLen bigger than state");
-    for (let i = 0; i < outLen; i++)
-      oview.setUint32(4 * i, state[i], isLE);
-  }
-  digest() {
-    const { buffer, outputLen } = this;
-    this.digestInto(buffer);
-    const res = buffer.slice(0, outputLen);
-    this.destroy();
-    return res;
-  }
-  _cloneInto(to2) {
-    to2 ||= new this.constructor();
-    to2.set(...this.get());
-    const { blockLen, buffer, length, finished, destroyed, pos } = this;
-    to2.destroyed = destroyed;
-    to2.finished = finished;
-    to2.length = length;
-    to2.pos = pos;
-    if (length % blockLen)
-      to2.buffer.set(buffer);
-    return to2;
-  }
-  clone() {
-    return this._cloneInto();
-  }
-};
-var SHA256_IV = /* @__PURE__ */ Uint32Array.from([
-  1779033703,
-  3144134277,
-  1013904242,
-  2773480762,
-  1359893119,
-  2600822924,
-  528734635,
-  1541459225
-]);
-
-// node_modules/.pnpm/@noble+hashes@2.2.0/node_modules/@noble/hashes/sha2.js
-init_globals();
-var SHA256_K = /* @__PURE__ */ Uint32Array.from([
-  1116352408,
-  1899447441,
-  3049323471,
-  3921009573,
-  961987163,
-  1508970993,
-  2453635748,
-  2870763221,
-  3624381080,
-  310598401,
-  607225278,
-  1426881987,
-  1925078388,
-  2162078206,
-  2614888103,
-  3248222580,
-  3835390401,
-  4022224774,
-  264347078,
-  604807628,
-  770255983,
-  1249150122,
-  1555081692,
-  1996064986,
-  2554220882,
-  2821834349,
-  2952996808,
-  3210313671,
-  3336571891,
-  3584528711,
-  113926993,
-  338241895,
-  666307205,
-  773529912,
-  1294757372,
-  1396182291,
-  1695183700,
-  1986661051,
-  2177026350,
-  2456956037,
-  2730485921,
-  2820302411,
-  3259730800,
-  3345764771,
-  3516065817,
-  3600352804,
-  4094571909,
-  275423344,
-  430227734,
-  506948616,
-  659060556,
-  883997877,
-  958139571,
-  1322822218,
-  1537002063,
-  1747873779,
-  1955562222,
-  2024104815,
-  2227730452,
-  2361852424,
-  2428436474,
-  2756734187,
-  3204031479,
-  3329325298
-]);
-var SHA256_W = /* @__PURE__ */ new Uint32Array(64);
-var SHA2_32B = class extends HashMD {
-  constructor(outputLen) {
-    super(64, outputLen, 8, false);
-  }
-  get() {
-    const { A, B, C, D, E, F, G, H } = this;
-    return [A, B, C, D, E, F, G, H];
-  }
-  // prettier-ignore
-  set(A, B, C, D, E, F, G, H) {
-    this.A = A | 0;
-    this.B = B | 0;
-    this.C = C | 0;
-    this.D = D | 0;
-    this.E = E | 0;
-    this.F = F | 0;
-    this.G = G | 0;
-    this.H = H | 0;
-  }
-  process(view, offset) {
-    for (let i = 0; i < 16; i++, offset += 4)
-      SHA256_W[i] = view.getUint32(offset, false);
-    for (let i = 16; i < 64; i++) {
-      const W15 = SHA256_W[i - 15];
-      const W2 = SHA256_W[i - 2];
-      const s0 = rotr(W15, 7) ^ rotr(W15, 18) ^ W15 >>> 3;
-      const s1 = rotr(W2, 17) ^ rotr(W2, 19) ^ W2 >>> 10;
-      SHA256_W[i] = s1 + SHA256_W[i - 7] + s0 + SHA256_W[i - 16] | 0;
-    }
-    let { A, B, C, D, E, F, G, H } = this;
-    for (let i = 0; i < 64; i++) {
-      const sigma1 = rotr(E, 6) ^ rotr(E, 11) ^ rotr(E, 25);
-      const T12 = H + sigma1 + Chi(E, F, G) + SHA256_K[i] + SHA256_W[i] | 0;
-      const sigma0 = rotr(A, 2) ^ rotr(A, 13) ^ rotr(A, 22);
-      const T22 = sigma0 + Maj(A, B, C) | 0;
-      H = G;
-      G = F;
-      F = E;
-      E = D + T12 | 0;
-      D = C;
-      C = B;
-      B = A;
-      A = T12 + T22 | 0;
-    }
-    A = A + this.A | 0;
-    B = B + this.B | 0;
-    C = C + this.C | 0;
-    D = D + this.D | 0;
-    E = E + this.E | 0;
-    F = F + this.F | 0;
-    G = G + this.G | 0;
-    H = H + this.H | 0;
-    this.set(A, B, C, D, E, F, G, H);
-  }
-  roundClean() {
-    clean(SHA256_W);
-  }
-  destroy() {
-    this.destroyed = true;
-    this.set(0, 0, 0, 0, 0, 0, 0, 0);
-    clean(this.buffer);
-  }
-};
-var _SHA256 = class extends SHA2_32B {
-  // We cannot use array here since array allows indexing by variable
-  // which means optimizer/compiler cannot use registers.
-  A = SHA256_IV[0] | 0;
-  B = SHA256_IV[1] | 0;
-  C = SHA256_IV[2] | 0;
-  D = SHA256_IV[3] | 0;
-  E = SHA256_IV[4] | 0;
-  F = SHA256_IV[5] | 0;
-  G = SHA256_IV[6] | 0;
-  H = SHA256_IV[7] | 0;
-  constructor() {
-    super(32);
-  }
-};
-var sha256 = /* @__PURE__ */ createHasher(
-  () => new _SHA256(),
-  /* @__PURE__ */ oidNist(1)
-);
-
-// node_modules/.pnpm/@promptctl+go-template-js@0.14.0_patch_hash=f05c3c653a6c7ca1cc3ed24e4c7b3522ba68120f3c60a22cdefed7f3c477d938/node_modules/@promptctl/go-template-js/dist/index.js
 var TemplateError = class extends Error {
   name = "TemplateError";
   kind = "EvalError";
@@ -63865,12 +63912,12 @@ var Defines = class Defines2 {
   static EMPTY = new Defines2(/* @__PURE__ */ new Map(), void 0);
   #own;
   #parent;
-  constructor(own2, parent) {
-    this.#own = own2;
+  constructor(own, parent) {
+    this.#own = own;
     this.#parent = parent;
   }
   static {
-    chainDefines = (own2, parent) => new Defines2(own2, parent);
+    chainDefines = (own, parent) => new Defines2(own, parent);
     readDefine = (d, name) => d.#own.get(name) ?? (d.#parent && readDefine(d.#parent, name));
   }
   has(name) {
@@ -65064,8 +65111,8 @@ function stringerText(value) {
 function hasOwnString(value) {
   let root = value;
   for (let p2 = Object.getPrototypeOf(root); p2 !== null; p2 = Object.getPrototypeOf(p2)) root = p2;
-  const own2 = value.toString;
-  return typeof own2 === "function" && own2 !== root.toString;
+  const own = value.toString;
+  return typeof own === "function" && own !== root.toString;
 }
 var UnprintableError = class extends Error {
   name = "UnprintableError";
@@ -69395,7 +69442,7 @@ var menuControl = (name) => {
         ...row.unavailable === void 0 ? {} : { unavailable: controlUnavailable(name) }
       },
       row.sessionKey,
-      domain2 !== "bool" && "themes" in domain2 ? shownVarOf(name) : row.effectiveVar,
+      domain2.kind === "themes" ? shownVarOf(name) : row.effectiveVar,
       controlApply(name),
       accordionOf(place)
     ),
@@ -70737,32 +70784,6 @@ function observeTransition(store, frames, session, origin, configFor, received, 
 
 // src/config/config-snapshot.ts
 init_globals();
-
-// src/utils/plain.ts
-init_globals();
-
-// src/utils/sha256.ts
-init_globals();
-var sha256Text = (value) => bytesToHex(sha256(utf8ToBytes(value)));
-
-// src/utils/plain.ts
-function ownValue(record3, key) {
-  return Object.hasOwn(record3, key) ? record3[key] : void 0;
-}
-function digestOf(value) {
-  return sha256Text(JSON.stringify(canonical(value)));
-}
-function canonical(value) {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => [k, canonical(v)])
-    );
-  }
-  return value;
-}
-
-// src/config/config-snapshot.ts
 var identities = /* @__PURE__ */ new WeakMap();
 function layerIdentities(chain) {
   const existing = identities.get(chain);
@@ -72500,14 +72521,14 @@ var C288 = /* @__PURE__ */ new Set(["id", "lastRender"]);
 var C289 = /* @__PURE__ */ new Set(["what", "config"]);
 var C290 = /* @__PURE__ */ new Set([
   "globals",
-  "variables",
-  "segments",
   "root",
   "actions",
   "styles",
   "presets",
   "themeDefaults",
-  "helpers"
+  "helpers",
+  "variables",
+  "segments"
 ]);
 var C291 = /* @__PURE__ */ new Set([
   "nativeEngine",
@@ -72595,75 +72616,8 @@ var C297 = oneOf2(
   "brightest"
 );
 var C298 = oneOf2("native", "tmux", "juiced", "web");
-var C299 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
-var C300 = literal("literal");
-var C301 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
-var C302 = oneOf2("string", "number", "boolean");
-var C303 = /* @__PURE__ */ new Set(["kind", "name", "default"]);
-var C304 = literal("env");
-var C305 = /* @__PURE__ */ new Set(["kind", "path", "readMode", "parse", "cache", "default"]);
-var C306 = /* @__PURE__ */ new Set(["checkout"]);
-var C307 = oneOf2("whole", "first-line");
-var C308 = /* @__PURE__ */ new Set(["regex"]);
-var C309 = /* @__PURE__ */ new Set(["json"]);
-var C310 = /* @__PURE__ */ new Set(["kind", "ttl"]);
-var C311 = literal("ttl");
-var C312 = /* @__PURE__ */ new Set(["kind", "watch_file"]);
-var C313 = literal("watch_file");
-var C314 = /* @__PURE__ */ new Set(["kind", "depends_on"]);
-var C315 = literal("depends_on");
-var C316 = /* @__PURE__ */ new Set(["kind", "key"]);
-var C317 = literal("key");
-var C318 = /* @__PURE__ */ new Set(["kind", "never"]);
-var C319 = literal("never");
-var C320 = /* @__PURE__ */ new Set(["kind", "command", "env", "parse", "cache", "default"]);
-var C321 = literal("shell");
-var C322 = /* @__PURE__ */ new Set(["kind", "template", "type", "default"]);
-var C323 = literal("template");
-var C324 = /* @__PURE__ */ new Set(["kind", "layout", "default"]);
-var C325 = literal("time");
-var C326 = /* @__PURE__ */ new Set(["kind", "key", "default", "within"]);
-var C327 = literal("state");
-var C328 = /* @__PURE__ */ new Set(["variable", "key", "member"]);
-var C329 = /* @__PURE__ */ new Set(["kind", "reason", "definition"]);
-var C330 = literal("dropped");
-var C331 = /* @__PURE__ */ new Set(["kind", "storage"]);
-var C332 = literal("source");
-var C333 = /* @__PURE__ */ new Set(["kind", "slot"]);
-var C334 = literal("setting");
-var C335 = /* @__PURE__ */ new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
-var C336 = /* @__PURE__ */ new Set(["label", "domain", "default"]);
-var C337 = literal("bool");
-var C338 = /* @__PURE__ */ new Set(["min", "max", "step", "atLeast"]);
-var C339 = oneOf2("effects", "theme");
-var C340 = /* @__PURE__ */ new Set([
-  "template",
-  "description",
-  "group",
-  "width",
-  "justify",
-  "truncate",
-  "bg",
-  "fg",
-  "when",
-  "palette",
-  "vars",
-  "settings",
-  "partials"
-]);
-var C341 = oneOf2(
-  "location",
-  "git",
-  "model-context",
-  "cost-limits",
-  "activity",
-  "session-tools"
-);
-var C342 = oneOf2("fill", "auto");
-var C343 = oneOf2("left", "center", "right");
-var C344 = oneOf2("middle", "left", "right");
-var C345 = /* @__PURE__ */ new Set(["rows", "when", "distribution"]);
-var C346 = /* @__PURE__ */ new Set([
+var C299 = /* @__PURE__ */ new Set(["rows", "when", "distribution"]);
+var C300 = /* @__PURE__ */ new Set([
   "kind",
   "direction",
   "children",
@@ -72671,16 +72625,16 @@ var C346 = /* @__PURE__ */ new Set([
   "distribution",
   "unit"
 ]);
-var C347 = literal("container");
-var C348 = oneOf2("vertical", "horizontal");
-var C349 = oneOf2(
+var C301 = literal("container");
+var C302 = oneOf2("vertical", "horizontal");
+var C303 = oneOf2(
   "van-der-corput",
   "golden-angle",
   "ends-interleaved",
   "monotonic",
   "uniform"
 );
-var C350 = /* @__PURE__ */ new Set([
+var C304 = /* @__PURE__ */ new Set([
   "kind",
   "name",
   "id",
@@ -72692,10 +72646,11 @@ var C350 = /* @__PURE__ */ new Set([
   "drafts",
   "insertedBy"
 ]);
-var C351 = literal("segment");
-var C352 = /* @__PURE__ */ new Set(["ref", "body", "placement"]);
-var C353 = oneOf2("drop", "above");
-var C354 = /* @__PURE__ */ new Set([
+var C305 = literal("segment");
+var C306 = /* @__PURE__ */ new Set(["ref", "body", "placement"]);
+var C307 = /* @__PURE__ */ new Set(["variable", "key", "member"]);
+var C308 = oneOf2("drop", "above");
+var C309 = /* @__PURE__ */ new Set([
   "variable",
   "preset",
   "id",
@@ -72704,13 +72659,17 @@ var C354 = /* @__PURE__ */ new Set([
   "key",
   "beneath"
 ]);
-var C355 = /* @__PURE__ */ new Set(["file", "entry"]);
-var C356 = /* @__PURE__ */ new Set(["deal", "on", "unavailable", "animate"]);
-var C357 = /* @__PURE__ */ new Set(["globals", "placements"]);
-var C358 = /* @__PURE__ */ new Set(["settings", "on", "unavailable", "animate"]);
-var C359 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable", "animate"]);
-var C360 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable", "animate"]);
-var C361 = /* @__PURE__ */ new Set([
+var C310 = /* @__PURE__ */ new Set(["label", "domain", "default"]);
+var C311 = literal("bool");
+var C312 = /* @__PURE__ */ new Set(["min", "max", "step", "atLeast"]);
+var C313 = oneOf2("effects", "theme");
+var C314 = /* @__PURE__ */ new Set(["file", "entry"]);
+var C315 = /* @__PURE__ */ new Set(["deal", "on", "unavailable", "animate"]);
+var C316 = /* @__PURE__ */ new Set(["globals", "placements"]);
+var C317 = /* @__PURE__ */ new Set(["settings", "on", "unavailable", "animate"]);
+var C318 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable", "animate"]);
+var C319 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable", "animate"]);
+var C320 = /* @__PURE__ */ new Set([
   "set",
   "min",
   "max",
@@ -72719,10 +72678,10 @@ var C361 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C362 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable", "animate"]);
-var C363 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable", "animate"]);
-var C364 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable", "animate"]);
-var C365 = /* @__PURE__ */ new Set([
+var C321 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable", "animate"]);
+var C322 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable", "animate"]);
+var C323 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable", "animate"]);
+var C324 = /* @__PURE__ */ new Set([
   "persist",
   "to",
   "layer",
@@ -72730,7 +72689,7 @@ var C365 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C366 = /* @__PURE__ */ new Set([
+var C325 = /* @__PURE__ */ new Set([
   "persist",
   "from",
   "layer",
@@ -72738,7 +72697,7 @@ var C366 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C367 = /* @__PURE__ */ new Set([
+var C326 = /* @__PURE__ */ new Set([
   "persist",
   "min",
   "max",
@@ -72748,7 +72707,7 @@ var C367 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C368 = /* @__PURE__ */ new Set([
+var C327 = /* @__PURE__ */ new Set([
   "persist",
   "cycle",
   "layer",
@@ -72756,7 +72715,7 @@ var C368 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C369 = /* @__PURE__ */ new Set([
+var C328 = /* @__PURE__ */ new Set([
   "persist",
   "removeSegment",
   "layer",
@@ -72764,7 +72723,7 @@ var C369 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C370 = /* @__PURE__ */ new Set([
+var C329 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegment",
   "anchor",
@@ -72774,7 +72733,7 @@ var C370 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C371 = /* @__PURE__ */ new Set([
+var C330 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegmentFrom",
   "anchor",
@@ -72784,19 +72743,19 @@ var C371 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C372 = /* @__PURE__ */ new Set(["copy", "on", "unavailable", "animate"]);
-var C373 = /* @__PURE__ */ new Set(["open", "on", "unavailable", "animate"]);
-var C374 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable", "animate"]);
-var C375 = /* @__PURE__ */ new Set(["undo", "on", "unavailable", "animate"]);
-var C376 = /* @__PURE__ */ new Set(["redo", "on", "unavailable", "animate"]);
-var C377 = /* @__PURE__ */ new Set(["back", "on", "unavailable", "animate"]);
-var C378 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable", "animate"]);
-var C379 = /* @__PURE__ */ new Set(["revert", "on", "unavailable", "animate"]);
-var C380 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable", "animate"]);
-var C381 = oneOf2("user", "project", "local", "ask");
-var C382 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable", "animate"]);
-var C383 = literal("save");
-var C384 = /* @__PURE__ */ new Set([
+var C331 = /* @__PURE__ */ new Set(["copy", "on", "unavailable", "animate"]);
+var C332 = /* @__PURE__ */ new Set(["open", "on", "unavailable", "animate"]);
+var C333 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable", "animate"]);
+var C334 = /* @__PURE__ */ new Set(["undo", "on", "unavailable", "animate"]);
+var C335 = /* @__PURE__ */ new Set(["redo", "on", "unavailable", "animate"]);
+var C336 = /* @__PURE__ */ new Set(["back", "on", "unavailable", "animate"]);
+var C337 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable", "animate"]);
+var C338 = /* @__PURE__ */ new Set(["revert", "on", "unavailable", "animate"]);
+var C339 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable", "animate"]);
+var C340 = oneOf2("user", "project", "local", "ask");
+var C341 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable", "animate"]);
+var C342 = literal("save");
+var C343 = /* @__PURE__ */ new Set([
   "preset",
   "name",
   "layer",
@@ -72804,10 +72763,10 @@ var C384 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C385 = literal("delete");
-var C386 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable", "animate"]);
-var C387 = /* @__PURE__ */ new Set(["slash", "on", "unavailable", "animate"]);
-var C388 = /* @__PURE__ */ new Set([
+var C344 = literal("delete");
+var C345 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable", "animate"]);
+var C346 = /* @__PURE__ */ new Set(["slash", "on", "unavailable", "animate"]);
+var C347 = /* @__PURE__ */ new Set([
   "run",
   "env",
   "refreshes",
@@ -72816,17 +72775,17 @@ var C388 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C389 = /* @__PURE__ */ new Set(["do", "on", "unavailable", "animate"]);
-var C390 = /* @__PURE__ */ new Set(["none"]);
-var C391 = /* @__PURE__ */ new Set([
+var C348 = /* @__PURE__ */ new Set(["do", "on", "unavailable", "animate"]);
+var C349 = /* @__PURE__ */ new Set(["none"]);
+var C350 = /* @__PURE__ */ new Set([
   "hueShift",
   "chromaScale",
   "lightnessScale",
   "lightnessShift"
 ]);
-var C392 = /* @__PURE__ */ new Set(["fixedPlacements", "root", "globals"]);
-var C393 = /* @__PURE__ */ new Set(["candybar.menu", "candybar.fps", "candybar.clickMode"]);
-var C394 = /* @__PURE__ */ new Set([
+var C351 = /* @__PURE__ */ new Set(["fixedPlacements", "root", "globals"]);
+var C352 = /* @__PURE__ */ new Set(["candybar.menu", "candybar.fps", "candybar.clickMode"]);
+var C353 = /* @__PURE__ */ new Set([
   "theme",
   "effect",
   "variation",
@@ -72836,44 +72795,105 @@ var C394 = /* @__PURE__ */ new Set([
   "rightEndcap",
   "seam"
 ]);
-var C395 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
-var C396 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
-var C397 = literal("put");
-var C398 = literal("session-state");
-var C399 = literal("settings-history");
-var C400 = literal("navigation");
-var C401 = literal("edit");
-var C402 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
-var C403 = /* @__PURE__ */ new Set(["level", "line"]);
-var C404 = oneOf2("info", "warn", "error");
-var C405 = /* @__PURE__ */ new Set([
+var C354 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
+var C355 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
+var C356 = literal("literal");
+var C357 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
+var C358 = oneOf2("string", "number", "boolean");
+var C359 = /* @__PURE__ */ new Set(["kind", "name", "default"]);
+var C360 = literal("env");
+var C361 = /* @__PURE__ */ new Set(["kind", "template", "type", "default"]);
+var C362 = literal("template");
+var C363 = /* @__PURE__ */ new Set(["kind", "layout", "default"]);
+var C364 = literal("time");
+var C365 = /* @__PURE__ */ new Set(["kind", "key", "default", "within"]);
+var C366 = literal("state");
+var C367 = /* @__PURE__ */ new Set(["kind", "reason", "definition"]);
+var C368 = literal("dropped");
+var C369 = /* @__PURE__ */ new Set(["kind", "storage"]);
+var C370 = literal("source");
+var C371 = /* @__PURE__ */ new Set(["kind", "slot"]);
+var C372 = literal("setting");
+var C373 = /* @__PURE__ */ new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
+var C374 = /* @__PURE__ */ new Set(["default", "parse", "kind", "path", "readMode", "cache"]);
+var C375 = /* @__PURE__ */ new Set(["regex"]);
+var C376 = /* @__PURE__ */ new Set(["json"]);
+var C377 = /* @__PURE__ */ new Set(["checkout"]);
+var C378 = oneOf2("whole", "first-line");
+var C379 = /* @__PURE__ */ new Set(["ttl"]);
+var C380 = /* @__PURE__ */ new Set(["watch_file"]);
+var C381 = /* @__PURE__ */ new Set(["depends_on"]);
+var C382 = /* @__PURE__ */ new Set(["key"]);
+var C383 = /* @__PURE__ */ new Set(["never"]);
+var C384 = /* @__PURE__ */ new Set(["default", "parse", "kind", "env", "command", "cache"]);
+var C385 = literal("shell");
+var C386 = /* @__PURE__ */ new Set([
+  "template",
+  "palette",
+  "width",
+  "justify",
+  "truncate",
+  "partials",
+  "description",
+  "group",
+  "bg",
+  "fg",
+  "when",
+  "settings",
+  "vars"
+]);
+var C387 = oneOf2("fill", "auto");
+var C388 = oneOf2("left", "center", "right");
+var C389 = oneOf2("middle", "left", "right");
+var C390 = oneOf2(
+  "location",
+  "git",
+  "model-context",
+  "cost-limits",
+  "activity",
+  "session-tools"
+);
+var C391 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
+var C392 = literal("put");
+var C393 = literal("session-state");
+var C394 = literal("settings-history");
+var C395 = literal("navigation");
+var C396 = literal("edit");
+var C397 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
+var C398 = /* @__PURE__ */ new Set(["level", "line"]);
+var C399 = oneOf2("info", "warn", "error");
+var C400 = /* @__PURE__ */ new Set([
   "sources",
   "managedFolders",
   "lanes",
   "configs",
   "configSelections"
 ]);
-var C406 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
-var C407 = literal("plugin");
-var C408 = /* @__PURE__ */ new Set(["kind", "run"]);
-var C409 = /* @__PURE__ */ new Set(["digest", "identity"]);
-var C410 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
-var C411 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
-var C412 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
-var C413 = /* @__PURE__ */ new Set(["kind", "pattern"]);
-var C414 = literal("regex");
-var C415 = literal("json");
-var C416 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
-var C417 = /* @__PURE__ */ new Set(["kind", "path"]);
-var C418 = /* @__PURE__ */ new Set(["kind", "hash"]);
-var C419 = /* @__PURE__ */ new Set(["kind", "name"]);
-var C420 = /* @__PURE__ */ new Set(["lane", "engine"]);
-var C421 = oneOf2("statusline", "pane");
-var C422 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
-var C423 = literal("window");
-var C424 = oneOf2("inset", "docked");
-var C425 = /* @__PURE__ */ new Set(["origin", "digest"]);
-var C426 = /* @__PURE__ */ new Set([
+var C401 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
+var C402 = literal("plugin");
+var C403 = /* @__PURE__ */ new Set(["kind", "run"]);
+var C404 = /* @__PURE__ */ new Set(["digest", "identity"]);
+var C405 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
+var C406 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
+var C407 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
+var C408 = /* @__PURE__ */ new Set(["kind", "pattern"]);
+var C409 = literal("regex");
+var C410 = literal("json");
+var C411 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
+var C412 = literal("ttl");
+var C413 = /* @__PURE__ */ new Set(["kind", "path"]);
+var C414 = literal("watch_file");
+var C415 = /* @__PURE__ */ new Set(["kind", "hash"]);
+var C416 = literal("key");
+var C417 = literal("never");
+var C418 = /* @__PURE__ */ new Set(["kind", "name"]);
+var C419 = /* @__PURE__ */ new Set(["lane", "engine"]);
+var C420 = oneOf2("statusline", "pane");
+var C421 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
+var C422 = literal("window");
+var C423 = oneOf2("inset", "docked");
+var C424 = /* @__PURE__ */ new Set(["origin", "digest"]);
+var C425 = /* @__PURE__ */ new Set([
   "frames",
   "kind",
   "record",
@@ -72886,9 +72906,9 @@ var C426 = /* @__PURE__ */ new Set([
   "secondary",
   "subscriptions"
 ]);
-var C427 = literal("threw");
-var C428 = /* @__PURE__ */ new Set(["stage", "failure"]);
-var C429 = oneOf2(
+var C426 = literal("threw");
+var C427 = /* @__PURE__ */ new Set(["stage", "failure"]);
+var C428 = oneOf2(
   "session-config",
   "subscriptions",
   "wake",
@@ -72898,16 +72918,16 @@ var C429 = oneOf2(
   "edit",
   "release-subscriptions"
 );
-var C430 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
-var C431 = literal("rejected");
-var C432 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
-var C433 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
-var C434 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
-var C435 = literal("heap-chunk");
-var C436 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
-var C438 = literal("built");
-var C440 = literal("turn");
-var C444 = literal("end");
+var C429 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
+var C430 = literal("rejected");
+var C431 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
+var C432 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
+var C433 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
+var C434 = literal("heap-chunk");
+var C435 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
+var C437 = literal("built");
+var C439 = literal("turn");
+var C443 = literal("end");
 function read_SessionId(v) {
   return BRANDS.SessionId(v);
 }
@@ -73155,7 +73175,7 @@ function read_readonly_currentDir_string_readonly_proj(v) {
   return {
     currentDir: field(o, "currentDir", string),
     projectDir: field(o, "projectDir", string),
-    ...optional(o, "addedDirs", read_readonly_string)
+    addedDirs: field(o, "addedDirs", read_readonly_string)
   };
 }
 function read_readonly_id_string_readonly_displayName_(v) {
@@ -75671,227 +75691,60 @@ function read_GlobalsOf_readonly_nativeEngine_ConfigRo(v) {
     ...optional(o, "renderer", C298)
   };
 }
-function read_string_number_boolean(v) {
+function read_readonly_LayoutNode(v) {
+  return list2(v, read_LayoutNode);
+}
+function read_ContainerNode(v) {
+  const o = closedFields(v, C300);
+  return {
+    kind: field(o, "kind", C301),
+    direction: field(o, "direction", C302),
+    children: field(o, "children", read_readonly_LayoutNode),
+    ...optional(o, "when", string),
+    ...optional(o, "distribution", C303),
+    ...optional(o, "unit", C20)
+  };
+}
+function read_SettingValue(v) {
   if (typeof v === "string") return string(v);
   if (typeof v === "number") return number(v);
   if (typeof v === "boolean") return boolean(v);
   return unread(
-    `expected string | number | boolean, found ${JSON.stringify(v)?.slice(0, 80)}`
+    `expected SettingValue, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
-function read_LiteralVarDecl(v) {
-  const o = closedFields(v, C299);
+function read_Readonly_Record_string_SettingValue(v) {
+  const o = openFields(v);
   return {
-    kind: field(o, "kind", C300),
-    value: field(o, "value", read_string_number_boolean),
-    ...optional(o, "default", string)
-  };
-}
-function read_string_number_boolean_undefined(v) {
-  if (typeof v === "string") return string(v);
-  if (typeof v === "number") return number(v);
-  if (typeof v === "boolean") return boolean(v);
-  return unread(
-    `expected string | number | boolean | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
-  );
-}
-function read_InputVarDecl(v) {
-  const o = closedFields(v, C301);
-  return {
-    kind: field(o, "kind", C25),
-    path: field(o, "path", string),
-    ...optional(o, "type", C302),
-    ...optional(o, "default", read_string_number_boolean_undefined)
-  };
-}
-function read_EnvVarDecl(v) {
-  const o = closedFields(v, C303);
-  return {
-    kind: field(o, "kind", C304),
-    name: field(o, "name", string),
-    ...optional(o, "default", string)
-  };
-}
-function read_CheckoutPath(v) {
-  return BRANDS.CheckoutPath(v);
-}
-function read_readonly_checkout_CheckoutPath(v) {
-  const o = closedFields(v, C306);
-  return {
-    checkout: field(o, "checkout", read_CheckoutPath)
-  };
-}
-function read_SourcePath(v) {
-  if (typeof v === "string") return string(v);
-  return read_readonly_checkout_CheckoutPath(v);
-}
-function read_readonly_text_true(v) {
-  const o = closedFields(v, C175);
-  return {
-    text: field(o, "text", C20)
-  };
-}
-function read_readonly_regex_string(v) {
-  const o = closedFields(v, C308);
-  return {
-    regex: field(o, "regex", string)
-  };
-}
-function read_readonly_json_true(v) {
-  const o = closedFields(v, C309);
-  return {
-    json: field(o, "json", C20)
-  };
-}
-function read_ParseDecl_undefined(v) {
-  return firstOf(
-    read_readonly_text_true,
-    read_readonly_regex_string,
-    read_readonly_json_true
-  )(v);
-}
-function read_TtlCacheDecl(v) {
-  const o = closedFields(v, C310);
-  return {
-    kind: field(o, "kind", C311),
-    ttl: field(o, "ttl", string)
-  };
-}
-function read_readonly_kind_watch_file_readonly_watch_(v) {
-  const o = closedFields(v, C312);
-  return {
-    kind: field(o, "kind", C313),
-    watch_file: field(o, "watch_file", read_SourcePath)
-  };
-}
-function read_readonly_kind_depends_on_readonly_depend(v) {
-  const o = closedFields(v, C314);
-  return {
-    kind: field(o, "kind", C315),
-    depends_on: field(o, "depends_on", read_readonly_string)
-  };
-}
-function read_readonly_kind_key_readonly_key_string(v) {
-  const o = closedFields(v, C316);
-  return {
-    kind: field(o, "kind", C317),
-    key: field(o, "key", string)
-  };
-}
-function read_readonly_kind_never_readonly_never_true(v) {
-  const o = closedFields(v, C318);
-  return {
-    kind: field(o, "kind", C319),
-    never: field(o, "never", C20)
-  };
-}
-function read_CacheDecl(v) {
-  switch (tag(v, "kind")) {
-    case "ttl":
-      return read_TtlCacheDecl(v);
-    case "watch_file":
-      return read_readonly_kind_watch_file_readonly_watch_(v);
-    case "depends_on":
-      return read_readonly_kind_depends_on_readonly_depend(v);
-    case "key":
-      return read_readonly_kind_key_readonly_key_string(v);
-    case "never":
-      return read_readonly_kind_never_readonly_never_true(v);
-    default:
-      return unknownTag(v, "kind");
-  }
-}
-function read_SourceDefault_undefined(v) {
-  if (typeof v === "string") return string(v);
-  if (typeof v === "number") return number(v);
-  if (typeof v === "boolean") return boolean(v);
-  if (Array.isArray(v)) return read_readonly_JsonValue(v);
-  return read_readonly_key_string_JsonValue(v);
-}
-function read_FileVarDecl(v) {
-  const o = closedFields(v, C305);
-  return {
-    kind: field(o, "kind", C180),
-    path: field(o, "path", read_SourcePath),
-    ...optional(o, "readMode", C307),
-    ...optional(o, "parse", read_ParseDecl_undefined),
-    cache: field(o, "cache", read_CacheDecl),
-    ...optional(o, "default", read_SourceDefault_undefined)
-  };
-}
-function read_ShellVarDecl(v) {
-  const o = closedFields(v, C320);
-  return {
-    kind: field(o, "kind", C321),
-    command: field(o, "command", string),
-    ...optional(o, "env", read_readonly_string),
-    ...optional(o, "parse", read_ParseDecl_undefined),
-    cache: field(o, "cache", read_CacheDecl),
-    ...optional(o, "default", read_SourceDefault_undefined)
-  };
-}
-function read_TemplateVarDecl(v) {
-  const o = closedFields(v, C322);
-  return {
-    kind: field(o, "kind", C323),
-    template: field(o, "template", string),
-    ...optional(o, "type", C302),
-    ...optional(o, "default", read_string_number_boolean_undefined)
-  };
-}
-function read_TimeVarDecl(v) {
-  const o = closedFields(v, C324);
-  return {
-    kind: field(o, "kind", C325),
-    layout: field(o, "layout", string),
-    ...optional(o, "default", string)
+    ...rest2(o, C5, (k) => k, read_SettingValue)
   };
 }
 function read_DisclosureRef(v) {
-  const o = closedFields(v, C328);
+  const o = closedFields(v, C307);
   return {
     variable: field(o, "variable", string),
     key: field(o, "key", string),
     member: field(o, "member", string)
   };
 }
-function read_readonly_DisclosureRef(v) {
-  return list2(v, read_DisclosureRef);
-}
-function read_StateVarDecl(v) {
-  const o = closedFields(v, C326);
+function read_Opens(v) {
+  const o = closedFields(v, C306);
   return {
-    kind: field(o, "kind", C327),
-    key: field(o, "key", string),
-    ...optional(o, "default", string),
-    ...optional(o, "within", read_readonly_DisclosureRef)
-  };
-}
-function read_DroppedVarDecl(v) {
-  const o = closedFields(v, C329);
-  return {
-    kind: field(o, "kind", C330),
-    reason: field(o, "reason", string),
-    definition: field(o, "definition", string)
-  };
-}
-function read_SourceVarDecl(v) {
-  const o = closedFields(v, C331);
-  return {
-    kind: field(o, "kind", C332),
-    storage: field(o, "storage", string)
+    ref: field(o, "ref", read_DisclosureRef),
+    body: field(o, "body", read_ContainerNode),
+    placement: field(o, "placement", C308)
   };
 }
 function read_readonly_label_string_readonly_domain_bo(v) {
-  const o = closedFields(v, C336);
+  const o = closedFields(v, C310);
   return {
     label: field(o, "label", string),
-    domain: field(o, "domain", C337),
+    domain: field(o, "domain", C311),
     default: field(o, "default", boolean)
   };
 }
 function read_readonly_label_string_readonly_domain_re(v) {
-  const o = closedFields(v, C336);
+  const o = closedFields(v, C310);
   return {
     label: field(o, "label", string),
     domain: field(o, "domain", read_readonly_string),
@@ -75899,7 +75752,7 @@ function read_readonly_label_string_readonly_domain_re(v) {
   };
 }
 function read_SettingRange(v) {
-  const o = closedFields(v, C338);
+  const o = closedFields(v, C312);
   return {
     min: field(o, "min", number),
     max: field(o, "max", number),
@@ -75908,7 +75761,7 @@ function read_SettingRange(v) {
   };
 }
 function read_readonly_label_string_readonly_domain_Se(v) {
-  const o = closedFields(v, C336);
+  const o = closedFields(v, C310);
   return {
     label: field(o, "label", string),
     domain: field(o, "domain", read_SettingRange),
@@ -75916,10 +75769,10 @@ function read_readonly_label_string_readonly_domain_Se(v) {
   };
 }
 function read_readonly_label_string_readonly_domain_ef(v) {
-  const o = closedFields(v, C336);
+  const o = closedFields(v, C310);
   return {
     label: field(o, "label", string),
-    domain: field(o, "domain", C339),
+    domain: field(o, "domain", C313),
     default: field(o, "default", string)
   };
 }
@@ -75931,133 +75784,8 @@ function read_SettingDecl(v) {
     read_readonly_label_string_readonly_domain_ef
   )(v);
 }
-function read_SettingValue(v) {
-  if (typeof v === "string") return string(v);
-  if (typeof v === "number") return number(v);
-  if (typeof v === "boolean") return boolean(v);
-  return unread(
-    `expected SettingValue, found ${JSON.stringify(v)?.slice(0, 80)}`
-  );
-}
-function read_PlacementSlot(v) {
-  const o = closedFields(v, C335);
-  return {
-    preset: field(o, "preset", string),
-    id: field(o, "id", string),
-    setting: field(o, "setting", string),
-    decl: field(o, "decl", read_SettingDecl),
-    key: field(o, "key", string),
-    beneath: field(o, "beneath", read_SettingValue)
-  };
-}
-function read_SettingVarDecl(v) {
-  const o = closedFields(v, C333);
-  return {
-    kind: field(o, "kind", C334),
-    slot: field(o, "slot", read_PlacementSlot)
-  };
-}
-function read_VariableDecl(v) {
-  switch (tag(v, "kind")) {
-    case "literal":
-      return read_LiteralVarDecl(v);
-    case "input":
-      return read_InputVarDecl(v);
-    case "env":
-      return read_EnvVarDecl(v);
-    case "file":
-      return read_FileVarDecl(v);
-    case "shell":
-      return read_ShellVarDecl(v);
-    case "template":
-      return read_TemplateVarDecl(v);
-    case "time":
-      return read_TimeVarDecl(v);
-    case "state":
-      return read_StateVarDecl(v);
-    case "dropped":
-      return read_DroppedVarDecl(v);
-    case "source":
-      return read_SourceVarDecl(v);
-    case "setting":
-      return read_SettingVarDecl(v);
-    default:
-      return unknownTag(v, "kind");
-  }
-}
-function read_Readonly_Record_string_VariableDecl(v) {
-  const o = openFields(v);
-  return {
-    ...rest2(o, C5, (k) => k, read_VariableDecl)
-  };
-}
-function read_number_fill_auto(v) {
-  if (typeof v === "string") return C342(v);
-  if (typeof v === "number") return number(v);
-  return unread(
-    `expected number | "fill" | "auto", found ${JSON.stringify(v)?.slice(0, 80)}`
-  );
-}
-function read_Readonly_Record_string_SettingDecl(v) {
-  const o = openFields(v);
-  return {
-    ...rest2(o, C5, (k) => k, read_SettingDecl)
-  };
-}
-function read_SegmentDecl(v) {
-  const o = closedFields(v, C340);
-  return {
-    template: field(o, "template", string),
-    ...optional(o, "description", string),
-    ...optional(o, "group", C341),
-    width: field(o, "width", read_number_fill_auto),
-    justify: field(o, "justify", C343),
-    truncate: field(o, "truncate", C344),
-    ...optional(o, "bg", string),
-    ...optional(o, "fg", string),
-    ...optional(o, "when", string),
-    ...optional(o, "palette", string),
-    ...optional(o, "vars", read_Readonly_Record_string_VariableDecl),
-    ...optional(o, "settings", read_Readonly_Record_string_SettingDecl),
-    ...optional(o, "partials", read_Readonly_Record_string_string)
-  };
-}
-function read_Readonly_Record_string_SegmentDecl(v) {
-  const o = openFields(v);
-  return {
-    ...rest2(o, C5, (k) => k, read_SegmentDecl)
-  };
-}
-function read_readonly_LayoutNode(v) {
-  return list2(v, read_LayoutNode);
-}
-function read_ContainerNode(v) {
-  const o = closedFields(v, C346);
-  return {
-    kind: field(o, "kind", C347),
-    direction: field(o, "direction", C348),
-    children: field(o, "children", read_readonly_LayoutNode),
-    ...optional(o, "when", string),
-    ...optional(o, "distribution", C349),
-    ...optional(o, "unit", C20)
-  };
-}
-function read_Readonly_Record_string_SettingValue(v) {
-  const o = openFields(v);
-  return {
-    ...rest2(o, C5, (k) => k, read_SettingValue)
-  };
-}
-function read_Opens(v) {
-  const o = closedFields(v, C352);
-  return {
-    ref: field(o, "ref", read_DisclosureRef),
-    body: field(o, "body", read_ContainerNode),
-    placement: field(o, "placement", C353)
-  };
-}
 function read_DraftSlot(v) {
-  const o = closedFields(v, C354);
+  const o = closedFields(v, C309);
   return {
     variable: field(o, "variable", string),
     preset: field(o, "preset", string),
@@ -76075,16 +75803,16 @@ function read_Readonly_Record_string_DraftSlot(v) {
   };
 }
 function read_InsertedBy(v) {
-  const o = closedFields(v, C355);
+  const o = closedFields(v, C314);
   return {
     file: field(o, "file", string),
     entry: field(o, "entry", string)
   };
 }
 function read_SegmentNode(v) {
-  const o = closedFields(v, C350);
+  const o = closedFields(v, C304);
   return {
-    kind: field(o, "kind", C351),
+    kind: field(o, "kind", C305),
     name: field(o, "name", string),
     ...optional(o, "id", string),
     ...optional(o, "settings", read_Readonly_Record_string_SettingValue),
@@ -76113,22 +75841,22 @@ function read_Readonly_Record_string_LayoutNode(v) {
   };
 }
 function read_Root(v) {
-  const o = closedFields(v, C345);
+  const o = closedFields(v, C299);
   return {
     rows: field(o, "rows", read_Readonly_Record_string_LayoutNode),
     ...optional(o, "when", string),
-    ...optional(o, "distribution", C349)
+    ...optional(o, "distribution", C303)
   };
 }
 function read_DealScope(v) {
-  const o = closedFields(v, C357);
+  const o = closedFields(v, C316);
   return {
     ...optional(o, "globals", read_readonly_string),
     ...optional(o, "placements", read_readonly_string)
   };
 }
 function read_readonly_deal_DealScope_Gestures_Availab(v) {
-  const o = closedFields(v, C356);
+  const o = closedFields(v, C315);
   return {
     deal: field(o, "deal", read_DealScope),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76147,7 +75875,7 @@ function read_readonly_SettingWrite(v) {
   return list2(v, read_SettingWrite);
 }
 function read_readonly_settings_readonly_SettingWrite_(v) {
-  const o = closedFields(v, C358);
+  const o = closedFields(v, C317);
   return {
     settings: field(o, "settings", read_readonly_SettingWrite),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76156,7 +75884,7 @@ function read_readonly_settings_readonly_SettingWrite_(v) {
   };
 }
 function read_readonly_set_string_readonly_to_string_G(v) {
-  const o = closedFields(v, C359);
+  const o = closedFields(v, C318);
   return {
     set: field(o, "set", string),
     to: field(o, "to", string),
@@ -76173,7 +75901,7 @@ function read_OptionDomain(v) {
   );
 }
 function read_readonly_set_string_readonly_from_Option(v) {
-  const o = closedFields(v, C360);
+  const o = closedFields(v, C319);
   return {
     set: field(o, "set", string),
     from: field(o, "from", read_OptionDomain),
@@ -76183,7 +75911,7 @@ function read_readonly_set_string_readonly_from_Option(v) {
   };
 }
 function read_readonly_set_string_readonly_min_number_(v) {
-  const o = closedFields(v, C361);
+  const o = closedFields(v, C320);
   return {
     set: field(o, "set", string),
     min: field(o, "min", number),
@@ -76195,7 +75923,7 @@ function read_readonly_set_string_readonly_min_number_(v) {
   };
 }
 function read_readonly_set_string_readonly_int_true_Ge(v) {
-  const o = closedFields(v, C362);
+  const o = closedFields(v, C321);
   return {
     set: field(o, "set", string),
     int: field(o, "int", C20),
@@ -76205,7 +75933,7 @@ function read_readonly_set_string_readonly_int_true_Ge(v) {
   };
 }
 function read_readonly_set_string_readonly_toggleMembe(v) {
-  const o = closedFields(v, C363);
+  const o = closedFields(v, C322);
   return {
     set: field(o, "set", string),
     toggleMember: field(o, "toggleMember", C20),
@@ -76215,7 +75943,7 @@ function read_readonly_set_string_readonly_toggleMembe(v) {
   };
 }
 function read_readonly_set_string_readonly_cycle_reado(v) {
-  const o = closedFields(v, C364);
+  const o = closedFields(v, C323);
   return {
     set: field(o, "set", string),
     cycle: field(o, "cycle", read_readonly_string),
@@ -76225,7 +75953,7 @@ function read_readonly_set_string_readonly_cycle_reado(v) {
   };
 }
 function read_readonly_persist_string_readonly_to_stri(v) {
-  const o = closedFields(v, C365);
+  const o = closedFields(v, C324);
   return {
     persist: field(o, "persist", string),
     to: field(o, "to", string),
@@ -76236,7 +75964,7 @@ function read_readonly_persist_string_readonly_to_stri(v) {
   };
 }
 function read_readonly_persist_string_readonly_from_Op(v) {
-  const o = closedFields(v, C366);
+  const o = closedFields(v, C325);
   return {
     persist: field(o, "persist", string),
     from: field(o, "from", read_OptionDomain),
@@ -76247,7 +75975,7 @@ function read_readonly_persist_string_readonly_from_Op(v) {
   };
 }
 function read_readonly_persist_string_readonly_min_num(v) {
-  const o = closedFields(v, C367);
+  const o = closedFields(v, C326);
   return {
     persist: field(o, "persist", string),
     min: field(o, "min", number),
@@ -76260,7 +75988,7 @@ function read_readonly_persist_string_readonly_min_num(v) {
   };
 }
 function read_readonly_persist_string_readonly_cycle_r(v) {
-  const o = closedFields(v, C368);
+  const o = closedFields(v, C327);
   return {
     persist: field(o, "persist", string),
     cycle: field(o, "cycle", read_readonly_string),
@@ -76271,7 +75999,7 @@ function read_readonly_persist_string_readonly_cycle_r(v) {
   };
 }
 function read_readonly_persist_string_readonly_removeS(v) {
-  const o = closedFields(v, C369);
+  const o = closedFields(v, C328);
   return {
     persist: field(o, "persist", string),
     removeSegment: field(o, "removeSegment", string),
@@ -76282,7 +76010,7 @@ function read_readonly_persist_string_readonly_removeS(v) {
   };
 }
 function read_readonly_persist_string_readonly_insertS(v) {
-  const o = closedFields(v, C370);
+  const o = closedFields(v, C329);
   return {
     persist: field(o, "persist", string),
     insertSegment: field(o, "insertSegment", string),
@@ -76295,7 +76023,7 @@ function read_readonly_persist_string_readonly_insertS(v) {
   };
 }
 function read_readonly_persist_string_readonly_insertS_2(v) {
-  const o = closedFields(v, C371);
+  const o = closedFields(v, C330);
   return {
     persist: field(o, "persist", string),
     insertSegmentFrom: field(o, "insertSegmentFrom", read_OptionDomain),
@@ -76308,7 +76036,7 @@ function read_readonly_persist_string_readonly_insertS_2(v) {
   };
 }
 function read_readonly_copy_string_Gestures_Availabili(v) {
-  const o = closedFields(v, C372);
+  const o = closedFields(v, C331);
   return {
     copy: field(o, "copy", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76317,7 +76045,7 @@ function read_readonly_copy_string_Gestures_Availabili(v) {
   };
 }
 function read_readonly_open_string_Gestures_Availabili(v) {
-  const o = closedFields(v, C373);
+  const o = closedFields(v, C332);
   return {
     open: field(o, "open", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76326,7 +76054,7 @@ function read_readonly_open_string_Gestures_Availabili(v) {
   };
 }
 function read_readonly_reset_string_Writes_Gestures_Av(v) {
-  const o = closedFields(v, C374);
+  const o = closedFields(v, C333);
   return {
     reset: field(o, "reset", string),
     ...optional(o, "layer", C133),
@@ -76336,7 +76064,7 @@ function read_readonly_reset_string_Writes_Gestures_Av(v) {
   };
 }
 function read_readonly_undo_true_Gestures_Availability(v) {
-  const o = closedFields(v, C375);
+  const o = closedFields(v, C334);
   return {
     undo: field(o, "undo", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76345,7 +76073,7 @@ function read_readonly_undo_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_redo_true_Gestures_Availability(v) {
-  const o = closedFields(v, C376);
+  const o = closedFields(v, C335);
   return {
     redo: field(o, "redo", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76354,7 +76082,7 @@ function read_readonly_redo_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_back_true_Gestures_Availability(v) {
-  const o = closedFields(v, C377);
+  const o = closedFields(v, C336);
   return {
     back: field(o, "back", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76363,7 +76091,7 @@ function read_readonly_back_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_rewind_true_Gestures_Availabili(v) {
-  const o = closedFields(v, C378);
+  const o = closedFields(v, C337);
   return {
     rewind: field(o, "rewind", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76372,7 +76100,7 @@ function read_readonly_rewind_true_Gestures_Availabili(v) {
   };
 }
 function read_readonly_revert_true_Gestures_Availabili(v) {
-  const o = closedFields(v, C379);
+  const o = closedFields(v, C338);
   return {
     revert: field(o, "revert", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76381,19 +76109,19 @@ function read_readonly_revert_true_Gestures_Availabili(v) {
   };
 }
 function read_readonly_save_true_readonly_layer_LayerC(v) {
-  const o = closedFields(v, C380);
+  const o = closedFields(v, C339);
   return {
     save: field(o, "save", C20),
-    ...optional(o, "layer", C381),
+    ...optional(o, "layer", C340),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
     ...optional(o, "animate", C6)
   };
 }
 function read_readonly_preset_save_Writes_Gestures_Ava(v) {
-  const o = closedFields(v, C382);
+  const o = closedFields(v, C341);
   return {
-    preset: field(o, "preset", C383),
+    preset: field(o, "preset", C342),
     ...optional(o, "layer", C133),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
@@ -76401,9 +76129,9 @@ function read_readonly_preset_save_Writes_Gestures_Ava(v) {
   };
 }
 function read_readonly_preset_delete_readonly_name_str(v) {
-  const o = closedFields(v, C384);
+  const o = closedFields(v, C343);
   return {
-    preset: field(o, "preset", C385),
+    preset: field(o, "preset", C344),
     name: field(o, "name", string),
     ...optional(o, "layer", C133),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76412,9 +76140,9 @@ function read_readonly_preset_delete_readonly_name_str(v) {
   };
 }
 function read_readonly_themeDefault_save_Writes_Gestur(v) {
-  const o = closedFields(v, C386);
+  const o = closedFields(v, C345);
   return {
-    themeDefault: field(o, "themeDefault", C383),
+    themeDefault: field(o, "themeDefault", C342),
     ...optional(o, "layer", C133),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
@@ -76422,7 +76150,7 @@ function read_readonly_themeDefault_save_Writes_Gestur(v) {
   };
 }
 function read_readonly_slash_SlashLine_Gestures_Availa(v) {
-  const o = closedFields(v, C387);
+  const o = closedFields(v, C346);
   return {
     slash: field(o, "slash", read_SlashLine),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76435,7 +76163,7 @@ function read_readonly_string_string(v) {
   return tupleOf(item(t2, 0, string), ...itemsFrom(t2, 1, string));
 }
 function read_RunAction_Gestures_Availability_readonly(v) {
-  const o = closedFields(v, C388);
+  const o = closedFields(v, C347);
   return {
     run: field(o, "run", read_readonly_string_string),
     env: field(o, "env", read_Readonly_Record_string_string),
@@ -76447,7 +76175,7 @@ function read_RunAction_Gestures_Availability_readonly(v) {
   };
 }
 function read_readonly_do_readonly_string_string_Gestu(v) {
-  const o = closedFields(v, C389);
+  const o = closedFields(v, C348);
   return {
     do: field(o, "do", read_readonly_string_string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76496,7 +76224,7 @@ function read_Readonly_Record_string_ActionDecl(v) {
   };
 }
 function read_ColorAdjustment(v) {
-  const o = closedFields(v, C391);
+  const o = closedFields(v, C350);
   return {
     hueShift: field(o, "hueShift", number),
     chromaScale: field(o, "chromaScale", number),
@@ -76507,12 +76235,12 @@ function read_ColorAdjustment(v) {
 function read_StyleSet(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C390, (k) => k, read_ColorAdjustment),
+    ...rest2(o, C349, (k) => k, read_ColorAdjustment),
     none: field(o, "none", read_ColorAdjustment)
   };
 }
 function read_Readonly_Partial_Record_theme_effect_var(v) {
-  const o = closedFields(v, C394);
+  const o = closedFields(v, C353);
   return {
     ...optional(o, "theme", string),
     ...optional(o, "effect", string),
@@ -76525,7 +76253,7 @@ function read_Readonly_Partial_Record_theme_effect_var(v) {
   };
 }
 function read_Readonly_Partial_Record_candybar_menu_ca(v) {
-  const o = closedFields(v, C393);
+  const o = closedFields(v, C352);
   return {
     ...optional(
       o,
@@ -76548,7 +76276,7 @@ function read_RootFragment_undefined(v) {
   return firstOf(read_Root, read_ContainerNode, read_SegmentNode)(v);
 }
 function read_PresetDecl(v) {
-  const o = closedFields(v, C392);
+  const o = closedFields(v, C351);
   return {
     ...optional(
       o,
@@ -76566,7 +76294,7 @@ function read_Readonly_Record_string_PresetDecl(v) {
   };
 }
 function read_Partial_Pick_GlobalsOf_readonly_nativeEn(v) {
-  const o = closedFields(v, C395);
+  const o = closedFields(v, C354);
   return {
     ...optional(o, "style", string),
     ...optional(o, "variation", C296),
@@ -76584,7 +76312,292 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v) {
     )
   };
 }
-function read_DslConfig(v) {
+function read_string_number_boolean(v) {
+  if (typeof v === "string") return string(v);
+  if (typeof v === "number") return number(v);
+  if (typeof v === "boolean") return boolean(v);
+  return unread(
+    `expected string | number | boolean, found ${JSON.stringify(v)?.slice(0, 80)}`
+  );
+}
+function read_LiteralVarDecl(v) {
+  const o = closedFields(v, C355);
+  return {
+    kind: field(o, "kind", C356),
+    value: field(o, "value", read_string_number_boolean),
+    ...optional(o, "default", string)
+  };
+}
+function read_string_number_boolean_undefined(v) {
+  if (typeof v === "string") return string(v);
+  if (typeof v === "number") return number(v);
+  if (typeof v === "boolean") return boolean(v);
+  return unread(
+    `expected string | number | boolean | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
+  );
+}
+function read_InputVarDecl(v) {
+  const o = closedFields(v, C357);
+  return {
+    kind: field(o, "kind", C25),
+    path: field(o, "path", string),
+    ...optional(o, "type", C358),
+    ...optional(o, "default", read_string_number_boolean_undefined)
+  };
+}
+function read_EnvVarDecl(v) {
+  const o = closedFields(v, C359);
+  return {
+    kind: field(o, "kind", C360),
+    name: field(o, "name", string),
+    ...optional(o, "default", string)
+  };
+}
+function read_TemplateVarDecl(v) {
+  const o = closedFields(v, C361);
+  return {
+    kind: field(o, "kind", C362),
+    template: field(o, "template", string),
+    ...optional(o, "type", C358),
+    ...optional(o, "default", read_string_number_boolean_undefined)
+  };
+}
+function read_TimeVarDecl(v) {
+  const o = closedFields(v, C363);
+  return {
+    kind: field(o, "kind", C364),
+    layout: field(o, "layout", string),
+    ...optional(o, "default", string)
+  };
+}
+function read_readonly_DisclosureRef(v) {
+  return list2(v, read_DisclosureRef);
+}
+function read_StateVarDecl(v) {
+  const o = closedFields(v, C365);
+  return {
+    kind: field(o, "kind", C366),
+    key: field(o, "key", string),
+    ...optional(o, "default", string),
+    ...optional(o, "within", read_readonly_DisclosureRef)
+  };
+}
+function read_DroppedVarDecl(v) {
+  const o = closedFields(v, C367);
+  return {
+    kind: field(o, "kind", C368),
+    reason: field(o, "reason", string),
+    definition: field(o, "definition", string)
+  };
+}
+function read_SourceVarDecl(v) {
+  const o = closedFields(v, C369);
+  return {
+    kind: field(o, "kind", C370),
+    storage: field(o, "storage", string)
+  };
+}
+function read_PlacementSlot(v) {
+  const o = closedFields(v, C373);
+  return {
+    preset: field(o, "preset", string),
+    id: field(o, "id", string),
+    setting: field(o, "setting", string),
+    decl: field(o, "decl", read_SettingDecl),
+    key: field(o, "key", string),
+    beneath: field(o, "beneath", read_SettingValue)
+  };
+}
+function read_SettingVarDecl(v) {
+  const o = closedFields(v, C371);
+  return {
+    kind: field(o, "kind", C372),
+    slot: field(o, "slot", read_PlacementSlot)
+  };
+}
+function read_SourceDefault_undefined(v) {
+  if (typeof v === "string") return string(v);
+  if (typeof v === "number") return number(v);
+  if (typeof v === "boolean") return boolean(v);
+  if (Array.isArray(v)) return read_readonly_JsonValue(v);
+  return read_readonly_key_string_JsonValue(v);
+}
+function read_readonly_text_true(v) {
+  const o = closedFields(v, C175);
+  return {
+    text: field(o, "text", C20)
+  };
+}
+function read_readonly_regex_string(v) {
+  const o = closedFields(v, C375);
+  return {
+    regex: field(o, "regex", string)
+  };
+}
+function read_readonly_json_true(v) {
+  const o = closedFields(v, C376);
+  return {
+    json: field(o, "json", C20)
+  };
+}
+function read_ParseDecl_undefined(v) {
+  return firstOf(
+    read_readonly_text_true,
+    read_readonly_regex_string,
+    read_readonly_json_true
+  )(v);
+}
+function read_CheckoutPath(v) {
+  return BRANDS.CheckoutPath(v);
+}
+function read_readonly_checkout_CheckoutPath(v) {
+  const o = closedFields(v, C377);
+  return {
+    checkout: field(o, "checkout", read_CheckoutPath)
+  };
+}
+function read_SourcePath(v) {
+  if (typeof v === "string") return string(v);
+  return read_readonly_checkout_CheckoutPath(v);
+}
+function read_readonly_ttl_string(v) {
+  const o = closedFields(v, C379);
+  return {
+    ttl: field(o, "ttl", string)
+  };
+}
+function read_readonly_watch_file_SourcePath(v) {
+  const o = closedFields(v, C380);
+  return {
+    watch_file: field(o, "watch_file", read_SourcePath)
+  };
+}
+function read_readonly_depends_on_readonly_string(v) {
+  const o = closedFields(v, C381);
+  return {
+    depends_on: field(o, "depends_on", read_readonly_string)
+  };
+}
+function read_readonly_key_string(v) {
+  const o = closedFields(v, C382);
+  return {
+    key: field(o, "key", string)
+  };
+}
+function read_readonly_never_true(v) {
+  const o = closedFields(v, C383);
+  return {
+    never: field(o, "never", C20)
+  };
+}
+function read_AuthoredCacheDecl(v) {
+  return firstOf(
+    read_readonly_ttl_string,
+    read_readonly_watch_file_SourcePath,
+    read_readonly_depends_on_readonly_string,
+    read_readonly_key_string,
+    read_readonly_never_true
+  )(v);
+}
+function read_Omit_FileVarDecl_cache_readonly_cache_Au(v) {
+  const o = closedFields(v, C374);
+  return {
+    ...optional(o, "default", read_SourceDefault_undefined),
+    ...optional(o, "parse", read_ParseDecl_undefined),
+    kind: field(o, "kind", C180),
+    path: field(o, "path", read_SourcePath),
+    ...optional(o, "readMode", C378),
+    cache: field(o, "cache", read_AuthoredCacheDecl)
+  };
+}
+function read_Omit_ShellVarDecl_cache_readonly_cache_A(v) {
+  const o = closedFields(v, C384);
+  return {
+    ...optional(o, "default", read_SourceDefault_undefined),
+    ...optional(o, "parse", read_ParseDecl_undefined),
+    kind: field(o, "kind", C385),
+    ...optional(o, "env", read_readonly_string),
+    command: field(o, "command", string),
+    cache: field(o, "cache", read_AuthoredCacheDecl)
+  };
+}
+function read_SnapshotVariableDecl(v) {
+  switch (tag(v, "kind")) {
+    case "literal":
+      return read_LiteralVarDecl(v);
+    case "input":
+      return read_InputVarDecl(v);
+    case "env":
+      return read_EnvVarDecl(v);
+    case "template":
+      return read_TemplateVarDecl(v);
+    case "time":
+      return read_TimeVarDecl(v);
+    case "state":
+      return read_StateVarDecl(v);
+    case "dropped":
+      return read_DroppedVarDecl(v);
+    case "source":
+      return read_SourceVarDecl(v);
+    case "setting":
+      return read_SettingVarDecl(v);
+    case "file":
+      return read_Omit_FileVarDecl_cache_readonly_cache_Au(v);
+    case "shell":
+      return read_Omit_ShellVarDecl_cache_readonly_cache_A(v);
+    default:
+      return unknownTag(v, "kind");
+  }
+}
+function read_Readonly_Record_string_SnapshotVariableD(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(o, C5, (k) => k, read_SnapshotVariableDecl)
+  };
+}
+function read_number_fill_auto_undefined(v) {
+  if (typeof v === "string") return C387(v);
+  if (typeof v === "number") return number(v);
+  return unread(
+    `expected number | "fill" | "auto" | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
+  );
+}
+function read_Readonly_Record_string_SettingDecl(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(o, C5, (k) => k, read_SettingDecl)
+  };
+}
+function read_Omit_AuthoredSegmentDecl_vars_readonly_v(v) {
+  const o = closedFields(v, C386);
+  return {
+    template: field(o, "template", string),
+    ...optional(o, "palette", string),
+    ...optional(o, "width", read_number_fill_auto_undefined),
+    ...optional(o, "justify", C388),
+    ...optional(o, "truncate", C389),
+    ...optional(o, "partials", read_Readonly_Record_string_string),
+    ...optional(o, "description", string),
+    ...optional(o, "group", C390),
+    ...optional(o, "bg", string),
+    ...optional(o, "fg", string),
+    ...optional(o, "when", string),
+    ...optional(o, "settings", read_Readonly_Record_string_SettingDecl),
+    ...optional(o, "vars", read_Readonly_Record_string_SnapshotVariableD)
+  };
+}
+function read_Readonly_Record_string_Omit_AuthoredSegm(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(
+      o,
+      C5,
+      (k) => k,
+      read_Omit_AuthoredSegmentDecl_vars_readonly_v
+    )
+  };
+}
+function read_DebugConfig(v) {
   const o = closedFields(v, C290);
   return {
     globals: field(
@@ -76592,12 +76605,6 @@ function read_DslConfig(v) {
       "globals",
       read_GlobalsOf_readonly_nativeEngine_ConfigRo
     ),
-    variables: field(
-      o,
-      "variables",
-      read_Readonly_Record_string_VariableDecl
-    ),
-    segments: field(o, "segments", read_Readonly_Record_string_SegmentDecl),
     root: field(o, "root", read_Root),
     actions: field(o, "actions", read_Readonly_Record_string_ActionDecl),
     styles: field(o, "styles", read_StyleSet),
@@ -76607,18 +76614,28 @@ function read_DslConfig(v) {
       "themeDefaults",
       read_Readonly_Record_string_Partial_Pick_Glob
     ),
-    helpers: field(o, "helpers", read_Readonly_Record_string_string)
+    helpers: field(o, "helpers", read_Readonly_Record_string_string),
+    variables: field(
+      o,
+      "variables",
+      read_Readonly_Record_string_SnapshotVariableD
+    ),
+    segments: field(
+      o,
+      "segments",
+      read_Readonly_Record_string_Omit_AuthoredSegm
+    )
   };
 }
-function read_DslConfig_null(v) {
+function read_DebugConfig_null(v) {
   if (v === null) return null;
-  return read_DslConfig(v);
+  return read_DebugConfig(v);
 }
-function read_readonly_what_config_readonly_config_Dsl(v) {
+function read_readonly_what_config_readonly_config_Deb(v) {
   const o = closedFields(v, C289);
   return {
     what: field(o, "what", C162),
-    config: field(o, "config", read_DslConfig_null)
+    config: field(o, "config", read_DebugConfig_null)
   };
 }
 function read_DebugSnapshot(v) {
@@ -76628,7 +76645,7 @@ function read_DebugSnapshot(v) {
     case "segments":
       return read_readonly_what_segments_readonly_segments(v);
     case "config":
-      return read_readonly_what_config_readonly_config_Dsl(v);
+      return read_readonly_what_config_readonly_config_Deb(v);
     default:
       return unknownTag(v, "what");
   }
@@ -76674,45 +76691,45 @@ function read_Tick_null(v) {
   );
 }
 function read_readonly_kind_put_readonly_store_session(v) {
-  const o = closedFields(v, C396);
+  const o = closedFields(v, C391);
   return {
-    kind: field(o, "kind", C397),
-    store: field(o, "store", C398),
+    kind: field(o, "kind", C392),
+    store: field(o, "store", C393),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionPicks_null)
   };
 }
 function read_readonly_kind_put_readonly_store_setting(v) {
-  const o = closedFields(v, C396);
+  const o = closedFields(v, C391);
   return {
-    kind: field(o, "kind", C397),
-    store: field(o, "store", C399),
+    kind: field(o, "kind", C392),
+    store: field(o, "store", C394),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionHistory_null)
   };
 }
 function read_readonly_kind_put_readonly_store_navigat(v) {
-  const o = closedFields(v, C396);
+  const o = closedFields(v, C391);
   return {
-    kind: field(o, "kind", C397),
-    store: field(o, "store", C400),
+    kind: field(o, "kind", C392),
+    store: field(o, "store", C395),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredNavigation_null)
   };
 }
 function read_readonly_kind_put_readonly_store_edit_re(v) {
-  const o = closedFields(v, C396);
+  const o = closedFields(v, C391);
   return {
-    kind: field(o, "kind", C397),
-    store: field(o, "store", C401),
+    kind: field(o, "kind", C392),
+    store: field(o, "store", C396),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredEdit_null)
   };
 }
 function read_readonly_kind_put_readonly_store_session_2(v) {
-  const o = closedFields(v, C402);
+  const o = closedFields(v, C397);
   return {
-    kind: field(o, "kind", C397),
+    kind: field(o, "kind", C392),
     store: field(o, "store", C168),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_string_null),
@@ -76747,8 +76764,8 @@ function read_UnknownLevel(v) {
 function read_LogLine_Grows(v) {
   const o = openFields(v);
   return {
-    ...unknownFields(o, C403),
-    level: field(o, "level", C404),
+    ...unknownFields(o, C398),
+    level: field(o, "level", C399),
     line: field(o, "line", string)
   };
 }
@@ -76779,28 +76796,28 @@ function read_UnknownSubscription(v) {
   };
 }
 function read_readonly_kind_plugin_readonly_source_str(v) {
-  const o = closedFields(v, C406);
+  const o = closedFields(v, C401);
   return {
-    kind: field(o, "kind", C407),
+    kind: field(o, "kind", C402),
     source: field(o, "source", string),
     folder: field(o, "folder", string)
   };
 }
 function read_readonly_kind_shell_readonly_command_str(v) {
-  const o = closedFields(v, C411);
+  const o = closedFields(v, C406);
   return {
-    kind: field(o, "kind", C321),
+    kind: field(o, "kind", C385),
     command: field(o, "command", string),
     cwd: field(o, "cwd", string),
     env: field(o, "env", read_readonly_string)
   };
 }
 function read_readonly_kind_file_readonly_path_string_(v) {
-  const o = closedFields(v, C412);
+  const o = closedFields(v, C407);
   return {
     kind: field(o, "kind", C180),
     path: field(o, "path", string),
-    readMode: field(o, "readMode", C307)
+    readMode: field(o, "readMode", C378)
   };
 }
 function read_SourceRead(v) {
@@ -76820,16 +76837,16 @@ function read_readonly_kind_text(v) {
   };
 }
 function read_readonly_kind_regex_readonly_pattern_str(v) {
-  const o = closedFields(v, C413);
+  const o = closedFields(v, C408);
   return {
-    kind: field(o, "kind", C414),
+    kind: field(o, "kind", C409),
     pattern: field(o, "pattern", string)
   };
 }
 function read_readonly_kind_json(v) {
   const o = closedFields(v, C28);
   return {
-    kind: field(o, "kind", C415)
+    kind: field(o, "kind", C410)
   };
 }
 function read_ParserId(v) {
@@ -76845,30 +76862,30 @@ function read_ParserId(v) {
   }
 }
 function read_readonly_kind_ttl_readonly_durationMs_nu(v) {
-  const o = closedFields(v, C416);
+  const o = closedFields(v, C411);
   return {
-    kind: field(o, "kind", C311),
+    kind: field(o, "kind", C412),
     durationMs: field(o, "durationMs", number)
   };
 }
 function read_readonly_kind_watch_file_readonly_path_s(v) {
-  const o = closedFields(v, C417);
+  const o = closedFields(v, C413);
   return {
-    kind: field(o, "kind", C313),
+    kind: field(o, "kind", C414),
     path: field(o, "path", string)
   };
 }
 function read_readonly_kind_key_readonly_hash_string(v) {
-  const o = closedFields(v, C418);
+  const o = closedFields(v, C415);
   return {
-    kind: field(o, "kind", C317),
+    kind: field(o, "kind", C416),
     hash: field(o, "hash", string)
   };
 }
 function read_readonly_kind_never(v) {
   const o = closedFields(v, C28);
   return {
-    kind: field(o, "kind", C319)
+    kind: field(o, "kind", C417)
   };
 }
 function read_RunRefresh_2(v) {
@@ -76886,7 +76903,7 @@ function read_RunRefresh_2(v) {
   }
 }
 function read_SourceIdentity(v) {
-  const o = closedFields(v, C410);
+  const o = closedFields(v, C405);
   return {
     read: field(o, "read", read_SourceRead),
     parse: field(o, "parse", read_ParserId),
@@ -76894,7 +76911,7 @@ function read_SourceIdentity(v) {
   };
 }
 function read_Run_fields(v) {
-  const o = closedFields(v, C409);
+  const o = closedFields(v, C404);
   return {
     digest: field(o, "digest", string),
     identity: field(o, "identity", read_SourceIdentity)
@@ -76904,16 +76921,16 @@ function read_Run(v) {
   return BRANDS.Run(read_Run_fields(v));
 }
 function read_readonly_kind_run_readonly_run_Run(v) {
-  const o = closedFields(v, C408);
+  const o = closedFields(v, C403);
   return {
     kind: field(o, "kind", C9),
     run: field(o, "run", read_Run)
   };
 }
 function read_readonly_kind_env_readonly_name_string(v) {
-  const o = closedFields(v, C419);
+  const o = closedFields(v, C418);
   return {
-    kind: field(o, "kind", C304),
+    kind: field(o, "kind", C360),
     name: field(o, "name", string)
   };
 }
@@ -76945,23 +76962,23 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v) {
 }
 function read_statusline_pane_null(v) {
   if (v === null) return null;
-  if (typeof v === "string") return C421(v);
+  if (typeof v === "string") return C420(v);
   return unread(
     `expected "statusline" | "pane" | null, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
 function read_readonly_lane_statusline_pane_null_reado(v) {
-  const o = closedFields(v, C420);
+  const o = closedFields(v, C419);
   return {
     lane: field(o, "lane", read_statusline_pane_null),
     ...optional(o, "engine", C292)
   };
 }
 function read_readonly_lane_window_readonly_windowPlac(v) {
-  const o = closedFields(v, C422);
+  const o = closedFields(v, C421);
   return {
-    lane: field(o, "lane", C423),
-    ...optional(o, "windowPlacement", C424),
+    lane: field(o, "lane", C422),
+    ...optional(o, "windowPlacement", C423),
     ...optional(o, "engine", C293)
   };
 }
@@ -76981,7 +76998,7 @@ function read_readonly_RenderOrigin(v) {
   return list2(v, read_RenderOrigin);
 }
 function read_ConfigSelection(v) {
-  const o = closedFields(v, C425);
+  const o = closedFields(v, C424);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     digest: field(o, "digest", read_string_null)
@@ -76991,7 +77008,7 @@ function read_readonly_ConfigSelection(v) {
   return list2(v, read_ConfigSelection);
 }
 function read_Subscriptions(v) {
-  const o = closedFields(v, C405);
+  const o = closedFields(v, C400);
   return {
     sources: field(
       o,
@@ -77024,9 +77041,9 @@ function read_Omit_readonly_record_TurnRecord_readonly_2(v) {
   };
 }
 function read_FinalizationFailure(v) {
-  const o = closedFields(v, C428);
+  const o = closedFields(v, C427);
   return {
-    stage: field(o, "stage", C429),
+    stage: field(o, "stage", C428),
     failure: field(o, "failure", read_Failure)
   };
 }
@@ -77038,10 +77055,10 @@ function read_readonly_FinalizationFailure_Finalizatio(v) {
   );
 }
 function read_Omit_readonly_record_TurnRecord_readonly_3(v) {
-  const o = closedFields(v, C426);
+  const o = closedFields(v, C425);
   return {
     frames: field(o, "frames", read_readonly_PushedFrame),
-    kind: field(o, "kind", C427),
+    kind: field(o, "kind", C426),
     record: field(o, "record", read_TurnRecord),
     effects: field(o, "effects", read_readonly_Effect),
     wake: field(o, "wake", read_Tick_null),
@@ -77076,15 +77093,15 @@ function read_readonly_kind_output_readonly_n_number_r(v) {
   };
 }
 function read_readonly_kind_rejected_readonly_n_number(v) {
-  const o = closedFields(v, C430);
+  const o = closedFields(v, C429);
   return {
-    kind: field(o, "kind", C431),
+    kind: field(o, "kind", C430),
     n: field(o, "n", number),
     failure: field(o, "failure", read_Failure)
   };
 }
 function read_MemorySizes(v) {
-  const o = closedFields(v, C433);
+  const o = closedFields(v, C432);
   return {
     rss: field(o, "rss", number),
     heapTotal: field(o, "heapTotal", number)
@@ -77095,7 +77112,7 @@ function read_MemorySizes_null(v) {
   return read_MemorySizes(v);
 }
 function read_readonly_kind_ping_readonly_n_number_rea(v) {
-  const o = closedFields(v, C432);
+  const o = closedFields(v, C431);
   return {
     kind: field(o, "kind", C226),
     n: field(o, "n", number),
@@ -77103,9 +77120,9 @@ function read_readonly_kind_ping_readonly_n_number_rea(v) {
   };
 }
 function read_readonly_kind_heap_chunk_readonly_n_numb(v) {
-  const o = closedFields(v, C434);
+  const o = closedFields(v, C433);
   return {
-    kind: field(o, "kind", C435),
+    kind: field(o, "kind", C434),
     n: field(o, "n", number),
     chunk: field(o, "chunk", string)
   };
@@ -77134,7 +77151,7 @@ function read_readonly_kind_ok_readonly_kind_failed_re(v) {
   }
 }
 function read_readonly_kind_heap_snapshot_readonly_n_n_2(v) {
-  const o = closedFields(v, C436);
+  const o = closedFields(v, C435);
   return {
     kind: field(o, "kind", C227),
     n: field(o, "n", number),
@@ -78685,7 +78702,7 @@ var SessionEffects = class {
     const placements = /* @__PURE__ */ new Map();
     const known = kept2.made;
     const made = /* @__PURE__ */ new Map();
-    const own2 = [];
+    const own = [];
     const { last: last2 } = given;
     const inFlight = last2?.passages ?? null;
     const basis = !given.transitions ? "off" : inFlight !== null && last2 !== null ? "compared" : "fresh";
@@ -78705,7 +78722,7 @@ var SessionEffects = class {
       speed: clock.timeline.rate,
       made: 0,
       reused: 0,
-      own: own2,
+      own,
       basis,
       revision: given.source.revision,
       fades: fading,
@@ -78762,7 +78779,7 @@ var SessionEffects = class {
           knownPlacements.get(placement)
         );
         placements.set(placement, selection2);
-        own2.push({ placement, ...selectionFrame(selection2, at) });
+        own.push({ placement, ...selectionFrame(selection2, at) });
       }
       return { scope: placement, selection: selection2 };
     };
@@ -87735,7 +87752,7 @@ function withDroppedPlacements(config, owning, inserted) {
     // A partial can bind an action exactly as template/bg/fg/when can —
     // its own calls must stand in for a dropped plugin's action too
     // (candybar-templates-zh8b.53s).
-    ...Object.values(seg2.partials ?? {})
+    ...Object.values(seg2.partials)
   ]) : [];
   const doMembers = anyTombstone ? Object.values(config.actions).flatMap(actionMembers) : [];
   const missing = (names2, declared) => [...new Set(names2)].flatMap((name) => {
@@ -87777,7 +87794,7 @@ function withDroppedPlacements(config, owning, inserted) {
   return {
     config: {
       ...config,
-      segments: { ...config.segments, ...standIns },
+      segments: { ...config.segments, ...resolveSegments(standIns) },
       // An action's copy reads the tombstone: the cell binding it renders ⚠
       // with the drop.
       actions: {
@@ -87820,7 +87837,6 @@ function standIn3(name, cause, placements) {
     [...values2].map(([key, vs]) => [key, settingFor(key, vs)])
   );
   return {
-    ...SEGMENT_LAYOUT_DEFAULTS,
     template: `{{ ${JSON.stringify(text7)} }}`,
     bg: "error",
     description: "stands in for a segment whose plugin did not load",
@@ -88273,7 +88289,10 @@ function pluginDeclares(ns, segments) {
   }).join(", ");
 }
 function missingSegmentHint(name, segments) {
-  return otherScopeHint(name, (other) => Object.hasOwn(segments, other));
+  return otherScopeHint(
+    name,
+    (other) => ownValue(segments, other) !== void 0
+  );
 }
 function validateCrossReferences(ctx, cfg, authored, presence2) {
   const memberDomains = perConfigDomainsFor(cfg);
@@ -88362,8 +88381,8 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
   const childPaths = (node, path42) => node.kind === "container" ? node.children.map((child, i) => [child, childPath(path42, i)]) : node.opens === void 0 ? [] : [[node.opens.body, bodyPath(path42)]];
   function* unreadBelow(children2, where) {
     for (const [child, path42] of children2) {
-      const own2 = unreadAt(child, where);
-      if (own2 !== void 0) yield [own2, path42];
+      const own = unreadAt(child, where);
+      if (own !== void 0) yield [own, path42];
       yield* unreadBelow(childPaths(child, path42), whereBelow(child, where));
     }
   }
@@ -88416,7 +88435,7 @@ function validateCrossReferences(ctx, cfg, authored, presence2) {
           line
         });
       }
-      if (Object.hasOwn(cfg.segments, node.name))
+      if (ownValue(cfg.segments, node.name) !== void 0)
         checkPlacementSettings(
           ctx,
           settingsOf(cfg.segments[node.name], cfg.styles),
@@ -88488,7 +88507,7 @@ function checkTreeOp(ctx, cfg, name, key, a) {
     });
     return;
   }
-  if ("insertSegment" in a && !Object.hasOwn(cfg.segments, a.insertSegment)) {
+  if ("insertSegment" in a && ownValue(cfg.segments, a.insertSegment) === void 0) {
     ctx.issues.push({
       path: at,
       message: `actions.${name}: insertSegment "${a.insertSegment}" is not a declared segment (have: ${Object.keys(cfg.segments).join(", ")})`,
@@ -88536,11 +88555,11 @@ function defaultsOf(settings) {
   );
 }
 function floorProblems(settings) {
-  const floorOf3 = (name) => rangeOf(own(settings, name))?.atLeast;
+  const floorOf3 = (name) => rangeOf(ownValue(settings, name))?.atLeast;
   return Object.keys(settings).flatMap((name) => {
     const floor3 = floorOf3(name);
     if (floor3 === void 0) return [];
-    if (floor3 === name || rangeOf(own(settings, floor3)) === void 0) {
+    if (floor3 === name || rangeOf(ownValue(settings, floor3)) === void 0) {
       return [
         {
           setting: name,
@@ -88564,16 +88583,13 @@ function floorProblems(settings) {
     return [];
   });
 }
-function own(record3, name) {
-  return Object.hasOwn(record3, name) ? record3[name] : void 0;
-}
 function rangeSettingNames(settings, except) {
   return Object.entries(settings).filter(([n, decl]) => n !== except && rangeOf(decl) !== void 0).map(([n]) => n);
 }
 function checkPlacementSettings(ctx, declared, node, layoutKey, line) {
   const where = `${layoutKey}: placement "${placementId(node)}" of segment "${node.name}"`;
   for (const [setting, value] of Object.entries(node.settings ?? {})) {
-    const decl = own(declared, setting);
+    const decl = ownValue(declared, setting);
     const problem = decl === void 0 ? `sets "${setting}", which segment "${node.name}" does not declare (it has: ${Object.keys(declared).join(", ")})` : inSettingDomain(decl, value) ? void 0 : `sets "${setting}" to ${JSON.stringify(value)}, but it must be ${describeSettingDomain(decl)}`;
     if (problem !== void 0) {
       ctx.issues.push({
@@ -88715,7 +88731,7 @@ function checkActionRefs(ctx, cfg, path42, template, line, scope, site) {
     template,
     scope.helpers
   )) {
-    if (Object.hasOwn(cfg.actions, aref)) continue;
+    if (ownValue(cfg.actions, aref) !== void 0) continue;
     const inOptions = at === "options" ? " (in a picker, menu, carousel, swatch, swatches or themePreview)" : "";
     if (via !== null) {
       checkHelperIssue(
@@ -88739,7 +88755,7 @@ function checkTemplateRefs(ctx, declPath, template, scope, site, line) {
     if (namespace) {
       const through = via === null ? "" : ` through helper "${via}"`;
       const setting = ref2.slice(namespace.length + 1);
-      const message = site.kind === "segment" ? `Template reads ".${ref2}"${through}, but segment "${site.segment}" has no setting "${setting}" (it has: ${Object.keys(site.settings).join(", ")}) \u2014 declare it under segments.${site.segment}.settings` : `Template reads ".${ref2}"${through}, but only a segment's own templates have settings \u2014 call it from a segment that declares "${setting}"`;
+      const message = site.kind === "segment" ? `Template reads ".${ref2}"${through}, but segment "${site.segment}" has no setting "${setting}" (it has: ${settingNames2(scope, namespace).join(", ")}) \u2014 declare it under segments.${site.segment}.settings` : `Template reads ".${ref2}"${through}, but only a segment's own templates have settings \u2014 call it from a segment that declares "${setting}"`;
       ctx.issues.push({ path: declPath, message, line });
       continue;
     }
@@ -88759,8 +88775,14 @@ function checkTemplateRefs(ctx, declPath, template, scope, site, line) {
     });
   }
 }
+function settingNames2(scope, namespace) {
+  const prefix2 = `${namespace}.`;
+  return [...scope.names].flatMap(
+    (n) => n.startsWith(prefix2) ? [n.slice(prefix2.length)] : []
+  );
+}
 function helperKeyPath(name, site) {
-  return site.kind === "segment" && Object.hasOwn(site.partials, name) ? ["segments", site.segment, "partials", name] : ["helpers", name];
+  return site.kind === "segment" && site.partials.has(name) ? ["segments", site.segment, "partials", name] : ["helpers", name];
 }
 function checkHelperIssue(ctx, message, keyPath) {
   const path42 = keyPath.join(".");
@@ -88825,7 +88847,7 @@ function checkSettingWrites(ctx, name, a, row, optionDomains) {
   const key = a.set;
   const { domain: domain2 } = row;
   const takes = `${key} takes ${describeControlDomain(domain2, optionDomains)}`;
-  if ("min" in a && (domain2 === "bool" || !("min" in domain2))) {
+  if ("min" in a && domain2.kind !== "range") {
     ctx.issues.push({
       path: `actions.${name}.min`,
       message: `actions.${name}: a stepper writes the integers from ${a.min} to ${a.max}, and ${key} is not an integer range; ${takes}`,
@@ -88881,6 +88903,50 @@ function valuesWritten(a, optionDomains) {
 function subjects(record3, subject) {
   return Object.entries(record3).filter(([name]) => subject(name));
 }
+function checkWrittenTargets(ctx, cfg, subject) {
+  const declaredPresets = presetNames(cfg.presets);
+  const presetProblem = (preset) => declaredPresets.includes(preset) ? null : `names preset "${preset}" which is not declared (have: ${declaredPresets.join(", ")})`;
+  const targetProblem = {
+    globals: () => null,
+    "preset-globals": (t2) => presetProblem(t2.preset),
+    "preset-root": (t2) => presetProblem(t2.preset),
+    "theme-default": (t2) => ctx.allowedPalettes.has(t2.theme) ? null : `names theme "${t2.theme}" which is not installed (have ${oneOf([...ctx.allowedPalettes].sort())})`,
+    "segment-palette": (t2) => ownValue(cfg.segments, t2.segment) !== void 0 ? null : `names segment "${t2.segment}" which is not declared (have segments: ${Object.keys(cfg.segments).join(", ")})`
+  };
+  for (const [name, a] of subjects(cfg.actions, subject)) {
+    const written2 = writtenTarget(a);
+    if (written2 === null) continue;
+    const { write: discriminator, key } = written2;
+    const push = (message) => {
+      ctx.issues.push({
+        path: `actions.${name}.${discriminator}`,
+        message: `actions.${name}: "${key}" ${message}`,
+        line: findKeyLine(ctx.source, ["actions", name, discriminator])
+      });
+    };
+    const target = parsePersistTarget(key);
+    if (target === null) {
+      push(
+        `is not a config globals field (have: ${listGlobalsFieldNames().join(", ")}), a "segments.<name>.palette" target, a "presets.<name>.globals.<field>" target, a "themeDefaults.<theme>.<shade|variation|style>" target, or a "presets.<name>.root" target`
+      );
+      continue;
+    }
+    const treeOps = TREE_OP_ARMS.filter((arm3) => arm3 in a);
+    if (target.scope !== "preset-root" && treeOps.length > 0) {
+      push(
+        `is not a "presets.<name>.root" target \u2014 ${treeOps.map((arm3) => `"${arm3}"`).join("/")} is a tree op and applies only to one`
+      );
+      continue;
+    }
+    const problem = byTag("scope", targetProblem, target);
+    if (problem !== null) {
+      push(problem);
+      continue;
+    }
+    if (target.scope === "preset-root" && written2.write === "persist")
+      checkTreeOp(ctx, cfg, name, key, written2.action);
+  }
+}
 function validateDeclarations(ctx, cfg, templateScope, subject) {
   const optionDomains = configOptionDomains(cfg);
   const knownDomains = knownOptionDomainNames(optionDomains);
@@ -88905,7 +88971,9 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
           line: findKeyLine(ctx.source, ["actions", name, field2])
         });
     }
-    if ("persist" in a) checkPersistedValues(ctx, name, a, optionDomains);
+    const written2 = writtenTarget(a);
+    if (written2?.write === "persist")
+      checkPersistedValues(ctx, name, written2.action, optionDomains);
     if (!("set" in a)) continue;
     if (CONFIG_ONLY_KEYS.has(a.set)) {
       ctx.issues.push({
@@ -88932,7 +89000,7 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
   for (const [name, a] of subjects(cfg.actions, subject)) {
     if (!("do" in a)) continue;
     a.do.forEach((member, i) => {
-      const target = own(cfg.actions, member);
+      const target = ownValue(cfg.actions, member);
       const problem = target === void 0 ? `references unknown action "${member}"` : "do" in target ? `"${member}" is itself a do action \u2014 list its members here instead` : a.do.indexOf(member) !== i ? `"${member}" is listed twice \u2014 each member fires once per click` : i > 0 && actionBindsTemplateValue(target) ? `"${member}" takes its value from the template, so it can only be the first member \u2014 only the first receives the template's value` : void 0;
       if (problem !== void 0) {
         ctx.issues.push({
@@ -88945,7 +89013,7 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
   }
   for (const [name, a] of subjects(cfg.actions, subject)) {
     for (const [gesture, member] of Object.entries(a.on ?? {})) {
-      const target = own(cfg.actions, member);
+      const target = ownValue(cfg.actions, member);
       const problem = target === void 0 ? `references unknown action "${member}"` : bindsTemplateValue(cfg.actions, target) && !bindsTemplateValue(cfg.actions, a) ? `"${member}" takes its value from the template, and ${name} binds none to give it` : void 0;
       if (problem !== void 0) {
         ctx.issues.push({
@@ -88957,7 +89025,7 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
     }
   }
   for (const [name, a] of subjects(cfg.actions, subject)) {
-    if (a.unavailable === void 0 || Object.hasOwn(cfg.variables, a.unavailable))
+    if (a.unavailable === void 0 || ownValue(cfg.variables, a.unavailable) !== void 0)
       continue;
     ctx.issues.push({
       path: `actions.${name}.unavailable`,
@@ -88968,7 +89036,7 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
   for (const [name, a] of subjects(cfg.actions, subject)) {
     if (!("run" in a)) continue;
     for (const ref2 of a.refreshes) {
-      const decl = own(cfg.variables, ref2);
+      const decl = ownValue(cfg.variables, ref2);
       if (decl?.kind === "source") continue;
       ctx.issues.push({
         path: `actions.${name}.refreshes`,
@@ -88977,54 +89045,13 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
       });
     }
   }
-  const declaredPresets = presetNames(cfg.presets);
-  const presetProblem = (preset) => declaredPresets.includes(preset) ? null : `names preset "${preset}" which is not declared (have: ${declaredPresets.join(", ")})`;
-  const targetProblem = {
-    globals: () => null,
-    "preset-globals": (t2) => presetProblem(t2.preset),
-    "preset-root": (t2) => presetProblem(t2.preset),
-    "theme-default": (t2) => ctx.allowedPalettes.has(t2.theme) ? null : `names theme "${t2.theme}" which is not installed (have ${oneOf([...ctx.allowedPalettes].sort())})`,
-    "segment-palette": (t2) => Object.hasOwn(cfg.segments, t2.segment) ? null : `names segment "${t2.segment}" which is not declared (have segments: ${Object.keys(cfg.segments).join(", ")})`
-  };
-  for (const [name, a] of subjects(cfg.actions, subject)) {
-    const written2 = writtenTarget(a);
-    if (written2 === null) continue;
-    const { discriminator, key } = written2;
-    const push = (message) => {
-      ctx.issues.push({
-        path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" ${message}`,
-        line: findKeyLine(ctx.source, ["actions", name, discriminator])
-      });
-    };
-    const target = parsePersistTarget(key);
-    if (target === null) {
-      push(
-        `is not a config globals field (have: ${listGlobalsFieldNames().join(", ")}), a "segments.<name>.palette" target, a "presets.<name>.globals.<field>" target, a "themeDefaults.<theme>.<shade|variation|style>" target, or a "presets.<name>.root" target`
-      );
-      continue;
-    }
-    const treeOps = TREE_OP_ARMS.filter((arm3) => arm3 in a);
-    if (target.scope !== "preset-root" && treeOps.length > 0) {
-      push(
-        `is not a "presets.<name>.root" target \u2014 ${treeOps.map((arm3) => `"${arm3}"`).join("/")} is a tree op and applies only to one`
-      );
-      continue;
-    }
-    const problem = targetProblem[target.scope](target);
-    if (problem !== null) {
-      push(problem);
-      continue;
-    }
-    if (target.scope === "preset-root" && "persist" in a)
-      checkTreeOp(ctx, cfg, name, key, a);
-  }
+  checkWrittenTargets(ctx, cfg, subject);
   for (const [name, v] of subjects(cfg.variables, subject)) {
     checkVarRefs(ctx, `variables.${name}`, v, templateScope, GLOBAL_SITE);
   }
   for (const [segName, seg2] of subjects(cfg.segments, subject)) {
     const varSite = { kind: "segment-var", segment: segName };
-    for (const [vName, vDecl] of Object.entries(seg2.vars ?? {})) {
+    for (const [vName, vDecl] of Object.entries(seg2.vars)) {
       checkVarRefs(
         ctx,
         `segments.${segName}.vars.${vName}`,
@@ -89035,10 +89062,15 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
     }
     const settings = settingsOf(seg2, cfg.styles);
     checkSettingOrder(ctx, segName, settings);
-    const partials = seg2.partials ?? {};
-    for (const name of Object.keys(partials)) {
-      if (!Object.hasOwn(templateScope.helpers, name)) continue;
-      const keyPath = ["segments", segName, "partials", name];
+    const { partials } = seg2;
+    const site = {
+      kind: "segment",
+      segment: segName,
+      partials: new Set(Object.keys(partials))
+    };
+    for (const name of site.partials) {
+      if (ownValue(templateScope.helpers, name) === void 0) continue;
+      const keyPath = helperKeyPath(name, site);
       ctx.issues.push({
         path: keyPath.join("."),
         message: `${keyPath.join(".")} reuses the name of a global helper (helpers.${name}) \u2014 partials and helpers share one define chain, so pick a name no helper already uses`,
@@ -89049,12 +89081,6 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
       { ...templateScope, helpers: { ...templateScope.helpers, ...partials } },
       settings
     );
-    const site = {
-      kind: "segment",
-      segment: segName,
-      settings,
-      partials
-    };
     for (const field2 of SEGMENT_TEMPLATE_FIELDS) {
       const tpl = seg2[field2];
       if (typeof tpl !== "string") continue;
@@ -89071,7 +89097,7 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
   checkRuleSlotReads(ctx, cfg);
   for (const [segName, seg2] of subjects(cfg.segments, subject)) {
     const varSite = { kind: "segment-var", segment: segName };
-    for (const [vName, vDecl] of Object.entries(seg2.vars ?? {})) {
+    for (const [vName, vDecl] of Object.entries(seg2.vars)) {
       const declPath = `segments.${segName}.vars.${vName}`;
       checkDependsOn(ctx, declPath, vDecl, templateScope, varSite);
       checkPolicyInstant(ctx, declPath, vDecl, cfg);
@@ -89079,8 +89105,8 @@ function validateDeclarations(ctx, cfg, templateScope, subject) {
   }
 }
 function writtenTarget(a) {
-  if ("persist" in a) return { discriminator: "persist", key: a.persist };
-  return "reset" in a ? { discriminator: "reset", key: a.reset } : null;
+  if ("persist" in a) return { write: "persist", key: a.persist, action: a };
+  return "reset" in a ? { write: "reset", key: a.reset } : null;
 }
 
 // src/config/loader/cycles.ts
@@ -89143,7 +89169,7 @@ function buildTemplateGraph(cfg) {
     addNode(name, v, ["variables", name]);
   }
   for (const [segName, seg2] of Object.entries(cfg.segments)) {
-    for (const [vName, v] of Object.entries(seg2.vars ?? {})) {
+    for (const [vName, v] of Object.entries(seg2.vars)) {
       addNode(`${segName}.${vName}`, v, ["segments", segName, "vars", vName]);
     }
   }
@@ -89514,7 +89540,7 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
   } catch (e) {
     if (!(e instanceof ConfigError) || written2.cells.length === 0) throw e;
     const bare = judge([], []);
-    const own2 = new Set(
+    const own = new Set(
       bare.dropped.flatMap((d) => d.issues.map((i) => i.message))
     );
     const { taken: taken2, refused: refused2 } = written2.cells.reduce(
@@ -89524,7 +89550,7 @@ function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", a
           return { ...acc, taken: [...acc.taken, cell3] };
         } catch (err) {
           if (!(err instanceof ConfigError)) throw err;
-          const why = err.issues.filter((issue2) => !own2.has(issue2.message)).map((issue2) => issue2.message).join("; ");
+          const why = err.issues.filter((issue2) => !own.has(issue2.message)).map((issue2) => issue2.message).join("; ");
           return {
             ...acc,
             refused: [
@@ -89616,9 +89642,9 @@ function layerInserts(top, beneath, presence2) {
   const anchored2 = (cell3) => !standsOnAbsent(cell3.anchor);
   const declared = (cell3) => presence2(cell3.seg).kind === "declared";
   const broken = (cell3) => reportable(presence2(cell3.seg));
-  const own2 = (layer) => (layer.raw.insert ?? []).filter(anchored2);
+  const own = (layer) => (layer.raw.insert ?? []).filter(anchored2);
   return {
-    cells: layers.flatMap((layer) => own2(layer).filter(declared)),
+    cells: layers.flatMap((layer) => own(layer).filter(declared)),
     authored: {
       root: layers.some((layer) => layer.raw.root !== void 0),
       presets: new Set(
@@ -91405,19 +91431,19 @@ function themeDefaultSave(config, sessionPick) {
   const session = sessionGlobals(config, sessionPick);
   const theme24 = spelled(session, "theme");
   if (theme24 === null) return { kind: "rule" };
-  const own2 = themeOwnLook(config, theme24);
+  const own = themeOwnLook(config, theme24);
   const declared = presetGlobals(config, session.preset);
   const look = Object.fromEntries(
     THEME_DEFAULT_FIELDS.map((f) => [
       f,
-      spelled(declared[f] === void 0 ? session : own2, f)
+      spelled(declared[f] === void 0 ? session : own, f)
     ])
   );
   return {
     kind: "look",
     theme: theme24,
     look,
-    differs: THEME_DEFAULT_FIELDS.some((f) => look[f] !== spelled(own2, f))
+    differs: THEME_DEFAULT_FIELDS.some((f) => look[f] !== spelled(own, f))
   };
 }
 function resetLayers(key) {
@@ -93876,10 +93902,10 @@ function unavailable(c, member, store) {
   return member === void 0 ? ownReason(c, store) : memberReasons(c, [member], store)[0];
 }
 function memberReasons(c, members, store) {
-  const own2 = ownReason(c, store);
+  const own = ownReason(c, store);
   const catalogue = catalogueOf(c);
   return members.map(
-    (m) => own2 !== "" || catalogue === void 0 ? own2 : memberReason(catalogue, m, store)
+    (m) => own !== "" || catalogue === void 0 ? own : memberReason(catalogue, m, store)
   );
 }
 function unavailableMembers(c, members, store) {
@@ -95790,19 +95816,19 @@ function composedRowOf(container) {
   return first2 === void 0 ? void 0 : composedRow(placementId(first2));
 }
 var visibilityOf = (gate2) => gate2.kind === "failed" ? HIDDEN : gate2;
-function within3(parent, own2) {
-  return own2.kind === "shown" || own2.kind === "failed" && parent.kind === "pending" ? parent : own2;
+function within3(parent, own) {
+  return own.kind === "shown" || own.kind === "failed" && parent.kind === "pending" ? parent : own;
 }
 function returnedBy(id2, lines2) {
-  const own2 = [];
+  const own = [];
   const deeper = [];
   let ground;
   for (const line of lines2) {
-    (line.band === "own" ? own2 : deeper).push(line);
+    (line.band === "own" ? own : deeper).push(line);
     ground ??= line.cells.find((cell3) => cell3.placement.id === id2)?.placement.ground;
   }
   return {
-    drawing: ground === void 0 ? null : { own: own2, opened: deeper.length > 0, ground },
+    drawing: ground === void 0 ? null : { own, opened: deeper.length > 0, ground },
     deeper
   };
 }
@@ -96043,8 +96069,8 @@ function drawSegment(node, ctx) {
     });
     const bodyOpen = bodyGate.kind === "shown";
     const waits = gate2.kind === "pending" ? gate2 : bodyGate;
-    const own2 = waits.kind === "pending" ? waitingOn(waits) : ownAnswer(() => parts.evaluate(palette, ctx.region));
-    const drawn = own2.kind === "drawn" ? drawnRows2(own2.segment, layoutOf, node.placement.id) : waitingRows(node, scope, ctx, own2, palette, bodyOpen, layoutOf);
+    const own = waits.kind === "pending" ? waitingOn(waits) : ownAnswer(() => parts.evaluate(palette, ctx.region));
+    const drawn = own.kind === "drawn" ? drawnRows2(own.segment, layoutOf, node.placement.id) : waitingRows(node, scope, ctx, own, palette, bodyOpen, layoutOf);
     if (drawn === null) return [];
     const { styles, inline: inlineLines, drops: dropLines } = drawn;
     const opens = node.opens;
@@ -98599,10 +98625,10 @@ function buildRenderState(load, at, deps) {
 }
 function settle(snapshot, resolveWarnings, attempt4) {
   const layers = configPaths(snapshot);
-  const warnings = (own2) => [
+  const warnings = (own) => [
     ...snapshot.notices,
     ...resolveWarnings,
-    ...own2
+    ...own
   ];
   switch (attempt4.kind) {
     case "built":
@@ -99595,26 +99621,6 @@ init_globals();
 init_globals();
 var import_path_browserify12 = __toESM(require_path_browserify(), 1);
 
-// src/claude-command-line.ts
-init_globals();
-
-// src/shell-word.ts
-init_globals();
-var SHELL_SAFE = /^[A-Za-z0-9_./,:@%+-][A-Za-z0-9_./,:@%+=-]*$/;
-function singleQuoted(s) {
-  return `'${s.replaceAll("'", `'\\''`)}'`;
-}
-function shellWord(s) {
-  return SHELL_SAFE.test(s) ? s : singleQuoted(s);
-}
-
-// src/claude-command-line.ts
-function claudeCommandLine(command2) {
-  const cd = command2.dir === void 0 ? "" : `cd ${shellWord(command2.dir)} && `;
-  const env2 = command2.env.map(([name, value]) => `${name}=${shellWord(value)} `).join("");
-  return `${cd}${env2}${[command2.program, ...command2.args].map(shellWord).join(" ")}`;
-}
-
 // src/claude-input/prompt-screen.ts
 init_globals();
 var ESC = String.fromCharCode(27);
@@ -100125,17 +100131,16 @@ var ANTIGRAVITY_AGENT_DEF = {
   // Gemini and the third-party models Antigravity CLI runs have windows of
   // their own sizes, which only its hook states.
   contextWindow: null,
-  // `agy --resume` finds the conversation only under the app data directory
-  // the session ran with, so a session that named one resumes with it.
-  resume: (workspace, conversation, appDataDir) => claudeCommandLine({
-    dir: workspace.project_dir,
-    env: appDataDir === void 0 ? [] : [[ANTIGRAVITY_APP_DATA_DIR_ENV, appDataDir]],
+  // `agy --resume` finds the conversation only under the app data
+  // directory the session ran with, which the launch sets by
+  // sessionVariables.dataDir.
+  launch: {
     program: "agy",
-    args: [
-      ...conversation === null ? [] : ["--resume", conversation],
-      ...workspace.added_dirs.flatMap((dir) => ["--add-dir", dir])
-    ]
-  })
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/claude-code.ts
@@ -100212,18 +100217,6 @@ function extractClaudeHookFacts(raw) {
     ...effortLevel !== void 0 && { effortLevel },
     ...sessionName !== void 0 && { sessionName }
   };
-}
-function claudeResumeCommand(workspace, conversation, configDir) {
-  const added = workspace.added_dirs.flatMap((dir) => ["--add-dir", dir]);
-  return claudeCommandLine({
-    dir: workspace.project_dir,
-    env: configDir === void 0 ? [] : [[CLAUDE_CONFIG_DIR_ENV, configDir]],
-    program: "claude",
-    args: [
-      ...conversation === null ? [] : ["--resume", conversation],
-      ...added
-    ]
-  });
 }
 function claudeIdentityOf(raw) {
   return ok({
@@ -100303,7 +100296,16 @@ var CLAUDE_CODE_AGENT = {
   // 200k otherwise); this is the floor for clients old enough to omit
   // `context_window` entirely, never a per-model table.
   contextWindow: 2e5,
-  resume: claudeResumeCommand
+  // `--resume` looks the session up among the transcripts of the directory
+  // it was launched in, under the configuration directory it runs with, and
+  // does not restore the session's `--add-dir` directories.
+  launch: {
+    program: "claude",
+    env: [],
+    startArgs: [],
+    resumeArgs: ["--resume"],
+    addDirFlag: "--add-dir"
+  }
 };
 
 // src/agents/muse.ts
@@ -100350,7 +100352,7 @@ function externalFeederDefinition(id2, displayName = id2) {
     autoCompactSettings: () => null,
     processRecordDir: () => null,
     contextWindow: null,
-    resume: null
+    launch: null
   };
 }
 var MUSE_AGENT_DEF = externalFeederDefinition(MUSE_AGENT_ID, "Muse");
@@ -100392,6 +100394,107 @@ function agentOf(id2) {
 function relaunchDriverOf(id2) {
   const { actions } = agentOf(id2);
   return actions.kind === "pane" && actions.attachRelaunch ? actions.driver : null;
+}
+
+// src/agents/launch.ts
+init_globals();
+
+// src/agent-command.ts
+init_globals();
+
+// src/shell-word.ts
+init_globals();
+var SHELL_SAFE = /^[A-Za-z0-9_./,:@%+-][A-Za-z0-9_./,:@%+=-]*$/;
+function singleQuoted(s) {
+  return `'${s.replaceAll("'", `'\\''`)}'`;
+}
+function shellWord(s) {
+  return SHELL_SAFE.test(s) ? s : singleQuoted(s);
+}
+
+// src/agent-command.ts
+function shellCommandLine(command2) {
+  const set2 = command2.env.flatMap(
+    ([name, value]) => value === null ? [] : [`${name}=${shellWord(value)}`]
+  );
+  const words3 = [...set2, ...[command2.program, ...command2.args].map(shellWord)];
+  return `cd ${shellWord(command2.dir)} && ${words3.join(" ")}`;
+}
+
+// src/daemon/foundations/session-env.ts
+init_globals();
+function environmentKey(env2) {
+  const entries2 = Object.entries(env2).map((pair) => ({
+    name: import_buffer.Buffer.from(pair[0]),
+    pair
+  }));
+  entries2.sort((a, b) => a.name.compare(b.name));
+  return digestOf(entries2.map(({ pair }) => pair));
+}
+var keyedEnvironment = (env2) => ({
+  env: env2,
+  envKey: environmentKey(env2)
+});
+function plainEnvironment(env2) {
+  return Object.fromEntries(
+    Object.entries(env2).flatMap(
+      ([name, value]) => value === void 0 ? [] : [[name, value]]
+    )
+  );
+}
+function variableOf(env2, name) {
+  const value = ownValue(env2, name);
+  return value === void 0 ? ABSENT : ok(value);
+}
+var NOT_HEARD = {
+  kind: "failed",
+  reason: "the daemon holds no request from this session, so its environment is not known: none has arrived since the daemon started, or the session was among the oldest of more sessions than the daemon keeps"
+};
+var conversationOf = (session) => session.conversation === "started" ? session.sessionId : void 0;
+function sessionEnvironment(reported2, facts, names) {
+  const set2 = (name, value) => name === null || value === void 0 ? {} : { [name]: value };
+  const owned = /* @__PURE__ */ new Set([names.sessionId, names.dataDir]);
+  const rest3 = Object.fromEntries(
+    Object.entries(reported2).filter(([name]) => !owned.has(name))
+  );
+  return {
+    ...rest3,
+    ...set2(names.sessionId, conversationOf(facts)),
+    ...set2(names.projectDir, facts.projectDir),
+    ...set2(names.dataDir, facts.dataDir)
+  };
+}
+
+// src/agents/launch.ts
+var launchableOf = (agent) => agent.launch === null ? null : { sessionVariables: agent.sessionVariables, launch: agent.launch };
+function commandOf({ sessionVariables, launch }, place, dataDir, args) {
+  const variable = sessionVariables.dataDir;
+  const flag2 = launch.addDirFlag;
+  return {
+    dir: place.projectDir,
+    env: [
+      ...launch.env,
+      ...variable === null ? [] : [[variable, dataDir ?? null]]
+    ],
+    program: launch.program,
+    args: [
+      ...args,
+      ...flag2 === null ? [] : place.addedDirs.flatMap((dir) => [flag2, dir])
+    ]
+  };
+}
+var startCommandOf = (agent, place, dataDir) => commandOf(agent, place, dataDir, agent.launch.startArgs);
+function resumeCommandOf(agent, place, dataDir, conversation) {
+  const { resumeArgs } = agent.launch;
+  return resumeArgs === null ? null : commandOf(agent, place, dataDir, [...resumeArgs, conversation]);
+}
+function resumeLineOf(definition, session) {
+  const agent = launchableOf(definition);
+  if (agent === null) return null;
+  const { workspace, dataDir } = session;
+  const conversation = conversationOf(session);
+  const command2 = conversation === void 0 ? startCommandOf(agent, workspace, dataDir) : resumeCommandOf(agent, workspace, dataDir, conversation);
+  return command2 === null ? null : shellCommandLine(command2);
 }
 
 // src/segments/git.ts
@@ -100680,11 +100783,11 @@ function addDay(into, d) {
 function projectToday(facts, at, calendar) {
   const today = calendar.dayKey(dateOf(at));
   const inSet = facts.sums[today];
-  const own2 = facts.own[today];
-  if (inSet === void 0 && own2 === void 0) return ABSENT;
+  const own = facts.own[today];
+  if (inSet === void 0 && own === void 0) return ABSENT;
   const total = { ...EMPTY_DAY };
   if (inSet !== void 0) addDay(total, inSet);
-  if (own2 !== void 0) addDay(total, own2);
+  if (own !== void 0) addDay(total, own);
   return ok({
     cost: total.cost,
     unpriced: total.unpriced,
@@ -100862,7 +100965,7 @@ function hookFieldsOf(sighting2) {
       ...rawWorkspace,
       current_dir: sighting2.workspace.currentDir,
       project_dir: sighting2.workspace.projectDir,
-      added_dirs: sighting2.workspace.addedDirs ?? []
+      added_dirs: sighting2.workspace.addedDirs
     }
   };
 }
@@ -101042,12 +101145,7 @@ function composePayload(facts, inputs, draw3) {
     expiresAt
   }));
   const { home, location } = inputs;
-  const workspace = {
-    current_dir: sighting2.workspace.currentDir,
-    project_dir: sighting2.workspace.projectDir,
-    added_dirs: sighting2.workspace.addedDirs ?? []
-  };
-  const { resume } = agentOf(sighting2.agent);
+  const resumeCommand = resumeLineOf(agentOf(sighting2.agent), sighting2);
   const payload = {
     ...hookFieldsOf(sighting2),
     ...home !== void 0 && { home },
@@ -101085,13 +101183,7 @@ function composePayload(facts, inputs, draw3) {
     term: { cols: renderWidth(hints, sighting2) },
     ...settingCounts2,
     ...configPath !== null && { configPath },
-    ...resume !== null && {
-      resumeCommand: resume(
-        workspace,
-        sighting2.conversation === "started" ? sighting2.sessionId : null,
-        sighting2.dataDir
-      )
-    },
+    ...resumeCommand !== null && { resumeCommand },
     ...sessionPayload !== void 0 && { session: sessionPayload },
     ...burn !== void 0 && { burn },
     ...speedPayload !== void 0 && { speed: speedPayload },
@@ -101992,7 +102084,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const body = panel ? standIn2(frame2, panel.rows, panel.nextChange) : frame2;
   const fx = wornBy(memory.motion);
   const loopTimes = (times) => times.map((t2) => t2.toFixed(3)).join("+") || "-";
-  const own2 = fx.own.map((o) => `${o.placement}:${o.effect}@${loopTimes(o.loopTimes)}`).join(",") || "-";
+  const own = fx.own.map((o) => `${o.placement}:${o.effect}@${loopTimes(o.loopTimes)}`).join(",") || "-";
   const passages = (frames) => frames.map((f) => `${f.placement}@${f.t.toFixed(3)}`).join(",") || "-";
   const warnings = drawnWarnings.map(describeWarning);
   const warned = [
@@ -102024,7 +102116,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
     // The rate the session's animation clock ran at for this frame.
     speed: `${fx.speed}x`,
     effectRows: `${fx.made}made/${fx.reused}reused`,
-    effectOwn: own2,
+    effectOwn: own,
     fadeBasis: fx.basis,
     stateRev: String(fx.revision),
     fades: passages(fx.fades),
@@ -103165,28 +103257,22 @@ function movedAncestor(parsed2, at, enclosing) {
   return null;
 }
 function applied(text7, change, dialect) {
-  if (change.at.length === 0)
-    return change.op === "remove" ? null : change.text;
+  const [head2, ...rest3] = change.at;
+  if (head2 === void 0) return change.op === "remove" ? null : change.text;
+  const at = [head2, ...rest3];
   switch (change.op) {
     case "replace":
-      return setValue(text7, change.at, change.text, dialect);
+      return setValue(text7, at, change.text, dialect);
     case "insert":
-      if (change.enclosing)
-        return setValue(text7, change.at, change.text, dialect);
-      return insertValue(
-        text7,
-        change.at,
-        change.text,
-        dialect,
-        change.precedes
-      );
+      if (change.enclosing) return setValue(text7, at, change.text, dialect);
+      return insertValue(text7, at, change.text, dialect, change.precedes);
     case "remove": {
       const keep3 = Math.max(0, change.enclosing?.depth ?? change.at.length - 1);
-      const removed = deleteValue(text7, change.at, keep3);
+      const removed = deleteValue(text7, at, keep3);
       const whitespace = change.enclosing?.whitespace;
       if (whitespace === void 0) return removed;
-      const parent = nodeAt(parseDocument(removed), change.at.slice(0, keep3));
-      if (parent?.kind !== "object" || parent.entries.length || textOf(removed, parent).slice(1, -1).trim() !== "")
+      const parent = objectAt(parseDocument(removed), at.slice(0, keep3));
+      if (parent === void 0 || parent.entries.length || textOf(removed, parent).slice(1, -1).trim() !== "")
         return removed;
       const restored = removed.slice(0, parent.span.start) + "{" + whitespace + "}" + removed.slice(parent.span.end);
       return change.enclosing?.depth === -1 && restored === EMPTY_DOCUMENT ? null : restored;
@@ -104576,8 +104662,8 @@ function heldWrites(store) {
   };
   const writes2 = (sessionId2) => held.get(sessionId2) ?? /* @__PURE__ */ new Map();
   const get3 = (sessionId2, key) => {
-    const own2 = writes2(sessionId2);
-    return own2.has(key) ? own2.get(key) : store.get(sessionId2, key);
+    const own = writes2(sessionId2);
+    return own.has(key) ? own.get(key) : store.get(sessionId2, key);
   };
   return {
     get: get3,
@@ -105255,28 +105341,28 @@ function authoredLayout(node) {
     return id2 === void 0 && settings === void 0 && when === void 0 ? name : { seg: name, id: id2, settings, when };
   }
   if (node.kind === "container") {
-    const { kind, direction, children: children2, ...own2 } = node;
+    const { kind, direction, children: children2, ...own } = node;
     return {
       [direction === "horizontal" ? "h" : "v"]: children2.map(authoredLayout),
-      ...own2
+      ...own
     };
   }
   return node;
 }
 function authoredFragment(fragment) {
   if (!isRowsFragment(fragment)) return authoredLayout(fragment);
-  const { rows, ...own2 } = fragment;
+  const { rows, ...own } = fragment;
   return {
     rows: Object.fromEntries(
       Object.entries(rows).map(([name, row]) => [name, authoredLayout(row)])
     ),
-    ...own2
+    ...own
   };
 }
-function requireDeclared(doc, own2, inherited, key) {
-  if (!has2(doc, own2) && inherited === void 0) {
+function requireDeclared(doc, own, inherited, key) {
+  if (!has2(doc, own) && inherited === void 0) {
     throw new BadVerbArgs(
-      `cannot edit ${key}: neither the config file nor the layers beneath it declare ${own2.join(".")}`
+      `cannot edit ${key}: neither the config file nor the layers beneath it declare ${own.join(".")}`
     );
   }
 }
@@ -105329,10 +105415,10 @@ function inheritedRootLayer(path42, root) {
   };
 }
 function presetLayer(doc, under2, preset) {
-  const own2 = ["presets", preset];
-  const path42 = [...own2, "root"];
+  const own = ["presets", preset];
+  const path42 = [...own, "root"];
   const inherited = under2.presets[preset];
-  requireDeclared(doc, own2, inherited, path42.join("."));
+  requireDeclared(doc, own, inherited, path42.join("."));
   const layer = fileLayer(doc, path42) ?? inheritedRootLayer(path42, inherited?.root);
   return layer !== null && restagesFragment(layer.fragment) ? layer : null;
 }
@@ -105600,7 +105686,7 @@ function writeDrafts(store, layer, pairs3, placements) {
     refuseHidden
   );
 }
-function withPlacements(text7, under2, file, placements, own2) {
+function withPlacements(text7, under2, file, placements, own) {
   const landed = /* @__PURE__ */ new Map();
   return placements.reduce((prior, { preset, id: id2, setting, value }) => {
     if (isFixedPlacement(id2))
@@ -105610,7 +105696,7 @@ function withPlacements(text7, under2, file, placements, own2) {
         json5Text(value),
         JSON5_DIALECT
       );
-    const acc = own2(prior, under2, preset, id2);
+    const acc = own(prior, under2, preset, id2);
     const placement = layoutPlacementOf(parseDocument(acc), under2, preset, id2);
     const spelled3 = json5Text(value);
     const slot = `${placement.path.join(".")}\0${id2}\0${setting}`;
@@ -105638,20 +105724,20 @@ function withPlacements(text7, under2, file, placements, own2) {
 }
 function ownRow(text7, under2, preset, id2) {
   const doc = parseDocument(text7);
-  const own2 = ["presets", preset, "root"];
+  const own = ["presets", preset, "root"];
   for (const [row, { path: path42, unit, node }] of cascadeOf(doc, under2, preset)) {
     if (!hasSegmentRef(node, id2)) continue;
-    if (own2.every((key, i) => path42[i] === key)) return text7;
+    if (own.every((key, i) => path42[i] === key)) return text7;
     const rowText = unit === null ? movableTextOf(text7, node) : json5Text(unit.value);
     if (row !== TREE_BLOCK) {
-      return setValue(text7, [...own2, "rows", row], rowText, JSON5_DIALECT);
+      return setValue(text7, [...own, "rows", row], rowText, JSON5_DIALECT);
     }
     if (presetLayer(doc, under2, preset) !== null) {
       throw new BadVerbArgs(
         `cannot give preset "${preset}" its own copy of ${path42.join(".")}: it already stages rows of its own over that tree`
       );
     }
-    return setValue(text7, own2, rowText, JSON5_DIALECT);
+    return setValue(text7, own, rowText, JSON5_DIALECT);
   }
   return text7;
 }
@@ -105737,7 +105823,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
   const { text: text7, doc } = editedText(into.path, before);
   const under2 = inheritedOf(into);
   const name = freePresetName(doc, under2, into);
-  const own2 = ["presets", name];
+  const own = ["presets", name];
   const source2 = loadOrRefuse(into, before);
   const visible = topConfig(source2);
   const preset = visible.presets[from];
@@ -105745,9 +105831,9 @@ function writePreset(store, layer, from, globals, picks, placements) {
   const fixedPlacements = preset?.fixedPlacements;
   const rootText = copiedRoot(source2, into, from);
   const copied3 = [
-    ...rootText === void 0 ? [] : [[[...own2, "root"], rootText]],
-    ...fixedPlacements ? [[[...own2, "fixedPlacements"], json5Text(fixedPlacements)]] : [],
-    ...Object.keys(globals).length === 0 ? [] : [[[...own2, "globals"], json5Text(globals)]]
+    ...rootText === void 0 ? [] : [[[...own, "root"], rootText]],
+    ...fixedPlacements ? [[[...own, "fixedPlacements"], json5Text(fixedPlacements)]] : [],
+    ...Object.keys(globals).length === 0 ? [] : [[[...own, "globals"], json5Text(globals)]]
   ];
   const pinned = picks.map(([field2, raw]) => {
     const key = presetGlobalsKey(name, field2);
@@ -105758,7 +105844,7 @@ function writePreset(store, layer, from, globals, picks, placements) {
   });
   const after = [...copied3, ...pinned].reduce(
     (text8, [at, value]) => setValue(text8, at, value, JSON5_DIALECT),
-    setValue(text7, own2, "{}", JSON5_DIALECT)
+    setValue(text7, own, "{}", JSON5_DIALECT)
   );
   const placed3 = writtenOnly(
     into,
@@ -105791,17 +105877,17 @@ function deletePreset(store, layer, name) {
       `cannot delete preset "${name}": a layer beneath ${into.path} declares it \u2014 reset its settings instead`
     );
   }
-  const own2 = ["presets", name];
+  const own = ["presets", name];
   const before = requireLayerText(into.path, store.read(into.path));
   const { text: text7, doc } = editedText(into.path, before);
-  if (nodeAt(doc, own2) === void 0) {
+  if (nodeAt(doc, own) === void 0) {
     throw new BadVerbArgs(
-      `cannot delete preset "${name}": ${into.path} declares no ${own2.join(".")} \u2014 the bar you clicked is stale; it reloads on the next render`
+      `cannot delete preset "${name}": ${into.path} declares no ${own.join(".")} \u2014 the bar you clicked is stale; it reloads on the next render`
     );
   }
   const selected2 = nodeAt(doc, ["globals", "preset"]);
   const paths2 = [
-    own2,
+    own,
     ...selected2?.kind === "string" && selected2.value === name ? [["globals", "preset"]] : []
   ];
   commit2(
@@ -106035,7 +106121,7 @@ function writeState(batches, ctx) {
 }
 var STEP_INT_RE = /^-?\d+$/;
 function stepWithin(current, by, min2, max2, domain2) {
-  if (domain2 && domain2 !== "bool" && "min" in domain2 && domain2.multipleOf !== void 0) {
+  if (domain2?.kind === "range" && domain2.multipleOf !== void 0) {
     const issue2 = stepDeltaIssue(domain2, by);
     if (issue2) throw new BadVerbArgs(issue2);
     return Math.max(min2, Math.min(max2, current + by));
@@ -106356,13 +106442,13 @@ function headFor(config, name) {
   const action2 = config.actions[name];
   return action2 === void 0 ? void 0 : headOf(config.actions, action2);
 }
-function optionsOf(config, head2) {
+function optionsOf2(config, head2) {
   if ("cycle" in head2) return head2.cycle;
   const domain2 = "from" in head2 ? head2.from : "insertSegmentFrom" in head2 ? head2.insertSegmentFrom : void 0;
   return domain2 === void 0 ? void 0 : resolveOptionDomain(domain2, configOptionDomains(config)).members;
 }
 function ringHeld(ctx, config, head2) {
-  const options = "from" in head2 || "cycle" in head2 ? optionsOf(config, head2) : void 0;
+  const options = "from" in head2 || "cycle" in head2 ? optionsOf2(config, head2) : void 0;
   if (options === void 0) return void 0;
   const pick2 = (k) => ctx.sessionState.get(ctx.session, k);
   if ("set" in head2)
@@ -106549,7 +106635,7 @@ var turnPage = (args, ctx) => {
   if (!by.ok) throw new BadVerbArgs(`turn-page: by is ${by.problem}`);
   const config = sessionConfig(ctx);
   const head2 = headFor(config, name);
-  const options = head2 === void 0 ? void 0 : optionsOf(config, head2);
+  const options = head2 === void 0 ? void 0 : optionsOf2(config, head2);
   if (head2 === void 0 || options === void 0 || options.length === 0)
     throw new BadVerbArgs(
       `turn-page: "${name}" lists no options to page through`
@@ -107360,9 +107446,9 @@ function sightingOfHook(hook, agent, session, {
     workspace: {
       currentDir: hook.workspace.current_dir ?? currentDir ?? hook.cwd,
       projectDir: hook.workspace.project_dir,
-      ...hook.workspace.added_dirs !== void 0 && {
-        addedDirs: hook.workspace.added_dirs
-      }
+      // [LAW:parse-dont-validate] A hook that names no added directory has
+      // none: absence becomes the empty list once, here.
+      addedDirs: hook.workspace.added_dirs ?? []
     },
     // [LAW:parse-dont-validate] The checkpoint's validator admits a null model
     // as none chosen yet, and checks both strings otherwise.
@@ -107767,9 +107853,27 @@ function legacyGlobals(globals) {
     )
   );
 }
+var snapshotVariables = (vars) => Object.fromEntries(
+  Object.entries(vars).map(([name, v]) => [
+    name,
+    hasCacheField(v) ? { ...v, cache: authoredCache(v.cache) } : v
+  ])
+);
+function debugConfig(config) {
+  return {
+    ...config,
+    variables: snapshotVariables(config.variables),
+    segments: Object.fromEntries(
+      Object.entries(config.segments).map(([name, seg2]) => [
+        name,
+        { ...seg2, vars: snapshotVariables(seg2.vars) }
+      ])
+    )
+  };
+}
 function introspectConfig(state, settingsAnimation = true, settingsSchema) {
   if (!state) return null;
-  const config = state.config;
+  const config = debugConfig(state.config);
   const projected = supportsHarmonySettings(settingsSchema) ? config : {
     ...config,
     globals: legacyGlobals(config.globals),
@@ -108629,52 +108733,6 @@ function localLink(name, build2, restore, retire) {
     },
     // Its memory is the host process's, and charged as the host's.
     process: () => ({ kind: "in-host" })
-  };
-}
-
-// src/daemon/foundations/session-env.ts
-init_globals();
-function environmentKey(env2) {
-  const entries2 = Object.entries(env2).map((pair) => ({
-    name: import_buffer.Buffer.from(pair[0]),
-    pair
-  }));
-  entries2.sort((a, b) => a.name.compare(b.name));
-  return digestOf(entries2.map(({ pair }) => pair));
-}
-var keyedEnvironment = (env2) => ({
-  env: env2,
-  envKey: environmentKey(env2)
-});
-function plainEnvironment(env2) {
-  return Object.fromEntries(
-    Object.entries(env2).flatMap(
-      ([name, value]) => value === void 0 ? [] : [[name, value]]
-    )
-  );
-}
-function variableOf(env2, name) {
-  const value = ownValue(env2, name);
-  return value === void 0 ? ABSENT : ok(value);
-}
-var NOT_HEARD = {
-  kind: "failed",
-  reason: "the daemon holds no request from this session, so its environment is not known: none has arrived since the daemon started, or the session was among the oldest of more sessions than the daemon keeps"
-};
-function sessionEnvironment(reported2, facts, names) {
-  const set2 = (name, value) => name === null || value === void 0 ? {} : { [name]: value };
-  const owned = /* @__PURE__ */ new Set([names.sessionId, names.dataDir]);
-  const rest3 = Object.fromEntries(
-    Object.entries(reported2).filter(([name]) => !owned.has(name))
-  );
-  return {
-    ...rest3,
-    ...set2(
-      names.sessionId,
-      facts.conversation === "started" ? facts.sessionId : void 0
-    ),
-    ...set2(names.projectDir, facts.projectDir),
-    ...set2(names.dataDir, facts.dataDir)
   };
 }
 
@@ -110201,7 +110259,7 @@ function signLinkWith(key, id2, link, source2) {
   ].join(LINK_PROOF_SEPARATOR);
   return `${issued}${LINK_PROOF_SEPARATOR}${linkMac(key, issued)}`;
 }
-function openLinkWith(key, own2, signed) {
+function openLinkWith(key, own, signed) {
   const mark3 = signed.lastIndexOf(LINK_MAC_MARK);
   if (mark3 === -1)
     return {
@@ -110215,10 +110273,10 @@ function openLinkWith(key, own2, signed) {
       kind: "failed",
       reason: "the link's proof does not begin with the key id of the daemon that signed it: the bar drew it before its links named their signer, and its next redraw does, or it was changed after the bar drew it"
     };
-  if (signer !== own2)
+  if (signer !== own)
     return {
       kind: "failed",
-      reason: `the link names key ${signer}, not this daemon's (${own2}): if a bar on another machine drew it, no ssh forward for that key is open here (\`cc-candybar ssh-config ALIAS\` run on that machine prints one); if this machine's bar drew it, its link key has been replaced since`
+      reason: `the link names key ${signer}, not this daemon's (${own}): if a bar on another machine drew it, no ssh forward for that key is open here (\`cc-candybar ssh-config ALIAS\` run on that machine prints one); if this machine's bar drew it, its link key has been replaced since`
     };
   const proven = LINK_MAC_SPELLING.test(mac) && timingSafeEqual(
     import_buffer.Buffer.from(mac),
@@ -110896,7 +110954,7 @@ async function attachRelaunch(task) {
     refuse3(
       "Automatic relaunch needs the matching Candybar native client. Reinstall the platform package or build the checkout\u2019s native client."
     );
-  const extra = req.sighting.workspace.addedDirs ?? [];
+  const extra = req.sighting.workspace.addedDirs;
   if (extra.some((dir) => !import_node_path6.default.isAbsolute(dir)))
     refuse3(
       "Claude reported an additional working directory that is not absolute"
@@ -111091,10 +111149,18 @@ async function attachRelaunch(task) {
         refuse3(
           "The prepared pane could not start the replacement Claude session"
         );
-      if (!(await replies.next()).done)
-        refuse3(
-          `Claude could not start. Resume the saved session with claude --resume ${sid}.`
+      if (!(await replies.next()).done) {
+        const agent = launchableOf(agentOf(req.sighting.agent));
+        const resume = agent === null ? null : resumeCommandOf(
+          agent,
+          req.sighting.workspace,
+          req.sighting.dataDir,
+          sid
         );
+        refuse3(
+          resume === null ? "Claude could not start." : `Claude could not start. Resume the saved session with ${shellCommandLine(resume)}.`
+        );
+      }
       const swap = await runTmuxAsync(launcher, hint, "lane.tmux", [
         ["swap-pane", "-d", "-s", replacement, "-t", hint.pane]
       ]);
@@ -113281,9 +113347,9 @@ function readingsOf(inputs, lanes) {
 function todayReading(lane, usage, sessionId2) {
   const set2 = lane.current();
   if (set2.kind !== "ok") return set2;
-  const own2 = usage.daysOutside(sessionId2, set2.value.roots);
-  if (own2.kind === "failed") return own2;
-  return ok({ sums: set2.value.sums, own: own2.kind === "ok" ? own2.value : {} });
+  const own = usage.daysOutside(sessionId2, set2.value.roots);
+  if (own.kind === "failed") return own;
+  return ok({ sums: set2.value.sums, own: own.kind === "ok" ? own.value : {} });
 }
 
 // src/daemon/statusline-answer.ts
@@ -114216,8 +114282,8 @@ var TranscriptWindows = class {
     waiting: 0
   };
   stats() {
-    const { own: own2, ...counts } = this.counts;
-    return { ...counts, shared: counts.reads - own2 };
+    const { own, ...counts } = this.counts;
+    return { ...counts, shared: counts.reads - own };
   }
   // The whole lines from `from.offset` (the start when `from` is undefined)
   // up to `end.size` (the end of the file when `end` is undefined), as
@@ -115340,7 +115406,7 @@ var TrailingEdge = class {
     return this.loop(key, work, running);
   }
   async loop(key, work, running) {
-    const own2 = () => this.running.get(key) === running;
+    const own = () => this.running.get(key) === running;
     try {
       do {
         this.again.delete(key);
@@ -115349,9 +115415,9 @@ var TrailingEdge = class {
         } catch (thrown2) {
           this.clock.failed(this.passOf(key), thrown2);
         }
-      } while (own2() && this.again.has(key));
+      } while (own() && this.again.has(key));
     } finally {
-      if (own2()) {
+      if (own()) {
         this.running.delete(key);
         this.again.delete(key);
       }
@@ -119119,7 +119185,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.281.0";
+var PACKAGE_VERSION = "1.282.0";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -123986,7 +124052,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       Promise.all(waited),
       Promise.all(reloaded),
       Promise.all(owed)
-    ]).then(([caused, , own2]) => [...caused.flat(), ...own2]);
+    ]).then(([caused, , own]) => [...caused.flat(), ...own]);
     for (const origin of unreceived) markUnreceived(origin);
     return { settled, configFailure };
   };
@@ -129403,9 +129469,9 @@ var ObserverServer = class {
     const references = /* @__PURE__ */ new Map();
     for (const { scope, name, indices, parents } of slots) {
       const key = scope + " " + name;
-      const own2 = [...indices].find(([, body]) => body === this.hook);
-      if (own2) {
-        references.set(key, name + "[" + own2[0] + "]");
+      const own = [...indices].find(([, body]) => body === this.hook);
+      if (own) {
+        references.set(key, name + "[" + own[0] + "]");
         continue;
       }
       let index = createHash("sha256").update(this.token + scope + name).digest().readUInt32BE(0) % 1e9 + 1e5;
@@ -129887,7 +129953,7 @@ function productionAdapters(paths2, daemonLog, machine) {
     openRecording: openRecordingFile,
     accountHome: () => accountHome ??= userInfo().homedir,
     daemonLog,
-    launcher: (own2) => systemLauncher(own2, machine),
+    launcher: (own) => systemLauncher(own, machine),
     sessionStorage: (log) => fileStorage(log, machine, dirs(log)),
     claudeProcessStart: (recordDir, pid2) => claudeProcessStart(recordDir, pid2, daemonLog.log),
     sessionBook: (log) => new SessionFile(
