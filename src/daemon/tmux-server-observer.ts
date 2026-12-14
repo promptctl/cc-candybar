@@ -4,10 +4,10 @@ import { lineSplitter } from "../renderer-interface/wire.js";
 
 // [LAW:types-are-the-program] Why the host stopped hearing a server, by what
 // can be done about it. `gone`: tmux said no server runs at the socket, so a
-// request from it is evidence it is back. `failed`: tmux refused, or could
-// not be run, which the person's tmux or environment can put right. `defect`:
-// the host's own fault, such as a read of tmux it cannot parse, which its log
-// holds and no bar shows.
+// request from it is evidence it is back. `failed`: tmux refused, could not
+// be run, or ended the client, which only the person's tmux or environment
+// can explain, so a bar shows it. `defect`: the host's own fault, such as a
+// read of tmux it cannot parse, which its log holds and no bar shows.
 export interface ObservationLoss {
   readonly kind: "gone" | "failed" | "defect";
   readonly reason: string;
