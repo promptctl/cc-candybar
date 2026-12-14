@@ -21,10 +21,10 @@ const recordPath =
 // start, which is the probable cause of a CI timeout in the first test (the
 // failed attempt took 70.8 s against 43.4 s for the rerun), but that cause is
 // unproven. The time each run logs below is how it gets confirmed.
-const chromeDeadline = 60_000;
-// The Chrome deadline plus room to stage the page and check the result, so a
+const chromeRunDeadline = 60_000;
+// The Chrome run deadline plus room to stage the page and check the result, so a
 // slow Chrome fails with its own error rather than as a test timeout.
-const replayTestBudget = chromeDeadline + 15_000;
+const replayTestBudget = chromeRunDeadline + 15_000;
 jest.setTimeout(replayTestBudget);
 
 // [LAW:single-enforcer] The one Chrome command line and the one deadline
@@ -43,13 +43,13 @@ async function runChrome(root: string, page: string, scale: number) {
         "--dump-dom",
         page,
       ],
-      { timeout: chromeDeadline, maxBuffer: 4 * 1024 * 1024 },
+      { timeout: chromeRunDeadline, maxBuffer: 4 * 1024 * 1024 },
     );
   } catch (cause) {
     const killed = (cause as { killed?: boolean }).killed;
     throw Error(
       killed
-        ? `launching headless Chrome (${chrome}) exceeded ${chromeDeadline} ms`
+        ? `headless Chrome run exceeded ${chromeRunDeadline} ms (${expect.getState().currentTestName})`
         : `headless Chrome (${chrome}) failed after ${Date.now() - started} ms`,
       { cause },
     );
