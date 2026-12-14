@@ -27,6 +27,8 @@ import {
 import { admitDaemon, realBreakerDeps, removeEntry } from "./fork-bomb-breaker";
 import { bakedDigest } from "./build-currency";
 import { DaemonLog } from "./log";
+import { warningText } from "../proc/launch";
+import type { WarningChange } from "../proc/launcher";
 import type { LogLevel } from "../utils/logger";
 import { runTeardown } from "../utils/teardown.js";
 import { endProcess } from "./exit-backstop.js";
@@ -93,6 +95,13 @@ function daemonProcess(): DaemonProcess {
 function serverLog(level: LogLevel, msg: string): void {
   daemonProcess().log.log(level, msg);
 }
+
+// The daemon world's launch warnings, said in daemon.log. Its launches start
+// only once `runDaemon` has opened the log.
+export const intoDaemonLog = (change: WarningChange): void => {
+  const message = warningText(change);
+  if (message !== null) serverLog("warn", message);
+};
 
 // [LAW:one-source-of-truth] The daemon's one read of the running entry's identity:
 // `import.meta.url` stays in this shell, which a jest worker never loads.

@@ -1,4 +1,4 @@
-import { UNMETERED } from "../../../src/proc/launch";
+import { PROCESS_MAIN } from "../../helpers/process-main";
 import { getEventListeners } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -97,7 +97,7 @@ const scoped = (
   owner = ending,
 ): void => {
   launcher = systemLauncher(
-    { stats: UNMETERED, inherited: process.env, signal: owner.signal, ...scope },
+    { ...PROCESS_MAIN, inherited: process.env, signal: owner.signal, ...scope },
     systemTimekeeper,
   );
   scopes.push({ owner, launcher });
@@ -977,7 +977,12 @@ describe("a launcher's scope", () => {
     const closing = new AbortController();
     const closed = makeSpyHandle();
     const first = systemLauncher(
-      { inherited: process.env, stats: closed.handle, signal: closing.signal },
+      {
+        ...PROCESS_MAIN,
+        inherited: process.env,
+        stats: closed.handle,
+        signal: closing.signal,
+      },
       systemTimekeeper,
     );
     closing.abort();

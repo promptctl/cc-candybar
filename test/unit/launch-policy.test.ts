@@ -1,5 +1,7 @@
+import { PROCESS_MAIN } from "../helpers/process-main";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
-import { createLauncher, MAX_CAPTURED_BYTES, UNMETERED } from "../../src/proc/launch";
+import { createLauncher, MAX_CAPTURED_BYTES } from "../../src/proc/launch";
+import { UNMETERED } from "../../src/proc/stats-handle";
 import { PassThrough } from "node:stream";
 import { EventEmitter } from "node:events";
 import type { Spawner } from "../../src/proc/spawner";
@@ -228,6 +230,19 @@ describe("a launch over a scripted OS", () => {
 });
 
 describe("an owner's launcher over a scripted OS", () => {
+  test.each([0, -1, Number.NaN])(
+    "a stated timeout of %s is the launch's failed result, and nothing starts",
+    async (timeoutMs) => {
+      const r = rig();
+      expect(await r.launcher.launch(sh("true", { timeoutMs }))).toMatchObject({
+        ok: false,
+        reason: "spawn-error",
+        error: expect.stringContaining("positive span"),
+      });
+      expect(r.spawner.spawned).toEqual([]);
+    },
+  );
+
   // A pipe a descendant still holds after its launch settled, which then fails
   // to read: a captured launch and a channel say so alike.
   test.each(["captured", "relayed"] as const)(
@@ -269,6 +284,8 @@ describe("an owner's launcher over a scripted OS", () => {
           text: expect.stringContaining("output failed to read"),
         },
       ]);
+      // The launch is over and its group released: the error signals nothing.
+      expect(r.spawner.spawned.flatMap((s) => s.signals)).toEqual([]);
     },
   );
 
@@ -283,7 +300,7 @@ describe("an owner's launcher over a scripted OS", () => {
       },
     };
     const launcher = createLauncher(
-      { stats: UNMETERED, inherited: {}, signal: r.ownerSignal },
+      { ...PROCESS_MAIN, inherited: {}, signal: r.ownerSignal },
       r.clock,
       spawner,
     );
@@ -301,7 +318,7 @@ describe("an owner's launcher over a scripted OS", () => {
     const clock = heldClock(new Date(1000));
     const owner = new AbortController();
     const { spawner } = fakeLauncher(clock, {
-      stats: UNMETERED, inherited: {},
+      ...PROCESS_MAIN, inherited: {},
       signal: owner.signal,
     });
     spawner.program((bin) => bin === "/bin/sh", runsFor(1000, exits(0)));
@@ -316,7 +333,7 @@ describe("an owner's launcher over a scripted OS", () => {
       .mockImplementation(() => {});
     try {
       const launcher = createLauncher(
-        { stats: UNMETERED, inherited: {}, signal: owner.signal },
+        { ...PROCESS_MAIN, inherited: {}, signal: owner.signal },
         clock,
         { ...spawner, signalGroup },
       );
@@ -385,7 +402,7 @@ describe("an owner's launcher over a scripted OS", () => {
         },
       };
       const launcher = createLauncher(
-        { stats: UNMETERED, inherited: {}, signal: r.ownerSignal },
+        { ...PROCESS_MAIN, inherited: {}, signal: r.ownerSignal },
         r.clock,
         spawner,
       );
@@ -414,7 +431,7 @@ describe("an owner's launcher over a scripted OS", () => {
     const clock = heldClock(new Date(1_000_000));
     const closing = new AbortController();
     const { launcher, spawner, started } = fakeLauncher(clock, {
-      stats: UNMETERED, inherited: {},
+      ...PROCESS_MAIN, inherited: {},
       signal: closing.signal,
     });
     spawner.program(shell("sleep 60"), hangs());

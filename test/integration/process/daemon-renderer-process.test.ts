@@ -1,4 +1,4 @@
-import { UNMETERED } from "../../../src/proc/launch";
+import { PROCESS_MAIN } from "../../helpers/process-main";
 import { SAMPLE_REGION } from "../../../scripts/lib/draw-fixtures/sample-region.js";
 import { relocateRenderer } from "../../helpers/packaged-runtime";
 // [LAW:verifiable-goals] On a REAL daemon: the renderer runs in a process of
@@ -283,7 +283,7 @@ test("the same failed turn returns identical data from different worker paths", 
 test("the supervisor names the unanswered input when its built worker is killed", async () => {
   const cancel = new AbortController();
   const launcher = systemLauncher(
-    { stats: UNMETERED, inherited: process.env, signal: cancel.signal },
+    { ...PROCESS_MAIN, inherited: process.env, signal: cancel.signal },
     systemTimekeeper,
   );
   const ready = Promise.withResolvers<void>();

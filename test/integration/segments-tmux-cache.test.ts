@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { NAME_PERIOD_MS, TmuxService } from "../../src/daemon/cache/tmux";
 import { References } from "../../src/utils/references";
-import { fixtureLauncher } from "../helpers/host";
+import { fixtureLauncher, meteredFixtureLauncher } from "../helpers/host";
 import type { Launcher } from "../../src/proc/launcher";
 import type { LaunchCategory } from "../../src/proc/launcher";
 import type { LaunchStatsHandle } from "../../src/proc/stats-handle";
@@ -83,7 +83,7 @@ beforeEach(() => {
     onDrainRead: () => {},
     onPipeError: () => {},
   };
-  launcher = fixtureLauncher({ inherited: INHERITED, stats: handle });
+  launcher = meteredFixtureLauncher({ inherited: INHERITED, stats: handle });
   ledger = new RefreshLedger();
   svc = new TmuxService({ ledger, launcher, clock: systemTimekeeper });
   references = new References();

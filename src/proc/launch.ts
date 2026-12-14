@@ -187,18 +187,6 @@ const rateLimitedResult = (
     `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`,
   );
 
-// [LAW:no-defensive-null-guards] An owner that keeps no stats hands its
-// launcher this, which counts nothing, so every launch meters the same way.
-export const UNMETERED: LaunchStatsHandle = {
-  onStart: () => {},
-  onEnd: () => {},
-  onRefused: () => {},
-  onDrainOpen: () => {},
-  onDrainRead: () => {},
-  onDrainClose: () => {},
-  onPipeError: () => {},
-};
-
 // Who a launcher's launches belong to.
 export interface LaunchScope {
   // The owner's own environment, live: the one its root reads its own facts
@@ -495,17 +483,11 @@ const OUTPUT_LIMIT_ERROR = `output exceeded ${MAX_CAPTURED_BYTES} bytes`;
 export const timedOutError = (timeoutMs: number): string =>
   `timed out after ${timeoutMs / 1000} s`;
 
-// [LAW:parse-dont-validate] A launch's bound: a positive span, or none when
-// the launch states none. A span that is no positive number is the caller's
-// defect, refused loudly rather than read as "run forever".
-function deadlineOf(timeoutMs: number | undefined): number | null {
-  if (timeoutMs === undefined) return null;
-  if (!(Number.isFinite(timeoutMs) && timeoutMs > 0))
-    throw new RangeError(
-      `launch timeout must be a positive span: ${timeoutMs}`,
-    );
-  return timeoutMs;
-}
+// [LAW:no-silent-failure] A launch with no bound runs until it ends. A stated
+// bound that is no positive span is refused as the launch's result, never read
+// as "no bound".
+const unbounded = (timeoutMs: number): boolean =>
+  !(Number.isFinite(timeoutMs) && timeoutMs > 0);
 
 // [LAW:single-enforcer] One reader per stream for the stream's whole life, and
 // one count of its bytes against MAX_CAPTURED_BYTES. While the launch runs it
@@ -739,7 +721,12 @@ async function launchPiped(
   pipes: Pipes,
 ): Promise<LaunchResult> {
   const { stats, clock } = state.scope;
-  const deadline = deadlineOf(opts.timeoutMs);
+  const deadline = opts.timeoutMs;
+  if (deadline !== undefined && unbounded(deadline))
+    return unstarted(
+      "spawn-error",
+      `launch timeout must be a positive span: ${deadline}`,
+    );
   const refused = admit(state, opts.category, opts.signal);
   if (refused !== null) return refused;
   const t0 = clock.monotonic();
@@ -999,7 +986,7 @@ async function launchPiped(
     child.on("close", conclude);
 
     // A group already gone when its deadline comes did not time out.
-    if (deadline !== null)
+    if (deadline !== undefined)
       timer = clock.after(`${opts.category} launch timeout`, deadline, () => {
         if (gone()) groupEnded();
         else terminate({ reason: "timeout", error: timedOutError(deadline) });
@@ -1321,20 +1308,24 @@ export interface TestableLauncher extends Launcher {
 // any of the rest of its scope. Nothing here is read from the process, so a
 // launcher a process main builds (bar-pane, the CLI, the daemon's shell before it
 // has a daemon) and the daemon's own differ only in what they are given.
-export type LaunchOwner = Pick<LaunchScope, "inherited" | "signal" | "stats"> &
-  Partial<Pick<LaunchScope, "observeWarnings">>;
+export type LaunchOwner = Pick<
+  LaunchScope,
+  "inherited" | "signal" | "stats" | "observeWarnings"
+>;
 
-const warnOnStderr = (change: WarningChange): void => {
-  if (change.kind === "job-signal-refused") {
-    process.emitWarning(change.error);
-    return;
-  }
-  const message =
-    change.kind === "launch-pipes"
+// What a warning says, or null for a lifeline running again.
+export const warningText = (change: WarningChange): string | null =>
+  change.kind === "job-signal-refused"
+    ? change.error.message
+    : change.kind === "launch-pipes"
       ? change.text
       : change.fault === null
         ? null
         : lifelineMessage(change.fault);
+
+// The sink of a process main, whose stderr is its own terminal's.
+export const warnOnStderr = (change: WarningChange): void => {
+  const message = warningText(change);
   if (message !== null) process.emitWarning(message);
 };
 
@@ -1375,8 +1366,7 @@ export function createLauncher(
       inherited: owner.inherited,
       signal: owner.signal,
       stats: owner.stats,
-      // A launcher with nobody to tell says the warning on stderr.
-      observeWarnings: owner.observeWarnings ?? warnOnStderr,
+      observeWarnings: owner.observeWarnings,
       clock,
     },
 

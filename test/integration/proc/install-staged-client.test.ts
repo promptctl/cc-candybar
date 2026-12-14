@@ -1,4 +1,3 @@
-import { UNMETERED } from "../../../src/proc/launch";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -66,7 +65,7 @@ test.each([
   const host = { home, tmp: root, env: { HOME: home, PATH: process.env.PATH } };
   const world = {
     host,
-    launcher: fixtureLauncher({ stats: UNMETERED, inherited: host.env }),
+    launcher: fixtureLauncher({ inherited: host.env }),
     probe: installerProbe(),
     clock: systemTimekeeper,
     claudeSettings: { managedDir, userFile },

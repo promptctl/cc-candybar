@@ -15,6 +15,7 @@ import {
 } from "../src/daemon/foundations/session-env";
 import { VERB_COPY } from "../src/click/wire";
 import { daemonWorld } from "../src/host";
+import { warnOnStderr } from "../src/proc/launch";
 import {
   describeLink,
   effectsOf,
@@ -110,7 +111,8 @@ seedWorld(onClock(INITIAL_REPO) as RepoState);
 // simulated one, under the node shims) once.
 // [LAW:single-enforcer] Its world is the daemon's: its clock reports into the
 // inbox the page's bar shows task throws from.
-const WORLD = daemonWorld();
+// Its launch warnings go to the page's console.
+const WORLD = daemonWorld(warnOnStderr);
 const HOST = WORLD.host;
 // The environment the page's session reports: the world's, its Claude Code
 // directory the world's own.

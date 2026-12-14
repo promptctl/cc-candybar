@@ -29,7 +29,7 @@ import {
   antigravitySettingsPath,
   detectAntigravityAppDataDir,
 } from "./agents/antigravity";
-import { runDaemon } from "./daemon/server";
+import { intoDaemonLog, runDaemon } from "./daemon/server";
 import { runRenderer } from "./renderer-process.js";
 import { tryRenderViaDaemon } from "./daemon/client";
 import { daemonStatsPlan } from "./daemon/client-stats";
@@ -192,7 +192,7 @@ const SUBCOMMANDS = commandTable(
     // The daemon owns its own lifecycle. What any of its tasks throws shows on
     // every bar; every other command's world ends on a throw.
     daemon: async () => {
-      runDaemon(debugged(daemonWorld()));
+      runDaemon(debugged(daemonWorld(intoDaemonLog)));
     },
     // A renderer's own process, which its daemon starts and talks to over its
     // stdio; it ends when its stdin does.

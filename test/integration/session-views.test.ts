@@ -4,7 +4,7 @@ import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js"
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { HOST } from "../../scripts/lib/host";
-import { fixtureLauncher, locs, processLauncher } from "../helpers/host";
+import { fixtureLauncher, meteredFixtureLauncher, locs, processLauncher } from "../helpers/host";
 import { textOf } from "../../src/render/frame";
 import fs from "node:fs";
 import os from "node:os";
@@ -501,7 +501,7 @@ test("a config load starts no view's source, and still names a session value tha
     }),
   );
   let shells = 0;
-  const launcher = fixtureLauncher({
+  const launcher = meteredFixtureLauncher({
     inherited: process.env,
     stats: {
       onStart: (c) => {

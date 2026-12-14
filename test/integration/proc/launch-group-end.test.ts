@@ -1,4 +1,4 @@
-import { UNMETERED } from "../../../src/proc/launch";
+import { PROCESS_MAIN } from "../../helpers/process-main";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -146,7 +146,7 @@ describe("a launch whose child ends with a descendant outside its group", () => 
     const abort = new AbortController();
     const shell = "/bin/sh";
     launcher = createLauncher(
-      { stats: UNMETERED, inherited: process.env, signal: ending.signal },
+      { ...PROCESS_MAIN, inherited: process.env, signal: ending.signal },
       systemTimekeeper,
       {
         ...systemSpawner,

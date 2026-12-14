@@ -1,7 +1,9 @@
-import { UNMETERED } from "./proc/launch";
 import os from "node:os";
 import type { Launcher } from "./proc/launcher.js";
 import { systemLauncher } from "./proc/system-launcher.js";
+import { warnOnStderr } from "./proc/launch.js";
+import type { WarningChange } from "./proc/launcher.js";
+import { UNMETERED } from "./proc/stats-handle.js";
 import { systemProbe, type ProcessProbe } from "./proc/process-fingerprint.js";
 import {
   clockOver,
@@ -37,7 +39,7 @@ export const machineReadings: Pick<Timekeeper, "now" | "monotonic"> = {
 // A command's world: what any of its tasks throws ends the process, naming
 // the task (`rethrowing`).
 export function processWorld(): World {
-  return worldOver(clockOver(systemTimers, rethrowing));
+  return worldOver(clockOver(systemTimers, rethrowing), warnOnStderr);
 }
 
 // [LAW:single-enforcer] The daemon's clock: it carries the inbox its tasks'
@@ -45,8 +47,12 @@ export function processWorld(): World {
 // shows on every bar.
 export const daemonClock = (): ReportingClock => reportingClock(systemTimers);
 
-export function daemonWorld(): World<ReportingClock> {
-  return worldOver(daemonClock());
+// A detached daemon's stderr goes nowhere, so its launch warnings go where
+// the daemon says.
+export function daemonWorld(
+  observeWarnings: (change: WarningChange) => void,
+): World<ReportingClock> {
+  return worldOver(daemonClock(), observeWarnings);
 }
 
 // [LAW:single-enforcer] The one place src reads the process's environment, home
@@ -64,9 +70,18 @@ export const machineHost = (): Host => ({
 
 // A process main has no narrower shutdown signal. Its lifeline ends when the
 // process exits. The live environment is resolved separately at each spawn.
-function worldOver<C extends Timekeeper>(clock: C): World<C> {
+// Its launches are not metered: only a daemon keeps stats.
+function worldOver<C extends Timekeeper>(
+  clock: C,
+  observeWarnings: (change: WarningChange) => void,
+): World<C> {
   const launcher = systemLauncher(
-    { stats: UNMETERED, inherited: process.env, signal: AbortSignal.any([]) },
+    {
+      stats: UNMETERED,
+      inherited: process.env,
+      signal: AbortSignal.any([]),
+      observeWarnings,
+    },
     clock,
   );
   return {
