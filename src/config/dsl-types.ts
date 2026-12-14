@@ -780,6 +780,11 @@ export type StampedByKey<A> = A extends unknown
 
 export type CacheDecl = StampedByKey<AuthoredCacheDecl>;
 
+export const authoredCache = ({
+  kind: _kind,
+  ...authored
+}: CacheDecl): AuthoredCacheDecl => authored;
+
 export const CACHE_KEYS = [
   "ttl",
   "watch_file",
