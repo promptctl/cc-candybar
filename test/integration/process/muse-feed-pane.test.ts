@@ -37,8 +37,8 @@ const until = async (
 test("a Muse session's bar pane opens over its tmux pane", async () => {
   const root = testDir("ccb-muse-feed-");
   const daemonEnv = prepareIsolatedDaemonEnv("ccb-muse-feed-");
-  // From the built bundle, as production runs it: the daemon's detached
-  // guardian is spawned from the same entry (scripts/lib/daemon/process.ts).
+  // From the built bundle, as production runs it: the bar pane the daemon
+  // opens is spawned from the same entry (scripts/lib/daemon/process.ts).
   const { daemonAt } = await import("../../../scripts/lib/daemon/process");
   const daemon = await spawnDaemonWithEnv(
     daemonEnv.env,

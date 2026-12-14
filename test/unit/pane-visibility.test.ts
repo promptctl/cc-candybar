@@ -12,8 +12,9 @@ const hint = (socket: string, pane: string, server = SERVER[socket]!) => ({
   truecolor: null,
 });
 
+// The reading client's own row, on a session no pane below is in.
 const snapshot = (pid: number, ...rows: string[]) =>
-  [`B ${pid}`, ...rows, `E ${pid}`].join("\n");
+  [`B ${pid}`, ...rows, "S $99", `E ${pid}`].join("\t");
 const row = "P %1 $1 1 1 0 1 1 45 /dev/ttys001";
 const readServerView = (raw: string) => readServer(raw).view;
 
@@ -79,8 +80,10 @@ test("the layout rows are kept whole and apart from the view", () => {
 });
 
 test.each([
-  "B 7\nP %1 $2 0 1 0 1 0 45 /dev/ttys001",
-  "B 7\nE 8",
+  "B 7\tP %1 $2 0 1 0 1 0 45 /dev/ttys001",
+  "B 7\tS $99\tE 8",
+  // Without the reader's own row, tmux listed no clients (before 3.4).
+  ["B 7", row, "C $1 0", "E 7"].join("\t"),
   snapshot(7, "P %1 $2 0 1 0"),
   snapshot(7, "C $2"),
   snapshot(7, row, row.replace("45", "46")),
@@ -89,6 +92,20 @@ test.each([
   snapshot(7, "P %1 $1 1 1 0 1 1 -"),
 ])("incomplete or conflicting metadata cannot declare a pane gone", (raw) => {
   expect(() => readServerView(raw)).toThrow();
+});
+
+test("the reading client views nothing: its session counts one client fewer", () => {
+  const shown = (attached: number) =>
+    readServerView(
+      [
+        `B 7`,
+        `P %1 $1 ${attached} 1 0 1 1 45 /dev/ttys001`,
+        "S $1",
+        "E 7",
+      ].join("\t"),
+    ).panes.get("%1")?.shown;
+  expect(shown(1)).toBe(false);
+  expect(shown(2)).toBe(true);
 });
 
 function harness() {
@@ -225,7 +242,7 @@ test("synchronous failure at registration retires the returned observer", () => 
 test("a lost server is observed again on its own, later each time it stays lost, and promptly again once read", () => {
   const { visibility, registrations, timers } = harness();
   visibility.reconcile(new Set(["/a"]));
-  const lose = () => registrations.at(-1)!.events.lost("guardian died");
+  const lose = () => registrations.at(-1)!.events.lost("tmux control client ended");
   const delays: number[] = [];
   for (let attempt = 0; attempt < 6; attempt++) {
     lose();
@@ -237,7 +254,7 @@ test("a lost server is observed again on its own, later each time it stays lost,
   registrations.at(-1)!.events.snapshot(snapshot(7, row));
   expect(visibility.loss("/a")).toBeUndefined();
   lose();
-  expect(visibility.loss("/a")).toBe("guardian died");
+  expect(visibility.loss("/a")).toBe("tmux control client ended");
   expect(timers.due()).toEqual([5000]);
   // A server nobody wants any more is not observed again.
   visibility.reconcile(new Set());
@@ -250,10 +267,10 @@ test("a loss wakes the followers once as it begins, a failed restart wakes none,
   const layout = "L %1|$1|@1|0|0|80|23|0|1";
   registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
   moved.mockClear();
-  registrations.at(-1)!.events.lost("guardian died");
+  registrations.at(-1)!.events.lost("tmux control client ended");
   expect(moved).toHaveBeenCalledTimes(1);
   timers.fire();
-  registrations.at(-1)!.events.lost("guardian died");
+  registrations.at(-1)!.events.lost("tmux control client ended");
   timers.fire();
   expect(moved).toHaveBeenCalledTimes(1);
   // The layout matches the host's last read, but the followers read the
@@ -263,7 +280,7 @@ test("a loss wakes the followers once as it begins, a failed restart wakes none,
   expect(visibility.loss("/a")).toBeUndefined();
   registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
   expect(moved).toHaveBeenCalledTimes(2);
-  registrations.at(-1)!.events.lost("guardian died");
+  registrations.at(-1)!.events.lost("tmux control client ended");
   expect(moved).toHaveBeenCalledTimes(3);
 });
 
@@ -271,7 +288,7 @@ test("a request from a lost server brings its backed-off retry forward to the fi
   const { visibility, registrations, timers } = harness();
   const wanted = new Set(["/a"]);
   visibility.reconcile(wanted);
-  const lose = () => registrations.at(-1)!.events.lost("guardian died");
+  const lose = () => registrations.at(-1)!.events.lost("tmux control client ended");
   lose();
   timers.fire();
   lose();

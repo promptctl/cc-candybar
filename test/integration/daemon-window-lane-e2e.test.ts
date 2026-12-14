@@ -8,16 +8,9 @@ import { logLines } from "../../scripts/lib/daemon/log";
 import { SOURCE_PANE_CLOSED } from "../../src/bar-window/exit";
 import type { TmuxServerObserver } from "../../src/daemon/tmux-server-observer";
 import { daemonClock } from "../../src/host";
-import {
-  exits,
-  readsStdin,
-  type Behaviour,
-} from "../../src/proc/spawner-fake";
+import { exits, readsStdin, type Behaviour } from "../../src/proc/spawner-fake";
 import { render } from "../helpers/daemon-e2e";
-import {
-  startDaemon,
-  type InWorkerDaemon,
-} from "../helpers/in-worker-daemon";
+import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../helpers/test-end";
 
@@ -102,7 +95,7 @@ const logged = (env: NodeJS.ProcessEnv, text: string) =>
 
 const read = (events: Events, width: number) =>
   events.snapshot(
-    `B 9\nP %7 $0 1 1 0 1 1 10 /dev/pts/1\nL %7|$0|@0|0|0|${width}|24|0|1\nE 9`,
+    `B 9\tP %7 $0 1 1 0 1 1 10 /dev/pts/1\tL %7|$0|@0|0|0|${width}|24|0|1\tS $9\tE 9`,
   );
 
 test("a window follower's tmux server is observed by the host, whose layout changes and loss reach it and whose loss shows on the bar", async () => {

@@ -39,9 +39,12 @@ export async function windowTerminal(
   let control: Writable | undefined;
   let width = 146,
     height = 36;
+  // The daemon watches the server through a control-mode client of its own,
+  // so the terminal is the one client that is not in control mode.
+  const terminals = (format: string) =>
+    tty("list-clients", "-f", "#{!=:#{client_control_mode},1}", "-F", format);
   const sized = () =>
-    tty("list-clients", "-F", "#{client_width} #{client_height}") ===
-    width + " " + height;
+    terminals("#{client_width} #{client_height}") === width + " " + height;
   const attach = async () => {
     const client = spawn(
       "python3",
@@ -90,7 +93,7 @@ export async function windowTerminal(
     control = undefined;
     tty("detach-client", "-s", "=" + name);
     await eventually(
-      () => tty("list-clients") === "",
+      () => terminals("#{client_name}") === "",
       "the private client to detach",
     );
   };

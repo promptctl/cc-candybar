@@ -35,9 +35,7 @@ import {
 } from "../../src/daemon/client-frames";
 import { FEED_PERIODS } from "../../src/renderer/feeds";
 import * as sessionSources from "../../src/renderer/session-source";
-import {
-  followFrames,
-} from "../../src/daemon/frame-follow";
+import { followFrames } from "../../src/daemon/frame-follow";
 import {
   PROTOCOL_VERSION,
   type Response,
@@ -87,17 +85,17 @@ import { loggedLines, renderLines } from "../helpers/logged-lines";
 import { logLines, renderEventsOf } from "../../scripts/lib/daemon/log";
 import { drawRecords } from "../helpers/renderers";
 import { POLLED } from "../../src/config/settings-menu";
-import {
-  effectsUrl,
-  VERB_SET_STATE,
-} from "../../src/click/wire";
+import { effectsUrl, VERB_SET_STATE } from "../../src/click/wire";
 import {
   startDaemon,
   statsOf,
   type InWorkerDaemon,
 } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
-import { DEFAULT_RENDERER_NAME, engineInstance } from "../../src/daemon/foundations/renderer-name";
+import {
+  DEFAULT_RENDERER_NAME,
+  engineInstance,
+} from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 jest.setTimeout(30_000);
@@ -250,28 +248,36 @@ const barText = (response: Response): unknown =>
 const bars = (frames: ReadonlyArray<Pushed>): Frame[] =>
   frames.map(({ resp }) => {
     const text = decoded(resp);
-    if (text === null) throw new Error(`expected ANSI: ${JSON.stringify(resp)}`);
-    return barOf(...text.split("\n").flatMap((row, i, rows) => {
-      if (i === rows.length - 1 && row.plain === "") return [];
-      const runs: Run[] = [];
-      let at = 0;
-      for (const span of row.spans) {
-        const link = span.style instanceof Style ? span.style.link : undefined;
-        if (link === undefined || span.start < at) continue;
-        if (span.start > at) runs.push({ text: row.plain.slice(at, span.start) });
-        runs.push({ text: row.plain.slice(span.start, span.end), link });
-        at = span.end;
-      }
-      if (at < row.plain.length) runs.push({ text: row.plain.slice(at) });
-      return [runs];
-    }));
+    if (text === null)
+      throw new Error(`expected ANSI: ${JSON.stringify(resp)}`);
+    return barOf(
+      ...text.split("\n").flatMap((row, i, rows) => {
+        if (i === rows.length - 1 && row.plain === "") return [];
+        const runs: Run[] = [];
+        let at = 0;
+        for (const span of row.spans) {
+          const link =
+            span.style instanceof Style ? span.style.link : undefined;
+          if (link === undefined || span.start < at) continue;
+          if (span.start > at)
+            runs.push({ text: row.plain.slice(at, span.start) });
+          runs.push({ text: row.plain.slice(span.start, span.end), link });
+          at = span.end;
+        }
+        if (at < row.plain.length) runs.push({ text: row.plain.slice(at) });
+        return [runs];
+      }),
+    );
   });
 
 const shows = (frames: ReadonlyArray<Pushed>, text: string): boolean =>
   bars(frames).some((o) => textOf(o).includes(text));
 
 // The closing summary of `sessionId`'s feed, once the daemon has logged it.
-const closedSummary = async (env: NodeJS.ProcessEnv, sessionId: string): Promise<string> => {
+const closedSummary = async (
+  env: NodeJS.ProcessEnv,
+  sessionId: string,
+): Promise<string> => {
   const mark = `feed sid=${JSON.stringify(sessionId)} closed `;
   const [line] = await loggedLines(
     env,
@@ -319,7 +325,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       tmuxObserver: () => ({
         observe(_socket, events) {
           // The source exists in a detached session and has no viewer.
-          events.snapshot("B 10\nP %7 $1 0 1 0 1 0 22 /dev/tty7\nE 10");
+          events.snapshot("B 10\tP %7 $1 0 1 0 1 0 22 /dev/tty7\tS $9\tE 10");
           return () => {};
         },
       }),
@@ -553,7 +559,10 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
         // first one's frame started: it too is drawn within the feed's spacing,
         // not when the still bar's next frame falls due, about 900 ms after it.
         await sleep(100);
-        await click(sockPath, urlWriting(bars(received)[1]!, "face", "shut", TOGGLE_CONFIG));
+        await click(
+          sockPath,
+          urlWriting(bars(received)[1]!, "face", "shut", TOGGLE_CONFIG),
+        );
         secondAt = elapsed();
         await waitFor(() => received.length > 2, "the bar clicked again");
       },
@@ -590,12 +599,19 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       "--config",
       config,
     ]);
-    const frames = await framesOf(sockPath, sid, async ({ received, waitFor }) => {
-      await waitFor(() => received.length > 0, "the bar before the write");
-      writeAtomic(statusFile, "red");
-      poll.sweep();
-      await waitFor(() => shows(received, "status red"), "the rewritten value");
-    });
+    const frames = await framesOf(
+      sockPath,
+      sid,
+      async ({ received, waitFor }) => {
+        await waitFor(() => received.length > 0, "the bar before the write");
+        writeAtomic(statusFile, "red");
+        poll.sweep();
+        await waitFor(
+          () => shows(received, "status red"),
+          "the rewritten value",
+        );
+      },
+    );
     expect(bars(frames).map(textOf)).toEqual([
       expect.stringContaining("status green"),
       expect.stringContaining("status red"),
@@ -637,10 +653,13 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       "feed-early",
       async ({ received, waitFor }) => {
         await eventually(
-          () => logLines(env).some((line) =>
-            line.includes('feed sid="feed-early" subscribed lane=statusline') &&
-            line.includes("view=N"),
-          ),
+          () =>
+            logLines(env).some(
+              (line) =>
+                line.includes(
+                  'feed sid="feed-early" subscribed lane=statusline',
+                ) && line.includes("view=N"),
+            ),
           "the statusline subscription to be registered before the first render",
         );
         expect(received).toHaveLength(0);
@@ -672,7 +691,8 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       const answers = (): string[] =>
         logLines(env).filter((l) => l.includes(server));
       await eventually(
-        () => answers().some((l) => l.includes(server) && l.includes(" shown=-")),
+        () =>
+          answers().some((l) => l.includes(server) && l.includes(" shown=-")),
         () =>
           `the pane's server saying it shows no pane; its lines:\n${answers().join("\n")}`,
       );
@@ -725,94 +745,107 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   // [LAW:verifiable-goals] The follower that owns a session's pointer says what
   // its surface delivers and where the pointer is, and the bar is drawn from it:
   // a request path (no owner) draws for a link's surface.
-  test.each(["pane", "window"] as const)("a %s's pointer reaches the draw as `surface` and `hover`, and ends with its stream", async (lane) => {
-    const sid = `feed-pointer-${lane}`;
-    const pointed = lane === "pane" ? "pointed" : "pointedWindow";
-    const answered = await render(sockPath, sid, projectDir, {}, args(pointed));
-    // A request is answered for a link: the plain click, nothing hovered.
-    expect(textOf(answered)).toContain("no hover on left");
-    const owner = (hover: string | null) => ({
-      id: "pane-a",
-      gestures: ["left", "ctrl+right", "hover"],
-      hover,
-    });
-    const changes = testChanges();
-    let ended: StreamEnd | undefined;
-    const frames: Response[] = [];
-    const stream = openFrameStream(
-      sockPath,
-      sid,
-      lane,
-      (resp) => {
-        frames.push(resp);
-        changes.notify();
-      },
-      (end) => {
-        ended = end;
-        changes.notify();
-      },
-      owner(null),
-    );
-    try {
-      const shown = (text: string) => () => {
-        if (ended) throw Error(JSON.stringify(ended));
-        return frames.some((resp) => plainOf(resp)?.includes(text) === true);
-      };
-      await changes.waitFor(
-        shown("no hover on left ctrl+right hover"),
-        "the owner's surface",
-      );
-      const refused = await sendDaemonRequest(
+  test.each(["pane", "window"] as const)(
+    "a %s's pointer reaches the draw as `surface` and `hover`, and ends with its stream",
+    async (lane) => {
+      const sid = `feed-pointer-${lane}`;
+      const pointed = lane === "pane" ? "pointed" : "pointedWindow";
+      const answered = await render(
         sockPath,
-        {
-          v: PROTOCOL_VERSION,
-          kind: "pointer",
-          sessionId: sid,
-          owner: { ...owner("copy"), id: "another-pane" },
-        },
-        5_000,
+        sid,
+        projectDir,
+        {},
+        args(pointed),
       );
-      expect(refused).toMatchObject({
+      // A request is answered for a link: the plain click, nothing hovered.
+      expect(textOf(answered)).toContain("no hover on left");
+      const owner = (hover: string | null) => ({
+        id: "pane-a",
+        gestures: ["left", "ctrl+right", "hover"],
+        hover,
+      });
+      const changes = testChanges();
+      let ended: StreamEnd | undefined;
+      const frames: Response[] = [];
+      const stream = openFrameStream(
+        sockPath,
+        sid,
+        lane,
+        (resp) => {
+          frames.push(resp);
+          changes.notify();
+        },
+        (end) => {
+          ended = end;
+          changes.notify();
+        },
+        owner(null),
+      );
+      try {
+        const shown = (text: string) => () => {
+          if (ended) throw Error(JSON.stringify(ended));
+          return frames.some((resp) => plainOf(resp)?.includes(text) === true);
+        };
+        await changes.waitFor(
+          shown("no hover on left ctrl+right hover"),
+          "the owner's surface",
+        );
+        const refused = await sendDaemonRequest(
+          sockPath,
+          {
+            v: PROTOCOL_VERSION,
+            kind: "pointer",
+            sessionId: sid,
+            owner: { ...owner("copy"), id: "another-pane" },
+          },
+          5_000,
+        );
+        expect(refused).toMatchObject({
+          ok: false,
+          code: "BAD_REQUEST",
+          error: expect.stringMatching(
+            /no owner "another-pane" follows session/,
+          ),
+        });
+        const reported = await sendDaemonRequest(
+          sockPath,
+          {
+            v: PROTOCOL_VERSION,
+            kind: "pointer",
+            sessionId: sid,
+            owner: owner("copy"),
+          },
+          5_000,
+        );
+        expect(reported).toMatchObject({ ok: true });
+        await changes.waitFor(
+          shown("over copy on left ctrl+right hover"),
+          "the hover",
+        );
+      } finally {
+        stream.close();
+      }
+      // The owner's subscription ended: its report is refused, and the bar is
+      // drawn for a link again.
+      await closedSummary(env, sid);
+      const late = await sendDaemonRequest(sockPath, {
+        v: PROTOCOL_VERSION,
+        kind: "pointer",
+        sessionId: sid,
+        owner: owner("late"),
+      });
+      expect(late).toMatchObject({
         ok: false,
         code: "BAD_REQUEST",
-        error: expect.stringMatching(/no owner "another-pane" follows session/),
+        error: expect.stringContaining(
+          `no owner "pane-a" follows session "${sid}"`,
+        ),
       });
-      const reported = await sendDaemonRequest(
-        sockPath,
-        {
-          v: PROTOCOL_VERSION,
-          kind: "pointer",
-          sessionId: sid,
-          owner: owner("copy"),
-        },
-        5_000,
-      );
-      expect(reported).toMatchObject({ ok: true });
-      await changes.waitFor(
-        shown("over copy on left ctrl+right hover"),
-        "the hover",
-      );
-    } finally {
-      stream.close();
-    }
-    // The owner's subscription ended: its report is refused, and the bar is
-    // drawn for a link again.
-    await closedSummary(env, sid);
-    const late = await sendDaemonRequest(sockPath, {
-      v: PROTOCOL_VERSION,
-      kind: "pointer",
-      sessionId: sid,
-      owner: owner("late"),
-    });
-    expect(late).toMatchObject({
-      ok: false,
-      code: "BAD_REQUEST",
-      error: expect.stringContaining(`no owner "pane-a" follows session "${sid}"`),
-    });
-    expect(textOf(await render(sockPath, sid, projectDir, {}, args(pointed)))).toContain(
-      "no hover on left",
-    );
-  });
+      expect(
+        textOf(await render(sockPath, sid, projectDir, {}, args(pointed))),
+      ).toContain("no hover on left");
+    },
+  );
 
   test("a subscribe that declares an owner is refused unless its lane's frames say where a pointer acts and it names a pointer", async () => {
     await render(sockPath, "feed-badowner", projectDir, {}, args("pointed"));
@@ -832,7 +865,9 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect(await subscribe("statusline", whole)).toMatchObject({
       ok: false,
       code: "BAD_REQUEST",
-      error: expect.stringMatching(/only a lane whose frames say where a pointer acts has an owner \(pane, window\): got statusline/),
+      error: expect.stringMatching(
+        /only a lane whose frames say where a pointer acts has an owner \(pane, window\): got statusline/,
+      ),
     });
     for (const [owner, why] of [
       [{ ...whole, id: "" }, /owner\.id/],
@@ -855,19 +890,21 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     let end: StreamEnd | null = null;
     const ended = Promise.withResolvers<StreamEnd>();
     const stream = openFrameStream(
-        sockPath,
-        sessionId,
-        lane,
-        (resp) => {
-          frames.push(resp);
-          changes.notify();
-        },
-        (e) => {
-          ended.resolve((end = e));
-          changes.notify();
-        },
+      sockPath,
+      sessionId,
+      lane,
+      (resp) => {
+        frames.push(resp);
+        changes.notify();
+      },
+      (e) => {
+        ended.resolve((end = e));
+        changes.notify();
+      },
     );
-    atTestEnd(`the ${lane} subscription for ${sessionId}`, () => stream.close());
+    atTestEnd(`the ${lane} subscription for ${sessionId}`, () =>
+      stream.close(),
+    );
     // The frames so far, or the stream's end, thrown, once it has ended.
     const live = (): ReadonlyArray<Response> => {
       if (end !== null)
@@ -920,7 +957,10 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   ): Promise<void> =>
     await click(
       sockPath,
-      drawnLink(sockPath, effectsUrl([{ verb: VERB_SET_STATE, args: [sid, key, value] }])),
+      drawnLink(
+        sockPath,
+        effectsUrl([{ verb: VERB_SET_STATE, args: [sid, key, value] }]),
+      ),
     );
 
   // brandon-menus-sjhy.amf — Brandon: "When we're showing the bar in either
@@ -940,7 +980,11 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       { ...renderRequestOf(body), deadline: 1 },
       5_000,
     );
-    if (expired.ok || expired.code !== "TIMEOUT" || expired.request === undefined)
+    if (
+      expired.ok ||
+      expired.code !== "TIMEOUT" ||
+      expired.request === undefined
+    )
       throw new Error(
         `expected a timeout for the expired draw: ${JSON.stringify(expired)}`,
       );
@@ -995,9 +1039,12 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
 
   test("the retired measurement subscription cannot create a window feed", async () => {
     const refusal = await sendDaemonRequest(sockPath, {
-      v: PROTOCOL_VERSION, kind: "measure-window", sessionId: "retired-window-measure", lane: "window",
+      v: PROTOCOL_VERSION,
+      kind: "measure-window",
+      sessionId: "retired-window-measure",
+      lane: "window",
     });
-    expect(refusal).toMatchObject({ok:false, code:"BAD_REQUEST"});
+    expect(refusal).toMatchObject({ ok: false, code: "BAD_REQUEST" });
   });
 
   // [LAW:verifiable-goals] The window lies over the statusline Claude Code
@@ -1024,14 +1071,29 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     );
     // The statusline draws the whole bar beneath the window, as the click
     // left it, and hands nothing off.
-    const beneath = await render(sockPath, sid, projectDir, {}, args("windowed"));
+    const beneath = await render(
+      sockPath,
+      sid,
+      projectDir,
+      {},
+      args("windowed"),
+    );
     expect(textOf(beneath)).toContain("door open");
     expect(textOf(beneath)).not.toContain(HANDOFF_BUTTON);
     expect(draws.of(sid).at(-1)?.get("handoff")).toBe("-");
-    await click(sockPath, drawnLink(sockPath,
-      effectsUrl([{ verb: VERB_SET_STATE, args: [sid, "renderer", "native"] }]),
-      { renderer: engineInstance(DEFAULT_RENDERER_NAME, "webkit"), session: sessionIdOf(sid) },
-    ));
+    await click(
+      sockPath,
+      drawnLink(
+        sockPath,
+        effectsUrl([
+          { verb: VERB_SET_STATE, args: [sid, "renderer", "native"] },
+        ]),
+        {
+          renderer: engineInstance(DEFAULT_RENDERER_NAME, "webkit"),
+          session: sessionIdOf(sid),
+        },
+      ),
+    );
     expect(await stream.ended()).toMatchObject({
       kind: "refused",
       resp: { code: "SWITCHED_OFF" },
@@ -1100,9 +1162,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect(await subscribe("everywhere")).toMatchObject({
       ok: false,
       code: "BAD_REQUEST",
-      error: expect.stringMatching(
-        /needs a lane, one of statusline, pane/,
-      ),
+      error: expect.stringMatching(/needs a lane, one of statusline, pane/),
     });
   });
 
@@ -1162,11 +1222,16 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     await render(sockPath, sid, projectDir, { termCols: 80 }, args("fileLane"));
     writeAtomic(
       file,
-      CONFIGS.fileLane.replace("{ segments", "{ globals: { renderer: 'juiced' }, segments"),
+      CONFIGS.fileLane.replace(
+        "{ segments",
+        "{ globals: { renderer: 'juiced' }, segments",
+      ),
     );
     poll.sweep();
     await render(sockPath, sid, projectDir, { termCols: 81 }, args("fileLane"));
-    expect(draws.of(sid).some((record) => record.get("renderer") === "juiced")).toBe(true);
+    expect(
+      draws.of(sid).some((record) => record.get("renderer") === "juiced"),
+    ).toBe(true);
     const stream = subscribeUntilEnd(sid, "statusline");
     await stream.waitFor(
       () => stream.live().length > 0,
@@ -1244,12 +1309,16 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   test("a warning an idle lane's frame meets is counted by a frame, with no wake of its own", async () => {
     const sid = "feed-idle-warning";
     await render(sockPath, sid, projectDir, {}, args("idleFeedWarning"));
-    const frames = await framesOf(sockPath, sid, async ({ received, waitFor }) => {
-      await waitFor(
-        () => received.some((f) => shows([f], "⚠ 1")),
-        "a frame that counts the warning",
-      );
-    });
+    const frames = await framesOf(
+      sockPath,
+      sid,
+      async ({ received, waitFor }) => {
+        await waitFor(
+          () => received.some((f) => shows([f], "⚠ 1")),
+          "a frame that counts the warning",
+        );
+      },
+    );
     // [LAW:verifiable-goals] The feed itself first meets the warning. Only
     // its next ordinary idle draw can show the count it just recorded.
     expect(shows([frames[0]!], "⚠ 1")).toBe(false);
@@ -1261,17 +1330,21 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   test("a frame records nothing: no session-state write", async () => {
     const sid = "feed-frame-records-nothing";
     const revision = async (): Promise<number> =>
-      rendererStatsOf(await statsOf(daemon.daemon), DEFAULT_RENDERER_NAME).sessionState
-        .revision;
+      rendererStatsOf(await statsOf(daemon.daemon), DEFAULT_RENDERER_NAME)
+        .sessionState.revision;
     await render(sockPath, sid, projectDir, {}, args("warned"));
     const before = await revision();
     const drawnBefore = (await feedStats()).drawn;
     let after = before;
-    const frames = await framesOf(sockPath, sid, async ({ received, waitFor }) => {
-      await waitFor(() => received.length > 0, "the first warning frame");
-      // Read while the stream is open, so every frame drawn is counted.
-      after = await revision();
-    });
+    const frames = await framesOf(
+      sockPath,
+      sid,
+      async ({ received, waitFor }) => {
+        await waitFor(() => received.length > 0, "the first warning frame");
+        // Read while the stream is open, so every frame drawn is counted.
+        after = await revision();
+      },
+    );
     expect((await feedStats()).drawn - drawnBefore).toBeGreaterThan(0);
     const shown = bars(frames).map(textOf);
     expect(shown.length).toBeGreaterThan(0);
@@ -1402,10 +1475,7 @@ test("a file source rewritten between requests is pushed within the feed's spaci
       );
       wrote = elapsed();
       writeAtomic(statusFile, "red");
-      await waitFor(
-        () => shows(received, "status red"),
-        "the rewritten value",
-      );
+      await waitFor(() => shows(received, "status red"), "the rewritten value");
     },
   );
   expect(bars(frames).map(textOf)).toEqual([
@@ -1421,8 +1491,7 @@ test("a file source rewritten between requests is pushed within the feed's spaci
 });
 
 test("a running pane recovers from a failed view on the next config edit", async () => {
-  const { env, sockPath } =
-    prepareIsolatedDaemonEnv("ccb-pane-recovery");
+  const { env, sockPath } = prepareIsolatedDaemonEnv("ccb-pane-recovery");
   const project = mkdtempSync(path.join(os.tmpdir(), "ccb-pane-recovery-"));
   const file = path.join(project, "config.json5");
   const sid = "failed-pane-view";
@@ -1504,7 +1573,8 @@ test("a running pane recovers from a failed view on the next config edit", async
     );
     const running = daemon.daemon;
     const drawnOf = async (): Promise<number> =>
-      rendererStatsOf(await statsOf(running), DEFAULT_RENDERER_NAME).framesDrawn;
+      rendererStatsOf(await statsOf(running), DEFAULT_RENDERER_NAME)
+        .framesDrawn;
     const failedAt = await drawnOf();
     await eventually(
       async () => (await drawnOf()) > failedAt,

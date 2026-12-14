@@ -45,7 +45,7 @@ export interface TmuxServerView {
 // [LAW:parse-dont-validate] A missing row can authorize a physical pane's
 // removal. Only a complete read from one incarnation can establish absence.
 export function readServer(raw: string): ServerRead {
-  const rows = raw.trimEnd().split("\n");
+  const rows = raw.split("\t");
   const begin = /^B (\S+)$/.exec(rows.shift() ?? "");
   const serverPid = parseServerPid(begin?.[1] ?? "");
   if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
@@ -53,7 +53,15 @@ export function readServer(raw: string): ServerRead {
   const controlled = new Set<string>();
   const panes: RegExpExecArray[] = [];
   const layout: string[] = [];
+  // The reading client's session: the reader views nothing, so that session
+  // counts one client fewer.
+  let reader: string | undefined;
   for (const row of rows) {
+    const own = /^S (\$\d+)$/.exec(row);
+    if (own) {
+      reader = own[1];
+      continue;
+    }
     if (/^[LK] /.test(row)) {
       layout.push(row);
       continue;
@@ -78,6 +86,10 @@ export function readServer(raw: string): ServerRead {
       throw new Error("unrecognized tmux snapshot row");
     panes.push(pane);
   }
+  // [LAW:no-silent-failure] Only tmux 3.4 and later list clients to a format,
+  // and a read with no clients would say nobody views anything.
+  if (reader === undefined)
+    throw new Error("tmux listed no clients: candybar needs tmux 3.4 or later");
   const result = new Map<string, PaneFacts>();
   for (const row of panes) {
     const [, id, session, attached, current, zoomed, active, mouse, pid, tty] =
@@ -85,7 +97,7 @@ export function readServer(raw: string): ServerRead {
     const previous = result.get(id!);
     const running = pid === "-" ? null : { pid: Number(pid), tty: tty! };
     const shown =
-      Number(attached) > 0 &&
+      Number(attached) - (session === reader ? 1 : 0) > 0 &&
       (current === "1" || controlled.has(session!)) &&
       (zoomed === "0" || active === "1");
     if (
@@ -117,7 +129,7 @@ export function readServer(raw: string): ServerRead {
 }
 
 // A lost server is observed again after a delay that doubles with each loss
-// in a row, so one that stays gone costs a guardian launch a minute at most.
+// in a row, so one that stays gone costs a tmux client a minute at most.
 const RETRY: Every = { okMs: 0, failedMs: 5000 };
 const RETRY_MAX_MS = 60_000;
 

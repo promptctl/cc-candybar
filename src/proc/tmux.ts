@@ -4,7 +4,7 @@
 // segment's session lookup all address the pane a client reported
 // (src/tmux-hint.ts); this is the one place that spells `tmux -S <socket>` for
 // a call that answers, its timeout, how a failure reads, and that a pane is
-// addressed only on the server its hint names. The observer's wake channel is
+// addressed only on the server its hint names. The observer's control client is
 // a process held open, not a call, and launches itself.
 
 import {
@@ -20,10 +20,6 @@ import {
 } from "./launcher.js";
 import { singleQuoted } from "../shell-word.js";
 import { SERVER_REPLACED, type TmuxHint } from "../tmux-hint.js";
-
-// The host's named hook slots are internal. Window observers can distinguish
-// their installation and retirement from a user changing a geometry hook.
-export const serverObserverHookPrefix = "ccb_observer_";
 
 // `rate-limited`: launch.ts refused to spawn, so tmux never ran — a fact about
 // the caller's cadence, not about tmux. `gone`: the server this call addresses
