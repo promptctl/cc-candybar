@@ -60321,13 +60321,13 @@ var verbatimSelection = (spec) => ({
 var control = (label3, place, {
   line = 0,
   previews = [],
-  unavailable: unavailable2
+  unavailable: unavailable3
 } = {}) => ({
   label: label3,
   place,
   line,
   previews,
-  ...unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
+  ...unavailable3 === void 0 ? {} : { unavailable: unavailable3 }
 });
 var enumValues = (members, optionDomain, { labelOf, library } = {}) => {
   const parse3 = (raw) => members.find((member2) => member2 === raw) ?? null;
@@ -69063,7 +69063,7 @@ function confirms(key, disarm, fires) {
   const link = (i, held) => i === gates.length ? `"${nameOf4(held)}"` : `(ternary ${link(i + 1, held | 1 << i)} ${link(i + 1, held)} (${gates[i]}))`;
   return { link: link(0, 0), actions };
 }
-function confirmStep(key, labels, fires, unavailable2) {
+function confirmStep(key, labels, fires, unavailable3) {
   const stateKey = `${key}${CONFIRM_KEY_SUFFIX}`;
   const arm3 = `${key}.arm`;
   const disarm = `${key}.disarm`;
@@ -69077,7 +69077,7 @@ function confirmStep(key, labels, fires, unavailable2) {
       [arm3]: {
         set: stateKey,
         to: ARMED,
-        ...unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
+        ...unavailable3 === void 0 ? {} : { unavailable: unavailable3 }
       },
       [disarm]: { set: stateKey, to: DISARMED },
       ...confirm.actions
@@ -70382,8 +70382,8 @@ function parseUnavailable(raw, options) {
     return problem("a JSON list of names");
   return parsed2.every((m) => options.includes(m)) ? { ok: true, members: parsed2 } : problem(`members of the ring (${options.join(", ")})`);
 }
-var availableRing = (options, unavailable2, centre) => options.filter(
-  (option) => option === centre || !unavailable2.includes(option)
+var availableRing = (options, unavailable3, centre) => options.filter(
+  (option) => option === centre || !unavailable3.includes(option)
 );
 var centreOf = (options, current) => Math.max(options.indexOf(current), 0);
 function ringAround(options, current) {
@@ -70863,9 +70863,15 @@ function paneSplitOf(rows) {
 function splitStatuslineRows(split4) {
   return Math.max(1, Math.floor((split4 - 2 * UNSHOWN_ROWS) / 3));
 }
-function statuslineBound(termRows, split4) {
-  if (split4 !== void 0) return splitStatuslineRows(split4);
-  return termRows === void 0 ? Infinity : statuslineRows(termRows);
+function stripRowsOf(rows) {
+  if (!Number.isSafeInteger(rows) || rows < 0)
+    throw new RangeError(
+      `a strip's rows are a whole number, zero or more, not ${rows}`
+    );
+  return rows;
+}
+function statuslineBound(termRows, strips) {
+  return strips ?? (termRows === void 0 ? Infinity : statuslineRows(termRows));
 }
 
 // src/config/layout-ops.ts
@@ -71376,7 +71382,7 @@ var BRANDS = {
   },
   RegionalSettings: (value) => minted(value, regionOf),
   ByteCount: (value) => minted(number(value), byteCountOf),
-  PaneSplit: (value) => minted(number(value), paneSplitOf),
+  StripRows: (value) => minted(number(value), stripRowsOf),
   PlacementSeed: (value) => minted(string(value), placementSeedOf),
   CheckoutPath: (value) => checkoutPathOf(string(value)) ?? unread(`a checkout path ${JSON.stringify(value)} ${CHECKOUT_PATH_RULE}`),
   SessionPicks: (value) => {
@@ -71781,7 +71787,6 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "sourceDigest",
   "sources",
   "speed",
-  "split",
   "ssh",
   "stage",
   "staged",
@@ -71798,6 +71803,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "store",
   "stored",
   "strays",
+  "stripRows",
   "style",
   "styles",
   "subject",
@@ -72165,7 +72171,7 @@ var C123 = literal("task-threw");
 var C124 = literal("store-load");
 var C125 = literal("unclassified");
 var C126 = literal("saturated");
-var C127 = /* @__PURE__ */ new Set(["windowIssue", "windowShown", "split"]);
+var C127 = /* @__PURE__ */ new Set(["windowIssue", "windowShown", "stripRows"]);
 var C128 = /* @__PURE__ */ new Set(["origin", "config", "retained"]);
 var C129 = /* @__PURE__ */ new Set(["projectDir", "cwd", "target"]);
 var C130 = literal("unknown");
@@ -74165,15 +74171,15 @@ function read_DaemonFacts(v) {
     held: field(o, "held", read_readonly_DaemonEvent)
   };
 }
-function read_PaneSplit(v) {
-  return BRANDS.PaneSplit(v);
+function read_StripRows(v) {
+  return BRANDS.StripRows(v);
 }
 function read_DisplayFacts(v) {
   const o = closedFields(v, C127);
   return {
     windowIssue: field(o, "windowIssue", string),
     ...optional(o, "windowShown", boolean),
-    ...optional(o, "split", read_PaneSplit)
+    ...optional(o, "stripRows", read_StripRows)
   };
 }
 function read_WorldState(v) {
@@ -77516,8 +77522,8 @@ function projectAccess(answers, project) {
     unreadIdentity: project.link.kind === "unreadable" ? { dir: project.dir, reason: project.link.reason } : null
   };
 }
-function withAnswer(book, dir, answer2) {
-  return book[dir] === answer2 ? book : { ...book, [dir]: answer2 };
+function withAnswer(book, dir, answer3) {
+  return book[dir] === answer3 ? book : { ...book, [dir]: answer3 };
 }
 function repoUnreadNotice(gate2) {
   return gate2.unread === null ? null : advisory(
@@ -77567,12 +77573,12 @@ function attachRendererFields(sessionId2, pid2) {
     evaluated: pid2
   };
 }
-function repoAnswerFields(sessionId2, dir, answer2) {
+function repoAnswerFields(sessionId2, dir, answer3) {
   return {
     sessionId: sessionId2,
     action: VERB_REPO_CONFIG,
     declaration: dir,
-    evaluated: answer2
+    evaluated: answer3
   };
 }
 var VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
@@ -77678,8 +77684,8 @@ var SAYS = {
   [VERB_REVERT]: () => [said("drop this session's picks")],
   [VERB_SLASH]: ([, line]) => [said(`type ${line}`)],
   [VERB_RUN]: ([, action2]) => [said(`run ${action2}`)],
-  [VERB_REPO_CONFIG]: ([, dir, answer2]) => [
-    said(`mark config in ${dir} ${answer2}`, dir)
+  [VERB_REPO_CONFIG]: ([, dir, answer3]) => [
+    said(`mark config in ${dir} ${answer3}`, dir)
   ],
   [VERB_SCROLL_DIAGNOSTIC]: () => [said("scroll diagnostic")],
   [VERB_COPY_DIAGNOSTIC]: () => [said("copy diagnostic")]
@@ -77926,13 +77932,13 @@ function joinStateWrite(steps2, write) {
   else steps2.push({ kind: "state-writes", writes: [write] });
 }
 function admitRepoAnswer(session, [dir = "", value = "", mac = ""], signer) {
-  const answer2 = REPO_ANSWERS.find((known) => known === value);
-  if (answer2 === void 0 || !signer.verify(repoAnswerFields(session, dir, answer2), mac)) {
+  const answer3 = REPO_ANSWERS.find((known) => known === value);
+  if (answer3 === void 0 || !signer.verify(repoAnswerFields(session, dir, answer3), mac)) {
     throw new BadVerbArgs(
       "the answer's signature does not match what it carries: it was not drawn by this daemon"
     );
   }
-  return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer: answer2 };
+  return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer: answer3 };
 }
 
 // src/render/text-panel.ts
@@ -78094,7 +78100,7 @@ function textPanel(content, o) {
     line: p2.line,
     offset: Math.min(p2.offset, lines2[p2.line].plain.length)
   };
-  const rowOf3 = (pos) => {
+  const rowOf4 = (pos) => {
     let low = 0, high = starts.length;
     while (low + 1 < high) {
       const mid = Math.floor((low + high) / 2);
@@ -78106,7 +78112,7 @@ function textPanel(content, o) {
   const { since, speed: speed2 } = o.scroll;
   const elapsed = since === null ? 0 : Math.max(0, o.tick - since);
   function backFrom(pos) {
-    let back4 = starts[Math.max(0, rowOf3(pos) - height)];
+    let back4 = starts[Math.max(0, rowOf4(pos) - height)];
     for (; ; ) {
       const prior = measure3(back4);
       if (ordered2(prior.next, pos) >= 0 || ordered2(prior.nextLine, back4) <= 0 || ordered2(prior.nextLine, pos) >= 0)
@@ -78162,7 +78168,7 @@ function textPanel(content, o) {
       else {
         const track2 = rows.length - 2;
         const fraction = track2 === 1 ? 0.5 : (i - 1) / (track2 - 1);
-        const to2 = fraction === 1 ? end : starts[Math.round(fraction * rowOf3(end))];
+        const to2 = fraction === 1 ? end : starts[Math.round(fraction * rowOf4(end))];
         rows[i] = row.append(gutter("\u2502", atTop(end) ? null : atText(to2)));
       }
     });
@@ -78253,15 +78259,15 @@ function drawnHref(link, proof) {
     case "href":
       return link.url;
     case "repo-answer": {
-      const { session, dir, answer: answer2 } = link;
+      const { session, dir, answer: answer3 } = link;
       return effectsUrl([
         {
           verb: VERB_REPO_CONFIG,
           args: [
             session,
             dir,
-            answer2,
-            proof(repoAnswerFields(session, dir, answer2))
+            answer3,
+            proof(repoAnswerFields(session, dir, answer3))
           ]
         }
       ]);
@@ -83698,11 +83704,11 @@ function repoQuestions(question, sessionId2) {
   return awaiting.map((dir) => {
     const message = `a cc-candybar config for ${dir} \u2014 run it?`;
     const answers = REPO_ANSWERS.map(
-      (answer2) => diagnosticSpan(`[${answer2 === "approved" ? "approve" : "decline"}]`, {
+      (answer3) => diagnosticSpan(`[${answer3 === "approved" ? "approve" : "decline"}]`, {
         kind: "repo-answer",
         session: sessionId2,
         dir,
-        answer: answer2
+        answer: answer3
       })
     );
     const line = [diagnosticSpan(message, null), ...answers];
@@ -84788,10 +84794,10 @@ function* callGraphBlocks(template, helpers, possibleEntries = []) {
     if (body !== void 0) yield* walk3(body, null, name, /* @__PURE__ */ new Set([name]));
   }
 }
-function perTemplate(answer2) {
+function perTemplate(answer3) {
   const answers = /* @__PURE__ */ new Map();
   return (template) => {
-    if (!answers.has(template)) answers.set(template, answer2(template));
+    if (!answers.has(template)) answers.set(template, answer3(template));
     return answers.get(template);
   };
 }
@@ -85401,13 +85407,13 @@ function arm2(key, members, project, description, refine) {
         (available) => refine?.(available, ctx, path42)
       );
       if (body === null || !extras || ctx.issues.length !== before) return null;
-      const { on: on2, unavailable: unavailable2, ...layer } = extras;
+      const { on: on2, unavailable: unavailable3, ...layer } = extras;
       return Object.assign(
         {},
         project(body),
         layer,
         on2 && Object.keys(on2).length ? { on: on2 } : {},
-        unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
+        unavailable3 === void 0 ? {} : { unavailable: unavailable3 }
       );
     }
   };
@@ -93254,10 +93260,10 @@ var SourceRegistry = class _SourceRegistry {
   // standing fault (noteFault). One that has never answered names its
   // failure, so the render event says failed rather than pending.
   answeredUnder(name, reads) {
-    const answer2 = computed(reads, { equals: compareStructural });
+    const answer3 = computed(reads, { equals: compareStructural });
     this.cleanups.push(
       reaction(
-        () => answer2.get(),
+        () => answer3.get(),
         (now3) => this.noteFault(this.policyFaults, name, now3),
         { fireImmediately: true }
       )
@@ -93265,7 +93271,7 @@ var SourceRegistry = class _SourceRegistry {
     let last2;
     const named3 = (key) => ok({ kind: "key", hash: keyHashOf(JSON.stringify(key)) });
     return () => {
-      const now3 = answer2.get();
+      const now3 = answer3.get();
       if (now3.kind === "ok") {
         last2 = now3.value;
         return named3(last2);
@@ -93884,12 +93890,12 @@ function unavailableMembers(c, members, store) {
 function ringOffer(declared, apply5, store) {
   const { options } = apply5;
   const withheld = unavailableMembers(declared, options, store);
-  const unavailable2 = apply5.kind === "set-option" && apply5.key === RENDERER_SETTING && Number(readVar(store, RELAUNCH_PID_VAR)) > 0 ? [...withheld, "juiced"] : withheld;
+  const unavailable3 = apply5.kind === "set-option" && apply5.key === RENDERER_SETTING && Number(readVar(store, RELAUNCH_PID_VAR)) > 0 ? [...withheld, "juiced"] : withheld;
   const centre = options[centreOf(options, readVar(store, apply5.stateVar))];
   return {
     centre,
-    unavailable: unavailable2,
-    moves: centre !== void 0 && availableRing(options, unavailable2, centre).length > 1
+    unavailable: unavailable3,
+    moves: centre !== void 0 && availableRing(options, unavailable3, centre).length > 1
   };
 }
 function ownReason(c, store) {
@@ -94349,11 +94355,11 @@ function displayedOption(binding, apply5, effective) {
 }
 var linkWhereOffered = (r, link) => r.offered ? link(r.effects) : void 0;
 var whyNotOffered = (r) => r.offered ? "" : r.why;
-function realizeRing(declared, head2, name, step4, unavailable2, turn, binding, sessionId2, animate = declared.animate ?? head2.animate) {
+function realizeRing(declared, head2, name, step4, unavailable3, turn, binding, sessionId2, animate = declared.animate ?? head2.animate) {
   const ring = [
     spellStep(step4),
     ruledName(binding, head2),
-    spellUnavailable(unavailable2),
+    spellUnavailable(unavailable3),
     ...turn,
     ...binding.layerIds === void 0 || !isSettingKey(head2.key) && !head2.kind.startsWith("persist") ? [] : [`@key=${head2.key}`]
   ];
@@ -95126,7 +95132,7 @@ function renderCarousel(applyName, apply5, openName, label3, runtime) {
   const sessionId2 = clickSession(runtime, "carousel");
   const {
     centre: shown,
-    unavailable: unavailable2,
+    unavailable: unavailable3,
     moves
   } = ringOffer(declared, apply5, store);
   if (shown === void 0) return assemble3([]);
@@ -95138,7 +95144,7 @@ function renderCarousel(applyName, apply5, openName, label3, runtime) {
         apply5,
         applyName,
         stepOffset(by),
-        unavailable2,
+        unavailable3,
         [],
         binding,
         sessionId2
@@ -95279,7 +95285,7 @@ function swatchesFuncs(runtime, activeSegment) {
         const binding = renderBinding(runtime, "swatches");
         const sessionId2 = clickSession(runtime, "swatches");
         const declared = runtime.compiled.get(applyName);
-        const { unavailable: unavailable2, moves } = ringOffer(
+        const { unavailable: unavailable3, moves } = ringOffer(
           declared,
           apply5,
           binding.store
@@ -95291,7 +95297,7 @@ function swatchesFuncs(runtime, activeSegment) {
             apply5,
             applyName,
             step4,
-            unavailable2,
+            unavailable3,
             turn,
             binding,
             sessionId2,
@@ -96255,9 +96261,9 @@ function answerOf3(deriver) {
     return { ok: false, error };
   }
 }
-function unwrap2(answer2) {
-  if (answer2.ok) return answer2.value;
-  throw answer2.error;
+function unwrap2(answer3) {
+  if (answer3.ok) return answer3.value;
+  throw answer3.error;
 }
 var always = (value) => ({ read: () => value });
 var sameLook2 = sameBy({
@@ -96708,12 +96714,12 @@ var ViewParts = class {
     const expire = () => version.set(++generation);
     const part = this.store.derive(`part ${name}`, "computed", () => {
       version.get();
-      const answer2 = timedAnswer(() => answerOf3(counted3));
-      const { reads } = answer2;
+      const answer3 = timedAnswer(() => answerOf3(counted3));
+      const { reads } = answer3;
       if (reads.instant !== void 0 || reads.requiresDate || reads.timeline || reads.validFrom > -Infinity || reads.validUntil < Infinity)
         this.timedParts.set(expire, reads);
       else this.timedParts.delete(expire);
-      return answer2;
+      return answer3;
     });
     return withPaths({
       read() {
@@ -101786,13 +101792,13 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const rows = viewerRowCap(
     statuslineBound(
       terminal === void 0 ? view.source.hints().termRows : terminal.termRows,
-      document.displays.split
+      document.displays.stripRows
     )
   );
   noteFacts(facts, {
     width: String(width),
     rows: String(rows),
-    split: String(document.displays.split ?? "-")
+    strips: String(document.displays.stripRows ?? "-")
   });
   const clickHold = clickErrorAt(sessionState, sessionId2, at, drawing2.by);
   const clickShown = clickHold.kind === "held" || clickHold.kind === "owed" ? clickHold.error : null;
@@ -102373,11 +102379,11 @@ var TurnLog = class {
   };
   // [LAW:no-ambient-temporal-coupling] Each turn owns its lines through its
   // finalizer. None can enter a successor.
-  during(answer2) {
+  during(answer3) {
     if (this.active) throw new Error("renderer diagnostics already in scope");
     this.active = true;
     try {
-      const result = answer2();
+      const result = answer3();
       return this.lines === void 0 ? result : { ...result, diagnostics: this.lines };
     } finally {
       this.active = false;
@@ -103495,8 +103501,8 @@ var ConfigWrites = class {
   }
   // The open click answers the trust book for `dir`: it lands with the
   // click's changes.
-  answer(dir, answer2) {
-    this.answers.push({ origin: this.held().origin, dir, answer: answer2 });
+  answer(dir, answer3) {
+    this.answers.push({ origin: this.held().origin, dir, answer: answer3 });
   }
   // The open click is over. Its changes and its answers join its turn's
   // effects, and its consequence waits for them; a click that changed no file
@@ -103564,13 +103570,13 @@ var ConfigWrites = class {
           layers
         }
       ],
-      ...answers.map(({ origin: origin2, dir, answer: answer2 }) => ({
+      ...answers.map(({ origin: origin2, dir, answer: answer3 }) => ({
         kind: "approve-repo",
         id: this.mint(),
         session,
         origin: origin2,
         dir,
-        answer: answer2
+        answer: answer3
       }))
     ];
     runInAction(() => {
@@ -105936,11 +105942,11 @@ function dealSettings(config, scope, pick2, received, frame2) {
   const table = settingTable(config);
   const visible = visibleSettings(config, pick2);
   const domains = configOptionDomains(config);
-  const propose = (row, ruled = "", unavailable2 = "[]") => {
+  const propose = (row, ruled = "", unavailable3 = "[]") => {
     const members = dealOptions(row, domains);
     if (!members?.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
-    const blocked = parseUnavailable(unavailable2, members);
+    const blocked = parseUnavailable(unavailable3, members);
     if (!blocked.ok)
       throw new BadVerbArgs(`deal: ${row.name}: ${blocked.problem}`);
     const options = blocked.members.length ? members.filter((m) => !blocked.members.includes(m)) : members;
@@ -106505,17 +106511,17 @@ function landRing(verb, ctx, name, twin, [stepRaw, ruled, unavailableRaw, ...tur
   const turn = turnOf3(verb, turnRaw, ring.options);
   const from = held(ring) ?? ruled;
   const step4 = stepOf3(verb, stepRaw);
-  const unavailable2 = unavailableOf(verb, unavailableRaw, ring.options);
+  const unavailable3 = unavailableOf(verb, unavailableRaw, ring.options);
   const centre = ring.options[centreOf(ring.options, from)];
   const next3 = landing(
-    availableRing(ring.options, unavailable2, centre),
+    availableRing(ring.options, unavailable3, centre),
     centre,
     step4,
     ctx.received ?? ctx.now()
   );
   ctx.log(
     "info",
-    `${verb}: ${ring.key} ${JSON.stringify(from)}\u2192${JSON.stringify(next3)} (step ${stepRaw}, unavailable ${spellUnavailable(unavailable2)}, session=${ctx.session})`
+    `${verb}: ${ring.key} ${JSON.stringify(from)}\u2192${JSON.stringify(next3)} (step ${stepRaw}, unavailable ${spellUnavailable(unavailable3)}, session=${ctx.session})`
   );
   return { ring, next: next3, turn: turnWrites(turn, ring.options, next3) };
 }
@@ -110812,6 +110818,31 @@ function createTmuxSourceEdges(launcher) {
 
 // src/daemon/attach-relaunch.ts
 var NATIVE_HANDOFF = "candybar-attach-session-v2";
+var REMAIN_ON_EXIT = ["on", "off", "failed"];
+function remainOnExitOf(said3) {
+  return REMAIN_ON_EXIT.find((value) => value === said3) ?? refuse3(`tmux reported remain-on-exit ${JSON.stringify(said3)}`);
+}
+function attachRuntimeOf(environment2) {
+  const bun = environment2[ATTACH_BUN];
+  if (bun === void 0) {
+    const node = executableOn(
+      "node",
+      environment2.PATH,
+      (f) => regularFileWith(f, constants.X_OK)
+    );
+    if (!node) refuse3("Could not locate the configured attach runtime");
+    return { kind: "node", bin: node };
+  }
+  if (bun === "") refuse3("Could not locate the configured attach runtime");
+  return { kind: "bun", bin: bun };
+}
+var RUNTIME_KIND = {
+  bun: {
+    flags: SUPERVISOR_BUN_FLAGS,
+    environment: (bin) => ({ [ATTACH_BUN]: bin })
+  },
+  node: { flags: [], environment: () => ({}) }
+};
 function refuse3(reason) {
   throw new BadVerbArgs(reason);
 }
@@ -110821,9 +110852,12 @@ function transcriptExists(file) {
   if (!info.isFile()) refuse3("Claude's transcript is not a regular file");
   return info.size > 0;
 }
+function fromPane(req, hint) {
+  const pane = paneHint(req.hints.tmux);
+  return pane !== null && paneKey(pane) === paneKey(hint);
+}
 function reportsAttachedClaude(req, sid, originalPid, replacement) {
-  const pane = req && paneHint(req.hints.tmux);
-  return !!(req && pane && paneKey(pane) === paneKey(replacement) && relaunchDriverOf(req.sighting.agent) !== null && req.sighting.sessionId === sid && req.sighting.pid !== originalPid && req.sighting.pid === req.hints.parentPid && launcherFollows(req.hints));
+  return req !== null && fromPane(req, replacement) && relaunchDriverOf(req.sighting.agent) !== null && req.sighting.sessionId === sid && req.sighting.pid !== originalPid && req.sighting.pid === req.hints.parentPid && launcherFollows(req.hints);
 }
 async function attachRelaunch(task) {
   const { sid, pid: pid2, hint, launcher, clock, environment: environment2 } = task;
@@ -110833,11 +110867,12 @@ async function attachRelaunch(task) {
   }
   async function source2() {
     const req2 = task.latest();
-    const pane = req2 && paneHint(req2.hints.tmux);
-    if (!task.active() || !req2 || !pane || paneKey(pane) !== paneKey(hint) || req2.sighting.sessionId !== sid || relaunchDriverOf(req2.sighting.agent) === null || req2.sighting.pid !== pid2 || req2.hints.parentPid !== pid2 || launcherFollows(req2.hints))
+    if (!task.active() || req2 === null || !fromPane(req2, hint) || req2.sighting.sessionId !== sid || req2.sighting.pid !== pid2 || req2.hints.parentPid !== pid2 || launcherFollows(req2.hints))
       refuse3(
         "This renderer link has expired. Open the renderer picker in the current session."
       );
+    const driver2 = relaunchDriverOf(req2.sighting.agent);
+    if (driver2 === null) refuse3("This session's agent cannot be relaunched");
     const dir = agentOf(req2.sighting.agent).processRecordDir(
       req2.sighting.dataDir,
       task.home
@@ -110859,7 +110894,6 @@ async function attachRelaunch(task) {
     );
     if (proof.kind !== "confirmed" || proof.sid !== sid)
       refuse3("Claude is no longer in the foreground of the selected pane");
-    const driver2 = relaunchDriverOf(req2.sighting.agent) ?? refuse3("This session's agent cannot be relaunched");
     const read3 = await task.input.read(hint);
     if (read3.kind !== "screen") refuse3(read3.reason);
     const state = promptState(read3.snapshot, driver2);
@@ -110925,6 +110959,7 @@ async function attachRelaunch(task) {
       "Claude reported an additional working directory that is not absolute"
     );
   const option = preloadOption(preload);
+  const runtime = attachRuntimeOf(environment2);
   const directory = mkdtempSync("/tmp/candybar-resume-");
   const address = import_node_path6.default.join(directory, "launch");
   const client = new AbortController();
@@ -110954,14 +110989,8 @@ async function attachRelaunch(task) {
     ]);
     if (!/^%\d+$/.test(replacement))
       refuse3("tmux could not prepare a replacement pane");
-    await tmux2([
-      "set-option",
-      "-p",
-      "-t",
-      replacement,
-      "remain-on-exit",
-      "off"
-    ]);
+    const remainOnExit = (value) => tmux2(["set-option", "-p", "-t", replacement, "remain-on-exit", value]);
+    await remainOnExit("off");
     while (!lstatSync(address, { throwIfNoEntry: false })?.isSocket())
       await sleep(clock, "prepare replacement pane", 40, client.signal);
     const socket = createConnection({ path: address, signal: client.signal });
@@ -110988,9 +111017,7 @@ async function attachRelaunch(task) {
           HOME: task.home,
           PATH: environment2.PATH ?? "",
           BUN_OPTIONS: option,
-          ...environment2[ATTACH_BUN] !== void 0 && {
-            [ATTACH_BUN]: environment2[ATTACH_BUN]
-          }
+          ...RUNTIME_KIND[runtime.kind].environment(runtime.bin)
         },
         bin: executable,
         args: ["--print", "--version"],
@@ -111001,19 +111028,12 @@ async function attachRelaunch(task) {
         refuse3(
           "Claude could not start with the installed attach launcher. Check your configured runtime."
         );
-      const bun = environment2[ATTACH_BUN];
-      const runtime = bun ?? executableOn(
-        "node",
-        environment2.PATH,
-        (f) => regularFileWith(f, constants.X_OK)
-      );
-      if (!runtime) refuse3("Could not locate the configured attach runtime");
       const check = await launcher.launch({
         cwd: "/",
         environment: {},
-        bin: runtime,
+        bin: runtime.bin,
         args: [
-          ...bun ? SUPERVISOR_BUN_FLAGS : [],
+          ...RUNTIME_KIND[runtime.kind].flags,
           bunSupervisorOf(bundle),
           "--check",
           executable
@@ -111055,6 +111075,17 @@ async function attachRelaunch(task) {
       if (current.workspace.projectDir !== cwd2 || current.workspace.currentDir !== req.sighting.workspace.currentDir || current.transcript?.path !== transcript2 || JSON.stringify(current.workspace.addedDirs) !== JSON.stringify(req.sighting.workspace.addedDirs))
         refuse3("The Claude workspace changed. Reopen the renderer picker.");
       if (!task.active()) refuse3("The click expired before relaunch");
+      const kept2 = remainOnExitOf(
+        await tmux2([
+          "show-options",
+          "-A",
+          "-p",
+          "-v",
+          "-t",
+          hint.pane,
+          "remain-on-exit"
+        ])
+      );
       timeout();
       timeout = clock.after(
         "wait for Claude resume",
@@ -111068,48 +111099,15 @@ async function attachRelaunch(task) {
         socket.write("cancel\n");
         refuse3("The click expired before relaunch");
       }
-      const remain = await tmux2([
-        "show-options",
-        "-A",
-        "-p",
-        "-v",
-        "-t",
-        hint.pane,
-        "remain-on-exit"
-      ]);
-      await tmux2([
-        "set-option",
-        "-p",
-        "-t",
-        replacement,
-        "remain-on-exit",
-        remain
-      ]);
-      if (!task.active()) {
-        await tmux2([
-          "set-option",
-          "-p",
-          "-t",
-          replacement,
-          "remain-on-exit",
-          "off"
-        ]);
+      await remainOnExit(kept2);
+      const abandon = async (reason) => {
+        await remainOnExit("off");
         socket.write("cancel\n");
-        refuse3("The click expired before relaunch");
-      }
+        return refuse3(reason);
+      };
+      if (!task.active()) await abandon("The click expired before relaunch");
       const typed = await task.input.type(hint, slashLine("/exit"), driver);
-      if (typed.kind === "refused") {
-        await tmux2([
-          "set-option",
-          "-p",
-          "-t",
-          replacement,
-          "remain-on-exit",
-          "off"
-        ]);
-        socket.write("cancel\n");
-        refuse3(typed.reason);
-      }
+      if (typed.kind === "refused") await abandon(typed.reason);
       if ((await replies.next()).value !== "starting")
         refuse3(
           "The prepared pane could not start the replacement Claude session"
@@ -115814,20 +115812,20 @@ var GitDataProvider = class {
       if (this.repos.get(state.root) !== state) return;
       const took = elapsedMs(this.clock, startedAt);
       const at = this.clock.monotonic();
-      const answer2 = {
+      const answer3 = {
         outcome,
         at,
         failures: outcome.kind === "failed" ? (pr.seen.get(key)?.failures ?? 0) + 1 : 0
       };
       pr.seen.delete(key);
-      pr.seen.set(key, answer2);
+      pr.seen.set(key, answer3);
       for (const oldest of pr.seen.keys()) {
         if (pr.seen.size <= PR_KEYS_KEPT) break;
         pr.seen.delete(oldest);
       }
       if (pr.key === key && !pr.missed) {
         settle2(pr, outcome);
-        pr.period.landed(prPeriodOf(answer2), at);
+        pr.period.landed(prPeriodOf(answer3), at);
       }
       this.prRefreshes.recorded(
         `${state.root} key=${valueOf(key)}`,
@@ -117891,10 +117889,10 @@ var TranscriptFold = class {
     const prior = held?.folded;
     const stamp = statStamp(transcript2.path);
     if (held?.folded && stamp !== "" && held.folded.cursor.stamp === stamp) {
-      const { folded: folded3, answer: answer2 } = held;
-      if (answer2.kind === "ok" && answer2.value === folded3.value) {
+      const { folded: folded3, answer: answer3 } = held;
+      if (answer3.kind === "ok" && answer3.value === folded3.value) {
         this.sessions.touch(sessionId2);
-        return answer2;
+        return answer3;
       }
       return this.store(sessionId2, folded3, { kind: "ok", value: folded3.value });
     }
@@ -117928,9 +117926,9 @@ var TranscriptFold = class {
   answer(sessionId2) {
     return this.sessions.get(sessionId2)?.answer ?? PENDING;
   }
-  store(sessionId2, folded2, answer2) {
-    this.sessions.set(sessionId2, { folded: folded2, answer: answer2 });
-    return answer2;
+  store(sessionId2, folded2, answer3) {
+    this.sessions.set(sessionId2, { folded: folded2, answer: answer3 });
+    return answer3;
   }
 };
 
@@ -117970,8 +117968,8 @@ var ContextProvider = class {
   }
   // The session's context tokens as its last refresh left them, for a draw.
   tokensOf(sessionId2) {
-    const answer2 = this.fold.answer(sessionId2);
-    return answer2.kind === "pending" ? answer2 : tokensFrom(answer2);
+    const answer3 = this.fold.answer(sessionId2);
+    return answer3.kind === "pending" ? answer3 : tokensFrom(answer3);
   }
 };
 function tokensFrom(read3) {
@@ -118047,8 +118045,8 @@ var MetricsProvider = class {
   }
   // The session's metrics fold as its last refresh left it, for a draw.
   foldOf(sessionId2) {
-    const answer2 = this.fold.answer(sessionId2);
-    return answer2.kind === "pending" ? answer2 : foldFrom(sessionId2, answer2);
+    const answer3 = this.fold.answer(sessionId2);
+    return answer3.kind === "pending" ? answer3 : foldFrom(sessionId2, answer3);
   }
 };
 function foldFrom(sessionId2, folded2) {
@@ -118160,8 +118158,8 @@ var ActivityProvider = class {
   }
   // The session's activity as its last refresh left it, for a draw.
   activityOf(sessionId2) {
-    const answer2 = this.fold.answer(sessionId2);
-    return answer2.kind === "pending" ? answer2 : activityFrom(sessionId2, answer2);
+    const answer3 = this.fold.answer(sessionId2);
+    return answer3.kind === "pending" ? answer3 : activityFrom(sessionId2, answer3);
   }
 };
 function activityFrom(sessionId2, folded2) {
@@ -119149,7 +119147,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.281.0";
+var PACKAGE_VERSION = "1.282.0";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -119412,6 +119410,11 @@ var import_node_path21 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/memory-report.ts
 init_globals();
+var unavailable2 = (reason) => ({
+  kind: "unavailable",
+  reason
+});
+var answer2 = (text7, empty3) => text7.trim().length > 0 ? { kind: "text", text: text7 } : unavailable2(empty3);
 var PROBE_TIMEOUT_MS = 5e3;
 async function memoryReport(probes) {
   const refusals = [];
@@ -119607,13 +119610,7 @@ function commandProbe(launcher, bin, args) {
         timeoutMs: PROBE_TIMEOUT_MS,
         category: "limits.memory-report"
       });
-      if (!result.ok) {
-        return {
-          kind: "unavailable",
-          reason: failureText(result)
-        };
-      }
-      return result.stdout.trim().length > 0 ? { kind: "text", text: result.stdout } : { kind: "unavailable", reason: "exited 0 but printed nothing" };
+      return result.ok ? answer2(result.stdout, "exited 0 but printed nothing") : unavailable2(failureText(result));
     }
   };
 }
@@ -119622,10 +119619,9 @@ function fileProbe(path42) {
     name: path42,
     read: async () => {
       try {
-        const text7 = fs_default.readFileSync(path42, "utf8");
-        return text7.trim().length > 0 ? { kind: "text", text: text7 } : { kind: "unavailable", reason: "empty file" };
+        return answer2(fs_default.readFileSync(path42, "utf8"), "empty file");
       } catch (e) {
-        return { kind: "unavailable", reason: e.message };
+        return unavailable2(e.message);
       }
     }
   };
@@ -119670,12 +119666,12 @@ function breachArtifactOf(base) {
 }
 function makeLimits(deps) {
   const limit = deps.limitBytes;
-  const keep3 = deps.snapshotsKeep ?? HEAP_SNAPSHOT_KEEP;
   let triggered = false;
   let latest = /* @__PURE__ */ new Map();
   let inFlight = null;
   let disarmed = false;
-  let clearTimer;
+  let clearTimer = () => {
+  };
   function check() {
     inFlight ??= measure3().finally(() => {
       inFlight = null;
@@ -119790,7 +119786,7 @@ function makeLimits(deps) {
     await attempt3(deps.log, "artifact rotation", async () => {
       for (const { artifacts } of evicted(
         postMortemsOf(deps.listArtifacts()),
-        keep3
+        deps.snapshotsKeep
       )) {
         for (const file of Object.values(artifacts)) {
           await attempt3(
@@ -119832,7 +119828,7 @@ function makeLimits(deps) {
   }
   function disarm() {
     disarmed = true;
-    clearTimer?.();
+    clearTimer();
   }
   return {
     check,
@@ -119879,16 +119875,18 @@ function identityOf2(process, at, pid2) {
   return [stamp, ...nameOf(process), String(pid2)].join("-");
 }
 var STAMP = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-/;
+var UNNAMED = { kind: "unnamed" };
 function breachedOf(identity3) {
   const stamp = STAMP.exec(identity3);
-  if (stamp === null) return null;
-  const words3 = identity3.slice(stamp[0].length).split("-");
-  const pid2 = words3.pop();
-  if (pid2 === void 0 || !/^\d+$/.test(pid2)) return null;
-  if (words3.length === 0 || words3.join("-") === "host") return { kind: "host" };
-  const [kind, ...name] = words3;
-  const renderer = kind === "renderer" ? parsedRendererInstance(name.join("-")) : null;
-  return renderer === null ? null : { kind: "renderer", name: renderer };
+  if (stamp === null) return UNNAMED;
+  const named3 = /^(?:(.*)-)?\d+$/.exec(identity3.slice(stamp[0].length));
+  if (named3 === null) return UNNAMED;
+  const [, words3 = "host"] = named3;
+  if (words3 === "host") return { kind: "host" };
+  const [kind, ...name] = words3.split("-");
+  if (kind !== "renderer") return UNNAMED;
+  const renderer = parsedRendererInstance(name.join("-"));
+  return renderer === null ? UNNAMED : { kind: "renderer", name: renderer };
 }
 function evicted(postMortems, keep3) {
   const seen = { host: 0, other: 0 };
@@ -119926,10 +119924,10 @@ function postMortemsOf(files) {
   }
   const kinds = Object.keys(BREACH_ARTIFACTS);
   return [...byIdentity].sort(
-    ([a], [b]) => STAMP.test(a) !== STAMP.test(b) ? STAMP.test(a) ? -1 : 1 : laterIdentity(a, b) ? -1 : 1
+    ([a], [b]) => Number(STAMP.test(b)) - Number(STAMP.test(a)) || (laterIdentity(a, b) ? -1 : 1)
   ).map(([identity3, found3]) => ({
     identity: identity3,
-    process: breachedOf(identity3) ?? { kind: "unnamed" },
+    process: breachedOf(identity3),
     artifacts: Object.fromEntries(
       kinds.flatMap((k) => found3[k] === void 0 ? [] : [[k, found3[k]]])
     )
@@ -119959,6 +119957,7 @@ function realLimitsDeps(startedAtMs, shutdown, owner2, overrides = {}) {
     removeFile: (file) => fs_default.unlinkSync(file),
     shutdown,
     startedAtMs,
+    snapshotsKeep: HEAP_SNAPSHOT_KEEP,
     ...overrides
   };
 }
@@ -120146,41 +120145,42 @@ var sameFacts = (now3, held) => {
   const entries2 = Object.entries(now3);
   return entries2.length === Object.keys(held).length && entries2.every(([key, fact]) => Object.is(fact, Reflect.get(held, key)));
 };
+var NOTHING_HELD = { builtins: {}, sources: {}, runs: {}, env: {} };
 function gitFactsOf({ pullRequest: _pullRequest, ...git }) {
   return git;
 }
 function assembleFacts(prior, session, readings, daemon2, at, displays) {
   const { lanes } = readings;
   const stamp = (held2, reading) => restamp(held2, reading, at);
-  const held = prior?.builtins;
+  const { builtins: held, ...was } = prior ?? NOTHING_HELD;
   const builtins = {
-    session: stamp(held?.session, lanes.usage),
-    today: stamp(held?.today, readings.today),
-    speed: stamp(held?.speed, lanes.speed),
-    context: stamp(held?.context, lanes.context),
-    metrics: stamp(held?.metrics, lanes.metrics),
-    activity: stamp(held?.activity, lanes.activity),
-    cache: stamp(held?.cache, lanes.cache),
-    autocompact: stamp(held?.autocompact, lanes.autoCompact),
-    git: stamp(held?.git, over(lanes.git, gitFactsOf)),
-    pr: stamp(held?.pr, prOf(lanes.git)),
+    session: stamp(held.session, lanes.usage),
+    today: stamp(held.today, readings.today),
+    speed: stamp(held.speed, lanes.speed),
+    context: stamp(held.context, lanes.context),
+    metrics: stamp(held.metrics, lanes.metrics),
+    activity: stamp(held.activity, lanes.activity),
+    cache: stamp(held.cache, lanes.cache),
+    autocompact: stamp(held.autocompact, lanes.autoCompact),
+    git: stamp(held.git, over(lanes.git, gitFactsOf)),
+    pr: stamp(held.pr, prOf(lanes.git)),
     tmux: stamp(
-      held?.tmux,
+      held.tmux,
       over(lanes.tmuxSession, (name) => ({ session: name }))
     ),
-    hostName: stamp(held?.hostName, lanes.hostName),
-    hostUser: stamp(held?.hostUser, lanes.hostUser)
+    hostName: stamp(held.hostName, lanes.hostName),
+    hostUser: stamp(held.hostUser, lanes.hostUser)
   };
   const sources = Object.fromEntries(
     [...lanes.sources].map(([name, reading]) => [
       name,
-      stamp(prior?.sources[name], reading)
+      stamp(ownValue(was.sources, name), reading)
     ])
   );
   const runs = Object.fromEntries(
     [...lanes.runs].map(([digest2, observation]) => {
       const { reading, fault } = observation;
-      const held2 = prior?.runs[digest2];
+      const held2 = ownValue(was.runs, digest2);
       const fact = stamp(held2?.reading, reading);
       const privateOutput = isEnvironmentOutput(observation);
       return [
@@ -120192,11 +120192,17 @@ function assembleFacts(prior, session, readings, daemon2, at, displays) {
   const env2 = Object.fromEntries(
     [...lanes.env].map(([name, reading]) => [
       name,
-      stamp(prior && ownValue(prior.env, name), reading)
+      stamp(ownValue(was.env, name), reading)
     ])
   );
   const unknownReads = readings.unknown;
-  const parts = {
+  if (prior !== void 0 && sameFacts(builtins, prior.builtins) && sameFacts(sources, prior.sources) && sameFacts(runs, prior.runs) && sameFacts(env2, prior.env) && compareStructural(prior.displays, displays) && prior.stampFailure === null && compareStructural(
+    { daemon: daemon2, unknownReads },
+    { daemon: prior.daemon, unknownReads: prior.unknownReads }
+  ))
+    return prior;
+  return {
+    session,
     builtins,
     sources,
     runs,
@@ -120205,16 +120211,6 @@ function assembleFacts(prior, session, readings, daemon2, at, displays) {
     displays,
     stampFailure: null,
     unknownReads
-  };
-  if (prior !== void 0 && sameFacts(builtins, prior.builtins) && sameFacts(sources, prior.sources) && sameFacts(runs, prior.runs) && sameFacts(env2, prior.env) && compareStructural(prior.displays, displays) && prior.stampFailure === null && compareStructural(
-    { daemon: daemon2, unknownReads },
-    { daemon: prior.daemon, unknownReads: prior.unknownReads }
-  )) {
-    return prior;
-  }
-  return {
-    session,
-    ...parts
   };
 }
 function failedStamp(prior, reason, daemon2, displays) {
@@ -120786,17 +120782,17 @@ function encodeFeed(frame2, publish, source2, encode) {
   const answers = /* @__PURE__ */ new Map();
   return {
     answer(lane) {
-      let answer2 = answers.get(lane);
-      if (answer2 === void 0) {
-        answer2 = {
+      let answer3 = answers.get(lane);
+      if (answer3 === void 0) {
+        answer3 = {
           json: JSON.stringify(
             encode[LANES[lane].encoding](answerOf(shown, lane))
           ),
           displayedEvents: frame2.displayedEvents
         };
-        answers.set(lane, answer2);
+        answers.set(lane, answer3);
       }
-      return answer2;
+      return answer3;
     },
     failure: null
   };
@@ -121173,33 +121169,33 @@ var FrameFeeds = class {
       done?.(false);
       return;
     }
-    const answer2 = encoded2.answer(sub2.lane);
+    const answer3 = encoded2.answer(sub2.lane);
     let latest;
     for (const write2 of follower.writes) latest = write2;
-    if (latest !== void 0 && covers(latest.answer, answer2)) {
+    if (latest !== void 0 && covers(latest.answer, answer3)) {
       const superseded = latest.done;
       latest.done = done;
       superseded?.(false);
       return;
     }
-    if (latest === void 0 && follower.confirmed !== null && covers(follower.confirmed, answer2)) {
+    if (latest === void 0 && follower.confirmed !== null && covers(follower.confirmed, answer3)) {
       done?.(sub2.presenting?.() ?? sub2.drawing());
       return;
     }
-    const write = { answer: answer2, done };
+    const write = { answer: answer3, done };
     follower.writes.add(write);
     this.pushed++;
     watched.pushed++;
     const finished = (delivered) => {
       const displayed2 = delivered && (sub2.presenting?.() ?? sub2.drawing());
-      if (displayed2 && answer2.displayedEvents !== void 0)
-        this.deps.acknowledgeDisplayed(answer2.displayedEvents);
+      if (displayed2 && answer3.displayedEvents !== void 0)
+        this.deps.acknowledgeDisplayed(answer3.displayedEvents);
       if (!follower.writes.delete(write)) return;
-      if (delivered) follower.confirmed = answer2;
+      if (delivered) follower.confirmed = answer3;
       settleWrite(write, displayed2);
     };
     try {
-      sub2.frame(answer2.json, finished);
+      sub2.frame(answer3.json, finished);
     } catch (error) {
       this.deps.log(
         "error",
@@ -121285,7 +121281,87 @@ function readPaneLayout(fields4) {
     floating: row.floating === "" ? null : row.floating === "none" ? 0 : 1
   };
 }
-var splitBetween = (pane, strip2) => pane.window === strip2.window && !pane.zoomed && pane.floating === null && strip2.floating === null ? paneSplitOf(pane.height + strip2.height) : void 0;
+var WINDOW_LAYOUT = "#{window_id}|#{window_layout}";
+var invalidLayout = () => new Error("tmux returned an invalid window layout");
+function jsonCell(node) {
+  if (typeof node !== "object" || node === null) throw invalidLayout();
+  const { t: t2, I, c } = node;
+  if (t2 === "p" && typeof I === "string" && PANE_ID.test(I))
+    return { kind: "pane", pane: I };
+  if ((t2 === "h" || t2 === "v") && Array.isArray(c))
+    return {
+      kind: t2 === "h" ? "left-right" : "top-bottom",
+      cells: c.filter(
+        (child) => !(typeof child === "object" && child !== null && "z" in child)
+      ).map(jsonCell)
+    };
+  throw invalidLayout();
+}
+function jsonLayout(text7) {
+  const tree = JSON.parse(text7);
+  if (tree.V !== 2)
+    throw new Error("tmux returned an unknown window layout version");
+  return jsonCell(tree.L);
+}
+var COMPACT_CELL = /\d+x\d+,\d+,\d+(?:,(\d+))?/y;
+function compactCell(text7, at) {
+  COMPACT_CELL.lastIndex = at.index;
+  const head2 = COMPACT_CELL.exec(text7);
+  if (!head2) throw invalidLayout();
+  at.index = COMPACT_CELL.lastIndex;
+  if (head2[1] !== void 0) return { kind: "pane", pane: "%" + head2[1] };
+  const open2 = text7[at.index];
+  if (open2 !== "{" && open2 !== "[") throw invalidLayout();
+  const cells = [];
+  do {
+    at.index += 1;
+    cells.push(compactCell(text7, at));
+  } while (text7[at.index] === ",");
+  if (text7[at.index] !== (open2 === "{" ? "}" : "]")) throw invalidLayout();
+  at.index += 1;
+  return { kind: open2 === "{" ? "left-right" : "top-bottom", cells };
+}
+function compactLayout(text7) {
+  if (!/^[0-9a-f]{4},/.test(text7)) throw invalidLayout();
+  const at = { index: 5 };
+  const root = compactCell(text7, at);
+  if (at.index !== text7.length) throw invalidLayout();
+  return root;
+}
+function readWindowLayout(fields4) {
+  const [window2 = "", layout = ""] = fields4;
+  if (fields4.length !== 2 || !/^@\d+$/.test(window2))
+    throw new Error("tmux returned an incomplete window layout row");
+  return {
+    window: window2,
+    root: layout.startsWith("{") ? jsonLayout(layout) : compactLayout(layout)
+  };
+}
+function pathTo(cell3, pane) {
+  if (cell3.kind === "pane") return cell3.pane === pane ? [] : null;
+  for (const [index, child] of cell3.cells.entries()) {
+    const below2 = pathTo(child, pane);
+    if (below2) return [{ cell: cell3, index }, ...below2];
+  }
+  return null;
+}
+var rowOf3 = (path42) => path42.findLast((step4) => step4.cell.kind === "top-bottom");
+function stripSizing(claude, strip2, root) {
+  const toClaude = pathTo(root, claude.pane);
+  const toStrip = pathTo(root, strip2.pane);
+  if (!toClaude || !toStrip) return { kind: "apart" };
+  if (claude.zoomed) return { kind: "held" };
+  const stripRow = rowOf3(toStrip);
+  if (!stripRow) return { kind: "held" };
+  const claudeRow = rowOf3(toClaude);
+  if (!claudeRow || !toClaude.some((step4) => step4.cell === stripRow.cell))
+    return { kind: "apart" };
+  return claudeRow.cell === stripRow.cell && Math.abs(claudeRow.index - stripRow.index) === 1 ? {
+    kind: "trades",
+    split: paneSplitOf(claude.height + strip2.height),
+    strip: stripRow.index > claudeRow.index ? "below" : "above"
+  } : { kind: "held" };
+}
 
 // src/daemon/pane-visibility.ts
 function runsProcess(view, hint) {
@@ -121298,15 +121374,20 @@ function readServer(raw) {
   if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
     throw new Error("incomplete tmux server snapshot");
   const controlled = /* @__PURE__ */ new Set();
-  const panes = [];
+  const rowsOfPanes = [];
   const layout = [];
-  const geometry = /* @__PURE__ */ new Map();
+  const places = /* @__PURE__ */ new Map();
+  const windows = /* @__PURE__ */ new Map();
   for (const row of rows) {
-    if (/^[LK] /.test(row)) {
+    if (/^[LKW] /.test(row)) {
       layout.push(row);
       if (row.startsWith("L ")) {
         const { session, ...place } = readPaneLayout(row.slice(2).split("|"));
-        geometry.set(place.pane, place);
+        places.set(place.pane, place);
+      }
+      if (row.startsWith("W ")) {
+        const { window: window2, root } = readWindowLayout(row.slice(2).split("|"));
+        windows.set(window2, root);
       }
       continue;
     }
@@ -121320,35 +121401,50 @@ function readServer(raw) {
     );
     if (!pane || pane[8] !== "-" && (pane[9] === "-" || !Number.isSafeInteger(Number(pane[8]))))
       throw new Error("unrecognized tmux snapshot row");
-    panes.push(pane);
+    rowsOfPanes.push(pane);
   }
-  const result = /* @__PURE__ */ new Map();
-  for (const row of panes) {
+  const memberships = /* @__PURE__ */ new Map();
+  for (const row of rowsOfPanes) {
     const [, id3, session, attached, current, zoomed, active2, mouse, pid2, tty] = row;
-    const previous2 = result.get(id3);
-    const running = pid2 === "-" ? null : { pid: Number(pid2), tty };
-    const shown = Number(attached) > 0 && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1");
-    if (previous2 && (previous2.process?.pid !== running?.pid || previous2.process?.tty !== running?.tty || previous2.zoomed !== (zoomed === "1")))
-      throw new Error("inconsistent tmux pane identity or zoom");
-    const mouseEnabled = previous2 && previous2.shown === shown ? previous2.mouse && mouse === "1" : previous2?.shown ? previous2.mouse : mouse === "1";
-    result.set(id3, {
-      shown: shown || previous2?.shown === true,
+    const membership = {
+      shown: Number(attached) > 0 && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1"),
       zoomed: zoomed === "1",
-      mouse: mouseEnabled,
-      process: running
-    });
+      mouse: mouse === "1",
+      process: pid2 === "-" ? null : { pid: Number(pid2), tty }
+    };
+    const group = memberships.get(id3);
+    if (group) group.push(membership);
+    else memberships.set(id3, [membership]);
+  }
+  const panes = new Map(
+    [...memberships].map(([id3, all2]) => {
+      const [first2] = all2;
+      if (!all2.every((m) => samePane(m, first2)))
+        throw new Error("inconsistent tmux pane identity or zoom");
+      const shown = all2.some((m) => m.shown);
+      const mouse = all2.filter((m) => m.shown === shown).every((m) => m.mouse);
+      return [id3, { ...first2, shown, mouse }];
+    })
+  );
+  const geometry = /* @__PURE__ */ new Map();
+  for (const [pane, place] of places) {
+    const windowLayout = windows.get(place.window);
+    if (!windowLayout)
+      throw new Error("tmux listed a pane in a window it gave no layout for");
+    geometry.set(pane, { ...place, windowLayout });
   }
   return {
-    view: { serverPid, panes: result },
+    view: { serverPid, panes },
     geometry: { serverPid, panes: geometry },
     layout: layout.join("\n")
   };
 }
+var samePane = (a, b) => a.zoomed === b.zoomed && a.process?.pid === b.process?.pid && a.process?.tty === b.process?.tty;
+function sameView(a, b) {
+  return a !== null && a.serverPid === b.serverPid && a.panes.size === b.panes.size && [...b.panes].every(([id3, pane]) => compareStructural(a.panes.get(id3), pane));
+}
 var RETRY = { okMs: 0, failedMs: 5e3 };
 var RETRY_MAX_MS = 6e4;
-function sameView(a, b) {
-  return !!a && a.serverPid === b.serverPid && a.panes.size === b.panes.size && [...b.panes].every(([id3, pane]) => compareStructural(a.panes.get(id3), pane));
-}
 var PaneVisibility = class {
   constructor(observer, heard, log, clock) {
     this.observer = observer;
@@ -121447,8 +121543,9 @@ var PaneVisibility = class {
     this.servers.set(socket, held);
     prior?.retry?.cancel();
     prior?.close?.();
+    const current = () => this.servers.get(socket) === held && !held.ended;
     const lost = (reason) => {
-      if (this.servers.get(socket) !== held || held.ended) return;
+      if (!current()) return;
       held.ended = true;
       held.view = null;
       held.lostInRow += 1;
@@ -121474,7 +121571,7 @@ var PaneVisibility = class {
       const close = this.observer.observe(socket, {
         lost,
         snapshot: (raw) => {
-          if (this.servers.get(socket) !== held || held.ended) return;
+          if (!current()) return;
           let read3;
           try {
             read3 = readServer(raw);
@@ -121500,8 +121597,8 @@ var PaneVisibility = class {
           }
         }
       });
-      if (held.ended || this.servers.get(socket) !== held) close();
-      else held.close = close;
+      if (current()) held.close = close;
+      else close();
     } catch (err) {
       lost(err instanceof Error ? err.message : String(err));
     }
@@ -121528,10 +121625,10 @@ var TmuxSourceAuthority = class {
   // candidate awaits its process check. The host keeps observing that pane
   // until it positively holds no Claude, being gone or running no process,
   // or no interested session claims it.
-  candidates(source2, unavailable2 = false) {
+  candidates(source2, unavailable3 = false) {
     const held = this.held.get(paneKey(source2));
     const view = this.views.get(source2.socket);
-    if (!held || view && !paneIn(view, source2)?.process || unavailable2 && !held.located)
+    if (!held || view && !paneIn(view, source2)?.process || unavailable3 && !held.located)
       return /* @__PURE__ */ new Set();
     const sessions = new Set([...held.claims.values()].map((c) => c.sid));
     if (held.owner) sessions.add(held.owner.sid);
@@ -122838,14 +122935,26 @@ var DeclaredSurfaces = class {
 
 // src/daemon/strips.ts
 init_globals();
-function splitOf(strips, geometry) {
-  return strips.reduce((least, { source: source2, pane }) => {
+function rowsBeside(claude, own2) {
+  const sizing = stripSizing(claude, own2, claude.windowLayout);
+  switch (sizing.kind) {
+    case "trades":
+      return splitStatuslineRows(sizing.split);
+    case "held":
+      return Math.min(statuslineRows(claude.height), own2.height);
+    case "apart":
+      return void 0;
+  }
+}
+function stripBound(strips, geometry) {
+  const bounds2 = strips.flatMap(({ source: source2, pane }) => {
     const read3 = geometry(source2.socket);
-    const claude = read3 && paneIn(read3, source2);
-    const own2 = read3 && paneIn(read3, { server: source2.server, pane });
-    const split4 = claude && own2 && splitBetween(claude, own2);
-    return split4 && (least === void 0 || split4 < least) ? split4 : least;
-  }, void 0);
+    const claude = read3 ? paneIn(read3, source2) : void 0;
+    const own2 = read3 ? paneIn(read3, { server: source2.server, pane }) : void 0;
+    const rows = claude && own2 ? rowsBeside(claude, own2) : void 0;
+    return rows === void 0 ? [] : [rows];
+  });
+  return bounds2.length ? stripRowsOf(Math.min(...bounds2)) : void 0;
 }
 
 // src/daemon/foundations/run-authorization.ts
@@ -123397,8 +123506,8 @@ function parseRepoConfigBook(doc) {
         reason: `has invalid project directory ${JSON.stringify(written2)}: expected an absolute directory without ".." or NUL`
       };
     }
-    const answer2 = REPO_ANSWERS.find((known) => known === value);
-    if (answer2 === void 0) {
+    const answer3 = REPO_ANSWERS.find((known) => known === value);
+    if (answer3 === void 0) {
       return {
         kind: "failed",
         reason: `answers ${JSON.stringify(written2)} ${JSON.stringify(value)}, not ${REPO_ANSWERS.join(" or ")}`
@@ -123406,13 +123515,13 @@ function parseRepoConfigBook(doc) {
     }
     if (written2 !== dir && Object.hasOwn(doc, dir)) continue;
     const prior = book.get(dir);
-    if (prior !== void 0 && prior !== answer2) {
+    if (prior !== void 0 && prior !== answer3) {
       return {
         kind: "failed",
         reason: `has conflicting answers for project directory ${JSON.stringify(dir)}`
       };
     }
-    book.set(dir, answer2);
+    book.set(dir, answer3);
   }
   return ok(Object.fromEntries(book));
 }
@@ -123420,9 +123529,9 @@ var repoConfigs = (dir, readText) => stateFile(repoConfigsPath(dir), {}, parseRe
 function answeredBook(stateDir2, answers, readText) {
   const said3 = [];
   const planned = repoConfigs(stateDir2, readText).plan(
-    (current) => answers.reduce((book, { session, dir, answer: answer2 }) => {
-      said3.push(`repo-config: ${dir} ${answer2} (session=${session})`);
-      return withAnswer(book, dir, answer2);
+    (current) => answers.reduce((book, { session, dir, answer: answer3 }) => {
+      said3.push(`repo-config: ${dir} ${answer3} (session=${session})`);
+      return withAnswer(book, dir, answer3);
     }, current)
   );
   return { ...planned, said: said3 };
@@ -123929,14 +124038,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       stored,
       diagnostics: _diagnostics,
       turnMs,
-      ...answer3
+      ...answer4
     } = output;
-    const finalization = finalizationFields(answer3);
+    const finalization = finalizationFields(answer4);
     const turn = {
-      ...answer3,
+      ...answer4,
       // The renderer's own record leads: a render's line opens with its
       // session, as every reader of the log finds it.
-      record: [...answer3.record, ...finalization ?? [], ...movedFacts(input)],
+      record: [...answer4.record, ...finalization ?? [], ...movedFacts(input)],
       settlePresentation: receipt,
       queuedMs,
       turnMs,
@@ -124488,7 +124597,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       turn: { ...slotted2.turn, settled: await slotted2.settled }
     };
   };
-  const answer2 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
+  const answer3 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
   const answerClick = async (session, actsOn, make) => {
     const { stager, stages } = stagerOver(clock, recordTaken);
     const { turn } = await taken2(make, actsOn, "last", session, stager);
@@ -124579,7 +124688,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       holds3("recording");
       return operation();
     }),
-    answer: answer2,
+    answer: answer3,
     answerClick,
     deliver: deliver2,
     // Its caller holds its outcome, and ends the renderer on its fault.
@@ -125779,14 +125888,14 @@ var RendererRecording = class {
     this.state = { kind: result.kind };
     this.append({ kind: "boot", input, result });
   }
-  async turn(input, answer2) {
+  async turn(input, answer3) {
     const captured2 = this.admit(
       () => recordingInputProblem(input),
       () => this.snapshot(input)
     );
     let timed3;
     try {
-      timed3 = await answer2(input);
+      timed3 = await answer3(input);
     } catch (error) {
       this.fail("renderer transport returned no semantic answer to an input");
       throw error;
@@ -127535,14 +127644,14 @@ function createDaemon(inputs) {
   const collector = new Collector({
     owners: payloadProviders,
     displays: (session) => {
-      const split4 = splitOf(
+      const stripRows = stripBound(
         declaredSurfaces.strips(session),
         (socket) => paneVisibility.geometry(socket)
       );
       return {
         windowIssue: windowFollowers.issue(session),
         ...windowFollowers.visible.has(session) && { windowShown: true },
-        ...split4 !== void 0 && { split: split4 }
+        ...stripRows !== void 0 && { stripRows }
       };
     },
     daemon: () => daemonFaults.get(),
@@ -128419,14 +128528,14 @@ var DaemonLog = class {
   waitingBytes = 0;
   dropped = 0;
   droppedBytes = 0;
-  // Every time the log broke off since it began, never reset: a line it was
-  // handed reached no file (dropped while too much waited, or refused by the
-  // disk), or it opened a file again (rotated, or replaced at its path).
-  // After a break, the current file may omit a line the render record
-  // counts as written.
+  // Every time a line the log was handed reached no file (dropped while too
+  // much waited, or refused by the disk), never reset.
   broke = 0;
-  // Whether the log has opened a file yet.
-  everOpened = false;
+  // Every file the log opened. It opens a file again only once the one it
+  // held was rotated, replaced at its path or refused a write, so every open
+  // after the first is a break. Identity would miss a file removed and made
+  // again: closed, its inode is free for the next file.
+  opens = 0;
   onItsWay = null;
   // Set by the flush itself as it starts and cleared as it ends, so a flush
   // that ends without ever yielding leaves the next line free to start another.
@@ -128467,8 +128576,9 @@ var DaemonLog = class {
       this.clock.detach("daemon log flush", () => this.flush());
   };
   // How many times the log has broken off since it began: what a record of
-  // what the log said is forgotten by.
-  breaks = () => this.broke;
+  // what the log said is forgotten by. After a break, the current file may
+  // omit a line the render record counts as written.
+  breaks = () => this.broke + Math.max(0, this.opens - 1);
   // Resolves once every line logged so far is in the file (or reported
   // unwritable).
   drained() {
@@ -128538,8 +128648,7 @@ var DaemonLog = class {
         (err, stats) => err === null ? resolve2(stats) : reject2(err)
       )
     );
-    if (this.everOpened) this.broke++;
-    this.everOpened = true;
+    this.opens++;
     this.sink = { path: this.filePath, fd, id: idOf3(opened2) };
     return { held: this.sink, size: opened2.size };
   }
@@ -129577,6 +129686,7 @@ var ObserverServer = class {
         command("list-panes", "-a", "-F", paneFacts),
         command("list-clients", "-F", "C #{session_id} #{client_control_mode}"),
         command("list-panes", "-a", "-F", `L ${PANE_LAYOUT}`),
+        command("list-windows", "-a", "-F", `W ${WINDOW_LAYOUT}`),
         command("list-clients", "-F", `K ${CLIENT_LAYOUT}`),
         command("display-message", "-p", "E #{pid}")
       ],
@@ -129584,7 +129694,7 @@ var ObserverServer = class {
     );
   }
   async pending() {
-    const answer2 = (await this.program(
+    const answer3 = (await this.program(
       [
         command(
           "display-message",
@@ -129594,9 +129704,9 @@ var ObserverServer = class {
       ],
       this.current
     )).trim();
-    if (!/^D1? H1?$/.test(answer2))
+    if (!/^D1? H1?$/.test(answer3))
       throw new Error("invalid tmux observer dirty state");
-    return { dirty: answer2.startsWith("D1"), renew: answer2.endsWith("H1") };
+    return { dirty: answer3.startsWith("D1"), renew: answer3.endsWith("H1") };
   }
   async wait(signal) {
     const r = await this.launcher.launch({
@@ -129958,8 +130068,8 @@ var PRICING_URL = new URL(
 function fetchPricing(clock, get3 = get2, url = PRICING_URL) {
   return (signal) => new Promise((resolve2) => {
     let result;
-    const finish = (answer2) => {
-      result ??= answer2;
+    const finish = (answer3) => {
+      result ??= answer3;
     };
     const request2 = get3(
       url,
