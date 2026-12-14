@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { stageWindowReplay } from "../../helpers/stage-window-replay";
-import { testDir, untilTestEnds } from "../../helpers/test-end";
+import { testDir } from "../../helpers/test-end";
 
 const chrome =
   process.env.CHROME_BIN ??
@@ -16,27 +16,55 @@ const chrome =
 const recordPath =
   process.env.CANDYBAR_REPLAY_INPUT ?? "test/fixtures/window-session.json.gz";
 
+// Each replay is one headless Chrome process: launch, page, dump. A warm run
+// on CI takes about 6.5 s, test included. The first run on a runner also pays the machine's cold
+// start, which is the probable cause of a CI timeout in the first test (the
+// failed attempt took 70.8 s against 43.4 s for the rerun), but that cause is
+// unproven. The time each run logs below is how it gets confirmed.
+const chromeDeadline = 60_000;
+// The Chrome deadline plus room to stage the page and check the result, so a
+// slow Chrome fails with its own error rather than as a test timeout.
+const replayTestBudget = chromeDeadline + 15_000;
+jest.setTimeout(replayTestBudget);
+
+// [LAW:single-enforcer] The one Chrome command line and the one deadline
+// every replay runs under.
+async function runChrome(root: string, page: string, scale: number) {
+  const started = Date.now();
+  try {
+    return await promisify(execFile)(
+      chrome,
+      [
+        "--headless",
+        "--force-device-scale-factor=" + scale,
+        "--disable-gpu",
+        "--user-data-dir=" + path.join(root, "profile"),
+        "--virtual-time-budget=20000",
+        "--dump-dom",
+        page,
+      ],
+      { timeout: chromeDeadline, maxBuffer: 4 * 1024 * 1024 },
+    );
+  } catch (cause) {
+    const killed = (cause as { killed?: boolean }).killed;
+    throw Error(
+      killed
+        ? `launching headless Chrome (${chrome}) exceeded ${chromeDeadline} ms`
+        : `headless Chrome (${chrome}) failed after ${Date.now() - started} ms`,
+      { cause },
+    );
+  } finally {
+    console.info(
+      `headless Chrome run took ${Date.now() - started} ms (${expect.getState().currentTestName})`,
+    );
+  }
+}
+
 async function play(recording: string, css = "", scale = 1) {
   const root = testDir("ccb-chrome-");
   const file = stageWindowReplay(path.join(root, "page"), recording);
   if (css) fs.appendFileSync(path.join(root, "page/panel.css"), css);
-  const { stdout } = await untilTestEnds(
-    (signal) =>
-      promisify(execFile)(
-        chrome,
-        [
-          "--headless",
-          "--force-device-scale-factor=" + scale,
-          "--disable-gpu",
-          "--user-data-dir=" + path.join(root, "profile"),
-          "--virtual-time-budget=20000",
-          "--dump-dom",
-          pathToFileURL(file).href,
-        ],
-        { signal, maxBuffer: 4 * 1024 * 1024 },
-      ),
-    "the Chrome replay",
-  );
+  const { stdout } = await runChrome(root, pathToFileURL(file).href, scale);
   const output = /<output[^>]*>(.*?)<\/output>/s.exec(stdout)?.[1];
   if (!output)
     throw Error("Chrome returned no replay result: " + stdout.slice(-800));
@@ -53,32 +81,6 @@ async function play(recording: string, css = "", scale = 1) {
 (process.env.CHROME_BIN || process.env.CI || fs.existsSync(chrome)
   ? describe
   : describe.skip)("Chrome window replay", () => {
-  // Every replay is its own Chrome process, and the first one on a runner
-  // also pays the machine's cold start: the binary read from disk and the
-  // font cache every profile shares. Paying that here, under its own budget,
-  // leaves each test's budget to its replay and names a slow launch as one.
-  const launchBudget = 90_000;
-  beforeAll(async () => {
-    const root = testDir("ccb-chrome-launch-");
-    const started = Date.now();
-    try {
-      await promisify(execFile)(
-        chrome,
-        [
-          "--headless",
-          "--disable-gpu",
-          "--user-data-dir=" + path.join(root, "profile"),
-          "--dump-dom",
-          "about:blank",
-        ],
-        { timeout: launchBudget },
-      );
-    } catch (error) {
-      throw Error(
-        `launching headless Chrome (${chrome}) failed after ${Date.now() - started} ms of its ${launchBudget} ms budget: ${String(error)}`,
-      );
-    }
-  }, launchBudget + 5_000);
   test("the recorded native window plays its accepted frames without a host", async () => {
     const result = await play(recordPath);
     if (!result.ok) throw Error(result.error);
