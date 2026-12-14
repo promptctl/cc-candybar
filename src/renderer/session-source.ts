@@ -144,6 +144,7 @@ export function sessionSource(
         effective: effective.read(),
         configFacts: {
           ...settingCounts(state.config, state.fileHeldSettings, pick),
+          picked: deps.sessionState.picked(sessionId).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess())),
         },

@@ -1795,15 +1795,15 @@ const rewind: VerbHandler = (_args, ctx) => {
   ctx.log("info", `rewind: discarded draft (session=${sid})`);
 };
 
-// Revert: the session level emptied, whatever it holds — a pick another
-// program wrote into the session's file included — so the bar draws what the
-// config files give. No config file is written and no other session moves.
-// [LAW:one-source-of-truth] Which settings it drops is read from the session
-// level itself, never from a list of kinds of setting, so a kind that comes
-// to wait there is dropped with no change here. Each clear passes the click's
-// journal, so one undo puts every one back.
-// [LAW:nothing-unseen] The log names what it dropped, or that it dropped
-// nothing: a click on a bar drawn before an earlier revert landed.
+// Revert: every pick the session level holds dropped, a pick another program
+// wrote into the session's file included, so the bar draws what the config
+// files give.
+// [LAW:one-source-of-truth] Which settings it drops is the session level's
+// own `picked`, the count that offers it, never a list of kinds of setting,
+// so a kind that comes to wait there is dropped with no change here. Each
+// clear passes the click's journal, so one undo puts every one back.
+// [LAW:nothing-unseen] It logs what it dropped, or that it dropped nothing:
+// a click on a bar drawn before an earlier revert landed.
 const revert: VerbHandler = (_args, ctx) => {
   const sid = ctx.session;
   const dropped = [...ctx.sessionState.picked(sid)];

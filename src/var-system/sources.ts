@@ -77,6 +77,9 @@ import {
 import { UNREAD_ENV, UNREAD_RUN, type RunFact } from "../facts/world-state.js";
 import type { Fact } from "../facts/fact.js";
 
+// A `state` variable reads one key, so the registry takes the keyed reads.
+type StateKeyReader = Pick<SessionStateReader, "get" | "revision">;
+
 export type { ReadMode } from "../facts/source-identity.js";
 
 // The run a `shell` or `file` source names, or none: pending while what its
@@ -483,7 +486,7 @@ export class SourceRegistry {
   // so tests can substitute a fake and the daemon shares its singleton.
   // Absent in non-daemon contexts; declareState() rejects loudly in that case
   // rather than silently returning empty strings.
-  private readonly sessionState: SessionStateReader | undefined;
+  private readonly sessionState: StateKeyReader | undefined;
 
   // defaultEmptyValue is the config's cosmetic `default_empty_value`.
   //
@@ -494,7 +497,7 @@ export class SourceRegistry {
     private readonly store: VariableStore,
     readonly region: RegionalSettings,
     private readonly defaultEmptyValue: string = EMPTY_INPUT.string,
-    sessionState?: SessionStateReader,
+    sessionState?: StateKeyReader,
     // The directory home a session's view reads through to (`view()`).
     private readonly parent: SourceRegistry | null = null,
   ) {

@@ -89,19 +89,19 @@ export function recordingView(
 }
 
 // [LAW:one-source-of-truth] The settings a session picks, read through a view
-// that holds writes of its own: each setting it writes is picked, each it
-// clears is not, over what the view is laid on.
-export function pickedOver(
+// that holds writes of its own: every setting it is laid on or has written
+// that its own read still finds. The view's `get` is the one overlay rule, so
+// what it reads and what it says is picked cannot disagree.
+export function pickedThrough(
   under: ReadonlySet<string>,
-  writes: Iterable<readonly [string, string | null]>,
+  written: Iterable<string>,
+  read: (key: string) => string | null,
 ): ReadonlySet<string> {
-  const picked = new Set(under);
-  for (const [key, value] of writes) {
-    if (!isSetting(key)) continue;
-    if (value === null) picked.delete(key);
-    else picked.add(key);
-  }
-  return picked;
+  return new Set(
+    [...under, ...written].filter(
+      (key) => isSetting(key) && read(key) !== null,
+    ),
+  );
 }
 
 // One session's state, and the store's revision when it last changed.

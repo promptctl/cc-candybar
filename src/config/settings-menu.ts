@@ -247,7 +247,7 @@ export const DOOR_TOGGLE = `${SETTINGS_ANCHOR}.toggle`;
 // Undo and redo step the session's one settings history
 // (src/renderer/settings-history.ts).
 const UNDO_ACTION = `${SETTINGS_NS}undo`;
-// Revert drops every unsaved setting: the session level emptied.
+// Revert drops every pick the session level holds.
 const REVERT_ACTION = `${SETTINGS_NS}revert`;
 // [LAW:one-source-of-truth] `◁` restores what the session's last navigating
 // click opened or closed (src/renderer/navigation-history.ts). It leads the
@@ -602,9 +602,9 @@ const RESET_ALL = confirmStep(
 //
 // [LAW:one-source-of-truth] `💾 save 3 ↩ revert ↶ ↷ ⟲` — one cell beside
 // arrange, each part present exactly while it has something to do, read from
-// what the daemon publishes every render: save and revert while there are
-// drafts, undo and redo
-// while their stack has a step, `⟲` while any control's reset would change
+// what the daemon publishes every render: save while there are drafts, revert
+// while the session level holds a pick, undo and redo while their stack has
+// a step, `⟲` while any control's reset would change
 // something (its `↺` shows) or while it is armed, so its confirm is never
 // hidden armed. So a click on any part always does something.
 interface SavePart {
@@ -613,7 +613,12 @@ interface SavePart {
 }
 // The payload paths of the counts the save cell reads; each is read through
 // the input variable `saveCountVar(path)`.
-const SAVE_COUNTS = ["unsaved", "history.undo", "history.redo"] as const;
+const SAVE_COUNTS = [
+  "unsaved",
+  "picked",
+  "history.undo",
+  "history.redo",
+] as const;
 type SaveCount = (typeof SAVE_COUNTS)[number];
 const saveCountVar = (count: SaveCount): string => `${SETTINGS_NS}${count}`;
 // Exported for edit mode's `✓ save`, which reads the same count.
@@ -656,7 +661,7 @@ const SAVE_PARTS: readonly SavePart[] = [
     shown: `(and (gt .${UNSAVED_VAR} 0) ${HAS_WRITABLE_LAYER})`,
   },
   // Revert writes no layer, so it is offered whatever the chain can write.
-  counted("unsaved", `{{ action "${REVERT_ACTION}" "↩ revert" }}`),
+  counted("picked", `{{ action "${REVERT_ACTION}" "↩ revert" }}`),
   ...HISTORY_PARTS,
   {
     body: RESET_ALL.template,

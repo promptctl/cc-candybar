@@ -46,7 +46,7 @@ import {
   EDIT_MODE_KEY,
 } from "../config/loader/edit-mode.js";
 import type { SessionStateRW } from "../renderer-interface/session-state.js";
-import { pickedOver } from "./session-state.js";
+import { pickedThrough } from "./session-state.js";
 import { NavigationHistory, type Navigation } from "./navigation-history.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { StoredMoves } from "./stored-moves.js";
@@ -92,8 +92,8 @@ export interface EditTurn {
 export interface DraftWrites {
   read(key: string): string | null;
   put(key: string, value: string | null): void;
-  // Every write the edit holds, as it reads them.
-  written(): ReadonlyMap<string, string | null>;
+  // The keys the edit holds a write to, as they stand when asked.
+  written(): readonly string[];
 }
 
 // Where edit mode's keys go for a session with no edit open.
@@ -134,25 +134,25 @@ export function routedWrites(
       flush();
     });
   };
+  const get = (sid: SessionId, key: string): string | null => {
+    const draft = draftOf(sid);
+    return draft !== null && isHeldByEdit(key)
+      ? draft.read(key)
+      : isEditModeKey(key)
+        ? unheld.get(sid, key)
+        : store.get(sid, key);
+  };
   return {
-    get: (sid, key) => {
-      const draft = draftOf(sid);
-      return draft !== null && isHeldByEdit(key)
-        ? draft.read(key)
-        : isEditModeKey(key)
-          ? unheld.get(sid, key)
-          : store.get(sid, key);
-    },
+    get,
     revision: (sid) => store.revision(sid),
     set: (sid, key, value) => write(sid, [{ key, value }]),
     setBatch: write,
     clear: (sid, key) => write(sid, [{ key, value: null }]),
-    picked: (sid) => {
-      const draft = draftOf(sid);
-      return draft === null
-        ? store.picked(sid)
-        : pickedOver(store.picked(sid), draft.written());
-    },
+    // With no edit open there is nothing written over the store.
+    picked: (sid) =>
+      pickedThrough(store.picked(sid), draftOf(sid)?.written() ?? [], (key) =>
+        get(sid, key),
+      ),
     write,
   };
 }
@@ -292,14 +292,15 @@ class EditDraft implements DraftWrites {
     };
   }
 
+  // A copy, so no holder sees the draft move under it.
+  written(): readonly string[] {
+    return [...this.writes.keys()];
+  }
+
   // [LAW:one-source-of-truth] Whether edit mode is open is the draft's
   // existence, so an edit with no write of its mode reads `arrange`; a write
   // of it (the click that leaves) is the request the click's consequence
   // consumes, and reads as written until then.
-  written(): ReadonlyMap<string, string | null> {
-    return this.writes;
-  }
-
   read(key: string): string | null {
     if (this.writes.has(key)) return this.writes.get(key)!;
     if (key === EDIT_MODE_KEY) return EDIT_MODE_ARRANGE;

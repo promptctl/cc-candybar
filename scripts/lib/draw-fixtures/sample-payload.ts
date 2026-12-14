@@ -85,6 +85,7 @@ export function samplePayload(
       effective,
       configFacts: {
         unsaved: 1,
+        picked: 1,
         resettable: perSetting(
           () => true,
         ) satisfies RenderPayload["resettable"],

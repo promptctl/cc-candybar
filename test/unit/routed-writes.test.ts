@@ -32,7 +32,7 @@ function draftOver(store: SessionState): {
     draft: {
       read: (key) => (held.has(key) ? held.get(key)! : store.get(S1, key)),
       put: (key, value) => held.set(key, value),
-      written: () => held,
+      written: () => [...held.keys()],
     },
   };
 }

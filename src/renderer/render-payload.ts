@@ -248,6 +248,11 @@ export interface RenderPayloadOf<P>
   // (src/renderer/setting-drafts.ts), derived every render so the menu's
   // `💾 save N` exists exactly while there is something to save.
   readonly unsaved: number;
+  // [LAW:one-source-of-truth] How many settings the session level holds:
+  // what a `revert` drops (SessionStateReader.picked), so the menu's
+  // `↩ revert` exists exactly while there is something to drop. A pick equal
+  // to what the files give is held, and pins it, though no save writes it.
+  readonly picked: number;
   // Per setting, whether its reset would change anything: it has a draft, or
   // the config file holds a value at a layer a reset clears (settingCounts
   // over fileHeldSettings, src/renderer/setting-drafts.ts). Total over SETTINGS,
@@ -333,6 +338,7 @@ const DAEMON_KEYS: ReadonlySet<string> = new Set([
     history: true,
     navigation: true,
     unsaved: true,
+    picked: true,
     resettable: true,
     themeDefault: true,
     configPath: true,
@@ -813,6 +819,7 @@ export type SettingCounts = Pick<
 // (that config against the session's picks) and the home file's path,
 // `null` while it does not exist.
 export type ConfigFileFacts = SettingCounts & {
+  readonly picked: number;
   readonly configPath: string | null;
   readonly layers: RenderPayload["layers"];
 };

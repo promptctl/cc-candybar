@@ -321,6 +321,7 @@ describe("the all-pending document", () => {
               effective,
               configFacts: {
                 unsaved: 0,
+                picked: 0,
                 resettable: perSetting(() => false),
                 themeDefault: { differs: false },
                 layers: { user: true, project: false, local: false },

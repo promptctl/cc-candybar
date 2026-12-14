@@ -236,6 +236,7 @@ function rig(
           // The daemon derives these per render (draw-bar.ts) through the same
           // function.
           ...settingCounts(config, entry.fileHeld, sessionPick),
+          picked: sessionState.picked(SID).size,
           layers: layerFlags(["user"]),
           // What the daemon publishes from the session's settings history.
           history: {
@@ -729,9 +730,9 @@ describe("the config menu, reached from a user config whose root is one row", ()
     );
   });
 
-  // [LAW:verifiable-goals] candybar-settings-levels-3ljw.9bk: Revert empties
-  // the session level, whatever put a setting there, writes no config file
-  // and moves no other session, as one step undo takes back.
+  // [LAW:verifiable-goals] Revert drops every pick the session level holds,
+  // whatever put it there, writes no config file and moves no other session,
+  // as one step undo takes back.
   const revertUrl = (): string | undefined =>
     linksOf(r.render()).find((l) =>
       effectsOf(l.url).some((e) => e.verb === "revert"),
@@ -739,12 +740,17 @@ describe("the config menu, reached from a user config whose root is one row", ()
   const undoUrl = (): string =>
     linksOf(r.render()).find((l) => l.text === "↶")!.url;
 
-  test("revert is offered while something is unsaved, and not otherwise", async () => {
+  test("revert is offered while the session level holds a pick, and not otherwise", async () => {
     expect(revertUrl()).toBeUndefined();
     await r.click(await wrapUrl());
     expect(textOf(r.render())).toContain("💾 save 1 ↩ revert");
+    // Wrap picked back to what the file gives: nothing to save, but the
+    // session still holds the pick, which pins wrap against the file.
     await r.click(await wrapUrl());
     expect(textOf(r.render())).not.toContain("💾");
+    expect([...r.sessionState.picked(SID)]).toEqual(["autoWrap"]);
+    await r.click(revertUrl()!);
+    expect([...r.sessionState.picked(SID)]).toEqual([]);
     expect(revertUrl()).toBeUndefined();
   });
 

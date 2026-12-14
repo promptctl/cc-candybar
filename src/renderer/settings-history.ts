@@ -28,7 +28,7 @@
 // host refused.
 
 import { observable, runInAction } from "mobx";
-import { pickedOver, recordingView } from "./session-state";
+import { pickedThrough, recordingView } from "./session-state";
 import { type SessionStateRW } from "../renderer-interface/session-state";
 import { BadVerbArgs } from "../daemon/foundations/verb-error";
 import { type SessionId } from "../daemon/foundations/session-id";
@@ -571,20 +571,25 @@ function heldWrites(store: SessionStateRW): SessionStateRW & {
     writes.set(key, value);
     held.set(sessionId, writes);
   };
+  const writes = (sessionId: SessionId): ReadonlyMap<string, string | null> =>
+    held.get(sessionId) ?? new Map();
+  const get = (sessionId: SessionId, key: string): string | null => {
+    const own = writes(sessionId);
+    return own.has(key) ? own.get(key)! : store.get(sessionId, key);
+  };
   return {
-    get: (sessionId, key) => {
-      const writes = held.get(sessionId);
-      return writes?.has(key) ? writes.get(key)! : store.get(sessionId, key);
-    },
+    get,
     revision: (sessionId) => store.revision(sessionId),
-    writes: (sessionId) => held.get(sessionId) ?? new Map(),
+    writes,
     set: (sessionId, key, value) => put(sessionId, key, value),
     setBatch: (sessionId, pairs) => {
       for (const { key, value } of pairs) put(sessionId, key, value);
     },
     clear: (sessionId, key) => put(sessionId, key, null),
     picked: (sessionId) =>
-      pickedOver(store.picked(sessionId), held.get(sessionId) ?? []),
+      pickedThrough(store.picked(sessionId), writes(sessionId).keys(), (key) =>
+        get(sessionId, key),
+      ),
     // One transaction, so no observer sees half a click.
     flush: () => {
       const landed = new Map(held);

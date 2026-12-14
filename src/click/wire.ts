@@ -164,8 +164,8 @@ export const VERB_BACK = "back";
 // Saving is the settings menu's `save`; leaving edit mode releases the
 // savepoint.
 export const VERB_REWIND = "rewind";
-// [LAW:one-source-of-truth] Revert: empty the session level, dropping every
-// setting the session holds unsaved, as one step of its settings history.
+// [LAW:one-source-of-truth] Revert: drop every pick the session level holds,
+// as one step of its settings history.
 // Args: `[sessionId]`, like undo: which settings it drops is the session's
 // own state, never wire input.
 export const VERB_REVERT = "revert";
