@@ -4,15 +4,22 @@
     {
       "version": "pr-1106",
       "ref": "refs/pull/1106/merge",
-      "sha": "65e5f304633c6b8dc047de3504fcf526e7aa5836",
-      "timestamp": "2026-12-14T18:47:14.953Z",
+      "sha": "85680feb325b56d791302d90fcf2a0cc88f4ef79",
+      "timestamp": "2026-12-14T18:53:41.808Z",
       "commits": [
         {
-          "sha": "65e5f304633c6b8dc047de3504fcf526e7aa5836",
+          "sha": "85680feb325b56d791302d90fcf2a0cc88f4ef79",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T18:45:47Z",
-          "message": "Merge 993384485cfb71d53d122eaf596e3c457d40fc63 into c11b9136d115fd67f296ec57c97537a22ac2a97b\n"
+          "timestamp": "2026-12-14T18:52:34Z",
+          "message": "Merge 6500b2732c6fd73ded7da98ef6e59e4c7309fd23 into c11b9136d115fd67f296ec57c97537a22ac2a97b\n"
+        },
+        {
+          "sha": "6500b2732c6fd73ded7da98ef6e59e4c7309fd23",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:52:21-07:00",
+          "message": "fix(settings): the whole bar a view names carries its own preset roots\n\nThe globals resolved over the whole bar read which preset roots the user's\nfile authors from the whole bar too, never from the level drawn, since that\npath is decided by the merged config at the top of the chain.\n"
         },
         {
           "sha": "993384485cfb71d53d122eaf596e3c457d40fc63",

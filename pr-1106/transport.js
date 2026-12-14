@@ -98716,7 +98716,7 @@ function openView(state, facts, {
   changed,
   log,
   configAccess = () => ({ kind: "available", roles: state.writable }),
-  wholeBar: whole2
+  whole: whole2
 }, currentRequest) {
   const sessionId2 = facts.sighting.sessionId;
   const request2 = currentRequest === void 0 ? standaloneRequest(facts) : { read: currentRequest, update: void 0 };
@@ -98730,7 +98730,7 @@ function openView(state, facts, {
       store: registry2.variableStore,
       requested: request2.read,
       configAccess,
-      wholeBar: whole2
+      whole: whole2
     });
     bindView(state.compiled, registry2.variableStore, registry2, source2);
   } catch (e) {
@@ -99279,7 +99279,10 @@ var RenderCache = class {
           changed: (sid) => this.observers.onViewChanged?.(sid),
           log: this.log,
           configAccess: () => this.accessTo(entry),
-          wholeBar: () => wholeBarOf(entry)
+          whole: () => ({
+            config: wholeBarOf(entry),
+            authoredRoots: entry.whole.state.authoredRoots
+          })
         },
         currentRequest === void 0 ? void 0 : () => currentRequest(sessionId2)
       );
@@ -107763,7 +107766,7 @@ function nextDocument(document, held) {
 // src/renderer/session-source.ts
 init_globals();
 function sessionSource(deps) {
-  return ({ sessionId: sessionId2, state, store, requested, configAccess, wholeBar: wholeBar2 }) => {
+  return ({ sessionId: sessionId2, state, store, requested, configAccess, whole: whole2 }) => {
     const pick2 = (key) => deps.sessionState.get(sessionId2, key);
     const effective = store.derive(
       "session.effective",
@@ -107777,11 +107780,14 @@ function sessionSource(deps) {
     const wholeEffective = store.derive(
       "session.wholeEffective",
       "computed",
-      () => resolveEffectiveGlobals(
-        wholeBar2(),
-        pick2,
-        (preset) => state.authoredRoots.has(preset)
-      )
+      () => {
+        const { config, authoredRoots: authoredRoots2 } = whole2();
+        return resolveEffectiveGlobals(
+          config,
+          pick2,
+          (preset) => authoredRoots2.has(preset)
+        );
+      }
     );
     const record3 = (key, parse3) => {
       const raw = store.derive(key, "computed", () => pick2(key));
@@ -107817,7 +107823,7 @@ function sessionSource(deps) {
         configFacts: {
           // What a save writes is counted against the whole bar, whatever
           // level the view draws.
-          ...settingCounts(wholeBar2(), state.fileHeldSettings, pick2),
+          ...settingCounts(whole2().config, state.fileHeldSettings, pick2),
           picked: deps.sessionState.picked(sessionId2).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess()))
