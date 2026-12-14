@@ -227,8 +227,10 @@ export class WindowLayout {
       try {
         await this.changeReservation(id, `resize-pane -y ${height}`);
       } catch (error) {
+        // A strip tmux would not resize is removed. The pass goes on knowing
+        // none stands, so the split it reports is the one tmux holds.
         await this.remove([existing!]);
-        throw error;
+        throw new InsetHeightError(`${refusal}: ${String(error)}`);
       }
     } else {
       id = (

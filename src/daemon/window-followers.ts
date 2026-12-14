@@ -23,10 +23,10 @@ import {
   type TmuxHint,
 } from "../tmux-hint.js";
 import type { DaemonLogger } from "../utils/logger.js";
-import type { SplitRows } from "../utils/statusline-extent.js";
 import { backedOffMs, type Every } from "../utils/period.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { BarPaneHost } from "./lane-setup.js";
+import type { StripSplits } from "./strip-splits.js";
 import { runsProcess, type PaneVisibility } from "./pane-visibility.js";
 
 // A pane that went with its server is a refusal like any other reason a
@@ -92,18 +92,8 @@ export class WindowFollowers {
     Extract<PanelGeometry, { kind: "contentHeight" }>
   >();
   readonly visible = observable.set<SessionId>();
-  // [LAW:one-source-of-truth] The rows each session's Claude pane and its
-  // window's strip divide between them, as its follower last read them, while
-  // the strip takes rows from the pane. The strip stands in tmux until the
-  // follower moves it or ends, so only the follower's word or its end moves
-  // this.
-  readonly splitRows = observable.map<SessionId, SplitRows>(
-    {},
-    { deep: false },
-  );
   private readonly waiting = new Map<SessionId, Waiting>();
   private readonly stopLogging: () => void;
-  private readonly stopLoggingSplits: () => void;
   private closing = false;
 
   constructor(
@@ -119,6 +109,8 @@ export class WindowFollowers {
       session: SessionId,
       command: GeometryCommand,
     ) => void,
+    // Where a follower's read of its window's strip is reported.
+    private readonly strips: Pick<StripSplits, "report">,
   ) {
     // [LAW:nothing-unseen] A session's window issue is logged as it changes.
     this.stopLogging = reaction(
@@ -132,20 +124,6 @@ export class WindowFollowers {
               `window sid=${JSON.stringify(session)} ${reason || "ready"}`,
             );
         }
-      },
-      { equals: compareStructural },
-    );
-    // [LAW:nothing-unseen] So is the strip each session's window holds, which
-    // bounds the rows of every surface showing its bar.
-    this.stopLoggingSplits = reaction(
-      () => new Map(this.splitRows),
-      (next, prior) => {
-        for (const session of new Set([...prior.keys(), ...next.keys()]))
-          if (prior.get(session) !== next.get(session))
-            log(
-              "info",
-              `window sid=${JSON.stringify(session)} splitRows=${next.get(session) ?? "-"}`,
-            );
       },
       { equals: compareStructural },
     );
@@ -194,10 +172,14 @@ export class WindowFollowers {
     follower.channel.write(encodeHostCommand(event));
   }
 
+  // The window stops drawing the session: its follower is stopping or gone.
   private hide(session: SessionId) {
     runInAction(() => this.visible.delete(session));
     this.configure(session, { kind: "layout", placement: "hidden" });
     this.configure(session, { kind: "clients", clients: [] });
+    // [LAW:one-source-of-truth] A follower that is no longer live says
+    // nothing more, so its last word on the strip would only go stale.
+    this.strips.report("window", session, null);
   }
 
   private report(session: SessionId, reason: string) {
@@ -365,12 +347,7 @@ export class WindowFollowers {
         return;
       }
       if (status.kind === "split") {
-        const { rows } = status;
-        runInAction(() =>
-          rows === null
-            ? this.splitRows.delete(sid)
-            : this.splitRows.set(sid, rows),
-        );
+        this.strips.report("window", sid, status.rows);
         return;
       }
       if (status.kind === "following") follower.found = true;
@@ -428,8 +405,6 @@ export class WindowFollowers {
         stdout.end();
         stderr.end();
         if (!follower.stopping) this.hide(sid);
-        // The reserved strip holds the follower's socket, so it went with it.
-        runInAction(() => this.splitRows.delete(sid));
         this.active.delete(sid);
         if (this.closing) return;
         if (!follower.stopping && this.desired.get(sid)?.kind === "follow") {
@@ -469,6 +444,5 @@ export class WindowFollowers {
       [...this.active.values()].map((follower) => follower.gone),
     );
     this.stopLogging();
-    this.stopLoggingSplits();
   }
 }

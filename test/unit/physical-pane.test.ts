@@ -1,5 +1,6 @@
-import type { PaneFacts } from "../../src/daemon/pane-visibility";
+import type { PaneFacts, PaneTile } from "../../src/daemon/pane-visibility";
 import { DeclaredSurfaces } from "../../src/daemon/declared-bar-panes";
+import { StripSplits } from "../../src/daemon/strip-splits";
 import type { BarPaneEdge, ManagedPane } from "../../src/daemon/lane-setup";
 import type { PaneHello, PaneStream } from "../../src/daemon/pane-subscription";
 import { FrameFeeds } from "../../src/daemon/frame-feed";
@@ -65,6 +66,7 @@ function rig(
       return { kind: "answered" };
     },
   });
+  const strips = new StripSplits((_level, msg) => journal.push(msg));
   const surfaces = new DeclaredSurfaces({
     clock,
     host,
@@ -76,14 +78,17 @@ function rig(
     inPane: (_src, act) => act(),
     subscribe: (sid, sub, replaces) => feeds.subscribe(sid, sub, replaces),
     announce: () => feeds.announce(),
+    strips,
   });
-  // Claude's pane and the bar pane split off below it, each this many rows.
+  // Claude's pane and the bar pane split off below it, each this many rows,
+  // unless the bar pane is moved.
   const observe = (
     withDrawing = true,
     shown = true,
     zoomed = false,
     mouse = true,
     rows = { source: 30, drawing: 1 },
+    moved: Partial<PaneTile> = {},
   ) => {
     const fact = {
       shown,
@@ -91,10 +96,20 @@ function rig(
       mouse,
       process: { pid: 33, tty: "/dev/fixture" },
     };
+    const column = { window: "@1", left: 0, width: 80 };
     const panes = new Map<string, PaneFacts>([
-      [source.pane, { ...fact, rows: rows.source }],
+      [source.pane, { ...fact, tile: { ...column, top: 0, height: rows.source } }],
     ]);
-    if (withDrawing) panes.set("%2", { ...fact, rows: rows.drawing });
+    if (withDrawing)
+      panes.set("%2", {
+        ...fact,
+        tile: {
+          ...column,
+          top: rows.source + 1,
+          height: rows.drawing,
+          ...moved,
+        },
+      });
     surfaces.observed(source.socket, { serverPid: 10, panes });
   };
   const hello = (): PaneHello => {
@@ -122,6 +137,7 @@ function rig(
     edge,
     feeds,
     surfaces,
+    strips,
     observe,
     hello,
     stream,
@@ -282,7 +298,7 @@ test("a source pane kept after Claude's process exited closes its bar as a pane 
     shown: true,
     zoomed: false,
     mouse: true,
-    rows: 10,
+    tile: { window: "@1", left: 0, top: 0, width: 80, height: 10 },
     process: { pid: 33, tty: "/dev/fixture" },
   };
   r.surfaces.observed(source.socket, {
@@ -302,22 +318,37 @@ test("the rows a bar pane and Claude's pane divide hold still as the bar pane's 
   r.demand();
   await turn();
   r.observe();
-  expect(r.surfaces.splitRows.has(a)).toBe(false);
+  expect(r.strips.of(a)).toBeUndefined();
   r.surfaces.enroll(r.hello(), r.stream);
-  expect(r.surfaces.splitRows.get(a)).toBe(31);
+  expect(r.strips.of(a)).toBe(31);
   // The bar pane grew to its frame, taking its rows from Claude's pane.
   r.observe(true, true, false, true, { source: 11, drawing: 20 });
-  expect(r.surfaces.splitRows.get(a)).toBe(31);
-  expect(r.journal).toContain(`bar pane sid=${JSON.stringify(a)} splitRows=31`);
+  expect(r.strips.of(a)).toBe(31);
+  expect(r.journal).toContain(
+    `strip lane=pane sid=${JSON.stringify(a)} splitRows=31`,
+  );
   // A zoom shows one pane whole, so neither takes the other's rows.
   r.observe(true, true, true);
-  expect(r.surfaces.splitRows.has(a)).toBe(false);
+  expect(r.strips.of(a)).toBeUndefined();
   r.observe();
-  expect(r.surfaces.splitRows.get(a)).toBe(31);
+  expect(r.strips.of(a)).toBe(31);
+  // A server the host cannot read now leaves the strip where it stood.
+  r.surfaces.observed(source.socket, null);
+  expect(r.strips.of(a)).toBe(31);
+  // A bar pane moved out from under Claude's pane takes none of its rows:
+  // into another window, or below a pane split between the two.
+  r.observe(true, true, false, true, undefined, { window: "@2" });
+  expect(r.strips.of(a)).toBeUndefined();
+  r.observe(true, true, false, true, undefined, { top: 40 });
+  expect(r.strips.of(a)).toBeUndefined();
+  r.observe();
+  expect(r.strips.of(a)).toBe(31);
   // A bar pane that stops drawing the session holds none of its rows.
   r.surfaces.declare({ [a]: off, [b]: enabled });
-  expect(r.surfaces.splitRows.has(a)).toBe(false);
-  expect(r.journal).toContain(`bar pane sid=${JSON.stringify(a)} splitRows=-`);
+  expect(r.strips.of(a)).toBeUndefined();
+  expect(r.journal).toContain(
+    `strip lane=pane sid=${JSON.stringify(a)} splitRows=-`,
+  );
 });
 
 test("confirmed release of the physical source removes its prior session membership immediately", async () => {

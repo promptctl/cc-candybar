@@ -81,6 +81,7 @@ import { clickLaunchVia } from "./foundations/click-launch.js";
 import { Acts } from "./acts.js";
 import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
+import { StripSplits } from "./strip-splits.js";
 import { linkSignerOver } from "../click/link-signer.js";
 import { authorizeRun } from "./foundations/run-authorization.js";
 import { tryClickViaDaemon } from "./client.js";
@@ -784,6 +785,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   let sessionsUsingTerminalPanes = new Set<SessionId>();
   const confirmedLocations = new Map<SessionId, TmuxHint>();
   let interestedSources = new Map<string, TmuxHint>();
+  // [LAW:one-source-of-truth] The strip split off below each session's Claude
+  // pane, the window's or the tmux bar pane's: every surface showing the
+  // session's bar is bounded by it.
+  const strips = new StripSplits(log);
   const declaredSurfaces = new DeclaredSurfaces({
     paneOf: (session) => {
       const latest = frameFeeds.latest(session);
@@ -824,6 +829,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     },
     clock,
     log,
+    strips,
   });
   const tmuxSourceEdges = inputs.tmuxSourceEdges(launcher);
   const authority = new TmuxSourceAuthority({
@@ -900,6 +906,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     paneVisibility,
     (session, command) =>
       renderers.get(nameOf(session))?.link.configure?.(session, command),
+    strips,
   );
   // [LAW:single-enforcer] A window follower hears its tmux server only
   // through this host's one observer of it, so the servers followers lay out
@@ -997,12 +1004,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const collector = new Collector<CheckedRenderRequest>({
     owners: payloadProviders,
     displays: (session) => {
-      // The strip split off below the session's Claude pane: the window's
-      // reserved pane or the tmux bar pane, whichever lane holds one. One
-      // lane follows a session, so two stand only across a switch.
-      const splitRows =
-        windowFollowers.splitRows.get(session) ??
-        declaredSurfaces.splitRows.get(session);
+      const splitRows = strips.of(session);
       return {
         windowIssue: windowFollowers.issue(session),
         ...(windowFollowers.visible.has(session) && { windowShown: true }),

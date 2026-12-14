@@ -25,6 +25,7 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
   let writes = 0;
   let reservedRows = 0;
   let clamp = false;
+  let refuseResize = false;
   let textColumns = 80;
   let source: "live" | "dead" | "gone" = "live";
   const layout = new WindowLayout(
@@ -118,6 +119,15 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
             if (cmd![5] === "kill-pane -t %2") reservedRows = 0;
             else {
               expect(cmd![5]).toBe(`resize-pane -y ${TALL} -t %2`);
+              if (refuseResize)
+                return {
+                  ok: false,
+                  reason: "non-zero",
+                  exitCode: 1,
+                  signal: null,
+                  stdout: "",
+                  stderr: "can't find pane: %2",
+                };
               reservedRows = clamp ? TALL - 1 : TALL;
             }
             writes++;
@@ -251,6 +261,16 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
   clamp = true;
   expect((await locate(b, 23)).issue).toMatch(/could not reserve/);
   expect(reservedRows).toBe(0);
+  expect((await locate(b)).selected).toEqual(b);
+  // A resize tmux refuses removes the strip, and the pass reports that none
+  // stands, so the split reaching the host is the one tmux holds.
+  refuseResize = true;
+  const refused = await locate(b, 50);
+  expect(refused.issue).toMatch(/could not reserve.*can't find pane/);
+  expect(refused.layout.placement).toBe("hidden");
+  expect(refused.splitRows).toBeNull();
+  expect(reservedRows).toBe(0);
+  refuseResize = false;
   expect((await locate(b)).selected).toEqual(b);
   source = "dead";
   expect((await locate(b)).closed).toBe(true);

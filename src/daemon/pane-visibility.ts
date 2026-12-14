@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { observable, runInAction } from "mobx";
 import type { Timekeeper } from "../time.js";
 import { backedOffMs, type Every } from "../utils/period.js";
@@ -11,12 +12,20 @@ export interface PaneProcess {
   readonly tty: string;
 }
 
+// Where a pane sits: its window, and its cells within it.
+export interface PaneTile {
+  readonly window: string;
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface PaneFacts {
   readonly shown: boolean;
   readonly zoomed: boolean;
   readonly mouse: boolean;
-  // The pane's height in rows.
-  readonly rows: number;
+  readonly tile: PaneTile;
   // [LAW:types-are-the-program] A pane can run no process and still be a
   // pane: an empty split, or one kept after its process exited.
   readonly process: PaneProcess | null;
@@ -66,7 +75,7 @@ export function readServer(raw: string): ServerRead {
       continue;
     }
     const pane =
-      /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-) (\d+)$/u.exec(
+      /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-) (@\d+) (\d+) (\d+) (\d+) (\d+)$/u.exec(
         row,
       );
     // [LAW:types-are-the-program] A pane with no pid runs nothing, whatever
@@ -93,7 +102,11 @@ export function readServer(raw: string): ServerRead {
       mouse,
       pid,
       tty,
-      rows,
+      window,
+      left,
+      top,
+      width,
+      height,
     ] = row;
     const previous = result.get(id!);
     const running = pid === "-" ? null : { pid: Number(pid), tty: tty! };
@@ -120,7 +133,13 @@ export function readServer(raw: string): ServerRead {
       shown: shown || previous?.shown === true,
       zoomed: zoomed === "1",
       mouse: mouseEnabled,
-      rows: Number(rows),
+      tile: {
+        window: window!,
+        left: Number(left),
+        top: Number(top),
+        width: Number(width),
+        height: Number(height),
+      },
       process: running,
     });
   }
@@ -147,23 +166,11 @@ interface Observation {
   retry: { readonly due: number; readonly cancel: () => void } | null;
 }
 
-function sameServerView(a: TmuxServerView | null, b: TmuxServerView): boolean {
-  if (!a || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
-    return false;
-  for (const [id, next] of b.panes) {
-    const pane = a.panes.get(id);
-    if (
-      !pane ||
-      pane.shown !== next.shown ||
-      pane.zoomed !== next.zoomed ||
-      pane.mouse !== next.mouse ||
-      pane.process?.pid !== next.process?.pid ||
-      pane.process?.tty !== next.process?.tty
-    )
-      return false;
-  }
-  return true;
-}
+// [LAW:one-source-of-truth] A read is published when any fact in it moved.
+// The comparison is the view's own shape, so a fact added to the view is
+// compared with no second list of fields to keep in step.
+const sameServerView = (a: TmuxServerView | null, b: TmuxServerView) =>
+  isDeepStrictEqual(a, b);
 
 // [LAW:no-ambient-temporal-coupling] An entry represents one observer
 // generation. Closing removes its authority before any external cleanup.

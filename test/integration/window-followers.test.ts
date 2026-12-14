@@ -9,6 +9,7 @@ import { parseBarWindowArgv } from "../../src/bar-window/args";
 import { SOURCE_PANE_CLOSED } from "../../src/bar-window/exit";
 import type { TmuxServerView } from "../../src/daemon/pane-visibility";
 import { WindowFollowers } from "../../src/daemon/window-followers";
+import { StripSplits } from "../../src/daemon/strip-splits";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import type { ChannelOpts, LaunchResult } from "../../src/proc/launcher";
 import { heldClock } from "../helpers/held-clock";
@@ -39,6 +40,7 @@ function followers() {
     return { pid: 10, write, end, ended };
   };
   const configure = jest.fn();
+  const strips = new StripSplits(log);
   const windows = new WindowFollowers(
     { launchChannel },
     { node: ["node"], bundle: "/test/dist/index.mjs", socket: "/host/socket" },
@@ -49,8 +51,9 @@ function followers() {
       loss: (socket) => losses.get(socket),
       view: (socket) => views.get(socket) ?? null,
     }, configure,
+    strips,
   );
-  return { clock, channels, windows, losses, views, log, configure };
+  return { clock, channels, windows, losses, views, log, configure, strips };
 }
 
 test("geometry changes reuse a follower and a new session waits for the pane's prior owner to exit", async () => {
@@ -188,28 +191,28 @@ test("a lost observer of the session's server shows while the host holds the los
   stop();
 });
 
-test("the rows a window's strip shares with Claude's pane stand as its follower last read them, until it ends", async () => {
-  const { channels, windows, clock, log } = followers();
+test("the rows a window's strip shares with Claude's pane stand as its live follower last read them", async () => {
+  const { channels, windows, clock, log, strips } = followers();
   const a = sessionIdOf("a");
   const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
   windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
-  const said = (rows: unknown) =>
-    channels[0]!.opts.heard.stdout(
+  const said = (follower: number, rows: unknown) =>
+    channels[follower]!.opts.heard.stdout(
       JSON.stringify({ kind: "split", rows }) + "\n",
     );
-  said(30);
-  expect(windows.splitRows.get(a)).toBe(30);
-  said(null);
-  expect(windows.splitRows.has(a)).toBe(false);
-  said(28);
+  said(0, 30);
+  expect(strips.of(a)).toBe(30);
+  said(0, null);
+  expect(strips.of(a)).toBeUndefined();
+  said(0, 28);
   expect(log).toHaveBeenCalledWith(
     "info",
-    `window sid=${JSON.stringify(a)} splitRows=28`,
+    `strip lane=window sid=${JSON.stringify(a)} splitRows=28`,
   );
   // A report no follower writes is the daemon's defect: logged, never shown
   // on the bar, and it moves nothing the follower reported.
-  said(0);
-  expect(windows.splitRows.get(a)).toBe(28);
+  said(0, 0);
+  expect(strips.of(a)).toBe(28);
   expect(windows.issue(a)).toBe("");
   expect(log).toHaveBeenCalledWith(
     "error",
@@ -217,14 +220,24 @@ test("the rows a window's strip shares with Claude's pane stand as its follower 
   );
   // A reset leaves the strip standing in tmux until the follower reads again.
   windows.reset(a);
-  expect(windows.splitRows.get(a)).toBe(28);
-  // So does stopping the follower, until it has ended: the strip holds its
-  // socket and goes with it.
-  windows.declare(new Map());
-  expect(windows.splitRows.get(a)).toBe(28);
+  expect(strips.of(a)).toBe(28);
+  // The session moves to another pane. The follower stopping here says
+  // nothing more, so what it said last stands for nothing.
+  windows.declare(
+    new Map([[a, { target: { kind: "pane", hint: { ...pane, pane: "%2" } } }]]),
+  );
+  expect(strips.of(a)).toBeUndefined();
+  said(0, 30);
+  expect(strips.of(a)).toBeUndefined();
+  // The one that follows the session there reports its own strip.
   channels[0]!.finish();
   await clock.settle(0);
-  expect(windows.splitRows.has(a)).toBe(false);
+  said(1, 26);
+  expect(strips.of(a)).toBe(26);
+  // A follower that ends on its own takes its strip with it.
+  channels[1]!.finish(CRASHED);
+  await clock.settle(0);
+  expect(strips.of(a)).toBeUndefined();
 });
 
 test("a follower's status line is read through its one parser, and one it cannot read goes to the daemon log", () => {
@@ -309,7 +322,7 @@ const read = (panes: Record<string, number | null>): TmuxServerView => ({
         shown: true,
         zoomed: false,
         mouse: false,
-        rows: 24,
+        tile: { window: "@1", left: 0, top: 0, width: 80, height: 24 },
         process: pid === null ? null : { pid, tty: "/dev/ttys001" },
       },
     ]),

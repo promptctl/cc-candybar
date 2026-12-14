@@ -107,10 +107,10 @@ describe("tmux panes follow effective display settings", () => {
     const shown = s.view === "hidden" ? 0 : 1;
     const rows = [`B ${s.serverPid}`];
     if (s.view !== "closed")
-      rows.push(`P %7 $0 1 ${shown} 0 1 1 ${s.root} /dev/pts/${s.root} 24`);
+      rows.push(`P %7 $0 1 ${shown} 0 1 1 ${s.root} /dev/pts/${s.root} @0 0 0 80 24`);
     if (s.instance)
       rows.push(
-        `P %9 $0 1 ${shown} 0 0 1 ${s.root + 1} /dev/pts/${s.root + 1} 1`,
+        `P %9 $0 1 ${shown} 0 0 1 ${s.root + 1} /dev/pts/${s.root + 1} @0 0 25 80 1`,
       );
     placements.notify();
     s.snapshot?.([...rows, "C $0 0", `E ${s.serverPid}`].join("\n"));

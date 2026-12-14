@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { observable, runInAction } from "mobx";
+import { runInAction } from "mobx";
 import type { DeclaredLane } from "../config/lanes.js";
 import { deliveredWithMouse } from "../bar-pane/pointer.js";
 import type { TmuxHint } from "../tmux-hint.js";
@@ -29,6 +29,7 @@ import {
   type PaneFacts,
   type TmuxServerView,
 } from "./pane-visibility.js";
+import type { StripSplits } from "./strip-splits.js";
 
 // [LAW:types-are-the-program] Whether a session's renderer is the tmux pane,
 // another one, or unknown while the session has no view to say.
@@ -51,6 +52,30 @@ interface Dependencies {
   announce(): void;
   interest(source: TmuxHint): () => void;
   inPane<T>(source: TmuxHint, action: () => Promise<T>): Promise<T>;
+  strips: Pick<StripSplits, "report" | "reported">;
+}
+
+// [LAW:one-source-of-truth] The rows Claude's pane and a bar pane divide,
+// while the bar pane is a strip of it: in Claude's window, directly below
+// Claude's pane and under its columns, so the bar pane's height moves Claude's
+// by as much. A zoom shows one of the two whole, and a bar pane anywhere else
+// takes none of Claude's rows.
+function stripSplit(
+  view: TmuxServerView,
+  source: string,
+  drawing: string,
+): SplitRows | null {
+  const claude = view.panes.get(source);
+  const bar = view.panes.get(drawing);
+  if (!claude || !bar || claude.zoomed) return null;
+  const above = claude.tile;
+  const below = bar.tile;
+  const strip =
+    below.window === above.window &&
+    below.top === above.top + above.height + 1 &&
+    below.left < above.left + above.width &&
+    above.left < below.left + below.width;
+  return strip ? splitRowsOf(above.height + below.height) : null;
 }
 
 interface Client {
@@ -91,55 +116,35 @@ export class DeclaredSurfaces {
   private readonly views = new Map<string, TmuxServerView>();
   private lanes: Readonly<Record<SessionId, DeclaredLane>> = {};
   private closed = false;
-  // [LAW:one-source-of-truth] The rows each session's Claude pane and the
-  // bar pane drawing it divide between them, from the host's one read of
-  // their server. The bar pane's height follows its frame and takes its rows
-  // from Claude's pane, so only their sum holds still.
-  readonly splitRows = observable.map<SessionId, SplitRows>(
-    {},
-    { deep: false },
-  );
   constructor(private readonly deps: Dependencies) {}
 
   // [LAW:single-enforcer] Every change to what the split is read from (a
-  // read of a server, a bar pane taking or leaving a session) measures it
-  // again here.
+  // read of a server, a bar pane taking or leaving a session) measures each
+  // session's bar pane strip again here, from the host's one read of their
+  // server. The bar pane's height follows its frame and takes its rows from
+  // Claude's pane, so only their sum holds still.
   private measure(): void {
-    const next = new Map<SessionId, SplitRows>();
+    const held = this.deps.strips.reported("pane");
+    const next = new Map<SessionId, SplitRows | null>();
     for (const s of this.sources.values()) {
       const view = this.current(s.source);
-      const source = view?.panes.get(s.source.pane);
-      // A zoom shows one of the two whole, so neither takes the other's rows.
-      if (view === undefined || source === undefined || source.zoomed) continue;
-      for (const c of s.clients) {
-        const drawing = view.panes.get(c.hello.drawing);
-        if (c.assignment !== null && drawing !== undefined)
+      for (const c of s.clients)
+        if (c.assignment !== null)
           next.set(
             c.assignment.session,
-            splitRowsOf(source.rows + drawing.rows),
+            // [LAW:no-silent-failure] A server the host cannot read now
+            // leaves the strip where its last read found it: unknown, not
+            // gone.
+            view === undefined
+              ? (held.get(c.assignment.session) ?? null)
+              : stripSplit(view, s.source.pane, c.hello.drawing),
           );
-      }
     }
+    // A session no bar pane draws holds no bar pane strip.
     runInAction(() => {
-      for (const sid of [...this.splitRows.keys()])
-        if (!next.has(sid)) {
-          this.splitRows.delete(sid);
-          this.logSplit(sid, undefined);
-        }
-      for (const [sid, rows] of next)
-        if (this.splitRows.get(sid) !== rows) {
-          this.splitRows.set(sid, rows);
-          this.logSplit(sid, rows);
-        }
+      for (const sid of new Set([...held.keys(), ...next.keys()]))
+        this.deps.strips.report("pane", sid, next.get(sid) ?? null);
     });
-  }
-  // [LAW:nothing-unseen] The strip each session's bar pane holds bounds the
-  // rows of every surface showing its bar.
-  private logSplit(sid: SessionId, rows: SplitRows | undefined): void {
-    this.deps.log(
-      "info",
-      `bar pane sid=${JSON.stringify(sid)} splitRows=${rows ?? "-"}`,
-    );
   }
 
   // The host's view of a source's socket, when it is a view of the source's
