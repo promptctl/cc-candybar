@@ -154,7 +154,6 @@ function childEnv(
   return env;
 }
 
-// [LAW:one-source-of-truth] Whoever aborted a signal said why when they did.
 // A launch that ended before any child ran: it has no output and no exit.
 const unstarted = <R extends Refusal["reason"]>(reason: R, error: string) => ({
   ok: false as const,
@@ -166,6 +165,7 @@ const unstarted = <R extends Refusal["reason"]>(reason: R, error: string) => ({
   error,
 });
 
+// [LAW:one-source-of-truth] Whoever aborted a signal said why when they did.
 const refusedAsAborted = ({ reason }: AbortSignal): Refusal =>
   unstarted(
     "aborted",
@@ -311,6 +311,8 @@ function refusalOf(
 // backstop so the promise cannot resolve while the child is still alive.
 const TIMEOUT_KILL_GRACE_MS = 250;
 
+// [LAW:no-defensive-null-guards] A timer not armed is cleared by clearing
+// nothing, so every launch clears its timers the same way.
 const disarmed = (): void => {};
 
 // The OS has no event for a process group's end, so a launch whose child has

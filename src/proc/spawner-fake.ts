@@ -120,9 +120,11 @@ const whenClosed = (stream: Readable | Writable, then: () => void): void =>
 
 const CHUNK = 64 * 1024;
 
-// [LAW:no-defensive-null-guards] A pid with no group is one whose group has
-// ended: nothing is left to signal.
-const ENDED: Group = { refuses: false, ended: () => true, deliver: () => {} };
+const NO_PROCESS: Group = {
+  refuses: false,
+  ended: () => true,
+  deliver: () => {},
+};
 
 export function fakeSpawner(clock: Timekeeper): FakeSpawner {
   const registered: Array<{ match: Match; behaviour: Behaviour }> = [];
@@ -132,6 +134,10 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
 
   const behaviourOf = (bin: string, args: readonly string[]) =>
     [...registered].reverse().find((r) => r.match(bin, args))?.behaviour;
+
+  // A pid no group was started for names no process, as the OS answers a
+  // signal to one with ESRCH: the Spawner contract holds the fake to that.
+  const groupOf = (pid: number): Group => groups.get(pid) ?? NO_PROCESS;
 
   const stdioPiped = (options: SpawnOptions, index: number): boolean => {
     const { stdio } = options;
@@ -147,12 +153,19 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
     const behaviour = behaviourOf(bin, args);
     const events = new EventEmitter();
     // Every stream exists inside the fake, and a program writes to its own
-    // whether or not the launch piped it: only a piped one reaches the child.
-    const out = pipe();
-    const err = pipe();
-    const outputs = [out, err].filter((_, i) => stdioPiped(options, i + 1));
-    // What no one reads is read and dropped, as a closed descriptor would.
-    for (const s of [out, err]) if (!outputs.includes(s)) s.resume();
+    // whether or not the launch piped it: only a piped one reaches the child,
+    // and what no one reads is read and dropped, as a closed descriptor would.
+    const output = (index: number) => {
+      const stream = pipe();
+      if (stdioPiped(options, index)) return { stream, child: stream };
+      stream.resume();
+      return { stream, child: null };
+    };
+    const stdout = output(1);
+    const stderr = output(2);
+    const out = stdout.stream;
+    const err = stderr.stream;
+    const outputs = [stdout.child, stderr.child].filter((s) => s !== null);
     const stdinText: Buffer[] = [];
     const inn = Object.assign(
       new Writable({
@@ -170,13 +183,11 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
       // As the pipes' sockets have them.
       { ref() {}, unref() {} },
     );
-    const piped = <S>(stream: S, index: number): S | null =>
-      stdioPiped(options, index) ? stream : null;
     const child = Object.assign(events, {
       pid: undefined as number | undefined,
-      stdin: piped(inn, 0),
-      stdout: piped(out, 1),
-      stderr: piped(err, 2),
+      stdin: stdioPiped(options, 0) ? inn : null,
+      stdout: stdout.child,
+      stderr: stderr.child,
       exitCode: null as number | null,
       signalCode: null as NodeJS.Signals | null,
       ref: () => child,
@@ -289,14 +300,14 @@ export function fakeSpawner(clock: Timekeeper): FakeSpawner {
     },
     spawn: start,
     signalGroup: (pid, sig) => {
-      const group = groups.get(pid) ?? ENDED;
+      const group = groupOf(pid);
       if (group.ended()) return;
       if (group.refuses) throw errno("EPERM", "kill", String(-pid));
       group.deliver(sig);
     },
-    groupGone: (pid) => (groups.get(pid) ?? ENDED).ended(),
+    groupGone: (pid) => groupOf(pid).ended(),
     signalJob: (pid, sig) => {
-      const group = groups.get(pid) ?? ENDED;
+      const group = groupOf(pid);
       if (group.ended() || group.refuses) return false;
       if (sig !== 0) group.deliver(sig);
       return true;
