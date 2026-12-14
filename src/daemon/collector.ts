@@ -305,9 +305,9 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     this.armSweep();
   }
 
-  // [LAW:single-enforcer] The one reader of a session's document: every world
-  // state a renderer takes, and every read of the document beside a stamp, goes
-  // through here. A request references its session before its context is
+  // [LAW:single-enforcer] `documentOf` is the one reader of a session's document
+  // for anything handed to a renderer. The stamp alone reads and writes the
+  // document it holds. A request references its session before its context is
   // queued. A renderer that holds the session keeps its record until its own
   // retire, which queues behind any delivery to that renderer. A delivery whose
   // record is gone fails its turn loudly.
