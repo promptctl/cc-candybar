@@ -116,7 +116,7 @@ test("a change during a snapshot discards the old rows and publishes current met
   commands.change("B 71\nL stale\nE 71\n");
   await reading.promise;
   const current =
-    "B 71\nP %3 $1 1 1 1 1 1 321 /dev/pts/1 @1 0 0 80 24\nL resized\nK panned\nE 71\n";
+    "B 71\nP %3 $1 1 1 1 1 1 321 /dev/pts/1\nL resized\nK panned\nE 71\n";
   commands.change(current, true);
   release.resolve();
   await wait(

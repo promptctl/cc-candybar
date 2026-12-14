@@ -58,8 +58,8 @@ interface Dependencies {
 // [LAW:one-source-of-truth] The rows Claude's pane and a bar pane divide,
 // while the bar pane is a strip of it: in Claude's window, directly below
 // Claude's pane and under its columns, so the bar pane's height moves Claude's
-// by as much. A zoom shows one of the two whole, and a bar pane anywhere else
-// takes none of Claude's rows.
+// by as much. A zoom shows one of the two whole, a floating pane sits over
+// the tiles, and a bar pane anywhere else takes none of Claude's rows.
 function stripSplit(
   view: TmuxServerView,
   source: string,
@@ -67,7 +67,7 @@ function stripSplit(
 ): SplitRows | null {
   const claude = view.panes.get(source);
   const bar = view.panes.get(drawing);
-  if (!claude || !bar || claude.zoomed) return null;
+  if (!claude?.tile || !bar?.tile || claude.zoomed) return null;
   const above = claude.tile;
   const below = bar.tile;
   const strip =

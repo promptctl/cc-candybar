@@ -14,7 +14,11 @@ const hint = (socket: string, pane: string, server = SERVER[socket]!) => ({
 
 const snapshot = (pid: number, ...rows: string[]) =>
   [`B ${pid}`, ...rows, `E ${pid}`].join("\n");
-const row = "P %1 $1 1 1 0 1 1 45 /dev/ttys001 @1 0 0 80 24";
+const facts = "P %1 $1 1 1 0 1 1 45 /dev/ttys001";
+// A pane's P row and the L row that says where it tiles.
+const tiled = (pane: string, height = 24) =>
+  `${pane}\nL ${pane.split(" ")[1]}|$1|@1|0|0|80|${height}|0|1|1|`;
+const row = tiled(facts);
 const readServerView = (raw: string) => readServer(raw).view;
 
 test("the snapshot shows attached current windows and every control-mode window, respecting zoom", () => {
@@ -22,12 +26,12 @@ test("the snapshot shows attached current windows and every control-mode window,
     readServerView(
       snapshot(
         7,
-        "P %1 $1 1 1 0 1 1 41 /dev/tty1 @1 0 0 80 24",
-        "P %2 $1 1 1 0 0 1 42 /dev/tty2 @1 0 0 80 24",
-        "P %3 $1 1 0 0 1 1 43 /dev/tty3 @1 0 0 80 24",
-        "P %4 $2 0 1 0 1 1 44 /dev/tty4 @1 0 0 80 24",
-        "P %5 $3 2 1 1 1 1 45 /dev/tty5 @1 0 0 80 24",
-        "P %6 $3 2 1 1 0 1 46 /dev/tty6 @1 0 0 80 24",
+        tiled("P %1 $1 1 1 0 1 1 41 /dev/tty1"),
+        tiled("P %2 $1 1 1 0 0 1 42 /dev/tty2"),
+        tiled("P %3 $1 1 0 0 1 1 43 /dev/tty3"),
+        tiled("P %4 $2 0 1 0 1 1 44 /dev/tty4"),
+        tiled("P %5 $3 2 1 1 1 1 45 /dev/tty5"),
+        tiled("P %6 $3 2 1 1 0 1 46 /dev/tty6"),
         ...clients,
       ),
     ).panes;
@@ -38,7 +42,7 @@ test("the snapshot shows attached current windows and every control-mode window,
 });
 
 test("linked panes are shown in the union of sessions; mouse describes visible clients", () => {
-  const linked = "P %1 $2 1 0 0 1 0 45 /dev/ttys001 @1 0 0 80 24";
+  const linked = "P %1 $2 1 0 0 1 0 45 /dev/ttys001";
   const panes = (...rows: string[]) =>
     readServerView(snapshot(7, ...rows)).panes.get("%1");
   expect(panes(row, linked)).toEqual({
@@ -56,10 +60,10 @@ test("linked panes are shown in the union of sessions; mouse describes visible c
 });
 
 test.each([
-  ["an empty split", "P %2 $1 1 1 0 0 1 - - @1 0 0 80 24"],
-  ["a pane kept after its process exited", "P %2 $1 1 1 0 0 1 - /dev/ttys002 @1 0 0 80 24"],
+  ["an empty split", "P %2 $1 1 1 0 0 1 - -"],
+  ["a pane kept after its process exited", "P %2 $1 1 1 0 0 1 - /dev/ttys002"],
 ])("%s runs no process and is still a pane", (_, pane) => {
-  const view = readServerView(snapshot(7, row, pane));
+  const view = readServerView(snapshot(7, row, tiled(pane)));
   expect(view.panes.get("%2")).toEqual({
     shown: true,
     zoomed: false,
@@ -70,27 +74,44 @@ test.each([
   expect(view.panes.get("%1")?.shown).toBe(true);
 });
 
-test("the layout rows are kept whole and apart from the view", () => {
+test("the layout rows are kept whole, and a pane's tile is read from them, none while it floats", () => {
   const layout = [
-    "L %1|$1|@1|0|0|80|23|0|1",
+    "L %1|$1|@1|0|0|80|23|0|1|1|",
+    "L %2|$1|@1|10|5|20|8|0|0|1|single",
     "K /dev/ttys9|9|$1|@1|0|0|0|bottom|on",
   ];
-  const read = readServer(snapshot(7, row, ...layout, "C $1 0"));
+  const read = readServer(
+    snapshot(
+      7,
+      facts,
+      "P %2 $1 1 1 0 0 1 46 /dev/ttys002",
+      ...layout,
+      "C $1 0",
+    ),
+  );
   expect(read.layout).toBe(layout.join("\n"));
-  expect(read.view).toEqual(readServer(snapshot(7, row, "C $1 0")).view);
+  expect(read.view.panes.get("%1")?.tile).toEqual({
+    window: "@1",
+    left: 0,
+    top: 0,
+    width: 80,
+    height: 23,
+  });
+  expect(read.view.panes.get("%2")?.tile).toBeNull();
 });
 
 test.each([
-  "B 7\nP %1 $2 0 1 0 1 0 45 /dev/ttys001 @1 0 0 80 24",
+  "B 7\nP %1 $2 0 1 0 1 0 45 /dev/ttys001",
   "B 7\nE 8",
   snapshot(7, "P %1 $2 0 1 0"),
   snapshot(7, "C $2"),
   snapshot(7, row, row.replace("45", "46")),
   // A pid with no tty is no state tmux reports.
-  snapshot(7, "P %1 $1 1 1 0 1 1 45 - @1 0 0 80 24"),
-  snapshot(7, "P %1 $1 1 1 0 1 1 -"),
-  // Where a pane sits is part of every row.
-  snapshot(7, "P %1 $1 1 1 0 1 1 45 /dev/ttys001"),
+  snapshot(7, tiled("P %1 $1 1 1 0 1 1 45 -")),
+  snapshot(7, tiled("P %1 $1 1 1 0 1 1 -")),
+  // Every pane tiles or floats somewhere in its window.
+  snapshot(7, facts),
+  snapshot(7, facts, "L %1|$1|@1|0|0|80|24|0|1"),
 ])("incomplete or conflicting metadata cannot declare a pane gone", (raw) => {
   expect(() => readServerView(raw)).toThrow();
 });
@@ -150,17 +171,17 @@ test("a follower is woken when its layout rows differ, not on every read", () =>
   const { visibility, registrations, moved } = harness();
   visibility.reconcile(new Set(["/a"]));
   const [a] = registrations;
-  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1`;
+  const pane = (width: number) => `L %1|$1|@1|0|0|${width}|23|0|1|1|`;
   // The first read of an observation is news: nothing was read before it.
-  a!.events.snapshot(snapshot(7, row, pane(80)));
+  a!.events.snapshot(snapshot(7, facts, pane(80)));
   expect(moved.mock.calls).toEqual([["/a"]]);
   // An option set or a title change wakes a read and moves nothing laid out.
-  a!.events.snapshot(snapshot(7, row, pane(80)));
+  a!.events.snapshot(snapshot(7, facts, pane(80)));
   expect(moved).toHaveBeenCalledTimes(1);
-  a!.events.snapshot(snapshot(7, row, pane(90)));
+  a!.events.snapshot(snapshot(7, facts, pane(90)));
   expect(moved).toHaveBeenCalledTimes(2);
   a!.events.snapshot(
-    snapshot(7, row, pane(90), "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on"),
+    snapshot(7, facts, pane(90), "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on"),
   );
   expect(moved).toHaveBeenCalledTimes(3);
 });
@@ -173,7 +194,7 @@ test("a read that moves only where a pane sits is published, so a resize reaches
   a!.events.snapshot(snapshot(7, row));
   expect(changed).toHaveBeenCalledTimes(1);
   // The terminal shrank: the pane is shorter, and nothing else moved.
-  a!.events.snapshot(snapshot(7, row.replace(/ 24$/, " 17")));
+  a!.events.snapshot(snapshot(7, tiled(facts, 17)));
   expect(changed).toHaveBeenCalledTimes(2);
   expect(changed.mock.lastCall?.[1].panes.get("%1").tile.height).toBe(17);
 });
@@ -264,8 +285,8 @@ test("a lost server is observed again on its own, later each time it stays lost,
 test("a loss wakes the followers once as it begins, a failed restart wakes none, and the first read after it wakes them once more", () => {
   const { visibility, registrations, moved, timers } = harness();
   visibility.reconcile(new Set(["/a"]));
-  const layout = "L %1|$1|@1|0|0|80|23|0|1";
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  const layout = "L %1|$1|@1|0|0|80|23|0|1|1|";
+  registrations.at(-1)!.events.snapshot(snapshot(7, facts, layout));
   moved.mockClear();
   registrations.at(-1)!.events.lost("guardian died");
   expect(moved).toHaveBeenCalledTimes(1);
@@ -275,10 +296,10 @@ test("a loss wakes the followers once as it begins, a failed restart wakes none,
   expect(moved).toHaveBeenCalledTimes(1);
   // The layout matches the host's last read, but the followers read the
   // server at the loss's wake, which may have moved since, so it wakes them.
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  registrations.at(-1)!.events.snapshot(snapshot(7, facts, layout));
   expect(moved).toHaveBeenCalledTimes(2);
   expect(visibility.loss("/a")).toBeUndefined();
-  registrations.at(-1)!.events.snapshot(snapshot(7, row, layout));
+  registrations.at(-1)!.events.snapshot(snapshot(7, facts, layout));
   expect(moved).toHaveBeenCalledTimes(2);
   registrations.at(-1)!.events.lost("guardian died");
   expect(moved).toHaveBeenCalledTimes(3);

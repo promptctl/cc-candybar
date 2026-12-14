@@ -81,14 +81,14 @@ function rig(
     strips,
   });
   // Claude's pane and the bar pane split off below it, each this many rows,
-  // unless the bar pane is moved.
+  // unless the bar pane is moved, or floats (null).
   const observe = (
     withDrawing = true,
     shown = true,
     zoomed = false,
     mouse = true,
     rows = { source: 30, drawing: 1 },
-    moved: Partial<PaneTile> = {},
+    moved: Partial<PaneTile> | null = {},
   ) => {
     const fact = {
       shown,
@@ -103,7 +103,7 @@ function rig(
     if (withDrawing)
       panes.set("%2", {
         ...fact,
-        tile: {
+        tile: moved && {
           ...column,
           top: rows.source + 1,
           height: rows.drawing,
@@ -336,10 +336,15 @@ test("the rows a bar pane and Claude's pane divide hold still as the bar pane's 
   r.surfaces.observed(source.socket, null);
   expect(r.strips.of(a)).toBe(31);
   // A bar pane moved out from under Claude's pane takes none of its rows:
-  // into another window, or below a pane split between the two.
+  // into another window, below a pane split between the two, or floating
+  // over the tiles where it sits.
   r.observe(true, true, false, true, undefined, { window: "@2" });
   expect(r.strips.of(a)).toBeUndefined();
   r.observe(true, true, false, true, undefined, { top: 40 });
+  expect(r.strips.of(a)).toBeUndefined();
+  r.observe();
+  expect(r.strips.of(a)).toBe(31);
+  r.observe(true, true, false, true, undefined, null);
   expect(r.strips.of(a)).toBeUndefined();
   r.observe();
   expect(r.strips.of(a)).toBe(31);

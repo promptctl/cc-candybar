@@ -102,7 +102,7 @@ const logged = (env: NodeJS.ProcessEnv, text: string) =>
 
 const read = (events: Events, width: number) =>
   events.snapshot(
-    `B 9\nP %7 $0 1 1 0 1 1 10 /dev/pts/1 @0 0 0 ${width} 24\nL %7|$0|@0|0|0|${width}|24|0|1\nE 9`,
+    `B 9\nP %7 $0 1 1 0 1 1 10 /dev/pts/1\nL %7|$0|@0|0|0|${width}|24|0|1|1|\nE 9`,
   );
 
 test("a window follower's tmux server is observed by the host, whose layout changes and loss reach it and whose loss shows on the bar", async () => {

@@ -4,6 +4,7 @@ import { backedOffMs, type Every } from "../utils/period.js";
 import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
 import type { TmuxServerObserver } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
+import { readPaneLayout, type PaneLayout } from "../bar-window/layout-facts.js";
 
 // The process a pane runs, as tmux reports it.
 export interface PaneProcess {
@@ -11,20 +12,19 @@ export interface PaneProcess {
   readonly tty: string;
 }
 
-// Where a pane sits: its window, and its cells within it.
-export interface PaneTile {
-  readonly window: string;
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
-}
+// Where a pane tiles: its window, and its cells within it.
+export type PaneTile = Pick<
+  PaneLayout,
+  "window" | "left" | "top" | "width" | "height"
+>;
 
 export interface PaneFacts {
   readonly shown: boolean;
   readonly zoomed: boolean;
   readonly mouse: boolean;
-  readonly tile: PaneTile;
+  // [LAW:types-are-the-program] null while the pane floats over its window's
+  // tiles, where it takes none of their rows.
+  readonly tile: PaneTile | null;
   // [LAW:types-are-the-program] A pane can run no process and still be a
   // pane: an empty split, or one kept after its process exited.
   readonly process: PaneProcess | null;
@@ -42,8 +42,8 @@ export function runsProcess(
 // One complete read of a server.
 export interface ServerRead {
   readonly view: TmuxServerView;
-  // What the window followers on this server lay out from, kept opaque: the
-  // host compares it between reads and never reads into it.
+  // What the window followers on this server lay out from. The host compares
+  // it between reads to wake them, and reads each pane's tile out of it.
   readonly layout: string;
 }
 
@@ -63,9 +63,23 @@ export function readServer(raw: string): ServerRead {
   const controlled = new Set<string>();
   const panes: RegExpExecArray[] = [];
   const layout: string[] = [];
+  const tiles = new Map<string, PaneTile | null>();
   for (const row of rows) {
-    if (/^[LK] /.test(row)) {
+    if (row.startsWith("K ")) {
       layout.push(row);
+      continue;
+    }
+    // [LAW:one-source-of-truth] A pane's tile is read from the row its
+    // window's followers lay out from.
+    if (row.startsWith("L ")) {
+      layout.push(row);
+      const [pane, ...appended] = readPaneLayout(row.slice(2));
+      if (appended.length) throw new Error("unrecognized tmux snapshot row");
+      const { window, left, top, width, height } = pane;
+      tiles.set(
+        pane.pane,
+        pane.floating ? null : { window, left, top, width, height },
+      );
       continue;
     }
     const client = /^C (\$\d+) ([01])$/.exec(row);
@@ -74,7 +88,7 @@ export function readServer(raw: string): ServerRead {
       continue;
     }
     const pane =
-      /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-) (@\d+) (\d+) (\d+) (\d+) (\d+)$/u.exec(
+      /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-)$/u.exec(
         row,
       );
     // [LAW:types-are-the-program] A pane with no pid runs nothing, whatever
@@ -90,23 +104,10 @@ export function readServer(raw: string): ServerRead {
   }
   const result = new Map<string, PaneFacts>();
   for (const row of panes) {
-    const [
-      ,
-      id,
-      session,
-      attached,
-      current,
-      zoomed,
-      active,
-      mouse,
-      pid,
-      tty,
-      window,
-      left,
-      top,
-      width,
-      height,
-    ] = row;
+    const [, id, session, attached, current, zoomed, active, mouse, pid, tty] =
+      row;
+    const tile = tiles.get(id!);
+    if (tile === undefined) throw new Error("incomplete tmux server snapshot");
     const previous = result.get(id!);
     const running = pid === "-" ? null : { pid: Number(pid), tty: tty! };
     const shown =
@@ -132,13 +133,7 @@ export function readServer(raw: string): ServerRead {
       shown: shown || previous?.shown === true,
       zoomed: zoomed === "1",
       mouse: mouseEnabled,
-      tile: {
-        window: window!,
-        left: Number(left),
-        top: Number(top),
-        width: Number(width),
-        height: Number(height),
-      },
+      tile,
       process: running,
     });
   }
