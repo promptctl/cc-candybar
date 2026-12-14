@@ -108649,7 +108649,6 @@ function localLink(name, build2, restore, retire) {
     },
     arm: () => {
     },
-    // A renderer in the host has no service of its own to stop.
     suspend: () => {
     },
     restart: async () => {
@@ -120733,7 +120732,6 @@ function ownerOf(watched) {
       found3 = owner2;
   return found3;
 }
-var ownerIdOf = (watched) => ownerOf(watched)?.id ?? null;
 var failedFeed = (refusal2) => {
   const encoded2 = { json: JSON.stringify(refusal2), displayedEvents: [] };
   return { answer: () => encoded2, failure: encoded2.json };
@@ -120784,10 +120782,7 @@ var FrameFeeds = class {
   delivery = "current";
   // The viewers as the renderer was last handed them, serialized, unless
   // what it holds is unknown (a delivery failed).
-  handedViewers = {
-    kind: "handed",
-    json: JSON.stringify({})
-  };
+  handedViewers = { kind: "handed", json: "{}" };
   frameDemands = 0;
   ownersSaid = 0;
   pushed = 0;
@@ -120864,7 +120859,7 @@ var FrameFeeds = class {
       writes: /* @__PURE__ */ new Set(),
       owner: sub2.owner === null ? null : this.held(sub2.owner)
     };
-    const owned = ownerIdOf(watched);
+    const owned = ownerOf(watched)?.id ?? null;
     watched.followers.set(sub2, follower);
     this.ownerMoved(sessionId2, owned, watched);
     this.handover(sessionId2, watched, sub2, follower);
@@ -120908,7 +120903,7 @@ var FrameFeeds = class {
         kind: "refused",
         reason: `no owner ${JSON.stringify(owner2.id)} follows session ${JSON.stringify(sessionId2)}`
       };
-    const owned = ownerIdOf(watched);
+    const owned = ownerOf(watched)?.id ?? null;
     const admitted = this.held(owner2);
     for (const follower of reporting) follower.owner = admitted;
     this.ownerMoved(sessionId2, owned, watched);
@@ -120918,7 +120913,7 @@ var FrameFeeds = class {
   // [LAW:nothing-unseen] Who holds a session's pointer is said when it changes
   // hands, not on each report, which move at the pointer's speed.
   ownerMoved(sessionId2, before, watched) {
-    const after = ownerIdOf(watched);
+    const after = ownerOf(watched)?.id ?? null;
     if (after !== before)
       this.deps.log(
         "info",
@@ -121113,7 +121108,7 @@ var FrameFeeds = class {
     const watched = this.watched.get(sessionId2);
     const follower = watched?.followers.get(sub2);
     if (watched === void 0 || follower === void 0) return;
-    const owned = ownerIdOf(watched);
+    const owned = ownerOf(watched)?.id ?? null;
     watched.followers.delete(sub2);
     this.ownerMoved(sessionId2, owned, watched);
     if (watched.followers.size === 0) {

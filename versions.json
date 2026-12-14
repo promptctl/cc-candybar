@@ -4,15 +4,22 @@
     {
       "version": "pr-1111",
       "ref": "refs/pull/1111/merge",
-      "sha": "12f2ad50ff8d5b1f5f5f495d4782c9da46a3923e",
-      "timestamp": "2026-12-14T18:00:55.577Z",
+      "sha": "ebd858746b1ee8ea99c6ca447da37c594cc4d229",
+      "timestamp": "2026-12-14T18:02:45.674Z",
       "commits": [
         {
-          "sha": "12f2ad50ff8d5b1f5f5f495d4782c9da46a3923e",
+          "sha": "ebd858746b1ee8ea99c6ca447da37c594cc4d229",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T17:54:54Z",
-          "message": "Merge 364f06dccfa344f4de66979dc0c9c0b5a9b24a22 into 0ed7db73943aa4444ff974ed6ef1c36db491d976\n"
+          "timestamp": "2026-12-14T18:00:00Z",
+          "message": "Merge 796063a56e31a4d442fc7e20c7c07a65ee4641a6 into 0ed7db73943aa4444ff974ed6ef1c36db491d976\n"
+        },
+        {
+          "sha": "796063a56e31a4d442fc7e20c7c07a65ee4641a6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:59:42-07:00",
+          "message": "refactor(daemon): a window engine's link opens its channel and keeps its panels, and the feed's handed viewers are one type\n"
         },
         {
           "sha": "364f06dccfa344f4de66979dc0c9c0b5a9b24a22",
