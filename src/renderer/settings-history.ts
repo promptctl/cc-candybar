@@ -145,8 +145,13 @@ type Noted =
 type Pending = Map<SessionId, Map<string, Noted>>;
 type LayerChange = Extract<Change, { kind: "layer" }>;
 
-const identity = (c: Change | Noted): string =>
-  c.kind === "session" ? `session:${c.key}` : `layer:${c.role}:${c.digest}`;
+// [LAW:one-type-per-behavior] What a change's target is called, asked of its
+// kind once: the key that identifies it, and how a message names it.
+const targetOf = (c: Change | Noted) =>
+  c.kind === "session"
+    ? { identity: `session:${c.key}`, what: `session setting "${c.key}"` }
+    : { identity: `layer:${c.role}:${c.digest}`, what: `the ${c.role} layer` };
+const identity = (c: Change | Noted): string => targetOf(c).identity;
 
 // [LAW:one-source-of-truth] A layer's change, as the step keeps it: the diff
 // between the click's two texts, so a step holds only what the click changed.
@@ -217,8 +222,7 @@ export class SettingsHistory {
     const held = heldWrites(this.sessionState);
     // Each session's history as this click leaves it.
     const working = new Map<SessionId, SessionHistory>();
-    // Only a layer's change is revised: a click rewrites a file's changes as
-    // the file stands when it lands, and a pick is its value.
+    // Only a layer's change is revised, to the file as the click lands it.
     const revised = new Map<LayerChange, () => LayerChange>();
     const current = (change: LayerChange) => revised.get(change)?.() ?? change;
     let writtenFile: string | undefined;
@@ -458,13 +462,7 @@ function without(steps: readonly Step[], gone: ReadonlySet<string>): Step[] {
 }
 
 export function describeStep(step: Step): string {
-  return step.map(describe).join(", ");
-}
-
-function describe(change: Change): string {
-  return change.kind === "session"
-    ? `session setting "${change.key}"`
-    : `the ${change.role} layer`;
+  return step.map((c) => targetOf(c).what).join(", ");
 }
 
 // ─── A click ─────────────────────────────────────────────────────────────────
@@ -501,7 +499,6 @@ type Stepped =
     }
   | {
       readonly kind: "file";
-      // The step's change, as the history holds it.
       readonly change: LayerChange;
       readonly file: string;
       readonly text: string | null;
@@ -521,7 +518,7 @@ function stepOf(
       : {
           kind: "moved",
           target: identity(change),
-          what: `session setting "${change.key}"`,
+          what: targetOf(change).what,
         };
   const live = click.current(change);
   // [LAW:no-silent-failure] A role the chain no longer holds, or one that now
@@ -532,7 +529,7 @@ function stepOf(
     return {
       kind: "moved",
       target: identity(live),
-      what: `the ${live.role} layer (${file === null ? "this session renders from none now" : "it is another file now"})`,
+      what: `${targetOf(live).what} (${file === null ? "this session renders from none now" : "it is another file now"})`,
     };
   const applied = applyChanges(
     requireLayerText(file, click.files.read(file)),

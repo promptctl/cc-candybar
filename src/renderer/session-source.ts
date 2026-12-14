@@ -1,3 +1,4 @@
+import type { DaemonLogger } from "../utils/logger.js";
 // [LAW:single-enforcer] The one builder of what a session's view draws
 // from: its payload, composed from the session's world state, the hook's fields, the client's hints, the session's
 // picks and the depths of its histories — and the globals those picks resolve
@@ -47,6 +48,8 @@ import {
 import {
   readTransition,
   readDealTransition,
+  heldRecord,
+  type RecordRead,
   type SettingsTransitions,
 } from "../renderer-interface/settings-transition.js";
 import { settingCounts, visibleSettings } from "./setting-drafts.js";
@@ -82,6 +85,8 @@ export interface SessionSourceDeps {
   readonly worldStates: Pick<WorldStates, "of">;
   // The user's home, which the payload's `home` reads.
   readonly home: string;
+  // The daemon's log, which hears of a stored transition it cannot read.
+  readonly log: DaemonLogger;
   // The session's undo/redo depth — SettingsHistory.depth in the daemon.
   readonly history: (sessionId: SessionId) => HistoryDepth;
   // The session's back depth, measured against the gate of the config its
@@ -111,9 +116,14 @@ export function sessionSource(
     // [LAW:one-source-of-truth] A speed checkpoint changes just the session
     // record. Keep each parsed record (and its cached strips) for the lifetime
     // of its own serialized value, including across unrelated store writes.
-    const record = <T>(key: string, parse: (raw: string | null) => T) => {
+    const record = <T>(
+      key: string,
+      parse: (raw: string | null) => RecordRead<T>,
+    ) => {
       const raw = store.derive(key, "computed", () => pick(key));
-      return store.derive(key + ".parsed", "computed", () => parse(raw.read()));
+      return store.derive(key + ".parsed", "computed", () =>
+        heldRecord(parse(raw.read()), deps.log),
+      );
     };
     const sessionReels = record(SETTINGS_TRANSITION_KEY, readTransition);
     const dealReels = record(DEAL_TRANSITION_KEY, readDealTransition);

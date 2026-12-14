@@ -87,6 +87,7 @@ import type { SessionStateRW } from "../renderer-interface/session-state.js";
 import { SETTINGS_TRANSITION_KEY } from "../config/reserved-names.js";
 import {
   readTransition,
+  heldRecord,
   sameClock,
   sameTracks,
 } from "../renderer-interface/settings-transition.js";
@@ -2380,8 +2381,9 @@ export class RenderCache<
     return runInAction(() =>
       this.presentations.accept(id, candidate, (drawn, clock) => {
         const store = this.deps.sessionState;
-        const current = readTransition(
-          store.get(session, SETTINGS_TRANSITION_KEY),
+        const current = heldRecord(
+          readTransition(store.get(session, SETTINGS_TRANSITION_KEY)),
+          this.log,
         );
         // A later click can replace the tracks between draw and receipt. Its
         // anchor also wins in memory, so the next draw and handoff agree.

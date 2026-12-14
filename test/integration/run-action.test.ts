@@ -272,6 +272,7 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
         sessionState,
         worldStates: served.worldStates,
         home: providers.home,
+        log: () => {},
         history: () => EMPTY_HISTORY_DEPTH,
         navigation: () => 0,
       }),
