@@ -65,7 +65,7 @@ function parseRenderArgs(
   });
   // A value-taking option in loose parseArgs can consume another option.
   // Refuse that ambiguity for the config flags, before discovering anything.
-  for (const token of tokens ?? []) {
+  for (const token of tokens) {
     if (
       token.kind === "option" &&
       isConfigFlag(token.name) &&
@@ -79,7 +79,7 @@ function parseRenderArgs(
   }
   // [LAW:one-source-of-truth] The last config option decides both the path and
   // whether it is refused, so the two cannot disagree.
-  const config = (tokens ?? [])
+  const config = tokens
     .filter(
       (t): t is Extract<typeof t, { kind: "option" }> =>
         t.kind === "option" && isConfigFlag(t.name),
@@ -88,7 +88,7 @@ function parseRenderArgs(
   const path = explicitConfigPath(cwd, config?.value, home);
   if (config?.name === "config-only" && path === undefined)
     return { problem: "--config-only needs a path" };
-  const refused = (tokens ?? []).flatMap((t): RefusedArg[] => {
+  const refused = tokens.flatMap((t): RefusedArg[] => {
     switch (t.kind) {
       case "option":
         return !isConfigFlag(t.name)
@@ -319,15 +319,12 @@ export function checkRenderRequest(
     presented.kind === "refused"
   )
     return { ok: false, problems: wireProblems, deadline };
-  let reported: Reported;
-  if (presented.kind === "reference") {
-    const registration = lookup.reportedFor(sessionId.id, presented.key);
-    if (!registration) return { need: ENVIRONMENT_NEEDED, deadline };
-    reported = { kind: "heard", registration };
-  } else {
-    reported = presented;
-  }
-  const { env } = sentOf(reported);
+  const reported =
+    presented.kind === "reference"
+      ? heardOf(lookup.reportedFor(sessionId.id, presented.key))
+      : { ...presented, heard: null };
+  if (reported === null) return { need: ENVIRONMENT_NEEDED, deadline };
+  const { env } = reported;
   // HOME may be relative to the live client. If it is unset, expand a tilde
   // using the account's home, independent of the shell that started the host.
   const { HOME } = env;
@@ -395,14 +392,13 @@ export function checkRenderRequest(
   );
   // A process record exists for an agent that writes them, read for the
   // process that spawned this client.
+  const pid = hints.parentPid;
   const recordDir =
-    hints.parentPid === undefined
-      ? null
-      : agent.processRecordDir(dataDir, clientHome());
+    pid === undefined ? null : agent.processRecordDir(dataDir, clientHome());
   const processRecord: ProcessRecordSource =
-    recordDir === null || hints.parentPid === undefined
+    pid === undefined || recordDir === null
       ? { kind: "none" }
-      : { kind: "process", pid: hints.parentPid, recordDir };
+      : { kind: "process", pid, recordDir };
   // [LAW:types-are-the-program] Every field the record holds, made by its
   // type here.
   const checked: CheckedRequestFields = {
@@ -444,25 +440,22 @@ interface SentEnvironment {
   readonly env: Environment;
   readonly key: string;
 }
-// [LAW:parse-dont-validate] The environment a render runs in: sent whole, or
-// the registration the host heard for the session under the digest the
-// request names.
-type Reported =
-  | SentEnvironment
-  | { readonly kind: "heard"; readonly registration: RegisteredEnvironment };
+// [LAW:parse-dont-validate] The environment a render runs in and its digest,
+// with the registration the host heard for the session under that digest
+// when the request named one rather than sending it whole.
+interface Reported {
+  readonly env: Environment;
+  readonly key: string;
+  readonly heard: RegisteredEnvironment | null;
+}
 type PresentedEnvironment =
   | SentEnvironment
   | { readonly kind: "refused"; readonly problem: string };
 
-// The variables a report holds and their digest, however it came.
-const sentOf = (report: Reported): SentEnvironment =>
-  report.kind === "sent"
-    ? report
-    : {
-        kind: "sent",
-        env: report.registration.reported,
-        key: report.registration.key,
-      };
+// A registration the host heard, as the report a render runs in; none when
+// the host heard none under the digest.
+const heardOf = (heard: RegisteredEnvironment | null): Reported | null =>
+  heard === null ? null : { env: heard.reported, key: heard.key, heard };
 
 const validKey = (key: unknown): key is string =>
   typeof key === "string" && key.length === 64 && !/[^a-f0-9]/.test(key);
@@ -475,13 +468,9 @@ function registrationFor(
   facts: SessionFacts,
   names: SessionVariables,
 ): RegisteredEnvironment {
-  if (
-    report.kind === "heard" &&
-    report.registration.projectDir === facts.projectDir &&
-    report.registration.dataDir === facts.dataDir
-  )
-    return report.registration;
-  const { env, key } = sentOf(report);
+  const { env, key, heard } = report;
+  if (heard?.projectDir === facts.projectDir && heard.dataDir === facts.dataDir)
+    return heard;
   return {
     key,
     reported: env,
