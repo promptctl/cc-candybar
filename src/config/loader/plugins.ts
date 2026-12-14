@@ -25,6 +25,7 @@ import {
   type DslConfig,
   type RawDslConfig,
   type RawSegmentDecl,
+  SEGMENT_LAYOUT_DEFAULTS,
   type SourcePath,
   type SourceVarDecl,
   type VariableDecl,
@@ -624,6 +625,7 @@ function standIn(
     [...values].map(([key, vs]) => [key, settingFor(key, vs)]),
   );
   return {
+    ...SEGMENT_LAYOUT_DEFAULTS,
     template: `{{ ${JSON.stringify(text)} }}`,
     bg: "error",
     description: "stands in for a segment whose plugin did not load",

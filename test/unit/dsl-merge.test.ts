@@ -12,12 +12,15 @@ import {
   ConfigError,
 } from "../../src/config/dsl-loader";
 import { rootNode, rootOf } from "../../src/config/root";
-import type {
-  ContainerNode,
-  DslConfig,
-  LayoutNode,
-  RawDslConfig,
-  SegmentDecl,
+import {
+  resolveSegments,
+  SEGMENT_LAYOUT_DEFAULTS,
+  type BaseDslConfig,
+  type ContainerNode,
+  type DslConfig,
+  type LayoutNode,
+  type RawDslConfig,
+  type SegmentDecl,
 } from "../../src/config/dsl-types";
 
 // A horizontal row of segment refs, and a vertical stack of them —
@@ -37,7 +40,7 @@ const vert = (...rows: string[][]): LayoutNode => ({
 // DEFAULT_DSL_CONFIG's evolving content — merge semantics are the subject,
 // not the bundled default's specific shape. Two named rows, so a replaced
 // row's POSITION is observable.
-const DFLT: DslConfig = {
+const DFLT: BaseDslConfig = {
   globals: {
     default_separator: " ",
     default_empty_value: "-",
@@ -49,8 +52,8 @@ const DFLT: DslConfig = {
     bar: { kind: "literal", value: "default-bar" },
   },
   segments: {
-    a: { template: " A " } as SegmentDecl,
-    b: { template: " B " } as SegmentDecl,
+    a: { template: " A " },
+    b: { template: " B " },
   },
   root: { rows: { main: hrow("a"), status: hrow("b") } },
   actions: {},
@@ -67,7 +70,10 @@ const DFLT: DslConfig = {
 
 describe("mergeWithDefault", () => {
   test("empty raw equals the default", () => {
-    expect(mergeWithDefault({}, DFLT)).toEqual(DFLT);
+    expect(mergeWithDefault({}, DFLT)).toEqual({
+      ...DFLT,
+      segments: resolveSegments(DFLT.segments),
+    });
   });
 
   test("globals: shallow merge — user wins per field, others retained", () => {
@@ -114,8 +120,12 @@ describe("mergeWithDefault", () => {
   test("segments: a delta over a bundled name merges by field", () => {
     const raw: RawDslConfig = { segments: { a: { palette: "nord" } } };
     const out = mergeWithDefault(raw, DFLT);
-    expect(out.segments.a).toEqual({ template: " A ", palette: "nord" });
-    expect(out.segments.b).toEqual(DFLT.segments.b);
+    expect(out.segments.a).toEqual({
+      ...SEGMENT_LAYOUT_DEFAULTS,
+      template: " A ",
+      palette: "nord",
+    });
+    expect(out.segments.b).toEqual(resolveSegments(DFLT.segments).b);
   });
 
   test("presets: a delta over a bundled name merges by field", () => {
@@ -221,7 +231,7 @@ describe("mergeWithDefault", () => {
   });
 
   test("rows: a fragment without `when` keeps the base's `when`", () => {
-    const gated: DslConfig = {
+    const gated: BaseDslConfig = {
       ...DFLT,
       root: { ...DFLT.root, when: "{{ .gate }}" },
     };
@@ -300,6 +310,7 @@ describe("validateConfig", () => {
   test("throws ConfigError when a merged layout references an unknown segment", () => {
     const merged: DslConfig = {
       ...DFLT,
+      segments: resolveSegments(DFLT.segments),
       root: rootOf(vert(["does-not-exist"])),
     };
     expect(() => validateConfig(unauthored(merged), "<test>")).toThrow(

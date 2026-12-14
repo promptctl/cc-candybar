@@ -872,9 +872,11 @@ export interface SegmentDecl {
   // it was given: when the other cells already fill it every share is zero and
   // the strip's own wrap owns the overflow exactly as before. A cell of any width
   // wider than a line wraps across lines, unless `autoWrap` is off.
-  readonly width?: "auto" | number | "fill";
-  readonly justify?: JustifyMode;
-  readonly truncate?: TruncateMode;
+  // Resolved at load (SEGMENT_LAYOUT_DEFAULTS), so a loaded segment always
+  // carries all three; a file may leave them unset (AuthoredSegmentDecl).
+  readonly width: "auto" | number | "fill";
+  readonly justify: JustifyMode;
+  readonly truncate: TruncateMode;
   readonly bg?: string;
   readonly fg?: string;
   readonly when?: string;
@@ -1223,8 +1225,22 @@ export function describeSettingDomain(decl: SettingDecl): string {
 // its `inheritedSegments` set (loader/segments.ts), and mergeWithDefault lays
 // the delta over that base field by field (loader/merge.ts), so a file that
 // pins one `palette` never restates — or shadows — the bundled template.
-export type RawSegmentDecl = Omit<SegmentDecl, "template"> & {
+export type RawSegmentDecl = Omit<AuthoredSegmentDecl, "template"> & {
   readonly template?: string;
+};
+
+type SegmentLayout = Pick<SegmentDecl, "width" | "justify" | "truncate">;
+
+// A segment as a file writes it: its layout fields may be unset.
+export type AuthoredSegmentDecl = Omit<SegmentDecl, keyof SegmentLayout> &
+  Partial<SegmentLayout>;
+
+// [LAW:one-source-of-truth] What an unset layout field is, resolved once as a
+// merged segment is made, so nothing that draws one asks again.
+export const SEGMENT_LAYOUT_DEFAULTS: SegmentLayout = {
+  width: "auto",
+  justify: "left",
+  truncate: "right",
 };
 
 export type JustifyMode = "left" | "center" | "right";
@@ -1240,3 +1256,20 @@ export const TRUNCATE_MODES: readonly TruncateMode[] = [
   "left",
   "middle",
 ];
+
+// Segments with every unset layout field resolved.
+export const resolveSegments = <S extends AuthoredSegmentDecl>(
+  segments: Readonly<Record<string, S>>,
+): Record<string, S & SegmentLayout> =>
+  Object.fromEntries(
+    Object.entries(segments).map(([name, seg]) => [
+      name,
+      { ...SEGMENT_LAYOUT_DEFAULTS, ...seg },
+    ]),
+  );
+
+// A config whose segments may leave layout fields unset: the base a file
+// merges over, before the merge resolves them.
+export type BaseDslConfig = Omit<DslConfig, "segments"> & {
+  readonly segments: Readonly<Record<string, AuthoredSegmentDecl>>;
+};

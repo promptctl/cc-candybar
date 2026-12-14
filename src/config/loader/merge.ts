@@ -14,10 +14,12 @@
 // DEFAULT_DSL_CONFIG from default-dsl-config.ts and pass it explicitly.
 
 import {
+  type BaseDslConfig,
   type DslConfig,
+  resolveSegments,
   type PresetDecl,
   type RawDslConfig,
-  type SegmentDecl,
+  type AuthoredSegmentDecl,
 } from "../dsl-types.js";
 import { EMPTY_ROWS, mergeRoot } from "../root.js";
 import { PAYLOAD_INPUTS } from "../payload-inputs.js";
@@ -42,7 +44,7 @@ import { PAYLOAD_INPUTS } from "../payload-inputs.js";
  */
 export function mergeWithDefault(
   raw: RawDslConfig,
-  dflt: DslConfig,
+  dflt: BaseDslConfig,
 ): DslConfig {
   return {
     globals: { ...dflt.globals, ...(raw.globals ?? {}) },
@@ -53,9 +55,11 @@ export function mergeWithDefault(
       ...(raw.variables ?? {}),
       ...PAYLOAD_INPUTS,
     },
-    segments: overlayByName(
-      dflt.segments,
-      segmentDeltas(dflt.segments, raw.segments ?? {}),
+    segments: resolveSegments(
+      overlayByName(
+        dflt.segments,
+        segmentDeltas(dflt.segments, raw.segments ?? {}),
+      ),
     ),
     root: mergeRoot(raw.root ?? EMPTY_ROWS, dflt.root),
     // [LAW:one-source-of-truth] actions merge by name, same cascade — a user
@@ -99,14 +103,14 @@ export function mergeWithDefault(
 // them by name, and a whole-field replace would blank that dispatch with no
 // diagnostic (candybar-templates-zh8b.53s).
 function segmentDeltas(
-  base: Readonly<Record<string, SegmentDecl>>,
-  over: Readonly<Record<string, Partial<SegmentDecl>>>,
-): Readonly<Record<string, Partial<SegmentDecl>>> {
+  base: Readonly<Record<string, AuthoredSegmentDecl>>,
+  over: Readonly<Record<string, Partial<AuthoredSegmentDecl>>>,
+): Readonly<Record<string, Partial<AuthoredSegmentDecl>>> {
   const byName = (
     name: string,
     field: "settings" | "partials",
-    delta: Partial<SegmentDecl>,
-  ): Partial<SegmentDecl> =>
+    delta: Partial<AuthoredSegmentDecl>,
+  ): Partial<AuthoredSegmentDecl> =>
     delta[field] === undefined
       ? delta
       : { ...delta, [field]: { ...base[name]?.[field], ...delta[field] } };

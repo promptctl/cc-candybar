@@ -4815,11 +4815,11 @@ function read_Readonly_Record_string_VariableDecl(v: unknown) {
     ...w.rest(o, C5, (k: string) => k, read_VariableDecl),
   };
 }
-function read_number_fill_auto_undefined(v: unknown) {
+function read_number_fill_auto(v: unknown) {
   if (typeof v === "string") return C342(v);
   if (typeof v === "number") return w.number(v);
   return w.unread(
-    `expected number | "fill" | "auto" | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`,
+    `expected number | "fill" | "auto", found ${JSON.stringify(v)?.slice(0, 80)}`,
   );
 }
 function read_Readonly_Record_string_SettingDecl(v: unknown) {
@@ -4834,9 +4834,9 @@ function read_SegmentDecl(v: unknown): SegmentDecl {
     template: w.field(o, "template", w.string),
     ...w.optional(o, "description", w.string),
     ...w.optional(o, "group", C341),
-    ...w.optional(o, "width", read_number_fill_auto_undefined),
-    ...w.optional(o, "justify", C343),
-    ...w.optional(o, "truncate", C344),
+    width: w.field(o, "width", read_number_fill_auto),
+    justify: w.field(o, "justify", C343),
+    truncate: w.field(o, "truncate", C344),
     ...w.optional(o, "bg", w.string),
     ...w.optional(o, "fg", w.string),
     ...w.optional(o, "when", w.string),

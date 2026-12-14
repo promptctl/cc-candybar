@@ -28,7 +28,12 @@
 // loader's own synthesis pass (see the bottom of this file) — a `DslConfig`,
 // the same effective shape every user config resolves to.
 
-import type { DslConfig, SegmentDecl, SettingDecl } from "./dsl-types.js";
+import type {
+  AuthoredSegmentDecl,
+  BaseDslConfig,
+  DslConfig,
+  SettingDecl,
+} from "./dsl-types.js";
 import type { ActionDecl } from "./action.js";
 import { confirmStep } from "./confirm-step.js";
 import { parseDslConfig } from "./dsl-loader.js";
@@ -1696,7 +1701,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     formatResetCountdown:
       '{{ template "formatLongTimeRemaining" (add 1 (minutesUntilReset .)) }}',
   },
-} satisfies DslConfig;
+} satisfies BaseDslConfig;
 
 // [LAW:locality-or-seam] The palette names this module-level parse is allowed
 // to accept — DERIVED from RAW_DEFAULT_DSL_CONFIG itself (globals.palette +
@@ -1714,9 +1719,9 @@ const AUTHORED_PALETTE_NAMES = new Set(
   [
     RAW_DEFAULT_DSL_CONFIG.globals.palette,
     ...Object.keys(RAW_DEFAULT_DSL_CONFIG.themeDefaults),
-    ...(Object.values(RAW_DEFAULT_DSL_CONFIG.segments) as SegmentDecl[]).map(
-      (s) => s.palette,
-    ),
+    ...(
+      Object.values(RAW_DEFAULT_DSL_CONFIG.segments) as AuthoredSegmentDecl[]
+    ).map((s) => s.palette),
   ].filter((name): name is string => name !== undefined),
 );
 

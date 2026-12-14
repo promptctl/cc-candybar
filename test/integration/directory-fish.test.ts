@@ -10,6 +10,7 @@
 // transform.
 
 import { withoutCheckout } from "../helpers/working-directory";
+import { resolveSegments } from "../../src/config/dsl-types";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
@@ -226,10 +227,11 @@ describe("configurability seam: user template override restores full path", () =
       presets: {},
       variables: dropEditNs(parsed.variables),
       actions: dropEditNs(parsed.actions),
-      segments: dropEditNs({
+      // A parse leaves layout unset; a load resolves it.
+      segments: dropEditNs(resolveSegments({
         ...parsed.segments,
         directory: { ...parsed.segments.directory, template: "{{ .current_dir }}" },
-      }),
+      })),
     };
     const store = new VariableStore(systemTimekeeper);
     const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());

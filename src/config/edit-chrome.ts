@@ -37,12 +37,13 @@ import {
   type InsertedBy,
   type LayoutNode,
   type PresetDecl,
-  type SegmentDecl,
+  type AuthoredSegmentDecl,
   type SegmentNode,
   type DraftSlot,
   type PlacementSlot,
   type SettingDecl,
   type VariableDecl,
+  resolveSegments,
 } from "./dsl-types.js";
 import { isFixedPlacement } from "./door.js";
 import { presetByName, presetNames, presetRoot } from "./presets.js";
@@ -200,7 +201,7 @@ const isChromeExempt = isReservedName;
 interface ChromeArtifacts {
   readonly variables: Record<string, VariableDecl>;
   readonly actions: Record<string, ActionDeclType>;
-  readonly segments: Record<string, SegmentDecl>;
+  readonly segments: Record<string, AuthoredSegmentDecl>;
 }
 
 // [LAW:one-source-of-truth] The domain name every `+` picker ranges, consumed
@@ -469,7 +470,7 @@ export function arrangedSegment(name: string): string | undefined {
 // ones.
 function labelChrome(
   child: SegmentNode,
-  decl: SegmentDecl,
+  decl: AuthoredSegmentDecl,
   ctx: SpliceCtx,
   configure: ConfigureParts,
 ): SegmentNode {
@@ -511,7 +512,7 @@ function labelSegment(
   ctx: SpliceCtx,
   key: string,
   child: SegmentNode,
-  decl: SegmentDecl,
+  decl: AuthoredSegmentDecl,
   text: string,
 ): string {
   const name = `${LABEL_NS}${key}:${child.name}`;
@@ -1078,7 +1079,7 @@ export function synthesizeEditChrome(config: DslConfig): DslConfig {
     ...config,
     variables: { ...config.variables, ...artifacts.variables },
     actions: { ...config.actions, ...artifacts.actions },
-    segments: { ...config.segments, ...artifacts.segments },
+    segments: { ...config.segments, ...resolveSegments(artifacts.segments) },
     presets,
   };
 }

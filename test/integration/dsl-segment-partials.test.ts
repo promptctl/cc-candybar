@@ -19,7 +19,7 @@ import {
   mergeWithDefault,
   inheritableSegmentNames,
 } from "../../src/config/dsl-loader";
-import type { DslConfig, ValidatedConfig } from "../../src/config/dsl-types";
+import { SEGMENT_LAYOUT_DEFAULTS, type DslConfig, type ValidatedConfig } from "../../src/config/dsl-types";
 import { VariableStore } from "../../src/var-system/store";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { registerDslConfig } from "../../src/dsl/render";
@@ -98,7 +98,7 @@ describe("candybar-templates-zh8b.53s — array template bodies", () => {
   test("a delta over a bundled segment may also supply an array template", () => {
     const dflt: DslConfig = {
       ...EMPTY_DEFAULT,
-      segments: { s: { template: "DFLT" } },
+      segments: { s: { ...SEGMENT_LAYOUT_DEFAULTS, template: "DFLT" } },
     };
     const source = `{
       segments: { s: { template: ["US", "ER"] } },
@@ -300,6 +300,7 @@ describe("candybar-templates-zh8b.53s — segment-scoped partials", () => {
       ...EMPTY_DEFAULT,
       segments: {
         s: {
+          ...SEGMENT_LAYOUT_DEFAULTS,
           template: '{{ template "a" . }}{{ template "b" . }}',
           partials: { a: "A-BASE", b: "B-BASE" },
         },
