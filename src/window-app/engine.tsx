@@ -23,7 +23,8 @@ interface Painter {
 // [LAW:no-defensive-null-guards] A bar the canvas cannot paint samples no
 // frame and has nothing to put back: every frame is drawn through React.
 const UNPAINTED: Painter = { paintNext: () => undefined, restore: () => {} };
-// Cancels nothing: no tick is scheduled.
+// [LAW:no-defensive-null-guards] No tick is scheduled, so cancelling one
+// cancels nothing, and every tick is cancelled the same way.
 const NOTHING_SCHEDULED = (): void => {};
 
 export function bindWebKitEngine(bridge: RendererBridge): void {
@@ -76,11 +77,21 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let panelReady = false;
       let pending = false;
       let paint = UNPAINTED;
+      // [LAW:no-silent-failure] Each lasting reason the canvas cannot paint is
+      // counted and said, so a bar drawn through React for good is visible.
+      const unpainted = new Map<string, number>();
       function painterOf(view: PanelView): Painter {
         const { sample } = view;
         if (!sample) return UNPAINTED;
         const palette = preparePalette(bar, view, child.devicePixelRatio);
-        if (!palette) return UNPAINTED;
+        if ("unpainted" in palette) {
+          const why = palette.unpainted;
+          const times = (unpainted.get(why) ?? 0) + 1;
+          unpainted.set(why, times);
+          if (why !== "empty" && times === 1)
+            console.warn(`the window bar cannot paint on its canvas: ${why}`);
+          return UNPAINTED;
+        }
         return {
           paintNext: () => {
             const frame = sample();

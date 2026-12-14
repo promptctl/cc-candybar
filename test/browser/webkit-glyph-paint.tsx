@@ -73,7 +73,8 @@ function mountRows(
     initial,
     doc.defaultView!.devicePixelRatio,
   );
-  if (!palette) throw Error("Glyph fixture did not measure its initial rows");
+  if ("unpainted" in palette)
+    throw Error(`Glyph fixture cannot paint: ${palette.unpainted}`);
   const buttons = Array.from(
     bar.querySelectorAll<HTMLElement>("[role=button]"),
   );

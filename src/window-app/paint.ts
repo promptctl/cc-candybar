@@ -301,6 +301,20 @@ function samePaletteRow(
   return true;
 }
 
+// Why the canvas cannot paint a view. Only an `empty` bar is transient: the
+// rest persist until the view or the WebKit underneath it changes.
+export type Unpainted = {
+  readonly unpainted:
+    | "no-css-canvas"
+    | "empty"
+    | "unmeasured"
+    | "no-context"
+    | "refused";
+};
+const unpainted = (why: Unpainted["unpainted"]): Unpainted => ({
+  unpainted: why,
+});
+
 export function preparePalette(
   bar: HTMLElement,
   view: PanelPaint,
@@ -309,9 +323,10 @@ export function preparePalette(
   const doc = bar.ownerDocument as CanvasDocument;
   const width = bar.clientWidth,
     height = bar.clientHeight;
-  if (!doc.getCSSCanvasContext || !width || !height) return;
+  if (!doc.getCSSCanvasContext) return unpainted("no-css-canvas");
+  if (!width || !height) return unpainted("empty");
   const rows = measure(bar, view.rows);
-  if (!rows) return;
+  if (!rows) return unpainted("unmeasured");
   const pixelsWide = Math.ceil(width * scale),
     pixelsHigh = Math.ceil(height * scale);
   function layer(name: string) {
@@ -334,7 +349,7 @@ export function preparePalette(
   // Build the complete palette offscreen before publishing it to those runs.
   const foreground = layer("candybar-ink"),
     background = layer("candybar-paper");
-  if (!foreground || !background) return;
+  if (!foreground || !background) return unpainted("no-context");
   const ink = foreground.ink,
     paper = background.ink;
   bar.style.setProperty("--palette-size", width + "px " + height + "px");
@@ -434,7 +449,7 @@ export function preparePalette(
     published = next.rows;
     return true;
   };
-  if (!paint(view)) return;
+  if (!paint(view)) return unpainted("refused");
   bar.classList.add("painted");
   return {
     paint,
