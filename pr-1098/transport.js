@@ -120524,49 +120524,55 @@ var FrameFeeds = class {
 
 // src/daemon/pane-visibility.ts
 init_globals();
+
+// src/bar-window/layout-facts.ts
+init_globals();
+var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}|#{?pane_floating_flag,#{pane-border-lines},}";
+var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
+
+// src/daemon/pane-visibility.ts
 function runsProcess(view, hint) {
   return Boolean(paneIn(view, hint)?.process);
 }
+var SERVER_READ = "B #{pid}	#{S:#{W:#{P:P #{pane_id} #{session_id} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}	L " + PANE_LAYOUT + `	}}}#{L:#{S:#{?#{==:#{session_name},#{client_session}},C #{session_id} #{?#{m:*no-output*,#{client_flags}},no-output,#{?client_control_mode,control,terminal}}	K ${CLIENT_LAYOUT}	,}}}E #{pid}`;
 function readServer(raw) {
   const rows = raw.split("	");
   const begin = /^B (\S+)$/.exec(rows.shift() ?? "");
   const serverPid = parseServerPid(begin?.[1] ?? "");
   if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
     throw new Error("incomplete tmux server snapshot");
+  const viewed = /* @__PURE__ */ new Set();
   const controlled = /* @__PURE__ */ new Set();
+  let clients = 0;
   const panes = [];
   const layout = [];
-  let reader;
   for (const row of rows) {
-    const own2 = /^S (\$\d+)$/.exec(row);
-    if (own2) {
-      reader = own2[1];
-      continue;
-    }
     if (/^[LK] /.test(row)) {
       layout.push(row);
       continue;
     }
-    const client = /^C (\$\d+) ([01])$/.exec(row);
+    const client = /^C (\$\d+) (terminal|control|no-output)$/.exec(row);
     if (client) {
-      if (client[2] === "1") controlled.add(client[1]);
+      clients += 1;
+      if (client[2] !== "no-output") viewed.add(client[1]);
+      if (client[2] === "control") controlled.add(client[1]);
       continue;
     }
-    const pane = /^P (%\d+) (\$\d+) (\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-)$/u.exec(
+    const pane = /^P (%\d+) (\$\d+) ([01]) ([01]) ([01]) ([01]) (\d+|-) (\/\S+|-)$/u.exec(
       row
     );
-    if (!pane || pane[8] !== "-" && (pane[9] === "-" || !Number.isSafeInteger(Number(pane[8]))))
+    if (!pane || pane[7] !== "-" && (pane[8] === "-" || !Number.isSafeInteger(Number(pane[7]))))
       throw new Error("unrecognized tmux snapshot row");
     panes.push(pane);
   }
-  if (reader === void 0)
+  if (clients === 0)
     throw new Error("tmux listed no clients: candybar needs tmux 3.4 or later");
   const result = /* @__PURE__ */ new Map();
   for (const row of panes) {
-    const [, id2, session, attached, current, zoomed, active2, mouse, pid2, tty] = row;
+    const [, id2, session, current, zoomed, active2, mouse, pid2, tty] = row;
     const previous2 = result.get(id2);
     const running = pid2 === "-" ? null : { pid: Number(pid2), tty };
-    const shown = Number(attached) - (session === reader ? 1 : 0) > 0 && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1");
+    const shown = viewed.has(session) && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1");
     if (previous2 && (previous2.process?.pid !== running?.pid || previous2.process?.tty !== running?.tty || previous2.zoomed !== (zoomed === "1")))
       throw new Error("inconsistent tmux pane identity or zoom");
     const mouseEnabled = previous2 && previous2.shown === shown ? previous2.mouse && mouse === "1" : previous2?.shown ? previous2.mouse : mouse === "1";
@@ -120701,7 +120707,7 @@ var PaneVisibility = class {
       );
     };
     try {
-      const close = this.observer.observe(socket, {
+      const close = this.observer.observe(socket, SERVER_READ, {
         lost,
         snapshot: (raw) => {
           if (this.servers.get(socket) !== held || held.ended) return;
@@ -128499,14 +128505,6 @@ function fileStorage(log, clock, dirs) {
 
 // src/daemon/tmux-server-observer.ts
 init_globals();
-
-// src/bar-window/layout-facts.ts
-init_globals();
-var PANE_LAYOUT = "#{pane_id}|#{session_id}|#{window_id}|#{pane_left}|#{pane_top}|#{pane_width}|#{pane_height}|#{window_zoomed_flag}|#{pane_active}|#{?pane_pid,1,0}|#{?pane_floating_flag,#{pane-border-lines},}";
-var CLIENT_LAYOUT = "#{client_tty}|#{client_pid}|#{session_id}|#{window_id}|#{client_control_mode}|#{window_offset_x}|#{window_offset_y}|#{status-position}|#{status}";
-
-// src/daemon/tmux-server-observer.ts
-var serverRead = (self2) => "B #{pid}	#{S:#{W:#{P:P #{pane_id} #{session_id} #{session_attached} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}	L " + PANE_LAYOUT + `	}}}#{L:#{S:#{?#{==:#{session_name},#{client_session}},#{?#{==:#{client_pid},${self2}},S #{session_id},C #{session_id} #{client_control_mode}	K ${CLIENT_LAYOUT}}	,}}}E #{pid}`;
 var FOCUS = /* @__PURE__ */ new Set([
   "%session-window-changed",
   "%window-pane-changed",
@@ -128514,40 +128512,53 @@ var FOCUS = /* @__PURE__ */ new Set([
 ]);
 function productionTmuxServerObserver(launcher) {
   return {
-    observe(socket, events) {
-      let reply;
-      let said3 = "";
-      const stdout2 = lineSplitter((line) => {
-        const word = line.split(" ", 1)[0];
-        if (word === "%subscription-changed")
-          events.snapshot(line.slice(line.indexOf(" : ") + 3));
-        else if (word === "%end" && reply !== void 0) events.snapshot(reply);
-        else if (word === "%error") events.lost(reply ?? line);
-        else if (FOCUS.has(word))
-          channel.write(`display-message -p '${read3}'
-`);
-        reply = word.startsWith("%") ? void 0 : line;
-      });
-      const channel = launcher.launchChannel({
-        ...OWNER_CONTEXT,
-        bin: "tmux",
-        args: [
-          ...["-S", socket, "-N", "-C", "attach-session", "-E"],
-          ...["-f", "ignore-size,no-output,no-detach-on-destroy"]
-        ],
-        category: "frames.visibility",
-        heard: { stdout: stdout2.push, stderr: (text7) => said3 += text7 }
-      });
-      const read3 = serverRead(channel.pid);
-      channel.write(`refresh-client -B 'ccb::${read3}'
-`);
-      launcher.clock.detach("tmux control client " + socket, async () => {
-        const result = await channel.ended;
-        events.lost(
-          said3.trim() || (result.ok ? "tmux control client ended" : whyFailed(result))
-        );
-      });
-      return () => channel.end();
+    observe(socket, format, events) {
+      const subscribe = spelled3([["refresh-client", "-B", `ccb::${format}`]]) + "\n";
+      const expand = spelled3([["display-message", "-p", format]]) + "\n";
+      const attach = () => {
+        let reply;
+        let said3 = "";
+        let heard = false;
+        const snapshot = (raw) => {
+          heard = true;
+          events.snapshot(raw);
+        };
+        const stdout2 = lineSplitter((line) => {
+          const word = line.split(" ", 1)[0];
+          if (word === "%subscription-changed")
+            snapshot(line.slice(line.indexOf(" : ") + 3));
+          else if (word === "%end" && reply !== void 0) snapshot(reply);
+          else if (word === "%error") events.lost(reply ?? line);
+          else if (FOCUS.has(word)) channel.write(expand + subscribe);
+          reply = word.startsWith("%") ? void 0 : line;
+        });
+        const channel = launcher.launchChannel({
+          ...OWNER_CONTEXT,
+          bin: "tmux",
+          args: [
+            ...["-S", socket, "-N", "-C", "attach-session", "-E"],
+            ...["-f", "ignore-size,no-output,no-detach-on-destroy"]
+          ],
+          category: "frames.visibility",
+          heard: { stdout: stdout2.push, stderr: (text7) => said3 += text7 }
+        });
+        channel.write(subscribe);
+        launcher.clock.detach("tmux control client " + socket, async () => {
+          const result = await channel.ended;
+          if (channel !== current) return;
+          if (result.ok && heard) current = attach();
+          else
+            events.lost(
+              said3.trim() || (result.ok ? "tmux control client ended" : whyFailed(result))
+            );
+        });
+        return channel;
+      };
+      let current = attach();
+      return () => {
+        current?.end();
+        current = null;
+      };
     }
   };
 }
