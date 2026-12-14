@@ -669,7 +669,7 @@ var require_base64_js = __commonJS({
 var require_ieee754 = __commonJS({
   "node_modules/.pnpm/ieee754@1.2.1/node_modules/ieee754/index.js"(exports) {
     init_globals();
-    exports.read = function(buffer, offset2, isLE, mLen, nBytes) {
+    exports.read = function(buffer, offset, isLE, mLen, nBytes) {
       var e, m;
       var eLen = nBytes * 8 - mLen - 1;
       var eMax = (1 << eLen) - 1;
@@ -677,17 +677,17 @@ var require_ieee754 = __commonJS({
       var nBits = -7;
       var i = isLE ? nBytes - 1 : 0;
       var d = isLE ? -1 : 1;
-      var s = buffer[offset2 + i];
+      var s = buffer[offset + i];
       i += d;
       e = s & (1 << -nBits) - 1;
       s >>= -nBits;
       nBits += eLen;
-      for (; nBits > 0; e = e * 256 + buffer[offset2 + i], i += d, nBits -= 8) {
+      for (; nBits > 0; e = e * 256 + buffer[offset + i], i += d, nBits -= 8) {
       }
       m = e & (1 << -nBits) - 1;
       e >>= -nBits;
       nBits += mLen;
-      for (; nBits > 0; m = m * 256 + buffer[offset2 + i], i += d, nBits -= 8) {
+      for (; nBits > 0; m = m * 256 + buffer[offset + i], i += d, nBits -= 8) {
       }
       if (e === 0) {
         e = 1 - eBias;
@@ -699,7 +699,7 @@ var require_ieee754 = __commonJS({
       }
       return (s ? -1 : 1) * m * Math.pow(2, e - mLen);
     };
-    exports.write = function(buffer, value, offset2, isLE, mLen, nBytes) {
+    exports.write = function(buffer, value, offset, isLE, mLen, nBytes) {
       var e, m, c;
       var eLen = nBytes * 8 - mLen - 1;
       var eMax = (1 << eLen) - 1;
@@ -738,13 +738,13 @@ var require_ieee754 = __commonJS({
           e = 0;
         }
       }
-      for (; mLen >= 8; buffer[offset2 + i] = m & 255, i += d, m /= 256, mLen -= 8) {
+      for (; mLen >= 8; buffer[offset + i] = m & 255, i += d, m /= 256, mLen -= 8) {
       }
       e = e << mLen | m;
       eLen += mLen;
-      for (; eLen > 0; buffer[offset2 + i] = e & 255, i += d, e /= 256, eLen -= 8) {
+      for (; eLen > 0; buffer[offset + i] = e & 255, i += d, e /= 256, eLen -= 8) {
       }
-      buffer[offset2 + i - d] |= s * 128;
+      buffer[offset + i - d] |= s * 128;
     };
   }
 });
@@ -1355,9 +1355,9 @@ var require_buffer = __commonJS({
     Buffer5.prototype.lastIndexOf = function lastIndexOf(val, byteOffset, encoding) {
       return bidirectionalIndexOf(this, val, byteOffset, encoding, false);
     };
-    function hexWrite(buf, string2, offset2, length) {
-      offset2 = Number(offset2) || 0;
-      const remaining = buf.length - offset2;
+    function hexWrite(buf, string2, offset, length) {
+      offset = Number(offset) || 0;
+      const remaining = buf.length - offset;
       if (!length) {
         length = remaining;
       } else {
@@ -1374,33 +1374,33 @@ var require_buffer = __commonJS({
       for (i = 0; i < length; ++i) {
         const parsed2 = parseInt(string2.substr(i * 2, 2), 16);
         if (numberIsNaN(parsed2)) return i;
-        buf[offset2 + i] = parsed2;
+        buf[offset + i] = parsed2;
       }
       return i;
     }
-    function utf8Write(buf, string2, offset2, length) {
-      return blitBuffer(utf8ToBytes2(string2, buf.length - offset2), buf, offset2, length);
+    function utf8Write(buf, string2, offset, length) {
+      return blitBuffer(utf8ToBytes2(string2, buf.length - offset), buf, offset, length);
     }
-    function asciiWrite(buf, string2, offset2, length) {
-      return blitBuffer(asciiToBytes(string2), buf, offset2, length);
+    function asciiWrite(buf, string2, offset, length) {
+      return blitBuffer(asciiToBytes(string2), buf, offset, length);
     }
-    function base64Write(buf, string2, offset2, length) {
-      return blitBuffer(base64ToBytes(string2), buf, offset2, length);
+    function base64Write(buf, string2, offset, length) {
+      return blitBuffer(base64ToBytes(string2), buf, offset, length);
     }
-    function ucs2Write(buf, string2, offset2, length) {
-      return blitBuffer(utf16leToBytes(string2, buf.length - offset2), buf, offset2, length);
+    function ucs2Write(buf, string2, offset, length) {
+      return blitBuffer(utf16leToBytes(string2, buf.length - offset), buf, offset, length);
     }
-    Buffer5.prototype.write = function write(string2, offset2, length, encoding) {
-      if (offset2 === void 0) {
+    Buffer5.prototype.write = function write(string2, offset, length, encoding) {
+      if (offset === void 0) {
         encoding = "utf8";
         length = this.length;
-        offset2 = 0;
-      } else if (length === void 0 && typeof offset2 === "string") {
-        encoding = offset2;
+        offset = 0;
+      } else if (length === void 0 && typeof offset === "string") {
+        encoding = offset;
         length = this.length;
-        offset2 = 0;
-      } else if (isFinite(offset2)) {
-        offset2 = offset2 >>> 0;
+        offset = 0;
+      } else if (isFinite(offset)) {
+        offset = offset >>> 0;
         if (isFinite(length)) {
           length = length >>> 0;
           if (encoding === void 0) encoding = "utf8";
@@ -1413,9 +1413,9 @@ var require_buffer = __commonJS({
           "Buffer.write(string, encoding, offset[, length]) is no longer supported"
         );
       }
-      const remaining = this.length - offset2;
+      const remaining = this.length - offset;
       if (length === void 0 || length > remaining) length = remaining;
-      if (string2.length > 0 && (length < 0 || offset2 < 0) || offset2 > this.length) {
+      if (string2.length > 0 && (length < 0 || offset < 0) || offset > this.length) {
         throw new RangeError("Attempt to write outside buffer bounds");
       }
       if (!encoding) encoding = "utf8";
@@ -1423,21 +1423,21 @@ var require_buffer = __commonJS({
       for (; ; ) {
         switch (encoding) {
           case "hex":
-            return hexWrite(this, string2, offset2, length);
+            return hexWrite(this, string2, offset, length);
           case "utf8":
           case "utf-8":
-            return utf8Write(this, string2, offset2, length);
+            return utf8Write(this, string2, offset, length);
           case "ascii":
           case "latin1":
           case "binary":
-            return asciiWrite(this, string2, offset2, length);
+            return asciiWrite(this, string2, offset, length);
           case "base64":
-            return base64Write(this, string2, offset2, length);
+            return base64Write(this, string2, offset, length);
           case "ucs2":
           case "ucs-2":
           case "utf16le":
           case "utf-16le":
-            return ucs2Write(this, string2, offset2, length);
+            return ucs2Write(this, string2, offset, length);
           default:
             if (loweredCase) throw new TypeError("Unknown encoding: " + encoding);
             encoding = ("" + encoding).toLowerCase();
@@ -1589,431 +1589,431 @@ var require_buffer = __commonJS({
       Object.setPrototypeOf(newBuf, Buffer5.prototype);
       return newBuf;
     };
-    function checkOffset(offset2, ext, length) {
-      if (offset2 % 1 !== 0 || offset2 < 0) throw new RangeError("offset is not uint");
-      if (offset2 + ext > length) throw new RangeError("Trying to access beyond buffer length");
+    function checkOffset(offset, ext, length) {
+      if (offset % 1 !== 0 || offset < 0) throw new RangeError("offset is not uint");
+      if (offset + ext > length) throw new RangeError("Trying to access beyond buffer length");
     }
-    Buffer5.prototype.readUintLE = Buffer5.prototype.readUIntLE = function readUIntLE(offset2, byteLength2, noAssert) {
-      offset2 = offset2 >>> 0;
+    Buffer5.prototype.readUintLE = Buffer5.prototype.readUIntLE = function readUIntLE(offset, byteLength2, noAssert) {
+      offset = offset >>> 0;
       byteLength2 = byteLength2 >>> 0;
-      if (!noAssert) checkOffset(offset2, byteLength2, this.length);
-      let val = this[offset2];
+      if (!noAssert) checkOffset(offset, byteLength2, this.length);
+      let val = this[offset];
       let mul2 = 1;
       let i = 0;
       while (++i < byteLength2 && (mul2 *= 256)) {
-        val += this[offset2 + i] * mul2;
+        val += this[offset + i] * mul2;
       }
       return val;
     };
-    Buffer5.prototype.readUintBE = Buffer5.prototype.readUIntBE = function readUIntBE(offset2, byteLength2, noAssert) {
-      offset2 = offset2 >>> 0;
+    Buffer5.prototype.readUintBE = Buffer5.prototype.readUIntBE = function readUIntBE(offset, byteLength2, noAssert) {
+      offset = offset >>> 0;
       byteLength2 = byteLength2 >>> 0;
       if (!noAssert) {
-        checkOffset(offset2, byteLength2, this.length);
+        checkOffset(offset, byteLength2, this.length);
       }
-      let val = this[offset2 + --byteLength2];
+      let val = this[offset + --byteLength2];
       let mul2 = 1;
       while (byteLength2 > 0 && (mul2 *= 256)) {
-        val += this[offset2 + --byteLength2] * mul2;
+        val += this[offset + --byteLength2] * mul2;
       }
       return val;
     };
-    Buffer5.prototype.readUint8 = Buffer5.prototype.readUInt8 = function readUInt8(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 1, this.length);
-      return this[offset2];
+    Buffer5.prototype.readUint8 = Buffer5.prototype.readUInt8 = function readUInt8(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 1, this.length);
+      return this[offset];
     };
-    Buffer5.prototype.readUint16LE = Buffer5.prototype.readUInt16LE = function readUInt16LE(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 2, this.length);
-      return this[offset2] | this[offset2 + 1] << 8;
+    Buffer5.prototype.readUint16LE = Buffer5.prototype.readUInt16LE = function readUInt16LE(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 2, this.length);
+      return this[offset] | this[offset + 1] << 8;
     };
-    Buffer5.prototype.readUint16BE = Buffer5.prototype.readUInt16BE = function readUInt16BE(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 2, this.length);
-      return this[offset2] << 8 | this[offset2 + 1];
+    Buffer5.prototype.readUint16BE = Buffer5.prototype.readUInt16BE = function readUInt16BE(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 2, this.length);
+      return this[offset] << 8 | this[offset + 1];
     };
-    Buffer5.prototype.readUint32LE = Buffer5.prototype.readUInt32LE = function readUInt32LE(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 4, this.length);
-      return (this[offset2] | this[offset2 + 1] << 8 | this[offset2 + 2] << 16) + this[offset2 + 3] * 16777216;
+    Buffer5.prototype.readUint32LE = Buffer5.prototype.readUInt32LE = function readUInt32LE(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 4, this.length);
+      return (this[offset] | this[offset + 1] << 8 | this[offset + 2] << 16) + this[offset + 3] * 16777216;
     };
-    Buffer5.prototype.readUint32BE = Buffer5.prototype.readUInt32BE = function readUInt32BE(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 4, this.length);
-      return this[offset2] * 16777216 + (this[offset2 + 1] << 16 | this[offset2 + 2] << 8 | this[offset2 + 3]);
+    Buffer5.prototype.readUint32BE = Buffer5.prototype.readUInt32BE = function readUInt32BE(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 4, this.length);
+      return this[offset] * 16777216 + (this[offset + 1] << 16 | this[offset + 2] << 8 | this[offset + 3]);
     };
-    Buffer5.prototype.readBigUInt64LE = defineBigIntMethod(function readBigUInt64LE(offset2) {
-      offset2 = offset2 >>> 0;
-      validateNumber(offset2, "offset");
-      const first2 = this[offset2];
-      const last2 = this[offset2 + 7];
+    Buffer5.prototype.readBigUInt64LE = defineBigIntMethod(function readBigUInt64LE(offset) {
+      offset = offset >>> 0;
+      validateNumber(offset, "offset");
+      const first2 = this[offset];
+      const last2 = this[offset + 7];
       if (first2 === void 0 || last2 === void 0) {
-        boundsError(offset2, this.length - 8);
+        boundsError(offset, this.length - 8);
       }
-      const lo = first2 + this[++offset2] * 2 ** 8 + this[++offset2] * 2 ** 16 + this[++offset2] * 2 ** 24;
-      const hi = this[++offset2] + this[++offset2] * 2 ** 8 + this[++offset2] * 2 ** 16 + last2 * 2 ** 24;
+      const lo = first2 + this[++offset] * 2 ** 8 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 24;
+      const hi = this[++offset] + this[++offset] * 2 ** 8 + this[++offset] * 2 ** 16 + last2 * 2 ** 24;
       return BigInt(lo) + (BigInt(hi) << BigInt(32));
     });
-    Buffer5.prototype.readBigUInt64BE = defineBigIntMethod(function readBigUInt64BE(offset2) {
-      offset2 = offset2 >>> 0;
-      validateNumber(offset2, "offset");
-      const first2 = this[offset2];
-      const last2 = this[offset2 + 7];
+    Buffer5.prototype.readBigUInt64BE = defineBigIntMethod(function readBigUInt64BE(offset) {
+      offset = offset >>> 0;
+      validateNumber(offset, "offset");
+      const first2 = this[offset];
+      const last2 = this[offset + 7];
       if (first2 === void 0 || last2 === void 0) {
-        boundsError(offset2, this.length - 8);
+        boundsError(offset, this.length - 8);
       }
-      const hi = first2 * 2 ** 24 + this[++offset2] * 2 ** 16 + this[++offset2] * 2 ** 8 + this[++offset2];
-      const lo = this[++offset2] * 2 ** 24 + this[++offset2] * 2 ** 16 + this[++offset2] * 2 ** 8 + last2;
+      const hi = first2 * 2 ** 24 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 8 + this[++offset];
+      const lo = this[++offset] * 2 ** 24 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 8 + last2;
       return (BigInt(hi) << BigInt(32)) + BigInt(lo);
     });
-    Buffer5.prototype.readIntLE = function readIntLE(offset2, byteLength2, noAssert) {
-      offset2 = offset2 >>> 0;
+    Buffer5.prototype.readIntLE = function readIntLE(offset, byteLength2, noAssert) {
+      offset = offset >>> 0;
       byteLength2 = byteLength2 >>> 0;
-      if (!noAssert) checkOffset(offset2, byteLength2, this.length);
-      let val = this[offset2];
+      if (!noAssert) checkOffset(offset, byteLength2, this.length);
+      let val = this[offset];
       let mul2 = 1;
       let i = 0;
       while (++i < byteLength2 && (mul2 *= 256)) {
-        val += this[offset2 + i] * mul2;
+        val += this[offset + i] * mul2;
       }
       mul2 *= 128;
       if (val >= mul2) val -= Math.pow(2, 8 * byteLength2);
       return val;
     };
-    Buffer5.prototype.readIntBE = function readIntBE(offset2, byteLength2, noAssert) {
-      offset2 = offset2 >>> 0;
+    Buffer5.prototype.readIntBE = function readIntBE(offset, byteLength2, noAssert) {
+      offset = offset >>> 0;
       byteLength2 = byteLength2 >>> 0;
-      if (!noAssert) checkOffset(offset2, byteLength2, this.length);
+      if (!noAssert) checkOffset(offset, byteLength2, this.length);
       let i = byteLength2;
       let mul2 = 1;
-      let val = this[offset2 + --i];
+      let val = this[offset + --i];
       while (i > 0 && (mul2 *= 256)) {
-        val += this[offset2 + --i] * mul2;
+        val += this[offset + --i] * mul2;
       }
       mul2 *= 128;
       if (val >= mul2) val -= Math.pow(2, 8 * byteLength2);
       return val;
     };
-    Buffer5.prototype.readInt8 = function readInt8(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 1, this.length);
-      if (!(this[offset2] & 128)) return this[offset2];
-      return (255 - this[offset2] + 1) * -1;
+    Buffer5.prototype.readInt8 = function readInt8(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 1, this.length);
+      if (!(this[offset] & 128)) return this[offset];
+      return (255 - this[offset] + 1) * -1;
     };
-    Buffer5.prototype.readInt16LE = function readInt16LE(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 2, this.length);
-      const val = this[offset2] | this[offset2 + 1] << 8;
+    Buffer5.prototype.readInt16LE = function readInt16LE(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 2, this.length);
+      const val = this[offset] | this[offset + 1] << 8;
       return val & 32768 ? val | 4294901760 : val;
     };
-    Buffer5.prototype.readInt16BE = function readInt16BE(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 2, this.length);
-      const val = this[offset2 + 1] | this[offset2] << 8;
+    Buffer5.prototype.readInt16BE = function readInt16BE(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 2, this.length);
+      const val = this[offset + 1] | this[offset] << 8;
       return val & 32768 ? val | 4294901760 : val;
     };
-    Buffer5.prototype.readInt32LE = function readInt32LE(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 4, this.length);
-      return this[offset2] | this[offset2 + 1] << 8 | this[offset2 + 2] << 16 | this[offset2 + 3] << 24;
+    Buffer5.prototype.readInt32LE = function readInt32LE(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 4, this.length);
+      return this[offset] | this[offset + 1] << 8 | this[offset + 2] << 16 | this[offset + 3] << 24;
     };
-    Buffer5.prototype.readInt32BE = function readInt32BE(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 4, this.length);
-      return this[offset2] << 24 | this[offset2 + 1] << 16 | this[offset2 + 2] << 8 | this[offset2 + 3];
+    Buffer5.prototype.readInt32BE = function readInt32BE(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 4, this.length);
+      return this[offset] << 24 | this[offset + 1] << 16 | this[offset + 2] << 8 | this[offset + 3];
     };
-    Buffer5.prototype.readBigInt64LE = defineBigIntMethod(function readBigInt64LE(offset2) {
-      offset2 = offset2 >>> 0;
-      validateNumber(offset2, "offset");
-      const first2 = this[offset2];
-      const last2 = this[offset2 + 7];
+    Buffer5.prototype.readBigInt64LE = defineBigIntMethod(function readBigInt64LE(offset) {
+      offset = offset >>> 0;
+      validateNumber(offset, "offset");
+      const first2 = this[offset];
+      const last2 = this[offset + 7];
       if (first2 === void 0 || last2 === void 0) {
-        boundsError(offset2, this.length - 8);
+        boundsError(offset, this.length - 8);
       }
-      const val = this[offset2 + 4] + this[offset2 + 5] * 2 ** 8 + this[offset2 + 6] * 2 ** 16 + (last2 << 24);
-      return (BigInt(val) << BigInt(32)) + BigInt(first2 + this[++offset2] * 2 ** 8 + this[++offset2] * 2 ** 16 + this[++offset2] * 2 ** 24);
+      const val = this[offset + 4] + this[offset + 5] * 2 ** 8 + this[offset + 6] * 2 ** 16 + (last2 << 24);
+      return (BigInt(val) << BigInt(32)) + BigInt(first2 + this[++offset] * 2 ** 8 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 24);
     });
-    Buffer5.prototype.readBigInt64BE = defineBigIntMethod(function readBigInt64BE(offset2) {
-      offset2 = offset2 >>> 0;
-      validateNumber(offset2, "offset");
-      const first2 = this[offset2];
-      const last2 = this[offset2 + 7];
+    Buffer5.prototype.readBigInt64BE = defineBigIntMethod(function readBigInt64BE(offset) {
+      offset = offset >>> 0;
+      validateNumber(offset, "offset");
+      const first2 = this[offset];
+      const last2 = this[offset + 7];
       if (first2 === void 0 || last2 === void 0) {
-        boundsError(offset2, this.length - 8);
+        boundsError(offset, this.length - 8);
       }
       const val = (first2 << 24) + // Overflow
-      this[++offset2] * 2 ** 16 + this[++offset2] * 2 ** 8 + this[++offset2];
-      return (BigInt(val) << BigInt(32)) + BigInt(this[++offset2] * 2 ** 24 + this[++offset2] * 2 ** 16 + this[++offset2] * 2 ** 8 + last2);
+      this[++offset] * 2 ** 16 + this[++offset] * 2 ** 8 + this[++offset];
+      return (BigInt(val) << BigInt(32)) + BigInt(this[++offset] * 2 ** 24 + this[++offset] * 2 ** 16 + this[++offset] * 2 ** 8 + last2);
     });
-    Buffer5.prototype.readFloatLE = function readFloatLE(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 4, this.length);
-      return ieee754.read(this, offset2, true, 23, 4);
+    Buffer5.prototype.readFloatLE = function readFloatLE(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 4, this.length);
+      return ieee754.read(this, offset, true, 23, 4);
     };
-    Buffer5.prototype.readFloatBE = function readFloatBE(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 4, this.length);
-      return ieee754.read(this, offset2, false, 23, 4);
+    Buffer5.prototype.readFloatBE = function readFloatBE(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 4, this.length);
+      return ieee754.read(this, offset, false, 23, 4);
     };
-    Buffer5.prototype.readDoubleLE = function readDoubleLE(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 8, this.length);
-      return ieee754.read(this, offset2, true, 52, 8);
+    Buffer5.prototype.readDoubleLE = function readDoubleLE(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 8, this.length);
+      return ieee754.read(this, offset, true, 52, 8);
     };
-    Buffer5.prototype.readDoubleBE = function readDoubleBE(offset2, noAssert) {
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkOffset(offset2, 8, this.length);
-      return ieee754.read(this, offset2, false, 52, 8);
+    Buffer5.prototype.readDoubleBE = function readDoubleBE(offset, noAssert) {
+      offset = offset >>> 0;
+      if (!noAssert) checkOffset(offset, 8, this.length);
+      return ieee754.read(this, offset, false, 52, 8);
     };
-    function checkInt(buf, value, offset2, ext, max2, min2) {
+    function checkInt(buf, value, offset, ext, max2, min2) {
       if (!Buffer5.isBuffer(buf)) throw new TypeError('"buffer" argument must be a Buffer instance');
       if (value > max2 || value < min2) throw new RangeError('"value" argument is out of bounds');
-      if (offset2 + ext > buf.length) throw new RangeError("Index out of range");
+      if (offset + ext > buf.length) throw new RangeError("Index out of range");
     }
-    Buffer5.prototype.writeUintLE = Buffer5.prototype.writeUIntLE = function writeUIntLE(value, offset2, byteLength2, noAssert) {
+    Buffer5.prototype.writeUintLE = Buffer5.prototype.writeUIntLE = function writeUIntLE(value, offset, byteLength2, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
+      offset = offset >>> 0;
       byteLength2 = byteLength2 >>> 0;
       if (!noAssert) {
         const maxBytes = Math.pow(2, 8 * byteLength2) - 1;
-        checkInt(this, value, offset2, byteLength2, maxBytes, 0);
+        checkInt(this, value, offset, byteLength2, maxBytes, 0);
       }
       let mul2 = 1;
       let i = 0;
-      this[offset2] = value & 255;
+      this[offset] = value & 255;
       while (++i < byteLength2 && (mul2 *= 256)) {
-        this[offset2 + i] = value / mul2 & 255;
+        this[offset + i] = value / mul2 & 255;
       }
-      return offset2 + byteLength2;
+      return offset + byteLength2;
     };
-    Buffer5.prototype.writeUintBE = Buffer5.prototype.writeUIntBE = function writeUIntBE(value, offset2, byteLength2, noAssert) {
+    Buffer5.prototype.writeUintBE = Buffer5.prototype.writeUIntBE = function writeUIntBE(value, offset, byteLength2, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
+      offset = offset >>> 0;
       byteLength2 = byteLength2 >>> 0;
       if (!noAssert) {
         const maxBytes = Math.pow(2, 8 * byteLength2) - 1;
-        checkInt(this, value, offset2, byteLength2, maxBytes, 0);
+        checkInt(this, value, offset, byteLength2, maxBytes, 0);
       }
       let i = byteLength2 - 1;
       let mul2 = 1;
-      this[offset2 + i] = value & 255;
+      this[offset + i] = value & 255;
       while (--i >= 0 && (mul2 *= 256)) {
-        this[offset2 + i] = value / mul2 & 255;
+        this[offset + i] = value / mul2 & 255;
       }
-      return offset2 + byteLength2;
+      return offset + byteLength2;
     };
-    Buffer5.prototype.writeUint8 = Buffer5.prototype.writeUInt8 = function writeUInt8(value, offset2, noAssert) {
+    Buffer5.prototype.writeUint8 = Buffer5.prototype.writeUInt8 = function writeUInt8(value, offset, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkInt(this, value, offset2, 1, 255, 0);
-      this[offset2] = value & 255;
-      return offset2 + 1;
+      offset = offset >>> 0;
+      if (!noAssert) checkInt(this, value, offset, 1, 255, 0);
+      this[offset] = value & 255;
+      return offset + 1;
     };
-    Buffer5.prototype.writeUint16LE = Buffer5.prototype.writeUInt16LE = function writeUInt16LE(value, offset2, noAssert) {
+    Buffer5.prototype.writeUint16LE = Buffer5.prototype.writeUInt16LE = function writeUInt16LE(value, offset, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkInt(this, value, offset2, 2, 65535, 0);
-      this[offset2] = value & 255;
-      this[offset2 + 1] = value >>> 8;
-      return offset2 + 2;
+      offset = offset >>> 0;
+      if (!noAssert) checkInt(this, value, offset, 2, 65535, 0);
+      this[offset] = value & 255;
+      this[offset + 1] = value >>> 8;
+      return offset + 2;
     };
-    Buffer5.prototype.writeUint16BE = Buffer5.prototype.writeUInt16BE = function writeUInt16BE(value, offset2, noAssert) {
+    Buffer5.prototype.writeUint16BE = Buffer5.prototype.writeUInt16BE = function writeUInt16BE(value, offset, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkInt(this, value, offset2, 2, 65535, 0);
-      this[offset2] = value >>> 8;
-      this[offset2 + 1] = value & 255;
-      return offset2 + 2;
+      offset = offset >>> 0;
+      if (!noAssert) checkInt(this, value, offset, 2, 65535, 0);
+      this[offset] = value >>> 8;
+      this[offset + 1] = value & 255;
+      return offset + 2;
     };
-    Buffer5.prototype.writeUint32LE = Buffer5.prototype.writeUInt32LE = function writeUInt32LE(value, offset2, noAssert) {
+    Buffer5.prototype.writeUint32LE = Buffer5.prototype.writeUInt32LE = function writeUInt32LE(value, offset, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkInt(this, value, offset2, 4, 4294967295, 0);
-      this[offset2 + 3] = value >>> 24;
-      this[offset2 + 2] = value >>> 16;
-      this[offset2 + 1] = value >>> 8;
-      this[offset2] = value & 255;
-      return offset2 + 4;
+      offset = offset >>> 0;
+      if (!noAssert) checkInt(this, value, offset, 4, 4294967295, 0);
+      this[offset + 3] = value >>> 24;
+      this[offset + 2] = value >>> 16;
+      this[offset + 1] = value >>> 8;
+      this[offset] = value & 255;
+      return offset + 4;
     };
-    Buffer5.prototype.writeUint32BE = Buffer5.prototype.writeUInt32BE = function writeUInt32BE(value, offset2, noAssert) {
+    Buffer5.prototype.writeUint32BE = Buffer5.prototype.writeUInt32BE = function writeUInt32BE(value, offset, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkInt(this, value, offset2, 4, 4294967295, 0);
-      this[offset2] = value >>> 24;
-      this[offset2 + 1] = value >>> 16;
-      this[offset2 + 2] = value >>> 8;
-      this[offset2 + 3] = value & 255;
-      return offset2 + 4;
+      offset = offset >>> 0;
+      if (!noAssert) checkInt(this, value, offset, 4, 4294967295, 0);
+      this[offset] = value >>> 24;
+      this[offset + 1] = value >>> 16;
+      this[offset + 2] = value >>> 8;
+      this[offset + 3] = value & 255;
+      return offset + 4;
     };
-    function wrtBigUInt64LE(buf, value, offset2, min2, max2) {
-      checkIntBI(value, min2, max2, buf, offset2, 7);
+    function wrtBigUInt64LE(buf, value, offset, min2, max2) {
+      checkIntBI(value, min2, max2, buf, offset, 7);
       let lo = Number(value & BigInt(4294967295));
-      buf[offset2++] = lo;
+      buf[offset++] = lo;
       lo = lo >> 8;
-      buf[offset2++] = lo;
+      buf[offset++] = lo;
       lo = lo >> 8;
-      buf[offset2++] = lo;
+      buf[offset++] = lo;
       lo = lo >> 8;
-      buf[offset2++] = lo;
+      buf[offset++] = lo;
       let hi = Number(value >> BigInt(32) & BigInt(4294967295));
-      buf[offset2++] = hi;
+      buf[offset++] = hi;
       hi = hi >> 8;
-      buf[offset2++] = hi;
+      buf[offset++] = hi;
       hi = hi >> 8;
-      buf[offset2++] = hi;
+      buf[offset++] = hi;
       hi = hi >> 8;
-      buf[offset2++] = hi;
-      return offset2;
+      buf[offset++] = hi;
+      return offset;
     }
-    function wrtBigUInt64BE(buf, value, offset2, min2, max2) {
-      checkIntBI(value, min2, max2, buf, offset2, 7);
+    function wrtBigUInt64BE(buf, value, offset, min2, max2) {
+      checkIntBI(value, min2, max2, buf, offset, 7);
       let lo = Number(value & BigInt(4294967295));
-      buf[offset2 + 7] = lo;
+      buf[offset + 7] = lo;
       lo = lo >> 8;
-      buf[offset2 + 6] = lo;
+      buf[offset + 6] = lo;
       lo = lo >> 8;
-      buf[offset2 + 5] = lo;
+      buf[offset + 5] = lo;
       lo = lo >> 8;
-      buf[offset2 + 4] = lo;
+      buf[offset + 4] = lo;
       let hi = Number(value >> BigInt(32) & BigInt(4294967295));
-      buf[offset2 + 3] = hi;
+      buf[offset + 3] = hi;
       hi = hi >> 8;
-      buf[offset2 + 2] = hi;
+      buf[offset + 2] = hi;
       hi = hi >> 8;
-      buf[offset2 + 1] = hi;
+      buf[offset + 1] = hi;
       hi = hi >> 8;
-      buf[offset2] = hi;
-      return offset2 + 8;
+      buf[offset] = hi;
+      return offset + 8;
     }
-    Buffer5.prototype.writeBigUInt64LE = defineBigIntMethod(function writeBigUInt64LE(value, offset2 = 0) {
-      return wrtBigUInt64LE(this, value, offset2, BigInt(0), BigInt("0xffffffffffffffff"));
+    Buffer5.prototype.writeBigUInt64LE = defineBigIntMethod(function writeBigUInt64LE(value, offset = 0) {
+      return wrtBigUInt64LE(this, value, offset, BigInt(0), BigInt("0xffffffffffffffff"));
     });
-    Buffer5.prototype.writeBigUInt64BE = defineBigIntMethod(function writeBigUInt64BE(value, offset2 = 0) {
-      return wrtBigUInt64BE(this, value, offset2, BigInt(0), BigInt("0xffffffffffffffff"));
+    Buffer5.prototype.writeBigUInt64BE = defineBigIntMethod(function writeBigUInt64BE(value, offset = 0) {
+      return wrtBigUInt64BE(this, value, offset, BigInt(0), BigInt("0xffffffffffffffff"));
     });
-    Buffer5.prototype.writeIntLE = function writeIntLE(value, offset2, byteLength2, noAssert) {
+    Buffer5.prototype.writeIntLE = function writeIntLE(value, offset, byteLength2, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
+      offset = offset >>> 0;
       if (!noAssert) {
         const limit = Math.pow(2, 8 * byteLength2 - 1);
-        checkInt(this, value, offset2, byteLength2, limit - 1, -limit);
+        checkInt(this, value, offset, byteLength2, limit - 1, -limit);
       }
       let i = 0;
       let mul2 = 1;
       let sub2 = 0;
-      this[offset2] = value & 255;
+      this[offset] = value & 255;
       while (++i < byteLength2 && (mul2 *= 256)) {
-        if (value < 0 && sub2 === 0 && this[offset2 + i - 1] !== 0) {
+        if (value < 0 && sub2 === 0 && this[offset + i - 1] !== 0) {
           sub2 = 1;
         }
-        this[offset2 + i] = (value / mul2 >> 0) - sub2 & 255;
+        this[offset + i] = (value / mul2 >> 0) - sub2 & 255;
       }
-      return offset2 + byteLength2;
+      return offset + byteLength2;
     };
-    Buffer5.prototype.writeIntBE = function writeIntBE(value, offset2, byteLength2, noAssert) {
+    Buffer5.prototype.writeIntBE = function writeIntBE(value, offset, byteLength2, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
+      offset = offset >>> 0;
       if (!noAssert) {
         const limit = Math.pow(2, 8 * byteLength2 - 1);
-        checkInt(this, value, offset2, byteLength2, limit - 1, -limit);
+        checkInt(this, value, offset, byteLength2, limit - 1, -limit);
       }
       let i = byteLength2 - 1;
       let mul2 = 1;
       let sub2 = 0;
-      this[offset2 + i] = value & 255;
+      this[offset + i] = value & 255;
       while (--i >= 0 && (mul2 *= 256)) {
-        if (value < 0 && sub2 === 0 && this[offset2 + i + 1] !== 0) {
+        if (value < 0 && sub2 === 0 && this[offset + i + 1] !== 0) {
           sub2 = 1;
         }
-        this[offset2 + i] = (value / mul2 >> 0) - sub2 & 255;
+        this[offset + i] = (value / mul2 >> 0) - sub2 & 255;
       }
-      return offset2 + byteLength2;
+      return offset + byteLength2;
     };
-    Buffer5.prototype.writeInt8 = function writeInt8(value, offset2, noAssert) {
+    Buffer5.prototype.writeInt8 = function writeInt8(value, offset, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkInt(this, value, offset2, 1, 127, -128);
+      offset = offset >>> 0;
+      if (!noAssert) checkInt(this, value, offset, 1, 127, -128);
       if (value < 0) value = 255 + value + 1;
-      this[offset2] = value & 255;
-      return offset2 + 1;
+      this[offset] = value & 255;
+      return offset + 1;
     };
-    Buffer5.prototype.writeInt16LE = function writeInt16LE(value, offset2, noAssert) {
+    Buffer5.prototype.writeInt16LE = function writeInt16LE(value, offset, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkInt(this, value, offset2, 2, 32767, -32768);
-      this[offset2] = value & 255;
-      this[offset2 + 1] = value >>> 8;
-      return offset2 + 2;
+      offset = offset >>> 0;
+      if (!noAssert) checkInt(this, value, offset, 2, 32767, -32768);
+      this[offset] = value & 255;
+      this[offset + 1] = value >>> 8;
+      return offset + 2;
     };
-    Buffer5.prototype.writeInt16BE = function writeInt16BE(value, offset2, noAssert) {
+    Buffer5.prototype.writeInt16BE = function writeInt16BE(value, offset, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkInt(this, value, offset2, 2, 32767, -32768);
-      this[offset2] = value >>> 8;
-      this[offset2 + 1] = value & 255;
-      return offset2 + 2;
+      offset = offset >>> 0;
+      if (!noAssert) checkInt(this, value, offset, 2, 32767, -32768);
+      this[offset] = value >>> 8;
+      this[offset + 1] = value & 255;
+      return offset + 2;
     };
-    Buffer5.prototype.writeInt32LE = function writeInt32LE(value, offset2, noAssert) {
+    Buffer5.prototype.writeInt32LE = function writeInt32LE(value, offset, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkInt(this, value, offset2, 4, 2147483647, -2147483648);
-      this[offset2] = value & 255;
-      this[offset2 + 1] = value >>> 8;
-      this[offset2 + 2] = value >>> 16;
-      this[offset2 + 3] = value >>> 24;
-      return offset2 + 4;
+      offset = offset >>> 0;
+      if (!noAssert) checkInt(this, value, offset, 4, 2147483647, -2147483648);
+      this[offset] = value & 255;
+      this[offset + 1] = value >>> 8;
+      this[offset + 2] = value >>> 16;
+      this[offset + 3] = value >>> 24;
+      return offset + 4;
     };
-    Buffer5.prototype.writeInt32BE = function writeInt32BE(value, offset2, noAssert) {
+    Buffer5.prototype.writeInt32BE = function writeInt32BE(value, offset, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
-      if (!noAssert) checkInt(this, value, offset2, 4, 2147483647, -2147483648);
+      offset = offset >>> 0;
+      if (!noAssert) checkInt(this, value, offset, 4, 2147483647, -2147483648);
       if (value < 0) value = 4294967295 + value + 1;
-      this[offset2] = value >>> 24;
-      this[offset2 + 1] = value >>> 16;
-      this[offset2 + 2] = value >>> 8;
-      this[offset2 + 3] = value & 255;
-      return offset2 + 4;
+      this[offset] = value >>> 24;
+      this[offset + 1] = value >>> 16;
+      this[offset + 2] = value >>> 8;
+      this[offset + 3] = value & 255;
+      return offset + 4;
     };
-    Buffer5.prototype.writeBigInt64LE = defineBigIntMethod(function writeBigInt64LE(value, offset2 = 0) {
-      return wrtBigUInt64LE(this, value, offset2, -BigInt("0x8000000000000000"), BigInt("0x7fffffffffffffff"));
+    Buffer5.prototype.writeBigInt64LE = defineBigIntMethod(function writeBigInt64LE(value, offset = 0) {
+      return wrtBigUInt64LE(this, value, offset, -BigInt("0x8000000000000000"), BigInt("0x7fffffffffffffff"));
     });
-    Buffer5.prototype.writeBigInt64BE = defineBigIntMethod(function writeBigInt64BE(value, offset2 = 0) {
-      return wrtBigUInt64BE(this, value, offset2, -BigInt("0x8000000000000000"), BigInt("0x7fffffffffffffff"));
+    Buffer5.prototype.writeBigInt64BE = defineBigIntMethod(function writeBigInt64BE(value, offset = 0) {
+      return wrtBigUInt64BE(this, value, offset, -BigInt("0x8000000000000000"), BigInt("0x7fffffffffffffff"));
     });
-    function checkIEEE754(buf, value, offset2, ext, max2, min2) {
-      if (offset2 + ext > buf.length) throw new RangeError("Index out of range");
-      if (offset2 < 0) throw new RangeError("Index out of range");
+    function checkIEEE754(buf, value, offset, ext, max2, min2) {
+      if (offset + ext > buf.length) throw new RangeError("Index out of range");
+      if (offset < 0) throw new RangeError("Index out of range");
     }
-    function writeFloat(buf, value, offset2, littleEndian, noAssert) {
+    function writeFloat(buf, value, offset, littleEndian, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
+      offset = offset >>> 0;
       if (!noAssert) {
-        checkIEEE754(buf, value, offset2, 4, 34028234663852886e22, -34028234663852886e22);
+        checkIEEE754(buf, value, offset, 4, 34028234663852886e22, -34028234663852886e22);
       }
-      ieee754.write(buf, value, offset2, littleEndian, 23, 4);
-      return offset2 + 4;
+      ieee754.write(buf, value, offset, littleEndian, 23, 4);
+      return offset + 4;
     }
-    Buffer5.prototype.writeFloatLE = function writeFloatLE(value, offset2, noAssert) {
-      return writeFloat(this, value, offset2, true, noAssert);
+    Buffer5.prototype.writeFloatLE = function writeFloatLE(value, offset, noAssert) {
+      return writeFloat(this, value, offset, true, noAssert);
     };
-    Buffer5.prototype.writeFloatBE = function writeFloatBE(value, offset2, noAssert) {
-      return writeFloat(this, value, offset2, false, noAssert);
+    Buffer5.prototype.writeFloatBE = function writeFloatBE(value, offset, noAssert) {
+      return writeFloat(this, value, offset, false, noAssert);
     };
-    function writeDouble(buf, value, offset2, littleEndian, noAssert) {
+    function writeDouble(buf, value, offset, littleEndian, noAssert) {
       value = +value;
-      offset2 = offset2 >>> 0;
+      offset = offset >>> 0;
       if (!noAssert) {
-        checkIEEE754(buf, value, offset2, 8, 17976931348623157e292, -17976931348623157e292);
+        checkIEEE754(buf, value, offset, 8, 17976931348623157e292, -17976931348623157e292);
       }
-      ieee754.write(buf, value, offset2, littleEndian, 52, 8);
-      return offset2 + 8;
+      ieee754.write(buf, value, offset, littleEndian, 52, 8);
+      return offset + 8;
     }
-    Buffer5.prototype.writeDoubleLE = function writeDoubleLE(value, offset2, noAssert) {
-      return writeDouble(this, value, offset2, true, noAssert);
+    Buffer5.prototype.writeDoubleLE = function writeDoubleLE(value, offset, noAssert) {
+      return writeDouble(this, value, offset, true, noAssert);
     };
-    Buffer5.prototype.writeDoubleBE = function writeDoubleBE(value, offset2, noAssert) {
-      return writeDouble(this, value, offset2, false, noAssert);
+    Buffer5.prototype.writeDoubleBE = function writeDoubleBE(value, offset, noAssert) {
+      return writeDouble(this, value, offset, false, noAssert);
     };
     Buffer5.prototype.copy = function copy2(target, targetStart, start, end) {
       if (!Buffer5.isBuffer(target)) throw new TypeError("argument should be a Buffer");
@@ -2173,13 +2173,13 @@ var require_buffer = __commonJS({
       }
       return `${val.slice(0, i)}${res}`;
     }
-    function checkBounds(buf, offset2, byteLength2) {
-      validateNumber(offset2, "offset");
-      if (buf[offset2] === void 0 || buf[offset2 + byteLength2] === void 0) {
-        boundsError(offset2, buf.length - (byteLength2 + 1));
+    function checkBounds(buf, offset, byteLength2) {
+      validateNumber(offset, "offset");
+      if (buf[offset] === void 0 || buf[offset + byteLength2] === void 0) {
+        boundsError(offset, buf.length - (byteLength2 + 1));
       }
     }
-    function checkIntBI(value, min2, max2, buf, offset2, byteLength2) {
+    function checkIntBI(value, min2, max2, buf, offset, byteLength2) {
       if (value > max2 || value < min2) {
         const n = typeof min2 === "bigint" ? "n" : "";
         let range;
@@ -2194,7 +2194,7 @@ var require_buffer = __commonJS({
         }
         throw new errors2.ERR_OUT_OF_RANGE("value", range, value);
       }
-      checkBounds(buf, offset2, byteLength2);
+      checkBounds(buf, offset, byteLength2);
     }
     function validateNumber(value, name) {
       if (typeof value !== "number") {
@@ -2308,11 +2308,11 @@ var require_buffer = __commonJS({
     function base64ToBytes(str) {
       return base64.toByteArray(base64clean(str));
     }
-    function blitBuffer(src, dst, offset2, length) {
+    function blitBuffer(src, dst, offset, length) {
       let i;
       for (i = 0; i < length; ++i) {
-        if (i + offset2 >= dst.length || i >= src.length) break;
-        dst[i + offset2] = src[i];
+        if (i + offset >= dst.length || i >= src.length) break;
+        dst[i + offset] = src[i];
       }
       return i;
     }
@@ -6512,12 +6512,12 @@ var require_trees = __commonJS({
       return max_blindex;
     }
     function send_all_trees(s, lcodes, dcodes, blcodes) {
-      var rank2;
+      var rank;
       send_bits(s, lcodes - 257, 5);
       send_bits(s, dcodes - 1, 5);
       send_bits(s, blcodes - 4, 4);
-      for (rank2 = 0; rank2 < blcodes; rank2++) {
-        send_bits(s, s.bl_tree[bl_order[rank2] * 2 + 1], 3);
+      for (rank = 0; rank < blcodes; rank++) {
+        send_bits(s, s.bl_tree[bl_order[rank] * 2 + 1], 3);
       }
       send_tree(s, s.dyn_ltree, lcodes - 1);
       send_tree(s, s.dyn_dtree, dcodes - 1);
@@ -6756,7 +6756,7 @@ var require_deflate = __commonJS({
       strm.msg = msg[errorCode];
       return errorCode;
     }
-    function rank2(f) {
+    function rank(f) {
       return (f << 1) - (f > 4 ? 9 : 0);
     }
     function zero(buf) {
@@ -7596,7 +7596,7 @@ var require_deflate = __commonJS({
           s.last_flush = -1;
           return Z_OK;
         }
-      } else if (strm.avail_in === 0 && rank2(flush) <= rank2(old_flush) && flush !== Z_FINISH) {
+      } else if (strm.avail_in === 0 && rank(flush) <= rank(old_flush) && flush !== Z_FINISH) {
         return err(strm, Z_BUF_ERROR);
       }
       if (s.status === FINISH_STATE && strm.avail_in !== 0) {
@@ -14118,19 +14118,19 @@ var require_File = __commonJS({
       seekTo(position) {
         this.position = position;
       }
-      write(buf, offset2 = 0, length = buf.length, position) {
+      write(buf, offset = 0, length = buf.length, position) {
         const append2 = !!(this.flags & O_APPEND);
         const explicit = !append2 && typeof position === "number";
         const pos = append2 ? this.node.getSize() : explicit ? position : this.position;
-        const bytes = this.node.write(buf, offset2, length, pos);
+        const bytes = this.node.write(buf, offset, length, pos);
         if (!explicit)
           this.position = pos + bytes;
         return bytes;
       }
-      read(buf, offset2 = 0, length = buf.byteLength, position) {
+      read(buf, offset = 0, length = buf.byteLength, position) {
         const explicit = typeof position === "number";
         const pos = explicit ? position : this.position;
-        const bytes = this.node.read(buf, offset2, length, pos);
+        const bytes = this.node.read(buf, offset, length, pos);
         if (!explicit)
           this.position = pos + bytes;
         return bytes;
@@ -14192,12 +14192,12 @@ var require_validators2 = __commonJS({
         throw (0, argErrors_1.invalidArgType)(name, "of type object", value);
     };
     exports.validateObject = validateObject;
-    var validateOneOf = (value, name, oneOf3) => {
-      if (oneOf3.includes(value))
+    var validateOneOf = (value, name, oneOf4) => {
+      if (oneOf4.includes(value))
         return;
       let allowed = "";
-      for (let i = 0; i < oneOf3.length; i++) {
-        const one = oneOf3[i];
+      for (let i = 0; i < oneOf4.length; i++) {
+        const one = oneOf4[i];
         allowed += (i ? ", " : "") + (typeof one === "string" ? "'" + one + "'" : String(one));
       }
       throw (0, argErrors_1.invalidArgValue)(name, value, "must be one of: " + allowed);
@@ -14581,12 +14581,12 @@ var require_Superblock = __commonJS({
             fd = id2;
           else
             fd = this.open((0, util_1.pathToFilename)(id2), flagsNum, modeNum);
-          let offset2 = 0;
+          let offset = 0;
           let length = buf.length;
           try {
             while (length > 0) {
-              const written2 = this.write(fd, buf, offset2, length, null);
-              offset2 += written2;
+              const written2 = this.write(fd, buf, offset, length, null);
+              offset += written2;
               length -= written2;
             }
           } finally {
@@ -14594,21 +14594,21 @@ var require_Superblock = __commonJS({
               this.close(fd);
           }
         };
-        this.read = (fd, buffer, offset2, length, position) => {
-          if (offset2 < 0)
-            throw (0, argErrors_1.outOfRange)("offset", ">= 0 && <= 9007199254740991", offset2);
+        this.read = (fd, buffer, offset, length, position) => {
+          if (offset < 0)
+            throw (0, argErrors_1.outOfRange)("offset", ">= 0 && <= 9007199254740991", offset);
           if (length === 0)
             return 0;
           if (length < 0)
             throw (0, argErrors_1.outOfRange)("length", ">= 0", length);
-          if (offset2 + length > buffer.byteLength) {
-            throw (0, argErrors_1.outOfRange)("length", "<= " + (buffer.byteLength - offset2), length);
+          if (offset + length > buffer.byteLength) {
+            throw (0, argErrors_1.outOfRange)("length", "<= " + (buffer.byteLength - offset), length);
           }
           const file = this.getFileByFdOrThrow(fd, "read");
           if (file.node.isSymlink()) {
             throw (0, errors_1.createError)("EPERM", "read", file.link.getPath());
           }
-          return file.read(buffer, Number(offset2), Number(length), position === -1 || typeof position !== "number" ? void 0 : position);
+          return file.read(buffer, Number(offset), Number(length), position === -1 || typeof position !== "number" ? void 0 : position);
         };
         this.readv = (fd, buffers, position) => {
           const file = this.getFileByFdOrThrow(fd, "read");
@@ -15264,12 +15264,12 @@ var require_Superblock = __commonJS({
         delete this.fds[file.fd];
         this.releasedFds.push(file.fd);
       }
-      write(fd, buf, offset2, length, position) {
+      write(fd, buf, offset, length, position) {
         const file = this.getFileByFdOrThrow(fd, "write");
         if (file.node.isSymlink()) {
           throw (0, errors_1.createError)("EBADF", "write", file.link.getPath());
         }
-        const bytes = file.write(buf, offset2, length, position === -1 || typeof position !== "number" ? void 0 : position);
+        const bytes = file.write(buf, offset, length, position === -1 || typeof position !== "number" ? void 0 : position);
         if (bytes > 0)
           this.emit(new FsEvent_1.FsEvent(2, file.link.steps, file.node, file.link));
         return bytes;
@@ -15657,19 +15657,19 @@ var require_readWriteArgs = __commonJS({
         if (!ArrayBuffer.isView(buffers[i]))
           throw (0, argErrors_1.invalidArgType)(name, "an ArrayBufferView[]", buffers);
     };
-    var validateOffsetLengthRead = (offset2, length, bufferLength) => {
-      if (offset2 < 0)
-        throw (0, argErrors_1.outOfRange)("offset", ">= 0", offset2);
+    var validateOffsetLengthRead = (offset, length, bufferLength) => {
+      if (offset < 0)
+        throw (0, argErrors_1.outOfRange)("offset", ">= 0", offset);
       if (length < 0)
         throw (0, argErrors_1.outOfRange)("length", ">= 0", length);
-      if (offset2 + length > bufferLength)
-        throw (0, argErrors_1.outOfRange)("length", "<= " + (bufferLength - offset2), length);
+      if (offset + length > bufferLength)
+        throw (0, argErrors_1.outOfRange)("length", "<= " + (bufferLength - offset), length);
     };
-    var validateOffsetLengthWrite = (offset2, length, byteLength) => {
-      if (offset2 > byteLength)
-        throw (0, argErrors_1.outOfRange)("offset", "<= " + byteLength, offset2);
-      if (length > byteLength - offset2)
-        throw (0, argErrors_1.outOfRange)("length", "<= " + (byteLength - offset2), length);
+    var validateOffsetLengthWrite = (offset, length, byteLength) => {
+      if (offset > byteLength)
+        throw (0, argErrors_1.outOfRange)("offset", "<= " + byteLength, offset);
+      if (length > byteLength - offset)
+        throw (0, argErrors_1.outOfRange)("length", "<= " + (byteLength - offset), length);
       if (length < 0)
         throw (0, argErrors_1.outOfRange)("length", ">= 0", length);
       (0, validators_1.validateInt32)(length, "length", 0);
@@ -15693,21 +15693,21 @@ var require_readWriteArgs = __commonJS({
     var getReadSyncArgs = (argc, buffer, a, b, c) => {
       (0, validators_1.validateBuffer)(buffer);
       const view = buffer;
-      let offset2 = a;
+      let offset = a;
       let length = b;
       let position = c;
       if (argc <= 3 || typeof a === "object") {
         if (a !== void 0)
           validateOptions(a, "options");
         const options = a ?? {};
-        offset2 = options.offset !== void 0 ? options.offset : 0;
-        length = options.length !== void 0 ? options.length : view.byteLength - offset2;
+        offset = options.offset !== void 0 ? options.offset : 0;
+        length = options.length !== void 0 ? options.length : view.byteLength - offset;
         position = options.position !== void 0 ? options.position : null;
       }
-      if (offset2 === void 0)
-        offset2 = 0;
+      if (offset === void 0)
+        offset = 0;
       else
-        (0, validators_1.validateInteger)(offset2, "offset", 0);
+        (0, validators_1.validateInteger)(offset, "offset", 0);
       length = length | 0;
       if (position === void 0 || position === null)
         position = -1;
@@ -15716,15 +15716,15 @@ var require_readWriteArgs = __commonJS({
       if (length !== 0) {
         if (view.byteLength === 0)
           throw (0, argErrors_1.invalidArgValue)("buffer", view, "is empty and cannot be written");
-        validateOffsetLengthRead(offset2, length, view.byteLength);
+        validateOffsetLengthRead(offset, length, view.byteLength);
       }
-      return { buffer: view, offset: offset2, length, position: readPosition(position) };
+      return { buffer: view, offset, length, position: readPosition(position) };
     };
     exports.getReadSyncArgs = getReadSyncArgs;
     var getReadArgs = (argc, buffer, a, b, c, d) => {
       let buf = buffer;
       let params = null;
-      let offset2 = a;
+      let offset = a;
       let length = b;
       let position = c;
       let callback = d;
@@ -15747,16 +15747,16 @@ var require_readWriteArgs = __commonJS({
         if (params !== void 0)
           validateOptions(params, "options");
         const source2 = params ?? {};
-        offset2 = source2.offset !== void 0 ? source2.offset : 0;
-        length = source2.length !== void 0 ? source2.length : buf?.byteLength - offset2;
+        offset = source2.offset !== void 0 ? source2.offset : 0;
+        length = source2.length !== void 0 ? source2.length : buf?.byteLength - offset;
         position = source2.position !== void 0 ? source2.position : null;
       }
       (0, validators_1.validateBuffer)(buf);
       (0, validators_1.validateFunction)(callback, "cb");
-      if (offset2 === void 0 || offset2 === null)
-        offset2 = 0;
+      if (offset === void 0 || offset === null)
+        offset = 0;
       else
-        (0, validators_1.validateInteger)(offset2, "offset", 0);
+        (0, validators_1.validateInteger)(offset, "offset", 0);
       length = length | 0;
       if (position === void 0 || position === null)
         position = -1;
@@ -15765,14 +15765,14 @@ var require_readWriteArgs = __commonJS({
       if (length !== 0) {
         if (buf.byteLength === 0)
           throw (0, argErrors_1.invalidArgValue)("buffer", buf, "is empty and cannot be written");
-        validateOffsetLengthRead(offset2, length, buf.byteLength);
+        validateOffsetLengthRead(offset, length, buf.byteLength);
       }
-      return { buffer: buf, offset: offset2, length, position: readPosition(position), callback };
+      return { buffer: buf, offset, length, position: readPosition(position), callback };
     };
     exports.getReadArgs = getReadArgs;
     var getHandleReadArgs = (bufferOrParams, a, b, c) => {
       let buf = bufferOrParams;
-      let offset2 = a;
+      let offset = a;
       let length = b;
       let position = c;
       if (!ArrayBuffer.isView(buf)) {
@@ -15780,23 +15780,23 @@ var require_readWriteArgs = __commonJS({
           validateOptions(bufferOrParams, "options");
         const source2 = bufferOrParams ?? {};
         buf = source2.buffer !== void 0 ? source2.buffer : buffer_1.Buffer.alloc(READ_BUFFER_SIZE);
-        offset2 = source2.offset !== void 0 ? source2.offset : 0;
-        length = source2.length !== void 0 ? source2.length : buf.byteLength - offset2;
+        offset = source2.offset !== void 0 ? source2.offset : 0;
+        length = source2.length !== void 0 ? source2.length : buf.byteLength - offset;
         position = source2.position !== void 0 ? source2.position : null;
         (0, validators_1.validateBuffer)(buf);
       }
-      if (offset2 !== null && typeof offset2 === "object") {
-        const options = offset2;
-        offset2 = options.offset !== void 0 ? options.offset : 0;
-        length = options.length !== void 0 ? options.length : buf.byteLength - offset2;
+      if (offset !== null && typeof offset === "object") {
+        const options = offset;
+        offset = options.offset !== void 0 ? options.offset : 0;
+        length = options.length !== void 0 ? options.length : buf.byteLength - offset;
         position = options.position !== void 0 ? options.position : null;
       }
-      if (offset2 === void 0 || offset2 === null)
-        offset2 = 0;
+      if (offset === void 0 || offset === null)
+        offset = 0;
       else
-        (0, validators_1.validateInteger)(offset2, "offset", 0);
+        (0, validators_1.validateInteger)(offset, "offset", 0);
       if (length === void 0 || length === null)
-        length = buf.byteLength - offset2;
+        length = buf.byteLength - offset;
       if (position === void 0 || position === null)
         position = -1;
       else
@@ -15804,39 +15804,39 @@ var require_readWriteArgs = __commonJS({
       if (length !== 0) {
         if (buf.byteLength === 0)
           throw (0, argErrors_1.invalidArgValue)("buffer", buf, "is empty and cannot be written");
-        validateOffsetLengthRead(offset2, length, buf.byteLength);
+        validateOffsetLengthRead(offset, length, buf.byteLength);
       }
-      return { buffer: buf, offset: offset2, length, position: readPosition(position) };
+      return { buffer: buf, offset, length, position: readPosition(position) };
     };
     exports.getHandleReadArgs = getHandleReadArgs;
     var getHandleWriteArgs = (data, a, b, c) => {
       if (data?.byteLength === 0)
         return null;
-      let offset2 = a;
+      let offset = a;
       let length = b;
       let position = c;
       if (ArrayBuffer.isView(data)) {
         const view = data;
-        if (typeof offset2 === "object") {
-          const options = offset2 ?? {};
-          offset2 = options.offset !== void 0 ? options.offset : 0;
-          length = options.length !== void 0 ? options.length : view.byteLength - offset2;
+        if (typeof offset === "object") {
+          const options = offset ?? {};
+          offset = options.offset !== void 0 ? options.offset : 0;
+          length = options.length !== void 0 ? options.length : view.byteLength - offset;
           position = options.position !== void 0 ? options.position : null;
         }
-        if (offset2 === void 0 || offset2 === null)
-          offset2 = 0;
+        if (offset === void 0 || offset === null)
+          offset = 0;
         else
-          (0, validators_1.validateInteger)(offset2, "offset", 0);
+          (0, validators_1.validateInteger)(offset, "offset", 0);
         if (typeof length !== "number")
-          length = view.byteLength - offset2;
-        validateOffsetLengthWrite(offset2, length, view.byteLength);
-        return { buffer: viewToBuffer(view), offset: offset2, length, position: seekPosition(position) };
+          length = view.byteLength - offset;
+        validateOffsetLengthWrite(offset, length, view.byteLength);
+        return { buffer: viewToBuffer(view), offset, length, position: seekPosition(position) };
       }
       validateStringAfterArrayBufferView(data, "buffer");
       const str = data;
       validateEncoding(str, length);
       const buf = (0, buffer_1.bufferFrom)(str, toEncoding(length));
-      return { buffer: buf, offset: 0, length: buf.length, position: seekPosition(offset2) };
+      return { buffer: buf, offset: 0, length: buf.length, position: seekPosition(offset) };
     };
     exports.getHandleWriteArgs = getHandleWriteArgs;
     var getVectorArgs = (buffers, position) => {
@@ -15853,35 +15853,35 @@ var require_readWriteArgs = __commonJS({
     exports.getVectorCallbackArgs = getVectorCallbackArgs;
     var getWriteArgs = (fd, a, b, c, d, e) => {
       (0, validators_1.validateInt32)(fd, "fd", 0);
-      let offset2 = b;
+      let offset = b;
       let length = c;
       let position = d;
       let callback = e;
       if (ArrayBuffer.isView(a)) {
         const view = a;
         if (!callback)
-          callback = position || length || offset2;
+          callback = position || length || offset;
         (0, validators_1.validateFunction)(callback, "cb");
-        if (typeof offset2 === "object") {
-          const options = offset2 ?? {};
-          offset2 = options.offset !== void 0 ? options.offset : 0;
-          length = options.length !== void 0 ? options.length : view.byteLength - offset2;
+        if (typeof offset === "object") {
+          const options = offset ?? {};
+          offset = options.offset !== void 0 ? options.offset : 0;
+          length = options.length !== void 0 ? options.length : view.byteLength - offset;
           position = options.position !== void 0 ? options.position : null;
         }
-        if (offset2 === void 0 || offset2 === null || typeof offset2 === "function")
-          offset2 = 0;
+        if (offset === void 0 || offset === null || typeof offset === "function")
+          offset = 0;
         else
-          (0, validators_1.validateInteger)(offset2, "offset", 0);
+          (0, validators_1.validateInteger)(offset, "offset", 0);
         if (typeof length !== "number")
-          length = view.byteLength - offset2;
-        validateOffsetLengthWrite(offset2, length, view.byteLength);
-        return [fd, false, viewToBuffer(view), offset2, length, seekPosition(position), callback];
+          length = view.byteLength - offset;
+        validateOffsetLengthWrite(offset, length, view.byteLength);
+        return [fd, false, viewToBuffer(view), offset, length, seekPosition(position), callback];
       }
       validateStringAfterArrayBufferView(a, "buffer");
       if (typeof position !== "function") {
-        if (typeof offset2 === "function") {
-          position = offset2;
-          offset2 = null;
+        if (typeof offset === "function") {
+          position = offset;
+          offset = null;
         } else
           position = length;
         length = "utf8";
@@ -15891,37 +15891,37 @@ var require_readWriteArgs = __commonJS({
       callback = position;
       (0, validators_1.validateFunction)(callback, "cb");
       const buf = (0, buffer_1.bufferFrom)(str, toEncoding(length));
-      return [fd, true, buf, 0, buf.length, seekPosition(offset2), callback];
+      return [fd, true, buf, 0, buf.length, seekPosition(offset), callback];
     };
     exports.getWriteArgs = getWriteArgs;
     var getWriteSyncArgs = (fd, a, b, c, d) => {
-      let offset2 = b;
+      let offset = b;
       let length = c;
       let position = d;
       if (ArrayBuffer.isView(a)) {
         const view = a;
-        if (typeof offset2 === "object") {
-          const options = offset2 ?? {};
-          offset2 = options.offset !== void 0 ? options.offset : 0;
-          length = options.length !== void 0 ? options.length : view.byteLength - offset2;
+        if (typeof offset === "object") {
+          const options = offset ?? {};
+          offset = options.offset !== void 0 ? options.offset : 0;
+          length = options.length !== void 0 ? options.length : view.byteLength - offset;
           position = options.position !== void 0 ? options.position : null;
         }
-        if (offset2 === void 0 || offset2 === null)
-          offset2 = 0;
+        if (offset === void 0 || offset === null)
+          offset = 0;
         else
-          (0, validators_1.validateInteger)(offset2, "offset", 0);
+          (0, validators_1.validateInteger)(offset, "offset", 0);
         if (typeof length !== "number")
-          length = view.byteLength - offset2;
-        validateOffsetLengthWrite(offset2, length, view.byteLength);
+          length = view.byteLength - offset;
+        validateOffsetLengthWrite(offset, length, view.byteLength);
         (0, fs_core_1.validateFd)(fd);
-        return [fd, viewToBuffer(view), offset2, length, seekPosition(position)];
+        return [fd, viewToBuffer(view), offset, length, seekPosition(position)];
       }
       validateStringAfterArrayBufferView(a, "buffer");
       const str = a;
       validateEncoding(str, length);
       (0, fs_core_1.validateFd)(fd);
       const buf = (0, buffer_1.bufferFrom)(str, toEncoding(length));
-      return [fd, buf, 0, buf.length, seekPosition(offset2)];
+      return [fd, buf, 0, buf.length, seekPosition(offset)];
     };
     exports.getWriteSyncArgs = getWriteSyncArgs;
   }
@@ -17368,10 +17368,10 @@ var require_validators3 = __commonJS({
         );
       }
     }
-    var validateOneOf = hideStackFrames((value, name, oneOf3) => {
-      if (!ArrayPrototypeIncludes(oneOf3, value)) {
+    var validateOneOf = hideStackFrames((value, name, oneOf4) => {
+      if (!ArrayPrototypeIncludes(oneOf4, value)) {
         const allowed = ArrayPrototypeJoin(
-          ArrayPrototypeMap(oneOf3, (v) => typeof v === "string" ? `'${v}'` : String2(v)),
+          ArrayPrototypeMap(oneOf4, (v) => typeof v === "string" ? `'${v}'` : String2(v)),
           ", "
         );
         const reason = "must be one of: " + allowed;
@@ -23708,8 +23708,8 @@ var require_Writer = __commonJS({
           return writeLength;
         } else if (from) {
           const uint8 = this.uint8;
-          const offset2 = uint8.byteOffset + this.x;
-          const buf = from(uint8.buffer).subarray(offset2, offset2 + maxLength);
+          const offset = uint8.byteOffset + this.x;
+          const buf = from(uint8.buffer).subarray(offset, offset + maxLength);
           const writeLength = buf.write(str, 0, maxLength, "utf8");
           this.x += writeLength;
           return writeLength;
@@ -23723,15 +23723,15 @@ var require_Writer = __commonJS({
       utf8Native(str) {
         const length = str.length;
         const uint8 = this.uint8;
-        let offset2 = this.x;
+        let offset = this.x;
         let pos = 0;
         while (pos < length) {
           let value = str.charCodeAt(pos++);
           if ((value & 4294967168) === 0) {
-            uint8[offset2++] = value;
+            uint8[offset++] = value;
             continue;
           } else if ((value & 4294965248) === 0) {
-            uint8[offset2++] = value >> 6 & 31 | 192;
+            uint8[offset++] = value >> 6 & 31 | 192;
           } else {
             if (value >= 55296 && value <= 56319) {
               if (pos < length) {
@@ -23743,18 +23743,18 @@ var require_Writer = __commonJS({
               }
             }
             if ((value & 4294901760) === 0) {
-              uint8[offset2++] = value >> 12 & 15 | 224;
-              uint8[offset2++] = value >> 6 & 63 | 128;
+              uint8[offset++] = value >> 12 & 15 | 224;
+              uint8[offset++] = value >> 6 & 63 | 128;
             } else {
-              uint8[offset2++] = value >> 18 & 7 | 240;
-              uint8[offset2++] = value >> 12 & 63 | 128;
-              uint8[offset2++] = value >> 6 & 63 | 128;
+              uint8[offset++] = value >> 18 & 7 | 240;
+              uint8[offset++] = value >> 12 & 63 | 128;
+              uint8[offset++] = value >> 6 & 63 | 128;
             }
           }
-          uint8[offset2++] = value & 63 | 128;
+          uint8[offset++] = value & 63 | 128;
         }
-        const writeLength = offset2 - this.x;
-        this.x = offset2;
+        const writeLength = offset - this.x;
+        this.x = offset;
         return writeLength;
       }
       ascii(str) {
@@ -24515,22 +24515,22 @@ var require_v18 = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     var fromCharCode2 = String.fromCharCode;
     exports.default = (buf, start, length) => {
-      let offset2 = start;
-      const end = offset2 + length;
+      let offset = start;
+      const end = offset + length;
       const points = [];
-      while (offset2 < end) {
-        let code = buf[offset2++];
+      while (offset < end) {
+        let code = buf[offset++];
         if ((code & 128) !== 0) {
-          const octet2 = buf[offset2++] & 63;
+          const octet2 = buf[offset++] & 63;
           if ((code & 224) === 192) {
             code = (code & 31) << 6 | octet2;
           } else {
-            const octet3 = buf[offset2++] & 63;
+            const octet3 = buf[offset++] & 63;
             if ((code & 240) === 224) {
               code = (code & 31) << 12 | octet2 << 6 | octet3;
             } else {
               if ((code & 248) === 240) {
-                const octet4 = buf[offset2++] & 63;
+                const octet4 = buf[offset++] & 63;
                 let unit = (code & 7) << 18 | octet2 << 12 | octet3 << 6 | octet4;
                 if (unit > 65535) {
                   unit -= 65536;
@@ -24745,27 +24745,27 @@ var require_v10 = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     var fromCharCode2 = String.fromCharCode;
     exports.default = (buf, start, length) => {
-      let offset2 = start;
-      const end = offset2 + length;
+      let offset = start;
+      const end = offset + length;
       let str = "";
-      while (offset2 < end) {
-        const octet1 = buf[offset2++];
+      while (offset < end) {
+        const octet1 = buf[offset++];
         if ((octet1 & 128) === 0) {
           str += fromCharCode2(octet1);
           continue;
         }
-        const octet2 = buf[offset2++] & 63;
+        const octet2 = buf[offset++] & 63;
         if ((octet1 & 224) === 192) {
           str += fromCharCode2((octet1 & 31) << 6 | octet2);
           continue;
         }
-        const octet3 = buf[offset2++] & 63;
+        const octet3 = buf[offset++] & 63;
         if ((octet1 & 240) === 224) {
           str += fromCharCode2((octet1 & 31) << 12 | octet2 << 6 | octet3);
           continue;
         }
         if ((octet1 & 248) === 240) {
-          const octet4 = buf[offset2++] & 63;
+          const octet4 = buf[offset++] & 63;
           let unit = (octet1 & 7) << 18 | octet2 << 12 | octet3 << 6 | octet4;
           if (unit > 65535) {
             unit -= 65536;
@@ -24812,14 +24812,14 @@ var require_CachedUtf8Decoder = __commonJS({
         for (let i = 0; i < 31; i++)
           this.caches.push([]);
       }
-      get(bytes, offset2, size) {
+      get(bytes, offset, size) {
         const records = this.caches[size - 1];
         const len2 = records.length;
         FIND_CHUNK: for (let i = 0; i < len2; i++) {
           const record3 = records[i];
           const recordBytes = record3.bytes;
           for (let j = 0; j < size; j++)
-            if (recordBytes[j] !== bytes[offset2 + j])
+            if (recordBytes[j] !== bytes[offset + j])
               continue FIND_CHUNK;
           return record3.value;
         }
@@ -24834,14 +24834,14 @@ var require_CachedUtf8Decoder = __commonJS({
         else
           records.push(record3);
       }
-      decode(bytes, offset2, size) {
+      decode(bytes, offset, size) {
         if (!size)
           return "";
-        const cachedValue = this.get(bytes, offset2, size);
+        const cachedValue = this.get(bytes, offset, size);
         if (cachedValue !== null)
           return cachedValue;
-        const value = (0, v10_1.default)(bytes, offset2, size);
-        const copy2 = Uint8Array.prototype.slice.call(bytes, offset2, offset2 + size);
+        const value = (0, v10_1.default)(bytes, offset, size);
+        const copy2 = Uint8Array.prototype.slice.call(bytes, offset, offset + size);
         this.store(copy2, value);
         return value;
       }
@@ -24991,12 +24991,12 @@ var require_CborDecoderBase = __commonJS({
             }
             this.reader.x++;
             const res = new Uint8Array(size);
-            let offset2 = 0;
+            let offset = 0;
             const length = list4.length;
             for (let i = 0; i < length; i++) {
               const arr = list4[i];
-              res.set(arr, offset2);
-              offset2 += arr.length;
+              res.set(arr, offset);
+              offset += arr.length;
             }
             return res;
           }
@@ -25443,10 +25443,10 @@ var require_CborDecoder = __commonJS({
        * @param offset Offset at which the value starts.
        * @param size Expected size of the value.
        */
-      validate(value, offset2 = 0, size = value.length) {
+      validate(value, offset = 0, size = value.length) {
         this.reader.reset(value);
-        this.reader.x = offset2;
-        const start = offset2;
+        this.reader.x = offset;
+        const start = offset;
         this.skipAny();
         const end = this.reader.x;
         if (end - start !== size)
@@ -25759,7 +25759,7 @@ var require_createToBase64Bin = __commonJS({
       const doAddPadding = pad.length === 1;
       const E = doAddPadding ? pad.charCodeAt(0) : 0;
       const EE = doAddPadding ? E << 8 | E : 0;
-      return (uint8, start, length, dest, offset2) => {
+      return (uint8, start, length, dest, offset) => {
         const extraLength = length % 3;
         const baseLength = length - extraLength;
         for (; start < baseLength; start += 3) {
@@ -25768,17 +25768,17 @@ var require_createToBase64Bin = __commonJS({
           const o3 = uint8[start + 2];
           const v1 = o1 << 4 | o2 >> 4;
           const v2 = (o2 & 15) << 8 | o3;
-          dest.setInt32(offset2, (table2[v1] << 16) + table2[v2]);
-          offset2 += 4;
+          dest.setInt32(offset, (table2[v1] << 16) + table2[v2]);
+          offset += 4;
         }
         if (extraLength === 1) {
           const o1 = uint8[baseLength];
           if (doAddPadding) {
-            dest.setInt32(offset2, (table2[o1 << 4] << 16) + EE);
-            offset2 += 4;
+            dest.setInt32(offset, (table2[o1 << 4] << 16) + EE);
+            offset += 4;
           } else {
-            dest.setInt16(offset2, table2[o1 << 4]);
-            offset2 += 2;
+            dest.setInt16(offset, table2[o1 << 4]);
+            offset += 2;
           }
         } else if (extraLength) {
           const o1 = uint8[baseLength];
@@ -25786,16 +25786,16 @@ var require_createToBase64Bin = __commonJS({
           const v1 = o1 << 4 | o2 >> 4;
           const v2 = (o2 & 15) << 2;
           if (doAddPadding) {
-            dest.setInt32(offset2, (table2[v1] << 16) + (table[v2] << 8) + E);
-            offset2 += 4;
+            dest.setInt32(offset, (table2[v1] << 16) + (table[v2] << 8) + E);
+            offset += 4;
           } else {
-            dest.setInt16(offset2, table2[v1]);
-            offset2 += 2;
-            dest.setInt8(offset2, table[v2]);
-            offset2 += 1;
+            dest.setInt16(offset, table2[v1]);
+            offset += 2;
+            dest.setInt8(offset, table[v2]);
+            offset += 1;
           }
         }
-        return offset2;
+        return offset;
       };
     };
     exports.createToBase64Bin = createToBase64Bin;
@@ -26111,7 +26111,7 @@ var require_createFromBase64Bin = __commonJS({
         table[chars.charCodeAt(i)] = i;
       const doExpectPadding = pad.length === 1;
       const PAD = doExpectPadding ? pad.charCodeAt(0) : 0;
-      return (view, offset2, length) => {
+      return (view, offset, length) => {
         if (!length)
           return new Uint8Array(0);
         let padding = 0;
@@ -26119,7 +26119,7 @@ var require_createFromBase64Bin = __commonJS({
           padding = 4 - length % 4;
           length += padding;
         } else {
-          const end = offset2 + length;
+          const end = offset + length;
           const last2 = end - 1;
           if (view.getUint8(last2) === PAD) {
             padding = 1;
@@ -26129,11 +26129,11 @@ var require_createFromBase64Bin = __commonJS({
         }
         if (length % 4 !== 0)
           throw new Error("Base64 string length must be a multiple of 4");
-        const mainEnd = offset2 + length - (padding ? 4 : 0);
+        const mainEnd = offset + length - (padding ? 4 : 0);
         const bufferLength = (length >> 2) * 3 - padding;
         const buf = new Uint8Array(bufferLength);
         let j = 0;
-        let i = offset2;
+        let i = offset;
         for (; i < mainEnd; i += 4) {
           const word2 = view.getUint32(i);
           const octet02 = word2 >>> 24;
@@ -27327,14 +27327,14 @@ var require_volume = __commonJS({
           this.wrapAsync(this._readfile, [id2, flagsNum, opts.encoding], callback);
         };
         this.writeSync = (fd, a, b, c, d) => {
-          const [, buf, offset2, length, position] = (0, util_2.getWriteSyncArgs)(fd, a, b, c, d);
-          return this._write(fd, buf, offset2, length, position);
+          const [, buf, offset, length, position] = (0, util_2.getWriteSyncArgs)(fd, a, b, c, d);
+          return this._write(fd, buf, offset, length, position);
         };
         this.write = (fd, a, b, c, d, e) => {
-          const [, , buf, offset2, length, position, cb] = (0, util_2.getWriteArgs)(fd, a, b, c, d, e);
+          const [, , buf, offset, length, position, cb] = (0, util_2.getWriteArgs)(fd, a, b, c, d, e);
           Promise.resolve().then(() => {
             try {
-              cb(null, this._write(fd, buf, offset2, length, position), a);
+              cb(null, this._write(fd, buf, offset, length, position), a);
             } catch (err) {
               cb(err, 0, a);
             }
@@ -27910,20 +27910,20 @@ var require_volume = __commonJS({
         this.realpathSync = realpathSyncImpl;
         this.realpathSync.native = realpathSyncImpl;
         this.readSync = function(fd, a, b, c, d) {
-          const { buffer, offset: offset2, length, position } = (0, readWriteArgs_1.getReadSyncArgs)(arguments.length, a, b, c, d);
+          const { buffer, offset, length, position } = (0, readWriteArgs_1.getReadSyncArgs)(arguments.length, a, b, c, d);
           (0, fs_core_1.validateFd)(fd);
-          return self2._core.read(fd, buffer, offset2, length, position);
+          return self2._core.read(fd, buffer, offset, length, position);
         };
         this.read = function(fd, a, b, c, d, e) {
           (0, validators_1.validateInt32)(fd, "fd", 0);
-          const { buffer, offset: offset2, length, position, callback } = (0, readWriteArgs_1.getReadArgs)(arguments.length, a, b, c, d, e);
+          const { buffer, offset, length, position, callback } = (0, readWriteArgs_1.getReadArgs)(arguments.length, a, b, c, d, e);
           if (length === 0) {
             queueMicrotask(() => callback(null, 0, buffer));
             return;
           }
           Promise.resolve().then(() => {
             try {
-              callback(null, self2._core.read(fd, buffer, offset2, length, position), buffer);
+              callback(null, self2._core.read(fd, buffer, offset, length, position), buffer);
             } catch (err) {
               callback(err, 0, buffer);
             }
@@ -27959,8 +27959,8 @@ var require_volume = __commonJS({
       mountSync(mountpoint, json2) {
         this._core.fromJSON(json2, mountpoint);
       }
-      _write(fd, buf, offset2, length, position) {
-        return this._core.write(fd, buf, offset2, length, position);
+      _write(fd, buf, offset, length, position) {
+        return this._core.write(fd, buf, offset, length, position);
       }
       writevBase(fd, buffers, position) {
         this._core.getFileByFdOrThrow(fd, "write");
@@ -31077,13 +31077,13 @@ function order(data, defaultLocale2) {
       paradigms = keys3;
     }
     const defaultKey = defaultLocale2 ? equivalentKey(maximal(canonicalize(defaultLocale2))) : "";
-    const rank2 = (index) => {
+    const rank = (index) => {
       const key = equivalentKey(data.maximal[index]);
       return key === defaultKey ? 0 : hasLocaleSet(paradigms, key) ? 1 : 2;
     };
     result = [];
     for (let index = 0; index < data.tags.length; index++) setDataProperty(result, `${index}`, index);
-    apply2(sortLocaleIndexes, result, [(a, b) => rank2(a) - rank2(b)]);
+    apply2(sortLocaleIndexes, result, [(a, b) => rank(a) - rank(b)]);
     setLocaleMap(data.orders, defaultLocale2, result);
   }
   return result;
@@ -32460,8 +32460,8 @@ function formatOffset(offsetNanoseconds) {
 function CanonicalizeTimeZoneName(tz, { zoneNames, uppercaseLinks }) {
   if (tz.length === 0) return void 0;
   if (tz[0] === "+" || tz[0] === "-") {
-    const offset2 = UTCOffsetNanoseconds(tz);
-    return offset2 === void 0 ? void 0 : formatOffset(offset2);
+    const offset = UTCOffsetNanoseconds(tz);
+    return offset === void 0 ? void 0 : formatOffset(offset);
   }
   const uppercasedTz = apply$4(toUpperCase$1, tz, []);
   if (uppercasedTz === "UTC" || uppercasedTz === "ETC/UTC" || uppercasedTz === "ETC/GMT") return "UTC";
@@ -32893,16 +32893,16 @@ function NearestTimeZoneLocalAfter(local, data) {
   const day = 864e5;
   const milliseconds = numberFrom((local - (local % millisecond + millisecond) % millisecond) / millisecond);
   const first2 = milliseconds - day;
-  const valid = (offset2) => numberIsInteger(offset2) && offset2 > -86400 && offset2 < 86400;
+  const valid = (offset) => numberIsInteger(offset) && offset > -86400 && offset < 86400;
   let validOffsets = valid(TimeZoneOffset(first2, data)[0]);
   let nearest;
   return VisitTimeZoneBoundaries(first2, milliseconds + 3 * day, data, (boundary) => {
-    const offset2 = TimeZoneOffset(boundary, data)[0];
-    if (!valid(offset2)) {
+    const offset = TimeZoneOffset(boundary, data)[0];
+    if (!valid(offset)) {
       validOffsets = false;
       return;
     }
-    const projected = bigIntFrom(boundary) * millisecond + bigIntFrom(offset2) * second;
+    const projected = bigIntFrom(boundary) * millisecond + bigIntFrom(offset) * second;
     if (projected > local && (nearest === void 0 || projected < nearest)) nearest = projected;
   }) && validOffsets ? nearest : void 0;
 }
@@ -33075,17 +33075,17 @@ function offsetToGmtString(gmtFormat, hourFormat, offsetInMs, style2, { nf, nf2 
   const minuteStart = stringIndexOf2(pattern2, "m");
   if (minuteStart < 0 ? style2 === "long" || mins !== 0 || seconds !== 0 : minuteStart < hourEnd) return void 0;
   const formatHours = style2 === "long" ? nf2 : nf;
-  let offset2 = stringSlice2(pattern2, 0, hourStart) + formatHours(hours);
-  if (minuteStart < 0) offset2 += stringSlice2(pattern2, hourEnd);
+  let offset = stringSlice2(pattern2, 0, hourStart) + formatHours(hours);
+  if (minuteStart < 0) offset += stringSlice2(pattern2, hourEnd);
   else {
     let minuteEnd = minuteStart + 1;
     while (minuteEnd < pattern2.length && pattern2[minuteEnd] === "m") minuteEnd++;
     const separator = stringSlice2(pattern2, hourEnd, minuteStart);
-    if (style2 === "long" || mins || seconds) offset2 += separator + nf2(mins);
-    if (seconds) offset2 += separator + nf2(seconds);
-    offset2 += stringSlice2(pattern2, minuteEnd);
+    if (style2 === "long" || mins || seconds) offset += separator + nf2(mins);
+    if (seconds) offset += separator + nf2(seconds);
+    offset += stringSlice2(pattern2, minuteEnd);
   }
-  const result = insertLocaleValue(gmtFormat, offset2);
+  const result = insertLocaleValue(gmtFormat, offset);
   if (stringIndexOf2(result, "\u200E") < 0 && stringIndexOf2(result, "\u200F") < 0) return result;
   let normalized = "";
   for (let index = 0; index < result.length; index++) {
@@ -35162,8 +35162,8 @@ function temporalLocalMilliseconds(local) {
   if (local < 0 && local % candidateMillisecond) milliseconds--;
   return numberFrom(milliseconds);
 }
-function validTemporalOffset(offset2) {
-  return numberIsInteger(offset2) && offset2 > -86400 && offset2 < 86400;
+function validTemporalOffset(offset) {
+  return numberIsInteger(offset) && offset > -86400 && offset < 86400;
 }
 function validTemporalInstant(instant) {
   return instant >= -instantLimit && instant <= instantLimit;
@@ -35171,10 +35171,10 @@ function validTemporalInstant(instant) {
 function temporalCandidates(local, zone) {
   const localMilliseconds = temporalLocalMilliseconds(local);
   const candidates = [];
-  VisitTimeZoneOffsets(localMilliseconds - dayMilliseconds, localMilliseconds + dayMilliseconds, zone, (offset2) => {
-    if (!validTemporalOffset(offset2)) return;
-    const instant = local - bigIntFrom(offset2) * candidateSecond;
-    if (arrayIncludes2(candidates, instant) || TimeZoneOffset(localMilliseconds - offset2 * 1e3, zone)[0] !== offset2) return;
+  VisitTimeZoneOffsets(localMilliseconds - dayMilliseconds, localMilliseconds + dayMilliseconds, zone, (offset) => {
+    if (!validTemporalOffset(offset)) return;
+    const instant = local - bigIntFrom(offset) * candidateSecond;
+    if (arrayIncludes2(candidates, instant) || TimeZoneOffset(localMilliseconds - offset * 1e3, zone)[0] !== offset) return;
     setDataProperty2(candidates, candidates.length, instant);
   });
   return candidates;
@@ -35238,8 +35238,8 @@ Object.defineProperty(formatToParts, /* @__PURE__ */ Symbol.for("@formatjs/intl-
   const zone = temporalTimeZoneData(this);
   if (!zone?.length || !validTemporalInstant(instant)) return void 0;
   if (direction) return TimeZoneTransition(instant, direction, zone);
-  const [offset2] = TimeZoneOffset(temporalLocalMilliseconds(instant), zone);
-  return validTemporalOffset(offset2) ? bigIntFrom(offset2) * candidateSecond : void 0;
+  const [offset] = TimeZoneOffset(temporalLocalMilliseconds(instant), zone);
+  return validTemporalOffset(offset) ? bigIntFrom(offset) * candidateSecond : void 0;
 } });
 var timeZoneDataGeneration = {};
 Object.defineProperty(formatToParts, /* @__PURE__ */ Symbol.for("@formatjs/intl-datetimeformat/nearestTemporalLocalAfter"), { value(local) {
@@ -35300,8 +35300,8 @@ function zoneOffsetMilliseconds(formatter, epoch) {
   return getApplicableZoneData(epoch, dataTimeZone, DateTimeFormat.tzData)[0] / 1e6;
 }
 function gregorianFields(formatter, epoch) {
-  const offset2 = zoneOffsetMilliseconds(formatter, epoch);
-  const local = epoch + offset2;
+  const offset = zoneOffsetMilliseconds(formatter, epoch);
+  const local = epoch + offset;
   return {
     year: YearFromTime(local),
     month: MonthFromTime(local) + 1,
@@ -35311,7 +35311,7 @@ function gregorianFields(formatter, epoch) {
     minute: MinFromTime(local),
     second: SecFromTime(local),
     ms: msFromTime(local),
-    offsetSeconds: offset2 / 1e3
+    offsetSeconds: offset / 1e3
   };
 }
 var intervalCandidates = /* @__PURE__ */ new WeakMap();
@@ -41725,18 +41725,18 @@ function expandTabs(text8, tabSize) {
   let expanded = head2;
   let before = head2;
   let column = 0;
-  let offset2 = head2.length;
+  let offset = head2.length;
   let grown = 0;
   for (const piece of rest3) {
     column = columnAfter(before, column);
     const spaces = tabSize - column % tabSize;
     grown += spaces - 1;
-    tabAt.push(offset2);
+    tabAt.push(offset);
     grownBy.push(grown);
     expanded += " ".repeat(spaces) + piece;
     column += spaces;
     before = piece;
-    offset2 += 1 + piece.length;
+    offset += 1 + piece.length;
   }
   const offsetOf = (at) => {
     let low = 0;
@@ -49749,29 +49749,29 @@ var Segment = class _Segment {
    * rest every time, so a long line wrapped into many rows took time quadratic
    * in its length.
    */
-  static divide(segments, cuts) {
-    if (cuts.length === 0)
+  static divide(segments, cuts2) {
+    if (cuts2.length === 0)
       return [[...segments]];
     const sections = [[]];
-    let offset2 = 0;
+    let offset = 0;
     let next3 = 0;
     for (const segment of segments) {
-      const end = offset2 + segment.cellLength;
+      const end = offset + segment.cellLength;
       const inside = [];
-      for (; next3 < cuts.length && cuts[next3] < end; next3++) {
-        const cut = cuts[next3];
-        if (cut <= offset2)
+      for (; next3 < cuts2.length && cuts2[next3] < end; next3++) {
+        const cut = cuts2[next3];
+        if (cut <= offset)
           sections.push([]);
         else
-          inside.push(asCellCol(cut - offset2));
+          inside.push(asCellCol(cut - offset));
       }
       const [head2, ...rest3] = inside.length === 0 ? [segment] : segment.cutAt(inside);
       sections[sections.length - 1].push(head2);
       for (const piece of rest3)
         sections.push(piece.hasText ? [piece] : []);
-      offset2 = end;
+      offset = end;
     }
-    for (; next3 < cuts.length; next3++)
+    for (; next3 < cuts2.length; next3++)
       sections.push([]);
     if (sections[sections.length - 1].length === 0)
       sections.pop();
@@ -50222,10 +50222,10 @@ var ColorRamp = class _ColorRamp {
     }
     const first2 = this.stops[0].at;
     const last2 = this.stops[this.stops.length - 1].at;
-    const span = last2 - first2;
+    const span2 = last2 - first2;
     const inside = first2 <= value && value <= last2;
-    const moved2 = inside ? value - this.scroll * span : value;
-    const read3 = this.unmoved(inside && moved2 < first2 ? moved2 + span : moved2);
+    const moved2 = inside ? value - this.scroll * span2 : value;
+    const read3 = this.unmoved(inside && moved2 < first2 ? moved2 + span2 : moved2);
     return this.hue === 0 ? read3 : Oklch.fromRgba(read3).applyKey({ ...IDENTITY, hueShift: 360 * this.hue }).toRgba();
   }
   /** The color at `value` with the ramp unmoved: the stops and the ease alone. */
@@ -50388,8 +50388,8 @@ var Timeline = {
    */
   stagger(animations, delay) {
     finiteSeconds("Timeline.stagger delay", delay);
-    const span = finiteSeconds("Timeline.stagger delay times the last index", Math.max(0, animations.length - 1) * delay);
-    const earliest = Math.min(0, span);
+    const span2 = finiteSeconds("Timeline.stagger delay times the last index", Math.max(0, animations.length - 1) * delay);
+    const earliest = Math.min(0, span2);
     const cascade = Animation.all(animations.map((animation3, i) => Timeline.run(Timeline.play(i * delay - earliest), animation3)));
     return Animation.of({ ...cascade, reduced: () => Animation.all(animations.map((animation3) => animation3.reduced())) });
   }
@@ -52361,12 +52361,12 @@ function openersOf(text8) {
 function openersAlong(text8) {
   let open2 = opened();
   let read3 = 0;
-  return (offset2) => {
-    if (offset2 < read3) {
+  return (offset) => {
+    if (offset < read3) {
       open2 = opened();
       read3 = 0;
     }
-    for (; read3 < offset2; read3 += 1)
+    for (; read3 < offset; read3 += 1)
       advance(open2, text8[read3]);
     return open2.stack.slice(0, MAX_DEPTH).join("");
   };
@@ -53009,13 +53009,13 @@ function divideLine(text8, width, options) {
   if (width <= 0)
     return [];
   const breaks = [];
-  const cutAt = (cell3) => {
+  const cutAt2 = (cell3) => {
     if (cell3 > 0)
       breaks.push({ cell: asCellCol(cell3), hyphen: width - used > 0 ? softHyphen : void 0 });
   };
   let used = 0;
   let wordStart = 0;
-  let offset2 = 0;
+  let offset = 0;
   let softHyphen;
   for (const piece of piecesOf(text8)) {
     const word = piece.text;
@@ -53026,7 +53026,7 @@ function divideLine(text8, width, options) {
       const pieces = foldWord(word, width);
       let pieceStart = wordStart;
       for (let index = 0; index < pieces.length; index += 1) {
-        cutAt(pieceStart);
+        cutAt2(pieceStart);
         softHyphen = void 0;
         const fold = pieces[index];
         if (index === pieces.length - 1)
@@ -53035,12 +53035,12 @@ function divideLine(text8, width, options) {
           pieceStart += cellLen(fold);
       }
     } else {
-      cutAt(wordStart);
+      cutAt2(wordStart);
       used = cellLen(word);
     }
     wordStart += cellLen(word);
-    offset2 += word.length;
-    softHyphen = piece.hyphenates ? asCodePoint(offset2 - 1) : void 0;
+    offset += word.length;
+    softHyphen = piece.hyphenates ? asCodePoint(offset - 1) : void 0;
   }
   return breaks;
 }
@@ -53215,21 +53215,21 @@ var Span = class _Span {
   toString() {
     return `Span(${this.start}, ${this.end})`;
   }
-  split(offset2) {
-    if (offset2 <= this.start || offset2 >= this.end)
+  split(offset) {
+    if (offset <= this.start || offset >= this.end)
       return [this, void 0];
     return [
-      new _Span(this.start, offset2, this.style),
-      new _Span(offset2, this.end, this.style)
+      new _Span(this.start, offset, this.style),
+      new _Span(offset, this.end, this.style)
     ];
   }
   move(delta) {
     return new _Span(this.start + delta, this.end + delta, this.style);
   }
-  rightCrop(offset2) {
-    if (offset2 >= this.end)
+  rightCrop(offset) {
+    if (offset >= this.end)
       return this;
-    return new _Span(this.start, Math.min(this.end, offset2), this.style);
+    return new _Span(this.start, Math.min(this.end, offset), this.style);
   }
   extend(count2) {
     return new _Span(this.start, this.end + count2, this.style);
@@ -53366,9 +53366,9 @@ var TextContent = class {
     const shown = edges(text8, options.textOrder ?? "plain", this._level());
     const pos = clusterStart(text8, asCodeUnit(side === "left" ? shown.left : shown.right));
     let result = base;
-    for (const span of this._spans.get()) {
-      if (span.start <= pos && pos < span.end) {
-        result = result.add(resolveStyle(options, span.style));
+    for (const span2 of this._spans.get()) {
+      if (span2.start <= pos && pos < span2.end) {
+        result = result.add(resolveStyle(options, span2.style));
       }
     }
     return result;
@@ -53380,12 +53380,12 @@ var TextContent = class {
         throw new Error("Style argument must not be provided when appending RichText");
       }
       const own2 = this._text.get() + closing(this._unclosed());
-      const offset2 = own2.length;
-      const moved2 = content._spans.get().map((span) => span.move(offset2));
+      const offset = own2.length;
+      const moved2 = content._spans.get().map((span2) => span2.move(offset));
       this._replaceText(own2 + closed(content._text.get()), "");
-      this._addSpan(offset2, this._text.get().length, content._format.get().style);
-      for (const span of moved2)
-        this._spans.push(span);
+      this._addSpan(offset, this._text.get().length, content._format.get().style);
+      for (const span2 of moved2)
+        this._spans.push(span2);
       return this;
     }
     const clean2 = sanitized(content);
@@ -53418,11 +53418,11 @@ var TextContent = class {
     }
     const slicedText = text8.slice(resolvedStart, resolvedEnd);
     const result = this.blankCopy(slicedText);
-    for (const span of this._spans.get()) {
-      const spanStart = Math.max(span.start, resolvedStart) - resolvedStart;
-      const spanEnd = Math.min(span.end, resolvedEnd) - resolvedStart;
+    for (const span2 of this._spans.get()) {
+      const spanStart = Math.max(span2.start, resolvedStart) - resolvedStart;
+      const spanEnd = Math.min(span2.end, resolvedEnd) - resolvedStart;
       if (spanStart < spanEnd) {
-        result._spans.push(new Span(spanStart, spanEnd, span.style));
+        result._spans.push(new Span(spanStart, spanEnd, span2.style));
       }
     }
     return result;
@@ -53537,9 +53537,9 @@ var TextContent = class {
       return [this.copy()];
     const parts = [];
     let prev = 0;
-    for (const offset2 of offsets2) {
-      parts.push(this.slice(prev, offset2));
-      prev = offset2;
+    for (const offset of offsets2) {
+      parts.push(this.slice(prev, offset));
+      prev = offset;
     }
     parts.push(this.slice(prev));
     return parts;
@@ -53835,8 +53835,8 @@ var RichText = class _RichText extends TextContent {
   _layout(options) {
     const format = this._format.get();
     const { text: text8, offsetOf } = expandTabs(this._text.get(), this._tabSize);
-    const clamp = (offset2) => Math.max(0, Math.min(offsetOf(offset2), text8.length));
-    const whole2 = { text: text8, spans: this._spans.get().map((span) => new Span(clamp(span.start), clamp(span.end), span.style)) };
+    const clamp = (offset) => Math.max(0, Math.min(offsetOf(offset), text8.length));
+    const whole2 = { text: text8, spans: this._spans.get().map((span2) => new Span(clamp(span2.start), clamp(span2.end), span2.style)) };
     const maxWidth = cellCount(withBoundedWidth(options, this).maxWidth);
     const overflow = format.overflow ?? options.overflow ?? "fold";
     const noWrap = format.noWrap || (options.noWrap ?? false);
@@ -53871,7 +53871,7 @@ var RichText = class _RichText extends TextContent {
         const source2 = line.text.slice(start, end);
         rows.push({
           // [LAW:single-enforcer] A span that adds nothing is no span, as `_addSpan` admits them.
-          draft: { text: opened2.text, spans: opened2.spans.filter((span) => !isEmptyStyle(span.style)) },
+          draft: { text: opened2.text, spans: opened2.spans.filter((span2) => !isEmptyStyle(span2.style)) },
           direction,
           startLevel,
           orient: ordered3 === void 0 ? ownOrientation(order3, level) : (shown) => ({ line: shown, oriented: true, orient: (segments) => ordered3.orient(segments, start, source2) })
@@ -54107,22 +54107,22 @@ function rowRanges(text8, breaks) {
 }
 function divided(draft, ranges) {
   const spans = ranges.map(() => []);
-  for (const span of draft.spans) {
+  for (const span2 of draft.spans) {
     let low = 0;
     let high = ranges.length;
     while (low < high) {
       const mid = low + high >> 1;
-      if (ranges[mid][1] <= span.start)
+      if (ranges[mid][1] <= span2.start)
         low = mid + 1;
       else
         high = mid;
     }
-    for (let piece = low; piece < ranges.length && ranges[piece][0] < span.end; piece += 1) {
+    for (let piece = low; piece < ranges.length && ranges[piece][0] < span2.end; piece += 1) {
       const [start, end] = ranges[piece];
-      const from = Math.max(span.start, start);
-      const to2 = Math.min(span.end, end);
+      const from = Math.max(span2.start, start);
+      const to2 = Math.min(span2.end, end);
       if (from < to2)
-        spans[piece].push(new Span(from - start, to2 - start, span.style));
+        spans[piece].push(new Span(from - start, to2 - start, span2.style));
     }
   }
   return ranges.map(([start, end], piece) => ({ text: draft.text.slice(start, end), spans: spans[piece] }));
@@ -54137,7 +54137,7 @@ function without(draft, drops) {
     for (let unit = 0; unit < character.length; unit += 1)
       gone.push(gone.at(-1) + (dropped2 ? 1 : 0));
   }
-  const spans = draft.spans.map((span) => new Span(span.start - gone[span.start], span.end - gone[span.end], span.style)).filter((span) => span.hasLength);
+  const spans = draft.spans.map((span2) => new Span(span2.start - gone[span2.start], span2.end - gone[span2.end], span2.style)).filter((span2) => span2.hasLength);
   return { text: text8, spans };
 }
 function spliced(draft, start, end, insert, cover) {
@@ -54145,14 +54145,14 @@ function spliced(draft, start, end, insert, cover) {
   const written2 = start + insert.length;
   const opening2 = (at) => at < start ? at : at >= end ? at + delta : start;
   const closing2 = (at) => at <= start ? at : at >= end ? at + delta : written2;
-  const moved2 = draft.spans.map((span) => new Span(opening2(span.start), closing2(span.end), span.style));
+  const moved2 = draft.spans.map((span2) => new Span(opening2(span2.start), closing2(span2.end), span2.style));
   const spans = cover === INHERIT ? moved2 : [
-    ...moved2.flatMap((span) => [new Span(span.start, Math.min(span.end, start), span.style), new Span(Math.max(span.start, written2), span.end, span.style)]),
+    ...moved2.flatMap((span2) => [new Span(span2.start, Math.min(span2.end, start), span2.style), new Span(Math.max(span2.start, written2), span2.end, span2.style)]),
     new Span(start, written2, cover)
   ];
   return {
     text: draft.text.slice(0, start) + insert + draft.text.slice(end),
-    spans: spans.filter((span) => span.hasLength)
+    spans: spans.filter((span2) => span2.hasLength)
   };
 }
 function cropped(draft, width) {
@@ -54172,7 +54172,7 @@ function fitted(draft, maxWidth, overflow, ellipsis) {
 }
 function trimmed(draft, kept2, tail) {
   const text8 = draft.text.slice(0, kept2) + tail;
-  const spans = draft.spans.filter((span) => span.start < text8.length).map((span) => new Span(span.start, Math.min(span.end, text8.length), span.style));
+  const spans = draft.spans.filter((span2) => span2.start < text8.length).map((span2) => new Span(span2.start, Math.min(span2.end, text8.length), span2.style));
   return { text: text8, spans };
 }
 function filled(draft, maxWidth, base, options) {
@@ -54194,9 +54194,9 @@ function filled(draft, maxWidth, base, options) {
       separators.push(end);
     end += index < gaps ? 1 : 0;
   });
-  const styleAt = (offset2) => {
-    const at = clusterStart(draft.text, asCodeUnit(offset2));
-    return draft.spans.reduce((style2, span) => span.start <= at && at < span.end ? style2.add(resolveStyle(options, span.style)) : style2, base);
+  const styleAt = (offset) => {
+    const at = clusterStart(draft.text, asCodeUnit(offset));
+    return draft.spans.reduce((style2, span2) => span2.start <= at && at < span2.end ? style2.add(resolveStyle(options, span2.style)) : style2, base);
   };
   let result = spliced(draft, end, draft.text.length, "", INHERIT);
   for (let gap = gaps - 1; gap >= 0; gap -= 1) {
@@ -54210,9 +54210,9 @@ function filled(draft, maxWidth, base, options) {
 function drawnSegments(draft, base, options) {
   const { text: text8, spans } = clustered(draft);
   const inner = /* @__PURE__ */ new Set();
-  for (const span of spans) {
-    inner.add(span.start);
-    inner.add(span.end);
+  for (const span2 of spans) {
+    inner.add(span2.start);
+    inner.add(span2.end);
   }
   inner.delete(0);
   inner.delete(text8.length);
@@ -54220,9 +54220,9 @@ function drawnSegments(draft, base, options) {
   const pieceAt = new Map(boundaries.map((position, piece) => [position, piece]).reverse());
   const styles = boundaries.slice(0, -1).map(() => base);
   const covered = styles.map(() => false);
-  for (const span of spans) {
-    const style2 = resolveStyle(options, span.style);
-    for (let piece = pieceAt.get(span.start); boundaries[piece] < span.end; piece++) {
+  for (const span2 of spans) {
+    const style2 = resolveStyle(options, span2.style);
+    for (let piece = pieceAt.get(span2.start); boundaries[piece] < span2.end; piece++) {
       styles[piece] = styles[piece].add(style2);
       covered[piece] = true;
     }
@@ -54235,10 +54235,10 @@ function clustered(draft) {
   if (spans.length === 0)
     return draft;
   const boundary = graphemeBoundaries(text8);
-  const edge = (offset2) => boundary(asCodeUnit(offset2));
-  if (spans.every((span) => edge(span.start) === span.start && edge(span.end) === span.end))
+  const edge = (offset) => boundary(asCodeUnit(offset));
+  if (spans.every((span2) => edge(span2.start) === span2.start && edge(span2.end) === span2.end))
     return draft;
-  return { text: text8, spans: spans.map((span) => new Span(edge(span.start), edge(span.end), span.style)) };
+  return { text: text8, spans: spans.map((span2) => new Span(edge(span2.start), edge(span2.end), span2.style)) };
 }
 
 // node_modules/.pnpm/@promptctl+rich-js@0.35.2_patch_hash=6271871538de3cbed1881b4583702b574c14600e4d69e7cbf2_93b44988dcc744901506d1887d928b3f/node_modules/@promptctl/rich-js/dist/core/strip.js
@@ -54340,8 +54340,8 @@ var ABSENT2 = { seam: void 0, lead: "left", tail: "right" };
 var AUTHORED_IN = { seam: "seam", lead: "caps", tail: "caps" };
 function parseCell(cell3, form, part, refuse5) {
   const glyph = cell3.glyph;
-  const oneOf3 = typeof glyph === "object" && glyph !== null ? glyph.oneOf : void 0;
-  if (typeof glyph !== "string" && !(Array.isArray(oneOf3) && oneOf3.every((g) => typeof g === "string"))) {
+  const oneOf4 = typeof glyph === "object" && glyph !== null ? glyph.oneOf : void 0;
+  if (typeof glyph !== "string" && !(Array.isArray(oneOf4) && oneOf4.every((g) => typeof g === "string"))) {
     refuse5(`has a glyph that is neither a string nor a oneOf of strings: ${JSON.stringify(glyph)}`);
   }
   if (cell3.fg === "ground" && cell3.bg === "ground")
@@ -55717,13 +55717,13 @@ var Recolored = class {
       yield segment;
       return;
     }
-    let offset2 = 0;
+    let offset = 0;
     for (const run2 of runs) {
-      const placed3 = base.shiftedBy(offset2);
+      const placed3 = base.shiftedBy(offset);
       const shifted = sameAttributes(run2.attributes, attributes) ? placed3 : placed3.withAttributes(cellAttributes(run2.attributes));
       const style2 = writesAlike(run2.drawn, wire) ? shifted : repainted(shifted, run2.drawn, wire);
       yield new Segment(run2.text, style2);
-      offset2 += run2.cells;
+      offset += run2.cells;
     }
   }
   /**
@@ -57217,20 +57217,20 @@ function rewritten2(text8, glyphs2, shown) {
     from.push(from[i] + glyph.length);
     to2.push(to2[i] + shown[i].length);
   });
-  const moved2 = (offset2) => {
+  const moved2 = (offset) => {
     let i = 0, end = from.length;
     while (i + 1 < end) {
       const mid = Math.floor((i + end) / 2);
-      if (from[mid] <= offset2)
+      if (from[mid] <= offset)
         i = mid;
       else
         end = mid;
     }
-    return i === glyphs2.length ? to2[i] : to2[i] + Math.min(offset2 - from[i], shown[i].length);
+    return i === glyphs2.length ? to2[i] : to2[i] + Math.min(offset - from[i], shown[i].length);
   };
   const result = text8.blankCopy(plain).toBuilder();
-  for (const span of text8.spans)
-    result.stylize(span.style, moved2(span.start), moved2(span.end));
+  for (const span2 of text8.spans)
+    result.stylize(span2.style, moved2(span2.start), moved2(span2.end));
   return result.finish();
 }
 var BREAKS = pattern(/[\n\t]/);
@@ -57374,10 +57374,10 @@ function caseWave({ step: step4, width }, z) {
   const steps2 = stepped(step4);
   return ({ cells }) => {
     const columns = cells.reduce((most, cell3) => Math.max(most, cell3.col + cellLen(cell3.glyph)), 0);
-    const span = columns + width;
-    const start = Math.floor(hash(z, 2.3) * span);
+    const span2 = columns + width;
+    const start = Math.floor(hash(z, 2.3) * span2);
     return steps2((s) => {
-      const lead = wrapped(s + start, span);
+      const lead = wrapped(s + start, span2);
       return (cell3) => cell3.col < lead && cell3.col + cellLen(cell3.glyph) > lead - width ? swapCase(cell3.glyph) : cell3.glyph;
     }, AS_WRITTEN);
   };
@@ -57630,13 +57630,13 @@ var FlexStrip = class _FlexStrip {
       const padLeft = computePadLeft(align, spare);
       const slotFills = computeSlotFills(align, isLast, spare, ln.itemBlockIndices.length);
       const itemRankOf = /* @__PURE__ */ new Map();
-      ln.itemBlockIndices.forEach((blockIdx, rank2) => itemRankOf.set(blockIdx, rank2));
+      ln.itemBlockIndices.forEach((blockIdx, rank) => itemRankOf.set(blockIdx, rank));
       if (padLeft > 0)
         yield new Segment(" ".repeat(padLeft));
       for (let bi = 0; bi < ln.blocks.length; bi++) {
-        const rank2 = itemRankOf.get(bi);
-        if (rank2 !== void 0 && rank2 > 0) {
-          const fill = slotFills[rank2 - 1];
+        const rank = itemRankOf.get(bi);
+        if (rank !== void 0 && rank > 0) {
+          const fill = slotFills[rank - 1];
           if (fill > 0)
             yield new Segment(" ".repeat(fill));
         }
@@ -57778,8 +57778,8 @@ function* offsets(limit) {
 }
 function closest(at, turn) {
   let best = at(turn);
-  for (const offset2 of offsets(180)) {
-    const sample = at(turn + offset2);
+  for (const offset of offsets(180)) {
+    const sample = at(turn + offset);
     if (sample.clearance >= ALERT_MARGIN) return sample;
     if (sample.clearance > best.clearance) best = sample;
   }
@@ -57800,8 +57800,8 @@ function fitFan(p2, spread, count2, depth, suffix) {
     const order3 = unique.sort((a, b) => wrap(a - cut) - wrap(b - cut));
     const origin = Oklch.fromRgba(p2.get("primary")).h;
     const position = (s) => wrap((s.hue === void 0 ? s.turn : s.hue - origin) - cut);
-    for (const offset2 of offsets(ALERT_MARGIN)) {
-      const samples = order3.map((t2) => at(t2 + offset2));
+    for (const offset of offsets(ALERT_MARGIN)) {
+      const samples = order3.map((t2) => at(t2 + offset));
       if (new Set(samples.map((s) => s.hex)).size === order3.length && samples.every(
         (s, i) => s.clearance >= ALERT_MARGIN && (i === 0 || position(s) > position(samples[i - 1]))
       )) {
@@ -57812,7 +57812,7 @@ function fitFan(p2, spread, count2, depth, suffix) {
     for (const t2 of order3) {
       const nearby = Array.from(
         offsets(ALERT_MARGIN),
-        (offset2) => at(t2 + offset2)
+        (offset) => at(t2 + offset)
       );
       const safe = nearby.filter((s) => s.clearance >= ALERT_MARGIN);
       const eligible = safe.length > 0 ? safe : [closest(at, t2)];
@@ -58903,10 +58903,10 @@ var aboutText = (kind, text8) => ({ kind, rule: "text", text: text8 });
 init_globals();
 var import_json5 = __toESM(require_dist(), 1);
 var Json5EditError = class extends Error {
-  constructor(reason, offset2) {
-    super(`${reason} (at offset ${offset2})`);
+  constructor(reason, offset) {
+    super(`${reason} (at offset ${offset})`);
     this.reason = reason;
-    this.offset = offset2;
+    this.offset = offset;
     this.name = "Json5EditError";
   }
   reason;
@@ -58962,8 +58962,8 @@ var Scanner = class {
     if (c === "{") return this.object();
     if (c === "[") return this.array();
     if (c === '"' || c === "'") {
-      const span2 = this.stringSpan();
-      return { kind: "string", span: span2, value: this.decode(span2) };
+      const span3 = this.stringSpan();
+      return { kind: "string", span: span3, value: this.decode(span3) };
     }
     if (c === "") this.fail("unexpected end of input");
     const start = this.pos;
@@ -58971,23 +58971,23 @@ var Scanner = class {
       this.pos++;
     }
     if (this.pos === start) this.fail(`unexpected character "${c}"`);
-    const span = { start, end: this.pos };
-    const decoded = this.decode(span);
-    if (decoded === null) return { kind: "null", span };
+    const span2 = { start, end: this.pos };
+    const decoded = this.decode(span2);
+    if (decoded === null) return { kind: "null", span: span2 };
     if (typeof decoded === "boolean") {
-      return { kind: "boolean", span, value: decoded };
+      return { kind: "boolean", span: span2, value: decoded };
     }
     if (typeof decoded === "number") {
-      return { kind: "number", span, value: decoded };
+      return { kind: "number", span: span2, value: decoded };
     }
     return this.fail(`unexpected word "${this.text.slice(start, this.pos)}"`);
   }
   // [LAW:single-enforcer] JSON5 itself decodes every leaf slice.
-  decode(span) {
+  decode(span2) {
     try {
-      return import_json5.default.parse(this.text.slice(span.start, span.end));
+      return import_json5.default.parse(this.text.slice(span2.start, span2.end));
     } catch (e) {
-      throw new Json5EditError(e.message, span.start);
+      throw new Json5EditError(e.message, span2.start);
     }
   }
   stringSpan() {
@@ -59010,8 +59010,8 @@ var Scanner = class {
   key() {
     const c = this.peek();
     if (c === '"' || c === "'") {
-      const span = this.stringSpan();
-      return { key: this.decode(span), span };
+      const span2 = this.stringSpan();
+      return { key: this.decode(span2), span: span2 };
     }
     const start = this.pos;
     if (!IDENT_START.test(c)) this.fail("expected an object key");
@@ -59187,20 +59187,20 @@ function entryText(path42, valueText, dialect) {
 function splice(text8, start, end, insert) {
   return text8.slice(0, start) + insert + text8.slice(end);
 }
-function lineStartOf(text8, offset2) {
-  let start = offset2;
+function lineStartOf(text8, offset) {
+  let start = offset;
   while (start > 0 && !/[\r\n\u2028\u2029]/.test(text8[start - 1])) start--;
   return start;
 }
 function isBlank(s) {
   return /^[ \t]*$/.test(s);
 }
-function indentOfLine(text8, offset2) {
-  const ls = lineStartOf(text8, offset2);
+function indentOfLine(text8, offset) {
+  const ls = lineStartOf(text8, offset);
   return /^[ \t]*/.exec(text8.slice(ls))[0];
 }
-function startsLine(text8, offset2) {
-  return isBlank(text8.slice(lineStartOf(text8, offset2), offset2));
+function startsLine(text8, offset) {
+  return isBlank(text8.slice(lineStartOf(text8, offset), offset));
 }
 var LINE_TRAILER = /(?:\/\/[^\r\n\u2028\u2029]*)?(\r\n|[\r\n\u2028\u2029]|$)/y;
 function trailerAfter(text8, end) {
@@ -59215,26 +59215,26 @@ function trailerAfter(text8, end) {
   const next3 = i + m[0].length;
   return { commaEnd, line: { at: next3 - m[1].length, next: next3 } };
 }
-function removeMember(text8, span) {
-  const { commaEnd, line } = trailerAfter(text8, span.end);
-  if (startsLine(text8, span.start) && line !== null) {
-    return splice(text8, lineStartOf(text8, span.start), line.next, "");
+function removeMember(text8, span2) {
+  const { commaEnd, line } = trailerAfter(text8, span2.end);
+  if (startsLine(text8, span2.start) && line !== null) {
+    return splice(text8, lineStartOf(text8, span2.start), line.next, "");
   }
   if (commaEnd !== -1) {
     let end = commaEnd;
     while (end < text8.length && text8[end] === " ") end++;
-    return splice(text8, span.start, end, "");
+    return splice(text8, span2.start, end, "");
   }
-  let start = span.start;
+  let start = span2.start;
   while (start > 0 && (text8[start - 1] === " " || text8[start - 1] === "	")) {
     start--;
   }
-  if (text8[start - 1] === ",") return splice(text8, start - 1, span.end, "");
-  return splice(text8, span.start, span.end, "");
+  if (text8[start - 1] === ",") return splice(text8, start - 1, span2.end, "");
+  return splice(text8, span2.start, span2.end, "");
 }
-function insertLineAfter(text8, span, trailer, memberText, indent2) {
+function insertLineAfter(text8, span2, trailer, memberText, indent2) {
   const hasComma = trailer.commaEnd !== -1;
-  const withComma = hasComma ? text8 : splice(text8, span.end, span.end, ",");
+  const withComma = hasComma ? text8 : splice(text8, span2.end, span2.end, ",");
   const at = trailer.line.at + (hasComma ? 0 : 1);
   const eol = eolOf(text8);
   const line = `${eol}${indent2}${reindent(memberText, indent2, eol)}${hasComma ? "," : ""}`;
@@ -59575,9 +59575,9 @@ function findKeyOccurrence(source2, from, key) {
   const m = re.exec(source2);
   return m ? m.index : -1;
 }
-function lineFromOffset(source2, offset2) {
+function lineFromOffset(source2, offset) {
   let line = 1;
-  for (let i = 0; i < offset2 && i < source2.length; i++) {
+  for (let i = 0; i < offset && i < source2.length; i++) {
     if (source2.charCodeAt(i) === 10) line++;
   }
   return line;
@@ -60321,13 +60321,13 @@ var verbatimSelection = (spec) => ({
 var control = (label3, place, {
   line = 0,
   previews = [],
-  unavailable: unavailable2
+  unavailable: unavailable3
 } = {}) => ({
   label: label3,
   place,
   line,
   previews,
-  ...unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
+  ...unavailable3 === void 0 ? {} : { unavailable: unavailable3 }
 });
 var enumValues = (members, optionDomain, { labelOf, library } = {}) => {
   const parse3 = (raw) => members.find((member2) => member2 === raw) ?? null;
@@ -63185,9 +63185,9 @@ var SHA2_32B = class extends HashMD {
     this.G = G | 0;
     this.H = H | 0;
   }
-  process(view, offset2) {
-    for (let i = 0; i < 16; i++, offset2 += 4)
-      SHA256_W[i] = view.getUint32(offset2, false);
+  process(view, offset) {
+    for (let i = 0; i < 16; i++, offset += 4)
+      SHA256_W[i] = view.getUint32(offset, false);
     for (let i = 16; i < 64; i++) {
       const W15 = SHA256_W[i - 15];
       const W2 = SHA256_W[i - 2];
@@ -67580,11 +67580,11 @@ function runes(s) {
 function goSplit(sep, s) {
   return sep === "" ? runes(s) : s.split(sep);
 }
-function abbreviateFull(cps, offset2, maxWidth) {
+function abbreviateFull(cps, offset, maxWidth) {
   if (cps.length === 0) return "";
   if (maxWidth < 4) throw new Error("stringutils illegal argument: Minimum abbreviation width is 4");
   if (cps.length <= maxWidth) return cps.join("");
-  const start = Math.min(offset2, cps.length - (maxWidth - 3));
+  const start = Math.min(offset, cps.length - (maxWidth - 3));
   if (start <= 4) return `${cps.slice(0, maxWidth - 3).join("")}...`;
   if (maxWidth < 7) throw new Error("stringutils illegal argument: Minimum abbreviation width with offset is 7");
   if (start + maxWidth - 3 < cps.length) return `...${abbreviateFull(cps.slice(start), 0, maxWidth - 3)}`;
@@ -68215,6 +68215,7 @@ init_globals();
 // src/config/layer-role.ts
 init_globals();
 var LAYER_ROLES = ["user", "project", "local"];
+var layerRank = (role) => LAYER_ROLES.indexOf(role);
 var DEFAULT_WRITE_LAYER = "user";
 function layerFlags(roles2) {
   const [user, project, local] = LAYER_ROLES;
@@ -69063,7 +69064,7 @@ function confirms(key, disarm, fires) {
   const link = (i, held) => i === gates.length ? `"${nameOf4(held)}"` : `(ternary ${link(i + 1, held | 1 << i)} ${link(i + 1, held)} (${gates[i]}))`;
   return { link: link(0, 0), actions };
 }
-function confirmStep(key, labels, fires, unavailable2) {
+function confirmStep(key, labels, fires, unavailable3) {
   const stateKey = `${key}${CONFIRM_KEY_SUFFIX}`;
   const arm3 = `${key}.arm`;
   const disarm = `${key}.disarm`;
@@ -69077,7 +69078,7 @@ function confirmStep(key, labels, fires, unavailable2) {
       [arm3]: {
         set: stateKey,
         to: ARMED,
-        ...unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
+        ...unavailable3 === void 0 ? {} : { unavailable: unavailable3 }
       },
       [disarm]: { set: stateKey, to: DISARMED },
       ...confirm.actions
@@ -70359,8 +70360,8 @@ function parseOffset(raw) {
 }
 function parseStep(raw) {
   if (raw === RANDOM) return { ok: true, step: STEP_RANDOM };
-  const offset2 = parseOffset(raw);
-  if (offset2.ok) return { ok: true, step: stepOffset(offset2.by) };
+  const offset = parseOffset(raw);
+  if (offset.ok) return { ok: true, step: stepOffset(offset.by) };
   return {
     ok: false,
     problem: `a step is a whole number of options or "${RANDOM}", got ${JSON.stringify(raw)}`
@@ -70382,14 +70383,14 @@ function parseUnavailable(raw, options) {
     return problem("a JSON list of names");
   return parsed2.every((m) => options.includes(m)) ? { ok: true, members: parsed2 } : problem(`members of the ring (${options.join(", ")})`);
 }
-var availableRing = (options, unavailable2, centre) => options.filter(
-  (option) => option === centre || !unavailable2.includes(option)
+var availableRing = (options, unavailable3, centre) => options.filter(
+  (option) => option === centre || !unavailable3.includes(option)
 );
 var centreOf = (options, current) => Math.max(options.indexOf(current), 0);
 function ringAround(options, current) {
   const count2 = options.length;
   const centre = centreOf(options, current);
-  return (offset2) => ((centre + offset2 % count2) % count2 + count2) % count2;
+  return (offset) => ((centre + offset % count2) % count2 + count2) % count2;
 }
 function randomOther(seed, count2, centre) {
   let h = Math.imul(seed ^ seed >>> 16, 73244475);
@@ -70680,6 +70681,29 @@ function observeTransition(store, frames, session, origin, configFor, received, 
 // src/config/config-snapshot.ts
 init_globals();
 
+// src/config/view-level.ts
+init_globals();
+var LEVEL_KEY = `${SETTINGS_NS}level`;
+var VIEW_LEVELS = [...LAYER_ROLES, "every"];
+function draws2(level, role) {
+  return VIEW_LEVELS.indexOf(role) <= VIEW_LEVELS.indexOf(level);
+}
+function viewHeld(level) {
+  return level !== "every";
+}
+function levelMember(level, group) {
+  return `${level}.${group}`;
+}
+function viewLevelOf(held, config) {
+  const level = layerRoleOf(held?.split(".")[0]);
+  const declared = level !== null && Object.values(config.actions).some((action2) => {
+    const asks = disclosureOfAction(action2);
+    return asks?.key === LEVEL_KEY && asks.member === held;
+  });
+  return declared ? level : "every";
+}
+var wholeBar = (config) => config;
+
 // src/utils/plain.ts
 init_globals();
 
@@ -70730,6 +70754,25 @@ function revisionOf(snapshot) {
     }),
     load
   };
+}
+var cuts = /* @__PURE__ */ new WeakMap();
+function cutAt(revision, level) {
+  const held = cuts.get(revision) ?? /* @__PURE__ */ new Map();
+  cuts.set(revision, held);
+  const known = held.get(level);
+  if (known !== void 0) return known;
+  const { snapshot } = revision;
+  const left = (layer) => !draws2(level, layer.role);
+  const cut = snapshot.chain.some(
+    (layer) => left(layer) && layer.content.kind !== "absent"
+  ) ? revisionOf({
+    ...snapshot,
+    chain: snapshot.chain.map(
+      (layer) => left(layer) ? { ...layer, content: { kind: "absent" }, listed: {} } : layer
+    )
+  }) : null;
+  held.set(level, cut);
+  return cut;
 }
 function loadDigestOf({ chain, plugins: plugins2, strays }) {
   return digestOf({
@@ -75139,7 +75182,7 @@ function read_readonly_kind_failed_readonly_message_st(v) {
     message: field(o, "message", string)
   };
 }
-function read_readonly_Attribute(v) {
+function read_readonly_reverse_frame_bold_dim_italic_b(v) {
   return list2(v, C244);
 }
 function read_DrawnLink_undefined(v) {
@@ -75170,7 +75213,7 @@ function read_Run_DrawnLink(v) {
     text: field(o, "text", string),
     ...optional(o, "fg", string),
     ...optional(o, "bg", string),
-    ...optional(o, "attrs", read_readonly_Attribute),
+    ...optional(o, "attrs", read_readonly_reverse_frame_bold_dim_italic_b),
     ...optional(o, "underline", C245),
     ...optional(o, "underlineColor", string),
     ...optional(o, "link", read_DrawnLink_undefined),
@@ -77486,8 +77529,8 @@ function projectAccess(answers, project) {
     unreadIdentity: project.link.kind === "unreadable" ? { dir: project.dir, reason: project.link.reason } : null
   };
 }
-function withAnswer(book, dir, answer2) {
-  return book[dir] === answer2 ? book : { ...book, [dir]: answer2 };
+function withAnswer(book, dir, answer3) {
+  return book[dir] === answer3 ? book : { ...book, [dir]: answer3 };
 }
 function repoUnreadNotice(gate2) {
   return gate2.unread === null ? null : advisory(
@@ -77537,12 +77580,12 @@ function attachRendererFields(sessionId2, pid2) {
     evaluated: pid2
   };
 }
-function repoAnswerFields(sessionId2, dir, answer2) {
+function repoAnswerFields(sessionId2, dir, answer3) {
   return {
     sessionId: sessionId2,
     action: VERB_REPO_CONFIG,
     declaration: dir,
-    evaluated: answer2
+    evaluated: answer3
   };
 }
 var VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
@@ -77648,8 +77691,8 @@ var SAYS = {
   [VERB_REVERT]: () => [said("drop this session's picks")],
   [VERB_SLASH]: ([, line]) => [said(`type ${line}`)],
   [VERB_RUN]: ([, action2]) => [said(`run ${action2}`)],
-  [VERB_REPO_CONFIG]: ([, dir, answer2]) => [
-    said(`mark config in ${dir} ${answer2}`, dir)
+  [VERB_REPO_CONFIG]: ([, dir, answer3]) => [
+    said(`mark config in ${dir} ${answer3}`, dir)
   ],
   [VERB_SCROLL_DIAGNOSTIC]: () => [said("scroll diagnostic")],
   [VERB_COPY_DIAGNOSTIC]: () => [said("copy diagnostic")]
@@ -77897,13 +77940,13 @@ function joinStateWrite(steps2, write) {
   else steps2.push({ kind: "state-writes", writes: [write] });
 }
 function admitRepoAnswer(session, [dir = "", value = "", mac = ""], signer) {
-  const answer2 = REPO_ANSWERS.find((known) => known === value);
-  if (answer2 === void 0 || !signer.verify(repoAnswerFields(session, dir, answer2), mac)) {
+  const answer3 = REPO_ANSWERS.find((known) => known === value);
+  if (answer3 === void 0 || !signer.verify(repoAnswerFields(session, dir, answer3), mac)) {
     throw new BadVerbArgs(
       "the answer's signature does not match what it carries: it was not drawn by this daemon"
     );
   }
-  return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer: answer2 };
+  return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer: answer3 };
 }
 
 // src/render/text-panel.ts
@@ -77986,17 +78029,17 @@ function takeRow(text8, start, room, nextRoom = room) {
     else if (nextRoom > room && cellLen(/^\S+/u.exec(rest3)?.[0] ?? "") <= nextRoom)
       return { end: start.offset, next: start };
   }
-  const offset2 = start.offset + end;
-  const spaces = /^\s*/u.exec(text8.plain.slice(offset2))[0].length;
-  const after = offset2 + spaces;
+  const offset = start.offset + end;
+  const spaces = /^\s*/u.exec(text8.plain.slice(offset))[0].length;
+  const after = offset + spaces;
   return {
-    end: offset2,
+    end: offset,
     next: after === text8.plain.length ? { line: start.line + 1, offset: 0 } : { line: start.line, offset: after }
   };
 }
 function pastGrapheme(text8, from) {
-  const offset2 = from.offset + graphemes(text8.plain.slice(from.offset))[0].length;
-  return offset2 === text8.plain.length ? { line: from.line + 1, offset: 0 } : { line: from.line, offset: offset2 };
+  const offset = from.offset + graphemes(text8.plain.slice(from.offset))[0].length;
+  return offset === text8.plain.length ? { line: from.line + 1, offset: 0 } : { line: from.line, offset };
 }
 function textPanel(content, o) {
   const width = Math.max(1, o.width);
@@ -78086,15 +78129,15 @@ function textPanel(content, o) {
     }
   }
   const anchor = clamp(o.scroll.anchor);
-  let offset2 = 0;
+  let offset = 0;
   if (anchor.offset) {
     for (const cluster of graphemes(lines2[anchor.line].plain)) {
-      if (offset2 + cluster.length > anchor.offset) break;
-      offset2 += cluster.length;
-      if (offset2 === anchor.offset) break;
+      if (offset + cluster.length > anchor.offset) break;
+      offset += cluster.length;
+      if (offset === anchor.offset) break;
     }
   }
-  let top = { line: anchor.line, offset: offset2 };
+  let top = { line: anchor.line, offset };
   const origin = top;
   const direction = Math.sign(o.scroll.pages);
   let pages = 0;
@@ -78224,15 +78267,15 @@ function drawnHref(link, proof) {
     case "href":
       return link.url;
     case "repo-answer": {
-      const { session, dir, answer: answer2 } = link;
+      const { session, dir, answer: answer3 } = link;
       return effectsUrl([
         {
           verb: VERB_REPO_CONFIG,
           args: [
             session,
             dir,
-            answer2,
-            proof(repoAnswerFields(session, dir, answer2))
+            answer3,
+            proof(repoAnswerFields(session, dir, answer3))
           ]
         }
       ]);
@@ -78379,7 +78422,7 @@ var SpinnerStrip = class _SpinnerStrip {
   content;
   static place(strip2, cells) {
     const present = cells.some(
-      (cell3) => cell3.plain.includes(glyphs[0]) && (marked2(cell3.style) || cell3.spans.some((span) => marked2(span.style)))
+      (cell3) => cell3.plain.includes(glyphs[0]) && (marked2(cell3.style) || cell3.spans.some((span2) => marked2(span2.style)))
     );
     return present ? new _SpinnerStrip(strip2) : strip2;
   }
@@ -83018,6 +83061,22 @@ if (__MOBX_DEV__ && typeof __MOBX_DEVTOOLS_GLOBAL_HOOK__ === "object") {
 init_globals();
 var OPEN = `${DIAGNOSTIC_ERROR_BG}${DIAGNOSTIC_ERROR_FG}`;
 
+// src/render/attribute-names.ts
+init_globals();
+var ATTRIBUTE_NAMES2 = [
+  "reverse",
+  "frame",
+  "bold",
+  "dim",
+  "italic",
+  "blink",
+  "rapidBlink",
+  "conceal",
+  "strike",
+  "encircle",
+  "overline"
+];
+
 // src/render/frame.ts
 function parseFrame(wire) {
   return { ...wire, nextChange: wire.nextChange ?? Infinity };
@@ -83035,12 +83094,9 @@ function drawnColor2(spec) {
   if (spec.type === ColorDepth.TRUECOLOR) return spec.value.hex;
   return spec.number === void 0 ? spec.name : `color(${spec.number})`;
 }
-var ATTRIBUTES = Object.keys(new Style().attributes).filter(
-  (name) => name !== "underline"
-);
 function lookOf(style2, depth) {
   const { color, bgcolor, underlineColor } = style2.drawnColors(depth);
-  const attrs = ATTRIBUTES.filter((name) => style2[name] === true);
+  const attrs = ATTRIBUTE_NAMES2.filter((name) => style2[name] === true);
   return {
     ...color !== void 0 && { fg: drawnColor2(color) },
     ...bgcolor !== void 0 && { bg: drawnColor2(bgcolor) },
@@ -83305,9 +83361,9 @@ function preparePlacedStrip(items2, options) {
   let start = 0;
   for (let end = 1; end <= cells.length; end++) {
     if (end < cells.length && !items2[end].breakBefore) continue;
-    const offset2 = start;
+    const offset = start;
     const separator = {
-      join: (left, right, { index }) => joiner.join(left, right, { index: offset2 + index })
+      join: (left, right, { index }) => joiner.join(left, right, { index: offset + index })
     };
     strips.push(new FlexStrip(cells.slice(start, end), { separator }));
     start = end;
@@ -83442,7 +83498,7 @@ function collectDiagnostics(sessionId2, by, plainTexts, shaped3) {
   return minted2;
 }
 function plainMessage({ about, text: message, copy: copy2 }, severity) {
-  const [first2, ...rest3] = message.split(/\r\n|\r|\n/).map((line) => diagnosticSpan(line, null)).filter((span) => span.text !== "").map((span) => [span]);
+  const [first2, ...rest3] = message.split(/\r\n|\r|\n/).map((line) => diagnosticSpan(line, null)).filter((span2) => span2.text !== "").map((span2) => [span2]);
   return first2 === void 0 ? [] : [{ severity, about, message, copy: copy2, lines: [first2, ...rest3] }];
 }
 function diagnosticCopies(list4) {
@@ -83489,10 +83545,10 @@ function scrollOf(raw) {
     raw ?? ""
   );
   if (!match) return null;
-  const [, key, line, offset2, pages, speed2, since] = match;
+  const [, key, line, offset, pages, speed2, since] = match;
   if (!Number.isSafeInteger(Number(key))) return null;
   if (line === void 0) return { key, scroll: MANUAL_SCROLL };
-  const top = { line: Number(line), offset: Number(offset2) };
+  const top = { line: Number(line), offset: Number(offset) };
   if (!Number.isSafeInteger(top.line) || !Number.isSafeInteger(top.offset) || !Number.isSafeInteger(Number(pages)) || since !== "off" && !Number.isFinite(Number(since)))
     return null;
   return {
@@ -83558,9 +83614,9 @@ function diagnosticPanel(list4, at, sessionId2, by, geometry, time) {
   );
   const content = shown.lines.map((line) => {
     const row = text8("").toBuilder();
-    line.forEach((span, j) => {
+    line.forEach((span2, j) => {
       if (j) row.append(" ");
-      row.append(text8(span.text, span.link));
+      row.append(text8(span2.text, span2.link));
     });
     return row.finish();
   });
@@ -83656,7 +83712,7 @@ function channelRows(message, opts, trailing) {
   return message.lines.flatMap((line, i) => {
     const prefix2 = cell(i === 0 ? message.severity.glyph : ISSUE_INDENT, base);
     const cells = line.flatMap(
-      (span) => span.text.split(" ").flatMap((w) => chopCells(w, fold)).map((w) => cell(w, styled(span.link)))
+      (span2) => span2.text.split(" ").flatMap((w) => chopCells(w, fold)).map((w) => cell(w, styled(span2.link)))
     );
     const after = i === 0 ? trailing : [];
     return drawnRows([prefix2, ...cells, ...after], opts);
@@ -83669,11 +83725,11 @@ function repoQuestions(question, sessionId2) {
   return awaiting.map((dir) => {
     const message = `a cc-candybar config for ${dir} \u2014 run it?`;
     const answers = REPO_ANSWERS.map(
-      (answer2) => diagnosticSpan(`[${answer2 === "approved" ? "approve" : "decline"}]`, {
+      (answer3) => diagnosticSpan(`[${answer3 === "approved" ? "approve" : "decline"}]`, {
         kind: "repo-answer",
         session: sessionId2,
         dir,
-        answer: answer2
+        answer: answer3
       })
     );
     const line = [diagnosticSpan(message, null), ...answers];
@@ -83959,6 +84015,7 @@ var validateRoot = (ctx, path42, raw) => {
       ...group.open !== void 0 && { open: group.open },
       ...group.direction !== void 0 && { direction: group.direction },
       ...group.key !== void 0 && { key: group.key },
+      ...group.level !== void 0 && { level: group.level },
       ...group.bg !== void 0 && { bg: group.bg },
       ...group.fg !== void 0 && { fg: group.fg },
       ...group.when !== void 0 && { when: group.when },
@@ -84162,6 +84219,14 @@ function groupKeySpec() {
         });
         return void 0;
       }
+      if (v === LEVEL_KEY) {
+        ctx.issues.push({
+          path: `${path42}.${field2}`,
+          message: `a group "key" cannot be the level key "${LEVEL_KEY}" \u2014 a group that asks for a level declares "level" instead`,
+          line: findKeyLine(ctx.source, ["root"])
+        });
+        return void 0;
+      }
       return v;
     }
   };
@@ -84194,6 +84259,7 @@ var GROUP_SCHEMA = {
     open: optionalBooleanSpec(),
     direction: optionalEnumSpec(DIRECTIONS),
     key: groupKeySpec(),
+    level: optionalEnumSpec(LAYER_ROLES),
     bg: optionalStringSpec(),
     fg: optionalStringSpec(),
     when: optionalStringSpec(),
@@ -84201,14 +84267,14 @@ var GROUP_SCHEMA = {
     children: childrenSpec(lazy(() => validateRoot))
   }
 };
-function groupStateKey(g) {
-  return g.key ?? GROUP_NS + g.name;
+function groupState(g) {
+  return g.level === void 0 ? { key: g.key ?? GROUP_NS + g.name, member: g.name } : { key: LEVEL_KEY, member: levelMember(g.level, g.name) };
 }
 function lowerGroup(g) {
   const ref2 = GROUP_NS + g.name;
   return disclosureNode(
     ref2,
-    { variable: ref2, key: groupStateKey(g), member: g.name },
+    { variable: ref2, ...groupState(g) },
     {
       kind: "container",
       direction: g.direction ?? "vertical",
@@ -84226,7 +84292,7 @@ function groupIssue(ctx, path42, message) {
     line: findKeyLine(ctx.source, ["root"])
   });
 }
-function synthesizeGroupDecls(ctx, out) {
+function synthesizeGroupDecls(ctx, out, file) {
   reservedNamespaceCollisions(ctx, out, GROUP_NS, "group nodes");
   const groups = ctx.groups;
   if (groups.length === 0) return;
@@ -84243,43 +84309,66 @@ function synthesizeGroupDecls(ctx, out) {
   }
   for (const inner of groups) {
     for (const outer of groups) {
-      if (inner !== outer && inner.path.startsWith(`${outer.path}.`) && groupStateKey(inner) === groupStateKey(outer)) {
+      if (inner !== outer && inner.path.startsWith(`${outer.path}.`) && groupState(inner).key === groupState(outer).key) {
         groupIssue(
           ctx,
           inner.path,
-          `group "${inner.name}" shares key "${groupStateKey(inner)}" with its ancestor group "${outer.name}" \u2014 a shared key holds ONE open group, so an ancestor and a descendant cannot share one. Sibling accordions share a key; nested groups use distinct keys.`
+          `group "${inner.name}" shares key "${groupState(inner).key}" with its ancestor group "${outer.name}" \u2014 a shared key holds ONE open group, so an ancestor and a descendant cannot share one. Sibling accordions share a key; nested groups use distinct keys.`
         );
       }
     }
   }
-  const defaultByKey = /* @__PURE__ */ new Map();
-  for (const g of groups) {
-    const key = groupStateKey(g);
-    if (!defaultByKey.has(key)) defaultByKey.set(key, DISCLOSURE_CLOSED);
-    if (g.open === true) {
-      const prior = defaultByKey.get(key);
-      if (prior !== DISCLOSURE_CLOSED) {
-        groupIssue(
-          ctx,
-          g.path,
-          `groups "${prior}" and "${g.name}" share key "${key}" and both declare open: true \u2014 a shared key holds one open group; pick one`
-        );
-      }
-      defaultByKey.set(key, g.name);
-    }
+  const levelled = groups.flatMap(
+    (g) => g.level === void 0 ? [] : [{ ...g, level: g.level }]
+  );
+  for (const { level, ...g } of levelled) {
+    if (g.key !== void 0)
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" declares both "level" and "key" \u2014 a level group holds the session's level key, so it names no key of its own`
+      );
+    if (g.open === true)
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" declares both "level" and open: true \u2014 a level group starts closed, so no session starts inside a level view nobody asked for`
+      );
+    if (file !== null && !draws2(level, file))
+      groupIssue(
+        ctx,
+        g.path,
+        `group "${g.name}" asks for the "${level}" level, which leaves out this ${file} file, so the view would hide the group that closes it \u2014 declare it in a file that level draws`
+      );
   }
+  const openOn = /* @__PURE__ */ new Map();
+  for (const g of groups.filter((group) => group.open === true)) {
+    const { key } = groupState(g);
+    const prior = openOn.get(key);
+    if (prior !== void 0)
+      groupIssue(
+        ctx,
+        g.path,
+        `groups "${prior.name}" and "${g.name}" share key "${key}" and both declare open: true \u2014 a shared key holds one open group; pick one`
+      );
+    openOn.set(key, g);
+  }
+  const defaultOf = (key) => {
+    const open2 = openOn.get(key);
+    return open2 === void 0 ? DISCLOSURE_CLOSED : groupState(open2).member;
+  };
   const variables = {};
   const actions = {};
   const segments = {};
   for (const g of groups) {
     const name = GROUP_NS + g.name;
-    const key = groupStateKey(g);
+    const { key, member } = groupState(g);
     const depth = groups.filter(
       (other) => other !== g && g.path.startsWith(other.path + ".")
     ).length;
     const indent2 = "  ".repeat(depth);
-    variables[name] = disclosureStateVar(key, defaultByKey.get(key));
-    actions[name] = disclosureCycleAction(key, g.name);
+    variables[name] = disclosureStateVar(key, defaultOf(key));
+    actions[name] = disclosureCycleAction(key, member);
     segments[name] = {
       template: disclosureTrigger(
         name,
@@ -84759,10 +84848,10 @@ function* callGraphBlocks(template, helpers, possibleEntries = []) {
     if (body !== void 0) yield* walk3(body, null, name, /* @__PURE__ */ new Set([name]));
   }
 }
-function perTemplate(answer2) {
+function perTemplate(answer3) {
   const answers = /* @__PURE__ */ new Map();
   return (template) => {
-    if (!answers.has(template)) answers.set(template, answer2(template));
+    if (!answers.has(template)) answers.set(template, answer3(template));
     return answers.get(template);
   };
 }
@@ -85372,13 +85461,13 @@ function arm2(key, members, project, description, refine) {
         (available) => refine?.(available, ctx, path42)
       );
       if (body === null || !extras || ctx.issues.length !== before) return null;
-      const { on: on2, unavailable: unavailable2, ...layer } = extras;
+      const { on: on2, unavailable: unavailable3, ...layer } = extras;
       return Object.assign(
         {},
         project(body),
         layer,
         on2 && Object.keys(on2).length ? { on: on2 } : {},
-        unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
+        unavailable3 === void 0 ? {} : { unavailable: unavailable3 }
       );
     }
   };
@@ -86720,9 +86809,9 @@ function inputText(source2) {
     start = match.index + match[0].length;
   }
   text8.append(source2.slice(start), style2);
-  const [span] = text8.spans;
-  if (text8.spans.length === 1 && span?.start === 0 && span.end === text8.plain.length)
-    return new RichText(text8.plain, { style: span.style });
+  const [span2] = text8.spans;
+  if (text8.spans.length === 1 && span2?.start === 0 && span2.end === text8.plain.length)
+    return new RichText(text8.plain, { style: span2.style });
   return text8.finish();
 }
 
@@ -86760,10 +86849,10 @@ var MONTHS = [
 function zoneMinutes(zone) {
   const named3 = ZONES[zone.toUpperCase()];
   if (typeof named3 === "number") return named3;
-  const offset2 = /^(?:GMT)?([+-])(\d{1,2})(?::?(\d{2}))?$/i.exec(zone);
-  if (!offset2) return NaN;
-  const hours = Number(offset2[2]), minutes = Number(offset2[3] ?? 0);
-  return hours <= 23 && minutes <= 59 ? (offset2[1] === "-" ? -1 : 1) * (hours * 60 + minutes) : NaN;
+  const offset = /^(?:GMT)?([+-])(\d{1,2})(?::?(\d{2}))?$/i.exec(zone);
+  if (!offset) return NaN;
+  const hours = Number(offset[2]), minutes = Number(offset[3] ?? 0);
+  return hours <= 23 && minutes <= 59 ? (offset[1] === "-" ? -1 : 1) * (hours * 60 + minutes) : NaN;
 }
 function calendarStamp(year, month, day, hour = 0, minute = 0, second = 0, millis = 0) {
   if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 24 || minute > 59 || second > 59 || hour === 24 && minute + second + millis !== 0)
@@ -86925,11 +87014,11 @@ function tokenUnit(token) {
   }
 }
 function nextCivil(at, fields4, unit) {
-  const offset2 = fields4.offsetSeconds * SECOND2;
-  const local = at + offset2;
-  if (unit < MONTH2) return (Math.floor(local / unit) + 1) * unit - offset2;
+  const offset = fields4.offsetSeconds * SECOND2;
+  const local = at + offset;
+  if (unit < MONTH2) return (Math.floor(local / unit) + 1) * unit - offset;
   const date = /* @__PURE__ */ new Date(0);
-  const next3 = (unit === MONTH2 ? date.setUTCFullYear(fields4.year, fields4.month, 1) : date.setUTCFullYear(fields4.year + 1, 0, 1)) - offset2;
+  const next3 = (unit === MONTH2 ? date.setUTCFullYear(fields4.year, fields4.month, 1) : date.setUTCFullYear(fields4.year + 1, 0, 1)) - offset;
   return Number.isFinite(next3) ? next3 : Infinity;
 }
 function clockText(layout, timeZone, clock) {
@@ -89219,24 +89308,30 @@ function noticeLines(resolution) {
 function noFile(dflt) {
   return { ...NO_FILE, config: mergeWithDefault(NO_FILE.raw, dflt) };
 }
-function loadConfigSource(path42, source2, dflt, ctx, allowedPalettes) {
-  const parsed2 = parseDslFile(path42, source2, allowedPalettes, (refs, names) => {
-    const layer = layPlugins(
-      listedPlugins(refs, path42, ctx.listed),
-      ctx,
-      { config: dflt, rendering: ctx.beneath.rendering },
-      path42,
-      allowedPalettes
-    );
-    const owning2 = dropsOwning(layer, ctx.beneath.dropped);
-    return {
-      inherited: /* @__PURE__ */ new Set([
-        ...inheritableSegmentNames(layer.config),
-        ...names.filter((n) => owning2(n).length > 0)
-      ]),
-      layer: { plugins: layer, owning: owning2 }
-    };
-  });
+function loadConfigSource(path42, role, source2, dflt, ctx, allowedPalettes) {
+  const parsed2 = parseDslFile(
+    path42,
+    role,
+    source2,
+    allowedPalettes,
+    (refs, names) => {
+      const layer = layPlugins(
+        listedPlugins(refs, path42, ctx.listed),
+        ctx,
+        { config: dflt, rendering: ctx.beneath.rendering },
+        path42,
+        allowedPalettes
+      );
+      const owning2 = dropsOwning(layer, ctx.beneath.dropped);
+      return {
+        inherited: /* @__PURE__ */ new Set([
+          ...inheritableSegmentNames(layer.config),
+          ...names.filter((n) => owning2(n).length > 0)
+        ]),
+        layer: { plugins: layer, owning: owning2 }
+      };
+    }
+  );
   const { plugins: plugins2, owning } = parsed2.layer;
   const standing2 = withDroppedPlacements(
     mergeWithDefault(parsed2.raw, plugins2.config),
@@ -89311,7 +89406,7 @@ function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
   };
   const base = plugins2.config;
   const layers = [];
-  for (const { path: path42, content, listed } of snapshot.chain) {
+  for (const { path: path42, role, content, listed } of snapshot.chain) {
     if (content.kind === "absent") continue;
     if (content.kind === "unreadable")
       throw new ConfigError(path42, [
@@ -89320,6 +89415,7 @@ function mergeChain(snapshot, home, dflt, trace, allowedPalettes) {
     const below2 = layers.at(-1)?.plugins;
     const loaded = loadConfigSource(
       path42,
+      role,
       content.text,
       layers.at(-1)?.config ?? base,
       {
@@ -89638,12 +89734,12 @@ function droppedByFile(filePath2, segments, ctx, presence2, beneath, filed) {
   );
 }
 function parseDslConfig(filePath2, source2, allowedPalettes = new Set(listResolvablePaletteNames()), inheritedSegments = NO_INHERITED_SEGMENTS) {
-  return parseDslFile(filePath2, source2, allowedPalettes, () => ({
+  return parseDslFile(filePath2, null, source2, allowedPalettes, () => ({
     inherited: inheritedSegments,
     layer: null
   })).raw;
 }
-function parseDslFile(filePath2, source2, allowedPalettes, under2) {
+function parseDslFile(filePath2, level, source2, allowedPalettes, under2) {
   const syntax = parseJson5Syntax(source2);
   if (syntax.kind === "invalid")
     throw new ConfigError(filePath2, [syntax.issue]);
@@ -89687,7 +89783,8 @@ function parseDslFile(filePath2, source2, allowedPalettes, under2) {
     json2,
     inherited,
     actionHomeOf(filePath2),
-    filePath2
+    filePath2,
+    level
   );
   const advised = [...warnings];
   if (issues.length > 0) {
@@ -89696,7 +89793,7 @@ function parseDslFile(filePath2, source2, allowedPalettes, under2) {
   return { raw, warnings: advised, layer };
 }
 var NO_INHERITED_SEGMENTS = /* @__PURE__ */ new Set();
-function validateTopLevel(ctx, raw, inheritedSegments, home, file) {
+function validateTopLevel(ctx, raw, inheritedSegments, home, file, level) {
   for (const key of Object.keys(raw)) {
     if (!TOP_LEVEL_KEYS.has(key)) {
       ctx.issues.push({
@@ -89729,7 +89826,7 @@ function validateTopLevel(ctx, raw, inheritedSegments, home, file) {
   if (raw.plugins !== void 0)
     out.plugins = validatePluginRefs(ctx, raw.plugins);
   refuseMintedKeys(ctx, out, checkMenuDecls(ctx, out));
-  synthesizeGroupDecls(ctx, out);
+  synthesizeGroupDecls(ctx, out, level);
   synthesizeEditModeToggle(ctx, out);
   reservedNamespaceCollisions(
     ctx,
@@ -91252,13 +91349,12 @@ function settingDrafts(config, sessionPick) {
 function landingKey(config, preset, field2) {
   return field2 in (presetByName(config.presets, preset).globals ?? {}) ? presetGlobalsKey(preset, field2) : field2;
 }
-function durableLanding(config, sessionPick, key) {
-  const preset = presetOf(config, sessionPick).value;
+function durableLanding(whole2, sessionPick, key) {
   const target = parsePersistTarget(key);
-  return {
-    key: target?.scope === "globals" ? landingKey(config, preset, target.field) : key,
-    globals: presetGlobals(config, preset)
-  };
+  return target?.scope === "globals" ? landingKey(whole2, presetOf(whole2, sessionPick).value, target.field) : key;
+}
+function renderedGlobals(config, sessionPick) {
+  return presetGlobals(config, presetOf(config, sessionPick).value);
 }
 function placementDraftsIn(config, preset, sessionPick) {
   return slotsOf(config, preset).flatMap((row) => {
@@ -93225,10 +93321,10 @@ var SourceRegistry = class _SourceRegistry {
   // standing fault (noteFault). One that has never answered names its
   // failure, so the render event says failed rather than pending.
   answeredUnder(name, reads) {
-    const answer2 = computed(reads, { equals: compareStructural });
+    const answer3 = computed(reads, { equals: compareStructural });
     this.cleanups.push(
       reaction(
-        () => answer2.get(),
+        () => answer3.get(),
         (now3) => this.noteFault(this.policyFaults, name, now3),
         { fireImmediately: true }
       )
@@ -93236,7 +93332,7 @@ var SourceRegistry = class _SourceRegistry {
     let last2;
     const named3 = (key) => ok({ kind: "key", hash: keyHashOf(JSON.stringify(key)) });
     return () => {
-      const now3 = answer2.get();
+      const now3 = answer3.get();
       if (now3.kind === "ok") {
         last2 = now3.value;
         return named3(last2);
@@ -93855,12 +93951,12 @@ function unavailableMembers(c, members, store) {
 function ringOffer(declared, apply5, store) {
   const { options } = apply5;
   const withheld = unavailableMembers(declared, options, store);
-  const unavailable2 = apply5.kind === "set-option" && apply5.key === RENDERER_SETTING && Number(readVar(store, RELAUNCH_PID_VAR)) > 0 ? [...withheld, "juiced"] : withheld;
+  const unavailable3 = apply5.kind === "set-option" && apply5.key === RENDERER_SETTING && Number(readVar(store, RELAUNCH_PID_VAR)) > 0 ? [...withheld, "juiced"] : withheld;
   const centre = options[centreOf(options, readVar(store, apply5.stateVar))];
   return {
     centre,
-    unavailable: unavailable2,
-    moves: centre !== void 0 && availableRing(options, unavailable2, centre).length > 1
+    unavailable: unavailable3,
+    moves: centre !== void 0 && availableRing(options, unavailable3, centre).length > 1
   };
 }
 function ownReason(c, store) {
@@ -93905,11 +94001,11 @@ function linkOver(cell3, target, current = false) {
     overflow: "ignore",
     style: Style.combine([resolvedStyle(cell3.style), link])
   });
-  for (const span of cell3.spans) {
+  for (const span2 of cell3.spans) {
     linked.stylize(
-      Style.combine([resolvedStyle(span.style), link]),
-      span.start,
-      span.end
+      Style.combine([resolvedStyle(span2.style), link]),
+      span2.start,
+      span2.end
     );
   }
   return linked.finish();
@@ -94320,11 +94416,11 @@ function displayedOption(binding, apply5, effective) {
 }
 var linkWhereOffered = (r, link) => r.offered ? link(r.effects) : void 0;
 var whyNotOffered = (r) => r.offered ? "" : r.why;
-function realizeRing(declared, head2, name, step4, unavailable2, turn, binding, sessionId2, animate = declared.animate ?? head2.animate) {
+function realizeRing(declared, head2, name, step4, unavailable3, turn, binding, sessionId2, animate = declared.animate ?? head2.animate) {
   const ring = [
     spellStep(step4),
     ruledName(binding, head2),
-    spellUnavailable(unavailable2),
+    spellUnavailable(unavailable3),
     ...turn,
     ...binding.layerIds === void 0 || !isSettingKey(head2.key) && !head2.kind.startsWith("persist") ? [] : [`@key=${head2.key}`]
   ];
@@ -95097,7 +95193,7 @@ function renderCarousel(applyName, apply5, openName, label3, runtime) {
   const sessionId2 = clickSession(runtime, "carousel");
   const {
     centre: shown,
-    unavailable: unavailable2,
+    unavailable: unavailable3,
     moves
   } = ringOffer(declared, apply5, store);
   if (shown === void 0) return assemble3([]);
@@ -95109,7 +95205,7 @@ function renderCarousel(applyName, apply5, openName, label3, runtime) {
         apply5,
         applyName,
         stepOffset(by),
-        unavailable2,
+        unavailable3,
         [],
         binding,
         sessionId2
@@ -95250,7 +95346,7 @@ function swatchesFuncs(runtime, activeSegment) {
         const binding = renderBinding(runtime, "swatches");
         const sessionId2 = clickSession(runtime, "swatches");
         const declared = runtime.compiled.get(applyName);
-        const { unavailable: unavailable2, moves } = ringOffer(
+        const { unavailable: unavailable3, moves } = ringOffer(
           declared,
           apply5,
           binding.store
@@ -95262,7 +95358,7 @@ function swatchesFuncs(runtime, activeSegment) {
             apply5,
             applyName,
             step4,
-            unavailable2,
+            unavailable3,
             turn,
             binding,
             sessionId2,
@@ -95842,23 +95938,23 @@ function laidOut(node) {
   const spans = node.children.map(spanOf);
   const ownLine = (index) => node.direction === "vertical" && spans.slice(0, index).some(({ width }) => width > 0);
   if (node.direction === "vertical" || node.unit === true) {
-    return spans.map((span, i) => ({ start: 0, span, ownLine: ownLine(i) }));
+    return spans.map((span2, i) => ({ start: 0, span: span2, ownLine: ownLine(i) }));
   }
   let start = 0;
-  return spans.map((span, i) => {
+  return spans.map((span2, i) => {
     const at = start;
-    start += span.width;
-    return { start: at, span, ownLine: ownLine(i) };
+    start += span2.width;
+    return { start: at, span: span2, ownLine: ownLine(i) };
   });
 }
-var widthOf2 = (laid) => laid.reduce((sum, { span, ownLine }) => sum + (ownLine ? 0 : span.width), 0);
-var reachOf2 = (laid) => laid.reduce((most, { start, span }) => Math.max(most, start + span.reach), 0);
+var widthOf2 = (laid) => laid.reduce((sum, { span: span2, ownLine }) => sum + (ownLine ? 0 : span2.width), 0);
+var reachOf2 = (laid) => laid.reduce((most, { start, span: span2 }) => Math.max(most, start + span2.reach), 0);
 function placeChildren(node, at) {
   const laid = laidOut(node);
   if (at?.axis === "cell") {
-    return laid.map(({ start, span, ownLine }) => {
+    return laid.map(({ start, span: span2, ownLine }) => {
       const index = at.index + start;
-      return ownLine ? { ...at, index, lineStart: index, lineEnd: index + span.width - 1 } : { ...at, index };
+      return ownLine ? { ...at, index, lineStart: index, lineEnd: index + span2.width - 1 } : { ...at, index };
     });
   }
   const axis = AXIS_OF[node.direction];
@@ -96226,9 +96322,9 @@ function answerOf3(deriver) {
     return { ok: false, error };
   }
 }
-function unwrap2(answer2) {
-  if (answer2.ok) return answer2.value;
-  throw answer2.error;
+function unwrap2(answer3) {
+  if (answer3.ok) return answer3.value;
+  throw answer3.error;
 }
 var always = (value) => ({ read: () => value });
 var sameLook2 = sameBy({
@@ -96679,12 +96775,12 @@ var ViewParts = class {
     const expire = () => version.set(++generation);
     const part = this.store.derive(`part ${name}`, "computed", () => {
       version.get();
-      const answer2 = timedAnswer(() => answerOf3(counted3));
-      const { reads } = answer2;
+      const answer3 = timedAnswer(() => answerOf3(counted3));
+      const { reads } = answer3;
       if (reads.instant !== void 0 || reads.requiresDate || reads.timeline || reads.validFrom > -Infinity || reads.validUntil < Infinity)
         this.timedParts.set(expire, reads);
       else this.timedParts.delete(expire);
-      return answer2;
+      return answer3;
     });
     return withPaths({
       read() {
@@ -98633,7 +98729,8 @@ function openView(state, facts, {
   source: sourceOf,
   changed,
   log,
-  configAccess = () => ({ kind: "available", roles: state.writable })
+  configAccess = () => ({ kind: "available", roles: state.writable }),
+  whole: whole2
 }, currentRequest) {
   const sessionId2 = facts.sighting.sessionId;
   const request2 = currentRequest === void 0 ? standaloneRequest(facts) : { read: currentRequest, update: void 0 };
@@ -98646,7 +98743,8 @@ function openView(state, facts, {
       state,
       store: registry2.variableStore,
       requested: request2.read,
-      configAccess
+      configAccess,
+      whole: whole2
     });
     bindView(state.compiled, registry2.variableStore, registry2, source2);
   } catch (e) {
@@ -98705,6 +98803,8 @@ var registrySubscriptions = (registry2) => [
   ...registry2.envSubscriptions().map((name) => ({ kind: "env", name }))
 ];
 var draftKey = (sessionId2) => `edit:${sessionId2}`;
+var wholeBarOf = (entry) => wholeBar(entry.whole.state.config);
+var holdsLoadOf = (entry, offered) => entry.fault === null && entry.revision.digest === offered.digest;
 var RenderCache = class {
   entries = observable.map(void 0, {
     deep: false
@@ -98753,6 +98853,10 @@ var RenderCache = class {
   // [LAW:no-silent-failure] A frame sees the opening's error while the view
   // is absent. An open feed keeps the entry eligible for a config retry.
   openFailures = /* @__PURE__ */ new Map();
+  // [LAW:no-ambient-temporal-coupling] What each session's view was last
+  // settled toward (`settle`): the entry it draws and the revisions it and
+  // the whole bar are offered. Held until the host ends the session.
+  aims = /* @__PURE__ */ new Map();
   // [LAW:one-source-of-truth] One compile per compile key, shared by every
   // state carrying that key, and dropped with the last of them (reclaim).
   compiles = /* @__PURE__ */ new Map();
@@ -98801,8 +98905,7 @@ var RenderCache = class {
   // offer nothing. A reload whose load inputs did not move keeps the state
   // it serves (`loadOrigin`).
   reconcile(entry, offered, cause) {
-    if (entry.fault !== null || entry.revision.digest !== offered.digest)
-      this.reloadInto(entry, offered, cause);
+    if (!holdsLoadOf(entry, offered)) this.reloadInto(entry, offered, cause);
   }
   // Whether the host handed in `origin`'s config and the renderer still
   // names it: what an event that needs it waits for.
@@ -98855,15 +98958,66 @@ var RenderCache = class {
   // same fields and a renderable state. The renderer reads the data; no
   // special-case branches between "first load", "reload",
   // "reload-after-error".
-  getOrCreate(origin, editing) {
-    let key = originKey(origin);
-    let draft = null;
-    if (editing !== void 0) {
-      draft = this.deps.editRevision(origin, editing);
-      if (draft !== null) key = draftKey(editing);
-    }
-    const offered = draft ?? this.held(origin);
-    const cause = { kind: draft === null ? "config" : "edit" };
+  //
+  // The entry `session` draws from at `origin`, or with no session the
+  // origin's whole bar: the whole entry, and over it the session's level
+  // entry when its level leaves out a file.
+  getOrCreate(origin, session) {
+    return this.drawnFrom(origin, session).entry;
+  }
+  // The entry `session` draws from at `origin`, its key, and the level it
+  // draws at.
+  drawnFrom(origin, session) {
+    const whole2 = this.wholeInput(origin, session);
+    const wholeEntry = this.entryAt(whole2, null);
+    const { at, level } = this.levelOf(whole2, wholeEntry, session);
+    return level === null ? { entry: wholeEntry, key: whole2.key, at } : { entry: this.entryAt(level, wholeEntry), key: level.key, at };
+  }
+  // The level `session` views its whole bar at, and that level's input, or
+  // none when the level leaves out no file the whole bar draws. A level entry
+  // that drew every file would build the whole bar's state at the cost of an
+  // entry and a second directory registry running its sources again.
+  // Sessions at one origin and level share a level entry; over a draft it is
+  // the editing session's own.
+  levelOf(whole2, wholeEntry, session) {
+    const at = session === void 0 ? "every" : viewLevelOf(
+      this.deps.sessionState.get(session, LEVEL_KEY),
+      wholeEntry.state.config
+    );
+    const offered = cutAt(whole2.offered, at);
+    return {
+      at,
+      level: offered === null ? null : {
+        ...whole2,
+        key: `${whole2.key}\0level:${at}`,
+        offered,
+        cause: { kind: "level" }
+      }
+    };
+  }
+  // [LAW:one-source-of-truth] The shared entry is keyed by origin. An active
+  // draft branches that input for one session inside the renderer.
+  wholeInput(origin, session) {
+    const draft = session === void 0 ? null : this.deps.editRevision(origin, session);
+    return session === void 0 || draft === null ? {
+      origin,
+      key: originKey(origin),
+      offered: this.held(origin),
+      owner: null,
+      cause: { kind: "config" }
+    } : {
+      origin,
+      key: draftKey(session),
+      offered: draft,
+      owner: session,
+      cause: { kind: "edit" }
+    };
+  }
+  // The entry `input` names, brought up to what it offers, or a new one built
+  // from it. `whole` is the entry a level entry cuts, or null for a whole
+  // entry.
+  entryAt(input, whole2) {
+    const { origin, key, offered, owner: owner2, cause } = input;
     const existing = this.entries.get(key);
     if (existing !== void 0 && originKey(existing.origin) === originKey(origin)) {
       runInAction(() => {
@@ -98878,6 +99032,10 @@ var RenderCache = class {
     const { loaded, selected: selected2 } = this.enter(origin, offered, null);
     const entry = {
       origin,
+      owner: owner2,
+      get whole() {
+        return whole2 ?? this;
+      },
       get configLayers() {
         return configPaths(this.revision.snapshot);
       },
@@ -98962,25 +99120,67 @@ var RenderCache = class {
     }
     return this.referenceViewOf(reference, view, lease);
   }
-  // The edit turn switched the session's config input. Move its existing
-  // view now so pushed frames and click validation see the same draft.
-  refreshEditedView(sessionId2) {
+  // [LAW:single-enforcer] The one way every session's view follows what it
+  // is drawn from when that moves between requests: an edit opening, moving
+  // or ending, a level held or let go, a config offered. Run as each turn
+  // ends and before a due turn draws, so pushed frames and click validation
+  // see what the session draws now. Each session settles on its own, and
+  // stalls no other session's settle.
+  settleViews() {
+    const sessions = /* @__PURE__ */ new Set([
+      ...this.views.keys(),
+      ...[...this.pins.keys()].filter((sid) => this.openFailures.has(sid))
+    ]);
+    for (const sessionId2 of sessions)
+      try {
+        this.settle(sessionId2);
+      } catch (error) {
+        this.log(
+          "error",
+          `session view settle failed sid=${JSON.stringify(sessionId2)}: ${String(error)}`
+        );
+      }
+  }
+  // The session's view moved onto the entry it is drawn from now, brought up
+  // to what that entry is offered, and the entries it owned and no longer
+  // draws let go. A session already drawing a current load of its entry is
+  // left as it is, so a turn reorders no entry it did not use.
+  settle(sessionId2) {
     const view = this.views.get(sessionId2);
     const previous2 = view !== void 0 ? { entry: this.leaseOf(view).entry, requestOf: view.facts } : this.pinnedFailure(sessionId2);
     if (previous2 === void 0) return;
     const { origin } = previous2.entry;
-    const requested = previous2.requestOf(sessionId2);
-    const entry = this.getOrCreate(origin, sessionId2);
-    if (entry !== previous2.entry)
-      this.viewOf(entry, entry.state, requested, "reload");
-    if (this.deps.editRevision(origin, sessionId2) === null)
-      this.dropDraft(sessionId2);
+    const whole2 = this.wholeInput(origin, sessionId2);
+    const aim = `${whole2.key}\0${whole2.offered.digest}\0${this.deps.sessionState.get(sessionId2, LEVEL_KEY)}`;
+    if (this.aims.get(sessionId2) === aim) return;
+    this.aims.set(sessionId2, aim);
+    if (this.drawsCurrent(previous2.entry, whole2, sessionId2)) return;
+    const { entry, key, at } = this.drawnFrom(origin, sessionId2);
+    if (entry !== previous2.entry) {
+      this.viewOf(entry, entry.state, previous2.requestOf(sessionId2), "reload");
+      this.log(
+        "info",
+        `session view moved sid=${JSON.stringify(sessionId2)} level=${at} entry=${JSON.stringify(key)}`
+      );
+    }
+    this.dropOwned(sessionId2, /* @__PURE__ */ new Set([entry, entry.whole]));
     this.observers.onViewChanged?.(sessionId2);
   }
-  dropDraft(sessionId2) {
-    const key = draftKey(sessionId2);
-    const entry = this.entries.get(key);
-    if (entry !== void 0) this.drop(key, entry, "evict");
+  // Whether `drawn` is a current load of what `session` is drawn from now,
+  // read without touching an entry.
+  drawsCurrent(drawn, whole2, session) {
+    const wholeEntry = this.entries.get(whole2.key);
+    if (wholeEntry === void 0 || !holdsLoadOf(wholeEntry, whole2.offered))
+      return false;
+    const target = this.levelOf(whole2, wholeEntry, session).level ?? whole2;
+    return this.entries.get(target.key) === drawn && holdsLoadOf(drawn, target.offered);
+  }
+  // The entries that were the session's own (an edit's draft, a level view
+  // of it), but for those it still draws.
+  dropOwned(sessionId2, drawn) {
+    for (const [key, entry] of [...this.entries])
+      if (entry.owner === sessionId2 && !drawn.has(entry) && this.entries.get(key) === entry)
+        this.drop(key, entry, "evict");
   }
   // [LAW:single-enforcer] The door to a session's current view, referenced for a
   // synchronous read as `referenceSession` references one, or none: a frame's draw and
@@ -99092,7 +99292,11 @@ var RenderCache = class {
           source: this.deps.source,
           changed: (sid) => this.observers.onViewChanged?.(sid),
           log: this.log,
-          configAccess: () => this.accessTo(entry, state)
+          configAccess: () => this.accessTo(entry),
+          whole: () => ({
+            config: wholeBarOf(entry),
+            authoredRoots: entry.whole.state.authoredRoots
+          })
         },
         currentRequest === void 0 ? void 0 : () => currentRequest(sessionId2)
       );
@@ -99117,14 +99321,19 @@ var RenderCache = class {
   }
   // [LAW:one-source-of-truth] A draft holds its original file content for
   // preview. Only the current host observation says if it can write through.
-  accessTo(entry, state) {
-    const held = this.configDeliveries.get(originKey(entry.origin));
+  //
+  // What may be written is the whole bar's at every level, since a save
+  // writes files the view may leave out. A load is said by the whole bar's
+  // and then the drawn level's, so a level that does not load is said too.
+  accessTo(drawn) {
+    const { whole: whole2 } = drawn;
+    const held = this.configDeliveries.get(originKey(whole2.origin));
     if (held === void 0)
       return {
         kind: "unavailable",
         error: "No current config is held for this session"
       };
-    const error = entry.fault ?? entry.lastError;
+    const error = [whole2, drawn].map((entry) => entry.fault ?? entry.lastError).find((thrown2) => thrown2 !== null) ?? null;
     if (error !== null) return { kind: "unavailable", error };
     for (const { role, path: path42, content } of held.snapshot.chain)
       if (content.kind === "unreadable")
@@ -99132,7 +99341,7 @@ var RenderCache = class {
           kind: "unavailable",
           error: `The ${role} config layer at ${path42} could not be read: ${content.error}`
         };
-    return { kind: "available", roles: state.writable };
+    return { kind: "available", roles: whole2.state.writable };
   }
   leaseOf(view) {
     const lease = this.viewReferences.get(view);
@@ -99168,10 +99377,11 @@ var RenderCache = class {
   // sweep): its view closes, and the failure no feed shows goes with it.
   retireSession(sessionId2) {
     this.openFailures.delete(sessionId2);
+    this.aims.delete(sessionId2);
     const view = this.views.get(sessionId2);
     if (view !== void 0) this.retireView(view, "idle");
     this.presentations.retire(sessionId2);
-    this.dropDraft(sessionId2);
+    this.dropOwned(sessionId2, /* @__PURE__ */ new Set());
   }
   // [LAW:one-source-of-truth] What every session's open view needs read: the
   // plugin sources its config declares, at their storage folders, the runs
@@ -99285,6 +99495,9 @@ var RenderCache = class {
   // serving it, and its state is retired.
   drop(key, entry, reason) {
     runInAction(() => this.entries.delete(key));
+    for (const [cutKey, cut] of [...this.entries])
+      if (cut.whole === entry && this.entries.get(cutKey) === cut)
+        this.drop(cutKey, cut, reason);
     for (const [session, failure2] of this.openFailures)
       if (failure2.entry === entry) this.openFailures.delete(session);
     this.retire(entry.state, reason, null);
@@ -99324,13 +99537,15 @@ var RenderCache = class {
     const fits2 = () => this.entries.size <= this.maxEntries && this.accountedBytes() <= this.budgetBytes;
     const pinned = new Set(
       [...this.pins.keys()].flatMap((sessionId2) => {
-        const state = this.views.get(sessionId2)?.state ?? this.openFailures.get(sessionId2)?.entry.state;
-        return state === void 0 ? [] : [state];
+        const view = this.views.get(sessionId2);
+        const entry = view === void 0 ? this.openFailures.get(sessionId2)?.entry : this.leaseOf(view).entry;
+        return entry === void 0 ? [] : [entry, entry.whole];
       })
     );
-    for (const [key, evicted2] of this.entries) {
+    const kept2 = /* @__PURE__ */ new Set([served, served.whole, ...pinned]);
+    for (const [key, evicted2] of [...this.entries]) {
       if (fits2()) return;
-      if (evicted2 === served || pinned.has(evicted2.state)) continue;
+      if (kept2.has(evicted2) || this.entries.get(key) !== evicted2) continue;
       this.drop(key, evicted2, "evict");
     }
     if (!fits2())
@@ -100585,14 +100800,12 @@ function remoteWebUrl(raw) {
   const authority = web.port ? `${ref2.host}:${web.port}` : ref2.host;
   return `${web.scheme}://${authority}/${repoPath}`;
 }
-var WEB_PAGE_OF_SCHEME = new Map(
-  Object.entries({
-    https: (port) => ({ scheme: "https", port }),
-    http: (port) => ({ scheme: "http", port }),
-    ssh: () => ({ scheme: "https", port: "" }),
-    git: () => ({ scheme: "https", port: "" })
-  })
-);
+var WEB_PAGE_OF_SCHEME = /* @__PURE__ */ new Map([
+  ["https", (port) => ({ scheme: "https", port })],
+  ["http", (port) => ({ scheme: "http", port })],
+  ["ssh", () => ({ scheme: "https", port: "" })],
+  ["git", () => ({ scheme: "https", port: "" })]
+]);
 function repoWebUrl(remotes) {
   const url = repoRemoteUrl(remotes);
   return url === null ? null : remoteWebUrl(url);
@@ -100617,7 +100830,7 @@ function parseStatusV2(stdout2) {
   };
   for (const line of stdout2.split("\n")) {
     const header = /^# branch\.(\S+) ([\s\S]*)$/.exec(line);
-    if (header) BRANCH_HEADERS.get(header[1])?.(read3, header[2].trim());
+    if (header) BRANCH_HEADERS.get(header[1])?.(read3, header[2]);
     else ENTRY_KINDS.get(line.charAt(0))?.(read3.workingTree, line);
   }
   const { staged, unstaged, untracked: untracked2, conflicts } = read3.workingTree;
@@ -100648,14 +100861,12 @@ var countChange = (tree, line) => {
   if (line[2] !== ".") tree.staged++;
   if (line[3] !== ".") tree.unstaged++;
 };
-var ENTRY_KINDS = new Map(
-  Object.entries({
-    "1": countChange,
-    "2": countChange,
-    u: (tree) => void tree.conflicts++,
-    "?": (tree) => void tree.untracked++
-  })
-);
+var ENTRY_KINDS = /* @__PURE__ */ new Map([
+  ["1", countChange],
+  ["2", countChange],
+  ["u", (tree) => void tree.conflicts++],
+  ["?", (tree) => void tree.untracked++]
+]);
 function parseForgePr({ cli, fields: fields4, states }, stdout2) {
   let json2;
   try {
@@ -101582,7 +101793,7 @@ function viewLanes(parts, sessionId2, committed) {
     const reference = __using(_stack, renderCache.referenceView(sessionId2));
     if (reference === null) return null;
     if (committed === null)
-      return declaredLane(reference.view.source.effective());
+      return declaredLane(reference.view.source.wholeEffective());
     const { config, authoredRoots: authoredRoots2 } = committed.state;
     return declaredLane(
       resolveEffectiveGlobals(
@@ -101698,7 +101909,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const settled = view.source.effective();
   const failure2 = view.source.failure();
   const document = view.source.facts();
-  const declared = declaredLane(settled);
+  const declared = declaredLane(view.source.wholeEffective());
   const drawnBy2 = drawingRenderer(declared, following);
   const runs = runsEffects(drawing2, drawnBy2);
   const transition2 = settled.transitions && parts.settingsAnimation !== false ? view.source.transition() : null;
@@ -101910,6 +102121,9 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const mode = modeInForce(
     sessionState.get(sessionId2, CLICK_MODE_KEY),
     surfaceOf(pointer)
+  );
+  const levelHeld = viewHeld(
+    viewLevelOf(sessionState.get(sessionId2, LEVEL_KEY), state.config)
   );
   const projected = {
     diagnostics: diagnosticsProjection(diagnostics),
@@ -102128,9 +102342,10 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
         copies,
         menu: {
           tick: readings.tick,
-          // [LAW:no-ambient-temporal-coupling] A click mode the user left on
-          // is open state as a menu is: the same idle period ends it.
-          shown: frame2.rows.some((row) => row.kind === "menu") || modeIsOpen(mode),
+          // [LAW:no-ambient-temporal-coupling] A click mode the user left on,
+          // and a level view held, are open state as a menu is: the same idle
+          // period ends them.
+          shown: frame2.rows.some((row) => row.kind === "menu") || modeIsOpen(mode) || levelHeld,
           timeoutS: effective.menuTimeout
         }
       }
@@ -102218,10 +102433,12 @@ function deliver(parts, delivery) {
     answeredClickError(parts.sessionState, candidate.session, clickShown);
   return accepted;
 }
-function statuslineOf({ sessionId: sessionId2, state, view, entry }, drawn, elsewhere, guarded) {
+function statuslineOf({ sessionId: sessionId2, view, entry }, drawn, elsewhere, guarded) {
   if (elsewhere === null || drawn.viewerOpen) return drawn.body;
-  const effective = view.source.effective();
-  const defaultAfterReset = state.rendererAfterReset.get(effective.preset);
+  const effective = view.source.wholeEffective();
+  const defaultAfterReset = entry.whole.state.rendererAfterReset.get(
+    effective.preset
+  );
   if (defaultAfterReset === void 0)
     throw new Error(
       `No renderer reset default for resolved preset '${effective.preset}'`
@@ -102326,11 +102543,11 @@ var TurnLog = class {
   };
   // [LAW:no-ambient-temporal-coupling] Each turn owns its lines through its
   // finalizer. None can enter a successor.
-  during(answer2) {
+  during(answer3) {
     if (this.active) throw new Error("renderer diagnostics already in scope");
     this.active = true;
     try {
-      const result = answer2();
+      const result = answer3();
       return this.lines === void 0 ? result : { ...result, diagnostics: this.lines };
     } finally {
       this.active = false;
@@ -103448,8 +103665,8 @@ var ConfigWrites = class {
   }
   // The open click answers the trust book for `dir`: it lands with the
   // click's changes.
-  answer(dir, answer2) {
-    this.answers.push({ origin: this.held().origin, dir, answer: answer2 });
+  answer(dir, answer3) {
+    this.answers.push({ origin: this.held().origin, dir, answer: answer3 });
   }
   // The open click is over. Its changes and its answers join its turn's
   // effects, and its consequence waits for them; a click that changed no file
@@ -103517,13 +103734,13 @@ var ConfigWrites = class {
           layers
         }
       ],
-      ...answers.map(({ origin: origin2, dir, answer: answer2 }) => ({
+      ...answers.map(({ origin: origin2, dir, answer: answer3 }) => ({
         kind: "approve-repo",
         id: this.mint(),
         session,
         origin: origin2,
         dir,
-        answer: answer2
+        answer: answer3
       }))
     ];
     runInAction(() => {
@@ -104965,13 +105182,9 @@ var EditTransactions = class {
   }
   configured(origin, snapshot) {
     const key = originKey(origin);
-    const refreshed = [];
-    for (const [sid, { draft }] of this.entries) {
-      if (draft === null || originKey(draft.origin) !== key) continue;
-      draft.updated(snapshot);
-      refreshed.push(sid);
-    }
-    return refreshed;
+    for (const { draft } of this.entries.values())
+      if (draft !== null && originKey(draft.origin) === key)
+        draft.updated(snapshot);
   }
   depth(sid, committed) {
     return this.draft(sid)?.depth() ?? committed.depth(sid);
@@ -105431,7 +105644,6 @@ function writeLayerOf(snapshot, role, isolatedFile, home) {
     );
   return { ...layer, snapshot, home };
 }
-var rank = (role) => LAYER_ROLES.indexOf(role);
 function seenBy(layer, read3) {
   const held = (layers) => layers.flatMap((l) => {
     const text8 = requireLayerText(l.path, read3(l.path));
@@ -105440,8 +105652,8 @@ function seenBy(layer, read3) {
   const { chain } = layer.snapshot;
   return {
     ...layer,
-    below: held(chain.filter((l) => rank(l.role) < rank(layer.role))),
-    above: held(chain.filter((l) => rank(l.role) > rank(layer.role)))
+    below: held(chain.filter((l) => layerRank(l.role) < layerRank(layer.role))),
+    above: held(chain.filter((l) => layerRank(l.role) > layerRank(layer.role)))
   };
 }
 function heldLayer(layer, text8) {
@@ -105463,7 +105675,7 @@ function commit2(store, into, before, after, refuse5) {
   refuseNewDrops(into, was, will);
   refuse5(into, was, will);
   store.record(into.path, before, after);
-  return will.config;
+  return wholeBar(will.config);
 }
 function refuseHidden(into, was, will) {
   if (into.above.length === 0) return;
@@ -105889,11 +106101,11 @@ function dealSettings(config, scope, pick2, received, frame2) {
   const table = settingTable(config);
   const visible = visibleSettings(config, pick2);
   const domains = configOptionDomains(config);
-  const propose = (row, ruled = "", unavailable2 = "[]") => {
+  const propose = (row, ruled = "", unavailable3 = "[]") => {
     const members = dealOptions(row, domains);
     if (!members?.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
-    const blocked = parseUnavailable(unavailable2, members);
+    const blocked = parseUnavailable(unavailable3, members);
     if (!blocked.ok)
       throw new BadVerbArgs(`deal: ${row.name}: ${blocked.problem}`);
     const options = blocked.members.length ? members.filter((m) => !blocked.members.includes(m)) : members;
@@ -105965,10 +106177,10 @@ var copyDiagnostic = (args, ctx) => {
   ask(ctx, { kind: "copy", session: sid, text: text8 });
 };
 var scrollDiagnostic = (args, ctx) => {
-  const [key, line, offset2, pages, speed2, auto] = args;
+  const [key, line, offset, pages, speed2, auto] = args;
   if (args.length !== 6 || auto !== "on" && auto !== "off")
     throw new BadVerbArgs("invalid diagnostic scroll control");
-  const state = scrollOf([key, line, offset2, pages, speed2, "off"].join(":"));
+  const state = scrollOf([key, line, offset, pages, speed2, "off"].join(":"));
   if (!state) throw new BadVerbArgs("invalid diagnostic scroll position");
   const current = scrollOf(
     ctx.sessionState.get(ctx.session, DIAGNOSTICS_VIEWING)
@@ -106239,15 +106451,15 @@ function proveLoadsAsLayer(ctx, origin, file, text8, read3) {
   return proveLoads(heldLayer2(ctx, origin, layer.role), text8, read3);
 }
 function sessionConfig(ctx) {
-  return ctx.configFor(sessionOrigin(ctx));
+  return ctx.configFor(sessionOrigin(ctx), ctx.session);
 }
 function menuContext(ctx, sid, config) {
   return {
     gate: ctx.gates.state.gateFor(config)
   };
 }
-function nestOf(ctx, origin) {
-  return origin === null ? NO_NEST : disclosureNest(ctx.configFor(origin));
+function nestOf(origin, config) {
+  return origin === null ? NO_NEST : disclosureNest(config(origin));
 }
 function heldLayer2(ctx, origin, role) {
   return writeLayerOf(
@@ -106287,7 +106499,7 @@ var setConfig = (args, ctx) => {
     args: [key = "", incoming = ""]
   } = configArgs(ctx, "set-config", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const gate2 = ctx.gates.config.gateFor(config);
   if (!key) {
     throw new BadVerbArgs(
@@ -106298,16 +106510,16 @@ var setConfig = (args, ctx) => {
   if (!result.ok) throw new BadVerbArgs(`set-config: ${result.reason}`);
   const into = heldLayer2(ctx, origin, role);
   const landing2 = durableLanding(
-    config,
+    ctx.wholeConfigFor(origin, sid),
     (k) => ctx.sessionState.get(sid, k),
     key
   );
-  writeValues(editStore(ctx, sid), into, [[landing2.key, result.value]]);
+  writeValues(editStore(ctx, sid), into, [[landing2, result.value]]);
   const setting = CONFIG_KEY_TO_SETTING.get(key);
   if (setting !== void 0) ctx.chooseSetting(setting, String(result.value));
   ctx.log(
     "info",
-    `set-config: ${landing2.key}=${result.value} \u2192 ${into.path} (session=${sid})`
+    `set-config: ${landing2}=${result.value} \u2192 ${into.path} (session=${sid})`
   );
 };
 var stepConfig = (args, ctx) => {
@@ -106328,7 +106540,7 @@ var stepConfig = (args, ctx) => {
   }
   const by = parseInt(byRaw, 10);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.configFor(origin, ctx.session);
   const gate2 = ctx.gates.config.gateFor(config);
   const params = gate2.rangeParamsFor(key);
   if (!params) {
@@ -106337,27 +106549,24 @@ var stepConfig = (args, ctx) => {
     );
   }
   const into = heldLayer2(ctx, origin, role);
-  const landing2 = durableLanding(
-    config,
-    (k) => ctx.sessionState.get(sid, k),
-    key
-  );
+  const pick2 = (k) => ctx.sessionState.get(sid, k);
+  const landing2 = durableLanding(ctx.wholeConfigFor(origin, sid), pick2, key);
   const store = editStore(ctx, sid);
   const declared = readDeclared(
     into.path,
     requireLayerText(into.path, store.read(into.path)),
-    landing2.key
+    landing2
   );
   if (declared.kind === "other" || declared.kind === "text") {
     throw new BadVerbArgs(
-      `step-config: ${landing2.key} holds ${declared.source} in ${into.path}, not an integer to step`
+      `step-config: ${landing2} holds ${declared.source} in ${into.path}, not an integer to step`
     );
   }
   const current = declared.kind === "integer" ? clampTo(params, declared.value) : stepFrom(
     "step-config",
     key,
     params,
-    configKeySeed(landing2.globals, key)
+    configKeySeed(renderedGlobals(config, pick2), key)
   );
   const next3 = stepWithin(
     current,
@@ -106368,10 +106577,10 @@ var stepConfig = (args, ctx) => {
   );
   const result = gate2.validate(key, String(next3));
   if (!result.ok) throw new BadVerbArgs(`step-config: ${result.reason}`);
-  writeValues(editStore(ctx, sid), into, [[landing2.key, result.value]]);
+  writeValues(editStore(ctx, sid), into, [[landing2, result.value]]);
   ctx.log(
     "info",
-    `step-config: ${landing2.key} ${current}\u2192${result.value} (by ${by}) \u2192 ${into.path} (session=${sid})`
+    `step-config: ${landing2} ${current}\u2192${result.value} (by ${by}) \u2192 ${into.path} (session=${sid})`
   );
 };
 function headFor(config, name) {
@@ -106458,17 +106667,17 @@ function landRing(verb, ctx, name, twin, [stepRaw, ruled, unavailableRaw, ...tur
   const turn = turnOf3(verb, turnRaw, ring.options);
   const from = held(ring) ?? ruled;
   const step4 = stepOf3(verb, stepRaw);
-  const unavailable2 = unavailableOf(verb, unavailableRaw, ring.options);
+  const unavailable3 = unavailableOf(verb, unavailableRaw, ring.options);
   const centre = ring.options[centreOf(ring.options, from)];
   const next3 = landing(
-    availableRing(ring.options, unavailable2, centre),
+    availableRing(ring.options, unavailable3, centre),
     centre,
     step4,
     ctx.received ?? ctx.now()
   );
   ctx.log(
     "info",
-    `${verb}: ${ring.key} ${JSON.stringify(from)}\u2192${JSON.stringify(next3)} (step ${stepRaw}, unavailable ${spellUnavailable(unavailable2)}, session=${ctx.session})`
+    `${verb}: ${ring.key} ${JSON.stringify(from)}\u2192${JSON.stringify(next3)} (step ${stepRaw}, unavailable ${spellUnavailable(unavailable3)}, session=${ctx.session})`
   );
   return { ring, next: next3, turn: turnWrites(turn, ring.options, next3) };
 }
@@ -106527,7 +106736,7 @@ var ringConfig = (args, ctx) => {
     args: [name = "", ...rest3]
   } = configArgs(ctx, "ring-config", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const whole2 = ctx.wholeConfigFor(origin, ctx.session);
   const into = heldLayer2(ctx, origin, role);
   const { ring, next: next3, turn } = landRing(
     "ring-config",
@@ -106541,10 +106750,10 @@ var ringConfig = (args, ctx) => {
       ))
         return r.shown;
       const key = durableLanding(
-        config,
+        whole2,
         (k) => ctx.sessionState.get(ctx.session, k),
         r.key
-      ).key;
+      );
       const declared = declaredName(
         into.path,
         requireLayerText(
@@ -106592,7 +106801,7 @@ var save = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.wholeConfigFor(origin, ctx.session);
   const pick2 = (key) => ctx.sessionState.get(sid, key);
   const drafts = settingDrafts(config, pick2);
   const placements = placementDrafts(config, pick2);
@@ -106650,7 +106859,7 @@ var savePreset = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save-preset", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.wholeConfigFor(origin, ctx.session);
   const snapshot = presetSnapshot(
     config,
     (key) => ctx.sessionState.get(sid, key)
@@ -106685,7 +106894,7 @@ var saveThemeDefault = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save-theme-default", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.wholeConfigFor(origin, ctx.session);
   const save2 = themeDefaultSave(
     config,
     (key) => ctx.sessionState.get(sid, key)
@@ -106727,7 +106936,7 @@ var resetConfig = (args, ctx) => {
   const sid = ctx.session;
   const { role, args: keys3 } = configArgs(ctx, "reset-config", args);
   const origin = sessionOrigin(ctx);
-  const known = ctx.gates.config.gateFor(ctx.configFor(origin)).listKeys();
+  const known = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session)).listKeys();
   const unknown2 = keys3.length === 0 ? [""] : keys3.filter((k) => !known.includes(k));
   if (unknown2.length > 0) {
     throw new BadVerbArgs(
@@ -106752,7 +106961,7 @@ var applyLayoutOp2 = (args, ctx) => {
     args: [key = "", opToken = ""]
   } = configArgs(ctx, "apply-layout-op", args);
   const origin = sessionOrigin(ctx);
-  const gate2 = ctx.gates.config.gateFor(ctx.configFor(origin));
+  const gate2 = ctx.gates.config.gateFor(ctx.configFor(origin, ctx.session));
   if (!key) {
     throw new BadVerbArgs(
       `apply-layout-op: <key>/<op> is required (have: ${gate2.listKeys().join(", ")})`
@@ -106820,7 +107029,7 @@ var slash2 = (args, ctx) => {
   const [line = ""] = args;
   const sid = ctx.session;
   const declared = Object.values(
-    ctx.configFor(sessionOrigin(ctx)).actions
+    ctx.configFor(sessionOrigin(ctx), ctx.session).actions
   ).filter((a) => "slash" in a);
   const action2 = declared.find((a) => a.slash === line);
   if (action2 === void 0) {
@@ -106855,14 +107064,14 @@ var slash2 = (args, ctx) => {
 function runOf3({ action: action2, capture: capture4 }, ctx) {
   const sid = ctx.session;
   const origin = sessionOrigin(ctx);
-  const actions = ctx.configFor(origin).actions;
+  const actions = ctx.configFor(origin, ctx.session).actions;
   const decl = Object.hasOwn(actions, action2) ? actions[action2] : void 0;
   if (decl === void 0 || !("run" in decl)) {
     throw new BadVerbArgs(
       `"${action2}" is not a run action this session's config declares`
     );
   }
-  const sources = ctx.sourcesFor(origin);
+  const sources = ctx.sourcesFor(origin, ctx.session);
   return {
     kind: "run",
     session: sid,
@@ -106948,8 +107157,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   const draft = origin === null || ctx.edits.revision(origin, sid) === null ? null : ctx.edits.draft(sid);
   const scoped = draft === null ? ctx : {
     ...ctx,
-    snapshotFor: (of) => ctx.edits.revision(of, sid)?.snapshot ?? ctx.snapshotFor(of),
-    configFor: (of) => ctx.configFor(of, sid)
+    snapshotFor: (of) => ctx.edits.revision(of, sid)?.snapshot ?? ctx.snapshotFor(of)
   };
   const edit = draft?.begin(
     (file, text8, read3) => proveLoadsAsLayer(scoped, origin, file, text8, read3)
@@ -106963,7 +107171,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   const failures = [];
   const sessionState = closingView(
     writes2,
-    (target) => target === sid ? nestOf(scoped, origin) : NO_NEST,
+    (target) => target === sid ? nestOf(origin, (of) => scoped.configFor(of, sid)) : NO_NEST,
     (line) => ctx.log("info", line)
   );
   const navigation = (edit?.navigation ?? ctx.navigation).begin(
@@ -107001,7 +107209,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
           destination,
           files,
           ctx.snapshotFor(origin),
-          settingTable(scoped.configFor(origin)).rows
+          settingTable(scoped.wholeConfigFor(origin, sid)).rows
         );
         proveSettingPicks(
           {
@@ -107059,7 +107267,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
     if (origin !== null && picks.some((p2) => isPlacementDraftKey(p2.key))) {
       const touched = new Set(picks.map((p2) => p2.key));
       const guards = /* @__PURE__ */ new Set();
-      for (const row of settingTable(scoped.configFor(origin)).placements) {
+      for (const row of settingTable(scoped.wholeConfigFor(origin, sid)).placements) {
         const floor3 = rangeOf(row.decl)?.atLeast;
         if (floor3 === void 0) continue;
         const floorKey = row.key.slice(0, -row.setting.length) + floor3;
@@ -107081,21 +107289,21 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
   const observe2 = received !== void 0 && origin !== null && ctx.observeSettings ? ctx.observeSettings(
     sid,
     origin,
-    () => scoped.configFor(origin),
+    () => scoped.configFor(origin, sid),
     received,
     animate,
     ruleSeeds
   ) : void 0;
   const before = received !== void 0 && (ctx.settingsChanged || observe2) && origin !== null && (observe2 || journal.writtenFile !== void 0 || saved !== null || requested.finish !== void 0 || aside.held(sid).has(EDIT_MODE_KEY) || [...journal.writes(sid).keys()].some(
     (key) => key === EDIT_MODE_KEY || isSettingKey(key)
-  )) ? visibleSettings(scoped.configFor(origin), pick2) : null;
+  )) ? visibleSettings(scoped.configFor(origin, sid), pick2) : null;
   const dealPicks = new Map(
     [...chosen].flatMap(
       ([key, choice2]) => choice2.options ? [[key, choice2]] : []
     )
   );
   const dealValues = observe2 && animate && origin !== null && dealPicks.size ? visibleSettings(
-    scoped.configFor(origin),
+    scoped.configFor(origin, sid),
     (key) => dealPicks.get(key)?.value ?? pick2(key)
   ) : null;
   const consequence = () => {
@@ -107110,7 +107318,6 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
     const end = () => {
       ctx.navigation.landOutsideEdit(visits);
       ctx.edits.close(sid);
-      ctx.editViewChanged(sid);
     };
     try {
       if (edit === void 0) {
@@ -107124,7 +107331,6 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
         );
         if (entering) {
           ctx.edits.open(sid, origin, ctx.snapshotFor(origin), edited);
-          ctx.editViewChanged(sid);
         } else if (edited.size > 0) failed3.push(staleEdit(edited.keys()));
       } else if (saved !== null) {
         saved.commit();
@@ -107135,10 +107341,7 @@ function journaled(verb, sid, context, ctx, effects, handler, received, animate 
         if (mode !== void 0 && mode !== EDIT_MODE_ARRANGE) {
           edit.leave(clicked);
           end();
-        } else if (moved2) {
-          ctx.edits.changed(sid);
-          ctx.editViewChanged(sid);
-        }
+        } else if (moved2) ctx.edits.changed(sid);
       }
     } catch (e) {
       failed3.push(e);
@@ -107236,17 +107439,27 @@ function runClick(click2, ctx) {
 }
 function closeIdleMenus(sid, context, idle, ctx, effects) {
   journaled("menu-idle", sid, context, ctx, effects, (c) => {
-    const nest = nestOf(c, c.context?.durable.origin ?? null);
+    const origin = c.context?.durable.origin ?? null;
+    const nests = [
+      nestOf(origin, (of) => c.configFor(of, sid)),
+      nestOf(origin, (of) => c.wholeConfigFor(of, sid))
+    ];
     const depth = c.edits.draft(sid)?.depth();
-    const hasWork = depth !== void 0 && depth.sinceEdit + depth.redo + unsavedCount(sessionConfig(c), (key) => c.sessionState.get(sid, key)) > 0;
-    const roots = openRoots(nest, (key) => c.sessionState.get(sid, key)).filter(
-      (root) => !hasWork || !nest.inside(root).some(({ key }) => key === EDIT_MODE_KEY)
+    const hasWork = depth !== void 0 && depth.sinceEdit + depth.redo + unsavedCount(
+      c.wholeConfigFor(sessionOrigin(c), sid),
+      (key) => c.sessionState.get(sid, key)
+    ) > 0;
+    const roots = nests.flatMap(
+      (nest) => openRoots(nest, (key) => c.sessionState.get(sid, key)).filter(
+        (root) => !hasWork || !nest.inside(root).some(({ key }) => key === EDIT_MODE_KEY)
+      )
     );
     const modeOpen = modeIsOpen(
       clickModeOf(c.sessionState.get(sid, CLICK_MODE_KEY))
     );
+    const closing2 = new Set(roots.map(({ key }) => key));
     const closed2 = [
-      ...roots.map(({ key }) => ({ key, value: DISCLOSURE_CLOSED })),
+      ...[...closing2].map((key) => ({ key, value: DISCLOSURE_CLOSED })),
       ...modeOpen ? [
         { key: CLICK_MODE_KEY, value: DEFAULT_CLICK_MODE },
         { key: HOVER_KEY, value: NO_HOVER }
@@ -107552,7 +107765,7 @@ function nextDocument(document, held) {
 // src/renderer/session-source.ts
 init_globals();
 function sessionSource(deps) {
-  return ({ sessionId: sessionId2, state, store, requested, configAccess }) => {
+  return ({ sessionId: sessionId2, state, store, requested, configAccess, whole: whole2 }) => {
     const pick2 = (key) => deps.sessionState.get(sessionId2, key);
     const effective = store.derive(
       "session.effective",
@@ -107562,6 +107775,18 @@ function sessionSource(deps) {
         pick2,
         (preset) => state.authoredRoots.has(preset)
       )
+    );
+    const wholeEffective = store.derive(
+      "session.wholeEffective",
+      "computed",
+      () => {
+        const { config, authoredRoots: authoredRoots2 } = whole2();
+        return resolveEffectiveGlobals(
+          config,
+          pick2,
+          (preset) => authoredRoots2.has(preset)
+        );
+      }
     );
     const record3 = (key, parse3) => {
       const raw = store.derive(key, "computed", () => pick2(key));
@@ -107595,7 +107820,9 @@ function sessionSource(deps) {
         sources: [...state.sources.keys()],
         effective: effective.read(),
         configFacts: {
-          ...settingCounts(state.config, state.fileHeldSettings, pick2),
+          // What a save writes is counted against the whole bar, whatever
+          // level the view draws.
+          ...settingCounts(whole2().config, state.fileHeldSettings, pick2),
           picked: deps.sessionState.picked(sessionId2).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess()))
@@ -107619,6 +107846,7 @@ function sessionSource(deps) {
       settingValues: () => settingValues.read(),
       payload: () => payload.read(),
       effective: () => draw3.read().effective,
+      wholeEffective: () => wholeEffective.read(),
       facts: document,
       // [LAW:types-are-the-program] A digest the document does not carry is a
       // run the host has not read for this session yet.
@@ -107907,9 +108135,7 @@ function mainRenderer(parts, stores) {
   const command2 = (event) => commands[event.kind](event);
   const configured = (origin, config) => runEach([
     () => parts.renderCache.configure(origin, config),
-    () => runEach(
-      parts.edits.configured(origin, config).map((sid) => () => parts.renderCache.refreshEditedView(sid))
-    )
+    () => parts.edits.configured(origin, config)
   ]);
   const notify2 = (event, record3, effects, frames) => {
     switch (event.kind) {
@@ -108094,6 +108320,9 @@ function mainRenderer(parts, stores) {
         runEach([
           () => time.runDue(),
           () => closeIdleMenus2(parts, effects, busy),
+          // A close can let a level view go: the frames drawn next draw the
+          // entry the session is drawn from now.
+          () => parts.renderCache.settleViews(),
           () => feeds.drawDue({ at: time.at, tick: time.tick }, frames, prepare2)
         ]);
         return;
@@ -108173,6 +108402,7 @@ function mainRenderer(parts, stores) {
   let pruneOwed = false;
   const declare = (configOffered) => {
     pruneOwed ||= configOffered;
+    parts.renderCache.settleViews();
     let next3 = declaration.read();
     if (next3 !== observed2 && next3.unprepared.length > 0) {
       for (const origin of next3.unprepared)
@@ -108443,14 +108673,15 @@ function build(booted, attached, settingsChanged) {
     now: now3,
     history: settingsHistory,
     edits,
-    editViewChanged: (sid) => renderCache.refreshEditedView(sid),
     navigation: navigationHistory,
     // The config of the entry the session's renders draw from, brought up to
     // what was offered to it (`getOrCreate`), so a save compares against the
     // config the bar draws next, never one a newer offer replaced.
     configFor: (origin, sid) => renderCache.getOrCreate(origin, sid).state.config,
+    // The whole bar that entry is a level of, or the entry itself.
+    wholeConfigFor: (origin, sid) => wholeBarOf(renderCache.getOrCreate(origin, sid)),
     // The storage folders of the same entry `configFor` reads the config of.
-    sourcesFor: (origin) => renderCache.getOrCreate(origin).state.sources,
+    sourcesFor: (origin, sid) => renderCache.getOrCreate(origin, sid).state.sources,
     diagnosticCopy: (sessionId2, by, key) => renderCache.drawnCopy(sessionId2, by, key)
   };
   return mainRenderer(
@@ -108656,9 +108887,18 @@ function localLink(name, build2, restore, retire) {
 
 // src/host.ts
 init_globals();
+init_os();
+
+// src/proc/system-launcher.ts
+init_globals();
 
 // src/proc/launch.ts
 init_globals();
+
+// src/utils/nothing.ts
+init_globals();
+var nothing = () => {
+};
 
 // site/shims/fs.ts
 init_globals();
@@ -108715,8 +108955,6 @@ var import_node_string_decoder = __toESM(require_string_decoder(), 1);
 init_globals();
 init_timers();
 var MAX_TIMER_MS = 2 ** 31 - 1;
-var cancelsNothing = () => {
-};
 function clockOver(source2, report2) {
   const settle3 = (task, settled) => void Promise.resolve(settled).catch(
     (thrown2) => report2(task, thrown2, source2.now())
@@ -108735,19 +108973,20 @@ function clockOver(source2, report2) {
     if (!Number.isFinite(ms))
       throw new RangeError(`${task}: timer delay must be finite, got ${ms}`);
   };
+  const atDeadline = (deadline, rearm, arrived2) => () => {
+    const remaining = deadline() - source2.monotonic();
+    if (remaining > 0) rearm(remaining);
+    else arrived2();
+  };
   function once2(task, ms, fire, options) {
     finite2(task, ms);
     const callback = run2(task, fire);
     const deadline = source2.monotonic() + Math.max(0, ms);
-    let cancel = cancelsNothing;
-    const wait = (span) => {
-      cancel = source2.timer(Math.min(span, MAX_TIMER_MS), due, options);
+    let cancel = nothing;
+    const wait = (span2) => {
+      cancel = source2.timer(Math.min(span2, MAX_TIMER_MS), due, options);
     };
-    function due() {
-      const remaining = deadline - source2.monotonic();
-      if (remaining > 0) wait(remaining);
-      else callback();
-    }
+    const due = atDeadline(() => deadline, wait, callback);
     wait(Math.max(0, ms));
     return () => cancel();
   }
@@ -108757,25 +108996,24 @@ function clockOver(source2, report2) {
     const callback = run2(task, fire);
     let deadline = source2.monotonic() + period;
     let armedFor;
-    let cancel = cancelsNothing;
+    let cancel = nothing;
     function schedule(wait) {
-      const span = Math.min(wait, MAX_TIMER_MS);
-      if (span === armedFor) return;
+      const span2 = Math.min(wait, MAX_TIMER_MS);
+      if (span2 === armedFor) return;
+      const next3 = source2.interval(span2, due, options);
       cancel();
-      armedFor = span;
-      cancel = source2.interval(span, due, options);
+      cancel = next3;
+      armedFor = span2;
     }
-    function due() {
-      const now3 = source2.monotonic();
-      const remaining = deadline - now3;
-      if (remaining > 0) {
-        schedule(remaining);
-        return;
+    const due = atDeadline(
+      () => deadline,
+      schedule,
+      () => {
+        deadline = source2.monotonic() + period;
+        schedule(period);
+        callback();
       }
-      deadline = now3 + period;
-      schedule(period);
-      callback();
-    }
+    );
     Object.defineProperty(due, "name", { value: task });
     schedule(period);
     return () => cancel();
@@ -109061,6 +109299,11 @@ var OWNER_CONTEXT = Object.freeze({
   cwd: INHERIT_FROM_OWNER,
   environment: INHERIT_FROM_OWNER
 });
+function span(ms) {
+  if (!(ms > 0 && ms < Infinity))
+    throw new RangeError(`a launch bound must be a positive span: ${ms}`);
+  return ms;
+}
 function launcherIn(launcher, context) {
   return { launch: (opts) => launcher.launch({ ...opts, ...context }) };
 }
@@ -109159,22 +109402,6 @@ var rateLimitedResult = (category, minIntervalMs, sinceLastMs) => unstarted(
   "rate-limited",
   `rate-limited: ${category} min interval ${minIntervalMs}ms, last attempt ${Math.round(sinceLastMs)}ms ago`
 );
-var UNMETERED = {
-  onStart: () => {
-  },
-  onEnd: () => {
-  },
-  onRefused: () => {
-  },
-  onDrainOpen: () => {
-  },
-  onDrainRead: () => {
-  },
-  onDrainClose: () => {
-  },
-  onPipeError: () => {
-  }
-};
 function track(state, work) {
   const entry = work.finally(() => state.ending.delete(entry));
   state.ending.add(entry);
@@ -109292,14 +109519,6 @@ function endLifeline(state) {
 var MAX_CAPTURED_BYTES = 16 * 1024 * 1024;
 var OUTPUT_LIMIT_ERROR = `output exceeded ${MAX_CAPTURED_BYTES} bytes`;
 var timedOutError = (timeoutMs) => `timed out after ${timeoutMs / 1e3} s`;
-function deadlineOf(timeoutMs) {
-  if (timeoutMs === void 0) return null;
-  if (!(Number.isFinite(timeoutMs) && timeoutMs > 0))
-    throw new RangeError(
-      `launch timeout must be a positive span: ${timeoutMs}`
-    );
-  return timeoutMs;
-}
 function capture3(state, category, stream, ends) {
   const { stats } = state.scope;
   const decoder = new import_node_string_decoder.StringDecoder("utf8");
@@ -109431,7 +109650,7 @@ function launchWaited(state, opts) {
 }
 async function launchPiped(state, opts, pipes) {
   const { stats, clock } = state.scope;
-  const deadline = deadlineOf(opts.timeoutMs);
+  const deadline = opts.timeoutMs;
   const refused2 = admit(state, opts.category, opts.signal);
   if (refused2 !== null) return refused2;
   const t0 = clock.monotonic();
@@ -109487,9 +109706,9 @@ async function launchPiped(state, opts, pipes) {
     );
     const output = () => ({ stdout: stdout2.take(), stderr: stderr2.take() });
     let settled = false;
-    let timer = cancelsNothing;
-    let killTimer = cancelsNothing;
-    let groupEndTimer = cancelsNothing;
+    let timer = nothing;
+    let killTimer = nothing;
+    let groupEndTimer = nothing;
     let concludeTurn = null;
     let terminated = null;
     const onAbort = () => terminate({ reason: "aborted" });
@@ -109620,7 +109839,7 @@ async function launchPiped(state, opts, pipes) {
       settle3(childVerdict(code, signal2, output()));
     };
     child.on("close", conclude);
-    if (deadline !== null)
+    if (deadline !== void 0)
       timer = clock.after(`${opts.category} launch timeout`, deadline, () => {
         if (gone()) groupEnded();
         else terminate({ reason: "timeout", error: timedOutError(deadline) });
@@ -109821,14 +110040,7 @@ function landVerdict(status, end) {
     throw err;
   }
 }
-var warnOnStderr = (change) => {
-  if (change.kind === "job-signal-refused") {
-    process_default.emitWarning(change.error);
-    return;
-  }
-  const message = change.kind === "launch-pipes" ? change.text : change.fault === null ? null : lifelineMessage(change.fault);
-  if (message !== null) process_default.emitWarning(message);
-};
+var warningOf = (change) => change.kind === "job-signal-refused" ? { level: "warn", message: change.error.message } : change.kind === "launch-pipes" ? { level: "warn", message: change.text } : change.fault === null ? { level: "info", message: "launch lifeline running again" } : { level: "warn", message: lifelineMessage(change.fault) };
 function createLauncher(owner2, clock, spawner) {
   const launcher = {
     clock,
@@ -109860,8 +110072,7 @@ function createLauncher(owner2, clock, spawner) {
       inherited: owner2.inherited,
       signal: owner2.signal,
       stats: owner2.stats,
-      // A launcher with nobody to tell says the warning on stderr.
-      observeWarnings: owner2.observeWarnings ?? warnOnStderr,
+      observeWarnings: owner2.observeWarnings,
       clock
     },
     lastStartAt: /* @__PURE__ */ new Map(),
@@ -109884,12 +110095,6 @@ function createLauncher(owner2, clock, spawner) {
   );
   return launcher;
 }
-
-// src/host.ts
-init_os();
-
-// src/proc/system-launcher.ts
-init_globals();
 
 // src/proc/spawner.ts
 init_globals();
@@ -110007,8 +110212,28 @@ var systemSpawner = {
 // src/proc/system-launcher.ts
 var systemLauncher = (owner2, clock) => createLauncher(owner2, clock, systemSpawner);
 
+// src/proc/stats-handle.ts
+init_globals();
+var UNMETERED = {
+  onStart: () => {
+  },
+  onEnd: () => {
+  },
+  onRefused: () => {
+  },
+  onDrainOpen: () => {
+  },
+  onDrainRead: () => {
+  },
+  onDrainClose: () => {
+  },
+  onPipeError: () => {
+  }
+};
+
 // src/proc/process-fingerprint.ts
 init_globals();
+var PS_BOUND = span(2e3);
 var PROCESS_START_ENV = { LC_ALL: "C", TZ: "UTC" };
 function startTimeCommand(pid2) {
   return {
@@ -110016,7 +110241,7 @@ function startTimeCommand(pid2) {
     bin: "ps",
     args: ["-o", "lstart=", "-p", String(pid2)],
     category: "process-fingerprint",
-    timeoutMs: 2e3,
+    timeoutMs: PS_BOUND,
     // [FRAMING:representation] Pin BOTH locale and timezone so the token is
     // deterministic across daemons — the writer and reader must render the same
     // process identically for opaque string equality to be sound. LC_ALL=C fixes
@@ -110100,8 +110325,15 @@ function reportingClock(source2) {
 
 // src/host.ts
 var daemonClock = () => reportingClock(systemTimers);
-function daemonWorld() {
-  return worldOver(daemonClock());
+function daemonWorld(logOf) {
+  const clock = daemonClock();
+  const host = machineHost();
+  const log = logOf(host, clock);
+  const intoLog = (change) => {
+    const { level, message } = warningOf(change);
+    log.log(level, message);
+  };
+  return { ...worldOver(clock, host, intoLog), log };
 }
 var machineEnv = () => process_default.env;
 var machineHost = () => ({
@@ -110109,13 +110341,18 @@ var machineHost = () => ({
   home: os_default.homedir(),
   tmp: os_default.tmpdir()
 });
-function worldOver(clock) {
+function worldOver(clock, host, observeWarnings) {
   const launcher = systemLauncher(
-    { stats: UNMETERED, inherited: process_default.env, signal: AbortSignal.any([]) },
+    {
+      stats: UNMETERED,
+      inherited: process_default.env,
+      signal: AbortSignal.any([]),
+      observeWarnings
+    },
     clock
   );
   return {
-    host: machineHost(),
+    host,
     launcher,
     probe: systemProbe(launcher),
     clock
@@ -110447,6 +110684,7 @@ function regularFileWith(file, mode) {
 
 // src/proc/tmux.ts
 init_globals();
+var TMUX_BOUND = span(2e3);
 var serverObserverHookPrefix = "ccb_observer_";
 var GUARD_MISS = "ccb-server-replaced";
 var guardMissed = (stderr2) => stderr2.trim() === `unknown command: ${GUARD_MISS}`;
@@ -110462,7 +110700,7 @@ function invocation(socket, args, category, stdinInput) {
   return {
     bin: "tmux",
     args: ["-S", socket, ...args],
-    timeoutMs: 2e3,
+    timeoutMs: TMUX_BOUND,
     category,
     stdinInput
   };
@@ -110489,7 +110727,7 @@ async function tmuxExecutable(launcher, category) {
     bin: "/bin/sh",
     args: ["-c", "command -v tmux"],
     category,
-    timeoutMs: 2e3
+    timeoutMs: TMUX_BOUND
   });
   const binary = which.stdout.trim();
   if (!which.ok || !binary.startsWith("/") || binary.includes("\n"))
@@ -110769,7 +111007,7 @@ function createTmuxSourceEdges(launcher) {
           "pid=,ppid=,pgid=,tpgid=,tty=,lstart="
         ],
         category: "process-fingerprint",
-        timeoutMs: 2e3,
+        timeoutMs: PS_BOUND,
         envOverlay: PROCESS_START_ENV
       });
       if (!result.ok)
@@ -110786,7 +111024,34 @@ function createTmuxSourceEdges(launcher) {
 }
 
 // src/daemon/attach-relaunch.ts
+var CAPABILITY_BOUND = span(2e3);
+var ATTACH_CHECK_BOUND = span(5e3);
 var NATIVE_HANDOFF = "candybar-attach-session-v2";
+var REMAIN_ON_EXIT = ["on", "off", "failed"];
+function remainOnExitOf(said3) {
+  return REMAIN_ON_EXIT.find((value) => value === said3) ?? refuse3(`tmux reported remain-on-exit ${JSON.stringify(said3)}`);
+}
+function attachRuntimeOf(environment2) {
+  const bun = environment2[ATTACH_BUN];
+  if (bun === void 0) {
+    const node = executableOn(
+      "node",
+      environment2.PATH,
+      (f) => regularFileWith(f, constants.X_OK)
+    );
+    if (!node) refuse3("Could not locate the configured attach runtime");
+    return { kind: "node", bin: node };
+  }
+  if (bun === "") refuse3("Could not locate the configured attach runtime");
+  return { kind: "bun", bin: bun };
+}
+var RUNTIME_KIND = {
+  bun: {
+    flags: SUPERVISOR_BUN_FLAGS,
+    environment: (bin) => ({ [ATTACH_BUN]: bin })
+  },
+  node: { flags: [], environment: () => ({}) }
+};
 function refuse3(reason) {
   throw new BadVerbArgs(reason);
 }
@@ -110796,9 +111061,12 @@ function transcriptExists(file) {
   if (!info.isFile()) refuse3("Claude's transcript is not a regular file");
   return info.size > 0;
 }
+function fromPane(req, hint) {
+  const pane = paneHint(req.hints.tmux);
+  return pane !== null && paneKey(pane) === paneKey(hint);
+}
 function reportsAttachedClaude(req, sid, originalPid, replacement) {
-  const pane = req && paneHint(req.hints.tmux);
-  return !!(req && pane && paneKey(pane) === paneKey(replacement) && relaunchDriverOf(req.sighting.agent) !== null && req.sighting.sessionId === sid && req.sighting.pid !== originalPid && req.sighting.pid === req.hints.parentPid && launcherFollows(req.hints));
+  return req !== null && fromPane(req, replacement) && relaunchDriverOf(req.sighting.agent) !== null && req.sighting.sessionId === sid && req.sighting.pid !== originalPid && req.sighting.pid === req.hints.parentPid && launcherFollows(req.hints);
 }
 async function attachRelaunch(task) {
   const { sid, pid: pid2, hint, launcher, clock, environment: environment2 } = task;
@@ -110808,11 +111076,12 @@ async function attachRelaunch(task) {
   }
   async function source2() {
     const req2 = task.latest();
-    const pane = req2 && paneHint(req2.hints.tmux);
-    if (!task.active() || !req2 || !pane || paneKey(pane) !== paneKey(hint) || req2.sighting.sessionId !== sid || relaunchDriverOf(req2.sighting.agent) === null || req2.sighting.pid !== pid2 || req2.hints.parentPid !== pid2 || launcherFollows(req2.hints))
+    if (!task.active() || req2 === null || !fromPane(req2, hint) || req2.sighting.sessionId !== sid || req2.sighting.pid !== pid2 || req2.hints.parentPid !== pid2 || launcherFollows(req2.hints))
       refuse3(
         "This renderer link has expired. Open the renderer picker in the current session."
       );
+    const driver2 = relaunchDriverOf(req2.sighting.agent);
+    if (driver2 === null) refuse3("This session's agent cannot be relaunched");
     const dir = agentOf(req2.sighting.agent).processRecordDir(
       req2.sighting.dataDir,
       task.home
@@ -110834,7 +111103,6 @@ async function attachRelaunch(task) {
     );
     if (proof.kind !== "confirmed" || proof.sid !== sid)
       refuse3("Claude is no longer in the foreground of the selected pane");
-    const driver2 = relaunchDriverOf(req2.sighting.agent) ?? refuse3("This session's agent cannot be relaunched");
     const read3 = await task.input.read(hint);
     if (read3.kind !== "screen") refuse3(read3.reason);
     const state = promptState(read3.snapshot, driver2);
@@ -110888,7 +111156,7 @@ async function attachRelaunch(task) {
     bin: helper,
     args: ["attach-session", "--capability"],
     category: "lane.tmux",
-    timeoutMs: 2e3
+    timeoutMs: CAPABILITY_BOUND
   });
   if (!capability.ok || capability.stdout.trim() !== NATIVE_HANDOFF)
     refuse3(
@@ -110900,6 +111168,7 @@ async function attachRelaunch(task) {
       "Claude reported an additional working directory that is not absolute"
     );
   const option = preloadOption(preload);
+  const runtime = attachRuntimeOf(environment2);
   const directory = mkdtempSync("/tmp/candybar-resume-");
   const address = import_node_path6.default.join(directory, "launch");
   const client = new AbortController();
@@ -110929,14 +111198,8 @@ async function attachRelaunch(task) {
     ]);
     if (!/^%\d+$/.test(replacement))
       refuse3("tmux could not prepare a replacement pane");
-    await tmux2([
-      "set-option",
-      "-p",
-      "-t",
-      replacement,
-      "remain-on-exit",
-      "off"
-    ]);
+    const remainOnExit = (value) => tmux2(["set-option", "-p", "-t", replacement, "remain-on-exit", value]);
+    await remainOnExit("off");
     while (!lstatSync(address, { throwIfNoEntry: false })?.isSocket())
       await sleep(clock, "prepare replacement pane", 40, client.signal);
     const socket = createConnection({ path: address, signal: client.signal });
@@ -110963,38 +111226,29 @@ async function attachRelaunch(task) {
           HOME: task.home,
           PATH: environment2.PATH ?? "",
           BUN_OPTIONS: option,
-          ...environment2[ATTACH_BUN] !== void 0 && {
-            [ATTACH_BUN]: environment2[ATTACH_BUN]
-          }
+          ...RUNTIME_KIND[runtime.kind].environment(runtime.bin)
         },
         bin: executable,
         args: ["--print", "--version"],
         category: "lane.tmux",
-        timeoutMs: 5e3
+        timeoutMs: ATTACH_CHECK_BOUND
       });
       if (!probe2.ok || !/^\d+\.\d+\.\d+.*Claude Code/m.test(probe2.stdout))
         refuse3(
           "Claude could not start with the installed attach launcher. Check your configured runtime."
         );
-      const bun = environment2[ATTACH_BUN];
-      const runtime = bun ?? executableOn(
-        "node",
-        environment2.PATH,
-        (f) => regularFileWith(f, constants.X_OK)
-      );
-      if (!runtime) refuse3("Could not locate the configured attach runtime");
       const check = await launcher.launch({
         cwd: "/",
         environment: {},
-        bin: runtime,
+        bin: runtime.bin,
         args: [
-          ...bun ? SUPERVISOR_BUN_FLAGS : [],
+          ...RUNTIME_KIND[runtime.kind].flags,
           bunSupervisorOf(bundle),
           "--check",
           executable
         ],
         category: "lane.tmux",
-        timeoutMs: 5e3
+        timeoutMs: ATTACH_CHECK_BOUND
       });
       if (!check.ok || check.stdout.trim() !== "supported")
         refuse3(
@@ -111030,6 +111284,17 @@ async function attachRelaunch(task) {
       if (current.workspace.projectDir !== cwd2 || current.workspace.currentDir !== req.sighting.workspace.currentDir || current.transcript?.path !== transcript2 || JSON.stringify(current.workspace.addedDirs) !== JSON.stringify(req.sighting.workspace.addedDirs))
         refuse3("The Claude workspace changed. Reopen the renderer picker.");
       if (!task.active()) refuse3("The click expired before relaunch");
+      const kept2 = remainOnExitOf(
+        await tmux2([
+          "show-options",
+          "-A",
+          "-p",
+          "-v",
+          "-t",
+          hint.pane,
+          "remain-on-exit"
+        ])
+      );
       timeout();
       timeout = clock.after(
         "wait for Claude resume",
@@ -111043,48 +111308,15 @@ async function attachRelaunch(task) {
         socket.write("cancel\n");
         refuse3("The click expired before relaunch");
       }
-      const remain = await tmux2([
-        "show-options",
-        "-A",
-        "-p",
-        "-v",
-        "-t",
-        hint.pane,
-        "remain-on-exit"
-      ]);
-      await tmux2([
-        "set-option",
-        "-p",
-        "-t",
-        replacement,
-        "remain-on-exit",
-        remain
-      ]);
-      if (!task.active()) {
-        await tmux2([
-          "set-option",
-          "-p",
-          "-t",
-          replacement,
-          "remain-on-exit",
-          "off"
-        ]);
+      await remainOnExit(kept2);
+      const abandon = async (reason) => {
+        await remainOnExit("off");
         socket.write("cancel\n");
-        refuse3("The click expired before relaunch");
-      }
+        return refuse3(reason);
+      };
+      if (!task.active()) await abandon("The click expired before relaunch");
       const typed = await task.input.type(hint, slashLine("/exit"), driver);
-      if (typed.kind === "refused") {
-        await tmux2([
-          "set-option",
-          "-p",
-          "-t",
-          replacement,
-          "remain-on-exit",
-          "off"
-        ]);
-        socket.write("cancel\n");
-        refuse3(typed.reason);
-      }
+      if (typed.kind === "refused") await abandon(typed.reason);
       if ((await replies.next()).value !== "starting")
         refuse3(
           "The prepared pane could not start the replacement Claude session"
@@ -111602,7 +111834,7 @@ function isEnvironmentOutput(value) {
 }
 
 // src/daemon/runs.ts
-var RUN_TIMEOUT_MS = 1e4;
+var RUN_TIMEOUT_MS = span(1e4);
 function outcomeOf(result) {
   if (result.ok) return "ok";
   switch (result.reason) {
@@ -112804,7 +113036,7 @@ var Refreshes = class {
 };
 
 // src/daemon/source-runs.ts
-var SHELL_READ_TIMEOUT_MS = 1e4;
+var SHELL_READ_TIMEOUT_MS = span(1e4);
 var whereOf = (read3) => read3.kind === "shell" ? `output of "${read3.command}" in ${read3.cwd}` : `"${read3.path}"`;
 function shellReader(launcher, read3, env2, signal) {
   const { command: command2, cwd: cwd2 } = read3;
@@ -113330,8 +113562,7 @@ function clientEndsOf(deadline, arrival) {
 var latenessOf = (deadline, arrival) => deadline?.kind !== "stated" ? "unknown" : deadline.at <= arrival.epochMs ? "late" : "in-time";
 
 // src/daemon/statusline-answer.ts
-var NOTHING_TO_SETTLE = (_delivery) => {
-};
+var NOTHING_TO_SETTLE = nothing;
 var DRAW_ABANDONED = {
   kind: "abandoned",
   message: "the statusline reply has no recipient",
@@ -115790,20 +116021,20 @@ var GitDataProvider = class {
       if (this.repos.get(state.root) !== state) return;
       const took = elapsedMs(this.clock, startedAt);
       const at = this.clock.monotonic();
-      const answer2 = {
+      const answer3 = {
         outcome,
         at,
         failures: outcome.kind === "failed" ? (pr.seen.get(key)?.failures ?? 0) + 1 : 0
       };
       pr.seen.delete(key);
-      pr.seen.set(key, answer2);
+      pr.seen.set(key, answer3);
       for (const oldest of pr.seen.keys()) {
         if (pr.seen.size <= PR_KEYS_KEPT) break;
         pr.seen.delete(oldest);
       }
       if (pr.key === key && !pr.missed) {
         settle2(pr, outcome);
-        pr.period.landed(prPeriodOf(answer2), at);
+        pr.period.landed(prPeriodOf(answer3), at);
       }
       this.prRefreshes.recorded(
         `${state.root} key=${valueOf(key)}`,
@@ -117282,6 +117513,8 @@ function checkoutLocation(dir, files = checkoutFiles) {
 }
 
 // src/daemon/cache/git-service.ts
+var GIT_BOUND = span(2e3);
+var FORGE_BOUND = span(5e3);
 function derived2(from, project) {
   if (from.kind !== "ok") return from;
   const value = project(from.value);
@@ -117551,7 +117784,7 @@ var GitService = class {
         "git log -1",
         await this.execGitAsync(["log", "-1", "--format=%ct", oid, "--"], {
           cwd: gitDir,
-          timeout: 2e3
+          timeout: GIT_BOUND
         }),
         "absent"
       )
@@ -117692,7 +117925,10 @@ var GitService = class {
   remotesByConfig = /* @__PURE__ */ new Map();
   async readRemotes(workingDir) {
     return remotesOf(
-      await this.execGitAsync(REMOTES_ARGS, { cwd: workingDir, timeout: 2e3 })
+      await this.execGitAsync(REMOTES_ARGS, {
+        cwd: workingDir,
+        timeout: GIT_BOUND
+      })
     );
   }
   // [LAW:effects-at-boundaries] Pure projection over remotes the caller already
@@ -117754,7 +117990,7 @@ var GitService = class {
         await this.execForgeAsync(
           FORGE_CLI.github.cli,
           ["pr", "view", "--json", "number,state,url,headRefOid"],
-          { cwd: workingDir, timeout: 5e3 }
+          { cwd: workingDir, timeout: FORGE_BOUND }
         ),
         /no (open )?pull requests? found/i,
         parseGithubPr
@@ -117768,7 +118004,7 @@ var GitService = class {
           ["mr", "view", "--output", "json"],
           {
             cwd: workingDir,
-            timeout: 5e3
+            timeout: FORGE_BOUND
           }
         ),
         /no (open )?merge requests? (found|available)/i,
@@ -117788,7 +118024,7 @@ var GitService = class {
       "git status --porcelain=v2 --branch",
       await this.execGitAsync(["status", "--porcelain=v2", "--branch"], {
         cwd: workingDir,
-        timeout: 2e3
+        timeout: GIT_BOUND
       }),
       // `git status` has no non-zero domain answer; any failure means the
       // core state is unknown — no fabricated "clean" on a fallback branch.
@@ -117867,10 +118103,10 @@ var TranscriptFold = class {
     const prior = held?.folded;
     const stamp = statStamp(transcript2.path);
     if (held?.folded && stamp !== "" && held.folded.cursor.stamp === stamp) {
-      const { folded: folded3, answer: answer2 } = held;
-      if (answer2.kind === "ok" && answer2.value === folded3.value) {
+      const { folded: folded3, answer: answer3 } = held;
+      if (answer3.kind === "ok" && answer3.value === folded3.value) {
         this.sessions.touch(sessionId2);
-        return answer2;
+        return answer3;
       }
       return this.store(sessionId2, folded3, { kind: "ok", value: folded3.value });
     }
@@ -117904,9 +118140,9 @@ var TranscriptFold = class {
   answer(sessionId2) {
     return this.sessions.get(sessionId2)?.answer ?? PENDING;
   }
-  store(sessionId2, folded2, answer2) {
-    this.sessions.set(sessionId2, { folded: folded2, answer: answer2 });
-    return answer2;
+  store(sessionId2, folded2, answer3) {
+    this.sessions.set(sessionId2, { folded: folded2, answer: answer3 });
+    return answer3;
   }
 };
 
@@ -117946,8 +118182,8 @@ var ContextProvider = class {
   }
   // The session's context tokens as its last refresh left them, for a draw.
   tokensOf(sessionId2) {
-    const answer2 = this.fold.answer(sessionId2);
-    return answer2.kind === "pending" ? answer2 : tokensFrom(answer2);
+    const answer3 = this.fold.answer(sessionId2);
+    return answer3.kind === "pending" ? answer3 : tokensFrom(answer3);
   }
 };
 function tokensFrom(read3) {
@@ -118023,8 +118259,8 @@ var MetricsProvider = class {
   }
   // The session's metrics fold as its last refresh left it, for a draw.
   foldOf(sessionId2) {
-    const answer2 = this.fold.answer(sessionId2);
-    return answer2.kind === "pending" ? answer2 : foldFrom(sessionId2, answer2);
+    const answer3 = this.fold.answer(sessionId2);
+    return answer3.kind === "pending" ? answer3 : foldFrom(sessionId2, answer3);
   }
 };
 function foldFrom(sessionId2, folded2) {
@@ -118136,8 +118372,8 @@ var ActivityProvider = class {
   }
   // The session's activity as its last refresh left it, for a draw.
   activityOf(sessionId2) {
-    const answer2 = this.fold.answer(sessionId2);
-    return answer2.kind === "pending" ? answer2 : activityFrom(sessionId2, answer2);
+    const answer3 = this.fold.answer(sessionId2);
+    return answer3.kind === "pending" ? answer3 : activityFrom(sessionId2, answer3);
   }
 };
 function activityFrom(sessionId2, folded2) {
@@ -119125,7 +119361,7 @@ if (false) {
     "__PACKAGE_VERSION__ was not substituted: build via tsdown (define), or preload scripts/lib/version-stamp.cjs when running source"
   );
 }
-var PACKAGE_VERSION = "1.281.0";
+var PACKAGE_VERSION = "1.283.0";
 
 // src/daemon/stats.ts
 var ROLLING_WINDOW_MS = 6e4;
@@ -119388,7 +119624,12 @@ var import_node_path21 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/memory-report.ts
 init_globals();
-var PROBE_TIMEOUT_MS = 5e3;
+var unavailable2 = (reason) => ({
+  kind: "unavailable",
+  reason
+});
+var answer2 = (text8, empty3) => text8.trim().length > 0 ? { kind: "text", text: text8 } : unavailable2(empty3);
+var PROBE_TIMEOUT_MS = span(5e3);
 async function memoryReport(probes) {
   const refusals = [];
   for (const probe2 of probes) {
@@ -119583,13 +119824,7 @@ function commandProbe(launcher, bin, args) {
         timeoutMs: PROBE_TIMEOUT_MS,
         category: "limits.memory-report"
       });
-      if (!result.ok) {
-        return {
-          kind: "unavailable",
-          reason: failureText(result)
-        };
-      }
-      return result.stdout.trim().length > 0 ? { kind: "text", text: result.stdout } : { kind: "unavailable", reason: "exited 0 but printed nothing" };
+      return result.ok ? answer2(result.stdout, "exited 0 but printed nothing") : unavailable2(failureText(result));
     }
   };
 }
@@ -119598,10 +119833,9 @@ function fileProbe(path42) {
     name: path42,
     read: async () => {
       try {
-        const text8 = fs_default.readFileSync(path42, "utf8");
-        return text8.trim().length > 0 ? { kind: "text", text: text8 } : { kind: "unavailable", reason: "empty file" };
+        return answer2(fs_default.readFileSync(path42, "utf8"), "empty file");
       } catch (e) {
-        return { kind: "unavailable", reason: e.message };
+        return unavailable2(e.message);
       }
     }
   };
@@ -119646,12 +119880,12 @@ function breachArtifactOf(base) {
 }
 function makeLimits(deps) {
   const limit = deps.limitBytes;
-  const keep3 = deps.snapshotsKeep ?? HEAP_SNAPSHOT_KEEP;
   let triggered = false;
   let latest = /* @__PURE__ */ new Map();
   let inFlight = null;
   let disarmed = false;
-  let clearTimer;
+  let clearTimer = () => {
+  };
   function check() {
     inFlight ??= measure3().finally(() => {
       inFlight = null;
@@ -119766,7 +120000,7 @@ function makeLimits(deps) {
     await attempt3(deps.log, "artifact rotation", async () => {
       for (const { artifacts } of evicted(
         postMortemsOf(deps.listArtifacts()),
-        keep3
+        deps.snapshotsKeep
       )) {
         for (const file of Object.values(artifacts)) {
           await attempt3(
@@ -119808,7 +120042,7 @@ function makeLimits(deps) {
   }
   function disarm() {
     disarmed = true;
-    clearTimer?.();
+    clearTimer();
   }
   return {
     check,
@@ -119855,16 +120089,18 @@ function identityOf2(process, at, pid2) {
   return [stamp, ...nameOf(process), String(pid2)].join("-");
 }
 var STAMP = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-/;
+var UNNAMED = { kind: "unnamed" };
 function breachedOf(identity3) {
   const stamp = STAMP.exec(identity3);
-  if (stamp === null) return null;
-  const words3 = identity3.slice(stamp[0].length).split("-");
-  const pid2 = words3.pop();
-  if (pid2 === void 0 || !/^\d+$/.test(pid2)) return null;
-  if (words3.length === 0 || words3.join("-") === "host") return { kind: "host" };
-  const [kind, ...name] = words3;
-  const renderer = kind === "renderer" ? parsedRendererInstance(name.join("-")) : null;
-  return renderer === null ? null : { kind: "renderer", name: renderer };
+  if (stamp === null) return UNNAMED;
+  const named3 = /^(?:(.*)-)?\d+$/.exec(identity3.slice(stamp[0].length));
+  if (named3 === null) return UNNAMED;
+  const [, words3 = "host"] = named3;
+  if (words3 === "host") return { kind: "host" };
+  const [kind, ...name] = words3.split("-");
+  if (kind !== "renderer") return UNNAMED;
+  const renderer = parsedRendererInstance(name.join("-"));
+  return renderer === null ? UNNAMED : { kind: "renderer", name: renderer };
 }
 function evicted(postMortems, keep3) {
   const seen = { host: 0, other: 0 };
@@ -119902,10 +120138,10 @@ function postMortemsOf(files) {
   }
   const kinds = Object.keys(BREACH_ARTIFACTS);
   return [...byIdentity].sort(
-    ([a], [b]) => STAMP.test(a) !== STAMP.test(b) ? STAMP.test(a) ? -1 : 1 : laterIdentity(a, b) ? -1 : 1
+    ([a], [b]) => Number(STAMP.test(b)) - Number(STAMP.test(a)) || (laterIdentity(a, b) ? -1 : 1)
   ).map(([identity3, found3]) => ({
     identity: identity3,
-    process: breachedOf(identity3) ?? { kind: "unnamed" },
+    process: breachedOf(identity3),
     artifacts: Object.fromEntries(
       kinds.flatMap((k) => found3[k] === void 0 ? [] : [[k, found3[k]]])
     )
@@ -119935,6 +120171,7 @@ function realLimitsDeps(startedAtMs, shutdown, owner2, overrides = {}) {
     removeFile: (file) => fs_default.unlinkSync(file),
     shutdown,
     startedAtMs,
+    snapshotsKeep: HEAP_SNAPSHOT_KEEP,
     ...overrides
   };
 }
@@ -120122,41 +120359,42 @@ var sameFacts = (now3, held) => {
   const entries2 = Object.entries(now3);
   return entries2.length === Object.keys(held).length && entries2.every(([key, fact]) => Object.is(fact, Reflect.get(held, key)));
 };
+var NOTHING_HELD = { builtins: {}, sources: {}, runs: {}, env: {} };
 function gitFactsOf({ pullRequest: _pullRequest, ...git }) {
   return git;
 }
 function assembleFacts(prior, session, readings, daemon2, at, displays) {
   const { lanes } = readings;
   const stamp = (held2, reading) => restamp(held2, reading, at);
-  const held = prior?.builtins;
+  const { builtins: held, ...was } = prior ?? NOTHING_HELD;
   const builtins = {
-    session: stamp(held?.session, lanes.usage),
-    today: stamp(held?.today, readings.today),
-    speed: stamp(held?.speed, lanes.speed),
-    context: stamp(held?.context, lanes.context),
-    metrics: stamp(held?.metrics, lanes.metrics),
-    activity: stamp(held?.activity, lanes.activity),
-    cache: stamp(held?.cache, lanes.cache),
-    autocompact: stamp(held?.autocompact, lanes.autoCompact),
-    git: stamp(held?.git, over(lanes.git, gitFactsOf)),
-    pr: stamp(held?.pr, prOf(lanes.git)),
+    session: stamp(held.session, lanes.usage),
+    today: stamp(held.today, readings.today),
+    speed: stamp(held.speed, lanes.speed),
+    context: stamp(held.context, lanes.context),
+    metrics: stamp(held.metrics, lanes.metrics),
+    activity: stamp(held.activity, lanes.activity),
+    cache: stamp(held.cache, lanes.cache),
+    autocompact: stamp(held.autocompact, lanes.autoCompact),
+    git: stamp(held.git, over(lanes.git, gitFactsOf)),
+    pr: stamp(held.pr, prOf(lanes.git)),
     tmux: stamp(
-      held?.tmux,
+      held.tmux,
       over(lanes.tmuxSession, (name) => ({ session: name }))
     ),
-    hostName: stamp(held?.hostName, lanes.hostName),
-    hostUser: stamp(held?.hostUser, lanes.hostUser)
+    hostName: stamp(held.hostName, lanes.hostName),
+    hostUser: stamp(held.hostUser, lanes.hostUser)
   };
   const sources = Object.fromEntries(
     [...lanes.sources].map(([name, reading]) => [
       name,
-      stamp(prior?.sources[name], reading)
+      stamp(ownValue(was.sources, name), reading)
     ])
   );
   const runs = Object.fromEntries(
     [...lanes.runs].map(([digest2, observation]) => {
       const { reading, fault } = observation;
-      const held2 = prior?.runs[digest2];
+      const held2 = ownValue(was.runs, digest2);
       const fact = stamp(held2?.reading, reading);
       const privateOutput = isEnvironmentOutput(observation);
       return [
@@ -120168,11 +120406,17 @@ function assembleFacts(prior, session, readings, daemon2, at, displays) {
   const env2 = Object.fromEntries(
     [...lanes.env].map(([name, reading]) => [
       name,
-      stamp(prior && ownValue(prior.env, name), reading)
+      stamp(ownValue(was.env, name), reading)
     ])
   );
   const unknownReads = readings.unknown;
-  const parts = {
+  if (prior !== void 0 && sameFacts(builtins, prior.builtins) && sameFacts(sources, prior.sources) && sameFacts(runs, prior.runs) && sameFacts(env2, prior.env) && compareStructural(prior.displays, displays) && prior.stampFailure === null && compareStructural(
+    { daemon: daemon2, unknownReads },
+    { daemon: prior.daemon, unknownReads: prior.unknownReads }
+  ))
+    return prior;
+  return {
+    session,
     builtins,
     sources,
     runs,
@@ -120181,16 +120425,6 @@ function assembleFacts(prior, session, readings, daemon2, at, displays) {
     displays,
     stampFailure: null,
     unknownReads
-  };
-  if (prior !== void 0 && sameFacts(builtins, prior.builtins) && sameFacts(sources, prior.sources) && sameFacts(runs, prior.runs) && sameFacts(env2, prior.env) && compareStructural(prior.displays, displays) && prior.stampFailure === null && compareStructural(
-    { daemon: daemon2, unknownReads },
-    { daemon: prior.daemon, unknownReads: prior.unknownReads }
-  )) {
-    return prior;
-  }
-  return {
-    session,
-    ...parts
   };
 }
 function failedStamp(prior, reason, daemon2, displays) {
@@ -120762,17 +120996,17 @@ function encodeFeed(frame2, publish, source2, encode) {
   const answers = /* @__PURE__ */ new Map();
   return {
     answer(lane) {
-      let answer2 = answers.get(lane);
-      if (answer2 === void 0) {
-        answer2 = {
+      let answer3 = answers.get(lane);
+      if (answer3 === void 0) {
+        answer3 = {
           json: JSON.stringify(
             encode[LANES[lane].encoding](answerOf(shown, lane))
           ),
           displayedEvents: frame2.displayedEvents
         };
-        answers.set(lane, answer2);
+        answers.set(lane, answer3);
       }
-      return answer2;
+      return answer3;
     },
     failure: null
   };
@@ -121149,33 +121383,33 @@ var FrameFeeds = class {
       done?.(false);
       return;
     }
-    const answer2 = encoded2.answer(sub2.lane);
+    const answer3 = encoded2.answer(sub2.lane);
     let latest;
     for (const write2 of follower.writes) latest = write2;
-    if (latest !== void 0 && covers(latest.answer, answer2)) {
+    if (latest !== void 0 && covers(latest.answer, answer3)) {
       const superseded = latest.done;
       latest.done = done;
       superseded?.(false);
       return;
     }
-    if (latest === void 0 && follower.confirmed !== null && covers(follower.confirmed, answer2)) {
+    if (latest === void 0 && follower.confirmed !== null && covers(follower.confirmed, answer3)) {
       done?.(sub2.presenting?.() ?? sub2.drawing());
       return;
     }
-    const write = { answer: answer2, done };
+    const write = { answer: answer3, done };
     follower.writes.add(write);
     this.pushed++;
     watched.pushed++;
     const finished = (delivered) => {
       const displayed2 = delivered && (sub2.presenting?.() ?? sub2.drawing());
-      if (displayed2 && answer2.displayedEvents !== void 0)
-        this.deps.acknowledgeDisplayed(answer2.displayedEvents);
+      if (displayed2 && answer3.displayedEvents !== void 0)
+        this.deps.acknowledgeDisplayed(answer3.displayedEvents);
       if (!follower.writes.delete(write)) return;
-      if (delivered) follower.confirmed = answer2;
+      if (delivered) follower.confirmed = answer3;
       settleWrite(write, displayed2);
     };
     try {
-      sub2.frame(answer2.json, finished);
+      sub2.frame(answer3.json, finished);
     } catch (error) {
       this.deps.log(
         "error",
@@ -121214,7 +121448,7 @@ function readServer(raw) {
   if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
     throw new Error("incomplete tmux server snapshot");
   const controlled = /* @__PURE__ */ new Set();
-  const panes = [];
+  const rowsOfPanes = [];
   const layout = [];
   for (const row of rows) {
     if (/^[LK] /.test(row)) {
@@ -121231,41 +121465,46 @@ function readServer(raw) {
     );
     if (!pane || pane[8] !== "-" && (pane[9] === "-" || !Number.isSafeInteger(Number(pane[8]))))
       throw new Error("unrecognized tmux snapshot row");
-    panes.push(pane);
+    rowsOfPanes.push(pane);
   }
-  const result = /* @__PURE__ */ new Map();
-  for (const row of panes) {
+  const memberships = /* @__PURE__ */ new Map();
+  for (const row of rowsOfPanes) {
     const [, id2, session, attached, current, zoomed, active2, mouse, pid2, tty] = row;
-    const previous2 = result.get(id2);
-    const running = pid2 === "-" ? null : { pid: Number(pid2), tty };
-    const shown = Number(attached) > 0 && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1");
-    if (previous2 && (previous2.process?.pid !== running?.pid || previous2.process?.tty !== running?.tty || previous2.zoomed !== (zoomed === "1")))
-      throw new Error("inconsistent tmux pane identity or zoom");
-    const mouseEnabled = previous2 && previous2.shown === shown ? previous2.mouse && mouse === "1" : previous2?.shown ? previous2.mouse : mouse === "1";
-    result.set(id2, {
-      shown: shown || previous2?.shown === true,
+    const membership = {
+      shown: Number(attached) > 0 && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1"),
       zoomed: zoomed === "1",
-      mouse: mouseEnabled,
-      process: running
-    });
+      mouse: mouse === "1",
+      process: pid2 === "-" ? null : { pid: Number(pid2), tty }
+    };
+    const group = memberships.get(id2);
+    if (group) group.push(membership);
+    else memberships.set(id2, [membership]);
   }
-  return {
-    view: { serverPid, panes: result },
-    layout: layout.join("\n")
-  };
+  const panes = new Map(
+    [...memberships].map(([id2, all2]) => {
+      const [first2] = all2;
+      if (!all2.every((m) => samePane(m, first2)))
+        throw new Error("inconsistent tmux pane identity or zoom");
+      const shown = all2.some((m) => m.shown);
+      const mouse = all2.filter((m) => m.shown === shown).every((m) => m.mouse);
+      return [id2, { ...first2, shown, mouse }];
+    })
+  );
+  return { view: { serverPid, panes }, layout: layout.join("\n") };
 }
-var RETRY = { okMs: 0, failedMs: 5e3 };
-var RETRY_MAX_MS = 6e4;
-function sameServerView(a, b) {
-  if (!a || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
+var samePane = (a, b) => a.zoomed === b.zoomed && a.process?.pid === b.process?.pid && a.process?.tty === b.process?.tty;
+function sameView(a, b) {
+  if (a === null || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
     return false;
   for (const [id2, next3] of b.panes) {
     const pane = a.panes.get(id2);
-    if (!pane || pane.shown !== next3.shown || pane.zoomed !== next3.zoomed || pane.mouse !== next3.mouse || pane.process?.pid !== next3.process?.pid || pane.process?.tty !== next3.process?.tty)
+    if (!pane || !samePane(pane, next3) || pane.shown !== next3.shown || pane.mouse !== next3.mouse)
       return false;
   }
   return true;
 }
+var RETRY = { okMs: 0, failedMs: 5e3 };
+var RETRY_MAX_MS = 6e4;
 var PaneVisibility = class {
   constructor(observer, heard, log, clock) {
     this.observer = observer;
@@ -121349,8 +121588,9 @@ var PaneVisibility = class {
     this.servers.set(socket, held);
     prior?.retry?.cancel();
     prior?.close?.();
+    const current = () => this.servers.get(socket) === held && !held.ended;
     const lost = (reason) => {
-      if (this.servers.get(socket) !== held || held.ended) return;
+      if (!current()) return;
       held.ended = true;
       held.view = null;
       held.lostInRow += 1;
@@ -121376,7 +121616,7 @@ var PaneVisibility = class {
       const close = this.observer.observe(socket, {
         lost,
         snapshot: (raw) => {
-          if (this.servers.get(socket) !== held || held.ended) return;
+          if (!current()) return;
           let read3;
           try {
             read3 = readServer(raw);
@@ -121387,7 +121627,7 @@ var PaneVisibility = class {
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
           const { view } = read3;
-          if (!sameServerView(held.view, view)) {
+          if (!sameView(held.view, view)) {
             held.view = view;
             this.log(
               "info",
@@ -121401,8 +121641,8 @@ var PaneVisibility = class {
           }
         }
       });
-      if (held.ended || this.servers.get(socket) !== held) close();
-      else held.close = close;
+      if (current()) held.close = close;
+      else close();
     } catch (err) {
       lost(err instanceof Error ? err.message : String(err));
     }
@@ -121429,10 +121669,10 @@ var TmuxSourceAuthority = class {
   // candidate awaits its process check. The host keeps observing that pane
   // until it positively holds no Claude, being gone or running no process,
   // or no interested session claims it.
-  candidates(source2, unavailable2 = false) {
+  candidates(source2, unavailable3 = false) {
     const held = this.held.get(paneKey(source2));
     const view = this.views.get(source2.socket);
-    if (!held || view && !paneIn(view, source2)?.process || unavailable2 && !held.located)
+    if (!held || view && !paneIn(view, source2)?.process || unavailable3 && !held.located)
       return /* @__PURE__ */ new Set();
     const sessions = new Set([...held.claims.values()].map((c) => c.sid));
     if (held.owner) sessions.add(held.owner.sid);
@@ -121581,7 +121821,7 @@ var TmuxSourceAuthority = class {
 
 // src/daemon/foundations/click-launch.ts
 init_globals();
-var CLICK_PROGRAM_TIMEOUT_MS = 5e3;
+var CLICK_PROGRAM_TIMEOUT_MS = span(5e3);
 var clickLaunchVia = (launcher) => (launch) => launcher.launch({
   ...launch,
   args: launch.args,
@@ -121841,11 +122081,14 @@ var windowRecords = {
   Client: { properties: viewer },
   Cell: { properties: { row: integer2, run: integer2 } },
   Run: {
-    properties: { text: text6, clickable: bool },
+    properties: {
+      text: text6,
+      clickable: bool,
+      attrs: list3({ enum: ATTRIBUTE_NAMES2 })
+    },
     optionalProperties: {
       fg: text6,
       bg: text6,
-      attrs: list3(text6),
       underline: { enum: ["single", "double", "curly", "dotted", "dashed"] },
       underlineColor: text6,
       action: text6
@@ -123269,8 +123512,8 @@ function parseRepoConfigBook(doc) {
         reason: `has invalid project directory ${JSON.stringify(written2)}: expected an absolute directory without ".." or NUL`
       };
     }
-    const answer2 = REPO_ANSWERS.find((known) => known === value);
-    if (answer2 === void 0) {
+    const answer3 = REPO_ANSWERS.find((known) => known === value);
+    if (answer3 === void 0) {
       return {
         kind: "failed",
         reason: `answers ${JSON.stringify(written2)} ${JSON.stringify(value)}, not ${REPO_ANSWERS.join(" or ")}`
@@ -123278,13 +123521,13 @@ function parseRepoConfigBook(doc) {
     }
     if (written2 !== dir && Object.hasOwn(doc, dir)) continue;
     const prior = book.get(dir);
-    if (prior !== void 0 && prior !== answer2) {
+    if (prior !== void 0 && prior !== answer3) {
       return {
         kind: "failed",
         reason: `has conflicting answers for project directory ${JSON.stringify(dir)}`
       };
     }
-    book.set(dir, answer2);
+    book.set(dir, answer3);
   }
   return ok(Object.fromEntries(book));
 }
@@ -123292,9 +123535,9 @@ var repoConfigs = (dir, readText) => stateFile(repoConfigsPath(dir), {}, parseRe
 function answeredBook(stateDir2, answers, readText) {
   const said3 = [];
   const planned = repoConfigs(stateDir2, readText).plan(
-    (current) => answers.reduce((book, { session, dir, answer: answer2 }) => {
-      said3.push(`repo-config: ${dir} ${answer2} (session=${session})`);
-      return withAnswer(book, dir, answer2);
+    (current) => answers.reduce((book, { session, dir, answer: answer3 }) => {
+      said3.push(`repo-config: ${dir} ${answer3} (session=${session})`);
+      return withAnswer(book, dir, answer3);
     }, current)
   );
   return { ...planned, said: said3 };
@@ -123801,14 +124044,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       stored,
       diagnostics: _diagnostics,
       turnMs,
-      ...answer3
+      ...answer4
     } = output;
-    const finalization = finalizationFields(answer3);
+    const finalization = finalizationFields(answer4);
     const turn = {
-      ...answer3,
+      ...answer4,
       // The renderer's own record leads: a render's line opens with its
       // session, as every reader of the log finds it.
-      record: [...answer3.record, ...finalization ?? [], ...movedFacts(input)],
+      record: [...answer4.record, ...finalization ?? [], ...movedFacts(input)],
       settlePresentation: receipt,
       queuedMs,
       turnMs,
@@ -124360,7 +124603,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       turn: { ...slotted2.turn, settled: await slotted2.settled }
     };
   };
-  const answer2 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
+  const answer3 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
   const answerClick = async (session, actsOn, make) => {
     const { stager, stages } = stagerOver(clock, recordTaken);
     const { turn } = await taken2(make, actsOn, "last", session, stager);
@@ -124451,7 +124694,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       holds3("recording");
       return operation();
     }),
-    answer: answer2,
+    answer: answer3,
     answerClick,
     deliver: deliver2,
     // Its caller holds its outcome, and ends the renderer on its fault.
@@ -125651,14 +125894,14 @@ var RendererRecording = class {
     this.state = { kind: result.kind };
     this.append({ kind: "boot", input, result });
   }
-  async turn(input, answer2) {
+  async turn(input, answer3) {
     const captured2 = this.admit(
       () => recordingInputProblem(input),
       () => this.snapshot(input)
     );
     let timed3;
     try {
-      timed3 = await answer2(input);
+      timed3 = await answer3(input);
     } catch (error) {
       this.fail("renderer transport returned no semantic answer to an input");
       throw error;
@@ -126917,6 +127160,7 @@ function checkoutObservations(files, clock) {
 }
 
 // src/daemon/daemon.ts
+var OPEN_URL_BOUND = span(2e3);
 var RENDERS_JUDGED_WITHIN_MS = 100;
 function createDaemon(inputs) {
   const hostClock = randomUUID();
@@ -127063,16 +127307,10 @@ function createDaemon(inputs) {
         clock.failed("unreleased job termination", change.error);
         return;
       }
-      if (change.kind === "launch-pipes") {
-        log("warn", change.text);
-        launchPipes.occur(change.text);
-        return;
-      }
-      log(
-        change.fault === null ? "info" : "warn",
-        change.fault === null ? "launch lifeline running again" : `launch lifeline ${change.fault}; the next launch starts another`
-      );
-      restateOnceBuilt();
+      const { level, message } = warningOf(change);
+      log(level, message);
+      if (change.kind === "launch-pipes") launchPipes.occur(change.text);
+      else restateOnceBuilt();
     }
   });
   const acknowledgeDisplayed = (shown) => {
@@ -127565,7 +127803,7 @@ function createDaemon(inputs) {
                 bin: "/usr/bin/open",
                 args: ["-u", url.href],
                 category: "click.open",
-                timeoutMs: 2e3
+                timeoutMs: OPEN_URL_BOUND
               });
               if (!result.ok && result.reason !== "rate-limited")
                 throw new Error(whyFailed(result));
@@ -128284,14 +128522,14 @@ var DaemonLog = class {
   waitingBytes = 0;
   dropped = 0;
   droppedBytes = 0;
-  // Every time the log broke off since it began, never reset: a line it was
-  // handed reached no file (dropped while too much waited, or refused by the
-  // disk), or it opened a file again (rotated, or replaced at its path).
-  // After a break, the current file may omit a line the render record
-  // counts as written.
+  // Every time a line the log was handed reached no file (dropped while too
+  // much waited, or refused by the disk), never reset.
   broke = 0;
-  // Whether the log has opened a file yet.
-  everOpened = false;
+  // Every file the log opened. It opens a file again only once the one it
+  // held was rotated, replaced at its path or refused a write, so every open
+  // after the first is a break. Identity would miss a file removed and made
+  // again: closed, its inode is free for the next file.
+  opens = 0;
   onItsWay = null;
   // Set by the flush itself as it starts and cleared as it ends, so a flush
   // that ends without ever yielding leaves the next line free to start another.
@@ -128332,8 +128570,9 @@ var DaemonLog = class {
       this.clock.detach("daemon log flush", () => this.flush());
   };
   // How many times the log has broken off since it began: what a record of
-  // what the log said is forgotten by.
-  breaks = () => this.broke;
+  // what the log said is forgotten by. After a break, the current file may
+  // omit a line the render record counts as written.
+  breaks = () => this.broke + Math.max(0, this.opens - 1);
   // Resolves once every line logged so far is in the file (or reported
   // unwritable).
   drained() {
@@ -128403,8 +128642,7 @@ var DaemonLog = class {
         (err, stats) => err === null ? resolve2(stats) : reject2(err)
       )
     );
-    if (this.everOpened) this.broke++;
-    this.everOpened = true;
+    this.opens++;
     this.sink = { path: this.filePath, fd, id: idOf3(opened2) };
     return { held: this.sink, size: opened2.size };
   }
@@ -129228,11 +129466,14 @@ var flag2 = (format) => ({
     return word === "1";
   }
 });
-var offset = (format) => ({
+var oneOf3 = (format, words3) => ({
   format,
-  read: (word) => count(format).read(word || "0")
+  read: (word) => {
+    const known = words3.find((w) => w === word);
+    if (known === void 0) throw malformed(format, word);
+    return known;
+  }
 });
-var STATUS_ROWS = { on: 1, off: 0 };
 var PANE_FIELDS = {
   id: text7("#{pane_id}"),
   session: text7("#{session_id}"),
@@ -129245,11 +129486,12 @@ var PANE_FIELDS = {
   active: flag2("#{pane_active}"),
   // A pane kept after its process exited has no pid.
   alive: flag2("#{?pane_pid,1,0}"),
-  // How far a floating pane's border reaches past it: no cell for `none`, one
-  // for every line style; null for a tiled pane.
-  floatingBorder: {
+  // A tiled pane prints no border style. A floating one's border takes a cell
+  // past it unless its style is `none`. [LAW:no-silent-failure] exception:
+  // tmux adds styles on its own schedule, and every style draws a cell.
+  floating: {
     format: "#{?pane_floating_flag,#{pane-border-lines},}",
-    read: (word) => word === "" ? null : word === "none" ? 0 : 1
+    read: (word) => word === "" ? "tiled" : word === "none" ? "borderless" : "bordered"
   }
 };
 var CLIENT_FIELDS = {
@@ -129258,16 +129500,14 @@ var CLIENT_FIELDS = {
   session: text7("#{session_id}"),
   window: text7("#{window_id}"),
   control: flag2("#{client_control_mode}"),
-  offsetX: offset("#{window_offset_x}"),
-  offsetY: offset("#{window_offset_y}"),
-  statusTop: {
-    format: "#{status-position}",
-    read: (word) => word === "top"
-  },
+  // A client that has not panned has no offset, so it is panned by none.
+  offsetX: count("#{?window_offset_x,#{window_offset_x},0}"),
+  offsetY: count("#{?window_offset_y,#{window_offset_y},0}"),
+  statusPosition: oneOf3("#{status-position}", ["top", "bottom"]),
   // The rows tmux's status line takes, as its `status` option spells them.
   statusRows: {
     format: "#{status}",
-    read: (word) => Object.hasOwn(STATUS_ROWS, word) ? STATUS_ROWS[word] : count("#{status}").read(word)
+    read: (word) => word === "on" ? 1 : word === "off" ? 0 : count("#{status}").read(word)
   }
 };
 var formatOf = (fields4) => Object.values(fields4).map((field2) => field2.format).join("|");
@@ -129518,7 +129758,7 @@ var ObserverServer = class {
     );
   }
   async pending() {
-    const answer2 = (await this.program(
+    const answer3 = (await this.program(
       [
         command(
           "display-message",
@@ -129528,9 +129768,9 @@ var ObserverServer = class {
       ],
       this.current
     )).trim();
-    if (!/^D1? H1?$/.test(answer2))
+    if (!/^D1? H1?$/.test(answer3))
       throw new Error("invalid tmux observer dirty state");
-    return { dirty: answer2.startsWith("D1"), renew: answer2.endsWith("H1") };
+    return { dirty: answer3.startsWith("D1"), renew: answer3.endsWith("H1") };
   }
   async wait(signal) {
     const r = await this.launcher.launch({
@@ -129892,8 +130132,8 @@ var PRICING_URL = new URL(
 function fetchPricing(clock, get3 = get2, url = PRICING_URL) {
   return (signal) => new Promise((resolve2) => {
     let result;
-    const finish = (answer2) => {
-      result ??= answer2;
+    const finish = (answer3) => {
+      result ??= answer3;
     };
     const request2 = get3(
       url,
@@ -130314,18 +130554,16 @@ var onClock = ({
   ...rest3
 }) => headAt === void 0 ? rest3 : { ...rest3, headTime: Math.floor(clockAt(headAt)) };
 seedWorld(onClock(INITIAL_REPO));
-var WORLD = daemonWorld();
+var WORLD = daemonWorld(
+  (host, clock) => new DaemonLog(daemonPaths(host).log, clock)
+);
 var HOST = WORLD.host;
 var SESSION_ENV = {
   ...plainEnvironment(HOST.env),
   CLAUDE_CONFIG_DIR: CLAUDE_DIR
 };
 var paths = daemonPaths(HOST);
-var adapters = productionAdapters(
-  paths,
-  new DaemonLog(paths.log, WORLD.clock),
-  WORLD.clock
-);
+var adapters = productionAdapters(paths, WORLD.log, WORLD.clock);
 var pageDaemon = createDaemon({
   region: systemRegion(),
   ...adapters,
