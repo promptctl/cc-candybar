@@ -119410,11 +119410,12 @@ var Collector = class {
     });
     this.armSweep();
   }
-  // [LAW:single-enforcer] The one reader of a session's document for every
-  // world state the renderer takes. A record exists for as long as anything can
-  // ask: a request references its session before its context is queued, and a
-  // retiring record is deleted only after its retire, queued behind any
-  // world-state delivery, settles.
+  // [LAW:single-enforcer] The one reader of a session's document: every world
+  // state a renderer takes, and every read of the document beside a stamp, goes
+  // through here. A record exists for as long as anything can ask: a request
+  // references its session before its context is queued, and a retiring record
+  // is deleted only after its retire, queued behind any world-state delivery,
+  // settles.
   documentOf(session) {
     const record3 = this.records.get(session);
     if (record3 === void 0)
@@ -119503,7 +119504,7 @@ var Collector = class {
     if (record3?.phase.kind !== "live") return void 0;
     return {
       context: record3.phase.declared.get().context,
-      worldState: record3.stamped.document
+      worldState: this.documentOf(session)
     };
   }
   // [LAW:one-source-of-truth] Every session the collector reads has its
@@ -119568,8 +119569,8 @@ var Collector = class {
       throw e;
     }
     const stamped = observable(
-      { document, from: first2 },
-      { document: observableRef, from: false }
+      { document, from: first2, owed: false },
+      { document: observableRef, from: false, owed: false }
     );
     return observable(
       {
@@ -119622,15 +119623,20 @@ var Collector = class {
       () => reader.inputs.get(),
       (moved2) => runInAction(() => {
         if (moved2 === stamped.from) return;
-        if (this.stamp({ session, stamped }, moved2))
-          this.deps.clock.detach(
-            `world state delivery ${session}`,
-            () => this.deps.deliver({
-              kind: "world-state",
-              session,
-              make: this.worldStateMade(session)
-            })
-          );
+        const changed = this.stamp({ session, stamped }, moved2);
+        if (!changed || stamped.owed) return;
+        stamped.owed = true;
+        this.deps.clock.detach(
+          `world state delivery ${session}`,
+          () => this.deps.deliver({
+            kind: "world-state",
+            session,
+            document: () => {
+              stamped.owed = false;
+              return this.documentOf(session);
+            }
+          })
+        );
       }),
       {
         // The expression cannot throw; the effect's catch is `stamp`.
@@ -119641,16 +119647,6 @@ var Collector = class {
       }
     );
     return { kind: "live", ...reader, stop: stop2 };
-  }
-  // The world state's maker: the session's document as it stands when the
-  // renderer's slot comes up. A session retired while its delivery waited is
-  // an ordinary race, and its document still goes. A missing record throws
-  // from `documentOf`, and the host makes that throw the turn's failure.
-  worldStateMade(session) {
-    return () => ({
-      kind: "event",
-      event: { kind: "world-state", worldState: this.documentOf(session) }
-    });
   }
   // [LAW:single-enforcer] The one taker of a session's references: every keyed
   // entry at its locator's keys and each subscribed plugin source, taken in
@@ -126475,7 +126471,13 @@ function createDaemon(inputs) {
       const route = routes.get(session);
       const runtime = renderers.get(nameOf4(session)) ?? primary;
       if (event.kind === "world-state")
-        return runtime.renderer.deliver(event.make, []);
+        return runtime.renderer.deliver(
+          () => ({
+            kind: "event",
+            event: { kind: "world-state", worldState: event.document() }
+          }),
+          []
+        );
       const holders = new Set(
         [...renderers.values()].filter(({ stores }) => stores.holds(session))
       ).add(runtime);
