@@ -98716,8 +98716,7 @@ function openView(state, facts, {
   changed,
   log,
   configAccess = () => ({ kind: "available", roles: state.writable }),
-  // A view opened on a state alone draws the whole bar it loaded.
-  wholeBar: whole2 = () => wholeBar(state.config)
+  wholeBar: whole2
 }, currentRequest) {
   const sessionId2 = facts.sighting.sessionId;
   const request2 = currentRequest === void 0 ? standaloneRequest(facts) : { read: currentRequest, update: void 0 };
@@ -101791,15 +101790,13 @@ function viewLanes(parts, sessionId2, committed) {
     const { renderCache } = parts;
     const reference = __using(_stack, renderCache.referenceView(sessionId2));
     if (reference === null) return null;
-    const surface = committed ?? {
-      settings: parts.sessionState,
-      state: reference.entry.whole.state
-    };
-    const { config, authoredRoots: authoredRoots2 } = surface.state;
+    if (committed === null)
+      return declaredLane(reference.view.source.wholeEffective());
+    const { config, authoredRoots: authoredRoots2 } = committed.state;
     return declaredLane(
       resolveEffectiveGlobals(
         config,
-        (key) => surface.settings.get(sessionId2, key),
+        (key) => committed.settings.get(sessionId2, key),
         (preset) => authoredRoots2.has(preset)
       )
     );
@@ -101910,7 +101907,7 @@ function drawRender(parts, setup, drawing2, following, feeds, pointer, retainSce
   const settled = view.source.effective();
   const failure2 = view.source.failure();
   const document = view.source.facts();
-  const declared = declaredLane(settled);
+  const declared = declaredLane(view.source.wholeEffective());
   const drawnBy2 = drawingRenderer(declared, following);
   const runs = runsEffects(drawing2, drawnBy2);
   const transition2 = settled.transitions && parts.settingsAnimation !== false ? view.source.transition() : null;
@@ -102434,10 +102431,12 @@ function deliver(parts, delivery) {
     answeredClickError(parts.sessionState, candidate.session, clickShown);
   return accepted;
 }
-function statuslineOf({ sessionId: sessionId2, state, view, entry }, drawn, elsewhere, guarded) {
+function statuslineOf({ sessionId: sessionId2, view, entry }, drawn, elsewhere, guarded) {
   if (elsewhere === null || drawn.viewerOpen) return drawn.body;
-  const effective = view.source.effective();
-  const defaultAfterReset = state.rendererAfterReset.get(effective.preset);
+  const effective = view.source.wholeEffective();
+  const defaultAfterReset = entry.whole.state.rendererAfterReset.get(
+    effective.preset
+  );
   if (defaultAfterReset === void 0)
     throw new Error(
       `No renderer reset default for resolved preset '${effective.preset}'`
@@ -107775,6 +107774,15 @@ function sessionSource(deps) {
         (preset) => state.authoredRoots.has(preset)
       )
     );
+    const wholeEffective = store.derive(
+      "session.wholeEffective",
+      "computed",
+      () => resolveEffectiveGlobals(
+        wholeBar2(),
+        pick2,
+        (preset) => state.authoredRoots.has(preset)
+      )
+    );
     const record3 = (key, parse3) => {
       const raw = store.derive(key, "computed", () => pick2(key));
       return store.derive(key + ".parsed", "computed", () => parse3(raw.read()));
@@ -107833,6 +107841,7 @@ function sessionSource(deps) {
       settingValues: () => settingValues.read(),
       payload: () => payload.read(),
       effective: () => draw3.read().effective,
+      wholeEffective: () => wholeEffective.read(),
       facts: document,
       // [LAW:types-are-the-program] A digest the document does not carry is a
       // run the host has not read for this session yet.
