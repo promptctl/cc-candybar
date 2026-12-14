@@ -2,75 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1114",
-      "ref": "refs/pull/1114/merge",
-      "sha": "befa9a97295e938a9342f2511dd6adf967fa62ce",
-      "timestamp": "2026-12-14T18:27:07.042Z",
-      "commits": [
-        {
-          "sha": "befa9a97295e938a9342f2511dd6adf967fa62ce",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T18:25:16Z",
-          "message": "Merge 5f1e0dd3cec7b4263a75a343c2d05d9273e85286 into c11b9136d115fd67f296ec57c97537a22ac2a97b\n"
-        },
-        {
-          "sha": "5f1e0dd3cec7b4263a75a343c2d05d9273e85286",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:25:02-07:00",
-          "message": "fix(test): let the test's end stop Chrome and size the replay timeout for a cold start\n"
-        },
-        {
-          "sha": "b11d990818063bf68b69532087043cf3563ca4be",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:22:49-07:00",
-          "message": "fix(test): name the Chrome deadline for the whole run it bounds\n"
-        },
-        {
-          "sha": "fc8f697aef1ff8e3c0ea3274a3b961e4bf5855eb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:21:34-07:00",
-          "message": "fix(test): run every Chrome replay through one deadline that names the launch and logs its time\n\nReplaces the beforeAll warm-up: one function builds the Chrome command line, applies one 60 s deadline whose expiry throws a launch error with the cause attached, and logs each run's duration so a CI log can separate launch from replay. The per-test budget is the deadline plus 15 s, set in the file.\n"
-        },
-        {
-          "sha": "44a4f6d613274e35267a642e3f7a08740ebdfd7f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:17:51-07:00",
-          "message": "fix(test): launch Chrome once under its own budget before the window replays\n\nEach replay is its own headless Chrome process. The first one on a runner also paid the machine's cold start inside its 30 s test budget, and on a loaded CI runner (run 49351148401) it timed out as a replay failure while the six later replays passed at ~6.5 s each. A beforeAll now launches Chrome once with a 90 s budget and fails loudly naming the launch and its elapsed time.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c11b9136d115fd67f296ec57c97537a22ac2a97b",
-      "timestamp": "2026-12-14T18:24:31.866Z",
-      "commits": [
-        {
-          "sha": "c11b9136d115fd67f296ec57c97537a22ac2a97b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:22:24-07:00",
-          "message": "refactor(daemon): representation-first pass over pane visibility, relaunch, limits, log, facts (#1110)\n\n* refactor(daemon): a tmux pane is the set of its memberships, and a view compares by one key\n\n* refactor(daemon): the first document restamps against one that holds no fact\n\n* refactor(daemon): assemble a document from its parts in one return\n\n* refactor(daemon): a breach's identity parses to its process, unnamed included, and rotation's keep is always given\n\n* refactor(daemon): a memory report always has a probe, and footprint's failure is asked once\n\n* refactor(daemon): an empty probe answer is one rule, said once\n\n* refactor(daemon): the attach runtime is decided once, and an armed handoff is abandoned one way\n\n* refactor(daemon): the replacement pane's remain-on-exit is set one way\n\n* refactor(daemon): every open after the log's first is a break by count, and an exit-less reply settles with a no-op\n\n* refactor(daemon): pane visibility takes a parsed pane hint or none\n\n* refactor(daemon): address law-review pass 1 on the daemon slice\n\n* test(daemon): a source and a run named like an inherited member\n\n* refactor(daemon): address law-review pass 2 on the daemon slice\n\nA driverless agent is refused for its own reason, the source pane's\nremain-on-exit is parsed before the helper is armed, the attach runtime\nis a bun-or-node variant parsed once, and a pane's memberships are\nnon-empty by construction."
-        }
-      ]
-    },
-    {
       "version": "pr-1113",
       "ref": "refs/pull/1113/merge",
-      "sha": "8abb55183153c14a211f9d2bf8d8fd4115be8c81",
-      "timestamp": "2026-12-14T18:20:53.523Z",
+      "sha": "4d12e1f3146a944a26565cfaccf06631c41d116a",
+      "timestamp": "2026-12-14T18:34:34.247Z",
       "commits": [
         {
-          "sha": "8abb55183153c14a211f9d2bf8d8fd4115be8c81",
+          "sha": "4d12e1f3146a944a26565cfaccf06631c41d116a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T18:17:44Z",
-          "message": "Merge b8f0bcba78b67eb01e867442b8bad6c1804f60d5 into a7f0514ae3ccc7eb141f97517275db991e1eb338\n"
+          "timestamp": "2026-12-14T18:32:23Z",
+          "message": "Merge 7e67b484084211a6e4a790678d6212cc90b88baf into c11b9136d115fd67f296ec57c97537a22ac2a97b\n"
+        },
+        {
+          "sha": "7e67b484084211a6e4a790678d6212cc90b88baf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:32:10-07:00",
+          "message": "refactor(config): the loader stamps a setting domain's arm, the authored config is derived from the loaded one, and the comma style is data\n"
         },
         {
           "sha": "b8f0bcba78b67eb01e867442b8bad6c1804f60d5",
@@ -211,6 +160,64 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T09:57:55-07:00",
           "message": "refactor(config): cross-ref names a template's site and tabulates persist targets by scope\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1114",
+      "ref": "refs/pull/1114/merge",
+      "sha": "befa9a97295e938a9342f2511dd6adf967fa62ce",
+      "timestamp": "2026-12-14T18:27:07.042Z",
+      "commits": [
+        {
+          "sha": "befa9a97295e938a9342f2511dd6adf967fa62ce",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T18:25:16Z",
+          "message": "Merge 5f1e0dd3cec7b4263a75a343c2d05d9273e85286 into c11b9136d115fd67f296ec57c97537a22ac2a97b\n"
+        },
+        {
+          "sha": "5f1e0dd3cec7b4263a75a343c2d05d9273e85286",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:25:02-07:00",
+          "message": "fix(test): let the test's end stop Chrome and size the replay timeout for a cold start\n"
+        },
+        {
+          "sha": "b11d990818063bf68b69532087043cf3563ca4be",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:22:49-07:00",
+          "message": "fix(test): name the Chrome deadline for the whole run it bounds\n"
+        },
+        {
+          "sha": "fc8f697aef1ff8e3c0ea3274a3b961e4bf5855eb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:21:34-07:00",
+          "message": "fix(test): run every Chrome replay through one deadline that names the launch and logs its time\n\nReplaces the beforeAll warm-up: one function builds the Chrome command line, applies one 60 s deadline whose expiry throws a launch error with the cause attached, and logs each run's duration so a CI log can separate launch from replay. The per-test budget is the deadline plus 15 s, set in the file.\n"
+        },
+        {
+          "sha": "44a4f6d613274e35267a642e3f7a08740ebdfd7f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:17:51-07:00",
+          "message": "fix(test): launch Chrome once under its own budget before the window replays\n\nEach replay is its own headless Chrome process. The first one on a runner also paid the machine's cold start inside its 30 s test budget, and on a loaded CI runner (run 49351148401) it timed out as a replay failure while the six later replays passed at ~6.5 s each. A beforeAll now launches Chrome once with a 90 s budget and fails loudly naming the launch and its elapsed time.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c11b9136d115fd67f296ec57c97537a22ac2a97b",
+      "timestamp": "2026-12-14T18:24:31.866Z",
+      "commits": [
+        {
+          "sha": "c11b9136d115fd67f296ec57c97537a22ac2a97b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:22:24-07:00",
+          "message": "refactor(daemon): representation-first pass over pane visibility, relaunch, limits, log, facts (#1110)\n\n* refactor(daemon): a tmux pane is the set of its memberships, and a view compares by one key\n\n* refactor(daemon): the first document restamps against one that holds no fact\n\n* refactor(daemon): assemble a document from its parts in one return\n\n* refactor(daemon): a breach's identity parses to its process, unnamed included, and rotation's keep is always given\n\n* refactor(daemon): a memory report always has a probe, and footprint's failure is asked once\n\n* refactor(daemon): an empty probe answer is one rule, said once\n\n* refactor(daemon): the attach runtime is decided once, and an armed handoff is abandoned one way\n\n* refactor(daemon): the replacement pane's remain-on-exit is set one way\n\n* refactor(daemon): every open after the log's first is a break by count, and an exit-less reply settles with a no-op\n\n* refactor(daemon): pane visibility takes a parsed pane hint or none\n\n* refactor(daemon): address law-review pass 1 on the daemon slice\n\n* test(daemon): a source and a run named like an inherited member\n\n* refactor(daemon): address law-review pass 2 on the daemon slice\n\nA driverless agent is refused for its own reason, the source pane's\nremain-on-exit is parsed before the helper is armed, the attach runtime\nis a bun-or-node variant parsed once, and a pane's memberships are\nnon-empty by construction."
         }
       ]
     },

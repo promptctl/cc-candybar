@@ -58775,58 +58775,49 @@ function settingsOf(seg2, styles) {
     ...seg2.settings,
     [THEME_SETTING]: {
       label: THEME_SETTING,
-      domain: "theme",
+      domain: { kind: "theme" },
       default: seg2.palette ?? FOLLOW_BAR
     },
     // [LAW:one-type-per-behavior] A placement inherits or toggles loops. Its
     // effect domain supplies both the set parser and the multi-select control.
     [EFFECT_SETTING]: {
       label: EFFECT_SETTING,
-      domain: "effects",
+      domain: { kind: "implied", name: "effects" },
       default: FOLLOW_BAR
     },
     [VARIATION_SETTING]: {
       label: VARIATION_SETTING,
-      domain: PLACEMENT_VARIATIONS,
+      domain: { kind: "words", words: PLACEMENT_VARIATIONS },
       default: FOLLOW_BAR
     },
     [SHADE_SETTING]: {
       label: SHADE_SETTING,
-      domain: PLACEMENT_SHADES,
+      domain: { kind: "words", words: PLACEMENT_SHADES },
       default: FOLLOW_BAR
     },
     [impliedSettingAddress(seg2, PALETTE_STYLE_SETTING)]: {
       label: "palette style",
-      domain: placementStyleNames(styles),
+      domain: { kind: "words", words: placementStyleNames(styles) },
       default: FOLLOW_BAR
     },
     leftEndcap: {
       label: "left endcap",
-      domain: PLACEMENT_ENDCAPS,
+      domain: { kind: "words", words: PLACEMENT_ENDCAPS },
       default: FOLLOW_BAR
     },
     rightEndcap: {
       label: "right endcap",
-      domain: PLACEMENT_ENDCAPS,
+      domain: { kind: "words", words: PLACEMENT_ENDCAPS },
       default: FOLLOW_BAR
     },
     [impliedSettingAddress(seg2, "seam")]: {
       label: "outgoing seam",
-      domain: PLACEMENT_SEAMS,
+      domain: { kind: "words", words: PLACEMENT_SEAMS },
       default: FACING_ENDS
     }
   };
 }
-function rangeOf(decl) {
-  if (decl === void 0) return void 0;
-  const arm3 = settingDomainArm(decl.domain);
-  return arm3.kind === "range" ? arm3.range : void 0;
-}
-function settingDomainArm(domain2) {
-  if (domain2 === "bool" || domain2 === "theme") return { kind: domain2 };
-  if (typeof domain2 === "string") return { kind: "implied", name: domain2 };
-  return "min" in domain2 ? { kind: "range", range: domain2 } : { kind: "words", words: domain2 };
-}
+var rangeOf = ({ domain: domain2 }) => domain2.kind === "range" ? domain2 : void 0;
 var DESCRIBE_BOOL = BOOLEAN_MEMBERS.join(" or ");
 var describeRange = (range) => `an integer from ${range.min} to ${range.max}`;
 function settingOrderProblems(decls, values2) {
@@ -58844,7 +58835,7 @@ function settingOrderProblems(decls, values2) {
   });
 }
 function inSettingDomain(decl, value) {
-  const arm3 = settingDomainArm(decl.domain);
+  const arm3 = decl.domain;
   switch (arm3.kind) {
     case "bool":
       return typeof value === "boolean";
@@ -58853,7 +58844,7 @@ function inSettingDomain(decl, value) {
     case "implied":
       return typeof value === "string" && IMPLIED_MEMBER_DOMAINS[arm3.name].parse(value) !== null;
     case "range":
-      return typeof value === "number" && Number.isInteger(value) && value >= arm3.range.min && value <= arm3.range.max;
+      return typeof value === "number" && Number.isInteger(value) && value >= arm3.min && value <= arm3.max;
     case "words":
       return typeof value === "string" && arm3.words.includes(value);
   }
@@ -58862,10 +58853,10 @@ function settingSpelling(value) {
   return String(value);
 }
 function parseSettingSpelling(decl, raw) {
-  const arm3 = settingDomainArm(decl.domain);
+  const arm3 = decl.domain;
   switch (arm3.kind) {
     case "range":
-      return parseSessionInt(raw, arm3.range) ?? void 0;
+      return parseSessionInt(raw, arm3) ?? void 0;
     // [LAW:one-source-of-truth] A boolean is spelled in the session store as
     // BOOLEAN_MEMBERS says, and parsed where every boolean key is.
     case "bool":
@@ -58878,7 +58869,7 @@ function parseSettingSpelling(decl, raw) {
   }
 }
 function describeSettingDomain(decl) {
-  const arm3 = settingDomainArm(decl.domain);
+  const arm3 = decl.domain;
   switch (arm3.kind) {
     case "bool":
       return DESCRIBE_BOOL;
@@ -58887,7 +58878,7 @@ function describeSettingDomain(decl) {
     case "implied":
       return IMPLIED_MEMBER_DOMAINS[arm3.name].description;
     case "range":
-      return describeRange(arm3.range);
+      return describeRange(arm3);
     case "words":
       return oneOf(arm3.words);
   }
@@ -58913,6 +58904,48 @@ var resolveSegment = (seg2) => ({
 var resolveSegments = (segments) => Object.fromEntries(
   Object.entries(segments).map(([name, seg2]) => [name, resolveSegment(seg2)])
 );
+var authoredVars = (vars) => Object.fromEntries(
+  Object.entries(vars).map(([name, v]) => [
+    name,
+    hasCacheField(v) ? { ...v, cache: authoredCache(v.cache) } : v
+  ])
+);
+var hasArm = (kind) => (decl) => decl.domain.kind === kind;
+function authoredSetting(decl) {
+  if (hasArm("bool")(decl)) return { ...decl, domain: "bool" };
+  if (hasArm("words")(decl)) return { ...decl, domain: decl.domain.words };
+  if (hasArm("range")(decl)) {
+    const { kind: _kind, ...range } = decl.domain;
+    return { ...decl, domain: range };
+  }
+  const { domain: domain2 } = decl;
+  return { ...decl, domain: domain2.kind === "theme" ? "theme" : domain2.name };
+}
+function authoredConfig(config) {
+  return {
+    ...config,
+    variables: authoredVars(config.variables),
+    segments: Object.fromEntries(
+      Object.entries(config.segments).map(
+        ([name, { vars, settings, ...seg2 }]) => [
+          name,
+          {
+            ...seg2,
+            vars: authoredVars(vars),
+            ...settings && {
+              settings: Object.fromEntries(
+                Object.entries(settings).map(([n, d]) => [
+                  n,
+                  authoredSetting(d)
+                ])
+              )
+            }
+          }
+        ]
+      )
+    )
+  };
+}
 
 // src/config/loader/diagnostics.ts
 init_globals();
@@ -59239,29 +59272,23 @@ function startsLine(text7, offset) {
   return isBlank(text7.slice(lineStartOf(text7, offset), offset));
 }
 var LINE_TRAILER = /(?:\/\/[^\r\n\u2028\u2029]*)?(\r\n|[\r\n\u2028\u2029]|$)/y;
-var COMMA_STYLE = {
-  ",": {
-    added: "",
-    sep: " ",
-    tail: ",",
-    afterComma: (_end, pastComma) => pastComma,
-    remove: (text7, span, afterComma) => {
-      let end = afterComma;
-      while (end < text7.length && text7[end] === " ") end++;
-      return splice(text7, span.start, end, "");
-    }
+var ADDED = { ",": "", "": "," };
+var REMOVE = {
+  ",": (text7, span, afterComma) => {
+    let end = afterComma;
+    while (end < text7.length && text7[end] === " ") end++;
+    return splice(text7, span.start, end, "");
   },
-  "": {
-    added: ",",
-    sep: ", ",
-    tail: "",
-    afterComma: (end) => end,
-    remove: (text7, span) => {
-      let start = span.start;
-      while (start > 0 && (text7[start - 1] === " " || text7[start - 1] === "	"))
-        start--;
-      return text7[start - 1] === "," ? splice(text7, start - 1, span.end, "") : splice(text7, span.start, span.end, "");
-    }
+  "": (text7, span, afterComma) => {
+    let start = span.start;
+    while (start > 0 && (text7[start - 1] === " " || text7[start - 1] === "	"))
+      start--;
+    return splice(
+      text7,
+      text7[start - 1] === "," ? start - 1 : span.start,
+      afterComma,
+      ""
+    );
   }
 };
 function trailerAfter(text7, end) {
@@ -59269,7 +59296,7 @@ function trailerAfter(text7, end) {
   while (i < text7.length && (text7[i] === " " || text7[i] === "	")) i++;
   const comma = text7[i] === "," ? "," : "";
   i += comma.length;
-  const afterComma = COMMA_STYLE[comma].afterComma(end, i);
+  const afterComma = comma === "" ? end : i;
   while (i < text7.length && (text7[i] === " " || text7[i] === "	")) i++;
   LINE_TRAILER.lastIndex = i;
   const m = LINE_TRAILER.exec(text7);
@@ -59282,10 +59309,10 @@ function removeMember(text7, span) {
   if (startsLine(text7, span.start) && line !== null) {
     return splice(text7, lineStartOf(text7, span.start), line.next, "");
   }
-  return COMMA_STYLE[comma].remove(text7, span, afterComma);
+  return REMOVE[comma](text7, span, afterComma);
 }
 function insertLineAfter(text7, span, trailer, memberText, indent2) {
-  const { added } = COMMA_STYLE[trailer.comma];
+  const added = ADDED[trailer.comma];
   const withComma = splice(text7, span.end, span.end, added);
   const at = trailer.line.at + added.length;
   const eol = eolOf(text7);
@@ -59325,8 +59352,12 @@ function appendMember(text7, container, memberText, dialect) {
       indent2
     );
   }
-  const { sep, tail } = COMMA_STYLE[comma];
-  return splice(text7, afterComma, afterComma, `${sep}${memberText}${tail}`);
+  return splice(
+    text7,
+    afterComma,
+    afterComma,
+    `${ADDED[comma]} ${memberText}${comma}`
+  );
 }
 function setValue(text7, path42, valueText, dialect) {
   const doc = parseDocument(text7);
@@ -60761,13 +60792,13 @@ var verbatimSelection = (spec) => ({
 var control = (label3, place, {
   line = 0,
   previews = [],
-  unavailable: unavailable2
+  unavailable: unavailable3
 } = {}) => ({
   label: label3,
   place,
   line,
   previews,
-  ...unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
+  ...unavailable3 === void 0 ? {} : { unavailable: unavailable3 }
 });
 var enumValues = (members, optionDomain, { labelOf, library } = {}) => {
   const parse3 = (raw) => members.find((member2) => member2 === raw) ?? null;
@@ -61160,7 +61191,7 @@ function liftToFile(field2, raw) {
 }
 function globalsControlDomain(field2) {
   const row = GLOBAL_FIELDS[field2];
-  return row.kind === "text" ? "text" : rangedDomain(row);
+  return row.kind === "text" ? { kind: "text" } : rangedDomain(row);
 }
 function settingControlDomain(field2) {
   return rangedDomain(GLOBAL_FIELDS[field2]);
@@ -61810,7 +61841,7 @@ function unknownOptionDomain(from, perConfigDomains) {
 // src/config/setting-control.ts
 var controlApply = (name) => `${SETTINGS_NS}apply.${name}`;
 function stepDeltaIssue(domain2, by) {
-  const step4 = typeof domain2 === "object" && domain2.kind === "range" ? domain2.multipleOf : void 0;
+  const step4 = domain2?.kind === "range" ? domain2.multipleOf : void 0;
   return step4 !== void 0 && by % step4 !== 0 ? `step delta must be a multiple of ${step4}, got ${by}` : null;
 }
 var optionsOf = (domain2) => domain2.kind === "from" ? domain2.from : domain2.themes;
@@ -61843,18 +61874,19 @@ function controlDeclOf(decl) {
   return { label: decl.label, domain: controlDomainOf(decl.domain) };
 }
 function controlDomainOf(domain2) {
-  const arm3 = settingDomainArm(domain2);
-  switch (arm3.kind) {
+  switch (domain2.kind) {
     case "bool":
-      return arm3;
+    case "range":
+      return domain2;
     case "theme":
       return { kind: "themes", themes: PLACEMENT_THEMES };
     case "implied":
-      return { kind: "multiple", multiple: IMPLIED_MEMBER_DOMAINS[arm3.name] };
-    case "range":
-      return { ...arm3.range, kind: "range" };
+      return {
+        kind: "multiple",
+        multiple: IMPLIED_MEMBER_DOMAINS[domain2.name]
+      };
     case "words":
-      return { kind: "from", from: arm3.words };
+      return { kind: "from", from: domain2.words };
   }
 }
 function settingControl(decl, key, readVar2, name, listKey, projections) {
@@ -62802,7 +62834,7 @@ var SETTING_DECL_JSON = {
 var DECL_KEYS = ["label", "domain", "default"];
 var RANGE_KEYS = ["min", "max", "step", "atLeast"];
 function parseDomain(ctx, path42, raw) {
-  if (raw === "bool") return "bool";
+  if (raw === "bool") return { kind: "bool" };
   if (Array.isArray(raw)) {
     const words3 = raw.filter((m) => typeof m === "string");
     if (raw.length === 0 || words3.length !== raw.length) {
@@ -62827,13 +62859,14 @@ function parseDomain(ctx, path42, raw) {
         `a list domain's words ${clickValue.rule} \u2014 configure mode writes each on the set-state wire \u2014 got ${JSON.stringify(unwritable)}`
       );
     }
-    return words3;
+    return { kind: "words", words: words3 };
   }
   if (isPlainObject(raw)) {
     const { min: min2, max: max2, step: step4 = 1, atLeast } = raw;
     const extra = Object.keys(raw).filter((k) => !RANGE_KEYS.includes(k));
     if (extra.length === 0 && Number.isInteger(min2) && Number.isInteger(max2) && min2 <= max2 && Number.isInteger(step4) && step4 >= 1 && (atLeast === void 0 || typeof atLeast === "string")) {
       return {
+        kind: "range",
         min: min2,
         max: max2,
         step: step4,
@@ -63322,7 +63355,7 @@ function actionValueSpelling(write, key) {
   const target = write === "persist" ? parsePersistTarget(key) : void 0;
   const field2 = session !== void 0 ? SETTINGS[session].configKey : target && "field" in target ? target.field : void 0;
   const domain2 = field2 === void 0 ? void 0 : globalsControlDomain(field2);
-  return typeof domain2 === "object" && domain2.kind === "multiple" ? (raw) => domain2.multiple.parse(raw) ?? raw : void 0;
+  return domain2?.kind === "multiple" ? (raw) => domain2.multiple.parse(raw) ?? raw : void 0;
 }
 function holdsInteger(target) {
   return target.scope !== "segment-palette" && wireKindOf(target.field) === "number";
@@ -69166,7 +69199,7 @@ function confirms(key, disarm, fires) {
   const link = (i, held) => i === gates.length ? `"${nameOf4(held)}"` : `(ternary ${link(i + 1, held | 1 << i)} ${link(i + 1, held)} (${gates[i]}))`;
   return { link: link(0, 0), actions };
 }
-function confirmStep(key, labels, fires, unavailable2) {
+function confirmStep(key, labels, fires, unavailable3) {
   const stateKey = `${key}${CONFIRM_KEY_SUFFIX}`;
   const arm3 = `${key}.arm`;
   const disarm = `${key}.disarm`;
@@ -69180,7 +69213,7 @@ function confirmStep(key, labels, fires, unavailable2) {
       [arm3]: {
         set: stateKey,
         to: ARMED,
-        ...unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
+        ...unavailable3 === void 0 ? {} : { unavailable: unavailable3 }
       },
       [disarm]: { set: stateKey, to: DISARMED },
       ...confirm.actions
@@ -70487,8 +70520,8 @@ function parseUnavailable(raw, options) {
     return problem("a JSON list of names");
   return parsed2.every((m) => options.includes(m)) ? { ok: true, members: parsed2 } : problem(`members of the ring (${options.join(", ")})`);
 }
-var availableRing = (options, unavailable2, centre) => options.filter(
-  (option) => option === centre || !unavailable2.includes(option)
+var availableRing = (options, unavailable3, centre) => options.filter(
+  (option) => option === centre || !unavailable3.includes(option)
 );
 var centreOf = (options, current) => Math.max(options.indexOf(current), 0);
 function ringAround(options, current) {
@@ -71937,6 +71970,7 @@ var WIRE_FIELDS = /* @__PURE__ */ new Set([
   "windowShown",
   "windowSize",
   "within",
+  "words",
   "workingTree",
   "workspace",
   "worktree",
@@ -72661,15 +72695,21 @@ var C309 = /* @__PURE__ */ new Set([
 ]);
 var C310 = /* @__PURE__ */ new Set(["label", "domain", "default"]);
 var C311 = literal("bool");
-var C312 = /* @__PURE__ */ new Set(["min", "max", "step", "atLeast"]);
-var C313 = oneOf2("effects", "theme");
-var C314 = /* @__PURE__ */ new Set(["file", "entry"]);
-var C315 = /* @__PURE__ */ new Set(["deal", "on", "unavailable", "animate"]);
-var C316 = /* @__PURE__ */ new Set(["globals", "placements"]);
-var C317 = /* @__PURE__ */ new Set(["settings", "on", "unavailable", "animate"]);
-var C318 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable", "animate"]);
-var C319 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable", "animate"]);
-var C320 = /* @__PURE__ */ new Set([
+var C312 = /* @__PURE__ */ new Set(["kind", "words"]);
+var C313 = literal("words");
+var C314 = /* @__PURE__ */ new Set(["kind", "min", "max", "step", "atLeast"]);
+var C315 = literal("range");
+var C316 = literal("theme");
+var C317 = /* @__PURE__ */ new Set(["kind", "name"]);
+var C318 = literal("implied");
+var C319 = literal("effects");
+var C320 = /* @__PURE__ */ new Set(["file", "entry"]);
+var C321 = /* @__PURE__ */ new Set(["deal", "on", "unavailable", "animate"]);
+var C322 = /* @__PURE__ */ new Set(["globals", "placements"]);
+var C323 = /* @__PURE__ */ new Set(["settings", "on", "unavailable", "animate"]);
+var C324 = /* @__PURE__ */ new Set(["set", "to", "on", "unavailable", "animate"]);
+var C325 = /* @__PURE__ */ new Set(["set", "from", "on", "unavailable", "animate"]);
+var C326 = /* @__PURE__ */ new Set([
   "set",
   "min",
   "max",
@@ -72678,10 +72718,10 @@ var C320 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C321 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable", "animate"]);
-var C322 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable", "animate"]);
-var C323 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable", "animate"]);
-var C324 = /* @__PURE__ */ new Set([
+var C327 = /* @__PURE__ */ new Set(["set", "int", "on", "unavailable", "animate"]);
+var C328 = /* @__PURE__ */ new Set(["set", "toggleMember", "on", "unavailable", "animate"]);
+var C329 = /* @__PURE__ */ new Set(["set", "cycle", "on", "unavailable", "animate"]);
+var C330 = /* @__PURE__ */ new Set([
   "persist",
   "to",
   "layer",
@@ -72689,7 +72729,7 @@ var C324 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C325 = /* @__PURE__ */ new Set([
+var C331 = /* @__PURE__ */ new Set([
   "persist",
   "from",
   "layer",
@@ -72697,7 +72737,7 @@ var C325 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C326 = /* @__PURE__ */ new Set([
+var C332 = /* @__PURE__ */ new Set([
   "persist",
   "min",
   "max",
@@ -72707,7 +72747,7 @@ var C326 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C327 = /* @__PURE__ */ new Set([
+var C333 = /* @__PURE__ */ new Set([
   "persist",
   "cycle",
   "layer",
@@ -72715,7 +72755,7 @@ var C327 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C328 = /* @__PURE__ */ new Set([
+var C334 = /* @__PURE__ */ new Set([
   "persist",
   "removeSegment",
   "layer",
@@ -72723,7 +72763,7 @@ var C328 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C329 = /* @__PURE__ */ new Set([
+var C335 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegment",
   "anchor",
@@ -72733,7 +72773,7 @@ var C329 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C330 = /* @__PURE__ */ new Set([
+var C336 = /* @__PURE__ */ new Set([
   "persist",
   "insertSegmentFrom",
   "anchor",
@@ -72743,19 +72783,19 @@ var C330 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C331 = /* @__PURE__ */ new Set(["copy", "on", "unavailable", "animate"]);
-var C332 = /* @__PURE__ */ new Set(["open", "on", "unavailable", "animate"]);
-var C333 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable", "animate"]);
-var C334 = /* @__PURE__ */ new Set(["undo", "on", "unavailable", "animate"]);
-var C335 = /* @__PURE__ */ new Set(["redo", "on", "unavailable", "animate"]);
-var C336 = /* @__PURE__ */ new Set(["back", "on", "unavailable", "animate"]);
-var C337 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable", "animate"]);
-var C338 = /* @__PURE__ */ new Set(["revert", "on", "unavailable", "animate"]);
-var C339 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable", "animate"]);
-var C340 = oneOf2("user", "project", "local", "ask");
-var C341 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable", "animate"]);
-var C342 = literal("save");
-var C343 = /* @__PURE__ */ new Set([
+var C337 = /* @__PURE__ */ new Set(["copy", "on", "unavailable", "animate"]);
+var C338 = /* @__PURE__ */ new Set(["open", "on", "unavailable", "animate"]);
+var C339 = /* @__PURE__ */ new Set(["reset", "layer", "on", "unavailable", "animate"]);
+var C340 = /* @__PURE__ */ new Set(["undo", "on", "unavailable", "animate"]);
+var C341 = /* @__PURE__ */ new Set(["redo", "on", "unavailable", "animate"]);
+var C342 = /* @__PURE__ */ new Set(["back", "on", "unavailable", "animate"]);
+var C343 = /* @__PURE__ */ new Set(["rewind", "on", "unavailable", "animate"]);
+var C344 = /* @__PURE__ */ new Set(["revert", "on", "unavailable", "animate"]);
+var C345 = /* @__PURE__ */ new Set(["save", "layer", "on", "unavailable", "animate"]);
+var C346 = oneOf2("user", "project", "local", "ask");
+var C347 = /* @__PURE__ */ new Set(["preset", "layer", "on", "unavailable", "animate"]);
+var C348 = literal("save");
+var C349 = /* @__PURE__ */ new Set([
   "preset",
   "name",
   "layer",
@@ -72763,10 +72803,10 @@ var C343 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C344 = literal("delete");
-var C345 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable", "animate"]);
-var C346 = /* @__PURE__ */ new Set(["slash", "on", "unavailable", "animate"]);
-var C347 = /* @__PURE__ */ new Set([
+var C350 = literal("delete");
+var C351 = /* @__PURE__ */ new Set(["themeDefault", "layer", "on", "unavailable", "animate"]);
+var C352 = /* @__PURE__ */ new Set(["slash", "on", "unavailable", "animate"]);
+var C353 = /* @__PURE__ */ new Set([
   "run",
   "env",
   "refreshes",
@@ -72775,17 +72815,17 @@ var C347 = /* @__PURE__ */ new Set([
   "unavailable",
   "animate"
 ]);
-var C348 = /* @__PURE__ */ new Set(["do", "on", "unavailable", "animate"]);
-var C349 = /* @__PURE__ */ new Set(["none"]);
-var C350 = /* @__PURE__ */ new Set([
+var C354 = /* @__PURE__ */ new Set(["do", "on", "unavailable", "animate"]);
+var C355 = /* @__PURE__ */ new Set(["none"]);
+var C356 = /* @__PURE__ */ new Set([
   "hueShift",
   "chromaScale",
   "lightnessScale",
   "lightnessShift"
 ]);
-var C351 = /* @__PURE__ */ new Set(["fixedPlacements", "root", "globals"]);
-var C352 = /* @__PURE__ */ new Set(["candybar.menu", "candybar.fps", "candybar.clickMode"]);
-var C353 = /* @__PURE__ */ new Set([
+var C357 = /* @__PURE__ */ new Set(["fixedPlacements", "root", "globals"]);
+var C358 = /* @__PURE__ */ new Set(["candybar.menu", "candybar.fps", "candybar.clickMode"]);
+var C359 = /* @__PURE__ */ new Set([
   "theme",
   "effect",
   "variation",
@@ -72795,57 +72835,54 @@ var C353 = /* @__PURE__ */ new Set([
   "rightEndcap",
   "seam"
 ]);
-var C354 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
-var C355 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
-var C356 = literal("literal");
-var C357 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
-var C358 = oneOf2("string", "number", "boolean");
-var C359 = /* @__PURE__ */ new Set(["kind", "name", "default"]);
-var C360 = literal("env");
-var C361 = /* @__PURE__ */ new Set(["kind", "template", "type", "default"]);
-var C362 = literal("template");
-var C363 = /* @__PURE__ */ new Set(["kind", "layout", "default"]);
-var C364 = literal("time");
-var C365 = /* @__PURE__ */ new Set(["kind", "key", "default", "within"]);
-var C366 = literal("state");
-var C367 = /* @__PURE__ */ new Set(["kind", "reason", "definition"]);
-var C368 = literal("dropped");
-var C369 = /* @__PURE__ */ new Set(["kind", "storage"]);
-var C370 = literal("source");
-var C371 = /* @__PURE__ */ new Set(["kind", "slot"]);
-var C372 = literal("setting");
-var C373 = /* @__PURE__ */ new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
-var C374 = /* @__PURE__ */ new Set(["default", "parse", "kind", "path", "readMode", "cache"]);
-var C375 = /* @__PURE__ */ new Set(["regex"]);
-var C376 = /* @__PURE__ */ new Set(["json"]);
-var C377 = /* @__PURE__ */ new Set(["checkout"]);
-var C378 = oneOf2("whole", "first-line");
-var C379 = /* @__PURE__ */ new Set(["ttl"]);
-var C380 = /* @__PURE__ */ new Set(["watch_file"]);
-var C381 = /* @__PURE__ */ new Set(["depends_on"]);
-var C382 = /* @__PURE__ */ new Set(["key"]);
-var C383 = /* @__PURE__ */ new Set(["never"]);
-var C384 = /* @__PURE__ */ new Set(["default", "parse", "kind", "env", "command", "cache"]);
-var C385 = literal("shell");
-var C386 = /* @__PURE__ */ new Set([
+var C360 = /* @__PURE__ */ new Set(["style", "variation", "shade"]);
+var C361 = /* @__PURE__ */ new Set(["kind", "value", "default"]);
+var C362 = literal("literal");
+var C363 = /* @__PURE__ */ new Set(["kind", "path", "type", "default"]);
+var C364 = oneOf2("string", "number", "boolean");
+var C365 = /* @__PURE__ */ new Set(["kind", "name", "default"]);
+var C366 = literal("env");
+var C367 = /* @__PURE__ */ new Set(["kind", "template", "type", "default"]);
+var C368 = literal("template");
+var C369 = /* @__PURE__ */ new Set(["kind", "layout", "default"]);
+var C370 = literal("time");
+var C371 = /* @__PURE__ */ new Set(["kind", "key", "default", "within"]);
+var C372 = literal("state");
+var C373 = /* @__PURE__ */ new Set(["kind", "reason", "definition"]);
+var C374 = literal("dropped");
+var C375 = /* @__PURE__ */ new Set(["kind", "storage"]);
+var C376 = literal("source");
+var C377 = /* @__PURE__ */ new Set(["kind", "slot"]);
+var C378 = literal("setting");
+var C379 = /* @__PURE__ */ new Set(["preset", "id", "setting", "decl", "key", "beneath"]);
+var C380 = /* @__PURE__ */ new Set(["default", "parse", "kind", "path", "readMode", "cache"]);
+var C381 = /* @__PURE__ */ new Set(["regex"]);
+var C382 = /* @__PURE__ */ new Set(["json"]);
+var C383 = /* @__PURE__ */ new Set(["checkout"]);
+var C384 = oneOf2("whole", "first-line");
+var C385 = /* @__PURE__ */ new Set(["ttl"]);
+var C386 = /* @__PURE__ */ new Set(["watch_file"]);
+var C387 = /* @__PURE__ */ new Set(["depends_on"]);
+var C388 = /* @__PURE__ */ new Set(["key"]);
+var C389 = /* @__PURE__ */ new Set(["never"]);
+var C390 = /* @__PURE__ */ new Set(["default", "parse", "kind", "env", "command", "cache"]);
+var C391 = literal("shell");
+var C392 = /* @__PURE__ */ new Set([
   "template",
   "palette",
-  "width",
-  "justify",
-  "truncate",
-  "partials",
   "description",
   "group",
   "bg",
   "fg",
   "when",
-  "settings",
-  "vars"
+  "width",
+  "justify",
+  "truncate",
+  "partials",
+  "vars",
+  "settings"
 ]);
-var C387 = oneOf2("fill", "auto");
-var C388 = oneOf2("left", "center", "right");
-var C389 = oneOf2("middle", "left", "right");
-var C390 = oneOf2(
+var C393 = oneOf2(
   "location",
   "git",
   "model-context",
@@ -72853,47 +72890,52 @@ var C390 = oneOf2(
   "activity",
   "session-tools"
 );
-var C391 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
-var C392 = literal("put");
-var C393 = literal("session-state");
-var C394 = literal("settings-history");
-var C395 = literal("navigation");
-var C396 = literal("edit");
-var C397 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
-var C398 = /* @__PURE__ */ new Set(["level", "line"]);
-var C399 = oneOf2("info", "warn", "error");
-var C400 = /* @__PURE__ */ new Set([
+var C394 = oneOf2("fill", "auto");
+var C395 = oneOf2("left", "center", "right");
+var C396 = oneOf2("middle", "left", "right");
+var C397 = /* @__PURE__ */ new Set(["default", "label", "domain"]);
+var C398 = /* @__PURE__ */ new Set(["min", "max", "step", "atLeast"]);
+var C399 = oneOf2("effects", "theme");
+var C400 = /* @__PURE__ */ new Set(["kind", "store", "key", "value"]);
+var C401 = literal("put");
+var C402 = literal("session-state");
+var C403 = literal("settings-history");
+var C404 = literal("navigation");
+var C405 = literal("edit");
+var C406 = /* @__PURE__ */ new Set(["kind", "store", "key", "value", "was"]);
+var C407 = /* @__PURE__ */ new Set(["level", "line"]);
+var C408 = oneOf2("info", "warn", "error");
+var C409 = /* @__PURE__ */ new Set([
   "sources",
   "managedFolders",
   "lanes",
   "configs",
   "configSelections"
 ]);
-var C401 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
-var C402 = literal("plugin");
-var C403 = /* @__PURE__ */ new Set(["kind", "run"]);
-var C404 = /* @__PURE__ */ new Set(["digest", "identity"]);
-var C405 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
-var C406 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
-var C407 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
-var C408 = /* @__PURE__ */ new Set(["kind", "pattern"]);
-var C409 = literal("regex");
-var C410 = literal("json");
-var C411 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
-var C412 = literal("ttl");
-var C413 = /* @__PURE__ */ new Set(["kind", "path"]);
-var C414 = literal("watch_file");
-var C415 = /* @__PURE__ */ new Set(["kind", "hash"]);
-var C416 = literal("key");
-var C417 = literal("never");
-var C418 = /* @__PURE__ */ new Set(["kind", "name"]);
-var C419 = /* @__PURE__ */ new Set(["lane", "engine"]);
-var C420 = oneOf2("statusline", "pane");
-var C421 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
-var C422 = literal("window");
-var C423 = oneOf2("inset", "docked");
-var C424 = /* @__PURE__ */ new Set(["origin", "digest"]);
-var C425 = /* @__PURE__ */ new Set([
+var C410 = /* @__PURE__ */ new Set(["kind", "source", "folder"]);
+var C411 = literal("plugin");
+var C412 = /* @__PURE__ */ new Set(["kind", "run"]);
+var C413 = /* @__PURE__ */ new Set(["digest", "identity"]);
+var C414 = /* @__PURE__ */ new Set(["read", "parse", "refresh"]);
+var C415 = /* @__PURE__ */ new Set(["kind", "command", "cwd", "env"]);
+var C416 = /* @__PURE__ */ new Set(["kind", "path", "readMode"]);
+var C417 = /* @__PURE__ */ new Set(["kind", "pattern"]);
+var C418 = literal("regex");
+var C419 = literal("json");
+var C420 = /* @__PURE__ */ new Set(["kind", "durationMs"]);
+var C421 = literal("ttl");
+var C422 = /* @__PURE__ */ new Set(["kind", "path"]);
+var C423 = literal("watch_file");
+var C424 = /* @__PURE__ */ new Set(["kind", "hash"]);
+var C425 = literal("key");
+var C426 = literal("never");
+var C427 = /* @__PURE__ */ new Set(["lane", "engine"]);
+var C428 = oneOf2("statusline", "pane");
+var C429 = /* @__PURE__ */ new Set(["lane", "windowPlacement", "engine"]);
+var C430 = literal("window");
+var C431 = oneOf2("inset", "docked");
+var C432 = /* @__PURE__ */ new Set(["origin", "digest"]);
+var C433 = /* @__PURE__ */ new Set([
   "frames",
   "kind",
   "record",
@@ -72906,9 +72948,9 @@ var C425 = /* @__PURE__ */ new Set([
   "secondary",
   "subscriptions"
 ]);
-var C426 = literal("threw");
-var C427 = /* @__PURE__ */ new Set(["stage", "failure"]);
-var C428 = oneOf2(
+var C434 = literal("threw");
+var C435 = /* @__PURE__ */ new Set(["stage", "failure"]);
+var C436 = oneOf2(
   "session-config",
   "subscriptions",
   "wake",
@@ -72918,16 +72960,16 @@ var C428 = oneOf2(
   "edit",
   "release-subscriptions"
 );
-var C429 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
-var C430 = literal("rejected");
-var C431 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
-var C432 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
-var C433 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
-var C434 = literal("heap-chunk");
-var C435 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
-var C437 = literal("built");
-var C439 = literal("turn");
-var C443 = literal("end");
+var C437 = /* @__PURE__ */ new Set(["kind", "n", "failure"]);
+var C438 = literal("rejected");
+var C439 = /* @__PURE__ */ new Set(["kind", "n", "usage"]);
+var C440 = /* @__PURE__ */ new Set(["rss", "heapTotal"]);
+var C441 = /* @__PURE__ */ new Set(["kind", "n", "chunk"]);
+var C442 = literal("heap-chunk");
+var C443 = /* @__PURE__ */ new Set(["kind", "n", "taken"]);
+var C445 = literal("built");
+var C447 = literal("turn");
+var C451 = literal("end");
 function read_SessionId(v) {
   return BRANDS.SessionId(v);
 }
@@ -75735,53 +75777,90 @@ function read_Opens(v) {
     placement: field(o, "placement", C308)
   };
 }
-function read_readonly_label_string_readonly_domain_bo(v) {
-  const o = closedFields(v, C310);
+function read_readonly_kind_bool_Readonly_Record_never(v) {
+  const o = closedFields(v, C28);
   return {
-    label: field(o, "label", string),
-    domain: field(o, "domain", C311),
-    default: field(o, "default", boolean)
+    kind: field(o, "kind", C311)
   };
 }
 function read_readonly_label_string_readonly_domain_re(v) {
   const o = closedFields(v, C310);
   return {
     label: field(o, "label", string),
-    domain: field(o, "domain", read_readonly_string),
+    domain: field(o, "domain", read_readonly_kind_bool_Readonly_Record_never),
+    default: field(o, "default", boolean)
+  };
+}
+function read_readonly_kind_words_readonly_words_reado(v) {
+  const o = closedFields(v, C312);
+  return {
+    kind: field(o, "kind", C313),
+    words: field(o, "words", read_readonly_string)
+  };
+}
+function read_readonly_label_string_readonly_domain_re_2(v) {
+  const o = closedFields(v, C310);
+  return {
+    label: field(o, "label", string),
+    domain: field(o, "domain", read_readonly_kind_words_readonly_words_reado),
     default: field(o, "default", string)
   };
 }
-function read_SettingRange(v) {
-  const o = closedFields(v, C312);
+function read_readonly_kind_range_SettingRange(v) {
+  const o = closedFields(v, C314);
   return {
+    kind: field(o, "kind", C315),
     min: field(o, "min", number),
     max: field(o, "max", number),
     step: field(o, "step", number),
     ...optional(o, "atLeast", string)
   };
 }
+function read_readonly_label_string_readonly_domain_re_3(v) {
+  const o = closedFields(v, C310);
+  return {
+    label: field(o, "label", string),
+    domain: field(o, "domain", read_readonly_kind_range_SettingRange),
+    default: field(o, "default", number)
+  };
+}
+function read_readonly_kind_theme_Readonly_Record_neve(v) {
+  const o = closedFields(v, C28);
+  return {
+    kind: field(o, "kind", C316)
+  };
+}
+function read_readonly_kind_implied_readonly_name_effe(v) {
+  const o = closedFields(v, C317);
+  return {
+    kind: field(o, "kind", C318),
+    name: field(o, "name", C319)
+  };
+}
+function read_SettingDomainOf_theme_implied(v) {
+  switch (tag(v, "kind")) {
+    case "theme":
+      return read_readonly_kind_theme_Readonly_Record_neve(v);
+    case "implied":
+      return read_readonly_kind_implied_readonly_name_effe(v);
+    default:
+      return unknownTag(v, "kind");
+  }
+}
 function read_readonly_label_string_readonly_domain_Se(v) {
   const o = closedFields(v, C310);
   return {
     label: field(o, "label", string),
-    domain: field(o, "domain", read_SettingRange),
-    default: field(o, "default", number)
-  };
-}
-function read_readonly_label_string_readonly_domain_ef(v) {
-  const o = closedFields(v, C310);
-  return {
-    label: field(o, "label", string),
-    domain: field(o, "domain", C313),
+    domain: field(o, "domain", read_SettingDomainOf_theme_implied),
     default: field(o, "default", string)
   };
 }
 function read_SettingDecl(v) {
   return firstOf(
-    read_readonly_label_string_readonly_domain_bo,
     read_readonly_label_string_readonly_domain_re,
-    read_readonly_label_string_readonly_domain_Se,
-    read_readonly_label_string_readonly_domain_ef
+    read_readonly_label_string_readonly_domain_re_2,
+    read_readonly_label_string_readonly_domain_re_3,
+    read_readonly_label_string_readonly_domain_Se
   )(v);
 }
 function read_DraftSlot(v) {
@@ -75803,7 +75882,7 @@ function read_Readonly_Record_string_DraftSlot(v) {
   };
 }
 function read_InsertedBy(v) {
-  const o = closedFields(v, C314);
+  const o = closedFields(v, C320);
   return {
     file: field(o, "file", string),
     entry: field(o, "entry", string)
@@ -75849,14 +75928,14 @@ function read_Root(v) {
   };
 }
 function read_DealScope(v) {
-  const o = closedFields(v, C316);
+  const o = closedFields(v, C322);
   return {
     ...optional(o, "globals", read_readonly_string),
     ...optional(o, "placements", read_readonly_string)
   };
 }
 function read_readonly_deal_DealScope_Gestures_Availab(v) {
-  const o = closedFields(v, C315);
+  const o = closedFields(v, C321);
   return {
     deal: field(o, "deal", read_DealScope),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75875,7 +75954,7 @@ function read_readonly_SettingWrite(v) {
   return list2(v, read_SettingWrite);
 }
 function read_readonly_settings_readonly_SettingWrite_(v) {
-  const o = closedFields(v, C317);
+  const o = closedFields(v, C323);
   return {
     settings: field(o, "settings", read_readonly_SettingWrite),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -75884,7 +75963,7 @@ function read_readonly_settings_readonly_SettingWrite_(v) {
   };
 }
 function read_readonly_set_string_readonly_to_string_G(v) {
-  const o = closedFields(v, C318);
+  const o = closedFields(v, C324);
   return {
     set: field(o, "set", string),
     to: field(o, "to", string),
@@ -75901,7 +75980,7 @@ function read_OptionDomain(v) {
   );
 }
 function read_readonly_set_string_readonly_from_Option(v) {
-  const o = closedFields(v, C319);
+  const o = closedFields(v, C325);
   return {
     set: field(o, "set", string),
     from: field(o, "from", read_OptionDomain),
@@ -75911,7 +75990,7 @@ function read_readonly_set_string_readonly_from_Option(v) {
   };
 }
 function read_readonly_set_string_readonly_min_number_(v) {
-  const o = closedFields(v, C320);
+  const o = closedFields(v, C326);
   return {
     set: field(o, "set", string),
     min: field(o, "min", number),
@@ -75923,7 +76002,7 @@ function read_readonly_set_string_readonly_min_number_(v) {
   };
 }
 function read_readonly_set_string_readonly_int_true_Ge(v) {
-  const o = closedFields(v, C321);
+  const o = closedFields(v, C327);
   return {
     set: field(o, "set", string),
     int: field(o, "int", C20),
@@ -75933,7 +76012,7 @@ function read_readonly_set_string_readonly_int_true_Ge(v) {
   };
 }
 function read_readonly_set_string_readonly_toggleMembe(v) {
-  const o = closedFields(v, C322);
+  const o = closedFields(v, C328);
   return {
     set: field(o, "set", string),
     toggleMember: field(o, "toggleMember", C20),
@@ -75943,7 +76022,7 @@ function read_readonly_set_string_readonly_toggleMembe(v) {
   };
 }
 function read_readonly_set_string_readonly_cycle_reado(v) {
-  const o = closedFields(v, C323);
+  const o = closedFields(v, C329);
   return {
     set: field(o, "set", string),
     cycle: field(o, "cycle", read_readonly_string),
@@ -75953,7 +76032,7 @@ function read_readonly_set_string_readonly_cycle_reado(v) {
   };
 }
 function read_readonly_persist_string_readonly_to_stri(v) {
-  const o = closedFields(v, C324);
+  const o = closedFields(v, C330);
   return {
     persist: field(o, "persist", string),
     to: field(o, "to", string),
@@ -75964,7 +76043,7 @@ function read_readonly_persist_string_readonly_to_stri(v) {
   };
 }
 function read_readonly_persist_string_readonly_from_Op(v) {
-  const o = closedFields(v, C325);
+  const o = closedFields(v, C331);
   return {
     persist: field(o, "persist", string),
     from: field(o, "from", read_OptionDomain),
@@ -75975,7 +76054,7 @@ function read_readonly_persist_string_readonly_from_Op(v) {
   };
 }
 function read_readonly_persist_string_readonly_min_num(v) {
-  const o = closedFields(v, C326);
+  const o = closedFields(v, C332);
   return {
     persist: field(o, "persist", string),
     min: field(o, "min", number),
@@ -75988,7 +76067,7 @@ function read_readonly_persist_string_readonly_min_num(v) {
   };
 }
 function read_readonly_persist_string_readonly_cycle_r(v) {
-  const o = closedFields(v, C327);
+  const o = closedFields(v, C333);
   return {
     persist: field(o, "persist", string),
     cycle: field(o, "cycle", read_readonly_string),
@@ -75999,7 +76078,7 @@ function read_readonly_persist_string_readonly_cycle_r(v) {
   };
 }
 function read_readonly_persist_string_readonly_removeS(v) {
-  const o = closedFields(v, C328);
+  const o = closedFields(v, C334);
   return {
     persist: field(o, "persist", string),
     removeSegment: field(o, "removeSegment", string),
@@ -76010,7 +76089,7 @@ function read_readonly_persist_string_readonly_removeS(v) {
   };
 }
 function read_readonly_persist_string_readonly_insertS(v) {
-  const o = closedFields(v, C329);
+  const o = closedFields(v, C335);
   return {
     persist: field(o, "persist", string),
     insertSegment: field(o, "insertSegment", string),
@@ -76023,7 +76102,7 @@ function read_readonly_persist_string_readonly_insertS(v) {
   };
 }
 function read_readonly_persist_string_readonly_insertS_2(v) {
-  const o = closedFields(v, C330);
+  const o = closedFields(v, C336);
   return {
     persist: field(o, "persist", string),
     insertSegmentFrom: field(o, "insertSegmentFrom", read_OptionDomain),
@@ -76036,7 +76115,7 @@ function read_readonly_persist_string_readonly_insertS_2(v) {
   };
 }
 function read_readonly_copy_string_Gestures_Availabili(v) {
-  const o = closedFields(v, C331);
+  const o = closedFields(v, C337);
   return {
     copy: field(o, "copy", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76045,7 +76124,7 @@ function read_readonly_copy_string_Gestures_Availabili(v) {
   };
 }
 function read_readonly_open_string_Gestures_Availabili(v) {
-  const o = closedFields(v, C332);
+  const o = closedFields(v, C338);
   return {
     open: field(o, "open", string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76054,7 +76133,7 @@ function read_readonly_open_string_Gestures_Availabili(v) {
   };
 }
 function read_readonly_reset_string_Writes_Gestures_Av(v) {
-  const o = closedFields(v, C333);
+  const o = closedFields(v, C339);
   return {
     reset: field(o, "reset", string),
     ...optional(o, "layer", C133),
@@ -76064,7 +76143,7 @@ function read_readonly_reset_string_Writes_Gestures_Av(v) {
   };
 }
 function read_readonly_undo_true_Gestures_Availability(v) {
-  const o = closedFields(v, C334);
+  const o = closedFields(v, C340);
   return {
     undo: field(o, "undo", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76073,7 +76152,7 @@ function read_readonly_undo_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_redo_true_Gestures_Availability(v) {
-  const o = closedFields(v, C335);
+  const o = closedFields(v, C341);
   return {
     redo: field(o, "redo", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76082,7 +76161,7 @@ function read_readonly_redo_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_back_true_Gestures_Availability(v) {
-  const o = closedFields(v, C336);
+  const o = closedFields(v, C342);
   return {
     back: field(o, "back", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76091,7 +76170,7 @@ function read_readonly_back_true_Gestures_Availability(v) {
   };
 }
 function read_readonly_rewind_true_Gestures_Availabili(v) {
-  const o = closedFields(v, C337);
+  const o = closedFields(v, C343);
   return {
     rewind: field(o, "rewind", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76100,7 +76179,7 @@ function read_readonly_rewind_true_Gestures_Availabili(v) {
   };
 }
 function read_readonly_revert_true_Gestures_Availabili(v) {
-  const o = closedFields(v, C338);
+  const o = closedFields(v, C344);
   return {
     revert: field(o, "revert", C20),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76109,19 +76188,19 @@ function read_readonly_revert_true_Gestures_Availabili(v) {
   };
 }
 function read_readonly_save_true_readonly_layer_LayerC(v) {
-  const o = closedFields(v, C339);
+  const o = closedFields(v, C345);
   return {
     save: field(o, "save", C20),
-    ...optional(o, "layer", C340),
+    ...optional(o, "layer", C346),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
     ...optional(o, "animate", C6)
   };
 }
 function read_readonly_preset_save_Writes_Gestures_Ava(v) {
-  const o = closedFields(v, C341);
+  const o = closedFields(v, C347);
   return {
-    preset: field(o, "preset", C342),
+    preset: field(o, "preset", C348),
     ...optional(o, "layer", C133),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
@@ -76129,9 +76208,9 @@ function read_readonly_preset_save_Writes_Gestures_Ava(v) {
   };
 }
 function read_readonly_preset_delete_readonly_name_str(v) {
-  const o = closedFields(v, C343);
+  const o = closedFields(v, C349);
   return {
-    preset: field(o, "preset", C344),
+    preset: field(o, "preset", C350),
     name: field(o, "name", string),
     ...optional(o, "layer", C133),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76140,9 +76219,9 @@ function read_readonly_preset_delete_readonly_name_str(v) {
   };
 }
 function read_readonly_themeDefault_save_Writes_Gestur(v) {
-  const o = closedFields(v, C345);
+  const o = closedFields(v, C351);
   return {
-    themeDefault: field(o, "themeDefault", C342),
+    themeDefault: field(o, "themeDefault", C348),
     ...optional(o, "layer", C133),
     ...optional(o, "on", read_Readonly_Record_string_string),
     ...optional(o, "unavailable", string),
@@ -76150,7 +76229,7 @@ function read_readonly_themeDefault_save_Writes_Gestur(v) {
   };
 }
 function read_readonly_slash_SlashLine_Gestures_Availa(v) {
-  const o = closedFields(v, C346);
+  const o = closedFields(v, C352);
   return {
     slash: field(o, "slash", read_SlashLine),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76163,7 +76242,7 @@ function read_readonly_string_string(v) {
   return tupleOf(item(t2, 0, string), ...itemsFrom(t2, 1, string));
 }
 function read_RunAction_Gestures_Availability_readonly(v) {
-  const o = closedFields(v, C347);
+  const o = closedFields(v, C353);
   return {
     run: field(o, "run", read_readonly_string_string),
     env: field(o, "env", read_Readonly_Record_string_string),
@@ -76175,7 +76254,7 @@ function read_RunAction_Gestures_Availability_readonly(v) {
   };
 }
 function read_readonly_do_readonly_string_string_Gestu(v) {
-  const o = closedFields(v, C348);
+  const o = closedFields(v, C354);
   return {
     do: field(o, "do", read_readonly_string_string),
     ...optional(o, "on", read_Readonly_Record_string_string),
@@ -76224,7 +76303,7 @@ function read_Readonly_Record_string_ActionDecl(v) {
   };
 }
 function read_ColorAdjustment(v) {
-  const o = closedFields(v, C350);
+  const o = closedFields(v, C356);
   return {
     hueShift: field(o, "hueShift", number),
     chromaScale: field(o, "chromaScale", number),
@@ -76235,12 +76314,12 @@ function read_ColorAdjustment(v) {
 function read_StyleSet(v) {
   const o = openFields(v);
   return {
-    ...rest2(o, C349, (k) => k, read_ColorAdjustment),
+    ...rest2(o, C355, (k) => k, read_ColorAdjustment),
     none: field(o, "none", read_ColorAdjustment)
   };
 }
 function read_Readonly_Partial_Record_theme_effect_var(v) {
-  const o = closedFields(v, C353);
+  const o = closedFields(v, C359);
   return {
     ...optional(o, "theme", string),
     ...optional(o, "effect", string),
@@ -76253,7 +76332,7 @@ function read_Readonly_Partial_Record_theme_effect_var(v) {
   };
 }
 function read_Readonly_Partial_Record_candybar_menu_ca(v) {
-  const o = closedFields(v, C352);
+  const o = closedFields(v, C358);
   return {
     ...optional(
       o,
@@ -76276,7 +76355,7 @@ function read_RootFragment_undefined(v) {
   return firstOf(read_Root, read_ContainerNode, read_SegmentNode)(v);
 }
 function read_PresetDecl(v) {
-  const o = closedFields(v, C351);
+  const o = closedFields(v, C357);
   return {
     ...optional(
       o,
@@ -76294,7 +76373,7 @@ function read_Readonly_Record_string_PresetDecl(v) {
   };
 }
 function read_Partial_Pick_GlobalsOf_readonly_nativeEn(v) {
-  const o = closedFields(v, C354);
+  const o = closedFields(v, C360);
   return {
     ...optional(o, "style", string),
     ...optional(o, "variation", C296),
@@ -76321,9 +76400,9 @@ function read_string_number_boolean(v) {
   );
 }
 function read_LiteralVarDecl(v) {
-  const o = closedFields(v, C355);
+  const o = closedFields(v, C361);
   return {
-    kind: field(o, "kind", C356),
+    kind: field(o, "kind", C362),
     value: field(o, "value", read_string_number_boolean),
     ...optional(o, "default", string)
   };
@@ -76337,35 +76416,35 @@ function read_string_number_boolean_undefined(v) {
   );
 }
 function read_InputVarDecl(v) {
-  const o = closedFields(v, C357);
+  const o = closedFields(v, C363);
   return {
     kind: field(o, "kind", C25),
     path: field(o, "path", string),
-    ...optional(o, "type", C358),
+    ...optional(o, "type", C364),
     ...optional(o, "default", read_string_number_boolean_undefined)
   };
 }
 function read_EnvVarDecl(v) {
-  const o = closedFields(v, C359);
+  const o = closedFields(v, C365);
   return {
-    kind: field(o, "kind", C360),
+    kind: field(o, "kind", C366),
     name: field(o, "name", string),
     ...optional(o, "default", string)
   };
 }
 function read_TemplateVarDecl(v) {
-  const o = closedFields(v, C361);
+  const o = closedFields(v, C367);
   return {
-    kind: field(o, "kind", C362),
+    kind: field(o, "kind", C368),
     template: field(o, "template", string),
-    ...optional(o, "type", C358),
+    ...optional(o, "type", C364),
     ...optional(o, "default", read_string_number_boolean_undefined)
   };
 }
 function read_TimeVarDecl(v) {
-  const o = closedFields(v, C363);
+  const o = closedFields(v, C369);
   return {
-    kind: field(o, "kind", C364),
+    kind: field(o, "kind", C370),
     layout: field(o, "layout", string),
     ...optional(o, "default", string)
   };
@@ -76374,31 +76453,31 @@ function read_readonly_DisclosureRef(v) {
   return list2(v, read_DisclosureRef);
 }
 function read_StateVarDecl(v) {
-  const o = closedFields(v, C365);
+  const o = closedFields(v, C371);
   return {
-    kind: field(o, "kind", C366),
+    kind: field(o, "kind", C372),
     key: field(o, "key", string),
     ...optional(o, "default", string),
     ...optional(o, "within", read_readonly_DisclosureRef)
   };
 }
 function read_DroppedVarDecl(v) {
-  const o = closedFields(v, C367);
+  const o = closedFields(v, C373);
   return {
-    kind: field(o, "kind", C368),
+    kind: field(o, "kind", C374),
     reason: field(o, "reason", string),
     definition: field(o, "definition", string)
   };
 }
 function read_SourceVarDecl(v) {
-  const o = closedFields(v, C369);
+  const o = closedFields(v, C375);
   return {
-    kind: field(o, "kind", C370),
+    kind: field(o, "kind", C376),
     storage: field(o, "storage", string)
   };
 }
 function read_PlacementSlot(v) {
-  const o = closedFields(v, C373);
+  const o = closedFields(v, C379);
   return {
     preset: field(o, "preset", string),
     id: field(o, "id", string),
@@ -76409,9 +76488,9 @@ function read_PlacementSlot(v) {
   };
 }
 function read_SettingVarDecl(v) {
-  const o = closedFields(v, C371);
+  const o = closedFields(v, C377);
   return {
-    kind: field(o, "kind", C372),
+    kind: field(o, "kind", C378),
     slot: field(o, "slot", read_PlacementSlot)
   };
 }
@@ -76429,13 +76508,13 @@ function read_readonly_text_true(v) {
   };
 }
 function read_readonly_regex_string(v) {
-  const o = closedFields(v, C375);
+  const o = closedFields(v, C381);
   return {
     regex: field(o, "regex", string)
   };
 }
 function read_readonly_json_true(v) {
-  const o = closedFields(v, C376);
+  const o = closedFields(v, C382);
   return {
     json: field(o, "json", C20)
   };
@@ -76451,7 +76530,7 @@ function read_CheckoutPath(v) {
   return BRANDS.CheckoutPath(v);
 }
 function read_readonly_checkout_CheckoutPath(v) {
-  const o = closedFields(v, C377);
+  const o = closedFields(v, C383);
   return {
     checkout: field(o, "checkout", read_CheckoutPath)
   };
@@ -76461,31 +76540,31 @@ function read_SourcePath(v) {
   return read_readonly_checkout_CheckoutPath(v);
 }
 function read_readonly_ttl_string(v) {
-  const o = closedFields(v, C379);
+  const o = closedFields(v, C385);
   return {
     ttl: field(o, "ttl", string)
   };
 }
 function read_readonly_watch_file_SourcePath(v) {
-  const o = closedFields(v, C380);
+  const o = closedFields(v, C386);
   return {
     watch_file: field(o, "watch_file", read_SourcePath)
   };
 }
 function read_readonly_depends_on_readonly_string(v) {
-  const o = closedFields(v, C381);
+  const o = closedFields(v, C387);
   return {
     depends_on: field(o, "depends_on", read_readonly_string)
   };
 }
 function read_readonly_key_string(v) {
-  const o = closedFields(v, C382);
+  const o = closedFields(v, C388);
   return {
     key: field(o, "key", string)
   };
 }
 function read_readonly_never_true(v) {
-  const o = closedFields(v, C383);
+  const o = closedFields(v, C389);
   return {
     never: field(o, "never", C20)
   };
@@ -76500,28 +76579,28 @@ function read_AuthoredCacheDecl(v) {
   )(v);
 }
 function read_Omit_FileVarDecl_cache_readonly_cache_Au(v) {
-  const o = closedFields(v, C374);
+  const o = closedFields(v, C380);
   return {
     ...optional(o, "default", read_SourceDefault_undefined),
     ...optional(o, "parse", read_ParseDecl_undefined),
     kind: field(o, "kind", C180),
     path: field(o, "path", read_SourcePath),
-    ...optional(o, "readMode", C378),
+    ...optional(o, "readMode", C384),
     cache: field(o, "cache", read_AuthoredCacheDecl)
   };
 }
 function read_Omit_ShellVarDecl_cache_readonly_cache_A(v) {
-  const o = closedFields(v, C384);
+  const o = closedFields(v, C390);
   return {
     ...optional(o, "default", read_SourceDefault_undefined),
     ...optional(o, "parse", read_ParseDecl_undefined),
-    kind: field(o, "kind", C385),
+    kind: field(o, "kind", C391),
     ...optional(o, "env", read_readonly_string),
     command: field(o, "command", string),
     cache: field(o, "cache", read_AuthoredCacheDecl)
   };
 }
-function read_SnapshotVariableDecl(v) {
+function read_LiteralVarDecl_InputVarDecl_EnvVarDecl_T(v) {
   switch (tag(v, "kind")) {
     case "literal":
       return read_LiteralVarDecl(v);
@@ -76549,55 +76628,109 @@ function read_SnapshotVariableDecl(v) {
       return unknownTag(v, "kind");
   }
 }
-function read_Readonly_Record_string_SnapshotVariableD(v) {
-  const o = openFields(v);
-  return {
-    ...rest2(o, C5, (k) => k, read_SnapshotVariableDecl)
-  };
-}
-function read_number_fill_auto_undefined(v) {
-  if (typeof v === "string") return C387(v);
-  if (typeof v === "number") return number(v);
-  return unread(
-    `expected number | "fill" | "auto" | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
-  );
-}
-function read_Readonly_Record_string_SettingDecl(v) {
-  const o = openFields(v);
-  return {
-    ...rest2(o, C5, (k) => k, read_SettingDecl)
-  };
-}
-function read_Omit_AuthoredSegmentDecl_vars_readonly_v(v) {
-  const o = closedFields(v, C386);
-  return {
-    template: field(o, "template", string),
-    ...optional(o, "palette", string),
-    ...optional(o, "width", read_number_fill_auto_undefined),
-    ...optional(o, "justify", C388),
-    ...optional(o, "truncate", C389),
-    ...optional(o, "partials", read_Readonly_Record_string_string),
-    ...optional(o, "description", string),
-    ...optional(o, "group", C390),
-    ...optional(o, "bg", string),
-    ...optional(o, "fg", string),
-    ...optional(o, "when", string),
-    ...optional(o, "settings", read_Readonly_Record_string_SettingDecl),
-    ...optional(o, "vars", read_Readonly_Record_string_SnapshotVariableD)
-  };
-}
-function read_Readonly_Record_string_Omit_AuthoredSegm(v) {
+function read_Readonly_Record_string_LiteralVarDecl_In(v) {
   const o = openFields(v);
   return {
     ...rest2(
       o,
       C5,
       (k) => k,
-      read_Omit_AuthoredSegmentDecl_vars_readonly_v
+      read_LiteralVarDecl_InputVarDecl_EnvVarDecl_T
     )
   };
 }
-function read_DebugConfig(v) {
+function read_number_fill_auto_undefined(v) {
+  if (typeof v === "string") return C394(v);
+  if (typeof v === "number") return number(v);
+  return unread(
+    `expected number | "fill" | "auto" | undefined, found ${JSON.stringify(v)?.slice(0, 80)}`
+  );
+}
+function read_Omit_readonly_label_string_readonly_doma_2(v) {
+  const o = closedFields(v, C397);
+  return {
+    default: field(o, "default", boolean),
+    label: field(o, "label", string),
+    domain: field(o, "domain", C311)
+  };
+}
+function read_Omit_readonly_label_string_readonly_doma_3(v) {
+  const o = closedFields(v, C397);
+  return {
+    default: field(o, "default", string),
+    label: field(o, "label", string),
+    domain: field(o, "domain", read_readonly_string)
+  };
+}
+function read_SettingRange(v) {
+  const o = closedFields(v, C398);
+  return {
+    min: field(o, "min", number),
+    max: field(o, "max", number),
+    step: field(o, "step", number),
+    ...optional(o, "atLeast", string)
+  };
+}
+function read_Omit_readonly_label_string_readonly_doma_4(v) {
+  const o = closedFields(v, C397);
+  return {
+    default: field(o, "default", number),
+    label: field(o, "label", string),
+    domain: field(o, "domain", read_SettingRange)
+  };
+}
+function read_Omit_readonly_label_string_readonly_doma_5(v) {
+  const o = closedFields(v, C397);
+  return {
+    default: field(o, "default", string),
+    label: field(o, "label", string),
+    domain: field(o, "domain", C399)
+  };
+}
+function read_Omit_readonly_label_string_readonly_doma(v) {
+  return firstOf(
+    read_Omit_readonly_label_string_readonly_doma_2,
+    read_Omit_readonly_label_string_readonly_doma_3,
+    read_Omit_readonly_label_string_readonly_doma_4,
+    read_Omit_readonly_label_string_readonly_doma_5
+  )(v);
+}
+function read_Readonly_Record_string_Omit_readonly_lab(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(
+      o,
+      C5,
+      (k) => k,
+      read_Omit_readonly_label_string_readonly_doma
+    )
+  };
+}
+function read_AuthoredSegmentDecl(v) {
+  const o = closedFields(v, C392);
+  return {
+    template: field(o, "template", string),
+    ...optional(o, "palette", string),
+    ...optional(o, "description", string),
+    ...optional(o, "group", C393),
+    ...optional(o, "bg", string),
+    ...optional(o, "fg", string),
+    ...optional(o, "when", string),
+    ...optional(o, "width", read_number_fill_auto_undefined),
+    ...optional(o, "justify", C395),
+    ...optional(o, "truncate", C396),
+    ...optional(o, "partials", read_Readonly_Record_string_string),
+    ...optional(o, "vars", read_Readonly_Record_string_LiteralVarDecl_In),
+    ...optional(o, "settings", read_Readonly_Record_string_Omit_readonly_lab)
+  };
+}
+function read_Readonly_Record_string_AuthoredSegmentDe(v) {
+  const o = openFields(v);
+  return {
+    ...rest2(o, C5, (k) => k, read_AuthoredSegmentDecl)
+  };
+}
+function read_AuthoredDslConfig(v) {
   const o = closedFields(v, C290);
   return {
     globals: field(
@@ -76618,24 +76751,24 @@ function read_DebugConfig(v) {
     variables: field(
       o,
       "variables",
-      read_Readonly_Record_string_SnapshotVariableD
+      read_Readonly_Record_string_LiteralVarDecl_In
     ),
     segments: field(
       o,
       "segments",
-      read_Readonly_Record_string_Omit_AuthoredSegm
+      read_Readonly_Record_string_AuthoredSegmentDe
     )
   };
 }
-function read_DebugConfig_null(v) {
+function read_AuthoredDslConfig_null(v) {
   if (v === null) return null;
-  return read_DebugConfig(v);
+  return read_AuthoredDslConfig(v);
 }
-function read_readonly_what_config_readonly_config_Deb(v) {
+function read_readonly_what_config_readonly_config_Aut(v) {
   const o = closedFields(v, C289);
   return {
     what: field(o, "what", C162),
-    config: field(o, "config", read_DebugConfig_null)
+    config: field(o, "config", read_AuthoredDslConfig_null)
   };
 }
 function read_DebugSnapshot(v) {
@@ -76645,7 +76778,7 @@ function read_DebugSnapshot(v) {
     case "segments":
       return read_readonly_what_segments_readonly_segments(v);
     case "config":
-      return read_readonly_what_config_readonly_config_Deb(v);
+      return read_readonly_what_config_readonly_config_Aut(v);
     default:
       return unknownTag(v, "what");
   }
@@ -76691,45 +76824,45 @@ function read_Tick_null(v) {
   );
 }
 function read_readonly_kind_put_readonly_store_session(v) {
-  const o = closedFields(v, C391);
+  const o = closedFields(v, C400);
   return {
-    kind: field(o, "kind", C392),
-    store: field(o, "store", C393),
+    kind: field(o, "kind", C401),
+    store: field(o, "store", C402),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionPicks_null)
   };
 }
 function read_readonly_kind_put_readonly_store_setting(v) {
-  const o = closedFields(v, C391);
+  const o = closedFields(v, C400);
   return {
-    kind: field(o, "kind", C392),
-    store: field(o, "store", C394),
+    kind: field(o, "kind", C401),
+    store: field(o, "store", C403),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_SessionHistory_null)
   };
 }
 function read_readonly_kind_put_readonly_store_navigat(v) {
-  const o = closedFields(v, C391);
+  const o = closedFields(v, C400);
   return {
-    kind: field(o, "kind", C392),
-    store: field(o, "store", C395),
+    kind: field(o, "kind", C401),
+    store: field(o, "store", C404),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredNavigation_null)
   };
 }
 function read_readonly_kind_put_readonly_store_edit_re(v) {
-  const o = closedFields(v, C391);
+  const o = closedFields(v, C400);
   return {
-    kind: field(o, "kind", C392),
-    store: field(o, "store", C396),
+    kind: field(o, "kind", C401),
+    store: field(o, "store", C405),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_StoredEdit_null)
   };
 }
 function read_readonly_kind_put_readonly_store_session_2(v) {
-  const o = closedFields(v, C397);
+  const o = closedFields(v, C406);
   return {
-    kind: field(o, "kind", C392),
+    kind: field(o, "kind", C401),
     store: field(o, "store", C168),
     key: field(o, "key", read_SessionId),
     value: field(o, "value", read_string_null),
@@ -76764,8 +76897,8 @@ function read_UnknownLevel(v) {
 function read_LogLine_Grows(v) {
   const o = openFields(v);
   return {
-    ...unknownFields(o, C398),
-    level: field(o, "level", C399),
+    ...unknownFields(o, C407),
+    level: field(o, "level", C408),
     line: field(o, "line", string)
   };
 }
@@ -76796,28 +76929,28 @@ function read_UnknownSubscription(v) {
   };
 }
 function read_readonly_kind_plugin_readonly_source_str(v) {
-  const o = closedFields(v, C401);
+  const o = closedFields(v, C410);
   return {
-    kind: field(o, "kind", C402),
+    kind: field(o, "kind", C411),
     source: field(o, "source", string),
     folder: field(o, "folder", string)
   };
 }
 function read_readonly_kind_shell_readonly_command_str(v) {
-  const o = closedFields(v, C406);
+  const o = closedFields(v, C415);
   return {
-    kind: field(o, "kind", C385),
+    kind: field(o, "kind", C391),
     command: field(o, "command", string),
     cwd: field(o, "cwd", string),
     env: field(o, "env", read_readonly_string)
   };
 }
 function read_readonly_kind_file_readonly_path_string_(v) {
-  const o = closedFields(v, C407);
+  const o = closedFields(v, C416);
   return {
     kind: field(o, "kind", C180),
     path: field(o, "path", string),
-    readMode: field(o, "readMode", C378)
+    readMode: field(o, "readMode", C384)
   };
 }
 function read_SourceRead(v) {
@@ -76837,16 +76970,16 @@ function read_readonly_kind_text(v) {
   };
 }
 function read_readonly_kind_regex_readonly_pattern_str(v) {
-  const o = closedFields(v, C408);
+  const o = closedFields(v, C417);
   return {
-    kind: field(o, "kind", C409),
+    kind: field(o, "kind", C418),
     pattern: field(o, "pattern", string)
   };
 }
 function read_readonly_kind_json(v) {
   const o = closedFields(v, C28);
   return {
-    kind: field(o, "kind", C410)
+    kind: field(o, "kind", C419)
   };
 }
 function read_ParserId(v) {
@@ -76862,30 +76995,30 @@ function read_ParserId(v) {
   }
 }
 function read_readonly_kind_ttl_readonly_durationMs_nu(v) {
-  const o = closedFields(v, C411);
+  const o = closedFields(v, C420);
   return {
-    kind: field(o, "kind", C412),
+    kind: field(o, "kind", C421),
     durationMs: field(o, "durationMs", number)
   };
 }
 function read_readonly_kind_watch_file_readonly_path_s(v) {
-  const o = closedFields(v, C413);
+  const o = closedFields(v, C422);
   return {
-    kind: field(o, "kind", C414),
+    kind: field(o, "kind", C423),
     path: field(o, "path", string)
   };
 }
 function read_readonly_kind_key_readonly_hash_string(v) {
-  const o = closedFields(v, C415);
+  const o = closedFields(v, C424);
   return {
-    kind: field(o, "kind", C416),
+    kind: field(o, "kind", C425),
     hash: field(o, "hash", string)
   };
 }
 function read_readonly_kind_never(v) {
   const o = closedFields(v, C28);
   return {
-    kind: field(o, "kind", C417)
+    kind: field(o, "kind", C426)
   };
 }
 function read_RunRefresh_2(v) {
@@ -76903,7 +77036,7 @@ function read_RunRefresh_2(v) {
   }
 }
 function read_SourceIdentity(v) {
-  const o = closedFields(v, C405);
+  const o = closedFields(v, C414);
   return {
     read: field(o, "read", read_SourceRead),
     parse: field(o, "parse", read_ParserId),
@@ -76911,7 +77044,7 @@ function read_SourceIdentity(v) {
   };
 }
 function read_Run_fields(v) {
-  const o = closedFields(v, C404);
+  const o = closedFields(v, C413);
   return {
     digest: field(o, "digest", string),
     identity: field(o, "identity", read_SourceIdentity)
@@ -76921,16 +77054,16 @@ function read_Run(v) {
   return BRANDS.Run(read_Run_fields(v));
 }
 function read_readonly_kind_run_readonly_run_Run(v) {
-  const o = closedFields(v, C403);
+  const o = closedFields(v, C412);
   return {
     kind: field(o, "kind", C9),
     run: field(o, "run", read_Run)
   };
 }
 function read_readonly_kind_env_readonly_name_string(v) {
-  const o = closedFields(v, C418);
+  const o = closedFields(v, C317);
   return {
-    kind: field(o, "kind", C360),
+    kind: field(o, "kind", C366),
     name: field(o, "name", string)
   };
 }
@@ -76962,23 +77095,23 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v) {
 }
 function read_statusline_pane_null(v) {
   if (v === null) return null;
-  if (typeof v === "string") return C420(v);
+  if (typeof v === "string") return C428(v);
   return unread(
     `expected "statusline" | "pane" | null, found ${JSON.stringify(v)?.slice(0, 80)}`
   );
 }
 function read_readonly_lane_statusline_pane_null_reado(v) {
-  const o = closedFields(v, C419);
+  const o = closedFields(v, C427);
   return {
     lane: field(o, "lane", read_statusline_pane_null),
     ...optional(o, "engine", C292)
   };
 }
 function read_readonly_lane_window_readonly_windowPlac(v) {
-  const o = closedFields(v, C421);
+  const o = closedFields(v, C429);
   return {
-    lane: field(o, "lane", C422),
-    ...optional(o, "windowPlacement", C423),
+    lane: field(o, "lane", C430),
+    ...optional(o, "windowPlacement", C431),
     ...optional(o, "engine", C293)
   };
 }
@@ -76998,7 +77131,7 @@ function read_readonly_RenderOrigin(v) {
   return list2(v, read_RenderOrigin);
 }
 function read_ConfigSelection(v) {
-  const o = closedFields(v, C424);
+  const o = closedFields(v, C432);
   return {
     origin: field(o, "origin", read_RenderOrigin),
     digest: field(o, "digest", read_string_null)
@@ -77008,7 +77141,7 @@ function read_readonly_ConfigSelection(v) {
   return list2(v, read_ConfigSelection);
 }
 function read_Subscriptions(v) {
-  const o = closedFields(v, C400);
+  const o = closedFields(v, C409);
   return {
     sources: field(
       o,
@@ -77041,9 +77174,9 @@ function read_Omit_readonly_record_TurnRecord_readonly_2(v) {
   };
 }
 function read_FinalizationFailure(v) {
-  const o = closedFields(v, C427);
+  const o = closedFields(v, C435);
   return {
-    stage: field(o, "stage", C428),
+    stage: field(o, "stage", C436),
     failure: field(o, "failure", read_Failure)
   };
 }
@@ -77055,10 +77188,10 @@ function read_readonly_FinalizationFailure_Finalizatio(v) {
   );
 }
 function read_Omit_readonly_record_TurnRecord_readonly_3(v) {
-  const o = closedFields(v, C425);
+  const o = closedFields(v, C433);
   return {
     frames: field(o, "frames", read_readonly_PushedFrame),
-    kind: field(o, "kind", C426),
+    kind: field(o, "kind", C434),
     record: field(o, "record", read_TurnRecord),
     effects: field(o, "effects", read_readonly_Effect),
     wake: field(o, "wake", read_Tick_null),
@@ -77093,15 +77226,15 @@ function read_readonly_kind_output_readonly_n_number_r(v) {
   };
 }
 function read_readonly_kind_rejected_readonly_n_number(v) {
-  const o = closedFields(v, C429);
+  const o = closedFields(v, C437);
   return {
-    kind: field(o, "kind", C430),
+    kind: field(o, "kind", C438),
     n: field(o, "n", number),
     failure: field(o, "failure", read_Failure)
   };
 }
 function read_MemorySizes(v) {
-  const o = closedFields(v, C432);
+  const o = closedFields(v, C440);
   return {
     rss: field(o, "rss", number),
     heapTotal: field(o, "heapTotal", number)
@@ -77112,7 +77245,7 @@ function read_MemorySizes_null(v) {
   return read_MemorySizes(v);
 }
 function read_readonly_kind_ping_readonly_n_number_rea(v) {
-  const o = closedFields(v, C431);
+  const o = closedFields(v, C439);
   return {
     kind: field(o, "kind", C226),
     n: field(o, "n", number),
@@ -77120,9 +77253,9 @@ function read_readonly_kind_ping_readonly_n_number_rea(v) {
   };
 }
 function read_readonly_kind_heap_chunk_readonly_n_numb(v) {
-  const o = closedFields(v, C433);
+  const o = closedFields(v, C441);
   return {
-    kind: field(o, "kind", C434),
+    kind: field(o, "kind", C442),
     n: field(o, "n", number),
     chunk: field(o, "chunk", string)
   };
@@ -77151,7 +77284,7 @@ function read_readonly_kind_ok_readonly_kind_failed_re(v) {
   }
 }
 function read_readonly_kind_heap_snapshot_readonly_n_n_2(v) {
-  const o = closedFields(v, C435);
+  const o = closedFields(v, C443);
   return {
     kind: field(o, "kind", C227),
     n: field(o, "n", number),
@@ -77574,8 +77707,8 @@ function projectAccess(answers, project) {
     unreadIdentity: project.link.kind === "unreadable" ? { dir: project.dir, reason: project.link.reason } : null
   };
 }
-function withAnswer(book, dir, answer2) {
-  return book[dir] === answer2 ? book : { ...book, [dir]: answer2 };
+function withAnswer(book, dir, answer3) {
+  return book[dir] === answer3 ? book : { ...book, [dir]: answer3 };
 }
 function repoUnreadNotice(gate2) {
   return gate2.unread === null ? null : advisory(
@@ -77625,12 +77758,12 @@ function attachRendererFields(sessionId2, pid2) {
     evaluated: pid2
   };
 }
-function repoAnswerFields(sessionId2, dir, answer2) {
+function repoAnswerFields(sessionId2, dir, answer3) {
   return {
     sessionId: sessionId2,
     action: VERB_REPO_CONFIG,
     declaration: dir,
-    evaluated: answer2
+    evaluated: answer3
   };
 }
 var VERB_SCROLL_DIAGNOSTIC = "scroll-diagnostic";
@@ -77736,8 +77869,8 @@ var SAYS = {
   [VERB_REVERT]: () => [said("drop this session's picks")],
   [VERB_SLASH]: ([, line]) => [said(`type ${line}`)],
   [VERB_RUN]: ([, action2]) => [said(`run ${action2}`)],
-  [VERB_REPO_CONFIG]: ([, dir, answer2]) => [
-    said(`mark config in ${dir} ${answer2}`, dir)
+  [VERB_REPO_CONFIG]: ([, dir, answer3]) => [
+    said(`mark config in ${dir} ${answer3}`, dir)
   ],
   [VERB_SCROLL_DIAGNOSTIC]: () => [said("scroll diagnostic")],
   [VERB_COPY_DIAGNOSTIC]: () => [said("copy diagnostic")]
@@ -77984,13 +78117,13 @@ function joinStateWrite(steps2, write) {
   else steps2.push({ kind: "state-writes", writes: [write] });
 }
 function admitRepoAnswer(session, [dir = "", value = "", mac = ""], signer) {
-  const answer2 = REPO_ANSWERS.find((known) => known === value);
-  if (answer2 === void 0 || !signer.verify(repoAnswerFields(session, dir, answer2), mac)) {
+  const answer3 = REPO_ANSWERS.find((known) => known === value);
+  if (answer3 === void 0 || !signer.verify(repoAnswerFields(session, dir, answer3), mac)) {
     throw new BadVerbArgs(
       "the answer's signature does not match what it carries: it was not drawn by this daemon"
     );
   }
-  return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer: answer2 };
+  return { kind: "repo-answer", verb: VERB_REPO_CONFIG, dir, answer: answer3 };
 }
 
 // src/render/text-panel.ts
@@ -78311,15 +78444,15 @@ function drawnHref(link, proof) {
     case "href":
       return link.url;
     case "repo-answer": {
-      const { session, dir, answer: answer2 } = link;
+      const { session, dir, answer: answer3 } = link;
       return effectsUrl([
         {
           verb: VERB_REPO_CONFIG,
           args: [
             session,
             dir,
-            answer2,
-            proof(repoAnswerFields(session, dir, answer2))
+            answer3,
+            proof(repoAnswerFields(session, dir, answer3))
           ]
         }
       ]);
@@ -82397,7 +82530,7 @@ function makeIterableForSet(iterator) {
   return makeIterable(iterator);
 }
 var descriptorCache = /* @__PURE__ */ Object.create(null);
-var REMOVE = "remove";
+var REMOVE2 = "remove";
 var ObservableObjectAdministration = class {
   constructor(target_, values_ = /* @__PURE__ */ new Map(), name_, defaultAnnotation_ = autoAnnotation) {
     this.target_ = void 0;
@@ -82717,7 +82850,7 @@ var ObservableObjectAdministration = class {
       const change = interceptChange(this, {
         object: this.proxy_ || this.target_,
         name: key,
-        type: REMOVE
+        type: REMOVE2
       });
       if (!change) {
         return null;
@@ -82755,7 +82888,7 @@ var ObservableObjectAdministration = class {
       (_this$pendingKeys_ = this.pendingKeys_) == null || (_this$pendingKeys_ = _this$pendingKeys_.get(key)) == null || _this$pendingKeys_.set(key in this.target_);
       if (notify2 || notifySpy) {
         const change = {
-          type: REMOVE,
+          type: REMOVE2,
           observableKind: "object",
           object: this.proxy_ || this.target_,
           debugObjectName: this.name_,
@@ -83756,11 +83889,11 @@ function repoQuestions(question, sessionId2) {
   return awaiting.map((dir) => {
     const message = `a cc-candybar config for ${dir} \u2014 run it?`;
     const answers = REPO_ANSWERS.map(
-      (answer2) => diagnosticSpan(`[${answer2 === "approved" ? "approve" : "decline"}]`, {
+      (answer3) => diagnosticSpan(`[${answer3 === "approved" ? "approve" : "decline"}]`, {
         kind: "repo-answer",
         session: sessionId2,
         dir,
-        answer: answer2
+        answer: answer3
       })
     );
     const line = [diagnosticSpan(message, null), ...answers];
@@ -84848,10 +84981,10 @@ function* callGraphBlocks(template, helpers, possibleEntries = []) {
     if (body !== void 0) yield* walk3(body, null, name, /* @__PURE__ */ new Set([name]));
   }
 }
-function perTemplate(answer2) {
+function perTemplate(answer3) {
   const answers = /* @__PURE__ */ new Map();
   return (template) => {
-    if (!answers.has(template)) answers.set(template, answer2(template));
+    if (!answers.has(template)) answers.set(template, answer3(template));
     return answers.get(template);
   };
 }
@@ -85461,13 +85594,13 @@ function arm2(key, members, project, description, refine) {
         (available) => refine?.(available, ctx, path42)
       );
       if (body === null || !extras || ctx.issues.length !== before) return null;
-      const { on: on2, unavailable: unavailable2, ...layer } = extras;
+      const { on: on2, unavailable: unavailable3, ...layer } = extras;
       return Object.assign(
         {},
         project(body),
         layer,
         on2 && Object.keys(on2).length ? { on: on2 } : {},
-        unavailable2 === void 0 ? {} : { unavailable: unavailable2 }
+        unavailable3 === void 0 ? {} : { unavailable: unavailable3 }
       );
     }
   };
@@ -87846,9 +87979,10 @@ function standIn3(name, cause, placements) {
 function settingFor(label3, values2) {
   const [first2] = values2;
   const numbers = values2.filter((v) => typeof v === "number");
-  return typeof first2 === "boolean" ? { label: label3, domain: "bool", default: first2 } : typeof first2 === "number" ? {
+  return typeof first2 === "boolean" ? { label: label3, domain: { kind: "bool" }, default: first2 } : typeof first2 === "number" ? {
     label: label3,
     domain: {
+      kind: "range",
       min: Math.min(...numbers),
       max: Math.max(...numbers),
       step: 1
@@ -87856,7 +87990,7 @@ function settingFor(label3, values2) {
     default: first2
   } : {
     label: label3,
-    domain: [...new Set(values2.map(String))],
+    domain: { kind: "words", words: [...new Set(values2.map(String))] },
     default: first2
   };
 }
@@ -88555,33 +88689,41 @@ function defaultsOf(settings) {
   );
 }
 function floorProblems(settings) {
-  const floorOf3 = (name) => rangeOf(ownValue(settings, name))?.atLeast;
-  return Object.keys(settings).flatMap((name) => {
-    const floor3 = floorOf3(name);
-    if (floor3 === void 0) return [];
-    if (floor3 === name || rangeOf(ownValue(settings, floor3)) === void 0) {
-      return [
-        {
-          setting: name,
-          message: `atLeast "${floor3}" must name another range setting of this segment (its range settings: ${rangeSettingNames(settings, name).join(", ") || "none"})`
-        }
-      ];
-    }
-    const chain = [name];
-    for (let next3 = floor3; next3 !== void 0; next3 = floorOf3(next3)) {
-      if (next3 === name) {
-        return chain.every((member) => name <= member) ? [
+  const floorOf3 = (name) => {
+    const decl = ownValue(settings, name);
+    return decl && rangeOf(decl)?.atLeast;
+  };
+  return Object.entries(settings).flatMap(
+    ([name, decl]) => {
+      const floor3 = rangeOf(decl)?.atLeast;
+      if (floor3 === void 0) return [];
+      const floorDecl = ownValue(settings, floor3);
+      const ranges = rangeSettingNames(settings, name).join(", ") || "none";
+      const refused2 = floor3 === name || floorDecl === void 0 ? `atLeast "${floor3}" must name another setting of this segment` : rangeOf(floorDecl) === void 0 ? `atLeast "${floor3}" names a setting that is not a range` : null;
+      if (refused2 !== null) {
+        return [
           {
             setting: name,
-            message: `atLeast closes a cycle (${[...chain, name].join(" \u2265 ")}) \u2014 every setting on it could only ever equal the rest`
+            message: `${refused2} (its range settings: ${ranges})`
           }
-        ] : [];
+        ];
       }
-      if (chain.includes(next3)) return [];
-      chain.push(next3);
+      const chain = [name];
+      for (let next3 = floor3; next3 !== void 0; next3 = floorOf3(next3)) {
+        if (next3 === name) {
+          return chain.every((member) => name <= member) ? [
+            {
+              setting: name,
+              message: `atLeast closes a cycle (${[...chain, name].join(" \u2265 ")}) \u2014 every setting on it could only ever equal the rest`
+            }
+          ] : [];
+        }
+        if (chain.includes(next3)) return [];
+        chain.push(next3);
+      }
+      return [];
     }
-    return [];
-  });
+  );
 }
 function rangeSettingNames(settings, except) {
   return Object.entries(settings).filter(([n, decl]) => n !== except && rangeOf(decl) !== void 0).map(([n]) => n);
@@ -89511,21 +89653,21 @@ var NO_FILE = {
     rendering: /* @__PURE__ */ new Map()
   }
 };
-function validateRenderable(authoredConfig, rendering, filePath2 = "<config>", allowedPalettes = new Set(listResolvablePaletteNames()), beneath = []) {
-  const presence2 = presenceOf(authoredConfig.config.segments, rendering);
+function validateRenderable(authoredConfig2, rendering, filePath2 = "<config>", allowedPalettes = new Set(listResolvablePaletteNames()), beneath = []) {
+  const presence2 = presenceOf(authoredConfig2.config.segments, rendering);
   const written2 = layerInserts(
-    { ...authoredConfig, path: filePath2 },
+    { ...authoredConfig2, path: filePath2 },
     beneath,
     presence2
   );
   const judge = (cells, refused2) => {
     const inserted = placeInserts(
-      authoredConfig.config,
+      authoredConfig2.config,
       cells,
       written2.authored
     );
     return judgeRenderable(
-      authoredConfig,
+      authoredConfig2,
       filePath2,
       allowedPalettes,
       beneath,
@@ -91225,7 +91367,18 @@ var DEFAULT_DSL_CONFIG = mergeWithDefault(
     JSON.stringify(RAW_DEFAULT_DSL_CONFIG),
     AUTHORED_PALETTE_NAMES
   ),
-  RAW_DEFAULT_DSL_CONFIG
+  // The parse holds the whole default, so it merges over nothing.
+  {
+    globals: {},
+    variables: {},
+    segments: {},
+    root: { rows: {} },
+    actions: {},
+    styles: RAW_DEFAULT_DSL_CONFIG.styles,
+    presets: {},
+    helpers: {},
+    themeDefaults: {}
+  }
 );
 
 // src/renderer/bundled-presets.ts
@@ -93285,10 +93438,10 @@ var SourceRegistry = class _SourceRegistry {
   // standing fault (noteFault). One that has never answered names its
   // failure, so the render event says failed rather than pending.
   answeredUnder(name, reads) {
-    const answer2 = computed(reads, { equals: compareStructural });
+    const answer3 = computed(reads, { equals: compareStructural });
     this.cleanups.push(
       reaction(
-        () => answer2.get(),
+        () => answer3.get(),
         (now3) => this.noteFault(this.policyFaults, name, now3),
         { fireImmediately: true }
       )
@@ -93296,7 +93449,7 @@ var SourceRegistry = class _SourceRegistry {
     let last2;
     const named3 = (key) => ok({ kind: "key", hash: keyHashOf(JSON.stringify(key)) });
     return () => {
-      const now3 = answer2.get();
+      const now3 = answer3.get();
       if (now3.kind === "ok") {
         last2 = now3.value;
         return named3(last2);
@@ -93915,12 +94068,12 @@ function unavailableMembers(c, members, store) {
 function ringOffer(declared, apply5, store) {
   const { options } = apply5;
   const withheld = unavailableMembers(declared, options, store);
-  const unavailable2 = apply5.kind === "set-option" && apply5.key === RENDERER_SETTING && Number(readVar(store, RELAUNCH_PID_VAR)) > 0 ? [...withheld, "juiced"] : withheld;
+  const unavailable3 = apply5.kind === "set-option" && apply5.key === RENDERER_SETTING && Number(readVar(store, RELAUNCH_PID_VAR)) > 0 ? [...withheld, "juiced"] : withheld;
   const centre = options[centreOf(options, readVar(store, apply5.stateVar))];
   return {
     centre,
-    unavailable: unavailable2,
-    moves: centre !== void 0 && availableRing(options, unavailable2, centre).length > 1
+    unavailable: unavailable3,
+    moves: centre !== void 0 && availableRing(options, unavailable3, centre).length > 1
   };
 }
 function ownReason(c, store) {
@@ -94380,11 +94533,11 @@ function displayedOption(binding, apply5, effective) {
 }
 var linkWhereOffered = (r, link) => r.offered ? link(r.effects) : void 0;
 var whyNotOffered = (r) => r.offered ? "" : r.why;
-function realizeRing(declared, head2, name, step4, unavailable2, turn, binding, sessionId2, animate = declared.animate ?? head2.animate) {
+function realizeRing(declared, head2, name, step4, unavailable3, turn, binding, sessionId2, animate = declared.animate ?? head2.animate) {
   const ring = [
     spellStep(step4),
     ruledName(binding, head2),
-    spellUnavailable(unavailable2),
+    spellUnavailable(unavailable3),
     ...turn,
     ...binding.layerIds === void 0 || !isSettingKey(head2.key) && !head2.kind.startsWith("persist") ? [] : [`@key=${head2.key}`]
   ];
@@ -95157,7 +95310,7 @@ function renderCarousel(applyName, apply5, openName, label3, runtime) {
   const sessionId2 = clickSession(runtime, "carousel");
   const {
     centre: shown,
-    unavailable: unavailable2,
+    unavailable: unavailable3,
     moves
   } = ringOffer(declared, apply5, store);
   if (shown === void 0) return assemble3([]);
@@ -95169,7 +95322,7 @@ function renderCarousel(applyName, apply5, openName, label3, runtime) {
         apply5,
         applyName,
         stepOffset(by),
-        unavailable2,
+        unavailable3,
         [],
         binding,
         sessionId2
@@ -95310,7 +95463,7 @@ function swatchesFuncs(runtime, activeSegment) {
         const binding = renderBinding(runtime, "swatches");
         const sessionId2 = clickSession(runtime, "swatches");
         const declared = runtime.compiled.get(applyName);
-        const { unavailable: unavailable2, moves } = ringOffer(
+        const { unavailable: unavailable3, moves } = ringOffer(
           declared,
           apply5,
           binding.store
@@ -95322,7 +95475,7 @@ function swatchesFuncs(runtime, activeSegment) {
             apply5,
             applyName,
             step4,
-            unavailable2,
+            unavailable3,
             turn,
             binding,
             sessionId2,
@@ -96286,9 +96439,9 @@ function answerOf3(deriver) {
     return { ok: false, error };
   }
 }
-function unwrap2(answer2) {
-  if (answer2.ok) return answer2.value;
-  throw answer2.error;
+function unwrap2(answer3) {
+  if (answer3.ok) return answer3.value;
+  throw answer3.error;
 }
 var always = (value) => ({ read: () => value });
 var sameLook2 = sameBy({
@@ -96739,12 +96892,12 @@ var ViewParts = class {
     const expire = () => version.set(++generation);
     const part = this.store.derive(`part ${name}`, "computed", () => {
       version.get();
-      const answer2 = timedAnswer(() => answerOf3(counted3));
-      const { reads } = answer2;
+      const answer3 = timedAnswer(() => answerOf3(counted3));
+      const { reads } = answer3;
       if (reads.instant !== void 0 || reads.requiresDate || reads.timeline || reads.validFrom > -Infinity || reads.validUntil < Infinity)
         this.timedParts.set(expire, reads);
       else this.timedParts.delete(expire);
-      return answer2;
+      return answer3;
     });
     return withPaths({
       read() {
@@ -102397,11 +102550,11 @@ var TurnLog = class {
   };
   // [LAW:no-ambient-temporal-coupling] Each turn owns its lines through its
   // finalizer. None can enter a successor.
-  during(answer2) {
+  during(answer3) {
     if (this.active) throw new Error("renderer diagnostics already in scope");
     this.active = true;
     try {
-      const result = answer2();
+      const result = answer3();
       return this.lines === void 0 ? result : { ...result, diagnostics: this.lines };
     } finally {
       this.active = false;
@@ -103512,8 +103665,8 @@ var ConfigWrites = class {
   }
   // The open click answers the trust book for `dir`: it lands with the
   // click's changes.
-  answer(dir, answer2) {
-    this.answers.push({ origin: this.held().origin, dir, answer: answer2 });
+  answer(dir, answer3) {
+    this.answers.push({ origin: this.held().origin, dir, answer: answer3 });
   }
   // The open click is over. Its changes and its answers join its turn's
   // effects, and its consequence waits for them; a click that changed no file
@@ -103581,13 +103734,13 @@ var ConfigWrites = class {
           layers
         }
       ],
-      ...answers.map(({ origin: origin2, dir, answer: answer2 }) => ({
+      ...answers.map(({ origin: origin2, dir, answer: answer3 }) => ({
         kind: "approve-repo",
         id: this.mint(),
         session,
         origin: origin2,
         dir,
-        answer: answer2
+        answer: answer3
       }))
     ];
     runInAction(() => {
@@ -105953,11 +106106,11 @@ function dealSettings(config, scope, pick2, received, frame2) {
   const table = settingTable(config);
   const visible = visibleSettings(config, pick2);
   const domains = configOptionDomains(config);
-  const propose = (row, ruled = "", unavailable2 = "[]") => {
+  const propose = (row, ruled = "", unavailable3 = "[]") => {
     const members = dealOptions(row, domains);
     if (!members?.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
-    const blocked = parseUnavailable(unavailable2, members);
+    const blocked = parseUnavailable(unavailable3, members);
     if (!blocked.ok)
       throw new BadVerbArgs(`deal: ${row.name}: ${blocked.problem}`);
     const options = blocked.members.length ? members.filter((m) => !blocked.members.includes(m)) : members;
@@ -106522,17 +106675,17 @@ function landRing(verb, ctx, name, twin, [stepRaw, ruled, unavailableRaw, ...tur
   const turn = turnOf3(verb, turnRaw, ring.options);
   const from = held(ring) ?? ruled;
   const step4 = stepOf3(verb, stepRaw);
-  const unavailable2 = unavailableOf(verb, unavailableRaw, ring.options);
+  const unavailable3 = unavailableOf(verb, unavailableRaw, ring.options);
   const centre = ring.options[centreOf(ring.options, from)];
   const next3 = landing(
-    availableRing(ring.options, unavailable2, centre),
+    availableRing(ring.options, unavailable3, centre),
     centre,
     step4,
     ctx.received ?? ctx.now()
   );
   ctx.log(
     "info",
-    `${verb}: ${ring.key} ${JSON.stringify(from)}\u2192${JSON.stringify(next3)} (step ${stepRaw}, unavailable ${spellUnavailable(unavailable2)}, session=${ctx.session})`
+    `${verb}: ${ring.key} ${JSON.stringify(from)}\u2192${JSON.stringify(next3)} (step ${stepRaw}, unavailable ${spellUnavailable(unavailable3)}, session=${ctx.session})`
   );
   return { ring, next: next3, turn: turnWrites(turn, ring.options, next3) };
 }
@@ -107853,27 +108006,9 @@ function legacyGlobals(globals) {
     )
   );
 }
-var snapshotVariables = (vars) => Object.fromEntries(
-  Object.entries(vars).map(([name, v]) => [
-    name,
-    hasCacheField(v) ? { ...v, cache: authoredCache(v.cache) } : v
-  ])
-);
-function debugConfig(config) {
-  return {
-    ...config,
-    variables: snapshotVariables(config.variables),
-    segments: Object.fromEntries(
-      Object.entries(config.segments).map(([name, seg2]) => [
-        name,
-        { ...seg2, vars: snapshotVariables(seg2.vars) }
-      ])
-    )
-  };
-}
 function introspectConfig(state, settingsAnimation = true, settingsSchema) {
   if (!state) return null;
-  const config = debugConfig(state.config);
+  const config = authoredConfig(state.config);
   const projected = supportsHarmonySettings(settingsSchema) ? config : {
     ...config,
     globals: legacyGlobals(config.globals),
@@ -110847,6 +110982,31 @@ function createTmuxSourceEdges(launcher) {
 
 // src/daemon/attach-relaunch.ts
 var NATIVE_HANDOFF = "candybar-attach-session-v2";
+var REMAIN_ON_EXIT = ["on", "off", "failed"];
+function remainOnExitOf(said3) {
+  return REMAIN_ON_EXIT.find((value) => value === said3) ?? refuse3(`tmux reported remain-on-exit ${JSON.stringify(said3)}`);
+}
+function attachRuntimeOf(environment2) {
+  const bun = environment2[ATTACH_BUN];
+  if (bun === void 0) {
+    const node = executableOn(
+      "node",
+      environment2.PATH,
+      (f) => regularFileWith(f, constants.X_OK)
+    );
+    if (!node) refuse3("Could not locate the configured attach runtime");
+    return { kind: "node", bin: node };
+  }
+  if (bun === "") refuse3("Could not locate the configured attach runtime");
+  return { kind: "bun", bin: bun };
+}
+var RUNTIME_KIND = {
+  bun: {
+    flags: SUPERVISOR_BUN_FLAGS,
+    environment: (bin) => ({ [ATTACH_BUN]: bin })
+  },
+  node: { flags: [], environment: () => ({}) }
+};
 function refuse3(reason) {
   throw new BadVerbArgs(reason);
 }
@@ -110856,9 +111016,12 @@ function transcriptExists(file) {
   if (!info.isFile()) refuse3("Claude's transcript is not a regular file");
   return info.size > 0;
 }
+function fromPane(req, hint) {
+  const pane = paneHint(req.hints.tmux);
+  return pane !== null && paneKey(pane) === paneKey(hint);
+}
 function reportsAttachedClaude(req, sid, originalPid, replacement) {
-  const pane = req && paneHint(req.hints.tmux);
-  return !!(req && pane && paneKey(pane) === paneKey(replacement) && relaunchDriverOf(req.sighting.agent) !== null && req.sighting.sessionId === sid && req.sighting.pid !== originalPid && req.sighting.pid === req.hints.parentPid && launcherFollows(req.hints));
+  return req !== null && fromPane(req, replacement) && relaunchDriverOf(req.sighting.agent) !== null && req.sighting.sessionId === sid && req.sighting.pid !== originalPid && req.sighting.pid === req.hints.parentPid && launcherFollows(req.hints);
 }
 async function attachRelaunch(task) {
   const { sid, pid: pid2, hint, launcher, clock, environment: environment2 } = task;
@@ -110868,11 +111031,12 @@ async function attachRelaunch(task) {
   }
   async function source2() {
     const req2 = task.latest();
-    const pane = req2 && paneHint(req2.hints.tmux);
-    if (!task.active() || !req2 || !pane || paneKey(pane) !== paneKey(hint) || req2.sighting.sessionId !== sid || relaunchDriverOf(req2.sighting.agent) === null || req2.sighting.pid !== pid2 || req2.hints.parentPid !== pid2 || launcherFollows(req2.hints))
+    if (!task.active() || req2 === null || !fromPane(req2, hint) || req2.sighting.sessionId !== sid || req2.sighting.pid !== pid2 || req2.hints.parentPid !== pid2 || launcherFollows(req2.hints))
       refuse3(
         "This renderer link has expired. Open the renderer picker in the current session."
       );
+    const driver2 = relaunchDriverOf(req2.sighting.agent);
+    if (driver2 === null) refuse3("This session's agent cannot be relaunched");
     const dir = agentOf(req2.sighting.agent).processRecordDir(
       req2.sighting.dataDir,
       task.home
@@ -110894,7 +111058,6 @@ async function attachRelaunch(task) {
     );
     if (proof.kind !== "confirmed" || proof.sid !== sid)
       refuse3("Claude is no longer in the foreground of the selected pane");
-    const driver2 = relaunchDriverOf(req2.sighting.agent) ?? refuse3("This session's agent cannot be relaunched");
     const read3 = await task.input.read(hint);
     if (read3.kind !== "screen") refuse3(read3.reason);
     const state = promptState(read3.snapshot, driver2);
@@ -110960,6 +111123,7 @@ async function attachRelaunch(task) {
       "Claude reported an additional working directory that is not absolute"
     );
   const option = preloadOption(preload);
+  const runtime = attachRuntimeOf(environment2);
   const directory = mkdtempSync("/tmp/candybar-resume-");
   const address = import_node_path6.default.join(directory, "launch");
   const client = new AbortController();
@@ -110989,14 +111153,8 @@ async function attachRelaunch(task) {
     ]);
     if (!/^%\d+$/.test(replacement))
       refuse3("tmux could not prepare a replacement pane");
-    await tmux2([
-      "set-option",
-      "-p",
-      "-t",
-      replacement,
-      "remain-on-exit",
-      "off"
-    ]);
+    const remainOnExit = (value) => tmux2(["set-option", "-p", "-t", replacement, "remain-on-exit", value]);
+    await remainOnExit("off");
     while (!lstatSync(address, { throwIfNoEntry: false })?.isSocket())
       await sleep(clock, "prepare replacement pane", 40, client.signal);
     const socket = createConnection({ path: address, signal: client.signal });
@@ -111023,9 +111181,7 @@ async function attachRelaunch(task) {
           HOME: task.home,
           PATH: environment2.PATH ?? "",
           BUN_OPTIONS: option,
-          ...environment2[ATTACH_BUN] !== void 0 && {
-            [ATTACH_BUN]: environment2[ATTACH_BUN]
-          }
+          ...RUNTIME_KIND[runtime.kind].environment(runtime.bin)
         },
         bin: executable,
         args: ["--print", "--version"],
@@ -111036,19 +111192,12 @@ async function attachRelaunch(task) {
         refuse3(
           "Claude could not start with the installed attach launcher. Check your configured runtime."
         );
-      const bun = environment2[ATTACH_BUN];
-      const runtime = bun ?? executableOn(
-        "node",
-        environment2.PATH,
-        (f) => regularFileWith(f, constants.X_OK)
-      );
-      if (!runtime) refuse3("Could not locate the configured attach runtime");
       const check = await launcher.launch({
         cwd: "/",
         environment: {},
-        bin: runtime,
+        bin: runtime.bin,
         args: [
-          ...bun ? SUPERVISOR_BUN_FLAGS : [],
+          ...RUNTIME_KIND[runtime.kind].flags,
           bunSupervisorOf(bundle),
           "--check",
           executable
@@ -111090,6 +111239,17 @@ async function attachRelaunch(task) {
       if (current.workspace.projectDir !== cwd2 || current.workspace.currentDir !== req.sighting.workspace.currentDir || current.transcript?.path !== transcript2 || JSON.stringify(current.workspace.addedDirs) !== JSON.stringify(req.sighting.workspace.addedDirs))
         refuse3("The Claude workspace changed. Reopen the renderer picker.");
       if (!task.active()) refuse3("The click expired before relaunch");
+      const kept2 = remainOnExitOf(
+        await tmux2([
+          "show-options",
+          "-A",
+          "-p",
+          "-v",
+          "-t",
+          hint.pane,
+          "remain-on-exit"
+        ])
+      );
       timeout();
       timeout = clock.after(
         "wait for Claude resume",
@@ -111103,48 +111263,15 @@ async function attachRelaunch(task) {
         socket.write("cancel\n");
         refuse3("The click expired before relaunch");
       }
-      const remain = await tmux2([
-        "show-options",
-        "-A",
-        "-p",
-        "-v",
-        "-t",
-        hint.pane,
-        "remain-on-exit"
-      ]);
-      await tmux2([
-        "set-option",
-        "-p",
-        "-t",
-        replacement,
-        "remain-on-exit",
-        remain
-      ]);
-      if (!task.active()) {
-        await tmux2([
-          "set-option",
-          "-p",
-          "-t",
-          replacement,
-          "remain-on-exit",
-          "off"
-        ]);
+      await remainOnExit(kept2);
+      const abandon = async (reason) => {
+        await remainOnExit("off");
         socket.write("cancel\n");
-        refuse3("The click expired before relaunch");
-      }
+        return refuse3(reason);
+      };
+      if (!task.active()) await abandon("The click expired before relaunch");
       const typed = await task.input.type(hint, slashLine("/exit"), driver);
-      if (typed.kind === "refused") {
-        await tmux2([
-          "set-option",
-          "-p",
-          "-t",
-          replacement,
-          "remain-on-exit",
-          "off"
-        ]);
-        socket.write("cancel\n");
-        refuse3(typed.reason);
-      }
+      if (typed.kind === "refused") await abandon(typed.reason);
       if ((await replies.next()).value !== "starting")
         refuse3(
           "The prepared pane could not start the replacement Claude session"
@@ -115850,20 +115977,20 @@ var GitDataProvider = class {
       if (this.repos.get(state.root) !== state) return;
       const took = elapsedMs(this.clock, startedAt);
       const at = this.clock.monotonic();
-      const answer2 = {
+      const answer3 = {
         outcome,
         at,
         failures: outcome.kind === "failed" ? (pr.seen.get(key)?.failures ?? 0) + 1 : 0
       };
       pr.seen.delete(key);
-      pr.seen.set(key, answer2);
+      pr.seen.set(key, answer3);
       for (const oldest of pr.seen.keys()) {
         if (pr.seen.size <= PR_KEYS_KEPT) break;
         pr.seen.delete(oldest);
       }
       if (pr.key === key && !pr.missed) {
         settle2(pr, outcome);
-        pr.period.landed(prPeriodOf(answer2), at);
+        pr.period.landed(prPeriodOf(answer3), at);
       }
       this.prRefreshes.recorded(
         `${state.root} key=${valueOf(key)}`,
@@ -117927,10 +118054,10 @@ var TranscriptFold = class {
     const prior = held?.folded;
     const stamp = statStamp(transcript2.path);
     if (held?.folded && stamp !== "" && held.folded.cursor.stamp === stamp) {
-      const { folded: folded3, answer: answer2 } = held;
-      if (answer2.kind === "ok" && answer2.value === folded3.value) {
+      const { folded: folded3, answer: answer3 } = held;
+      if (answer3.kind === "ok" && answer3.value === folded3.value) {
         this.sessions.touch(sessionId2);
-        return answer2;
+        return answer3;
       }
       return this.store(sessionId2, folded3, { kind: "ok", value: folded3.value });
     }
@@ -117964,9 +118091,9 @@ var TranscriptFold = class {
   answer(sessionId2) {
     return this.sessions.get(sessionId2)?.answer ?? PENDING;
   }
-  store(sessionId2, folded2, answer2) {
-    this.sessions.set(sessionId2, { folded: folded2, answer: answer2 });
-    return answer2;
+  store(sessionId2, folded2, answer3) {
+    this.sessions.set(sessionId2, { folded: folded2, answer: answer3 });
+    return answer3;
   }
 };
 
@@ -118006,8 +118133,8 @@ var ContextProvider = class {
   }
   // The session's context tokens as its last refresh left them, for a draw.
   tokensOf(sessionId2) {
-    const answer2 = this.fold.answer(sessionId2);
-    return answer2.kind === "pending" ? answer2 : tokensFrom(answer2);
+    const answer3 = this.fold.answer(sessionId2);
+    return answer3.kind === "pending" ? answer3 : tokensFrom(answer3);
   }
 };
 function tokensFrom(read3) {
@@ -118083,8 +118210,8 @@ var MetricsProvider = class {
   }
   // The session's metrics fold as its last refresh left it, for a draw.
   foldOf(sessionId2) {
-    const answer2 = this.fold.answer(sessionId2);
-    return answer2.kind === "pending" ? answer2 : foldFrom(sessionId2, answer2);
+    const answer3 = this.fold.answer(sessionId2);
+    return answer3.kind === "pending" ? answer3 : foldFrom(sessionId2, answer3);
   }
 };
 function foldFrom(sessionId2, folded2) {
@@ -118196,8 +118323,8 @@ var ActivityProvider = class {
   }
   // The session's activity as its last refresh left it, for a draw.
   activityOf(sessionId2) {
-    const answer2 = this.fold.answer(sessionId2);
-    return answer2.kind === "pending" ? answer2 : activityFrom(sessionId2, answer2);
+    const answer3 = this.fold.answer(sessionId2);
+    return answer3.kind === "pending" ? answer3 : activityFrom(sessionId2, answer3);
   }
 };
 function activityFrom(sessionId2, folded2) {
@@ -119448,6 +119575,11 @@ var import_node_path21 = __toESM(require_path_browserify(), 1);
 
 // src/daemon/memory-report.ts
 init_globals();
+var unavailable2 = (reason) => ({
+  kind: "unavailable",
+  reason
+});
+var answer2 = (text7, empty3) => text7.trim().length > 0 ? { kind: "text", text: text7 } : unavailable2(empty3);
 var PROBE_TIMEOUT_MS = 5e3;
 async function memoryReport(probes) {
   const refusals = [];
@@ -119643,13 +119775,7 @@ function commandProbe(launcher, bin, args) {
         timeoutMs: PROBE_TIMEOUT_MS,
         category: "limits.memory-report"
       });
-      if (!result.ok) {
-        return {
-          kind: "unavailable",
-          reason: failureText(result)
-        };
-      }
-      return result.stdout.trim().length > 0 ? { kind: "text", text: result.stdout } : { kind: "unavailable", reason: "exited 0 but printed nothing" };
+      return result.ok ? answer2(result.stdout, "exited 0 but printed nothing") : unavailable2(failureText(result));
     }
   };
 }
@@ -119658,10 +119784,9 @@ function fileProbe(path42) {
     name: path42,
     read: async () => {
       try {
-        const text7 = fs_default.readFileSync(path42, "utf8");
-        return text7.trim().length > 0 ? { kind: "text", text: text7 } : { kind: "unavailable", reason: "empty file" };
+        return answer2(fs_default.readFileSync(path42, "utf8"), "empty file");
       } catch (e) {
-        return { kind: "unavailable", reason: e.message };
+        return unavailable2(e.message);
       }
     }
   };
@@ -119706,12 +119831,12 @@ function breachArtifactOf(base) {
 }
 function makeLimits(deps) {
   const limit = deps.limitBytes;
-  const keep3 = deps.snapshotsKeep ?? HEAP_SNAPSHOT_KEEP;
   let triggered = false;
   let latest = /* @__PURE__ */ new Map();
   let inFlight = null;
   let disarmed = false;
-  let clearTimer;
+  let clearTimer = () => {
+  };
   function check() {
     inFlight ??= measure3().finally(() => {
       inFlight = null;
@@ -119826,7 +119951,7 @@ function makeLimits(deps) {
     await attempt3(deps.log, "artifact rotation", async () => {
       for (const { artifacts } of evicted(
         postMortemsOf(deps.listArtifacts()),
-        keep3
+        deps.snapshotsKeep
       )) {
         for (const file of Object.values(artifacts)) {
           await attempt3(
@@ -119868,7 +119993,7 @@ function makeLimits(deps) {
   }
   function disarm() {
     disarmed = true;
-    clearTimer?.();
+    clearTimer();
   }
   return {
     check,
@@ -119915,16 +120040,18 @@ function identityOf2(process, at, pid2) {
   return [stamp, ...nameOf(process), String(pid2)].join("-");
 }
 var STAMP = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-/;
+var UNNAMED = { kind: "unnamed" };
 function breachedOf(identity3) {
   const stamp = STAMP.exec(identity3);
-  if (stamp === null) return null;
-  const words3 = identity3.slice(stamp[0].length).split("-");
-  const pid2 = words3.pop();
-  if (pid2 === void 0 || !/^\d+$/.test(pid2)) return null;
-  if (words3.length === 0 || words3.join("-") === "host") return { kind: "host" };
-  const [kind, ...name] = words3;
-  const renderer = kind === "renderer" ? parsedRendererInstance(name.join("-")) : null;
-  return renderer === null ? null : { kind: "renderer", name: renderer };
+  if (stamp === null) return UNNAMED;
+  const named3 = /^(?:(.*)-)?\d+$/.exec(identity3.slice(stamp[0].length));
+  if (named3 === null) return UNNAMED;
+  const [, words3 = "host"] = named3;
+  if (words3 === "host") return { kind: "host" };
+  const [kind, ...name] = words3.split("-");
+  if (kind !== "renderer") return UNNAMED;
+  const renderer = parsedRendererInstance(name.join("-"));
+  return renderer === null ? UNNAMED : { kind: "renderer", name: renderer };
 }
 function evicted(postMortems, keep3) {
   const seen = { host: 0, other: 0 };
@@ -119962,10 +120089,10 @@ function postMortemsOf(files) {
   }
   const kinds = Object.keys(BREACH_ARTIFACTS);
   return [...byIdentity].sort(
-    ([a], [b]) => STAMP.test(a) !== STAMP.test(b) ? STAMP.test(a) ? -1 : 1 : laterIdentity(a, b) ? -1 : 1
+    ([a], [b]) => Number(STAMP.test(b)) - Number(STAMP.test(a)) || (laterIdentity(a, b) ? -1 : 1)
   ).map(([identity3, found3]) => ({
     identity: identity3,
-    process: breachedOf(identity3) ?? { kind: "unnamed" },
+    process: breachedOf(identity3),
     artifacts: Object.fromEntries(
       kinds.flatMap((k) => found3[k] === void 0 ? [] : [[k, found3[k]]])
     )
@@ -119995,6 +120122,7 @@ function realLimitsDeps(startedAtMs, shutdown, owner2, overrides = {}) {
     removeFile: (file) => fs_default.unlinkSync(file),
     shutdown,
     startedAtMs,
+    snapshotsKeep: HEAP_SNAPSHOT_KEEP,
     ...overrides
   };
 }
@@ -120182,41 +120310,42 @@ var sameFacts = (now3, held) => {
   const entries2 = Object.entries(now3);
   return entries2.length === Object.keys(held).length && entries2.every(([key, fact]) => Object.is(fact, Reflect.get(held, key)));
 };
+var NOTHING_HELD = { builtins: {}, sources: {}, runs: {}, env: {} };
 function gitFactsOf({ pullRequest: _pullRequest, ...git }) {
   return git;
 }
 function assembleFacts(prior, session, readings, daemon2, at, displays) {
   const { lanes } = readings;
   const stamp = (held2, reading) => restamp(held2, reading, at);
-  const held = prior?.builtins;
+  const { builtins: held, ...was } = prior ?? NOTHING_HELD;
   const builtins = {
-    session: stamp(held?.session, lanes.usage),
-    today: stamp(held?.today, readings.today),
-    speed: stamp(held?.speed, lanes.speed),
-    context: stamp(held?.context, lanes.context),
-    metrics: stamp(held?.metrics, lanes.metrics),
-    activity: stamp(held?.activity, lanes.activity),
-    cache: stamp(held?.cache, lanes.cache),
-    autocompact: stamp(held?.autocompact, lanes.autoCompact),
-    git: stamp(held?.git, over(lanes.git, gitFactsOf)),
-    pr: stamp(held?.pr, prOf(lanes.git)),
+    session: stamp(held.session, lanes.usage),
+    today: stamp(held.today, readings.today),
+    speed: stamp(held.speed, lanes.speed),
+    context: stamp(held.context, lanes.context),
+    metrics: stamp(held.metrics, lanes.metrics),
+    activity: stamp(held.activity, lanes.activity),
+    cache: stamp(held.cache, lanes.cache),
+    autocompact: stamp(held.autocompact, lanes.autoCompact),
+    git: stamp(held.git, over(lanes.git, gitFactsOf)),
+    pr: stamp(held.pr, prOf(lanes.git)),
     tmux: stamp(
-      held?.tmux,
+      held.tmux,
       over(lanes.tmuxSession, (name) => ({ session: name }))
     ),
-    hostName: stamp(held?.hostName, lanes.hostName),
-    hostUser: stamp(held?.hostUser, lanes.hostUser)
+    hostName: stamp(held.hostName, lanes.hostName),
+    hostUser: stamp(held.hostUser, lanes.hostUser)
   };
   const sources = Object.fromEntries(
     [...lanes.sources].map(([name, reading]) => [
       name,
-      stamp(prior?.sources[name], reading)
+      stamp(ownValue(was.sources, name), reading)
     ])
   );
   const runs = Object.fromEntries(
     [...lanes.runs].map(([digest2, observation]) => {
       const { reading, fault } = observation;
-      const held2 = prior?.runs[digest2];
+      const held2 = ownValue(was.runs, digest2);
       const fact = stamp(held2?.reading, reading);
       const privateOutput = isEnvironmentOutput(observation);
       return [
@@ -120228,11 +120357,17 @@ function assembleFacts(prior, session, readings, daemon2, at, displays) {
   const env2 = Object.fromEntries(
     [...lanes.env].map(([name, reading]) => [
       name,
-      stamp(prior && ownValue(prior.env, name), reading)
+      stamp(ownValue(was.env, name), reading)
     ])
   );
   const unknownReads = readings.unknown;
-  const parts = {
+  if (prior !== void 0 && sameFacts(builtins, prior.builtins) && sameFacts(sources, prior.sources) && sameFacts(runs, prior.runs) && sameFacts(env2, prior.env) && compareStructural(prior.displays, displays) && prior.stampFailure === null && compareStructural(
+    { daemon: daemon2, unknownReads },
+    { daemon: prior.daemon, unknownReads: prior.unknownReads }
+  ))
+    return prior;
+  return {
+    session,
     builtins,
     sources,
     runs,
@@ -120241,16 +120376,6 @@ function assembleFacts(prior, session, readings, daemon2, at, displays) {
     displays,
     stampFailure: null,
     unknownReads
-  };
-  if (prior !== void 0 && sameFacts(builtins, prior.builtins) && sameFacts(sources, prior.sources) && sameFacts(runs, prior.runs) && sameFacts(env2, prior.env) && compareStructural(prior.displays, displays) && prior.stampFailure === null && compareStructural(
-    { daemon: daemon2, unknownReads },
-    { daemon: prior.daemon, unknownReads: prior.unknownReads }
-  )) {
-    return prior;
-  }
-  return {
-    session,
-    ...parts
   };
 }
 function failedStamp(prior, reason, daemon2, displays) {
@@ -120822,17 +120947,17 @@ function encodeFeed(frame2, publish, source2, encode) {
   const answers = /* @__PURE__ */ new Map();
   return {
     answer(lane) {
-      let answer2 = answers.get(lane);
-      if (answer2 === void 0) {
-        answer2 = {
+      let answer3 = answers.get(lane);
+      if (answer3 === void 0) {
+        answer3 = {
           json: JSON.stringify(
             encode[LANES[lane].encoding](answerOf(shown, lane))
           ),
           displayedEvents: frame2.displayedEvents
         };
-        answers.set(lane, answer2);
+        answers.set(lane, answer3);
       }
-      return answer2;
+      return answer3;
     },
     failure: null
   };
@@ -121209,33 +121334,33 @@ var FrameFeeds = class {
       done?.(false);
       return;
     }
-    const answer2 = encoded2.answer(sub2.lane);
+    const answer3 = encoded2.answer(sub2.lane);
     let latest;
     for (const write2 of follower.writes) latest = write2;
-    if (latest !== void 0 && covers(latest.answer, answer2)) {
+    if (latest !== void 0 && covers(latest.answer, answer3)) {
       const superseded = latest.done;
       latest.done = done;
       superseded?.(false);
       return;
     }
-    if (latest === void 0 && follower.confirmed !== null && covers(follower.confirmed, answer2)) {
+    if (latest === void 0 && follower.confirmed !== null && covers(follower.confirmed, answer3)) {
       done?.(sub2.presenting?.() ?? sub2.drawing());
       return;
     }
-    const write = { answer: answer2, done };
+    const write = { answer: answer3, done };
     follower.writes.add(write);
     this.pushed++;
     watched.pushed++;
     const finished = (delivered) => {
       const displayed2 = delivered && (sub2.presenting?.() ?? sub2.drawing());
-      if (displayed2 && answer2.displayedEvents !== void 0)
-        this.deps.acknowledgeDisplayed(answer2.displayedEvents);
+      if (displayed2 && answer3.displayedEvents !== void 0)
+        this.deps.acknowledgeDisplayed(answer3.displayedEvents);
       if (!follower.writes.delete(write)) return;
-      if (delivered) follower.confirmed = answer2;
+      if (delivered) follower.confirmed = answer3;
       settleWrite(write, displayed2);
     };
     try {
-      sub2.frame(answer2.json, finished);
+      sub2.frame(answer3.json, finished);
     } catch (error) {
       this.deps.log(
         "error",
@@ -121274,7 +121399,7 @@ function readServer(raw) {
   if (!begin || serverPid === null || rows.pop() !== `E ${begin[1]}`)
     throw new Error("incomplete tmux server snapshot");
   const controlled = /* @__PURE__ */ new Set();
-  const panes = [];
+  const rowsOfPanes = [];
   const layout = [];
   for (const row of rows) {
     if (/^[LK] /.test(row)) {
@@ -121291,41 +121416,46 @@ function readServer(raw) {
     );
     if (!pane || pane[8] !== "-" && (pane[9] === "-" || !Number.isSafeInteger(Number(pane[8]))))
       throw new Error("unrecognized tmux snapshot row");
-    panes.push(pane);
+    rowsOfPanes.push(pane);
   }
-  const result = /* @__PURE__ */ new Map();
-  for (const row of panes) {
+  const memberships = /* @__PURE__ */ new Map();
+  for (const row of rowsOfPanes) {
     const [, id2, session, attached, current, zoomed, active2, mouse, pid2, tty] = row;
-    const previous2 = result.get(id2);
-    const running = pid2 === "-" ? null : { pid: Number(pid2), tty };
-    const shown = Number(attached) > 0 && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1");
-    if (previous2 && (previous2.process?.pid !== running?.pid || previous2.process?.tty !== running?.tty || previous2.zoomed !== (zoomed === "1")))
-      throw new Error("inconsistent tmux pane identity or zoom");
-    const mouseEnabled = previous2 && previous2.shown === shown ? previous2.mouse && mouse === "1" : previous2?.shown ? previous2.mouse : mouse === "1";
-    result.set(id2, {
-      shown: shown || previous2?.shown === true,
+    const membership = {
+      shown: Number(attached) > 0 && (current === "1" || controlled.has(session)) && (zoomed === "0" || active2 === "1"),
       zoomed: zoomed === "1",
-      mouse: mouseEnabled,
-      process: running
-    });
+      mouse: mouse === "1",
+      process: pid2 === "-" ? null : { pid: Number(pid2), tty }
+    };
+    const group = memberships.get(id2);
+    if (group) group.push(membership);
+    else memberships.set(id2, [membership]);
   }
-  return {
-    view: { serverPid, panes: result },
-    layout: layout.join("\n")
-  };
+  const panes = new Map(
+    [...memberships].map(([id2, all2]) => {
+      const [first2] = all2;
+      if (!all2.every((m) => samePane(m, first2)))
+        throw new Error("inconsistent tmux pane identity or zoom");
+      const shown = all2.some((m) => m.shown);
+      const mouse = all2.filter((m) => m.shown === shown).every((m) => m.mouse);
+      return [id2, { ...first2, shown, mouse }];
+    })
+  );
+  return { view: { serverPid, panes }, layout: layout.join("\n") };
 }
-var RETRY = { okMs: 0, failedMs: 5e3 };
-var RETRY_MAX_MS = 6e4;
-function sameServerView(a, b) {
-  if (!a || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
+var samePane = (a, b) => a.zoomed === b.zoomed && a.process?.pid === b.process?.pid && a.process?.tty === b.process?.tty;
+function sameView(a, b) {
+  if (a === null || a.serverPid !== b.serverPid || a.panes.size !== b.panes.size)
     return false;
   for (const [id2, next3] of b.panes) {
     const pane = a.panes.get(id2);
-    if (!pane || pane.shown !== next3.shown || pane.zoomed !== next3.zoomed || pane.mouse !== next3.mouse || pane.process?.pid !== next3.process?.pid || pane.process?.tty !== next3.process?.tty)
+    if (!pane || !samePane(pane, next3) || pane.shown !== next3.shown || pane.mouse !== next3.mouse)
       return false;
   }
   return true;
 }
+var RETRY = { okMs: 0, failedMs: 5e3 };
+var RETRY_MAX_MS = 6e4;
 var PaneVisibility = class {
   constructor(observer, heard, log, clock) {
     this.observer = observer;
@@ -121409,8 +121539,9 @@ var PaneVisibility = class {
     this.servers.set(socket, held);
     prior?.retry?.cancel();
     prior?.close?.();
+    const current = () => this.servers.get(socket) === held && !held.ended;
     const lost = (reason) => {
-      if (this.servers.get(socket) !== held || held.ended) return;
+      if (!current()) return;
       held.ended = true;
       held.view = null;
       held.lostInRow += 1;
@@ -121436,7 +121567,7 @@ var PaneVisibility = class {
       const close = this.observer.observe(socket, {
         lost,
         snapshot: (raw) => {
-          if (this.servers.get(socket) !== held || held.ended) return;
+          if (!current()) return;
           let read3;
           try {
             read3 = readServer(raw);
@@ -121447,7 +121578,7 @@ var PaneVisibility = class {
           runInAction(() => this.losses.delete(socket));
           held.lostInRow = 0;
           const { view } = read3;
-          if (!sameServerView(held.view, view)) {
+          if (!sameView(held.view, view)) {
             held.view = view;
             this.log(
               "info",
@@ -121461,8 +121592,8 @@ var PaneVisibility = class {
           }
         }
       });
-      if (held.ended || this.servers.get(socket) !== held) close();
-      else held.close = close;
+      if (current()) held.close = close;
+      else close();
     } catch (err) {
       lost(err instanceof Error ? err.message : String(err));
     }
@@ -121489,10 +121620,10 @@ var TmuxSourceAuthority = class {
   // candidate awaits its process check. The host keeps observing that pane
   // until it positively holds no Claude, being gone or running no process,
   // or no interested session claims it.
-  candidates(source2, unavailable2 = false) {
+  candidates(source2, unavailable3 = false) {
     const held = this.held.get(paneKey(source2));
     const view = this.views.get(source2.socket);
-    if (!held || view && !paneIn(view, source2)?.process || unavailable2 && !held.located)
+    if (!held || view && !paneIn(view, source2)?.process || unavailable3 && !held.located)
       return /* @__PURE__ */ new Set();
     const sessions = new Set([...held.claims.values()].map((c) => c.sid));
     if (held.owner) sessions.add(held.owner.sid);
@@ -123328,8 +123459,8 @@ function parseRepoConfigBook(doc) {
         reason: `has invalid project directory ${JSON.stringify(written2)}: expected an absolute directory without ".." or NUL`
       };
     }
-    const answer2 = REPO_ANSWERS.find((known) => known === value);
-    if (answer2 === void 0) {
+    const answer3 = REPO_ANSWERS.find((known) => known === value);
+    if (answer3 === void 0) {
       return {
         kind: "failed",
         reason: `answers ${JSON.stringify(written2)} ${JSON.stringify(value)}, not ${REPO_ANSWERS.join(" or ")}`
@@ -123337,13 +123468,13 @@ function parseRepoConfigBook(doc) {
     }
     if (written2 !== dir && Object.hasOwn(doc, dir)) continue;
     const prior = book.get(dir);
-    if (prior !== void 0 && prior !== answer2) {
+    if (prior !== void 0 && prior !== answer3) {
       return {
         kind: "failed",
         reason: `has conflicting answers for project directory ${JSON.stringify(dir)}`
       };
     }
-    book.set(dir, answer2);
+    book.set(dir, answer3);
   }
   return ok(Object.fromEntries(book));
 }
@@ -123351,9 +123482,9 @@ var repoConfigs = (dir, readText) => stateFile(repoConfigsPath(dir), {}, parseRe
 function answeredBook(stateDir2, answers, readText) {
   const said3 = [];
   const planned = repoConfigs(stateDir2, readText).plan(
-    (current) => answers.reduce((book, { session, dir, answer: answer2 }) => {
-      said3.push(`repo-config: ${dir} ${answer2} (session=${session})`);
-      return withAnswer(book, dir, answer2);
+    (current) => answers.reduce((book, { session, dir, answer: answer3 }) => {
+      said3.push(`repo-config: ${dir} ${answer3} (session=${session})`);
+      return withAnswer(book, dir, answer3);
     }, current)
   );
   return { ...planned, said: said3 };
@@ -123860,14 +123991,14 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       stored,
       diagnostics: _diagnostics,
       turnMs,
-      ...answer3
+      ...answer4
     } = output;
-    const finalization = finalizationFields(answer3);
+    const finalization = finalizationFields(answer4);
     const turn = {
-      ...answer3,
+      ...answer4,
       // The renderer's own record leads: a render's line opens with its
       // session, as every reader of the log finds it.
-      record: [...answer3.record, ...finalization ?? [], ...movedFacts(input)],
+      record: [...answer4.record, ...finalization ?? [], ...movedFacts(input)],
       settlePresentation: receipt,
       queuedMs,
       turnMs,
@@ -124419,7 +124550,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       turn: { ...slotted2.turn, settled: await slotted2.settled }
     };
   };
-  const answer2 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
+  const answer3 = async (make) => (await taken2(make, ACTS_ON_DAEMON)).turn;
   const answerClick = async (session, actsOn, make) => {
     const { stager, stages } = stagerOver(clock, recordTaken);
     const { turn } = await taken2(make, actsOn, "last", session, stager);
@@ -124510,7 +124641,7 @@ function rendererHost(name, clock, renderer, log, collector, world) {
       holds3("recording");
       return operation();
     }),
-    answer: answer2,
+    answer: answer3,
     answerClick,
     deliver: deliver2,
     // Its caller holds its outcome, and ends the renderer on its fault.
@@ -125710,14 +125841,14 @@ var RendererRecording = class {
     this.state = { kind: result.kind };
     this.append({ kind: "boot", input, result });
   }
-  async turn(input, answer2) {
+  async turn(input, answer3) {
     const captured2 = this.admit(
       () => recordingInputProblem(input),
       () => this.snapshot(input)
     );
     let timed3;
     try {
-      timed3 = await answer2(input);
+      timed3 = await answer3(input);
     } catch (error) {
       this.fail("renderer transport returned no semantic answer to an input");
       throw error;
@@ -128343,14 +128474,14 @@ var DaemonLog = class {
   waitingBytes = 0;
   dropped = 0;
   droppedBytes = 0;
-  // Every time the log broke off since it began, never reset: a line it was
-  // handed reached no file (dropped while too much waited, or refused by the
-  // disk), or it opened a file again (rotated, or replaced at its path).
-  // After a break, the current file may omit a line the render record
-  // counts as written.
+  // Every time a line the log was handed reached no file (dropped while too
+  // much waited, or refused by the disk), never reset.
   broke = 0;
-  // Whether the log has opened a file yet.
-  everOpened = false;
+  // Every file the log opened. It opens a file again only once the one it
+  // held was rotated, replaced at its path or refused a write, so every open
+  // after the first is a break. Identity would miss a file removed and made
+  // again: closed, its inode is free for the next file.
+  opens = 0;
   onItsWay = null;
   // Set by the flush itself as it starts and cleared as it ends, so a flush
   // that ends without ever yielding leaves the next line free to start another.
@@ -128391,8 +128522,9 @@ var DaemonLog = class {
       this.clock.detach("daemon log flush", () => this.flush());
   };
   // How many times the log has broken off since it began: what a record of
-  // what the log said is forgotten by.
-  breaks = () => this.broke;
+  // what the log said is forgotten by. After a break, the current file may
+  // omit a line the render record counts as written.
+  breaks = () => this.broke + Math.max(0, this.opens - 1);
   // Resolves once every line logged so far is in the file (or reported
   // unwritable).
   drained() {
@@ -128462,8 +128594,7 @@ var DaemonLog = class {
         (err, stats) => err === null ? resolve2(stats) : reject2(err)
       )
     );
-    if (this.everOpened) this.broke++;
-    this.everOpened = true;
+    this.opens++;
     this.sink = { path: this.filePath, fd, id: idOf3(opened2) };
     return { held: this.sink, size: opened2.size };
   }
@@ -129515,7 +129646,7 @@ var ObserverServer = class {
     );
   }
   async pending() {
-    const answer2 = (await this.program(
+    const answer3 = (await this.program(
       [
         command(
           "display-message",
@@ -129525,9 +129656,9 @@ var ObserverServer = class {
       ],
       this.current
     )).trim();
-    if (!/^D1? H1?$/.test(answer2))
+    if (!/^D1? H1?$/.test(answer3))
       throw new Error("invalid tmux observer dirty state");
-    return { dirty: answer2.startsWith("D1"), renew: answer2.endsWith("H1") };
+    return { dirty: answer3.startsWith("D1"), renew: answer3.endsWith("H1") };
   }
   async wait(signal) {
     const r = await this.launcher.launch({
@@ -129889,8 +130020,8 @@ var PRICING_URL = new URL(
 function fetchPricing(clock, get3 = get2, url = PRICING_URL) {
   return (signal) => new Promise((resolve2) => {
     let result;
-    const finish = (answer2) => {
-      result ??= answer2;
+    const finish = (answer3) => {
+      result ??= answer3;
     };
     const request2 = get3(
       url,
