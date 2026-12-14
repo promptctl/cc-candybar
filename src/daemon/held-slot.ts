@@ -47,7 +47,7 @@ export class HeldSlot<K extends DaemonEventKind> {
     return typeof this.state === "string" ? null : this.state.event;
   }
 
-  held(): Shown<K>[] {
+  held(): Array<Shown<K>> {
     const event = this.event();
     return event === null
       ? []
@@ -172,7 +172,7 @@ export class RecurringEvents<R, K extends RecurringKind> {
     subject.latest = occurrence;
   }
 
-  held(): Shown<K>[] {
+  held(): Array<Shown<K>> {
     return [...this.subjects.values()].flatMap(({ slot }) => slot.held());
   }
 

@@ -29,6 +29,12 @@ import type { Locate } from "./statusline-answer.js";
 
 import type { Continued, SessionContinuity } from "./session-continuity.js";
 import type { SessionId } from "./foundations/session-id.js";
+import type { Failure } from "./foundations/verb-error.js";
+
+// The renderer a signed link's click goes to, or why none takes it.
+export type ClickTarget =
+  | { readonly kind: "host"; readonly host: RendererHost }
+  | Failure;
 
 // [LAW:one-source-of-truth] What one daemon holds, built once by `createDaemon`
 // (src/daemon/daemon.ts) and read by the request handling, which keeps none of
@@ -90,7 +96,7 @@ export interface DaemonParts {
   readonly rendererForClick: (
     name: RendererName,
     session: SessionId,
-  ) => RendererHost | string | undefined;
+  ) => ClickTarget;
   readonly selectedAfterContext: SelectedAfterContext;
   // The renderer a statusline request is drawn by: the one its session is
   // routed to, or the one it names.

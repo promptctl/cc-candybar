@@ -17,8 +17,10 @@ import type { ByteCount } from "./foundations/memory-limit.js";
 import type { DaemonParts } from "./daemon-parts.js";
 import {
   BadVerbArgs,
+  badRequest,
   CrossedFailure,
   DaemonClosing,
+  RendererDown,
 } from "./foundations/verb-error.js";
 import { failureOf } from "./foundations/host-failure.js";
 import {
@@ -527,7 +529,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // compile.
   const owners: {
     readonly [K in DaemonEventKind]: {
-      held(): Shown<K>[];
+      held(): Array<Shown<K>>;
       answer(shown: Shown<K>): boolean;
     };
   } = {
@@ -1622,14 +1624,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
     rendererForClick: (name, session) => {
       const publisher = renderers.get(name);
+      if (publisher === undefined)
+        return failureOf(
+          new RendererDown(
+            `renderer ${name} has no statusline client's bundle`,
+          ),
+        );
       const route = routes.get(session);
-      if (
-        route &&
-        publisher?.bundleName === route.bundle &&
-        name !== route.name
-      )
-        return `session ${session} switched from renderer ${name} to ${route.name}; use the currently displayed bar`;
-      return publisher?.renderer;
+      if (route?.bundle === publisher.bundleName && name !== route.name)
+        return badRequest(
+          `session ${session} switched from renderer ${name} to ${route.name}; use the currently displayed bar`,
+        );
+      return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
     selectedAfterContext: async (session, first, turn) => {
@@ -1734,19 +1740,16 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       admit(
         () => handleRequest(parts, req, timedOut, accepted, clientLeft),
         () =>
-          refuseClosingInbound(parts, req, accepted, {
-            timedOut,
-            clientLeft,
-          }),
+          refuseClosingInbound({ parts, accepted, timedOut, clientLeft }, req),
       ),
     reply: (req, timedOut, accepted, clientLeft) =>
       admit(
-        () => replyTo(parts, req, timedOut, accepted, clientLeft),
+        () => replyTo({ parts, timedOut, accepted, clientLeft }, req),
         () =>
-          refuseClosingReply(parts, req.kind, accepted, {
-            timedOut,
-            clientLeft,
-          }),
+          refuseClosingReply(
+            { parts, accepted, timedOut, clientLeft },
+            req.kind,
+          ),
       ),
     subscribe: (sessionId, subscriber) =>
       admit(

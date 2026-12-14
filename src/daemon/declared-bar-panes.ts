@@ -67,10 +67,10 @@ interface Client {
 type OpenPermission = boolean | { retryAfter: number };
 const SPLIT_RETRY_MS = 1000;
 
-// What an assignment carries of its drawing pane. A pane the host's view has
-// not seen is an ordinary one: not shown, taking no mouse, not zoomed.
+// What an assignment carries of its drawing pane: what the host's view last
+// said of it. A view that says nothing (an observation lost) leaves the
+// assignment as it was, so its pointer claim stands.
 type Seen = Pick<PaneFacts, "shown" | "mouse" | "zoomed">;
-const UNSEEN: Seen = { shown: false, mouse: false, zoomed: false };
 
 type Slot =
   | { kind: "discover"; allowOpen: OpenPermission }
@@ -449,12 +449,10 @@ export class DeclaredSurfaces {
           c.stream.refused("tmux drawing pane does not run this follower");
           continue;
         }
-        if (
-          (choice === "pane" || slot.phase === "subscribed") &&
-          (fact || c.assignment)
-        ) {
+        const seen = fact ?? c.assignment;
+        if ((choice === "pane" || slot.phase === "subscribed") && seen) {
           slot.phase = "subscribed";
-          this.attach(s, c, s.session, fact ?? UNSEEN);
+          this.attach(s, c, s.session, seen);
         }
       }
     }
