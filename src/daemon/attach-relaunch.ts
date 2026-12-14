@@ -275,14 +275,9 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     ]);
     if (!/^%\d+$/.test(replacement))
       refuse("tmux could not prepare a replacement pane");
-    await tmux([
-      "set-option",
-      "-p",
-      "-t",
-      replacement,
-      "remain-on-exit",
-      "off",
-    ]);
+    const remainOnExit = (value: string) =>
+      tmux(["set-option", "-p", "-t", replacement, "remain-on-exit", value]);
+    await remainOnExit("off");
     while (!lstatSync(address, { throwIfNoEntry: false })?.isSocket())
       await sleep(clock, "prepare replacement pane", 40, client.signal);
     const socket = createConnection({ path: address, signal: client.signal });
@@ -411,25 +406,11 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
         hint.pane,
         "remain-on-exit",
       ]);
-      await tmux([
-        "set-option",
-        "-p",
-        "-t",
-        replacement,
-        "remain-on-exit",
-        remain,
-      ]);
+      await remainOnExit(remain);
       // Called off once the replacement keeps its pane on exit: the pane
       // stops keeping it before the helper is told.
       const abandon = async (reason: string): Promise<never> => {
-        await tmux([
-          "set-option",
-          "-p",
-          "-t",
-          replacement,
-          "remain-on-exit",
-          "off",
-        ]);
+        await remainOnExit("off");
         socket.write("cancel\n");
         return refuse(reason);
       };
