@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1115",
+      "ref": "refs/pull/1115/merge",
+      "sha": "697b7d83e87eee790db4a18666df0bc18b4466f6",
+      "timestamp": "2026-12-14T19:28:22.812Z",
+      "commits": [
+        {
+          "sha": "697b7d83e87eee790db4a18666df0bc18b4466f6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T19:25:54Z",
+          "message": "Merge b3fc7c64997f3598e07f74797272e48a77661feb into 88547fe4c40d6a5840fd8c158a4d52e3c38b449f\n"
+        },
+        {
+          "sha": "b3fc7c64997f3598e07f74797272e48a77661feb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:25:29-07:00",
+          "message": "fix(test): cite the process tier's worker count as its one source and name the binding limit\n"
+        },
+        {
+          "sha": "c7ee6522feed0105c5509a3301d7fbec51924efe",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:24:01-07:00",
+          "message": "fix(test): derive the process tier's worker count and job limit from the CI evidence\n"
+        },
+        {
+          "sha": "b57af0d676c1f9165d2c13d47e856e020abcf50f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T12:20:23-07:00",
+          "message": "fix(test): run a process-tier worker per two cores so test budgets stop paying for neighbours' cold starts\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1117",
       "ref": "refs/pull/1117/merge",
       "sha": "a0f9d7d58cd9c4f5b57159e5169457adb639bb26",
@@ -77,35 +113,6 @@
           "author_email": "264370887+elton-prawn@users.noreply.github.com",
           "timestamp": "2026-12-14T11:19:37-07:00",
           "message": "feat(agents): an agent's launch says how its session is named at birth\n\nA bar that sights a session when candybar starts its agent has to name the\nsession the agent's own reports will name, or one agent shows as two. That\nis a fact of each agent, so it lives on its launch: Claude Code takes the id\ncandybar chooses after --session-id, and Antigravity CLI names a session\nwith no conversation yet by its own process id. freshLaunchOf is the one\nprojection that turns it into a start command and the session the started\nprocess is; the agy hook reads the same prefix, so the two cannot drift.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1115",
-      "ref": "refs/pull/1115/merge",
-      "sha": "b3cce9626cfc97051156a38e0eb592dafc6bdfe6",
-      "timestamp": "2026-12-14T19:26:32.549Z",
-      "commits": [
-        {
-          "sha": "b3cce9626cfc97051156a38e0eb592dafc6bdfe6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T19:24:15Z",
-          "message": "Merge c7ee6522feed0105c5509a3301d7fbec51924efe into 88547fe4c40d6a5840fd8c158a4d52e3c38b449f\n"
-        },
-        {
-          "sha": "c7ee6522feed0105c5509a3301d7fbec51924efe",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:24:01-07:00",
-          "message": "fix(test): derive the process tier's worker count and job limit from the CI evidence\n"
-        },
-        {
-          "sha": "b57af0d676c1f9165d2c13d47e856e020abcf50f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T12:20:23-07:00",
-          "message": "fix(test): run a process-tier worker per two cores so test budgets stop paying for neighbours' cold starts\n"
         }
       ]
     },
