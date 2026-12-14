@@ -530,9 +530,7 @@ const menuControl = (name: SettingName): MenuControl => {
           : { unavailable: controlUnavailable(name) }),
       },
       row.sessionKey,
-      domain.kind === "themes"
-        ? shownVarOf(name)
-        : row.effectiveVar,
+      domain.kind === "themes" ? shownVarOf(name) : row.effectiveVar,
       controlApply(name),
       accordionOf(place),
     ),

@@ -187,7 +187,10 @@ function controlDomainOf(domain: SettingDecl["domain"]): ControlDomain {
 const SETTING_CONTROL: TagTable<"kind", SettingDomainArms, ControlDomain> = {
   bool: () => BOOL_CONTROL,
   theme: () => ({ kind: "themes", themes: PLACEMENT_THEMES }),
-  implied: (d) => ({ kind: "multiple", multiple: IMPLIED_MEMBER_DOMAINS[d.name] }),
+  implied: (d) => ({
+    kind: "multiple",
+    multiple: IMPLIED_MEMBER_DOMAINS[d.name],
+  }),
   range: (d) => ({ ...d.range, kind: "range" }),
   words: (d) => ({ kind: "from", from: d.words }),
 };

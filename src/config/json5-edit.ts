@@ -316,7 +316,10 @@ export function nodeAt(root: Node, path: readonly string[]): Node | undefined {
 }
 
 // The object at an object path, where a member is added or removed.
-export function objectAt(root: Node, path: readonly string[]): ObjectNode | undefined {
+export function objectAt(
+  root: Node,
+  path: readonly string[],
+): ObjectNode | undefined {
   const node = nodeAt(root, path);
   return node?.kind === "object" ? node : undefined;
 }

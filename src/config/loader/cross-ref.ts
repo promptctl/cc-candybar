@@ -174,7 +174,10 @@ function missingSegmentHint(
   name: string,
   segments: Readonly<Record<string, unknown>>,
 ): string {
-  return otherScopeHint(name, (other) => ownValue(segments, other) !== undefined);
+  return otherScopeHint(
+    name,
+    (other) => ownValue(segments, other) !== undefined,
+  );
 }
 
 export function validateCrossReferences(
@@ -563,7 +566,10 @@ function checkTreeOp(
   // so a load-time check would refuse the very config its own click wrote.
   // The one enforcer is the click: the file store refuses an id the tree no
   // longer holds, loudly, and leaves the file untouched.
-  if ("insertSegment" in a && ownValue(cfg.segments, a.insertSegment) === undefined) {
+  if (
+    "insertSegment" in a &&
+    ownValue(cfg.segments, a.insertSegment) === undefined
+  ) {
     ctx.issues.push({
       path: at,
       message: `actions.${name}: insertSegment "${a.insertSegment}" is not a declared segment (have: ${Object.keys(cfg.segments).join(", ")})`,
@@ -1609,7 +1615,11 @@ export function validateDeclarations(
 // field that names it; none for an action that writes no file. The one place
 // cross-ref asks whether an action persists or resets.
 type WrittenTarget =
-  | { readonly write: "persist"; readonly key: string; readonly action: PersistAction }
+  | {
+      readonly write: "persist";
+      readonly key: string;
+      readonly action: PersistAction;
+    }
   | { readonly write: "reset"; readonly key: string };
 function writtenTarget(a: ActionDecl): WrittenTarget | null {
   if ("persist" in a) return { write: "persist", key: a.persist, action: a };

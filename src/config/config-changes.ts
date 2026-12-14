@@ -698,13 +698,7 @@ function applied(
       return setValue(text!, at, change.text, dialect);
     case "insert":
       if (change.enclosing) return setValue(text!, at, change.text, dialect);
-      return insertValue(
-        text!,
-        at,
-        change.text,
-        dialect,
-        change.precedes,
-      );
+      return insertValue(text!, at, change.text, dialect, change.precedes);
     case "remove": {
       const keep = Math.max(0, change.enclosing?.depth ?? change.at.length - 1);
       const removed = deleteValue(text!, at, keep);

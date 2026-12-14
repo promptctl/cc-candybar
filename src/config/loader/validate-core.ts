@@ -399,8 +399,12 @@ export function oneOfPresent<A, R>(
   // [LAW:no-defensive-null-guards] An authored key names an arm only as an own
   // key of the arm map: `in` would match `constructor` and hand the parse a
   // prototype method.
-  const present = Object.keys(raw).filter((k) => ownValue(arms, k) !== undefined);
-  const unknown = Object.keys(raw).filter((k) => ownValue(arms, k) === undefined);
+  const present = Object.keys(raw).filter(
+    (k) => ownValue(arms, k) !== undefined,
+  );
+  const unknown = Object.keys(raw).filter(
+    (k) => ownValue(arms, k) === undefined,
+  );
   for (const k of unknown) {
     ctx.issues.push({
       path: `${path}.${k}`,
