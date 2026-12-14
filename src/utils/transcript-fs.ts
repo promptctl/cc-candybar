@@ -41,12 +41,6 @@ export function statVersion(filePath: string | undefined): Stamp | undefined {
   }
 }
 
-// `statVersion` spelled for the readers outside src/utils that still take ""
-// as no stamp.
-export function statStamp(filePath: string | undefined): string {
-  return statVersion(filePath) ?? "";
-}
-
 declare const stampBrand: unique symbol;
 // [LAW:types-are-the-program] A file version a stat or a read saw: only
 // `transcriptVersion` makes one, so no stamp is ever "" or made up.

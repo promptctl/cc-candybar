@@ -169,17 +169,18 @@ export function entryActivity(
 
   // [LAW:polishing-by-subtraction] Undefined when there is nothing to say,
   // so the whole-tree cost scan retains not one extra byte for the entries it
-  // folds (assistant text and usage lines carry no activity at all).
+  // folds (assistant text and usage lines carry no activity at all), and an
+  // activity holds only the keys it has something to say under.
   const said =
     started.length + finished.length > 0 ||
     todos !== undefined ||
     command !== undefined;
   return said
     ? {
-        started: started.length > 0 ? started : undefined,
-        finished: finished.length > 0 ? finished : undefined,
-        todos,
-        command,
+        ...(started.length > 0 && { started }),
+        ...(finished.length > 0 && { finished }),
+        ...(todos !== undefined && { todos }),
+        ...(command !== undefined && { command }),
       }
     : undefined;
 }

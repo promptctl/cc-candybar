@@ -1,6 +1,9 @@
+import { types } from "node:util";
+
 // [LAW:effects-at-boundaries] Diagnostics preserve data without running a
 // domain getter or depending on an engine's stack or object inspector.
-function errorText(error: Error, key: "name" | "message"): string {
+// An error's own text under `key`, or none when no string stands there.
+function errorText(error: Error, key: "name" | "message"): string | undefined {
   for (
     let source: object | null = error;
     source;
@@ -14,22 +17,19 @@ function errorText(error: Error, key: "name" | "message"): string {
       source === DOMException.prototype && descriptor.get !== undefined
         ? descriptor.get.call(error)
         : descriptor.value;
-    return typeof text === "string" ? text : "";
+    return typeof text === "string" ? text : undefined;
   }
-  return "";
+  return undefined;
 }
 
-// [LAW:one-source-of-truth] An error is known by its brand, never by
-// `instanceof`: a rejection from another realm (a Jest test's vm context,
-// where fs errors come from) is no `instanceof Error` here.
+// [LAW:parse-dont-validate] An error is known by its internal slot, never by
+// `instanceof` or a spoofable tag: a rejection from another realm (a Jest
+// test's vm context, where fs errors come from) is no `instanceof Error` here.
 export function isReportedError(value: unknown): value is Error {
-  return (
-    Object.prototype.toString.call(value) === "[object Error]" ||
-    value instanceof DOMException
-  );
+  return types.isNativeError(value) || value instanceof DOMException;
 }
 export function errorMessage(error: Error): string {
-  return errorText(error, "message");
+  return errorText(error, "message") ?? "";
 }
 
 export const UNINSPECTABLE = "[Uninspectable value]";
@@ -119,15 +119,14 @@ export function describeValue(
     "value" in field ? describe(field.value) : "[Accessor]";
 
   // [LAW:single-enforcer] The one budget of listed items: each costs one
-  // unit, and once the budget is spent "…" stands for the rest. An empty
-  // text is an item that shows nothing.
-  function take<T>(items: Iterable<T>, text: (item: T) => string): string[] {
+  // unit, and once the budget is spent "…" stands for the rest (`cut`).
+  function take<T>(items: Iterable<T>, text: (item: T) => string) {
     const lines: string[] = [];
     for (const item of items) {
-      if (remaining-- <= 0) return [...lines, "…"];
+      if (remaining-- <= 0) return { lines: [...lines, "…"], cut: true };
       lines.push(text(item));
     }
-    return lines.filter((line) => line !== "");
+    return { lines, cut: false };
   }
   // An owner's own fields, labelled; a key a proxy no longer reports is none.
   const ownFields = (owner: object, keys: Array<string | symbol>) =>
@@ -139,7 +138,7 @@ export function describeValue(
   function errorDetail(item: Error): string {
     const original = crossed(item);
     if (original !== undefined) return original;
-    const header = [errorText(item, "name") || "Error", errorMessage(item)]
+    const header = [errorText(item, "name") ?? "Error", errorMessage(item)]
       .filter(Boolean)
       .join(": ");
     const cause = Object.getOwnPropertyDescriptor(item, "cause");
@@ -160,7 +159,7 @@ export function describeValue(
         Object.keys(item).filter((key) => !ERROR_HEADER_KEYS.has(key)),
       ),
     ];
-    const lines = take(
+    const { lines } = take(
       fields,
       ({ key, field }) => `${String(key)}: ${descriptorText(field)}`,
     );
@@ -194,13 +193,10 @@ export function describeValue(
     const fields = ownFields(item, Reflect.ownKeys(item)).filter(
       ({ field }) => field.enumerable,
     );
-    const parts = take(
-      [
-        ...fields.map((entry) => () => fieldText(entry)),
-        () => holes(length).join(""),
-      ],
-      (part) => part(),
-    );
+    const { lines, cut } = take(fields, fieldText);
+    // The holes after the last field are no item: they show, free, unless
+    // the list was cut before its end.
+    const parts = cut ? lines : [...lines, ...holes(length)];
     function fieldText({ key, field }: (typeof fields)[number]): string {
       const index = indexOf(key, length);
       return index >= 0
@@ -220,9 +216,9 @@ export function describeValue(
         : Date.prototype.toISOString.call(item);
     if (item instanceof RegExp) return regexpDetail(item);
     if (item instanceof Map)
-      return `Map { ${take(Map.prototype.entries.call(item), ([key, entry]) => describe(key) + " => " + describe(entry)).join(", ")} }`;
+      return `Map { ${take(Map.prototype.entries.call(item), ([key, entry]) => describe(key) + " => " + describe(entry)).lines.join(", ")} }`;
     if (item instanceof Set)
-      return `Set { ${take(Set.prototype.values.call(item), describe).join(", ")} }`;
+      return `Set { ${take(Set.prototype.values.call(item), describe).lines.join(", ")} }`;
     return fieldsDetail(item);
   }
 

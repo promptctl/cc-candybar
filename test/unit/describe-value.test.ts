@@ -53,7 +53,11 @@ test.each<[string, unknown, string]>([
     "Map { 'k' => 1, 2 => { a: [] } }",
   ],
   ["a set", new Set([1, "x"]), "Set { 1, 'x' }"],
-  ["a sparse array", [1, , 3, , ,], "[ 1, <1 empty>, 3, <2 empty> ]"],
+  [
+    "a sparse array",
+    Object.assign(new Array<number>(5), { 0: 1, 2: 3 }),
+    "[ 1, <1 empty>, 3, <2 empty> ]",
+  ],
   [
     "an array with a named field",
     Object.assign([1], { extra: true }),
@@ -110,6 +114,23 @@ test("a DOMException whose message is a data property reads that property", () =
 test("a regexp's own properties never stand in for its flags", () => {
   const shadowed = Object.defineProperty(/x/g, "global", { value: false });
   expect(describeValue(shadowed)).toBe("/x/g");
+});
+
+test("an error whose name is empty shows no name, never 'Error'", () => {
+  expect(describeValue(Object.assign(new Error("m"), { name: "" }))).toBe("m");
+});
+
+test("an array's trailing holes cost no item of the budget", () => {
+  const siblings = Object.fromEntries(
+    Array.from({ length: 60 }, (_, i) => ["k" + i, i]),
+  );
+  const sparse = describeValue({
+    a: Object.assign(new Array<number>(3), { 0: 1 }),
+    ...siblings,
+  });
+  const dense = describeValue({ a: [1], ...siblings });
+  expect(sparse).toContain("[ 1, <2 empty> ]");
+  expect(sparse.replace("[ 1, <2 empty> ]", "[ 1 ]")).toBe(dense);
 });
 
 test("a cycle is named, not followed", () => {
