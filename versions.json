@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "931be22487c9fdeec4b3416564ffa16287072357",
+      "timestamp": "2026-12-14T22:03:41.621Z",
+      "commits": [
+        {
+          "sha": "931be22487c9fdeec4b3416564ffa16287072357",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T15:01:32-07:00",
+          "message": "refactor(daemon): renderer host and recording privacy carry their answers in data (#1112)\n\n* refactor(daemon): renderer host carries its declaration, deliveries and effect kinds in data\n\nA start resets the declared subscriptions to a fresh undeclared record\ninstead of three undefined fields, an origin nobody follows is the\nordinary unfollowed delivery, each effect kind has one exhaustive arm,\nwhether a turn's acts are performed is decided once per turn, a turn no\nrenderer received is its own variant, a click's pending hold is a\nrelease the admission carries, and a host's stores always prepare\nsettings.\n\n* refactor(daemon): recording privacy walks every part through one first-problem rule\n\nA stored session is judged whole with no Partial defaults, an edit write is\njudged by the edit rule directly, every text a config holds goes through one\nwalk, and the bundled judge is built once. The host world always carries its\nrewrite recovery.\n\n* refactor(daemon): recording privacy states why its bundled judge cannot go stale\n\n* fix(daemon): renderer host keeps main's failure handling and models its declaration by part\n\nA clock that fails timing the hop is recorded and the turn goes on; a\nperformer that throws at once fails only its own act; an unhandled effect\nnames itself. The generation's declaration is held per part as undeclared\nor declared, apart from what discovery follows, and what a click borrowed\nis given back through its own variant. Deliveries held exclude\n\"unfollowed\". A landing's outcome is dispatched by one exhaustive switch\nfor both its acts and its discovered files. Each settings-commit refusal\nhas its own reason. Test rigs get their own recovery and the required\nconfig writer, and the stub for a missing host part is shared.\n\n* refactor(daemon): demand is a declared part compared like the others; test parts keep their async shape\n\n* test(daemon): time a hop on an input that reads no recovery journal"
+        }
+      ]
+    },
+    {
       "version": "pr-1119",
       "ref": "refs/pull/1119/merge",
       "sha": "616afb0a665977b5e030b9142eceeefc9fcd55d4",
@@ -91,85 +106,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T09:59:43-07:00",
           "message": "refactor(daemon): tabulate request replies and held-event answers by kind\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1112",
-      "ref": "refs/pull/1112/merge",
-      "sha": "dee8cc778fe33b620a996e58a18d1aaa800731c2",
-      "timestamp": "2026-12-14T21:54:32.845Z",
-      "commits": [
-        {
-          "sha": "dee8cc778fe33b620a996e58a18d1aaa800731c2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T14:52:33-07:00",
-          "message": "Merge 40e05fc5d0cc0bb9dd2c6dd1f135f5a8ce03208a into 4d41da87cd386835c8c5040fa861960e2fedc95b\n"
-        },
-        {
-          "sha": "40e05fc5d0cc0bb9dd2c6dd1f135f5a8ce03208a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T14:52:30-07:00",
-          "message": "Merge branch 'main' into conditionals/daemon-renderer-host"
-        },
-        {
-          "sha": "9b003b87ba18847e05e84d6b65eafaf41f43a00d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T11:15:36-07:00",
-          "message": "test(daemon): time a hop on an input that reads no recovery journal\n"
-        },
-        {
-          "sha": "2784abbe62b2a2b652e12cf54f4523a86a089b1a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:56:48-07:00",
-          "message": "refactor(daemon): demand is a declared part compared like the others; test parts keep their async shape\n"
-        },
-        {
-          "sha": "1d3bc9453714734c9417409f01342318fe5c81a6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:52:05-07:00",
-          "message": "fix(daemon): renderer host keeps main's failure handling and models its declaration by part\n\nA clock that fails timing the hop is recorded and the turn goes on; a\nperformer that throws at once fails only its own act; an unhandled effect\nnames itself. The generation's declaration is held per part as undeclared\nor declared, apart from what discovery follows, and what a click borrowed\nis given back through its own variant. Deliveries held exclude\n\"unfollowed\". A landing's outcome is dispatched by one exhaustive switch\nfor both its acts and its discovered files. Each settings-commit refusal\nhas its own reason. Test rigs get their own recovery and the required\nconfig writer, and the stub for a missing host part is shared.\n"
-        },
-        {
-          "sha": "e7e224bbcd757b261e3e6184966a988163fc04a8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:52:00-07:00",
-          "message": "refactor(daemon): recording privacy states why its bundled judge cannot go stale\n"
-        },
-        {
-          "sha": "b649472c7a8d14182a2c62e4c4caa24f44a4f835",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:31:16-07:00",
-          "message": "refactor(daemon): recording privacy walks every part through one first-problem rule\n\nA stored session is judged whole with no Partial defaults, an edit write is\njudged by the edit rule directly, every text a config holds goes through one\nwalk, and the bundled judge is built once. The host world always carries its\nrewrite recovery.\n"
-        },
-        {
-          "sha": "4b507cfcf3efcefe78334058c1e362567e339fc1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T10:24:48-07:00",
-          "message": "refactor(daemon): renderer host carries its declaration, deliveries and effect kinds in data\n\nA start resets the declared subscriptions to a fresh undeclared record\ninstead of three undefined fields, an origin nobody follows is the\nordinary unfollowed delivery, each effect kind has one exhaustive arm,\nwhether a turn's acts are performed is decided once per turn, a turn no\nrenderer received is its own variant, a click's pending hold is a\nrelease the admission carries, and a host's stores always prepare\nsettings.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "4d41da87cd386835c8c5040fa861960e2fedc95b",
-      "timestamp": "2026-12-14T21:54:15.168Z",
-      "commits": [
-        {
-          "sha": "4d41da87cd386835c8c5040fa861960e2fedc95b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T14:51:33-07:00",
-          "message": "refactor(renderer): tabulate track clocks, fold lane readings once, resolve absent hooks at construction (#1107)\n\n* refactor(renderer): a transition track's clock is one row, asked once per track\n\n* style(renderer): format\n\n* refactor(renderer): one total fold of a lane's reading, one fold of git's outcome fields\n\n* refactor(render): absent observers and panel extras are values that do nothing, resolved once\n\n* refactor(render): trim the clock table and the observer defaults\n\n* refactor(renderer): address law review pass 1 — required observers, typed outcome fold, deal strips required, per-track clocks\n\n* refactor(renderer): a stepped file carries its layer change, so applying a step asks nothing again\n\n* refactor(renderer): address law review pass 2 — loud unreadable transitions, deal strips as lists, one target lookup per change"
         }
       ]
     },
