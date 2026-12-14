@@ -2,6 +2,105 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1109",
+      "ref": "refs/pull/1109/merge",
+      "sha": "2e40eb14ac6f893a551f1c26b7fab3535893ba2c",
+      "timestamp": "2026-12-14T17:17:45.550Z",
+      "commits": [
+        {
+          "sha": "2e40eb14ac6f893a551f1c26b7fab3535893ba2c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:15:19-07:00",
+          "message": "Merge 381ee1c229267415292ab3756186930c16e1ee87 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "381ee1c229267415292ab3756186930c16e1ee87",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:14:35-07:00",
+          "message": "refactor(git): a pass's failures are one reading of its outcome, and each PR key's lookup is its own in flight\n"
+        },
+        {
+          "sha": "7469afaa5fe7072a7562ace1de7060a6ec7014df",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:10:51-07:00",
+          "message": "style(usage): format\n"
+        },
+        {
+          "sha": "615754b56386245180810eb70a2bdaceeee29836",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:10:18-07:00",
+          "message": "refactor(validators): a keyspace is one of two nouns, and each spec kind has its validator row\n"
+        },
+        {
+          "sha": "4bcd00b9715d6c1e6b49d630ad4793b0dd31ba99",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:08:18-07:00",
+          "message": "refactor(tmux-source): an unread server and a moved foreground are located apart\n"
+        },
+        {
+          "sha": "3f865a90f3e641bb41a4adeea9cb22d13e5794f8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:07:27-07:00",
+          "message": "refactor(pricing): one reading of a message's token counts for every price and sum\n"
+        },
+        {
+          "sha": "0c97880b4f2e0ea4c2a42e52e877dcf3d1ab60aa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:06:17-07:00",
+          "message": "refactor(sighting): one table names the fact each hook section's failure is\n"
+        },
+        {
+          "sha": "a72234b4587474060b6a8cec55801940cec6bf9d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:04:46-07:00",
+          "message": "refactor(webkit): a peer without panel ports holds ports that tell nobody\n"
+        },
+        {
+          "sha": "7b976cd146efc9ca943c6bd6840ddb79252d01b9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:04:04-07:00",
+          "message": "refactor(window): every wait carries its cancel, a timerless one cancelling nothing\n"
+        },
+        {
+          "sha": "258e666f93ac55ec744ee1cf9a86aa229efb4e96",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:03:11-07:00",
+          "message": "refactor(git): the PR's key is unkeyed, owed or current, one state\n"
+        },
+        {
+          "sha": "0c631a27aebb443425644e8f521e50b7e5d110f7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:01:24-07:00",
+          "message": "refactor(plugin-storage): one reread decides whether a generation keeps its folder\n"
+        },
+        {
+          "sha": "fa8a83db28bd3b7a857257dc63ee15d470bf4b95",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:00:13-07:00",
+          "message": "refactor(watchers): counters always exist and a window's fold starts from its identity\n"
+        },
+        {
+          "sha": "320f3fb509d68329643fe0bf69ed39f596eb4760",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:58:38-07:00",
+          "message": "refactor(usage): a session with nothing folded holds the empty record\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1108",
       "ref": "refs/pull/1108/merge",
       "sha": "ff060e35c410313b90fdfc78d34177c1b653e578",
