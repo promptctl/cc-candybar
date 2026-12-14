@@ -74,13 +74,13 @@ test.each(["compact", "JSON"])("one panel follows a visible attachment and retir
             const layout = format === "compact" ? "1234," + compact : JSON.stringify({
               V: 2, L: reservedRows ? {t: "v", c: [original, tile("%2", 0, height + 1, reservedRows), ...(floatBorder ? [{...tile("%3", 3, height - 1, 2), w: 8, z: 0}] : [])]} : original,
             });
-            const rows = ["%8|$1|@1|0|0|80|24|0|1|1||0"];
+            const rows = ["%8|$1|@1|0|0|80|24|0|1|1||0|"];
             if (source !== "gone")
               rows.push(
                 `%0|$0|@0|0|0|${textColumns}|${height}|0|1|${Number(source === "live")}|${floatingSource ? "single" : ""}|0|${layout}`,
               );
             if (reservedRows)
-              rows.push(`%2|$0|@0|0|${height + 1}|80|${reservedRows}|0|0|1||1`);
+              rows.push(`%2|$0|@0|0|${height + 1}|80|${reservedRows}|0|0|1||1|`);
             if (floatBorder) rows.push(`%3|$0|@0|0|${height - 1}|8|2|0|1|1|${floatBorder}|0|`);
             stdout = rows.join("\n");
             break;

@@ -69,7 +69,7 @@ function twoServers() {
         break;
       }
       case "list-panes":
-        stdout = "%0|$0|@0|0|0|80|24|0|1|1|0\n";
+        stdout = "%0|$0|@0|0|0|80|24|0|1|1||0|\n";
         break;
       case "list-clients":
         stdout = "";

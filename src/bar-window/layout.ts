@@ -4,7 +4,16 @@ import {
   reservationPredicate,
   type Reservation,
 } from "./reservation.js";
-import { CLIENT_LAYOUT, PANE_LAYOUT } from "./layout-facts.js";
+import {
+  CLIENT_FIELDS,
+  PANE_FIELDS,
+  count,
+  flag,
+  formatOf,
+  readRows,
+  text,
+  type RowOf,
+} from "./layout-facts.js";
 import type { Launcher } from "../proc/launcher.js";
 import { runTmuxAsync, type Commands } from "../proc/tmux.js";
 import type { PanelLayout } from "./panel-protocol.js";
@@ -37,9 +46,24 @@ const closed: LayoutResult = {
 };
 
 // The split embeds its unique owner in the pane's immutable start command.
-// A title set later could race the first read or change during a user's session.
-const panesFormat = (mine: string, source: string) =>
-  `${PANE_LAYOUT}|${mine}|#{?#{==:#{pane_id},${source}},#{window_layout},}`;
+// A title set later could race the first read or change during a user's
+// session. Only the source pane's row spells the window's `layout`.
+const paneFields = (mine: string, source: string) => ({
+  ...PANE_FIELDS,
+  mine: flag(mine),
+  layout: text(`#{?#{==:#{pane_id},${source}},#{window_layout},}`),
+});
+type Pane = RowOf<ReturnType<typeof paneFields>>;
+// What identifies where a pane sits, so a refused split is known again by it.
+const placeOf = ({ id, session, window, left, top, width, height }: Pane) => [
+  id,
+  session,
+  window,
+  left,
+  top,
+  width,
+  height,
+];
 
 // tmux's layout leaves give the allocated tile, including a modal scrollbar.
 // A 3.8 session reports a versioned JSON tree. Older servers and legacy
@@ -112,70 +136,22 @@ function tilesBelow(tiles: Tile[], pane: string): Set<string> {
 }
 // A client's activity only orders clients. It moves on every keystroke, which
 // tmux reports no event for, so nothing wakes a follower when it alone moves.
-const CLIENTS = `${CLIENT_LAYOUT}|#{client_activity}`;
+const CLIENT_ROW = {
+  ...CLIENT_FIELDS,
+  activity: count("#{client_activity}"),
+};
 
-function count(word: string | undefined): number {
-  if (word === undefined || !/^\d+$/.test(word))
-    throw new Error("tmux returned an invalid grid dimension");
-  return Number(word);
-}
-function fields(output: string): string[][] {
-  return output
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => line.split("|"));
-}
-
-// [LAW:parse-dont-validate] One pane as `panesFormat` spells it, read once.
-// `place` is what identifies where it sits, so a refused split is known again
-// by it. A pane kept after Claude's process exited is not `alive`; a floating
-// pane's border reaches past it, and a tiled one has no `floatingBorder`. Only
-// the source pane's row spells the window's `layout`.
-type Pane = ReturnType<typeof readPane>;
-function readPane(row: string[]) {
-  const floating = row[10]!;
-  const box: Box = {
-    left: count(row[3]),
-    top: count(row[4]),
-    width: count(row[5]),
-    height: count(row[6]),
-  };
-  const place = { id: row[0]!, session: row[1]!, window: row[2]!, ...box };
-  return {
-    ...place,
-    place,
-    zoomed: row[7] === "1",
-    active: row[8] === "1",
-    alive: row[9] === "1",
-    floatingBorder: floating === "" ? null : floating === "none" ? 0 : 1,
-    mine: row[11] === "1",
-    layout: row[12]!,
-  };
-}
-
-// One client as `CLIENTS` spells it, read once.
-const readClient = (row: string[]) => ({
-  tty: row[0]!,
-  pid: row[1]!,
-  session: row[2]!,
-  window: row[3]!,
-  control: row[4] !== "0",
-  offsetX: row[5]!,
-  offsetY: row[6]!,
-  statusTop: row[7] === "top",
-  status: row[8]!,
-  activity: row[9]!,
-});
-
-// The rows tmux's status line takes, as its `status` option spells them.
-const statusRows = (status: string): number =>
-  status === "on" ? 1 : status === "off" ? 0 : count(status);
-
-// An observation not yet heard is one still locating its client.
-const LOCATING = { state: "locating" } as const;
+// What a client's terminal has said of it: an availability it reported, or
+// nothing yet. A client that has not reported is waited on as one locating.
+type Heard = Availability | { readonly state: "unheard" };
+const heardOf = (
+  observations: ReadonlyMap<string, Availability>,
+  key: string,
+): Heard => observations.get(key) ?? { state: "unheard" };
 
 export class WindowLayout {
   private readonly predicate: string;
+  private readonly paneRow: ReturnType<typeof paneFields>;
   constructor(
     private readonly launcher: Pick<Launcher, "launch">,
     readonly target: TmuxTarget,
@@ -184,6 +160,7 @@ export class WindowLayout {
     private readonly executable: string,
   ) {
     this.predicate = reservationPredicate(reservation.title);
+    this.paneRow = paneFields(this.predicate, target.pane);
   }
 
   // [LAW:single-enforcer] Every read and change is made on the server the
@@ -203,14 +180,11 @@ export class WindowLayout {
   }
 
   private async panes(): Promise<Pane[]> {
-    return fields(
-      await this.tmux([
-        "list-panes",
-        "-a",
-        "-F",
-        panesFormat(this.predicate, this.target.pane),
-      ]),
-    ).map(readPane);
+    const format = formatOf(this.paneRow);
+    return readRows(
+      this.paneRow,
+      await this.tmux(["list-panes", "-a", "-F", format]),
+    );
   }
 
   private async changeReservation(
@@ -244,7 +218,11 @@ export class WindowLayout {
     source: Pane,
   ): Promise<Pane> {
     if (existing && existing.height === height) return existing;
-    const shape = JSON.stringify([source.place, existing?.place, height]);
+    const shape = JSON.stringify([
+      placeOf(source),
+      existing && placeOf(existing),
+      height,
+    ]);
     const refusal = "tmux could not reserve the requested inset height";
     // A clamped split can itself emit layout events. Only retry it after
     // its inputs change, even if closing it restores the old source bounds.
@@ -314,8 +292,8 @@ export class WindowLayout {
   ): Promise<LayoutResult> {
     const [panes, clientRows] = await Promise.all([
       this.panes(),
-      this.tmux(["list-clients", "-F", CLIENTS]).then((out) =>
-        fields(out).map(readClient),
+      this.tmux(["list-clients", "-F", formatOf(CLIENT_ROW)]).then((out) =>
+        readRows(CLIENT_ROW, out),
       ),
     ]);
     // Both reads are on the target's server, so a replacement between them
@@ -336,20 +314,15 @@ export class WindowLayout {
           ),
       )
       .map((row) => {
-        const client = { tty: row.tty, pid: count(row.pid) };
+        const client = { tty: row.tty, pid: row.pid };
         const key = clientKey(client);
-        return {
-          row,
-          client,
-          key,
-          observation: observations.get(key) ?? LOCATING,
-        };
+        return { row, client, key, observation: heardOf(observations, key) };
       });
     const preferredKey = preferred && clientKey(preferred);
     attached.sort(
       (a, b) =>
         Number(b.key === preferredKey) - Number(a.key === preferredKey) ||
-        count(b.row.activity) - count(a.row.activity),
+        b.row.activity - a.row.activity,
     );
     const clients = attached.map((a) => a.client);
     const zoomed = original.zoomed;
@@ -367,12 +340,11 @@ export class WindowLayout {
       };
     }
     const floating = new Map(
-      panes
-        .filter(
-          (pane) =>
-            pane.window === original.window && pane.floatingBorder !== null,
-        )
-        .map((pane) => [pane.id, pane.floatingBorder!] as const),
+      panes.flatMap(({ id, window, floatingBorder }) =>
+        window === original.window && floatingBorder !== null
+          ? [[id, floatingBorder] as const]
+          : [],
+      ),
     );
     const tiles =
       !zoomed && (owned.length || floating.size)
@@ -391,7 +363,11 @@ export class WindowLayout {
     // supplies its pan offsets and status rows. Neither is portable to peers.
     let issue: string | undefined;
     for (const { row, client, observation } of attached) {
-      if (observation.state === "locating" || observation.state === "hidden")
+      if (
+        observation.state === "unheard" ||
+        observation.state === "locating" ||
+        observation.state === "hidden"
+      )
         continue;
       if (observation.state === "unavailable") {
         issue ??= observation.reason;
@@ -404,10 +380,8 @@ export class WindowLayout {
         continue;
       }
       if (zoomed) continue;
-      const xOffset = count(row.offsetX || "0");
-      const yOffset =
-        count(row.offsetY || "0") -
-        (row.statusTop ? statusRows(row.status) : 0);
+      const xOffset = row.offsetX;
+      const yOffset = row.offsetY - (row.statusTop ? row.statusRows : 0);
       const bounds = (pane: Pane, top: number, rows: number) => ({
         column: pane.left - xOffset,
         row: top - yOffset,
@@ -473,7 +447,8 @@ export class WindowLayout {
       const pending = attached.some(
         (a) =>
           a.key === preferredKey &&
-          (a.observation.state === "locating" ||
+          (a.observation.state === "unheard" ||
+            a.observation.state === "locating" ||
             a.observation.state === "remeasuring"),
       );
       const zoom =
