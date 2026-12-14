@@ -26,11 +26,7 @@ import os from "node:os";
 import path from "node:path";
 import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
 
-import {
-  effectsUrl,
-  VERB_SET_STATE,
-  VERB_SLASH,
-} from "../../src/click/wire";
+import { effectsUrl, VERB_SET_STATE, VERB_SLASH } from "../../src/click/wire";
 import type { RenderOrigin } from "../../src/config-hint";
 import type { DaemonInputs, ServedDaemon } from "../../src/daemon/daemon";
 import { inProcessRenderer } from "../../src/in-process-renderer";
@@ -49,12 +45,14 @@ import { type Timekeeper } from "../../src/time";
 import { daemonClock } from "../../src/host";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { createLauncher, LIFELINE_PROGRAM } from "../../src/proc/launch";
-import { fakeSpawner, hangs, readsStdin, shell } from "../../src/proc/spawner-fake";
-import { processProbe } from "../helpers/host";
 import {
-  daemonPaths,
-  sessionsDir,
-} from "../../src/daemon/paths";
+  fakeSpawner,
+  hangs,
+  readsStdin,
+  shell,
+} from "../../src/proc/spawner-fake";
+import { processProbe } from "../helpers/host";
+import { daemonPaths, sessionsDir } from "../../src/daemon/paths";
 import {
   classifyInbound,
   PROTOCOL_VERSION,
@@ -76,9 +74,7 @@ import {
 } from "../helpers/in-worker-daemon";
 import type { DaemonLog } from "../../src/daemon/log";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import {
-  plainEnvironment,
-} from "../../src/daemon/foundations/session-env";
+import { plainEnvironment } from "../../src/daemon/foundations/session-env";
 import { tmuxEnvOf } from "../../src/tmux-hint";
 import { heldClock } from "../helpers/held-clock";
 import type { FetchPricing } from "../../src/daemon/cache/pricing";
@@ -703,9 +699,20 @@ describe("the daemon is a value", () => {
     const live = new Set<number>();
     const resources = createHook({
       init(id, type) {
-        if (["Timeout", "FSEVENTWRAP", "FSEVENT", "PROCESSWRAP", "PIPEWRAP"].includes(type)) live.add(id);
+        if (
+          [
+            "Timeout",
+            "FSEVENTWRAP",
+            "FSEVENT",
+            "PROCESSWRAP",
+            "PIPEWRAP",
+          ].includes(type)
+        )
+          live.add(id);
       },
-      destroy(id) { live.delete(id); },
+      destroy(id) {
+        live.delete(id);
+      },
     }).enable();
     try {
       expect(() => construct({ sessionStorage: unreadable })).toThrow(
@@ -784,22 +791,35 @@ describe("the daemon is a value", () => {
   test("close reaps the launcher's live child and refuses a late launch", async () => {
     const daemon = construct();
     let ready!: () => void;
-    const listening = new Promise<void>((resolve) => { ready = resolve; });
-    const child = daemon.launcher.launchChannel({ ...OWNER_CONTEXT,
-      bin: "/bin/sh", args: ["-c", "echo ready; exec cat"],
+    const listening = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    const child = daemon.launcher.launchChannel({
+      ...OWNER_CONTEXT,
+      bin: "/bin/sh",
+      args: ["-c", "echo ready; exec cat"],
       category: "user-shell",
       heard: { stdout: ready, stderr: () => {} },
     });
-    await Promise.race([listening, child.ended.then((r) => {
-      throw new Error("child exited before readiness: " + JSON.stringify(r));
-    })]);
+    await Promise.race([
+      listening,
+      child.ended.then((r) => {
+        throw new Error("child exited before readiness: " + JSON.stringify(r));
+      }),
+    ]);
     expect(child.pid).not.toBeNull();
     expect(processProbe.alive(child.pid!)).toBe(true);
     await close(daemon);
     expect(await child.ended).toMatchObject({ ok: false, reason: "aborted" });
     expect(processProbe.alive(child.pid!)).toBe(false);
-    expect(await daemon.launcher.launch({ ...OWNER_CONTEXT, bin: "/bin/echo", category: "user-shell" }))
-      .toMatchObject({ ok: false, reason: "aborted" });
+    expect(
+      await daemon.launcher.launch({
+        ...OWNER_CONTEXT,
+        bin: "/bin/echo",
+        args: [],
+        category: "user-shell",
+      }),
+    ).toMatchObject({ ok: false, reason: "aborted" });
   });
 
   test("closing an armed daemon aborts a subscribed shell source; reaping the child starts no work", async () => {

@@ -724,7 +724,7 @@ async function launchPiped(
     const { spawner } = state;
     let child: SpawnedChild;
     try {
-      child = spawner.spawn(opts.bin, opts.args ?? [], {
+      child = spawner.spawn(opts.bin, opts.args, {
         cwd: childDirectory(opts.cwd),
         env: childEnv(state.scope, opts),
         stdio: ["pipe", "pipe", "pipe"],
@@ -1023,7 +1023,7 @@ function launchDetachedSyncInner(
 ): LaunchResult {
   let child;
   try {
-    child = state.spawner.spawn(opts.bin, opts.args ?? [], {
+    child = state.spawner.spawn(opts.bin, opts.args, {
       cwd: childDirectory(opts.cwd),
       env: childEnv(state.scope, opts),
       detached: true,
@@ -1090,7 +1090,7 @@ function launchJob(
         files.stderr,
         files.status,
         opts.bin,
-        ...(opts.args ?? []),
+        ...opts.args,
       ],
       {
         cwd: childDirectory(opts.cwd),

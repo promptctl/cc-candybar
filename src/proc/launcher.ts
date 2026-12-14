@@ -101,7 +101,7 @@ export const OWNER_CONTEXT = Object.freeze({
 
 export interface LaunchOpts extends LaunchContext {
   bin: string;
-  args?: string[];
+  args: readonly string[];
   // Set over the environment the child starts from, as given; null unsets.
   envOverlay?: Readonly<Record<string, string | null>>;
   timeoutMs?: number;

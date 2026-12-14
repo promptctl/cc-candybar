@@ -110,6 +110,7 @@ export async function verifyStagedClient(
 ): Promise<void> {
   const result = await launcher.launch({
     bin: binPath,
+    args: [],
     cwd: home,
     environment: {
       HOME: home,

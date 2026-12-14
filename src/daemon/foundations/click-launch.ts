@@ -13,7 +13,7 @@ import type { EffectOutcome } from "../../renderer-interface/interface";
 // arguments and what it reads on stdin, as text.
 export interface ClickLaunch {
   readonly bin: string;
-  readonly args?: readonly string[];
+  readonly args: readonly string[];
   readonly stdinInput?: string;
   readonly category: LaunchCategory;
 }
@@ -29,7 +29,7 @@ export const clickLaunchVia =
   (launch: ClickLaunch): Promise<LaunchResult> =>
     launcher.launch({
       ...launch,
-      args: launch.args?.slice(),
+      args: launch.args,
       timeoutMs: CLICK_PROGRAM_TIMEOUT_MS,
     });
 

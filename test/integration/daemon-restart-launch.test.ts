@@ -122,7 +122,9 @@ esac
       .catch(() => null);
     await eventually(() => asked().includes("log"), "the pass's commit read");
 
-    await (await first.daemon.close()).settled;
+    await (
+      await first.daemon.close()
+    ).settled;
     const second = start();
 
     // What says the launch was tried: a count of the calls `git` saw reads the
@@ -135,7 +137,9 @@ esac
     expect(second.daemon.stats.subprocessTotal).toBe(0);
     expect(second.daemon.stats.subprocessRefused.size).toBe(0);
 
-    await (await second.daemon.close()).settled;
+    await (
+      await second.daemon.close()
+    ).settled;
     expect(refused()).toBe(1);
     expect(asked().sort()).toEqual(["config", "log", "status"]);
     for (const daemon of up.splice(0).reverse()) await daemon.stop();
@@ -143,7 +147,12 @@ esac
   });
 
   test("a launch its rate limit refused runs at once on the next daemon", async () => {
-    const open = { ...OWNER_CONTEXT, bin: "/bin/echo", category: "click.open" } as const;
+    const open = {
+      ...OWNER_CONTEXT,
+      bin: "/bin/echo",
+      args: [],
+      category: "click.open",
+    } as const;
     const first = start();
     expect(await first.daemon.launcher.launch(open)).toMatchObject({
       ok: true,
@@ -152,7 +161,9 @@ esac
       reason: "rate-limited",
     });
 
-    await (await first.daemon.close()).settled;
+    await (
+      await first.daemon.close()
+    ).settled;
     const second = start();
 
     expect(await second.daemon.launcher.launch(open)).toMatchObject({
@@ -180,7 +191,9 @@ esac
       })
       .catch(() => null);
 
-    await (await first.daemon.close()).settled;
+    await (
+      await first.daemon.close()
+    ).settled;
     start();
     await answer;
 
@@ -208,7 +221,9 @@ esac
       },
     });
 
-    await (await first.daemon.close()).settled;
+    await (
+      await first.daemon.close()
+    ).settled;
     start();
     storageLog("warn", "a write that outlived its daemon");
 

@@ -53,7 +53,12 @@ describe("clickLaunch", () => {
           signal: null,
           error: "too many click.pbcopy launches",
         }),
-        { bin: "/usr/bin/pbcopy", stdinInput: "x", category: "click.pbcopy" },
+        {
+          bin: "/usr/bin/pbcopy",
+          args: [],
+          stdinInput: "x",
+          category: "click.pbcopy",
+        },
         "pbcopy",
         "copied",
       ),
@@ -74,7 +79,7 @@ describe("clickLaunch", () => {
     try {
       const result = clickLaunch(
         clickLaunchVia(launcherIn(launcher, OWNER_CONTEXT)),
-        { bin: "/example/opener", category: "click.open" },
+        { bin: "/example/opener", args: [], category: "click.open" },
         "opening a file",
         "opened",
       );
