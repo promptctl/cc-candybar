@@ -30,7 +30,7 @@ export type Twin = string & { readonly [one]: true } & { readonly [two]: true };
 
 // The marks are the real ones, so a fixture that uses them names the module
 // they are declared in.
-const MARKS = `import type { Grows, Retires, Unknown } from ${JSON.stringify(
+const MARKS = `import type { Grows, Unknown } from ${JSON.stringify(
   path.resolve("src/renderer-interface/unknown.js"),
 )};`;
 
@@ -43,11 +43,6 @@ export interface Inline {
 export type Untagged = { readonly kind: string } | UnknownItem;
 export interface Wide extends Grows { readonly [key: string]: string }
 export type Claimed = { readonly kind: "unknown"; readonly id: number } | UnknownItem;
-`;
-
-const RETIREMENT = `${MARKS}
-export interface Kept extends Retires<"now"> { readonly now: string }
-export interface Vague extends Retires<string> { readonly now: string }
 `;
 
 // A type of every shape the wire carries.
@@ -71,7 +66,6 @@ export type Shape =
   | UnknownShape;
 export interface Inner extends Grows { readonly depth: number }
 export interface Nested { readonly inner: Inner }
-export interface Moved extends Retires<"was" | "once"> { readonly now: string }
 export interface Base { readonly level: "info" | "warn" }
 export type Logged = Base & Grows;
 export type Step = readonly ["go", number] | readonly ["wait", string, ...number[]];
@@ -90,7 +84,6 @@ export interface Everything {
   readonly byName: Readonly<Record<string, number>>;
   readonly shapes: readonly Shape[];
   readonly nested: Nested;
-  readonly moved: Moved;
   readonly logged: Logged;
   readonly steps: readonly Step[];
   readonly either: string | number | null;
@@ -104,18 +97,15 @@ export interface Everything {
 let dir: string;
 let file: string;
 let growth: string;
-let retirement: string;
 let shapes: string;
 
 beforeAll(async () => {
   dir = await mkdtemp(path.join(os.tmpdir(), "ccb-gen-wire-"));
   file = path.join(dir, "fixture.ts");
   growth = path.join(dir, "growth.ts");
-  retirement = path.join(dir, "retirement.ts");
   shapes = path.join(dir, "shapes.ts");
   await writeFile(file, FIXTURE);
   await writeFile(growth, GROWTH);
-  await writeFile(retirement, RETIREMENT);
   await writeFile(shapes, SHAPES);
 });
 
@@ -177,7 +167,6 @@ const VALID = {
     { kind: "hexagon", id: 3, sides: 6 },
   ],
   nested: { inner: { depth: 1, shade: "dark" } },
-  moved: { now: "n" },
   logged: { level: "warn", source: "x", line: 3 },
   steps: [
     ["go", 1],
@@ -238,15 +227,6 @@ test.each([
   );
 });
 
-test.each([
-  ["Kept", "has retired now, a field it declares"],
-  ["Vague", "names no field it has retired"],
-])("refuses %s where a record retires fields, naming why", (type, reason) => {
-  expect(() =>
-    wireParseText(process.cwd(), [{ file: retirement, type }]),
-  ).toThrow(reason);
-});
-
 test("reads a value of every shape as its type", () => {
   expect(read(VALID)).toEqual({
     ...VALID,
@@ -264,12 +244,6 @@ test("reads a value of every shape as its type", () => {
 test("reads a field its type lets be absent, present or not", () => {
   expect(read({ ...VALID, maybe: "m" })).toMatchObject({ maybe: "m" });
   expect(read(VALID)).not.toHaveProperty("maybe");
-});
-
-test("reads a record that still carries fields it has retired as one that carries none", () => {
-  expect(
-    read({ ...VALID, moved: { now: "n", was: { any: "shape" }, once: 1 } }),
-  ).toEqual(read(VALID));
 });
 
 test("keeps every key of a record as its own, __proto__ included", () => {
@@ -298,11 +272,6 @@ test.each([
     value: { ...VALID, nested: { inner: { depth: 1 }, more: 1 } },
     message: "nested.more: no such field",
     where: "nested.more",
-  },
-  {
-    value: { ...VALID, moved: { now: "n", will: 1 } },
-    message: "moved.will: no such field",
-    where: "moved.will",
   },
   {
     value: { ...VALID, text: undefined },

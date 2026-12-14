@@ -40,6 +40,7 @@ import type {
   DisclosureRef,
   DraftSlot,
   DroppedVarDecl,
+  DslConfig,
   EnvVarDecl,
   FileVarDecl,
   InputVarDecl,
@@ -70,7 +71,6 @@ import type { PlacementSeed } from "../config/layout-ops.js";
 import type { Advisory, LoadSubject } from "../config/loader/diagnostics.js";
 import type { OptionDomain } from "../config/option-domain.js";
 import type {
-  DebugConfig,
   DebugSnapshot,
   PlacementSnapshot,
   SegmentSnapshot,
@@ -1310,7 +1310,6 @@ const C299 = new Set([
   "presets",
   "themeDefaults",
   "helpers",
-  "editGlobals",
 ]);
 const C300 = new Set([
   "nativeEngine",
@@ -5437,7 +5436,7 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v: unknown) {
     ),
   };
 }
-function read_DebugConfig(v: unknown): DebugConfig {
+function read_DslConfig(v: unknown): DslConfig {
   const o = w.closedFields(v, C299);
   return {
     globals: w.field(
@@ -5463,15 +5462,15 @@ function read_DebugConfig(v: unknown): DebugConfig {
     helpers: w.field(o, "helpers", read_Readonly_Record_string_string),
   };
 }
-function read_DebugConfig_null(v: unknown) {
+function read_DslConfig_null(v: unknown) {
   if (v === null) return null;
-  return read_DebugConfig(v);
+  return read_DslConfig(v);
 }
-function read_readonly_what_config_readonly_config_Deb(v: unknown) {
+function read_readonly_what_config_readonly_config_Dsl(v: unknown) {
   const o = w.closedFields(v, C298);
   return {
     what: w.field(o, "what", C165),
-    config: w.field(o, "config", read_DebugConfig_null),
+    config: w.field(o, "config", read_DslConfig_null),
   };
 }
 function read_DebugSnapshot(v: unknown): DebugSnapshot {
@@ -5481,7 +5480,7 @@ function read_DebugSnapshot(v: unknown): DebugSnapshot {
     case "segments":
       return read_readonly_what_segments_readonly_segments(v);
     case "config":
-      return read_readonly_what_config_readonly_config_Deb(v);
+      return read_readonly_what_config_readonly_config_Dsl(v);
     default:
       return w.unknownTag(v, "what");
   }

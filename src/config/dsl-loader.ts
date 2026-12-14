@@ -69,7 +69,6 @@ import {
 } from "./loader/menu-synth.js";
 import { synthesizeEditModeToggle } from "./loader/edit-mode.js";
 import { refuseMintedKeys } from "./loader/authored-keys.js";
-import { RETIRED_TOP_LEVEL_KEYS } from "./loader/retired-keys.js";
 import { synthesizeEditChrome } from "./edit-chrome.js";
 import { synthesizeSettingsMenu } from "./settings-menu.js";
 import { resolveActionLayer } from "./action.js";
@@ -1135,7 +1134,7 @@ function validateTopLevel(
   file: string,
 ): RawDslConfig {
   for (const key of Object.keys(raw)) {
-    if (!TOP_LEVEL_KEYS.has(key) && !RETIRED_TOP_LEVEL_KEYS.has(key)) {
+    if (!TOP_LEVEL_KEYS.has(key)) {
       ctx.issues.push({
         path: key,
         message: `Unknown top-level key "${key}". Expected one of: ${[...TOP_LEVEL_KEYS].join(", ")}`,

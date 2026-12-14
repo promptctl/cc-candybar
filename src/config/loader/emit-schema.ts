@@ -27,7 +27,6 @@ import {
   ROOT_FRAGMENT_REF,
 } from "./layout.js";
 import type { JsonNode } from "./validate-core.js";
-import { RETIRED_TOP_LEVEL_KEYS } from "./retired-keys.js";
 
 // [LAW:one-source-of-truth] The stable published identity. The committed artifact
 // is self-identifying at this URL so an editor loading it via `$schema` resolves.
@@ -70,13 +69,6 @@ export function emitConfigSchema(
         description:
           "Plugin definition files (json5), relative to this file; each merges its `<plugin>.`-named segments, helpers and actions between the bundled default and this file",
       },
-      // A retired key holds any value, as the loader reads none of it.
-      ...Object.fromEntries(
-        [...RETIRED_TOP_LEVEL_KEYS].map((key) => [
-          key,
-          { deprecated: true, description: "No longer read." },
-        ]),
-      ),
     },
     definitions: {
       GestureBindings: gestureBindingsJson(),
