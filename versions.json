@@ -4,15 +4,29 @@
     {
       "version": "pr-1114",
       "ref": "refs/pull/1114/merge",
-      "sha": "037bd6479b759e216c6ced314dbca7c96b974c1d",
-      "timestamp": "2026-12-14T18:25:26.369Z",
+      "sha": "befa9a97295e938a9342f2511dd6adf967fa62ce",
+      "timestamp": "2026-12-14T18:27:07.042Z",
       "commits": [
         {
-          "sha": "037bd6479b759e216c6ced314dbca7c96b974c1d",
+          "sha": "befa9a97295e938a9342f2511dd6adf967fa62ce",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T18:21:47Z",
-          "message": "Merge fc8f697aef1ff8e3c0ea3274a3b961e4bf5855eb into a7f0514ae3ccc7eb141f97517275db991e1eb338\n"
+          "timestamp": "2026-12-14T18:25:16Z",
+          "message": "Merge 5f1e0dd3cec7b4263a75a343c2d05d9273e85286 into c11b9136d115fd67f296ec57c97537a22ac2a97b\n"
+        },
+        {
+          "sha": "5f1e0dd3cec7b4263a75a343c2d05d9273e85286",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:25:02-07:00",
+          "message": "fix(test): let the test's end stop Chrome and size the replay timeout for a cold start\n"
+        },
+        {
+          "sha": "b11d990818063bf68b69532087043cf3563ca4be",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T11:22:49-07:00",
+          "message": "fix(test): name the Chrome deadline for the whole run it bounds\n"
         },
         {
           "sha": "fc8f697aef1ff8e3c0ea3274a3b961e4bf5855eb",
