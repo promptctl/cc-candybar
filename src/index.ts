@@ -23,13 +23,14 @@ import {
 } from "./install";
 import { recordIfInstall, recordingFails } from "./install/record";
 import type { RecordWorld } from "./install/world";
-import { claudeSettingsFiles } from "./claude-settings";
+import { claudeSettingsFiles, detectClaudeConfigDir } from "./claude-settings";
 import {
   antigravityAppDataDir,
   antigravitySettingsPath,
   detectAntigravityAppDataDir,
 } from "./agents/antigravity";
-import { CLAUDE_LAUNCH } from "./agents/claude-code";
+import { CLAUDE_CODE_AGENT, CLAUDE_LAUNCH } from "./agents/claude-code";
+import { startCommandOf } from "./agents/launch";
 import { runDaemon } from "./daemon/server";
 import { runRenderer } from "./renderer-process.js";
 import { tryRenderViaDaemon } from "./daemon/client";
@@ -110,8 +111,18 @@ function showHelpText(host: Host): void {
   const missing = fs.existsSync(preload)
     ? ""
     : "  (nothing is there yet: run `cc-candybar install` first — in a checkout, `pnpm build`)\n";
+  // Claude Code started where `--help` runs, under the configuration
+  // directory this shell names: the CLI runs in the person's own shell, so
+  // its environment is theirs.
+  const cwd = process.cwd();
+  const start = startCommandOf(
+    CLAUDE_CODE_AGENT,
+    CLAUDE_LAUNCH,
+    { projectDir: cwd, addedDirs: [] },
+    detectClaudeConfigDir(host.env, cwd),
+  );
   console.log(
-    `Starting Claude Code under the attach launcher, so ${RENDERERS.juiced.label} can animate its statusline (a Bun-compiled Claude Code):\n  ${attachCommandLine(preload, { dir: undefined, env: [], program: CLAUDE_LAUNCH.program, args: CLAUDE_LAUNCH.startArgs })}\n${missing}  To use standalone Bun for the launcher, set ${ATTACH_BUN} to its absolute path (${MIN_ATTACH_BUN_VERSION} or newer).\n`,
+    `Starting Claude Code under the attach launcher, so ${RENDERERS.juiced.label} can animate its statusline (a Bun-compiled Claude Code):\n  ${attachCommandLine(preload, start)}\n${missing}  To use standalone Bun for the launcher, set ${ATTACH_BUN} to its absolute path (${MIN_ATTACH_BUN_VERSION} or newer).\n`,
   );
 }
 

@@ -426,6 +426,7 @@ export const ANTIGRAVITY_AGENT_DEF: AgentDefinition<typeof ANTIGRAVITY_AGENT> =
     // sessionVariables.dataDir.
     launch: {
       program: "agy",
+      env: [],
       startArgs: [],
       resumeArgs: ["--resume"],
       addDirFlag: "--add-dir",

@@ -157,17 +157,20 @@ export interface TodayTarget {
 }
 
 // [LAW:types-are-the-program] The facts that start an agent, as values: its
-// program (a name on PATH, or a path), the arguments that start it afresh,
-// the arguments that come before a conversation's id to continue that
-// conversation (null for an agent that cannot continue one), and the flag
-// that passes each added directory. Its directory, its data directory's
-// variable (sessionVariables.dataDir) and the order of the arguments are the
-// core's to apply, once, for every agent (src/agents/launch.ts).
+// program (a name on PATH, or a path), the variables it always starts with,
+// the arguments that start it afresh, the arguments that come before a
+// conversation's id to continue that conversation (null for an agent that
+// cannot continue one), and the flag that passes it one added directory
+// (null for an agent that takes none, which starts without them). Where it
+// starts, its data directory's variable (sessionVariables.dataDir) and the
+// order of it all are the core's to apply, once, for every agent
+// (src/agents/launch.ts).
 export interface AgentLaunch {
   readonly program: string;
+  readonly env: ReadonlyArray<readonly [name: string, value: string]>;
   readonly startArgs: readonly string[];
   readonly resumeArgs: readonly string[] | null;
-  readonly addDirFlag: string;
+  readonly addDirFlag: string | null;
 }
 
 export interface AgentDefinition<Id extends string = string> {

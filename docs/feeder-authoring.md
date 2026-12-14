@@ -99,19 +99,22 @@ The definition's `displayName` is the name a person picks it by. Its `launch`
 states how to start it, as values:
 
 - `program`: its name on PATH, or a path.
+- `env`: the variables it always starts with, as `[name, value]` pairs.
 - `startArgs`: the arguments that start it afresh.
 - `resumeArgs`: the arguments that come before a conversation's id to
   continue that conversation, or `null` when the agent cannot continue one.
-- `addDirFlag`: the flag that passes it one added directory.
+- `addDirFlag`: the flag that passes it one added directory, or `null` when
+  it takes none. Such an agent then starts without its added directories.
 
 `launch` is `null` for an agent candybar cannot start.
 
 candybar applies the rest the same way for every agent. The command runs in
 the session's project directory, and passes each added directory again with
-`addDirFlag`. When the session runs under a data directory other than the
-agent's default, the command also sets the variable the definition's
-`sessionVariables.dataDir` names. You state that variable once, and the
-launch and the session's environment both read it.
+`addDirFlag`. It also sets the variable the definition's
+`sessionVariables.dataDir` names to the session's data directory, or unsets
+it for the agent's default, so the command never inherits another directory
+from the shell that runs it. You state that variable once, and the launch
+and the session's environment both read it.
 
 The capability rule holds here too: state what the agent has, and nothing
 else. There are no flags to set. An agent that cannot resume says
@@ -121,12 +124,21 @@ A launched agent reports to the bar exactly as one started by hand does,
 through its statusline hook or its feeder, into the same sighting. Launching
 adds no reporting path.
 
-Here is the `launch` for `tern`, an imaginary agent that starts with
-`tern chat`, keeps its data under the directory `TERN_HOME` names
-(`sessionVariables.dataDir: "TERN_HOME"`), and cannot resume:
+Here are the launch facts of `tern`, an imaginary agent that starts with
+`tern chat`, keeps its data under the directory `TERN_HOME` names, and cannot
+resume:
 
 ```json5 launch
-{ program: "tern", startArgs: ["chat"], resumeArgs: null, addDirFlag: "--include" }
+{
+  sessionVariables: { sessionId: null, projectDir: null, dataDir: "TERN_HOME" },
+  launch: {
+    program: "tern",
+    env: [],
+    startArgs: ["chat"],
+    resumeArgs: null,
+    addDirFlag: "--include",
+  },
+}
 ```
 
 A tern session in `/p`, with the added directory `/lib`, under the data

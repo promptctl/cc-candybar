@@ -35,6 +35,12 @@
 //                          directory before any snippet runs, so a config
 //                          snippet lists it by that relative path
 //                          (brandon-plugins-ktag.8fv).
+//   ```json5 launch      — an agent definition's launch facts: its
+//                          `sessionVariables` and its `launch`, each the
+//                          shape AgentDefinition gives it (feeder authoring).
+//   ```sh launch:start   — the line the IMMEDIATELY PRECEDING launch starts
+//                          its agent with in /p, with the added directory
+//                          /lib, under the data directory /h.
 // Every ```json5 block must carry one of the two annotations — an unannotated
 // config snippet is an untested claim, which this suite rejects.
 
@@ -46,6 +52,10 @@ import os from "node:os";
 import path from "node:path";
 import { renderConfig } from "../helpers/config-fixture";
 import { textOf } from "../../src/render/frame";
+import JSON5 from "json5";
+import { shellCommandLine } from "../../src/agent-command";
+import { startCommandOf } from "../../src/agents/launch";
+import type { AgentDefinition, AgentLaunch } from "../../src/agents/types";
 
 const ROOT = path.join(__dirname, "../..");
 
@@ -60,6 +70,8 @@ type Snippet =
   | { readonly kind: "render" }
   | { readonly kind: "stub"; readonly name: string }
   | { readonly kind: "file"; readonly path: string }
+  | { readonly kind: "launch" }
+  | { readonly kind: "start" }
   | { readonly kind: "other" };
 
 // A stub's name is a bare executable name: what `command: "budget-status"`
@@ -73,6 +85,8 @@ function parseInfo(info: string): Snippet {
   if (info === "json5 check:fail") return { kind: "fail" };
   if (info === "error") return { kind: "error" };
   if (info === "render") return { kind: "render" };
+  if (info === "json5 launch") return { kind: "launch" };
+  if (info === "sh launch:start") return { kind: "start" };
   const stub = STUB_INFO.exec(info);
   if (stub !== null) return { kind: "stub", name: stub[1]! };
   const file = FILE_INFO.exec(info);
@@ -89,6 +103,8 @@ const FAMILIES = [
   "stub",
   "file",
   "render",
+  "launch",
+  "start",
 ] as const satisfies readonly Family[];
 
 interface Doc {
@@ -99,15 +115,19 @@ interface Doc {
 const DOCS: readonly Doc[] = [
   {
     path: "docs/interaction-authoring.md",
-    floors: { pass: 4, fail: 10, stub: 0, file: 0, render: 0 },
+    floors: { pass: 4, fail: 10, stub: 0, file: 0, render: 0, launch: 0, start: 0 },
   },
   {
     path: "docs/segment-authoring.md",
-    floors: { pass: 7, fail: 9, stub: 1, file: 2, render: 1 },
+    floors: { pass: 7, fail: 9, stub: 1, file: 2, render: 1, launch: 0, start: 0 },
   },
   {
     path: "README.md",
-    floors: { pass: 1, fail: 0, stub: 0, file: 0, render: 0 },
+    floors: { pass: 1, fail: 0, stub: 0, file: 0, render: 0, launch: 0, start: 0 },
+  },
+  {
+    path: "docs/feeder-authoring.md",
+    floors: { pass: 0, fail: 0, stub: 0, file: 0, render: 0, launch: 1, start: 1 },
   },
 ];
 
@@ -247,6 +267,50 @@ const renderSnippets = [...fencesByDoc.values()].flatMap((docFences) =>
     .filter(({ f }) => f.snippet.kind === "render"),
 );
 
+// A start fence shows the line the launch ABOVE it starts its agent with,
+// paired backwards within each doc like a render fence.
+const startSnippets = [...fencesByDoc.values()].flatMap((docFences) =>
+  docFences
+    .map((f, i) => ({ f, launch: docFences[i - 1] }))
+    .filter(({ f }) => f.snippet.kind === "start"),
+);
+
+// A launch fence's facts, each checked against the shape AgentDefinition
+// gives it, so a doc cannot teach a launch the real type would reject.
+type LaunchDefinition = Pick<AgentDefinition, "sessionVariables"> & {
+  readonly launch: AgentLaunch;
+};
+function launchDefinitionOf(f: Fence): LaunchDefinition {
+  const def = JSON5.parse<Record<string, Record<string, unknown> | undefined>>(
+    f.body,
+  );
+  const vars = def.sessionVariables;
+  const launch = def.launch;
+  const words = (v: unknown): boolean =>
+    Array.isArray(v) && v.every((w) => typeof w === "string");
+  const nameOrNull = (v: unknown): boolean =>
+    v === null || typeof v === "string";
+  const wrong = Object.entries({
+    sessionVariables:
+      nameOrNull(vars?.sessionId) &&
+      nameOrNull(vars?.projectDir) &&
+      nameOrNull(vars?.dataDir),
+    "launch.program": typeof launch?.program === "string",
+    "launch.env":
+      Array.isArray(launch?.env) &&
+      launch.env.every((pair) => words(pair) && pair.length === 2),
+    "launch.startArgs": words(launch?.startArgs),
+    "launch.resumeArgs":
+      launch?.resumeArgs === null || words(launch?.resumeArgs),
+    "launch.addDirFlag": nameOrNull(launch?.addDirFlag),
+  }).flatMap(([field, ok]) => (ok ? [] : [field]));
+  if (wrong.length > 0)
+    throw new Error(
+      `${f.doc} line ${f.line}: not the shape a definition gives: ${wrong.join(", ")}`,
+    );
+  return def as unknown as LaunchDefinition;
+}
+
 // [LAW:one-source-of-truth] The doc shows the bar and the test reads the bar
 // from the render — so the two cannot drift, and a bundled-default change that
 // moves a glyph fails here instead of teaching the next author a bar that no
@@ -319,6 +383,30 @@ describe("doc snippet contract", () => {
       expect(previewText(textOf(outcome.rendered))).toBe(
         previewText(f.body),
       );
+    },
+  );
+
+  test.each(
+    startSnippets.map(({ f, launch }) => [f.doc, f.line, f, launch] as const),
+  )(
+    "start fence at %s line %d shows the line its launch starts the agent with",
+    (_doc, _line, f, launch) => {
+      if (launch === undefined || launch.snippet.kind !== "launch") {
+        throw new Error(
+          `${f.doc} line ${f.line}: a \`\`\`sh launch:start block must come immediately after the \`\`\`json5 launch it starts`,
+        );
+      }
+      const agent = launchDefinitionOf(launch);
+      expect(
+        shellCommandLine(
+          startCommandOf(
+            agent,
+            agent.launch,
+            { projectDir: "/p", addedDirs: ["/lib"] },
+            "/h",
+          ),
+        ),
+      ).toBe(f.body);
     },
   );
 

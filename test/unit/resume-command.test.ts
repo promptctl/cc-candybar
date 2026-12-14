@@ -1,4 +1,4 @@
-import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
+import { CLAUDE_CODE_AGENT, CLAUDE_LAUNCH } from "../../src/agents/claude-code";
 import { resumeLineOf, type LaunchedSession } from "../../src/agents/launch";
 import { MUSE_AGENT_DEF } from "../../src/agents/muse";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -20,7 +20,9 @@ const resumeCommand = (s: LaunchedSession) =>
 
 describe("Claude Code's resume command", () => {
   test("starts a session with no conversation yet afresh", () => {
-    expect(resumeCommand(session("/p", null))).toBe("cd /p && claude");
+    expect(resumeCommand(session("/p", null))).toBe(
+      "cd /p && env -u CLAUDE_CONFIG_DIR claude",
+    );
   });
 
   test("starts one afresh under the session's configuration directory", () => {
@@ -31,7 +33,7 @@ describe("Claude Code's resume command", () => {
 
   test("cds to the launch directory and resumes the session", () => {
     expect(resumeCommand(session("/Users/a/code/x", "0b1c-2d"))).toBe(
-      "cd /Users/a/code/x && claude --resume 0b1c-2d",
+      "cd /Users/a/code/x && env -u CLAUDE_CONFIG_DIR claude --resume 0b1c-2d",
     );
   });
 
@@ -43,8 +45,10 @@ describe("Claude Code's resume command", () => {
 
   test("passes each added directory again", () => {
     expect(
-      resumeCommand(session("/p", "s", undefined, ["/lib", "/my docs"])),
-    ).toBe("cd /p && claude --resume s --add-dir /lib --add-dir '/my docs'");
+      resumeCommand(session("/p", "s", "/c", ["/lib", "/my docs"])),
+    ).toBe(
+      "cd /p && CLAUDE_CONFIG_DIR=/c claude --resume s --add-dir /lib --add-dir '/my docs'",
+    );
   });
 
   test("single-quotes a word the shell would split or expand", () => {
@@ -54,13 +58,42 @@ describe("Claude Code's resume command", () => {
   });
 
   test("quotes a leading = that zsh would expand", () => {
-    expect(resumeCommand(session("=p", "s"))).toBe(
-      "cd '=p' && claude --resume s",
+    expect(resumeCommand(session("=p", "s", "/c"))).toBe(
+      "cd '=p' && CLAUDE_CONFIG_DIR=/c claude --resume s",
     );
   });
 });
 
-test("an agent cc-candybar cannot start offers no resume command", () => {
-  expect(resumeLineOf(MUSE_AGENT_DEF, session("/p", null))).toBeNull();
-  expect(resumeLineOf(MUSE_AGENT_DEF, session("/p", "s"))).toBeNull();
+describe("the resume command of an agent's launch facts", () => {
+  const agent = (launch: typeof CLAUDE_LAUNCH) => ({
+    ...CLAUDE_CODE_AGENT,
+    launch,
+  });
+
+  test("offers none for a conversation an agent cannot continue, and still starts it before one", () => {
+    const startOnly = agent({ ...CLAUDE_LAUNCH, resumeArgs: null });
+    expect(resumeLineOf(startOnly, session("/p", "s", "/c"))).toBeNull();
+    expect(resumeLineOf(startOnly, session("/p", null, "/c"))).toBe(
+      "cd /p && CLAUDE_CONFIG_DIR=/c claude",
+    );
+  });
+
+  test("starts an agent that takes no added directory without them", () => {
+    const noDirs = agent({ ...CLAUDE_LAUNCH, addDirFlag: null });
+    expect(resumeLineOf(noDirs, session("/p", "s", "/c", ["/lib"]))).toBe(
+      "cd /p && CLAUDE_CONFIG_DIR=/c claude --resume s",
+    );
+  });
+
+  test("sets the variables an agent always starts with", () => {
+    const withEnv = agent({ ...CLAUDE_LAUNCH, env: [["MODE", "a b"]] });
+    expect(resumeLineOf(withEnv, session("/p", null, "/c"))).toBe(
+      "cd /p && MODE='a b' CLAUDE_CONFIG_DIR=/c claude",
+    );
+  });
+
+  test("offers none for an agent cc-candybar cannot start", () => {
+    expect(resumeLineOf(MUSE_AGENT_DEF, session("/p", null))).toBeNull();
+    expect(resumeLineOf(MUSE_AGENT_DEF, session("/p", "s"))).toBeNull();
+  });
 });

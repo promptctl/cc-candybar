@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { attachCommandLine } from "../../src/attach-launcher";
+import { shellCommandLine } from "../../src/agent-command";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import type { TmuxHint } from "../../src/tmux-hint";
 import type { ClaudeInputEdge } from "../../src/claude-input/typing";
@@ -61,6 +62,41 @@ describe("the manual attached statusline command", () => {
         SID,
         "",
       ]);
+    },
+  );
+});
+
+describe("an agent command under the agent's default data directory", () => {
+  test.each(SHELLS)(
+    "runs under %s without the directory the shell exported",
+    (shell) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "default dir "));
+      const bin = path.join(dir, "bin");
+      fs.mkdirSync(bin);
+      const record = path.join(dir, "ran");
+      fs.writeFileSync(
+        path.join(bin, "claude"),
+        `#!/bin/sh\nprintf '%s|%s\\n' "\${CLAUDE_CONFIG_DIR-unset}" "$*" > "$RECORD"\n`,
+        { mode: 0o755 },
+      );
+      const line = shellCommandLine({
+        dir,
+        env: [["CLAUDE_CONFIG_DIR", null]],
+        program: "claude",
+        args: ["--resume", SID],
+      });
+      const { status, stderr } = spawnSync(shell, ["-c", line], {
+        env: {
+          PATH: `${bin}:/usr/bin:/bin`,
+          RECORD: record,
+          HOME: dir,
+          CLAUDE_CONFIG_DIR: "/elsewhere",
+        },
+        encoding: "utf8",
+      });
+      expect(stderr).toBe("");
+      expect(status).toBe(0);
+      expect(fs.readFileSync(record, "utf8")).toBe(`unset|--resume ${SID}\n`);
     },
   );
 });

@@ -105,6 +105,7 @@ function extractClaudeHookFacts(
 // with, and does not restore the session's `--add-dir` directories.
 export const CLAUDE_LAUNCH: AgentLaunch = {
   program: "claude",
+  env: [],
   startArgs: [],
   resumeArgs: ["--resume"],
   addDirFlag: "--add-dir",
