@@ -39515,14 +39515,13 @@ function errorText(error, key) {
   for (let source2 = error; source2; source2 = Object.getPrototypeOf(source2)) {
     const descriptor = Object.getOwnPropertyDescriptor(source2, key);
     if (!descriptor) continue;
-    if (source2 === DOMException.prototype)
-      return descriptor.get.call(error);
-    return typeof descriptor.value === "string" ? descriptor.value : "";
+    const text7 = source2 === DOMException.prototype && descriptor.get !== void 0 ? descriptor.get.call(error) : descriptor.value;
+    return typeof text7 === "string" ? text7 : "";
   }
   return "";
 }
 function isReportedError(value) {
-  return value instanceof Error || value instanceof DOMException;
+  return Object.prototype.toString.call(value) === "[object Error]" || value instanceof DOMException;
 }
 function errorMessage(error) {
   return errorText(error, "message");
@@ -39543,35 +39542,37 @@ var indexOf3 = (key, length) => {
   const index = typeof key === "string" && /^(0|[1-9]\d*)$/.test(key) ? Number(key) : -1;
   return index < length ? index : -1;
 };
-var ARRAY = { open: "[", close: "]", length: (a) => a.length };
-var OBJECT = { open: "{", close: "}", length: () => 0 };
+var ARRAY = { open: "[", close: "]" };
+var OBJECT = { open: "{", close: "}" };
 var kindOf = (item2) => item2 === null ? "null" : typeof item2;
 function describeValue(value, crossed = () => void 0) {
   const path42 = /* @__PURE__ */ new Set();
   let remaining = MAX_ITEMS;
-  const primitive = {
-    string: (item2) => "'" + JSON.stringify(limit(item2)).slice(1, -1).replace(/'/g, "\\'") + "'",
-    bigint: (item2) => item2.toString() + "n",
+  const kinds = {
+    string: (item2) => "'" + JSON.stringify(limit(String(item2))).slice(1, -1).replace(/'/g, "\\'") + "'",
+    bigint: (item2) => String(item2) + "n",
     function: () => "[Function]",
     number: String,
     boolean: String,
     symbol: String,
     undefined: String,
-    null: String
+    null: String,
+    // `Object` hands an object back as itself, typed as one.
+    object: (item2) => objectText(Object(item2))
   };
+  function objectText(object3) {
+    if (path42.has(object3)) return "[Circular]";
+    path42.add(object3);
+    try {
+      return limit(objectDetail(object3));
+    } finally {
+      path42.delete(object3);
+    }
+  }
   function describe3(item2) {
     if (--remaining < 0 || path42.size >= MAX_DEPTH) return "\u2026";
     try {
-      const kind = kindOf(item2);
-      if (kind !== "object") return primitive[kind](item2);
-      const object3 = item2;
-      if (path42.has(object3)) return "[Circular]";
-      path42.add(object3);
-      try {
-        return limit(objectDetail(object3));
-      } finally {
-        path42.delete(object3);
-      }
+      return kinds[kindOf(item2)](item2);
     } catch {
       return UNINSPECTABLE;
     }
@@ -39580,58 +39581,71 @@ function describeValue(value, crossed = () => void 0) {
   function take(items2, text7) {
     const lines2 = [];
     for (const item2 of items2) {
-      if (remaining <= 0) return [...lines2, "\u2026"];
+      if (remaining-- <= 0) return [...lines2, "\u2026"];
       lines2.push(text7(item2));
     }
-    return lines2;
+    return lines2.filter((line) => line !== "");
   }
+  const ownFields = (owner2, keys3) => keys3.flatMap((key) => {
+    const field2 = Object.getOwnPropertyDescriptor(owner2, key);
+    return field2 === void 0 ? [] : [{ key, field: field2 }];
+  });
   function errorDetail(item2) {
     const original = crossed(item2);
     if (original !== void 0) return original;
     const header = [errorText(item2, "name") || "Error", errorMessage(item2)].filter(Boolean).join(": ");
     const cause = Object.getOwnPropertyDescriptor(item2, "cause");
-    const errors2 = item2 instanceof AggregateError ? Object.getOwnPropertyDescriptor(item2, "errors").value : [];
+    const errors2 = Object.getOwnPropertyDescriptor(
+      item2,
+      "errors"
+    )?.value;
+    const listed = Array.isArray(errors2) ? errors2 : [];
     const fields4 = [
-      ...Object.keys(errors2).map((i) => [`errors[${i}]`, errors2, i]),
-      ...Object.keys(item2).filter((key) => !ERROR_HEADER_KEYS.has(key)).map((key) => [key, item2, key])
+      ...ownFields(listed, Object.keys(listed)).map(({ key, field: field2 }) => ({
+        key: `errors[${String(key)}]`,
+        field: field2
+      })),
+      ...ownFields(
+        item2,
+        Object.keys(item2).filter((key) => !ERROR_HEADER_KEYS.has(key))
+      )
     ];
-    const lines2 = take(fields4, ([label3, owner2, key]) => {
-      remaining--;
-      return `${label3}: ${descriptorText(Object.getOwnPropertyDescriptor(owner2, key))}`;
-    });
+    const lines2 = take(
+      fields4,
+      ({ key, field: field2 }) => `${String(key)}: ${descriptorText(field2)}`
+    );
     const causeLines = cause ? ["cause: " + descriptorText(cause)] : [];
     return [header, ...causeLines, ...lines2].join("\n");
   }
   function regexpDetail(item2) {
-    const read3 = (key) => Object.getOwnPropertyDescriptor(RegExp.prototype, key).get.call(item2);
+    const read3 = (key) => Reflect.get(RegExp.prototype, key, item2);
     const getters = REGEXP_FLAGS.split(" ");
-    const flags = [..."dgimsuvy"].filter((_, i) => read3(getters[i])).join("");
+    const flags = [..."dgimsuvy"].filter((_, i) => read3(getters[i] ?? "")).join("");
     return "/" + String(read3("source")) + "/" + flags;
   }
   function fieldsDetail(item2) {
-    const shape = Array.isArray(item2) ? ARRAY : OBJECT;
-    const length = shape.length(item2);
-    const fields4 = [];
+    const [shape, length] = Array.isArray(item2) ? [ARRAY, item2.length] : [OBJECT, 0];
     let next3 = 0;
     const holes = (end) => {
-      if (end > next3) fields4.push(`<${end - next3} empty>`);
+      const skipped = end - next3;
+      next3 = end + 1;
+      return skipped > 0 ? [`<${skipped} empty>`] : [];
     };
-    for (const key of Reflect.ownKeys(item2)) {
-      if (remaining-- <= 0) {
-        fields4.push("\u2026");
-        break;
-      }
-      const field2 = Object.getOwnPropertyDescriptor(item2, key);
-      if (!field2.enumerable) continue;
+    const fields4 = ownFields(item2, Reflect.ownKeys(item2)).filter(
+      ({ field: field2 }) => field2.enumerable
+    );
+    const parts = take(
+      [
+        ...fields4.map((entry) => () => fieldText(entry)),
+        () => holes(length).join("")
+      ],
+      (part) => part()
+    );
+    function fieldText({ key, field: field2 }) {
       const index = indexOf3(key, length);
-      if (index >= 0) {
-        holes(index);
-        next3 = index + 1;
-        fields4.push(descriptorText(field2));
-      } else fields4.push(String(key) + ": " + descriptorText(field2));
+      return index >= 0 ? [...holes(index), descriptorText(field2)].join(", ") : String(key) + ": " + descriptorText(field2);
     }
-    if (remaining > 0) holes(length);
-    return fields4.length ? `${shape.open} ${fields4.join(", ")} ${shape.close}` : shape.open + shape.close;
+    return parts.length === 0 ? shape.open + shape.close : `${shape.open} ${parts.join(", ")} ${shape.close}`;
   }
   function objectDetail(item2) {
     if (isReportedError(item2)) return errorDetail(item2);
@@ -39748,11 +39762,12 @@ init_globals();
 // src/utils/rfc3339.ts
 init_globals();
 var RFC3339 = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:([Zz])|([+-])(\d{2}):(\d{2}))$/;
-function daysIn(year, month) {
-  const last2 = /* @__PURE__ */ new Date(0);
-  last2.setUTCFullYear(year, month, 0);
-  return last2.getUTCDate();
+function utcDay(year, monthIndex, day) {
+  const date = /* @__PURE__ */ new Date(0);
+  date.setUTCFullYear(year, monthIndex, day);
+  return date;
 }
+var daysIn = (year, month) => utcDay(year, month, 0).getUTCDate();
 function rfc3339Ms(text7) {
   const m = RFC3339.exec(text7);
   if (m === null) return null;
@@ -39763,7 +39778,8 @@ function rfc3339Ms(text7) {
     return null;
   const fraction = Math.floor(Number(`0.${m[7] ?? "0"}`) * 1e3);
   const offsetMs = (m[9] === "-" ? -1 : 1) * (offsetHours * 60 + offsetMinutes) * 6e4;
-  return Date.UTC(year, month - 1, day, hour, minute, second, fraction) - offsetMs;
+  const date = utcDay(year, month - 1, day);
+  return date.setUTCHours(hour, minute, second, fraction) - offsetMs;
 }
 
 // src/utils/transcript-activity.ts
@@ -39791,11 +39807,12 @@ function todoItems(input) {
 }
 function turnText(content) {
   if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
-  const block = content.find(
-    (b) => fieldOf(b, "type") === "text" && typeof fieldOf(b, "text") === "string"
-  );
-  return String(fieldOf(block, "text") ?? "");
+  for (const block of Array.isArray(content) ? content : []) {
+    const text7 = fieldOf(block, "text");
+    if (fieldOf(block, "type") === "text" && typeof text7 === "string")
+      return text7;
+  }
+  return "";
 }
 function entryActivity(msg, kind) {
   const content = msg.content;
@@ -39818,17 +39835,43 @@ function entryActivity(msg, kind) {
       finished.push(answers);
   }
   const command2 = kind === "prompt" ? COMMAND_NAME.exec(turnText(content))?.[1] : void 0;
-  const said3 = Object.entries({
+  const said3 = started2.length + finished.length > 0 || todos2 !== void 0 || command2 !== void 0;
+  return said3 ? {
     started: started2.length > 0 ? started2 : void 0,
     finished: finished.length > 0 ? finished : void 0,
     todos: todos2,
     command: command2
-  }).filter(([, value]) => value !== void 0);
-  return said3.length > 0 ? Object.fromEntries(said3) : void 0;
+  } : void 0;
 }
 
 // src/utils/transcript-types.ts
 init_globals();
+var MALFORMED_USAGE = /* @__PURE__ */ Symbol("malformed usage");
+var USAGE_KEYS = [
+  "input_tokens",
+  "output_tokens",
+  "cache_creation_input_tokens",
+  "cache_read_input_tokens"
+];
+function tokenCountsOf(count) {
+  const counts = { ...NO_TOKENS };
+  let written2 = false;
+  for (const key of USAGE_KEYS) {
+    const value = count(key);
+    if (value === void 0 || value === null) continue;
+    if (typeof value !== "number" || !Number.isFinite(value))
+      return MALFORMED_USAGE;
+    counts[key] = value;
+    written2 = true;
+  }
+  return written2 ? counts : void 0;
+}
+var NO_TOKENS = {
+  input_tokens: 0,
+  output_tokens: 0,
+  cache_creation_input_tokens: 0,
+  cache_read_input_tokens: 0
+};
 var NO_ENTRY = { kind: "none" };
 var dropped = (reason) => ({
   kind: "dropped",
@@ -39872,27 +39915,10 @@ function textOf(value) {
 function firstBlockType(msg) {
   return fieldOf(fieldOf(msg.content, "0"), "type");
 }
-var USAGE_COUNTS = [
-  "input_tokens",
-  "output_tokens",
-  "cache_creation_input_tokens",
-  "cache_read_input_tokens"
-];
-var NO_USAGE = { kind: "read", counts: void 0 };
 function usageOf(usage) {
-  if (usage === void 0 || usage === null) return NO_USAGE;
-  if (typeof usage !== "object" || Array.isArray(usage))
-    return { kind: "malformed" };
-  const given = usage;
-  const counts = {};
-  for (const key of USAGE_COUNTS) {
-    const count = given[key];
-    if (count === void 0 || count === null) continue;
-    if (typeof count !== "number" || !Number.isFinite(count))
-      return { kind: "malformed" };
-    counts[key] = count;
-  }
-  return Object.keys(counts).length === 0 ? NO_USAGE : { kind: "read", counts };
+  if (usage === void 0 || usage === null) return void 0;
+  if (typeof usage !== "object" || Array.isArray(usage)) return MALFORMED_USAGE;
+  return tokenCountsOf((key) => fieldOf(usage, key));
 }
 function parseClaudeTranscriptRecord(parsed2) {
   const type3 = parsed2.type;
@@ -39901,12 +39927,12 @@ function parseClaudeTranscriptRecord(parsed2) {
   if (typeof message !== "object" || message === null || Array.isArray(message))
     return dropped("has no message");
   const msg = message;
-  const read3 = usageOf(msg.usage);
-  if (read3.kind === "malformed")
+  const usage = usageOf(msg.usage);
+  if (usage === MALFORMED_USAGE)
     return dropped("has usage whose counts are not numbers");
   if (parsed2.timestamp === void 0 || parsed2.timestamp === null)
     return dropped("is a message with no timestamp");
-  const timestampMs = rfc3339Ms(String(parsed2.timestamp));
+  const timestampMs = typeof parsed2.timestamp === "string" ? rfc3339Ms(parsed2.timestamp) : null;
   if (timestampMs === null)
     return dropped("has a timestamp that is not a date");
   const kind = messageKindOf(type3, parsed2, msg);
@@ -39918,7 +39944,7 @@ function parseClaudeTranscriptRecord(parsed2) {
       message: {
         id: textOf(msg.id),
         model: textOf(msg.model),
-        usage: read3.counts,
+        usage,
         stopReason: textOf(msg.stop_reason)
       },
       costUSD: typeof parsed2.costUSD === "number" ? parsed2.costUSD : void 0,
@@ -39950,7 +39976,7 @@ function jsonLine(line) {
   } catch (parseError) {
     return {
       kind: "unparsed",
-      reason: `is not JSON (${parseError.message})`
+      reason: `is not JSON (${diagnosticMessage(parseError)})`
     };
   }
 }
@@ -86270,17 +86296,16 @@ var readingsAt = (clock) => ({ at: instantAt(clock), tick: tickAt(clock) });
 init_globals();
 var CLAUDE_MODEL_PATTERN = /^(?:(?:global|apac|au|eu|us|us-east-\d|us-west-\d|eu-west-\d|eu-central-\d)\.)?(?:anthropic\.|azure_ai\/|bedrock\/|vertex_ai\/)?claude-(?:(?<family>opus|sonnet|haiku)-(?<newMajor>\d+)(?:-(?<newMinor>\d))?|(?<oldMajor>\d+)(?:-(?<oldMinor>\d))?-(?<oldFamily>opus|sonnet|haiku))(?:[-@]\d{8})?(?:-v\d+:\d+)?(?:-latest)?$/i;
 var FRIENDLY_MODEL_PATTERN = /^(?<family>opus|sonnet|haiku)\s+(?<major>\d+)(?:\.(?<minor>\d))?$/i;
+function versionOf(family, major, minor) {
+  return family === void 0 || major === void 0 ? void 0 : { family, major, minor };
+}
 function idVersion(name) {
-  const g = CLAUDE_MODEL_PATTERN.exec(name)?.groups;
-  return g && {
-    family: g.family ?? g.oldFamily,
-    major: g.newMajor ?? g.oldMajor,
-    minor: g.newMinor ?? g.oldMinor
-  };
+  const g = CLAUDE_MODEL_PATTERN.exec(name)?.groups ?? {};
+  return versionOf(g.family, g.newMajor, g.newMinor) ?? versionOf(g.oldFamily, g.oldMajor, g.oldMinor);
 }
 function friendlyVersion(name) {
-  const g = FRIENDLY_MODEL_PATTERN.exec(name)?.groups;
-  return g && { family: g.family, major: g.major, minor: g.minor };
+  const g = FRIENDLY_MODEL_PATTERN.exec(name)?.groups ?? {};
+  return versionOf(g.family, g.major, g.minor);
 }
 var versionText = ({ major, minor }) => [major, minor].filter((part) => part !== void 0).join(".");
 function formatModelName(rawName) {
@@ -88714,10 +88739,10 @@ function checkPersistedValues(ctx, name, a, optionDomains) {
   }
   const steps2 = persistPath(target);
   const at = steps2.slice(0, -1);
-  const reasonOf4 = (raw) => persistedValueIssue(ctx, target, raw) ?? undeclaredMemberMessage(optionDomains, at, steps2[steps2.length - 1], raw);
+  const reasonOf3 = (raw) => persistedValueIssue(ctx, target, raw) ?? undeclaredMemberMessage(optionDomains, at, steps2[steps2.length - 1], raw);
   for (const field2 of new Set(writes2.map((w) => w.field))) {
     const refused2 = writes2.filter((w) => w.field === field2).flatMap((w) => {
-      const reason = reasonOf4(w.value);
+      const reason = reasonOf3(w.value);
       return reason === null ? [] : [{ value: w.value, reason }];
     });
     if (refused2.length === 0) continue;
@@ -99665,7 +99690,6 @@ function readingOf(hook, read3, sourceLabel) {
 
 // src/agents/antigravity-transcript.ts
 init_globals();
-var NO_USAGE2 = { kind: "none" };
 var ANTIGRAVITY_STEP_TYPES = /* @__PURE__ */ new Set([
   "USER_INPUT",
   "SYSTEM_MESSAGE",
@@ -99727,22 +99751,12 @@ function antigravityCallsOf(toolCalls, stepIndex) {
   }
   return { kind: "read", started: started2, todos: todos2 };
 }
-function antigravityUsageOf(parsed2) {
-  const fields4 = [
-    ["input_tokens", "input_tokens"],
-    ["output_tokens", "output_tokens"],
-    ["cache_read_tokens", "cache_read_input_tokens"]
-  ];
-  const counts = {};
-  for (const [source2, target] of fields4) {
-    const value = parsed2[source2];
-    if (value === void 0 || value === null) continue;
-    if (typeof value !== "number" || !Number.isFinite(value))
-      return { kind: "malformed" };
-    counts[target] = value;
-  }
-  return Object.keys(counts).length === 0 ? NO_USAGE2 : { kind: "counts", counts };
-}
+var ANTIGRAVITY_COUNTS = {
+  input_tokens: "input_tokens",
+  output_tokens: "output_tokens",
+  cache_creation_input_tokens: void 0,
+  cache_read_input_tokens: "cache_read_tokens"
+};
 function parseAntigravityStep(parsed2) {
   const type3 = parsed2.type;
   if (typeof type3 !== "string" || !ANTIGRAVITY_STEP_TYPES.has(type3))
@@ -99789,10 +99803,12 @@ function parseAntigravityStep(parsed2) {
       };
     }
     case "PLANNER_RESPONSE": {
-      const read3 = antigravityUsageOf(parsed2);
-      if (read3.kind === "malformed")
+      const usage = tokenCountsOf((key) => {
+        const source2 = ANTIGRAVITY_COUNTS[key];
+        return source2 === void 0 ? void 0 : parsed2[source2];
+      });
+      if (usage === MALFORMED_USAGE)
         return dropped("has usage whose counts are not numbers");
-      const usage = read3.kind === "counts" ? read3.counts : void 0;
       const made = parsed2.status === "CANCELED" ? void 0 : parsed2.tool_calls;
       const calls = antigravityCallsOf(made, stepIndex);
       if (calls.kind === "malformed") return dropped(calls.reason);
@@ -114054,14 +114070,17 @@ var SingleFlight = class {
 };
 
 // src/utils/transcript-fs.ts
-function statStamp(filePath2) {
-  if (!filePath2) return "";
+function statVersion(filePath2) {
+  if (!filePath2) return void 0;
   try {
     const stat3 = statSync(filePath2, { bigint: true });
-    return stat3.isFile() ? transcriptVersion(stat3) : "";
+    return stat3.isFile() ? transcriptVersion(stat3) : void 0;
   } catch {
-    return "";
+    return void 0;
   }
+}
+function statStamp(filePath2) {
+  return statVersion(filePath2) ?? "";
 }
 function transcriptVersion(stat3) {
   return `${stat3.dev}:${stat3.ino}:${stat3.mtimeNs}:${stat3.ctimeNs}:${stat3.size}`;
@@ -114108,6 +114127,7 @@ var Observations = class {
   pending = new SingleFlight();
   recent = /* @__PURE__ */ new Map();
   async read(path42, stamp, range, read3) {
+    if (stamp === void 0) return observedValue(await read3());
     const key = `${stamp}|${range}`;
     const recent = this.recent.get(key);
     if (recent !== void 0) {
@@ -114158,7 +114178,7 @@ var TranscriptWindows = class {
     this.counts.reads++;
     return this.observed.read(
       transcript2.path,
-      end?.stamp ?? statStamp(transcript2.path),
+      end?.stamp ?? statVersion(transcript2.path),
       JSON.stringify(from),
       async () => {
         const read3 = await this.parsed(transcript2, from, end?.size);
@@ -114205,7 +114225,7 @@ function copied(lent) {
   }
 }
 function readTailText(path42, maxBytes) {
-  return tails.read(path42, statStamp(path42), String(maxBytes), async () => {
+  return tails.read(path42, statVersion(path42), String(maxBytes), async () => {
     const read3 = await readTail(path42, maxBytes);
     if (read3.kind !== "ok") return read3;
     const { stamp, fromStart, buf } = read3.value;
@@ -114216,9 +114236,8 @@ function readTailText(path42, maxBytes) {
     });
   });
 }
-var reasonOf3 = (e) => e instanceof Error ? e.message : String(e);
 async function readRegularFile(op, path42, body) {
-  const failure2 = (e) => e.code === "ENOENT" ? ABSENT : failed(`${op} ${path42}: ${reasonOf3(e)}`, "read");
+  const failure2 = (e) => e.code === "ENOENT" ? ABSENT : failed(`${op} ${path42}: ${diagnosticMessage(e)}`, "read");
   let fh;
   try {
     fh = await open(path42, constants.O_RDONLY | constants.O_NONBLOCK);
@@ -114234,7 +114253,7 @@ async function readRegularFile(op, path42, body) {
     return failure2(e);
   } finally {
     await fh.close().catch((e) => {
-      debug(`transcript-fs: close failed: ${reasonOf3(e)}`);
+      debug(`transcript-fs: close failed: ${diagnosticMessage(e)}`);
     });
   }
 }
@@ -117777,14 +117796,15 @@ var TranscriptFold = class {
   async read(sessionId2, transcript2, by) {
     const held = this.sessions.get(sessionId2);
     const prior = held?.folded;
-    const stamp = statStamp(transcript2.path);
-    if (prior?.cursor.stamp === stamp) {
+    const stamp = statVersion(transcript2.path);
+    if (held?.folded !== void 0 && held.folded.cursor.stamp === stamp) {
       const { answer: answer2 } = held;
-      if (answer2.kind === "ok" && answer2.value === prior.value) {
+      const { folded: folded3 } = held;
+      if (answer2.kind === "ok" && answer2.value === folded3.value) {
         this.sessions.touch(sessionId2);
         return answer2;
       }
-      return this.store(sessionId2, prior, { kind: "ok", value: prior.value });
+      return this.store(sessionId2, folded3, { kind: "ok", value: folded3.value });
     }
     const startedAt = this.clock.monotonic();
     const read3 = await foldAppended(
