@@ -100075,6 +100075,7 @@ var ANTIGRAVITY_AGENT_DEF = {
   // sessionVariables.dataDir.
   launch: {
     program: "agy",
+    env: [],
     startArgs: [],
     resumeArgs: ["--resume"],
     addDirFlag: "--add-dir"
@@ -100158,6 +100159,7 @@ function extractClaudeHookFacts(raw) {
 }
 var CLAUDE_LAUNCH = {
   program: "claude",
+  env: [],
   startArgs: [],
   resumeArgs: ["--resume"],
   addDirFlag: "--add-dir"
@@ -100349,9 +100351,18 @@ function shellWord(s) {
 
 // src/agent-command.ts
 function shellCommandLine(command2) {
-  const cd = command2.dir === void 0 ? "" : `cd ${shellWord(command2.dir)} && `;
-  const env2 = command2.env.map(([name, value]) => `${name}=${shellWord(value)} `).join("");
-  return `${cd}${env2}${[command2.program, ...command2.args].map(shellWord).join(" ")}`;
+  const unset2 = command2.env.flatMap(
+    ([name, value]) => value === null ? ["-u", name] : []
+  );
+  const set2 = command2.env.flatMap(
+    ([name, value]) => value === null ? [] : [`${name}=${shellWord(value)}`]
+  );
+  const words3 = [
+    ...unset2.length === 0 ? [] : ["env", ...unset2],
+    ...set2,
+    ...[command2.program, ...command2.args].map(shellWord)
+  ];
+  return `cd ${shellWord(command2.dir)} && ${words3.join(" ")}`;
 }
 
 // src/daemon/foundations/session-env.ts
@@ -100399,29 +100410,39 @@ function sessionEnvironment(reported2, facts, names) {
 }
 
 // src/agents/launch.ts
-function commandOf(launch, variable, session, args) {
-  const { dataDir, workspace } = session;
+function commandOf(agent, launch, place, dataDir, args) {
+  const variable = agent.sessionVariables.dataDir;
+  const flag2 = launch.addDirFlag;
   return {
-    dir: workspace.projectDir,
-    env: variable === null || dataDir === void 0 ? [] : [[variable, dataDir]],
+    dir: place.projectDir,
+    env: [
+      ...launch.env,
+      ...variable === null ? [] : [[variable, dataDir ?? null]]
+    ],
     program: launch.program,
     args: [
       ...args,
-      ...workspace.addedDirs.flatMap((dir) => [launch.addDirFlag, dir])
+      ...flag2 === null ? [] : place.addedDirs.flatMap((dir) => [flag2, dir])
     ]
   };
 }
-function resumeCommandOf(agent, session) {
+var startCommandOf = (agent, launch, place, dataDir) => commandOf(agent, launch, place, dataDir, launch.startArgs);
+function continueCommandOf(agent, place, dataDir, conversation) {
   const { launch } = agent;
-  if (launch === null) return null;
-  const at = (args) => commandOf(launch, agent.sessionVariables.dataDir, session, args);
-  const conversation = conversationOf(session);
-  if (conversation === void 0) return at(launch.startArgs);
-  if (launch.resumeArgs === null) return null;
-  return at([...launch.resumeArgs, conversation]);
+  return launch === null || launch.resumeArgs === null ? null : commandOf(agent, launch, place, dataDir, [
+    ...launch.resumeArgs,
+    conversation
+  ]);
 }
 function resumeLineOf(agent, session) {
-  const command2 = resumeCommandOf(agent, session);
+  const { launch } = agent;
+  const conversation = conversationOf(session);
+  const command2 = conversation !== void 0 ? continueCommandOf(
+    agent,
+    session.workspace,
+    session.dataDir,
+    conversation
+  ) : launch === null ? null : startCommandOf(agent, launch, session.workspace, session.dataDir);
   return command2 === null ? null : shellCommandLine(command2);
 }
 
@@ -111067,9 +111088,14 @@ async function attachRelaunch(task) {
           "The prepared pane could not start the replacement Claude session"
         );
       if (!(await replies.next()).done) {
-        const resume = resumeLineOf(agentOf(req.sighting.agent), req.sighting);
+        const resume = continueCommandOf(
+          agentOf(req.sighting.agent),
+          req.sighting.workspace,
+          req.sighting.dataDir,
+          sid
+        );
         refuse3(
-          resume === null ? "Claude could not start." : `Claude could not start. Resume the saved session with ${resume}.`
+          resume === null ? "Claude could not start." : `Claude could not start. Resume the saved session with ${shellCommandLine(resume)}.`
         );
       }
       const swap = await runTmuxAsync(launcher, hint, "lane.tmux", [
