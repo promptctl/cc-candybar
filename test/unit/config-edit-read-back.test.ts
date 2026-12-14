@@ -293,34 +293,72 @@ test("an inherited fixed style must exist in the final catalogue", () => {
   expect(() => loaded("{styles:{projectStyle:{}}}")).not.toThrow();
 });
 
-test("a user shade is visible under a project theme, and refused under a project shade", () => {
-  const user = "{presets:{default:{}}}";
-  const pin = {
-    preset: "default",
-    id: SETTINGS_ANCHOR,
-    setting: "shade",
-    value: "muted",
+// A save drawn at the user level: nothing a bar draws there is left unsettled.
+const settles = () => [];
+
+// A save drawn at the level it writes returns the bar at that level: what a
+// more specific level sets over it is the whole bar's to draw, never a refusal.
+test.each([{ theme: "nord" }, { shade: "deepest" }])(
+  "a save lands a user shade in the user's file under a project preset holding %j",
+  (project) => {
+    const pin = {
+      preset: "default",
+      id: SETTINGS_ANCHOR,
+      setting: "shade",
+      value: "muted",
+    };
+    const saved = click([
+      [USER, "{presets:{default:{}}}"],
+      [PROJECT, presetLook(project)],
+    ]);
+    const level = writeDrafts(
+      saved.store,
+      saved.layer(USER),
+      [],
+      [pin],
+      "user",
+      settles,
+    );
+    expect(level.presets.default!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
+      shade: "muted",
+    });
+    expect(saved.recorded.map(([file]) => file)).toEqual([USER]);
+    expect(JSON5.parse(saved.recorded[0]![1])).toEqual(
+      JSON.parse(presetLook({ shade: "muted" })),
+    );
+  },
+);
+
+// The project sets padding 2 over the user's file. A save of padding 3 to
+// the user's file promises the bar it was drawn on draws 3 once it lands:
+// drawn at every level, the project's 2 would still show, so it is refused
+// before anything is recorded; drawn at the user level, it lands.
+describe("a save of a value a level above sets", () => {
+  const saving = (at: "every" | "user") => {
+    const saved = click([
+      [USER, "{}"],
+      [PROJECT, "{globals:{padding:2}}"],
+    ]);
+    const write = () =>
+      writeDrafts(saved.store, saved.layer(USER), [["padding", "3"]], [], at, (bar) =>
+        bar.globals.padding === 3 ? [] : ["padding"],
+      );
+    return { write, recorded: saved.recorded };
   };
-  const saved = click([
-    [USER, user],
-    [PROJECT, presetLook({ theme: "nord" })],
-  ]);
-  const config = writeDrafts(saved.store, saved.layer(USER), [], [pin]);
-  expect(config.presets.default!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
-    theme: "nord",
-    shade: "muted",
+
+  test("drawn at every level, is refused before it is recorded", () => {
+    const { write, recorded } = saving("every");
+    expect(write).toThrow(
+      /the bar drawn at every level would still differ from your picks on padding/,
+    );
+    expect(recorded).toEqual([]);
   });
-  expect(JSON5.parse(saved.recorded[0]![1])).toEqual(
-    JSON.parse(presetLook({ shade: "muted" })),
-  );
-  const shadow = click([
-    [USER, user],
-    [PROJECT, presetLook({ shade: "deepest" })],
-  ]);
-  expect(() =>
-    writeDrafts(shadow.store, shadow.layer(USER), [], [pin]),
-  ).toThrow(/sets .*shade/);
-  expect(shadow.recorded).toEqual([]);
+
+  test("drawn at the level it writes, lands and returns that level's bar", () => {
+    const { write, recorded } = saving("user");
+    expect(write().globals.padding).toBe(3);
+    expect(recorded.map(([file]) => file)).toEqual([USER]);
+  });
 });
 
 test.each([
@@ -412,6 +450,8 @@ test("a save with global and fixed drafts keeps separate guards for both fixed c
     target.layer(USER),
     [["padding", "3"]],
     [pin(SETTINGS_ANCHOR), pin(FPS_SEG)],
+    "user",
+    settles,
   );
   const saved = target.recorded[0]![1];
   const changes = diffChanges(before, saved);
@@ -476,6 +516,8 @@ test("a preset saved below an inherited project row carries its placement and it
       { preset: name, id: "dir", setting: "shade", value: "deepest" },
       { preset: name, id: SETTINGS_ANCHOR, setting: "theme", value: "dracula" },
     ],
+    "user",
+    settles,
   );
   const updated = fresh.recorded[0]![1];
   const reloaded = load(updated).config;

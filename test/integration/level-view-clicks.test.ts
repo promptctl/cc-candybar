@@ -1,8 +1,10 @@
 // A session viewing its bar at one saved level clicks the bar it sees: every
-// click is gated, nested and saved against the config drawn at that level,
-// through the renderer the daemon runs (src/renderer/main.ts).
+// click is gated and nested against the config drawn at that level, and a
+// save is judged against the level it writes, through the renderer the daemon
+// runs (src/renderer/main.ts).
 
 import { linksOf } from "../../scripts/lib/drive-bar";
+import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import { parseClick } from "../../src/daemon/click-reading";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
@@ -170,66 +172,191 @@ test("a level group renamed while its view is open lets the view go", async () =
   expect(textOf(await barOf(r, context, 3))).toContain("PROJECT-SAYS");
 });
 
-// The user's file sets padding 1 and the project's 2; the session picks 1, so
-// the whole bar draws 1. Viewed at the user level the pick matches the file,
-// but a save writes files the view leaves out, so it compares against the
-// whole bar, where the pick is still unsaved, and the save cell counts it.
-test("a save while a level is viewed compares the picks against the whole bar, never the view", async () => {
-  const user = JSON.stringify({
-    globals: { padding: 1 },
-    variables: {
-      unsaved: { kind: "input", path: "unsaved", type: "number", default: 0 },
-    },
-    actions: {
-      pickOne: { set: "padding", to: "1" },
-      saveUser: { save: true, layer: "user" },
-    },
-    segments: {
-      said: { template: "USER-SAYS" },
-      note: { template: "VIEWING" },
-      controls: {
-        template:
-          '{{ action "pickOne" "PICK" }} {{ action "saveUser" "SAVE" }} UNSAVED={{ .unsaved }}',
+// The user's file sets padding 1 and the project's 2. A save writes one
+// level, and compares the picks against the bar at that level, which is what
+// that level's view draws: whatever a more specific level sets over it.
+describe("a save compares the picks against the level it writes", () => {
+  const userWith = (pick: string) =>
+    JSON.stringify({
+      globals: { padding: 1 },
+      variables: {
+        unsaved: { kind: "input", path: "unsaved", type: "number", default: 0 },
       },
-    },
-    root: {
-      h: [
-        "said",
-        "controls",
-        { kind: "group", name: "asUser", label: "AT-USER", level: "user", children: ["note"] },
-      ],
-    },
-  });
-  const r = rendererOf();
-  const { context } = await openedSession(r, user);
-  const snapshot = snapshotOf(user);
-  answered(
-    await handIn(r, {
-      kind: "config",
-      origin: context.requested,
-      config: {
-        ...snapshot,
-        chain: [
-          ...snapshot.chain,
+      actions: {
+        pick: { set: "padding", to: pick },
+        saveUser: { save: true, layer: "user" },
+      },
+      segments: {
+        controls: {
+          template:
+            '{{ action "pick" "PICK" }} {{ action "saveUser" "SAVE" }} UNSAVED={{ .unsaved }}',
+        },
+        note: { template: "VIEWING" },
+      },
+      root: {
+        h: [
+          "controls",
           {
-            role: "project",
-            path: "/nowhere/project/.cc-candybar.json5",
-            content: { kind: "text", text: JSON.stringify({ globals: { padding: 2 } }) },
-            listed: {},
+            kind: "group",
+            name: "asUser",
+            label: "AT-USER",
+            level: "user",
+            children: ["note"],
           },
         ],
       },
-    }),
+    });
+
+  // The user's file with `pick`, under a project that sets padding 2 and
+  // declares a preset of its own, with a control that picks it: the
+  // session's bar at every level.
+  async function opened(pick: string) {
+    const user = userWith(pick);
+    const r = rendererOf();
+    const { context } = await openedSession(r, user);
+    const snapshot = snapshotOf(user);
+    answered(
+      await handIn(r, {
+        kind: "config",
+        origin: context.requested,
+        config: {
+          ...snapshot,
+          chain: [
+            ...snapshot.chain,
+            {
+              role: "project",
+              path: "/nowhere/project/.cc-candybar.json5",
+              content: {
+                kind: "text",
+                text: JSON.stringify({
+                  globals: { padding: 2 },
+                  presets: { proj: {} },
+                  actions: { pickProjects: { set: "preset", to: "proj" } },
+                  segments: {
+                    controls: {
+                      template:
+                        '{{ action "pick" "PICK" }} {{ action "saveUser" "SAVE" }} {{ action "pickProjects" "PROJECT-PRESET" }} UNSAVED={{ .unsaved }}',
+                    },
+                  },
+                }),
+              },
+              listed: {},
+            },
+          ],
+        },
+      }),
+    );
+    return { r, context };
+  }
+
+  // Pick `pick` on the bar drawn at every level, click the links `before`
+  // names, then save to the user's file from the bar that leaves.
+  async function saving(pick: string, before: readonly string[]) {
+    const { r, context } = await opened(pick);
+    answered(await clickOn(r, context, linkTo(await barOf(r, context, 1), "PICK")));
+    let id = 2;
+    let bar = await barOf(r, context, id);
+    for (const link of before) {
+      answered(await clickOn(r, context, linkTo(bar, link)));
+      bar = await barOf(r, context, ++id);
+    }
+    const saved = await clickOn(r, context, linkTo(bar, "SAVE"));
+    return {
+      saved,
+      log: (saved.diagnostics ?? []).map(({ line }) => line),
+      // The roles of the files the save changes.
+      written: saved.effects.flatMap((e) =>
+        e.kind === "change" ? [e.target.role] : [],
+      ),
+      after: async () => textOf(await barOf(r, context, ++id)),
+    };
+  }
+
+  // Drawn at every level, the project's padding 2 shows over the user's file
+  // whatever the save writes there, so the save would move the bar.
+  test.each(["1", "3"])(
+    "drawn at every level, a pick of %s the project sets over is refused and stays",
+    async (pick) => {
+      const { saved, written, after } = await saving(pick, []);
+      expect(saved).toMatchObject({
+        kind: "threw",
+        failure: {
+          message: expect.stringMatching(
+            /the bar drawn at every level would still differ from your picks on padding/,
+          ),
+        },
+      });
+      expect(written).toEqual([]);
+      expect(await after()).toContain("UNSAVED=1");
+    },
   );
-  const whole = await barOf(r, context, 1);
-  answered(await clickOn(r, context, linkTo(whole, "PICK")));
-  answered(await clickOn(r, context, linkTo(whole, "AT-USER")));
-  const atUser = await barOf(r, context, 2);
-  expect(textOf(atUser)).toContain("UNSAVED=1");
-  const saved = answered(await clickOn(r, context, linkTo(atUser, "SAVE")));
-  expect((saved.diagnostics ?? []).map(({ line }) => line)).toContainEqual(
-    expect.stringMatching(/^save: padding=1 → /),
-  );
+
+  test("drawn at the user level, a pick that level already holds is released unwritten", async () => {
+    const { log, written, after } = await saving("1", ["AT-USER"]);
+    expect(log).toContainEqual(
+      expect.stringMatching(/^save: nothing unsaved at the user level, drawn at user/),
+    );
+    expect(written).toEqual([]);
+    expect(await after()).toContain("UNSAVED=0");
+  });
+
+  test("drawn at the user level, a pick the project overrides is written there, never refused", async () => {
+    const { log, written } = await saving("3", ["AT-USER"]);
+    expect(log).toContainEqual(
+      expect.stringMatching(/^save: padding=3 → user level, \/nowhere\/config\/.*, drawn at user/),
+    );
+    expect(written).toEqual(["user"]);
+  });
+
+  // The cell counts what a save at the level drawn writes, so a view at the
+  // user level, which already holds padding 1, counts nothing to save.
+  test.each([
+    ["1", "UNSAVED=0"],
+    ["3", "UNSAVED=1"],
+  ])("a pick of %s counts as %s at the user level", async (pick, count) => {
+    const { r, context } = await opened(pick);
+    answered(await clickOn(r, context, linkTo(await barOf(r, context, 1), "PICK")));
+    const whole = await barOf(r, context, 2);
+    expect(textOf(whole)).toContain("UNSAVED=1");
+    answered(await clickOn(r, context, linkTo(whole, "AT-USER")));
+    expect(textOf(await barOf(r, context, 3))).toContain(count);
+  });
+
+  // A preset only the project declares is no value the user level can hold:
+  // at that level it is no draft, and the save keeps it for a level that can.
+  async function pickedProjectPreset(before: readonly string[]) {
+    const { r, context } = await opened("1");
+    answered(
+      await clickOn(r, context, linkTo(await barOf(r, context, 1), "PROJECT-PRESET")),
+    );
+    let id = 2;
+    let bar = await barOf(r, context, id);
+    for (const link of before) {
+      answered(await clickOn(r, context, linkTo(bar, link)));
+      bar = await barOf(r, context, ++id);
+    }
+    const saved = await clickOn(r, context, linkTo(bar, "SAVE"));
+    return {
+      saved,
+      log: (saved.diagnostics ?? []).map(({ line }) => line),
+      changes: saved.effects.filter((e) => e.kind === "change"),
+      whole: async () => {
+        answered(await clickOn(r, context, linkTo(await barOf(r, context, ++id), "AT-USER")));
+        return textOf(await barOf(r, context, ++id));
+      },
+    };
+  }
+
+  test("a preset only the project declares is kept by a save at the user level", async () => {
+    const { log, changes, whole } = await pickedProjectPreset(["AT-USER"]);
+    expect(log).toContainEqual(
+      expect.stringMatching(/^save: nothing unsaved at the user level/),
+    );
+    expect(log).toContainEqual(expect.stringMatching(/^kept: preset /));
+    expect(changes).toEqual([]);
+    // Letting the view go draws the whole bar, where the pick still differs.
+    expect(await whole()).toContain("UNSAVED=1");
+  });
 });
 
 // What is open is session state, so the menus' idle close ends a menu the
@@ -395,5 +522,76 @@ describe("a persisted click while a level is viewed lands where the whole bar re
     expect(await logOf("RING-THEME")).toMatch(
       /set-config: presets\.default\.globals\.palette=gruvbox → \/nowhere\/project\//,
     );
+  });
+});
+
+// The bundled save menu over a chain of the user's file and the project's:
+// its level choices are the levels the chain can write, and a save the host
+// refuses keeps every pick and says why on the bar.
+describe("the save menu", () => {
+  const user = JSON.stringify({
+    actions: { pick: { set: "padding", to: "3" } },
+    segments: { controls: { template: '{{ action "pick" "PICK" }}' } },
+    root: { h: ["controls"] },
+  });
+
+  async function menuOpen() {
+    const r = rendererOf();
+    const { context } = await openedSession(r, user);
+    const snapshot = snapshotOf(user);
+    answered(
+      await handIn(r, {
+        kind: "config",
+        origin: context.requested,
+        config: {
+          ...snapshot,
+          chain: [
+            ...snapshot.chain,
+            {
+              role: "project",
+              path: "/nowhere/project/.cc-candybar.json5",
+              content: { kind: "text", text: JSON.stringify({ globals: { padding: 2 } }) },
+              listed: {},
+            },
+          ],
+        },
+      }),
+    );
+    let id = 0;
+    const bar = () => barOf(r, context, ++id);
+    const press = async (text: string) =>
+      answered(await clickOn(r, context, linkTo(await bar(), text)));
+    await press("PICK");
+    await press(DOOR_GLYPH);
+    await press("💾 save 1");
+    return { r, context, bar, press };
+  }
+
+  test("offers the levels the chain can write and no other", async () => {
+    const { bar } = await menuOpen();
+    const labels = linksOf(await bar()).map(({ text }) => text);
+    expect(labels).toEqual(expect.arrayContaining(["user", "project"]));
+    expect(labels).not.toContain("local");
+  });
+
+  test("a save the host refuses keeps the pick and the view, and shows why", async () => {
+    const { r, context, bar, press } = await menuOpen();
+    await press("project");
+    const saved = await press("✓ save to project");
+    const change = saved.effects.find((e) => e.kind === "change");
+    if (change === undefined) throw new Error("the save changed no file");
+    expect(textOf(await bar())).not.toContain("⚠");
+    answered(
+      await handIn(r, {
+        kind: "effect-done",
+        session: context.sighting.sessionId,
+        of: change.id,
+        outcome: { kind: "refused", reason: "padding was edited by hand since" },
+      }),
+    );
+    const after = textOf(await bar());
+    expect(after).toContain("💾 save 1");
+    expect(after).toContain("✓ save to project");
+    expect(after).toContain("⚠");
   });
 });

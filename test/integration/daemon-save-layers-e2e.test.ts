@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { linksOf } from "../../src/click/read";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../src/config/disclosure";
 import {
   openFrameStream,
   type StreamEnd,
@@ -431,6 +431,104 @@ describe("a level group draws the bar at its level", () => {
       expect(files.map((file) => fs.readFileSync(file, "utf8"))).toEqual(
         before,
       );
+    });
+  });
+});
+
+// [LAW:verifiable-goals] candybar-settings-levels-3ljw.t5c's done-when, on the
+// real path through the bundled save menu: choosing a level draws the bar at
+// it and writes nothing; its confirm writes every unsaved change to that
+// level's file alone, without changing the bar, and leaves nothing unsaved;
+// a project that sets its own value takes the bar back once the menu closes.
+describe("the save menu saves to the level it shows", () => {
+  const [, , , D] = listResolvablePaletteNames().filter((t) => t !== "dusk");
+  const PICKING = `{
+  globals: { palette: "${A}" },
+  actions: { pickD: { set: "theme", to: "${D}" } },
+  segments: {
+    shown: { template: 'THEME={{ .theme.effective }}' },
+    picks: { template: '{{ action "pickD" "D" }}' },
+  },
+  root: { h: ["shown", "picks"] },
+}
+`;
+
+  const opened = async (c: Case) => {
+    const { daemon, project } = c;
+    fs.writeFileSync(c.projectFile, `{ globals: { palette: "${B}" } }`);
+    const draw = () => render(daemon, SID, project);
+    const shows = (theme: string) =>
+      renderUntil(
+        daemon,
+        SID,
+        project,
+        (f) => textOf(f).includes(`THEME=${theme}`),
+        `the bar drawing ${theme}`,
+      );
+    await shows(B!);
+    await click(daemon, linkTo(await draw(), "D"));
+    await shows(D!);
+    await click(daemon, linkTo(await draw(), DOOR_GLYPH));
+    await click(daemon, linkTo(await draw(), "💾 save 1"));
+    return { draw, shows };
+  };
+
+  test("a level's confirm writes its file alone, the bar holds, and closing the menu draws the project's value", async () => {
+    await withProject(PICKING, async (c) => {
+      const { daemon } = c;
+      const { draw, shows } = await opened(c);
+      const projectBefore = fs.readFileSync(c.projectFile, "utf8");
+      const userBefore = fs.readFileSync(c.userFile, "utf8");
+
+      // Only the levels the session can write are offered.
+      const menu = await draw();
+      const labels = linksOf(menu).map(({ text }) => text);
+      expect(labels).toEqual(
+        expect.arrayContaining(["user", "project", "local"]),
+      );
+
+      // Choosing a level draws the bar at it, the pick on top, and writes
+      // nothing.
+      await click(daemon, linkTo(menu, "user"));
+      const atUser = await shows(D!);
+      expect(fs.readFileSync(c.userFile, "utf8")).toBe(userBefore);
+      expect(fs.existsSync(c.localFile)).toBe(false);
+
+      await click(daemon, linkTo(atUser, "✓ save to user"));
+      expect(globalsOf(c.userFile)).toEqual({ palette: D });
+      expect(fs.readFileSync(c.projectFile, "utf8")).toBe(projectBefore);
+      expect(fs.existsSync(c.localFile)).toBe(false);
+      // The bar does not change at the confirm, and nothing is unsaved.
+      const confirmed = await draw();
+      expect(textOf(confirmed)).toContain(`THEME=${D}`);
+      expect(textOf(confirmed)).toContain("💾 save 0");
+
+      // Closing the menu draws every level: the project's value is back.
+      await click(daemon, linkTo(confirmed, DOOR_CLOSE_GLYPH));
+      await shows(B!);
+      await click(daemon, linkTo(await draw(), DOOR_GLYPH));
+      expect(textOf(await draw())).not.toContain("💾 save");
+    });
+  });
+
+  test("closing the menu without the confirm writes nothing and keeps the pick", async () => {
+    await withProject(PICKING, async (c) => {
+      const { daemon } = c;
+      const { draw, shows } = await opened(c);
+      const files = [c.userFile, c.projectFile];
+      const before = files.map((file) => fs.readFileSync(file, "utf8"));
+
+      await click(daemon, linkTo(await draw(), "user"));
+      await shows(D!);
+      await click(daemon, linkTo(await draw(), DOOR_CLOSE_GLYPH));
+      // The whole bar, the pick still on top of the project's value.
+      await shows(D!);
+      expect(files.map((file) => fs.readFileSync(file, "utf8"))).toEqual(
+        before,
+      );
+      expect(fs.existsSync(c.localFile)).toBe(false);
+      await click(daemon, linkTo(await draw(), DOOR_GLYPH));
+      expect(textOf(await draw())).toContain("💾 save 1");
     });
   });
 });

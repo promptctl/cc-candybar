@@ -206,14 +206,16 @@ export function visibleSettings(
   return values;
 }
 
-// Every setting the session renders differently from the config file. The
+// Every setting the session renders differently from `config`, the bar its
+// picks are drawn over: the whole bar, or the bar at the level a save writes.
+// The
 // preset is the layer every other field resolves through, so the preset
 // compares against the file alone and every other field against the file
 // under the preset the save lands — the bar a fresh session opens on after
 // it — and lands in that preset's own globals when its fragment names the
 // field, where a top-level value would be shadowed.
 export function settingDrafts(
-  config: WholeBar,
+  config: DslConfig,
   sessionPick: (key: string) => string | null,
 ): readonly SettingDraft[] {
   const session = sessionGlobals(config, sessionPick);
@@ -238,8 +240,9 @@ function landingKey(
 
 // Where a durable click on `key` lands in a file for this session. A globals
 // field lands in the layer that wins under the preset the whole bar renders,
-// as a save's does, since the file is read by the whole bar whatever level a
-// view draws; every other persist key names its own place.
+// since the file is read by the whole bar whatever level a view draws; every
+// other persist key names its own place. A save lands by the bar it was drawn
+// on instead, because it promises that bar holds its picks.
 export function durableLanding(
   whole: WholeBar,
   sessionPick: (key: string) => string | null,
@@ -279,7 +282,7 @@ export interface PlacementDraft {
 // file gives that placement, in one preset's layout. A stale pick is no draft:
 // the fold draws the file's value for it.
 export function placementDraftsIn(
-  config: WholeBar,
+  config: DslConfig,
   preset: string,
   sessionPick: (key: string) => string | null,
 ): readonly PlacementDraft[] {
@@ -296,7 +299,7 @@ export function placementDraftsIn(
 // so a preset switched away from mid-edit still has its drafts, and an ended
 // edit drops what a save did not write.
 export function placementDrafts(
-  config: WholeBar,
+  config: DslConfig,
   sessionPick: (key: string) => string | null,
 ): readonly PlacementDraft[] {
   return presetNames(config.presets).flatMap((preset) =>
@@ -568,27 +571,32 @@ export function fileHeldSettings(raw: RawDslConfig): ReadonlySet<string> {
   );
 }
 
-// [LAW:one-source-of-truth] How many drafts a save writes, settings and
-// placements alike: what the save cell counts, and what an edit has to keep.
-export function unsavedCount(
-  config: WholeBar,
+// [LAW:one-source-of-truth] The session key of every pick that differs from
+// the bar `config`, settings and placements alike: against the bar a session
+// draws, what the save cell counts, a save from it writes and its promise
+// leaves; against the whole bar, what an edit has to keep.
+export function draftKeys(
+  config: DslConfig,
   sessionPick: (key: string) => string | null,
-): number {
-  return (
-    settingDrafts(config, sessionPick).length +
-    placementDrafts(config, sessionPick).length
-  );
+): readonly string[] {
+  return [
+    ...settingDrafts(config, sessionPick).map((d) => d.sessionKey),
+    ...placementDrafts(config, sessionPick).map((p) => p.key),
+  ];
 }
 
 // [LAW:one-source-of-truth] What the menu's save cell counts and its controls
-// mark: every draft a save writes, settings and placements alike, and, per
-// setting, whether its reset would change anything — the session holds a
-// draft for it or the file holds a value for it (`fileHeld`, from
-// fileHeldSettings over the file's raw parse), exactly the layers the reset
-// clears (brandon-menu-ia-q30.nk8). A value the active preset pins is neither,
-// so it is not marked: a reset could not move it.
+// mark: every draft a save at the level `drawn` is cut at writes, settings and
+// placements alike, so the cell counts what its confirm writes whichever
+// level the view holds; and, per setting, whether its reset would change
+// anything — the session holds a draft for it against the whole bar or the
+// file holds a value for it (`fileHeld`, from fileHeldSettings over the
+// file's raw parse), exactly the layers the reset clears
+// (brandon-menu-ia-q30.nk8). A value the active preset pins is neither, so it
+// is not marked: a reset could not move it.
 export function settingCounts(
   config: WholeBar,
+  drawn: DslConfig,
   fileHeld: ReadonlySet<string>,
   sessionPick: (key: string) => string | null,
 ): SettingCounts {
@@ -601,7 +609,7 @@ export function settingCounts(
   );
   const themeDefault = themeDefaultSave(config, sessionPick);
   return {
-    unsaved: unsavedCount(config, sessionPick),
+    unsaved: draftKeys(drawn, sessionPick).length,
     resettable,
     themeDefault:
       themeDefault.kind === "look" && themeDefault.differs
