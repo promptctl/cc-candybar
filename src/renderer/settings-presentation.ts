@@ -53,7 +53,9 @@ function catalogueFor(config: DslConfig) {
   return catalogue;
 }
 
-type Row = NonNullable<ReturnType<ReturnType<typeof settingTable>["rows"]["get"]>>;
+type Row = NonNullable<
+  ReturnType<ReturnType<typeof settingTable>["rows"]["get"]>
+>;
 
 // [LAW:no-ambient-temporal-coupling] Every track measures time in its own
 // domain: a session spin in the session's timeline, a deal in host ticks from
@@ -209,9 +211,7 @@ export function settingsFrame(
   const earliestDeal = [...deals].sort((a, b) => a.next - b.next).slice(0, 1);
   const validUntil = Math.min(
     ...sessions.map((s) => s.next),
-    ...earliestDeal.map((d) =>
-      Timeline.run(tickClock, d.reel).validUntil(at),
-    ),
+    ...earliestDeal.map((d) => Timeline.run(tickClock, d.reel).validUntil(at)),
   );
   return shown.size
     ? {
