@@ -3,12 +3,28 @@ import { flushSync } from "react-dom";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useLayoutEffect } from "react";
-import { WINDOW_GESTURES, type PanelView } from "../bar-window/page-engine.js";
+import {
+  WINDOW_GESTURES,
+  type PanelPaint,
+  type PanelView,
+} from "../bar-window/page-engine.js";
 import { nextAnimationSchedule } from "./animation-scheduler.js";
 import { mountPrismWake } from "./prism-wake.js";
 import { preparePalette } from "./paint.js";
 import { FrameRows } from "./rows.js";
 import type { RendererBridge } from "./renderer-bridge.js";
+
+// What paints the displayed view's next frame on the canvas: the frame it
+// painted, or undefined when the canvas could not, and React draws it.
+interface Painter {
+  paintNext(): PanelPaint | undefined;
+  restore(): void;
+}
+// [LAW:no-defensive-null-guards] A bar the canvas cannot paint samples no
+// frame and has nothing to put back: every frame is drawn through React.
+const UNPAINTED: Painter = { paintNext: () => undefined, restore: () => {} };
+// Cancels nothing: no tick is scheduled.
+const NOTHING_SCHEDULED = (): void => {};
 
 export function bindWebKitEngine(bridge: RendererBridge): void {
   const views = new Map<string, Set<() => void>>();
@@ -59,43 +75,51 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const model = observable.box(sample(), { deep: false });
       let panelReady = false;
       let pending = false;
-      let paint: ReturnType<typeof preparePalette>;
-      function installPalette() {
-        paint?.restore();
-        paint = undefined;
-        paint =
-          panelReady && displayed?.sample
-            ? preparePalette(bar, displayed, child.devicePixelRatio)
-            : undefined;
+      let paint = UNPAINTED;
+      function painterOf(view: PanelView): Painter {
+        const { sample } = view;
+        if (!sample) return UNPAINTED;
+        const palette = preparePalette(bar, view, child.devicePixelRatio);
+        if (!palette) return UNPAINTED;
+        return {
+          paintNext: () => {
+            const frame = sample();
+            return frame && palette.paint(frame) ? frame : undefined;
+          },
+          restore: palette.restore,
+        };
       }
-      let animation: number | undefined;
-      let timer: number | undefined;
+      function installPalette() {
+        paint.restore();
+        paint = UNPAINTED;
+        if (panelReady && displayed) paint = painterOf(displayed);
+      }
+      // One tick is scheduled at a time, by a frame or by a timer.
+      let cancelTick = NOTHING_SCHEDULED;
       function cancelAnimation() {
-        if (animation !== undefined) child.cancelAnimationFrame(animation);
-        if (timer !== undefined) child.clearTimeout(timer);
-        animation = timer = undefined;
+        cancelTick();
+        cancelTick = NOTHING_SCHEDULED;
       }
       function refresh() {
-        paint?.restore();
-        paint = undefined;
+        paint.restore();
+        paint = UNPAINTED;
         const next = sample();
         flushSync(() => runInAction(() => model.set(next)));
       }
       function animate(delay: number) {
         cancelAnimation();
         const tick = () => {
-          animation = undefined;
-          timer = undefined;
+          cancelTick = NOTHING_SCHEDULED;
           if (pending) return;
-          const frame = paint && displayed?.sample?.();
-          if (frame && paint?.paint(frame)) {
+          const frame = paint.paintNext();
+          if (frame) {
             frame.commit?.();
             animate(frame.nextChangeMs);
           } else refresh();
         };
         const onDisplay = () => {
-          timer = undefined;
-          animation = child.requestAnimationFrame(tick);
+          const frame = child.requestAnimationFrame(tick);
+          cancelTick = () => child.cancelAnimationFrame(frame);
         };
         const schedule = nextAnimationSchedule(
           panelReady,
@@ -109,10 +133,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         }
         // [LAW:no-ambient-temporal-coupling] A hidden child cannot receive RAF
         // callbacks; its timer samples directly while the native panel is ready.
-        timer = child.setTimeout(
+        const timer = child.setTimeout(
           schedule.afterDeadline === "sample" ? tick : onDisplay,
           schedule.delayMs,
         );
+        cancelTick = () => child.clearTimeout(timer);
       }
       const fit = () => {
         if (!metrics || height < 1 || !bar.clientHeight) return;
@@ -277,7 +302,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           resize.disconnect();
           sessionViews.delete(schedule);
           if (!sessionViews.size) views.delete(source.session);
-          paint = undefined;
+          paint = UNPAINTED;
           root.unmount();
         },
       };
