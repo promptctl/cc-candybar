@@ -70139,6 +70139,9 @@ var FLAGS = new Map(
     "--add-dir": drop("variadic"),
     "--agent": keep2("one"),
     "--agents": keep2("one"),
+    // Lets a resume continue another account's session, and works only
+    // with `--print`, which a restart drops.
+    "--allow-account-switch": drop("none"),
     "--allow-dangerously-skip-permissions": keep2("none"),
     "--allowedTools": keep2("variadic"),
     "--allowed-tools": keep2("variadic"),
