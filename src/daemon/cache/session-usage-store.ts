@@ -7,7 +7,12 @@ import {
   type TokenBreakdown,
 } from "../../segments/session";
 import type { Host } from "../../host";
-import { costOf, type PriceTable, type Prices } from "./pricing";
+import {
+  costOf,
+  tokenCounts,
+  type PriceTable,
+  type Prices,
+} from "./pricing";
 import {
   findAgentTranscripts,
   foldAppended,
@@ -259,19 +264,6 @@ const EMPTY_RECORD: SessionRecord = {
   transcriptPath: "",
 };
 
-type Usage = NonNullable<ParsedEntry["message"]["usage"]>;
-
-// [LAW:parse-dont-validate] A response's counts as the sums add them: a count
-// the transcript leaves out adds nothing.
-function countsOf(u: Usage): TokenBreakdown {
-  return {
-    input: u.input_tokens || 0,
-    output: u.output_tokens || 0,
-    cacheCreation: u.cache_creation_input_tokens || 0,
-    cacheRead: u.cache_read_input_tokens || 0,
-  };
-}
-
 function addBreakdown(into: TokenBreakdown, add: TokenBreakdown): void {
   into.input += add.input;
   into.output += add.output;
@@ -367,7 +359,7 @@ async function foldFile(
       const model = entry.message.model ?? "";
       unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
     } else charge = { cost: price, unpriced: 0 };
-    const counts = countsOf(u);
+    const counts = tokenCounts(u);
     cost += charge.cost;
     addBreakdown(breakdown, counts);
     const key = calendar.dayKey(new Date(entry.timestampMs));
