@@ -223,11 +223,9 @@ export interface CompiledConfig {
   // [LAW:locality-or-seam] The menu runtime the engine's `menu` func closes over.
   readonly menuRuntime: MenuRuntime;
   // [LAW:one-source-of-truth] The compiled template for every RULE the config
-  // authored where a name could go — `style` (brandon-looks-pe6) and `palette`
-  // (brandon-themes-dzl) — in every globals fragment the config-default rung
-  // reads: the config's own `globals` and each preset's (brandon-themes-owl: the
-  // resolution reads the ACTIVE preset's globals over the config's, so a rule
-  // there is the default's rule while that preset is active). Keyed by the rule's
+  // authored where a name could go — `style` and `palette` — in every globals
+  // fragment the config-default rung reads: the config's own `globals` and each
+  // preset's (the ACTIVE preset's globals read over the config's). Keyed by the rule's
   // SOURCE, because that is what the `expression` arm a render meets carries: the
   // selection names the template it needs, so no reader re-derives which
   // fragment won [LAW:dataflow-not-control-flow]. A source is present here
@@ -621,25 +619,13 @@ export function compileInputOf(
   region: RegionalSettings,
 ): CompileInput {
   const { variables, presets } = config;
-  // [LAW:one-source-of-truth] Map each SessionState key → the variable a `set`
-  // on it reads back, so an option picker marks its current selection by
-  // reading the SAME value the templates read — independent of whether the
-  // config named the variable after the key. For an ordinary key that is the
-  // `state` variable over it.
-  //
-  // A settings key the daemon resolves per render (theme, style, preset, …)
-  // reads back through its `.effective` projection FIRST, ahead of any `state`
-  // variable over the same key: the current value of a setting is the one the
-  // bar is rendering with, so a carousel over `{ set: "theme", from: "themes" }`
-  // centres on the theme the bar wears even when the session never picked one
-  // — the same read-back the settings menu's controls get, so a bar control
-  // and the menu cannot disagree (brandon-theme-picker-bgw.exj).
-  //
-  // Entries run lowest precedence first, so a later entry for a key replaces
-  // an earlier one: segment-local state vars (namespaced `segName.varName`,
-  // the form the store and scope use; the first yielded, a global, wins), then
-  // the `.effective` read-backs, then a placement's setting, which reads back
-  // through its fold.
+  // [LAW:one-source-of-truth] Each SessionState key → the variable a `set` on
+  // it reads back, so an option picker marks its selection by the SAME value
+  // the templates read. Entries run lowest precedence first, so a later entry
+  // replaces an earlier one: `state` variables (the first yielded, a global,
+  // wins), then a resolved setting's `.effective` read-back (the value the bar
+  // wears, even when the session never picked one, as the settings menu reads
+  // it), then a placement's setting, which reads back through its fold.
   const stateKeyToVar = new Map<string, string>([
     ...[...stateVarDecls(config)]
       .reverse()

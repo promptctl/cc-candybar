@@ -60,11 +60,6 @@ export interface VarNode {
   lastUpdatedMs(): number | null;
 }
 
-// Not written yet is pending: any other value a box is handed is checked
-// against its type.
-const unwritten = (value: VarValue | Pending): value is Pending =>
-  isPending(value);
-
 // What a written node holds: a box's value, or a document's reading.
 // A document as a draw reads it: a source's reading, pending until the
 // document has been read.
@@ -78,11 +73,8 @@ class BoxNode implements VarNode {
   // [LAW:single-enforcer] One write path (`set`) updates both the value and
   // the timestamp; introspection reads from the same place renderers do.
   //
-  // It records when the value last CHANGED, which is what debug.ts calls the
-  // node's age and what anyone reading that age is asking (brandon-var-system-
-  // 1tl). Stamping every write instead reported attempts, and reported them most
-  // misleadingly in the one situation where the age is consulted: a source
-  // re-running with no effect.
+  // It records when the value last CHANGED: the node's age, which a source
+  // re-running with no effect must not move.
   private lastChangedAt: number | null;
 
   constructor(
@@ -93,9 +85,9 @@ class BoxNode implements VarNode {
   ) {
     // What a box holds before anything has written it, when nothing may stand
     // in for its first value: an input before its view's first payload.
-    if (!unwritten(initial)) assertType(name, type, initial, "initial value");
+    if (!isPending(initial)) assertType(name, type, initial, "initial value");
     this.cell = observable.box(initial, { deep: false });
-    this.lastChangedAt = unwritten(initial) ? null : clock.now();
+    this.lastChangedAt = isPending(initial) ? null : clock.now();
   }
 
   // [LAW:types-are-the-program] Not written yet is not a value: it is read as
@@ -103,7 +95,7 @@ class BoxNode implements VarNode {
   // own outcome.
   read(): VarValue {
     const value = this.cell.get();
-    if (unwritten(value)) {
+    if (isPending(value)) {
       throw new PendingValueError(
         this.name,
         `variable "${this.name}" has no value yet: nothing has written it`,
@@ -115,14 +107,10 @@ class BoxNode implements VarNode {
   // A box written pending is not answered yet again: what its payload holds
   // is a source that has not answered (src/renderer/render-payload.ts).
   set(value: VarValue | Pending): void {
-    if (!unwritten(value)) assertType(this.name, this.type, value, "set value");
+    if (!isPending(value)) assertType(this.name, this.type, value, "set value");
     // [LAW:single-enforcer] ONE comparison decides both halves of a write:
-    // whether observers hear about it (they do not, because an unchanged value is
-    // never written) and whether the age moved. Configuring the box's own
-    // `equals` beside this would be a second mechanism for the same decision —
-    // and a dead one, since `set` is the only writer and never hands the cell an
-    // equal value. A mutation proved it dead rather than an argument: inverting
-    // that `equals` changed no test.
+    // whether observers hear about it (an unchanged value is never written) and
+    // whether the age moved, so the box needs no `equals` of its own.
     if (compareStructural(this.cell.get(), value)) return;
     this.cell.set(value);
     this.lastChangedAt = this.clock.now();
@@ -167,12 +155,9 @@ export class Kept<T> implements Derived<T> {
     deriver: () => T,
     equals?: (a: T, b: T) => boolean,
   ) {
-    // [LAW:one-source-of-truth] keepAlive caches the value across reads
-    // so `.get()` re-runs the deriver only when a tracked dep
-    // invalidates — without it, MobX treats an unobserved computed as
-    // "not cached" and re-runs on every read. The render path is pull-
-    // only (no autorun), so keepAlive is the only mode that gives the
-    // reactive-cache contract the proposal promises.
+    // [LAW:one-source-of-truth] keepAlive caches the value across reads: an
+    // unobserved computed otherwise re-runs on every read, and the render
+    // path is pull-only (no autorun).
     this.cell = computed(deriver, {
       keepAlive: true,
       ...(equals !== undefined && { equals }),
@@ -204,8 +189,8 @@ export class Kept<T> implements Derived<T> {
   // computed never does this on its own — MobX keeps it subscribed to whatever
   // it read for as long as those observables live, which for a daemon-wide
   // observable (the SessionState atom) is the life of the daemon, and that
-  // subscription kept every disposed config's whole store reachable
-  // (brandon-unfiled-3248.t14). MobX offers no public release for a keepAlive
+  // subscription would keep every disposed config's whole store reachable.
+  // MobX offers no public release for a keepAlive
   // computed, so this lifts the guard its own teardown checks and runs that
   // teardown. Must run inside an action: the unobservation it cascades is
   // settled when the outermost batch ends.
@@ -260,11 +245,7 @@ class DerivedNode implements VarNode {
 // [LAW:single-enforcer].
 //
 // Equality is by CONTENT (documentKey), not by identity: `toDocument` rebuilds a
-// fresh object on every scan, so an identity comparison made a `json` source that
-// re-read byte-identical bytes wake every observer of the document — while
-// `changeKey`, whose own comment explains why it compares structurally, said the
-// same rescan was not a change. Two answers to "did this document change" that
-// disagreed; they are one function now (brandon-var-system-1tl).
+// fresh object on every scan, and a rescan of identical bytes is no change.
 export interface DocumentNode {
   readonly name: string;
   readonly kind: "document";
@@ -572,12 +553,9 @@ export class VariableStore {
         `Variable "${name}" is a ${node.kind}, not a box (use defineBox to create a settable variable)`,
       );
     }
-    // [LAW:single-enforcer] All mutations go through one action. MobX
-    // strict-mode (the default in v6) rejects modifications outside an
-    // action once the observable has observers — and our keepAlive
-    // computeds always do. Wrapping setBox here means callers do not
-    // need to remember; runInAction stays useful for batching multiple
-    // sets so dependents invalidate once.
+    // [LAW:single-enforcer] All mutations go through one action: MobX
+    // strict-mode rejects modifications outside one once the observable has
+    // observers, and the keepAlive computeds always are.
     mobxRunInAction(() => (node as BoxNode).set(value));
   }
 
@@ -613,7 +591,7 @@ export class VariableStore {
       return doc.kind === "pending" ? doc : ok(["document", documentKey(doc)]);
     }
     // A scalar read can throw: a `template` variable with no authored `default`
-    // reads as its failure (brandon-var-sources-1p6). Failing IS a change — a
+    // reads as its failure. Failing IS a change — a
     // dependant must re-run when its dependency stops producing a value — and a
     // key derived from the reason keeps it one: ok → failed differs, and two
     // consecutive failures for the same reason do not. Letting the throw escape
@@ -638,11 +616,6 @@ export class VariableStore {
   // any level (no structural escape, no plain-JS reach-through). The
   // mutation path remains gated behind `setBox`, which wraps in
   // runInAction to satisfy MobX strict-mode.
-  //
-  // [LAW:single-enforcer] One requireNode call per consumer-row — the
-  // round-1 dedup fix in introspectVars relies on the caller getting both
-  // type/kind and a read() in one go without paying for a second
-  // requireNode. The wrapper preserves that.
   getNode(name: string): StoreNode {
     const node = this.requireNode(name);
     return node.kind === "document"
@@ -736,8 +709,7 @@ export class VariableStore {
   }
 
   // [LAW:no-silent-failure] A computed declared after dispose has no release
-  // to come: it would subscribe to the world and hold this store exactly as
-  // before brandon-unfiled-3248.t14.
+  // to come: it would subscribe to the world and hold this store.
   private refuseDisposed(what: string): void {
     if (this.disposed) {
       throw new Error(`${what}: cannot declare on a disposed store`);

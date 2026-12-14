@@ -37,12 +37,12 @@ import {
   readPending,
   type JsonValue,
 } from "./types.js";
-import {
+import type {
   VariableStore,
-  type Derivation,
-  type DocumentReading,
-  type StoredValue,
-  type VariableKey,
+  Derivation,
+  DocumentReading,
+  StoredValue,
+  VariableKey,
 } from "./store.js";
 import {
   createCcCandybarEngine,
@@ -130,7 +130,6 @@ const DURATION = new RegExp(
   `^(\\d+(?:\\.\\d+)?)(${[...DURATION_UNIT_MS.keys()].join("|")})$`,
 );
 
-// Parse a duration string to milliseconds.
 export function parseDuration(s: string): number {
   const [, amount, unit] = DURATION.exec(s) ?? [];
   const ms = DURATION_UNIT_MS.get(unit ?? "");
@@ -500,27 +499,23 @@ export class SourceRegistry {
   private readonly sessionState: StateKeyReader;
 
   constructor(private readonly options: RegistryOptions) {
-    ({
-      store: this.store,
-      region: this.region,
-      defaultEmptyValue: this.defaultEmptyValue,
-      sessionState: this.sessionState,
-    } = options);
-    const { region } = options;
+    const { store, region, defaultEmptyValue, sessionState } = options;
+    [this.store, this.region] = [store, region];
+    [this.defaultEmptyValue, this.sessionState] = [
+      defaultEmptyValue,
+      sessionState,
+    ];
     this.calendar = calendarIn(region.timeZone);
     this.engine = createCcCandybarEngine({ drawnAt: this.drawnAt, region });
     this.cleanups.push(observe(this.subscriptionsNow, () => {}));
     this.cleanups.push(observe(this.envNow, () => {}));
   }
 
-  // [LAW:one-source-of-truth] A session's view of this directory home
-  // (brandon-unfiled-3248.8ro6, step 2): a registry of its own over a store of
-  // its own, which reads through to this one. The session's values are
-  // declared there, so its inputs, its state and its derivations are its own,
-  // and what its sources fail with is recorded there; a directory value it
-  // reads is this home's one node, and its failure this home's one record. It
-  // shares the daemon's session state, and is disposed on its
-  // own: a session leaving the directory disposes nothing of it.
+  // [LAW:one-source-of-truth] A session's view of this directory home: a
+  // registry over a store of its own that reads through to this one. Its
+  // inputs, state, derivations and failures are its own; a directory value it
+  // reads is this home's one node and one record. It shares the session state
+  // and is disposed on its own.
   view(): SourceRegistry {
     return new ViewRegistry(
       { ...this.options, store: this.store.view() },
@@ -828,8 +823,7 @@ export class SourceRegistry {
   // The default stands in for a run that had nothing to READ — a missing
   // file, a command that failed, blank output — never for text that was read
   // and is not a document (failed in its parse phase): that is a broken
-  // writer, and reads as its failure (⚠) whatever the default says
-  // (brandon-plugins-ktag.8fv).
+  // writer, and reads as its failure (⚠) whatever the default says.
   //
   // [LAW:no-ambient-temporal-coupling] A writer rewriting a file in place
   // (truncate, then write) is caught mid-update by any read that lands
@@ -1062,9 +1056,9 @@ export class SourceRegistry {
     this.cleanups.length = 0;
     // The store's computeds are the last handles outward: a keepAlive computed
     // stays subscribed to the daemon-wide SessionState atom until released, and
-    // that subscription held every disposed config's store for the life of the
-    // daemon (brandon-unfiled-3248.t14). [LAW:single-enforcer] released here,
-    // where every other handle a config holds is.
+    // that subscription would hold every disposed config's store for the life
+    // of the daemon. [LAW:single-enforcer] Released where every other handle
+    // a config holds is.
     return this.store.dispose();
   }
 

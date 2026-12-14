@@ -2,40 +2,6 @@
 // evaluation. Callers parse their template once (engine.parse(src)) and call
 // template.evaluate(scope) per render — the expensive parse step is not
 // repeated per render cycle.
-//
-// Function registry (closed set for cc-candybar):
-//  • Go builtins (always registered by the engine): printf, print, println,
-//    eq/ne/lt/gt/le/ge, and/or/not, len, index, slice, call.
-//  • sprigDefaults: default, empty, coalesce, ternary, fromJson, toJson.
-//  • sprigStrings: trunc, lower, upper, replace, trim/trimPrefix/trimSuffix,
-//    split/join, contains, hasPrefix, hasSuffix, and more string utils.
-//  • sprigLists: has (membership test: `has "v" $list`).
-//  • sprigMath: add, sub, mul, div, mod, floor, ceil, round, min, max,
-//    seq, until (round here is shadowed by formatterFuncs' Math.round below).
-//  • sprigDatetime: now and ago read the engine's clock (a clock factory);
-//    date, dateInZone, dateModify, toDate, duration, unixEpoch, … are
-//    functions of their arguments alone.
-//  • sprigConversions: atoi, int, int64, float64, toString, toStrings
-//    (int here is shadowed by ccCandybarFuncs' var-system cast below).
-//  • sprigDicts: dict, get, set, keys, values, pick, omit, hasKey, merge —
-//    `dict` lets a helper take multiple named inputs through its one dot arg.
-//  • richTextFuncs: fg, bg, bold, italic, link, style (painting) PLUS the
-//    palette-free color math (darken, lighten, mix, contrastOn, readableOn,
-//    shiftHue, scaleChroma, scaleLightness, shiftLightness) — all from rich-js.
-//    Naming a THEME color (`{{ color "primary" }}`, `{{ ramp … }}` over palette
-//    names) and asking for the current segment's background (`{{ bgOf }}`)
-//    are segment-scoped, so they arrive through `extraFuncs` from the DSL
-//    render layer, which is the only place that knows which segment is rendering.
-//  • withAnimation: frames, stepped — the frame and the colour in progress
-//    at the draw's animation clock (rich-js), and realtimeFrames/realtimeStepped
-//    at its instant: clock factories.
-//  • ccCandybarFuncs: basename, dirname, int, string, bool, urlEncode,
-//    themes, endcaps, sparkline.
-//  • relativeTimeFuncs: minutesUntilReset, etaMinutes — a clock factory.
-//  • formatterFuncs: formatInteger, round, formatModelName, shortenModelName.
-//    (The cost/token/
-//    budget AND duration/time-remaining formatters moved to DSL helper templates
-//    — see DEFAULT_DSL_CONFIG.helpers.)
 
 import { PLUGIN_CONTEXT } from "../config/loader/plugin-scope.js";
 import { pluginContext } from "./scope.js";
