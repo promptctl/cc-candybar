@@ -195,7 +195,7 @@ function buildEditRuntime(src: string, sessionId = S1) {
       .find((layer) => layer.role === "user")?.content;
   let loaded = src;
   let authored = config;
-  let registry = new SourceRegistry(store, SAMPLE_REGION, "", base.edits.view);
+  let registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: base.edits.view });
   let compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   const effective = () => {
     const draft = draftText();
@@ -205,7 +205,7 @@ function buildEditRuntime(src: string, sessionId = S1) {
       authored = parseAndValidate("<test>", text, ALLOWED);
       registry.dispose();
       store = new VariableStore(clock);
-      registry = new SourceRegistry(store, SAMPLE_REGION, "", base.edits.view);
+      registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: base.edits.view });
       compiled = registerDslConfig(authored, registry, withoutCheckout(process.cwd()));
     }
     return authored;
@@ -980,7 +980,7 @@ describe("edit chrome is ordinary segment data — no special-cased render path"
     sessionState.take(S1, null, null);
     const clock = heldClock(new Date(0));
     const store = new VariableStore(clock);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
     const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
     const basePalette = getThemePalette("textual-dark"!);
     sessionState.set(S1, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);

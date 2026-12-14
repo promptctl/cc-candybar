@@ -969,13 +969,12 @@ function buildRenderState(
   // [LAW:one-source-of-truth] The region the load compiled for, so the
   // templates and the store read one region.
   const checked = placementReader(config, deps.sessionState);
-  const registry = new SourceRegistry(
+  const registry = new SourceRegistry({
     store,
-    load.compile.input.region,
-    config.globals.default_empty_value ?? "",
-    checked,
-    null,
-  );
+    region: load.compile.input.region,
+    defaultEmptyValue: config.globals.default_empty_value ?? "",
+    sessionState: checked,
+  });
 
   let registration: Registration;
   try {

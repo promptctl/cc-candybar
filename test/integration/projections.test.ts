@@ -109,7 +109,7 @@ test("a date function of its arguments alone reads no clock", () => {
   }`);
   expect([...own(projectionsOf(cfg)).keys()]).toEqual([]);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   try {
     declareDslVariables(cfg, registry, withoutCheckout(process.cwd()), EVERY_SCOPE);
     // Read with no draw bound: neither reaches the clock.
@@ -126,7 +126,7 @@ test("a value reaching the instant by a name it does not spell is refused, never
     hidden: { kind: "template", template: '{{ index . "clock" }}' },
   }`);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   try {
     declareDslVariables(cfg, registry, withoutCheckout(process.cwd()), EVERY_SCOPE);
     // The fold cannot see the read, so `hidden` keeps its answer.
@@ -146,7 +146,7 @@ test("a value that keeps its answer is told why, drawn or not", () => {
     hidden: { kind: "template", template: '{{ index . "clock" }}' },
   }`);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   try {
     declareDslVariables(cfg, registry, withoutCheckout(process.cwd()), EVERY_SCOPE);
     expect(() => store.read("hidden")).toThrow(
@@ -189,7 +189,7 @@ test("a projection is derived at each draw; a derived template is cached", () =>
     shown: { kind: "template", template: "{{ .label }}" },
   }`);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   try {
     // The synthesized menu's `state` variables need a SessionState this
     // registry has not got; this test's own variables declare.

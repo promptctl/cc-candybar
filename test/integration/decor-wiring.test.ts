@@ -96,7 +96,7 @@ function build(src: string, look?: ColorAdjustment, dflt?: DslConfig) {
   const store = new VariableStore(systemTimekeeper);
   const sessionState = new SessionState();
   sessionState.take(S1, null, null);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   // The cells of the latest draw, which bgOf and fgOf read after it.
   let segments: ReadonlyMap<string, readonly RichText[]> = new Map();

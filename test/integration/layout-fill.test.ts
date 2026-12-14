@@ -523,10 +523,7 @@ describe("a fill segment fills wherever the walk places it", () => {
       new Set(listResolvablePaletteNames()),
     );
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION,
-      "",
-      new SessionState(),
-    );
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
     const { frame: out, warnings, segments } = drawPayload(
       config,

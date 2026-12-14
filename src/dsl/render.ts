@@ -223,11 +223,9 @@ export interface CompiledConfig {
   // [LAW:locality-or-seam] The menu runtime the engine's `menu` func closes over.
   readonly menuRuntime: MenuRuntime;
   // [LAW:one-source-of-truth] The compiled template for every RULE the config
-  // authored where a name could go — `style` (brandon-looks-pe6) and `palette`
-  // (brandon-themes-dzl) — in every globals fragment the config-default rung
-  // reads: the config's own `globals` and each preset's (brandon-themes-owl: the
-  // resolution reads the ACTIVE preset's globals over the config's, so a rule
-  // there is the default's rule while that preset is active). Keyed by the rule's
+  // authored where a name could go — `style` and `palette` — in every globals
+  // fragment the config-default rung reads: the config's own `globals` and each
+  // preset's (the ACTIVE preset's globals read over the config's). Keyed by the rule's
   // SOURCE, because that is what the `expression` arm a render meets carries: the
   // selection names the template it needs, so no reader re-derives which
   // fragment won [LAW:dataflow-not-control-flow]. A source is present here
@@ -307,25 +305,45 @@ function sourcePathAt(source: SourcePath, at: WorkingDirectory): string {
 
 // ─── CacheDecl → CachePolicy ─────────────────────────────────────────────────
 
-// [LAW:dataflow-not-control-flow] One arm per CacheDecl variant; the in-check
-// is the discriminator, not control flow. Adding a new variant requires one
-// new arm here and a matching CacheDecl arm in dsl-types.
+// Every key any CacheDecl arm is spelled by.
+type KeysOf<T> = T extends unknown ? keyof T : never;
+type CacheArm = KeysOf<CacheDecl>;
+
+type Lower<C> = (
+  c: C,
+  helpers: HelperScope,
+  at: WorkingDirectory,
+) => CachePolicy;
+
+// [LAW:dataflow-not-control-flow] One row per CacheDecl arm, keyed by the one
+// property that spells it; the mapped type demands a row for every arm.
+const CACHE_POLICY: {
+  readonly [K in CacheArm]: Lower<Extract<CacheDecl, Record<K, unknown>>>;
+} = {
+  ttl: (cache) => ({ kind: "ttl", durationMs: parseDuration(cache.ttl) }),
+  watch_file: (cache, _helpers, at) => ({
+    kind: "watch_file",
+    path: sourcePathAt(cache.watch_file, at),
+  }),
+  depends_on: (cache) => ({ kind: "depends_on", varNames: cache.depends_on }),
+  key: (cache, helpers) => ({ kind: "key", template: cache.key, helpers }),
+  never: () => ({ kind: "never" }),
+};
+
 function toCachePolicy(
   cache: CacheDecl,
   helpers: HelperScope,
   at: WorkingDirectory,
 ): CachePolicy {
-  if ("ttl" in cache)
-    return { kind: "ttl", durationMs: parseDuration(cache.ttl) };
-  if ("watch_file" in cache)
-    return { kind: "watch_file", path: sourcePathAt(cache.watch_file, at) };
-  if ("depends_on" in cache)
-    return { kind: "depends_on", varNames: cache.depends_on };
-  if ("key" in cache) return { kind: "key", template: cache.key, helpers };
-  if ("never" in cache) return { kind: "never" };
-  throw new Error(
-    `Unknown CacheDecl discriminator — loader invariant violated: ${JSON.stringify(cache)}`,
+  // CacheDecl has no discriminator yet: its arm is the key with a row.
+  const arm = Object.keys(cache).find((key): key is CacheArm =>
+    Object.hasOwn(CACHE_POLICY, key),
   );
+  if (arm === undefined)
+    throw new Error(
+      `Unknown CacheDecl arm — loader invariant violated: ${JSON.stringify(cache)}`,
+    );
+  return (CACHE_POLICY[arm] as Lower<CacheDecl>)(cache, helpers, at);
 }
 
 // [LAW:one-source-of-truth] The authored parse step lowered onto the runtime
@@ -355,97 +373,89 @@ function toSourceParse(
 
 // ─── Single variable declaration ──────────────────────────────────────────────
 
-// [LAW:single-enforcer] One function dispatches every VariableDecl kind to its
-// SourceRegistry method. No other code path declares variables.
-function declareOne(
-  registry: SourceRegistry,
-  name: string,
-  decl: ResolvedVariableDecl,
-  at: WorkingDirectory,
-  derivation: Derivation,
-  helpers: HelperScope,
+// What declaring one variable needs beside its declaration.
+interface Declaring {
+  readonly registry: SourceRegistry;
+  readonly name: string;
+  readonly at: WorkingDirectory;
+  readonly derivation: Derivation;
+  readonly helpers: HelperScope;
+}
+
+type DeclKind = ResolvedVariableDecl["kind"];
+type DeclOf = { [K in DeclKind]: Extract<ResolvedVariableDecl, { kind: K }> };
+
+// [LAW:single-enforcer] One table dispatches every VariableDecl kind to its
+// SourceRegistry method; the mapped type makes the compiler demand a row per
+// kind. No other code path declares variables.
+const DECLARE: {
+  readonly [K in DeclKind]: (decl: DeclOf[K], d: Declaring) => void;
+} = {
+  literal: (decl, d) =>
+    d.registry.declareLiteral(d.name, decl.value as string | number | boolean),
+  dropped: (decl, d) => d.registry.declareFailedDocument(d.name, decl.reason),
+  // [LAW:single-enforcer] A plugin source's reading is read by the managed
+  // storage owner and carried by the view's payload at the source's name
+  // (src/renderer/render-payload.ts); the view derives the document from it.
+  source: (_decl, d) => d.registry.declareSourceDocument(d.name),
+  input: (decl, d) =>
+    d.registry.declareInput(
+      d.name,
+      decl.path,
+      decl.type,
+      decl.default,
+      d.derivation,
+    ),
+  env: (decl, d) => d.registry.declareEnv(d.name, decl.name, decl.default),
+  file: (decl, d) =>
+    d.registry.declareFile(d.name, sourcePathAt(decl.path, d.at), {
+      readMode: decl.readMode,
+      cache: toCachePolicy(decl.cache, d.helpers, d.at),
+      parse: toSourceParse(decl.parse, decl.default),
+    }),
+  shell: (decl, d) =>
+    d.registry.declareShell(d.name, decl.command, {
+      cwd: d.at.cwd,
+      env: shellEnvOf(decl.env),
+      cache: toCachePolicy(decl.cache, d.helpers, d.at),
+      parse: toSourceParse(decl.parse, decl.default),
+    }),
+  template: (decl, d) =>
+    d.registry.declareTemplate(d.name, decl.template, {
+      helpers: d.helpers,
+      type: decl.type,
+      varDefault: decl.default,
+      derivation: d.derivation,
+    }),
+  time: (decl, d) =>
+    d.registry.declareTime(d.name, {
+      format: decl.layout,
+      varDefault: decl.default,
+    }),
+  // An unset state key reads as the declaration's default.
+  state: (decl, d) =>
+    d.registry.declareState(d.name, {
+      key: decl.key,
+      read: (raw) => raw ?? decl.default ?? null,
+    }),
+  // [LAW:one-source-of-truth] A placement's setting reads its fold, the one
+  // every reader of its key shares (src/config/setting-table.ts).
+  setting: (decl, d) => {
+    const row = placementRow(decl.slot);
+    d.registry.declareState(d.name, {
+      key: decl.slot.key,
+      read: (raw) => settingSpelling(placementFold(row, raw).value),
+    });
+  },
+};
+
+// `kind` correlates the declaration with its row.
+function declareOne<K extends DeclKind>(
+  kind: K,
+  decl: DeclOf[K],
+  d: Declaring,
 ): void {
-  switch (decl.kind) {
-    case "literal":
-      registry.declareLiteral(name, decl.value as string | number | boolean);
-      break;
-
-    case "dropped":
-      registry.declareFailedDocument(name, decl.reason);
-      break;
-
-    // [LAW:single-enforcer] A plugin source's reading is read by the managed
-    // storage owner and carried by the view's payload at the source's name
-    // (src/renderer/render-payload.ts); the view derives the document from it.
-    case "source":
-      registry.declareSourceDocument(name);
-      break;
-
-    case "input":
-      registry.declareInput(
-        name,
-        decl.path,
-        decl.type,
-        decl.default,
-        derivation,
-      );
-      break;
-
-    case "env":
-      registry.declareEnv(name, decl.name, decl.default);
-      break;
-
-    case "file":
-      registry.declareFile(name, sourcePathAt(decl.path, at), {
-        readMode: decl.readMode,
-        cache: toCachePolicy(decl.cache, helpers, at),
-        parse: toSourceParse(decl.parse, decl.default),
-      });
-      break;
-
-    case "shell":
-      registry.declareShell(name, decl.command, {
-        cwd: at.cwd,
-        env: shellEnvOf(decl.env),
-        cache: toCachePolicy(decl.cache, helpers, at),
-        parse: toSourceParse(decl.parse, decl.default),
-      });
-      break;
-
-    case "template":
-      registry.declareTemplate(name, decl.template, {
-        helpers,
-        type: decl.type,
-        varDefault: decl.default,
-        derivation,
-      });
-      break;
-
-    case "time":
-      registry.declareTime(name, {
-        format: decl.layout,
-        varDefault: decl.default,
-      });
-      break;
-
-    case "state":
-      registry.declareState(name, {
-        key: decl.key,
-        read: (raw) => raw ?? decl.default ?? null,
-      });
-      break;
-
-    // [LAW:one-source-of-truth] A placement's setting reads its fold, the one
-    // every reader of its key shares (src/config/setting-table.ts).
-    case "setting": {
-      const row = placementRow(decl.slot);
-      registry.declareState(name, {
-        key: decl.slot.key,
-        read: (raw) => settingSpelling(placementFold(row, raw).value),
-      });
-      break;
-    }
-  }
+  DECLARE[kind](decl, d);
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -578,7 +588,7 @@ export interface RegisteredConfig extends CompiledConfig {
 // and directory are joined where it is declared, and a compile captures
 // nothing that differs per directory. Plain JSON data by type — `stateReads` is entries sorted by key,
 // never a Map, which JSON.stringify writes as `{}` — so its serialization is
-// the identity of every compile it can produce (brandon-unfiled-3248.8yp).
+// the identity of every compile it can produce.
 export interface CompileInput {
   readonly region: RegionalSettings;
   // [LAW:one-source-of-truth] Only the fields a compile reads, so a field it
@@ -609,34 +619,24 @@ export function compileInputOf(
   region: RegionalSettings,
 ): CompileInput {
   const { variables, presets } = config;
-  // [LAW:one-source-of-truth] Map each SessionState key → the variable a `set`
-  // on it reads back, so an option picker marks its current selection by
-  // reading the SAME value the templates read — independent of whether the
-  // config named the variable after the key. For an ordinary key that is the
-  // `state` variable over it.
-  //
-  // A settings key the daemon resolves per render (theme, style, preset, …)
-  // reads back through its `.effective` projection FIRST, ahead of any `state`
-  // variable over the same key: the current value of a setting is the one the
-  // bar is rendering with, so a carousel over `{ set: "theme", from: "themes" }`
-  // centres on the theme the bar wears even when the session never picked one
-  // — the same read-back the settings menu's controls get, so a bar control
-  // and the menu cannot disagree (brandon-theme-picker-bgw.exj).
-  const stateKeyToVar = new Map<string, string>();
-  for (const [key, name] of SESSION_KEY_TO_EFFECTIVE_VAR) {
-    if (name in variables) stateKeyToVar.set(key, name);
-  }
-  // A placement's setting reads back through its fold, for the same reason.
-  for (const [name, decl] of Object.entries(variables)) {
-    if (decl.kind === "setting") stateKeyToVar.set(decl.slot.key, name);
-  }
-  // Segment-local state vars read the same SessionState keys under their
-  // namespaced `segName.varName` (the form the store + scope use); a global
-  // wins on key collision (yielded first) — the value is the same key
-  // regardless, so either reads correctly.
-  for (const [name, decl] of stateVarDecls(config)) {
-    if (!stateKeyToVar.has(decl.key)) stateKeyToVar.set(decl.key, name);
-  }
+  // [LAW:one-source-of-truth] Each SessionState key → the variable a `set` on
+  // it reads back, so an option picker marks its selection by the SAME value
+  // the templates read. Entries run lowest precedence first, so a later entry
+  // replaces an earlier one: `state` variables (the first yielded, a global,
+  // wins), then a resolved setting's `.effective` read-back (the value the bar
+  // wears, even when the session never picked one, as the settings menu reads
+  // it), then a placement's setting, which reads back through its fold.
+  const stateKeyToVar = new Map<string, string>([
+    ...[...stateVarDecls(config)]
+      .reverse()
+      .map(([name, decl]) => [decl.key, name] as const),
+    ...[...SESSION_KEY_TO_EFFECTIVE_VAR].filter(
+      ([, name]) => name in variables,
+    ),
+    ...Object.entries(variables).flatMap(([name, decl]) =>
+      decl.kind === "setting" ? [[decl.slot.key, name] as const] : [],
+    ),
+  ]);
   return {
     region,
     config: {
@@ -685,14 +685,13 @@ export function declareDslVariables(
   for (const [name, decl] of declaredVariables(config)) {
     if (!scopes.has(scopeOf.get(name)!)) continue;
     try {
-      declareOne(
+      declareOne(decl.kind, decl, {
         registry,
         name,
-        decl,
         at,
-        projections.has(name) ? "projection" : "computed",
+        derivation: projections.has(name) ? "projection" : "computed",
         helpers,
-      );
+      });
     } catch (err) {
       loadWarnings.push(
         advisory(
@@ -1152,7 +1151,7 @@ const layoutGates =
     ]);
   };
 
-// ─── A globals slot holding a rule (brandon-looks-pe6, brandon-themes-dzl) ───
+// ─── A globals slot holding a rule ───────────────────────────────────────────
 
 // [LAW:no-silent-failure] Re-thrown with the slot attached: the engine knows the
 // template is malformed, only cc-candybar knows which config field it came from.
@@ -1299,7 +1298,7 @@ export type RenderWarning =
     }
   // A variable whose cache policy cannot fire — its key template throws, or
   // the OS refused its watch — so the bar draws its last value with no cell of
-  // its own to say it has stopped refreshing (brandon-var-system-7wl9).
+  // its own to say it has stopped refreshing.
   | {
       readonly kind: "refresh";
       readonly variable: string;
@@ -1377,8 +1376,8 @@ export function drawDsl(
   const segmentCells = new Map<string, readonly LaidCell[]>();
   // [LAW:one-source-of-truth] The session's animation clock, read once at the
   // render's instant: its templates' `frames` run through this timeline, and
-  // the effects below through the same one (brandon-menus-sjhy.nt2). It runs
-  // at the speed of the renderer drawing the session.
+  // the effects below through the same one, at the speed of the renderer
+  // drawing the session.
   const { effects } = selection;
   const clock =
     selection.frameClock ??
@@ -1667,7 +1666,7 @@ export function drawDsl(
   const retain = selection.retainScene === true && templateUntil > at;
   const rendered = lines
     // A row fits its width here and nowhere else: this is the one place a
-    // composed row and that width are both in hand (brandon-layout-0c2).
+    // composed row and that width are both in hand.
     // [LAW:one-source-of-truth] A row's motion follows the row, not its line
     // number, so a menu opening over it does not move it onto another's.
     // Its items are what the strip stamps their cells with, each beside the

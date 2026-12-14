@@ -85,7 +85,7 @@ const UNSTYLED: readonly Variant[] = VARIATION_NAMES.flatMap((variation) =>
 // over between renders but the compiled config itself. One instant for every
 // render, so the renders differ only in the pick.
 const STORE = new VariableStore(systemTimekeeper);
-const REGISTRY = new SourceRegistry(STORE, SAMPLE_REGION, "", new SessionState());
+const REGISTRY = new SourceRegistry({ store: STORE, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
 const COMPILED = registerDslConfig(CONFIG, REGISTRY, {
   cwd: process.cwd(),
   checkout: null,
