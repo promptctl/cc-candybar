@@ -1,8 +1,16 @@
 import type { HookContextWindow } from "../utils/claude.js";
 import { ok, type Outcome, type Reading } from "../utils/outcome.js";
 
+// [LAW:types-are-the-program] A session's context: the tokens it holds, and
+// their share of a window when one is known. An agent that states no window
+// and has none of its own has tokens and no share, never a share of another
+// agent's window.
 export interface ContextInfo {
   totalTokens: number;
+  window: ContextShare | null;
+}
+
+export interface ContextShare {
   // Used / remaining percentages. Sourced from Claude's native
   // context_window.used_percentage / remaining_percentage when present; a
   // plain token-ratio is the only fallback (no auto-compact buffer guess).
@@ -12,12 +20,9 @@ export interface ContextInfo {
 }
 
 // [LAW:one-source-of-truth] The context-window size is NEVER guessed from the
-// model name. Claude Code reports the real size for the active model in
-// `context_window.context_window_size` (1M for the [1m] variants, 200k
-// otherwise) — that field is the single authority. This constant is the
-// last-resort floor for ancient clients that omit `context_window` entirely;
-// it is not a per-model table and must not grow into one.
-const DEFAULT_CONTEXT_WINDOW = 200000;
+// model name: the hook's `context_window.context_window_size` is the single
+// authority, and an agent's own fallback (AgentDefinition.contextWindow)
+// stands in only where its hook states none.
 
 // Token-ratio percentages — the fallback ONLY. Used when Claude doesn't
 // report used_percentage / remaining_percentage natively (transcript path,
@@ -27,7 +32,7 @@ const DEFAULT_CONTEXT_WINDOW = 200000;
 function ratioPercentages(
   totalTokens: number,
   contextLimit: number,
-): Pick<ContextInfo, "percentage" | "contextLeftPercentage"> {
+): Pick<ContextShare, "percentage" | "contextLeftPercentage"> {
   const percentage = Math.min(
     100,
     Math.max(0, Math.round((totalTokens / contextLimit) * 100)),
@@ -57,25 +62,30 @@ function contextFromWindow(cw: HookContextWindow): ContextInfo | null {
   const ratio = ratioPercentages(totalTokens, contextLimit);
   return {
     totalTokens,
-    maxTokens: contextLimit,
-    percentage:
-      cw.used_percentage != null
-        ? Math.round(cw.used_percentage)
-        : ratio.percentage,
-    contextLeftPercentage:
-      cw.remaining_percentage != null
-        ? Math.round(cw.remaining_percentage)
-        : ratio.contextLeftPercentage,
+    window: {
+      maxTokens: contextLimit,
+      percentage:
+        cw.used_percentage != null
+          ? Math.round(cw.used_percentage)
+          : ratio.percentage,
+      contextLeftPercentage:
+        cw.remaining_percentage != null
+          ? Math.round(cw.remaining_percentage)
+          : ratio.contextLeftPercentage,
+    },
   };
 }
 
 // [LAW:one-source-of-truth] The session's context as the renderer composes
 // it: the native window the request carried, else the transcript's tokens
-// against the window size the hook reports. The native answer stands whatever
-// the fold says, pending or failed, since the fold is only its fallback.
+// against the window size the hook reports, else against the agent's own
+// fallback window, else with no share of a window. The native answer stands
+// whatever the fold says, pending or failed, since the fold is only its
+// fallback.
 export function contextOver(
   tokens: Reading<number>,
   window: Outcome<HookContextWindow>,
+  agentWindow: number | null,
 ): Reading<ContextInfo> {
   if (window.kind === "failed") return window;
   const native = window.kind === "ok" ? contextFromWindow(window.value) : null;
@@ -83,15 +93,18 @@ export function contextOver(
   if (tokens.kind !== "ok") return tokens;
   // [LAW:one-source-of-truth] current_usage can be null (pre-first-call or
   // post-/compact) while context_window_size is still present and
-  // authoritative — prefer it here too, and only fall to the floor when the
-  // client omits context_window entirely.
+  // authoritative — prefer it here too, and only fall to the agent's own
+  // window when the client omits context_window entirely.
   const contextLimit =
-    window.kind === "ok"
-      ? window.value.context_window_size
-      : DEFAULT_CONTEXT_WINDOW;
+    window.kind === "ok" ? window.value.context_window_size : agentWindow;
   return ok({
     totalTokens: tokens.value,
-    maxTokens: contextLimit,
-    ...ratioPercentages(tokens.value, contextLimit),
+    window:
+      contextLimit === null
+        ? null
+        : {
+            maxTokens: contextLimit,
+            ...ratioPercentages(tokens.value, contextLimit),
+          },
   });
 }

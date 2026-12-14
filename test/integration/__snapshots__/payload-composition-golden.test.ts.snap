@@ -28,6 +28,7 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
     "configPath": "/home/tester/.config/cc-candybar/config.json5",
     "context": {
       "contextLeft": 24,
+      "maxTokens": 1000000,
       "totalTokens": 48487,
     },
     "context_window": {
@@ -270,6 +271,7 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
     "configPath": "/home/tester/.config/cc-candybar/config.json5",
     "context": {
       "contextLeft": 24,
+      "maxTokens": 1000000,
       "totalTokens": 48487,
     },
     "context_window": {
@@ -512,6 +514,7 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
     "configPath": "/home/tester/.config/cc-candybar/config.json5",
     "context": {
       "contextLeft": 24,
+      "maxTokens": 1000000,
       "totalTokens": 48487,
     },
     "context_window": {
@@ -754,6 +757,7 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
     "configPath": "/home/tester/.config/cc-candybar/config.json5",
     "context": {
       "contextLeft": 24,
+      "maxTokens": 1000000,
       "totalTokens": 48487,
     },
     "context_window": {
@@ -996,6 +1000,7 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
     "configPath": "/home/tester/.config/cc-candybar/config.json5",
     "context": {
       "contextLeft": 24,
+      "maxTokens": 1000000,
       "totalTokens": 48487,
     },
     "context_window": {
@@ -1238,6 +1243,7 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
     "configPath": "/home/tester/.config/cc-candybar/config.json5",
     "context": {
       "contextLeft": 24,
+      "maxTokens": 1000000,
       "totalTokens": 48487,
     },
     "context_window": {
@@ -1480,6 +1486,7 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
     "configPath": "/home/tester/.config/cc-candybar/config.json5",
     "context": {
       "contextLeft": 24,
+      "maxTokens": 1000000,
       "totalTokens": 48487,
     },
     "context_window": {
@@ -1723,6 +1730,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
   "configPath": "<dir>/config.json5",
   "context": {
     "contextLeft": 24,
+    "maxTokens": 1000000,
     "totalTokens": 48487,
   },
   "context_window": {
@@ -1957,6 +1965,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
   "configPath": "<dir>/config.json5",
   "context": {
     "contextLeft": 24,
+    "maxTokens": 1000000,
     "totalTokens": 48487,
   },
   "context_window": {
@@ -2191,6 +2200,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
   "configPath": "<dir>/config.json5",
   "context": {
     "contextLeft": 24,
+    "maxTokens": 1000000,
     "totalTokens": 48487,
   },
   "context_window": {
@@ -2425,6 +2435,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
   "configPath": "<dir>/config.json5",
   "context": {
     "contextLeft": 24,
+    "maxTokens": 1000000,
     "totalTokens": 48487,
   },
   "context_window": {
@@ -2659,6 +2670,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
   "configPath": "<dir>/config.json5",
   "context": {
     "contextLeft": 24,
+    "maxTokens": 1000000,
     "totalTokens": 48487,
   },
   "context_window": {
@@ -2894,6 +2906,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
   "configPath": "<dir>/config.json5",
   "context": {
     "contextLeft": 24,
+    "maxTokens": 1000000,
     "totalTokens": 48487,
   },
   "context_window": {
@@ -3130,6 +3143,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
   "configPath": "<dir>/config.json5",
   "context": {
     "contextLeft": 24,
+    "maxTokens": 1000000,
     "totalTokens": 48487,
   },
   "context_window": {
@@ -3361,6 +3375,7 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
   "configPath": "<dir>/config.json5",
   "context": {
     "contextLeft": 24,
+    "maxTokens": 1000000,
     "totalTokens": 48487,
   },
   "context_window": {

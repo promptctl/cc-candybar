@@ -16,6 +16,7 @@ import type { HookSections } from "../daemon/foundations/hook-sections";
 import type { CheckoutLocation } from "../utils/git-root";
 import type { Judged } from "../daemon/foundations/judge-run.js";
 import type { SessionSighting } from "../daemon/foundations/session-sighting.js";
+import type { AgentChosenBy } from "../agents/registry.js";
 
 // A render request that crossed the checkpoint, holding only what the
 // checkpoint made of it: its agent-blind sighting, its absolute cwd, the
@@ -37,6 +38,8 @@ declare const CHECKED: unique symbol;
 export interface CheckedRenderRequest {
   readonly cwd: string;
   readonly sighting: SessionSighting;
+  // How the checkpoint chose the sighting's agent.
+  readonly agentChosenBy: AgentChosenBy;
   readonly location?: CheckoutLocation;
   readonly deadline: ClientDeadline;
   readonly encoding: RenderEncoding;

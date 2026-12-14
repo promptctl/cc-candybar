@@ -333,10 +333,11 @@ export function contextFacts(req: TakenRequest, facts: RequestFacts): void {
     termRows: String(hints.termRows ?? "?"),
     refused: req.refusedHints.map((r) => r.hint).join(",") || "-",
     badArgs: req.refusedArgs.map((r) => `${r.arg}:${r.why}`).join(",") || "-",
-    // [LAW:nothing-unseen] Which agent the checkpoint read the payload as:
-    // a payload no profile claims and that names no agent is Claude Code's,
-    // and this says so.
+    // [LAW:nothing-unseen] Which agent the checkpoint read the payload as,
+    // and why: a payload no profile claims and that names no agent is
+    // Claude Code's by default, which `agentBy` tells apart from a match.
     agent: req.sighting.agent,
+    agentBy: req.agentChosenBy,
     // Which program drew this bar (src/client-hint.ts); `unreported` for a
     // client that could not name its bundle.
     client: hints.client?.kind ?? "unreported",

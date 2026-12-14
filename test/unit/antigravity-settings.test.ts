@@ -39,38 +39,24 @@ describe("antigravity-settings", () => {
     ).toBe("/Users/alice/.gemini/antigravity-cli/settings.json");
   });
 
-  test("resolveAntigravityTranscriptPath rewrites sibling desktop path into CLI appDataDir when absent", () => {
+  test("a reported brain path is that conversation's transcript under the session's app data directory", () => {
     const cliDir = "/Users/alice/.gemini/antigravity-cli";
     const reported =
       "/Users/alice/.gemini/antigravity/brain/conv-1/.system_generated/logs/transcript.jsonl";
     const resolved =
       "/Users/alice/.gemini/antigravity-cli/brain/conv-1/.system_generated/logs/transcript.jsonl";
 
-    // Reported path missing, CLI appDataDir present -> rewrite
+    // The desktop app's sibling directory, where nothing is written.
+    expect(resolveAntigravityTranscriptPath(reported, cliDir)).toBe(resolved);
+    // Already the CLI's own.
+    expect(resolveAntigravityTranscriptPath(resolved, cliDir)).toBe(resolved);
+    // An app data directory the session's environment moved.
     expect(
-      resolveAntigravityTranscriptPath(reported, cliDir, (p) => p === cliDir),
-    ).toBe(resolved);
-
-    // Reported path already exists -> keep verbatim
-    expect(
-      resolveAntigravityTranscriptPath(
-        reported,
-        cliDir,
-        (p) => p === reported || p === cliDir,
-      ),
-    ).toBe(reported);
-
-    // Already pointing at CLI path -> keep verbatim
-    expect(
-      resolveAntigravityTranscriptPath(resolved, cliDir, (p) => p === cliDir),
-    ).toBe(resolved);
-
-    // Neither reported path nor CLI appDataDir exists -> keep verbatim
-    expect(
-      resolveAntigravityTranscriptPath(reported, cliDir, () => false),
-    ).toBe(reported);
-
-    // Empty path -> empty
-    expect(resolveAntigravityTranscriptPath("", cliDir, () => true)).toBe("");
+      resolveAntigravityTranscriptPath(reported, "/opt/agy"),
+    ).toBe("/opt/agy/brain/conv-1/.system_generated/logs/transcript.jsonl");
+    // A path under the moved directory itself, and none at all, as reported.
+    const moved = "/opt/agy/brain/conv-1/.system_generated/logs/transcript.jsonl";
+    expect(resolveAntigravityTranscriptPath(moved, "/opt/agy")).toBe(moved);
+    expect(resolveAntigravityTranscriptPath("", cliDir)).toBe("");
   });
 });

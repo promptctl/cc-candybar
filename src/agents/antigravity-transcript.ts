@@ -198,7 +198,10 @@ function parseAntigravityStep(parsed: Record<string, unknown>): LineRead {
       if (read.kind === "malformed")
         return dropped("has usage whose counts are not numbers");
       const usage = read.kind === "counts" ? read.counts : undefined;
-      const calls = antigravityCallsOf(parsed.tool_calls, stepIndex);
+      // A planner step the person cancelled made none of its calls: no result
+      // will ever close them, and its plan was never applied.
+      const made = parsed.status === "CANCELED" ? undefined : parsed.tool_calls;
+      const calls = antigravityCallsOf(made, stepIndex);
       if (calls.kind === "malformed") return dropped(calls.reason);
       const { started, todos } = calls;
       const activity: EntryActivity | undefined =

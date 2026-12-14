@@ -27,7 +27,7 @@ function sight(
   currentDir?: string,
   reportedPid?: number,
 ): ReturnType<typeof sightingOfHook> {
-  const agent = agentForHook(h as unknown as Record<string, unknown>);
+  const { agent } = agentForHook(h as unknown as Record<string, unknown>);
   return sightingOfHook(
     h,
     agent,

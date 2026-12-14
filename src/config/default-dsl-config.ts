@@ -535,6 +535,14 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       type: "number",
       default: 100,
     },
+    // The window's size, 0 for a session whose agent states none: its
+    // context is tokens with no share to draw.
+    "context.maxTokens": {
+      kind: "input",
+      path: "context.maxTokens",
+      type: "number",
+      default: 0,
+    },
 
     // Metrics — daemon fetches via MetricsProvider; numeric.
     "metrics.lastResponseTime": {
@@ -958,7 +966,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       description:
         "Context used, in tokens and percent remaining, heating as it fills.",
       template:
-        "◔ {{ formatInteger .context.totalTokens }} ({{ .context.contextLeft }}%)",
+        "◔ {{ formatInteger .context.totalTokens }}{{ if gt .context.maxTokens 0 }} ({{ .context.contextLeft }}%){{ end }}",
       // contextLeft is an integer (src/segments/context.ts rounds it), so the
       // "≤ 20 / ≤ 40" edges are the stops at 21 and 41 exactly.
       bg: '{{ ramp .context.contextLeft "step" 0 "error" 21 "warning" 41 (tint) }}',

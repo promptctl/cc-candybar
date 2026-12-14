@@ -3,7 +3,6 @@
 import { parseArgs } from "node:util";
 import { isAbsolute, resolve } from "node:path";
 import { explicitConfigPath, type UserHome } from "../utils/user-path";
-import { existsSync } from "node:fs";
 import { agentForHook } from "../agents/registry.js";
 import { environmentHints } from "../client-hints";
 import { paneHint } from "../tmux-hint";
@@ -206,7 +205,7 @@ export function checkRenderRequest(
 ): CheckedRender | EnvironmentChallenge {
   // [LAW:single-enforcer] The one place a payload's agent is chosen: every
   // step below reads this definition, and the sighting carries its id.
-  const agent = agentForHook(
+  const { agent, by: agentChosenBy } = agentForHook(
     req.hookData !== null &&
       typeof req.hookData === "object" &&
       !Array.isArray(req.hookData)
@@ -378,7 +377,6 @@ export function checkRenderRequest(
       req.hookData.transcript_path,
       dataDir,
       clientHome,
-      existsSync,
     ),
   };
   const tmuxPane = paneHint(hints.tmux);
@@ -412,6 +410,7 @@ export function checkRenderRequest(
   const checked: CheckedRequestFields = {
     cwd: req.cwd,
     sighting,
+    agentChosenBy,
     deadline,
     encoding: encoding.encoding,
     hints,

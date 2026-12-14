@@ -632,9 +632,11 @@ export interface CachePayload {
   readonly expiresAt: number;
 }
 
+// The share of a window is absent for a session whose agent states none.
 export interface ContextPayload {
   readonly totalTokens: number;
-  readonly contextLeft: number;
+  readonly contextLeft?: number;
+  readonly maxTokens?: number;
 }
 
 // [LAW:types-are-the-program] Each metrics field can independently be absent
@@ -918,7 +920,11 @@ export function composePayload(
   // gathered from the session's locator and carries none of them.
   const lanes = {
     usage: usageOver(unstamped(built.session), sections.totalCostUsd),
-    context: contextOver(unstamped(built.context), sections.contextWindow),
+    context: contextOver(
+      unstamped(built.context),
+      sections.contextWindow,
+      agentOf(sighting.agent).contextWindow,
+    ),
     metrics: metricsOver(unstamped(built.metrics), sections.costMetrics),
     activity: unstamped(built.activity),
     cache: unstamped(built.cache),
@@ -979,7 +985,7 @@ export function composePayload(
       : (firstPending(lanes.context) ??
         projectAutoCompact(
           lanes.autoCompact,
-          valueOf(lanes.context)?.maxTokens,
+          valueOf(lanes.context)?.window?.maxTokens,
         ));
   // [LAW:dataflow-not-control-flow] block.* and weekly.* read straight from
   // the hook's rate-limit windows; what they say relative to now is the
@@ -1018,7 +1024,10 @@ export function composePayload(
   const activityPayload = over(lanes.activity, projectActivity);
   const contextPayload = over(lanes.context, (context) => ({
     totalTokens: context.totalTokens,
-    contextLeft: context.contextLeftPercentage,
+    ...(context.window !== null && {
+      contextLeft: context.window.contextLeftPercentage,
+      maxTokens: context.window.maxTokens,
+    }),
   }));
   const cachePayload = over(lanes.cache, (expiresAt) => ({
     expiresAt,

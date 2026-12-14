@@ -53,6 +53,7 @@ export function externalFeederDefinition(
     },
     autoCompactSettings: () => null,
     processRecordDir: () => null,
+    contextWindow: null,
     resume: null,
   };
 }

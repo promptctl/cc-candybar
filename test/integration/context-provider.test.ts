@@ -13,6 +13,7 @@ import { join } from "node:path";
 
 import { ContextProvider } from "../../src/daemon/cache/context-provider";
 import { contextOver } from "../../src/segments/context";
+import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
 import { failed, ok, PENDING } from "../../src/utils/outcome";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import type { HookContextWindow } from "../../src/utils/claude";
@@ -49,13 +50,13 @@ describe("the context window's sourcing", () => {
         },
       },
     });
-    const outcome = contextOver(PENDING, window);
+    const outcome = contextOver(PENDING, window, CLAUDE_CODE_AGENT.contextWindow);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
     // 168,912 of a 1M window is ~17% used → ~83% left. A 200k limit would have
     // reported 0% left (the bug).
-    expect(outcome.value.maxTokens).toBe(1_000_000);
-    expect(outcome.value.contextLeftPercentage).toBeGreaterThan(80);
+    expect(outcome.value.window?.maxTokens).toBe(1_000_000);
+    expect(outcome.value.window?.contextLeftPercentage).toBeGreaterThan(80);
   });
 
   it("uses native used_percentage and remaining_percentage verbatim, not a local buffer calc", async () => {
@@ -74,11 +75,11 @@ describe("the context window's sourcing", () => {
         },
       },
     });
-    const outcome = contextOver(PENDING, window);
+    const outcome = contextOver(PENDING, window, CLAUDE_CODE_AGENT.contextWindow);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
-    expect(outcome.value.percentage).toBe(42);
-    expect(outcome.value.contextLeftPercentage).toBe(58);
+    expect(outcome.value.window?.percentage).toBe(42);
+    expect(outcome.value.window?.contextLeftPercentage).toBe(58);
   });
 
   it("falls back to a plain token-ratio (no auto-compact buffer) when native percentages are null", async () => {
@@ -94,12 +95,12 @@ describe("the context window's sourcing", () => {
         },
       },
     });
-    const outcome = contextOver(PENDING, window);
+    const outcome = contextOver(PENDING, window, CLAUDE_CODE_AGENT.contextWindow);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
     // 200k / 1M = 20% used → 80% left, with NO 33k buffer skew.
-    expect(outcome.value.percentage).toBe(20);
-    expect(outcome.value.contextLeftPercentage).toBe(80);
+    expect(outcome.value.window?.percentage).toBe(20);
+    expect(outcome.value.window?.contextLeftPercentage).toBe(80);
   });
 
   it("falls back to context_window_size even when current_usage is null", () => {
@@ -113,10 +114,10 @@ describe("the context window's sourcing", () => {
         current_usage: null,
       },
     });
-    const outcome = contextOver(ok(168_912), window);
+    const outcome = contextOver(ok(168_912), window, CLAUDE_CODE_AGENT.contextWindow);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
-    expect(outcome.value.maxTokens).toBe(1_000_000);
+    expect(outcome.value.window?.maxTokens).toBe(1_000_000);
   });
 
   it("answers the native window whatever the transcript's fold says", () => {
@@ -132,13 +133,13 @@ describe("the context window's sourcing", () => {
         },
       },
     });
-    const native = contextOver(ok(5), window);
-    expect(contextOver(PENDING, window)).toEqual(native);
-    expect(contextOver(failed("unreadable", "read"), window)).toEqual(native);
+    const native = contextOver(ok(5), window, CLAUDE_CODE_AGENT.contextWindow);
+    expect(contextOver(PENDING, window, CLAUDE_CODE_AGENT.contextWindow)).toEqual(native);
+    expect(contextOver(failed("unreadable", "read"), window, CLAUDE_CODE_AGENT.contextWindow)).toEqual(native);
   });
 
   it("is the fold's own answer while it has no tokens and the hook no window", () => {
-    expect(contextOver(PENDING, hookWindow())).toEqual(
+    expect(contextOver(PENDING, hookWindow(), CLAUDE_CODE_AGENT.contextWindow)).toEqual(
       PENDING,
     );
   });
@@ -177,15 +178,20 @@ describe("ContextProvider transcript fallback", () => {
     writeFileSync(t, entry(1000) + entry(2000) + entryOn(transcriptRecords({ isSidechain: true, sessionId: "fb" }), 9999));
     const tokens = await new ContextProvider({ windows: transcriptWindows(), ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), claudeTranscript(t), "change");
     expect(tokens).toEqual(ok(2015));
-    // With no window from the hook, the ratio is against the 200k floor.
-    expect(contextOver(tokens, hookWindow())).toEqual({
+    // With no window from the hook, Claude Code's ratio is against its own
+    // 200k floor.
+    expect(contextOver(tokens, hookWindow(), CLAUDE_CODE_AGENT.contextWindow)).toEqual({
       kind: "ok",
       value: {
         totalTokens: 2015,
-        maxTokens: 200_000,
-        percentage: 1,
-        contextLeftPercentage: 99,
+        window: { maxTokens: 200_000, percentage: 1, contextLeftPercentage: 99 },
       },
+    });
+    // An agent with no window of its own has the tokens and no share of one,
+    // never a share of Claude Code's.
+    expect(contextOver(tokens, hookWindow(), null)).toEqual({
+      kind: "ok",
+      value: { totalTokens: 2015, window: null },
     });
   });
 

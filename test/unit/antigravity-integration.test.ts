@@ -171,9 +171,11 @@ describe("Antigravity CLI hook schema validation", () => {
     const { data, report } = validateHookData({
       ...ACTIVE_AGY_HOOK,
       brand_new_agy_field: 123,
+      output_style: { name: "default" },
     });
     expect(data).not.toBeNull();
-    expect(report.unknownTopLevelFields).toEqual(["brand_new_agy_field"]);
+    // A key only Claude Code sends is not Antigravity's either.
+    expect(report.unknownTopLevelFields).toEqual(["brand_new_agy_field", "output_style"]);
   });
 
   test("Claude Code payloads still reject model: null", () => {
@@ -280,7 +282,7 @@ describe("Antigravity CLI session sighting & privacy", () => {
       agent: { name: "my-custom-profile" },
     } as unknown as RenderHookData;
     // A payload naming a custom agent profile is still Antigravity CLI's.
-    expect(agentForHook(withCustomProfile as never)).toBe(AGY);
+    expect(agentForHook(withCustomProfile as never)).toEqual({ agent: AGY, by: "profile" });
     const sighting = agySighting(withCustomProfile, CONV_ID, "started", 7777);
     expect(sighting.agent).toBe("antigravity");
     expect(sighting.pid).toBe(7777);
@@ -447,6 +449,60 @@ describe("Antigravity CLI transcript parsing", () => {
   });
 });
 
+// The shapes below are the ones Antigravity CLI writes: in its transcripts a
+// planner step's K tool calls are answered by the K GENERIC steps that follow
+// it, and a planner step the person interrupts is written CANCELED, followed
+// by their next prompt, with no result for its calls.
+describe("Antigravity CLI tool calls and their results", () => {
+  const step = (fields: Record<string, unknown>) =>
+    lineOf(
+      JSON.stringify({ created_at: "2026-12-11T10:00:00.000Z", ...fields }),
+      ANTIGRAVITY_TRANSCRIPT_FORMAT,
+    );
+  const activityOf = (read: ReturnType<typeof step>) =>
+    read.kind === "entry" ? read.entry.activity : undefined;
+
+  test("the results that follow a planner step close exactly the calls it started", () => {
+    const planner = step({
+      step_index: 40,
+      type: "PLANNER_RESPONSE",
+      status: "DONE",
+      tool_calls: [
+        { name: "read_file", args: { Path: "/a" } },
+        { name: "run_command", args: { CommandLine: "pnpm test" } },
+      ],
+    });
+    const started = activityOf(planner)?.started?.map((call) => call.id);
+    const finished = [41, 42].flatMap(
+      (stepIndex) =>
+        activityOf(step({ step_index: stepIndex, type: "GENERIC", status: "DONE" }))
+          ?.finished ?? [],
+    );
+    expect(started).toEqual(["agy-step-41", "agy-step-42"]);
+    expect(finished).toEqual(started);
+  });
+
+  test("a planner step the person cancelled starts no call, its calls having never run", () => {
+    const cancelled = step({
+      step_index: 622,
+      type: "PLANNER_RESPONSE",
+      status: "CANCELED",
+      model: "gemini-4-neon",
+      tool_calls: [
+        { name: "write_file", args: { Path: "/a", Content: "x" } },
+        {
+          name: "update_steps",
+          args: { steps: JSON.stringify([{ title: "Write", status: "in_progress" }]) },
+        },
+      ],
+    });
+    expect(cancelled).toMatchObject({ kind: "entry", entry: { kind: "response" } });
+    expect(activityOf(cancelled)).toBeUndefined();
+    expect(step({ step_index: 623, type: "USER_INPUT", status: "DONE", content: "stop" }))
+      .toMatchObject({ kind: "entry", entry: { kind: "prompt" } });
+  });
+});
+
 describe("Antigravity CLI transcript steps it cannot read", () => {
   const planner = (fields: Record<string, unknown>) =>
     lineOf(
@@ -565,19 +621,23 @@ describe("Antigravity CLI resume and prompt detection", () => {
 });
 
 describe("The agent of a payload", () => {
-  test("is the one whose profile it matches, else the one it names, else Claude Code", () => {
-    expect(agentForHook({ session_id: "c1" })).toBe(CLAUDE_CODE_AGENT);
-    expect(agentForHook({ product: "antigravity" })).toBe(AGY);
-    expect(agentForHook({ agent: { name: "muse", pid: 10 } })).toBe(
-      MUSE_AGENT_DEF,
-    );
+  test("is the one whose profile it matches, else the one it names, else Claude Code, and says which", () => {
+    expect(agentForHook({ session_id: "c1" })).toEqual({ agent: CLAUDE_CODE_AGENT, by: "default" });
+    expect(agentForHook({ product: "antigravity" })).toEqual({ agent: AGY, by: "profile" });
+    expect(agentForHook({ agent: { name: "muse", pid: 10 } })).toEqual({
+      agent: MUSE_AGENT_DEF,
+      by: "profile",
+    });
     // A feeder no definition is registered for is its own agent: it takes
     // menu actions only and names its own process.
     expect(agentForHook({ agent: { name: "codex", pid: 20 } })).toMatchObject({
-      id: "codex",
-      client: { kind: "feeder" },
-      actions: { kind: "menu" },
-      resume: null,
+      agent: {
+        id: "codex",
+        client: { kind: "feeder" },
+        actions: { kind: "menu" },
+        resume: null,
+      },
+      by: "named",
     });
   });
 

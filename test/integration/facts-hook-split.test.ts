@@ -199,8 +199,8 @@ test("two hooks that differ only in their instantaneous fields read one document
     { cost: 2 },
   ]);
   expect([first.context, second.context]).toEqual([
-    { totalTokens: 500, contextLeft: 99 },
-    { totalTokens: 1_000, contextLeft: 98 },
+    { totalTokens: 500, contextLeft: 99, maxTokens: 100_000 },
+    { totalTokens: 1_000, contextLeft: 98, maxTokens: 200_000 },
   ]);
   expect([first.metrics, second.metrics]).toMatchObject([
     { responseTime: 1, sessionDuration: 100, linesAdded: 10, linesRemoved: 3 },

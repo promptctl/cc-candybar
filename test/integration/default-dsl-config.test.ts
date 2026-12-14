@@ -1650,6 +1650,17 @@ describe("DEFAULT_DSL_CONFIG", () => {
       expect(drawn(3)).toContain(`${glyph} ≥$8.50`);
       expect(drawn(0)).toContain(`${glyph} $8.50`);
     });
+
+    // [LAW:no-silent-failure] A session whose agent states no window draws
+    // its tokens and no share of one, never a share of another agent's.
+    test("the context segment draws a share only of a window it knows", () => {
+      const drawn = (context: Record<string, unknown>) =>
+        textOf(renderSession({ context }, undefined, undefined, "context"));
+      expect(drawn({ totalTokens: 2015, contextLeft: 99, maxTokens: 200_000 })).toContain("2,015 (99%)");
+      const unknown = drawn({ totalTokens: 2015 });
+      expect(unknown).toContain("2,015");
+      expect(unknown).not.toContain("%");
+    });
   });
 });
 

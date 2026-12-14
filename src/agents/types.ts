@@ -166,13 +166,13 @@ export interface AgentDefinition {
   ): string | undefined;
   readonly transcripts: {
     readonly format: TranscriptFormat;
-    // The file a reported transcript path names on disk. The home is asked
-    // for only when the path needs it.
+    // The file a reported transcript path names on disk, from the path and
+    // the session's data directory alone. The home is asked for only when
+    // the path needs it.
     resolvePath(
       reported: string,
       dataDir: string | undefined,
       home: () => string,
-      exists: (path: string) => boolean,
     ): string;
     // The tree `today` sums over, or absent for an agent with none.
     today(dataDir: string | undefined, home: string): Outcome<TodayTarget>;
@@ -183,6 +183,10 @@ export interface AgentDefinition {
   // The directory of the agent's per-process session records, or null for an
   // agent that writes none.
   processRecordDir(dataDir: string | undefined, home: string): string | null;
+  // The context window an agent's sessions fill when its hook states none,
+  // or null for an agent with no one window: its context then reads as
+  // tokens with no share of a window, never as another agent's window.
+  readonly contextWindow: number | null;
   // The shell command that resumes the session's conversation, or that starts
   // the agent again in the session's workspace when no conversation has
   // started (`conversation` null); null for an agent cc-candybar cannot start.

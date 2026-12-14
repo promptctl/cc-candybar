@@ -9,7 +9,7 @@ import { MUSE_AGENT_DEF, externalFeederDefinition } from "./muse.js";
 import type { PromptDriver } from "../claude-input/prompt-screen.js";
 import type { AgentDefinition } from "./types.js";
 
-const REGISTERED_AGENTS: readonly AgentDefinition[] = [
+export const REGISTERED_AGENTS: readonly AgentDefinition[] = [
   ANTIGRAVITY_AGENT_DEF,
   MUSE_AGENT_DEF,
   CLAUDE_CODE_AGENT,
@@ -30,15 +30,26 @@ function namedAgent(raw: Record<string, unknown>): string | undefined {
   return typeof name === "string" && name !== "" ? name : undefined;
 }
 
-// Which agent a payload is: the one whose profile it matches, else the one
-// it names, else Claude Code's, the statusline host that sends no marker of
-// its own. The render event carries the answer.
-export function agentForHook(raw: Record<string, unknown>): AgentDefinition {
+// How a payload's agent was chosen: a registered profile matched it, it named
+// its agent, or it carried neither and is Claude Code's, the statusline host
+// that sends no marker of its own.
+export type AgentChosenBy = "profile" | "named" | "default";
+
+export interface AgentChoice {
+  readonly agent: AgentDefinition;
+  readonly by: AgentChosenBy;
+}
+
+// [LAW:nothing-unseen] Which agent a payload is, and why: the render record
+// carries both, so a payload that fell to Claude Code because its own marker
+// changed reads differently from one that is Claude Code's.
+export function agentForHook(raw: Record<string, unknown>): AgentChoice {
+  const matched = REGISTERED_AGENTS.find((agent) => agent.hook.match(raw));
+  if (matched !== undefined) return { agent: matched, by: "profile" };
   const named = namedAgent(raw);
-  return (
-    REGISTERED_AGENTS.find((agent) => agent.hook.match(raw)) ??
-    (named === undefined ? CLAUDE_CODE_AGENT : agentOf(named))
-  );
+  return named === undefined
+    ? { agent: CLAUDE_CODE_AGENT, by: "default" }
+    : { agent: agentOf(named), by: "named" };
 }
 
 // [LAW:one-source-of-truth] Total: a registered id is its definition; any

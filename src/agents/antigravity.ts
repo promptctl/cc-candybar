@@ -25,7 +25,6 @@ import {
 import { rfc3339Ms } from "../utils/rfc3339.js";
 import { ABSENT, failed, ok, type Outcome } from "../utils/outcome.js";
 import type { HookContextWindow, HookRateWindow } from "../utils/claude.js";
-import { KNOWN_CLAUDE_TOP_LEVEL } from "./claude-code.js";
 import { readContextWindow, readingOf, within } from "./hook-readers.js";
 import {
   ANTIGRAVITY_TRANSCRIPT_FORMAT,
@@ -81,50 +80,63 @@ export function isAntigravityHook(raw: unknown): boolean {
   );
 }
 
-// Antigravity CLI 1.5.x writes transcripts under
-// `<appDataDir>/brain/<conversationId>/.system_generated/logs/transcript.jsonl`
-// (default `~/.gemini/antigravity-cli/brain/...`) while its statusLine JSON
-// can report `~/.gemini/antigravity/brain/<conversationId>/...` (the desktop
-// app's sibling directory).
-// [LAW:effects-at-boundaries] Pure over an injected existence probe: prefer
-// the reported path whenever it exists, and rewrite the sibling `antigravity`
-// prefix into `appDataDir` when the reported path is absent and `appDataDir`
-// exists.
+// Antigravity CLI writes a conversation's transcript under its own app data
+// directory, `<appDataDir>/brain/<conversationId>/.system_generated/logs/
+// transcript.jsonl`, while its statusLine JSON can name the desktop app's
+// sibling `~/.gemini/antigravity/brain/...`, where nothing is written.
+// [LAW:effects-at-boundaries] So the transcript is the brain path the hook
+// names, under the session's app data directory: a function of the two
+// values, which no read of the disk on each tick has to confirm.
 const ANTIGRAVITY_BRAIN_SUFFIX =
-  /[/\\]\.gemini[/\\]antigravity([/\\]brain[/\\].+)$/;
+  /[/\\]\.gemini[/\\]antigravity(?:-cli)?([/\\]brain[/\\].+)$/;
 
 export function resolveAntigravityTranscriptPath(
   reportedPath: string,
   appDataDir: string,
-  exists: (filePath: string) => boolean,
 ): string {
-  if (reportedPath === "" || exists(reportedPath)) return reportedPath;
   const match = ANTIGRAVITY_BRAIN_SUFFIX.exec(reportedPath);
-  if (match === null) return reportedPath;
-  if (!exists(appDataDir)) return reportedPath;
-  return path.join(appDataDir, match[1]!.replace(/^[/\\]+/, ""));
+  return match === null
+    ? reportedPath
+    : path.join(appDataDir, match[1]!.replace(/^[/\\]+/, ""));
 }
 
 // ─── Hook Schema, Sections & Facts ───────────────────────────────────────────
 
+// The top-level keys Antigravity CLI sends, as its statusLine payloads carry
+// them, and the two its readers read. Its own list, not Claude Code's: a key
+// only Claude Code sends that turns up here is logged as unknown. A shared
+// recording holds only these keys (src/daemon/recording-privacy.ts), so add a
+// key only once what it carries is known; `email` is one, and is private.
 const KNOWN_ANTIGRAVITY_TOP_LEVEL: ReadonlySet<string> = new Set([
-  ...KNOWN_CLAUDE_TOP_LEVEL,
+  "hook_event_name", // cc-candybar internal
   "product",
+  "version",
+  "session_id",
   "conversation_id",
   "conversation_title",
+  "session_name",
+  "transcript_path",
+  "cwd",
+  "workspace",
+  "model",
+  "effort",
+  "context_window",
+  "exceeds_200k_tokens",
+  "cost",
   "quota",
   "agent_state",
-  "vcs",
   "cycle_mode",
   "sandbox",
+  "plan_tier",
+  "vcs",
+  "terminal_width",
+  "vim",
+  "tool_confirmation_pending",
   "subagents",
   "artifact_count",
-  "plan_tier",
-  "email",
-  "pending_input_count",
-  "tool_confirmation_pending",
   "task_count",
-  "terminal_width",
+  "pending_input_count",
+  "email",
 ]);
 
 // `email` carries account PII and must never enter sightings or shared
@@ -379,11 +391,10 @@ export const ANTIGRAVITY_AGENT_DEF: AgentDefinition = {
   dataDirOf: (env, _hints, cwd) => detectAntigravityAppDataDir(env, cwd),
   transcripts: {
     format: ANTIGRAVITY_TRANSCRIPT_FORMAT,
-    resolvePath: (reported, dataDir, home, exists) =>
+    resolvePath: (reported, dataDir, home) =>
       resolveAntigravityTranscriptPath(
         reported,
         dataDir ?? antigravityAppDataDir(undefined, home()),
-        exists,
       ),
     today: (dataDir, home) =>
       ok(antigravityTodayTarget(antigravityAppDataDir(dataDir, home))),
@@ -392,6 +403,9 @@ export const ANTIGRAVITY_AGENT_DEF: AgentDefinition = {
   processRecordDir: () => null,
   // `agy --resume` finds the conversation only under the app data directory
   // the session ran with, so a session that named one resumes with it.
+  // Gemini and the third-party models Antigravity CLI runs have windows of
+  // their own sizes, which only its hook states.
+  contextWindow: null,
   resume: (workspace, conversation, appDataDir) =>
     claudeCommandLine({
       dir: workspace.project_dir,

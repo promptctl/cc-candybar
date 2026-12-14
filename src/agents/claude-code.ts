@@ -208,5 +208,10 @@ export const CLAUDE_CODE_AGENT: AgentDefinition = {
     claudeSettingsPath(claudeConfigDir(configDir, home)),
   processRecordDir: (configDir, home) =>
     path.join(claudeConfigDir(configDir, home), "sessions"),
+  // [LAW:one-source-of-truth] Claude Code reports the real size for the active
+  // model in `context_window.context_window_size` (1M for the [1m] variants,
+  // 200k otherwise); this is the floor for clients old enough to omit
+  // `context_window` entirely, never a per-model table.
+  contextWindow: 200_000,
   resume: claudeResumeCommand,
 };
