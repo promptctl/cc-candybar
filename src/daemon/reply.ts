@@ -523,6 +523,24 @@ export async function handleRequest(
   return replied(await replyTo(parts, req, timedOut, accepted, clientLeft));
 }
 
+// What a reply is made from: the request's daemon and its connection's
+// verdict on it so far.
+interface ReplyCall {
+  readonly parts: DaemonParts;
+  readonly timedOut: () => boolean;
+  readonly accepted: Acceptance;
+  readonly clientLeft: () => boolean;
+}
+
+// [LAW:one-type-per-behavior] Each request kind's reply, given the request of
+// that kind.
+type Replies = {
+  readonly [K in ReplyRequest["kind"]]: (
+    call: ReplyCall,
+    req: Extract<ReplyRequest, { kind: K }>,
+  ) => Promise<Reply>;
+};
+
 // The reply to a request of any kind but a subscribe, past the connection's
 // checkpoint. The site (site/transport.ts) calls it with requests it built.
 export async function replyTo(
@@ -532,11 +550,235 @@ export async function replyTo(
   accepted: Acceptance,
   clientLeft: () => boolean,
 ): Promise<Reply> {
+  // [LAW:types-are-the-program] exception: TypeScript cannot correlate a
+  // request's kind with its row, which the table's type checks per kind.
+  const reply = REPLIES[req.kind] as (
+    call: ReplyCall,
+    req: ReplyRequest,
+  ) => Promise<Reply>;
+  return reply({ parts, timedOut, accepted, clientLeft }, req);
+}
+
+const replyToRender = async (
+  { parts, timedOut, accepted, clientLeft }: ReplyCall,
+  req: Extract<ReplyRequest, { kind: "render" | typeof SESSION_RENDER_KIND }>,
+): Promise<Reply> => {
+  const { stats, clock, frameFeeds, renderSightings } = parts;
+  // [LAW:effects-at-boundaries] The render request's two clock reads: the
+  // instant it arrived at, which its client sightings are stamped with, and the
+  // monotonic start its wait and duration are measured from, so a clock
+  // stepped meanwhile moves neither. The bar is drawn at its turn's own
+  // readings, made as its slot comes.
+  const started = new Date(clock.now());
+  const at = instantOf(started);
+  const t0 = clock.monotonic();
+  const arrival = { epochMs: started.getTime(), monoMs: t0 };
+  const queuedMs = spanMs(accepted.at, t0);
+  // [LAW:nothing-unseen] A render request's event, judged here on every
+  // exit — a refusal and a throw included — from the facts the render
+  // reached, so a failing render is described like any other. Only a render
+  // that went plainly writes none (src/daemon/stated-troubles.ts). A throw
+  // is this request's own RENDER_FAILED reply, so the event is the one
+  // record of it and the connection's catch never sees a render.
+  const facts: RequestFacts = [];
+  // Where this request came in the order they arrived: renders of one session
+  // can finish out of it.
+  // [LAW:one-source-of-truth] The request's id, its place in the order the
+  // daemon accepted requests, is that order.
+  const order = accepted.id;
+  // [LAW:single-enforcer] A render REQUEST is a client sighting — the
+  // frames a feed draws from a session's data are not, so this is the one
+  // write, here rather than in drawRender. It is written as the request
+  // arrives, `drawing`, and again once its render settles, carrying what the
+  // frame drew — both stamped with the instant and order it arrived in.
+  const sighted = (
+    req: CheckedRenderRequest,
+    sections: HookSections,
+    frame: FrameSeen,
+  ): void =>
+    renderSightings.see(
+      req.sighting.sessionId,
+      {
+        client: req.hints.client ?? null,
+        termCols: req.hints.termCols ?? null,
+        rateLimits: rateLimitsSeen(sections),
+        dataDir: req.sighting.dataDir ?? null,
+        projectDir: req.requested.projectDir,
+        transcript: transcriptSaid(
+          req.sighting.transcript?.path ?? "",
+          sections,
+        ),
+        frame,
+      },
+      at,
+      order,
+    );
+  // The request's end, on every exit, and its reply. How long the request
+  // was queued, from the connection's accept, before it began: the
+  // daemon's own delay and the client's sending of its frame both count,
+  // so a round trip longer than `took` is time spent there.
+  const recorded = (rendered: RenderRecord, lateness: Lateness): Reply => {
+    noteFacts(facts, { queued: `${queuedMs}ms` });
+    return endedRender(
+      parts,
+      accepted,
+      timedOut,
+      facts,
+      rendered,
+      elapsedMs(clock, t0),
+      { at: t0, lateness },
+    );
+  };
+  const failedDraw = (error: unknown, stated: Rendered["stated"]) => {
+    const failure = renderFailure(failureOf(error));
+    return renderRecord({
+      outcome: failure,
+      clean: false,
+      stated,
+      resp: failedWith(failure.message),
+      settled: NOTHING_TO_SETTLE,
+    });
+  };
+  let checked: ReturnType<typeof checkRenderRequest>;
+  try {
+    checked = checkRenderRequest(req, stats, parts.log, {
+      reportedFor: (session, key) =>
+        parts.sessionBook.reportedFor(session, key),
+      accountHome: parts.accountHome,
+    });
+  } catch (error) {
+    stats.requestsTotal++;
+    // A request the checkpoint threw on has no deadline read.
+    return recorded(failedDraw(error, null), "unknown");
+  }
+  // [LAW:one-source-of-truth] A request is late by the deadline the
+  // checkpoint read, whatever its verdict, and the instant it arrived at,
+  // which the client's deadline is read against.
+  const lateness = latenessOf(deadlineRead(checked), arrival);
+  if ("need" in checked) {
+    stats.environmentMisses++;
+    // [LAW:nothing-unseen] Asking for the environment is a statusline
+    // request's answer too, and is judged against its client's wait. It is
+    // no render, so it is counted as an environment miss, not a render.
+    return replyOf({ ok: true, need: ENVIRONMENT_NEEDED }, null, (delivery) =>
+      timed(parts, { at: t0, lateness }, delivery),
+    );
+  }
+  // [LAW:no-ambient-temporal-coupling] Counted before the render's first
+  // await: the close waits for every counted render to be judged, so one
+  // admitted before it is never missed.
+  stats.requestsTotal++;
+  const draw = async (): Promise<RenderRecord> => {
+    let answered: StatuslineAnswer | undefined;
+    try {
+      if (!checked.ok) return renderRecord(refusedRender(checked.problems));
+      const renderer = parts.rendererFor(
+        checked.req,
+        checked.registration.execution,
+        order,
+      );
+      // [LAW:parse-dont-validate] What the host reads of the sighting's
+      // sections, its sightings' marks, read once where it takes the
+      // request. The renderer reads its own where it takes it.
+      const sections = sectionsOfSighting(checked.req.sighting);
+      sighted(checked.req, sections, "drawing");
+      // [LAW:one-source-of-truth] A request past the checkpoint is the
+      // session's data from now on; a followed session's next frame is drawn
+      // from it, brought forward as its view takes it up. Its answer is its
+      // own client's, drawn for a request and never pushed: its `encoding`
+      // says how that answer is spelled, and no feed reads it
+      // (src/daemon/frame-feed.ts).
+      frameFeeds.note(checked.req.sighting.sessionId, checked.req, order);
+      // [LAW:one-source-of-truth] The book keeps what the newest request says,
+      // never one that arrived behind it.
+      // Before the book hears it: a session the book holds nothing of is
+      // new to the host, and may continue the one its process showed.
+      const continuity = parts.continuity.observe(
+        checked.req.sighting.sessionId,
+        checked.processRecord,
+        !parts.sessionBook.holds(checked.req.sighting.sessionId),
+      );
+      // [LAW:one-source-of-truth] A session that continues another starts
+      // from a copy of its files, made before its context is queued: its
+      // config layer on disk, its picks and history pending in their stores,
+      // which a hand-off reads ahead of the file. So its renderer is handed
+      // the copy as any session's files.
+      const continued =
+        continuity?.kind === "continues"
+          ? parts.continueSession(
+              continuity.session,
+              checked.req.sighting.sessionId,
+            )
+          : null;
+      // [LAW:nothing-unseen] A session new to the host is said once, with
+      // what tied it or which fact was missing, and what came of the copy,
+      // so a `/clear` that kept nothing reads apart from one the host never
+      // tied. Its own line, since a render that went plainly writes no
+      // event.
+      if (continuity !== undefined)
+        parts.log(
+          "info",
+          eventLine("session new", [
+            ["sid", checked.req.sighting.sessionId],
+            ...Object.entries(continuityFacts(continuity)),
+            ...(continued === null ? [] : [["continued", continued] as const]),
+          ]),
+        );
+      if (frameFeeds.latest(checked.req.sighting.sessionId) === checked.req)
+        parts.sessionBook.record(checked);
+      const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
+      answered = await answerStatusline(
+        renderer,
+        parts.publishFrame,
+        parts.collector,
+        clock,
+        parts.closing,
+        parts.checkoutLocation,
+        checked.req,
+        // [LAW:one-source-of-truth] The book's, the newest request's, so a
+        // request that arrived behind a newer one runs nothing in its older
+        // environment.
+        parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
+        order,
+        {
+          clientEndsAt,
+          // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
+          // comes from the connection's phase or its reply deadline.
+          gone: () =>
+            timedOut() ||
+            clientLeft() ||
+            (clientEndsAt !== null && clock.monotonic() >= clientEndsAt),
+        },
+        facts,
+        parts.selectedAfterContext,
+      );
+      noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
+      const rendered = renderRecord(answered);
+      sighted(
+        checked.req,
+        sections,
+        rendered.reply.unsent === null ? answered.seen : "failed",
+      );
+      return rendered;
+    } catch (error) {
+      // [LAW:single-enforcer] If the answer never reaches the connection,
+      // it still settles the present that the renderer handed back. The
+      // answer answers its own throws, so one with no answer came before
+      // the request's checkout was looked up, and states nothing.
+      answered?.settled(
+        failedBecause(`its reply was never made: ${failureOf(error).message}`),
+      );
+      return failedDraw(error, answered?.stated ?? null);
+    }
+  };
+  return recorded(await draw(), lateness);
+};
+
+const replyToStats = async ({ parts }: ReplyCall): Promise<Reply> => {
   const {
     stats,
     clock,
     frameFeeds,
-    renderer,
     payloadProviders: { gitProvider, usageStore, windows },
     fileEvents,
     runs,
@@ -547,10 +789,62 @@ export async function replyTo(
     bundle,
     sourceDigest,
   } = parts;
-  if (req.kind === "shutdown") {
+  // [LAW:single-enforcer] Stats requests do NOT bump request counters —
+  // observability shouldn't pollute the metric being observed.
+  // [LAW:nothing-unseen] Each mailbox as the request found it, before its
+  // own input joins it: the input holding it and everything ahead.
+  const held = parts
+    .renderers()
+    .map((runtime) => ({ ...runtime, mailbox: runtime.renderer.stats() }));
+  const renderers = await Promise.all(
+    held.map(({ renderer, process, mailbox }) =>
+      rendererPanel(
+        {
+          name: renderer.name,
+          ask: (until) =>
+            renderer
+              .command({ kind: "stats" }, until)
+              .then(({ stats }) => stats),
+          process,
+          mailbox,
+        },
+        limits,
+        clock,
+        parts.closing,
+      ),
+    ),
+  );
+  return stay({
+    ok: true,
+    stats: stats.snapshot({
+      gitCache: gitProvider.getStats(),
+      usageCache: usageStore.getStats(),
+      sources: sourceSnapshots(parts),
+      fileEvents: fileEvents.stats(),
+      sourceRuns: sourceRuns.stats(),
+      runs: runs.stats(),
+      transcriptReads: transcriptReads(),
+      transcriptParses: windows.stats(),
+      collector: parts.collector.stats(),
+      frameFeeds: frameFeeds.getStats(),
+      watchersActive: watcherRegistry.size(),
+      dirWatchesActive: watcherRegistry.dirWatches(),
+      polledPaths: watcherRegistry.polledPaths(),
+      clients: renderSightings.list(instantAt(clock)),
+      bundle,
+      sourceDigest,
+      linkKeyId: parts.linkSigner.keyId(),
+      host: limits.host(),
+      renderers,
+    }),
+  });
+};
+
+const REPLIES: Replies = {
+  shutdown: async () => {
     return replyOf({ ok: true, output: "" }, 0);
-  }
-  if (req.kind === "recording") {
+  },
+  recording: async ({ parts }, req) => {
     try {
       const command = recordingCommandOf(req.command);
       return stay({ ok: true, output: await parts.recordRenderer(command) });
@@ -563,9 +857,9 @@ export async function replyTo(
         daemonV: PROTOCOL_VERSION,
       });
     }
-  }
-
-  if (req.kind === "pointer") {
+  },
+  pointer: async ({ parts }, req) => {
+    const { frameFeeds } = parts;
     const session = parseSessionId(req.sessionId);
     if (!session.ok)
       return refusal("BAD_REQUEST", `pointer's sessionId ${session.problem}`);
@@ -576,277 +870,11 @@ export async function replyTo(
     return admitted.kind === "ok"
       ? stay({ ok: true, output: "" })
       : refusal("BAD_REQUEST", admitted.reason);
-  }
-
-  if (req.kind === "stats") {
-    // [LAW:single-enforcer] Stats requests do NOT bump request counters —
-    // observability shouldn't pollute the metric being observed.
-    // [LAW:nothing-unseen] Each mailbox as the request found it, before its
-    // own input joins it: the input holding it and everything ahead.
-    const held = parts
-      .renderers()
-      .map((runtime) => ({ ...runtime, mailbox: runtime.renderer.stats() }));
-    const renderers = await Promise.all(
-      held.map(({ renderer, process, mailbox }) =>
-        rendererPanel(
-          {
-            name: renderer.name,
-            ask: (until) =>
-              renderer
-                .command({ kind: "stats" }, until)
-                .then(({ stats }) => stats),
-            process,
-            mailbox,
-          },
-          limits,
-          clock,
-          parts.closing,
-        ),
-      ),
-    );
-    return stay({
-      ok: true,
-      stats: stats.snapshot({
-        gitCache: gitProvider.getStats(),
-        usageCache: usageStore.getStats(),
-        sources: sourceSnapshots(parts),
-        fileEvents: fileEvents.stats(),
-        sourceRuns: sourceRuns.stats(),
-        runs: runs.stats(),
-        transcriptReads: transcriptReads(),
-        transcriptParses: windows.stats(),
-        collector: parts.collector.stats(),
-        frameFeeds: frameFeeds.getStats(),
-        watchersActive: watcherRegistry.size(),
-        dirWatchesActive: watcherRegistry.dirWatches(),
-        polledPaths: watcherRegistry.polledPaths(),
-        clients: renderSightings.list(instantAt(clock)),
-        bundle,
-        sourceDigest,
-        linkKeyId: parts.linkSigner.keyId(),
-        host: limits.host(),
-        renderers,
-      }),
-    });
-  }
-
-  if (req.kind === "render" || req.kind === SESSION_RENDER_KIND) {
-    // [LAW:effects-at-boundaries] The render request's two clock reads: the
-    // instant it arrived at, which its client sightings are stamped with, and the
-    // monotonic start its wait and duration are measured from, so a clock
-    // stepped meanwhile moves neither. The bar is drawn at its turn's own
-    // readings, made as its slot comes.
-    const started = new Date(clock.now());
-    const at = instantOf(started);
-    const t0 = clock.monotonic();
-    const arrival = { epochMs: started.getTime(), monoMs: t0 };
-    const queuedMs = spanMs(accepted.at, t0);
-    // [LAW:nothing-unseen] A render request's event, judged here on every
-    // exit — a refusal and a throw included — from the facts the render
-    // reached, so a failing render is described like any other. Only a render
-    // that went plainly writes none (src/daemon/stated-troubles.ts). A throw
-    // is this request's own RENDER_FAILED reply, so the event is the one
-    // record of it and the connection's catch never sees a render.
-    const facts: RequestFacts = [];
-    // Where this request came in the order they arrived: renders of one session
-    // can finish out of it.
-    // [LAW:one-source-of-truth] The request's id, its place in the order the
-    // daemon accepted requests, is that order.
-    const order = accepted.id;
-    // [LAW:single-enforcer] A render REQUEST is a client sighting — the
-    // frames a feed draws from a session's data are not, so this is the one
-    // write, here rather than in drawRender. It is written as the request
-    // arrives, `drawing`, and again once its render settles, carrying what the
-    // frame drew — both stamped with the instant and order it arrived in.
-    const sighted = (
-      req: CheckedRenderRequest,
-      sections: HookSections,
-      frame: FrameSeen,
-    ): void =>
-      renderSightings.see(
-        req.sighting.sessionId,
-        {
-          client: req.hints.client ?? null,
-          termCols: req.hints.termCols ?? null,
-          rateLimits: rateLimitsSeen(sections),
-          dataDir: req.sighting.dataDir ?? null,
-          projectDir: req.requested.projectDir,
-          transcript: transcriptSaid(
-            req.sighting.transcript?.path ?? "",
-            sections,
-          ),
-          frame,
-        },
-        at,
-        order,
-      );
-    // The request's end, on every exit, and its reply. How long the request
-    // was queued, from the connection's accept, before it began: the
-    // daemon's own delay and the client's sending of its frame both count,
-    // so a round trip longer than `took` is time spent there.
-    const recorded = (rendered: RenderRecord, lateness: Lateness): Reply => {
-      noteFacts(facts, { queued: `${queuedMs}ms` });
-      return endedRender(
-        parts,
-        accepted,
-        timedOut,
-        facts,
-        rendered,
-        elapsedMs(clock, t0),
-        { at: t0, lateness },
-      );
-    };
-    const failedDraw = (error: unknown, stated: Rendered["stated"]) => {
-      const failure = renderFailure(failureOf(error));
-      return renderRecord({
-        outcome: failure,
-        clean: false,
-        stated,
-        resp: failedWith(failure.message),
-        settled: NOTHING_TO_SETTLE,
-      });
-    };
-    let checked: ReturnType<typeof checkRenderRequest>;
-    try {
-      checked = checkRenderRequest(req, stats, parts.log, {
-        reportedFor: (session, key) =>
-          parts.sessionBook.reportedFor(session, key),
-        accountHome: parts.accountHome,
-      });
-    } catch (error) {
-      stats.requestsTotal++;
-      // A request the checkpoint threw on has no deadline read.
-      return recorded(failedDraw(error, null), "unknown");
-    }
-    // [LAW:one-source-of-truth] A request is late by the deadline the
-    // checkpoint read, whatever its verdict, and the instant it arrived at,
-    // which the client's deadline is read against.
-    const lateness = latenessOf(deadlineRead(checked), arrival);
-    if ("need" in checked) {
-      stats.environmentMisses++;
-      // [LAW:nothing-unseen] Asking for the environment is a statusline
-      // request's answer too, and is judged against its client's wait. It is
-      // no render, so it is counted as an environment miss, not a render.
-      return replyOf({ ok: true, need: ENVIRONMENT_NEEDED }, null, (delivery) =>
-        timed(parts, { at: t0, lateness }, delivery),
-      );
-    }
-    // [LAW:no-ambient-temporal-coupling] Counted before the render's first
-    // await: the close waits for every counted render to be judged, so one
-    // admitted before it is never missed.
-    stats.requestsTotal++;
-    const draw = async (): Promise<RenderRecord> => {
-      let answered: StatuslineAnswer | undefined;
-      try {
-        if (!checked.ok) return renderRecord(refusedRender(checked.problems));
-        const renderer =
-          parts.rendererFor?.(
-            checked.req,
-            checked.registration.execution,
-            order,
-          ) ?? parts.renderer;
-        // [LAW:parse-dont-validate] What the host reads of the sighting's
-        // sections, its sightings' marks, read once where it takes the
-        // request. The renderer reads its own where it takes it.
-        const sections = sectionsOfSighting(checked.req.sighting);
-        sighted(checked.req, sections, "drawing");
-        // [LAW:one-source-of-truth] A request past the checkpoint is the
-        // session's data from now on; a followed session's next frame is drawn
-        // from it, brought forward as its view takes it up. Its answer is its
-        // own client's, drawn for a request and never pushed: its `encoding`
-        // says how that answer is spelled, and no feed reads it
-        // (src/daemon/frame-feed.ts).
-        frameFeeds.note(checked.req.sighting.sessionId, checked.req, order);
-        // [LAW:one-source-of-truth] The book keeps what the newest request says,
-        // never one that arrived behind it.
-        // Before the book hears it: a session the book holds nothing of is
-        // new to the host, and may continue the one its process showed.
-        const continuity = parts.continuity.observe(
-          checked.req.sighting.sessionId,
-          checked.processRecord,
-          !parts.sessionBook.holds(checked.req.sighting.sessionId),
-        );
-        // [LAW:one-source-of-truth] A session that continues another starts
-        // from a copy of its files, made before its context is queued: its
-        // config layer on disk, its picks and history pending in their stores,
-        // which a hand-off reads ahead of the file. So its renderer is handed
-        // the copy as any session's files.
-        const continued =
-          continuity?.kind === "continues"
-            ? parts.continueSession(
-                continuity.session,
-                checked.req.sighting.sessionId,
-              )
-            : null;
-        // [LAW:nothing-unseen] A session new to the host is said once, with
-        // what tied it or which fact was missing, and what came of the copy,
-        // so a `/clear` that kept nothing reads apart from one the host never
-        // tied. Its own line, since a render that went plainly writes no
-        // event.
-        if (continuity !== undefined)
-          parts.log(
-            "info",
-            eventLine("session new", [
-              ["sid", checked.req.sighting.sessionId],
-              ...Object.entries(continuityFacts(continuity)),
-              ...(continued === null
-                ? []
-                : [["continued", continued] as const]),
-            ]),
-          );
-        if (frameFeeds.latest(checked.req.sighting.sessionId) === checked.req)
-          parts.sessionBook.record(checked);
-        const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
-        answered = await answerStatusline(
-          renderer,
-          parts.publishFrame,
-          parts.collector,
-          clock,
-          parts.closing,
-          parts.checkoutLocation,
-          checked.req,
-          // [LAW:one-source-of-truth] The book's, the newest request's, so a
-          // request that arrived behind a newer one runs nothing in its older
-          // environment.
-          parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
-          order,
-          {
-            clientEndsAt,
-            // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
-            // comes from the connection's phase or its reply deadline.
-            gone: () =>
-              timedOut() ||
-              clientLeft() ||
-              (clientEndsAt !== null && clock.monotonic() >= clientEndsAt),
-          },
-          facts,
-          parts.selectedAfterContext,
-        );
-        noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
-        const rendered = renderRecord(answered);
-        sighted(
-          checked.req,
-          sections,
-          rendered.reply.unsent === null ? answered.seen : "failed",
-        );
-        return rendered;
-      } catch (error) {
-        // [LAW:single-enforcer] If the answer never reaches the connection,
-        // it still settles the present that the renderer handed back. The
-        // answer answers its own throws, so one with no answer came before
-        // the request's checkout was looked up, and states nothing.
-        answered?.settled(
-          failedBecause(
-            `its reply was never made: ${failureOf(error).message}`,
-          ),
-        );
-        return failedDraw(error, answered?.stated ?? null);
-      }
-    };
-    return recorded(await draw(), lateness);
-  }
-
-  if (req.kind === "click") {
+  },
+  stats: replyToStats,
+  render: replyToRender,
+  [SESSION_RENDER_KIND]: replyToRender,
+  click: async ({ parts, timedOut, accepted, clientLeft }, req) => {
     const { outcome } = await clickEvent(
       parts,
       accepted,
@@ -855,9 +883,9 @@ export async function replyTo(
       (facts, click) => clickOutcome(parts, req, facts, click),
     );
     return stay(clickReply(outcome));
-  }
-
-  if (req.kind === "debug") {
+  },
+  debug: async ({ parts }, req) => {
+    const { renderer } = parts;
     // [LAW:single-enforcer] One trust-boundary check at the wire edge —
     // `what` is untrusted JSON. isDebugWhat narrows it to the discriminated
     // union the introspector consumes; an invalid value short-circuits
@@ -879,11 +907,8 @@ export async function replyTo(
       what: req.what,
     });
     return stay({ ok: true, debug: snapshot });
-  }
-
-  const unanswered: never = req;
-  throw new Error(`no reply for request ${inspect(unanswered)}`);
-}
+  },
+};
 
 // [LAW:no-ambient-temporal-coupling] How long the stats reply waits for any
 // one renderer's own answer: half the connection backstop's bound on the

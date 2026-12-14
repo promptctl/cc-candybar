@@ -505,14 +505,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     },
     restateFaults,
   );
-  // A kind that holds one event at a time is about itself.
-  const heldBy = (
-    kind: "renderer-ended" | "act-failed",
-    slot: HeldSlot,
-  ): DaemonEvent[] => {
-    const event = slot.event();
-    return event === null ? [] : [{ kind, about: kind, event }];
-  };
   function restateFaults(): void {
     runInAction(() =>
       daemonFaults.set({
@@ -521,8 +513,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         unsaved: [...unsaved.values(), ...behind.values()],
         held: [
           ...launchPipes.held(),
-          ...heldBy("renderer-ended", rendererEnded),
-          ...heldBy("act-failed", actFailed),
+          // A kind that holds one event at a time is about itself.
+          ...rendererEnded.held("renderer-ended", "renderer-ended"),
+          ...actFailed.held("act-failed", "act-failed"),
           ...taskThrows.held(),
           ...storeLoads.held(),
           ...unclassified.held(),
@@ -563,45 +556,27 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
   // [LAW:single-enforcer] Both client writers acknowledge events at the
   // owner of the daemon's latest occurrences, independent of their renderer.
+  // [LAW:one-source-of-truth] Each kind's one owner, which says whether a
+  // shown event marked what it holds.
+  const answerers: Readonly<
+    Record<DaemonEvent["kind"], (shown: DaemonEvent) => boolean>
+  > = {
+    "launch-pipes": (shown) => launchPipes.answer(shown.about, shown.event),
+    "renderer-ended": (shown) => rendererEnded.answer(shown.event),
+    "act-failed": (shown) => actFailed.answer(shown.event),
+    "task-threw": (shown) => taskThrows.answer(shown.about, shown.event),
+    "store-load": (shown) => storeLoads.answer(shown.about, shown.event),
+    unclassified: (shown) => unclassified.answer(shown.about, shown.event),
+    saturated: (shown) => saturated.answer(shown.about, shown.event),
+  };
   const acknowledgeDisplayed = (shown: readonly DaemonEvent[]): void => {
-    let changed = false;
-    for (const shownEvent of shown) {
-      switch (shownEvent.kind) {
-        case "launch-pipes":
-          if (launchPipes.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "renderer-ended":
-          if (rendererEnded.answer(shownEvent.event)) changed = true;
-          break;
-        case "act-failed":
-          if (actFailed.answer(shownEvent.event)) changed = true;
-          break;
-        case "task-threw":
-          if (taskThrows.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "store-load":
-          if (storeLoads.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "unclassified":
-          if (unclassified.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "saturated":
-          if (saturated.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        default:
-          shownEvent satisfies never;
-      }
-    }
+    // Every shown event is answered, none skipped once one has moved.
+    const moved = shown.map((event) => answerers[event.kind](event));
     // [LAW:dataflow-not-control-flow] exception: the faults are compared whole,
     // so an unconditional restatement would move nothing. This runs for every
     // frame a client delivers, so it restates only when a confirmation moved
     // an owner.
-    if (changed) restateFaults();
+    if (moved.includes(true)) restateFaults();
   };
   // [LAW:no-silent-failure] What the clock's tasks threw, taken as it comes,
   // those thrown before this daemon was built included. A task's first throw

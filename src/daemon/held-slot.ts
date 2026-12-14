@@ -41,6 +41,13 @@ export class HeldSlot {
     return typeof this.state === "string" ? null : this.state.event;
   }
 
+  // [LAW:single-enforcer] What the slot holds as the daemon events a bar
+  // shows: its one event, or none.
+  held(kind: DaemonEvent["kind"], about: string): DaemonEvent[] {
+    const event = this.event();
+    return event === null ? [] : [{ kind, about, event }];
+  }
+
   // [LAW:no-ambient-temporal-coupling] Past the owner's close no bar can show
   // an event, so a disposed slot takes none and arms no end on a closed daemon.
   hold(event: HeldEvent): void {
@@ -121,9 +128,10 @@ type RecurringKind =
 
 interface Subject<R> {
   readonly slot: HeldSlot;
-  // What recurred while the subject's event was held: how many times, and
-  // the latest.
-  recurred: { readonly count: number; readonly latest: R } | null;
+  // How many times the subject recurred since its event was last shown, and
+  // its latest occurrence: the one shown when none recurred.
+  recurred: number;
+  latest: R;
 }
 
 // [LAW:single-enforcer] The daemon's events of one kind that recur, one held
@@ -160,23 +168,21 @@ export class RecurringEvents<R> {
   occur(occurrence: R): void {
     if (this.closed) return;
     const about = this.about(occurrence);
-    const subject = this.subjects.get(about) ?? this.subjectOf(about);
+    const subject = this.subjects.get(about) ?? this.subjectOf(about, occurrence);
     // [LAW:one-source-of-truth] A subject is held when its slot holds: an
     // entry whose event could not be built holds nothing, so its next
     // occurrence is shown as a first one.
     if (subject.slot.event() === null) this.show(subject, occurrence, 0);
-    else
-      subject.recurred = {
-        count: (subject.recurred?.count ?? 0) + 1,
-        latest: occurrence,
-      };
+    else {
+      subject.recurred++;
+      subject.latest = occurrence;
+    }
   }
 
   held(): DaemonEvent[] {
-    return [...this.subjects].flatMap(([about, { slot }]) => {
-      const event = slot.event();
-      return event === null ? [] : [{ kind: this.kind, about, event }];
-    });
+    return [...this.subjects].flatMap(([about, { slot }]) =>
+      slot.held(this.kind, about),
+    );
   }
 
   // Whether `shown` marked its subject's held event. A frame can carry an
@@ -194,21 +200,23 @@ export class RecurringEvents<R> {
 
   private show(subject: Subject<R>, occurrence: R, more: number): void {
     const event = this.shown(occurrence, more, instantAt(this.clock));
-    subject.recurred = null;
+    subject.recurred = 0;
+    subject.latest = occurrence;
     subject.slot.hold(event);
     this.changed();
   }
 
-  private subjectOf(about: string): Subject<R> {
+  private subjectOf(about: string, first: R): Subject<R> {
     const subject: Subject<R> = {
       slot: new HeldSlot(this.clock, `${this.kind} hold ${about}`, () => {
-        const { recurred } = subject;
-        if (recurred !== null)
-          return this.show(subject, recurred.latest, recurred.count);
+        // With none counted since it was shown, the subject leaves every bar.
+        if (subject.recurred > 0)
+          return this.show(subject, subject.latest, subject.recurred);
         this.subjects.delete(about);
         this.changed();
       }),
-      recurred: null,
+      recurred: 0,
+      latest: first,
     };
     this.subjects.set(about, subject);
     return subject;

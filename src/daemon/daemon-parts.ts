@@ -91,8 +91,10 @@ export interface DaemonParts {
     name: RendererName,
     session: SessionId,
   ) => RendererHost | string | undefined;
-  readonly selectedAfterContext?: SelectedAfterContext;
-  readonly rendererFor?: (
+  readonly selectedAfterContext: SelectedAfterContext;
+  // The renderer a statusline request is drawn by: the one its session is
+  // routed to, or the one it names.
+  readonly rendererFor: (
     request: CheckedRenderRequest,
     environment: Environment,
     order: RequestId,
