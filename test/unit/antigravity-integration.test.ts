@@ -568,10 +568,10 @@ describe("Antigravity CLI resume and prompt detection", () => {
     });
   test("resumes a conversation with agy --resume, and starts agy afresh before one", () => {
     expect(resume("started")).toBe(
-      `cd /work/cc-candybar && env -u ANTIGRAVITY_APP_DATA_DIR agy --resume ${CONV_ID} --add-dir /work/other`,
+      `cd /work/cc-candybar && agy --resume ${CONV_ID} --add-dir /work/other`,
     );
     expect(resume("pending")).toBe(
-      "cd /work/cc-candybar && env -u ANTIGRAVITY_APP_DATA_DIR agy --add-dir /work/other",
+      "cd /work/cc-candybar && agy --add-dir /work/other",
     );
   });
 

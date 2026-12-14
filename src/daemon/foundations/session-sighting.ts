@@ -172,7 +172,7 @@ export function sightingOfHook(
     workspace: {
       currentDir: hook.workspace.current_dir ?? currentDir ?? hook.cwd,
       projectDir: hook.workspace.project_dir,
-      // [LAW:one-source-of-truth] A hook that names no added directory has
+      // [LAW:parse-dont-validate] A hook that names no added directory has
       // none: absence becomes the empty list once, here.
       addedDirs: hook.workspace.added_dirs ?? [],
     },

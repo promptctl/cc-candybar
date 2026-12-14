@@ -111,9 +111,12 @@ states how to start it, as values:
 candybar applies the rest the same way for every agent. The command runs in
 the session's project directory, and passes each added directory again with
 `addDirFlag`. It also sets the variable the definition's
-`sessionVariables.dataDir` names to the session's data directory, or unsets
-it for the agent's default, so the command never inherits another directory
-from the shell that runs it. You state that variable once, and the launch
+`sessionVariables.dataDir` names to the session's data directory. For the
+agent's default it unsets the variable when candybar starts the agent
+itself, so the agent never inherits another directory from the daemon. The
+shell line the bar copies leaves it to the person's shell instead, because
+an unset that every shell reads would skip their `claude` alias or
+function. You state that variable once, and the launch
 and the session's environment both read it.
 
 The capability rule holds here too: state what the agent has, and nothing

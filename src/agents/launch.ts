@@ -29,8 +29,8 @@ export const launchableOf = (
 // [LAW:one-source-of-truth] The one place an agent's launch facts become a
 // command: in its project directory, with its own variables, and its data
 // directory set by the agent's variable for it (sessionVariables.dataDir) —
-// unset for the agent's default, so the command never inherits another
-// directory from whatever runs it. Each added directory is passed again after
+// unset for the agent's default, so a process started from it never inherits
+// another directory from whatever starts it. Each added directory is passed again after
 // `args`, since no agent restores them by itself.
 function commandOf(
   { sessionVariables, launch }: LaunchableAgent,

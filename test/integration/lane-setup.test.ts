@@ -67,38 +67,30 @@ describe("the manual attached statusline command", () => {
 });
 
 describe("an agent command under the agent's default data directory", () => {
-  test.each(SHELLS)(
-    "runs under %s without the directory the shell exported",
-    (shell) => {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "default dir "));
-      const bin = path.join(dir, "bin");
-      fs.mkdirSync(bin);
-      const record = path.join(dir, "ran");
-      fs.writeFileSync(
-        path.join(bin, "claude"),
-        `#!/bin/sh\nprintf '%s|%s\\n' "\${CLAUDE_CONFIG_DIR-unset}" "$*" > "$RECORD"\n`,
-        { mode: 0o755 },
-      );
-      const line = shellCommandLine({
-        dir,
-        env: [["CLAUDE_CONFIG_DIR", null]],
-        program: "claude",
-        args: ["--resume", SID],
-      });
-      const { status, stderr } = spawnSync(shell, ["-c", line], {
-        env: {
-          PATH: `${bin}:/usr/bin:/bin`,
-          RECORD: record,
-          HOME: dir,
-          CLAUDE_CONFIG_DIR: "/elsewhere",
-        },
-        encoding: "utf8",
-      });
-      expect(stderr).toBe("");
-      expect(status).toBe(0);
-      expect(fs.readFileSync(record, "utf8")).toBe(`unset|--resume ${SID}\n`);
-    },
-  );
+  // A person's `claude` is often a shell function or alias, never on PATH:
+  // the copied line must reach it, so it leaves the unset to their shell.
+  const FUNCTION_IN: Record<string, string> = {
+    fish: `function claude; printf '%s\\n' "fn $argv" > $RECORD; end`,
+  };
+  const SH_FUNCTION = `claude() { printf '%s\\n' "fn $*" > "$RECORD"; }`;
+  test.each(SHELLS)("runs under %s through the shell's own claude", (shell) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "default dir "));
+    const record = path.join(dir, "ran");
+    const line = shellCommandLine({
+      dir,
+      env: [["CLAUDE_CONFIG_DIR", null]],
+      program: "claude",
+      args: ["--resume", SID],
+    });
+    const define = FUNCTION_IN[path.basename(shell)] ?? SH_FUNCTION;
+    const { status, stderr } = spawnSync(shell, ["-c", `${define}; ${line}`], {
+      env: { PATH: "/usr/bin:/bin", RECORD: record, HOME: dir },
+      encoding: "utf8",
+    });
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expect(fs.readFileSync(record, "utf8")).toBe(`fn --resume ${SID}\n`);
+  });
 });
 
 const READY_SCREEN = ["─".repeat(30), "❯ ", "─".repeat(30)];

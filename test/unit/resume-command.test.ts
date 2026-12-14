@@ -22,7 +22,7 @@ const resumeCommand = (s: LaunchedSession) =>
 describe("Claude Code's resume command", () => {
   test("starts a session with no conversation yet afresh", () => {
     expect(resumeCommand(session("/p", null))).toBe(
-      "cd /p && env -u CLAUDE_CONFIG_DIR claude",
+      "cd /p && claude",
     );
   });
 
@@ -34,7 +34,7 @@ describe("Claude Code's resume command", () => {
 
   test("cds to the launch directory and resumes the session", () => {
     expect(resumeCommand(session("/Users/a/code/x", "0b1c-2d"))).toBe(
-      "cd /Users/a/code/x && env -u CLAUDE_CONFIG_DIR claude --resume 0b1c-2d",
+      "cd /Users/a/code/x && claude --resume 0b1c-2d",
     );
   });
 

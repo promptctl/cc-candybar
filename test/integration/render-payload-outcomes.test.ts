@@ -828,7 +828,7 @@ describe("payloadOf — config file and resume command", () => {
 
   test("the resume command resumes this session under its config dir", async () => {
     expect((await build(null, NO_HINTS)).resumeCommand).toBe(
-      "cd /tmp && env -u CLAUDE_CONFIG_DIR claude --resume test-session",
+      "cd /tmp && claude --resume test-session",
     );
     expect(
       (await build(null, { ...NO_HINTS, claudeConfigDir: "/c/.claude" }))
@@ -850,7 +850,7 @@ describe("payloadOf — config file and resume command", () => {
       NO_CONFIG_FILE,
     );
     expect(payload.resumeCommand).toBe(
-      "cd /tmp && env -u CLAUDE_CONFIG_DIR claude --resume test-session",
+      "cd /tmp && claude --resume test-session",
     );
   });
 });
