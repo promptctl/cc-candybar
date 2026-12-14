@@ -24,16 +24,6 @@ interface LayoutResult {
 
 class InsetHeightError extends Error {}
 
-// What identifies a pane's place, for knowing a refused split's inputs again.
-const geometry = (p: Pane) => [
-  p.id,
-  p.session,
-  p.window,
-  p.left,
-  p.top,
-  p.width,
-  p.height,
-];
 class ServerEnded extends Error {}
 
 // The follower's reservation goes with it, so a closed source leaves nothing
@@ -54,13 +44,8 @@ const panesFormat = (mine: string, source: string) =>
 // tmux's layout leaves give the allocated tile, including a modal scrollbar.
 // A 3.8 session reports a versioned JSON tree. Older servers and legacy
 // control clients use the checksummed compact geometry.
-interface Tile {
-  pane: string;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
+type Box = Record<"left" | "top" | "width" | "height", number>;
+type Tile = Box & { pane: string };
 
 function integer(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
@@ -142,20 +127,23 @@ function fields(output: string): string[][] {
 }
 
 // [LAW:parse-dont-validate] One pane as `panesFormat` spells it, read once.
-// A pane kept after Claude's process exited is not `alive`; a floating pane's
-// border reaches past it, and a tiled one has no `floatingBorder`. Only the
-// source pane's row spells the window's `layout`.
+// `place` is what identifies where it sits, so a refused split is known again
+// by it. A pane kept after Claude's process exited is not `alive`; a floating
+// pane's border reaches past it, and a tiled one has no `floatingBorder`. Only
+// the source pane's row spells the window's `layout`.
 type Pane = ReturnType<typeof readPane>;
 function readPane(row: string[]) {
   const floating = row[10]!;
-  return {
-    id: row[0]!,
-    session: row[1]!,
-    window: row[2]!,
+  const box: Box = {
     left: count(row[3]),
     top: count(row[4]),
     width: count(row[5]),
     height: count(row[6]),
+  };
+  const place = { id: row[0]!, session: row[1]!, window: row[2]!, ...box };
+  return {
+    ...place,
+    place,
     zoomed: row[7] === "1",
     active: row[8] === "1",
     alive: row[9] === "1",
@@ -256,11 +244,7 @@ export class WindowLayout {
     source: Pane,
   ): Promise<Pane> {
     if (existing && existing.height === height) return existing;
-    const shape = JSON.stringify([
-      geometry(source),
-      existing && geometry(existing),
-      height,
-    ]);
+    const shape = JSON.stringify([source.place, existing?.place, height]);
     const refusal = "tmux could not reserve the requested inset height";
     // A clamped split can itself emit layout events. Only retry it after
     // its inputs change, even if closing it restores the old source bounds.
