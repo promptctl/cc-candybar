@@ -54,16 +54,21 @@ const RESTART_MAX_MS = 60_000;
 // [LAW:types-are-the-program] A session whose follower ended waits: parked
 // after its follower found Claude's pane gone, restarting until its wait is
 // over, then due to start. `ended` counts its followers in a row that ended
-// since one found Claude's pane. `cancel` ends the wait's timer, which only a
-// restarting wait has; the others' cancel nothing.
-interface Waiting {
-  readonly kind: "parked" | "restarting" | "due";
+// since one found Claude's pane. Each wait ends by its own `cancel`: a
+// restarting wait's cancels its timer, and a parked or due wait holds none.
+interface Wait {
   readonly pane: TmuxHint;
   readonly ended: number;
-  readonly cancel: () => void;
 }
+type Waiting =
+  | (Wait & { readonly kind: "restarting"; readonly cancel: () => void })
+  | (Wait & { readonly kind: "parked" | "due"; cancel(): void });
 
-const NO_TIMER = (): void => {};
+const untimed = (
+  kind: "parked" | "due",
+  pane: TmuxHint,
+  ended: number,
+): Waiting => ({ kind, pane, ended, cancel() {} });
 
 interface Following {
   readonly channel: Channel;
@@ -232,7 +237,7 @@ export class WindowFollowers {
         `window follower restart ${sid}`,
         backedOffMs(RESTART, ended, RESTART_MAX_MS),
         () => {
-          this.waiting.set(sid, { kind: "due", pane, ended, cancel: NO_TIMER });
+          this.waiting.set(sid, untimed("due", pane, ended));
           this.reconcile();
         },
         { unref: true },
@@ -345,8 +350,8 @@ export class WindowFollowers {
       if (line.trim() !== "") heard(line);
     });
     const termination = new AbortController();
-    // The shutdown deadline, armed by `stop`.
-    let cancelDeadline = NO_TIMER;
+    // The shutdown deadline, armed by `stop`: none until then.
+    let cancelDeadline = (): void => {};
     const channel = this.launcher.launchChannel({
       ...OWNER_CONTEXT,
       signal: termination.signal,
@@ -411,13 +416,7 @@ export class WindowFollowers {
                   : whyFailed(result)),
           );
           const inRow = follower.found ? 1 : ended + 1;
-          if (closed)
-            this.waiting.set(sid, {
-              kind: "parked",
-              pane,
-              ended: inRow,
-              cancel: NO_TIMER,
-            });
+          if (closed) this.waiting.set(sid, untimed("parked", pane, inRow));
           else this.restart(sid, pane, inRow);
         }
         this.reconcile();
