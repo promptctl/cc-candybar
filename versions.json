@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1105",
+      "ref": "refs/pull/1105/merge",
+      "sha": "3a6953151500c933db46c3dafcf1a087034733fa",
+      "timestamp": "2026-12-14T17:10:23.518Z",
+      "commits": [
+        {
+          "sha": "3a6953151500c933db46c3dafcf1a087034733fa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:09:01-07:00",
+          "message": "Merge 40541c402faf19619c8e91e8bb14e7c43500676b into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "40541c402faf19619c8e91e8bb14e7c43500676b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:08:10-07:00",
+          "message": "test(utils): drop an unused lint directive\n"
+        },
+        {
+          "sha": "0ac139fa0ed08de31004cc9004390a99d83f9fdc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:06:45-07:00",
+          "message": "refactor(utils): one synchronous staging for both publishes\n"
+        },
+        {
+          "sha": "f9548c510d4473b2bd4ce8a7630f9e467a0ac961",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:05:41-07:00",
+          "message": "refactor(utils): one model-version reading feeds both model renderings\n"
+        },
+        {
+          "sha": "9c14f0e2ab246de65a7872a687da5cc7d66f24b1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:04:53-07:00",
+          "message": "refactor(utils): read transcript fields through one shape-blind accessor; usage none is no counts\n"
+        },
+        {
+          "sha": "94d4fe693ace3acb586aabe446f4cf30e820a8e7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:03:03-07:00",
+          "message": "refactor(utils): one boundary opens a transcript file; no-stamp is an ordinary key\n"
+        },
+        {
+          "sha": "bd983b6a6d394fcec13844cfe99f29ee336cc390",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:59:16-07:00",
+          "message": "test(utils): format describe-value test\n"
+        },
+        {
+          "sha": "ff9cd2336562ec83590ff0877f4c8dc7cd6490b6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:59:13-07:00",
+          "message": "refactor(utils): describe a value by kind tables, not per-site branches\n"
+        },
+        {
+          "sha": "a57cfe5df1d4a8fc674600971dba6cb7af51c0f7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:54:25-07:00",
+          "message": "test(utils): characterize describe-value's output\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1104",
       "ref": "refs/pull/1104/merge",
       "sha": "e2f016df05d8e0591483e61cf3d840e33f5f8f57",
