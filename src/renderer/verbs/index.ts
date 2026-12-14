@@ -1857,14 +1857,12 @@ const slash: VerbHandler = (args, ctx) => {
     throw new BadVerbArgs(
       `${line} was not typed: ${agent.displayName} sessions do not take typed input through candybar (it takes ${agent.actions.kind === "menu" ? "menu actions only" : "no actions"})`,
     );
-  // [LAW:dataflow-not-control-flow] Agent-specific pre-flight guards (such as
-  // pending tool confirmations or non-INSERT Vim modes) live on the agent's
-  // PromptDriver, never as agent-name conditionals here.
-  const preflight = agent.actions.driver.preflightRefusal(
-    live.sighting.fields,
-    line,
-  );
-  if (preflight !== null) throw new BadVerbArgs(preflight);
+  // [LAW:dataflow-not-control-flow] What keeps the agent's prompt from a
+  // typed line (a pending tool confirmation, a Vim mode) is a fact the
+  // agent's profile read off the payload, never an agent-name conditional.
+  const blocked = live.sighting.facts?.inputBlockedBy;
+  if (blocked !== undefined)
+    throw new BadVerbArgs(`${line} was not typed: ${blocked}`);
   const pane = tmuxPaneOf(live.hints.tmux);
   if (pane.kind === "refused")
     throw new BadVerbArgs(`${line} was not typed: ${pane.reason}`);

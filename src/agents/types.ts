@@ -49,15 +49,27 @@ export interface SightingFacts {
   readonly sessionName?: string;
   // The terminal's width, when the agent reports it in its payload.
   readonly terminalWidth?: number;
+  // What keeps the agent's prompt from taking a typed line now, said as the
+  // person at the bar can act on it, when the agent reports one.
+  readonly inputBlockedBy?: string;
 }
 
-// [LAW:types-are-the-program] Who the session is: a conversation the agent
-// named, or an agent process that has not started one yet. A pending session
-// is known only by its process, so a pending tick with no process names no
-// session.
-export type SessionIdentity =
-  | { readonly kind: "conversation"; readonly rawId: unknown }
-  | { readonly kind: "pending"; readonly pid: number };
+// [LAW:types-are-the-program] Who the session is: the id the checkpoint
+// parses, and whether the agent has started a conversation under it. A
+// session with no conversation yet is named by the agent's process.
+export interface SessionIdentity {
+  readonly rawId: unknown;
+  readonly conversation: "started" | "pending";
+}
+
+// [LAW:parse-dont-validate] The agent's own reading of a payload that passed
+// the checkpoint's common shape: the session it names, its sections each as
+// its own outcome, and its facts under the names every bundled segment reads.
+export interface ParsedHook {
+  readonly identity: Outcome<SessionIdentity>;
+  readonly sections: HookSections;
+  readonly facts: AgentScalarFacts;
+}
 
 export interface AgentHookProfile {
   // Matches a raw statusLine payload this agent sends. A payload no profile
@@ -68,24 +80,21 @@ export interface AgentHookProfile {
   // Top-level keys carrying the user's account details, which never enter a
   // sighting or a recording.
   readonly privateFields: ReadonlySet<string>;
-  // Whether `model: null` is legal: an agent may tick before any model is
-  // chosen.
-  readonly modelMayBeNull: boolean;
-  // The session the payload names; `parentPid` is the statusline client's
-  // parent process, which is the agent's own when the agent spawns the client.
-  identityOf(
+  // `parentPid` is the statusline client's parent process, which is the
+  // agent's own when the agent spawns the client.
+  parse(
     raw: Record<string, unknown>,
     parentPid: number | undefined,
-  ): Outcome<SessionIdentity>;
-  // Cost, context window and rate-limit sections, each its own outcome.
-  parseSections(raw: unknown): HookSections;
-  // Scalar facts under the names every bundled segment reads.
-  extractFacts(raw: Record<string, unknown>): AgentScalarFacts;
+  ): ParsedHook;
 }
 
 export type AgentScalarFacts = Pick<
   SightingFacts,
-  "effortLevel" | "sessionName" | "activity" | "terminalWidth"
+  | "effortLevel"
+  | "sessionName"
+  | "activity"
+  | "terminalWidth"
+  | "inputBlockedBy"
 >;
 
 // What clicks may ask of the agent: typed into its pane through the agent's

@@ -47,7 +47,7 @@ describe("usageOver", () => {
   // failure, never the priced total in its place, and the failure names the
   // field.
   it("fails on a cost the checkpoint could not read, naming the field", () => {
-    const sent = CLAUDE_CODE_AGENT.hook.parseSections({ cost: { total_cost_usd: "0.99" } });
+    const sent = CLAUDE_CODE_AGENT.hook.parse({ cost: { total_cost_usd: "0.99" } }, undefined).sections;
     expect(usageOver(ok(FOLD), sent.totalCostUsd)).toEqual(
       failed(
         'Claude Code\'s hook data: cost.total_cost_usd: expected a finite number, found string "0.99"',

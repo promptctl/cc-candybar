@@ -26,6 +26,7 @@ import type {
   AgentScalarFacts,
   AgentWorkspace,
   DiscoveredTranscript,
+  ParsedHook,
   SessionIdentity,
   TodayTarget,
   TranscriptListing,
@@ -61,7 +62,7 @@ export const KNOWN_CLAUDE_TOP_LEVEL: ReadonlySet<string> = new Set([
 
 const NO_PRIVATE_FIELDS: ReadonlySet<string> = new Set();
 
-export function parseClaudeHookSections(
+function parseClaudeHookSections(
   hook: unknown,
   label = "Claude Code's hook data",
 ): HookSections {
@@ -86,7 +87,7 @@ export function parseClaudeHookSections(
   };
 }
 
-export function extractClaudeHookFacts(
+function extractClaudeHookFacts(
   raw: Record<string, unknown>,
 ): AgentScalarFacts {
   const effort = raw.effort as { level?: unknown } | undefined;
@@ -126,8 +127,24 @@ export function claudeResumeCommand(
 }
 
 // Claude Code's session id is the hook's own; it has no pre-conversation tick.
-export function claudeIdentityOf(raw: Record<string, unknown>) {
-  return ok<SessionIdentity>({ kind: "conversation", rawId: raw.session_id });
+function claudeIdentityOf(raw: Record<string, unknown>) {
+  return ok<SessionIdentity>({
+    rawId: raw.session_id,
+    conversation: "started",
+  });
+}
+
+// Claude Code's hook, and a feeder's, which speaks it: `label` names the
+// payload in a section's failure.
+export function parseClaudeHook(
+  raw: Record<string, unknown>,
+  label?: string,
+): ParsedHook {
+  return {
+    identity: claudeIdentityOf(raw),
+    sections: parseClaudeHookSections(raw, label),
+    facts: extractClaudeHookFacts(raw),
+  };
 }
 
 // The Claude Code directories a session's transcripts can live under: the one
@@ -189,10 +206,7 @@ export const CLAUDE_CODE_AGENT: AgentDefinition = {
     match: () => false,
     knownTopLevelFields: KNOWN_CLAUDE_TOP_LEVEL,
     privateFields: NO_PRIVATE_FIELDS,
-    modelMayBeNull: false,
-    identityOf: claudeIdentityOf,
-    parseSections: (raw) => parseClaudeHookSections(raw),
-    extractFacts: extractClaudeHookFacts,
+    parse: (raw) => parseClaudeHook(raw),
   },
   actions: { kind: "pane", driver: CLAUDE_PROMPT_DRIVER, attachRelaunch: true },
   // The host derives the client's `claudeConfigDir` hint from the same

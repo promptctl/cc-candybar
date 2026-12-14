@@ -7,8 +7,6 @@
 // checks. Core input code (typing.ts, edge.ts, acts.ts, verbs/index.ts)
 // dispatches through `PromptDriver` with zero agent-name conditionals.
 
-import type { JsonValue } from "../var-system/types.js";
-
 export interface PaneSnapshot {
   // tmux's `#{pane_in_mode}`: copy mode, view mode, or any other mode.
   readonly inMode: boolean;
@@ -37,12 +35,6 @@ export interface PromptDriver {
   detectPrompt(snapshot: PaneSnapshot): PromptState;
   // User-facing refusal reason for each non-ready state.
   readonly refusals: Readonly<Record<PromptRefusalKind, string>>;
-  // Optional pre-flight refusal derived from the session's live sighting
-  // fields before touching tmux (e.g. pending confirmation dialog or Vim mode).
-  preflightRefusal(
-    fields: Readonly<Record<string, JsonValue>> | undefined,
-    line: string,
-  ): string | null;
 }
 
 // Strips CSI SGR sequences (ESC `[` ... `m`) when reading plain text from an
@@ -117,7 +109,6 @@ export const CLAUDE_PROMPT_DRIVER: PromptDriver = {
     return STASHED.test(box.hint) ? { kind: "stashed" } : { kind: "ready" };
   },
   refusals: REFUSALS,
-  preflightRefusal: () => null,
 };
 
 export function promptState(

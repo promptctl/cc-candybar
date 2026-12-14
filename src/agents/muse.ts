@@ -9,9 +9,7 @@ import { CLAUDE_TRANSCRIPT_FORMAT } from "../utils/transcript-line.js";
 import {
   CLAUDE_STATUSLINE_RESERVE,
   KNOWN_CLAUDE_TOP_LEVEL,
-  claudeIdentityOf,
-  extractClaudeHookFacts,
-  parseClaudeHookSections,
+  parseClaudeHook,
 } from "./claude-code.js";
 import type { AgentDefinition } from "./types.js";
 
@@ -34,11 +32,7 @@ export function externalFeederDefinition(
         (raw.agent as { name?: unknown } | undefined)?.name === id,
       knownTopLevelFields: KNOWN_CLAUDE_TOP_LEVEL,
       privateFields: NO_PRIVATE_FIELDS,
-      modelMayBeNull: false,
-      identityOf: claudeIdentityOf,
-      parseSections: (raw) =>
-        parseClaudeHookSections(raw, `${displayName}'s hook data`),
-      extractFacts: extractClaudeHookFacts,
+      parse: (raw) => parseClaudeHook(raw, `${displayName}'s hook data`),
     },
     // Menu actions only: typing into a feeder's pane waits for a prompt
     // driver proven against that agent's input.

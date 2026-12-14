@@ -355,7 +355,7 @@ describe("Antigravity CLI checkpoint, transcript resolution, and today scan", ()
       ...owners,
       log: silentLog,
     } satisfies FixtureOwners);
-    const sections = ANTIGRAVITY_AGENT_DEF.hook.parseSections(hookData);
+    const sections = ANTIGRAVITY_AGENT_DEF.hook.parse(hookData as unknown as Record<string, unknown>, undefined).sections;
     const inputs: PayloadInputs = {
       sighting: req.sighting,
       deps,

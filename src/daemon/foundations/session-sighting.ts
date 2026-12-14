@@ -16,6 +16,7 @@ import type { JsonValue } from "../../var-system/types.js";
 import { sanitizePid } from "./protocol.js";
 import type {
   AgentDefinition,
+  ParsedHook,
   SightingFacts,
   SightingFactsFailed,
 } from "../../agents/types.js";
@@ -61,9 +62,9 @@ export interface SessionSighting {
   readonly fields?: Readonly<Record<string, JsonValue>>;
 }
 
-// [LAW:effects-at-boundaries] Pure: the Claude feeder's translation of one
-// checked hook payload into a sighting. The sections arrive already parsed
-// by the one checkpoint (the agent's parseSections); a section that failed to parse is
+// [LAW:effects-at-boundaries] Pure: the translation of one checked hook
+// payload into a sighting. The sections and facts arrive already parsed by
+// the agent's profile at the one checkpoint; a section that failed to parse is
 // omitted here and reported by that checkpoint, never read as absent.
 export function sightingOfHook(
   hook: RenderHookData,
@@ -73,7 +74,7 @@ export function sightingOfHook(
     readonly conversation: SessionSighting["conversation"];
     readonly dataDir: string | undefined;
   },
-  sections: HookSections,
+  { sections, facts: agentFacts }: Pick<ParsedHook, "sections" | "facts">,
   pane?: SessionSighting["pane"],
   // The request's cwd: the workspace's current directory when the hook
   // leaves its own out.
@@ -134,10 +135,7 @@ export function sightingOfHook(
       ...(fiveHour !== undefined && { fiveHour }),
       ...(sevenDay !== undefined && { sevenDay }),
     };
-  Object.assign(
-    facts,
-    agent.hook.extractFacts(hook as unknown as Record<string, unknown>),
-  );
+  Object.assign(facts, agentFacts);
   const factsFailed: {
     -readonly [K in keyof SightingFactsFailed]: SightingFactsFailed[K];
   } = {};
@@ -175,8 +173,7 @@ export function sightingOfHook(
       }),
     },
     // [LAW:parse-dont-validate] The checkpoint's validator admits a null model
-    // only for an agent whose profile allows one, and checks both strings
-    // otherwise.
+    // as none chosen yet, and checks both strings otherwise.
     ...(hook.model !== null && {
       model: { id: hook.model.id, displayName: hook.model.display_name },
     }),

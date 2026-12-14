@@ -117,8 +117,10 @@ export interface HookRateLimits {
 }
 
 // [LAW:types-are-the-program] A render can omit the current directory. The
-// host supplies it from the client's cwd before handing it to a renderer.
-export type RenderHookData = Omit<ClaudeHookData, "workspace"> & {
+// host supplies it from the client's cwd before handing it to a renderer. A
+// session with no model chosen yet names none.
+export type RenderHookData = Omit<ClaudeHookData, "workspace" | "model"> & {
+  readonly model: ClaudeHookData["model"] | null;
   readonly workspace: Omit<ClaudeHookData["workspace"], "current_dir"> & {
     readonly current_dir?: string;
   };

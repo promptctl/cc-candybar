@@ -25,7 +25,9 @@ import type { RenderHookData } from "../../src/utils/claude";
 import { ANTIGRAVITY_TRANSCRIPT_FORMAT } from "../../src/agents/antigravity-transcript";
 const AGY = ANTIGRAVITY_AGENT_DEF;
 const validateHookData = (hook: unknown) => validate(hook, AGY.hook);
-const hookSectionsOf = (hook: unknown) => AGY.hook.parseSections(hook);
+const parsedOf = (hook: unknown, parentPid?: number) =>
+  AGY.hook.parse(hook as Record<string, unknown>, parentPid);
+const hookSectionsOf = (hook: unknown) => parsedOf(hook).sections;
 // An Antigravity CLI sighting as the checkpoint makes it.
 const agySighting = (
   hook: RenderHookData,
@@ -37,7 +39,7 @@ const agySighting = (
     hook,
     AGY,
     { id, conversation, dataDir: undefined },
-    hookSectionsOf(hook),
+    parsedOf(hook, parentPid),
     undefined,
     undefined,
     parentPid,
@@ -178,19 +180,24 @@ describe("Antigravity CLI hook schema validation", () => {
     expect(report.unknownTopLevelFields).toEqual(["brand_new_agy_field", "output_style"]);
   });
 
-  test("Claude Code payloads still reject model: null", () => {
-    const { report } = validate(
-      {
-      session_id: "claude-1",
-      cwd: "/work",
-        model: null,
-        workspace: { current_dir: "/work", project_dir: "/work" },
-      },
-      CLAUDE_CODE_AGENT.hook,
-    );
-    expect(report.missingRequired).toEqual(
-      expect.arrayContaining(["model.id", "model.display_name"]),
-    );
+  // A null model is none chosen yet, from any agent; a model an agent names
+  // has both strings.
+  test("a null model is admitted, and a named one needs both strings", () => {
+    const claudeHook = (model: unknown) =>
+      validate(
+        {
+          session_id: "claude-1",
+          transcript_path: "/work/t.jsonl",
+          cwd: "/work",
+          model,
+          workspace: { current_dir: "/work", project_dir: "/work" },
+        },
+        CLAUDE_CODE_AGENT.hook,
+      ).report;
+    expect(claudeHook(null).missingRequired).toEqual([]);
+    expect(claudeHook({ id: "claude-opus-4-8" }).missingRequired).toEqual([
+      "model.display_name",
+    ]);
   });
 });
 
@@ -313,8 +320,8 @@ describe("Antigravity CLI session sighting & privacy", () => {
 
   test("a tick before any conversation is its process's session, with no model", () => {
     const startup = STARTUP_AGY_HOOK as unknown as RenderHookData;
-    expect(AGY.hook.identityOf(STARTUP_AGY_HOOK, 8888)).toEqual(
-      ok({ kind: "pending", pid: 8888 }),
+    expect(parsedOf(STARTUP_AGY_HOOK, 8888).identity).toEqual(
+      ok({ rawId: "antigravity-pending-8888", conversation: "pending" }),
     );
     const sighting = agySighting(startup, CONV_ID, "pending", 8888);
     expect(sighting.agent).toBe("antigravity");
@@ -324,14 +331,14 @@ describe("Antigravity CLI session sighting & privacy", () => {
   });
 
   test("a tick before any conversation with no process to name it is refused", () => {
-    expect(AGY.hook.identityOf(STARTUP_AGY_HOOK, undefined)).toEqual(
+    expect(parsedOf(STARTUP_AGY_HOOK, undefined).identity).toEqual(
       failed(expect.stringContaining("before any conversation"), "parse"),
     );
   });
 
   test("a conversation's tick is that conversation", () => {
-    expect(AGY.hook.identityOf(ACTIVE_AGY_HOOK, 8888)).toEqual(
-      ok({ kind: "conversation", rawId: CONV_ID }),
+    expect(parsedOf(ACTIVE_AGY_HOOK, 8888).identity).toEqual(
+      ok({ rawId: CONV_ID, conversation: "started" }),
     );
   });
 });

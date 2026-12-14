@@ -418,6 +418,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "id",
   "identity",
   "input",
+  "inputBlockedBy",
   "inputTokens",
   "insertSegment",
   "insertSegmentFrom",
@@ -847,6 +848,7 @@ const C50 = new Set([
   "effortLevel",
   "sessionName",
   "terminalWidth",
+  "inputBlockedBy",
 ]);
 const C51 = new Set([
   "windowSize",
@@ -2092,6 +2094,7 @@ function read_SightingFacts(v: unknown): SightingFacts {
     ...w.optional(o, "effortLevel", w.string),
     ...w.optional(o, "sessionName", w.string),
     ...w.optional(o, "terminalWidth", w.number),
+    ...w.optional(o, "inputBlockedBy", w.string),
   };
 }
 function read_SightingFactsFailed(v: unknown): SightingFactsFailed {

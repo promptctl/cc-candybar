@@ -10,7 +10,6 @@ import type { RenderHookData } from "./claude";
 // What the validator reads of an agent's hook profile.
 export interface HookSchema {
   readonly knownTopLevelFields: ReadonlySet<string>;
-  readonly modelMayBeNull: boolean;
 }
 
 export interface ValidationReport {
@@ -80,8 +79,11 @@ export function validateHookData(
       ? (raw as Record<string, unknown>)
       : {};
 
+  // [LAW:types-are-the-program] `model: null` is a session with no model
+  // chosen yet, which an agent may tick in; a model it names has both
+  // strings.
   const requiredFields =
-    schema.modelMayBeNull && obj.model === null
+    obj.model === null
       ? REQUIRED_COMMON_FIELDS
       : [...REQUIRED_COMMON_FIELDS, ...REQUIRED_MODEL_FIELDS];
 

@@ -29,7 +29,10 @@ export const checkedHook = (
       conversation: "started",
       dataDir: hints && CLAUDE_CODE_AGENT.dataDirOf({}, hints, hook.cwd),
     },
-    CLAUDE_CODE_AGENT.hook.parseSections(hook),
+    CLAUDE_CODE_AGENT.hook.parse(
+      hook as unknown as Record<string, unknown>,
+      undefined,
+    ),
     undefined,
     hook.cwd,
   );

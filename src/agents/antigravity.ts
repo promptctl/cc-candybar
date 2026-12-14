@@ -257,12 +257,28 @@ function extractAntigravityFacts(
   // The live width Antigravity CLI draws the statusline in, bounded as the
   // client's own measure is.
   const terminalWidth = sanitizeTermExtent(raw.terminal_width);
+  const inputBlockedBy = antigravityInputBlockedBy(raw);
   return {
     ...(effortLevel !== undefined && { effortLevel }),
     ...(sessionName !== undefined && { sessionName }),
     ...(activity !== undefined && { activity }),
     ...(terminalWidth !== undefined && { terminalWidth }),
+    ...(inputBlockedBy !== undefined && { inputBlockedBy }),
   };
+}
+
+// Antigravity CLI's prompt takes no typed line while a tool waits for the
+// person's confirmation, or while Vim mode is on and not in Insert mode.
+function antigravityInputBlockedBy(
+  raw: Record<string, unknown>,
+): string | undefined {
+  if (raw.tool_confirmation_pending === true)
+    return "Antigravity CLI is waiting for tool confirmation — respond to the prompt and click again";
+  const vim = raw.vim as { mode?: unknown } | null | undefined;
+  const mode = antigravityText(vim?.mode);
+  return mode !== undefined && mode !== "INSERT"
+    ? `Antigravity CLI is in Vim ${mode} mode — switch to Insert mode and click again`
+    : undefined;
 }
 
 // ─── Antigravity CLI PromptDriver ────────────────────────────────────────────
@@ -305,21 +321,6 @@ export const ANTIGRAVITY_PROMPT_DRIVER: PromptDriver = {
       : { kind: "ready" };
   },
   refusals: ANTIGRAVITY_REFUSALS,
-  preflightRefusal: (fields, line) => {
-    if (fields?.tool_confirmation_pending === true)
-      return `${line} was not typed: Antigravity CLI is waiting for tool confirmation — respond to the prompt and click again`;
-    const vim = fields?.vim;
-    const vimMode =
-      vim !== null &&
-      typeof vim === "object" &&
-      !Array.isArray(vim) &&
-      "mode" in vim
-        ? vim.mode
-        : undefined;
-    if (typeof vimMode === "string" && vimMode !== "INSERT")
-      return `${line} was not typed: Antigravity CLI is in Vim ${vimMode} mode — switch to Insert mode and click again`;
-    return null;
-  },
 };
 
 // [LAW:types-are-the-program] Antigravity CLI ticks before the user starts a
@@ -332,13 +333,16 @@ function antigravityIdentityOf(
   parentPid: number | undefined,
 ): Outcome<SessionIdentity> {
   if (raw.session_id !== "")
-    return ok({ kind: "conversation", rawId: raw.session_id });
+    return ok({ rawId: raw.session_id, conversation: "started" });
   return parentPid === undefined
     ? failed(
         "Antigravity CLI sent a tick before any conversation without the process that sent it",
         "parse",
       )
-    : ok({ kind: "pending", pid: parentPid });
+    : ok({
+        rawId: `${ANTIGRAVITY_AGENT}-pending-${parentPid}`,
+        conversation: "pending",
+      });
 }
 
 // The transcripts under Antigravity CLI's app data directory:
@@ -378,10 +382,11 @@ export const ANTIGRAVITY_AGENT_DEF: AgentDefinition = {
     match: isAntigravityHook,
     knownTopLevelFields: KNOWN_ANTIGRAVITY_TOP_LEVEL,
     privateFields: ANTIGRAVITY_PRIVATE_FIELDS,
-    modelMayBeNull: true,
-    identityOf: antigravityIdentityOf,
-    parseSections: parseAntigravitySections,
-    extractFacts: extractAntigravityFacts,
+    parse: (raw, parentPid) => ({
+      identity: antigravityIdentityOf(raw, parentPid),
+      sections: parseAntigravitySections(raw),
+      facts: extractAntigravityFacts(raw),
+    }),
   },
   actions: {
     kind: "pane",

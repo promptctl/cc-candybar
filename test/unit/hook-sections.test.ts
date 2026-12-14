@@ -8,7 +8,7 @@ import { rateLimitsSeen } from "../../src/daemon/foundations/sightings";
 import { ABSENT, failed, ok } from "../../src/utils/outcome";
 
 const hookSectionsOf = (hook: Record<string, unknown>) =>
-  CLAUDE_CODE_AGENT.hook.parseSections(hook);
+  CLAUDE_CODE_AGENT.hook.parse(hook as Record<string, unknown>, undefined).sections;
 
 const WINDOW = { used_percentage: 63, resets_at: 1_800_000_000 };
 const COST = {

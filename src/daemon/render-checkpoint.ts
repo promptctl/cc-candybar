@@ -205,13 +205,13 @@ export function checkRenderRequest(
 ): CheckedRender | EnvironmentChallenge {
   // [LAW:single-enforcer] The one place a payload's agent is chosen: every
   // step below reads this definition, and the sighting carries its id.
-  const { agent, by: agentChosenBy } = agentForHook(
+  const raw: Record<string, unknown> =
     req.hookData !== null &&
-      typeof req.hookData === "object" &&
-      !Array.isArray(req.hookData)
+    typeof req.hookData === "object" &&
+    !Array.isArray(req.hookData)
       ? (req.hookData as unknown as Record<string, unknown>)
-      : {},
-  );
+      : {};
+  const { agent, by: agentChosenBy } = agentForHook(raw);
   // [LAW:single-enforcer] One trust-boundary check for incoming hookData,
   // against the sending agent's schema. The validator reports
   // missing/wrong-typed required fields and unknown top-level keys.
@@ -219,7 +219,7 @@ export function checkRenderRequest(
   // guarantees these — their absence means the sender is broken or
   // malicious); unknown fields are advisory (the agent may have added
   // something).
-  const { report } = validateHookData(req.hookData as unknown, agent.hook);
+  const { report } = validateHookData(raw, agent.hook);
   // [LAW:no-silent-failure][LAW:types-are-the-program] Gate hard on
   // schema violations. Continuing with `workspace?.project_dir` would
   // collapse "absent" into an empty-string cache key — silently sharing
@@ -240,28 +240,22 @@ export function checkRenderRequest(
   // [LAW:single-enforcer] The session id crosses the one session-id
   // checkpoint, as a subscribe's and a click's do. A session with no
   // conversation yet is its agent's process until one starts.
-  const identity = agent.hook.identityOf(
-    req.hookData as unknown as Record<string, unknown>,
-    observed.parentPid,
-  );
+  // [LAW:parse-dont-validate] The agent's own reading of the payload, once:
+  // the session it names, its sections and its facts.
+  const parsed = agent.hook.parse(raw, observed.parentPid);
+  const { identity } = parsed;
   const sessionId =
     identity.kind !== "ok"
       ? ({
           ok: false,
           problem: identity.kind === "failed" ? identity.reason : "is absent",
         } as const)
-      : parseSessionId(
-          identity.value.kind === "conversation"
-            ? identity.value.rawId
-            : `${agent.id}-pending-${identity.value.pid}`,
-        );
+      : parseSessionId(identity.value.rawId);
   if (!sessionId.ok) {
     wireProblems.push(`field 'session_id' ${sessionId.problem}`);
   }
   const conversation =
-    identity.kind === "ok" && identity.value.kind === "pending"
-      ? ("pending" as const)
-      : ("started" as const);
+    identity.kind === "ok" ? identity.value.conversation : "started";
   // [LAW:parse-dont-validate] Absolute, not merely non-empty: the
   // request's cwd anchors a relative `--config` (parseRenderArgs), and a
   // relative anchor would resolve against the daemon's own cwd
@@ -384,7 +378,7 @@ export function checkRenderRequest(
     hookDataForSighting,
     agent,
     { id: sessionId.id, conversation, dataDir },
-    agent.hook.parseSections(hookDataForSighting),
+    parsed,
     tmuxPane
       ? {
           socket: tmuxPane.socket,

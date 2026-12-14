@@ -32,7 +32,7 @@ function sight(
     h,
     agent,
     { id: sessionId, conversation: "started", dataDir: undefined },
-    agent.hook.parseSections(h),
+    agent.hook.parse(h as unknown as Record<string, unknown>, reportedPid),
     undefined,
     currentDir,
     reportedPid,
