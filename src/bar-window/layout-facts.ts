@@ -96,7 +96,7 @@ export const formatOf = (fields: Fields): string =>
 export function readRows<F extends Fields>(
   fields: F,
   output: string,
-): RowOf<F>[] {
+): Array<RowOf<F>> {
   const entries = Object.entries(fields);
   return output
     .split("\n")

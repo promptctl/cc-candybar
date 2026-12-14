@@ -303,14 +303,14 @@ function samePaletteRow(
 
 // Why the canvas cannot paint a view. Only an `empty` bar is transient: the
 // rest persist until the view or the WebKit underneath it changes.
-export type Unpainted = {
+export interface Unpainted {
   readonly unpainted:
     | "no-css-canvas"
     | "empty"
     | "unmeasured"
     | "no-context"
     | "refused";
-};
+}
 const unpainted = (why: Unpainted["unpainted"]): Unpainted => ({
   unpainted: why,
 });
