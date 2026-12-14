@@ -64,8 +64,9 @@ export interface RendererLink {
   serve(): void;
   // Starts the renderer's process: nothing in process.
   arm(): void;
-  // An optional engine has no service to restore once its last session leaves.
-  suspend?(): void;
+  // Its last session left: an engine with a service of its own stops it, and
+  // one without has nothing to stop.
+  suspend(): void;
   // The owner invokes this between turns. The fresh worker sends its usual
   // start before it takes another session input.
   restart(): Promise<void>;
@@ -77,9 +78,13 @@ export interface RendererLink {
   close(): Promise<void>;
   // The renderer's own process as the memory backstop and the stats see it.
   process(): RendererProcessState;
-  configure?: WindowChannel["configure"];
-  panels?(sessions: readonly string[]): void;
+  // A window engine's panels; an engine without windows has none to place.
+  configure: WindowChannel["configure"];
+  panels(sessions: readonly string[]): void;
 }
+
+type Windows = Pick<WindowChannel, "configure" | "panels">;
+const NO_WINDOWS: Windows = { configure: () => {}, panels: () => {} };
 
 // [LAW:types-are-the-program] Where a renderer's memory is: in the host's
 // process, charged as the host's; in no process, and why; or in a process
@@ -224,6 +229,39 @@ export function backoffMs(failed: number): number {
   );
 }
 
+// [LAW:one-type-per-behavior] What a renderer of an older build cannot read
+// is taken out of each input before it is sent, as its boot said.
+const IDENTITY = (input: EventInput): EventInput => input;
+// No settings transactions: a click carries no receipt and an edit is stored
+// in its legacy form.
+const withoutTransactions = (input: EventInput): EventInput => {
+  const handed = input.handed.map((h) =>
+    h.stored.edit
+      ? { ...h, stored: { ...h.stored, edit: legacyEdit(h.stored.edit) } }
+      : h,
+  );
+  if (input.event.kind !== "click") return { ...input, handed };
+  const { received: _received, ...event } = input.event;
+  return { ...input, event, handed };
+};
+// No settings reels: a session click carries no motion of its own.
+const withoutReels = (input: EventInput): EventInput => {
+  const { event } = input;
+  if (event.kind !== "click" || event.click.scope !== "session") return input;
+  const { animate: _animate, ruleSeeds: _ruleSeeds, ...click } = event.click;
+  return { ...input, event: { ...event, click } };
+};
+const readableBy = (started: {
+  readonly settingsReels?: true;
+  readonly settingsTransactions?: true;
+}): ((input: EventInput) => EventInput) => {
+  const transactions = started.settingsTransactions
+    ? IDENTITY
+    : withoutTransactions;
+  const reels = started.settingsReels ? IDENTITY : withoutReels;
+  return (input) => reels(transactions(input));
+};
+
 // One renderer process, from its spawn to its end.
 interface Link {
   readonly generation: number;
@@ -237,8 +275,9 @@ interface Link {
   endReason: string | null;
   // Whether its boot answered, so it served.
   served: boolean;
-  settingsReels?: true;
-  settingsTransactions?: true;
+  // An input as this renderer's build reads it, chosen once from its boot's
+  // answer; nothing is sent before it.
+  readable: (input: EventInput) => EventInput;
   // Each host receipt is meaningful only to the worker that issued it.
   readonly receipts: Map<EffectId, EffectId>;
   // Boot data is held only until the recording's construction result arrives.
@@ -353,7 +392,9 @@ export function processRenderer(own: ProcessOwner): RendererLink {
   };
 
   const suspended = new Set<Link>();
-  let windowPeer: WindowChannel | undefined;
+  // [LAW:one-type-per-behavior] The engine's windows: a webkit generation's
+  // channel, or none, which places nothing.
+  let windows = NO_WINDOWS;
   let windowSessions: readonly string[] = [];
 
   const spawn = (): void => {
@@ -369,7 +410,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     );
     const channel =
       own.engine === "webkit"
-        ? (windowPeer = webkitChannel({
+        ? (windows = webkitChannel({
             clock: own.clock,
             launcher: own.launcher,
             entry: own.entry,
@@ -393,7 +434,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
             signal: kill.signal,
             heard: { stdout: stdout.push, stderr: stderr.push },
           });
-    windowPeer?.panels(windowSessions);
+    windows.panels(windowSessions);
     const recording = own.recording?.();
     // [LAW:single-enforcer] The one report of this generation's exit, which a
     // restart that finds it ending waits for.
@@ -411,6 +452,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       spawnedAt: clock.monotonic(),
       endReason: null,
       served: false,
+      readable: IDENTITY,
       receipts: new Map(),
       usage: { kind: "unread", why: "no ping has answered yet" },
       pingSentAt: null,
@@ -442,7 +484,8 @@ export function processRenderer(own: ProcessOwner): RendererLink {
     if (link.endReason !== null) return;
     if (wireTrace.hasSubscribers)
       wireTrace.publish({ renderer: name, bytes: Buffer.byteLength(text) + 1 });
-    const starting = phase.kind === "starting" && phase.link === link;
+    const starting =
+      phase.kind === "starting" && phase.link === link ? phase : null;
     let line: RendererLine;
     try {
       line = rendererLineOf(text);
@@ -458,7 +501,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
           ? `sent a line this daemon cannot read: ${thrown.message}`
           : `sent a line this daemon failed to read: ${failureOf(thrown).message}`;
       link.recording?.fail(`renderer ${why}`);
-      if (starting) refusedBoot(link, why);
+      if (starting !== null) refusedBoot(link, why);
       else {
         log("error", `renderer ${name}[${link.generation}] ${why}`);
         endWith(link, why);
@@ -466,12 +509,11 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       return;
     }
     if (line.kind === "started" || line.kind === "refused") {
-      if (phase.kind === "starting" && phase.link === link)
-        acceptBoot(phase, line);
+      if (starting !== null) acceptBoot(starting, line);
       else link.lines.heard(line);
       return;
     }
-    if (starting) {
+    if (starting !== null) {
       refusedBoot(link, `answered its boot with ${line.kind}`);
       return;
     }
@@ -497,8 +539,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       refusedBoot(link, line.failure.message, line.failure.detail);
       return;
     }
-    link.settingsReels = line.settingsReels;
-    link.settingsTransactions = line.settingsTransactions;
+    link.readable = readableBy(line);
     link.served = true;
     phase = { kind: "live", link };
     // [LAW:nothing-unseen] The start, with what was refused while none ran.
@@ -801,36 +842,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
   const answer = (input: EventInput): Promise<Timed<RendererOutput>> =>
     sent(async (link) => {
       const { event: e } = input;
-      let toSend: EventInput = input;
-      if (e.kind === "click" && !link.settingsTransactions) {
-        const { received: _received, ...legacy } = e;
-        toSend = { ...input, event: legacy };
-      }
-      if (
-        toSend.event.kind === "click" &&
-        toSend.event.click.scope === "session" &&
-        !link.settingsReels &&
-        (toSend.event.click.animate || toSend.event.click.ruleSeeds)
-      ) {
-        const { animate, ruleSeeds, ...click } = toSend.event.click;
-        toSend = { ...toSend, event: { ...toSend.event, click } };
-      }
-      if (
-        !link.settingsTransactions &&
-        input.handed.some((h) => h.stored.edit)
-      ) {
-        toSend = {
-          ...toSend,
-          handed: input.handed.map((h) =>
-            h.stored.edit
-              ? {
-                  ...h,
-                  stored: { ...h.stored, edit: legacyEdit(h.stored.edit) },
-                }
-              : h,
-          ),
-        };
-      }
+      let toSend = link.readable(input);
       if (e.kind === "effect-done") {
         const effect = link.receipts.get(e.of);
         // [LAW:no-silent-failure] The renderer that owed this one is gone, so
@@ -847,11 +859,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
         : await link.lines.renderer.answer(toSend);
       // Inspection and teardown have no presentation or action to settle.
       // Leave any malformed fields for the host to report.
-      if (
-        isCommand(e) ||
-        (output.effects.length === 0 && output.frames.length === 0)
-      )
-        return output;
+      if (isCommand(e)) return output;
       // [LAW:single-enforcer] Effects and feed frames share one receipt
       // namespace. Either can be returned by a turn that subsequently threw.
       const receiptFor = (local: EffectId): EffectId => {
@@ -865,18 +873,15 @@ export function processRenderer(own: ProcessOwner): RendererLink {
           ...effect,
           id: receiptFor(effect.id),
         })),
-        frames:
-          output.frames.length === 0
-            ? output.frames
-            : output.frames.map((pushed) => {
-                const { frame } = pushed;
-                return frame.kind === "drawn"
-                  ? {
-                      ...pushed,
-                      frame: { ...frame, receipt: receiptFor(frame.receipt) },
-                    }
-                  : pushed;
-              }),
+        frames: output.frames.map((pushed) => {
+          const { frame } = pushed;
+          return frame.kind === "drawn"
+            ? {
+                ...pushed,
+                frame: { ...frame, receipt: receiptFor(frame.receipt) },
+              }
+            : pushed;
+        }),
       };
     });
   // [LAW:types-are-the-program] A spawned renderer as the host charges it:
@@ -943,7 +948,7 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       }
       phase = { kind: "idle" };
       failed = 0;
-      windowPeer = undefined;
+      windows = NO_WINDOWS;
     },
     beginClose: () => beginClose().kind,
     close: async () => {
@@ -956,10 +961,10 @@ export function processRenderer(own: ProcessOwner): RendererLink {
       stopPings();
       await ended;
     },
-    configure: (session, command) => windowPeer?.configure(session, command),
+    configure: (session, command) => windows.configure(session, command),
     panels: (sessions) => {
       windowSessions = sessions;
-      windowPeer?.panels(sessions);
+      windows.panels(sessions);
     },
     process: (): RendererProcessState => {
       switch (phase.kind) {
