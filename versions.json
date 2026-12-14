@@ -2,6 +2,91 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1113",
+      "ref": "refs/pull/1113/merge",
+      "sha": "780e5cd7a0bc6c85372c8670948d11ec238dadb6",
+      "timestamp": "2026-12-14T17:38:53.483Z",
+      "commits": [
+        {
+          "sha": "780e5cd7a0bc6c85372c8670948d11ec238dadb6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:36:17-07:00",
+          "message": "Merge 4e24171aba63b2def08ce9bda24357365b88a067 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "4e24171aba63b2def08ce9bda24357365b88a067",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:34:54-07:00",
+          "message": "refactor(config): tighten the comma-style and control-arm notes\n"
+        },
+        {
+          "sha": "f02d3920635aa574b93e6f101c8028069f3506cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:30:51-07:00",
+          "message": "refactor(config): a merged segment carries its width, justify and truncate, resolved once at load\n"
+        },
+        {
+          "sha": "598c8b3a44f9da13bf77030e244c01bef33f3522",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:11:23-07:00",
+          "message": "refactor(config): the loader stamps each cache policy with its kind\n"
+        },
+        {
+          "sha": "fa5b5915dbd3883025b02f5d9a049514944132c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:08:27-07:00",
+          "message": "refactor(config): trim tables back to exhaustive switches; leave the session layer as it was\n"
+        },
+        {
+          "sha": "0cdf7b25b3b57fef6177259f960cd1e328eed871",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:07:33-07:00",
+          "message": "style(config): drop an unused import and format cross-ref\n"
+        },
+        {
+          "sha": "5379c65221724ac46e838a8de076b51dc11007f3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:05:39-07:00",
+          "message": "refactor(config): a control domain's arm is asked once and its variation is a table per arm\n"
+        },
+        {
+          "sha": "2dab15e8b5e20e3efb89bacbfe3abaac9ba37ab9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:04:16-07:00",
+          "message": "refactor(config): a session key's slot in the layer is asked in one place\n"
+        },
+        {
+          "sha": "39031123c5e65a842ce84024c3c99a4c109714a1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:03:14-07:00",
+          "message": "refactor(config): a parsed file carries its text, so a read at an address asks one value\n"
+        },
+        {
+          "sha": "ff39547df1b396e872ff679fcbf1a90ba2a18cc8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:02:09-07:00",
+          "message": "refactor(config): the JSON5 editor carries a member's comma as style data and a set path as non-empty\n"
+        },
+        {
+          "sha": "75cb820be64ba3739cb17cbfc87a19b0be6b2d96",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T09:57:55-07:00",
+          "message": "refactor(config): cross-ref names a template's site and tabulates persist targets by scope\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1110",
       "ref": "refs/pull/1110/merge",
       "sha": "09f2b76ba91a4b48ca8ecd671720de7470e46f1a",
