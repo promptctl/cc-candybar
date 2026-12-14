@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1106",
+      "ref": "refs/pull/1106/merge",
+      "sha": "dac7d93c45c342030c05996f059b692fcf48cded",
+      "timestamp": "2026-12-14T17:11:41.713Z",
+      "commits": [
+        {
+          "sha": "dac7d93c45c342030c05996f059b692fcf48cded",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:09:48-07:00",
+          "message": "Merge b3bcd505ec2e3af60df8e4914d05a94110d446c7 into 9ea8399db3cd153f66672cd52342953f3ac881fe\n"
+        },
+        {
+          "sha": "b3bcd505ec2e3af60df8e4914d05a94110d446c7",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-14T10:07:49-07:00",
+          "message": "feat(settings): draw a session's bar at one saved level\n\nA layout group may declare `level: \"user\" | \"project\" | \"local\"`. While it\nis open, that session's bar is drawn from the saved files up to that level\nwith its unsaved picks on top, so it shows what the level would draw were\nthe picks saved there. Closing it, closing whatever encloses it, Back, or\nthe menus' idle close lets the view go and the bar draws every level again.\n\nThe level is session state. A view writes no file, moves no other\nsession's bar, and keeps what the session may write and the lanes it is\ndrawn on, which are read from the whole bar's entry at every level. A level\nview is one more render-cache entry, shared per directory and level,\ncharged as an entry, sharing its compile and, where the files beneath the\ncut are the same, its load, and evicted with the directory's entry. Every\nsession's view follows what it is drawn from through one settle as each\nturn ends and before a due turn draws, which replaces the edit-only\nrefresh.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1105",
       "ref": "refs/pull/1105/merge",
       "sha": "3a6953151500c933db46c3dafcf1a087034733fa",
