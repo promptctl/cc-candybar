@@ -311,6 +311,8 @@ function refusalOf(
 // backstop so the promise cannot resolve while the child is still alive.
 const TIMEOUT_KILL_GRACE_MS = 250;
 
+const disarmed = (): void => {};
+
 // The OS has no event for a process group's end, so a launch whose child has
 // ended samples for it.
 const GROUP_END_POLL_MIN_MS = 25;
@@ -777,10 +779,11 @@ async function launchPiped(
     );
     const output = () => ({ stdout: stdout.take(), stderr: stderr.take() });
     let settled = false;
-    // What clears each timer the launch has armed.
-    let timer: (() => void) | null = null;
-    let killTimer: (() => void) | null = null;
-    let groupEndTimer: (() => void) | null = null;
+    // What clears each timer the launch has armed; one not armed clears
+    // nothing.
+    let timer = disarmed;
+    let killTimer = disarmed;
+    let groupEndTimer = disarmed;
     let concludeTurn: (() => void) | null = null;
     // [LAW:dataflow-not-control-flow] Whether the close was caused by *our*
     // termination — and which — is data we have to carry. The OS doesn't tell
@@ -798,9 +801,9 @@ async function launchPiped(
     const finish = (deliver: () => void) => {
       if (settled) return;
       settled = true;
-      timer?.();
-      killTimer?.();
-      groupEndTimer?.();
+      timer();
+      killTimer();
+      groupEndTimer();
       concludeTurn?.();
       unlisten();
       releaseGroup();
@@ -861,7 +864,7 @@ async function launchPiped(
     };
     const groupEnded = () => {
       releaseGroup();
-      killTimer?.();
+      killTimer();
       // A closed owner releases its pipe readers. A live owner gets the
       // next I/O turn for the group's final output, or close if it comes first.
       if (state.scope.signal.aborted) concludeWithGroup();
@@ -916,7 +919,7 @@ async function launchPiped(
         return;
       }
       terminated = cause;
-      timer?.();
+      timer();
       unlisten();
       const pid = child.pid;
       if (pid !== undefined) {
